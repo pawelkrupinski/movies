@@ -15,9 +15,8 @@ object EffectTouches {
 
   /** The touches of `sbt effectSites`' touches file (`path<TAB>line<TAB>kind<TAB>call` a line). */
   def parse(lines: Seq[String]): Seq[Touch] =
-    lines.filter(_.nonEmpty).map(_.split("\t", -1)).collect {
-      case Array(path, line, kind, call) if line.nonEmpty && line.forall(_.isDigit) =>
-        Touch(path, line.toInt, kind, call)
+    TabLines.numbered(lines, limit = -1, lineColumn = 1).collect {
+      case Array(path, line, kind, call) => Touch(path, line.toInt, kind, call)
     }
 
   /** The ratchet's rows: the limit, then one row a source touching any of the three. */
@@ -30,7 +29,5 @@ object EffectTouches {
     * <TAB><call>` a touch.
     */
   def explained(touches: Seq[Touch]): Seq[String] =
-    touches
-      .sortBy(t => (t.path, t.line))
-      .map(t => s"effect\t${t.path}\ttouch\t${t.path}:${t.line}\t${t.kind}\t${t.call}")
+    touches.sortBy(t => (t.path, t.line)).map(t => TabLines.located("effect", t.path, "touch", t.path, t.line, t.kind, t.call))
 }

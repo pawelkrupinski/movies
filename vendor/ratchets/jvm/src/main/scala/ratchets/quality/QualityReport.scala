@@ -272,9 +272,12 @@ object QualityReport {
       .map((key, hits) => s"value-class-lambda\t$key\t${hits.size}")
 
   /** Every `.scala` file under `directory`. */
-  def scalaFiles(directory: Path): List[Path] = {
+  def scalaFiles(directory: Path): List[Path] = filesEnding(directory, ".scala")
+
+  /** Every regular file under `directory` whose name ends with `suffix`. */
+  private[quality] def filesEnding(directory: Path, suffix: String): List[Path] = {
     val walk = Files.walk(directory)
-    try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala")).toList
+    try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(suffix)).toList
     finally walk.close()
   }
 
@@ -303,10 +306,7 @@ object QualityReport {
       rules: MeasureRules = MeasureRules.Empty,
       dataTypes: Option[Set[String]] = None): Measurement = {
     val parsed = inParallel(sources)(s => s.path -> MethodMeasures.parse(s.path, s.text))
-    val errors = parsed.collect { case (_, Left(error)) => error }
-    if (errors.nonEmpty)
-      throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    val trees = parsed.collect { case (path, Right(tree)) => path -> tree }
+    val trees = MethodMeasures.treesOrFail("quality", parsed)
     val declared = PartialCalls.declaredNames(trees.map(_._2))
     val data = dataTypes.map(known => known ++ trees.flatMap((_, tree) => Safety.dataAliases(tree, known)))
     val measured = inParallel(trees) { (path, tree) =>

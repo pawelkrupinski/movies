@@ -82,6 +82,16 @@ object MethodMeasures {
   def of(path: String, text: String, sql: Knowledge.SqlNames = Knowledge.Base.sql): Either[String, Seq[Method]] =
     parse(path, text).map(methods(_, sql))
 
+  /** The trees of `parsed`, by path; a source scalameta cannot read fails `measure`, naming every one (a source left out would
+    * be a hole in the ratchet).
+    */
+  private[quality] def treesOrFail(measure: String, parsed: Seq[(String, Either[String, Source])]): Seq[(String, Source)] = {
+    val errors = parsed.collect { case (_, Left(error)) => error }
+    if (errors.nonEmpty)
+      throw new IllegalStateException(s"$measure: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
+    parsed.collect { case (path, Right(tree)) => path -> tree }
+  }
+
   /** A source's tree, or why it could not be parsed. */
   def parse(path: String, text: String): Either[String, Source] =
     Parse

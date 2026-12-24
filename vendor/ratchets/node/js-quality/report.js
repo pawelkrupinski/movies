@@ -341,19 +341,22 @@ function scopedCouplings(areas, areaOf, edges, texts) {
   for (const file of [...production].sort()) if (!directoryArea.has(path.dirname(file))) directoryArea.set(path.dirname(file), areaOf.get(file));
   return areas.map((area) => {
     const inArea = (file) => areaOf.get(file) === area.name;
-    if (area.kind === 'production') {
-      const dirInArea = (dir) => directoryArea.get(dir) === area.name;
+    const productionArea = area.kind === 'production';
+    const dirInArea = (dir) => directoryArea.get(dir) === area.name;
+    const shared = {
+      edges: new Map([...edges].filter(([file]) => inArea(file))),
+      modules: (productionArea ? productionCoupling : whole).modules.filter((row) => inArea(row.file)),
+    };
+    if (productionArea) {
       return { area: area.name, coupling: {
-        edges: new Map([...edges].filter(([file]) => inArea(file))),
-        modules: productionCoupling.modules.filter((row) => inArea(row.file)),
+        ...shared,
         moduleCycles: productionCoupling.moduleCycles.filter((members) => inArea(members[0])),
         packageCycles: productionCoupling.packageCycles.filter((members) => dirInArea(members[0])),
         packages: productionCoupling.packages.filter((row) => dirInArea(row.dir)),
       } };
     }
     return { area: area.name, coupling: {
-      edges: new Map([...edges].filter(([file]) => inArea(file))),
-      modules: whole.modules.filter((row) => inArea(row.file)),
+      ...shared,
       moduleCycles: reportCycles(whole.moduleCycles).filter((members) => members.some(inArea)),
       packageCycles: [],
       packages: [],

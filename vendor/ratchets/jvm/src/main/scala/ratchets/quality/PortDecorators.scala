@@ -89,9 +89,7 @@ object PortDecorators {
   def measure(sources: Seq[SourceFile], ports: Seq[Port]): Map[String, Map[String, Seq[Safety.Finding]]] = {
     val words = ports.flatMap(_.words).distinct
     val read = sources.filter(s => words.exists(s.text.contains)).map(s => s.path -> MethodMeasures.parse(s.path, s.text))
-    val errors = read.collect { case (_, Left(error)) => error }
-    if (errors.nonEmpty) throw new IllegalStateException(s"ports: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    val found = read.collect { case (path, Right(tree)) => path -> of(tree, ports) }
+    val found = MethodMeasures.treesOrFail("ports", read).map { case (path, tree) => path -> of(tree, ports) }
     Kinds.map(kind => kind -> found.map { case (path, byKind) => path -> byKind.getOrElse(kind, Nil) }.filter(_._2.nonEmpty).toMap).toMap
   }
 

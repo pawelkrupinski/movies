@@ -1,6 +1,6 @@
 package ratchets.bytecode
 
-import ratchets.config.{AbstractnessBase, ExceptionTable, Knowledge}
+import ratchets.config.{AbstractnessBase, Knowledge}
 
 /** COUPLING, MEASURED FROM THE COMPILER'S RECORD (`sbt couplingReport`, bin/coupling-report): the production code's
   * class graph -- every top-level class of a module's `src/main`, and the class->class dependencies Zinc records
@@ -213,7 +213,7 @@ object Coupling {
     * implementing it, makes it one.
     */
   object Collaborators {
-    private def any(prefixes: Seq[String])(name: String): Boolean =
+    private[bytecode] def any(prefixes: Seq[String])(name: String): Boolean =
       prefixes.exists(p => name == p || name.startsWith(p))
 
     /** Library types whose instance is state or a door to the world: a field of one is state. The JDK's and Scala's are
@@ -246,17 +246,17 @@ object Coupling {
     // their companions, and counting that made every id, error and the codecs reading them collaborators (measured
     // 2026-11-20): a fresh id is a value, not a door to the world worth a seam.
 
-    private val ImplementedBy = "implemented by"
+    private[bytecode] val ImplementedBy = "implemented by"
 
     /** Field names of a lazy val's own machinery (Scala 3: `x$lzy1`, `OFFSET$_m_0`, `0bitmap$1`; 2: `bitmap$0`). */
     private def lazyMachinery(field: String): Boolean =
       field.contains("$lzy") || field.startsWith("OFFSET$") || field.contains("bitmap$")
 
-    private def isModule(c: ClassReferences.Compiled): Boolean =
+    private[bytecode] def isModule(c: ClassReferences.Compiled): Boolean =
       c.name.endsWith("$") && c.shape.fields.exists(f => f.name == "MODULE$" && f.isStatic)
     private def isAnonymous(c: ClassReferences.Compiled): Boolean =
       c.name.contains("$anon") || c.name.matches(".*\\$[A-Za-z_]\\w*\\$\\d+")
-    private def isAbstractType(c: ClassReferences.Compiled): Boolean = c.shape.isInterface || c.shape.isAbstract
+    private[bytecode] def isAbstractType(c: ClassReferences.Compiled): Boolean = c.shape.isInterface || c.shape.isAbstract
 
     /** The calls of a class that can reach the world when it is used: an object's initialisation runs once, at load, so
       * what it computes there is a constant (an OpenAPI example, `val example = ...(Instant.now(), ...)`), and a
@@ -264,11 +264,11 @@ object Coupling {
       * calls an object or a trait makes only while it initialises are none. A class's constructor runs per instance:
       * its calls count.
       */
-    private def worldCalls(c: ClassReferences.Compiled): Set[String] =
+    private[bytecode] def worldCalls(c: ClassReferences.Compiled): Set[String] =
       if (initialisesOnce(c)) c.shape.calls -- c.shape.initialisationCalls else c.shape.calls
 
     /** The objects a class reads that can pass the world on to it, as [[worldCalls]] judges its calls. */
-    private def worldModules(c: ClassReferences.Compiled): Set[String] =
+    private[bytecode] def worldModules(c: ClassReferences.Compiled): Set[String] =
       if (initialisesOnce(c)) c.shape.modules -- c.shape.initialisationModules else c.shape.modules
 
     private def initialisesOnce(c: ClassReferences.Compiled): Boolean = isModule(c) || c.shape.isInterface
@@ -310,6 +310,10 @@ object Coupling {
       packages.exists(p => pkg == p || pkg.startsWith(p + "."))
     }
 
+    /** The classes of each key, by name: the example a reason names is the first by name, whatever order the classes came in. */
+    private[bytecode] def byName(pairs: Seq[(String, ClassReferences.Compiled)]): Map[String, Seq[ClassReferences.Compiled]] =
+      pairs.groupBy(_._1).map { case (k, v) => k -> v.map(_._2).sortBy(_.name) }
+
     /** Every production type's verdict: its name -> why it is a collaborator, absent for a DATA type. `compiled`: every
       * production class file; `topOf`: a binary name's top-level production type (None: a library class);
       * `infrastructure`: the packages judged by no rule ([[infrastructureType]]).
@@ -318,101 +322,8 @@ object Coupling {
         compiled: Seq[ClassReferences.Compiled],
         topOf: String => Option[String],
         knowledge: Knowledge,
-        infrastructure: Set[String] = Set.empty): Map[String, String] = {
-      val all: Map[String, ClassReferences.Compiled] = compiled.map(c => c.name -> c).toMap
-      val infra: String => Boolean = infrastructureType(infrastructure)
-      // an infrastructure type is judged by no rule (it is never a collaborator), and a field of one is state
-      val byTop: Map[String, Seq[ClassReferences.Compiled]] =
-        compiled.flatMap(c => topOf(c.name).filterNot(infra).map(_ -> c)).groupBy(_._1).map { case (k, v) =>
-          k -> v.map(_._2).sortBy(_.name) // the example a reason names is the first by name, whatever order the classes came in
-        }
-      // each production abstract class's direct implementations
-      val implementations: Map[String, Seq[ClassReferences.Compiled]] = compiled
-        .flatMap(c => (c.shape.superName +: c.shape.interfaces).filter(all.contains).map(_ -> c))
-        .groupBy(_._1)
-        .map { case (k, v) => k -> v.map(_._2).sortBy(_.name) }
-      // the interfaces a lambda implements (a type class's `x => ...` instances, a `JsonBodyExample`): implemented,
-      // by a function value -- data, which captures nothing a class does not count itself
-      val lambdaImplemented: Set[String] = compiled.flatMap(_.shape.lambdas).toSet
-      val reason = scala.collection.mutable.Map.empty[String, String]
-      byTop.foreach { case (top, classes) =>
-        classes.iterator
-          .flatMap(c => ownReason(c, all, knowledge, b => topOf(b).exists(infra)))
-          .toSeq
-          .headOption
-          .foreach(r => reason(top) = r)
-        classes.filter(isAbstractType).foreach { a =>
-          if (!reason.contains(top) && implementations.getOrElse(a.name, Nil).isEmpty && !lambdaImplemented(a.name))
-            reason(top) = s"an interface: ${a.name} has no implementation"
-        }
-      }
-      def collaborator(binary: String, from: String): Boolean =
-        topOf(binary).exists(t => t != from && reason.contains(t))
-      // the types that read the world, themselves or through an object they read: what a read of an object passes on
-      val effectful = scala.collection.mutable.Map.empty[String, String] // a type -> the effect call it reaches
-      byTop.foreach { case (top, classes) =>
-        classes.iterator
-          .flatMap(c => worldCalls(c).toSeq.sorted.find(any(knowledge.effectCalls)))
-          .toSeq
-          .headOption
-          .foreach(call => effectful(top) = call)
-      }
-      // a class's reads of its own companion are the compiler's (a case class's `copy` and `apply` defaults, its
-      // mirror) or a call the class makes itself, which its own class file shows: the companion is judged apart (an id's
-      // `random()` makes `PaymentLinkId$` a collaborator, never the id a field holds)
-      def objectsRead(c: ClassReferences.Compiled): Seq[String] =
-        (worldModules(c).toSeq ++ c.shape.fields.flatMap(_.types).filter(t => all.get(t).exists(isModule)))
-          .filter(_ != c.name + "$")
-          .distinct
-          .sorted
-      var spreading = true
-      while (spreading) {
-        spreading = false
-        byTop.foreach { case (top, classes) =>
-          if (!effectful.contains(top))
-            classes.iterator
-              .flatMap(objectsRead)
-              .flatMap(m => topOf(m).filter(t => t != top && effectful.contains(t)))
-              .toSeq
-              .headOption
-              .foreach { t => effectful(top) = effectful(t); spreading = true }
-        }
-      }
-      var changed = true
-      while (changed) {
-        changed = false
-        byTop.foreach { case (top, classes) =>
-          if (!reason.contains(top)) {
-            val why: Option[String] = classes.iterator
-              .flatMap { c =>
-                c.shape.fields.iterator.flatMap(f =>
-                  f.types
-                    .filterNot(t => all.get(t).exists(isModule))
-                    .find(collaborator(_, top))
-                    .map(t => s"holds ${c.name}.${f.name}: $t")) ++
-                  // an object read passes on only its reading of the world: an object's private memo is no state of its caller's
-                  objectsRead(c).iterator
-                    .find(m => collaborator(m, top) && topOf(m).exists(effectful.contains))
-                    .map(m => s"reads the object $m, which reaches ${topOf(m).map(effectful).getOrElse("")}") ++
-                  // a parent that is a collaborator by itself, not merely as a sibling's parent (`Fixed` beside `Live`)
-                  (c.shape.superName +: c.shape.interfaces)
-                    .find(p => collaborator(p, top) && topOf(p).exists(t => !reason(t).startsWith(ImplementedBy)))
-                    .map(p => s"extends $p") ++
-                  (if (isAbstractType(c))
-                     implementations
-                       .getOrElse(c.name, Nil)
-                       .find(i => collaborator(i.name, top))
-                       .map(i => s"$ImplementedBy ${i.name}")
-                   else None)
-              }
-              .toSeq
-              .headOption
-            why.foreach { w => reason(top) = w; changed = true }
-          }
-        }
-      }
-      reason.toMap
-    }
+        infrastructure: Set[String] = Set.empty): Map[String, String] =
+      new CollaboratorClassifier(compiled, topOf, knowledge, infrastructure).verdicts
 
     /** The named type a compiled class is (`binary`, its source name `name`): the source name, an object's (its module
       * class, `X$`) with a `$` -- an object is judged apart from its companion class: calling `PaymentLinkId.random()`
@@ -499,10 +410,7 @@ object Coupling {
       isRoot: String => Boolean = _ => false,
       ceFoundations: Set[String] = Set.empty): Seq[PackageStats] = {
     val pkg = g.types.map(t => t.name -> g.packageOf(t.name)).toMap
-    val unknown = ceFoundations -- pkg.values.toSet
-    if (unknown.nonEmpty)
-      throw new IllegalArgumentException(
-        s"coupling-exemptions.tsv: `ce-foundation` rows name no package of the code: ${unknown.toSeq.sorted.mkString(", ")}")
+    requireKnownPackages(ceFoundations, pkg.values.toSet)
     val cross = g.known.toSeq.filter { case (from, to) => pkg(from) != pkg(to) && !isRoot(from) && !isRoot(to) }
     val ce = cross.groupBy { case (from, _) => pkg(from) }.map { case (p, es) => p -> es.map(_._2).toSet.size }
     val ca = cross.groupBy { case (_, to) => pkg(to) }.map { case (p, es) => p -> es.map(_._1).toSet.size }
@@ -510,26 +418,36 @@ object Coupling {
       cross.groupBy { case (from, _) => pkg(from) }.map { case (p, es) =>
         p -> es.map(e => pkg(e._2)).toSet.filterNot(ceFoundations).size
       }
-    def counted(ts: Seq[Type]): Seq[Type] = g.abstractness match {
-      case AbstractnessBase.Types         => ts
-      case AbstractnessBase.Collaborators => ts.filterNot(t => g.data(t.name))
-    }
     g.types
       .filterNot(t => isRoot(t.name))
       .groupBy(t => pkg(t.name))
       .toSeq
       .map { case (p, ts) =>
+        val counted = abstractnessTypes(g, ts)
         PackageStats(
           p,
           ts.size,
-          counted(ts).count(_.isAbstract),
+          counted.count(_.isAbstract),
           ca.getOrElse(p, 0),
           ce.getOrElse(p, 0),
           cePackages.getOrElse(p, 0),
           ts.map(_.module).distinct.sorted,
-          counted(ts).size)
+          counted.size)
       }
       .sortBy(_.name)
+  }
+
+  private def requireKnownPackages(ceFoundations: Set[String], known: Set[String]): Unit = {
+    val unknown = ceFoundations -- known
+    if (unknown.nonEmpty)
+      throw new IllegalArgumentException(
+        s"coupling-exemptions.tsv: `ce-foundation` rows name no package of the code: ${unknown.toSeq.sorted.mkString(", ")}")
+  }
+
+  /** The types of a package its abstractness is counted over ([[AbstractnessBase]]). */
+  private def abstractnessTypes(g: Graph, ts: Seq[Type]): Seq[Type] = g.abstractness match {
+    case AbstractnessBase.Types         => ts
+    case AbstractnessBase.Collaborators => ts.filterNot(t => g.data(t.name))
   }
 
   /** Package edges: (from package, to package) -> the class->class references making it. */
@@ -567,33 +485,8 @@ object Coupling {
       .map(t => if (g.data(t)) s"$t\tdata\t" else s"$t\tcollaborator\t${g.collaboratorWhy.getOrElse(t, "")}")
 
   /** The strongly connected components of a directed graph with two or more nodes (Tarjan), each sorted, sorted. */
-  def components(nodes: Seq[String], edges: Set[(String, String)]): Seq[Seq[String]] = {
-    val next = edges.toSeq.groupBy(_._1).map { case (k, v) => k -> v.map(_._2).sorted }
-    var index = 0
-    val indexOf = scala.collection.mutable.Map.empty[String, Int]
-    val low = scala.collection.mutable.Map.empty[String, Int]
-    val stack = scala.collection.mutable.ArrayBuffer.empty[String]
-    val onStack = scala.collection.mutable.Set.empty[String]
-    val out = Seq.newBuilder[Seq[String]]
-    def visit(v: String): Unit = {
-      indexOf(v) = index; low(v) = index; index += 1
-      stack += v; onStack += v
-      next.getOrElse(v, Nil).foreach { w =>
-        if (!indexOf.contains(w)) { visit(w); low(v) = math.min(low(v), low(w)) }
-        else if (onStack(w)) low(v) = math.min(low(v), indexOf(w))
-      }
-      if (low(v) == indexOf(v)) {
-        val members = Seq.newBuilder[String]
-        var w = ""
-        while (w != v) { w = stack.remove(stack.size - 1); onStack -= w; members += w }
-        val all = members.result()
-        if (all.size > 1) out += all.sorted
-      }
-    }
-    (nodes ++ edges.toSeq.flatMap { case (a, b) => Seq(a, b) }).distinct.sorted.foreach(v =>
-      if (!indexOf.contains(v)) visit(v))
-    out.result().sortBy(_.mkString(" "))
-  }
+  def components(nodes: Seq[String], edges: Set[(String, String)]): Seq[Seq[String]] =
+    new StrongComponents(nodes, edges).components
 
   /** A package cycle: its packages, and every package edge inside it with the class references making it. */
   final case class Cycle(packages: Seq[String], edges: Seq[((String, String), Seq[(String, String)])])
@@ -654,42 +547,7 @@ object Coupling {
       * `#` lines and blank lines are comments. A row of any other shape, an `allow` or `infrastructure`
       * without its why, a package ranked twice or a ranked package no `layer` row places is an error.
       */
-    def parse(lines: Seq[String], rootPackage: String = ""): Layers = {
-      val layers = Seq.newBuilder[(String, Int)]
-      val allowed = Set.newBuilder[(String, String)]
-      val infrastructure = Set.newBuilder[String]
-      val ranks = scala.collection.mutable.LinkedHashMap.empty[String, Int]
-      lines.zipWithIndex.foreach { case (line, index) =>
-        val n: Int = index + 1
-        val cols: Array[String] = line.split("\t", -1)
-        def bad(why: String): Nothing = throw new IllegalArgumentException(s"coupling-layers.tsv line $n: $why")
-        if (line.trim.isEmpty || line.startsWith("#")) ()
-        else if (cols(0) == "layer" && cols.length == 4) {
-          if (cols(1).isEmpty || !cols(1).forall(_.isDigit)) bad(s"layer `${cols(1)}` is not a number")
-          layers += ((cols(2), cols(1).toInt))
-        } else if (cols(0) == "rank" && cols.length == 4) {
-          if (cols(1).isEmpty || !cols(1).forall(_.isDigit)) bad(s"rank `${cols(1)}` is not a number")
-          if (cols(3).trim.isEmpty) bad(s"the rank of ${cols(2)} has no why")
-          if (ranks.contains(cols(2))) bad(s"${cols(2)} is ranked twice")
-          ranks(cols(2)) = cols(1).toInt
-        } else if (cols(0) == "allow" && cols.length == 3) {
-          if (cols(2).trim.isEmpty) bad(s"the allowed edge ${cols(1)} has no why")
-          val ends: Array[String] = cols(1).split("->", -1)
-          if (ends.length != 2 || ends(0).isEmpty || ends(1).isEmpty) bad(s"`${cols(1)}` is not <from>-><to>")
-          allowed += ((ends(0), ends(1)))
-        } else if (cols(0) == "infrastructure" && cols.length == 3) {
-          if (cols(1).isEmpty) bad("an infrastructure row names no package")
-          if (cols(2).trim.isEmpty) bad(s"the infrastructure package ${cols(1)} has no why")
-          infrastructure += cols(1)
-        } else bad("not a `layer`, `rank`, `allow` or `infrastructure` row")
-      }
-      val table = Layers(layers.result(), allowed.result(), ranks.toMap, rootPackage, infrastructure.result())
-      ranks.keys
-        .filter(p => table.layerOf(p).isEmpty)
-        .foreach(p =>
-          throw new IllegalArgumentException(s"coupling-layers.tsv: $p is ranked but no `layer` row places it"))
-      table
-    }
+    def parse(lines: Seq[String], rootPackage: String = ""): Layers = new LayerTableReader(rootPackage).read(lines)
   }
 
   /** The package edges the layering forbids, with the class references making each: an edge into a higher layer that no
@@ -916,51 +774,7 @@ object Coupling {
       * `contract` row has users for (or the reverse), or a row without its why (or, in the older shape, its owner) is an
       * error.
       */
-    def parse(lines: Seq[String]): Exemptions = {
-      val rows = lines.zipWithIndex.flatMap { case (line, index) =>
-        val n: Int = index + 1
-        def bad(why: String): Nothing = throw new IllegalArgumentException(s"coupling-exemptions.tsv line $n: $why")
-        if (line.trim.isEmpty || line.startsWith("#")) None
-        else {
-          val cols: Array[String] = line.split("\t", -1)
-          val model = cols.length == 5 && ExceptionTable.isDate(cols(2))
-          if (!model && cols.length != 5 && cols.length != 6)
-            bad(
-              "not `kind<TAB>pattern<TAB>added<TAB>why<TAB>limit|exempt` (nor `kind<TAB>pattern<TAB>limit|exempt<TAB>owner<TAB>why[<TAB>added]`)")
-          val row =
-            if (model) Exemption(cols(0), cols(1), cols(4), owner = "", why = cols(3), added = cols(2))
-            else Exemption(cols(0), cols(1), cols(2), cols(3), cols(4), if (cols.length == 6) cols(5) else "")
-          if (!model && cols.length == 6 && !ExceptionTable.isDate(row.added))
-            bad(s"`${row.added}` is no date (YYYY-MM-DD)")
-          if (SingleKinds(row.kind) && row.pattern.contains("*"))
-            bad(s"a `${row.kind}` row names one ${row.kind}, no `*`")
-          if (!AllKinds(row.kind))
-            bad(s"unknown kind `${row.kind}`")
-          if (row.pattern.isEmpty) bad("no pattern")
-          if (!ContractKinds(row.kind) && row.value != "exempt" && !(row.value.nonEmpty && row.value.forall(_.isDigit)))
-            bad(s"`${row.value}` is neither `exempt` nor a limit")
-          if (ContractKinds(row.kind) && row.value.trim.isEmpty) bad("a contract row names its contract")
-          if (row.kind == ContractSizeKind && !(row.value.nonEmpty && row.value.forall(_.isDigit)))
-            bad("a `contract-size` row is a number")
-          if (row.why.trim.isEmpty || !model && row.owner.trim.isEmpty) bad(s"${row.pattern} has no owner or no why")
-          Some(row)
-        }
-      }
-      val users = rows.filter(_.kind == "contract").map(_.value).toSet
-      val members = rows.filter(_.kind == "member").map(_.value).toSet
-      (users ++ members).foreach { c =>
-        if (!users(c))
-          throw new IllegalArgumentException(
-            s"coupling-exemptions.tsv: contract $c has members but no `contract` row naming its users")
-        if (!members(c))
-          throw new IllegalArgumentException(s"coupling-exemptions.tsv: contract $c has users but no `member` rows")
-      }
-      rows.filter(_.kind == ContractSizeKind).map(_.pattern).filterNot(users).foreach { c =>
-        throw new IllegalArgumentException(
-          s"coupling-exemptions.tsv: a `contract-size` row for $c, which is no declared contract")
-      }
-      Exemptions(rows)
-    }
+    def parse(lines: Seq[String]): Exemptions = ExemptionTableReader.read(lines)
   }
 
   /** Split packages: a full package whose classes live in 2+ modules -> (module, class count) per module. */

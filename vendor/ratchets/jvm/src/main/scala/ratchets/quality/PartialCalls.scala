@@ -86,21 +86,8 @@ object PartialCalls {
 
   private def declaredIn(tree: Tree): Seq[String] = {
     val names = Seq.newBuilder[String]
-    def pats(ps: Seq[Pat]): Unit = ps.foreach(_.collect { case v: Pat.Var => names += v.name.value })
     def visit(t: Tree, local: Boolean): Unit = {
-      if (!local) t match {
-        case d: Defn.Def      => names += d.name.value
-        case v: Defn.Val      => pats(v.pats)
-        case v: Defn.Var      => pats(v.pats)
-        case d: Decl.Def      => names += d.name.value
-        case d: Decl.Val      => pats(d.pats)
-        case c: Defn.Class    => names += c.name.value
-        case c: Defn.Trait    => names += c.name.value
-        case c: Defn.Object   => names += c.name.value
-        case c: Defn.Type     => names += c.name.value
-        case c: Defn.EnumCase => names += c.name.value
-        case _                => ()
-      }
+      if (!local) names ++= declaredBy(t)
       t match {
         case c: Defn.Class => c.ctor.paramClauses.flatMap(_.values).foreach(p => names += p.name.value)
         case _             => ()
@@ -112,6 +99,14 @@ object PartialCalls {
     }
     visit(tree, local = false)
     names.result()
+  }
+
+  /** The names a member declaration introduces (a val's or var's patterns' variables); none for anything else. */
+  private def declaredBy(t: Tree): Seq[String] = t match {
+    case d: (Defn.Def | Decl.Def | Defn.Class | Defn.Trait | Defn.Object | Defn.Type | Defn.EnumCase) =>
+      Seq(d.name.value)
+    case v: (Defn.Val | Defn.Var | Decl.Val) => v.pats.flatMap(_.collect { case p: Pat.Var => p.name.value })
+    case _                                   => Nil
   }
 
   /** Every partial or unsafe call of a source, in source order. `declared` is the repository's [[declaredNames]]. */
@@ -312,36 +307,43 @@ object PartialCalls {
       external(name) && (qualified || externalImports(name) || !ScalaTypes(name))
 
     /** The nearest binding of a name: its declared type, else its right-hand side. */
-    private def binding(name: Term.Name): Option[Either[Type, Term]] = {
-      def of(patterns: Seq[Pat], declaredType: Option[Type], rhs: Option[Term]): Option[Either[Type, Term]] =
-        if (patterns.exists(_.collect { case v: Pat.Var if v.name.value == name.value => () }.nonEmpty))
-          declaredType.map(Left(_)).orElse(rhs.map(Right(_)))
-        else None
-      def typed(pat: Pat): Option[Either[Type, Term]] = pat.collect {
-        case Pat.Typed(v: Pat.Var, tpe) if v.name.value == name.value => Left(tpe)
-      }.headOption
-      def params(ps: Seq[Term.Param]): Option[Either[Type, Term]] =
-        ps.find(_.name.value == name.value).flatMap(_.decltpe).map(Left(_))
-      def scan(from: Tree): Option[Either[Type, Term]] = from.parent.flatMap { parent =>
-        val found: Option[Either[Type, Term]] = parent match {
-          case d: Defn.Def      => params(d.paramClauses.flatMap(_.values))
-          case f: Term.Function => params(f.paramClause.values)
-          case c: Defn.Class    => params(c.ctor.paramClauses.flatMap(_.values))
-          case c: Case          => typed(c.pat).orElse(of(Seq(c.pat), None, None))
-          case b: Term.Block    => siblings(b.stats, from)
-          case t: Template      => siblings(t.body.stats, from)
-          case _                => None
-        }
-        found.orElse(scan(parent))
+    private def binding(name: Term.Name): Option[Either[Type, Term]] = scan(name.value, name)
+
+    private def scan(name: String, from: Tree): Option[Either[Type, Term]] = from.parent.flatMap { parent =>
+      val found: Option[Either[Type, Term]] = parent match {
+        case d: Defn.Def      => params(name, d.paramClauses.flatMap(_.values))
+        case f: Term.Function => params(name, f.paramClause.values)
+        case c: Defn.Class    => params(name, c.ctor.paramClauses.flatMap(_.values))
+        case c: Case          => typed(name, c.pat).orElse(bound(name, Seq(c.pat), None, None))
+        case b: Term.Block    => siblings(name, b.stats, from)
+        case t: Template      => siblings(name, t.body.stats, from)
+        case _                => None
       }
-      def siblings(stats: Seq[Stat], from: Tree): Option[Either[Type, Term]] =
-        stats.collectFirst(Function.unlift {
-          case v: Defn.Val if v ne from => of(v.pats, v.decltpe, Some(v.rhs))
-          case v: Defn.Var if v ne from => of(v.pats, v.decltpe, Some(v.body))
-          case _                        => None
-        })
-      scan(name)
+      found.orElse(scan(name, parent))
     }
+
+    private def bound(
+        name: String,
+        patterns: Seq[Pat],
+        declaredType: Option[Type],
+        rhs: Option[Term]): Option[Either[Type, Term]] =
+      if (patterns.exists(_.collect { case v: Pat.Var if v.name.value == name => () }.nonEmpty))
+        declaredType.map(Left(_)).orElse(rhs.map(Right(_)))
+      else None
+
+    private def typed(name: String, pat: Pat): Option[Either[Type, Term]] = pat.collect {
+      case Pat.Typed(v: Pat.Var, tpe) if v.name.value == name => Left(tpe)
+    }.headOption
+
+    private def params(name: String, ps: Seq[Term.Param]): Option[Either[Type, Term]] =
+      ps.find(_.name.value == name).flatMap(_.decltpe).map(Left(_))
+
+    private def siblings(name: String, stats: Seq[Stat], from: Tree): Option[Either[Type, Term]] =
+      stats.collectFirst(Function.unlift {
+        case v: Defn.Val if v ne from => bound(name, v.pats, v.decltpe, Some(v.rhs))
+        case v: Defn.Var if v ne from => bound(name, v.pats, v.decltpe, Some(v.body))
+        case _                        => None
+      })
 
     /** `null` in an `override def` of a class whose every supertype is external. */
     private def returnedByExternalOverride(n: Lit.Null): Boolean = {

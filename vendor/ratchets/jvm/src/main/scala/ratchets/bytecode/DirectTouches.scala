@@ -23,8 +23,7 @@ object DirectTouches {
   def touches(sources: Seq[Source], rules: Rules): Seq[Touch] = {
     val shaped = MixedEffects.shapedAdapters(sources, rules)
     (for {
-      s <- sources if !rules.isAdapter(s.path) && !rules.isRoot(s.path)
-      c <- s.classes if !shaped(MixedEffects.topOf(c.name))
+      (s, c) <- JudgedClasses.of(sources, rules, shaped)
       m <- c.shape.methods
       (call, line) <- m.sites if line > 0
       kind <- rules.judge.touchOf(call)

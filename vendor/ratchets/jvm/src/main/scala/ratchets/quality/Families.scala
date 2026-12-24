@@ -5,7 +5,6 @@ import java.nio.file.Path
 
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
-import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.tokens.Token
 import scala.meta.transversers.XtensionCollectionLikeUI
 
@@ -155,125 +154,9 @@ object Families {
   def read(source: Source, sql: Knowledge.SqlNames): Either[String, Seq[TypeDef]] =
     MethodMeasures.parse(source.path, source.text).map(tree => typesOf(source, tree, sql))
 
-  /** Where a definition sits: its package, enclosing types and the imports seen before it. */
-  final private case class Context(pkg: Vector[String], owners: Vector[String], imports: Vector[String]) {
-    def inside(owner: String): Context = copy(owners = owners :+ owner)
-  }
-
   /** The type definitions of a parsed source. */
-  def typesOf(source: Source, tree: Tree, sql: Knowledge.SqlNames): Seq[TypeDef] = {
-    val methods = MethodMeasures.methods(tree, sql)
-    val found = Vector.newBuilder[TypeDef]
-    def add(declaration: Declaration)(context: Context): Unit =
-      found += typeDef(source, declaration, context, methods)
-    def visitStats(stats: Seq[Stat], context: Context): Unit =
-      stats.foldLeft(context.imports) { (seen, stat) =>
-        val now = seen ++ importsOf(stat)
-        visit(stat, context.copy(imports = now))
-        now
-      }
-    def visit(t: Tree, context: Context): Unit = t match {
-      case p: Pkg =>
-        visitStats(p.body.stats, context.copy(pkg = context.pkg ++ p.ref.syntax.split('.')))
-      case c: Defn.Class =>
-        val shape = if (c.mods.exists(_.is[Mod.Abstract])) Shape.AbstractClass else Shape.ConcreteClass
-        val closed = c.mods.exists(m => m.is[Mod.Case] || m.is[Mod.Sealed])
-        add(Declaration(c.name.value, c, shape, opennessOf(closed), c.templ, constructorTypes(c.ctor.paramClauses)))(
-          context)
-        visitStats(c.templ.body.stats, context.inside(c.name.value))
-      case declared: Defn.Trait =>
-        val closed = declared.mods.exists(_.is[Mod.Sealed])
-        add(
-          Declaration(
-            declared.name.value,
-            declared,
-            Shape.Trait,
-            opennessOf(closed),
-            declared.templ,
-            constructorTypes(declared.ctor.paramClauses)))(context)
-        visitStats(declared.templ.body.stats, context.inside(declared.name.value))
-      case o: Defn.Object =>
-        add(Declaration(o.name.value, o, Shape.ObjectDef, opennessOf(o.mods.exists(_.is[Mod.Case])), o.templ, Nil))(context)
-        visitStats(o.templ.body.stats, context.inside(o.name.value))
-      case g: Defn.Given =>
-        // `given Name: T with { ... }` is an object implementing T; an unnamed one is read as an anonymous instance
-        add(Declaration(g.name.value, g, Shape.ObjectDef, Openness.Open, g.templ, Nil))(context)
-        visitStats(g.templ.body.stats, if (g.name.value.isEmpty) context else context.inside(g.name.value))
-      case n: Term.NewAnonymous =>
-        add(Declaration("", n, Shape.Anonymous, Openness.Open, n.templ, Nil))(context)
-        visitStats(n.templ.body.stats, context)
-      case e: Defn.Enum =>
-        e.templ.children.foreach(visit(_, context.inside(e.name.value)))
-      case other =>
-        other.children.foreach(visit(_, context))
-    }
-    visit(tree, Context(Vector(), Vector(), Vector()))
-    found.result()
-  }
-
-  private def opennessOf(closed: Boolean): Openness = if (closed) Openness.Closed else Openness.Open
-
-  /** A type definition as the tree gives it: its name, tree, shape, openness, template and the types its constructor takes. */
-  final private case class Declaration(
-      name: String,
-      at: Tree,
-      shape: Shape,
-      openness: Openness,
-      templ: Template,
-      constructed: Seq[String])
-
-  private def typeDef(
-      source: Source,
-      declaration: Declaration,
-      context: Context,
-      methods: Seq[MethodMeasures.Method]
-  ): TypeDef = {
-    val Declaration(name, at, shape, openness, templ, constructed) = declaration
-    val start = at.pos.startLine + 1
-    val end = at.pos.endLine + 1
-    val stats = templ.body.stats
-    val abstractTypes = stats.collect {
-      case d: Decl.Def => d.decltpe
-      case d: Decl.Val => d.decltpe
-    }
-    val declared = stats.collect {
-      case d: Decl.Def => d.name.value
-      case d: Defn.Def => d.name.value
-      case d: Decl.Val => d.pats.map(_.syntax).mkString
-      case d: Defn.Val => d.pats.map(_.syntax).mkString
-    }.toSet
-    val helpers = stats.collect {
-      case d: Defn.Def if !d.mods.exists(_.is[Mod.Override]) =>
-        Helper(d.name.value, d.pos.startLine + 1, d.pos.endLine + 1, tokensOf(d.body))
-    }
-    def within(m: MethodMeasures.Method): Boolean = m.startLine > start && m.endLine <= end
-    val inside =
-      methods.filter(m => within(m) && (name.isEmpty || m.owner.split('.').lastOption.contains(name)))
-    val over = inside.flatMap(m => passed(m).map(what => OverLimit(m.name, m.startLine, what)))
-    val scope = context.pkg ++ context.owners
-    val id = if (name.isEmpty) s"${source.path}:$start" else (scope :+ name).mkString(".")
-    TypeDef(
-      id = id,
-      name = name,
-      scope = scope,
-      path = source.path,
-      startLine = start,
-      endLine = end,
-      shape = shape,
-      openness = openness,
-      origin = if (source.production) Origin.Production else Origin.Test,
-      parents = templ.inits.map(i => typeName(i.tpe)),
-      wrapped = constructed ++ abstractTypes.map(typeName),
-      abstractMembers = abstractTypes.size,
-      declared = declared,
-      helpers = helpers,
-      overLimit = over,
-      imports = context.imports,
-      defs = stats.count(_.is[Defn.Def]),
-      logic = logicPlaces(templ),
-      pointBlocks = if (source.production) Nil else pointBlocks(templ)
-    )
-  }
+  def typesOf(source: Source, tree: Tree, sql: Knowledge.SqlNames): Seq[TypeDef] =
+    new TypeReader(source, MethodMeasures.methods(tree, sql)).typesOf(tree)
 
   /** The infix operators that build data rather than compute: a map entry's arrow, a list's cons. */
   private val DataOperators = Set("->", "→", "::", "+:", ":+")
@@ -353,48 +236,6 @@ object Families {
     case _: Tree               => None
   }
 
-  /** The method limits a family member's method is held to: the complexity and length ones, not inner-defs. */
-  private val MemberLimits: Seq[(String, MethodMeasures.Method => Int)] =
-    Seq("cognitive" -> (_.cognitive), "cyclomatic" -> (_.cyclomatic), "method-lines" -> (_.lines))
-
-  /** What a method passes of the method limits, said as `cognitive 14`; none when it passes none. */
-  private def passed(m: MethodMeasures.Method): Seq[String] =
-    MemberLimits.flatMap { (kind, value) =>
-      QualityReport.MethodLimits.toMap.get(kind) match {
-        case Some(limit) if value(m) > limit => Seq(s"$kind ${value(m)}")
-        case Some(_) | None                  => Nil
-      }
-    }
-
-  private def constructorTypes(clauses: Seq[Term.ParamClause]): Seq[String] =
-    clauses.flatMap(_.values).flatMap(_.decltpe).map(typeName)
-
-  /** A type's name as written, its arguments dropped (`Sender`, `wallet.Sender`, `Store` of `Store[K]`). */
-  private def typeName(t: Type): String = t match {
-    case a: Type.Apply    => typeName(a.tpe)
-    case a: Type.ByName   => typeName(a.tpe)
-    case a: Type.Annotate => typeName(a.tpe)
-    case other            => other.syntax
-  }
-
-  /** What an import statement brings in: `a.b.C` a name, `a.b.*` a package's every name. */
-  private def importsOf(stat: Tree): Seq[String] = stat match {
-    case i: Import =>
-      i.importers.flatMap { importer =>
-        val ref = importer.ref.syntax
-        importer.importees.collect {
-          case n: Importee.Name     => s"$ref.${n.name.value}"
-          case _: Importee.Wildcard => s"$ref.*"
-          case r: Importee.Rename   => s"$ref.${r.name.value}"
-        }
-      }
-    case _: Tree => Nil
-  }
-
-  /** A body's tokens, whitespace and comments left out. */
-  private def tokensOf(body: Tree): Seq[String] =
-    body.tokens.filterNot(t => t.is[Token.Whitespace] || t.is[Token.Comment]).map(_.text).toSeq
-
   // ── the families ──
 
   /** A family: its root abstraction, its bases (abstract types between), and its members (concrete). */
@@ -444,20 +285,8 @@ object Families {
       types.map(t => t -> t.parents.flatMap(resolver.resolve(_, t)).filterNot(_ == t)).toMap
     val children: Map[TypeDef, Seq[TypeDef]] =
       parents.toSeq.flatMap((child, ps) => ps.map(_ -> child)).groupMap(_._1)(_._2)
-    def isRoot(t: TypeDef): Boolean = t.shape.isAbstract && t.openness == Openness.Open && t.abstractMembers > 0
-    def reach(start: TypeDef, step: TypeDef => Seq[TypeDef]): Set[TypeDef] = {
-      @annotation.tailrec
-      def walk(frontier: List[TypeDef], seen: Set[TypeDef]): Set[TypeDef] = frontier match {
-        case Nil          => seen
-        case next :: rest =>
-          val more = step(next).filterNot(seen)
-          walk(more.toList ::: rest, seen ++ more)
-      }
-      walk(List(start), Set(start))
-    }
-    def ancestors(t: TypeDef): Set[TypeDef] = reach(t, parents.getOrElse(_, Nil)) - t
-    def descendants(t: TypeDef): Seq[TypeDef] =
-      reach(t, children.getOrElse(_, Nil)).toSeq.sortBy(d => (d.path, d.startLine))
+    val lineage = new Lineage(parents, children)
+    import lineage.*
     val all = types
       .filter(t => isRoot(t) && !ancestors(t).exists(isRoot))
       .map { root =>
@@ -471,6 +300,26 @@ object Families {
       .filterNot(isRegistry)
       .sortBy(_.root.id)
     folded(all)
+  }
+
+  private def isRoot(t: TypeDef): Boolean = t.shape.isAbstract && t.openness == Openness.Open && t.abstractMembers > 0
+
+  /** What the types reach by `extends` / `with`: `parents` of each, `children` of each. */
+  final private class Lineage(parents: Map[TypeDef, Seq[TypeDef]], children: Map[TypeDef, Seq[TypeDef]]) {
+    def ancestors(t: TypeDef): Set[TypeDef] = reach(t, parents.getOrElse(_, Nil)) - t
+    def descendants(t: TypeDef): Seq[TypeDef] =
+      reach(t, children.getOrElse(_, Nil)).toSeq.sortBy(d => (d.path, d.startLine))
+
+    private def reach(start: TypeDef, step: TypeDef => Seq[TypeDef]): Set[TypeDef] = walk(List(start), Set(start), step)
+
+    @annotation.tailrec
+    private def walk(frontier: List[TypeDef], seen: Set[TypeDef], step: TypeDef => Seq[TypeDef]): Set[TypeDef] =
+      frontier match {
+        case Nil          => seen
+        case next :: rest =>
+          val more = step(next).filterNot(seen)
+          walk(more.toList ::: rest, seen ++ more, step)
+      }
   }
 
   /** A REGISTRY is no family: most of its members ([[RegistryShare]]) hold no def -- a roster of objects, a set of

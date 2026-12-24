@@ -3,7 +3,6 @@ package ratchets.quality
 import java.nio.file.{Files, Path, Paths}
 
 import scala.collection.immutable.VectorBuilder
-import scala.jdk.CollectionConverters.*
 import scala.quoted.Quotes
 import scala.tasty.inspector.{Inspector, Tasty, TastyInspector}
 
@@ -96,11 +95,7 @@ object ListAppends {
   private def split(paths: String): Seq[Path] =
     paths.split(java.io.File.pathSeparatorChar).toSeq.filter(_.nonEmpty).map(Paths.get(_))
 
-  private def tastyUnder(directory: Path): Seq[Path] = {
-    val walk = Files.walk(directory)
-    try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".tasty")).toList.sorted
-    finally walk.close()
-  }
+  private def tastyUnder(directory: Path): Seq[Path] = QualityReport.filesEnding(directory, ".tasty").sorted
 
   /** Reads one module's TASTy; `result` is complete once the inspector returns. Used by one thread. */
   final private class Collector(root: Path) extends Inspector {

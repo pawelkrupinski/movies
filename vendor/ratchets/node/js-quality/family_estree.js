@@ -9,7 +9,7 @@
 // function declared to return `Source` returns: TS's anonymous instance, as Scala's `new T { ... }`.
 'use strict';
 
-const { walk, children, dotted } = require('./facts');
+const { walk, children, nodesIn, dotted } = require('./facts');
 
 // LOGIC: a branch, a loop, or a computation (a binary or logical operator, a compound assignment, a negation)
 const Branches = new Set(['IfStatement', 'ConditionalExpression', 'SwitchStatement', 'SwitchCase', 'TryStatement', 'CatchClause',
@@ -22,14 +22,7 @@ const isFunctionValue = (node) => node && /FunctionExpression$/.test(node.type);
 const isLocatedNode = (value) => Boolean(value) && typeof value.type === 'string' && Boolean(value.loc);
 
 // The nodes under `at`, TypeScript's type annotations left out.
-function valueChildren(at) {
-  const out = [];
-  for (const [key, value] of Object.entries(at)) {
-    if (TypeKeys.has(key) || key === 'parent' || !value || typeof value !== 'object') continue;
-    out.push(...(Array.isArray(value) ? value : [value]).filter(isLocatedNode));
-  }
-  return out;
-}
+const valueChildren = (at) => nodesIn(at, (key) => TypeKeys.has(key) || key === 'parent', isLocatedNode);
 
 function logicLines(node) {
   const lines = new Set();

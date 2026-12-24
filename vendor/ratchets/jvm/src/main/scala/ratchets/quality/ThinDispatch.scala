@@ -73,44 +73,56 @@ object ThinDispatch {
   def of(parameters: Set[String], body: Tree, enumFields: Set[String] = Set.empty): Seq[Head] = {
     val vals = bound(body)
     // a local val of the field's name hides it
-    val taken = parameters ++ (enumFields -- vals.keySet)
-    def lines(t: Tree): (Int, Int) = (t.pos.startLine + 1, t.pos.endLine + 1)
-    def head(t: Tree): Option[Head] = t match {
-      case m: Term.Match =>
-        val cases = m.casesBlock.cases
-        val decision = decided(m.expr, vals, 0)
-          .map { case (name, at) => (Option(name), at) }
-          .orElse(ownTypes(m, taken).map(member => (member, m.expr)))
-        decision.filter(_ => !has(m.expr) && cases.forall(c => c.cond.isEmpty && !has(c.body))).map { case (name, at) =>
-          val default = cases.lastOption.exists(_.pat.is[Pat.Wildcard])
-          Head(
-            name,
-            lines(at)._1,
-            lines(at)._2,
-            cases.map(c => lines(c.body)),
-            cases.size - (if (default) 1 else 0) - (if (MixedDecisions.twoArms(cases)) 1 else 0),
-            value(at) && cases.forall(c => straight(c.body))
-          )
-        }
-      case i: Term.If =>
-        decided(i.cond, vals, 0).filter(_ => !has(i.cond) && !has(i.thenp) && !has(i.elsep)).map { case (name, at) =>
-          Head(
-            Some(name),
-            lines(at)._1,
-            lines(at)._2,
-            Seq(lines(i.thenp), lines(i.elsep)),
-            1,
-            value(at) && straight(i.thenp) && straight(i.elsep))
-        }
-      case _ => None
-    }
-    def walk(t: Tree): Seq[Head] = head(t) match {
+    walkHeads(body, vals, parameters ++ (enumFields -- vals.keySet))
+  }
+
+  private def walkHeads(t: Tree, vals: Map[String, Term], taken: Set[String]): Seq[Head] =
+    headOf(t, vals, taken) match {
       case Some(h)              => Seq(h)
       case None if branching(t) => Nil
-      case None                 => t.children.flatMap(walk)
+      case None                 => t.children.flatMap(walkHeads(_, vals, taken))
     }
-    walk(body)
+
+  private def headOf(t: Tree, vals: Map[String, Term], taken: Set[String]): Option[Head] = t match {
+    case m: Term.Match => matchHead(m, vals, taken)
+    case i: Term.If    => ifHead(i, vals)
+    case _             => None
   }
+
+  private def lines(t: Tree): (Int, Int) = (t.pos.startLine + 1, t.pos.endLine + 1)
+
+  private def matchHead(m: Term.Match, vals: Map[String, Term], taken: Set[String]): Option[Head] = {
+    val cases = m.casesBlock.cases
+    val decision = decided(m.expr, vals, 0)
+      .map { case (name, at) => (Option(name), at) }
+      .orElse(ownTypes(m, taken).map(member => (member, m.expr)))
+    decision.filter(_ => !has(m.expr) && cases.forall(c => c.cond.isEmpty && !has(c.body))).map { case (name, at) =>
+      Head(
+        name,
+        lines(at)._1,
+        lines(at)._2,
+        cases.map(c => lines(c.body)),
+        branchesOf(cases),
+        value(at) && cases.forall(c => straight(c.body))
+      )
+    }
+  }
+
+  /** The branches a match takes: its cases, less a wildcard default and less one of two arms (an if / else). */
+  private def branchesOf(cases: List[Case]): Int =
+    cases.size - (if (cases.lastOption.exists(_.pat.is[Pat.Wildcard])) 1 else 0) -
+      (if (MixedDecisions.twoArms(cases)) 1 else 0)
+
+  private def ifHead(i: Term.If, vals: Map[String, Term]): Option[Head] =
+    decided(i.cond, vals, 0).filter(_ => !has(i.cond) && !has(i.thenp) && !has(i.elsep)).map { case (name, at) =>
+      Head(
+        Some(name),
+        lines(at)._1,
+        lines(at)._2,
+        Seq(lines(i.thenp), lines(i.elsep)),
+        1,
+        value(at) && straight(i.thenp) && straight(i.elsep))
+    }
 
   /** The boolean-operator chains that only COMBINE VALUES: the whole body of a lambda or of a `for ... yield`, every
     * operand a value (a name, a member, a call over values, a lambda that only selects a member) or its negation
@@ -121,26 +133,6 @@ object ThinDispatch {
     * arm is no such chain: it steers the control flow around the IO.
     */
   def operators(body: Tree): Seq[Head] = {
-    def logical(op: Term.ApplyInfix): Boolean =
-      MethodMeasures.LogicalOperators(op.op.value) && op.argClause.values.size == 1
-    def flatten(t: Term): (Seq[String], Seq[Term]) = t match {
-      case op: Term.ApplyInfix if logical(op) =>
-        val (leftOps, leftOperands) = flatten(op.lhs)
-        val rights = op.argClause.values.map(flatten) // exactly one operand: `logical` holds
-        ((leftOps :+ op.op.value) ++ rights.flatMap(_._1), leftOperands ++ rights.flatMap(_._2))
-      case operand => (Nil, Seq(operand))
-    }
-    def operand(t: Term): Boolean = t match {
-      case u: Term.ApplyUnary => u.op.value == "!" && operand(u.arg)
-      case other              => value(other)
-    }
-    def chain(t: Term): Option[Head] = t match {
-      case op: Term.ApplyInfix if logical(op) =>
-        val (operators, operands) = flatten(op)
-        Option.when(operands.forall(operand))(
-          Head(operators.headOption, t.pos.startLine + 1, t.pos.endLine + 1, Nil, operators.size, straight = true))
-      case _ => None
-    }
     def walk(t: Tree): Seq[Head] =
       (t match {
         case f: Term.Function          => chain(f.body)
@@ -149,6 +141,30 @@ object ThinDispatch {
         case _                         => None
       }).fold(t.children.flatMap(walk))(Seq(_))
     walk(body)
+  }
+
+  private def logical(op: Term.ApplyInfix): Boolean =
+    MethodMeasures.LogicalOperators(op.op.value) && op.argClause.values.size == 1
+
+  private def flatten(t: Term): (Seq[String], Seq[Term]) = t match {
+    case op: Term.ApplyInfix if logical(op) =>
+      val (leftOps, leftOperands) = flatten(op.lhs)
+      val rights = op.argClause.values.map(flatten) // exactly one operand: `logical` holds
+      ((leftOps :+ op.op.value) ++ rights.flatMap(_._1), leftOperands ++ rights.flatMap(_._2))
+    case operand => (Nil, Seq(operand))
+  }
+
+  private def operand(t: Term): Boolean = t match {
+    case u: Term.ApplyUnary => u.op.value == "!" && operand(u.arg)
+    case other              => value(other)
+  }
+
+  private def chain(t: Term): Option[Head] = t match {
+    case op: Term.ApplyInfix if logical(op) =>
+      val (operators, operands) = flatten(op)
+      Option.when(operands.forall(operand))(
+        Head(operators.headOption, t.pos.startLine + 1, t.pos.endLine + 1, Nil, operators.size, straight = true))
+    case _ => None
   }
 
   /** Whether an arm holds no computation: values, calls over values and vals naming one, one after another (a log line
@@ -171,13 +187,19 @@ object ThinDispatch {
         case Some((_, call)) => value(call)
         case None            => value(a.fun) && a.argClause.values.forall(value)
       }
-    case a: Term.ApplyType         => value(a.fun)
-    case f: Term.Function          => projection(f)
-    case f: Term.AnonymousFunction => projection(f)
-    case a: Term.Ascribe           => value(a.expr)
-    case n: Term.New               => n.init.argClauses.flatMap(_.values).forall(value)
-    case a: Term.Assign            => value(a.rhs)
-    case t: Term.Tuple             => t.args.forall(value)
+    case a: Term.ApplyType                                => value(a.fun)
+    case f: (Term.Function | Term.AnonymousFunction)      => projection(f)
+    case other                                            => valueOfParts(other)
+  }
+
+  /** Whether a construct that holds other terms (an ascription, a `new`, an assignment, a tuple, a log line's interpolation, a
+    * throw or a return) is a value: every term it holds is.
+    */
+  private def valueOfParts(t: Tree): Boolean = t match {
+    case a: Term.Ascribe     => value(a.expr)
+    case n: Term.New         => n.init.argClauses.flatMap(_.values).forall(value)
+    case a: Term.Assign      => value(a.rhs)
+    case t: Term.Tuple       => t.args.forall(value)
     case i: Term.Interpolate => i.args.forall(a => !has(a) && !hasLambda(a)) // a log line's formatting decides nothing
     case t: Term.Throw       => value(t.expr)
     case r: Term.Return      => value(r.expr)

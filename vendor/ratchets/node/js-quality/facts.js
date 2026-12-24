@@ -7,7 +7,7 @@
 
 const path = require('node:path');
 const {
-  children, walk, dotted, effectOf, effectAt, isFunction, declarationOf, loadStatements,
+  children, nodesIn, walk, dotted, effectOf, effectAt, isFunction, declarationOf, loadStatements,
 } = require('./facts_syntax');
 const { importBindings, classicGlobals, globalCallsAtLoad, functionFacts, moduleReferences } = require('./facts_functions');
 
@@ -186,4 +186,4 @@ function measureFacts(files, texts) {
   return { facts, unparsed };
 }
 
-module.exports = { measureFacts, factsOf, effectOf, parse, walk, children, dotted };
+module.exports = { measureFacts, factsOf, effectOf, parse, walk, children, nodesIn, dotted };

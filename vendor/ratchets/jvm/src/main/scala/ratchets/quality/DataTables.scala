@@ -92,33 +92,35 @@ object DataTables {
    *  is a lowercase method chained on data (`Row(...).mirror(NAME)`; its arguments are judged as any data) or a value
    *  factory over literals only (`Duration.ofSeconds(5)`, a prefix of [[ValueFactories]]). Any other lowercase call (`Files.readString(path)`) runs
    *  something, whatever its arguments: a table that held it would be measured as data and escape the length limits. */
-  private def buildsData(call: Term.Apply): Boolean = {
-    def calleeName(fun: Tree): Option[Term.Name] = fun match {
-      case name: Term.Name       => Some(name)
-      case select: Term.Select   => Some(select.name)
-      case applied: Term.ApplyType => calleeName(applied.fun)
-      case _                     => None
-    }
-    def literal(t: Tree): Boolean = t match {
-      case _: Lit                  => true
-      case op: Term.ApplyInfix     => DataOperators(op.op.value) && literal(op.lhs) && op.argClause.values.forall(literal)
-      case Term.ApplyUnary(_, arg) => literal(arg)
-      case _                       => false
-    }
-    def chainedOnData(fun: Tree): Boolean = fun match {
-      case select: Term.Select => select.qual match {
-          case _: Term.Apply | _: Lit | _: Term.Interpolate => true
-          case inner: Term.Select                            => chainedOnData(inner)
-          case _                                             => false
-        }
-      case _ => false
-    }
-    calleeName(call.fun) match {
-      case Some(name) if name.value.headOption.exists(_.isUpper) => true
-      case Some(name) =>
-        chainedOnData(call.fun) || (ValueFactories.exists(name.value.startsWith) && call.argClause.values.forall(literal))
-      case None => false
-    }
+  private def buildsData(call: Term.Apply): Boolean = calleeName(call.fun) match {
+    case Some(name) if name.value.headOption.exists(_.isUpper) => true
+    case Some(name) =>
+      chainedOnData(call.fun) || (ValueFactories.exists(name.value.startsWith) && call.argClause.values.forall(literal))
+    case None => false
+  }
+
+  private def calleeName(fun: Tree): Option[Term.Name] = fun match {
+    case name: Term.Name         => Some(name)
+    case select: Term.Select     => Some(select.name)
+    case applied: Term.ApplyType => calleeName(applied.fun)
+    case _                       => None
+  }
+
+  private def literal(t: Tree): Boolean = t match {
+    case _: Lit                  => true
+    case op: Term.ApplyInfix     => DataOperators(op.op.value) && literal(op.lhs) && op.argClause.values.forall(literal)
+    case Term.ApplyUnary(_, arg) => literal(arg)
+    case _                       => false
+  }
+
+  private def chainedOnData(fun: Tree): Boolean = fun match {
+    case select: Term.Select =>
+      select.qual match {
+        case _: Term.Apply | _: Lit | _: Term.Interpolate => true
+        case inner: Term.Select                            => chainedOnData(inner)
+        case _                                             => false
+      }
+    case _ => false
   }
 
   /** The name prefixes of the methods that make a value of literals (`Duration.ofSeconds`, `Locale.forLanguageTag`). */

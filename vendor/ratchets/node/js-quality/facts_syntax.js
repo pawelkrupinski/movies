@@ -22,14 +22,17 @@ const Branches = /^(IfStatement|ConditionalExpression|ForStatement|ForInStatemen
 const isFunction = (node) => /Function/.test(node.type) && node.type !== 'TSDeclareFunction';
 const isNode = (value) => Boolean(value) && typeof value.type === 'string';
 
-function children(node) {
+// The nodes held in `node`'s properties (one or an array), those `skipsKey(key)` names left out, only the values `accepts` takes.
+function nodesIn(node, skipsKey, accepts) {
   const out = [];
   for (const [key, value] of Object.entries(node)) {
-    if (Skipped.has(key) || !value || typeof value !== 'object') continue;
-    out.push(...(Array.isArray(value) ? value : [value]).filter(isNode));
+    if (skipsKey(key) || !value || typeof value !== 'object') continue;
+    out.push(...(Array.isArray(value) ? value : [value]).filter(accepts));
   }
   return out;
 }
+
+const children = (node) => nodesIn(node, (key) => Skipped.has(key), isNode);
 
 // Every node under `node`; `enter(node)` false stops the descent below it.
 function walk(node, enter) {
@@ -133,6 +136,6 @@ function patternNames(id, out = new Set()) {
 }
 
 module.exports = {
-  children, walk, dotted, isFunction, effectOf, effectOfModule, moduleSource, effectAt, decisionsAt, declarationOf, loadStatements,
+  children, nodesIn, walk, dotted, isFunction, effectOf, effectOfModule, moduleSource, effectAt, decisionsAt, declarationOf, loadStatements,
   isReference, isBareCall, boundAt, importedCall, patternNames,
 };

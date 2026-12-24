@@ -76,17 +76,6 @@ object TypedIds {
     * wire, in a JSON column or in a configuration file.
     */
   def serialised(tree: Tree): Set[String] = {
-    def named(t: Type): Option[String] = t match {
-      case Type.Name(n)                 => Some(n)
-      case Type.Select(_, Type.Name(n)) => Some(n)
-      case _                            => None
-    }
-    def derivedFor(decltpe: Option[Type], whole: Tree): Option[String] = decltpe match {
-      case Some(Type.Apply.After_4_6_0(wrapper, args))
-          if named(wrapper).exists(CodecTypes) && whole.syntax.contains("deriv") =>
-        args.values.headOption.flatMap(named)
-      case _ => None
-    }
     tree
       .collect {
         case c: Defn.Class if c.templ.derives.nonEmpty                               => Seq(c.name.value)
@@ -98,6 +87,19 @@ object TypedIds {
       }
       .flatten
       .toSet
+  }
+
+  private def named(t: Type): Option[String] = t match {
+    case Type.Name(n)                 => Some(n)
+    case Type.Select(_, Type.Name(n)) => Some(n)
+    case _                            => None
+  }
+
+  private def derivedFor(decltpe: Option[Type], whole: Tree): Option[String] = decltpe match {
+    case Some(Type.Apply.After_4_6_0(wrapper, args))
+        if named(wrapper).exists(CodecTypes) && whole.syntax.contains("deriv") =>
+      args.values.headOption.flatMap(named)
+    case _ => None
   }
 
   private def applied(t: Term): Option[String] = t match {
@@ -120,23 +122,26 @@ object TypedIds {
       (rules.isWireSource(path) || shapeName(c.name.value) || serialisedClasses(c.name.value))
     }
 
+  /** The finding for `name: tpe` declared at `at`, when it is a bare type for an id's name. */
+  private def idFinding(name: String, tpe: Type, at: Tree, rules: MeasureRules): Seq[Safety.Finding] =
+    if ((isIdName(name) || rules.idNames(name)) && !rules.notEntityIdNames(name) && isBare(tpe))
+      Seq(Safety.Finding(at.pos.startLine + 1, s"$name: ${tpe.syntax}"))
+    else Nil
+
+  private def variables(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }
+
   /** Every string id a source declares, in source order. */
   def of(path: String, tree: Tree, rules: MeasureRules): Seq[Safety.Finding] = {
     val serialisedClasses = serialised(tree)
-    def found(name: String, tpe: Type, at: Tree): Seq[Safety.Finding] =
-      if ((isIdName(name) || rules.idNames(name)) && !rules.notEntityIdNames(name) && isBare(tpe))
-        Seq(Safety.Finding(at.pos.startLine + 1, s"$name: ${tpe.syntax}"))
-      else Nil
-    def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }
+    def found(name: String, tpe: Type, at: Tree): Seq[Safety.Finding] = idFinding(name, tpe, at, rules)
     tree
       .collect {
         case p: Term.Param
             if !overriding(p.mods) && !overrides(p) && !notAChoiceOfTheCode(p, path, serialisedClasses, rules) =>
           p.decltpe.toSeq.flatMap(found(p.name.value, _, p))
-        case v: Defn.Val if !overriding(v.mods) => v.decltpe.toSeq.flatMap(t => names(v.pats).flatMap(found(_, t, v)))
-        case v: Defn.Var if !overriding(v.mods) => v.decltpe.toSeq.flatMap(t => names(v.pats).flatMap(found(_, t, v)))
-        case v: Decl.Val if !overriding(v.mods) => names(v.pats).flatMap(found(_, v.decltpe, v))
-        case v: Decl.Var if !overriding(v.mods) => names(v.pats).flatMap(found(_, v.decltpe, v))
+        case v: (Defn.Val | Defn.Var) if !overriding(v.mods) =>
+          v.decltpe.toSeq.flatMap(t => variables(v.pats).flatMap(found(_, t, v)))
+        case v: (Decl.Val | Decl.Var) if !overriding(v.mods) => variables(v.pats).flatMap(found(_, v.decltpe, v))
       }
       .flatten
       .sortBy(_.line)

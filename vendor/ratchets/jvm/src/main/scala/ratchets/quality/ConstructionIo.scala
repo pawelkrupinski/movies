@@ -19,8 +19,8 @@ object ConstructionIo {
 
   /** The construction sites of `EffectSites`' third output (`path<TAB>type<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[Site] =
-    lines.filter(_.nonEmpty).map(_.split("\t", 5)).collect {
-      case Array(path, typeName, line, method, reaches) if line.nonEmpty && line.forall(_.isDigit) => Site(path, typeName, line.toInt, method, reaches)
+    TabLines.numbered(lines, limit = 5, lineColumn = 2).collect {
+      case Array(path, typeName, line, method, reaches) => Site(path, typeName, line.toInt, method, reaches)
     }
 
   /** A binary name's source name, its package dropped: `a.Foo` is `Foo`, `a.Foo$` (an object) `Foo$`, `a.Outer$Inner` `Outer.Inner`. */
@@ -40,7 +40,7 @@ object ConstructionIo {
 
   /** WHY each row counts (the explain file): `construction-io<TAB>key<TAB>site<TAB>path:line<TAB>method<TAB>path to IO`. */
   def explained(sites: Seq[Site]): Seq[String] =
-    sites.sortBy(s => (s.key, s.line)).map(s => s"construction-io\t${s.key}\tsite\t${s.path}:${s.line}\t${s.method}\t${s.reaches}")
+    sites.sortBy(s => (s.key, s.line)).map(s => TabLines.located("construction-io", s.key, "site", s.path, s.line, s.method, s.reaches))
 
   /** The report's section: how many types, how many sites, per module. */
   def report(sites: Seq[Site]): Seq[String] = {

@@ -1,5 +1,7 @@
 package ratchets.bytecode
 
+import ratchets.config.SourceText
+
 /** WRITTEN CODE, TOLD FROM A MACRO'S (project/DataCoupling.scala reads it): a class file holds the bytecode of Circe's
   * `deriveCodec`, Tapir's `Schema.derived`, PureConfig's readers and Quill's `quote` / `run` beside the class's own,
   * and no flag tells them apart: an endpoints object of five `val`s compiles to 140 methods taking 500 branches. But a
@@ -12,7 +14,7 @@ package ratchets.bytecode
   *     case class's `copy` and an enum's `valueOf` are in no source.
   *
   * So `implicit val codec: Codec[RoleView] = deriveCodec` writes no decision however many branches it compiles to, and
-  * no list of macro names has to be kept. Compiled twice, as Coupling.scala is.
+  * no list of macro names has to be kept.
   */
 object WrittenCode {
 
@@ -111,14 +113,6 @@ object WrittenCode {
     def after(stop: String, from: Int): Int = {
       val at = text.indexOf(stop, from); if (at < 0) text.length else at + stop.length
     }
-    def comment(): Int = { // Scala's block comments nest
-      var depth = 1; var at = i + 2
-      while (depth > 0 && at < text.length)
-        if (text.startsWith("/*", at)) { depth += 1; at += 2 }
-        else if (text.startsWith("*/", at)) { depth -= 1; at += 2 }
-        else at += 1
-      at
-    }
     def string(): Int = {
       var at = i + 1
       while (at < text.length && text.charAt(at) != '"' && text.charAt(at) != '\n')
@@ -127,7 +121,7 @@ object WrittenCode {
     }
     while (i < text.length)
       if (text.startsWith("//", i)) blank { val at = text.indexOf('\n', i); if (at < 0) text.length else at }
-      else if (text.startsWith("/*", i)) blank(comment())
+      else if (text.startsWith("/*", i)) blank(SourceText.blockCommentEnd(text, i))
       else if (text.startsWith("\"\"\"", i)) {
         blank(after("\"\"\"", i + 3))
         while (i < text.length && text.charAt(i) == '"') blank(i + 1)

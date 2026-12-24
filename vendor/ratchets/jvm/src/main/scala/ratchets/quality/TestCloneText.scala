@@ -1,5 +1,7 @@
 package ratchets.quality
 
+import ratchets.config.SourceText
+
 import scala.collection.mutable
 
 /** The text of a test source as the test-clone measure counts it (2026-12-12; Paweł: "adjust
@@ -300,7 +302,7 @@ object TestCloneText {
     private def literalEnd(text: String, i: Int): Int = {
       def at(s: String) = text.startsWith(s, i)
       if (at("//")) { val nl = text.indexOf('\n', i); if (nl < 0) text.length else nl }
-      else if (at("/*")) blockCommentEnd(text, i)
+      else if (at("/*")) SourceText.blockCommentEnd(text, i)
       else if (at("\"\"\"")) {
         val close = text.indexOf("\"\"\"", i + 3)
         if (close < 0) text.length
@@ -310,18 +312,6 @@ object TestCloneText {
         text.indexOf('\'', i + 2) + 1 max (i + 1)
       else if (text(i) == '\'' && i + 2 < text.length && text(i + 2) == '\'') i + 3
       else i
-    }
-
-    private def blockCommentEnd(text: String, start: Int): Int = {
-      var depth = 0
-      var i = start
-      while (i < text.length)
-        if (text.startsWith("/*", i)) { depth += 1; i += 2 }
-        else if (text.startsWith("*/", i)) {
-          depth -= 1; i += 2
-          if (depth == 0) return i
-        } else i += 1
-      text.length
     }
 
     /** The end of a one-line string whose content starts at `start`; `${...}` code in an interpolated one skipped. */

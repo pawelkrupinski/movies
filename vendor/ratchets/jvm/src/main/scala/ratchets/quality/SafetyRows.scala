@@ -21,11 +21,12 @@ object SafetyRows {
   /** One key's instances of one kind, and its value: how many (`parameters`: the parameters it takes). */
   final case class Counted(kind: String, key: String, path: String, found: Seq[Safety.Finding], value: Int)
 
+  private def pathOf(key: String): String = key.takeWhile(_ != ':')
+
   /** Every key with an instance of a kind, by kind and key. */
   def counted(m: QualityReport.Measurement): Seq[Counted] = {
     val methods = m.methods.values.flatten.toSeq
     val constructors = m.constructors.toSeq.flatMap((path, cs) => cs.map((key, c) => (path, key, c)))
-    def pathOf(key: String): String = key.takeWhile(_ != ':')
     def each(kind: String, key: String, path: String, found: Seq[Safety.Finding]) =
       Counted(kind, key, path, found, found.size)
     def parameters(key: String, path: String, line: Int, n: Int) =
