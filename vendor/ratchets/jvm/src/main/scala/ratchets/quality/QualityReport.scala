@@ -28,6 +28,8 @@ import scala.jdk.CollectionConverters.*
   * file with a clone, its lines inside one (TestClones; limits 0 and 50) string-id a production source's ids declared a
   * bare String, Int or Long (TypedIds; limit 0) json-cursor a production source's hand-written circe cursor walks
   * (hcursor, downField..., HCursor/ACursor types; JsonCursors; limit 0)
+  * catch-all / impl-suffix / magic-duration / println / await-unsafe / raw-sql / pool-creation / loop-query a production
+  * source's per-source Scala rules (SourceRules; limit 0; scanned source-rule-sources)
   *
   * family a family of implementations past its score limit (Families: an open trait or abstract class and every member,
   * production and test), its score; family-clones / -concepts / -bypass / -over-limit / -drift its smell components
@@ -198,6 +200,7 @@ object QualityReport {
       else PortDecorators.measure(PortDecorators.sources(root, rules), ports)
     private val construction =
       options.get("--construction").map(sites => ConstructionIo.sites(Files.readAllLines(Paths.get(sites)).asScala.toSeq))
+    private val sourceRules = SourceRules.of(measurement.trees)
     private val listAppends = ListAppends.of(
       root,
       ListAppends.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq),
@@ -208,7 +211,7 @@ object QualityReport {
         valueClassRows(valueClassLambdas) ++ SafetyRows.rows(measurement) ++
         TestClones.rows(testSources.size, testGroups) ++ TypedIds.rows(measurement.stringIds) ++
         ListEmpties.rows(everySource.size, listEmpties) ++ ListAppends.rows(listAppends) ++
-        JsonCursors.rows(measurement.jsonCursors) ++ Families.rows(families, familyLimits) ++
+        JsonCursors.rows(measurement.jsonCursors) ++ SourceRules.rows(sources.size, sourceRules) ++ Families.rows(families, familyLimits) ++
         PointMarkers.rows(pointMarkers) ++ OptionalBooleans.rows(optionalBooleans) ++ effects.rows ++
         HandJson.rows(measurement.handJson, rules.knowledge.json) ++
         (if (ports.isEmpty) Nil else PortDecorators.rows(portLinks)) ++
@@ -220,6 +223,7 @@ object QualityReport {
       SafetyRows.explained(measurement) ++ TestClones.explained(testGroups) ++
         TypedIds.explained(measurement.stringIds) ++ ListEmpties.explained(listEmpties) ++
         ListAppends.explained(listAppends) ++ JsonCursors.explained(measurement.jsonCursors) ++
+        SourceRules.explained(sourceRules) ++
         FamilyReport.explained(families, familyLimits) ++ PointMarkers.explained(pointMarkers) ++
         OptionalBooleans.explained(optionalBooleans) ++ effects.explained ++ HandJson.explained(measurement.handJson) ++
         PortDecorators.explained(portLinks) ++ construction.toSeq.flatMap(ConstructionIo.explained)

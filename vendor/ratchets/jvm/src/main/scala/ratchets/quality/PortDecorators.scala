@@ -151,9 +151,9 @@ object PortDecorators {
 
   /** The rows: each kind's limit 0, then one row a source and kind with any instance (its count). */
   def rows(found: Map[String, Map[String, Seq[Safety.Finding]]]): Seq[String] =
-    Kinds.flatMap(kind => SafetyRows.perSource(kind, found.getOrElse(kind, Map.empty)))
+    SafetyRows.perKind(Kinds, found)
 
   /** One line an instance: why its row counts (bin/ratchet-explain). */
   def explained(found: Map[String, Map[String, Seq[Safety.Finding]]]): Seq[String] =
-    Kinds.flatMap(kind => SafetyRows.perSourceExplained(kind, found.getOrElse(kind, Map.empty)))
+    SafetyRows.perKindExplained(Kinds, found)
 }
