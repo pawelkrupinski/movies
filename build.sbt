@@ -671,8 +671,10 @@ lazy val worker = (project in file("worker"))
     // against the live classpath instead — we never mutate classes mid-run.
     Test / bgCopyClasspath := false,
     libraryDependencies ++= Seq(
-      // jsoup + mongo + caffeine arrive transitively via `common`; Sentry is the
-      // worker's own error-reporting sink.
+      // What the worker's own code names (the Prometheus client, Mongo, Play's logging and JSON, ...) it declares
+      // itself, though common carries each too (sbt-explicit-dependencies). Sentry is the worker's own
+      // error-reporting sink.
+      play, Dependencies.caffeine, jsoup, slf4jApi, logbackCore,
       sentryLogback,
       // The SLF4J binding. The web app gets logback-classic via Play's
       // play-logback; this plain `def main` worker does NOT, so without it
@@ -683,12 +685,12 @@ lazy val worker = (project in file("worker"))
       // webp ImageReader for the share-card compositor (tools.OgCardRenderer + PosterDecode): the worker renders
       // the cards, the web only links to them.
       imageioWebp,
-      // The Prometheus client the task-pipeline metrics are built on (scraped by
-      // Prometheus, scraped over the worker's NodePort) arrives via
-      // `common`, which owns it for both apps — see its libraryDependencies.
       scalatestPlay % Test,
       scalatestScalaCheck % Test,
-    ),
+    ) ++ mongoApi ++ playJsonApi ++ prometheusApi,
+    // Loaded, never named: the logback appender Sentry reports through (logback.xml) and the webp ImageReader
+    // (ImageIO's service registry): unusedCompileDependencies is told so.
+    unusedCompileDependenciesFilter -= moduleFilter("io.sentry", "sentry-logback") | moduleFilter("com.twelvemonkeys.imageio", "imageio-webp"),
   )
   .settings(unitReportSettings, testOrderSettings, workerRowSettings)
   .settings(ForkedTests.settings(Test, heap = "2g"))
