@@ -162,6 +162,19 @@ class MutationReportTest(CodeReportsCase):
                "'Malformed macro.\x1b[0m\n")
         self.assertEqual(code_reports.unemittable(log), ["common/src/main/scala/tools/ConstructByType.scala"])
 
+    def test_a_failed_initial_test_run_is_run_once_more_logging_the_runners_output_and_still_fails(self) -> None:
+        # Code reports #6: common, identity and web stopped at "Initial test run failed", which names no test;
+        # Stryker's runners print their tests' output only at debug level.
+        runner = Scripted(self.files, ["[error] stryker4s.exception.InitialTestRunFailedException: Initial test run "
+                                       "failed. Please make sure your tests pass before running Stryker4s.\n"])
+        code, _ = self.run_tool(runner, "mutation", "common")
+        self.assertEqual(code, 1)
+        diagnosis = runner.report_runs()[1]
+        self.assertEqual(len(runner.report_runs()), 2)
+        self.assertIn("set common/strykerDebugLogTestRunnerStdout := true", diagnosis)
+        self.assertIn("set common/stryker/logLevel := Level.Debug", diagnosis)
+        self.assertEqual(diagnosis[-1], "common/stryker")
+
     def test_a_failed_run_still_names_the_sources_it_left_out(self) -> None:
         runner = Scripted(self.files, [TOO_LARGE, "[error] Initial test run failed.\n"])
         err = io.StringIO()

@@ -17,7 +17,8 @@ gates read it without setup:
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. A source whose mutated form cannot
       be emitted (a literal table past the JVM's method size: base's TextLanguage), or whose mutated compile errors
-      Stryker cannot remove (a macro's splice, a Mongo BsonMagnets conversion), is left out and the run tried again.
+      Stryker cannot remove (a macro's splice, a Mongo BsonMagnets conversion), is left out and the run tried again;
+      a failed initial test run is made once more with the test runners' output logged, to name the failing specs.
       Prints the report's path, the sources left out and its mutants by status (a failed run: the sources left out,
       on stderr). --concurrency: test runners (default 2).
 
@@ -115,6 +116,18 @@ def mutation_commands(module: str, concurrency: str, excluded: Sequence[str]) ->
     return settings(module, [f"{module}/src/main/scala/**/*.scala", *(f"!{path}" for path in excluded)], [], concurrency)
 
 
+# Stryker's "Initial test run failed" names no test: its runners' own output (each failing spec) is logged only at debug
+# level (Code reports #6: common, identity and web), so such a run is made once more to say it, and still fails.
+INITIAL_RUN_FAILED = "InitialTestRunFailedException"
+
+
+def diagnosis_commands(module: str, concurrency: str, excluded: Sequence[str]) -> List[str]:
+    """[[mutation_commands]] with the test runners' output logged."""
+    *sets, stryker = mutation_commands(module, concurrency, excluded)
+    return [*sets, f"set {module}/strykerDebugLogTestRunnerStdout := true",
+            f"set {module}/stryker/logLevel := Level.Debug", stryker]
+
+
 def unemittable(log: str) -> List[str]:
     """The sources (root-relative) a run's log says the compiler could not emit once mutated, or Stryker could not
     compile once mutated."""
@@ -131,10 +144,16 @@ def excluded_next(status: int, log: str, excluded: Sequence[str], tries_left: in
 def mutated(run: Callable[[Sequence[str]], int], read_log: Callable[[], str], module: str, concurrency: str,
             excluded: Sequence[str] = (), tries_left: int = MOST_TRIES - 1) -> Tuple[int, List[str]]:
     """Stryker over the module (`run` the sbt commands, `read_log` what they said), tried again without each source it
-    could not emit: the last run's status and the sources left out."""
+    could not emit (a failed initial test run made once more, its runners' output logged): the last run's status and
+    the sources left out."""
     status = run(mutation_commands(module, concurrency, excluded))
-    retry = excluded_next(status, read_log(), excluded, tries_left)
-    return (status, list(excluded)) if retry is None else mutated(run, read_log, module, concurrency, retry, tries_left - 1)
+    log = read_log()
+    retry = excluded_next(status, log, excluded, tries_left)
+    if retry is not None:
+        return mutated(run, read_log, module, concurrency, retry, tries_left - 1)
+    if status != 0 and INITIAL_RUN_FAILED in log:
+        run(diagnosis_commands(module, concurrency, excluded))  # its log says which specs failed; the run still failed
+    return status, list(excluded)
 
 
 def mutation_counts(report: str) -> List[str]:
