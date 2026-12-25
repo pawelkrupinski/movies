@@ -260,7 +260,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
 
     val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
     monitor.sync.applyExternalUpdate(StoredBucket("TMDB", timestamp,
-      successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503")))
+      successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503"), fallback = false, thin = false))
 
     val h = monitor.history("TMDB")
     h should have size 1
@@ -444,31 +444,31 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   }
 
   "BucketSnapshot.status" should "be green when all succeed" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 5, failures = 0, zeroes = 0, Seq.empty).status shouldBe "green"
+    UptimeMonitor.BucketSnapshot(0, successes = 5, failures = 0, zeroes = 0, Seq.empty, fallback = false, thin = false).status shouldBe "green"
   }
 
   it should "be red when all fail" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 3, zeroes = 0, Seq("err")).status shouldBe "red"
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 3, zeroes = 0, Seq("err"), fallback = false, thin = false).status shouldBe "red"
   }
 
   it should "be yellow when mixed" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 2, failures = 1, zeroes = 0, Seq("err")).status shouldBe "yellow"
+    UptimeMonitor.BucketSnapshot(0, successes = 2, failures = 1, zeroes = 0, Seq("err"), fallback = false, thin = false).status shouldBe "yellow"
   }
 
   it should "be empty when no data" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 0, Seq.empty).status shouldBe "empty"
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 0, Seq.empty, fallback = false, thin = false).status shouldBe "empty"
   }
 
   it should "be zero when only empty-handed calls, no failures and no successes" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 2, Seq.empty).status shouldBe "zero"
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 2, Seq.empty, fallback = false, thin = false).status shouldBe "zero"
   }
 
   it should "stay green when a real success and an empty call share a slot" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 1, failures = 0, zeroes = 1, Seq.empty).status shouldBe "green"
+    UptimeMonitor.BucketSnapshot(0, successes = 1, failures = 0, zeroes = 1, Seq.empty, fallback = false, thin = false).status shouldBe "green"
   }
 
   it should "be yellow when a failure and an empty call share a slot" in {
-    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 1, zeroes = 1, Seq("err")).status shouldBe "yellow"
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 1, zeroes = 1, Seq("err"), fallback = false, thin = false).status shouldBe "yellow"
   }
 
   "recordEmpty" should "increment the zeroes dimension and surface a zero-status bucket" in {
@@ -615,7 +615,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     monitor.sync.applyExternalUpdate(StoredBucket("Quiet cinema", base - 10 * UptimeMonitor.BucketDurationMs,
-      successes = 5, failures = 5, zeroes = 5, 0L, 0, Seq.empty))
+      successes = 5, failures = 5, zeroes = 5, 0L, 0, Seq.empty, fallback = false, thin = false))
 
     monitor.recentTotals(base) shouldBe Seq("Quiet cinema" -> UptimeMonitor.RecentTotals(0, 0, 0))
   }
@@ -641,7 +641,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     services.foreach { service =>
       (0 until UptimeMonitor.MaxBuckets).foreach { slot =>
         monitor.sync.applyExternalUpdate(StoredBucket(service, base - slot * step,
-          successes = 3, failures = 1, zeroes = 0, 0L, 0, Seq("connect timed out", "certificate_expired")))
+          successes = 3, failures = 1, zeroes = 0, 0L, 0, Seq("connect timed out", "certificate_expired"), fallback = false, thin = false))
       }
     }
     val cutoff = base - 2 * step

@@ -196,7 +196,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   // ── writes: one document's new value, and whether it moved ─────────────────────────
 
   private def update(kind: TmdbKind, id: String)(change: Option[BsonDocument] => BsonDocument): Unit =
-    updateAll(kind, Seq(id))((_, before) => change(before))
+    updateAll(kind, Seq(id), renew = true)((_, before) => change(before))
 
   // Each write reads its documents and writes them back, so two writes of ONE document must not
   // interleave (a film's two partials would lose one) — but writes of different documents need not
@@ -207,7 +207,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
    *  read and one write however many there are. One whose value did not move is only re-stamped
    *  (`fetchedAt`), at most once per [[TmdbStore.RenewEvery]], and announced to no one. Announced once
    *  written and released, so a listener never runs inside a document's chain. */
-  private def updateAll(kind: TmdbKind, ids: Seq[String], renew: Boolean = true)(change: (String, Option[BsonDocument]) => BsonDocument): Unit = {
+  private def updateAll(kind: TmdbKind, ids: Seq[String], renew: Boolean)(change: (String, Option[BsonDocument]) => BsonDocument): Unit = {
     val distinct = ids.distinct
     val moved = writes.run(distinct.map(keyOf(kind, _))) {
       val now     = clock.millis()

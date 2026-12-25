@@ -37,7 +37,7 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
   ) {
     def matches(matching: TaskRowMatch): Boolean =
       matching.id.forall(_ == id) && matching.state.forall(_ == state) && (matching.states.isEmpty || matching.states.contains(state)) && matching.workerId.forall(workerId.contains) &&
-        (!matching.knownTypesOnly || TaskType.all.contains(taskType)) &&
+        (matching.taskTypes == TaskTypeScope.All || TaskType.all.contains(taskType)) &&
         matching.eligibleAt.forall(now => !nextEligibleAt.exists(_.isAfter(now))) &&
         matching.leaseExpiredBefore.forall(now => leaseExpiresAt.exists(_.isBefore(now)))
 

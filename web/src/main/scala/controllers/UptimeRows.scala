@@ -14,9 +14,9 @@ case class BarData(
   failures: Int,
   zeroes: Int,
   errors: Seq[String],
-  fallback: Boolean = false,
+  fallback: Boolean,
   // A green scrape with no screening in the near term (the worker's NearTermProgramme).
-  thin: Boolean = false
+  thin: Boolean
 )
 
 object BarData {

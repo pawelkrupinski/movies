@@ -119,7 +119,7 @@ private[services] object UptimeSync {
 
   /** One `uptimeBuckets` document as read: its service, its bucket's raw time and its cumulative counts. */
   final case class StoredBucket(service: String, at: Long, successes: Int, failures: Int, zeroes: Int, durationSumMs: Long,
-                                durationCount: Int, errors: Seq[String], fallback: Boolean = false, thin: Boolean = false)
+                                durationCount: Int, errors: Seq[String], fallback: Boolean, thin: Boolean)
 
   /** `document` read as a [[StoredBucket]]: None without a service or a bucket time. */
   def storedBucket(document: Document): Option[StoredBucket] =

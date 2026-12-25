@@ -28,7 +28,7 @@ class RosterAuditArgumentsSpec extends AnyFlatSpec with Matchers {
   it should "exit DriftFound on data drift alone, and red only when it could not judge" in {
     val gone = SourceGone(AuditedVenue(CitySlug("konin"), "Kino nad Wartą", "https://example.org/venue", Seq("Konin")), "404")
     RosterAudit.verdict(Nil) shouldBe 0
-    RosterAudit.verdict(Seq(DirectoryNotRead("Multikino", 30, "403"))) shouldBe 0 // read from a datacenter alone: a note
+    RosterAudit.verdict(Seq(DirectoryNotRead("Multikino", 30, "403", failing = false))) shouldBe 0 // read from a datacenter alone: a note
     RosterAudit.verdict(Seq(gone)) shouldBe RosterAudit.DriftFound
     RosterAudit.verdict(Seq(gone, DirectoryNotRead("Multikino", 30, "403, through the proxy too", failing = true))) shouldBe 1
     RosterAudit.verdict(Seq(gone, LowCoverage(40, 50))) shouldBe 1

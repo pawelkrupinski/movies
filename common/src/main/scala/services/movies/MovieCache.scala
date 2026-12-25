@@ -47,9 +47,9 @@ trait MovieCacheReader {
  */
 trait ScrapeSink {
   def recordCinemaScrape(cinema: Cinema, movies: Seq[CinemaMovie],
-                         listingIsComplete: Boolean = true,
-                         sourceKey: Option[String] = None,
-                         viaFallback: Boolean = false): Unit
+                         listingIsComplete: Boolean,
+                         sourceKey: Option[String],
+                         viaFallback: Boolean): Unit
 }
 
 /**

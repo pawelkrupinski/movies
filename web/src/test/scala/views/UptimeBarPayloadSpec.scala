@@ -23,9 +23,9 @@ class UptimeBarPayloadSpec extends AnyFlatSpec with Matchers {
   private val ts = 1_752_400_000_000L
 
   private def active(service: String, at: Long) =
-    BarData(service, at, "12:00", "12:15", "1 Jul", "green", 3, 1, 0, Seq("boom"))
+    BarData(service, at, "12:00", "12:15", "1 Jul", "green", 3, 1, 0, Seq("boom"), fallback = false, thin = false)
   private def empty(service: String, at: Long) =
-    BarData(service, at, "12:15", "12:30", "1 Jul", "empty", 0, 0, 0, Seq.empty)
+    BarData(service, at, "12:15", "12:30", "1 Jul", "empty", 0, 0, 0, Seq.empty, fallback = false, thin = false)
 
   "the bar payload" should "carry a bucket that recorded activity" in {
     val payload = UptimePayload.of(UptimeBarPayload(Seq(ServiceRow("Kino Muza", Seq(active("Kino Muza", ts))))))

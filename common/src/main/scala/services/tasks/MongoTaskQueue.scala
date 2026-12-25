@@ -313,7 +313,7 @@ object MongoTaskQueue {
       matching.state.map(Filters.eq("state", _)) ++
       Option.when(matching.states.nonEmpty)(Filters.in("state", matching.states*)) ++
       matching.workerId.map(w => Filters.eq("workerId", w.value)) ++
-      Option.when(matching.knownTypesOnly)(Filters.in("taskType", KnownTypeNames*)) ++
+      Option.when(matching.taskTypes == TaskTypeScope.KnownOnly)(Filters.in("taskType", KnownTypeNames*)) ++
       matching.eligibleAt.map(now => Filters.or(Filters.exists("nextEligibleAt", false), Filters.lte("nextEligibleAt", at(now)))) ++
       matching.leaseExpiredBefore.map(now => Filters.lt("leaseExpiresAt", at(now))))*)
   }

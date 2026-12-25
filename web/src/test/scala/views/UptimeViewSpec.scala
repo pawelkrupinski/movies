@@ -164,7 +164,7 @@ class UptimeViewSpec extends AnyFlatSpec with Matchers {
   // left out of it renders every row as "no data" whatever its buckets hold.
   it should "carry its rows in the bar payload" in {
     val bar  = controllers.BarData("Acme Theatre Riverton", 1_700_000_000_000L, "12:00", "12:15", "1 Jul",
-      "red", 0, 1, 0, Seq("HttpStatusException: HTTP 404 for GET https://www.flicks.us/cinema/acme-theatre-riverton/"))
+      "red", 0, 1, 0, Seq("HttpStatusException: HTTP 404 for GET https://www.flicks.us/cinema/acme-theatre-riverton/"), fallback = false, thin = false)
     val gone = Seq(controllers.FlaggedRow(ServiceRow("Acme Theatre Riverton", Seq(bar)), Some("Wyoming")))
     val out  = UptimePage.html(gone = gone)
 
@@ -173,7 +173,7 @@ class UptimeViewSpec extends AnyFlatSpec with Matchers {
 
   it should "render the thin section, its bar marked, above the healthy cinemas" in {
     val bar  = controllers.BarData("Kino Polonez", 1_700_000_000_000L, "12:00", "12:15", "1 Jul",
-      "green", 1, 0, 0, Seq.empty, thin = true)
+      "green", 1, 0, 0, Seq.empty, fallback = false, thin = true)
     val thin = Seq(controllers.FlaggedRow(ServiceRow("Kino Polonez", Seq(bar)), Some("Skierniewice")))
     val out  = UptimePage.html(cinemasByCity = cinemasByCity, thin = thin)
 

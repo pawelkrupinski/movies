@@ -265,7 +265,7 @@ object OgCardRenderer {
   }
 
   /** The card encoded for serving: JPEG at [[JpegQuality]]. */
-  def encodeCard(img: BufferedImage): Array[Byte] = toJpeg(img)
+  def encodeCard(img: BufferedImage): Array[Byte] = toJpeg(img, JpegQuality, fullChroma = false)
 
   /** A card's BASE encoded for the worker's cache: JPEG at 0.95 with full-resolution chroma (4:4:4).
    *  It is decoded again for every ratings change, so it must carry as little loss as possible into
@@ -277,7 +277,7 @@ object OgCardRenderer {
   private val BaseQuality = 0.95f
 
   /** `img` as a JPEG at `quality`, default chroma sampling — the poster cache's encoding. */
-  def encodeAtQuality(img: BufferedImage, quality: Float): Array[Byte] = toJpeg(img, quality)
+  def encodeAtQuality(img: BufferedImage, quality: Float): Array[Byte] = toJpeg(img, quality, fullChroma = false)
 
   /** Test seam: an encode at any quality and chroma sampling, for the measurement behind [[encodeBase]]. */
   private[tools] def encodeWith(img: BufferedImage, quality: Float, fullChroma: Boolean): Array[Byte] = toJpeg(img, quality, fullChroma)
@@ -310,7 +310,7 @@ object OgCardRenderer {
    *  text over a dark gradient, which is where JPEG's chroma subsampling shows
    *  first. 0.85 is the point at which that text stays clean; the difference
    *  from 0.75 costs about 40 KB. */
-  private def toJpeg(img: BufferedImage, quality: Float = JpegQuality, fullChroma: Boolean = false): Array[Byte] = {
+  private def toJpeg(img: BufferedImage, quality: Float, fullChroma: Boolean): Array[Byte] = {
     val rgb  = opaque(img)
     val baos = new ByteArrayOutputStream()
     val writer = ImageIO.getImageWritersByFormatName("jpg").next()

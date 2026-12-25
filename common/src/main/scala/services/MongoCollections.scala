@@ -43,7 +43,7 @@ enum Tier {
  * @param resolve       what the identity path does with it, when it opens it ([[ResolveRole]])
  */
 final case class RegisteredCollection(name: String, database: CollectionDatabase, retention: Retention, writers: Set[Tier],
-                                      mirrored: Option[String] = None, recorded: Boolean = false, resolve: Option[ResolveRole] = None) {
+                                      mirrored: Option[String], recorded: Boolean, resolve: Option[ResolveRole]) {
   def mirror(why: String): RegisteredCollection = copy(mirrored = Some(why))
   def record: RegisteredCollection               = copy(recorded = true)
   def resolveInput(key: String): RegisteredCollection = copy(resolve = Some(ResolveRole.Input(key)))
@@ -51,6 +51,12 @@ final case class RegisteredCollection(name: String, database: CollectionDatabase
   def resolveState(why: String): RegisteredCollection = copy(resolve = Some(ResolveRole.State(why)))
   /** Whether production's identity resolve reads it as an input. */
   def readByResolve: Boolean = resolve.exists { case ResolveRole.Input(_, _) => true; case ResolveRole.State(_) => false }
+}
+
+object RegisteredCollection {
+  /** A collection as first registered: not mirrored, not recorded, no resolve role -- the builders add them. */
+  def apply(name: String, database: CollectionDatabase, retention: Retention, writers: Set[Tier]): RegisteredCollection =
+    new RegisteredCollection(name, database, retention, writers, None, false, None)
 }
 
 /**

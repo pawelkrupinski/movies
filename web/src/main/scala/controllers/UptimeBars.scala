@@ -48,7 +48,7 @@ final class UptimeBars(monitor: UptimeHistory, zone: ZoneId, clock: Clock) {
   private def barsFor(serviceName: String, slots: Seq[(Long, SlotLabels)]): Seq[BarData] = {
     val history = monitor.history(serviceName).map(b => b.timestamp -> b).toMap
     slots.map { case (timestamp, labels) =>
-      bar(serviceName, history.getOrElse(timestamp, BucketSnapshot(timestamp, 0, 0, 0, Seq.empty)), labels)
+      bar(serviceName, history.getOrElse(timestamp, BucketSnapshot(timestamp, 0, 0, 0, Seq.empty, fallback = false, thin = false)), labels)
     }
   }
 

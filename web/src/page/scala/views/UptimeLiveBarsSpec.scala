@@ -40,7 +40,7 @@ class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with ServedPageSuite 
   private def bar(service: String, ts: Long, status: String = "green", failures: Int = 0,
                   errors: Seq[String] = Seq.empty, thin: Boolean = false): BarData = {
     val (from, to) = if (ts == activeTs) ("09:30", "09:45") else if (ts == idleTs) ("09:45", "10:00") else ("12:00", "12:15")
-    BarData(service, ts, from, to, "13 Jul", status, if (status == "empty") 0 else 1 - failures.sign, failures, 0, errors, thin = thin)
+    BarData(service, ts, from, to, "13 Jul", status, if (status == "empty") 0 else 1 - failures.sign, failures, 0, errors, fallback = false, thin = thin)
   }
 
   // One dense, contiguous row of 6 green 15-min bars ending at `lastTs`.

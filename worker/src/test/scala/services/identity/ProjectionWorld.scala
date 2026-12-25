@@ -108,7 +108,7 @@ private[identity] final class ProjectionWorld(
 
   def scrape(listings: Map[Cinema, Seq[CinemaMovie]]): Unit = listings.foreach { case (c, fs) =>
     archive.record(ScrapeAttempt(c, Cinema.cityOf(c), clock.instant(), listingComplete = true, fs))
-    intake.recordCinemaScrape(c, fs)
+    intake.recordCinemaScrape(c, fs, listingIsComplete = true, sourceKey = None, viaFallback = false)
   }
 
   /** Every (venue, showtime) the stored films hold. */

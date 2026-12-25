@@ -82,7 +82,7 @@ object RosterFinding {
    *  Multikino's list sits behind Cloudflare, which refuses those outright, CI's
    *  among them. `diagnostics.ChainListEgress` fails it once the residential proxy was
    *  tried too. */
-  final case class DirectoryNotRead(directory: String, venues: Int, detail: String, failing: Boolean = false) extends RosterFinding {
+  final case class DirectoryNotRead(directory: String, venues: Int, detail: String, failing: Boolean) extends RosterFinding {
     def describe: String = s"$directory's venue list: not read ($detail) — its $venues venues not checked"
   }
 }
@@ -207,12 +207,12 @@ object RosterSourceReader {
     try {
       val url    = directory.listUrl(today)
       val listed = directory.parse(fetch(url).body)
-      if (listed.isEmpty) Left(DirectoryNotRead(directory.name, venues.size, "no venues in the answer"))
+      if (listed.isEmpty) Left(DirectoryNotRead(directory.name, venues.size, "no venues in the answer", failing = false))
       else Right(venues.map { case (id, venue) =>
         venue -> listed.get(id).fold[SourceReading](Gone(s"id $id not in ${directory.name}'s venue list"))(Located(_, url))
       })
     } catch {
-      case scala.util.control.NonFatal(e) => Left(DirectoryNotRead(directory.name, venues.size, s"${e.getClass.getSimpleName}: ${e.getMessage}"))
+      case scala.util.control.NonFatal(e) => Left(DirectoryNotRead(directory.name, venues.size, s"${e.getClass.getSimpleName}: ${e.getMessage}", failing = false))
     }
 
   def read(fetch: String => tools.FetchedPage)(venue: AuditedVenue): SourceReading =

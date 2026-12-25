@@ -10,6 +10,9 @@ import play.api.Logging
 /** Which task rows a lease rule applies to: every condition given must hold. The rules state their
  *  conditions as this data so the Mongo store translates them to a filter and the in-memory store
  *  evaluates them — neither decides which rows a rule reaches. */
+/** Which task types a [[TaskRowMatch]] reaches: any, or only those this build has a decoder for. */
+enum TaskTypeScope derives CanEqual { case All, KnownOnly }
+
 final case class TaskRowMatch(
   id:                 Option[String]  = None,
   state:              Option[String]  = None,
@@ -17,7 +20,7 @@ final case class TaskRowMatch(
   states:             Seq[String]     = Nil,
   workerId:           Option[WorkerId] = None,
   // Only types this build has a decoder for: a row of any other is, on a rollback, a newer image's.
-  knownTypesOnly:     Boolean         = false,
+  taskTypes:          TaskTypeScope   = TaskTypeScope.All,
   // Not held back by a backoff window still after this instant (a row with none is eligible).
   eligibleAt:         Option[Instant] = None,
   // Leased until strictly before this instant.
@@ -131,7 +134,7 @@ object TaskLeases {
   // waiting, untouched, for an image that knows it. Deleting it lost that work; leasing it and failing
   // the decode left it reaped back to waiting and re-claimed every lease. Matched out, no claim spins on it.
   private def claimable(now: Instant) =
-    TaskRowMatch(state = Some(TaskState.Waiting), knownTypesOnly = true, eligibleAt = Some(now))
+    TaskRowMatch(state = Some(TaskState.Waiting), taskTypes = TaskTypeScope.KnownOnly, eligibleAt = Some(now))
 
   private def heldBy(id: String, workerId: WorkerId) =
     TaskRowMatch(id = Some(id), state = Some(TaskState.WorkedOn), workerId = Some(workerId))
@@ -164,7 +167,7 @@ abstract class LeasedTaskQueue extends TaskQueue {
    *  for it) or a retired type's (dropped by the lease reaper), never work this queue is behind on, and a state no
    *  rule writes is never shown as a queue state. A state with no rows stays absent, never 0. */
   override def countByState(): Map[String, Long] =
-    taskRows.countByState(TaskRowMatch(states = TaskState.all, knownTypesOnly = true)).filter(_._2 > 0)
+    taskRows.countByState(TaskRowMatch(states = TaskState.all, taskTypes = TaskTypeScope.KnownOnly)).filter(_._2 > 0)
 
   /** The active rows of known types, walked in `activeByPriority` order — each state's oldest first — spending what
    *  is left of `activeLimit` on each state in turn (one index-served query a state in Mongo). */
@@ -172,7 +175,7 @@ abstract class LeasedTaskQueue extends TaskQueue {
     val active = TaskState.activeByPriority.foldLeft(Seq.empty[TaskSummary]) { (listed, state) =>
       val remaining = activeLimit - listed.size
       if (remaining <= 0) listed
-      else listed ++ taskRows.oldest(TaskRowMatch(state = Some(state), knownTypesOnly = true), remaining)
+      else listed ++ taskRows.oldest(TaskRowMatch(state = Some(state), taskTypes = TaskTypeScope.KnownOnly), remaining)
     }
     QueueSnapshot(countByState(), active)
   }

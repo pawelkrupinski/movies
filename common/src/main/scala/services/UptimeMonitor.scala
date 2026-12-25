@@ -215,7 +215,7 @@ class UptimeMonitor(
   /** The `limit` newest of `service`'s buckets that saw any outcome, newest first, each with its status. */
   private def newestStated(service: String, limit: Int): List[(Bucket, String)] = {
     Option(bucketStore.get(service)).fold[List[(Bucket, String)]](Nil)(_.descendingMap().values().iterator().asScala
-      .map(b => b -> BucketSnapshot(b.timestamp, b.successes.get(), b.failures.get(), b.zeroes.get(), Seq.empty).status)
+      .map(b => b -> BucketSnapshot(b.timestamp, b.successes.get(), b.failures.get(), b.zeroes.get(), Seq.empty, fallback = false, thin = false).status)
       .filter(_._2 != "empty")
       .take(limit)
       .toList)
@@ -453,11 +453,11 @@ object UptimeMonitor {
     service: String, bucketTimestamp: Long,
     successes: Int, failures: Int, zeroes: Int,
     durationSumMs: Long, durationCount: Int,
-    errors: List[String], fallback: Boolean = false, thin: Boolean = false
+    errors: List[String], fallback: Boolean, thin: Boolean
   )
 
   case class BucketSnapshot(timestamp: Long, successes: Int, failures: Int, zeroes: Int, errors: Seq[String],
-                            fallback: Boolean = false, thin: Boolean = false) {
+                            fallback: Boolean, thin: Boolean) {
     // Precedence: a failure dominates (red/yellow); a real success means green
     // even alongside a zero-result call in the same slot; only when every
     // non-failed call came back empty does the slot read "zero" (white). An

@@ -241,7 +241,7 @@ object MetacriticClient {
   /** A fetched movie page (`describesFilm`: it holds a film's JSON-LD at all, [[JsonLd.describesFilm]]): its Metascore, the directors it credits, the year it dates the film, and the rest of the
    *  film's record — its name, running time (minutes) and cast. */
   final case class Page(metascore: Option[Int], directors: Set[String], year: Option[Int] = None, title: Option[String] = None,
-                        runtime: Option[Int] = None, cast: Seq[String] = Nil, describesFilm: Boolean = true)
+                        runtime: Option[Int] = None, cast: Seq[String] = Nil, describesFilm: Boolean)
 
   private val MetacriticDuration = """PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?""".r
 

@@ -62,7 +62,7 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
     RosterSourceReader.readDirectory(blocked, Today)(Multikino, venues) should matchPattern {
       case Left(DirectoryNotRead("Multikino", 2, _, false)) =>
     }
-    DirectoryNotRead("Multikino", 2, "HTTP 403").failing shouldBe false
+    DirectoryNotRead("Multikino", 2, "HTTP 403", failing = false).failing shouldBe false
   }
 
   // A list that answered but does not parse names the parse failure; it used to fold into

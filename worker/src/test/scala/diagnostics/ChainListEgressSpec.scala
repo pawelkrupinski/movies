@@ -18,7 +18,7 @@ class ChainListEgressSpec extends AnyFlatSpec with Matchers {
   private def recording(answer: String => String) = new RequestJournal(new ScriptedByUrlHttpFetch(answer))
   private def blocked(url: String): String = throw new HttpStatusException(403, "GET", url, None)
   private val listUrl = "https://www.multikino.pl/api/microservice/showings/cinemas"
-  private val unread  = DirectoryNotRead("Multikino", 38, "HttpStatusException: HTTP 403")
+  private val unread  = DirectoryNotRead("Multikino", 38, "HttpStatusException: HTTP 403", failing = false)
 
   "without proxy credentials" should "fetch the list directly and only note an unread one" in {
     val direct = recording(_ => "{}")

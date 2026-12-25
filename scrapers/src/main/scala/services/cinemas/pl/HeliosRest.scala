@@ -19,7 +19,7 @@ object HeliosRest {
     screenId: SiteScreenId,
     release:  String,
     dateTime: Option[LocalDateTime],
-    event:    Boolean = false
+    event:    Boolean
   ) {
     /** The 2D/NAP/ATMOS… tokens of `release`. */
     def format: List[String] = release.split("/").toList.filter(_.nonEmpty)
@@ -57,7 +57,7 @@ object HeliosRest {
         id       <- s.id
         movieId  <- s.movieId
         screenId <- s.screenId
-      } yield id -> ApiScreening(id, Some(movieId), screenId, s.release.getOrElse(""), warsawTime(s.timeFrom))
+      } yield id -> ApiScreening(id, Some(movieId), screenId, s.release.getOrElse(""), warsawTime(s.timeFrom), event = false)
     }.toMap
 
   // The `/event` endpoint returns one entry per event screening (a flat array),
