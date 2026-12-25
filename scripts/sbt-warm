@@ -187,6 +187,7 @@ def directories(env: Mapping[str, str], home: str) -> Tuple[str, str]:
 # The no-log cache volume the worktrees live on: mounted, its `tmp` takes the server's and every process it starts
 # temporary files (TMPDIR, the JVM's java.io.tmpdir), off the boot Data volume, whose fseventsd logs each one and ran at
 # 100% CPU for 2.5 days once its log directory filled (2026-12-24). project/ForkedTests.scala points the test JVMs there.
+# $KINOWO_CACHE_VOLUME names another (the self-tests' own, so the laptop's volume never shapes their answers).
 CACHE_VOLUME = "/Volumes/kinowo-cache"
 
 
@@ -202,8 +203,9 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     state, sbt_cache = directories(env, home)
     files = Files(LocalDisk(), "/")
     files.make_directories(state)
-    if files.is_dir(CACHE_VOLUME):
-        temporary = os.path.join(CACHE_VOLUME, "tmp")
+    volume = env.get("KINOWO_CACHE_VOLUME") or CACHE_VOLUME
+    if files.is_dir(volume):
+        temporary = os.path.join(volume, "tmp")
         files.make_directories(temporary)
         env.update(temporary_directory(env, temporary))
     root = checkout_root()

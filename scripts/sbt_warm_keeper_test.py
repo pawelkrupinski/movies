@@ -53,6 +53,14 @@ class InUseTest(SbtWarmCase):
         self.assertFalse(os.path.exists(self.state_file(slotted, ".serving")), "a serve's mark outlived it")
 
 
+    def test_with_the_cache_volume_mounted_the_server_writes_its_temporary_files_there(self) -> None:
+        volume = self.path("volume")
+        os.makedirs(volume)
+        self.warm(self.worktree("cached"), "compile", env={"KINOWO_CACHE_VOLUME": volume})
+        temporary = os.path.join(volume, "tmp")
+        self.assertTrue(self.text(self.path("sbt-env")).splitlines()[-1].startswith(f"-Djava.io.tmpdir={temporary} "))
+        self.assertTrue(os.path.isdir(temporary))
+
 class KeeperSlotTest(SbtWarmCase):
     def test_a_live_server_holds_one_slot_through_its_keeper_until_it_is_gone(self) -> None:
         counted = self.worktree("counted")
