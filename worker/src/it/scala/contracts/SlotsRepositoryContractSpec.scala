@@ -74,7 +74,7 @@ class SlotsRepositoryContractSpec extends AnyFlatSpec with Matchers with BeforeA
       slots.findForFilm(FilmId("film|2026")).keySet shouldBe Set("Helios")
       slots.deleteFilm(FilmId("film|2026"))
       slots.findForFilm(FilmId("film|2026")) shouldBe empty
-      slots.findAll() shouldBe Map("other|2026" -> Map("Helios" -> slot("Other")))
+      slots.findAll() shouldBe Map(FilmId("other|2026") -> Map("Helios" -> slot("Other")))
     }
 
     it should s"[$name] read several films at once, completely, and only those asked for" in {

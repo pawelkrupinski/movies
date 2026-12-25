@@ -75,7 +75,7 @@ object PersistedRoundTrip {
    *  case classes field by field, so a finding names the field rather than dumping two
    *  whole records. */
   def differences(expected: Any, actual: Any, path: String, dropped: Set[String]): Seq[String] = {
-    import tools.LibraryEquality.Universal.given // a reflective walk over decoded values of any type
+    import tools.LibraryEquality.ReflectiveWalkOnly.given // a reflective walk over decoded values of any type
     (expected, actual) match {
       case (e: collection.Map[?, ?], a: collection.Map[?, ?]) =>
         val (em, am) = (e.asInstanceOf[collection.Map[Any, Any]], a.asInstanceOf[collection.Map[Any, Any]])

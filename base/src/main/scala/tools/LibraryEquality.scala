@@ -11,10 +11,10 @@ object LibraryEquality {
   given CanEqual[Thread, Thread] = CanEqual.derived
   given CanEqual[ThreadGroup, ThreadGroup] = CanEqual.derived
 
-  /** Universal equality, for the one kind of code whose comparison IS the universal one: a reflective walk over values
-   *  of any type (a deep diff of decoded records). `import tools.LibraryEquality.Universal.given` inside that method
-   *  only -- anywhere else it would switch the strict check off. */
-  object Universal {
+  /** Universal equality, for the one kind of code whose comparison IS the universal one: a reflective walk over
+   *  values of any type (a deep diff of decoded records). Imported inside that method only
+   *  (`import tools.LibraryEquality.ReflectiveWalkOnly.given`): anywhere else it switches the strict check off. */
+  object ReflectiveWalkOnly {
     given CanEqual[Any, Any] = CanEqual.derived
   }
 }
