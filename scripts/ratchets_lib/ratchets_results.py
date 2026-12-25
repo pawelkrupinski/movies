@@ -9,7 +9,7 @@ step reports. Exit 0 when the document was written, 2 when it was not.
 
   ratchets_results.py --out FILE --dir DIR     (DIR is made fresh by the caller; the gates record under it)
 
-With `--jvm DIR` (the job that compiles the Scala: ratchets_results_jvm.py) the concept gate runs too, and the Scala ratchets' rows,
+With `--jvm DIR` (the job that compiles the Scala: ratchets_results_jvm.py) the concept and Scala warnings gates run too, and the Scala ratchets' rows,
 which `--sbt-command DIR` says how to export into DIR, are handed to the writer as `--gate`s. `--sbt-command DIR` prints that command."""
 from __future__ import annotations
 
@@ -37,12 +37,13 @@ GATES = (
     ("python3", "-B", "scripts/design-rules/design_check.py", "check"),
 )
 CONCEPT_GATE = ("python3", "-B", "-m", "ratchets.concept_gate", "check")  # over the units the sbt export wrote, not scripts/concept-gate's sbt-warm
+WARNINGS_GATE = ("python3", "-B", "-m", "ratchets.scala_warnings", "check")  # over the lint compile's warnings files the sbt export wrote
 LIBRARY = os.path.join("vendor", "ratchets", "python")
 
 
 def gate_commands(env: Mapping[str, str], directory: str, with_concepts: bool) -> List[tool_process.Command]:
     recording = dict(env, **{measured_rows.ENVIRONMENT: directory}, PYTHONPATH=LIBRARY)
-    return [tool_process.Command(list(argv), recording) for argv in GATES + ((CONCEPT_GATE,) if with_concepts else ())]
+    return [tool_process.Command(list(argv), recording) for argv in GATES + ((CONCEPT_GATE, WARNINGS_GATE) if with_concepts else ())]
 
 
 def results_command(env: Mapping[str, str], directory: str, out: str, gates: Sequence[str] = ()) -> tool_process.Command:

@@ -57,11 +57,11 @@ class RatchetsResultsTest(unittest.TestCase):
             header = open(recorded).readline() if os.path.isfile(recorded) else ""
         self.assertTrue(header.startswith("# ratchets-rows\t1\tgate=shell gate\tbaseline=test/resources/shell-baseline.tsv"), header)
 
-    def test_a_scala_run_adds_the_concept_gate_and_hands_the_scala_gates_to_the_writer(self) -> None:
+    def test_a_scala_run_adds_the_concept_and_warnings_gates_and_hands_the_scala_gates_to_the_writer(self) -> None:
         runner = Failing("none")
         ratchets_results.run(runner, {}, "/d", "out.json", lambda: ["--gate", "g"])
-        self.assertEqual((len(runner.commands), "concept_gate" in runner.commands[-2].argv[-2], runner.commands[-1].argv[-2:]),
-                         (len(ratchets_results.GATES) + 2, True, ["--gate", "g"]))
+        self.assertEqual((len(runner.commands), runner.commands[-3].argv[-2], runner.commands[-2].argv[-2], runner.commands[-1].argv[-2:]),
+                         (len(ratchets_results.GATES) + 3, "ratchets.concept_gate", "ratchets.scala_warnings", ["--gate", "g"]))
 
     def test_the_sbt_command_exports_the_rows_the_gates_name(self) -> None:
         completed = subprocess.run([sys.executable, "-B", os.path.join(HERE, "ratchets_results.py"), "--sbt-command", "/d"], capture_output=True, text=True)

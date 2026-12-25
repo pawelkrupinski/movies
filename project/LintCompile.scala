@@ -33,9 +33,11 @@ object LintCompile extends AutoPlugin {
   val Lint = config("lint").extend(Compile).hide
   private val WartPlugin = config("wartremover-plugin").hide
 
+  // the library's worked wiring's warts but NonUnitStatements, which reports nothing under Scala 3 and duplicates
+  // -Wnonunit-statement (the owner: a duplicate check is skipped)
   val warts: Seq[Wart] = Seq(
     Wart.OptionPartial, Wart.IterableOps, Wart.TryPartial, Wart.Null, Wart.Var, Wart.Return, Wart.Throw,
-    Wart.AsInstanceOf, Wart.IsInstanceOf, Wart.NonUnitStatements, Wart.StringPlusAny, Wart.DefaultArguments, Wart.Any,
+    Wart.AsInstanceOf, Wart.IsInstanceOf, Wart.StringPlusAny, Wart.DefaultArguments, Wart.Any,
     Wart.ToString, Wart.PlatformDefault, Wart.Equals)
 
   private val lints = Seq("-Wunused:all", "-Wvalue-discard", "-Wnonunit-statement", "-Wsafe-init")
@@ -47,9 +49,8 @@ object LintCompile extends AutoPlugin {
   private def isWartremoverPlugin(module: ModuleID): Boolean =
     module.organization == "org.wartremover" && module.configurations.exists(_.startsWith("plugin"))
 
-  /** The library's warnings export of the `lint` compile. Empty until the ratchets bump that brings it (v0.45.0): the bump
-   *  makes this `ratchets.build.RatchetsExport.warningsIn(Lint)`, and nothing else here changes. */
-  private def warningsExport: Seq[Setting[?]] = Nil
+  /** The library's warnings export of the `lint` compile (`<module> / Lint / ratchetsWarnings`). */
+  private def warningsExport: Seq[Setting[?]] = ratchets.build.RatchetsExport.warningsIn(Lint)
 
   override def projectConfigurations: Seq[Configuration] = Seq(Lint, WartPlugin)
 

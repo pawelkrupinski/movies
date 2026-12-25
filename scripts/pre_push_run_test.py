@@ -527,6 +527,11 @@ RATCHET_STUBS = {
     "scripts/ci/quality_ratchet.py": "#!/usr/bin/env python3\nimport os, sys\n"
                                      "print(os.environ.get('STUB_QUALITY_SAYS', 'quality ok'), file=sys.stderr)\n"
                                      "sys.exit(int(os.environ.get('STUB_QUALITY_EXIT', '0')))\n",
+    # the library's Scala warnings gate, run as `python3 -m ratchets.scala_warnings` over the vendored library
+    "vendor/ratchets/python/ratchets/__init__.py": "",
+    "vendor/ratchets/python/ratchets/scala_warnings.py": "import os, sys\n"
+                                                         "print(os.environ.get('STUB_WARNINGS_SAYS', 'warnings ok'), file=sys.stderr)\n"
+                                                         "sys.exit(int(os.environ.get('STUB_WARNINGS_EXIT', '0')))\n",
     **{f"scripts/design-rules/{tool}.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n"
        for tool in ("coupling_exemptions", "data_tables", "mixed_exceptions", "naming_lint", "design_check", "quality_exception_rows")}}
 # a sbt that writes the rows each report command names, and stops at the first failing command as sbt -batch does
@@ -577,6 +582,12 @@ class SbtRatchetsTest(PushCase):
         self.assertEqual(1, done.code, done.output)
         self.assertIn("a package cycle edge", done.stderr)
         self.assertIn("a method rose to cognitive 12", done.stderr)
+
+    def test_a_scala_warnings_rise_fails_the_check_beside_a_clear_quality_ratchet(self):
+        done = self.run_sbt(STUB_WARNINGS_EXIT="1", STUB_WARNINGS_SAYS="wart-var rose in A.scala")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("wart-var rose in A.scala", done.stderr)
+        self.assertIn("quality ok", done.stderr)
 
     def test_clear_ratchets_pass(self):
         done = self.run_sbt()

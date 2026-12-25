@@ -210,6 +210,8 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
                      f"--tasty-inputs target/quality/tasty-inputs.tsv --effects {c.tmp('effects.tsv')} "
                      f"--touches {c.tmp('touches.tsv')} --construction {c.tmp('construction.tsv')} "
                      f"--collaborators test/resources/coupling-collaborators.tsv")
+        # the lint compile's warnings (project/LintCompile.scala), which the Scala warnings gate judges
+        lines.append("Lint/ratchetsWarnings")
     return lines, coupling, quality
 
 
@@ -260,12 +262,17 @@ def coupling_ratchet(c: Check) -> bool:
         c.run(["python3", "scripts/design-rules/coupling_exemptions.py", "check", *c.range_args()], out=STDERR)]) == 0
 
 
+WARNINGS_GATE = ["python3", "-B", "-m", "ratchets.scala_warnings", "check"]  # the library's Scala warnings gate (ratchets.tsv's scala-warnings-*)
+
+
 def quality_ratchet(c: Check) -> bool:
-    """The quality ratchet, the data tables, the mixed exceptions and the Scala naming and design rules, every one run and said."""
+    """The quality ratchet, the data tables, the mixed exceptions, the Scala warnings gate and the Scala naming and design
+    rules, every one run and said."""
     rows = c.tmp("quality.rows")
     has_rows = bool(c.repo.files.read_text_or(rows, ""))
     return worst([0 if ratchet(c, "quality: quality/runMain ratchets.quality.QualityReport", rows,
                                ["python3", "scripts/ci/quality_ratchet.py", "check", "--current", rows]) else 1,
+                  c.run([*WARNINGS_GATE, *c.range_args()], out=STDERR, env={"PYTHONPATH": "vendor/ratchets/python"}),
                   *(c.run(["python3", f"scripts/design-rules/{table}", "check", "--current", rows, *c.range_args()],
                           out=STDERR) if has_rows else 0 for table in ("data_tables.py", "mixed_exceptions.py")),
                   *(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],

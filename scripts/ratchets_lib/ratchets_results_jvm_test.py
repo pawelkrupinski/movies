@@ -17,7 +17,8 @@ from ratchets.seams.tool_files import Files  # noqa: E402
 
 class JvmGatesTest(unittest.TestCase):
     REGISTRY = "table-language\ttest/resources/length-baseline.tsv\tScala\ntable-language\ttest/resources/scala-family-baseline.tsv\tScala\n" \
-               "table-language\ttest/resources/synchronized-baseline.tsv\tScala\ntable-language\ttest/resources/scala-mixed-exceptions.tsv\tScala\n"
+               "table-language\ttest/resources/synchronized-baseline.tsv\tScala\ntable-language\ttest/resources/scala-mixed-exceptions.tsv\tScala\n" \
+               "table-language\ttest/resources/scala-warnings-baseline.tsv\tScala\n"
 
     def test_only_scala_baselines_nobody_recorded_become_gates_over_the_one_rows_file(self) -> None:
         files = Files.in_memory()
@@ -31,10 +32,11 @@ class JvmGatesTest(unittest.TestCase):
 
 
 class SbtCommandTest(unittest.TestCase):
-    def test_the_command_exports_the_quality_and_coupling_rows_and_the_concept_units(self) -> None:
+    def test_the_command_exports_the_quality_and_coupling_rows_the_concept_units_and_the_lint_warnings(self) -> None:
         command = ratchets_results_jvm.sbt_command("/d", "/r")
-        self.assertEqual(("--rows /d/quality.rows" in command, "couplingReport /d/coupling.rows" in command, "ConceptUnits --root /r" in command),
-                         (True, True, True))
+        self.assertEqual(("--rows /d/quality.rows" in command, "couplingReport /d/coupling.rows" in command, "ConceptUnits --root /r" in command,
+                          "Lint/ratchetsWarnings" in command.split("; ")),
+                         (True, True, True, True))
 
 
 if __name__ == "__main__":

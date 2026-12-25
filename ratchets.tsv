@@ -128,6 +128,13 @@ setting	concept-js-roots	web/src/main/assets/js infra/version-dashboard/src
 floor	test/resources/concept-baseline.tsv:concept-files	600
 # the per-source Scala rules (ratchets.quality.SourceRules) read 1943 production sources when frozen (2026-12-25): fewer than 1500 is a measure looking elsewhere
 floor	test/resources/scala-source-rules-baseline.tsv:source-rule-sources	1500
+# THE SCALA WARNINGS GATE (ratchets.scala_warnings): the lint compile's warnings (project/LintCompile.scala, `Lint/ratchetsWarnings`), per kind and
+# file. No scala-warnings-trailer: the baseline was frozen once as a new file (2026-12-25), and no trailer admits a rise.
+setting	scala-warnings-files	target/ratchets/*.lint.warnings.tsv
+setting	scala-warnings-baseline	test/resources/scala-warnings-baseline.tsv
+table-language	test/resources/scala-warnings-baseline.tsv	Scala
+# the lint compile read 2145 sources when frozen (2026-12-25, 101 of them generated): fewer than 1800 is a module not linted
+floor	test/resources/scala-warnings-baseline.tsv:scala-sources	1800
 table	test/resources/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes;standing=Files whose concept duplicates are kept on purpose
 table-language	test/resources/concept-baseline.tsv	Python,JavaScript,Scala
 table-language	test/resources/concept-exceptions.tsv	Python,JavaScript,Scala

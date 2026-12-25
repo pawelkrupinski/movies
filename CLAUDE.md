@@ -365,11 +365,22 @@ the `val` naming it; (4) `println`, `print` / `printf` / `System.out` / `System.
 `executeQuery` / `prepareStatement`; (7) `pool-creation`, `Executors.new*`, `new ThreadPoolExecutor` /
 `ScheduledThreadPoolExecutor`, `new Thread`: reuse the existing pool; (8) `loop-query`, a call on a `...Repo` / `...Repository` /
 `...Dao` value inside a `foreach` / `traverse` / collection `map` lambda, an N+1 heuristic read from the text alone (it flags an
-Option's `foreach`, a lookalike name and a batch call in a loop; it misses `for` comprehensions): one batched read ("Batch reads").
+Option a method call returns, a lookalike name and a batch call in a loop -- a visibly single value, `Option(..)`, `.headOption`, `.find`, a
+`Try` or a val so initialised, is no loop since v0.46.2 --; it misses `for` comprehensions): one batched read ("Batch reads").
 A site that must stay -- a pool whose shutdown path (stop taking work, `shutdown`, a bounded `awaitTermination`) is verified, a
 command-line main's println, a composition root's `Await`, a confirmed `loop-query` false positive -- is a dated, specific row of
 `scala-mixed-exceptions.tsv` under `Design: <why>`, keyed by its source, its limit its count. `scripts/ratchet-explain <kind> <path>`
 lists each instance a row counts.
+
+**Scala warnings are frozen and only fall** (2026-12-25, the shared library's v0.45.0 warnings gate, `ratchets.scala_warnings`; production
+Scala). `project/LintCompile.scala` compiles every module's main sources once more, in a `Lint` configuration of their own (no -Werror,
+-Wunused:all / -Wvalue-discard / -Wnonunit-statement / -Wsafe-init, fifteen WartRemover warts warn-only; `NonUnitStatements` left out as a
+duplicate of -Wnonunit-statement), and `Lint/ratchetsWarnings` writes what it reported to `target/ratchets/<module>.lint.warnings.tsv`. The
+gate counts them per kind (`wart-<name>`, `unused-<choice>`, `value-discard`, `nonunit-statement`, `safe-init`, `scalac-other`) and file
+into `test/resources/scala-warnings-baseline.tsv`, frozen once by its introduction (the new baseline file, 2026-12-25), each limit 0: a
+row only falls (`PYTHONPATH=vendor/ratchets/python python3 -m ratchets.scala_warnings update` records it), a file without one gains none,
+and NO trailer admits a rise (ratchets.tsv names no `scala-warnings-trailer`). The pre-push `sbt` quality step runs it on a production
+Scala change; `python3 -m ratchets.scala_warnings warnings` lists each warning with its kind. Never write the warnings file by hand.
 
 **Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append
 to List, prepend then reverse (if reversed is not okay), drop this to zero"; every Scala source -- production, tests, it,
