@@ -6,10 +6,10 @@ are measured by sbt, not by a python gate that records its own rows, so the libr
 
   quality.rows    ratchets.quality.QualityReport: every Scala baseline of the registry (`table-language <path> Scala` rows of ratchets.tsv)
                   but the ones a python gate already recorded (nosync's); one --gate each, over the one rows file
-  coupling.rows   `sbt couplingReport`: the coupling baseline, its exceptions the coupling exemptions and quality exceptions together
+  coupling.rows   `sbt couplingReport`: the coupling baseline, its exceptions the coupling exemptions and the quality exceptions, both tables named
   the concept gate's Scala units (target/self/concept-units.json), which the library's concept gate records its own rows from
 
-Pure: the command and the arguments are values; the one effect (the combined coupling exceptions table) is the caller's."""
+Pure: the command and the arguments are values over what the registry says."""
 from __future__ import annotations
 
 import os
@@ -58,11 +58,9 @@ def gate(name: str, baseline: str, rows: str, exceptions: str) -> str:
 def scala_gates(files: Files, directory: str, jvm: str) -> List[str]:
     """Each Scala gate as a `--gate` pair, called once the python gates recorded: the quality baselines over quality.rows (one a baseline,
     none a python gate recorded already: `directory` holds those), the coupling baseline over coupling.rows. The coupling exceptions are
-    the exemptions and the quality exceptions in one table written under `jvm`."""
-    combined = os.path.join(jvm, "coupling-exceptions.tsv")
-    files.write_text(combined, "".join(files.read_text(path) + "\n" for path in COUPLING_EXCEPTIONS))
+    the exemptions and the quality exceptions, both handed to ratchets.results (`exceptions=a:b`, the library's several tables)."""
     quality = os.path.join(jvm, QUALITY_ROWS)
     gates = [gate(f"scala {os.path.basename(path).removesuffix('-baseline.tsv')}", path, quality, exceptions_for(path))
              for path in scala_baselines(files.read_text("ratchets.tsv")) if not files.is_file(os.path.join(directory, path))]
-    gates.append(gate("scala coupling", COUPLING_BASELINE, os.path.join(jvm, COUPLING_ROWS), combined))
+    gates.append(gate("scala coupling", COUPLING_BASELINE, os.path.join(jvm, COUPLING_ROWS), ":".join(COUPLING_EXCEPTIONS)))
     return [word for g in gates for word in ("--gate", g)]

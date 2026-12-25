@@ -22,15 +22,12 @@ class JvmGatesTest(unittest.TestCase):
     def test_only_scala_baselines_nobody_recorded_become_gates_over_the_one_rows_file(self) -> None:
         files = Files.in_memory()
         files.write_text("ratchets.tsv", self.REGISTRY)
-        files.write_text("test/resources/coupling-exemptions.tsv", "exemptions\n")
-        files.write_text("test/resources/quality-exceptions.tsv", "exceptions\n")
         files.write_text("/rec/test/resources/synchronized-baseline.tsv", "recorded\n")
         arguments = ratchets_results_jvm.scala_gates(files, "/rec", "/j")
-        self.assertEqual((arguments, files.read_text("/j/coupling-exceptions.tsv")), ([
+        self.assertEqual(arguments, [
             "--gate", "name=scala length,baseline=test/resources/length-baseline.tsv,rows=/j/quality.rows,exceptions=test/resources/quality-exceptions.tsv",
             "--gate", "name=scala scala-family,baseline=test/resources/scala-family-baseline.tsv,rows=/j/quality.rows,exceptions=test/resources/scala-mixed-exceptions.tsv",
-            "--gate", "name=scala coupling,baseline=test/resources/coupling-baseline.tsv,rows=/j/coupling.rows,exceptions=/j/coupling-exceptions.tsv"],
-            "exemptions\n\nexceptions\n\n"))
+            "--gate", "name=scala coupling,baseline=test/resources/coupling-baseline.tsv,rows=/j/coupling.rows,exceptions=test/resources/coupling-exemptions.tsv:test/resources/quality-exceptions.tsv"])
 
 
 class SbtCommandTest(unittest.TestCase):
