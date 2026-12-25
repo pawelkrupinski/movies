@@ -65,8 +65,57 @@ object Dependencies {
   // (web's specs need them back for Play's own test kit: see web's UnitClasspathGuard.allowing in build.sbt)
   val scalatestScalaCheck = "org.scalatestplus"          %% "scalacheck-1-20"    % scalatestScalaCheckVersion
   val prometheusCore   = "io.prometheus"                  %  "prometheus-metrics-core"               % prometheusVersion
-  val prometheusText   = "io.prometheus"                  %  "prometheus-metrics-exposition-formats" % prometheusVersion
+  // the text exposition writer (PrometheusTextFormatWriter); the -formats module around it adds only the protobuf format,
+  // which nothing here writes
+  val prometheusText   = "io.prometheus"                  %  "prometheus-metrics-exposition-textformats" % prometheusVersion
   val pmdScala         = "net.sourceforge.pmd"             %  "pmd-scala_2.13"     % pmdVersion
   val scalametaParsers = ("org.scalameta"                 %% "parsers"            % scalametaVersion).cross(CrossVersion.for3Use2_13)
   val prometheusJvm    = "io.prometheus"                  %  "prometheus-metrics-instrumentation-jvm" % prometheusVersion
+
+  // ── Declared where used (sbt-explicit-dependencies) ───────────────────────────
+  //
+  // Every library a module's main code names directly is declared by that module, not left to arrive through another
+  // library or module (`undeclaredCompileDependencies` lists any that is not; `unusedCompileDependencies` any declared
+  // one its code never names). Each is pinned at the version its parent library already brings -- the plugin matches the
+  // resolved jar's version -- so none of these moves a resolved version: bump them WITH their parent (Play, the Mongo
+  // driver, scalatestplus-play), and the two tasks name any that then disagrees.
+  private val playJsonVersion      = "3.0.6"   // what Play 3.0.12 brings
+  private val pekkoVersion         = "1.0.3"   // what Play 3.0.12 brings
+  private val pekkoHttpVersion     = "1.0.1"   // what Play 3.0.12 brings
+  private val jacksonVersion       = "2.14.3"  // what play-json 3.0.6 brings
+  private val slf4jVersion         = "2.0.20"  // what logback 1.6.10 brings
+  private val scalatestVersion     = "3.2.20"  // what scalatestplus-play 7.0.2 brings
+  private val scalatestStyleVersion = "3.2.17" // the flatspec / matchers modules scalatestplus-play 7.0.2 brings
+
+  val playJson         = "org.playframework"             %% "play-json"          % playJsonVersion
+  val playFunctional   = "org.playframework"             %% "play-functional"    % playJsonVersion
+  val playConfiguration = "org.playframework"            %% "play-configuration" % playVersion
+  val playExceptions   = "org.playframework"             %  "play-exceptions"    % playVersion
+  val playStreams      = "org.playframework"             %% "play-streams"       % playVersion
+  val pekkoActor       = "org.apache.pekko"              %% "pekko-actor"        % pekkoVersion
+  val pekkoStream      = "org.apache.pekko"              %% "pekko-stream"       % pekkoVersion
+  val pekkoHttpCore    = "org.apache.pekko"              %% "pekko-http-core"    % pekkoHttpVersion
+  val javaxInject      = "javax.inject"                  %  "javax.inject"       % "1"
+  val mongoScalaBson   = "org.mongodb.scala"             %% "mongo-scala-bson"   % mongoScalaVersion
+  val mongoBson        = "org.mongodb"                   %  "bson"               % mongoScalaVersion
+  val mongoDriverCore  = "org.mongodb"                   %  "mongodb-driver-core" % mongoScalaVersion
+  val slf4jApi         = "org.slf4j"                     %  "slf4j-api"          % slf4jVersion
+  val logbackCore      = "ch.qos.logback"                %  "logback-core"       % logbackVersion
+  val jacksonCore      = "com.fasterxml.jackson.core"    %  "jackson-core"       % jacksonVersion
+  val jacksonDatabind  = "com.fasterxml.jackson.core"    %  "jackson-databind"   % jacksonVersion
+  val prometheusModel  = "io.prometheus"                 %  "prometheus-metrics-model" % prometheusVersion
+  val scalactic        = "org.scalactic"                 %% "scalactic"          % scalatestVersion
+  val scalatestCore    = "org.scalatest"                 %% "scalatest-core"     % scalatestVersion
+  val scalatestCompatible = "org.scalatest"              %  "scalatest-compatible" % scalatestVersion
+  val scalatestFlatSpec = "org.scalatest"                %% "scalatest-flatspec" % scalatestStyleVersion
+  val scalatestMatchersCore = "org.scalatest"            %% "scalatest-matchers-core" % scalatestStyleVersion
+  val scalatestShouldMatchers = "org.scalatest"          %% "scalatest-shouldmatchers" % scalatestStyleVersion
+  val scalacheck       = "org.scalacheck"                %% "scalacheck"         % "1.20.0" // what scalacheck-1-20 brings
+  val pmdCore          = "net.sourceforge.pmd"           %  "pmd-core"           % pmdVersion
+
+  // the groups a module names together
+  val mongoApi      = Seq(mongoScalaDriver, mongoScalaBson, mongoBson, mongoDriverCore)
+  val playJsonApi   = Seq(playJson, playFunctional)
+  val prometheusApi = Seq(prometheusCore, prometheusModel)
+  val scalatestApi  = Seq(scalactic, scalatestCore, scalatestCompatible)
 }

@@ -855,9 +855,14 @@ lazy val quality = (project in file("quality"))
     // the framework profiles (measure-rules.tsv `profile` rows)
     Compile / unmanagedResourceDirectories += (LocalRootProject / baseDirectory).value / "vendor" / "ratchets" / "jvm" / "src" / "main" / "resources",
     libraryDependencies ++= Seq(
-      scalametaParsers, pmdScala,
+      scalametaParsers, pmdScala, pmdCore,
       // the list-append rule reads the compiled code typed by the compiler that built it (ratchets.quality.ListAppends)
       "org.scala-lang" %% "scala3-tasty-inspector" % scalaVersion.value),
+    // scalameta's parsers are a Scala 2.13 build used from Scala 3 (CrossVersion.for3Use2_13): sbt-explicit-dependencies
+    // cannot match the `parsers_2.13` jar (nor trees2 / common2 under it) to the declared `parsers`; PMD's Scala module
+    // is loaded by PMD's language registry, never named
+    undeclaredCompileDependenciesFilter -= moduleFilter("org.scalameta"),
+    unusedCompileDependenciesFilter -= moduleFilter("org.scalameta") | moduleFilter("net.sourceforge.pmd", "pmd-scala_2.13"),
     // the library's sources are compiled under the strictest consumer's flags (vendor/ratchets/jvm/build.sbt); the build's
     // own -Wshadow:all and -Wunused:all are movies' code rules, not the library's
     scalacOptions --= Seq("-Wshadow:all", "-Wunused:all"),
