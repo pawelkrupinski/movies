@@ -4,6 +4,8 @@ import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.HttpStatusException
+import tools.ThePoint.thePoint
+import ch.qos.logback.classic.Level
 
 import java.nio.file.{Files, Path}
 
@@ -81,5 +83,35 @@ class PosterEgressSpec extends AnyFlatSpec with Matchers with ScratchDirectories
     clock.advanceSeconds(RememberedFailurePosterDownload.FailedFor.toSeconds - 60)
     route.fetch("https://www.multikino.pl/a.jpg") shouldBe Left(PosterFailure.Timeout)
     asked shouldBe 4                                                            // a transient failure: three days
+  }
+
+  // A failure the memory could not write is asked of the paid route again next time: the cost it caps, so an ERROR.
+  it should "log a failure it could not remember at ERROR" in {
+    val notADirectory = Files.write(tempDirectory("failed-posters-").resolve("plain-file"), Array.emptyByteArray)
+    val route  = new RememberedFailurePosterDownload(refused, notADirectory, tools.SpecClock.Pinned)
+    val events = tools.LogCapture.thisThread(classOf[RememberedFailurePosterDownload].getName) {
+      route.fetch("https://www.multikino.pl/a.jpg") shouldBe Left(PosterFailure.Http4xx)
+    }
+    thePoint {
+      events.filter(_.getLevel == Level.ERROR).map(_.getFormattedMessage).exists(_.contains("not remembered")) shouldBe true
+    }
+  }
+
+  // An expired entry that cannot be removed stays behind and is tried again at the next read: a WARN.
+  it should "warn when an expired entry cannot be removed" in {
+    val dir   = tempDirectory("failed-posters-")
+    val clock = new tools.MutableClock(java.time.Instant.parse("2026-09-24T12:00:00Z"))
+    val url   = "https://www.multikino.pl/a.jpg"
+    // A non-empty directory under the entry's name: the delete fails.
+    val entry = Files.createDirectory(dir.resolve(s"${tools.Digest.sha256Hex(url).take(16)}.${PosterFailure.Http4xx}"))
+    val _     = Files.write(entry.resolve("keep"), Array.emptyByteArray)
+    val _     = Files.setLastModifiedTime(entry, java.nio.file.attribute.FileTime.from(clock.instant()))
+    clock.advanceSeconds(RememberedFailurePosterDownload.RefusedFor.toSeconds + 1)
+    val events = tools.LogCapture.thisThread(classOf[RememberedFailurePosterDownload].getName) {
+      val _ = new RememberedFailurePosterDownload(refused, dir, clock).fetch(url)  // only what the expiry logs
+    }
+    thePoint {
+      events.filter(_.getLevel == Level.WARN).map(_.getFormattedMessage).exists(_.contains("not removed")) shouldBe true
+    }
   }
 }

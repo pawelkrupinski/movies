@@ -115,7 +115,7 @@ class EgressPosterDownload(http: tools.HttpFetch, maxBytes: Long = PosterPipelin
  *  The memory is one empty file per failed URL in `dir` (named by the URL's hash, its reason in
  *  the name, its age the file's modified time), so a restart does not forget it and every replica
  *  of the country shares it. An expired entry is removed when next read. */
-class RememberedFailurePosterDownload(delegate: PosterDownload, dir: Path, clock: java.time.Clock) extends PosterDownload {
+class RememberedFailurePosterDownload(delegate: PosterDownload, dir: Path, clock: java.time.Clock) extends PosterDownload with Logging {
   import RememberedFailurePosterDownload.*
 
   // A memory that cannot be READ is not "nothing remembered": asking the paid route on the
@@ -145,19 +145,24 @@ class RememberedFailurePosterDownload(delegate: PosterDownload, dir: Path, clock
       val reason = entry.getFileName.toString.dropWhile(_ != '.').drop(1)
       val alive  = tools.FileRead.of(Files.getLastModifiedTime(entry).toInstant)
         .exists(at => clock.instant().isBefore(at.plusMillis(forReason(reason).toMillis)))
-      if (!alive) Try(Files.deleteIfExists(entry))
+      if (!alive) remove(entry)
       Option.when(alive)(reason)
     }.headOption
 
+  // A failure not remembered is asked of the paid route again on the next try: the cost this class caps, so an ERROR.
   private def remember(url: String, reason: String): Unit = Try {
     forget(url)
     Files.createDirectories(dir)
     val entry = dir.resolve(s"${tools.Digest.sha256Hex(url).take(16)}.$reason")
     Files.write(entry, Array.emptyByteArray)
     Files.setLastModifiedTime(entry, java.nio.file.attribute.FileTime.from(clock.instant()))
-  }
+  }.failed.foreach(e => logger.error(s"Poster failure memory: $url ($reason) not remembered in $dir, the paid route will be asked again: $e"))
 
-  private def forget(url: String): Unit = entries(url).foreach(entry => Try(Files.deleteIfExists(entry)))
+  private def forget(url: String): Unit = entries(url).foreach(remove)
+
+  // An entry left behind is tried again at the next read of its URL (an expired one still reads as expired), so a WARN.
+  private def remove(entry: Path): Unit =
+    Try(Files.deleteIfExists(entry)).failed.foreach(e => logger.warn(s"Poster failure memory: $entry not removed: $e"))
 }
 
 object RememberedFailurePosterDownload {

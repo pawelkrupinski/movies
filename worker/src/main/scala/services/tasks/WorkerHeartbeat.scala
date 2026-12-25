@@ -50,12 +50,13 @@ class WorkerHeartbeat(
   def lastTickMillis: Long = lastBeatMillis.get
 
   /** One heartbeat firing: stamp the liveness pulse, then log the queue depth —
-   *  [[TickRun.Incomplete]] when the depth could not be read (logged as UNKNOWN).
+   *  [[TickRun.Incomplete]] when the depth could not be read (logged as UNKNOWN, at WARN).
    *  Package-private so the test can drive it without the scheduler. */
   private[tasks] def beat(): TickRun = {
     lastBeatMillis.set(now())
     val counts = Try(queue.countByState())
-    Try(logger.info(statusLine(counts)))
+    // A read that failed is retried at the next beat (and leaves the tick incomplete): a failure handled by policy, a WARN.
+    if (counts.isSuccess) logger.info(statusLine(counts)) else logger.warn(statusLine(counts))
     TickRun.completedWhen(counts.isSuccess)
   }
 

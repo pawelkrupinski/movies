@@ -1496,7 +1496,6 @@ value-discard	identity/src/main/scala/services/identity/vocabulary/Memo.scala	1
 value-discard	identity/src/main/scala/services/identity/vocabulary/MultiMaps.scala	6
 value-discard	worker/src/main/scala/services/lookupfill/LookupFillAsker.scala	1
 value-discard	worker/src/main/scala/services/readmodel/CorpusSweep.scala	1
-value-discard	worker/src/main/scala/services/sharecards/PosterPipeline.scala	2
 value-discard	worker/src/main/scala/tools/JsonBodies.scala	1
 nonunit-statement	base/src/main/scala/tools/EditDistance.scala	1
 nonunit-statement	common/src/main/scala/tools/DaemonExecutors.scala	1
@@ -1518,4 +1517,3 @@ nonunit-statement	testkit/src/main/scala/services/movies/SplitBookingUrlShapes.s
 nonunit-statement	worker/src/main/scala/services/sharecards/ShareCardService.scala	2
 nonunit-statement	worker/src/main/scala/services/tasks/ChunkScrapeCoordinator.scala	1
 nonunit-statement	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala	1
-nonunit-statement	worker/src/main/scala/services/tasks/WorkerHeartbeat.scala	1

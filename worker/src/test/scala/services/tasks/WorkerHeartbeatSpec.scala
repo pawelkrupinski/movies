@@ -2,6 +2,7 @@ package services.tasks
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 class WorkerHeartbeatSpec extends AnyFlatSpec with Matchers {
 
@@ -33,6 +34,19 @@ class WorkerHeartbeatSpec extends AnyFlatSpec with Matchers {
     line should include ("UNKNOWN")
     line should include ("Mongo down")
     line should not include ("waiting=0")
+  }
+
+  // The UNKNOWN line used to be logged at INFO like every healthy beat: a failed read said at the level of a routine one.
+  it should "log an unreadable queue at WARN, a readable one at INFO" in {
+    def levels(queue: TaskQueueMonitor) = tools.LogCapture.thisThread(classOf[WorkerHeartbeat].getName) {
+      val _ = new WorkerHeartbeat(queue, now = () => 1000L, threadPools = tools.ThreadPools.Unmanaged).beat() // only what it logs
+    }.filter(_.getFormattedMessage.startsWith("worker heartbeat")).map(_.getLevel)
+    val unreadable = levels(new FailingReadTaskQueue(new RuntimeException("Mongo down")))
+    val readable   = levels(new InMemoryTaskQueue)
+    thePoint {
+      unreadable shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+      readable shouldBe Seq(ch.qos.logback.classic.Level.INFO)
+    }
   }
 
   // A beat that could not read the queue logged UNKNOWN and still completed worker-heartbeat's tick, so a queue
