@@ -52,7 +52,7 @@ class FacebookOauthProvider(http: HttpFetch, facebookAppId: settings.FacebookApp
     val accessToken = tokenAnswer.wire.accessToken
       .getOrElse(throw ProviderAnswer.tokenRefused("Facebook token", tokenAnswer))
 
-    profile(http, accessToken)
+    profile(http, accessToken).fold(refusal => throw refusal.exception, identity) // OauthProvider's contract: a refused code is an exception
   }
 }
 
@@ -62,13 +62,9 @@ object FacebookOauthProvider {
   val UserinfoEndpoint = "https://graph.facebook.com/v18.0/me"
 
   /** The profile `/me` answers for `accessToken` — the web flow's token and a native app's alike. */
-  def profile(http: HttpFetch, accessToken: String): OauthProfile = {
+  def profile(http: HttpFetch, accessToken: String): Either[SignInRefusal, OauthProfile] = {
     val me = ProviderAnswer.parse[FacebookProfile](http.get(UserinfoEndpoint + s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"), "Facebook /me")
-    OauthProfile(
-      sub         = me.wire.id.getOrElse(throw ProviderAnswer.missing("Facebook /me", "id", me.shape)),
-      email       = me.wire.email,
-      displayName = me.wire.name,
-      avatarUrl   = me.wire.pictureUrl
-    )
+    me.wire.id.toRight(ProviderAnswer.missing("Facebook /me", "id", me.shape)).map(sub =>
+      OauthProfile(sub = sub, email = me.wire.email, displayName = me.wire.name, avatarUrl = me.wire.pictureUrl))
   }
 }

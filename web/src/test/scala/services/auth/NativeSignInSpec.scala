@@ -2,10 +2,11 @@ package services.auth
 
 import settings.{FacebookAppId, GoogleClientId}
 import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.EitherValues
 import org.scalatest.matchers.should.Matchers
 
 /** The native sign-in table's dispatch and the pure checks behind each validator, in the order they reject. */
-class NativeSignInSpec extends AnyFlatSpec with Matchers {
+class NativeSignInSpec extends AnyFlatSpec with Matchers with EitherValues {
 
   private val FromToken = OauthProfile("token-sub", None, None, None)
   private val FromCode  = OauthProfile("code-sub", None, None, None)
@@ -16,25 +17,25 @@ class NativeSignInSpec extends AnyFlatSpec with Matchers {
     def exchangeCode(code: String, redirectUri: String): OauthProfile = FromCode.copy(email = Some(s"$code@$redirectUri"))
   }
 
-  private def refused(run: => Any): String = intercept[RuntimeException](run).getMessage
+  private def refused(run: => Either[SignInRefusal, Any]): String = run.left.value.message
 
   private val Table = Map(
-    "apple"  -> NativeSignIn("Apple", Some((t, n) => FromToken.copy(email = Some(t), displayName = n)), None, codeExchange = CodeExchange.Never),
-    "google" -> NativeSignIn("Google", Some((t, _) => FromToken.copy(email = Some(t))), Some(Exchanging), codeExchange = CodeExchange.OnRedirect),
+    "apple"  -> NativeSignIn("Apple", Some((t, n) => Right(FromToken.copy(email = Some(t), displayName = n))), None, codeExchange = CodeExchange.Never),
+    "google" -> NativeSignIn("Google", Some((t, _) => Right(FromToken.copy(email = Some(t)))), Some(Exchanging), codeExchange = CodeExchange.OnRedirect),
     "bare"   -> NativeSignIn("Bare", None, None, codeExchange = CodeExchange.OnRedirect))
   private val verifier = new NativeTokenVerifier(Table)
 
   "NativeTokenVerifier" should "validate a token, handing Apple the name the app sent" in {
-    verifier.profile("apple", "jwt", Some("Ann"), None) shouldBe FromToken.copy(email = Some("jwt"), displayName = Some("Ann"))
-    verifier.profile("google", "jwt", None, None) shouldBe FromToken.copy(email = Some("jwt"))
+    verifier.profile("apple", "jwt", Some("Ann"), None) shouldBe Right(FromToken.copy(email = Some("jwt"), displayName = Some("Ann")))
+    verifier.profile("google", "jwt", None, None) shouldBe Right(FromToken.copy(email = Some("jwt")))
   }
 
   it should "exchange a code through the web provider when a redirectUri comes with a code-taking provider" in {
-    verifier.profile("google", "c", None, Some("https://r")).email shouldBe Some("c@https://r")
+    verifier.profile("google", "c", None, Some("https://r")).value.email shouldBe Some("c@https://r")
   }
 
   it should "ignore a redirectUri for a provider that only validates tokens" in {
-    verifier.profile("apple", "jwt", None, Some("https://r")).email shouldBe Some("jwt")
+    verifier.profile("apple", "jwt", None, Some("https://r")).value.email shouldBe Some("jwt")
   }
 
   it should "refuse an unknown provider, and a configured-away part by its label" in {
@@ -57,7 +58,7 @@ class NativeSignInSpec extends AnyFlatSpec with Matchers {
 
   it should "read the profile of a token issued to this client" in {
     GoogleTokeninfo.profile("""{"aud":"me","sub":"s","email":"e","name":"N","picture":"p"}""", GoogleClientId("me")) shouldBe
-      OauthProfile("s", Some("e"), Some("N"), Some("p"))
+      Right(OauthProfile("s", Some("e"), Some("N"), Some("p")))
   }
 
   "FacebookDebugToken" should "refuse an invalid token before looking at the app id" in {
@@ -68,6 +69,6 @@ class NativeSignInSpec extends AnyFlatSpec with Matchers {
   it should "refuse a token issued to another app, and pass one issued to this app" in {
     refused(FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"other"}}""", FacebookAppId("me"))) shouldBe
       "Facebook token app_id mismatch: expected me, got other"
-    FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"me"}}""", FacebookAppId("me"))
+    FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"me"}}""", FacebookAppId("me")) shouldBe Right(())
   }
 }

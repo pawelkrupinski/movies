@@ -9,12 +9,13 @@ import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 
 import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.EitherValues
 import org.scalatest.matchers.should.Matchers
 import settings.AppleBundleId
 import tools.{MutableClock, SpecTimeouts}
 
 /** The key cache: fetched once while fresh, and when it goes stale ONE request fetches while the rest read the last keys. */
-class AppleTokenValidatorSpec extends AnyFlatSpec with Matchers {
+class AppleTokenValidatorSpec extends AnyFlatSpec with Matchers with EitherValues {
   private val Start = Instant.parse("2026-12-01T10:00:00Z")
   private val b64   = Base64.getUrlEncoder.withoutPadding
   private val keys: KeyPair = { val g = KeyPairGenerator.getInstance("RSA"); g.initialize(2048); g.generateKeyPair() }
@@ -37,8 +38,8 @@ class AppleTokenValidatorSpec extends AnyFlatSpec with Matchers {
     val fetched   = new AtomicInteger
     val validator = new AppleTokenValidator(new clients.tools.ScriptedByUrlHttpFetch(_ => { fetched.incrementAndGet(); jwks }),
       AppleBundleId("dev.kinowo.Kinowo"), new MutableClock(Start))
-    validator.validate(token, None).sub shouldBe "apple-1"
-    validator.validate(token, None).sub shouldBe "apple-1"
+    validator.validate(token, None).value.sub shouldBe "apple-1"
+    validator.validate(token, None).value.sub shouldBe "apple-1"
     fetched.get shouldBe 1
   }
 
@@ -50,14 +51,14 @@ class AppleTokenValidatorSpec extends AnyFlatSpec with Matchers {
       if (fetches.incrementAndGet() > 1) { refetching.countDown(); release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
       jwks
     }), AppleBundleId("dev.kinowo.Kinowo"), clock)
-    validator.validate(token, None)                      // loads the keys
+    validator.validate(token, None).value                      // loads the keys
     clock.setTo(Start.plusSeconds(2 * 3600))              // past the one-hour ttl: the keys are stale
     val pool = Executors.newFixedThreadPool(2)
     try {
-      val first = pool.submit[OauthProfile](() => validator.validate(token, None))
+      val first = pool.submit[OauthProfile](() => validator.validate(token, None).value)
       refetching.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       // answered from the last keys while the refetch is held open: a regression blocks here or fetches again
-      pool.submit[OauthProfile](() => validator.validate(token, None)).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS).sub shouldBe "apple-1"
+      pool.submit[OauthProfile](() => validator.validate(token, None).value).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS).sub shouldBe "apple-1"
       fetches.get shouldBe 2
       release.countDown()
       first.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS).sub shouldBe "apple-1"

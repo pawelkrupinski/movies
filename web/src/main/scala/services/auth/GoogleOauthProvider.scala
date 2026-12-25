@@ -64,6 +64,7 @@ class GoogleOauthProvider(http: HttpFetch, googleClientId: settings.GoogleClient
       .getOrElse(throw ProviderAnswer.tokenRefused("Google token", tokenAnswer))
 
     profile(ProviderAnswer.parse[GoogleAnswer](http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}"), "Google userinfo"), "userinfo")
+      .fold(refusal => throw refusal.exception, identity) // OauthProvider's contract: a refused code is an exception
   }
 }
 
@@ -76,13 +77,9 @@ object GoogleOauthProvider {
     """https?://(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|127\.)""".r.unanchored
 
   /** The profile in a Google answer naming an account — `userinfo`'s and `tokeninfo`'s share the claims. */
-  private[auth] def profile(google: ProviderAnswer.Answer[GoogleAnswer], answer: String): OauthProfile =
-    OauthProfile(
-      sub         = google.wire.sub.getOrElse(throw ProviderAnswer.missing(s"Google $answer", "sub", google.shape)),
-      email       = google.wire.email,
-      displayName = google.wire.name,
-      avatarUrl   = google.wire.picture
-    )
+  private[auth] def profile(google: ProviderAnswer.Answer[GoogleAnswer], answer: String): Either[SignInRefusal, OauthProfile] =
+    google.wire.sub.toRight(ProviderAnswer.missing(s"Google $answer", "sub", google.shape)).map(sub =>
+      OauthProfile(sub = sub, email = google.wire.email, displayName = google.wire.name, avatarUrl = google.wire.picture))
 
   def isPrivateIp(uri: String): Boolean = PrivateIpPattern.findFirstIn(uri).isDefined
 

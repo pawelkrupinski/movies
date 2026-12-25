@@ -20,16 +20,16 @@ object AppleJwt {
   /** A token split into its three dot-separated segments, with the header's `kid` read. */
   final case class Token(header: String, claims: String, signature: String, kid: String)
 
-  /** `identityToken`'s segments and the signing key id its header names; throws for a token that is no RS256 JWT. */
-  def parse(identityToken: String): Token = {
+  /** `identityToken`'s segments and the signing key id its header names; refused for a token that is no RS256 JWT. */
+  def parse(identityToken: String): Either[SignInRefusal, Token] = {
     val parts = identityToken.split('.')
-    if (parts.length < 3) throw new RuntimeException("Apple identity token is not a valid JWT")
-
-    val header = Json.parse(Base64.getUrlDecoder.decode(parts(0))).as[AppleHeader]
-    val kid = header.kid.getOrElse(throw new RuntimeException("Apple JWT missing kid"))
-    val alg = header.alg.getOrElse("RS256")
-    if (alg != "RS256") throw new RuntimeException(s"Unsupported Apple JWT algorithm: $alg")
-    Token(parts(0), parts(1), parts(2), kid)
+    if (parts.length < 3) Left(SignInRefusal("Apple identity token is not a valid JWT"))
+    else {
+      val header = Json.parse(Base64.getUrlDecoder.decode(parts(0))).as[AppleHeader]
+      val alg    = header.alg.getOrElse("RS256")
+      header.kid.toRight(SignInRefusal("Apple JWT missing kid")).filterOrElse(_ => alg == "RS256", SignInRefusal(s"Unsupported Apple JWT algorithm: $alg"))
+        .map(Token(parts(0), parts(1), parts(2), _))
+    }
   }
 
   /** Whether the cached keys must be fetched again: they are older than `ttlMillis`, or lack the key `kid` asks for. */
@@ -51,35 +51,27 @@ object AppleJwt {
     }.toMap
   }
 
-  /** Throws unless `token`'s signature verifies under `publicKey`. */
-  def verifySignature(token: Token, publicKey: PublicKey): Unit = {
+  /** Refused unless `token`'s signature verifies under `publicKey`. */
+  def verifySignature(token: Token, publicKey: PublicKey): Either[SignInRefusal, Unit] = {
     val signedContent = s"${token.header}.${token.claims}".getBytes("UTF-8")
     val signature     = Base64.getUrlDecoder.decode(token.signature)
     val sig           = Signature.getInstance("SHA256withRSA")
     sig.initVerify(publicKey)
     sig.update(signedContent)
-    if (!sig.verify(signature))
-      throw new RuntimeException("Apple JWT signature verification failed")
+    Either.cond(sig.verify(signature), (), SignInRefusal("Apple JWT signature verification failed"))
   }
 
-  /** The profile `token`'s claims describe, for this app's `bundleId` at `nowMillis`; throws for the wrong issuer or audience, an expired token, or no `sub`. */
-  def profile(token: Token, bundleId: settings.AppleBundleId, nowMillis: Long, fullName: Option[String]): OauthProfile = {
+  /** The profile `token`'s claims describe, for this app's `bundleId` at `nowMillis`; throws refused for the wrong issuer or audience, an expired token, or no `sub`. */
+  def profile(token: Token, bundleId: settings.AppleBundleId, nowMillis: Long, fullName: Option[String]): Either[SignInRefusal, OauthProfile] = {
     val claims = Json.parse(Base64.getUrlDecoder.decode(token.claims)).as[AppleClaims]
     val iss = claims.iss.getOrElse("")
-    if (iss != Issuer)
-      throw new RuntimeException(s"Apple JWT iss mismatch: $iss")
     val aud = claims.aud.getOrElse("")
-    if (aud != bundleId.value)
-      throw new RuntimeException(s"Apple JWT aud mismatch: expected ${bundleId.value}, got $aud")
     val exp = claims.exp.getOrElse(0L)
-    if (exp * 1000 < nowMillis)
-      throw new RuntimeException("Apple JWT expired")
-
-    OauthProfile(
-      sub         = claims.sub.getOrElse(throw new RuntimeException("Apple JWT missing sub")),
-      email       = claims.email,
-      displayName = fullName,
-      avatarUrl   = None
-    )
+    for {
+      _   <- Either.cond(iss == Issuer, (), SignInRefusal(s"Apple JWT iss mismatch: $iss"))
+      _   <- Either.cond(aud == bundleId.value, (), SignInRefusal(s"Apple JWT aud mismatch: expected ${bundleId.value}, got $aud"))
+      _   <- Either.cond(exp * 1000 >= nowMillis, (), SignInRefusal("Apple JWT expired"))
+      sub <- claims.sub.toRight(SignInRefusal("Apple JWT missing sub"))
+    } yield OauthProfile(sub = sub, email = claims.email, displayName = fullName, avatarUrl = None)
   }
 }

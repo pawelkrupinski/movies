@@ -5,8 +5,8 @@ package services.auth
  *  the table is refused like a refused token. */
 final class NativeTokenVerifier(signIns: Map[String, NativeSignIn]) {
 
-  def profile(provider: String, token: String, fullName: Option[String], redirectUri: Option[String]): OauthProfile =
-    signIns.getOrElse(provider, throw new RuntimeException(s"Unknown provider: $provider")).profile(token, fullName, redirectUri)
+  def profile(provider: String, token: String, fullName: Option[String], redirectUri: Option[String]): Either[SignInRefusal, OauthProfile] =
+    signIns.get(provider).toRight(SignInRefusal(s"Unknown provider: $provider")).flatMap(_.profile(token, fullName, redirectUri))
 }
 
 object NativeTokenVerifier {

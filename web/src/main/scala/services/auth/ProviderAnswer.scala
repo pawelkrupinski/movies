@@ -31,12 +31,12 @@ object ProviderAnswer {
     JsonText.orThrow(JsonText.read[Answer[A]](body)(using answerReads[A]).getOrElse(throw new RuntimeException(s"$answer response is not JSON (${body.length} characters)")))
 
   /** `<answer> response (2xx) without <field>; fields: …`: sign-in's HttpFetch hands back 2xx bodies only. */
-  def missing(answer: String, field: String, shape: Shape): RuntimeException =
-    new RuntimeException(s"$answer response (2xx) without $field; ${shape.describe}")
+  def missing(answer: String, field: String, shape: Shape): SignInRefusal =
+    SignInRefusal(s"$answer response (2xx) without $field; ${shape.describe}")
 
   /** As [[missing]] for a token answer, adding its `error` code (an OAuth code such as `invalid_grant`, never user data). */
   def tokenRefused(answer: String, token: Answer[TokenAnswer]): RuntimeException = {
-    val withoutToken = missing(answer, "access_token", token.shape).getMessage
+    val withoutToken = missing(answer, "access_token", token.shape).message
     new RuntimeException(token.wire.error.fold(withoutToken)(code => s"$withoutToken; error: $code"))
   }
 }

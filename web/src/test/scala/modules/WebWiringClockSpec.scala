@@ -134,6 +134,6 @@ class WebWiringClockSpec extends AnyFlatSpec with Matchers {
     signer.update(body.getBytes(UTF_8))
     val token = body + "." + b64.encodeToString(signer.sign())
     val validator: AppleTokenValidator = wiring.appleTokenValidator.value
-    validator.validate(token, None).sub shouldBe "apple-1"
+    validator.validate(token, None).toOption.map(_.sub) shouldBe Some("apple-1")
   }
 }
