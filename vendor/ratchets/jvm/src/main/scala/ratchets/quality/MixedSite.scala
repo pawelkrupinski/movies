@@ -11,7 +11,10 @@ package ratchets.quality
   * arguments, comma-joined (`L3,S:a.B.c,"text`, `?` unresolved; see [[MixedMethods.distinctWithinUnit]]), empty when none is resolved.
   * `dispatch`: `Polymorphic` when the call dispatches among two or more production implementations, and `reaches`
   * follows one of them -- not necessarily the one the caller's receiver is. `callee`: `path:line` of the overload the call runs when its first
-  * method's name has two or more ([[MixedChains]] reaches that overload's reads alone), else empty.
+  * method's name has two or more ([[MixedChains]] reaches that overload's reads alone), else empty. `branches`: where
+  * the site sits in its method's control-flow graph ([[MixedSite.Branch]]): its own line in `method`, then the line
+  * building `method` if it is a lambda, and so on outward. Two reads on exclusive lines of one method (the arms of a
+  * `match`, an `if`'s two sides, or lambdas built there) are no repeat.
   */
 final case class MixedSite(
     path: String,
@@ -23,10 +26,29 @@ final case class MixedSite(
     task: String = "",
     operands: String = "",
     dispatch: MixedSite.Dispatch = MixedSite.Dispatch.Single,
-    callee: String = "")
+    callee: String = "",
+    branches: Seq[MixedSite.Branch] = Nil)
 
 object MixedSite {
 
   /** How many production implementations a site's call may run: `Polymorphic` two or more, else `Single`. */
   enum Dispatch { case Single, Polymorphic }
+
+  /** `line` of the class file method `method`, and its lines whose calls and lambdas no run of it executes together with
+    * that line's (the effect sites file's `method@line=l1 l2`, `;`-joined).
+    */
+  final case class Branch(method: String, line: Int, exclusive: Set[Int])
+
+  object Branch {
+
+    /** The branches of an effect sites file's column; a damaged entry is left out (and so is everything outward of it). */
+    def parse(text: String): Seq[Branch] =
+      text.split(';').toSeq.filter(_.nonEmpty).map { entry =>
+        val (at, equals) = (entry.lastIndexOf('@'), entry.lastIndexOf('='))
+        if (at < 0 || equals < at) None
+        else
+          entry.substring(at + 1, equals).toIntOption.map(line =>
+            Branch(entry.substring(0, at), line, entry.substring(equals + 1).split(' ').flatMap(_.toIntOption).toSet))
+      }.takeWhile(_.nonEmpty).flatten
+  }
 }

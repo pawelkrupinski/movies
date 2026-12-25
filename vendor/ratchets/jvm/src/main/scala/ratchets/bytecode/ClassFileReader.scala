@@ -48,6 +48,8 @@ private[bytecode] final class ClassFileReader private (in: DataInputStream, pool
     val starts = ArrayBuffer.empty[Int]
     val branchesAt = ArrayBuffer.empty[Int]
     val localNames = ArrayBuffer.empty[(Int, Int, Int, String)]
+    // the lines of its calls and lambdas built no run executes together (ControlFlow)
+    var exclusive: Map[Int, Set[Int]] = Map.empty
     // the offset of the instruction being read
     var pc = 0
   }
@@ -135,7 +137,8 @@ private[bytecode] final class ClassFileReader private (in: DataInputStream, pool
       state.branches.toList,
       lineOf(state.callOffsets.toSeq, state.lineStarts.toSeq),
       operands = operandsOf(state.callOffsets.toSeq, state.lineStarts.toSeq, state.operandsAt),
-      siteDescriptors = descriptorsOf(state.callDescriptors.toSeq, state.lineStarts.toSeq)
+      siteDescriptors = descriptorsOf(state.callDescriptors.toSeq, state.lineStarts.toSeq),
+      exclusive = state.exclusive
     )
     (read, state)
   }
@@ -149,8 +152,18 @@ private[bytecode] final class ClassFileReader private (in: DataInputStream, pool
       tasks = bodiesOf(indys, "java/lang/Runnable", "java/util/concurrent/Callable"),
       handedTo = ClassReferences.HandedTo.of(indys, state.callDescriptors.toSeq, bootstrapBodies.toMap),
       stored = storedBodies(indys, state.puts.toSeq),
-      lambdaTypes = lambdaTypes(indys)
+      lambdaTypes = lambdaTypes(indys),
+      built = builtLines(indys, state.lineStarts.toSeq)
     )
+  }
+
+  /** Each lambda method built on ONE source line -> that line (one built on two lines is left out). */
+  private def builtLines(indys: Seq[(Int, String, Int)], table: Seq[(Int, Int)]): Map[String, Int] = {
+    val sorted = table.sortBy(_._1)
+    indys
+      .flatMap { case (bootstrap, _, at) => bootstrapBodies.get(bootstrap).map(_ -> lineAt(sorted, at)) }
+      .groupMap(_._1)(_._2)
+      .collect { case (lambda, lines) if lines.distinct.size == 1 && lines.forall(_ > 0) => lambda -> lines.max }
   }
 
   /** The lambda methods built as one of the interfaces `returned` (internal names). */
@@ -302,10 +315,19 @@ private[bytecode] final class ClassFileReader private (in: DataInputStream, pool
     in.readFully(code)
     method.lineStarts.clear(); method.branchesAt.clear(); method.starts.clear(); method.localNames.clear()
     Instructions.walk(code, at => { method.pc = at; method.starts += at }, constant, written, at => method.branchesAt += at)
-    (0 until in.readUnsignedShort()).foreach { _ => // the exception table: the caught class is a use
-      in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); classEntry(in.readUnsignedShort())
+    // the exception table: where each range throws to; the caught class is a use
+    val handlers = (0 until in.readUnsignedShort()).map { _ =>
+      val handler = ControlFlow.Handler(in.readUnsignedShort(), in.readUnsignedShort(), in.readUnsignedShort())
+      classEntry(in.readUnsignedShort())
+      handler
     }
     attributes(code = true)
+    val sorted = method.lineStarts.toSeq.sortBy(_._1)
+    method.exclusive = ControlFlow.exclusiveLines(
+      code,
+      method.starts.toSeq,
+      handlers,
+      (method.callOffsets.map(_._2) ++ method.indys.map(_._3)).distinct.toSeq.map(at => at -> lineAt(sorted, at)))
     method.branches ++= byLine(method.lineStarts.toSeq, method.branchesAt.toSeq)
     method.operandsAt = ClassReferences.Operands.of(
       code,
@@ -356,14 +378,16 @@ private[bytecode] object ClassFileReader {
       .sortBy(_.line)
   }
 
-  /** Each call at a code offset, placed on its source line: the line of the last line-table entry starting at or before
-    * it (0 when none does).
+  /** The source line of a code offset: the line of the last entry of the line table `sorted` (by offset) starting at or
+    * before it (0 when none does).
     */
+  private def lineAt(sorted: Seq[(Int, Int)], offset: Int): Int =
+    sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)
+
+  /** Each call at a code offset, placed on its source line ([[lineAt]]). */
   private def lineOf(calls: Seq[(String, Int)], table: Seq[(Int, Int)]): Seq[(String, Int)] = {
     val sorted = table.sortBy(_._1)
-    calls.map { case (call, offset) =>
-      call -> sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)
-    }.distinct
+    calls.map { case (call, offset) => call -> lineAt(sorted, offset) }.distinct
   }
 
   /** Each call's descriptors by its `(owner#name, line)`: which overload it calls (two calls of one name on a line may be two). */
@@ -371,7 +395,7 @@ private[bytecode] object ClassFileReader {
     val sorted = table.sortBy(_._1)
     calls
       .map { case (call, offset, descriptor) =>
-        (call, sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)) -> descriptor
+        (call, lineAt(sorted, offset)) -> descriptor
       }
       .groupMap(_._1)(_._2)
       .map { case (key, descriptors) => key -> descriptors.toSet }
@@ -386,7 +410,7 @@ private[bytecode] object ClassFileReader {
       at: Map[Int, String]): Map[(String, Int), String] = {
     val sorted = table.sortBy(_._1)
     val found = calls.flatMap { case (call, offset) =>
-      at.get(offset).map(text => (call, sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)) -> text)
+      at.get(offset).map(text => (call, lineAt(sorted, offset)) -> text)
     }
     found.groupBy(_._1).view.mapValues(_.map(_._2).distinct).collect { case (key, Seq(only)) => key -> only }.toMap
   }

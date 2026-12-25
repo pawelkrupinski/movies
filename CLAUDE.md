@@ -386,6 +386,12 @@ and NO trailer admits a rise (ratchets.tsv names no `scala-warnings-trailer`). T
 Scala change, from the lint compile's export (`Lint/ratchetsWarnings`, incremental: the library's `distinctWarnings` writes one warning per source, line, offset and message however many Zinc cycles reported it); `python3 -m ratchets.scala_warnings warnings` lists each warning with its kind. Never write the
 warnings file by hand.
 
+**Warnings are fixed, not silenced** (2026-12-25, the shared library's v0.53.0 `suppress-warnings` kind, `ratchets.quality.WarningSuppressions`;
+every Scala source, main and test). Every `@SuppressWarnings(...)` and `@nowarn` annotation (bare or qualified, on a class, def, val or
+expression) counts per source into `test/resources/scala-safety-baseline.tsv` (`suppress-warnings`, limit 0): the 32 the sources held in 21
+files were frozen once by the bump's first `--update` (THE INTRODUCTION), a row only falls and no trailer admits a rise. Fix the warning, or keep
+one as a dated, specific row of `scala-warnings-exceptions.tsv` under `Design:`. `scripts/ratchet-explain suppress-warnings <path>` lists each.
+
 **Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append
 to List, prepend then reverse (if reversed is not okay), drop this to zero"; every Scala source -- production, tests, it,
 page, the kits, `project/`). An empty List is `Nil` (typed where inference needs it: `var seen: List[String] = Nil`,

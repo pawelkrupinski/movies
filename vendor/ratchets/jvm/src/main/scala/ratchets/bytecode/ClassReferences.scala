@@ -79,6 +79,9 @@ object ClassReferences {
     * builds and at once writes to a field (kept, not run). `lambdaTypes`: each lambda the body builds -> the functional
     * interface it is built as (`scala.Function1`). `siteDescriptors`: each call of `sites` (its `(owner#name, line)`,
     * the name without `()`) -> the descriptors it is called with: which of two overloads of one name it calls.
+    * `exclusive`: each line holding a call or building a lambda -> the lines whose calls and lambdas no run of the body
+    * executes together with its own (the arms of one `match`: [[ControlFlow]]); a line exclusive with none is absent.
+    * `built`: each lambda method the body builds on one source line -> that line.
     */
   final case class Method(
       name: String,
@@ -95,7 +98,9 @@ object ClassReferences {
       handedTo: Map[String, String] = Map.empty,
       stored: Seq[String] = Nil,
       lambdaTypes: Map[String, String] = Map.empty,
-      siteDescriptors: Map[(String, Int), Set[String]] = Map.empty) {
+      siteDescriptors: Map[(String, Int), Set[String]] = Map.empty,
+      exclusive: Map[Int, Set[Int]] = Map.empty,
+      built: Map[String, Int] = Map.empty) {
 
     /** The first and last source line its body's calls are on (0 and 0 without a line table). */
     def lines: (Int, Int) = {
@@ -113,7 +118,9 @@ object ClassReferences {
       handedTo = Map.empty,
       stored = Nil,
       lambdaTypes = Map.empty,
-      siteDescriptors = Map.empty)
+      siteDescriptors = Map.empty,
+      exclusive = Map.empty,
+      built = Map.empty)
   }
 
   /** The call each lambda a method builds is handed to: the first call after the `invokedynamic` building it whose

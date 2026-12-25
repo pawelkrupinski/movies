@@ -48,10 +48,10 @@ object MixedEffects {
 
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
     * call itself, or `<production method> -> ... -> <IO call>`. `entry`: the source it reads or writes ([[entryOf]]).
-    * `entryRole`: `Stamping` when the entry is an adapter's method that performs other IO too. `task`: `body` or `through` ([[taskOf]]),
-    * else `request:<handler>` or `serving` ([[requestOf]]). `operands`: what the call in `method` itself reads as its
+    * `entryRole`: `Stamping` when the entry is an adapter's method that performs other IO too. `task`: `body` or `through`
+    * ([[taskOf]]), else `request:<handler>` or `serving` ([[requestOf]]). `operands`: what the call in `method` reads as
     * receiver and arguments (ClassReferences.Operands; empty when none is resolved). `dispatch`: [[Dispatch]], `reaches`
-    * following one implementation of a polymorphic call. `callee`: [[SiteCallees]], the overload the call runs.
+    * following one implementation of a polymorphic call. `callee`: [[SiteCallees]]. `branches`: [[SiteBranches]].
     */
   final case class Site(
       path: String,
@@ -63,10 +63,11 @@ object MixedEffects {
       task: String = "",
       operands: String = "",
       dispatch: Dispatch = Dispatch.Single,
-      callee: String = "") {
+      callee: String = "",
+      branches: Seq[SiteBranches.Branch] = Nil) {
     def row: String =
       s"$path\t$line\t$method\t$reaches\t$entry\t${if (entryRole == EntryRole.Stamping) "stamping" else ""}\t$task\t$operands" +
-        s"\t${if (dispatch == Dispatch.Polymorphic) "polymorphic" else ""}\t$callee"
+        s"\t${if (dispatch == Dispatch.Polymorphic) "polymorphic" else ""}\t$callee\t${branches.map(_.text).mkString(";")}"
   }
 
   /** How a site relates to a TASK handed to a scheduler or executor: `body` when its own method is a task's, `through`
@@ -100,9 +101,8 @@ object MixedEffects {
   val Serving: String = "serving"
 
   /** How a site relates to a REQUEST HANDLER: `request:<handler>` when its own method is a handler's lambda (or the
-    * `$anonfun$adapted$N` bridge calling it, [[EffectIndex]]'s requestHandlers) or nested in one, [[Serving]] when its path
-    * runs into a route builder or a handler (a method building routes, called by the member that serves them), else
-    * empty.
+    * `$anonfun$adapted$N` bridge calling it, [[EffectIndex]]'s requestHandlers) or nested in one, [[Serving]] when its
+    * path runs into a route builder or a handler (a method building routes, called by the member serving them), else "".
     */
   def requestOf(method: String, steps: Seq[String], handlers: Set[String], routePrefixes: Seq[String]): String = {
     def handlerOf(name: String): Option[String] =
@@ -371,7 +371,8 @@ object MixedEffects {
       taskFor(index, rules, s"${c.name}#${m.name}", reaches),
       operands = m.operands.getOrElse((call, line), ""),
       dispatch = if (reaches != call && index.implementations(call, descriptors).size >= 2) Dispatch.Polymorphic else Dispatch.Single,
-      callee = callee
+      callee = callee,
+      branches = SiteBranches.of(c, m.name, line)
     )
     // one a line, called method and overload: a pure decision's call on a line is told from an effect's by the names there
     found

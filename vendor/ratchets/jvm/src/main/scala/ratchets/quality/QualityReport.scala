@@ -38,6 +38,8 @@ import scala.jdk.CollectionConverters.*
   * optional-boolean a main or test source's `Option[Boolean]` types (OptionalBooleans; limit 0)
   *
   * list-empty a main or test source's empty Lists not written `Nil` (ListEmpties; limit 0; scanned list-empty-sources)
+  * suppress-warnings a main or test source's `@SuppressWarnings` and `@nowarn` annotations (WarningSuppressions; limit 0;
+  * scanned suppress-warnings-sources)
   * list-append a source's appends to a List, read from the compiled code of the modules `--tasty-inputs` lists
   * (ListAppends; limit 0; scanned list-append-tasty-files)
   *
@@ -193,6 +195,7 @@ object QualityReport {
     private val everySource = allSources(root)
     private val valueClassLambdas = ValueClassLambdas.of(everySource.map(s => s.path -> s.text))
     private val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
+    private val suppressions = WarningSuppressions.of(everySource.map(s => s.path -> s.text))
     private val optionalBooleans = OptionalBooleans.of(everySource.map(s => s.path -> s.text))
     private val ports = PortDecorators.declared(root)
     private val portLinks =
@@ -214,7 +217,8 @@ object QualityReport {
       QualityReport.rows(sources, measured, dataTables(sources, DataTables.declared(root))) ++ cloneRows(groups) ++
         valueClassRows(valueClassLambdas) ++ SafetyRows.rows(measurement) ++
         TestClones.rows(testSources.size, testGroups) ++ TypedIds.rows(measurement.stringIds) ++
-        ListEmpties.rows(everySource.size, listEmpties) ++ ListAppends.rows(listAppends) ++
+        ListEmpties.rows(everySource.size, listEmpties) ++
+        WarningSuppressions.rows(everySource.size, suppressions) ++ ListAppends.rows(listAppends) ++
         JsonCursors.rows(measurement.jsonCursors) ++ SourceRules.rows(sources.size, sourceRules) ++ Families.rows(families, familyLimits) ++
         PointMarkers.rows(pointMarkers) ++ OptionalBooleans.rows(optionalBooleans) ++ effects.rows ++
         HandJson.rows(measurement.handJson, rules.knowledge.json) ++
@@ -226,6 +230,7 @@ object QualityReport {
     def explained: Seq[String] =
       SafetyRows.explained(measurement) ++ TestClones.explained(testGroups) ++
         TypedIds.explained(measurement.stringIds) ++ ListEmpties.explained(listEmpties) ++
+        WarningSuppressions.explained(suppressions) ++
         ListAppends.explained(listAppends) ++ JsonCursors.explained(measurement.jsonCursors) ++
         SourceRules.explained(sourceRules) ++
         FamilyReport.explained(families, familyLimits) ++ PointMarkers.explained(pointMarkers) ++

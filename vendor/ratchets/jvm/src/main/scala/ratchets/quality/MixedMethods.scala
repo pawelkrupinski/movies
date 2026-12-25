@@ -55,7 +55,7 @@ object MixedMethods {
 
   /** The effect sites of `sbt effectSites`' output (`path<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[MixedSite] =
-    TabLines.numbered(lines, limit = 10, lineColumn = 1).collect {
+    TabLines.numbered(lines, limit = 11, lineColumn = 1).collect {
       case Array(path, line, method, reaches, rest @ _*) =>
         MixedSite(
           path,
@@ -67,7 +67,8 @@ object MixedMethods {
           rest.drop(2).headOption.getOrElse(""),
           rest.drop(3).headOption.getOrElse(""),
           if (rest.drop(4).headOption.contains("polymorphic")) MixedSite.Dispatch.Polymorphic else MixedSite.Dispatch.Single,
-          rest.drop(5).headOption.getOrElse("")
+          rest.drop(5).headOption.getOrElse(""),
+          MixedSite.Branch.parse(rest.drop(6).headOption.getOrElse(""))
         )
     }
 
@@ -215,7 +216,7 @@ object MixedMethods {
         picked = s => readsClock(s) && !s.stamping && s.task != "through",
         source = _ => "",
         perLine = s => (s.path, s.line),
-        weight = _.size,
+        weight = (leaves, _) => leaves.size,
         byLine = false,
         tasks = true))
 
@@ -255,7 +256,9 @@ object MixedMethods {
   /** Every CALL CHAIN fetching one source twice, by the key of its root, with how many of its reads repeat (the "read
     * once" rule in the author's guidelines): the chain rule of [[clockReads]] over the sites that read ([[readsSource]]), a
     * source being a site's entry -- the same adapter method reached on two source lines (a loop's one line is one read:
-    * a paging loop); a site on a line marked `// reread: <why>` ([[rereadLines]]) is left out.
+    * a paging loop); a site on a line marked `// reread: <why>` ([[rereadLines]]) is left out. Two reads repeat only when
+    * ONE RUN may make both: never two arms of one `match` or an `if`'s two sides, nor the callees and lambdas reached
+    * from them (MixedSite's `branches`, from each method's control-flow graph).
     */
   def repeatReads(
       measured: Map[String, Seq[QualityReport.Measured]],
@@ -299,12 +302,14 @@ object MixedMethods {
     kept
   }
 
-  /** The reads of a chain that repeat: per source, those with another read of it that is not [[distinct]] from them. */
-  private def repeatWeight(leaves: Set[Leaf]): Int =
+  /** The reads of a chain that repeat: per source, those with another read of it that is not [[distinct]] from them and
+    * that one run makes both of (`together`: never two arms of one `match`, MixedChains' steps).
+    */
+  private def repeatWeight(leaves: Set[Leaf], together: MixedChains.Together): Int =
     leaves
       .groupBy(_.source)
       .values
-      .map(group => group.count(l => group.exists(o => o != l && !(if (unitOf(l) == unitOf(o)) distinctWithinUnit(l.site, o.site) else distinctAcrossUnits(l.site, o.site)))))
+      .map(group => group.count(l => group.exists(o => o != l && together(l, o) && !(if (unitOf(l) == unitOf(o)) distinctWithinUnit(l.site, o.site) else distinctAcrossUnits(l.site, o.site)))))
       .sum
 
   /** Whether two reads of one entry read DIFFERENT sources: some receiver or argument is resolved at both

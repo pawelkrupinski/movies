@@ -119,7 +119,7 @@ def owner(language: str) -> Callable[[str], bool]:
 
 
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-LIST_KINDS = ("list-empty", "list-append")  # ratchets.quality.ListEmpties / ListAppends, every Scala source: limit 0, no exception row admits one
+LIST_KINDS = ("list-empty", "list-append", "suppress-warnings")  # ListEmpties / ListAppends / WarningSuppressions (v0.53.0), every Scala source: limit 0, no exception row of scala-mixed admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 POINT_KINDS = ("point-marker",)  # ratchets.quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
@@ -275,6 +275,9 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   list-empty         <path> of ANY Scala source (tests and project/ too), its `List.empty` / `List()` (write `Nil`)
 #   list-append        <path> of any Scala source, its appends to a certain List (`:+`, `:+=`, `++ List(...)`): prepend and
 #                      reverse, or grow a Vector (ratchets.quality.ListAppends; the owner, 2026-12-13: none, and no exception row)
+#   suppress-warnings  <path> of ANY Scala source (main and test), its `@SuppressWarnings` and `@nowarn` annotations
+#                      (ratchets.quality.WarningSuppressions, v0.53.0; frozen 2026-12-25 by THE INTRODUCTION; a kept one is a dated
+#                      row of scala-warnings-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
             "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"

@@ -14,9 +14,12 @@ object MixedChains {
 
   /** A node's own reads and its callees: the reads a method makes itself (a leaf per site line) or through a callee
     * with no site of its own (a by-name body a constructor keeps: a leaf per callee and IO call), and the methods whose
-    * reads it reaches.
+    * reads it reaches; `calls` each of those with the call site reaching it (where in the node's code it is called).
     */
-  final private case class Chain(leaves: Set[Leaf], callees: Set[String])
+  final private case class Chain(leaves: Set[Leaf], callees: Set[String], calls: Seq[(MixedSite, Set[String])])
+
+  /** Two reads of a chain one run may make both of ([[ChainRule]]'s `weight` is handed it). */
+  private[quality] type Together = (Leaf, Leaf) => Boolean
 
   /** The `owner#name` of a class file method without the lambda suffix (`run$$anonfun$1` is `run`'s own code). */
   private[quality] def lambdaless(method: String): String = {
@@ -69,7 +72,8 @@ object MixedChains {
     rootsOf(chainsOf(readsOf(measured, sites, rule), unitsOf(measured, sites, rule), rule, calleeUnit(measured)), rule.weight)
 
   /** How a chain rule picks and weighs reads: `picked` the sites that count, `source` the source a read is of,
-    * `perLine` what makes two sites one read, `weight` a chain's reads' weight, `byLine` whether a read through a
+    * `perLine` what makes two sites one read, `weight` a chain's reads' weight -- handed which two of them one run may
+    * make both of ([[Together]]) --, `byLine` whether a read through a
     * callee with no site of its own is one per source line (else per callee), `tasks` whether a task's body is a unit
     * of its own.
     */
@@ -77,7 +81,7 @@ object MixedChains {
       picked: MixedSite => Boolean,
       source: MixedSite => String,
       perLine: MixedSite => Any,
-      weight: Set[Leaf] => Int,
+      weight: (Set[Leaf], Together) => Int,
       byLine: Boolean,
       tasks: Boolean)
 
@@ -145,9 +149,11 @@ object MixedChains {
       }
     stepsOf(calls).map { case (key, ss) =>
       val own = readSteps.getOrElse(key, Nil)
+      val called = ss.map { case (site, path) => site -> calleesAt(site, path, holders, overload) }.filter(_._2.nonEmpty)
       key -> Chain(
         direct.getOrElse(key, Set.empty) ++ leavesThroughCallees(key, own, holders, readers, direct, rule),
-        calleesOf(ss, holders, overload))
+        called.flatMap(_._2).toSet,
+        called)
     }
   }
 
@@ -200,17 +206,19 @@ object MixedChains {
     * may be any other (2026-12-25: one codec of a generic store stamping rows put a clock read in every chain calling
     * the store). A port with one production implementation runs it, and reaches its reads.
     */
-  private def calleesOf(
-      steps: Seq[(MixedSite, Seq[String])],
+  private def calleesAt(
+      site: MixedSite,
+      path: Seq[String],
       holders: Map[String, Set[String]],
       overload: MixedSite => Option[Option[String]]): Set[String] =
-    steps.collect {
-      case (site, Seq(callee, _*))
+    path match {
+      case Seq(callee, _*)
           if site.dispatch == MixedSite.Dispatch.Single && holders.contains(lambdaless(callee)) &&
             lambdaless(callee) != lambdaless(site.method) =>
         val units = holders(lambdaless(callee))
         overload(site).fold(units)(called => units.filter(called.contains))
-    }.flatten.toSet
+      case _ => Set.empty
+    }
 
   private def readThrough(
       path: Seq[String],
@@ -231,19 +239,84 @@ object MixedChains {
     seen -> seen.flatMap(chains(_).leaves)
   }
 
+  /** A node's STEPS: its code's places reaching reads, each a class file method's source line, where it sits in the
+    * method's branches (MixedSite's `branches`), and what the line reaches -- each read made on it, and each callee it
+    * calls (reaching that callee's chain).
+    */
+  final private case class Step(branches: Seq[MixedSite.Branch], reaches: Seq[Set[Leaf]])
+
+  private def stepsIn(chain: Chain, reach: String => Set[Leaf]): Seq[Step] = {
+    val leaves = chain.leaves.toSeq.map(l => (l.site.method, l.site.line) -> (l.site, Left(l)))
+    val calls = chain.calls.flatMap { case (site, units) => units.toSeq.map(u => (site.method, site.line) -> (site, Right(u))) }
+    (leaves ++ calls).groupMap(_._1)(_._2).toSeq.map { case ((method, line), parts) =>
+      val branches = parts.map(_._1.branches).distinct match {
+        case Seq(one) => one
+        case _        => Seq(MixedSite.Branch(method, line, Set.empty)) // two sites disagreeing: no line kept apart
+      }
+      Step(branches, parts.map(_._2.fold(Set(_), reach)))
+    }
+  }
+
+  /** Whether one run of a method can execute both steps: unless, in the innermost method both are in (their own, or one
+    * building the lambda each is in), they sit on two lines its control-flow graph keeps apart (the arms of one `match`,
+    * an `if`'s two sides). A lambda built in one arm runs only in a run that took that arm; two lambdas built on one
+    * line (an `Either.fold`'s two sides) are together, which of them a library call runs is not in the bytecode.
+    */
+  private def together(a: Step, b: Step): Boolean = {
+    val common = for {
+      x <- a.branches.iterator
+      y <- b.branches.find(_.method == x.method)
+    } yield (x, y)
+    common.nextOption().forall { case (x, y) => x.line == y.line || !x.exclusive(y.line) }
+  }
+
+  /** The pairs of reads (of one source) ONE RUN of a node may make both of, the node's own part: reads reached through two
+    * of its steps one run executes both of ([[together]]), or through two calls on one line; the pairs a callee's run
+    * makes both of are the callee's own part. Reads reached through two arms of a `match` are none.
+    */
+  private def pairsOf(chain: Chain, reach: String => Set[Leaf]): Set[(Leaf, Leaf)] = {
+    val steps = stepsIn(chain, reach)
+    def paired(a: Set[Leaf], b: Set[Leaf]): Set[(Leaf, Leaf)] = {
+      val bySource = b.groupBy(_.source)
+      for { x <- a; y <- bySource.getOrElse(x.source, Set.empty) if x != y } yield (x, y)
+    }
+    val reachedBy = steps.map(_.reaches.flatten.toSet)
+    val acrossSteps = for {
+      i <- steps.indices
+      j <- steps.indices if i < j && together(steps(i), steps(j))
+      pair <- paired(reachedBy(i), reachedBy(j))
+    } yield pair
+    val onOneLine = for {
+      step <- steps
+      (a, i) <- step.reaches.zipWithIndex
+      (b, j) <- step.reaches.zipWithIndex if i < j
+      pair <- paired(a, b)
+    } yield pair
+    (acrossSteps ++ onOneLine).flatMap { case (x, y) => Seq(x -> y, y -> x) }.toSet
+  }
+
   /** The chains whose reads weigh 2 or more and no caller outside them does too: one root a request-handling member. */
-  private def rootsOf(chains: Map[String, Chain], weight: Set[Leaf] => Int): Seq[ChainRoot] = {
+  private def rootsOf(chains: Map[String, Chain], weight: (Set[Leaf], Together) => Int): Seq[ChainRoot] = {
     val reach = chains.keys.map(k => k -> reached(chains, k)).toMap
+    val ownPairs = scala.collection.mutable.Map.empty[String, Set[(Leaf, Leaf)]]
+    def pairsIn(key: String): Set[(Leaf, Leaf)] = ownPairs.getOrElseUpdate(key, pairsOf(chains(key), unit => reach(unit)._2))
+    val weights = scala.collection.mutable.Map.empty[String, Int]
+    // the reads one run of a chain makes both of: a pair some node it reaches makes both of
+    def weighed(key: String): Int = weights.getOrElseUpdate(
+      key, {
+        val (nodes, leaves) = reach(key)
+        weight(leaves, (a, b) => nodes.exists(n => pairsIn(n)((a, b))))
+      })
     val callers = chains.toSeq.flatMap { case (k, c) => c.callees.map(_ -> k) }.groupMap(_._1)(_._2)
     reach
       .collect {
         case (key, (nodes, leaves))
-            if weight(leaves) >= 2 &&
-              !callers.getOrElse(key, Nil).exists(c => !nodes(c) && weight(reach(c)._2) >= 2) &&
+            if weighed(key) >= 2 &&
+              !callers.getOrElse(key, Nil).exists(c => !nodes(c) && weighed(c) >= 2) &&
               key == nodes.filter(n => reach(n)._1(key)).min =>
           ChainRoot(
             key,
-            weight(leaves),
+            weighed(key),
             leaves.toSeq.map(l => frameOf(chains, nodes, l) -> l.site).distinct.sortBy { case (f, s) =>
               (f, s.line, s.reaches)
             })
