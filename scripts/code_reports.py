@@ -16,7 +16,8 @@ gates read it without setup:
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. A source whose mutated form cannot
-      be emitted (a literal table past the JVM's method size: base's TextLanguage) is left out and the run tried again.
+      be emitted (a literal table past the JVM's method size: base's TextLanguage), or whose mutated compile errors
+      Stryker cannot remove (a macro's splice, a Mongo BsonMagnets conversion), is left out and the run tried again.
       Prints the report's path, the sources left out and its mutants by status. --concurrency: test runners (default 2).
 
   scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
@@ -65,6 +66,11 @@ UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
 HEADER = "module\tstatements\tinvoked\tuncovered\tpercent"
 REPORTS = os.path.join("target", "stryker4s-report")
 UNEMITTABLE = re.compile(r"Error while emitting \S*/target/stryker4s-\d+/(\S+\.scala)")
+# Stryker4s' UnableToFixCompilerErrorsException lists each source whose mutated compile errors it could not trace back
+# to a mutant, `<module>/src/main/scala/<path>.scala: '<error>` (a quoted macro's splice; a Mongo BsonMagnets implicit
+# conversion the mutant switch's `match` hides from its expected type), then fails the whole run (Code reports #5:
+# common, identity, web and worker). sbt colours the line, so the path starts after the escape's `m`.
+UNFIXABLE = re.compile(r"(?:^|[\sm])([A-Za-z0-9_-]+/src/main/scala/[^\s:']+\.scala): '", re.MULTILINE)
 MOST_TRIES = 8
 
 
@@ -105,8 +111,9 @@ def mutation_commands(module: str, concurrency: str, excluded: Sequence[str]) ->
 
 
 def unemittable(log: str) -> List[str]:
-    """The sources (root-relative) a run's log says the compiler could not emit once mutated."""
-    return sorted(set(UNEMITTABLE.findall(log)))
+    """The sources (root-relative) a run's log says the compiler could not emit once mutated, or Stryker could not
+    compile once mutated."""
+    return sorted(set(UNEMITTABLE.findall(log)) | set(UNFIXABLE.findall(log)))
 
 
 def excluded_next(status: int, log: str, excluded: Sequence[str], tries_left: int) -> Optional[List[str]]:

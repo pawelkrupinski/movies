@@ -2,8 +2,8 @@
 """scripts/coverage-report and scripts/mutation-report (code_reports.py) over a recording runner and in-memory files.
 Coverage: turned on in the asked modules only, generated sources left out, their specs run, each report and the
 aggregate written in ONE sbt call; the summary reads scoverage's default report paths. Mutation: Stryker over every
-source of the module under all its specs; a source the log says cannot be emitted once mutated is left out and the run
-tried again, a bounded number of times; the newest report.json is counted by status. The workflow's plan: both
+source of the module under all its specs; a source the log says cannot be emitted once mutated, or whose mutated compile
+errors Stryker cannot remove, is left out and the run tried again, a bounded number of times; the newest report.json is counted by status. The workflow's plan: both
 reports over every module unless narrowed. Both reports: `session clear` after every
 run (a failed one too), the shared build cache's publishing off, a failed run exits 1.
 Run: python3 scripts/code_reports_test.py"""
@@ -25,6 +25,14 @@ from tool_process import Command, RecordingRunner  # noqa: E402
 
 TOO_LARGE = ("[error] Error while emitting /w/target/stryker4s-123/base/src/main/scala/tools/TextLanguage.scala\n"
              "[error] Method too large: tools/TextLanguage$.<clinit> ()V\n")
+# Stryker4s 1.1.2 giving up on a source whose compile errors fall outside any mutant (a macro's splice, an implicit
+# conversion the mutant switch hides), as sbt colours it (Code reports #5, common).
+UNFIXABLE = ("\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mstryker4s.exception.UnableToFixCompilerErrorsException: "
+             "Unable to remove non-compiling mutants in the mutated files.\x1b[0m\n"
+             "\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mcommon/src/main/scala/tools/ConstructByType.scala: "
+             "'Malformed macro.\x1b[0m\n"
+             "\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mcommon/src/main/scala/tools/KeyedStore.scala: "
+             "'Found:    (String, Int)\x1b[0m\n")
 
 
 def xml(statements: int, invoked: int) -> str:
@@ -122,6 +130,17 @@ class MutationReportTest(CodeReportsCase):
         self.assertIn('set base/strykerMutate := Seq("base/src/main/scala/**/*.scala", '
                       '"!base/src/main/scala/tools/TextLanguage.scala")', runner.report_runs()[1])
         self.assertIn("left out: base/src/main/scala/tools/TextLanguage.scala", lines)
+
+    def test_a_source_whose_compile_errors_stryker_cannot_remove_is_left_out_and_the_run_tried_again(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [UNFIXABLE])
+        code, lines = self.run_tool(runner, "mutation", "common")
+        self.assertEqual(code, 0)
+        self.assertIn('set common/strykerMutate := Seq("common/src/main/scala/**/*.scala", '
+                      '"!common/src/main/scala/tools/ConstructByType.scala", '
+                      '"!common/src/main/scala/tools/KeyedStore.scala")', runner.report_runs()[1])
+        self.assertIn("left out: common/src/main/scala/tools/ConstructByType.scala "
+                      "common/src/main/scala/tools/KeyedStore.scala", lines)
 
     def test_a_failure_naming_no_new_source_fails_at_once_and_retries_are_bounded(self) -> None:
         runner = Scripted(self.files, ["[error] some other failure\n"])
