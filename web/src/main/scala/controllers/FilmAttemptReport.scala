@@ -2,8 +2,7 @@ package controllers
 
 import java.time.Instant
 
-import scala.concurrent.duration.{DurationInt, FiniteDuration}
-import scala.concurrent.{Await, ExecutionContext, Future}
+import scala.concurrent.{ExecutionContext, Future}
 
 import models.{EnrichmentAttempt, RatingChangeStats, TmdbId}
 import services.attempts.EnrichmentAttemptReader
@@ -43,7 +42,6 @@ case class SourceAttemptStatus(
 }
 
 object FilmAttemptReport {
-  private val BuildFromTimeout = 30.seconds
   /** The four rating sources, in the order [[services.tasks.RatingSources]]
    *  enqueues them, so the page reads in the same order the pipeline works. */
   val Sources: Seq[FreshnessKind] =
@@ -81,7 +79,8 @@ object FilmAttemptReport {
    * Mongo round-trip. Awaiting them in turn pays two RTTs, and against a remote
    * Mongo (the dev `flyctl` tunnel: ~110ms each) those round-trips ARE the /debug
    * row-expand latency, not the queries, which are bounded `_id in [...]` reads
-   * that execute in single-digit ms. Issuing both before awaiting either pays one.
+   * that execute in single-digit ms. Issuing both before either answers pays one, and the
+   * report completes when both have: no thread waits on them (each reader bounds its own Mongo call).
    *
    * An unresolved film (no `tmdbId`) reads nothing at all — [[keysFor]] yields no
    * keys, both stores would short-circuit to empty, and [[build]] drops the row.
@@ -89,15 +88,14 @@ object FilmAttemptReport {
   def buildFrom(
     tmdbId:        Option[TmdbId],
     attemptReader: EnrichmentAttemptReader,
-    cadenceReader: RatingCadenceReader,
-    timeout:       FiniteDuration = BuildFromTimeout
-  )(using ExecutionContext): Seq[SourceAttemptStatus] = {
+    cadenceReader: RatingCadenceReader
+  )(using ExecutionContext): Future[Seq[SourceAttemptStatus]] = {
     val keys = tmdbId.toSeq.flatMap(keysFor)
-    if (keys.isEmpty) Seq.empty
+    if (keys.isEmpty) Future.successful(Seq.empty)
     else {
       val attempts = Future(attemptReader.forKeys(keys))
       val cadence  = Future(cadenceReader.forKeys(keys))
-      build(tmdbId, Await.result(attempts, timeout), Await.result(cadence, timeout))
+      attempts.zip(cadence).map { case (read, stats) => build(tmdbId, read, stats) }
     }
   }
 }

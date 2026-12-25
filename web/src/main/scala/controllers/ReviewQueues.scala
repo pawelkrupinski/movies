@@ -2,43 +2,48 @@ package controllers
 
 import java.time.{Clock, Instant}
 
-import scala.concurrent.duration.Duration
-import scala.concurrent.{Await, ExecutionContext, Future, blocking}
+import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
 
-import services.review.{DecisionScope, JudgedListings, LabelRow, ReviewCard, ReviewCluster, ReviewPriority, ReviewSelection}
+import services.review.{DecisionScope, JudgedListings, LabelRow, ReviewCard, ReviewCluster, ReviewPriority, ReviewSelection, ReviewSource}
 
 /** The clusters each dev-only review queue selects ([[ReviewQueueController]]): the unmatched ranked by what an
  *  answer settles, those the resolver rated matchable and still left, and those it matched lately. */
 final class ReviewQueues(reads: ReviewReads, labels: ReviewLabels, clock: Clock) {
   import ReviewQueues.Selected
 
+  private given ExecutionContext = ExecutionContext.parasitic
+
   /** Each country's clusters ranked against what it serves, the countries side by side, then merged by the same order. */
-  def queue(country: Option[String]): Selected = {
+  def queue(country: Option[String]): Future[Selected] = {
     val labelsRead = labels.read()
     val judged     = new JudgedListings(labelsRead._1)
-    val (chosen, errors) = reads.chosenOf(reads.countriesOf(country), DecisionScope.Every)(c =>
-      ReviewSelection.queue(_, reads.sourceOf(c).served(), judged))
-    ReviewQueues.ranked(chosen, errors, labelsRead)
+    reads.chosenOf(reads.countriesOf(country), DecisionScope.Every)(c => clusters =>
+      ReviewSource.offThread(ReviewSelection.queue(clusters, reads.sourceOf(c).served(), judged)))
+      .map { case (chosen, errors) => ReviewQueues.ranked(chosen, errors, labelsRead) }
   }
 
-  def matchable(country: Option[String], min: Double, basis: Option[String]): Selected = {
-    val (clusters, errors) = reads.clustersOf(reads.countriesOf(country), DecisionScope.UnmatchedFamilies)
-    val (matchable, controls) = ReviewView.matchable(clusters, min, basis)
-    Selected(matchable.map(_ -> None), errors, controls, labels.read(), identity)
+  def matchable(country: Option[String], min: Double, basis: Option[String]): Future[Selected] = {
+    val labelsRead = labels.read()
+    reads.clustersOf(reads.countriesOf(country), DecisionScope.UnmatchedFamilies).map { case (clusters, errors) =>
+      val (matchable, controls) = ReviewView.matchable(clusters, min, basis)
+      Selected(matchable.map(_ -> None), errors, controls, labelsRead, identity)
+    }
   }
 
-  def recent(country: Option[String], hours: Int): Selected = {
+  def recent(country: Option[String], hours: Int): Future[Selected] = {
     val countries = reads.countriesOf(country)
     val since     = clock.instant().minusSeconds(hours.toLong * 3600)
+    val labelsRead = labels.read()
     // the slot times read while the decisions are: neither waits on the other
-    val updating  = countries.map(c => c -> Future(blocking(Try(reads.sourceOf(c).updatedSince(since))))(using ExecutionContext.global)).toMap
+    val updating  = countries.map(c => c -> ReviewSource.offThread(Try(reads.sourceOf(c).updatedSince(since)))).toMap
     // each country's clusters chosen by its own slot times, the countries side by side: no merged corpus is built
-    val (chosen, errors) = reads.chosenOf(countries, DecisionScope.Every) { c => clusters =>
-      ReviewSelection.recent(clusters, Await.result(updating(c), Duration.Inf).getOrElse(Map.empty), since)
-    }
-    Selected(ReviewSelection.byConfidence(chosen).map { case (c, at) => c -> Some(at) }, errors,
-      ReviewView.Controls.ofHours(hours), labels.read(), identity)
+    reads.chosenOf(countries, DecisionScope.Every)(c => clusters =>
+      updating(c).map(slotTimes => ReviewSelection.recent(clusters, slotTimes.getOrElse(Map.empty), since)))
+      .map { case (chosen, errors) =>
+        Selected(ReviewSelection.byConfidence(chosen).map { case (c, at) => c -> Some(at) }, errors,
+          ReviewView.Controls.ofHours(hours), labelsRead, identity)
+      }
   }
 }
 

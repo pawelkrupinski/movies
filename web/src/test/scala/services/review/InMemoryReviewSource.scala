@@ -37,6 +37,10 @@ final class InMemoryReviewSource(
 /** A small corpus the review specs share: an unmatched PL cluster held just below the line, a vetoed one,
  *  one with no candidate, and a matched one. */
 object ReviewFixtures {
+  /** The cards [[ReviewCards.build]] makes of `clusters` over `source`, with no labels and no answers, once its reads answer. */
+  def cardsOf(source: ReviewSource, clusters: Seq[(ReviewCluster, Option[Instant])]): Seq[ReviewCard] =
+    scala.concurrent.Await.result(ReviewCards.build(source, clusters, Nil, new ReviewAnswers.Index(Nil)), tools.SpecTimeouts.Io)
+
   val Held    = ListingKey.Native("Kino Opalenica", "https://www.bilety24.pl/kino/967-franz-kafka-165208", "FRANZ KAFKA")
   /** The poster the held listing's venue gives: an address nothing answers. */
   val HeldPoster = "https://bilety24/kafka.jpg"

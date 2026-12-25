@@ -94,7 +94,7 @@ class FilmAttemptReportSpec extends AnyFlatSpec with Matchers {
     // red that says nothing about whether buildFrom runs the reads concurrently.
     val pool   = java.util.concurrent.Executors.newFixedThreadPool(2)
     val report =
-      try FilmAttemptReport.buildFrom(Some(TmdbId(7)), attemptReader, cadenceReader)(using ExecutionContext.fromExecutor(pool))
+      try scala.concurrent.Await.result(FilmAttemptReport.buildFrom(Some(TmdbId(7)), attemptReader, cadenceReader)(using ExecutionContext.fromExecutor(pool)), SpecTimeouts.Io)
       finally pool.shutdownNow(): Unit
 
     // Both reads' results still land on the right sources — concurrency didn't lose a half.
@@ -112,6 +112,25 @@ class FilmAttemptReportSpec extends AnyFlatSpec with Matchers {
       override def all() = Seq.empty
       override def forKeys(keys: Seq[String]) = fail("should not read the cadence history without a tmdbId")
     }
-    FilmAttemptReport.buildFrom(None, exploding, explodingCadence)(using ExecutionContext.global) shouldBe empty
+    FilmAttemptReport.buildFrom(None, exploding, explodingCadence)(using ExecutionContext.global).value.flatMap(_.toOption) shouldBe Some(Nil)
+  }
+
+  // The caller (/debug's row expand, an Action.async) composes the report: buildFrom hands back a report still under way
+  // while its reads are, holding no thread on them.
+  it should "hand back the report before its reads answer, completing it once both have" in {
+    val release = new java.util.concurrent.CountDownLatch(1)
+    def held[A](answer: A): A = { release.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); answer }
+    val attemptReader = new EnrichmentAttemptReader {
+      override def forKeys(keys: Seq[String]) = held(Map("imdb|tmdb:7" -> EnrichmentAttempt(Instant.EPOCH, 1, AttemptOutcome.Unchanged)))
+    }
+    val cadenceReader = new RatingCadenceReader {
+      override def all() = Seq.empty
+      override def forKeys(keys: Seq[String]) = held(Map.empty[String, RatingChangeStats])
+    }
+    val report = FilmAttemptReport.buildFrom(Some(TmdbId(7)), attemptReader, cadenceReader)(using ExecutionContext.global)
+    report.isCompleted shouldBe false
+    release.countDown()
+    scala.concurrent.Await.result(report, SpecTimeouts.Io).find(_.source == FreshnessKind.ImdbRating).flatMap(_.attempt).map(_.outcome) shouldBe
+      Some(AttemptOutcome.Unchanged)
   }
 }

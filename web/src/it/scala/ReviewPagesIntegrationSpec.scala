@@ -120,7 +120,7 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
     val writes     = new ReviewAnswerController(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> source), answers,
       tempFile("labels", ".tsv"), clock)
     contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())) should include("FRANZ KAFKA")
-    val card = ReviewCards.build(source, Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil, new ReviewAnswers.Index(Nil))
+    val card = cardsOf(source, Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None))
       .head.payload(ReviewPage.Queue)
     status(writes.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "event")))) shouldBe OK
 

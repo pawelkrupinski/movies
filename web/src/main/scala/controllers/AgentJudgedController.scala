@@ -16,14 +16,17 @@ class AgentJudgedController(cc: ControllerComponents, environment: Mode, takes: 
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
-  def agentJudged(country: Option[String], kind: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
-    devOnly {
-      val taken = takes.read(country, kind)
-      val (clusters, errors) = reads.clustersOf(taken.items)
-      val selected = ReviewQueues.Selected(clusters.map { case (c, _) => c -> None }, errors ++ taken.errors,
-        ReviewView.Controls.ofKind(taken.shownKind, taken.open), taken.labelsRead,
-        cards.dressed(clusters, taken.labelsRead._1, taken.judgeCards))
-      pages.render(ReviewPage.Digest, country, selected, limit, answered)
+  def agentJudged(country: Option[String], kind: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action.async {
+    given scala.concurrent.ExecutionContext = cc.executionContext
+    DevMode.gateAsync(environment) {
+      for {
+        taken              <- takes.read(country, kind)
+        (clusters, errors) <- reads.clustersOf(taken.items)
+        selected            = ReviewQueues.Selected(clusters.map { case (c, _) => c -> None }, errors ++ taken.errors,
+                                ReviewView.Controls.ofKind(taken.shownKind, taken.open), taken.labelsRead,
+                                cards.dressed(clusters, taken.labelsRead._1, taken.judgeCards))
+        page               <- pages.render(ReviewPage.Digest, country, selected, limit, answered)
+      } yield page
     }
   }
 

@@ -18,4 +18,8 @@ object DevMode {
   /** `result`, except in production where every dev endpoint 404s. */
   def gate(environment: Mode)(result: => Result): Result =
     if (environment == Mode.Prod) NotFound("dev-only endpoint") else result
+
+  /** [[gate]] for a page whose result is composed from reads still under way: production 404s without starting them. */
+  def gateAsync(environment: Mode)(result: => scala.concurrent.Future[Result]): scala.concurrent.Future[Result] =
+    if (environment == Mode.Prod) scala.concurrent.Future.successful(NotFound("dev-only endpoint")) else result
 }

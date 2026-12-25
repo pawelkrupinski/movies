@@ -36,8 +36,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     new ReviewServer(mode, answers, labels, clock, tmdbPosters)
 
   /** The queue's payload for the held decision's card, as the page hands it back to `answer`. */
-  private def heldCard = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
-    new ReviewAnswers.Index(Nil)).head.payload(ReviewPage.Queue)
+  private def heldCard = cardsOf(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None)).head.payload(ReviewPage.Queue)
 
   "every review page" should "404 in production" in {
     val prod = controller(Mode.Prod)
@@ -155,8 +154,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     LabelsTsv.write(labels, Seq(LabelRow("pl", "Kino Opalenica", "FRANZ KAFKA", "tmdb:77", "wrong", "AGENT-JUDGED 2026-10-22 (test): not Franz",
       judged = "2026-10-22")))
     val dev   = controller(Mode.Dev, labels = labels)
-    val queue = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
-      new ReviewAnswers.Index(Nil)).head.payload(ReviewPage.Queue)
+    val queue = cardsOf(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None)).head.payload(ReviewPage.Queue)
     status(dev.answer()(FakeRequest().withBody(Json.obj("card" -> queue, "verdict" -> "right")))) shouldBe OK
     // the queue's answer wrote Franz right and left the agent's tmdb:77 row the agent's: still awaiting the user
     LabelsTsv.read(labels).map(r => (r.film, r.verdict)) shouldBe Seq(("tmdb:77", "wrong"), ("tmdb:1157322", "right"))
@@ -343,17 +341,33 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   "every review page" should "read its countries side by side, not one after another" in {
     // Each country's read waits until the other's has started: read in turn, the first would wait out the barrier.
     val barrier = new java.util.concurrent.CyclicBarrier(2)
-    def meeting(held: Seq[services.identity.measures.ResolverDecision]): ReviewSource = new ReviewSource {
-      private val source = new InMemoryReviewSource(held)
-      export source.{decisions as _, *}
-      def decisions(scope: services.review.DecisionScope) = { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); source.decisions(scope) }
-    }
+    def meeting(held: Seq[services.identity.measures.ResolverDecision]) =
+      decidingAfter(held)(() => { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () })
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev,
       Map(Country.Poland -> meeting(Seq(heldDecision)), Country.UnitedKingdom -> meeting(Nil)),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock)
     val html = contentAsString(c.queue(None, 60, AnsweredCards.Hidden)(FakeRequest()))
     html should not include "could not read"
     html should include("FRANZ KAFKA")
+  }
+
+  it should "hand back its result before its reads answer, holding no request thread on them" in {
+    val release = new java.util.concurrent.CountDownLatch(1)
+    val held    = decidingAfter(Seq(heldDecision))(() => { release.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () })
+    val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> held),
+      new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock)
+    val pages = Seq(c.queue(Some("pl"), 60, AnsweredCards.Hidden), c.matchable(Some("pl"), 0.5, None, 60, AnsweredCards.Hidden),
+      c.recent(Some("pl"), 48, 60, AnsweredCards.Hidden)).map(_(FakeRequest()))
+    pages.map(_.isCompleted) shouldBe Seq(false, false, false)
+    release.countDown()
+    contentAsString(pages.head) should include("FRANZ KAFKA")
+  }
+
+  /** A source over `held` whose decisions are read only once `gate` lets them through. */
+  private def decidingAfter(held: Seq[services.identity.measures.ResolverDecision])(gate: () => Unit): ReviewSource = new ReviewSource {
+    private val source = new InMemoryReviewSource(held)
+    export source.{decisions as _, *}
+    def decisions(scope: services.review.DecisionScope) = { gate(); source.decisions(scope) }
   }
 
   /** `parties` reads, each held until every other has started. */
@@ -389,7 +403,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       def films(tmdbIds: Seq[TmdbId])                 = meet(source.films(tmdbIds))
       def filmRecords(tmdbIds: Seq[TmdbId])           = meet(source.filmRecords(tmdbIds))
     }
-    val card = ReviewCards.build(meeting, Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil, new ReviewAnswers.Index(Nil)).head
+    val card = cardsOf(meeting, Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None)).head
     card.members.map(_.venue) shouldBe Seq("Kino Opalenica")
   }
 

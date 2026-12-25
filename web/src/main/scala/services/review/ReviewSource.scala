@@ -117,4 +117,9 @@ object ReviewSource {
     def traces(listingKeys: Seq[String]): Map[String, services.identity.ListingTrace] = Map.empty
     def served(): Map[String, Option[TmdbId]] = Map.empty
   }
+
+  /** `read` -- one of a source's blocking mirror reads -- started on a thread of its own, so the reads of a page run
+   *  side by side and the request thread composes their answers rather than waiting on them. */
+  def offThread[A](read: => A): scala.concurrent.Future[A] =
+    scala.concurrent.Future(scala.concurrent.blocking(read))(using scala.concurrent.ExecutionContext.global)
 }

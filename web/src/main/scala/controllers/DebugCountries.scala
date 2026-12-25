@@ -47,7 +47,7 @@ final class DebugStack(
     snapshots.ratingCadenceSnapshot.getOrElse(DebugSnapshot.readNow(snapshots.mirrorFreshness)(ratingCadenceReader.all()))
 
   /** A film's per-source enrichment log, read from this stack's attempt and cadence stores ([[FilmAttemptReport]]). */
-  def attemptReport(tmdbId: Option[TmdbId])(using scala.concurrent.ExecutionContext): Seq[SourceAttemptStatus] =
+  def attemptReport(tmdbId: Option[TmdbId])(using scala.concurrent.ExecutionContext): scala.concurrent.Future[Seq[SourceAttemptStatus]] =
     FilmAttemptReport.buildFrom(tmdbId, attemptReader, ratingCadenceReader)
 }
 

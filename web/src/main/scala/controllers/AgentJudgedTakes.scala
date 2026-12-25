@@ -1,5 +1,7 @@
 package controllers
 
+import scala.concurrent.{ExecutionContext, Future}
+
 import models.Country
 import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewDigest, ReviewFiles}
 
@@ -10,7 +12,8 @@ import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewDigest, Revie
 final class AgentJudgedTakes(answers: ReviewAnswers, labels: ReviewLabels, cards: AgentJudgedCards) {
   import AgentJudgedTakes.Taken
 
-  def read(country: Option[String], kind: Option[String]): Taken = {
+  /** The tab's read, once the films TMDB names have answered. */
+  def read(country: Option[String], kind: Option[String]): Future[Taken] = {
     val labelsRead = labels.read()
     val candidatesPath = ReviewDigest.candidatesPath(labels.path)
     val (candidates, candidatesError) =
@@ -26,9 +29,11 @@ final class AgentJudgedTakes(answers: ReviewAnswers, labels: ReviewLabels, cards
     val shownKind = kind.filter(Set(ReviewDigest.Kinds.Agent, ReviewDigest.Kinds.Candidate))
     val countryOrder = Country.all.map(_.code).zipWithIndex.toMap
     // the agent's least sure first across every country, then the countries in their order (pending's own order within)
-    val items     = cards.nameFilms(ReviewDigest.ofKind(awaiting, shownKind)).sortBy(i => (i.doubt.rank, countryOrder.getOrElse(i.country, Int.MaxValue)))
-    Taken(labelsRead, items, judgeCards, (candidatesError ++ cardsError).toSeq, shownKind,
-      (open.count(_.agentVerdict.isDefined), open.count(_.agentVerdict.isEmpty)))
+    cards.nameFilms(ReviewDigest.ofKind(awaiting, shownKind)).map { named =>
+      val items = named.sortBy(i => (i.doubt.rank, countryOrder.getOrElse(i.country, Int.MaxValue)))
+      Taken(labelsRead, items, judgeCards, (candidatesError ++ cardsError).toSeq, shownKind,
+        (open.count(_.agentVerdict.isDefined), open.count(_.agentVerdict.isEmpty)))
+    }(using ExecutionContext.parasitic)
   }
 }
 

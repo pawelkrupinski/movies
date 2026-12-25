@@ -59,11 +59,12 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     val cc      = models.Country.all.head.code
     val unnamed = services.review.DigestItem(cc, "v", "raw", services.review.FilmRef.tmdb(TmdbId(7)), None, None, "2026-10-23", "")
     val asked   = scala.collection.mutable.Buffer.empty[Seq[(TmdbId, String)]]
-    val names   = new FilmNames { def of(films: Seq[(TmdbId, String)]) = { asked += films; Map((TmdbId(7), cc) -> "Seven (1995)") } }
+    val names   = new FilmNames { def of(films: Seq[(TmdbId, String)]) = { asked += films; Future.successful(Map((TmdbId(7), cc) -> "Seven (1995)")) } }
     val cards   = new AgentJudgedCards(names)
-    cards.nameFilms(Seq(unnamed, unnamed.copy(venue = "w"))).map(_.filmTitle) shouldBe Seq(Some("Seven (1995)"), Some("Seven (1995)"))
+    cards.nameFilms(Seq(unnamed, unnamed.copy(venue = "w"))).value.flatMap(_.toOption).map(_.map(_.filmTitle)) shouldBe
+      Some(Seq(Some("Seven (1995)"), Some("Seven (1995)")))
     asked.toSeq shouldBe Seq(Seq((7, cc)))
-    new AgentJudgedCards(new TmdbFilmNames(None)).nameFilms(Seq(unnamed)) shouldBe Seq(unnamed)
+    new AgentJudgedCards(new TmdbFilmNames(None)).nameFilms(Seq(unnamed)).value.flatMap(_.toOption) shouldBe Some(Seq(unnamed))
   }
 
   "the review page's choice" should "hide the answered clusters unless asked, list the first `limit`, and count both" in {

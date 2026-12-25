@@ -70,15 +70,9 @@ await-unsafe	identity/src/main/scala/services/identity/staging/IdentityStaging.s
 await-unsafe	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala	2
 await-unsafe	scrapers/src/main/scala/services/cinemas/common/SourceUrlResolving.scala	1
 await-unsafe	scrapers/src/main/scala/tools/ParallelDetailFetch.scala	1
-await-unsafe	web/src/main/scala/controllers/CadenceSnapshots.scala	1
-await-unsafe	web/src/main/scala/controllers/FilmAttemptReport.scala	2
-await-unsafe	web/src/main/scala/controllers/FilmNames.scala	1
 await-unsafe	web/src/main/scala/controllers/MirrorFreshness.scala	1
-await-unsafe	web/src/main/scala/controllers/ReviewQueues.scala	1
-await-unsafe	web/src/main/scala/controllers/ReviewReads.scala	1
 await-unsafe	web/src/main/scala/modules/webwiring/DebugWiring.scala	1
 await-unsafe	web/src/main/scala/services/review/MongoReviewReads.scala	1
-await-unsafe	web/src/main/scala/services/review/ReviewCardFacts.scala	1
 await-unsafe	web/src/main/scala/services/users/UserRepository.scala	5
 await-unsafe	web/src/main/scala/services/users/UserStateRepository.scala	3
 await-unsafe	worker/src/main/scala/diagnostics/FilmwebDiff.scala	1

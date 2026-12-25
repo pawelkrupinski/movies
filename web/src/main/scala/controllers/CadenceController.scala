@@ -14,15 +14,16 @@ class CadenceController(cc: ControllerComponents, debugCountries: DebugCountries
    *  first, with the last two displayed-value changes shown on hover. Reads the
    *  worker-written `rating_cadence` collection + names the films from the same
    *  corpus-listing snapshot `/debug` renders. */
-  def cadence(): Action[AnyContent] = Action { request =>
-    DevMode.gate(environment) {
+  def cadence(): Action[AnyContent] = Action.async { request =>
+    DevMode.gateAsync(environment) {
       val country = debugCountries.resolve(request)
       implicit val ec: scala.concurrent.ExecutionContext = cc.executionContext
       val now = clock.instant()
-      val (report, mirror) = CadenceSnapshots.report(debugCountries.stackFor(country), now)
-      implicit val c: City = models.Poznan   // only for the shared debug navbar's city link
-      Ok(views.html.cadence(report, now, current = country, sameOrigin = debugCountries.switchable, mirror = mirror))
-        .withCookies(debugCountries.selectionCookie(request).toSeq*)
+      CadenceSnapshots.report(debugCountries.stackFor(country), now).map { case (report, mirror) =>
+        implicit val c: City = models.Poznan   // only for the shared debug navbar's city link
+        Ok(views.html.cadence(report, now, current = country, sameOrigin = debugCountries.switchable, mirror = mirror))
+          .withCookies(debugCountries.selectionCookie(request).toSeq*)
+      }
     }
   }
 }

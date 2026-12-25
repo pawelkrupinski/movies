@@ -13,20 +13,20 @@ import services.review.ReviewPage
 class ReviewQueueController(cc: ControllerComponents, environment: Mode, queues: ReviewQueues, pages: ReviewCardsPage)
   extends AbstractController(cc) {
 
-  private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
+  private given scala.concurrent.ExecutionContext = cc.executionContext
 
-  private def render(page: ReviewPage, country: Option[String], selected: ReviewQueues.Selected, limit: Int, answered: AnsweredCards): Result =
-    pages.render(page, country, selected, limit, answered)
-
-  def queue(country: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
-    devOnly(render(ReviewPage.Queue, country, queues.queue(country), limit, answered))
+  /** The `page` of what `selected` selects, rendered once its reads answer; production 404s without reading. */
+  private def devOnly(page: ReviewPage, country: Option[String], limit: Int, answered: AnsweredCards)
+                     (selected: => scala.concurrent.Future[ReviewQueues.Selected]): Action[AnyContent] = Action.async {
+    DevMode.gateAsync(environment)(selected.flatMap(pages.render(page, country, _, limit, answered)))
   }
 
-  def matchable(country: Option[String], min: Double, basis: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
-    devOnly(render(ReviewPage.Matchable, country, queues.matchable(country, min, basis), limit, answered))
-  }
+  def queue(country: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] =
+    devOnly(ReviewPage.Queue, country, limit, answered)(queues.queue(country))
 
-  def recent(country: Option[String], hours: Int, limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
-    devOnly(render(ReviewPage.Recent, country, queues.recent(country, hours), limit, answered))
-  }
+  def matchable(country: Option[String], min: Double, basis: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] =
+    devOnly(ReviewPage.Matchable, country, limit, answered)(queues.matchable(country, min, basis))
+
+  def recent(country: Option[String], hours: Int, limit: Int, answered: AnsweredCards): Action[AnyContent] =
+    devOnly(ReviewPage.Recent, country, limit, answered)(queues.recent(country, hours))
 }

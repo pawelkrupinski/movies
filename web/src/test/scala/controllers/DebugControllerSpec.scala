@@ -97,6 +97,18 @@ class DebugControllerSpec extends AnyFlatSpec with Matchers {
     html should include (".site-fw   { background: #ff8c00; }")
   }
 
+  it should "hand back the page before its snapshot reads answer, holding no request thread on them" in {
+    val release = new java.util.concurrent.CountDownLatch(1)
+    val held = new services.cadence.RatingCadenceReader {
+      override def all() = { release.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); cadenceStats }
+      override def forKeys(keys: Seq[String]) = cadenceReader.forKeys(keys)
+    }
+    val result = TestDebugController.build(cadenceRecords, Mode.Dev, ratingCadenceReader = held)._1.cadence().apply(FakeRequest(GET, "/debug/cadence"))
+    result.isCompleted shouldBe false
+    release.countDown()
+    contentAsString(result) should include ("Belle")
+  }
+
   it should "404 in production" in {
     val result = TestDebugController.build(Seq.empty, Mode.Prod)._1.cadence().apply(FakeRequest(GET, "/debug/cadence"))
     status(result) shouldBe NOT_FOUND

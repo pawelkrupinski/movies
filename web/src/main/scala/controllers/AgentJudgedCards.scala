@@ -1,5 +1,7 @@
 package controllers
 
+import scala.concurrent.{ExecutionContext, Future}
+
 import models.{Country, TmdbId}
 import services.review.{DigestItem, LabelRow, ReviewCard, ReviewCluster, ReviewDigest}
 
@@ -9,8 +11,8 @@ import services.review.{DigestItem, LabelRow, ReviewCard, ReviewCluster, ReviewD
 final class AgentJudgedCards(filmNames: FilmNames) {
 
   /** A film the row files no title for, named as TMDB names it in the country's language. */
-  def nameFilms(pending: Seq[DigestItem]): Seq[DigestItem] =
-    AgentJudgedCards.named(pending, filmNames.of(AgentJudgedCards.unnamed(pending)))
+  def nameFilms(pending: Seq[DigestItem]): Future[Seq[DigestItem]] =
+    filmNames.of(AgentJudgedCards.unnamed(pending)).map(AgentJudgedCards.named(pending, _))(using ExecutionContext.parasitic)
 
   /** A digest card: the take awaiting the user, the billing's other judgements, its judge-cards evidence and its film. */
   def dressed(clusters: Seq[(ReviewCluster, DigestItem)], labels: Seq[LabelRow], cards: String): ReviewCard => ReviewCard = {

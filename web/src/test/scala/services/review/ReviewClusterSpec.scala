@@ -30,7 +30,7 @@ class ReviewClusterSpec extends AnyFlatSpec with Matchers {
     odblask.shown shouldBe Some(16878)
     odblask.vetoedCandidates shouldBe Seq(ReviewCandidate(TmdbId(850957), Some(0.289), CandidateStanding.Vetoed,
       Some("its title names it only by a programme tag billed beside many titles")))
-    val card = ReviewCards.build(odblaskSource, Seq(odblask -> None), Nil, new ReviewAnswers.Index(Nil)).head
+    val card = ReviewFixtures.cardsOf(odblaskSource, Seq(odblask -> None)).head
     card.shown shouldBe Some(16878)
     card.otherCandidates.map(_.film) should not contain 850957
     card.vetoedCandidates.map(_.film) shouldBe Seq(850957)
@@ -84,8 +84,7 @@ class ReviewClusterSpec extends AnyFlatSpec with Matchers {
   "a card" should "warn when the venue's own year or director contradicts the film it puts forward" in {
     val now   = Instant.parse("2026-10-06T10:00:00Z")
     val wrong = kafka.copy(year = Some(1991), directors = Seq("Steven Soderbergh"))
-    val agreeing = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
-      new ReviewAnswers.Index(Nil)).head
+    val agreeing = ReviewFixtures.cardsOf(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None)).head
     agreeing.disagreements shouldBe empty
     FactCheck.warnings(agreeing.reviewMembers, wrong.facts) shouldBe Seq(
       "Kino Opalenica states FRANZ KAFKA is from 2025; Franz (1991) is from 1991",

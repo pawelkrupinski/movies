@@ -73,8 +73,8 @@ class DebugController(cc: ControllerComponents,
    *  demand keeps the initial /debug render to the light data rows only. The `id`
    *  is the row's Mongo `_id` (its `FilmId`), the same value the table rows are
    *  keyed on. */
-  def debugDetails(id: String): Action[AnyContent] = Action { request =>
-    devOnly {
+  def debugDetails(id: String): Action[AnyContent] = Action.async { request =>
+    DevMode.gateAsync(environment) {
       implicit val ec: scala.concurrent.ExecutionContext = cc.executionContext
       val stack = debugCountries.stackFor(debugCountries.resolve(request))
       // the request's one read of the clock (CLAUDE.md, "Read once"): its instant and the latest year a title may name,
@@ -85,10 +85,11 @@ class DebugController(cc: ControllerComponents,
       // (4 keys each), not the readers' full-collection reads — this runs per row-expand. Issued CONCURRENTLY: the
       // reads are independent, and against a remote Mongo the round-trip is the whole cost (see `buildFrom`).
       val row      = stack.movieRepository.findById(models.FilmId(id))
-      val attempts = row.map(r => scala.util.Try(stack.attemptReport(r.record.tmdbId)))
-      DebugController.detailsReply(row, attempts)((r, statuses) =>
+      val attempts = row.fold(scala.concurrent.Future.successful(Option.empty[scala.util.Try[Seq[SourceAttemptStatus]]]))(r =>
+        scala.concurrent.Future.delegate(stack.attemptReport(r.record.tmdbId)).transform(read => scala.util.Success(Some(read))))
+      attempts.map(read => DebugController.detailsReply(row, read)((r, statuses) =>
         views.html.debugDetails(r.title, r.year, r.record, stack.movieRepository.normalizer, cinemaSourceUrls(), statuses,
-          summon[services.evidence.LatestTitleYear], now))
+          summon[services.evidence.LatestTitleYear], now)))
     }
   }
 }
