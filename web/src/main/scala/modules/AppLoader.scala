@@ -1,5 +1,7 @@
 package modules
 
+import tools.DriverEquality.given
+
 import scala.concurrent.Future
 
 import controllers.{AssetsComponents, CspFilter, TruncationTolerantHttpErrors}

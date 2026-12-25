@@ -73,7 +73,7 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[TmdbId]
 object ResolverDecision {
 
   /** How the verdict was reached. The unmatched bases say WHY no film was accepted. */
-  enum Basis {
+  enum Basis derives CanEqual {
     /** A curation pin named the film (confidence 1). */
     case Pinned
     /** At least one member's own evidence accepted the film. */

@@ -10,7 +10,7 @@ import services.identity.measures.ResolverDecision
 /** What a venue said about a listing, in one place it said it (its listing row, or its own film page). */
 final case class VenueFacts(title: Option[String] = None, originalTitle: Option[String] = None, year: Option[Int] = None,
                             directors: Seq[String] = Nil, runtime: Option[Int] = None, cast: Seq[String] = Nil,
-                            countries: Seq[String] = Nil, poster: Option[String] = None, synopsis: Option[String] = None) {
+                            countries: Seq[String] = Nil, poster: Option[String] = None, synopsis: Option[String] = None) derives CanEqual {
   def isEmpty: Boolean = this == VenueFacts()
 }
 
@@ -65,7 +65,7 @@ final case class FilmCard(tmdb: TmdbId, imdb: Option[ImdbId], title: Option[Stri
 }
 
 /** Which of the model's decisions a read returns. */
-enum DecisionScope {
+enum DecisionScope derives CanEqual {
   case Every, UnmatchedFamilies
 }
 

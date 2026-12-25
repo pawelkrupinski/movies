@@ -1,5 +1,7 @@
 package controllers
 
+import tools.LibraryEquality.given
+
 import tools.InstancePool
 
 /**
@@ -30,7 +32,7 @@ object SearchTitles {
   /** What a spelling's letters are written in: the strongest script among them, in this order -- an abjad over any
    *  other script, any other over Latin. From one pass over its code points: every render cold-builds this for each
    *  film's spellings, so no array, iterator or set per spelling. */
-  private enum Written { case Unlettered, Latin, Other, Abjad }
+  private enum Written derives CanEqual { case Unlettered, Latin, Other, Abjad }
 
   private def written(text: String): Written = {
     var strongest = Written.Unlettered

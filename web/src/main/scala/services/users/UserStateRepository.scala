@@ -1,5 +1,7 @@
 package services.users
 
+import tools.DriverEquality.given
+
 import java.time.Instant
 
 import scala.concurrent.Await

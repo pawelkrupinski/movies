@@ -5,7 +5,7 @@ import services.identity.measures.ResolverDecision
 import services.review.*
 
 /** Whether a review page lists the clusters already answered. */
-enum AnsweredCards {
+enum AnsweredCards derives CanEqual {
   case Shown, Hidden
 }
 

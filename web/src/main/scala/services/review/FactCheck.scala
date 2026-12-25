@@ -13,7 +13,7 @@ final case class Disagreement(venues: Seq[String], verb: Disagreement.Verb, clai
 }
 
 object Disagreement {
-  final case class Verb(one: String, many: String)
+  final case class Verb(one: String, many: String) derives CanEqual
   val States  = Verb("states", "state")
   val Credits = Verb("credits", "credit")
 }

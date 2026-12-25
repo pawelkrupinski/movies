@@ -1,5 +1,7 @@
 package modules.webwiring
 
+import tools.DriverEquality.given
+
 import controllers.{CadenceController, CorpusListing, DebugController, DebugCountries, DebugReadModelController, DebugReadModels, DebugStack, DebugStreamController, RefreshingSnapshot, FileSnapshotStore, RehydrateController, SnapshotStore, TuneController}
 import play.api.Mode
 import services.readmodel.MongoReadModelRepository

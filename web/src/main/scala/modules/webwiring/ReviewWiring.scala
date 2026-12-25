@@ -1,5 +1,7 @@
 package modules.webwiring
 
+import tools.DriverEquality.given
+
 import java.nio.file.Paths
 
 import controllers.{AgentJudgedCards, AgentJudgedController, AgentJudgedTakes, ReviewAnswerController, ReviewCardsPage, ReviewLabels, ReviewListingController, ReviewListingReads, ReviewQueueController, ReviewQueues, ReviewReads, TmdbPosterController}

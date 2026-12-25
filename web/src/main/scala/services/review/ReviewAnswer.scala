@@ -7,7 +7,7 @@ import java.time.Instant
 import models.ListingKey
 
 /** What a reviewer said about a cluster. `Undo` withdraws the answer the cluster's card showed ([[ReviewAnswers.current]]). */
-enum ReviewVerdict(val code: String, val label: String) {
+enum ReviewVerdict(val code: String, val label: String) derives CanEqual {
   /** The film the card shows (the resolver's match, or its best candidate no veto denied) is the cluster's film. */
   case Right       extends ReviewVerdict("right", "Right")
   /** The film the card shows is NOT the cluster's film. */
@@ -30,7 +30,7 @@ object ReviewVerdict {
 }
 
 /** Which review page an answer was given on. */
-enum ReviewPage(val code: String, val title: String) {
+enum ReviewPage(val code: String, val title: String) derives CanEqual {
   case Queue     extends ReviewPage("queue", "Queue (unmatched)")
   case Matchable extends ReviewPage("matchable", "Matchable but unmatched")
   case Recent    extends ReviewPage("recent", "Recently matched")

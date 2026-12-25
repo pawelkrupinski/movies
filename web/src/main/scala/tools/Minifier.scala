@@ -1,5 +1,7 @@
 package tools
 
+import tools.DriverEquality.given
+
 import play.api.Mode
 
 /** Rewrites an HTML fragment's inline `<script>` / `<style>` blocks — what

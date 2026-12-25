@@ -17,7 +17,7 @@ sealed abstract class City(
   val lat:    Double,
   val lon:    Double,
   val zoneId: ZoneId,
-) {
+) derives CanEqual {
   def cinemas: Seq[Cinema]
   /** Might EVERY venue of this city be dark by design at `now` ([[Opening.mayBeDarkAt]]: off
    *  its season, or in its window's final month)? Then a city with no films is an open-air town

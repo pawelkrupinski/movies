@@ -10,6 +10,13 @@ object LibraryEquality {
   given CanEqual[java.nio.file.Path, java.nio.file.Path] = CanEqual.derived
   given CanEqual[Thread, Thread] = CanEqual.derived
   given CanEqual[ThreadGroup, ThreadGroup] = CanEqual.derived
+  given CanEqual[java.time.Instant, java.time.Instant] = CanEqual.derived
+  given CanEqual[java.time.LocalDate, java.time.LocalDate] = CanEqual.derived
+  given CanEqual[java.time.LocalDateTime, java.time.LocalDateTime] = CanEqual.derived
+  given CanEqual[java.time.LocalTime, java.time.LocalTime] = CanEqual.derived
+  given CanEqual[java.time.ZoneId, java.time.ZoneId] = CanEqual.derived
+  given CanEqual[java.time.Duration, java.time.Duration] = CanEqual.derived
+  given CanEqual[java.time.DayOfWeek, java.time.DayOfWeek] = CanEqual.derived
 
   /** Universal equality, for the one kind of code whose comparison IS the universal one: a reflective walk over
    *  values of any type (a deep diff of decoded records). Imported inside that method only

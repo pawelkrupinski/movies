@@ -12,7 +12,7 @@ import play.api.mvc.*
 import services.review.*
 
 /** Whether the review answers can be written into a labels file. */
-enum LabelsFile {
+enum LabelsFile derives CanEqual {
   case Writable, Unconfigured
 }
 

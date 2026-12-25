@@ -1,5 +1,7 @@
 package controllers
 
+import tools.LibraryEquality.given
+
 import java.time.LocalDateTime
 
 import models.{City, Showtime, UsRoster}

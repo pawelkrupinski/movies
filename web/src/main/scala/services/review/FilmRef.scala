@@ -8,7 +8,7 @@ import java.util.Locale
  * in (`tmdb:291289`, `imdb:tt4020156`, `filmweb:10008278`, `wikidata:Q101245192`,
  * `rt:1018413-scrooge`, `letterboxd:13-souls`, `metacritic:a-prayer-for-the-dying`).
  */
-final case class FilmRef(source: String, id: String) {
+final case class FilmRef(source: String, id: String) derives CanEqual {
   def render: String = s"$source:$id"
 
   /** The film's page on its own site, where one can be built from the id alone. */

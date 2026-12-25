@@ -7,7 +7,7 @@ import org.mongodb.scala.{MongoDatabase, documentToUntypedDocument}
 import tools.{DocCodec, InMemoryStoreDocuments, KeyedStore, MongoStoreDocuments, StoreReader, StoreWriter}
 
 /** What the closure sweep found a venue to be. */
-enum LedgerKind(val stored: String) {
+enum LedgerKind(val stored: String) derives CanEqual {
   /** Its sources dropped it and the venue itself shows it has closed: retire it. */
   case Closed extends LedgerKind("closed")
   /** Its sources dropped it, but nothing shows the venue closed: a coverage gap that

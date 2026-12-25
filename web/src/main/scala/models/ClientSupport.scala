@@ -97,7 +97,7 @@ object ClientVersion {
   }
 
   /** What a version says against a minimum: it is at least it, below it, or one of them does not parse. */
-  enum Comparison {
+  enum Comparison derives CanEqual {
     case AtLeast, Below, Unparseable
   }
 

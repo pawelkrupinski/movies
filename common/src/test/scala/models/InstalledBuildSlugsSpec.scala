@@ -20,7 +20,7 @@ class InstalledBuildSlugsSpec extends AnyFlatSpec with Matchers {
     val keeper = Map(CitySlug("york") -> Country.UnitedKingdom)
     val table = Map("us" -> Map("york" -> "york-pennsylvania"))
     InstalledBuildSlugs.qualifiedSlugs(Seq(Country.UnitedStates), keeper, table) shouldBe
-      Map((Country.UnitedStates, "york") -> "york-pennsylvania")
+      Map((Country.UnitedStates, CitySlug("york")) -> CitySlug("york-pennsylvania"))
   }
 
 }

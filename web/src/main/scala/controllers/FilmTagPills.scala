@@ -1,7 +1,7 @@
 package controllers
 
 /** What a showtime token says about its screening: the film page groups its tag pills by it. */
-enum TagKind(val key: String) {
+enum TagKind(val key: String) derives CanEqual {
   case Dimension extends TagKind("dimension")
   case Version   extends TagKind("version")
   case Screen    extends TagKind("screen")

@@ -3,7 +3,7 @@ package controllers
 /** One /uptime service's health verdict from its recent bar series ([[UptimeTriage]] sorts the page's sections by it):
  *  failing, gone upstream, no screenings, thin or healthy. */
 private[controllers] object UptimeVerdict {
-  sealed trait Health
+  sealed trait Health derives CanEqual
   case object Failing extends Health
   // Red, but for a reason no one can act on: the venue's page is a 404. Split out
   // of Failing so the section that means "something broke today" stays readable.

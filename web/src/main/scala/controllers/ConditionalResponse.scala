@@ -1,5 +1,7 @@
 package controllers
 
+import tools.LibraryEquality.given
+
 import java.time.Instant
 
 import models.City
@@ -8,7 +10,7 @@ import play.api.mvc.Results.{NotModified, Ok}
 import play.api.mvc.{RequestHeader, Result}
 
 /** Whether a response's gzipped body is kept in the shared response cache ([[Shared]]) or gzipped as it is written ([[Bypassed]]). */
-enum BodyCache {
+enum BodyCache derives CanEqual {
   case Shared, Bypassed
 }
 

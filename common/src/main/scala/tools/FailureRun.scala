@@ -11,7 +11,7 @@ final case class FailureRun(count: Int, sinceMillis: Long, attempt: FailureRun.A
 
 object FailureRun {
   /** What the latest failure is logged as: `Retrying` and `StillFailing` WARN, `GaveUp` ERROR (once per run). */
-  enum Attempt { case Retrying, GaveUp, StillFailing }
+  enum Attempt derives CanEqual { case Retrying, GaveUp, StillFailing }
 
   /** Five failures in a row: one blip, or two requests racing a restarting store, is not a stuck retry. */
   val GiveUpAfterFailures: Int = 5

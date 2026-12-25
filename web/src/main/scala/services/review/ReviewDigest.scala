@@ -72,7 +72,7 @@ object ReviewDigest {
   def agentJudged(evidence: String): Boolean = AgentMarker.findFirstIn(evidence).isDefined && !userJudged(evidence)
 
   /** What an agent's judgement stood on: the billing's own facts, or a title TMDB files beside the film's own. */
-  enum JudgedBy { case OwnFacts, AlternativeTitle }
+  enum JudgedBy derives CanEqual { case OwnFacts, AlternativeTitle }
 
   /** How sure an agent said it was of a judgement: the `confidence <word>` its evidence states (`AGENT-JUDGED 2026-11-13
    *  (precision-sample, confidence medium): …`), and whether it judged the film by an alternative title alone. */

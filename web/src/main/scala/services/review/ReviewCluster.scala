@@ -7,10 +7,10 @@ import models.ListingKey
 import services.identity.measures.ResolverDecision
 
 /** Whether the stored decision vetoed a candidate film. */
-enum CandidateStanding { case Weighed, Vetoed }
+enum CandidateStanding derives CanEqual { case Weighed, Vetoed }
 
 /** Whether a cluster's stored decision answered from its own record or fell back to another database's. */
-enum ClusterAnswer { case Own, FromFallback }
+enum ClusterAnswer derives CanEqual { case Own, FromFallback }
 
 /** A film the resolver weighed for a cluster: its probability where the explanation states one, and
  *  whether a member's own evidence denied it (and why). */

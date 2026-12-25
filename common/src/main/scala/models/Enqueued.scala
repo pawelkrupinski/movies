@@ -1,6 +1,6 @@
 package models
 
-sealed trait EnqueueResult
+sealed trait EnqueueResult derives CanEqual
 object EnqueueResult {
   /** A new waiting task was created. */
   case object Added extends EnqueueResult

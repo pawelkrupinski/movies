@@ -1,5 +1,7 @@
 package controllers
 
+import tools.DriverEquality.given
+
 import play.api.Mode
 import play.api.mvc.Result
 import play.api.mvc.Results.NotFound

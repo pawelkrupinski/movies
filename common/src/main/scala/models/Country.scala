@@ -37,7 +37,7 @@ sealed abstract class Country(
   val webOrigin:      Option[String],  // public ORIGIN of this country's deployment (scheme+host, no path, no trailing slash); None = not deployed yet
   val pathPrefix:     String,          // where the deployment is MOUNTED on that origin: "" on its own domain, "/uk" when it shares one
   val brandName:      String,          // customer-facing app name: "Kinowo" in PL, "Showtimes" elsewhere (the Polish coinage means nothing abroad)
-) {
+) derives CanEqual {
   /** The cities this country serves. Authoritative per-country list; [[City.all]]
    *  is the union across every country. */
   def cities: Seq[City]

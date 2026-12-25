@@ -2939,6 +2939,7 @@ tools.DocumentEdit	data
 tools.DocumentExpiry	data
 tools.Drainable	collaborator
 tools.DrainablePool	collaborator
+tools.DriverEquality	data
 tools.DueBoundary	data
 tools.EditDistance	data
 tools.EgressProviderException	data

@@ -1,7 +1,7 @@
 package services.auth
 
 /** Whether a native sign-in exchanges the web flow's authorization code when a `redirectUri` comes with the credential. */
-enum CodeExchange {
+enum CodeExchange derives CanEqual {
   case OnRedirect, Never
 }
 
