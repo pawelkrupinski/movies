@@ -846,6 +846,8 @@ lazy val e2e = (project in file("e2e"))
 // on its classpath. Its tables are quality/baselines/ (measure-rules.tsv, effect-rules.tsv, port-rules.tsv,
 // quality-data-tables.tsv). The library's own specs run on the library's CI, not here.
 lazy val quality = (project in file("quality"))
+  // the vendored library is not movies' code: no quality compile (project/LintCompile.scala requires WartRemover)
+  .disablePlugins(wartremover.WartRemover)
   .settings(
     name := "quality",
     publish / skip := true,
