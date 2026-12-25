@@ -578,7 +578,8 @@ lazy val scrapers = (project in file("scrapers"))
   .configs(Fixtures)
   .settings(
     name := "scrapers",
-    libraryDependencies ++= Seq(scalatestPlay % Test, scalatestScalaCheck % Test),
+    libraryDependencies ++= Seq(play, Dependencies.caffeine, jsoup, jacksonCore, jacksonDatabind, scalatestPlay % Test, scalatestScalaCheck % Test) ++
+      prometheusApi ++ playJsonApi,
     // The scrapers' doubles and recording tools the worker's specs reuse (StubCinemaScraper, ScriptedCinemaScraper,
     // FakeDetailEnricher, RefusingHttpClient, RecordMissingFetch, RecordUsChains), in src/fixtures/scala, as the
     // worker's own `Fixtures` config does: the worker depends on this narrow config ("test->fixtures"), not on the
