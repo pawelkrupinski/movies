@@ -1473,7 +1473,6 @@ wart-var	worker/src/main/scala/tools/ResidentialProxyProbe.scala	1
 value-discard	base/src/main/scala/tools/InstancePool.scala	1
 value-discard	base/src/main/scala/tools/TextNormalization.scala	1
 value-discard	common/src/main/scala/models/ClockStyle.scala	2
-value-discard	common/src/main/scala/services/MongoConnection.scala	1
 value-discard	common/src/main/scala/services/movies/MovieChangeApply.scala	1
 value-discard	identity/src/main/scala/services/identity/BatchReads.scala	1
 value-discard	identity/src/main/scala/services/identity/IdentityAnswerBson.scala	4
@@ -1501,7 +1500,6 @@ value-discard	worker/src/main/scala/services/readmodel/CorpusSweep.scala	1
 value-discard	worker/src/main/scala/services/sharecards/PosterPipeline.scala	2
 value-discard	worker/src/main/scala/tools/JsonBodies.scala	1
 nonunit-statement	base/src/main/scala/tools/EditDistance.scala	1
-nonunit-statement	common/src/main/scala/services/readmodel/ReadModelUpkeep.scala	1
 nonunit-statement	common/src/main/scala/tools/DaemonExecutors.scala	1
 nonunit-statement	identity/src/main/scala/services/identity/IdentityModelStore.scala	5
 nonunit-statement	identity/src/main/scala/services/identity/IdentityTraceStore.scala	2

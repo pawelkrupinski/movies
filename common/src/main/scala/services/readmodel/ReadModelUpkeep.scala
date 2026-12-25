@@ -3,7 +3,6 @@ package services.readmodel
 import java.util.concurrent.TimeUnit
 
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
-import scala.util.Try
 
 import play.api.Logging
 import settings.{ReadModelColdRetryInterval, ReadModelReloadInterval}
@@ -81,12 +80,15 @@ class ReadModelUpkeep(
   def stop(): Unit = {
     // The scheduler first: a tick in flight may be reopening a stream, which a close before it ends would miss.
     scheduler.shutdown()
-    Try(scheduler.awaitTermination(5, TimeUnit.SECONDS))
+    if (!scheduler.awaitTermination(ReadModelUpkeep.StopWait.toMillis, TimeUnit.MILLISECONDS))
+      logger.warn(s"WebReadModel upkeep: a tick still running ${ReadModelUpkeep.StopWait} after stop — closing the streams anyway.")
     streams.close()
   }
 }
 
 object ReadModelUpkeep {
+  /** How long `stop()` waits for a tick in flight before it closes the streams anyway. */
+  private val StopWait = 5.seconds
   private val ReloadPeriod = 30.minutes
   private val ColdRetryPeriod = 30.seconds
   private val DriftSettleWindow = 5.seconds

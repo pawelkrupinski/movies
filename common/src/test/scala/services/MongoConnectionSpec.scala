@@ -2,7 +2,7 @@ package services
 
 import settings.{MongoConnectionSettings, MongoTuning}
 
-import tools.{ManualScheduler, MutableClock, SpecThreadPools}
+import tools.{LogCapture, ManualScheduler, MutableClock, SpecThreadPools}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -122,6 +122,18 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     } finally connection.close()
     thePoint {
       scheduler.isShutdown shouldBe true
+    }
+  }
+
+  // A reconnect attempt still running when close()'s bounded wait runs out is said, not dropped: close moves on by
+  // policy (the attempt publishes nothing into a closed connection), so a WARN.
+  it should "warn when the reconnect scheduler has not stopped within close's wait" in {
+    val scheduler  = new ManualScheduler(new MutableClock(java.time.Instant.EPOCH))
+    val connection = new MongoConnection(unreachable, services.MongoRequirement.Required, threadPools = SpecThreadPools.scheduling(scheduler))
+    scheduler.neverTerminates()
+    val events = LogCapture.thisThread(classOf[MongoConnection].getName)(connection.close())
+    thePoint {
+      events.filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(_.getFormattedMessage).exists(_.contains("reconnect still running")) shouldBe true
     }
   }
 

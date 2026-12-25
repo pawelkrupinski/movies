@@ -41,6 +41,8 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   private val tasks    = new java.util.concurrent.CopyOnWriteArrayList[Task]
   private val sequence = new java.util.concurrent.atomic.AtomicLong(0L)
   private val stopped = new AtomicBoolean(false)
+  // Set by [[neverTerminates]]: a task in flight that ignores its interrupt, so a stop's bounded wait runs out.
+  private val stuck   = new AtomicBoolean(false)
   private val delayReadHook = new java.util.concurrent.atomic.AtomicReference[Option[() => Unit]](None)
 
   /** Run `body` once, the next time any task's delay is read, before it is answered: a spec stepping another
@@ -100,6 +102,9 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   /** As a real scheduler's: what was still waiting is discarded, never run. */
   override def shutdownNow(): java.util.List[Runnable] = { stopped.set(true); tasks.clear(); java.util.List.of() }
   override def isShutdown: Boolean   = stopped.get
-  override def isTerminated: Boolean = stopped.get
-  override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
+  override def isTerminated: Boolean = stopped.get && !stuck.get
+  override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = !stuck.get
+
+  /** From now on a stop's wait runs out, as a real scheduler's does while a task ignores its interrupt. */
+  def neverTerminates(): Unit = stuck.set(true)
 }

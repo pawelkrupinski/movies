@@ -136,7 +136,10 @@ class MongoConnection(
     reconnecter.getAndSet(None).foreach { scheduler =>
       scheduler.shutdownNow()
       // Not from the attempt's own thread (the owner closing mid-probe, `onConnected`): it would wait for itself.
-      if (!attempting.get.exists(_ eq Thread.currentThread)) scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      if (!attempting.get.exists(_ eq Thread.currentThread) &&
+          !scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+        logger.warn(s"MongoConnection to $dbName: a reconnect still running ${MongoConnection.ReconnectStopWait} after close — " +
+          "moving on; it publishes nothing into a closed connection.")
     }
   }
 
