@@ -336,7 +336,8 @@ lazy val http = (project in file("http"))
   .settings(
     name := "http",
     libraryDependencies ++= Seq(
-      play,                  // play.api.Logging, play-json (HttpRead)
+      play,                  // play.api.Logging
+      playJson,              // HttpRead
       Dependencies.caffeine, // CachingDetailFetch
       scalatestPlay % Test,
     ),
