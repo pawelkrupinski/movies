@@ -81,7 +81,9 @@ object ClassReferences {
     * the name without `()`) -> the descriptors it is called with: which of two overloads of one name it calls.
     * `exclusive`: each line holding a call or building a lambda -> the lines whose calls and lambdas no run of the body
     * executes together with its own (the arms of one `match`: [[ControlFlow]]); a line exclusive with none is absent.
-    * `built`: each lambda method the body builds on one source line -> that line.
+    * `built`: each lambda method the body builds on one source line -> that line. `alternatives`: each lambda the body
+    * hands, with at least one other, to one call of a combinator running at most one of them ([[Alternatives]]) -> that
+    * call and the lambda's place among them.
     */
   final case class Method(
       name: String,
@@ -100,7 +102,8 @@ object ClassReferences {
       lambdaTypes: Map[String, String] = Map.empty,
       siteDescriptors: Map[(String, Int), Set[String]] = Map.empty,
       exclusive: Map[Int, Set[Int]] = Map.empty,
-      built: Map[String, Int] = Map.empty) {
+      built: Map[String, Int] = Map.empty,
+      alternatives: Map[String, Alternatives.Arm] = Map.empty) {
 
     /** The first and last source line its body's calls are on (0 and 0 without a line table). */
     def lines: (Int, Int) = {
@@ -120,7 +123,8 @@ object ClassReferences {
       lambdaTypes = Map.empty,
       siteDescriptors = Map.empty,
       exclusive = Map.empty,
-      built = Map.empty)
+      built = Map.empty,
+      alternatives = Map.empty)
   }
 
   /** The call each lambda a method builds is handed to: the first call after the `invokedynamic` building it whose
@@ -138,19 +142,74 @@ object ClassReferences {
       case other               => other
     }
 
+    /** [[scalaFunction]], and a primitive-specialised lambda (`scala.runtime.java8.JFunction1$mcZI$sp`, an `Int => Boolean`)
+      * as the `scala.FunctionN` a call takes it as. Only [[Alternatives]] reads lambdas so: `of` leaving them out moves
+      * what the effect index runs, a change of its own.
+      */
+    private[ClassReferences] def anyScalaFunction(interface: String): String = interface match {
+      case SpecialisedFunction(arity) => s"Lscala/Function$arity;"
+      case other                      => scalaFunction(other)
+    }
+
+    private val SpecialisedFunction = "Lscala/runtime/java8/JFunction(\\d+)\\$mc[^;]*\\$sp;".r
+
     def of(
         indys: Seq[(Int, String, Int)],
         calls: Seq[(String, Int, String)],
         bodies: Map[Int, String]): Map[String, String] =
+      handed(indys, calls, bodies, scalaFunction).map { case (body, _, (callee, _)) => body -> callee }.toMap
+
+    /** Each lambda built (its body, the offset building it) with the call it is handed to (`owner#name`, offset): the
+      * first taking its interface, as `interfaceOf` names the type a call takes it as.
+      */
+    private[ClassReferences] def handed(
+        indys: Seq[(Int, String, Int)],
+        calls: Seq[(String, Int, String)],
+        bodies: Map[Int, String],
+        interfaceOf: String => String): Seq[(String, Int, (String, Int))] = {
+      val ordered = calls.sortBy(_._2)
       indys.flatMap { case (bootstrap, descriptor, at) =>
-        val interface = scalaFunction(descriptor.substring(descriptor.indexOf(')') + 1))
+        val interface = interfaceOf(descriptor.substring(descriptor.indexOf(')') + 1))
         for {
           body <- bodies.get(bootstrap)
-          (callee, _, _) <- calls.sortBy(_._2).find { case (_, pc, taken) =>
-            pc > at && taken.takeWhile(_ != ')').contains(interface)
-          }
-        } yield body -> callee
-      }.toMap
+          (callee, pc, _) <- ordered.find { case (_, pc, taken) => pc > at && taken.takeWhile(_ != ')').contains(interface) }
+        } yield (body, at, callee -> pc)
+      }
+    }
+  }
+
+  /** THE LAMBDAS OF ONE CALL AT MOST ONE OF WHICH RUNS: two or more lambdas a body builds and hands ([[HandedTo]], by
+    * order) to one call of a known combinator taking alternatives -- an `Either`'s, `Option`'s or `Try`'s `fold` (one
+    * side runs), a `Future`'s two-function `transform` (the success function or the failure's). Which lambda such a call
+    * runs is not in the bytecode, so the combinators are a list: any other call (`map` then `flatMap`, `recoverWith` after
+    * a success path that may fail) may run each lambda it is handed, and two calls of one combinator run one lambda each.
+    */
+  object Alternatives {
+
+    /** A lambda's place among the alternatives of one call: the call's offset in the building body, its index by order. */
+    final case class Arm(call: Int, index: Int)
+
+    /** The combinators (`owner#name`, as a call is named) running at most one of the functions they are handed. */
+    private val Combinators: Set[String] = Set(
+      "scala.util.Either#fold",
+      "scala.util.Left#fold",
+      "scala.util.Right#fold",
+      "scala.Option#fold",
+      "scala.Some#fold",
+      "scala.None$#fold",
+      "scala.util.Try#fold",
+      "scala.util.Success#fold",
+      "scala.util.Failure#fold",
+      "scala.concurrent.Future#transform"
+    )
+
+    def of(indys: Seq[(Int, String, Int)], calls: Seq[(String, Int, String)], bodies: Map[Int, String]): Map[String, Arm] =
+      HandedTo
+        .handed(indys, calls, bodies, HandedTo.anyScalaFunction)
+        .filter { case (_, _, (callee, _)) => Combinators(callee) }
+        .groupBy { case (_, _, (_, call)) => call }
+        .collect { case (call, lambdas) if lambdas.map(_._1).distinct.size >= 2 => call -> lambdas.sortBy(_._2).map(_._1).distinct }
+        .flatMap { case (call, lambdas) => lambdas.zipWithIndex.map { case (lambda, index) => lambda -> Arm(call, index) } }
   }
 
   /** The branches a method body takes on one source line (each conditional jump, each switch once), as its

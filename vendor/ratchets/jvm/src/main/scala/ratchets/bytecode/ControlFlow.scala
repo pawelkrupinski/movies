@@ -8,8 +8,9 @@ import scala.collection.mutable.ArrayBuffer
   * them. A call after the `match` is reached from every arm, so it is exclusive with none; nor is anything in a loop
   * whose body holds both arms (the next turn takes the other), nor a `try` body and its handler.
   *
-  * What the bytecode cannot show stays joined: two lambdas (an `Either.fold`'s two sides) are two methods, and which of
-  * them a library call runs is its own business.
+  * What a body's graph cannot show stays joined here: two lambdas (an `Either.fold`'s two sides) are two methods, and
+  * which of them a library call runs is its own business -- known only for a list of combinators
+  * ([[ClassReferences.Alternatives]]).
   */
 private[bytecode] object ControlFlow {
 

@@ -14,7 +14,8 @@ package ratchets.quality
   * method's name has two or more ([[MixedChains]] reaches that overload's reads alone), else empty. `branches`: where
   * the site sits in its method's control-flow graph ([[MixedSite.Branch]]): its own line in `method`, then the line
   * building `method` if it is a lambda, and so on outward. Two reads on exclusive lines of one method (the arms of a
-  * `match`, an `if`'s two sides, or lambdas built there) are no repeat.
+  * `match`, an `if`'s two sides, or lambdas built there), or in two lambdas one combinator call runs at most one of
+  * (an `Either.fold`'s sides), are no repeat.
   */
 final case class MixedSite(
     path: String,
@@ -34,21 +35,37 @@ object MixedSite {
   /** How many production implementations a site's call may run: `Polymorphic` two or more, else `Single`. */
   enum Dispatch { case Single, Polymorphic }
 
-  /** `line` of the class file method `method`, and its lines whose calls and lambdas no run of it executes together with
-    * that line's (the effect sites file's `method@line=l1 l2`, `;`-joined).
+  /** `line` of the class file method `method`, its lines whose calls and lambdas no run of it executes together with
+    * that line's, and -- where it builds a lambda one call of a combinator runs at most one of (an `Either.fold`'s side)
+    * -- that lambda's `arm` (the effect sites file's `method@line=l1 l2 a<call>.<index>`, `;`-joined).
     */
-  final case class Branch(method: String, line: Int, exclusive: Set[Int])
+  final case class Branch(method: String, line: Int, exclusive: Set[Int], arm: Option[Arm] = None) {
+
+    /** Whether no run of `method` executes this place and `other` (a place of the same method) both. */
+    def excludes(other: Branch): Boolean =
+      arm.zip(other.arm).exists { case (a, b) => a.call == b.call && a.index != b.index } ||
+        line != other.line && exclusive(other.line)
+  }
+
+  /** A lambda's place among the alternatives of one combinator call: the call (its offset in the building method) and
+    * the lambda's index among them.
+    */
+  final case class Arm(call: Int, index: Int)
 
   object Branch {
+    private val ArmToken = "a(\\d+)\\.(\\d+)".r
 
     /** The branches of an effect sites file's column; a damaged entry is left out (and so is everything outward of it). */
     def parse(text: String): Seq[Branch] =
       text.split(';').toSeq.filter(_.nonEmpty).map { entry =>
         val (at, equals) = (entry.lastIndexOf('@'), entry.lastIndexOf('='))
         if (at < 0 || equals < at) None
-        else
+        else {
+          val tokens = entry.substring(equals + 1).split(' ').toSeq
+          val arm = tokens.collectFirst { case ArmToken(call, index) => Arm(call.toInt, index.toInt) }
           entry.substring(at + 1, equals).toIntOption.map(line =>
-            Branch(entry.substring(0, at), line, entry.substring(equals + 1).split(' ').flatMap(_.toIntOption).toSet))
+            Branch(entry.substring(0, at), line, tokens.flatMap(_.toIntOption).toSet, arm))
+        }
       }.takeWhile(_.nonEmpty).flatten
   }
 }

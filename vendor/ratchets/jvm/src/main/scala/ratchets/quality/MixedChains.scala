@@ -1,7 +1,8 @@
 package ratchets.quality
 
 /** THE CALL-CHAIN RULE the `clock-reads` and `repeat-reads` measures share (MixedMethods): the reads a method makes
-  * itself and through every method it calls, one row at the chain's root when they weigh 2 or more. A task handed to
+  * itself and through every method it calls, one row at the chain's root when they weigh 2 or more (entry points
+  * sharing the callee that makes them all: one row, at that callee). A task handed to
   * a scheduler and a request handler are units of work of their own.
   */
 object MixedChains {
@@ -259,15 +260,16 @@ object MixedChains {
 
   /** Whether one run of a method can execute both steps: unless, in the innermost method both are in (their own, or one
     * building the lambda each is in), they sit on two lines its control-flow graph keeps apart (the arms of one `match`,
-    * an `if`'s two sides). A lambda built in one arm runs only in a run that took that arm; two lambdas built on one
-    * line (an `Either.fold`'s two sides) are together, which of them a library call runs is not in the bytecode.
+    * an `if`'s two sides), or in two lambdas one combinator call runs at most one of (an `Either.fold`'s two sides,
+    * `ClassReferences.Alternatives`). A lambda built in one arm runs only in a run that took that arm; two lambdas
+    * handed to any other call (`map` then `flatMap`), or to two calls, are together.
     */
   private def together(a: Step, b: Step): Boolean = {
     val common = for {
       x <- a.branches.iterator
       y <- b.branches.find(_.method == x.method)
     } yield (x, y)
-    common.nextOption().forall { case (x, y) => x.line == y.line || !x.exclusive(y.line) }
+    common.nextOption().forall { case (x, y) => !x.excludes(y) }
   }
 
   /** The pairs of reads (of one source) ONE RUN of a node may make both of, the node's own part: reads reached through two
@@ -295,7 +297,9 @@ object MixedChains {
     (acrossSteps ++ onOneLine).flatMap { case (x, y) => Seq(x -> y, y -> x) }.toSet
   }
 
-  /** The chains whose reads weigh 2 or more and no caller outside them does too: one root a request-handling member. */
+  /** The chains whose reads weigh 2 or more and no caller outside them does too (one root a request-handling member),
+    * each moved to its shared home ([[homesOf]]): a chain is charged once, however many entry points reach it.
+    */
   private def rootsOf(chains: Map[String, Chain], weight: (Set[Leaf], Together) => Int): Seq[ChainRoot] = {
     val reach = chains.keys.map(k => k -> reached(chains, k)).toMap
     val ownPairs = scala.collection.mutable.Map.empty[String, Set[(Leaf, Leaf)]]
@@ -308,25 +312,52 @@ object MixedChains {
         weight(leaves, (a, b) => nodes.exists(n => pairsIn(n)((a, b))))
       })
     val callers = chains.toSeq.flatMap { case (k, c) => c.callees.map(_ -> k) }.groupMap(_._1)(_._2)
-    reach
-      .collect {
-        case (key, (nodes, leaves))
-            if weighed(key) >= 2 &&
-              !callers.getOrElse(key, Nil).exists(c => !nodes(c) && weighed(c) >= 2) &&
-              key == nodes.filter(n => reach(n)._1(key)).min =>
-          ChainRoot(
-            key,
-            weighed(key),
-            leaves.toSeq.map(l => frameOf(chains, nodes, l) -> l.site).distinct.sortBy { case (f, s) =>
-              (f, s.line, s.reaches)
-            })
+    val tops = reach.collect {
+      case (key, (nodes, _))
+          if weighed(key) >= 2 &&
+            !callers.getOrElse(key, Nil).exists(c => !nodes(c) && weighed(c) >= 2) &&
+            key == nodes.filter(n => reach(n)._1(key)).min =>
+        key
+    }.toSet
+    homesOf(tops, key => reach(key)._1, weighed).toSeq
+      .map { key =>
+        val (nodes, leaves) = reach(key)
+        ChainRoot(
+          key,
+          weighed(key),
+          leaves.toSeq.map(l => frameOf(chains, nodes, l) -> l.site).distinct.sortBy { case (f, s) => (f, s.line, s.reaches) })
       }
-      .toSeq
       // a member's request handlers are units of their own, its row the heaviest of them (no reads summed across requests)
       .groupBy(root => memberOf(root.key))
       .map { case (member, roots) => roots.maxBy(root => (root.weight, root.key)).copy(key = member) }
       .toSeq
       .sortBy(_.key)
+  }
+
+  /** Where each top root's chain is charged: ONE ROW PER CHAIN. Two or more tops of one weight reaching one callee of
+    * that weight (`open`, `watch` and a reopen driver of one stream, each calling the method whose run makes both reads)
+    * are one chain made below them: it is charged once, at the topmost such callee they share -- the method reading once
+    * fixes every entry point -- never once per entry point (2026-12-25: a consumer's three rows of one class counted one
+    * pair three times). A top adding a read of its own weighs more, is another chain, and keeps its row (holding the
+    * shared pair too); a single top stays where it is. Repeated to a fixpoint: a moved row can share a callee with
+    * another. A top whose shared callees are not on one line of calls (each reached by the other or reaching it) keeps
+    * its row: no one callee is the chain's.
+    */
+  private def homesOf(tops: Set[String], nodes: String => Set[String], weighed: String => Int): Set[String] = {
+    def below(a: String, b: String): Boolean = nodes(a)(b) && !nodes(b)(a)
+    def home(roots: Set[String])(root: String): String = {
+      val shared = nodes(root).filter(n =>
+        below(root, n) && weighed(n) == weighed(root) &&
+          roots.exists(other => other != root && weighed(other) == weighed(n) && nodes(other)(n)))
+      val inLine = shared.filter(n => shared.forall(m => nodes(n)(m) || nodes(m)(n)))
+      inLine.filterNot(n => inLine.exists(below(_, n))).minOption.getOrElse(root)
+    }
+    // each step moves a row strictly down its chain, so it settles within as many steps as there are nodes
+    Iterator
+      .iterate(tops)(roots => roots.map(home(roots)))
+      .sliding(2)
+      .collectFirst { case Seq(before, after) if before == after => after }
+      .getOrElse(tops)
   }
 
   /** A leaf's frame: the method whose line it is on, else (a read through a callee with no site of its own) the node holding it. */

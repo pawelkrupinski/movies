@@ -153,7 +153,8 @@ private[bytecode] final class ClassFileReader private (in: DataInputStream, pool
       handedTo = ClassReferences.HandedTo.of(indys, state.callDescriptors.toSeq, bootstrapBodies.toMap),
       stored = storedBodies(indys, state.puts.toSeq),
       lambdaTypes = lambdaTypes(indys),
-      built = builtLines(indys, state.lineStarts.toSeq)
+      built = builtLines(indys, state.lineStarts.toSeq),
+      alternatives = ClassReferences.Alternatives.of(indys, state.callDescriptors.toSeq, bootstrapBodies.toMap)
     )
   }
 
