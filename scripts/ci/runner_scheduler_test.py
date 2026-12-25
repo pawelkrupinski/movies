@@ -1322,6 +1322,17 @@ class StarvedTest(unittest.TestCase):
         self.assertEqual(rs.starved(CFG, d, queued(measure=4), {"measure": 3900}),
                          ["STARVED measure: 4 queued, the oldest 65 min, held by cpu"])
 
+    def test_a_cpu_hold_names_the_runners_burning_past_their_cores(self):
+        # Ratchets results #2 and Library parity #55 (2026-12-25): every tick said "held by cpu" for an hour while ONE
+        # container -- Code reports' coverage, sbt and three test forks seeing all 14 CPUs -- used 12 of the measure
+        # cpuset's cores against the 4 a measurement is charged; finding it took reading each container's cgroup by hand.
+        busy = readings(cpu_busy=31, cores=CORES)
+        hog, fine = inst(2, "measure", busy=True, cpu_cores=12.04), inst(3, "measure", busy=True, cpu_cores=2.5)
+        d = rs.decide(CFG, rs.Bitcashier(10, 0), queued(measure=4), [hog, fine], NOW, busy)
+        self.assertEqual(rs.starved(CFG, d, queued(measure=4), {"measure": 3900}, [hog, fine]),
+                         ["STARVED measure: 4 queued, the oldest 65 min, held by cpu; past their cores: "
+                          "slot 2 measure 12.0 of 4"])
+
     def test_a_class_that_starts_or_has_not_waited_long_is_not_starved(self):
         d = rs.decide(CFG, IDLE, queued(measure=1), [], NOW, ROOMY)
         self.assertEqual(rs.starved(CFG, d, queued(measure=1), {"measure": 3900}), [])

@@ -25,7 +25,7 @@ def tick(machine: Machine, cfg: Config, host: Host, reader: GitHub, cpu: CpuMete
     r = read_readings(machine, cfg, cpu, now, host.usage)
     d = decide(cfg, bc, demand, instances, now, r, queue=queue)
     print(status_line(cfg, bc, d, r, demand, lanes, instances), flush=True)
-    for line in starved(cfg, d, demand, oldest_waits(jobs, now)):
+    for line in starved(cfg, d, demand, oldest_waits(jobs, now), instances):
         print(line, flush=True)
     if not dry_run:
         carry_out(host, d)

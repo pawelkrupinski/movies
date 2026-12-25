@@ -4,7 +4,7 @@ starve_report_seconds (runner_scheduler.py's docstring: THE MEASURE LANES, THE C
 from __future__ import annotations
 
 import datetime
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
 
 from .model import CHECK_LANES, CLASS_OF, CLASSES, LABELS, LANES, PIN_PREFIX, ADMISSION_LIMITS, Config, Decision, Instance, Queued
 
@@ -117,12 +117,28 @@ def oldest_waits(jobs: List[Job], now: float) -> Dict[str, int]:
     return out
 
 
-def starved(cfg: Config, d: Decision, demand: Dict[str, int], waits: Dict[str, int]) -> List[str]:
+def starved(cfg: Config, d: Decision, demand: Dict[str, int], waits: Dict[str, int],
+            instances: Sequence[Instance] = ()) -> List[str]:
     """A line per class queued past `starve_report_seconds` with none of it starting this tick: how many, how long the
-    oldest waited, and what holds it (held_by)."""
+    oldest waited, what holds it (held_by), and, held by the CPU, which of our runners burn past their cores (past_cap)."""
     started = {cls for _, cls in d.starts}
-    return [f"STARVED {cls}: {demand[cls]} queued, the oldest {waits[cls] // 60} min, held by {', '.join(held_by(d, cls)) or 'nothing named'}"
-            for cls in CLASSES if demand.get(cls) and cls not in started and waits.get(cls, 0) >= cfg.starve_report_seconds]
+    lines: List[str] = []
+    for cls in CLASSES:
+        if not demand.get(cls) or cls in started or waits.get(cls, 0) < cfg.starve_report_seconds:
+            continue
+        held = held_by(d, cls)
+        hogs = past_cap(cfg, instances) if "cpu" in held else []
+        lines.append(f"STARVED {cls}: {demand[cls]} queued, the oldest {waits[cls] // 60} min, held by "
+                     f"{', '.join(held) or 'nothing named'}" + (f"; past their cores: {', '.join(hogs)}" if hogs else ""))
+    return lines
+
+
+def past_cap(cfg: Config, instances: Sequence[Instance]) -> List[str]:
+    """Each runner of ours whose container used more cores over the CPU window than its class is charged (job_cpus): a
+    container has no CPU quota, so a job whose JVMs see every CPU of its cpuset (Code reports' coverage, 2026-12-25:
+    12 of 14) holds the whole class while the charge says 4. `slot <n> <class> <used> of <cap>`."""
+    return [f"slot {i.slot} {i.cls} {i.cpu_cores:.1f} of {cfg.job_cpus[i.cls]:g}" for i in instances
+            if i.cpu_cores is not None and i.cpu_cores > cfg.job_cpus[i.cls]]
 
 
 def held_by(d: Decision, cls: str) -> List[str]:
