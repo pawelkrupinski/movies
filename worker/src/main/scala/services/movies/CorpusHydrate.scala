@@ -62,7 +62,8 @@ private[movies] final class CorpusHydrate(
         readFrom(attempt + 1)
       }
     }
-    bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(readFrom(0))))
+    val read = readFrom(0)
+    bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(read)))
   }
 
   /** Put every stored row and evict the keys gone from the store; how many rows it put. An incomplete
