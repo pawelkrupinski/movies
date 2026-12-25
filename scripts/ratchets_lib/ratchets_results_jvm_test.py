@@ -35,8 +35,8 @@ class SbtCommandTest(unittest.TestCase):
     def test_the_command_exports_the_quality_and_coupling_rows_the_concept_units_and_the_lint_warnings(self) -> None:
         command = ratchets_results_jvm.sbt_command("/d", "/r")
         self.assertEqual(("--rows /d/quality.rows" in command, "couplingReport /d/coupling.rows" in command, "ConceptUnits --root /r" in command,
-                          "Lint/ratchetsWarnings" in command.split("; ")),
-                         (True, True, True, True))
+                          command.split("; ")[-2:]),
+                         (True, True, True, ["Lint/clean", "Lint/ratchetsWarnings"]))
 
 
 if __name__ == "__main__":

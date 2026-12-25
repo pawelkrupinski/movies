@@ -210,8 +210,10 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
                      f"--tasty-inputs target/quality/tasty-inputs.tsv --effects {c.tmp('effects.tsv')} "
                      f"--touches {c.tmp('touches.tsv')} --construction {c.tmp('construction.tsv')} "
                      f"--collaborators test/resources/coupling-collaborators.tsv")
-        # the lint compile's warnings (project/LintCompile.scala), which the Scala warnings gate judges
-        lines.append("Lint/ratchetsWarnings")
+        # the lint compile's warnings (project/LintCompile.scala), which the Scala warnings gate judges; from a CLEAN lint
+        # compile (its own classes only, ~23 s for every module): an incremental one records a source recompiled in two Zinc
+        # cycles with each warning twice (2026-12-25: WorkerWiring's one `throw` exported as 2), so its count would hang on history
+        lines.append(LINT_WARNINGS)
     return lines, coupling, quality
 
 
@@ -262,6 +264,7 @@ def coupling_ratchet(c: Check) -> bool:
         c.run(["python3", "scripts/design-rules/coupling_exemptions.py", "check", *c.range_args()], out=STDERR)]) == 0
 
 
+LINT_WARNINGS = "Lint/clean; Lint/ratchetsWarnings"  # the lint compile's warnings, from a clean lint compile (report_lines)
 WARNINGS_GATE = ["python3", "-B", "-m", "ratchets.scala_warnings", "check"]  # the library's Scala warnings gate (ratchets.tsv's scala-warnings-*)
 
 

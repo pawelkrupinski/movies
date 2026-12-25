@@ -380,7 +380,9 @@ gate counts them per kind (`wart-<name>`, `unused-<choice>`, `value-discard`, `n
 into `test/resources/scala-warnings-baseline.tsv`, frozen once by its introduction (the new baseline file, 2026-12-25), each limit 0: a
 row only falls (`PYTHONPATH=vendor/ratchets/python python3 -m ratchets.scala_warnings update` records it), a file without one gains none,
 and NO trailer admits a rise (ratchets.tsv names no `scala-warnings-trailer`). The pre-push `sbt` quality step runs it on a production
-Scala change; `python3 -m ratchets.scala_warnings warnings` lists each warning with its kind. Never write the warnings file by hand.
+Scala change, from a CLEAN lint compile (`Lint/clean; Lint/ratchetsWarnings`, ~23 s: an incremental one exports a warning of a source
+recompiled in two Zinc cycles twice); `python3 -m ratchets.scala_warnings warnings` lists each warning with its kind. Never write the
+warnings file by hand.
 
 **Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append
 to List, prepend then reverse (if reversed is not okay), drop this to zero"; every Scala source -- production, tests, it,
