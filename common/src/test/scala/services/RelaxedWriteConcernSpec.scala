@@ -33,7 +33,7 @@ class RelaxedWriteConcernSpec extends AnyFlatSpec with Matchers {
         sharedDb = Some(neverConnects),
         clock = _root_.tools.SpecClock.Pinned,
         normalizer = titleNormalizer,
-        stopwatch = new _root_.tools.Stopwatch(() => 0L))).collectionWriteConcern shouldBe Some(relaxed)
+        stopwatch = new _root_.tools.Stopwatch(() => 0L), screenings = None, slots = None)).collectionWriteConcern shouldBe Some(relaxed)
   }
 
   "MongoReadModelRepository" should "write the derived collections with w:1 j:false" in {

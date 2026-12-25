@@ -25,6 +25,6 @@ object ProxyMeters {
    *  has opened. Extracted to a pure function — rather than inlined in
    *  `ProxyChain.proxyPrimary` — so this composition is unit-testable on its own. */
   private[tools] def breakerGuarded(proxyLeg: HttpFetch, clock: java.time.Clock,
-                                    breakerMeter: CircuitBreakerMeter = CircuitBreakerMeter.noop): HttpFetch =
+                                    breakerMeter: CircuitBreakerMeter): HttpFetch =
     new HostCircuitBreakerHttpFetch(proxyLeg, meter = breakerMeter, clock = clock)
 }

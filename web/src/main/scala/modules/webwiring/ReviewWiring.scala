@@ -22,7 +22,9 @@ trait ReviewWiring { self: Wiring =>
   lazy val reviewSources: Map[models.Country, ReviewSource] =
     reviewMirrorClient.fold(Map.empty[models.Country, ReviewSource]) { client =>
       models.Country.all.map(c => c -> (new CachingReviewSource(
-        new MongoReviewSource(client.getDatabase(_root_.settings.MongoMirror.databaseFor(c.mongoDb))), clock): ReviewSource)).toMap
+        new MongoReviewSource(client.getDatabase(_root_.settings.MongoMirror.databaseFor(c.mongoDb))), clock,
+        ticker = com.github.benmanes.caffeine.cache.Ticker.systemTicker(),
+        refreshOn = java.util.concurrent.ForkJoinPool.commonPool()): ReviewSource)).toMap
     }
 
   lazy val reviewAnswers: ReviewAnswers = new ReviewAnswers(reviewMirrorClient.fold(new InMemoryReviewAnswerStore: services.review.ReviewAnswerStore)(

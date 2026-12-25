@@ -32,7 +32,7 @@ object ReadModelContentAudit {
    *  judged: a read failed, or its row no longer projects this card (unready, re-keyed, gone),
    *  which is the prune's and the heal's business and already has its own signals. */
   def differences(cardId: CardId, movies: MovieRepositoryReader, reader: ReadModelReader,
-                  ratingGate: RatingGate = RatingGate.off)(using LatestTitleYear): Option[Seq[String]] = {
+                  ratingGate: RatingGate)(using LatestTitleYear): Option[Seq[String]] = {
     for {
       stored   <- movies.findByIdChecked(cardId.film).answered.filter(_.readyToProject)
       expected <- ReadModelProjection.projectAll(stored, movies.normalizer).find(_._1._id == cardId)

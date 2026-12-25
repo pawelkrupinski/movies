@@ -55,7 +55,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
    *  `ChunkScrapeFlowSpec` stubs the publish out, which is exactly why it never saw this. */
   private def harness(scraper: FakeChunkedScraper): (IdentityListingIntake, ChunkScrapeHarness) = {
     val intake = { val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new InMemoryScrapeGuardLedger, titleNormalizer, 3, ListingIntakeMetrics.noop), titleNormalizer, clock) }
-    val runner = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned)
+    val runner = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned, services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none)
     (intake, new ChunkScrapeHarness(scraper, s => { runner.run(s); () }, clock, staleAfter = stale))
   }
 

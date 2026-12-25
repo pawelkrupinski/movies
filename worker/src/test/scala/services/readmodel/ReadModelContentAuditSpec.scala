@@ -38,7 +38,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   extension (ids: Seq[CardId]) private def loneElementOf: String = { ids should have size 1; ids.head.value }
 
   private def audit(card: String, repository: InMemoryMovieRepository, rm: ReadModelReader): Option[Seq[String]] =
-    ReadModelContentAudit.differences(CardId(card), repository, rm)
+    ReadModelContentAudit.differences(CardId(card), repository, rm, RatingGate.off)
 
   /** A store holding "Foo", an empty read model, and the projector between them. */
   private def fooStored(): (InMemoryMovieRepository, InMemoryReadModelRepository, ReadModelProjector) = {

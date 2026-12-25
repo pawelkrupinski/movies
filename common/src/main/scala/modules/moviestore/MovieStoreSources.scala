@@ -27,6 +27,6 @@ final case class MovieStoreSources(
   clock:      Clock,
   stopwatch:  Stopwatch,
   normalizer: TitleNormalizer,
-  screenings: Option[ScreeningsRepository] = None,
-  slots:      Option[SlotsRepository]      = None
+  screenings: Option[ScreeningsRepository],
+  slots:      Option[SlotsRepository]
 )

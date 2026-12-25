@@ -37,7 +37,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
   /** A single-country ("pl") series + its task-pipeline binder — the common case. */
   private def newPl(): (TaskPipelineBinder, WorkerTaskMetrics.Series) = {
-    val series = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"))
+    val series = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry())
     (new TaskPipelineBinder("pl", series.tasks), series)
   }
 
@@ -59,7 +59,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep two countries' series separate on one shared registry" in {
-    val series = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl", "uk"))
+    val series = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl", "uk"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry())
     val pl = new TaskPipelineBinder("pl", series.tasks)
     val uk = new TaskPipelineBinder("uk", series.tasks)
 

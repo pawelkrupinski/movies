@@ -28,7 +28,7 @@ class WholeRecordUpsertUnreachableSpec extends AnyFlatSpec with Matchers with Be
         clock      = _root_.tools.SpecClock.Pinned,
         stopwatch  = new _root_.tools.Stopwatch(() => 0L),
         slots      = Some(slots),
-        normalizer = titleNormalizer))
+        normalizer = titleNormalizer, screenings = None))
     val record = MovieRecord(tmdbId = Some(TmdbId(42)),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
 

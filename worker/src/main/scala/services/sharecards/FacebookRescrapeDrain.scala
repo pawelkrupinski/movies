@@ -19,7 +19,7 @@ import tools.{LogThrottle, ThreadPools}
 class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePageSender, country: String,
                             stopwatch: tools.Stopwatch, clock: java.time.Clock,
                             // Where each completed tick is reported (`ScheduledTickStale`).
-                            ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
+                            ticks: tools.TickRecorder,
                             threadPools: tools.ThreadPools) extends tools.Stoppable with Logging {
   private val FailureLogInterval = 10.minutes
   import RescrapePacing.TickEvery

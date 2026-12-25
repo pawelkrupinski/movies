@@ -19,7 +19,7 @@ final class MovieStoreWiring(clock: java.time.Clock, stopwatch: tools.Stopwatch)
 
   /** `normalizer` is the rules of the country whose database this is, never the serving country's by default. */
   def readOnly(database: Option[MongoDatabase], normalizer: TitleNormalizer,
-               decodeFailures: DecodeFailureMetrics = DecodeFailureMetrics.noop): MovieStores = {
+               decodeFailures: DecodeFailureMetrics): MovieStores = {
     val screenings = new MongoScreeningsRepository(database, stopwatch = stopwatch)
     val slots      = new MongoSlotsRepository(database, stopwatch = stopwatch)
     val repository = MongoMovies.watched(

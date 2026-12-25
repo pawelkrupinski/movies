@@ -55,7 +55,7 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
       sharedDb = Some(database),
       clock = java.time.Clock.systemUTC(),
       normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+      stopwatch = _root_.tools.Stopwatch.System, screenings = None, slots = None))
   private val slots      = MongoMovieStores.slots(database)
   private val screenings = MongoMovieStores.screenings(database)
 

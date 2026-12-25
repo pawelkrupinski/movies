@@ -31,7 +31,7 @@ object SnapshotProdTitlesToFixture {
   def main(args: Array[String]): Unit = {
     val connection = new MongoConnection(_root_.settings.ProcessConfiguration.resolve().toolMongoConnection, services.MongoRequirement.Required)
     val repository = MongoMovies.repository(
-      MovieStoreSources(connection.database, clock, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System))
+      MovieStoreSources(connection.database, clock, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, screenings = None, slots = None))
     try {
       val records = repository.findAll()
       val titles = records

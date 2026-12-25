@@ -110,7 +110,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
     factories = Map(
       classOf[CachingTaskQueue] -> ((d: TaskQueue) => new CachingTaskQueue(d)),
       classOf[MeteredTaskQueue] -> ((d: TaskQueue) => new MeteredTaskQueue(d,
-        new TaskPipelineBinder("pl", new WorkerTaskMetrics.Series(poolSize = 1, countryCodes = Seq("pl")).tasks)))
+        new TaskPipelineBinder("pl", new WorkerTaskMetrics.Series(poolSize = 1, countryCodes = Seq("pl"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry()).tasks)))
     ),
     mayInherit = Map.empty
   )

@@ -22,7 +22,7 @@ import tools.{ThreadPools, LogThrottle, ScheduledTick, TickRecorder, TickRun}
  */
 final class FacebookFetchRecorder(store: FacebookFetches, clock: Clock, stopwatch: tools.Stopwatch,
                                   // Where each completed flush is reported (`ScheduledTickStale`).
-                                  ticks: TickRecorder = TickRecorder.Unrecorded,
+                                  ticks: TickRecorder,
                                   threadPools: ThreadPools) extends tools.Stoppable with Logging {
   private val FailureLogInterval = 10.minutes
   import FacebookFetchRecorder.*

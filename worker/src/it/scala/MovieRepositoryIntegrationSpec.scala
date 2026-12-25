@@ -150,7 +150,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         None,
         java.time.Clock.systemUTC(),
         normalizer = titleNormalizer,
-        stopwatch = _root_.tools.Stopwatch.System))
+        stopwatch = _root_.tools.Stopwatch.System, screenings = None, slots = None))
     try {
       unwired.enabled shouldBe false
       unwired.findAll() shouldBe empty

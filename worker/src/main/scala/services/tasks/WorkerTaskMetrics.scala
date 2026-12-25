@@ -73,7 +73,7 @@ object WorkerTaskMetrics {
    * full cartesian of (country × every other label value) so no Grafana gap opens before a given
    * (country, type, outcome) first fires.
    */
-  class Series(poolSize: Int, countryCodes: Seq[String], registry: PrometheusRegistry = new PrometheusRegistry()) {
+  class Series(poolSize: Int, countryCodes: Seq[String], registry: PrometheusRegistry) {
     val tasks: TaskPipelineSeries         = new TaskPipelineSeries(poolSize, countryCodes, registry)
     val changeStreams: ChangeStreamSeries = new ChangeStreamSeries(countryCodes, registry)
     val readModel: ReadModelSeries        = new ReadModelSeries(countryCodes, registry)

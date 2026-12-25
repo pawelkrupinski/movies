@@ -31,7 +31,7 @@ final class JsonLineEncoder extends EncoderBase[ILoggingEvent] {
   def encode(event: ILoggingEvent): Array[Byte] = {
     val line = new java.lang.StringBuilder(256)
     line.append('{')
-    field(line, "level", event.getLevel.toString, first = true)
+    firstField(line, "level", event.getLevel.toString)
     field(line, "logger", event.getLoggerName)
     field(line, "thread", event.getThreadName)
     val stackTrace = Option(event.getThrowableProxy).map(ThrowableProxyUtil.asString)
@@ -68,8 +68,14 @@ object JsonLineEncoder {
       case m  => m
     }
 
-  private def field(line: java.lang.StringBuilder, key: String, value: Any, first: Boolean = false): Unit = {
-    if (!first) { val _ = line.append(',') }
+  /** `key: value` after a comma: every field but the line's first. */
+  private def field(line: java.lang.StringBuilder, key: String, value: Any): Unit = {
+    val _ = line.append(',')
+    firstField(line, key, value)
+  }
+
+  /** `key: value` with no separator before it: the line's first field. */
+  private def firstField(line: java.lang.StringBuilder, key: String, value: Any): Unit = {
     quoted(line, key)
     line.append(':')
     literal(value) match {

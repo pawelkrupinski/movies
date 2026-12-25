@@ -49,7 +49,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
       proxied.map(c => new StubCinemaScraper(c, if (probe.up.get) listing(c) else proxyDown())) ++
         own.map(c => new StubCinemaScraper(c, throw new HttpStatusException(500, "GET", "https://own.example", None)))
     val reaper    = ScrapeReapers(scrapers, queue, fresh, clock = clock, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    private val runner = new CinemaScrapeRunner({ val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.scrapes.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, clock) }, clock)
+    private val runner = new CinemaScrapeRunner({ val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.scrapes.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, clock) }, clock, services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none)
     val handler   = ScrapeCinemaWorks(
       scrapers.map(s => ScrapeCinemaWork.scraperKey(s.cinema) -> (s: CinemaScraper)).toMap,
       runner, fresh, new DueWindow(60.minutes), clock, scrapeFreshness = Some(policy))

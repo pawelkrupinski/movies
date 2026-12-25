@@ -22,8 +22,8 @@ final class MetascoreRatings(
   normalizer: TitleNormalizer,
   clock:      Clock,
   // Caches the MC url discovery keyed by (title, fallback, year), so the same
-  // film's slug probe runs once for 24h. Passthrough by default (tests).
-  mcLinkCache: ResolutionCache = ResolutionCache.passthrough
+  // film's slug probe runs once for 24h (`ResolutionCache.passthrough` in specs).
+  mcLinkCache: ResolutionCache
 ) extends SiteRatings.TmdbSearchedSite[Int] {
 
   val name      = "Metacritic"

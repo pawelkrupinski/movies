@@ -47,7 +47,7 @@ class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
   private def run(primary: CinemaScraper): Option[String] = {
     val ledger  = new InMemoryScrapeGuardLedger
     val intake  = intakeOver(ledger)
-    new CinemaScrapeRunner(intake, tools.SpecClock.Pinned).run(withFallback(primary))
+    new CinemaScrapeRunner(intake, tools.SpecClock.Pinned, services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none).run(withFallback(primary))
     ledger.get(Multikino).flatMap(_.sourceKey)
   }
 
@@ -85,7 +85,7 @@ class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
       fallbackRef = () => Some("2180"), new UptimeMonitor(clock = DepthGuardTime.clock, sleep = _ => ()), new InMemoryFallbackStore,
       () => DepthGuardTime.clock.instant(),
       baseBackoff = Duration.Zero, fallbackAfter = FallbackAfter.FailingFor(Duration.Zero)) // re-probe the primary on the very next tick
-    val runner  = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned)
+    val runner  = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned, services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none)
     def stored(title: String): Int = intake.listingOf(Multikino).find(_.movie.title == title).map(_.showtimes.size).getOrElse(0)
     val board = (1 to 10).map(i => s"Film $i")
 

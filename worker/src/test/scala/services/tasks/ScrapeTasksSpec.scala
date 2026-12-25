@@ -56,7 +56,8 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   private def fiveVenueScrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
 
-  private def freshRunner() = new CinemaScrapeRunner(intakeOn(specClock), specClock)
+  private def freshRunner() = new CinemaScrapeRunner(intakeOn(specClock), specClock,
+    services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none)
 
   private def task(c: Cinema) =
     Task("id", TaskType.ScrapeCinema, ScrapeFreshnessPolicy.scrapeKey(c),
@@ -167,7 +168,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val stocked = Seq(CinemaMovie(Movie("Coyote vs. Acme"), Multikino, posterUrl = None, filmUrl = None,
       synopsis = None, cast = Nil, director = Nil, showtimes = Seq(Showtime(nowLocal.plusDays(2), None))))
     val intake = intakeOn(fixedClock)
-    val runner = new CinemaScrapeRunner(intake, specClock)
+    val runner = new CinemaScrapeRunner(intake, specClock, services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none)
     import cadence.{dueWindow, freshness, venueKey}
     val handler = cadence.handlerOver(new StubCinemaScraper(Multikino, stocked), runner)
 

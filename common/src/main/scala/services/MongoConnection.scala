@@ -317,6 +317,6 @@ object MongoConnection {
    *  reached the Polish corpus) are refused with an `IllegalStateException` instead of written into. The claim runs on
    *  every successful connect, including a background reconnect after an unreachable boot. */
   def forCountry(settings: MongoConnectionSettings, required: MongoRequirement, country: Country,
-      sharedClient: Option[MongoClient] = None): MongoConnection =
+      sharedClient: Option[MongoClient]): MongoConnection =
     new MongoConnection(settings, required, sharedClient, onConnected = DatabaseOwner.claimFor(country))
 }

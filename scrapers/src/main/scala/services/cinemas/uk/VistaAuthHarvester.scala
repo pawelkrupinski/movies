@@ -127,7 +127,7 @@ object VistaAuthHarvester {
    *  plain UTF-8 string. `None` when no key is set or the call fails. Each call is a
    *  paid Zyte request, so its outcome goes to `meter` — the paid-egress counter. */
   def zyteFetchPage(apiKey: Option[settings.ZyteApiKey], chain: VistaChain,
-                    meter: HttpOutcomeRecorder = HttpOutcomeRecorder.noop): Option[String] =
+                    meter: HttpOutcomeRecorder): Option[String] =
     apiKey.flatMap { key =>
       meteredBrowserHtml(meter) {
         val client = HttpClient.newBuilder().connectTimeout(ConnectTimeout).build()

@@ -21,11 +21,11 @@ class CinemaScrapeRunner(
   // Stamps each archived attempt.
   clock:         Clock,
   // Keeps each cinema's last consolidated listing so it can be replayed later
-  // (into a test, into an empty database) without re-scraping. Defaults to the
-  // no-op store so specs and scripts that don't care needn't wire one.
-  scrapeArchive: ScrapeArchiveRepository = ScrapeArchiveRepository.empty,
+  // (into a test, into an empty database) without re-scraping; `ScrapeArchiveRepository.empty`
+  // where nothing needs one.
+  scrapeArchive: ScrapeArchiveRepository,
   // Told each landing's completeness, so a venue that is never complete (never pruned) shows.
-  completeness:  ListingCompletenessRecorder = ListingCompletenessRecorder.none
+  completeness:  ListingCompletenessRecorder
 ) extends Logging {
 
   /** Scrape `scraper`'s cinema, hand the listing to the sink and archive it; the listing as fetched,

@@ -37,7 +37,7 @@ class ForwardingTaskQueueSpec extends AnyFlatSpec with Matchers {
   }
 
   "the queue decorators" should "forward what they do not decorate, raise included" in {
-    val series = new services.tasks.WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"))
+    val series = new services.tasks.WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry())
     Seq[TaskQueue => TaskQueue](
       new CachingTaskQueue(_),
       new services.tasks.MeteredTaskQueue(_, new services.tasks.TaskPipelineBinder("pl", series.tasks)),

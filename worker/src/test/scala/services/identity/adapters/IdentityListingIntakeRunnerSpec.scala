@@ -29,7 +29,7 @@ class IdentityListingIntakeRunnerSpec extends AnyFlatSpec with Matchers {
     val archive = new InMemoryScrapeArchiveRepository
     val ledger  = new InMemoryScrapeGuardLedger
     val intake  = { val acc = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(acc, archive, new services.identity.ScrapeLanding(acc, archive, ledger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, DepthGuardTime.clock) }
-    val runner  = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned, archive)
+    val runner  = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned, archive, services.cinemas.common.ListingCompletenessRecorder.none)
     val board   = new Board(films(10))
     runner.run(board)
     board.listing = films(1) // 40 upcoming showtimes → 4, under the guard's floor

@@ -20,8 +20,8 @@ final class RottenTomatoesRatings(
   rt:         RottenTomatoesClient,
   normalizer: TitleNormalizer,
   // Caches the RT url discovery keyed by (title, fallback, year), so the same
-  // film's slug probe runs once for 24h. Passthrough by default (tests).
-  rtLinkCache: ResolutionCache = ResolutionCache.passthrough
+  // film's slug probe runs once for 24h (`ResolutionCache.passthrough` in specs).
+  rtLinkCache: ResolutionCache
 ) extends SiteRatings.TmdbSearchedSite[Int] {
 
   val name      = "RT"

@@ -15,11 +15,13 @@ class CountryDatabaseClaimIntegrationSpec extends AnyFlatSpec with Matchers with
 
   "MongoConnection.forCountry" should "refuse a database another country owns, and claim an unowned one" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "country-db-claim") { db =>
-      val polish = MongoConnection.forCountry(MongoAddress(Some(mongoTarget.uri), Some(settings.MongoDatabaseName(db.name))).connectionFor(Country.Poland, MongoTuning.Default), services.MongoRequirement.Required, Country.Poland)
+      val polish = MongoConnection.forCountry(MongoAddress(Some(mongoTarget.uri), Some(settings.MongoDatabaseName(db.name))).connectionFor(Country.Poland, MongoTuning.Default), services.MongoRequirement.Required, Country.Poland,
+        sharedClient = None)
       try new DatabaseOwner(db).owner() shouldBe Some(Country.Poland.code)
       finally polish.close()
 
-      val refused = the[IllegalStateException] thrownBy MongoConnection.forCountry(MongoAddress(Some(mongoTarget.uri), Some(settings.MongoDatabaseName(db.name))).connectionFor(Country.Germany, MongoTuning.Default), services.MongoRequirement.Required, Country.Germany)
+      val refused = the[IllegalStateException] thrownBy MongoConnection.forCountry(MongoAddress(Some(mongoTarget.uri), Some(settings.MongoDatabaseName(db.name))).connectionFor(Country.Germany, MongoTuning.Default), services.MongoRequirement.Required, Country.Germany,
+        sharedClient = None)
       refused.getMessage should include (Country.Poland.code)
     }
 }

@@ -22,7 +22,7 @@ class ProxyChainSpec extends AnyFlatSpec with Matchers {
 
   "breakerGuarded" should "let the first few failures reach the delegate, then stop calling it" in {
     val deadProxy = new CountingFailingFetch(tunnelFailed)
-    val guarded   = ProxyMeters.breakerGuarded(deadProxy, SpecClock.Pinned)
+    val guarded   = ProxyMeters.breakerGuarded(deadProxy, SpecClock.Pinned, CircuitBreakerMeter.noop)
 
     // The default breaker opens after 4 consecutive trip-worthy failures
     // (HostCircuitBreakerHttpFetch's failureThreshold) — each of these reaches
@@ -41,7 +41,7 @@ class ProxyChainSpec extends AnyFlatSpec with Matchers {
     val deadProxy = new CountingFailingFetch(tunnelFailed)
     val working   = new AtomicInteger(0)
     val fallback  = new ScriptedByUrlHttpFetch(_ => { working.incrementAndGet(); "ok" })
-    val chain = new FallbackHttpFetch(Seq("proxy" -> ProxyMeters.breakerGuarded(deadProxy, SpecClock.Pinned), "fallback" -> fallback), new _root_.tools.Stopwatch(() => 0L))
+    val chain = new FallbackHttpFetch(Seq("proxy" -> ProxyMeters.breakerGuarded(deadProxy, SpecClock.Pinned, CircuitBreakerMeter.noop), "fallback" -> fallback), new _root_.tools.Stopwatch(() => 0L))
 
     // Trip the breaker.
     (1 to 4).foreach(_ => chain.get("https://vwc.odeon.co.uk/x") shouldBe "ok")
@@ -58,7 +58,7 @@ class ProxyChainSpec extends AnyFlatSpec with Matchers {
 
   it should "keep the wrapped leg working normally when the proxy is healthy" in {
     val healthy = new ConstantHttpFetch("ok")
-    val guarded = ProxyMeters.breakerGuarded(healthy, SpecClock.Pinned)
+    val guarded = ProxyMeters.breakerGuarded(healthy, SpecClock.Pinned, CircuitBreakerMeter.noop)
     (1 to 20).foreach(_ => guarded.get("https://vwc.odeon.co.uk/x") shouldBe "ok")
   }
 

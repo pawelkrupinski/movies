@@ -47,7 +47,7 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
       case "java.lang.String"                              => Some(isolatedDatabase.freshCollection(s"tasks_${collections.incrementAndGet()}").namespace.getCollectionName)
       case "services.tasks.TaskQueue"                      => Some(new InMemoryTaskQueue)
       case "services.tasks.TaskPipelineBinder"           =>
-        Some(new TaskPipelineBinder("pl", new WorkerTaskMetrics.Series(poolSize = 1, countryCodes = Seq("pl")).tasks))
+        Some(new TaskPipelineBinder("pl", new WorkerTaskMetrics.Series(poolSize = 1, countryCodes = Seq("pl"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry()).tasks))
       case _ => None
     }).fold(missing => fail(missing), identity)
 

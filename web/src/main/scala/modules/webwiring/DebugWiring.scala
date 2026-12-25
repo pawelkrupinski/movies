@@ -98,7 +98,7 @@ trait DebugWiring { self: Wiring =>
         // rules would key rows the way no worker ever wrote them.
         val normalizer = services.titles.TitleNormalizer.forCountry(country)
         // Watched: the /debug live view streams the corpus's changes (its cursor position ephemeral).
-        val stores     = movieStoreWiring.readOnly(conn.database, normalizer)
+        val stores     = movieStoreWiring.readOnly(conn.database, normalizer, services.movies.DecodeFailureMetrics.noop)
         val freshness  = mirrorFreshnessOf(conn)
         val listing    = debugSnapshot(s"/debug listing ${country.code}", freshness)(CorpusListing.read(stores.listingReader, normalizer)(using services.evidence.LatestTitleYear.of(clock)))
         val cadence    = debugSnapshot(s"/debug/cadence ${country.code}", freshness)(

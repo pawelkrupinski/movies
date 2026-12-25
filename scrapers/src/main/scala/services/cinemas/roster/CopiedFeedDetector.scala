@@ -35,7 +35,7 @@ import services.scrapes.ScrapeArchiveRepository
  * a screen listed twice through sources with no booking links at all.
  */
 final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cinema],
-                               threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged) extends tools.Stoppable with Logging {
+                               threadPools: tools.ThreadPools) extends tools.Stoppable with Logging {
   import CopiedFeedDetector._
 
   private val countryCode = country.code

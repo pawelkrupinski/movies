@@ -3,6 +3,7 @@ package modules.webwiring
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.movies.DecodeFailureMetrics
 import services.titles.TitleNormalizer
 import tools.MutableClock
 import tools.SpecClock.given
@@ -15,12 +16,12 @@ class MovieStoreWiringSpec extends AnyFlatSpec with Matchers {
   "MovieStoreWiring.readOnly" should "key the repository by the normalizer it is handed, one per country" in {
     val poland  = TitleNormalizer.forCountry(Country.Poland)
     val germany = TitleNormalizer.forCountry(Country.Germany)
-    wiring.readOnly(None, poland).repository.normalizer should be theSameInstanceAs poland
-    wiring.readOnly(None, germany).repository.normalizer should be theSameInstanceAs germany
+    wiring.readOnly(None, poland, DecodeFailureMetrics.noop).repository.normalizer should be theSameInstanceAs poland
+    wiring.readOnly(None, germany, DecodeFailureMetrics.noop).repository.normalizer should be theSameInstanceAs germany
   }
 
   it should "read an unconfigured database as an empty corpus through every store" in {
-    val stores = wiring.readOnly(None, TitleNormalizer.forCountry(Country.Poland))
+    val stores = wiring.readOnly(None, TitleNormalizer.forCountry(Country.Poland), DecodeFailureMetrics.noop)
     stores.repository.findAll() shouldBe empty
     stores.listingReader.findAllForListing() shouldBe empty
   }

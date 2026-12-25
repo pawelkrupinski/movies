@@ -76,7 +76,7 @@ class InMemoryRatingCadenceStore extends RatingCadenceStore {
  * a bit MORE often until it warms — safe, never less), so no readiness gate is
  * needed. A `null` db disables persistence; the mirror still works in-process.
  */
-class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCadenceStore with Logging {
+class MongoRatingCadenceStore(db: Option[MongoDatabase]) extends RatingCadenceStore with Logging {
   private val HydratePageTimeout = 60.seconds
   private val mirror = new ConcurrentHashMap[String, RatingChangeStats]()
   // Relaxed `{w:1, j:false}` like freshness: cadence stats are a cache — a lost

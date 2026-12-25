@@ -29,7 +29,7 @@ import scala.util.control.NonFatal
  *    the stored slice, whether it read whole, and the attempt that read it. Upsert =
  *    idempotent on chunk retry, never over a later attempt's. TTL on `storedAt`.
  */
-class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrapeStore with Logging {
+class MongoChunkScrapeStore(db: Option[MongoDatabase]) extends ChunkScrapeStore with Logging {
   private val IndexTimeout = 10.seconds
   private val WriteTimeout = 10.seconds
   private val ReadTimeout = 10.seconds

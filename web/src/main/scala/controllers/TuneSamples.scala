@@ -104,7 +104,7 @@ private[controllers] object TuneSamples {
 
   private def seniorClub = schedule(
     resolved("Kino Seniora: Niebo nad Berlinem", Seq("Dramat", "Fantasy"), Some(128), Some(1987), imdb = Some(8.0), filmweb = Some(7.8)),
-    oneShowing(KinoApollo, slot(base, 12, 0, List("NAP"), booking = false))
+    oneShowing(KinoApollo, slot(base, 12, 0, List("NAP")).copy(bookingUrl = None))
   )
 
   private def sparse = schedule(
@@ -116,10 +116,10 @@ private[controllers] object TuneSamples {
   private def oneShowing(cinema: Cinema, showtime: Showtime): Seq[(LocalDate, Seq[CinemaShowtimes])] =
     Seq(base -> Seq(CinemaShowtimes(cinema, Seq(showtime))))
 
-  private def slot(d: LocalDate, h: Int, m: Int, fmt: List[String], booking: Boolean = true): Showtime =
+  private def slot(d: LocalDate, h: Int, m: Int, fmt: List[String]): Showtime =
     Showtime(
       d.atTime(h, m),
-      bookingUrl = if (booking) Some("https://example.test/book") else None,
+      bookingUrl = Some("https://example.test/book"),
       room       = Some("Sala 1"),
       format     = fmt
     )

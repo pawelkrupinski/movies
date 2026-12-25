@@ -92,7 +92,7 @@ class ThrottledHttpFetch(
    *  log that host's clean-rate. Summarising on the request path rather than from
    *  a timer keeps this decorator thread-free; a host that stops being called
    *  simply stops reporting, which is the honest signal anyway. */
-  private def record(host: String, throttled: Boolean, failed: Boolean = false): Unit = {
+  private def record(host: String, tally: ThrottledHttpFetch.CallTally): Unit = {
     val s = stats.computeIfAbsent(host, _ => new HostCallStats(clock.instant().toEpochMilli))
     // Flush the elapsed window BEFORE counting this call, so each summary covers
     // exactly its own interval and the call that trips the boundary opens the
@@ -110,9 +110,11 @@ class ThrottledHttpFetch(
       report.fold(logger.info(msg))(_(msg))
     }
     s.requests.incrementAndGet()
-    if (throttled) { val _ = s.throttled.incrementAndGet() }
-    if (failed) { val _ = s.failed.incrementAndGet() }
-    ()
+    val _ = tally match {
+      case ThrottledHttpFetch.CallTally.Throttled => s.throttled.incrementAndGet()
+      case ThrottledHttpFetch.CallTally.Failed    => s.failed.incrementAndGet()
+      case ThrottledHttpFetch.CallTally.Clean     => 0L
+    }
   }
 
   /** Wait out this host's gate, plus a little jitter so the fleet doesn't resume in lockstep and immediately re-trip
@@ -135,7 +137,7 @@ class ThrottledHttpFetch(
    *  calls sit at different attempts, and one call's first 429 cutting back the longer pause another's backoff grew to
    *  would give the host no more room however long it kept refusing. */
   private def gate(host: String, pause: FiniteDuration): Unit = {
-    record(host, throttled = true)
+    record(host, ThrottledHttpFetch.CallTally.Throttled)
     val until = clock.instant().plusMillis(pause.toMillis)
     val _ = pausedUntil.merge(host, until, (held, asked) => if (asked.isAfter(held)) asked else held)
   }
@@ -146,7 +148,7 @@ class ThrottledHttpFetch(
       awaitGate(host)
       try {
         val result = call(delegate)
-        record(host, throttled = false)
+        record(host, ThrottledHttpFetch.CallTally.Clean)
         result
       }
       catch { case NonFatal(e) => afterFailure(host, n, e); attempt(n + 1) }
@@ -182,10 +184,10 @@ class ThrottledHttpFetch(
     // Any other failure (a 500, a reset, a breaker's fast-fail) passes through ungated, but counts against the
     // host; a 404 is the host's answer (an id it does not know), not its failure.
     case ThrottledHttpFetch.Response.Fail =>
-      record(host, throttled = false, failed = true)
+      record(host, ThrottledHttpFetch.CallTally.Failed)
       throw e
     case ThrottledHttpFetch.Response.Answered =>
-      record(host, throttled = false)
+      record(host, ThrottledHttpFetch.CallTally.Clean)
       throw e
   }
 
@@ -206,6 +208,10 @@ object ThrottledHttpFetch {
   private val DefaultPause = 5.seconds
   private val DefaultMaxPause = 60.seconds
   private val DefaultSummaryInterval = 5.minutes
+  /** How one call counts in its host's tally between pace reports. */
+  private enum CallTally {
+    case Clean, Throttled, Failed
+  }
   /** What the gate does with one failed attempt. */
   enum Response {
     /** A rate limit: stand the host down for its `Retry-After` (else the default pause), then try again. */

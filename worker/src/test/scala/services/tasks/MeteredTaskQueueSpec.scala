@@ -15,7 +15,7 @@ class MeteredTaskQueueSpec extends AnyFlatSpec with Matchers {
   private val now = Instant.parse("2026-06-19T10:00:00Z")
 
   "MeteredTaskQueue" should "record added vs deduped enqueues" in {
-    val series        = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"))
+    val series        = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry())
     val metrics       = new TaskPipelineBinder("pl", series.tasks)
     val queue: TaskQueue = new MeteredTaskQueue(new InMemoryTaskQueue, metrics)
 
@@ -31,7 +31,7 @@ class MeteredTaskQueueSpec extends AnyFlatSpec with Matchers {
   // A write the queue could not make is neither added nor deduped: it is the one enqueue
   // outcome where the task is NOT in hand, and this series is where that shows.
   it should "record an enqueue the queue failed to make as `failed`" in {
-    val series        = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"))
+    val series        = new WorkerTaskMetrics.Series(poolSize = 4, countryCodes = Seq("pl"), registry = new io.prometheus.metrics.model.registry.PrometheusRegistry())
     val metrics       = new TaskPipelineBinder("pl", series.tasks)
     val failing = new InMemoryTaskQueue {
       override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant, notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =

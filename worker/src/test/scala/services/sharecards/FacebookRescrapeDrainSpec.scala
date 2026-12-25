@@ -29,7 +29,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
                       country: String, metrics: ShareCardMetrics, clock: java.time.Clock): FacebookRescrapeDrain =
     new FacebookRescrapeDrain(new RescrapeFilmExpansion(store, pages, fetches, country),
       new RescrapePageSender(store, graph, new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), metrics), country, metrics), country, _root_.tools.SpecStopwatch.Frozen, clock,
-      threadPools = tools.ThreadPools.Unmanaged)
+      tools.TickRecorder.Unrecorded, threadPools = tools.ThreadPools.Unmanaged)
   import services.facebook.AppUsage
   import services.facebook.FacebookUsageBrake.{UsageCeiling, UsageHold}
 

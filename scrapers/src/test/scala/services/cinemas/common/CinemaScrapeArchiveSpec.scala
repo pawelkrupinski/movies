@@ -24,7 +24,8 @@ class CinemaScrapeArchiveSpec extends AnyFlatSpec with Matchers {
       (0 until showtimes).map(i => Showtime(LocalDateTime.of(2026, 8, 1, 18, 0).plusHours(i), Some("https://book"))),
       ageRating = Some("15"))
 
-  private def runnerWith(archive: InMemoryScrapeArchiveRepository) = new CinemaScrapeRunner(DiscardingScrapeSink, tools.SpecClock.Pinned, archive)
+  private def runnerWith(archive: InMemoryScrapeArchiveRepository) = new CinemaScrapeRunner(DiscardingScrapeSink, tools.SpecClock.Pinned, archive,
+    ListingCompletenessRecorder.none)
 
   "CinemaScrapeRunner" should "archive a cinema's listing as the client produced it" in {
     val archive = new InMemoryScrapeArchiveRepository
@@ -113,7 +114,7 @@ class CinemaScrapeArchiveSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still scrape normally when no archive is wired" in {
-    val runner = new CinemaScrapeRunner(DiscardingScrapeSink, tools.SpecClock.Pinned)
+    val runner = new CinemaScrapeRunner(DiscardingScrapeSink, tools.SpecClock.Pinned, services.scrapes.ScrapeArchiveRepository.empty, ListingCompletenessRecorder.none)
     runner.run(new StubCinemaScraper(Multikino, Seq(film(Multikino, "Dune")))) should have size 1
   }
 }

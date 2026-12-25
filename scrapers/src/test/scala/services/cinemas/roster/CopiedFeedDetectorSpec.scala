@@ -49,7 +49,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
 
   private final class World {
     val registry = new PrometheusRegistry()
-    val detector = new CopiedFeedDetector(CopiedFeedDetector.gauge(registry), Country.Poland, watched)
+    val detector = new CopiedFeedDetector(CopiedFeedDetector.gauge(registry), Country.Poland, watched, tools.ThreadPools.Unmanaged)
     def gauge: Option[Double] =
       PrometheusExposition.render(registry).linesIterator.find(_.startsWith(s"${CopiedFeedDetector.Name}{country=\"pl\"}"))
         .map(_.trim.split("\\s+").last.toDouble)

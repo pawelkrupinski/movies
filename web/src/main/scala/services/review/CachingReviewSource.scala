@@ -2,7 +2,7 @@ package services.review
 
 import models.TmdbId
 import java.time.{Clock, Duration, Instant}
-import java.util.concurrent.{Executor, ForkJoinPool, TimeUnit}
+import java.util.concurrent.{Executor, TimeUnit}
 
 import scala.concurrent.duration.*
 
@@ -25,8 +25,8 @@ final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
                                       // an hour: a page opened after a break answers at once, from reads at most that old
                                       expireAfter: FiniteDuration = CachingReviewSource.DefaultExpireAfter,
                                       // what both ages are measured on: the system's nanosecond ticker outside specs
-                                      ticker: Ticker = Ticker.systemTicker(),
-                                      refreshOn: Executor = ForkJoinPool.commonPool()) extends ReviewSource {
+                                      ticker: Ticker,
+                                      refreshOn: Executor) extends ReviewSource {
   export underlying.{decisions as _, served as _, updatedSince as _, slots as _, venuePages as _, feeds as _, films as _, filmRecords as _, *}
 
   private def kept[K, V](entries: Long)(read: K => V): LoadingCache[K, V] =
