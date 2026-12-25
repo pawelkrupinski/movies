@@ -120,7 +120,7 @@ class UptimeMonitor(
       case UptimeTier.Surfacing(_) => MongoTtlIndex.ensure(c, "bucket", BucketTtlSeconds, "UptimeMonitor (read tier)")
     }
 
-    Try {
+    val _ = Try {
       Await.result(c.createIndex(
         Indexes.compoundIndex(Indexes.ascending("service"), Indexes.ascending("bucket"))
       ).toFuture(), IndexTimeout)
@@ -197,7 +197,7 @@ class UptimeMonitor(
   def recordFailureAt(service: String, error: String, at: java.time.Instant): Unit = {
     val bucket = currentBucket(service, at)
     bucket.failures.incrementAndGet()
-    if (bucket.errors.size() < MaxErrorsPerBucket) bucket.errors.add(error)
+    if (bucket.errors.size() < MaxErrorsPerBucket) { val _ = bucket.errors.add(error) }
     bucket.dirty.set(true)
     notifyListeners(service, bucket)
   }
@@ -337,13 +337,17 @@ class UptimeMonitor(
   private def notifyListeners(service: String, bucket: Bucket): Unit =
     if (!listeners.isEmpty) {
       val snap = bucket.snapshot
-      listeners.forEach(f => Try(f(service, snap)))
+      // one listener failing (a closed stream's) must not keep the rest from hearing, nor go unseen
+      listeners.forEach { f =>
+        try f(service, snap)
+        catch { case NonFatal(exception) => logger.error(s"Uptime listener failed on $service's bucket: ${exception.getMessage}", exception) }
+      }
     }
 
   /** Flush anything pending and stop the background scheduler. Idempotent; safe
    *  when nothing was started (no Mongo). */
   def close(): Unit = {
-    flushNow()
+    val _ = flushNow() // a failed flush logs itself: nothing is left to retry it
     Option(scheduler.get()).foreach(e => Try(e.shutdown()))
   }
 }

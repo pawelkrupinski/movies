@@ -89,4 +89,15 @@ class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll 
     (updates.head \ "zeroes").as[Int] shouldBe 1
     (updates.head \ "successes").as[Int] shouldBe 0
   }
+
+  "a monitor listener that throws (a stream's gone bad)" should "be logged at ERROR, the listeners after it still told" in {
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
+    var told    = 0
+    monitor.addListener((_, _) => throw new IllegalStateException("listener broke"))
+    monitor.addListener((_, _) => told += 1)
+    val events = _root_.tools.LogCapture.capture("services.UptimeMonitor")(monitor.recordSuccess("TMDB"))
+    told shouldBe 1
+    events.filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(_.getFormattedMessage) shouldBe
+      Seq("Uptime listener failed on TMDB's bucket: listener broke")
+  }
 }
