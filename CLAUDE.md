@@ -662,8 +662,8 @@ and the Twirl markup are never exempt --, Python's annotation debt, a package's 
 reads code it did not (a new scope, a new language), today's findings there are frozen once as baseline rows: the push adds a
 dated `scope <path prefix>` row (its limit the rows it freezes, `Design:`) to `test/resources/design-introductions.tsv`, and in
 that push alone the design baseline takes up to that many new rows under it (`design_check.py`'s `fresh_under`); the row stays,
-so no later push re-freezes the scope. A wholly new measure freezes into its own new baseline file. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
-module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (the library's `ratchets.file_quality` under the pinned lizard, configured by `ratchets.tsv`'s `quality-language` rows;
+so no later push re-freezes the scope. A wholly new measure freezes into its own new baseline file. Swift (every file under `ios/`) and Kotlin (every
+file under `android/`), production and test trees alike since 2026-12-25 (the owner's 4a: mobile tests are held as the Scala tests are), are held on the one limits table by `scripts/mobile-quality-report` (the library's `ratchets.file_quality` under the pinned lizard, configured by `ratchets.tsv`'s `quality-language` rows;
 `test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`), and the DESIGN rules hold
 them too (2026-12-16; `vendor/ratchets/python/ratchets/mobile_facts.py`, read from the text: naming, effects outside an `adapter` row --
 the platform seams' rows: the disk caches, preferences and cookie stores --, state, import-time IO, `mixed` with `switch` /
