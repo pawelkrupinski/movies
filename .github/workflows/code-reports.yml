@@ -88,6 +88,9 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            # The deploy specs read the GitOps manifests at their old path (ci.yml's `test` job says why).
+            - name: Check out the gitops manifests (movies-gitops main, anonymously)
+              run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/pawelkrupinski/movies-gitops" infra/kubernetes
             - uses: ./.github/actions/setup-sbt-build
               with:
                   target-cache-restore-only: 'true'
@@ -137,6 +140,9 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            # The deploy specs read the GitOps manifests at their old path (ci.yml's `test` job says why).
+            - name: Check out the gitops manifests (movies-gitops main, anonymously)
+              run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/pawelkrupinski/movies-gitops" infra/kubernetes
             - uses: ./.github/actions/setup-sbt-build
               with:
                   target-cache-restore-only: 'true'
