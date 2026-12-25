@@ -37,6 +37,7 @@
 # THE ARTEFACT READERS (the owner, 2026-11-18): every spec that reads a checked-in or generated artefact -- a repo path, a
 # root file, a classpath resource -- has its row, so a change to that artefact selects it before landing (Main #2547/#2550,
 # #2601). scripts/ci/lint_registry_reads.py --missing names a reader with no row; --suggest prints the row it would want.
+base:tools.DigestSpec	@code	its one classpath read is its own compiled class file (the expected class digest), no file of the tree
 common:models.OgCardAssetsSpec	web/src/main/assets/img/*
 common:models.UkPagesSpec	data/uk/* geodata/src/main/resources/generated/uk-*
 common:models.CinemaDeclarationsSpec	test/resources/fixtures/models/cinema-declarations.tsv common/src/main/scala/models/* data/*	pins every hand-declared venue; a venue or roster change re-pins it
