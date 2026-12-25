@@ -359,11 +359,12 @@ private[identity] object TitleShapeMeasures {
     }
   /** The one index two titles' words of one count differ at, or -1 for none or more than one: counted in place, not as a
    *  vector of them per pair. */
-  private def onlyDifferingWord(a: Seq[String], b: Seq[String]): Int = {
-    a.indices.iterator.filter(i => a(i) != b(i)).take(2).toList match {
-      case at :: Nil => at
-      case _         => -1
-    }
+  private def onlyDifferingWord(a: Seq[String], b: Seq[String]): Int = differingFrom(a, b, 0, -1, 0)
+  /** [[onlyDifferingWord]] from word `i` on: `at` the last index found differing, `n` how many so far (a third stops the walk). */
+  @scala.annotation.tailrec
+  private def differingFrom(a: Seq[String], b: Seq[String], i: Int, at: Int, n: Int): Int = {
+    if (i < a.size && n < 2) { if (a(i) != b(i)) differingFrom(a, b, i + 1, i, n + 1) else differingFrom(a, b, i + 1, at, n) }
+    else if (n == 1) at else -1
   }
   /** Are two words a typo apart: five letters or more each, neither a number nor a Roman numeral, one edit between them? */
   private def typoApart(x: String, y: String): Boolean =
