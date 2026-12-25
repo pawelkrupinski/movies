@@ -19,7 +19,7 @@ import scala.util.Try
  *  wiring passes a library is interesting here, and their field graphs are large and
  *  closed to reflection. `opaque` names further roots to stop at — a value the caller
  *  knows is global by design. A matched value is recorded and not entered. */
-object ObjectGraph {
+object ObjectGraph extends play.api.Logging {
 
   private val LibraryPrefixes = Seq(
     "java.", "javax.", "jdk.", "sun.", "com.sun.", "org.mongodb.", "com.mongodb.", "org.bson.",
@@ -54,11 +54,11 @@ object ObjectGraph {
         else if (!opaque(obj)) obj match {
           case _: String | _: java.lang.Number | _: java.lang.Boolean | _: java.lang.Character | _: Class[?] =>
           case it: scala.collection.Iterable[?] =>
-            Try(it.iterator.zipWithIndex.take(200000).foreach { case (e, i) => push(e, s"$path[$i]", depth + 1) })
+            entered(path)(it.iterator.zipWithIndex.take(200000).foreach { case (e, i) => push(e, s"$path[$i]", depth + 1) })
           case arr: Array[AnyRef] => arr.iterator.zipWithIndex.foreach { case (e, i) => push(e, s"$path[$i]", depth + 1) }
           case m: java.util.Map[?, ?] =>
-            Try(m.entrySet.forEach(e => { push(e.getKey, s"$path.key", depth + 1); push(e.getValue, s"$path[${e.getKey}]", depth + 1) }))
-          case c: java.util.Collection[?] => Try(c.forEach(e => push(e, s"$path[]", depth + 1)))
+            entered(path)(m.entrySet.forEach(e => { push(e.getKey, s"$path.key", depth + 1); push(e.getValue, s"$path[${e.getKey}]", depth + 1) }))
+          case c: java.util.Collection[?] => entered(path)(c.forEach(e => push(e, s"$path[]", depth + 1)))
           case _ if !isLibrary(obj.getClass) =>
             fieldsOf.getOrElseUpdate(obj.getClass, fields(obj.getClass)).foreach { f =>
               Try(f.get(obj)).foreach(v => push(v, s"$path.${f.getName}", depth + 1))
@@ -69,6 +69,11 @@ object ObjectGraph {
     }
     found.toSeq.map { case (value, where) => where -> value }
   }
+
+  /** Enter the collection at `path`; one that throws while it is walked (modified meanwhile, a view that cannot be
+   *  iterated) is left out of the walk, and said: what lies under it is invisible to the spec reading the result. */
+  private def entered(path: String)(walk: => Unit): Unit =
+    Try(walk).failed.foreach(e => logger.warn(s"ObjectGraph: could not walk $path, left out of the walk: $e"))
 
   /** Force every `lazy val` of `obj` that has not been read yet, and name the ones that threw.
    *

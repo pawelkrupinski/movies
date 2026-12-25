@@ -1494,7 +1494,6 @@ value-discard	identity/src/main/scala/services/identity/measures/CreditRelation.
 value-discard	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala	1
 value-discard	identity/src/main/scala/services/identity/vocabulary/Memo.scala	1
 value-discard	identity/src/main/scala/services/identity/vocabulary/MultiMaps.scala	6
-value-discard	testkit/src/main/scala/tools/ObjectGraph.scala	3
 value-discard	worker/src/main/scala/services/lookupfill/LookupFillAsker.scala	1
 value-discard	worker/src/main/scala/services/readmodel/CorpusSweep.scala	1
 value-discard	worker/src/main/scala/services/sharecards/PosterPipeline.scala	2
@@ -1516,7 +1515,6 @@ nonunit-statement	identity/src/main/scala/services/identity/vocabulary/FamilyClo
 nonunit-statement	identity/src/main/scala/services/identity/vocabulary/Receipt.scala	1
 nonunit-statement	scrapers/src/main/scala/services/cinemas/pl/ModernEventsCalendarClient.scala	1
 nonunit-statement	testkit/src/main/scala/services/movies/SplitBookingUrlShapes.scala	2
-nonunit-statement	testkit/src/main/scala/tools/costs/PerformanceBudget.scala	1
 nonunit-statement	worker/src/main/scala/services/sharecards/ShareCardService.scala	2
 nonunit-statement	worker/src/main/scala/services/tasks/ChunkScrapeCoordinator.scala	1
 nonunit-statement	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala	1

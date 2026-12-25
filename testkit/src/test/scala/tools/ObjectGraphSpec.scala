@@ -2,6 +2,7 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 class ObjectGraphSpec extends AnyFlatSpec with Matchers {
 
@@ -49,4 +50,21 @@ class ObjectGraphSpec extends AnyFlatSpec with Matchers {
     ObjectGraph.getClass.getDeclaredFields.toSeq
       .filter(f => classOf[scala.collection.mutable.Iterable[?]].isAssignableFrom(f.getType)).map(_.getName) shouldBe empty
   }
+
+  private final class Unwalkable extends java.util.AbstractCollection[AnyRef] {
+    def iterator(): java.util.Iterator[AnyRef] = throw new java.util.ConcurrentModificationException("changed under the walk")
+    def size(): Int = 1
+  }
+
+  "a collection that throws while walked" should "be said at WARN, naming its path, not silently left out" in {
+    val events = LogCapture.thisThread(ObjectGraph.getClass.getName.stripSuffix("$")) {
+      val _ = ObjectGraph.collect(new Holder2(new Unwalkable)) { case t: Target => t } // only what the walk logs
+    }
+    thePoint {
+      events.filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(_.getFormattedMessage)
+        .exists(m => m.contains("Holder2.items") && m.contains("ConcurrentModificationException")) shouldBe true
+    }
+  }
+
+  private final class Holder2(val items: AnyRef)
 }

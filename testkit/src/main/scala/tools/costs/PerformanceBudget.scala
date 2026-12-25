@@ -103,7 +103,8 @@ object PerformanceBudget {
 
   /** Every check appends `name<TAB>actual<TAB>measured<TAB>floor<TAB>limit` (raw numbers) to its report's file
    *  (the run's [[Report.Shared]]: `target/performance-budgets.tsv` under the test JVM's working directory), so one
-   *  run lists every figure beside its budget -- what re-measuring them reads. Best effort: it never fails a check.
+   *  run lists every figure beside its budget -- what re-measuring them reads. Best effort: it never fails a check, and
+   *  a figure it could not write is said at WARN.
    *  A spec of the budget machinery itself checks made-up figures into a report of its own (`Report(tempFile)`),
    *  so they never reach the shared one. */
   final case class Report(file: Path) {
@@ -112,12 +113,12 @@ object PerformanceBudget {
       Try {
         Files.createDirectories(file.toAbsolutePath.getParent)
         Files.write(file, line.getBytes(UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND)
-      }
-      ()
+      }.failed.foreach(e => Report.Log.warn(s"PerformanceBudget: ${budget.name}'s figure not recorded in $file: $e"))
     }
   }
 
   object Report {
+    private val Log = play.api.Logger(classOf[Report])
     val File: Path = Paths.get("target", "performance-budgets.tsv")
     val Shared: Report = Report(File)
   }
