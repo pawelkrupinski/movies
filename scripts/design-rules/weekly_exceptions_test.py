@@ -55,7 +55,7 @@ class RegistryTest(unittest.TestCase):
     def test_every_table_has_its_own_file_and_kinds(self) -> None:
         paths = [t.path for t in exception_tables.TABLES]
         self.assertEqual(len(paths), len(set(paths)))
-        self.assertEqual(13, len(paths))
+        self.assertEqual(14, len(paths))
         for t in exception_tables.TABLES:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, t.path)), t.path)
             self.assertTrue(t.kinds, t.path)

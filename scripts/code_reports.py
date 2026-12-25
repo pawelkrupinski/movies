@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Purpose: Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules; reports, never gates
-"""Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules; reports, never gates
+# Purpose: Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules, which the library's report gates judge
+"""Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules, which the library's report gates judge
 THE WHOLE-MODULE CODE REPORTS, for the shared ratchets library's coverage gate (uncovered statements per file) and
-mutation gate (surviving mutants per file) to read; never a gate here. Each writes its tool's DEFAULT report, where the
-gates read it without setup:
+mutation gate (surviving mutants per file) to read; this tool writes them, the weekly workflow runs the gates over
+them. Each writes its tool's DEFAULT report, where the gates read it without setup:
 
   scripts/coverage-report [--modules base,http,...] [--sbt PROGRAM] [--cores N] [--log FILE]
       coverage turned on in the modules asked (`set <module>/coverageEnabled`, the Scala 3 compiler's own instrumentation;
@@ -23,8 +23,10 @@ gates read it without setup:
       on stderr). --concurrency: test runners (default 2).
 
   scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
-      the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>` and
-      `mutation-modules=<json list>` for $GITHUB_OUTPUT. Empty flags (a scheduled run's) are both reports, every module.
+      the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>`,
+      `mutation-modules=<json list>`, and `coverage-gate` / `mutation-gate` (true when that report runs over EVERY module:
+      only a whole report is judged by the library's uncovered and surviving-mutants gates) for $GITHUB_OUTPUT. Empty
+      flags (a scheduled run's) are both reports, every module.
 
   --modules   every production module by default (PRODUCTION_MODULES)
   --sbt       the sbt to run (default: scripts/sbt-warm --local, this checkout's kept server, charged by the governor;
@@ -175,9 +177,12 @@ def plan(reports: str, modules: Sequence[str]) -> List[str]:
         raise ValueError(f"unknown report {reports!r} or module(s) {' '.join(unknown)} "
                          f"(reports: coverage mutation both; modules: {' '.join(PRODUCTION_MODULES)})")
     chosen = [m for m in PRODUCTION_MODULES if not modules or m in modules]
+    every = len(chosen) == len(PRODUCTION_MODULES)  # a gate judges a whole report: a narrowed one would read as files gone
     return [f"coverage={str('coverage' in PLANNED[reports]).lower()}",
             f"mutation={str('mutation' in PLANNED[reports]).lower()}",
-            f"coverage-modules={','.join(chosen)}", f"mutation-modules={json.dumps(chosen)}"]
+            f"coverage-modules={','.join(chosen)}", f"mutation-modules={json.dumps(chosen)}",
+            f"coverage-gate={str('coverage' in PLANNED[reports] and every).lower()}",
+            f"mutation-gate={str('mutation' in PLANNED[reports] and every).lower()}"]
 
 
 def planned(argv: List[str]) -> int:

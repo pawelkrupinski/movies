@@ -4,7 +4,7 @@ Coverage: turned on in the asked modules only, generated sources left out, their
 aggregate written in ONE sbt call; the summary reads scoverage's default report paths. Mutation: Stryker over every
 source of the module under all its specs; a source the log says cannot be emitted once mutated, or whose mutated compile
 errors Stryker cannot remove, is left out and the run tried again, a bounded number of times; the newest report.json is counted by status. The workflow's plan: both
-reports over every module unless narrowed. Both reports: `session clear` after every
+reports over every module unless narrowed, and a report's gate only over every module. Both reports: `session clear` after every
 run (a failed one too), the shared build cache's publishing off, a failed run exits 1.
 Run: python3 scripts/code_reports_test.py"""
 from __future__ import annotations
@@ -231,11 +231,18 @@ class PlanTest(unittest.TestCase):
     def test_a_scheduled_run_writes_both_reports_over_every_module(self) -> None:
         every = list(code_reports.PRODUCTION_MODULES)
         self.assertEqual(code_reports.plan("", []), ["coverage=true", "mutation=true", f"coverage-modules={','.join(every)}",
-                                                     f"mutation-modules={json.dumps(every)}"])
+                                                     f"mutation-modules={json.dumps(every)}", "coverage-gate=true",
+                                                     "mutation-gate=true"])
 
     def test_a_dispatch_narrows_the_reports_and_the_modules_in_the_build_order(self) -> None:
         self.assertEqual(code_reports.plan("mutation", ["web", "base"]),
-                         ["coverage=false", "mutation=true", "coverage-modules=base,web", 'mutation-modules=["base", "web"]'])
+                         ["coverage=false", "mutation=true", "coverage-modules=base,web", 'mutation-modules=["base", "web"]',
+                          "coverage-gate=false", "mutation-gate=false"])
+
+    def test_a_gate_runs_only_over_its_report_of_every_module(self) -> None:
+        every = list(code_reports.PRODUCTION_MODULES)
+        self.assertEqual(code_reports.plan("coverage", every)[-2:], ["coverage-gate=true", "mutation-gate=false"])
+        self.assertEqual(code_reports.plan("both", every[1:])[-2:], ["coverage-gate=false", "mutation-gate=false"])
 
     def test_an_unknown_report_or_module_exits_2(self) -> None:
         for argv in (["plan", "--reports", "speed"], ["plan", "--modules", "testkit"]):

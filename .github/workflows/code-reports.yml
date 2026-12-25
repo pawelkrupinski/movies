@@ -1,15 +1,23 @@
-# Purpose: Weekly coverage (scoverage) and mutation (Stryker4s) reports of the production modules, on ci-runner, never a gate
+# Purpose: Weekly coverage (scoverage) and mutation (Stryker4s) reports of the production modules on ci-runner, judged by the library's uncovered and surviving-mutants gates
 name: Code reports
 
-# THE COVERAGE AND MUTATION REPORTS (the owner, 2026-12-25: reports for the shared ratchets library's coming coverage and
-# mutation ratchets -- uncovered statements per module, surviving mutants per file -- to read). Weekly on ci-runner's
-# measure lane, never on a push, never a gate (no row of .github/gating-checks.tsv: THE GATE reads none of it):
+# THE COVERAGE AND MUTATION REPORTS AND THEIR GATES (the owner, 2026-12-25: the shared ratchets library's uncovered and
+# surviving-mutants gates, per file, read them; COVERAGE only falls, money-path code first; SURVIVING MUTANTS go to zero).
+# Weekly on ci-runner's measure lane, never on a push, and never THE GATE (no row of .github/gating-checks.tsv): a red
+# here is the weekly report's issue, not a hold on landing.
 #
 #   coverage            scripts/coverage-report: every production module's unit specs under scoverage; the artifact
 #                       `coverage-report` keeps each module's and the aggregate's scoverage.xml at scoverage's default
 #                       paths (<module>/target/scala-*/scoverage-report/, target/scala-*/scoverage-report/).
 #   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs; the artifact
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json.
+#   uncovered gate      (the coverage job's last step, over its own reports, where scoverage's absolute paths are the
+#                       checkout's) python3 -m ratchets.uncovered_gate check: test/resources/uncovered-baseline.tsv.
+#   mutants gate        every module's mutation artifact into target/, then python3 -m ratchets.mutants_gate check:
+#                       test/resources/mutants-baseline.tsv, kept mutants in test/resources/mutants-exceptions.tsv.
+# Each gate runs only over its report of EVERY module (the plan's coverage-gate / mutation-gate): a narrowed dispatch is
+# a report alone. A fall is recorded by `update` over the artifacts in a commit; a rise needs a test (or `Coverage:` /
+# `Mutation:` and its row raised).
 #
 # By hand: `gh workflow run code-reports.yml -f reports=mutation -f modules=base` (empty: both reports, every module).
 # Every path an artifact keeps lies in the checkout, so it holds them at their repository paths (upload-artifact roots
@@ -54,6 +62,8 @@ jobs:
             mutation: ${{ steps.plan.outputs.mutation }}
             coverage-modules: ${{ steps.plan.outputs.coverage-modules }}
             mutation-modules: ${{ steps.plan.outputs.mutation-modules }}
+            coverage-gate: ${{ steps.plan.outputs.coverage-gate }}
+            mutation-gate: ${{ steps.plan.outputs.mutation-gate }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -103,6 +113,16 @@ jobs:
                   # uncapped this job burnt 12-13 of the measure cpuset's 14 CPUs (2026-12-25, Ratchets results #2).
                   scripts/coverage-report --modules "$MODULES" --sbt sbt --cores 4 > target/coverage-report.tsv
                   { echo '```'; cat target/coverage-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            - name: The uncovered gate (statements no test ran, per file; only falls)
+              if: needs.plan.outputs.coverage-gate == 'true'
+              env:
+                  PYTHONPATH: vendor/ratchets/python
+              run: |
+                  status=0
+                  python3 -B -m ratchets.uncovered_gate check > target/uncovered-gate.txt 2>&1 || status=$?
+                  cat target/uncovered-gate.txt
+                  { echo '### uncovered gate'; echo '```'; tail -40 target/uncovered-gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  exit "$status"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:
@@ -113,6 +133,7 @@ jobs:
                       target/scala-*/scoverage-report/
                       target/coverage-report.tsv
                       target/coverage-report.log
+                      target/uncovered-gate.txt
                   if-no-files-found: ignore
                   retention-days: 90
             - uses: ./.github/actions/job-telemetry
@@ -171,9 +192,47 @@ jobs:
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
 
+    mutants-gate:
+        name: mutants gate
+        needs: [plan, mutation]
+        # Over every module's run, whichever reports it left: a module whose mutation job failed wrote none, so its rows
+        # read as gone (refused unrecorded) and the floor holds the count. Common, identity, web and worker have no rows
+        # yet (Stryker could not run them, 2026-12-25): they join the baseline when their reports first exist.
+        if: ${{ !cancelled() && needs.plan.outputs.mutation-gate == 'true' }}
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v5
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            # Each artifact is rooted at target/ (its paths' common ancestor): every module's stryker4s-report/<timestamp>/
+            # lands beside the others'. The report names its files relative to the repository, so any checkout reads it.
+            - uses: actions/download-artifact@v6
+              with:
+                  pattern: mutation-report-*
+                  merge-multiple: true
+                  path: target
+            - name: The surviving-mutants gate (Survived + NoCoverage per file; to zero)
+              env:
+                  PYTHONPATH: vendor/ratchets/python
+              run: |
+                  status=0
+                  python3 -B -m ratchets.mutants_gate check > target/mutants-gate.txt 2>&1 || status=$?
+                  cat target/mutants-gate.txt
+                  { echo '### surviving-mutants gate'; echo '```'; tail -40 target/mutants-gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  exit "$status"
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+
     report:
         name: report (scheduled run)
-        needs: [plan, coverage, mutation]
+        needs: [plan, coverage, mutation, mutants-gate]
         if: always() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5

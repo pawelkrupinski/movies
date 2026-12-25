@@ -392,6 +392,18 @@ expression) counts per source into `test/resources/scala-safety-baseline.tsv` (`
 files were frozen once by the bump's first `--update` (THE INTRODUCTION), a row only falls and no trailer admits a rise. Fix the warning, or keep
 one as a dated, specific row of `scala-warnings-exceptions.tsv` under `Design:`. `scripts/ratchet-explain suppress-warnings <path>` lists each.
 
+**Coverage only falls; surviving mutants go to zero** (the owner, 2026-12-25; production Scala, the shared library's v0.46.0 report
+gates). The weekly `.github/workflows/code-reports.yml` writes every production module's scoverage and stryker4s reports
+(`scripts/coverage-report`, `scripts/mutation-report`) and then judges them, per FILE: `ratchets.uncovered_gate` (statements no test
+ran, `test/resources/uncovered-baseline.tsv`) and `ratchets.mutants_gate` (Survived + NoCoverage mutants,
+`test/resources/mutants-baseline.tsv`). COVERAGE is a falling-only ratchet with no zero target. SURVIVING
+MUTANTS are frozen per module, then cut to ZERO module by module (the owner's 5a/6a): a test kills them, or a mutant that
+must stay (equivalent, a log line's text) is a dated, specific row of
+`test/resources/mutants-exceptions.tsv` under `Mutation: <why>`. A row only falls -- record it with `PYTHONPATH=vendor/ratchets/python
+python3 -m ratchets.<gate> update` over the run's artifacts (the gate reads them at their repository paths) --; a rise needs a test, or its
+row raised under `Coverage:` / `Mutation:`. Both go highest-value code first -- movies has no money path, so: the identity
+resolver, the scrapers' parsing, the read-model projection. Never on a push: the reports take hours, so a red is the weekly run's issue, not THE GATE.
+
 **Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append
 to List, prepend then reverse (if reversed is not okay), drop this to zero"; every Scala source -- production, tests, it,
 page, the kits, `project/`). An empty List is `Nil` (typed where inference needs it: `var seen: List[String] = Nil`,

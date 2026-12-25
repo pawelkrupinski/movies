@@ -1,0 +1,7 @@
+# THE SURVIVING MUTANTS KEPT ON PURPOSE (ratchets.mutants_gate over the weekly code-reports workflow's stryker4s reports; CLAUDE.md,
+# "Coverage and mutation"): the owner's target is ZERO surviving mutants (Survived + NoCoverage), so a file's mutants are killed by a
+# test, or kept here with a specific reason -- an equivalent mutant (no behaviour can tell it apart), a log line's text, a timing constant.
+# surviving-mutants<TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why its mutants stay alive><TAB><limit: its surviving mutants>
+# A rise past the limit is refused, a fall is refused until the limit is lowered to it; a row added or loosened needs
+# `Mutation: <why>` in its commit's final trailer block. The weekly and monthly exception reports list it
+# (scripts/design-rules/exception_tables.py).

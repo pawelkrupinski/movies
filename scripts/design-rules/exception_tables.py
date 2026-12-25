@@ -33,11 +33,14 @@ CONCEPT_EXCEPTIONS = exemptions.Table(exemptions.setting("concept-exceptions"), 
 WARNINGS_EXCEPTIONS = exemptions.Table(exemptions.setting("scala-warnings-exceptions"),
                                        trailers={"Design": ("wart-to-string", "wart-iterable-ops", "wart-return", "wart-var", "wart-any")},
                                        standing="Scala compiler and WartRemover warnings kept after review")  # the Scala warnings gate's table
+MUTANTS_EXCEPTIONS = exemptions.Table(exemptions.setting("mutants-exceptions"), trailers={"Mutation": ("surviving-mutants",)},
+                                     standing="Surviving mutants kept on purpose")  # the surviving-mutants gate's table (code-reports.yml)
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, DESIGN_EXEMPTIONS, DESIGN_INTRODUCTIONS, SLEEP_EXCEPTIONS, CONCURRENCY_EXCEPTIONS, shell_gate.KEEPS_TABLE, data_tables.TABLE,
-    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE, CONCEPT_EXCEPTIONS, WARNINGS_EXCEPTIONS)
+    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE, CONCEPT_EXCEPTIONS, WARNINGS_EXCEPTIONS,
+    MUTANTS_EXCEPTIONS)
 # a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
-ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
+ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming", "Mutation", "Coverage")
 WATCHED: Dict[str, Tuple[str, ...]] = {
     "Design": (BASELINE, "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv",
                "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv",
@@ -49,4 +52,6 @@ WATCHED: Dict[str, Tuple[str, ...]] = {
     "Length": ("test/resources/length-baseline.tsv",),
     "Duplication": ("test/resources/duplication-baseline.tsv",),
     "Typing": ("test/resources/py-types-baseline.tsv",),
-    "Naming": (BASELINE,)}
+    "Naming": (BASELINE,),
+    "Coverage": ("test/resources/uncovered-baseline.tsv",),
+    "Mutation": ("test/resources/mutants-baseline.tsv",)}

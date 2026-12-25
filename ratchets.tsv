@@ -142,3 +142,23 @@ floor	test/resources/scala-warnings-baseline.tsv:scala-sources	1800
 table	test/resources/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes;standing=Files whose concept duplicates are kept on purpose
 table-language	test/resources/concept-baseline.tsv	Python,JavaScript,Scala
 table-language	test/resources/concept-exceptions.tsv	Python,JavaScript,Scala
+# THE REPORT GATES (ratchets.uncovered_gate, ratchets.mutants_gate; library v0.46.0) over the weekly code-reports workflow's whole-module reports
+# (scripts/coverage-report, scripts/mutation-report), run by that workflow after them, never on a push. The owner (2026-12-25): COVERAGE is a
+# falling-only ratchet with no zero target; SURVIVING MUTANTS (Survived + NoCoverage) are cut to ZERO module by module, a mutant
+# kept only as a dated row of the exception table.
+setting	uncovered-reports	*/target/scala-*/scoverage-report/scoverage.xml
+setting	uncovered-baseline	test/resources/uncovered-baseline.tsv
+setting	mutants-reports	target/stryker4s-report/*/report.json
+setting	mutants-baseline	test/resources/mutants-baseline.tsv
+setting	mutants-exceptions	test/resources/mutants-exceptions.tsv
+trailer	Coverage	a file's uncovered statements raised or newly held
+trailer	Mutation	a file's surviving mutants raised, newly held or kept
+# the coverage reports named 1905 production sources (Code reports #6, 51783892010): fewer than 1500 is a module's report missing.
+# stryker4s mutated 600 sources of base, http and scrapers, the modules whose reports exist (2026-12-25); raised as
+# common, identity, web and worker join (~1930 in all)
+floor	test/resources/uncovered-baseline.tsv:coverage-files	1500
+floor	test/resources/mutants-baseline.tsv:mutated-files	500
+table	test/resources/mutants-exceptions.tsv	trailers=Mutation:surviving-mutants;limited=yes;standing=Surviving mutants kept on purpose
+table-language	test/resources/uncovered-baseline.tsv	Scala
+table-language	test/resources/mutants-baseline.tsv	Scala
+table-language	test/resources/mutants-exceptions.tsv	Scala
