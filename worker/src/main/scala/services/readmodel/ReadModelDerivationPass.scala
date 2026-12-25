@@ -75,7 +75,7 @@ class ReadModelDerivationPass(
    *  projections rewrite cards in slices before k under A. Resumed at k on the roll forward, B's pass
    *  would never reach them — so the progress starts over. */
   private def resetStaleProgress(reset: DerivationProgress): Unit =
-    continuing("read-model derivation pass: resetting a stale pass's progress failed; a later pass may resume past rows it owes") {
+    val _ = continuing("read-model derivation pass: resetting a stale pass's progress failed; a later pass may resume past rows it owes") { // a failure is logged by continuing
       derivationMarker.recordProgress(reset)
     }
 

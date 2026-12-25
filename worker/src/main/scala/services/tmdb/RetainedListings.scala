@@ -99,8 +99,7 @@ abstract class KeyedRetainedListingStore(documents: tools.StoreDocuments, clock:
   /** The live rows `which` picks expired: kept, no input, their screening days stripped. */
   private def expire(which: tools.DocumentEdit => Int): Unit = {
     val now = new BsonInt64(clock.millis())
-    which(tools.DocumentEdit(Seq(Expired -> now, Updated -> now), Seq("listing.screenings")))
-    ()
+    val _ = which(tools.DocumentEdit(Seq(Expired -> now, Updated -> now), Seq("listing.screenings"))) // the rows it expired: none is fine
   }
 
   private def put(departed: Seq[ListingRetention.Departed]): Unit = {

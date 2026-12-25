@@ -212,7 +212,7 @@ class TaskWorker(
     observer.onStarted(task)          // claimed and kicked off
     inFlight.put(workerId, task)
     try dispatch.run(task, workerId, pool.get)
-    finally inFlight.remove(workerId, task)
+    finally { val _ = inFlight.remove(workerId, task) }
   }
 
   /** The doorbell's ring count — for tests asserting the baton hand-off. */

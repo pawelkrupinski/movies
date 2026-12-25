@@ -220,7 +220,7 @@ class HttpPosterDownload(maxBytes: Long = PosterPipeline.MaxDownloadBytes,
       }
     }
     val kept = PosterPipeline.copyKept(copied, maxBytes)
-    if (kept.isLeft) Files.deleteIfExists(file)
+    if (kept.isLeft) { val _ = Files.deleteIfExists(file) }
     kept.map(_ => file)
   }
 }
@@ -298,7 +298,7 @@ class VipsPosterShrinker(
         else javaDecode(file)
       } else Option(ImageIO.read(out.toFile)).map(OgCardRenderer.coverSlot).toRight(PosterFailure.DecodeError)   // opaque RGB, whatever vips wrote
     } catch { case _: Exception => Left(PosterFailure.DecodeError) }
-    finally { Files.deleteIfExists(out); Files.deleteIfExists(log) }
+    finally { val _ = Files.deleteIfExists(out); val _ = Files.deleteIfExists(log) }
   }
 
   /** The bounded JDK decode (pixel cap + subsampled read). */
@@ -413,7 +413,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
       download.fetch(rendition).flatMap { file =>
         try shrinker.coverSlot(file).map(image => image -> PosterPipeline.encodePoster(image))
         catch { case _: Exception => Left(PosterFailure.EncodeError) }
-        finally Files.deleteIfExists(file)
+        finally { val _ = Files.deleteIfExists(file) }
       }
     }
     ShareCardPosters.firstWorking(attempts) match {

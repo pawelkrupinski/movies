@@ -252,7 +252,7 @@ final class IdentityModelService(
   /** [[tick]] at `now`, the instant its unit of work began: the retry's due check, the take-up and the drain. */
   private def tickAt(now: java.time.Instant): Unit = {
     if (retryDue(now)) tryTakeUp(now.toEpochMilli)
-    safely("drain", now.toEpochMilli)(drainAt(now.toEpochMilli))
+    safely("drain", now.toEpochMilli) { val _ = drainAt(now.toEpochMilli) } // the batch drained: a failed drain is logged by safely and retried next tick
   }
 
   /** A failed take-up's backoff has passed at `now`. */
@@ -358,7 +358,7 @@ final class IdentityModelService(
   }
 
   /** Drain what queued into the model, if it has been taken up. */
-  private def catchUp(now: Long): Unit = model.foreach(_ => safely("catch up", now) { drainAt(now); () })
+  private def catchUp(now: Long): Unit = model.foreach (_ => safely("catch up", now) { val _ = drainAt(now) })
 
   private def safely(what: String, now: Long)(body: => Unit): Unit =
     try body

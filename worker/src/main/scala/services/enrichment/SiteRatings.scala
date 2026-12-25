@@ -61,7 +61,7 @@ class SiteRatings[A](
   private def take(key: CacheKey, row: MovieRecord, found: Found[A], now: Instant)(using services.evidence.LatestTitleYear): Option[String] = found match {
     case Found.Link(url, probed, how) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
-      cache.putIfPresent(key, columns.withUrl(_, url))
+      val _ = cache.putIfPresent(key, columns.withUrl(_, url)) // false: the row is gone
       probed match {
         case Some(score) => cache.get(key).flatMap(current => persistIfMoved(key, url, columns.score(current), score))
         case None        => cache.get(key).flatMap(scoreFrom(key, _, url, now))
@@ -102,7 +102,7 @@ class SiteRatings[A](
    *  sources re-kicked by what its content changed; the badge its score became if it moved. */
   private def storeWhole(key: CacheKey, row: MovieRecord, page: Page[A], url: Option[String], now: Instant)(
       using services.evidence.LatestTitleYear): Option[String] = {
-    cache.putIfPresent(key, current => url.foldLeft(columns.withPage(current, page))(columns.withUrl))
+    val _ = cache.putIfPresent(key, current => url.foldLeft(columns.withPage(current, page))(columns.withUrl))
     cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after, key, now))
     Option.when(page.score != columns.score(row))(page.score.map(columns.badge)).flatten
   }
@@ -114,7 +114,7 @@ class SiteRatings[A](
     val commit = !stored.contains(fresh)
     logger.info(s"${site.name}: ${label(key)} $url → ${columns.noun} $fresh" +
       (if (commit) s" (was ${stored.getOrElse("—")})" else " (unchanged)"))
-    if (commit) { cache.putIfPresent(key, columns.withScore(_, Some(fresh))); Some(columns.badge(fresh)) }
+    if (commit) { val _ = cache.putIfPresent(key, columns.withScore(_, Some(fresh))); Some(columns.badge(fresh)) }
     else None
   }
 
@@ -161,7 +161,7 @@ class SiteRatings[A](
   private def rediscover(key: CacheKey, row: MovieRecord, counts: SiteRatings.WalkCounts, now: Instant)(
       using services.evidence.LatestTitleYear): Unit =
     Try(site.find(key, row).exists(store(key, row, _, now))) match {
-      case Success(discovered) => if (discovered) counts.urlDiscovered.incrementAndGet()
+      case Success(discovered) => if (discovered) { val _ = counts.urlDiscovered.incrementAndGet() }
       case Failure(exception) =>
         counts.failed.incrementAndGet()
         logger.debug(s"${site.walkLabel}: ${key.cleanTitle} lookup failed: ${exception.getMessage}")
@@ -171,7 +171,7 @@ class SiteRatings[A](
   private def store(key: CacheKey, row: MovieRecord, found: Found[A], now: Instant)(using services.evidence.LatestTitleYear): Boolean = found match {
     case Found.Link(url, _, how) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
-      cache.putIfPresent(key, columns.withUrl(_, url))
+      val _ = cache.putIfPresent(key, columns.withUrl(_, url))
       true
     case whole: Found.Whole[A] =>
       take(key, row, whole, now).foreach(badge => recordCadenceChange(key, row.tmdbId, Some(badge)))
@@ -197,9 +197,9 @@ class SiteRatings[A](
                        counts: SiteRatings.WalkCounts): Unit =
     if (fresh != stored) {
       logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.getOrElse("—")} → ${fresh.getOrElse("—")}")
-      cache.putIfPresent(key, columns.withScore(_, fresh))
+      val _ = cache.putIfPresent(key, columns.withScore(_, fresh))
       fresh.foreach(score => recordCadenceChange(key, tmdbId, Some(columns.badge(score))))
-      counts.changed.incrementAndGet()
+      val _ = counts.changed.incrementAndGet()
     }
 
   // ── The audit ──────────────────────────────────────────────────────────────

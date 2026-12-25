@@ -85,11 +85,11 @@ final class RecheckedAudit(
   /** Run whichever of the two a task asks for: a re-check when it carries ids, else a sample of
    *  what `ids` returns (None when those could not be read completely — nothing is sampled). */
   def handle(task: Task, ids: () => Option[Seq[CardId]]): HandlerOutcome =
-    carriedIds(task.payload).fold(sampleRun(ids)) { carried => recheck(carried); HandlerOutcome.Done }
+    carriedIds(task.payload).fold(sampleRun(ids)) { carried => val _ = recheck(carried); HandlerOutcome.Done } // what it confirms is logged and counted inside
 
   /** A sample task: sample what `ids` reads, or skip the run when that read was incomplete. */
   private def sampleRun(ids: () => Option[Seq[CardId]]): HandlerOutcome = ids() match {
-    case Some(all) => sample(all); HandlerOutcome.Done
+    case Some(all) => val _ = sample(all); HandlerOutcome.Done // its suspects are counted and queued inside
     case None =>
       logger.warn(s"$name audit: the id read did not complete — nothing sampled this run.")
       HandlerOutcome.Skipped

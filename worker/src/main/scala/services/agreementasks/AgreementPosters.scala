@@ -47,7 +47,7 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
       // a venue's poster is filed under its URL already
       // and the cap they were chosen under: TMDB may keep more than a cap's worth, read once the cap is raised ([[cut]])
       if (isFilm(question) && posters.nonEmpty)
-        d.append(PosterAnswers.Paths, PosterAnswers.pathsValue(posters.map(_.path))).append(Cap, BsonInt32(PosterEvidence.FilmPosters))
+        val _ = d.append(PosterAnswers.Paths, PosterAnswers.pathsValue(posters.map(_.path))).append(Cap, BsonInt32(PosterEvidence.FilmPosters))
       question match {
         case PosterQuestion.Film(tmdbId) if young(tmdbId) => d.append(Young, org.bson.BsonBoolean.TRUE)
         case _                                            => ()
@@ -183,7 +183,7 @@ final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, im
   /** The poster at `url` downloaded, cut to the slot and hashed, or why not: the file is never kept. */
   private def read(url: String): Either[String, PosterHash] =
     download.fetch(url).flatMap { file =>
-      try shrinker.coverSlot(file).map(PosterHash.of) finally Files.deleteIfExists(file)
+      try shrinker.coverSlot(file).map(PosterHash.of) finally { val _ = Files.deleteIfExists(file) }
     }
 }
 

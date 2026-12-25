@@ -66,7 +66,7 @@ object StringPoolMetrics {
   }
 
   private def gauge(registry: PrometheusRegistry, name: String, help: String, read: () => Double): Unit =
-    GaugeWithCallback.builder()
+    val _ = GaugeWithCallback.builder()
       .name(name)
       .help(help)
       .callback(callback => callback.call(read()))

@@ -89,7 +89,7 @@ object CoalescedTmdbDocuments {
       while (!result.isDone) {
         if (!queued.isEmpty && slots.tryAcquire()) try runBatch() finally slots.release()
         // Its request taken by another batch, or every slot taken: look again shortly.
-        else try result.get(Recheck, TimeUnit.MILLISECONDS) catch { case _: TimeoutException | _: ExecutionException => () }
+        else try { val _ = result.get(Recheck, TimeUnit.MILLISECONDS) } catch { case _: TimeoutException | _: ExecutionException => () }
       }
       try result.get() catch { case e: ExecutionException => throw e.getCause }
     }

@@ -167,10 +167,9 @@ final class MongoTmdbDocuments(db: MongoDatabase) extends TmdbDocuments with Tmd
   }.sum
 
   def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = docs.grouped(Batch).foreach { batch =>
-    Await.result(coll(kind).bulkWrite(batch.map { case (id, d) =>
+    val _ = Await.result(coll(kind).bulkWrite(batch.map { case (id, d) =>
       ReplaceOneModel(Filters.equal("_id", id), d.clone().append("_id", BsonString(id)), ReplaceOptions().upsert(true))
     }, BulkWriteOptions().ordered(false)).toFuture(), Timeout)
-    ()
   }
 }
 
@@ -365,7 +364,7 @@ object TmdbStore {
         val record = TmdbFilmRecord.parse(Seq(jsonOf(local), jsonOf(english))).map(_._1)
         d.put("record", IdentityAnswerBson.film(record))
         // A film with a record is read from it alone; a hit's fields only stand in until then.
-        if (record.isDefined) d.remove("hit")
+        if (record.isDefined) { val _ = d.remove("hit") }
       case _ => d.remove("record")
     }
     d

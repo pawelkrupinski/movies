@@ -69,11 +69,11 @@ object JsonLineEncoder {
     }
 
   private def field(line: java.lang.StringBuilder, key: String, value: Any, first: Boolean = false): Unit = {
-    if (!first) line.append(',')
+    if (!first) { val _ = line.append(',') }
     quoted(line, key)
     line.append(':')
     literal(value) match {
-      case Some(bare) => line.append(bare)
+      case Some(bare) => val _ = line.append(bare)
       case None       => quoted(line, String.valueOf(value))
     }
   }
@@ -103,6 +103,6 @@ object JsonLineEncoder {
       }
       i += 1
     }
-    line.append('"')
+    val _ = line.append('"')
   }
 }

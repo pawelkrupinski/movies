@@ -91,7 +91,7 @@ final class CorpusCensus(
   }
 
   private def publishQuietly(): Unit = {
-    Try(publish()).recover { case NonFatal(e) => logger.warn(s"corpus-census publish failed: ${e.getMessage}") }
+    val _ = Try(publish()).recover { case NonFatal(e) => logger.warn(s"corpus-census publish failed: ${e.getMessage}") }
     ()
   }
 
@@ -104,7 +104,7 @@ final class CorpusCensus(
   // A seed that failed is tried again by the next publish: seeded once at start, it left the census publishing nothing
   // for the life of the process. A second registration only notes the same films again.
   private def seedLogged(): Unit = {
-    Try(seed()).recover { case NonFatal(e) => logger.warn(s"corpus-census could not count the cache: ${e.getMessage}") }
+    val _ = Try(seed()).recover { case NonFatal(e) => logger.warn(s"corpus-census could not count the cache: ${e.getMessage}") }
     ()
   }
 

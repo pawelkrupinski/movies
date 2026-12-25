@@ -44,10 +44,9 @@ class MongoReadModelDerivationMarker(database: Option[MongoDatabase], clock: jav
     Try(Option(Await.result(c.find(Filters.eq("_id", id)).first().toFuture(), Timeout)))
 
   private def write(id: String, fields: Document): Unit = collection.foreach { c =>
-    Await.result(c.replaceOne(Filters.eq("_id", id),
+    val _ = Await.result(c.replaceOne(Filters.eq("_id", id),
       Document("_id" -> id, "recordedAt" -> java.util.Date.from(clock.instant())) ++ fields,
       new ReplaceOptions().upsert(true)).toFuture(), Timeout)
-    ()
   }
 }
 

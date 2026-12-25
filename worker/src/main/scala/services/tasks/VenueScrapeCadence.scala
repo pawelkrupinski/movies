@@ -85,7 +85,7 @@ class VenueCadenceStore(countryDefault: ScrapeFreshness) {
   /** Record this venue's freshly observed runway, deriving and storing the
    *  period it implies. */
   def record(key: String, remainingHorizon: FiniteDuration): Unit =
-    overrides.put(key, VenueScrapeCadence.periodFor(remainingHorizon, countryDefault.value))
+    val _ = overrides.put(key, VenueScrapeCadence.periodFor(remainingHorizon, countryDefault.value))
 
   /** The period `DueWindow` should use for `key` — the country default until a
    *  scrape has recorded a shorter one. */

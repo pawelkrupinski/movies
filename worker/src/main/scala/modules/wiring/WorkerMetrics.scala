@@ -82,7 +82,7 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   /** Publish a cache's occupancy under `kinowo_worker_cache_*{country,cache}`.
    *  `read` is called on every scrape, so it must be cheap and must not throw. */
   def registerCache(country: String, cache: String, read: () => CacheOccupancy): Unit =
-    cacheRegistrations.add(WorkerCacheMetrics.Registration(country, cache, read))
+    val _ = cacheRegistrations.add(WorkerCacheMetrics.Registration(country, cache, read))
 
   // The registered-once task-pipeline metric objects, shared across countries.
   val taskSeries: WorkerTaskMetrics.Series = new WorkerTaskMetrics.Series(poolSize.value, countryCodes, registry)

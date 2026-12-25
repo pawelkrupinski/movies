@@ -134,7 +134,7 @@ object FilmwebDiff {
   /** The text report as it is printed: every line echoed to stdout and kept for the `*.txt` file. */
   private final class Report {
     private val out = new StringBuilder
-    def emit(line: String): Unit = { println(line); out.append(line).append('\n'); () }
+    def emit(line: String): Unit = { println(line); val _ = out.append(line).append('\n') }
     def text: String = out.toString
   }
 

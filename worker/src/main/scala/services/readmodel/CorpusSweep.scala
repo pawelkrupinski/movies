@@ -176,7 +176,7 @@ private[readmodel] final class CorpusSweep(
    *  corpus rather than sampling it, and every row is reached. */
   private def checkContentSlice(kind: String, liveRowIds: collection.Seq[FilmId])(using LatestTitleYear): Unit = {
     val slice = math.floorMod(sweepCount, SweptProjection.ContentSlices.toLong).toInt
-    reprojectSlice(liveRowIds, slice, s"$kind sweep", projection.read(_, models.ShowtimeReading.Included), projection.projectRow(_, ProjectTrigger.Content))
+    val _ = reprojectSlice(liveRowIds, slice, s"$kind sweep", projection.read(_, models.ShowtimeReading.Included), projection.projectRow(_, ProjectTrigger.Content))
     derivationPass.foreach(_.armIfUnchecked(sliceWalk(liveRowIds.toVector)))
   }
 

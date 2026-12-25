@@ -66,7 +66,7 @@ class RatingWork(
       // new badge snaps the interval back to the base; a no-change refresh — or one
       // that re-reported the same value after a re-key — lets it back off (up to 4
       // days). The cadence dedups same-value reports, see RatingCadence.record.
-      cadence.record(key, reported, now)
+      val _ = cadence.record(key, reported, now)
       Done
     }
   }

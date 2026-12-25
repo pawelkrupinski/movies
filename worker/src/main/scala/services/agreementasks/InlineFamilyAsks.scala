@@ -20,7 +20,7 @@ final class InlineFamilyAsks(asker: AgreementAsker, pool: java.util.concurrent.E
       pool.submit(new Runnable {
         def run(): Unit = {
           val queued = submitted.seconds
-          try { asker.ask(Seq(question), announce = late.get); () }
+          try { val _ = asker.ask(Seq(question), announce = late.get) } // a failure is the asker's to remember; the queue holds it too
           finally metrics.inlineAsk(question.family.label, queued, submitted.seconds - queued)
         }
       })

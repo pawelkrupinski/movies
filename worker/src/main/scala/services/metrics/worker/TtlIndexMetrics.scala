@@ -47,7 +47,7 @@ import tools.TtlIndexMismatches
 object TtlIndexMetrics {
 
   def register(registry: PrometheusRegistry, mismatches: TtlIndexMismatches): Unit =
-    GaugeWithCallback.builder()
+    val _ = GaugeWithCallback.builder()
       .name("kinowo_worker_ttl_index_mismatches")
       .help("TTL indexes whose expireAfterSeconds disagrees with the code and which the app could " +
         "not rebuild. Zero is healthy. Above zero, a collection is either reaping on the wrong " +

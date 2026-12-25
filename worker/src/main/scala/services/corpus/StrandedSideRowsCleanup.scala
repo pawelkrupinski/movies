@@ -69,7 +69,7 @@ class StrandedSideRowsCleanup(
   /** The stranded backstop, when it is due or still owed: owed until it completes. */
   private def backstopIfDue(): Unit = if (backstopDue()) {
     backstopOwed = true
-    removeStranded()
+    val _ = removeStranded() // what it removed is logged and counted by it
     backstopOwed = false
   }
 

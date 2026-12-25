@@ -29,7 +29,7 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: CardId =>
     val expansion = RescrapeFilmExpansion.expansion(film, filmId, Try(previewed(pages(filmId), now)), country, now)
     expansion.warning.foreach(logger.warn(_))
     expansion.deferral.foreach(logger.info(_))
-    store.add(expansion.pages)
+    val _ = store.add(expansion.pages) // the pages added: none new is fine
     expansion.retryAt.fold(store.complete(film))(store.retry(film, _, services.tasks.AttemptRefund.Keep))
     expansion.run
   }

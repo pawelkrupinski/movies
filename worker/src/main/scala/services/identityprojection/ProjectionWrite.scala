@@ -39,7 +39,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     val planned   = ProjectionWrite.wholeWhereUnsafe(plan.films, scoped.movedElsewhere,
       if (cache.holdsSlotsLean) ProjectionWrite.StoredSlots.Lean else ProjectionWrite.StoredSlots.InRecord)
     // The map first: a film written under a fresh id must be numbered before anything can see it.
-    filmIds.insert(plan.counterAdditions) // none added: nothing written
+    val _ = filmIds.insert(plan.counterAdditions) // none added: nothing written
     val moved = ProjectionWrite.movedFrom(before, normalizer)
     // Compared again once complete: a venue whose lean slot differs from the stored one is built in full from its rows,
     // and a film whose built slots are the ones stored moved nothing. Written, every hourly projection rewrote it as it

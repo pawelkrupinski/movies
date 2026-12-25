@@ -44,7 +44,7 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
   /** Makes the schedule's thread and claims it; the loser of a race for the claim ends its own. */
   private def startScheduler(): Unit = {
     val s = threadPools.scheduler(s"facebook-rescrapes-$country")
-    if (scheduler.compareAndSet(None, Some(s))) schedule(s) else s.shutdownNow()   // else another start won
+    if (scheduler.compareAndSet(None, Some(s))) schedule(s) else { val _ = s.shutdownNow() }   // else another start won
   }
 
   private def schedule(s: ScheduledExecutorService): Unit = {

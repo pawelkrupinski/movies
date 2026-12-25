@@ -42,7 +42,7 @@ abstract class KeyedPendingListingStore(documents: tools.StoreDocuments) extends
   def read(): Seq[Pending] = held.all().map(_._2)
 
   def update(pending: Seq[Pending], released: Iterable[ListingKey]): Unit = {
-    held.deleteAll(released)
+    val _ = held.deleteAll(released)
     held.putAll(pending.map(p => p.key -> p))
   }
 }

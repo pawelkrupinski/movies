@@ -95,7 +95,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
         asking(Seq(question), family.label, s"${family.label} '$asked'", filed, now)(FamilyAnswerFiling.file(families, family, source, asked))
       case None =>
         asking(Seq(question), family.label, s"${family.label} '$asked' (no source)", filed, now) {
-          FamilyAnswerFiling.file(families, family, FamilySource.answeringNothing(family), asked)
+          val _ = FamilyAnswerFiling.file(families, family, FamilySource.answeringNothing(family), asked)
           AgreementQuestionMetrics.Nothing
         }
     }
@@ -107,7 +107,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     else {
       val asked = questions.map(Question.Catalogue(_))
       asking(asked, AgreementQuestionMetrics.Catalogue, s"catalogue ${asked.flatMap(_.id).mkString(" ")}", filed, now) {
-        catalogue.file(questions); Answered
+        val _ = catalogue.file(questions); Answered
       }
     }
 

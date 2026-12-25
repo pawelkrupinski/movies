@@ -85,7 +85,7 @@ private[readmodel] final class CardStore(
 
   /** Forget a card as written, so its next projection writes it whatever the memo held. */
   def forget(cardId: CardId): Unit = {
-    lastMovie.remove(cardId)
+    val _ = lastMovie.remove(cardId)
     shareCardGate.forget(cardId)
     lastScreenings.forgetCard(cardId)
   }

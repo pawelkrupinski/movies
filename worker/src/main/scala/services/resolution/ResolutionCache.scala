@@ -151,14 +151,12 @@ class WriteThroughResolutionCache(
   override def forget(cleanTitle: String): Unit = {
     import scala.jdk.CollectionConverters._
     cache.invalidateAll(cache.asMap().keySet().asScala.filter(ResolutionKeys.belongsTo(_, cleanTitle, store.normalizer)).toSeq.asJava)
-    store.removeForFilm(cleanTitle)
-    ()
+    val _ = store.removeForFilm(cleanTitle)
   }
 
   override def forgetAll(): Unit = {
     cache.invalidateAll()
-    store.removeAll()
-    ()
+    val _ = store.removeAll()
   }
 
   private def loadOrResolve(hintKey: String, resolve: => Option[String]): Option[ResolutionStore.Stored] =

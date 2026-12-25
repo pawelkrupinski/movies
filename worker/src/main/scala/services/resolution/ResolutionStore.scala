@@ -188,7 +188,7 @@ class MongoResolutionStore(
         .filter(ResolutionKeys.belongsTo(_, cleanTitle, normalizer))
       if (ids.isEmpty) 0
       else {
-        Await.result(c.deleteMany(Filters.in("_id", ids*)).toFuture(), WriteTimeout10s)
+        val _ = Await.result(c.deleteMany(Filters.in("_id", ids*)).toFuture(), WriteTimeout10s)
         logger.info(s"Resolution cache: forgot ${ids.size} $collectionName entr(ies) for '$cleanTitle'.")
         ids.size
       }
@@ -201,7 +201,7 @@ class MongoResolutionStore(
    *  dispatched while every stored resolution stayed, to be replayed instead of re-probed. */
   override def removeAll(): Int = coll.fold(0) { c =>
     val n = Await.result(c.countDocuments().toFuture(), ReadTimeout10s).headOption.getOrElse(0L).toInt
-    Await.result(c.deleteMany(Filters.empty()).toFuture(), WriteTimeout30s)
+    val _ = Await.result(c.deleteMany(Filters.empty()).toFuture(), WriteTimeout30s)
     if (n > 0) logger.info(s"Resolution cache: forgot all $n $collectionName entr(ies) for an operator bulk refresh.")
     n
   }

@@ -45,7 +45,7 @@ object FiledAnswerFeed {
 
     private[FiledAnswerFeed] def offer(key: String): Unit = read(key).foreach { named =>
       changes.put(filed.incrementAndGet(), named)
-      while (changes.size > kept) changes.pollFirstEntry()
+      while (changes.size > kept) { val _ = changes.pollFirstEntry() }
       ()
     }
 

@@ -94,7 +94,7 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
       abandoned.set(true)
       writer.cancel(true)
     }
-    writerPool.shutdownNow()
+    val _ = writerPool.shutdownNow()
   }
 }
 
@@ -141,7 +141,7 @@ object AsyncIdentityHistory {
         case None if count.incrementAndGet() <= capacity => opened = true; entry
         case None => count.decrementAndGet(); null                          // compute's contract: null holds nothing
       })
-      if (opened) order.add(slot)
+      if (opened) { val _ = order.add(slot) }
       Option(kept).isDefined
     }
 

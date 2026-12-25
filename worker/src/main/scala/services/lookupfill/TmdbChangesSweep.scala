@@ -99,7 +99,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
       val edits  = try client.movieChanges(id, window.from, window.to)
         catch { case e if NonFatal(e) && !LookupFillLiveFetch.isOverload(e) => Unreadable }
       val film   = held(id.value.toString) && edits.exists(relevantToRecord)
-      if (film) client.identityRecord(id)
+      if (film) { val _ = client.identityRecord(id) } // read again for the store it refreshes
       val people = store.get(TmdbKind.Person, edits.flatMap(creditedPeople).distinct.map(_.value.toString)).keySet
       people.foreach { p => val _ = client.personDirectorCredits(TmdbPersonId(p.toInt)) } // read for the store it fills, not its answer
       cursor = cursor.copy(next = cursor.next + 1, films = cursor.films + (if (film) 1 else 0), people = cursor.people + people.size)

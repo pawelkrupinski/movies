@@ -4,7 +4,6 @@ import java.time.{Clock, Instant}
 import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
 
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import play.api.Logging
 import tools.{PeriodicLoop, TickRecorder, TickRun}
@@ -47,8 +46,8 @@ final class TaskLeaseReaper(
 
   // A push racing `stop()` meets a shut scheduler: nothing is left to wake then.
   private def ringAfter(wait: FiniteDuration, ring: () => Unit): Unit = {
-    Try(scheduler.schedule((() => ring()): Runnable, wait.toNanos, TimeUnit.NANOSECONDS))
-    ()
+    try { val _ = scheduler.schedule((() => ring()): Runnable, wait.toNanos, TimeUnit.NANOSECONDS) }
+    catch { case _: java.util.concurrent.RejectedExecutionException => () } // stopped: nothing is left to wake
   }
 
   /** Stop the reap, and every hold's pending ring with it. */

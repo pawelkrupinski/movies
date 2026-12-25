@@ -36,8 +36,9 @@ enum PruneMode { case Daily, Budget }
 class PruneShareCardsWork(janitor: ShareCardJanitor) extends TaskWork {
   val taskType: TaskType = TaskType.PruneShareCards
   def handle(task: Task): HandlerOutcome = {
-    if (task.payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget)) janitor.enforceBudget()
-    else janitor.prune()
+    val _ = // the report is logged by the janitor
+      if (task.payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget)) janitor.enforceBudget()
+      else janitor.prune()
     HandlerOutcome.Done
   }
 }

@@ -93,10 +93,10 @@ object AdaptiveParallel {
         case Failure(e) if isThrottle(e) && attempts + 1 < maxAttempts =>
           allowed.updateAndGet(n => math.max(1, n / 2))
           sleep(Backoff * (attempts + 1).toLong)
-          queue.add(index -> (attempts + 1))
+          val _ = queue.add(index -> (attempts + 1))
         case outcome =>
           results.set(index, outcome)
-          remaining.decrementAndGet()
+          val _ = remaining.decrementAndGet()
       }
     }
   }

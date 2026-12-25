@@ -46,9 +46,9 @@ class FilmwebDropAlerter(
     if (filmwebCinemas.contains(name)) {
       outcome match {
         case ScrapeOutcome.Success =>
-          everServed.putIfAbsent(name, ())
-          downStreak.remove(name)
-          alerted.remove(name)            // recovered — a future drop can alert again
+          val _ = everServed.putIfAbsent(name, ())
+          downStreak -= name
+          alerted -= name           // recovered — a future drop can alert again
         case ScrapeOutcome.Empty | ScrapeOutcome.Failure =>
           val streak = downStreak.getOrElse(name, 0) + 1
           downStreak.update(name, streak)

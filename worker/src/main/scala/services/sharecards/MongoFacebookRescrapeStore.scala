@@ -78,7 +78,7 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
   // `add`, cleared by `claim`): present at completion, the entry waits again instead of going.
   def complete(entry: RescrapeEntry): Unit =
     if (await(collection.deleteOne(Filters.and(claimed(entry), Filters.exists(AskedAgainAt, false))).toFuture()).getDeletedCount == 0) {
-      await(collection.updateOne(Filters.and(claimed(entry), Filters.exists(AskedAgainAt)), Seq(
+      val _ = await(collection.updateOne(Filters.and(claimed(entry), Filters.exists(AskedAgainAt)), Seq(
         Document("$set" -> Document("notBefore" -> s"$$$AskedAgainAt", "attempts" -> 0)),
         Document("$unset" -> AskedAgainAt))).toFuture())
       ()
@@ -87,8 +87,7 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
   def retry(entry: RescrapeEntry, at: Instant, refund: services.tasks.AttemptRefund): Unit = {
     val due = Updates.set("notBefore", date(at))
     val put = refund match { case services.tasks.AttemptRefund.Keep => due; case services.tasks.AttemptRefund.Refund => Updates.combine(due, Updates.inc("attempts", -1)) }
-    await(collection.updateOne(claimed(entry), put).toFuture())
-    ()
+    val _ = await(collection.updateOne(claimed(entry), put).toFuture())
   }
 
   // An update PIPELINE, so the next slot is computed from the one taken, in the same write:

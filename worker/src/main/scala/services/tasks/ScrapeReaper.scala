@@ -81,7 +81,7 @@ class ScrapeReaper(
     while (!Try(Await.ready(scrapes.due.whenReady, timing.readyTimeout.value)).isSuccess)
       logger.info("ScrapeReaper: freshness mirror still hydrating; holding scrape ticks (no cold re-scrape).")
     // The schedule records only that it started: the tick's work completes it ([[ScrapeTick]]).
-    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(ScrapeTick.Name, timing.interval.value, logger,
+    val _ = scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(ScrapeTick.Name, timing.interval.value, logger, // cancelled by the scheduler's shutdown
       TickRecorder.completedByTheWork(ticks))(tickIfClaimed(clock.instant())), timing.initialDelay.value.toMillis, timing.interval.value.toMillis, TimeUnit.MILLISECONDS)
   }
 

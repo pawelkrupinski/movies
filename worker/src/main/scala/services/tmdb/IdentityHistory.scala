@@ -109,7 +109,7 @@ final class MongoIdentityHistory(db: MongoDatabase, ttlMismatches: tools.TtlInde
   }
 
   def append(entries: Seq[HistoryEntry]): Unit = if (entries.nonEmpty) {
-    try { Await.result(indexed.insertMany(entries.map(e => Document(docOf(e))), InsertManyOptions().ordered(false)).toFuture(), Timeout); () }
+    try { val _ = Await.result(indexed.insertMany(entries.map(e => Document(docOf(e))), InsertManyOptions().ordered(false)).toFuture(), Timeout) }
     catch { case scala.util.control.NonFatal(e) => logger.error(s"identity_history: ${entries.size} entr(ies) not kept: $e") }
   }
 
@@ -133,7 +133,7 @@ object MongoIdentityHistory {
     e.before.foreach(d.append("before", _))
     e.after.foreach(d.append("after", _))
     e.failure.foreach(f => d.append("failure", BsonString(f)))
-    if (e.beforeUnknown) d.append("beforeUnknown", org.bson.BsonBoolean.TRUE)
+    if (e.beforeUnknown) { val _ = d.append("beforeUnknown", org.bson.BsonBoolean.TRUE) }
     d
   }
 

@@ -143,8 +143,8 @@ class MongoFreshnessStore(
       tools.OffThreadInit.start("freshness-init")(hydrate(c))
     case None =>
       mirror.hydrated()
-      scrapeReady.trySuccess(())
-      restReady.trySuccess(())
+      val _ = scrapeReady.trySuccess(())
+      val _ = restReady.trySuccess(())
   }
 
   override def whenReady(kind: FreshnessKind): Future[Unit] = kind match {
@@ -207,7 +207,7 @@ class MongoFreshnessStore(
     // an IXSCAN costume paid on EVERY boot. `{kind:1, _id:1}` covers filter +
     // `_id`-range keyset + sort. Best-effort: a create failure just leaves the
     // slow path, never blocks the hydrate.
-    Try(Await.result(
+    val _ = Try(Await.result(
       c.createIndex(Indexes.compoundIndex(Indexes.ascending("kind"), Indexes.ascending("_id"))).toFuture(),
       IndexTimeout
     )).recover { case NonFatal(exception) => logger.error(s"Freshness index create failed: ${exception.getMessage}") }
@@ -337,5 +337,5 @@ object MongoFreshnessStore {
         attempt += 1
         loaded = scrapeLoaded(loadScrape, attempt)
       }
-    } finally { scrapeReady.trySuccess(()); try loadRest() finally restReady.trySuccess(()) }
+    } finally { val _ = scrapeReady.trySuccess(()); try loadRest() finally { val _ = restReady.trySuccess(()) } }
 }

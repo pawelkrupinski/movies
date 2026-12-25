@@ -46,9 +46,9 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
   }
   // a film's facts, cast and overview are one record, one question: asked through its record, then read off the store
   override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =
-    stored.cast(tmdbId).orElse(unlessGivenUp(Question.FilmRecord(tmdbId), { film(tmdbId); stored.cast(tmdbId) }))
+    stored.cast(tmdbId).orElse(unlessGivenUp(Question.FilmRecord(tmdbId), { val _ = film(tmdbId); stored.cast(tmdbId) }))
   override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
-    stored.overview(tmdbId).orElse(unlessGivenUp(Question.FilmRecord(tmdbId), { film(tmdbId); stored.overview(tmdbId) }))
+    stored.overview(tmdbId).orElse(unlessGivenUp(Question.FilmRecord(tmdbId), { val _ = film(tmdbId); stored.overview(tmdbId) }))
 
   override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
     val fromStore = stored.fetch(questions)
@@ -141,7 +141,7 @@ object LiveAsks {
     new LiveAsks {
       def due(questions: Set[Question], now: java.time.Instant): Set[Question] = memory.due(questions, now)
       def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit =
-        if (failed) { memory.failed(Seq(question), now, host); () } else memory.unanswered(Seq(question), now)
+        if (failed) { val _ = memory.failed(Seq(question), now, host) } else memory.unanswered(Seq(question), now)
       def givenUp(question: Question): Boolean = settled(question)
     }
   }

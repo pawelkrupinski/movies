@@ -49,7 +49,7 @@ final class ReadModelBoot(
       sweeper.healMissingCards(study)
       // Without the hydrate's rows, read them for the lessons, off the boot thread: without them every film's first
       // venue change after the boot is re-read whole (78 of the US's 78 venue applies in half an hour, 2026-10-01).
-      study.fold { scheduler.execute(() => continuing("read model: learning the corpus failed")(seed.learnFromCorpus())); () }(seed.learnAtBoot)
+      study.fold { scheduler.execute(() => { val _ = continuing("read model: learning the corpus failed")(seed.learnFromCorpus()) }) }(seed.learnAtBoot)
     } catch {
       case scala.util.control.NonFatal(exception) =>
         logger.error(s"read model: the boot reads failed (${exception.getClass.getSimpleName}: ${exception.getMessage}) — " +

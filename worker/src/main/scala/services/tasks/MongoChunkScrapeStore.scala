@@ -42,15 +42,18 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
 
   runs.foreach(c => tools.OffThreadInit.start("scrape-runs-init")(createIndexes(c, chunks)))
 
-  private def createIndexes(r: MongoCollection[Document], ch: Option[MongoCollection[Document]]): Unit = Try {
-    Await.result(r.createIndex(Indexes.ascending("createdAt"),
-      new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), IndexTimeout)
-    ch.foreach { c =>
-      Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("cinema"), Indexes.ascending("runId"))).toFuture(), IndexTimeout)
-      Await.result(c.createIndex(Indexes.ascending("storedAt"),
+  private def createIndexes(r: MongoCollection[Document], ch: Option[MongoCollection[Document]]): Unit = {
+    val created = Try {
+      val _ = Await.result(r.createIndex(Indexes.ascending("createdAt"),
         new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), IndexTimeout)
+      ch.foreach { c =>
+        val _ = Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("cinema"), Indexes.ascending("runId"))).toFuture(), IndexTimeout)
+        Await.result(c.createIndex(Indexes.ascending("storedAt"),
+          new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), IndexTimeout)
+      }
     }
-  }.recover { case NonFatal(e) => logger.error(s"scrape-run index creation failed: ${e.getMessage}") }
+    created.failed.foreach(e => logger.error(s"scrape-run index creation failed: ${e.getMessage}"))
+  }
 
   def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[ChunkRunId] =
     runs.flatMap { c =>
@@ -58,7 +61,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
       val doc = runDoc(cinema, runId, expectedKeys, now)
       // 1) Try to claim by inserting the per-cinema doc. Winning the unique-_id
       //    race = no active run existed.
-      val inserted = Try { Await.result(c.insertOne(doc).toFuture(), WriteTimeout); true }.recover {
+      val inserted = Try { val _ = Await.result(c.insertOne(doc).toFuture(), WriteTimeout); true }.recover {
         case e: MongoWriteException if tools.MongoErrors.isDuplicateKey(e) => false
         case NonFatal(e) => logger.error(s"startRun insert for $cinema failed: ${e.getMessage}"); false
       }.getOrElse(false)

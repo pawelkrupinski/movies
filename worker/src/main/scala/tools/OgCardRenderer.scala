@@ -179,7 +179,7 @@ object OgCardRenderer {
       val textRight = Width - Margin
       val textW     = textRight - textLeft
 
-      titleBlockBottom(g, title, subtitle, textLeft, textW, draw = true)
+      val _ = titleBlockBottom(g, title, subtitle, textLeft, textW, draw = true) // drawn: its bottom edge is only for layout
       val slot = badgeSlot(title, subtitle, layoutFor(poster))
       var yPosition = slot.y + slot.height
 

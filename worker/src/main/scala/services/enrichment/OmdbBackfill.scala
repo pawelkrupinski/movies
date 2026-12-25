@@ -62,7 +62,7 @@ class OmdbBackfill(
         case None => backoff.missed(key.cleanTitle, key.year, now); None
         case Some(imdbId) =>
           // `orElse` against the LIVE row: a canonical writer that won the race keeps its id.
-          cache.putIfPresent(key, _.withImdbIdIfMissing(imdbId))
+          val _ = cache.putIfPresent(key, _.withImdbIdIfMissing(imdbId)) // false: the row is gone
           logger.info(s"OMDb: '${search.label(key, e)}' (${key.year.getOrElse("?")}) recovered imdbId $imdbId")
           Some(s"imdbId $imdbId")
       }
@@ -86,10 +86,10 @@ class OmdbBackfill(
         catch {
           case budget: OMDbClient.BudgetSpentException =>
             spent.compareAndSet(None, Some(budget))
-            deferred.incrementAndGet()
+            val _ = deferred.incrementAndGet()
           case NonFatal(t) =>
             logger.warn(s"OMDb backfill: '${key.cleanTitle}' (${key.year.getOrElse("?")}) not looked up — ${t.getClass.getSimpleName}: ${t.getMessage}")
-            failed.incrementAndGet()
+            val _ = failed.incrementAndGet()
         }
       }
     }

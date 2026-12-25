@@ -213,7 +213,7 @@ final class ModelInputGate(
     val write = Holding.write(written, released, unwritten.get, key => Option(pending.get(key)))
     if (!write.isEmpty) {
       val sent = attempt(write, now)
-      unwritten.updateAndGet(Holding.unwrittenAfter(_, write, sent))
+      val _ = unwritten.updateAndGet(Holding.unwrittenAfter(_, write, sent))
     }
   }
 

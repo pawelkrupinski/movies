@@ -44,7 +44,7 @@ final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear
       val prior = parts.get(key)
       Try(film.map(derive(_, prior))) match {
         case scala.util.Success(next) =>
-          next.fold(parts.remove(key))(parts.put(key, _))
+          next.fold[Unit](parts -= key)(parts(key) = _)
           prior.foreach(p => add(p.subsets, -1))
           next.foreach(n => add(n.subsets, +1))
           whole

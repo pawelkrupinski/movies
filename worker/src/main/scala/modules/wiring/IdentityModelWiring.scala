@@ -77,7 +77,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
     new services.tmdb.TmdbStoreSweep(identityTmdbLayer.backend,
       liveKeys = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now).map(_ => identityReads.trackedKeys), clock)
   lazy val identityTmdbSweepSchedule: services.tasks.ClaimedPeriodicTask = managedResources.stopping(
-    new services.tasks.ClaimedPeriodicTask("tmdb-store-sweep", () => { identityTmdbSweep.sweep(); tools.TickRun.Completed },
+    new services.tasks.ClaimedPeriodicTask("tmdb-store-sweep", () => { val _ = identityTmdbSweep.sweep(); tools.TickRun.Completed },
       services.tmdb.TmdbStoreSweep.Interval, WorkerWiring.TmdbSweepInitialDelay, scheduledRunStore, clock, ticks, threadPools = threadPools))
   lazy val identityTmdbStore: services.tmdb.TmdbStore = identityTmdbLayer.store
   lazy val identityTmdbNormalizer: services.lookupfill.TmdbNormalizer =

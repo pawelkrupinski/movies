@@ -51,8 +51,8 @@ trait AgreementWiring { self: WorkerWiring =>
    *  failed one asked again on its backoff), asked ahead of the agreement's own. */
   lazy val identityListingReadiness: services.identity.ListingReadiness =
     new services.agreementasks.AgreementReadiness(listing => agreementStage.questionsOf(listing), identityQuestionMemory.admits,
-      questions => { services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, clock.instant(),
-        agreementQuestionMetrics, claimAhead = scala.concurrent.duration.Duration.Zero); () },
+      questions => { val _ = services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, clock.instant(),
+        agreementQuestionMetrics, claimAhead = scala.concurrent.duration.Duration.Zero) }, // a failed one is logged by the queue, and asked again as unattempted
       retrying = identityQuestionMemory.attempted)
   /** The questions the live stage waits on that a lost task left unattempted, or that failed and are due again, queued
    *  again: under the settle rule an unattempted question holds its cluster. */
@@ -148,7 +148,7 @@ trait AgreementWiring { self: WorkerWiring =>
   lazy val agreementAsker: services.agreementasks.AgreementAsker =
     new services.agreementasks.AgreementAsker(familyAnswerStore, familySources,
       // what they file reaches the stage through the TMDB store's own filings ([[familyAnswerStore]]'s `follow`)
-      find = imdbId => { tmdbClient.findByImdbId(imdbId); () }, reread = film => { tmdbClient.readRecordAgain(film); () },
+      find = imdbId => { val _ = tmdbClient.findByImdbId(imdbId) }, reread = film => { val _ = tmdbClient.readRecordAgain(film) },
       new services.agreementasks.AgreementPosterQuestions(posterAnswerStore, posterHashing),
       new services.agreementasks.AgreementCatalogueQuestions(catalogueAnswerStore, catalogueMapping, catalogueLinkReader),
       filed = () => {

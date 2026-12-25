@@ -63,9 +63,9 @@ final class BootCorpusStudy(normalizer: TitleNormalizer, clock: java.time.Clock,
   }
 
   def bootReadEnded(end: BootReadEnd): Unit = end match {
-    case BootReadEnd.Whole    => study.get.completeWith(derived.get.map(Some(_))(using ExecutionContext.parasitic)); derived.set(NoRows)
+    case BootReadEnd.Whole    => val _ = study.get.completeWith(derived.get.map(Some(_))(using ExecutionContext.parasitic)); derived.set(NoRows)
     case BootReadEnd.Retrying => derived.set(NoRows)
-    case BootReadEnd.GaveUp   => derived.set(NoRows); study.get.trySuccess(None); ()
+    case BootReadEnd.GaveUp   => derived.set(NoRows); val _ = study.get.trySuccess(None)
   }
 
   /** The hydrate's ready rows, derived, once the derivation is done. Asked once. It is `None` in

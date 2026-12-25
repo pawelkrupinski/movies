@@ -125,11 +125,11 @@ class ReadModelProjector private[readmodel] (
       val latestYear = LatestTitleYear.of(clock) // the change's one read of the year (CLAUDE.md, "Read once")
       given LatestTitleYear = latestYear
       sweep.noteApplied(stored.id)
-      projectRow(stored, ProjectTrigger.Stream)
+      val _ = projectRow(stored, ProjectTrigger.Stream)
       // A second way out of a first-publish hold besides the task scheduled for its end: that
       // task may be claimed by a replica other than the one holding the card.
       // A row it could not read keeps its hold for the next sweep — see `releaseExpired`.
-      if (shareCardGate.holdsAny) releaseExpired()
+      if (shareCardGate.holdsAny) { val _ = releaseExpired() }
       ()
     }
 
@@ -153,7 +153,7 @@ class ReadModelProjector private[readmodel] (
       case Right(byCard) =>
         sweep.noteApplied(rowId)
         byCard.foreach(cardStore.writeVenues)
-        if (shareCardGate.holdsAny) releaseExpired()(using LatestTitleYear.of(clock))
+        if (shareCardGate.holdsAny) { val _ = releaseExpired()(using LatestTitleYear.of(clock)) }
         services.movies.VenueVerdict.Applied
     }
   }
@@ -166,8 +166,8 @@ class ReadModelProjector private[readmodel] (
     val remembered = lastCardsByRow.getOrElse(id, Set.empty)
     val underId    = lastMovie.keysIterator.filter(_.film == id).toSet
     (remembered ++ underId).foreach(retireCard(_, RetireReason.RowDeleted))
-    lastCardsByRow.remove(id)
-    lastGroups.remove(id)
+    lastCardsByRow -= id
+    lastGroups -= id
     ()
   }
 
@@ -214,8 +214,8 @@ class ReadModelProjector private[readmodel] (
 
   /** On the memo's `writer`. A row that lost its readiness takes its cards with it (the prune would, later). */
   private def retireUnready(rowId: FilmId): Unit = {
-    lastGroups.remove(rowId)
-    healedClean.remove(rowId)
+    lastGroups -= rowId
+    healedClean -= rowId
     lastCardsByRow.remove(rowId).foreach(_.foreach(retireCard(_, RetireReason.RowUnready)))
     shareCardGate.dropHoldsNotProducedBy(rowId, Set.empty)
   }
@@ -244,7 +244,7 @@ class ReadModelProjector private[readmodel] (
     // A venue this projection wrote is no phantom any more: if its row goes missing now, that
     // is a real loss the heal must repair.
     val served = kept.flatMap(card => lastScreenings.ids(card).toSet)
-    healedClean.updateWith(rowId)(_.map { case (hash, phantoms) => (hash, phantoms -- served) }.filter(_._2.nonEmpty))
+    val _ = healedClean.updateWith(rowId)(_.map { case (hash, phantoms) => (hash, phantoms -- served) }.filter(_._2.nonEmpty))
   }
 
   /** Re-project the row behind card `filmId` so its document picks up the share-card store's
@@ -288,7 +288,7 @@ class ReadModelProjector private[readmodel] (
     val rows = shareCardGate.expiredRows(now)
     rows.filter { row =>
       movieRepository.findByIdChecked(row).fold(
-        answered = whole => { projectRow(whole, ProjectTrigger.HoldRelease); false },
+        answered = whole => { val _ = projectRow(whole, ProjectTrigger.HoldRelease); false },
         absent   = { shareCardGate.dropHoldsNotProducedBy(row, Set.empty); false },   // gone: nothing to publish
         failed   = true)                                                              // unreadable: keep the hold
     }
@@ -345,7 +345,7 @@ class ReadModelProjector private[readmodel] (
     absentCards.foreach(cardStore.forget)
     absentVenues.foreach(cardStore.forgetScreening)
     movieRepository.findById(id).fold(HealOutcome.NotProjected) { whole =>
-      projectRow(whole, ProjectTrigger.Heal)
+      val _ = projectRow(whole, ProjectTrigger.Heal)
       // Forgotten above, so remembered now only if this projection produced and wrote it.
       val written  = (venue: ScreeningId) => lastScreenings.holds(venue)
       val repaired = absentCards.count(lastMovie.contains) + absentVenues.count(written)

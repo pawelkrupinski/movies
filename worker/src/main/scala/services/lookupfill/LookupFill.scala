@@ -38,7 +38,7 @@ final class LookupFillBudget(allowance: Int, turns: tools.Turns) extends AutoClo
   // each host's reads this round: answered, failed, deferred
   private val byHost = new ConcurrentHashMap[String, AtomicIntegerArray]()
   private val failure = new AtomicReference[Option[LookupFillBudget.Failure]](None)
-  private def count(host: String, outcome: Int): Unit = byHost.computeIfAbsent(host, _ => new AtomicIntegerArray(3)).incrementAndGet(outcome)
+  private def count(host: String, outcome: Int): Unit = { val _ = byHost.computeIfAbsent(host, _ => new AtomicIntegerArray(3)).incrementAndGet(outcome) }
 
   /** A read of `host` answered — a 404/410 too: the host's answer. */
   def answeredBy(host: String): Unit = { answered.incrementAndGet(); count(host, 0) }
@@ -240,7 +240,7 @@ final class LookupFill(
       executor.execute(() => try roundGuarded() finally running.set(false))
 
   private def roundGuarded(): Unit =
-    try round(clock.instant()) catch roundFailure
+    try { val _ = round(clock.instant()) } catch roundFailure // the round reports itself
 
   private val roundFailure: PartialFunction[Throwable, Unit] = {
     case _: InterruptedException => Thread.currentThread().interrupt()
@@ -279,7 +279,7 @@ object LookupFill {
   /** A renewal's read whose failure says nothing: asked again next time. The fetch itself has said it
    *  ([[LookupFillLiveFetch]]'s line), so only a read's own refusal -- the transport's or the host's status -- ends here. */
   private[lookupfill] def quietly[A](read: => A): Unit =
-    try { read; () } catch { case _: java.io.IOException | _: tools.HttpStatusException => () }
+    try { val _ = read } catch { case _: java.io.IOException | _: tools.HttpStatusException => () }
 
   /** What one asked gap came to in a round. */
   private[services] sealed trait Asked

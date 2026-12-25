@@ -136,7 +136,7 @@ class CinemaContentCensus(
     // outage on the panel, the exact inversion this metric exists to avoid. The next
     // reading reads again.
     if (read.nonEmpty || roster.isEmpty) {
-      read.foreach { case (venue, stamp) => if (!moved.contains(venue)) stamps.put(venue, stamp) }
+      read.foreach { case (venue, stamp) => if (!moved.contains(venue)) { val _ = stamps.put(venue, stamp) } }
       lastReadRef.set(Some(now))
     }
   }

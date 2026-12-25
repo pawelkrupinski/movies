@@ -112,7 +112,7 @@ object WorkerMain extends Logging {
   /** Ensure the heap-dump volume dir exists so the JVM's HeapDumpOnOutOfMemoryError (hard-OOM path) and the
    *  watchdog (death-spiral path) both have somewhere to write. */
   private def ensureHeapDumpDirectory(heapDumpDir: HeapDumpDirectory): Unit =
-    try java.nio.file.Files.createDirectories(heapDumpDir.value)
+    try { val _ = java.nio.file.Files.createDirectories(heapDumpDir.value) }
     catch { case NonFatal(e) => logger.warn(s"Could not create heap-dump dir ${heapDumpDir.value}: ${e.getMessage}") }
 
   /** The countries this worker runs (KINOWO_COUNTRIES, default just the default country), unknown codes

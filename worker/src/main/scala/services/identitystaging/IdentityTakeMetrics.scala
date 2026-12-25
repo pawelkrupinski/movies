@@ -35,7 +35,7 @@ final class IdentityTakeMetrics(countryCodes: Seq[String], registry: PrometheusR
   /** `country`'s series, every basis touched at 0. */
   private def seed(country: String): Unit = {
     bases.foreach { basis => clusters.labelValues(country, basis); listings.labelValues(country, basis) }
-    dropped.labelValues(country)
+    val _ = dropped.labelValues(country) // created at zero so the series exists before a drop
   }
   countryCodes.foreach(seed)
 

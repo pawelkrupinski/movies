@@ -148,7 +148,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
     try {
       Using.resource(FileChannel.open(temp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) { channel =>
         val buffer = java.nio.ByteBuffer.wrap(stamped(bytes, version, published, asked))
-        while (buffer.hasRemaining) channel.write(buffer)
+        while (buffer.hasRemaining) { val _ = channel.write(buffer) }
         channel.force(true)
       }
       // A card write (`asked` or `superseded` given) holds the film's lock across the ask checks and
@@ -158,7 +158,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
         refusal(target, asked, asked.flatMap(_ => this.asked(target)), superseded.exists(_())).foreach(refused => throw refused)
         renamed(temp, target)
       }
-    } finally Files.deleteIfExists(temp)
+    } finally { val _ = Files.deleteIfExists(temp) }
     ()
   }
 

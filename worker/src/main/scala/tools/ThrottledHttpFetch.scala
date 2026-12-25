@@ -110,8 +110,8 @@ class ThrottledHttpFetch(
       report.fold(logger.info(msg))(_(msg))
     }
     s.requests.incrementAndGet()
-    if (throttled) s.throttled.incrementAndGet()
-    if (failed) s.failed.incrementAndGet()
+    if (throttled) { val _ = s.throttled.incrementAndGet() }
+    if (failed) { val _ = s.failed.incrementAndGet() }
     ()
   }
 

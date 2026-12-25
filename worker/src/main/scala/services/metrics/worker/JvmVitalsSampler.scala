@@ -100,9 +100,9 @@ class JvmVitalsSampler(
   }
 
   def start(): Unit = {
-    Try(sample()).recover { case NonFatal(e) => logger.warn(s"worker-jvm-vitals initial sample failed: ${e.getMessage}") }
+    val _ = Try(sample()).recover { case NonFatal(e) => logger.warn(s"worker-jvm-vitals initial sample failed: ${e.getMessage}") }
     scheduler.scheduleAtFixedRate(
-      () => Try(sample()).recover { case NonFatal(e) => logger.warn(s"worker-jvm-vitals sample tick failed: ${e.getMessage}") },
+      () => { val _ = Try(sample()).recover { case NonFatal(e) => logger.warn(s"worker-jvm-vitals sample tick failed: ${e.getMessage}") } },
       sampleInterval.toSeconds, sampleInterval.toSeconds, TimeUnit.SECONDS)
     ()
   }

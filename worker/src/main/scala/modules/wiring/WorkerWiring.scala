@@ -247,7 +247,7 @@ class WorkerWiring(
    *  read-model projector's boot reads. */
   private def startStores(boot: BootSteps): Unit = {
     // Force Mongo at boot so connection errors surface in the boot timeline.
-    boot.step("mongo")(mongoConnection.database)
+    val _ = boot.step("mongo")(mongoConnection.database) // forced for its boot probe
     // Install the override source first so boot-time knob reads already see flips.
     boot.step("env config")(envConfigService.start())
     // The identity model's take-up (the longest part of a boot: 117–259 s on US) reads only the
@@ -264,7 +264,7 @@ class WorkerWiring(
     // held and projected after them; its sweeps still start only once the cache has.
     readModelBoot.attach()
     val cacheStarted = new java.util.concurrent.CountDownLatch(1)
-    boot.inBackground(threadPools.singleThreadExecutor(s"boot-${country.code}", queueCapacity = 1), "read-model projector") {
+    val _ = boot.inBackground(threadPools.singleThreadExecutor(s"boot-${country.code}", queueCapacity = 1), "read-model projector") { // it reports its own end to boot
       try readModelBoot.prepare(readModelSweeper) finally projectorPrepared.set(true)
       cacheStarted.await()
       readModelBoot.watch()

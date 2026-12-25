@@ -72,7 +72,7 @@ object RatingTasks {
  *  value instead. */
 object BulkCadenceRecorder {
   def apply(cadence: RatingCadenceStore, kind: FreshnessKind, clock: java.time.Clock): (CacheKey, Option[TmdbId], Option[String]) => Unit =
-    (key, tmdbId, value) => cadence.record(RatingTasks.dedupKey(kind, key, tmdbId), value, clock.instant())
+    (key, tmdbId, value) => { val _ = cadence.record(RatingTasks.dedupKey(kind, key, tmdbId), value, clock.instant()) }
 }
 
 /** Records how long after a film's TMDB resolution each rating site FIRST tried

@@ -36,7 +36,7 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
     val outcome = CityCardWriter.outcome(store.version(path), version)
     if (outcome == CityOutcome.Rendered) store.writeAtomically(path, CityCardDrawing.png(city.heading, brand, posters), version)
     // The schedule reads the injected clock, so the file is stamped by it, not the filesystem's.
-    store.touch(path, now)
+    val _ = store.touch(path, now) // false: the file is gone, and the next run renders it
     (outcome, posters.size)
   }
 

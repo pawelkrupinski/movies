@@ -152,7 +152,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     (state, event) => {
       val message = FallbackAlert.pageFor(state, event, primary)
       message.foreach(fallbackPager(FallbackAlert.kindOf(event)))
-      uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), Some(state)))
+      val _ = uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), Some(state)))
     }
 
   // This country's cinemas whose ONLY scraper reads Filmweb's listing — served by Filmweb by
