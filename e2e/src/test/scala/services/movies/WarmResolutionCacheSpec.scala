@@ -99,7 +99,7 @@ class WarmResolutionCacheSpec extends AnyFlatSpec with Matchers with StopsItsWir
     "settle exactly the corpus the passthrough pipeline does" in {
     val (coldCorpus, warmCorpus) = (corpus(cold), corpus(warm))
     coldCorpus should not be empty
-    withClue(s"memoising the resolutions changed what the pipeline concluded:\n" +
+    withClue("memoising the resolutions changed what the pipeline concluded:\n" +
              s"${CorpusDiff.records(coldCorpus, warmCorpus, "passthrough", "memoised")}\n" +
              // …and by id: `CorpusDiff` compares only the fields a scrape moves, so a film that is
              // simply ABSENT from one side, or differs in its resolution, printed nothing at all.
@@ -121,12 +121,12 @@ class WarmResolutionCacheSpec extends AnyFlatSpec with Matchers with StopsItsWir
     val searched = reask(cold)
     Seq(warm.imdbIdCache, warm.rtLinkCache, warm.mcLinkCache, warm.filmwebLinkCache).foreach(_.forgetAll())
     val filled = reask(warm)
-    withClue(s"with its caches empty the memoising wiring concluded differently from the passthrough:\n" +
+    withClue("with its caches empty the memoising wiring concluded differently from the passthrough:\n" +
              s"${differences(searched, filled)}\n") {
       filled shouldBe searched
     }
     val fromMemory = reask(warm)
-    withClue(s"answering from the warm cache concluded differently from the search that filled it:\n" +
+    withClue("answering from the warm cache concluded differently from the search that filled it:\n" +
              s"${differences(filled, fromMemory)}\n") {
       fromMemory shouldBe filled
     }

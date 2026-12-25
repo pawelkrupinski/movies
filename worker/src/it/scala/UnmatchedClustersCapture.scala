@@ -129,7 +129,7 @@ object UnmatchedClustersCapture {
   private def writeCapture(out: Path, c: Corpus, capture: UnmatchedClusters.Capture): Path = {
     val written = out.resolve(s"${c.country.code}.json.gz")
     val refused = UnmatchedClusters.hostsMissingDetail(capture)
-    check(refused.isEmpty, s"listings marked as having venue detail, none of their host's stored — the recording's detail reads " +
+    check(refused.isEmpty, "listings marked as having venue detail, none of their host's stored — the recording's detail reads " +
       s"were refused; re-record the corpus once the host answers (host -> listings): $refused")
     UnmatchedClusters.write(written, capture)
     written

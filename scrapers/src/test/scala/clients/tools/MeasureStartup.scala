@@ -122,10 +122,10 @@ object MeasureStartup {
       )
       Await.result(streamDone.future, 60.seconds)
     }
-    fmt(s"4. streamed find() — first document arrives at",   timings.head)
-    fmt(s"   streamed find() — median document arrives at",  timings.sorted.apply(timings.size / 2))
-    fmt(s"   streamed find() — last document arrives at",    timings.last)
-    fmt(s"   streamed find() — total wall time",        total)
+    fmt("4. streamed find() — first document arrives at",   timings.head)
+    fmt("   streamed find() — median document arrives at",  timings.sorted.apply(timings.size / 2))
+    fmt("   streamed find() — last document arrives at",    timings.last)
+    fmt("   streamed find() — total wall time",        total)
     total
   }
 
@@ -143,7 +143,7 @@ object MeasureStartup {
    *  Together they explain whether wall time is network-bound or decode-bound. Returns the raw rows. */
   private def rawBaseline(db: MongoDatabase, count: Long): Seq[org.mongodb.scala.Document] = {
     val stats = Await.result(
-      db.runCommand(Document.parse(s"""{"collStats":"movies"}""")).toFuture(),
+      db.runCommand(Document.parse("""{"collStats":"movies"}""")).toFuture(),
       10.seconds
     )
     def numberField(name: String): Long = stats.get(name) match {

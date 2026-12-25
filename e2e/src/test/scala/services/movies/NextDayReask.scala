@@ -50,7 +50,7 @@ object NextDayReask {
           if (unasked.nonEmpty)
             s"$asked, and its inputs changed after it: " +
               unasked.map(c => s"#${c.sequence} ${c.kinds(kind).mkString(", ")}${slotsOf(c)}").mkString("; ") +
-              s" — no re-ask followed: check MergeRetrigger's case for the path that made that write"
+              " — no re-ask followed: check MergeRetrigger's case for the path that made that write"
           else s"$asked, and no input of it changed after that: it answered otherwise on unchanged inputs"
         s"$kind moved (${moved.mkString(", ")}): $why"
       }

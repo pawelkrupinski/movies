@@ -58,7 +58,7 @@ final class ChangeEventDecoder[T](
     throttle.admit().foreach { since =>
       logger.error(s"$collection change stream: skipping undecodable document _id=$id " +
         s"(${exception.getClass.getSimpleName}: ${exception.getMessage}) — the stream stays open, the event is " +
-        s"not applied" + (if (since > 0) s"; $since more skipped since the last line" else "") + ".")
+        "not applied" + (if (since > 0) s"; $since more skipped since the last line" else "") + ".")
     }
 }
 

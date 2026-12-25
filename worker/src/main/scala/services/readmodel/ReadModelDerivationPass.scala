@@ -80,7 +80,7 @@ class ReadModelDerivationPass(
     }
 
   private def announce(running: Pass.Running, recorded: Option[DerivationVersion], from: Int): Unit =
-    logger.warn(s"read-model derivation pass: the stored read model was derived under " +
+    logger.warn("read-model derivation pass: the stored read model was derived under " +
       s"${recorded.getOrElse("no recorded version")}, this worker derives ${currentVersion} — re-projecting " +
       s"${if (running.scope == DerivationScope.Cards) "the cards of" else "all"} ${running.walk.rows} row(s), one content slice of " +
       s"$ContentSlices every ${TickSeconds}s" +

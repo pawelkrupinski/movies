@@ -152,7 +152,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
           }
         }
         withClue(s"${decoratorClass.getSimpleName} inherits $name defaults instead of forwarding them — " +
-          s"override each to call the delegate, or list it in `mayInherit` with the reason it is safe:\n") {
+          "override each to call the delegate, or list it in `mayInherit` with the reason it is safe:\n") {
           dropped shouldBe empty
         }
       }

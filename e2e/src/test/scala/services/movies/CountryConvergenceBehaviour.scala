@@ -524,8 +524,8 @@ abstract class CountryConvergenceBehaviour(
   private def requireEnrichmentReached(corpus: Seq[StoredMovieRecord]): Unit = {
     val resolved = corpus.count(_.record.tmdbId.isDefined)
     withClue(s"${country.displayName} resolved NOTHING — ${enrichmentCoverage(corpus)}. " +
-             s"A fixpoint over an unenriched corpus proves nothing; check TMDB_API_KEY is " +
-             s"readable from the working directory: ") {
+             "A fixpoint over an unenriched corpus proves nothing; check TMDB_API_KEY is " +
+             "readable from the working directory: ") {
       resolved should be > 0
     }
   }
@@ -1038,10 +1038,10 @@ abstract class CountryConvergenceBehaviour(
       // drifted reported only the churn, and the drift — which names the films whose
       // IDENTITY moved — never even evaluated.
       val unsettled =
-        (if (churn.isEmpty) Nil else s"CHURN — a settled corpus must not re-fold or re-divert " +
+        (if (churn.isEmpty) Nil else "CHURN — a settled corpus must not re-fold or re-divert " +
           s"under identical re-scrape:\n${churn.mkString("\n")}" :: Nil) ++
-        (if (keyDrift.isEmpty) Nil else s"KEY DRIFT — a settled corpus must come out under the " +
-          s"SAME row keys; an appearing or vanishing key is a film changing identity:\n" +
+        (if (keyDrift.isEmpty) Nil else "KEY DRIFT — a settled corpus must come out under the " +
+          "SAME row keys; an appearing or vanishing key is a film changing identity:\n" +
           s"${keyDrift.mkString("\n")}" :: Nil)
 
       withClue(s"${country.displayName} did not settle:\n${unsettled.mkString("\n\n")}\n") {
@@ -1314,7 +1314,7 @@ abstract class CountryConvergenceBehaviour(
         // this assertion exists to catch: the suite reporting green while nothing
         // checks the numbers it produces.
         fail(s"no production coverage baseline for ${country.code} — it is captured beside the corpus, so " +
-             s"re-record both:\n  gh workflow run \"Record scrape fixtures\""))
+             "re-record both:\n  gh workflow run \"Record scrape fixtures\""))
 
       info(s"${country.displayName}: production baseline recorded ${baseline.recordedAt} — " +
            s"${baseline.films} films, tmdbId ${baseline.tmdbId}, imdbId ${baseline.imdbId}, " +
@@ -1346,7 +1346,7 @@ abstract class CountryConvergenceBehaviour(
       val mine         = CorpusCoverage.of(screening.map(_.record))
       info(s"${country.displayName}: counted over the ${mine.films} film(s) a cinema was still screening at " +
            s"$screeningAt — ${corpus.size - mine.films} of the corpus's ${corpus.size} had no showtime left " +
-           s"by then, which is the tail production does not count either")
+           "by then, which is the tail production does not count either")
 
       // Judged by the SAME judgements on both sides. Production's worker withdraws the takes the judgements it
       // was last deployed with call wrong, the replay those main's call wrong (TakeJudgements.withdraw), so a
@@ -1370,7 +1370,7 @@ abstract class CountryConvergenceBehaviour(
         ProdFilms.judgedWrong(prod.diff(pastModel), compared.map(RunFilm.of), w.judged))
       if (judgedWrong.nonEmpty)
         info(s"${country.displayName}: ${judgedWrong.size} of production's take(s) a hand judgement calls wrong, " +
-             s"which the replay withdraws, are not counted as its coverage — " +
+             "which the replay withdraws, are not counted as its coverage — " +
              judgedWrong.map(film => s"'${film.key}' tmdb ${film.tmdbId.mkString}").mkString(", "))
       val judgedBaseline = baseline.without(pastModel).withdrawing(judgedWrong)
 
@@ -1395,16 +1395,16 @@ abstract class CountryConvergenceBehaviour(
       if (!productionIsLive)
         cancel(
           s"${country.displayName} is not deployed, so its production baseline is frozen and this band " +
-          s"cannot mean anything: prod stopped being projected while the archive kept the scrapes it had " +
+          "cannot mean anything: prod stopped being projected while the archive kept the scrapes it had " +
           s"not yet folded, so the replay is expected to exceed it (currently ${offBand.size} axis/axes " +
           s"outside ${f"${100 * ProdTolerance}%.0f"}%). Every other assertion in this leg still ran. " +
-          s"Restoring the country's webUrl re-arms this one.")
+          "Restoring the country's webUrl re-arms this one.")
 
       withClue(
         s"${offBand.size} coverage axis/axes drifted from production by more than " +
         f"${100 * ProdTolerance}%.0f%%:\n${offBand.mkString("\n")}\n\n" +
-        s"A regression here means this pipeline now identifies or rates less of the corpus than prod does " +
-        s"(or MORE — a source prod does not run for this country). If prod itself moved, re-record the " +
+        "A regression here means this pipeline now identifies or rates less of the corpus than prod does " +
+        "(or MORE — a source prod does not run for this country). If prod itself moved, re-record the " +
         s"corpus and its baseline together.\n\nFilm by film:\n${filmByFilm.mkString("\n")}\n") {
         offBand shouldBe empty
       }
@@ -1572,7 +1572,7 @@ abstract class CountryConvergenceBehaviour(
         slotOrphans shouldBe empty
       }
       withClue(s"${screenOrphans.size} film(s) hold `screenings` rows with no `movies` row — " +
-               s"those showtimes are attached to nothing and no reader can reach them: " +
+               "those showtimes are attached to nothing and no reader can reach them: " +
                s"${screenOrphans.take(8).mkString(", ")}\n") {
         screenOrphans shouldBe empty
       }

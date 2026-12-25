@@ -93,7 +93,7 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
     val (inFlight, missed) = pruned.partition(ref => applied(ref.filmId.film))
     if (inFlight.nonEmpty)
       logger.info(s"read-model $kind sweep: pruned ${inFlight.size} venue row(s) whose film no longer lists the venue " +
-        s"and whose removal the change stream had in flight and then applied itself — not misses: " +
+        "and whose removal the change stream had in flight and then applied itself — not misses: " +
         s"${ReadModelSweeper.idsForLog(inFlight.map(_._id))}.")
     if (missed.nonEmpty) {
       metrics.recordUnlistedVenues(missed.size, ReadModelProjectionMetrics.UnlistedFate.Pruned)

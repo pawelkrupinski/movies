@@ -403,7 +403,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       anew.scrape(scoped.intake.rowsOf(venues.toSet))
       anew.projection.tick()
       val (mine, theirs) = (records(scoped), records(anew))
-      if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the records differ from a projection from scratch —\n  incremental only: " +
+      if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail("the records differ from a projection from scratch —\n  incremental only: " +
         mine.diff(theirs).map(shown).mkString("\n    ") + "\n  from scratch only: " + theirs.diff(mine).map(shown).mkString("\n    "))
     }
   }

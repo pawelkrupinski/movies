@@ -42,7 +42,7 @@ class ShowtimeDecodeSpec extends AnyFlatSpec with Matchers {
     s"""{ "dateTime": $at, "bookingUrl": null, "room": null }""",
     s"""{ "dateTime": $at, "format": [], "retired": { "nested": [1, 2] }, "bookingUrl": "https://x/1" }""",
     s"""{ "format": ["IMAX"], "dateTime": $at, "room": "1" }""",
-    s"""{ "bookingUrl": "https://x/1" }""")
+    """{ "bookingUrl": "https://x/1" }""")
 
   "the registry" should "decode showtimes and screenings rows with the streaming codecs, not the macros" in {
     MovieCodecs.registry.get(classOf[Showtime]) shouldBe ShowtimeCodec

@@ -185,7 +185,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val result = ctl.ssoStart()(
       FakeRequest("GET", s"/auth/sso/start?to=$UkBase&city=london").withSession("userId" -> userId))
 
-    redirectLocation(result).value should include(s"city=london")
+    redirectLocation(result).value should include("city=london")
   }
 
   /** A finish request carrying a code bound to the browser it comes from. */

@@ -136,7 +136,7 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
   it should "ask a POST gap again with its body, and record it where a replay of it looks" in withRoots { (held, out) =>
     val posted = new ConcurrentLinkedQueue[(String, String, String)]()
     val live  = new Live {
-      override def post(url: String, body: String, contentType: String): String = { posted.add((url, body, contentType)); s"""{"data":{"title":{"id":"tt1"}}}""" }
+      override def post(url: String, body: String, contentType: String): String = { posted.add((url, body, contentType)); """{"data":{"title":{"id":"tt1"}}}""" }
     }
     val body = """{"query":"{ title(id: \"tt1\") { id } }"}"""
     val gap  = MissingFixtures.Refetch("POST", "https://caching.graphql.imdb.com/", Some(MissingFixtures.Refetch.Body("application/json", body)))

@@ -33,7 +33,7 @@ object ReviewQueueReport {
       f"${q.country.code}%-3s ${q.clusters}%6d clusters ${q.listings}%7d listings; first $top settle ${q.settledBy(top)}%6d (${share(q.settledBy(top), q.listings)})"
     }
     val perCountryTop = queues.map(q => q.settledBy(top)).sum
-    (s"review queue: clusters an answer settles a listing of, unanswered, by score (listings no label covers × P(resolver wrong))" +:
+    ("review queue: clusters an answer settles a listing of, unanswered, by score (listings no label covers × P(resolver wrong))" +:
       lines :+
       f"all ${queues.map(_.clusters).sum}%6d clusters $listings%7d listings; each country's first $top (${queues.map(_.ranked.take(top).size).sum} answers) " +
         f"settle $perCountryTop (${share(perCountryTop, listings)}); the merged queue's first $answers settle $settled (${share(settled, listings)})").mkString("\n")

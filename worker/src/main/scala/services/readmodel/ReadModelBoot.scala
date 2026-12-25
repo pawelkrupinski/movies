@@ -119,7 +119,7 @@ final class ReadModelBoot(
     attach()
     releaseBootHold()
     projection.movieRepository.openChanges()
-    logger.info(s"ReadModelProjector started; no periodic reproject (retired); change-stream watch " +
+    logger.info("ReadModelProjector started; no periodic reproject (retired); change-stream watch " +
       s"${if (watchHandle.get.isDefined) "active" else "unavailable — orphan-prune only"}.")
   } else logger.info("ReadModelProjector disabled (read model or movies repository not enabled).")
 

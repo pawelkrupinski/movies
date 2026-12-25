@@ -61,31 +61,31 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
       cutShort("the doorbell's 60 s park", "1 s"),
     "worker/src/test/scala/services/tasks/TaskWorkerSpec.scala: elapsed should be < 2000L // but it did return" -> Timer,
     // ── script tests: what remains is no wait
-    s"scripts/agent-procs-test.sh: for _ in $$(seq 1 100); do kill -0 \"$$1\" 2>/dev/null || { echo no; return; }; command sleep 0.1; done" ->
+    "scripts/agent-procs-test.sh: for _ in $$(seq 1 100); do kill -0 \"$$1\" 2>/dev/null || { echo no; return; }; command sleep 0.1; done" ->
       "a SPARED process must still be alive: an absence check, which a slow machine can only make vacuous, never red",
     "scripts/ci/bounded_step_test.py: time.sleep(delay)" ->
       ("the moment a TERM lands on the wrapper: each delay (0 to 0.4 s) is a different point in its start, the signal the case " +
         "injects and the step it must end, not a wait the case rides on"),
-    s"scripts/local-mirror/prod-tunnel-test.sh: sleep 1; kill -0 $$PROD_TUNNEL_PID && echo alive >> \"'\"$$scratch\"'/b\"" ->
+    "scripts/local-mirror/prod-tunnel-test.sh: sleep 1; kill -0 $$PROD_TUNNEL_PID && echo alive >> \"'\"$$scratch\"'/b\"" ->
       "an absence check inside a stub: the first tunnel must outlive a second one's start; vacuous when slow, never red",
-    s"scripts/tool-conventions-test.sh: sleep 0.1" ->
+    "scripts/tool-conventions-test.sh: sleep 0.1" ->
       "paces the loop feeding a pseudo-terminal until the command is done or gone (its end, not a count, stops it)",
-    s"android/scripts/store_screenshots_test.py: time.sleep(0.05)" ->
+    "android/scripts/store_screenshots_test.py: time.sleep(0.05)" ->
       ("the fake adb's `am start` held until the case opens its gate file (block_launch), bounded by a deadline: the " +
         "launch that must stay blocked while a second process is refused, which the case kills, not a wait it rides on"),
-    s"scripts/run_script_tests_tree_test.py: time.sleep(0.05)" ->
+    "scripts/run_script_tests_tree_test.py: time.sleep(0.05)" ->
       ("the writer BESIDE the run (a co-agent's sbt writing target/): a background process making target/ again each " +
         "time the tree check moves it aside, until the case's stop file; the case waits on nothing it does"),
-    s"scripts/local-mirror/mirror_test.py: time.sleep(THREAD_WRITE)" ->
+    "scripts/local-mirror/mirror_test.py: time.sleep(THREAD_WRITE)" ->
       ("the fake full pipe the daemon's background threads write into (the TERM-in-wait hook): each write holds the " +
         "stream's buffer lock past the 1 s a finalizing flush waits for it, the abort the case provokes, not a wait"),
-    s"scripts/local-mirror/mirror_test.py: time.sleep(0.5)" ->
+    "scripts/local-mirror/mirror_test.py: time.sleep(0.5)" ->
       ("the daemon's exit held open (atexit, the TERM-in-wait hook) so a background thread that would write is inside " +
         "the fake full pipe when the interpreter finalizes: what makes the reverted code abort every run, not a wait"),
-    s"scripts/identity_slice_cli_serve_test.py: time.sleep(2)" ->
+    "scripts/identity_slice_cli_serve_test.py: time.sleep(2)" ->
       ("the keeper polls its JVM every 0.1 s and must NOT end while that JVM is still starting, or once it runs: the " +
         "behaviour under test is an absence, a keeper still alive after twenty polls, which nothing can be polled for"),
-    s"scripts/ci/ci_timings_test.py: time.sleep(0.1)" ->
+    "scripts/ci/ci_timings_test.py: time.sleep(0.1)" ->
       "the pause inside the test's wait_until helper, which polls to a deadline and fails naming what it waited on",
     "scripts/lib/harness/cli_harness_test.py: wall = time.monotonic() - started" ->
       ("the claim IS a structural bound, not a timing one: a chain of single-threaded children cannot burn more CPU than " +

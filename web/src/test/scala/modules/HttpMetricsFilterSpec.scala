@@ -299,9 +299,9 @@ class HttpMetricsFilterSpec extends AnyFlatSpec with Matchers {
     h.run(routed("GET", "/london/movies", CityIndexPath),
           Results.Ok("x" * 300000).withHeaders("Content-Length" -> "300000"))
     // 300 KB lands above the 262144 bound and at or below 524288.
-    h.valueOf(Bytes + s"""_bucket{country="pl",method="GET",route="/:city/",le="262144.0"}""") shouldBe Some(0.0)
-    h.valueOf(Bytes + s"""_bucket{country="pl",method="GET",route="/:city/",le="524288.0"}""") shouldBe Some(1.0)
-    h.valueOf(Bytes + s"""_sum{country="pl",method="GET",route="/:city/"}""") shouldBe Some(300000.0)
+    h.valueOf(Bytes + """_bucket{country="pl",method="GET",route="/:city/",le="262144.0"}""") shouldBe Some(0.0)
+    h.valueOf(Bytes + """_bucket{country="pl",method="GET",route="/:city/",le="524288.0"}""") shouldBe Some(1.0)
+    h.valueOf(Bytes + """_sum{country="pl",method="GET",route="/:city/"}""") shouldBe Some(300000.0)
   }
 
   it should "measure the COMPRESSED size, because the filter sits outside gzip" in {
@@ -311,9 +311,9 @@ class HttpMetricsFilterSpec extends AnyFlatSpec with Matchers {
     val h = new Harness()
     h.run(routed("GET", "/los-angeles/movies", CityIndexPath),
           Results.Ok("gz").withHeaders("Content-Length" -> "1657425"))
-    h.valueOf(Bytes + s"""_sum{country="pl",method="GET",route="/:city/"}""") shouldBe Some(1657425.0)
-    h.valueOf(Bytes + s"""_bucket{country="pl",method="GET",route="/:city/",le="1048576.0"}""") shouldBe Some(0.0)
-    h.valueOf(Bytes + s"""_bucket{country="pl",method="GET",route="/:city/",le="2097152.0"}""") shouldBe Some(1.0)
+    h.valueOf(Bytes + """_sum{country="pl",method="GET",route="/:city/"}""") shouldBe Some(1657425.0)
+    h.valueOf(Bytes + """_bucket{country="pl",method="GET",route="/:city/",le="1048576.0"}""") shouldBe Some(0.0)
+    h.valueOf(Bytes + """_bucket{country="pl",method="GET",route="/:city/",le="2097152.0"}""") shouldBe Some(1.0)
   }
 
   it should "record NO size for a streamed body, rather than a misleading zero" in {
@@ -324,9 +324,9 @@ class HttpMetricsFilterSpec extends AnyFlatSpec with Matchers {
     h.run(routed("GET", "/uptime/stream", CityIndexPath),
           Results.Ok.chunked(org.apache.pekko.stream.scaladsl.Source.single(
             org.apache.pekko.util.ByteString("event: tick"))))
-    h.valueOf(Bytes + s"""_count{country="pl",method="GET",route="/:city/"}""") shouldBe None
+    h.valueOf(Bytes + """_count{country="pl",method="GET",route="/:city/"}""") shouldBe None
     // ...while the request itself is still counted and timed.
-    h.valueOf(Histogram + s"""_count{country="pl",method="GET",route="/:city/"}""") shouldBe Some(1.0)
+    h.valueOf(Histogram + """_count{country="pl",method="GET",route="/:city/"}""") shouldBe Some(1.0)
   }
 
   // ── Route usage: the retirement signal ────────────────────────────────────
@@ -335,7 +335,7 @@ class HttpMetricsFilterSpec extends AnyFlatSpec with Matchers {
     val harness = new Harness()
     harness.run(routed("GET", "/poznan/", CityIndexPath).withHeaders(Headers("User-Agent" -> "KinowoAndroid/2.1.3 (Android 15; API 35)")))
 
-    harness.valueOf(s"""kinowo_web_route_last_called_seconds{client="android_app",country="pl",route="/:city/"}""") shouldBe
+    harness.valueOf("""kinowo_web_route_last_called_seconds{client="android_app",country="pl",route="/:city/"}""") shouldBe
       Some(java.time.Instant.parse("2026-10-11T12:00:00Z").getEpochSecond.toDouble)
   }
 

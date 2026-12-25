@@ -71,7 +71,7 @@ class KinoSwiatowidElblagClientSpec extends AnyFlatSpec with Matchers with Optio
   it should "drop a genuine non-film event from the merged listing" in {
     val day = "2026-09-23"
     val eventHtml =
-      s"""<div class="movie-card">
+      """<div class="movie-card">
          |  <div class="movie-card__thumbnail"><a href="http://kino.swiatowid.elblag.pl/repertuar/999,koncert"><img src="/poster.jpg"></a></div>
          |  <h3 class="movie-card__title">Koncert Joscho Stephan Trio</h3>
          |  <p class="movie-card__description">koncert - 90 min - b/o</p>

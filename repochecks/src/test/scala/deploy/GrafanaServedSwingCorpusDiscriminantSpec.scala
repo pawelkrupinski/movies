@@ -46,7 +46,7 @@ class GrafanaServedSwingCorpusDiscriminantSpec extends AnyFlatSpec with Matchers
 
   "the served-swing rule" should "still have exactly one query A" in {
     withClue(
-      s"expected exactly one `expr:` containing kinowo_web_movies_served{scope=\"all\"} in " +
+      "expected exactly one `expr:` containing kinowo_web_movies_served{scope=\"all\"} in " +
         s"${AlertRule.File} (query A of $SwingUid); found ${queryA.size}. If the rule was " +
         "rewritten, update this spec's filter to find its query A again."
     ) {

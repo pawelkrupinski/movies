@@ -180,7 +180,7 @@ class MongoScrapeArchiveRepository(
           60.seconds)
       },
       onIncomplete   = exception =>
-        logger.error(s"ScrapeArchiveRepository.contentStamps incomplete after retries: " +
+        logger.error("ScrapeArchiveRepository.contentStamps incomplete after retries: " +
           s"${exception.getClass.getSimpleName}: ${exception.getMessage}")
     )(batch => collected ++= batch)
 
@@ -392,7 +392,7 @@ class MongoScrapeArchiveRepository(
   private val ScanBackoff  = 2.seconds
 
   private def scanIncomplete(exception: Throwable): Unit =
-    logger.error(s"ScrapeArchiveRepository.scan incomplete after retries — the rows read so far are a partial " +
+    logger.error("ScrapeArchiveRepository.scan incomplete after retries — the rows read so far are a partial " +
       s"archive, not a smaller one: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
 }
 

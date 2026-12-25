@@ -61,7 +61,7 @@ class TheOldCourtClient(
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = Jsoup.parse(HttpRead.page(http, EventsUrl), BaseUrl)
-      .select(s"a[href^=/event/]").asScala.toSeq
+      .select("a[href^=/event/]").asScala.toSeq
       .flatMap(anchor => Option(anchor.parent).toSeq.flatMap(parseEvent(_, today)))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.bookingUrl)) { (title, group, showtimes) =>

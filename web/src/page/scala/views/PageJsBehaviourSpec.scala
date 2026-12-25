@@ -2840,7 +2840,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
             measured.last.scale shouldBe (1.0 +- 0.001)
             measured.map(_.scale) shouldBe sorted
           } else {
-            info(s"--mobile-scale probe unreliable on this Chrome — skipping scale assertion. " +
+            info("--mobile-scale probe unreliable on this Chrome — skipping scale assertion. " +
                  s"Saw scales=${measured.map(_.scale)}")
           }
         }

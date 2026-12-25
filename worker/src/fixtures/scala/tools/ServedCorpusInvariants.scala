@@ -178,7 +178,7 @@ object ServedCorpusInvariants {
           .map(sc => s"${film(base(sc.filmId))} at ${sc.cinema} in '${sc.city}'").distinct)
       // A venue of ANOTHER country's city. A chain's detail source ("Cinema City") belongs
       // to no city at all and is not a leak.
-      report(s"stored film(s) holding a venue of another country",
+      report("stored film(s) holding a venue of another country",
         records.flatMap(r => r.record.data.keysIterator.flatMap(models.Source.cinemaOf)
           .filter(v => models.City.forCinema(v).exists(city => !cities.contains(city.slug)))
           .map(v => s"${film(r.id.value)} at ${v.displayName}")).distinct)

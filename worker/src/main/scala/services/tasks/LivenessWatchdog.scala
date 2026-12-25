@@ -67,8 +67,8 @@ class LivenessWatchdog(
     if (isWedged() && fired.compareAndSet(false, true)) {
       val staleSeconds = (now() - lastBeatMillis()) / 1000
       logger.error(s"Worker heartbeat stale for ${staleSeconds}s (> ${timing.staleAfter.value.toSeconds}s) — the JVM is " +
-        s"wedged (heartbeat thread starved/dead, e.g. a heap death-spiral); restarting the machine so Fly reschedules " +
-        s"on the non-zero exit and a fresh boot clears the heap and reconnects Mongo.")
+        "wedged (heartbeat thread starved/dead, e.g. a heap death-spiral); restarting the machine so Fly reschedules " +
+        "on the non-zero exit and a fresh boot clears the heap and reconnects Mongo.")
       onWedged()
     }
 

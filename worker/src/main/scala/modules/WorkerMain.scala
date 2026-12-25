@@ -247,7 +247,7 @@ object WorkerMain extends Logging {
   private[modules] def unsupportedCountries(countries: Seq[Country]): Option[String] =
     Option.when(countries.sizeIs > 1)(
       s"KINOWO_COUNTRIES names ${countries.size} countries (${countries.map(_.code).mkString(", ")}), but a " +
-        s"worker runs one country per process: give each country its own worker.")
+        "worker runs one country per process: give each country its own worker.")
 
   private def startHealthServer(port: Int, liveness: BootLiveness, readiness: BootReadiness): HttpServer = {
     val server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0)

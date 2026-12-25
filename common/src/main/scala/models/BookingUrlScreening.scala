@@ -24,7 +24,7 @@ object BookingUrlScreening {
    *  host here contributes its screening id to the dedup identity, so two same-slot
    *  showings with DIFFERENT ids are kept as the distinct screenings they are. */
   private val PerScreeningId: Seq[(String, Regex)] = Seq(
-    "bilety.helios.pl" -> raw"/screen/([0-9a-fA-F-]{36})".r
+    "bilety.helios.pl" -> "/screen/([0-9a-fA-F-]{36})".r
   )
 
   /** `""` for the historical "collapse this slot" default; a stable per-screening

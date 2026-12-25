@@ -844,8 +844,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // release its demand) stalls and never gets there, which is the other half of this test.
       settleUntil(Burst)(dispatched.get() + sink.coalescedCount)
       withClue(s"only ${dispatched.get() + sink.coalescedCount} of $Burst burst events were " +
-               s"accounted for; a coalesced event that fails to release its demand window " +
-               s"stalls the cursor for good: ") {
+               "accounted for; a coalesced event that fails to release its demand window " +
+               "stalls the cursor for good: ") {
         dispatched.get() + sink.coalescedCount should be >= Burst
       }
 
@@ -861,8 +861,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // than the behaviour. Events that rode an existing apply are counted exactly, and are
       // zero without this change however the timing falls.
       withClue(s"nothing was coalesced (the burst bought ${dispatched.get()} separate " +
-               s"re-projections of one film), so a wide release costs one stitch read and one " +
-               s"full projection per venue exactly as it did before: ") {
+               "re-projections of one film), so a wide release costs one stitch read and one " +
+               "full projection per venue exactly as it did before: ") {
         sink.coalescedCount should be > 0
       }
       withClue("coalescing must not swallow the change: the burst has to leave at least one " +
@@ -978,12 +978,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
            s"${dispatched.get()} re-projection(s), ${movieSink.coalescedCount} movies-cursor + " +
            s"${screeningsSink.coalescedCount} screenings-cursor event(s) coalesced")
       withClue(s"only $accounted of $TotalEvents event(s) were accounted for; a coalesced event " +
-               s"that fails to release its demand window stalls the cursor for good: ") {
+               "that fails to release its demand window stalls the cursor for good: ") {
         accounted should be >= TotalEvents
       }
       withClue(s"nothing coalesced ACROSS cursors (the drop bought ${dispatched.get()} separate " +
-               s"re-projections of one film), so a slot-drop still costs one full re-projection per " +
-               s"collection it touched: ") {
+               "re-projections of one film), so a slot-drop still costs one full re-projection per " +
+               "collection it touched: ") {
         (movieSink.coalescedCount + screeningsSink.coalescedCount) should be > 0
       }
       // …and no update was lost: every dropped venue is gone, the survivor remains.

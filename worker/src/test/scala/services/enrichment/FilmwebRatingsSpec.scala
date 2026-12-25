@@ -610,7 +610,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ), normalizer = titleNormalizer)
     val cache   = HydratedMovieCache.over(repository)
     val filmweb = new FilmwebClient(filmwebSite(Map(
-      "/live/search"    -> s"""{"searchHits":[{"id":1118,"type":"film","matchedTitle":"Popiół i diament"}]}""",
+      "/live/search"    -> """{"searchHits":[{"id":1118,"type":"film","matchedTitle":"Popiół i diament"}]}""",
       "/film/1118/info" -> """{"title":"Popiół i diament","year":1958}""",
       "/film/1118/rating" -> """{"rate":8.1,"count":2000}"""
     )))

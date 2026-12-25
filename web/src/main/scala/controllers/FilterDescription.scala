@@ -115,20 +115,20 @@ object FilterDescription {
           if (genitiveLabel.nonEmpty) s"Repertuar wszystkich $genitiveLabel kin$places"
           else s"Repertuar wszystkich kin $locative$places"
         s"$polishLead – godziny seansów na dziś, " +
-          s"oceny IMDb, Filmweb, Metacritic i Rotten Tomatoes." +
+          "oceny IMDb, Filmweb, Metacritic i Rotten Tomatoes." +
           onlyForOneTown(s" Sprawdź, co dziś grają w kinie $locative.")
       case "es" =>
         s"La cartelera de todos los cines de $genitiveLabel$places – sesiones de hoy, " +
-          s"valoraciones de IMDb, Metacritic y Rotten Tomatoes." +
+          "valoraciones de IMDb, Metacritic y Rotten Tomatoes." +
           onlyForOneTown(s" Mira qué ponen hoy en el cine $locative.")
       case "de" =>
         s"Das Kinoprogramm aller Kinos in $genitiveLabel$places – Spielzeiten heute, " +
-          s"Bewertungen von IMDb, Metacritic und Rotten Tomatoes." +
+          "Bewertungen von IMDb, Metacritic und Rotten Tomatoes." +
           onlyForOneTown(s" Sieh nach, was heute $locative im Kino läuft.")
       case _ =>
         s"All $genitiveLabel cinema listings$places – today's showtimes, " +
           // No Filmweb: a Polish site, which only the Polish deployment rates or links.
-          s"IMDb, Metacritic and Rotten Tomatoes ratings." +
+          "IMDb, Metacritic and Rotten Tomatoes ratings." +
           onlyForOneTown(s" See what's on today $locative.")
     }
   }

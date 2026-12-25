@@ -95,7 +95,7 @@ object FilmwebUrlAudit {
     val rps        = if (elapsedSec > 0) f"${total / elapsedSec}%.1f" else "—"
 
     println()
-    println(s"════ Summary ════")
+    println("════ Summary ════")
     println(s"  Kept (canonical URL still resolves to the same film): ${kept.size}")
     println(s"  Corrected (URL replaced with the right canonical):    ${corrected.size}")
     println(s"  Dropped   (no candidate clears the matching bar):     ${dropped.size}")

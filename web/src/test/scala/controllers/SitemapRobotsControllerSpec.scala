@@ -259,7 +259,7 @@ class SitemapRobotsControllerSpec extends AnyFlatSpec with Matchers {
     val body = contentAsString(
       manyFilmsController(SitemapBuilder.CityPartitionThreshold).citySitemap("poznan")(req("/poznan/sitemap.xml")))
     body should include("<urlset")
-    body should include(s"<loc>https://kinowo.net/poznan/movie/film-1</loc>")
+    body should include("<loc>https://kinowo.net/poznan/movie/film-1</loc>")
     body should include(s"<loc>https://kinowo.net/poznan/movie/film-${SitemapBuilder.CityPartitionThreshold}</loc>")
     body should not include "<loc>https://kinowo.net/</loc>"
   }

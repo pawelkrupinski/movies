@@ -18,7 +18,7 @@ final case class ListingExplanation(node: String, family: Int, familyListings: I
         s"  decision: ${decision.render}") ++
       keys.map { case (key, why) => s"  key $key — $why" } ++
       dropped.map { case (piece, why) => s"  not a key: $piece — $why" } ++
-      (if (chain.isEmpty) Seq("  the family's heaviest node itself") else s"  in this family by:" +: chain.map { case (key, next) => s"    —$key→ $next" }) ++
+      (if (chain.isEmpty) Seq("  the family's heaviest node itself") else "  in this family by:" +: chain.map { case (key, next) => s"    —$key→ $next" }) ++
       candidates.take(8).map(candidate => s"  candidate ${candidate.render}")
 }
 

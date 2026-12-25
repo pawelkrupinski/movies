@@ -109,8 +109,8 @@ class OgCardPostersReadySpec extends AnyFlatSpec with Matchers with BeforeAndAft
 
   // An SVG poster filling a `.poster-wrap`-coloured (#2a2a3e) box.
   private def posterInBox(fill: String): String =
-    s"""<div style="background:#2a2a3e;width:200px;height:296px">""" +
-      s"""<img data-original-src="a" decoding="async" style="width:200px;height:296px" """ +
+    """<div style="background:#2a2a3e;width:200px;height:296px">""" +
+      """<img data-original-src="a" decoding="async" style="width:200px;height:296px" """ +
       s"""src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><rect width='10' height='10' fill='%23$fill'/></svg>"></div>"""
 
   it should "screenshot once every in-viewport poster has painted" in withRepertoireUrl(posterInBox("cc2222")) { (c, url) =>

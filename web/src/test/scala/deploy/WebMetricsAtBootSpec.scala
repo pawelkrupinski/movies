@@ -44,7 +44,7 @@ class WebMetricsAtBootSpec extends AnyFlatSpec with Matchers {
   /** Read from /proc/meminfo: present on every pod, absent where the spec runs off Linux. */
   private val LinuxOnly = Set("kinowo_web_host_memory_available_bytes", "kinowo_web_host_memory_total_bytes")
 
-  private val RouteLine = raw"""^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(\S+)""".r.unanchored
+  private val RouteLine = """^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(\S+)""".r.unanchored
 
   /** (method, path) of every route in the routes file. */
   private lazy val routes: Seq[(String, String)] =
@@ -71,7 +71,7 @@ class WebMetricsAtBootSpec extends AnyFlatSpec with Matchers {
 
   private lazy val namedInSource: Seq[String] = {
     SourceTrees("web/src/main/scala").scalaFiles.map(_.toFile)
-      .flatMap(f => raw""""(kinowo_[a-z0-9_]+)"""".r.findAllMatchIn(RepoFile.read(f)).map(_.group(1).stripSuffix("_total")))
+      .flatMap(f => """"(kinowo_[a-z0-9_]+)"""".r.findAllMatchIn(RepoFile.read(f)).map(_.group(1).stripSuffix("_total")))
       .distinct.sorted
   }
 

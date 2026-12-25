@@ -89,13 +89,13 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
     s"""{ "_id": "x|1994|poznan|Helios", "filmId": "x|1994", "city": "poznan", "cinema": "Helios", "filmUrl": "https://h/1",
        |  "showtimes": [{ "dateTime": $at, "bookingUrl": "https://b", "room": "1", "format": ["2D"] }, { "dateTime": $at, "room": null }],
        |  "listingKeys": ["k1", "k2"] }""".stripMargin,
-    s"""{ "_id": "a", "filmId": "a", "city": "poznan", "cinema": "Helios", "showtimes": [] }""",
-    s"""{ "_id": "a", "filmUrl": null, "extra": { "x": 1 } }""",
+    """{ "_id": "a", "filmId": "a", "city": "poznan", "cinema": "Helios", "showtimes": [] }""",
+    """{ "_id": "a", "filmUrl": null, "extra": { "x": 1 } }""",
     s"""{ "showtimes": [{ "dateTime": $at }], "cinema": "Helios", "_id": "a" }""",
-    s"""{ "_id": "a", "showtimes": [{ "bookingUrl": "https://b" }] }""",
-    s"""{ "_id": "a", "listingKeys": [] }""",
-    s"""{ "_id": "a", "cinema": null, "listingKeys": null }""",
-    s"""{ "_id": null, "filmId": null, "city": null, "showtimes": null }""")
+    """{ "_id": "a", "showtimes": [{ "bookingUrl": "https://b" }] }""",
+    """{ "_id": "a", "listingKeys": [] }""",
+    """{ "_id": "a", "cinema": null, "listingKeys": null }""",
+    """{ "_id": null, "filmId": null, "city": null, "showtimes": null }""")
 
   "a web_screenings row" should "read every stored shape exactly as the defaulting macro codec read it" in {
     ReadModelCodecs.registry.get(classOf[CityScreening]).getClass.getName should include("StreamingCityScreeningCodec")

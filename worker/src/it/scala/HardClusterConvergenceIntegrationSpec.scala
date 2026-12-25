@@ -81,7 +81,7 @@ class HardClusterConvergenceIntegrationSpec extends AnyFlatSpec with Matchers wi
       }
       val moved = passes.movedFilms(country, java.nio.file.Files.readString(path))
       withClue(s"$name's hard clusters no longer come out as $path says (${moved.size} film(s)). If the change is " +
-               s"intended, delete the file, re-run to regenerate it, and commit it with the change:\n" +
+               "intended, delete the file, re-run to regenerate it, and commit it with the change:\n" +
                s"${moved.take(20).mkString("\n")}\n") {
         moved shouldBe empty
       }

@@ -493,7 +493,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
 
   "a family" should "decide alone, with the corpus's context, exactly as the whole resolve does" in {
     val generated = Seeds.map(seed => GeneratedIdentityCorpus.standard(seed, normalizer))
-      .map(c => (s"generated", c.listings, c.lookups))
+      .map(c => ("generated", c.listings, c.lookups))
     IndependentCases.flatMap(generated ++ crossFamily) { case (label, listings, lookups) =>
       familyAlone(listings, lookups, withContext = true).map(s"$label: " + _) } shouldBe empty
   }

@@ -25,7 +25,7 @@ class FlicksPageParserVersionSpec extends AnyFlatSpec with Matchers {
       val date = path.split('/').last.stripSuffix(".html")
       s"$path\n${CinemaMovieJson.encode(client.parseChunkPage(date, clients.tools.FixtureFile.read(path)))}"
     }
-    withClue(s"the parse of the recorded day pages moved — bump FlicksDayPage.PageParserVersion and pin its digest: ") {
+    withClue("the parse of the recorded day pages moved — bump FlicksDayPage.PageParserVersion and pin its digest: ") {
       Pinned.get(FlicksDayPage.PageParserVersion) shouldBe Some(_root_.tools.Digest.sha256Hex(parses.mkString("\n")))
     }
   }
