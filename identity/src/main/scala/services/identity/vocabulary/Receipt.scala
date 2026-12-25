@@ -41,14 +41,15 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
   private def positionOf(key: Dependency): Int =
     if (table.length == 0) scanned(key)
     else {
-      val mask = table.length - 1
-      @scala.annotation.tailrec def probe(slot: Int): Int =
-        if (table(slot) == 0) -1
-        else {
-          val at = table(slot) - 1
-          if (dependencies(at) == key) at else probe((slot + 1) & mask)
-        }
-      probe(Receipt.spread(key.hashCode) & mask)
+      probe(key, Receipt.spread(key.hashCode) & (table.length - 1))
+    }
+
+  /** Where `key` is from table slot `slot` on, probing linearly: -1 at the first empty slot. */
+  @scala.annotation.tailrec private def probe(key: Dependency, slot: Int): Int =
+    if (table(slot) == 0) -1
+    else {
+      val at = table(slot) - 1
+      if (dependencies(at) == key) at else probe(key, (slot + 1) & (table.length - 1))
     }
 
   private def scanned(key: Dependency): Int = {

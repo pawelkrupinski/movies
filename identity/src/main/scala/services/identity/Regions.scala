@@ -8,6 +8,15 @@ import models.ListingKey
  *  listings packed into bounded batches, and the batches resolved in order, on the calling thread or side by side. */
 private[identity] object Regions {
 
+  /** The root of `i`'s set in the union-find `parent`, the path to it compressed. */
+  private def rootOf(parent: Array[Int], i: Int): Int = {
+    @scala.annotation.tailrec def top(r: Int): Int = if (parent(r) == r) r else top(parent(r))
+    @scala.annotation.tailrec def compress(j: Int, r: Int): Unit = if (parent(j) != r) { val up = parent(j); parent(j) = r; compress(up, r) }
+    val r = top(i)
+    compress(i, r)
+    r
+  }
+
   /** `units` — each a set of listings resolved together, never split — merged where they overlap
    *  and packed, smallest first, into batches of at most `limit` listings (a unit larger alone). */
   def pack(handed: Seq[Set[ListingKey]], limit: Int): Seq[Set[ListingKey]] = {
@@ -15,9 +24,7 @@ private[identity] object Regions {
     val units = handed.toIndexedSeq
     // Overlapping units merged by a union-find over their indices, each listing naming the first unit holding it.
     val parent = Array.tabulate(units.size)(identity)
-    @scala.annotation.tailrec def top(r: Int): Int = if (parent(r) == r) r else top(parent(r))
-    @scala.annotation.tailrec def compress(j: Int, r: Int): Unit = if (parent(j) != r) { val up = parent(j); parent(j) = r; compress(up, r) }
-    def root(i: Int): Int = { val r = top(i); compress(i, r); r }
+    def root(i: Int): Int = Regions.rootOf(parent, i)
     val firstUnit = mutable.HashMap.empty[ListingKey, Int]
     units.zipWithIndex.foreach { case (unit, i) =>
       unit.foreach(key => firstUnit.get(key).fold(firstUnit(key) = i)(other => parent(root(i)) = root(other)))

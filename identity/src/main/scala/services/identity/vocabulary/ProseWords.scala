@@ -64,20 +64,20 @@ object ProseWords {
   }
 
   /** The stem of each word of `text` it counts ([[isCounted]]), added to `stems` as its hash. */
-  private def collectStems(text: String, capitalisedOnly: Boolean, sentenceFirst: Boolean, stems: Stems): Unit = {
-    val n = text.length
-    // `first`: the next word opens a sentence
-    @scala.annotation.tailrec def from(i: Int, first: Boolean): Unit =
-      if (i < n) {
-        val c = text.charAt(i)
-        if (Character.isLetter(c)) {
-          val j = wordEnd(text, i)
-          if (isCounted(j - i, c, first, capitalisedOnly, sentenceFirst)) stems.add(stemHash(text, i, j))
-          from(j, first = false)
-        } else from(i + 1, first || endsASentence(c))
-      }
-    from(0, first = true)
-  }
+  private def collectStems(text: String, capitalisedOnly: Boolean, sentenceFirst: Boolean, stems: Stems): Unit =
+    collectFrom(text, 0, first = true, capitalisedOnly, sentenceFirst, stems)
+
+  /** [[collectStems]] from index `i` on; `first`: the next word opens a sentence. */
+  @scala.annotation.tailrec
+  private def collectFrom(text: String, i: Int, first: Boolean, capitalisedOnly: Boolean, sentenceFirst: Boolean, stems: Stems): Unit =
+    if (i < text.length) {
+      val c = text.charAt(i)
+      if (Character.isLetter(c)) {
+        val j = wordEnd(text, i)
+        if (isCounted(j - i, c, first, capitalisedOnly, sentenceFirst)) stems.add(stemHash(text, i, j))
+        collectFrom(text, j, first = false, capitalisedOnly, sentenceFirst, stems)
+      } else collectFrom(text, i + 1, first || endsASentence(c), capitalisedOnly, sentenceFirst, stems)
+    }
 
   /** Is a word of `length` letters opening with `initial` counted — one opening a sentence when `first`? */
   private def isCounted(length: Int, initial: Char, first: Boolean, capitalisedOnly: Boolean, sentenceFirst: Boolean): Boolean =
