@@ -66,7 +66,7 @@ object MixedChains {
       measured: Map[String, Seq[QualityReport.Measured]],
       sites: Seq[MixedSite],
       rule: ChainRule): Seq[ChainRoot] =
-    rootsOf(chainsOf(readsOf(measured, sites, rule), unitsOf(measured, sites, rule), rule), rule.weight)
+    rootsOf(chainsOf(readsOf(measured, sites, rule), unitsOf(measured, sites, rule), rule, calleeUnit(measured)), rule.weight)
 
   /** How a chain rule picks and weighs reads: `picked` the sites that count, `source` the source a read is of,
     * `perLine` what makes two sites one read, `weight` a chain's reads' weight, `byLine` whether a read through a
@@ -110,16 +110,31 @@ object MixedChains {
 
   /** The innermost measured method whose lines hold `site`. */
   def holding(measured: Map[String, Seq[QualityReport.Measured]], site: MixedSite): Option[QualityReport.Measured] =
+    holdingAt(measured, site.path, site.line)
+
+  private def holdingAt(measured: Map[String, Seq[QualityReport.Measured]], path: String, line: Int): Option[QualityReport.Measured] =
     measured
-      .getOrElse(site.path, Nil)
-      .filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
+      .getOrElse(path, Nil)
+      .filter(m => m.method.startLine <= line && line <= m.method.endLine)
       .minByOption(_.method.lines)
+
+  /** The key of the overload a site's call runs (its `callee`, `path:line`), when the called name has two or more:
+    * `Some(None)` for one no measured method holds (it makes no call, so it holds no reads), `None` for a name with one.
+    */
+  private def calleeUnit(measured: Map[String, Seq[QualityReport.Measured]])(site: MixedSite): Option[Option[String]] =
+    site.callee.lastIndexOf(':') match {
+      case -1 => None
+      case at =>
+        val line = site.callee.substring(at + 1).toIntOption.getOrElse(0)
+        Some(holdingAt(measured, site.callee.substring(0, at), line).map(_.key))
+    }
 
   /** Each unit's own reads (from the picked `reads`) and callees (from every site's call, `calls`). */
   private def chainsOf(
       reads: Seq[(MixedSite, String)],
       calls: Seq[(MixedSite, String)],
-      rule: ChainRule): Map[String, Chain] = {
+      rule: ChainRule,
+      overload: MixedSite => Option[Option[String]]): Map[String, Chain] = {
     val holders = holdersOf(calls)
     val readers = holdersOf(reads)
     val readSteps = stepsOf(reads)
@@ -132,7 +147,7 @@ object MixedChains {
       val own = readSteps.getOrElse(key, Nil)
       key -> Chain(
         direct.getOrElse(key, Set.empty) ++ leavesThroughCallees(key, own, holders, readers, direct, rule),
-        calleesOf(ss, holders))
+        calleesOf(ss, holders, overload))
     }
   }
 
@@ -165,7 +180,8 @@ object MixedChains {
       direct: Map[String, Set[Leaf]],
       rule: ChainRule): Set[Leaf] =
     steps.collect {
-      case (site, path @ Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) =>
+      case (site, path @ Seq(callee, rest @ _*))
+          if rest.nonEmpty && site.dispatch == MixedSite.Dispatch.Single && !holders.contains(lambdaless(callee)) =>
         readThrough(path, readers, direct, rule.byLine).getOrElse(
           Set(
             Leaf(
@@ -176,12 +192,24 @@ object MixedChains {
   /** The units a unit's calls reach through callees that hold effect sites of their own. A call of the calling method's
     * own lambda (a task's boxing bridge running the callback it wraps) is none: the lambda's reads are its own lines',
     * already the method's, and linking a task to its definer would charge the definer's other reads to the task.
+    *
+    * A call reaches ONE method: of two overloads of a name (`round()`, `round(step)`: one class file name, two measured
+    * methods) the one its descriptor names (`overload`), never its namesake's reads. A call dispatching among two or more
+    * production implementations (`Polymorphic`: a port or a type parameter bound by one) reaches none of them: its path
+    * follows one implementation, picked by the effect index, and the caller's receiver -- chosen where it was built --
+    * may be any other (2026-12-25: one codec of a generic store stamping rows put a clock read in every chain calling
+    * the store). A port with one production implementation runs it, and reaches its reads.
     */
-  private def calleesOf(steps: Seq[(MixedSite, Seq[String])], holders: Map[String, Set[String]]): Set[String] =
+  private def calleesOf(
+      steps: Seq[(MixedSite, Seq[String])],
+      holders: Map[String, Set[String]],
+      overload: MixedSite => Option[Option[String]]): Set[String] =
     steps.collect {
       case (site, Seq(callee, _*))
-          if holders.contains(lambdaless(callee)) && lambdaless(callee) != lambdaless(site.method) =>
-        holders(lambdaless(callee))
+          if site.dispatch == MixedSite.Dispatch.Single && holders.contains(lambdaless(callee)) &&
+            lambdaless(callee) != lambdaless(site.method) =>
+        val units = holders(lambdaless(callee))
+        overload(site).fold(units)(called => units.filter(called.contains))
     }.flatten.toSet
 
   private def readThrough(

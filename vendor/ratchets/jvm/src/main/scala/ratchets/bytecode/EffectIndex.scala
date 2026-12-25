@@ -120,6 +120,52 @@ private[bytecode] final class EffectIndex(sources: Seq[MixedEffects.Source], rul
       .exists(_.exists(m => m.descriptor.takeWhile(_ != ')').contains("Lscala/Function0;")))
   }
 
+  /** The production classes holding a BODY a call `owner#name` may run ([[targets]]' classes whose method of that name is
+    * not abstract), told by the call's `descriptors` when there are any (an override's bridge takes the erased descriptor:
+    * it counts for its class; a mixin forwarder for the trait it forwards to). Two or more: the call dispatches among
+    * implementations, and which one runs is the caller's receiver's, chosen where it was built.
+    */
+  def implementations(call: String, descriptors: Set[String]): Seq[String] =
+    targets(call).flatMap { target =>
+      val hash = target.indexOf('#')
+      val (owner, name) = (target.substring(0, hash), target.substring(hash + 1))
+      methods(owner)
+        .getOrElse(name, Nil)
+        .filter(m => (m.flags & AbstractFlag) == 0 && (descriptors.isEmpty || descriptors(m.descriptor)))
+        .map(m => mixedFrom(m, name).getOrElse(owner))
+    }.distinct
+
+  /** The trait whose own method a class's method of `name` only forwards to (a mixin forwarder calls the trait's static
+    * `name$`): every class mixing the trait in runs that one body.
+    */
+  private def mixedFrom(m: ClassReferences.Method, name: String): Option[String] =
+    m.calls.collectFirst { case call if call.endsWith(s"#$name$$") => call.takeWhile(_ != '#') }
+
+  /** The class file's ACC_ABSTRACT method flag: a declaration with no body. */
+  private val AbstractFlag = 0x0400
+
+  /** The ACC_BRIDGE method flag: the compiler's forwarder taking an override's erased descriptor. */
+  private val BridgeFlag = 0x0040
+
+  /** The overload of `owner#name` a call with `descriptors` runs, when `owner` declares two or more methods of that name
+    * (bridges aside): the one whose descriptor is the call's, or for a bridge's the methods of its arity it may forward to;
+    * none for a name with one method.
+    */
+  def overload(owner: String, name: String, descriptors: Set[String]): Seq[ClassReferences.Method] = {
+    val declared = methods.get(owner).flatMap(_.get(name)).getOrElse(Nil)
+    val own = declared.filter(m => (m.flags & BridgeFlag) == 0)
+    if (own.map(_.descriptor).distinct.size < 2) Nil
+    else
+      declared.filter(m => descriptors(m.descriptor)).flatMap { m =>
+        if ((m.flags & BridgeFlag) == 0) Seq(m)
+        else own.filter(o => arity(o.descriptor) == arity(m.descriptor))
+      }.distinct
+  }
+
+  /** The number of parameters a method descriptor takes. */
+  private def arity(descriptor: String): Int =
+    "\\[*(?:L[^;]*;|[ZBCSIJFD])".r.findAllIn(descriptor.substring(1, descriptor.indexOf(')'))).size
+
   /** The lambdas a method hands to a production constructor as a by-name argument or thunk: kept and evaluated by the
     * built object, not here -- its `Function0#apply` is where their effect is charged.
     */

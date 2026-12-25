@@ -43,11 +43,15 @@ object MixedEffects {
   /** What the entry of a site is: `Stamping` when it is an adapter's method that also performs other IO. */
   enum EntryRole { case Plain, Stamping }
 
+  /** A site call's production implementations ([[EffectIndex.implementations]]): `Polymorphic` two or more, else `Single`. */
+  enum Dispatch { case Single, Polymorphic }
+
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
     * call itself, or `<production method> -> ... -> <IO call>`. `entry`: the source it reads or writes ([[entryOf]]).
     * `entryRole`: `Stamping` when the entry is an adapter's method that performs other IO too. `task`: `body` or `through` ([[taskOf]]),
     * else `request:<handler>` or `serving` ([[requestOf]]). `operands`: what the call in `method` itself reads as its
-    * receiver and arguments (ClassReferences.Operands; empty when none is resolved).
+    * receiver and arguments (ClassReferences.Operands; empty when none is resolved). `dispatch`: [[Dispatch]], `reaches`
+    * following one implementation of a polymorphic call. `callee`: [[SiteCallees]], the overload the call runs.
     */
   final case class Site(
       path: String,
@@ -57,9 +61,12 @@ object MixedEffects {
       entry: String = "",
       entryRole: EntryRole = EntryRole.Plain,
       task: String = "",
-      operands: String = "") {
+      operands: String = "",
+      dispatch: Dispatch = Dispatch.Single,
+      callee: String = "") {
     def row: String =
-      s"$path\t$line\t$method\t$reaches\t$entry\t${if (entryRole == EntryRole.Stamping) "stamping" else ""}\t$task\t$operands"
+      s"$path\t$line\t$method\t$reaches\t$entry\t${if (entryRole == EntryRole.Stamping) "stamping" else ""}\t$task\t$operands" +
+        s"\t${if (dispatch == Dispatch.Polymorphic) "polymorphic" else ""}\t$callee"
   }
 
   /** How a site relates to a TASK handed to a scheduler or executor: `body` when its own method is a task's, `through`
@@ -344,13 +351,16 @@ object MixedEffects {
     val reachesOther = reaching(index, c => (rules.judge.isIo(c) || rules.judge.runsDynamicQuery(c)) && !isClockCall(c))
     def how(owner: String, m: ClassReferences.Method, call: String, line: Int): Option[String] =
       reachesVia(index, reach, rules.judge.isIo, _ => true)(CallSite(owner, m, call, line))
+    val pathOf = sources.flatMap(s => s.classes.map(_.name -> s.path)).toMap
     val found = for {
       (s, c) <- JudgedClasses.of(sources, rules, shaped)
       handedOn = index.deferredIn(c.name)
       m <- c.shape.methods if !handedOn(m.name)
       (call, line) <- m.sites if line > 0
-      reaches <- how(c.name, m, call, line)
+      reaches <- how(c.name, m, call, line).toSeq
       entry = entryOf(reaches, adapters)
+      descriptors = SiteCallees.descriptorsOf(m, call, line)
+      callee <- SiteCallees.at(index, pathOf, reaches, descriptors)
     } yield Site(
       s.path,
       line,
@@ -359,11 +369,13 @@ object MixedEffects {
       entry,
       entryRoleOf(entry, adapters, reachesOther),
       taskFor(index, rules, s"${c.name}#${m.name}", reaches),
-      operands = m.operands.getOrElse((call, line), "")
+      operands = m.operands.getOrElse((call, line), ""),
+      dispatch = if (reaches != call && index.implementations(call, descriptors).size >= 2) Dispatch.Polymorphic else Dispatch.Single,
+      callee = callee
     )
-    // one a line and called method: a pure decision's call on a line is told from an effect's by the names there
+    // one a line, called method and overload: a pure decision's call on a line is told from an effect's by the names there
     found
-      .groupBy(s => (s.path, s.line, calledName(s.reaches)))
+      .groupBy(s => (s.path, s.line, calledName(s.reaches), s.callee))
       .values
       .map(_.minBy(s => (s.reaches.length, s.reaches)))
       .toSeq

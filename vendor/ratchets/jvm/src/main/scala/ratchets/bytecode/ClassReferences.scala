@@ -77,7 +77,8 @@ object ClassReferences {
     * [[Operands]]'s text (absent when nothing is resolved). `handedTo`: each lambda the body builds (by name) -> the
     * first later call taking a value of the lambda's functional type ([[HandedTo]]). `stored`: the lambdas the body
     * builds and at once writes to a field (kept, not run). `lambdaTypes`: each lambda the body builds -> the functional
-    * interface it is built as (`scala.Function1`).
+    * interface it is built as (`scala.Function1`). `siteDescriptors`: each call of `sites` (its `(owner#name, line)`,
+    * the name without `()`) -> the descriptors it is called with: which of two overloads of one name it calls.
     */
   final case class Method(
       name: String,
@@ -93,7 +94,8 @@ object ClassReferences {
       operands: Map[(String, Int), String] = Map.empty,
       handedTo: Map[String, String] = Map.empty,
       stored: Seq[String] = Nil,
-      lambdaTypes: Map[String, String] = Map.empty) {
+      lambdaTypes: Map[String, String] = Map.empty,
+      siteDescriptors: Map[(String, Int), Set[String]] = Map.empty) {
 
     /** The first and last source line its body's calls are on (0 and 0 without a line table). */
     def lines: (Int, Int) = {
@@ -110,7 +112,8 @@ object ClassReferences {
       operands = Map.empty,
       handedTo = Map.empty,
       stored = Nil,
-      lambdaTypes = Map.empty)
+      lambdaTypes = Map.empty,
+      siteDescriptors = Map.empty)
   }
 
   /** The call each lambda a method builds is handed to: the first call after the `invokedynamic` building it whose

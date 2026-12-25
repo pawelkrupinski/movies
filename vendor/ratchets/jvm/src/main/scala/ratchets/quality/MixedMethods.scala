@@ -55,7 +55,7 @@ object MixedMethods {
 
   /** The effect sites of `sbt effectSites`' output (`path<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[MixedSite] =
-    TabLines.numbered(lines, limit = 8, lineColumn = 1).collect {
+    TabLines.numbered(lines, limit = 10, lineColumn = 1).collect {
       case Array(path, line, method, reaches, rest @ _*) =>
         MixedSite(
           path,
@@ -65,7 +65,9 @@ object MixedMethods {
           rest.headOption.getOrElse(""),
           rest.drop(1).headOption.contains("stamping"),
           rest.drop(2).headOption.getOrElse(""),
-          rest.drop(3).headOption.getOrElse("")
+          rest.drop(3).headOption.getOrElse(""),
+          if (rest.drop(4).headOption.contains("polymorphic")) MixedSite.Dispatch.Polymorphic else MixedSite.Dispatch.Single,
+          rest.drop(5).headOption.getOrElse("")
         )
     }
 

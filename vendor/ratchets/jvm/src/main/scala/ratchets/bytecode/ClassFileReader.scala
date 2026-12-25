@@ -134,7 +134,8 @@ private[bytecode] final class ClassFileReader private (in: DataInputStream, pool
       flags,
       state.branches.toList,
       lineOf(state.callOffsets.toSeq, state.lineStarts.toSeq),
-      operands = operandsOf(state.callOffsets.toSeq, state.lineStarts.toSeq, state.operandsAt)
+      operands = operandsOf(state.callOffsets.toSeq, state.lineStarts.toSeq, state.operandsAt),
+      siteDescriptors = descriptorsOf(state.callDescriptors.toSeq, state.lineStarts.toSeq)
     )
     (read, state)
   }
@@ -363,6 +364,17 @@ private[bytecode] object ClassFileReader {
     calls.map { case (call, offset) =>
       call -> sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)
     }.distinct
+  }
+
+  /** Each call's descriptors by its `(owner#name, line)`: which overload it calls (two calls of one name on a line may be two). */
+  private def descriptorsOf(calls: Seq[(String, Int, String)], table: Seq[(Int, Int)]): Map[(String, Int), Set[String]] = {
+    val sorted = table.sortBy(_._1)
+    calls
+      .map { case (call, offset, descriptor) =>
+        (call, sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)) -> descriptor
+      }
+      .groupMap(_._1)(_._2)
+      .map { case (key, descriptors) => key -> descriptors.toSet }
   }
 
   /** Each call's operands (see [[ClassReferences.Operands]]) by its `(call, line)`; a call named twice on one line with
