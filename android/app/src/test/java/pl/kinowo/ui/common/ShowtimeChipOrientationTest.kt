@@ -2,15 +2,12 @@ package pl.kinowo.ui.common
 
 import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.SystemClocks
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -22,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import pl.kinowo.AsPhone
 import pl.kinowo.TestData
 
 /**
@@ -43,26 +41,6 @@ class ShowtimeChipOrientationTest {
 
     @get:Rule
     val compose = createComposeRule()
-
-    /** A phone whose portrait width is 360 dp, rendered in the given orientation.
-     *  Landscape widens `screenWidthDp` to 800 (the long edge) but keeps
-     *  `smallestScreenWidthDp` at 360 — exactly what a real device reports. */
-    @Composable
-    private fun AsPhone(landscape: Boolean, content: @Composable () -> Unit) {
-        val config = Configuration(LocalConfiguration.current).apply {
-            smallestScreenWidthDp = 360
-            if (landscape) {
-                orientation = Configuration.ORIENTATION_LANDSCAPE
-                screenWidthDp = 800
-                screenHeightDp = 360
-            } else {
-                orientation = Configuration.ORIENTATION_PORTRAIT
-                screenWidthDp = 360
-                screenHeightDp = 800
-            }
-        }
-        CompositionLocalProvider(LocalConfiguration provides config, content = content)
-    }
 
     private fun filmAt(time: String) =
         TestData.oneDayFilm("2026-06-03", "Kino", listOf(TestData.slot(time, "2D")), label = "środa")

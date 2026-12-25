@@ -16,6 +16,11 @@ import org.robolectric.annotation.GraphicsMode
 import pl.kinowo.model.Catalog
 import pl.kinowo.model.City
 import pl.kinowo.model.Country
+import pl.kinowo.model.CityFixtures.austin
+import pl.kinowo.model.CityFixtures.birmingham
+import pl.kinowo.model.CityFixtures.cheshire
+import pl.kinowo.model.CityFixtures.dudley
+import pl.kinowo.model.CityFixtures.losAngeles
 
 /**
  * A query now flattens the WHOLE country — region, subregion and city rows
@@ -31,11 +36,6 @@ class CityChoiceCrossLevelSearchTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val losAngeles = City("los-angeles", "Los Angeles", 34.05, -118.24, "us", "California")
-    private val austin = City("austin", "Austin", 30.27, -97.74, "us", "Texas")
-    private val birmingham = City("birmingham", "Birmingham", 52.46, -1.9, "uk", "England", "West Midlands")
-    private val dudley = City("dudley", "Dudley", 52.5, -2.09, "uk", "England", "West Midlands")
-    private val cheshire = City("cheshire", "Cheshire", 53.29, -2.5, "uk", "England")
 
     private val catalog = Catalog(
         countries = Country.all,

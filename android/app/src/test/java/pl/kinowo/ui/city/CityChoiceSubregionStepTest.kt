@@ -14,6 +14,9 @@ import org.robolectric.annotation.GraphicsMode
 import pl.kinowo.model.Catalog
 import pl.kinowo.model.City
 import pl.kinowo.model.Country
+import pl.kinowo.model.CityFixtures.birmingham
+import pl.kinowo.model.CityFixtures.cheshire
+import pl.kinowo.model.CityFixtures.dudley
 
 /**
  * The UK's THIRD step: a county that actually holds more than one city
@@ -30,10 +33,7 @@ class CityChoiceSubregionStepTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val birmingham = City("birmingham", "Birmingham", 52.46, -1.9, "uk", "England", "West Midlands")
-    private val dudley = City("dudley", "Dudley", 52.5, -2.09, "uk", "England", "West Midlands")
     private val sandwell = City("sandwell", "Sandwell", 52.52, -1.99, "uk", "England", "West Midlands")
-    private val cheshire = City("cheshire", "Cheshire", 53.29, -2.5, "uk", "England")
     private val glasgow = City("glasgow", "Glasgow", 55.87, -4.23, "uk", "Scotland")
 
     private val catalog = Catalog(

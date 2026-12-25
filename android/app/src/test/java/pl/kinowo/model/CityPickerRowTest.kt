@@ -2,6 +2,13 @@ package pl.kinowo.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.kinowo.model.CityFixtures.austin
+import pl.kinowo.model.CityFixtures.birmingham
+import pl.kinowo.model.CityFixtures.cheshire
+import pl.kinowo.model.CityFixtures.dudley
+import pl.kinowo.model.CityFixtures.losAngeles
+import pl.kinowo.model.CityFixtures.poznan
+import pl.kinowo.model.CityFixtures.sanDiego
 
 /**
  * [topLevelRows] / [secondLevelRows] — the merge that interleaves a picker
@@ -11,11 +18,6 @@ import org.junit.Test
  * beside "West Sussex"). Mirrors iOS's `CityRegionTests`/`CitySubregionTests`.
  */
 class CityPickerRowTest {
-
-    private val losAngeles = City("los-angeles", "Los Angeles", 34.05, -118.24, "us", "California")
-    private val sanDiego = City("san-diego", "San Diego", 32.72, -117.16, "us", "California")
-    private val austin = City("austin", "Austin", 30.27, -97.74, "us", "Texas")
-    private val poznan = City("poznan", "Poznań", 52.41, 16.93, "pl")
 
     private val cities = listOf(losAngeles, sanDiego, austin, poznan)
 
@@ -61,9 +63,6 @@ class CityPickerRowTest {
 
     // ── secondLevelRows — the UK's West Midlands / Glamorgan / Antrim shape ──
 
-    private val birmingham = City("birmingham", "Birmingham", 52.46, -1.9, "uk", "England", "West Midlands")
-    private val dudley = City("dudley", "Dudley", 52.5, -2.09, "uk", "England", "West Midlands")
-    private val cheshire = City("cheshire", "Cheshire", 53.29, -2.5, "uk", "England")
     private val london = City("london", "London", 51.51, -0.13, "uk", "England")
 
     private val ukCities = listOf(birmingham, dudley, cheshire, london)

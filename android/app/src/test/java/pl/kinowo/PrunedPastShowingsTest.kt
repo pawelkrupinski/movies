@@ -8,18 +8,22 @@ import pl.kinowo.TestData.film
 import pl.kinowo.TestData.slot
 import pl.kinowo.TestData.warsawInstant
 import pl.kinowo.filter.prunedPastShowings
+import pl.kinowo.model.CinemaShowings
 import java.time.Instant
 
 class PrunedPastShowingsTest {
 
     private fun pinnedNow(): Instant = warsawInstant(2026, 5, 22, 18, 0)
 
+    /** Film "F" showing today (2026-05-22) at the given [cinemas]. */
+    private fun todayFilm(vararg cinemas: CinemaShowings) = film("F", listOf(day("2026-05-22", cinemas.toList())))
+
     @Test
     fun dropsSlotPast30MinuteGraceKeepsSlotInside() {
         val now = pinnedNow()
-        val films = listOf(film("F", listOf(day("2026-05-22", listOf(
+        val films = listOf(todayFilm(
             cinema("Helonki", listOf(slot("17:29"), slot("17:35"))),
-        )))))
+        ))
         val pruned = films.prunedPastShowings(now)
         val kept = pruned[0].showings[0].cinemas[0].showtimes.map { it.time }
         assertEquals(listOf("17:35"), kept)
@@ -29,9 +33,9 @@ class PrunedPastShowingsTest {
     fun dropsSlotExactlyAtNowMinus30() {
         // Strict isAfter(now - 30min) — a slot at exactly that moment is dropped.
         val now = pinnedNow()
-        val films = listOf(film("F", listOf(day("2026-05-22", listOf(
+        val films = listOf(todayFilm(
             cinema("Helonki", listOf(slot("17:30"), slot("17:31"))),
-        )))))
+        ))
         val pruned = films.prunedPastShowings(now)
         val kept = pruned[0].showings[0].cinemas[0].showtimes.map { it.time }
         assertEquals(listOf("17:31"), kept)
@@ -40,10 +44,10 @@ class PrunedPastShowingsTest {
     @Test
     fun cinemasInsideDayReorderedByEarliestRemaining() {
         val now = pinnedNow()
-        val films = listOf(film("F", listOf(day("2026-05-22", listOf(
+        val films = listOf(todayFilm(
             cinema("Apollo", listOf(slot("15:00"), slot("18:30"))),
             cinema("Helonki", listOf(slot("16:00"), slot("17:35"))),
-        )))))
+        ))
         val pruned = films.prunedPastShowings(now)
         val order = pruned[0].showings[0].cinemas.map { it.cinema }
         assertEquals(listOf("Helonki", "Apollo"), order)
@@ -93,10 +97,10 @@ class PrunedPastShowingsTest {
     @Test
     fun idempotent() {
         val now = pinnedNow()
-        val films = listOf(film("F", listOf(day("2026-05-22", listOf(
+        val films = listOf(todayFilm(
             cinema("Apollo", listOf(slot("15:00"), slot("18:30"))),
             cinema("Helonki", listOf(slot("17:35"), slot("19:00"))),
-        )))))
+        ))
         val once = films.prunedPastShowings(now)
         val twice = once.prunedPastShowings(now)
         assertEquals(once, twice)

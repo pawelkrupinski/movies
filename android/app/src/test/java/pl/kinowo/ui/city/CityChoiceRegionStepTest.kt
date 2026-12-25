@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +16,10 @@ import org.robolectric.annotation.GraphicsMode
 import pl.kinowo.model.Catalog
 import pl.kinowo.model.City
 import pl.kinowo.model.Country
+import pl.kinowo.model.CityFixtures.austin
+import pl.kinowo.model.CityFixtures.losAngeles
+import pl.kinowo.model.CityFixtures.poznan
+import pl.kinowo.model.CityFixtures.sanDiego
 
 /**
  * The US is picked in two steps — state, then city — because 468 places in one
@@ -32,10 +35,6 @@ class CityChoiceRegionStepTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val losAngeles = City("los-angeles", "Los Angeles", 34.05, -118.24, "us", "California")
-    private val sanDiego = City("san-diego", "San Diego", 32.72, -117.16, "us", "California")
-    private val austin = City("austin", "Austin", 30.27, -97.74, "us", "Texas")
-    private val poznan = City("poznan", "Poznań", 52.41, 16.93, "pl")
 
     private val catalog = Catalog(
         countries = Country.all,

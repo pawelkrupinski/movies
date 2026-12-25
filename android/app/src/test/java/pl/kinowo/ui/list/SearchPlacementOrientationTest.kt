@@ -1,10 +1,7 @@
 package pl.kinowo.ui.list
 
-import android.content.res.Configuration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
@@ -12,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import pl.kinowo.AsPhone
 import pl.kinowo.ui.TopBarLayout
 import pl.kinowo.ui.common.viewportWidthDp
 
@@ -36,26 +34,6 @@ class SearchPlacementOrientationTest {
 
     @get:Rule
     val compose = createComposeRule()
-
-    /** A phone whose portrait width is 360 dp, rendered in the given orientation.
-     *  Landscape widens the live `screenWidthDp` to 800 (the long edge) but keeps
-     *  `smallestScreenWidthDp` at 360 — exactly what a real device reports. */
-    @Composable
-    private fun AsPhone(landscape: Boolean, content: @Composable () -> Unit) {
-        val config = Configuration(LocalConfiguration.current).apply {
-            smallestScreenWidthDp = 360
-            if (landscape) {
-                orientation = Configuration.ORIENTATION_LANDSCAPE
-                screenWidthDp = 800
-                screenHeightDp = 360
-            } else {
-                orientation = Configuration.ORIENTATION_PORTRAIT
-                screenWidthDp = 360
-                screenHeightDp = 800
-            }
-        }
-        CompositionLocalProvider(LocalConfiguration provides config, content = content)
-    }
 
     /** Renders the production placement decision as a tag so the test can read it. */
     @Composable

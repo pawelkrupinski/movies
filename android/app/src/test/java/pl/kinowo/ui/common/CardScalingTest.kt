@@ -1,15 +1,13 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.AtWidth
 import pl.kinowo.ui.common.LocalClock
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.down
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -69,15 +67,6 @@ class CardScalingTest {
     /** The 504 dp width: `ShowtimeChipMetrics.scale(504) == 1.4`, the clamp. */
     private val wideWidth = 504
     private val wideScale = ShowtimeChipMetrics.scale(wideWidth) // 1.4
-
-    @Composable
-    private fun AtWidth(screen: Int, content: @Composable () -> Unit) {
-        val config = Configuration(LocalConfiguration.current).apply {
-            screenWidthDp = screen
-            smallestScreenWidthDp = screen
-        }
-        CompositionLocalProvider(LocalConfiguration provides config, content = content)
-    }
 
     /** `Showings` renders the day header from [DayShowings.date] via
      *  `DateLabel.format`, not [DayShowings.label] — that field is decoded

@@ -1,13 +1,12 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.AtWidth
 import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.SystemClocks
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -62,19 +61,6 @@ class ShowtimeChipFitTest {
         "scale-clamp (504dp)" to 504,
         "tablet portrait (600dp)" to 600,
     )
-
-    /** Render [content] as if the device's portrait width were [screen] dp, so
-     *  the chip sizing (keyed off `smallestScreenWidthDp` via `layoutWidthDp`)
-     *  picks up that width. In portrait `screenWidthDp == smallestScreenWidthDp`,
-     *  so both are pinned to [screen]. */
-    @Composable
-    private fun AtWidth(screen: Int, content: @Composable () -> Unit) {
-        val config = Configuration(LocalConfiguration.current).apply {
-            screenWidthDp = screen
-            smallestScreenWidthDp = screen
-        }
-        CompositionLocalProvider(LocalConfiguration provides config, content = content)
-    }
 
     /** Showings-column width inside one card on the portrait two-column grid —
      *  the shared `PosterGridMetrics` geometry. */

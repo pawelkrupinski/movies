@@ -67,11 +67,7 @@ class TrailerPlayerTest {
 
     @Test
     fun trailerDoesNotLoadUntilThePillIsTapped() {
-        val details = FilmDetails(
-            title = "Diuna",
-            trailerURLs = listOf("https://www.youtube.com/embed/abcdefghijk"),
-        )
-        compose.setContent { DetailScreen(film, details, onBack = {}) }
+        showDetailWithTrailer()
         compose.waitForIdle()
 
         // The trailer must NOT autoplay on open — no WebView (and so no playback)
@@ -90,16 +86,7 @@ class TrailerPlayerTest {
 
     @Test
     fun trailerLoadsTheIframeUnderTheSiteOriginSoItPlays() {
-        val details = FilmDetails(
-            title = "Diuna",
-            trailerURLs = listOf("https://www.youtube.com/embed/abcdefghijk"),
-        )
-        compose.setContent { DetailScreen(film, details, onBack = {}) }
-        compose.onNodeWithText("Zwiastun 1").performClick()
-        compose.waitForIdle()
-
-        val web = findWebView(compose.activity.window.decorView)
-        requireNotNull(web) { "trailer WebView never composed" }
+        val web = openTrailer()
         val shadow = shadowOf(web)
 
         // A top-level navigation to the embed URL is the dead path — YouTube
@@ -124,16 +111,7 @@ class TrailerPlayerTest {
 
     @Test
     fun trailerWebViewIsTransparentAndWrappedSoVideoRenders() {
-        val details = FilmDetails(
-            title = "Diuna",
-            trailerURLs = listOf("https://www.youtube.com/embed/abcdefghijk"),
-        )
-        compose.setContent { DetailScreen(film, details, onBack = {}) }
-        compose.onNodeWithText("Zwiastun 1").performClick()
-        compose.waitForIdle()
-
-        val web = findWebView(compose.activity.window.decorView)
-        requireNotNull(web) { "trailer WebView never composed" }
+        val web = openTrailer()
 
         // YouTube renders inline video into a SurfaceView that punches a transparent
         // hole through the window. An OPAQUE WebView background paints over that hole
@@ -154,6 +132,22 @@ class TrailerPlayerTest {
             "trailer WebView must be wrapped in a FrameLayout, not the AndroidView root",
             web.parent is FrameLayout,
         )
+    }
+
+    private fun showDetailWithTrailer() {
+        val details = FilmDetails(
+            title = "Diuna",
+            trailerURLs = listOf("https://www.youtube.com/embed/abcdefghijk"),
+        )
+        compose.setContent { DetailScreen(film, details, onBack = {}) }
+    }
+
+    /** Shows the detail screen, taps the trailer pill and returns the WebView it loads. */
+    private fun openTrailer(): WebView {
+        showDetailWithTrailer()
+        compose.onNodeWithText("Zwiastun 1").performClick()
+        compose.waitForIdle()
+        return requireNotNull(findWebView(compose.activity.window.decorView)) { "trailer WebView never composed" }
     }
 
     private fun findWebView(view: View): WebView? = when (view) {

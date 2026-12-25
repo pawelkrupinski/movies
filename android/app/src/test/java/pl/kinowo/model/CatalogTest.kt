@@ -3,6 +3,7 @@ package pl.kinowo.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import pl.kinowo.data.CatalogFixtures
 
 /**
  * The catalog decode: a `/api/catalog` 200 body and the bundled seed envelope
@@ -50,7 +51,7 @@ class CatalogTest {
 
     @Test
     fun parsesSeedEnvelopeWithEtag() {
-        val seed = """{"etag":"\"abc123\"","catalog":{"countries":[{"code":"pl","name":"Polska","baseUrl":"https://kinowo.net","language":"pl","brand":"Kinowo"}],"cities":[{"slug":"poznan","name":"Poznań","lat":52.4,"lon":16.9,"country":"pl"}]}}"""
+        val seed = CatalogFixtures.plSeed("abc123")
         val (etag, cat) = Catalog.parseSeed(seed)!!
         assertEquals("\"abc123\"", etag)   // the ETag survives, with its quotes, for If-None-Match
         assertEquals("poznan", cat.cities[0].slug)

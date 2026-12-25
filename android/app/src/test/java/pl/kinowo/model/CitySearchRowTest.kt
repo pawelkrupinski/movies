@@ -2,6 +2,9 @@ package pl.kinowo.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.kinowo.model.CityFixtures.birmingham
+import pl.kinowo.model.CityFixtures.cheshire
+import pl.kinowo.model.CityFixtures.dudley
 
 /**
  * [searchRows] flattens every region, subregion and city into ONE
@@ -11,9 +14,6 @@ import org.junit.Test
  */
 class CitySearchRowTest {
 
-    private val birmingham = City("birmingham", "Birmingham", 52.46, -1.9, "uk", "England", "West Midlands")
-    private val dudley = City("dudley", "Dudley", 52.5, -2.09, "uk", "England", "West Midlands")
-    private val cheshire = City("cheshire", "Cheshire", 53.29, -2.5, "uk", "England")
     private val glasgow = City("glasgow", "Glasgow", 55.86, -4.25, "uk", "Scotland")
 
     private val cities = listOf(birmingham, dudley, cheshire, glasgow)

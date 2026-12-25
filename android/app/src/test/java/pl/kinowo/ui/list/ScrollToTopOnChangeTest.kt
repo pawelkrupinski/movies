@@ -37,11 +37,11 @@ class ScrollToTopOnChangeTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun renderGrid(initialKey: String): Pair<LazyGridState, (String) -> Unit> {
+    private fun renderGrid(initialKey: String, initialScrollOffset: Int = 0): Pair<LazyGridState, (String) -> Unit> {
         var key by mutableStateOf(initialKey)
         lateinit var state: LazyGridState
         compose.setContent {
-            state = rememberLazyGridState()
+            state = rememberLazyGridState(initialFirstVisibleItemScrollOffset = initialScrollOffset)
             ScrollToTopOnChange(state, key)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(1),
@@ -73,25 +73,13 @@ class ScrollToTopOnChangeTest {
         // A day change must roll to the exact top (offset 0), not leave it parked
         // mid-first-item (a `firstVisibleItemIndex != 0` guard would wrongly skip
         // this and leave the new day "not scrolled to top even when below it").
-        var key by mutableStateOf("today")
-        lateinit var state: LazyGridState
-        compose.setContent {
-            state = rememberLazyGridState(initialFirstVisibleItemScrollOffset = 30)
-            ScrollToTopOnChange(state, key)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(1),
-                state = state,
-                modifier = Modifier.height(200.dp).testTag("grid"),
-            ) {
-                items((0 until 100).toList()) { Text("row $it", Modifier.height(50.dp)) }
-            }
-        }
+        val (state, setKey) = renderGrid("today", initialScrollOffset = 30)
         compose.runOnIdle {
             assertEquals(0, state.firstVisibleItemIndex)
             assertEquals(30, state.firstVisibleItemScrollOffset)
         }
 
-        key = "tomorrow"
+        setKey("tomorrow")
         compose.waitForIdle()
         compose.runOnIdle {
             assertEquals(0, state.firstVisibleItemIndex)

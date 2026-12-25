@@ -1,8 +1,6 @@
 package pl.kinowo
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.kinowo.TestData.cinema
 import pl.kinowo.TestData.day
@@ -46,6 +44,15 @@ class FilteredForTest {
         return listOf(mandalorian, title2, title3)
     }
 
+    /** Film "A" showing at 18:00 on [aDate], film "B" at 19:00 on [bDate]. */
+    private fun filmsOn(aDate: String, bDate: String): List<Film> = listOf(
+        film("A", listOf(day(aDate, listOf(cinema("X", listOf(slot("18:00"))))))),
+        film("B", listOf(day(bDate, listOf(cinema("X", listOf(slot("19:00"))))))),
+    )
+
+    private fun List<Film>.filteredAt(date: DateFilter, at: Instant): List<Film> =
+        filteredFor(date = date, format = FormatFilter.EMPTY, query = "", hidden = emptySet(), now = at)
+
     @Test
     fun tomorrowFilterUsesProvidedNowAtMidnightBoundary() {
         // A pinned clock at 23:50 today must still match tomorrow's date (date
@@ -54,15 +61,7 @@ class FilteredForTest {
         val fixedTomorrow = "2020-06-16"
         val lateNightNow = warsawInstant(2020, 6, 15, 23, 50)
 
-        val films = listOf(
-            film("A", listOf(day("2020-06-15", listOf(cinema("X", listOf(slot("18:00"))))))),
-            film("B", listOf(day(fixedTomorrow, listOf(cinema("X", listOf(slot("19:00"))))))),
-        )
-
-        val filtered = films.filteredFor(
-            date = DateFilter.Tomorrow, format = FormatFilter.EMPTY, query = "",
-            hidden = emptySet(), now = lateNightNow,
-        )
+        val filtered = filmsOn("2020-06-15", fixedTomorrow).filteredAt(DateFilter.Tomorrow, lateNightNow)
         assertEquals(listOf("B"), filtered.map { it.title })
         assertEquals(listOf(fixedTomorrow), filtered[0].showings.map { it.date })
     }
@@ -101,15 +100,7 @@ class FilteredForTest {
         val fixedTomorrow = "2020-06-16"
         val pinnedNow = warsawInstant(2020, 6, 15, 12, 0)
 
-        val films = listOf(
-            film("A", listOf(day(fixedToday, listOf(cinema("X", listOf(slot("18:00"))))))),
-            film("B", listOf(day(fixedTomorrow, listOf(cinema("X", listOf(slot("19:00"))))))),
-        )
-
-        val filtered = films.filteredFor(
-            date = DateFilter.Today, format = FormatFilter.EMPTY, query = "",
-            hidden = emptySet(), now = pinnedNow,
-        )
+        val filtered = filmsOn(fixedToday, fixedTomorrow).filteredAt(DateFilter.Today, pinnedNow)
         assertEquals(listOf("A"), filtered.map { it.title })
         assertEquals(listOf(fixedToday), filtered[0].showings.map { it.date })
     }

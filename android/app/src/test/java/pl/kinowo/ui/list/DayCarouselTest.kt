@@ -119,15 +119,8 @@ class DayCarouselTest {
         compose.runOnIdle { assertEquals(today, h.day()) }
     }
 
-    @Test
-    fun committedSwipeRollsNewDayToTop() {
-        val h = render(today)
-        // Scroll the centre column down, then swipe to a new day: the new day
-        // rolls back to the top so the user starts it at its first row. The
-        // centre column is the 2nd of three; its grid carries the tag below.
-        compose.onNodeWithTag("centerGrid").performScrollToIndex(40)
-        compose.runOnIdle { assertEquals(40, h.centerScroll().firstVisibleItemIndex) }
-
+    /** Swipes the carousel one day forward and checks the new day starts at its first row. */
+    private fun swipeToTomorrowAndAssertAtTop(h: Harness) {
         compose.onNodeWithTag("dayCarousel").performTouchInput { swipeLeft() }
         compose.waitForIdle()
         compose.runOnIdle {
@@ -137,18 +130,25 @@ class DayCarouselTest {
     }
 
     @Test
+    fun committedSwipeRollsNewDayToTop() {
+        val h = render(today)
+        // Scroll the centre column down, then swipe to a new day: the new day
+        // rolls back to the top so the user starts it at its first row. The
+        // centre column is the 2nd of three; its grid carries the tag below.
+        compose.onNodeWithTag("centerGrid").performScrollToIndex(40)
+        compose.runOnIdle { assertEquals(40, h.centerScroll().firstVisibleItemIndex) }
+
+        swipeToTomorrowAndAssertAtTop(h)
+    }
+
+    @Test
     fun swipeWhileAtTopStaysAtTop() {
         val h = render(today)
         // Already at the top: a swipe changes the day but the roll-to-top is a
         // no-op, so the column never visibly janks up (the original complaint).
         compose.runOnIdle { assertEquals(0, h.centerScroll().firstVisibleItemIndex) }
 
-        compose.onNodeWithTag("dayCarousel").performTouchInput { swipeLeft() }
-        compose.waitForIdle()
-        compose.runOnIdle {
-            assertEquals(tomorrow, h.day())
-            assertEquals(0, h.centerScroll().firstVisibleItemIndex)
-            assertEquals(0, h.centerScroll().firstVisibleItemScrollOffset)
-        }
+        swipeToTomorrowAndAssertAtTop(h)
+        compose.runOnIdle { assertEquals(0, h.centerScroll().firstVisibleItemScrollOffset) }
     }
 }
