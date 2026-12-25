@@ -22,7 +22,7 @@ object RepositoryReadSwallows {
       "Try {") ->
       "a forget: 0 entries forgotten is what a failed read-then-delete did; logged, and the next re-resolve asks the source again",
     ("web/src/main/scala/services/auth/MongoAuthExchangeCodeStore.scala", "remove",
-      "Try(codes.take(code)).recover { case exception =>") ->
+      "Try(codes.take(code)).recover { case NonFatal(exception) =>") ->
       "a single-use code whose take outcome is unknown: answered as unredeemable, the visitor signs in again; a retry could not be honoured safely anyway; logged at WARN",
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
       "Try(Option(Await.result(c.findOneAndUpdate(Filters.eq(\"id\", id.value), Updates.inc(\"sessionVersion\", 1),") ->

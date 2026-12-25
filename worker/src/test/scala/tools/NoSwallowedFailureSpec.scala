@@ -172,7 +172,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "case e: IOException =>") ->
       "a health probe: a port that cannot be reached IS the answer (no status, so the probe fails), logged at DEBUG",
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
-      ".recover { case exception =>") ->
+      ".recover { case NonFatal(exception) =>") ->
       "None is \"not revoked\", and the caller answers 503 (AuthController.revokeAllSessions)",
     ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
       "case NonFatal(e) =>") ->
@@ -182,10 +182,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "a file that could not be deleted is reported as not deleted, which is what happened",
     // ── found once the lint saw chained calls, braces, `Failure(_)`, bare binders and `;` bodies ──
     ("web/src/main/scala/controllers/MirrorFreshness.scala", "newestIn",
-      ".recover { case exception => logger.debug(s\"Mirror freshness read failed: ${exception.getMessage}\"); Seq.empty }") ->
+      ".recover { case NonFatal(exception) => logger.debug(s\"Mirror freshness read failed: ${exception.getMessage}\"); Seq.empty }") ->
       "the local mirror's age for a dev page: None renders as unknown age, and nothing is decided from it",
     ("worker/src/main/scala/services/resolution/ResolutionStore.scala", "removeForFilm",
-      "}.recover { case exception =>") ->
+      "}.recover { case NonFatal(exception) =>") ->
       "the count only feeds an INFO line; a forget that failed leaves the entry, which the next forget retries",
     ("worker/src/main/scala/services/scrapes/BestEffortVenueStore.scala", "bestEffort",
       "case Failure(e)     =>") ->
@@ -202,7 +202,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "case Failure(exception) =>") ->
       "a row the codec refuses holds no listing to keep: read as absent (logged at WARN) the next scrape replaces it, where a failed read would leave the venue's every scrape undecided",
     ("common/src/main/scala/services/tasks/KeyedBulkTaskResultStore.scala", "latest",
-      ".recover { case exception =>") ->
+      ".recover { case NonFatal(exception) =>") ->
       "the /tasks page's last-results panel: an unreadable store shows no results, and nothing is decided from it",
     ("worker/src/main/scala/tools/HeapDumper.scala", "dump",
       "case Failure(e) =>") ->
@@ -211,10 +211,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "case Failure(_)     => None") ->
       "its contract: a TRANSIENT failure is \"no detail this time\" and retried next tick; a durable one is rethrown above",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
-      "case e => logger.error(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
+      "case NonFatal(e) => logger.error(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
       "false is \"not inserted\"; the supersede step below then decides, and a run that cannot start is skipped this tick",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
-      "}.recover { case e => logger.error(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
+      "}.recover { case NonFatal(e) => logger.error(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
       "None is \"no run started\": the chunked scrape is skipped this tick and the next reaper tick tries again",
     // ── moved off the TODO-HttpRead backlog, each read and judged ──
     ("scrapers/src/main/scala/tools/ParallelDetailFetch.scala", "settled",
