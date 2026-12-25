@@ -95,5 +95,3 @@ await-unsafe	worker/src/main/scala/services/tmdb/IdentityHistory.scala	4
 await-unsafe	worker/src/main/scala/services/tmdb/TmdbStore.scala	3
 await-unsafe	worker/src/main/scala/services/venuepages/VenuePageStore.scala	3
 await-unsafe	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala	1
-pool-creation	common/src/main/scala/tools/OffThreadInit.scala	1
-loop-query	common/src/main/scala/services/movies/ScreeningsSplit.scala	1
