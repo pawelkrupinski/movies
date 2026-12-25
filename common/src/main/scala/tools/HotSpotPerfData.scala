@@ -69,13 +69,19 @@ object HotSpotPerfData extends play.api.Logging {
   }
 
   /** The OS's per-user temp directory, or why there is none: Linux's getconf exits non-zero, and a machine may have no getconf. */
-  private def macUserTempDir(): Either[String, Path] =
+  private def macUserTempDir(): Either[String, Path] = getconf("DARWIN_USER_TEMP_DIR").flatMap(perUserDirectory.tupled)
+
+  /** Pure: getconf's exit code and output as the directory, or the reason it gave none. */
+  private def perUserDirectory(exitCode: Int, output: String): Either[String, Path] =
+    Either.cond(exitCode == 0 && output.nonEmpty, Paths.get(output), s"getconf DARWIN_USER_TEMP_DIR exited $exitCode: no per-user temp directory")
+
+  /** The leaf: runs `getconf <variable>`; its exit code and trimmed output, or why it could not run. */
+  private def getconf(variable: String): Either[String, (Int, String)] =
     try {
-      val process  = new ProcessBuilder("getconf", "DARWIN_USER_TEMP_DIR").redirectErrorStream(true).start()
-      val output   = try new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim finally process.destroy()
-      val exitCode = process.waitFor()
-      Either.cond(exitCode == 0 && output.nonEmpty, Paths.get(output), s"getconf DARWIN_USER_TEMP_DIR exited $exitCode: no per-user temp directory")
-    } catch { case e: IOException => Left(s"getconf DARWIN_USER_TEMP_DIR could not run: ${e.getMessage}") }
+      val process = new ProcessBuilder("getconf", variable).redirectErrorStream(true).start()
+      val output  = try new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim finally process.destroy()
+      Right((process.waitFor(), output))
+    } catch { case e: IOException => Left(s"getconf $variable could not run: ${e.getMessage}") }
 
   /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException). */
   private def open(file: Path): Option[HotSpotPerfData] = try Some {
