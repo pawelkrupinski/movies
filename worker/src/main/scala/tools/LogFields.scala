@@ -48,8 +48,9 @@ object LogFields {
 
   /** A field's value: none when the field is `None` or `null` (a `Some` is its content). */
   private def present(value: Any): Option[Any] = value match {
-    case Some(inner) => Option(inner)
-    case other       => Option(other).filter(_ != None)
+    case Some(inner)  => Option(inner)
+    case _: None.type => None
+    case other        => Option(other)
   }
 
   private def withPairs(builder: org.slf4j.spi.LoggingEventBuilder, fields: Iterable[(String, Any)]): org.slf4j.spi.LoggingEventBuilder = {

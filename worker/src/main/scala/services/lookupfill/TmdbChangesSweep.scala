@@ -1,5 +1,7 @@
 package services.lookupfill
 
+import tools.LibraryEquality.given
+
 import models.{TmdbId, TmdbPersonId}
 import services.tmdb.{TmdbDocuments, TmdbKind, TmdbStore}
 import java.time.{Clock, LocalDate, ZoneOffset}

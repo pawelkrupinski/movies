@@ -34,7 +34,7 @@ class IdSeedingSpec extends AnyFlatSpec with Matchers {
 
   "review" should "hand each film's id to the cluster holding most of its listings" in {
     val r = IdSeeding.review(films, clusters)
-    r.keeps shouldBe Map("belle|2013" -> belle, "it|" -> it2017, "dune|2021" -> (big ++ small))
+    r.keeps shouldBe Map(FilmId("belle|2013") -> belle, FilmId("it|") -> it2017, FilmId("dune|2021") -> (big ++ small))
   }
 
   it should "list what a person has to look at: no cluster, merged away, split, and the fresh clusters" in {

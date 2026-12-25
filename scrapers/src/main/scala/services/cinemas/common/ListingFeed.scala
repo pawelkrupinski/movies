@@ -1,7 +1,7 @@
 package services.cinemas.common
 
 /** What feeds the listing a [[CinemaScraper]] reads ([[CinemaScraper.listingFeed]]). */
-enum ListingFeed {
+enum ListingFeed derives CanEqual {
   /** The venue's own site or ticketing system: the only feed the Filmweb fallback may stand in for. */
   case OwnSource
   /** A chain's central network (Cinema City, Helios, Multikino, Cineworld, AMC …): large, reliably fed, its own API

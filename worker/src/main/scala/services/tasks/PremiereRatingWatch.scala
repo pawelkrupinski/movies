@@ -1,5 +1,7 @@
 package services.tasks
 
+import tools.LibraryEquality.given
+
 import java.time.{Clock, Instant, LocalDate}
 
 import scala.concurrent.duration.*

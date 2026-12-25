@@ -23,7 +23,7 @@ import tools.{AbsentReason, HttpFetch, HttpRead, ReadOutcome}
  * whose detail pages had 404'd after their runs ended, drowning the real
  * enrichment failures on /uptime (a bucket keeps only 10 error strings).
  */
-sealed trait DetailFetchOutcome
+sealed trait DetailFetchOutcome derives CanEqual
 
 object DetailFetchOutcome {
 

@@ -30,7 +30,7 @@ case class FilmDetail(
   // even where the listing carries no per-screening suffix. Empty for cinemas
   // whose language is already per-screening on the listing.
   format:         List[String]   = Nil
-) {
+) derives CanEqual {
   /** These fields as a cinema slot holds them — the rules the listing's own fields land by (`SlotFields`), so a page's
    *  "Niderlandy", "Biograficzny/Muzyczny" or relative poster never sits beside the listing's "Holandia".
    *  `enrichmentLanguage` is the language the country's corpus names countries in (`CountryNames.canonical`). */

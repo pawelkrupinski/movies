@@ -178,7 +178,7 @@ object ReadModelDerivationPass {
   }
 
   /** Where the whole-corpus re-projection a derivation change owes stands. */
-  private[readmodel] sealed trait Pass
+  private[readmodel] sealed trait Pass derives CanEqual
   private[readmodel] object Pass {
     /** The store's recorded derivation has not been read (yet, or again after a failed pass). */
     case object Unchecked extends Pass

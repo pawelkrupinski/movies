@@ -108,7 +108,10 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
   }
 
   private def unlessGivenUp[A](question: Question, answer: Answer[A]): Answer[A] =
-    if (answer == Answer.Unknown && asks.givenUp(question)) Answer.Failed else answer
+    answer match {
+      case _: Answer.Unknown.type if asks.givenUp(question) => Answer.Failed
+      case _                                                 => answer
+    }
 }
 
 /** Which of the model's gaps it asks live, and what it remembers of those left unanswered. */

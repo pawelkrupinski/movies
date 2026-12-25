@@ -11,7 +11,7 @@ package services.sharecards
  *
  *  It travels in the render task's payload under the keys [[ShareCardService.FirstKey]] and
  *  [[ShareCardService.RetryPosterKey]], so tasks queued by an earlier release read the same. */
-enum RenderMode {
+enum RenderMode derives CanEqual {
   case Ordinary, FirstCard, PosterRetry
 
   /** The payload entries that carry this mode. */

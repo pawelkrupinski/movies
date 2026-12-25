@@ -726,6 +726,7 @@ lazy val worker = (project in file("worker"))
   .settings(noApiDocs, heapDumpScript)
   .settings(launcherOptions("worker.options"))
   .settings(ImageInputs.deployableSettings)
+  .settings(strictEquality)
 
 // ── Web app (content serving) ────────────────────────────────────────────────
 

@@ -86,7 +86,7 @@ final case class Listing(
    *  overruling a present listing's feed link, nor joins a present listing whose link the present sources overrule
    *  toward another film ([[FeedLink]], [[ConstraintEdges.KeptOverruledApart]]). */
   standing: Listing.Standing = Listing.Standing.Billed
-) {
+) derives CanEqual {
   def venue: String = key.venue
 
   /** Is it kept for its facts alone ([[standing]])? */

@@ -12,7 +12,7 @@ import java.time.{Clock, Instant, LocalDate, ZoneOffset}
  *  year throughout; the next unit reads afresh. The title readers are pure and take the year itself
  *  (`latestYear: Int`). The model accessors that reach them through a venue's representative slot
  *  (`MovieRecord.cinemaData`) take it as a context parameter, so their many readers name no year. */
-final case class LatestTitleYear(value: Int) extends CinemaSlotReadings
+final case class LatestTitleYear(value: Int) extends CinemaSlotReadings derives CanEqual
 
 object LatestTitleYear {
   /** The year `clock` says now: the one read a unit of work makes. */

@@ -8,7 +8,7 @@ package services.identity.vocabulary
  *    reads one is not decided, it awaits the question ([[ResolverDecision.awaits]]).
  *  The case keeps its name `Unknown` because [[Dependency.digest]] digests an answer by its text: every stored receipt's
  *  unanswered read is `digest(Unknown)` ([[Dependency.Unanswered]]). */
-enum Answer[+A] {
+enum Answer[+A] derives CanEqual {
   case Known(value: A)
   case Failed
   case Unknown

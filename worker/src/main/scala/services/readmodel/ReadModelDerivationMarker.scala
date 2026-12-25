@@ -4,7 +4,7 @@ import scala.util.{Success, Try}
 
 /** How far the pass owed to `version` got: every content slice before `nextSlice` was read and
  *  projected under it. */
-final case class DerivationProgress(version: DerivationVersion, nextSlice: Int)
+final case class DerivationProgress(version: DerivationVersion, nextSlice: Int) derives CanEqual
 
 /**
  * Which derivation ([[ReadModelDerivation]]) the stored read model was last re-projected WHOLE

@@ -67,7 +67,7 @@ final class TaskSettlement(
 }
 
 /** Whether the worker pool a task ran on is shutting down. */
-enum PoolState {
+enum PoolState derives CanEqual {
   case Running, Stopping
 }
 

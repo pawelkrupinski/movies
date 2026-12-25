@@ -34,7 +34,7 @@ final case class ProjectionTick(resolution: Option[Resolution], plan: Option[Pro
 
 object ProjectionTick {
   /** Whether the agreement read every model take, or left some to a later projection's budget. */
-  enum Agreement { case Read, Backlog }
+  enum Agreement derives CanEqual { case Read, Backlog }
 
   /** `projection`'s tick, saying what it allocated on the thread that ran it (`allocatedBytes`). */
   def measured(projection: => ProjectionTick): ProjectionTick = {
@@ -102,7 +102,7 @@ object IdentityProjectionMetrics {
   }
   /** What a written projection was as a reconcile: one of the whole corpus that an earlier projection gave the scope to check
    *  its drift against (`Measured`), one with no such scope (`Unmeasured`), or not a reconcile at all. */
-  enum Reconciliation {
+  enum Reconciliation derives CanEqual {
     case Measured, Unmeasured, NotReconciling
     /** The `measured` label of `reconciles_total` this counts under, none for a projection that was no reconcile. */
     def measuredLabel: Option[String] = this match {
@@ -441,7 +441,7 @@ object IdentityProjection {
     if (scope.whole) stored else stored.filter(s => scope.films(s.id))
 
   /** What a projection is run as, and so what it reads and does besides projecting. */
-  private[services] enum Mode(val label: String) {
+  private[services] enum Mode(val label: String) derives CanEqual {
     /** The period's projection (and an operator's settle): of what moved, and every [[ScopedBetweenWhole]]-th of the whole
      *  corpus. */
     case Periodic  extends Mode("periodic")

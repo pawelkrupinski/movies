@@ -99,7 +99,7 @@ object VenuePageIndex {
     if (!scanComplete) Settlement.Rescan else if (noted) Settlement.Reread else Settlement.Nothing
 
   /** Whether a scan of the store has been read yet: the first is the baseline. */
-  private[identityvenuepages] enum Scan { case Unscanned, Scanned }
+  private[identityvenuepages] enum Scan derives CanEqual { case Unscanned, Scanned }
 
   private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scan: Scan, complete: Boolean) {
     /** The keys whose answer a fresh scan `read` moved: none for the first scan, which is the baseline. */

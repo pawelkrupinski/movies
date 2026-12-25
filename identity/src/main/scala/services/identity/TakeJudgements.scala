@@ -40,7 +40,7 @@ object TakeJudgements {
   }
 
   /** What the judgements say of a take: it is a film they call right, one they deny, or none they judge. */
-  enum Verdict {
+  enum Verdict derives CanEqual {
     case Confirmed, Denied, Unjudged
   }
 

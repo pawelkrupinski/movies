@@ -103,7 +103,7 @@ private[readmodel] object CatchUpTally {
   val empty: CatchUpTally = CatchUpTally(Set.empty, 0, failures = 0, scan = None)
 
   /** Whether every event the cursors delivered before a pass had been applied when it began. */
-  enum Backlog { case Applied, Queued }
+  enum Backlog derives CanEqual { case Applied, Queued }
 
   /** Whether a row of the overlap, whose re-projection wrote `written` documents, was a miss: it wrote something, and no
    *  delivered event still waits for its apply (`backlog`). */

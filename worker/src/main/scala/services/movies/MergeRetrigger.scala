@@ -109,6 +109,7 @@ object MergeRetrigger {
     before:    MovieRecord, beforeKey: CacheKey,
     after:     MovieRecord, afterKey:  CacheKey
   )(using LatestTitleYear): Map[RetriggerKind, Set[Input]] = {
+    import tools.LibraryEquality.UntypedValues.given // an Input reads a field of any type: the table's readers answer Any
     val changed: Input => Boolean = { val memo = scala.collection.mutable.HashMap.empty[Input, Boolean]
       input => memo.getOrElseUpdate(input, input.read(before, beforeKey) != input.read(after, afterKey)) }
     val builder = scala.collection.mutable.HashMap.empty[RetriggerKind, Set[Input]]

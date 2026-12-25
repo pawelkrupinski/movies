@@ -221,7 +221,7 @@ object ShareCardBackfill {
   }
 
   /** Where the sweeps stand: the first since boot still owed, another owed (a daily prune passed, or a read failed), or none. */
-  private[sharecards] enum Sweeping { case First, Due, Done }
+  private[sharecards] enum Sweeping derives CanEqual { case First, Due, Done }
 
   /** The coverage gauge's reading: not published before the first sweep, withdrawn with no film on screen, else the share
    *  of films on screen whose card is on disk. */
@@ -235,7 +235,7 @@ object ShareCardBackfill {
   }
 
   /** What the render queue answered a film's request: the card was already there (look again), a render was enqueued, or neither. */
-  private[sharecards] enum Answer {
+  private[sharecards] enum Answer derives CanEqual {
     case Recheck, Enqueued, Other
     def recheck: Boolean = this == Recheck
     def enqueued: Int    = if (this == Enqueued) 1 else 0

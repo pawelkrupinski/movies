@@ -47,7 +47,7 @@ object FallbackSource {
   }
 
   /** Whether Filmweb can serve a venue: its country is on Filmweb and the venue is an eligible single one. */
-  enum FilmwebListing { case Lists, Unlisted }
+  enum FilmwebListing derives CanEqual { case Lists, Unlisted }
 
   /** The venue's fallback, if any: Flicks, else the German chain (its primary a peer listing or not), else SensaCine, else Filmweb. */
   def choose(flicks: Option[FlicksFallback], german: Option[Seq[GermanFeed]], primary: FallbackAlert.Primary,

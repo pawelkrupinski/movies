@@ -185,7 +185,7 @@ object ListingRetainer {
   }
 
   /** What a take-up read of the departed-listings store: its rows, or nothing (never written). */
-  enum StoreRead { case Written, NeverWritten }
+  enum StoreRead derives CanEqual { case Written, NeverWritten }
   object StoreRead {
     def of(read: Option[?]): StoreRead = if (read.isDefined) Written else NeverWritten
   }

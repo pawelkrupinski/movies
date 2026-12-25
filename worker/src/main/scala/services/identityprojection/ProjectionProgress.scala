@@ -45,8 +45,8 @@ private[services] object ProjectionProgress {
   final case class Last(counters: Int)
 
   /** Whether the stored films hold this process's own takes (what the LAST projection left). */
-  enum StoredTakes { case Own, Foreign }
+  enum StoredTakes derives CanEqual { case Own, Foreign }
 
   /** What a refusal leaves of the stored films: still as the last projection left them, or no longer known. */
-  enum StoredFilms { case AsLastLeft, Unknown }
+  enum StoredFilms derives CanEqual { case AsLastLeft, Unknown }
 }

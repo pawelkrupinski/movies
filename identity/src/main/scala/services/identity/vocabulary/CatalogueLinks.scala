@@ -7,7 +7,7 @@ import scala.util.matching.Regex
  *  `KinotekaClient`, `AlamoDrafthouseClient`), read on the agreement's queue for a cluster nothing else took
  *  ([[CatalogueAnswerStore]]). `readAt` is where a page's links are read: the page itself, or — for a page that is a
  *  JavaScript shell (Alamo's `/show/<slug>`) — the JSON it renders from. */
-final case class CatalogueLinkPages(hosts: Set[String], sources: Set[String], readAt: String => String = identity)
+final case class CatalogueLinkPages(hosts: Set[String], sources: Set[String], readAt: String => String = identity) derives CanEqual
 
 object CatalogueLinks {
 

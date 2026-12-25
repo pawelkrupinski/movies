@@ -13,7 +13,7 @@ import models.{ImdbId, ListingKey, TmdbId, TmdbPersonId}
  * asked, open and waited on: the agreement stage notes, keeps and hands its own to the queue as one (step C1), which asks
  * each by its [[id]] (step C2).
  */
-enum Question {
+enum Question derives CanEqual {
   /** A model gap: a title, person, IMDb or IMDb-any-language search ([[CandidateQuery]]). */
   case Candidate(query: CandidateQuery)
   /** A model gap: a film's TMDB record (`tmdb_films`), for a film an answer names. */
@@ -111,7 +111,7 @@ object Question {
 }
 
 /** Which part of the identity system asks a kind of question. */
-enum QuestionSystem {
+enum QuestionSystem derives CanEqual {
   /** The model: its answers form candidates through a dependency chain. */
   case Model
   /** The agreement stage after it: its answers vote, veto or correct a take. */
@@ -121,7 +121,7 @@ enum QuestionSystem {
 /**
  * A kind of [[Question]]: the unit a policy (store, freshness, non-answer memory, pacing) is set per.
  */
-enum QuestionKind(val system: QuestionSystem) {
+enum QuestionKind(val system: QuestionSystem) derives CanEqual {
   /** Is it the model's own kind of question (a search, a film's or a person's record, a venue page:
    *  [[QuestionSystem.Model]]), not the agreement stage's? */
   def asksTheModel: Boolean = system == QuestionSystem.Model

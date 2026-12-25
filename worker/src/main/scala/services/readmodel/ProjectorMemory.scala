@@ -170,7 +170,7 @@ private[readmodel] final class BootHold {
 }
 
 private[readmodel] object BootHold {
-  private enum Hold {
+  private enum Hold derives CanEqual {
     /** The boot reads still run: the rows held meanwhile, in the order first held, and as a set. */
     case Booting(inOrder: Vector[FilmId], held: Set[FilmId])
     /** They are done: nothing is held any more. */

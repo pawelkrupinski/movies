@@ -30,7 +30,7 @@ object RenderShareCardWork {
 }
 
 /** What a `PruneShareCards` pass does: the full daily prune, or the budget alone. */
-enum PruneMode { case Daily, Budget }
+enum PruneMode derives CanEqual { case Daily, Budget }
 
 /** `PruneShareCards`: the daily prune, or (`mode=budget`) the budget alone. */
 class PruneShareCardsWork(janitor: ShareCardJanitor) extends TaskWork {

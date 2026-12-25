@@ -35,7 +35,7 @@ final class VenuePageReader(store: VenuePageStore, schedule: DetailSchedule, ann
 }
 
 /** Whether `venue_pages` holds the answer a page read came to. */
-enum PageFiling {
+enum PageFiling derives CanEqual {
   case Filed, NotFiled
 }
 

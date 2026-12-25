@@ -1,5 +1,7 @@
 package services.sharecards
 
+import tools.LibraryEquality.given
+
 import models.{CardId, CitySlug}
 
 import java.io.IOException
@@ -275,7 +277,7 @@ object ShareCardStore {
 }
 
 /** Whether a stored file is finished or a write in progress (or abandoned by a writer that died). */
-enum StoredFileState { case Finished, WriteInProgress }
+enum StoredFileState derives CanEqual { case Finished, WriteInProgress }
 
 /** One file in the store. `kind` is where it lives (cards, posters or bases); `state` says whether it is a write
  *  in progress. */

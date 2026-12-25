@@ -21,7 +21,7 @@ import org.mongodb.scala.MongoDatabase
  * {service="omdb"}`, first success after a refused run in the 05:00-05:07 bucket each time) -- midnight in the US
  * Central zone, which is what [[DayZone]] names so the boundary follows its daylight saving.
  */
-enum OmdbAsk {
+enum OmdbAsk derives CanEqual {
   /** A newly listed film's IMDb id ([[ImdbIdResolver]]'s OMDb rung): asked at once, per the settle rule. */
   case NewFilm
   /** An answer a user is waiting on (an operator's single-film refresh). */

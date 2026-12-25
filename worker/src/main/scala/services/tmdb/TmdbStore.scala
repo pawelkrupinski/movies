@@ -19,7 +19,7 @@ import services.identity.vocabulary.{BsonFields, CandidateQuery, Hit, Popularity
 import tools.concurrent.KeyedSerial
 
 /** The kinds of document the normalized TMDB store keeps, each its own collection. */
-enum TmdbKind(val collection: String, val answerFields: Option[Seq[String]]) {
+enum TmdbKind(val collection: String, val answerFields: Option[Seq[String]]) derives CanEqual {
   /** A film: its record's two partial responses, the record parsed from them, and its hit fields. An
    *  answer reads the record or the hit, and of the partials (~650 of ~1,000 bytes on UK, the write path's,
    *  which re-parses the record when one changes) only the IMDb id and the runtime: a record filed before records carried

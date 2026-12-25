@@ -1,5 +1,7 @@
 package tools
 
+import tools.LibraryEquality.given
+
 import java.lang.management.{ManagementFactory, MemoryType}
 
 import scala.jdk.CollectionConverters.*

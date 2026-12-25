@@ -126,7 +126,7 @@ object OgCardRenderer {
   private[tools] val bold    = loadFont("/fonts/DejaVuSans-Bold.ttf")
 
   /** Whether a card's text sits beside a poster or from the margin. */
-  enum CardLayout {
+  enum CardLayout derives CanEqual {
     case WithPoster, WithoutPoster
   }
 

@@ -1,5 +1,7 @@
 package services.tmdb
 
+import tools.DriverEquality.given
+
 import scala.jdk.CollectionConverters.*
 
 import org.bson.BsonDocument

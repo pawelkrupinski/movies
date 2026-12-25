@@ -1,14 +1,14 @@
 package services.readmodel
 
 /** The name of one derivation: what a version of the projection code makes of an unchanged row. */
-final case class DerivationVersion(value: String) {
+final case class DerivationVersion(value: String) derives CanEqual {
   override def toString: String = value
 }
 
 /** What a derivation change moved, and so what the pass that owes it has to re-project. `label` names it in the marker
  *  and the metrics; `reprojected`, what a finished pass says it re-projected of each row ("the cards of " each, or each
  *  whole). */
-enum DerivationScope(val label: String, val reprojected: String) {
+enum DerivationScope(val label: String, val reprojected: String) derives CanEqual {
   /** Only what a CARD shows moved (title, poster, facts, synopses, ratings, trailers, age rating):
    *  every card projects from the slots-only read, which leaves the `screenings` collection —
    *  most of the bytes a whole-row read pulls (US 260 of 341 MB, 2026-09-26) — unread. */

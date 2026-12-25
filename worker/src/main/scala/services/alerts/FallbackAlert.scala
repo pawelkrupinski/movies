@@ -41,7 +41,7 @@ object FallbackAlert {
   val PageAfter: Duration = Duration.ofHours(24)
 
   /** Whose listing a venue's primary reads: its own site, or an aggregator as its fallback is. */
-  enum Primary { case OwnSite, PeerListing }
+  enum Primary derives CanEqual { case OwnSite, PeerListing }
 
   /** The page `event` is worth at a venue whose primary reads its own site. */
   def messageFor(state: FallbackState, event: FallbackEvent, opening: Opening): Option[String] = messageFor(state, event, opening, Primary.OwnSite)

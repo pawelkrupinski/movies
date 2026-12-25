@@ -151,7 +151,7 @@ object ReadModelProjectionMetrics {
    *  a derivation change, which until then meant any snapshot regeneration — did on 2026-09-26
    *  for DE, UK and PL after five such deploys inside an hour. A new way to call `project` has to name itself here, so it cannot hide in the
    *  stream's share. */
-  enum ProjectTrigger(val label: String) {
+  enum ProjectTrigger(val label: String) derives CanEqual {
     /** A change-stream event: `onMovieUpsert`, from any of the three cursors. */
     case Stream      extends ProjectTrigger("stream")
     /** The boot check or the prune sweep, for a row whose card or venue the read model lacks. */

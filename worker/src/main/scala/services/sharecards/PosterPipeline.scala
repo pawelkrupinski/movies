@@ -452,7 +452,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
 }
 
 /** Whether a poster load is a film's first, or the retry of a card drawn without its poster. */
-enum PosterAttempt {
+enum PosterAttempt derives CanEqual {
   case First, Retry
 }
 

@@ -9,7 +9,7 @@ import models.{ArchivedScrape, Opening}
 import services.fallback.FallbackState
 
 /** What covers a venue's listing besides its primary page, which decides how a gone page is corroborated and who pages it. */
-enum ListingCover {
+enum ListingCover derives CanEqual {
   /** A fallback feed corroborates the primary going gone, and `SourceFallbackScraper` pages its UNCOVERED. */
   case Fallback
   /** No fallback, a Filmweb-only venue: `FilmwebDropAlerter` pages its gone page. */

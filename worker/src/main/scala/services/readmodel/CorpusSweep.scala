@@ -5,7 +5,7 @@ import play.api.Logging
 import services.evidence.LatestTitleYear
 
 /** Which whole-corpus pass a sweep makes: the full reconcile, or the cheap prune of what the change stream cannot deliver. */
-private[readmodel] enum SweepMode {
+private[readmodel] enum SweepMode derives CanEqual {
   case Reproject, Prune
 }
 

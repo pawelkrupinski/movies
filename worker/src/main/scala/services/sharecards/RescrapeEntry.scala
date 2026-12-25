@@ -31,7 +31,7 @@ object RescrapeTarget {
 }
 
 /** The kinds of waiting entry, as the store filters on them. */
-sealed abstract class RescrapeKind(val name: String)
+sealed abstract class RescrapeKind(val name: String) derives CanEqual
 object RescrapeKind {
   case object Film extends RescrapeKind("film")
   /** A page Facebook holds a preview of. */

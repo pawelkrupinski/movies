@@ -21,7 +21,7 @@ import services.titles.{TitleContainment, TitleWords}
  */
 object SuspectTakes {
 
-  enum Signal(val label: String) {
+  enum Signal(val label: String) derives CanEqual {
     /** The film's title covers only a part of the billed title, and the rest is no decoration, format, event word or the
      *  film's own director: "Giorgia Fumo - OUT OF OFFICE" is no 2022 "Out of Office". */
     case Fragment  extends Signal("fragment")

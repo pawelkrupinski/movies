@@ -6,7 +6,7 @@ import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 
 /** What a heal did: it repaired a missing card or venue, it found only the slots-only view's phantoms, or it projected
  *  nothing (the row is gone by the time it is read whole, or no longer ready). */
-enum HealOutcome {
+enum HealOutcome derives CanEqual {
   case Repaired, Unrepaired, NotProjected
 }
 

@@ -1,5 +1,7 @@
 package services.alerts
 
+import tools.LibraryEquality.given
+
 import java.time.{Clock, Instant}
 
 import scala.concurrent.duration.FiniteDuration

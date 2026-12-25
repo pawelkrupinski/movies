@@ -29,7 +29,7 @@ import scala.annotation.tailrec
  * `ListingKeyCorpusSpec` proves the key unique per distinct listing over every recorded corpus,
  * and that each naive key (the production slot key, venue + raw title, venue + page) is not.
  */
-sealed trait ListingKey {
+sealed trait ListingKey derives CanEqual {
   def venue: String
   def rawTitle: String
 }

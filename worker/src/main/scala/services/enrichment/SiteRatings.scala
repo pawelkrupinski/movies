@@ -33,7 +33,7 @@ class SiteRatings[A](
   // "Read once"), handed to every ask of the site it makes.
   clock: java.time.Clock,
   recordBulkChange: (CacheKey, Option[TmdbId], Option[String]) => Unit = (_, _, _) => ()
-) extends CacheRefresher(movieCache, recordBulkChange) {
+)(using CanEqual[A, A]) extends CacheRefresher(movieCache, recordBulkChange) {
 
   override protected def sourceName: String = site.name
 

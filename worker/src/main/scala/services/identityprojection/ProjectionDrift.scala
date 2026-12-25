@@ -57,7 +57,9 @@ private[services] object ProjectionDrift {
   }
 
   /** The names of the fields `was` and `now` (one case class) differ in, `skipped` aside, in declaration order. */
-  def differing(was: Product, now: Product, skipped: Set[String]): Seq[String] =
+  def differing(was: Product, now: Product, skipped: Set[String]): Seq[String] = {
+    import tools.LibraryEquality.UntypedValues.given // a walk over one case class's fields, of any type
     was.productElementNames.zip(was.productIterator.zip(now.productIterator))
       .collect { case (name, (a, b)) if !skipped(name) && a != b => name }.toSeq
+  }
 }

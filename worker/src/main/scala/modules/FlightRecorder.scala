@@ -1,5 +1,7 @@
 package modules
 
+import tools.LibraryEquality.given
+
 import java.time.format.DateTimeFormatter
 import java.time.{Clock, ZoneOffset}
 

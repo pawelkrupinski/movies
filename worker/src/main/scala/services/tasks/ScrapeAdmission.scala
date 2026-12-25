@@ -197,6 +197,6 @@ object ScrapeAdmission {
 }
 
 /** Whether a venue is the first one a budget admits (a venue heavier than the whole budget still goes first and alone) or a later one. */
-enum AdmissionTurn {
+enum AdmissionTurn derives CanEqual {
   case First, Later
 }

@@ -3,7 +3,7 @@ package services.cinemas.common
 import models.Cinema
 
 /** How one landed listing came out on completeness, and why not, when not. */
-enum ListingCompleteness(val label: String) {
+enum ListingCompleteness(val label: String) derives CanEqual {
   case Complete extends ListingCompleteness("complete")
   /** A page the scrape read failed ([[ListingReads]]). */
   case PageFailed extends ListingCompleteness("page_failed")
@@ -22,7 +22,7 @@ object ListingCompleteness {
 
 /** Whether a scraper's own structure vouches for the listing its `fetch()` returned being the venue's whole listing
  *  ([[CinemaScraper.listingStructure]]). */
-enum ListingStructure {
+enum ListingStructure derives CanEqual {
   case Whole
   /** A chunked run reduced with a chunk missing, or with a read inside a chunk or the plan that failed. */
   case Partial

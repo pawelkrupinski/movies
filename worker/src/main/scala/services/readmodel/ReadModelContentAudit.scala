@@ -56,7 +56,9 @@ object ReadModelContentAudit {
       storedRows.map(_._id).filterNot(expectedIds).map(id => s"screenings[$id] unexpected")
   }
 
-  private def fields(expected: Product, stored: Product): Seq[String] =
+  private def fields(expected: Product, stored: Product): Seq[String] = {
+    import tools.LibraryEquality.UntypedValues.given // a walk over one case class's fields, of any type
     expected.productElementNames.zip(expected.productIterator.zip(stored.productIterator))
       .collect { case (name, (want, have)) if want != have => name }.toSeq
+  }
 }

@@ -14,12 +14,12 @@ object Holding {
   import ModelInputGate.Held
 
   /** How long a listing has waited against the backstop: in time, or held past `maxHold` (then taken in whatever it still waits on). */
-  enum Wait { case InTime, Overdue }
+  enum Wait derives CanEqual { case InTime, Overdue }
 
   def overdue(since: Long, now: Long, maxHold: java.time.Duration): Wait = if (now - since >= maxHold.toMillis) Wait.Overdue else Wait.InTime
 
   /** Whether a write of the held listings went through the store. */
-  enum Sent { case Went, Failed }
+  enum Sent derives CanEqual { case Went, Failed }
 
   /** The keys `held` lists for a venue that the venue's scrape no longer bills: held no more. */
   def gone(held: Seq[Held], scraped: Seq[(String, Seq[Listing])]): Seq[ListingKey] =

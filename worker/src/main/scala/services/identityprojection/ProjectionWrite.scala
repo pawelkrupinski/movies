@@ -91,7 +91,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
 
 private[services] object ProjectionWrite {
   /** How the store holds a venue's slots: lean (without showtimes) or with the showtimes in the record. */
-  enum StoredSlots { case Lean, InRecord }
+  enum StoredSlots derives CanEqual { case Lean, InRecord }
 
   /** How many films a projection's summary and warnings name, of those it retired or could not write. */
   val FilmsNamed = 50

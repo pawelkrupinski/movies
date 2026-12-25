@@ -45,7 +45,7 @@ trait IdentityModelMetrics {
 }
 object IdentityModelMetrics {
   /** What moved a listing: a take-up at boot, or a drain. */
-  enum Phase(val label: String) { case Boot extends Phase("boot"); case Drain extends Phase("drain") }
+  enum Phase(val label: String) derives CanEqual { case Boot extends Phase("boot"); case Drain extends Phase("drain") }
 
   val Silent: IdentityModelMetrics = new IdentityModelMetrics {
     def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = ()
@@ -393,7 +393,7 @@ object IdentityModelService {
 
   /** What is shown of a listing new to the model while its version is held: on its own, Pending on its questions (the
    *  main session's first choice (a), 2026-11-06), or nothing until it is taken in (b). The one place to switch. */
-  enum NewWhilePending {
+  enum NewWhilePending derives CanEqual {
     case Shown, Hidden
     def shown(held: Seq[ModelInputGate.Held]): Seq[ModelInputGate.Held] = if (this == Shown) held else Nil
   }

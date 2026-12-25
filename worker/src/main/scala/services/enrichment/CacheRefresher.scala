@@ -119,7 +119,7 @@ abstract class CacheRefresher(
 
 object CacheRefresher {
   /** What one walked or re-checked row came to: each row counts once. */
-  enum RowOutcome { case Changed, Unchanged, Failed }
+  enum RowOutcome derives CanEqual { case Changed, Unchanged, Failed }
 
   /** How many rows of a walk changed and how many failed. */
   final case class Tally(changed: Int, failed: Int)

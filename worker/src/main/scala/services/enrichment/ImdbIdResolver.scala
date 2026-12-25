@@ -10,7 +10,7 @@ import tools.Drainable
 import models.{DomainEvent, ImdbIdMissing}
 
 /** Whether a failed IMDb-id lookup is asked again later ([[FailedLookups.Retried]]) or left unconcluded ([[FailedLookups.Abandoned]]). */
-enum FailedLookups {
+enum FailedLookups derives CanEqual {
   case Retried, Abandoned
 }
 
