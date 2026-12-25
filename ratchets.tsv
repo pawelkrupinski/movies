@@ -5,6 +5,7 @@ setting	design-rules	test/resources/design-rules.tsv
 setting	design-exemptions	test/resources/design-exemptions.tsv
 setting	sleep-table	test/resources/sleep-exceptions.tsv
 setting	concurrency-table	test/resources/concurrency-exceptions.tsv
+table	test/resources/scala-warnings-exceptions.tsv	trailers=Design:wart-as-instance-of,wart-null,wart-to-string,wart-iterable-ops,wart-return;limited=yes;standing=Scala compiler and WartRemover warnings kept after review
 # What each registered table holds (library v0.31.0 `table-language`; `python3 -m ratchets.tables languages` refuses a table
 # with none): the languages its rows' keys name, the commonest first (a key naming no file takes the first).
 table-language	test/resources/coupling-exemptions.tsv	JVM
@@ -132,7 +133,9 @@ floor	test/resources/scala-source-rules-baseline.tsv:source-rule-sources	1500
 # file. No scala-warnings-trailer: the baseline was frozen once as a new file (2026-12-25), and no trailer admits a rise.
 setting	scala-warnings-files	target/ratchets/*.lint.warnings.tsv
 setting	scala-warnings-baseline	test/resources/scala-warnings-baseline.tsv
+setting	scala-warnings-exceptions	test/resources/scala-warnings-exceptions.tsv
 table-language	test/resources/scala-warnings-baseline.tsv	Scala
+table-language	test/resources/scala-warnings-exceptions.tsv	Scala
 # the lint compile read 2145 sources when frozen (2026-12-25, 101 of them generated): fewer than 1800 is a module not linted
 floor	test/resources/scala-warnings-baseline.tsv:scala-sources	1800
 table	test/resources/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes;standing=Files whose concept duplicates are kept on purpose
