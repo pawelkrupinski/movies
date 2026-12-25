@@ -628,7 +628,6 @@ wart-default-arguments	web/src/main/scala/controllers/DebugCountries.scala	2
 wart-default-arguments	web/src/main/scala/controllers/DebugReadModels.scala	2
 wart-default-arguments	web/src/main/scala/controllers/DebugSnapshot.scala	2
 wart-default-arguments	web/src/main/scala/controllers/EncodedResponseCache.scala	2
-wart-default-arguments	web/src/main/scala/controllers/FilmAttemptReport.scala	1
 wart-default-arguments	web/src/main/scala/controllers/FilmPageController.scala	1
 wart-default-arguments	web/src/main/scala/controllers/FilterDescription.scala	1
 wart-default-arguments	web/src/main/scala/controllers/HealthController.scala	1
@@ -1330,7 +1329,7 @@ wart-equals	web/src/main/scala/controllers/AgentJudgedTakes.scala	2
 wart-equals	web/src/main/scala/controllers/CardFormat.scala	2
 wart-equals	web/src/main/scala/controllers/ConditionalResponse.scala	5
 wart-equals	web/src/main/scala/controllers/DateFormatter.scala	3
-wart-equals	web/src/main/scala/controllers/DevMode.scala	2
+wart-equals	web/src/main/scala/controllers/DevMode.scala	3
 wart-equals	web/src/main/scala/controllers/EncodedResponseCache.scala	1
 wart-equals	web/src/main/scala/controllers/FacebookDataDeletionController.scala	2
 wart-equals	web/src/main/scala/controllers/FilmDeepLinks.scala	2
@@ -1893,7 +1892,6 @@ wart-throw	testkit/src/main/scala/tools/contracts/RetryClassificationTable.scala
 wart-throw	testkit/src/main/scala/tools/costs/CostScaling.scala	1
 wart-throw	web/src/main/scala/controllers/AdminGate.scala	1
 wart-throw	web/src/main/scala/controllers/ReviewAnswerController.scala	1
-wart-throw	web/src/main/scala/controllers/ReviewReads.scala	1
 wart-throw	web/src/main/scala/controllers/SessionController.scala	1
 wart-throw	web/src/main/scala/controllers/SignedInUser.scala	1
 wart-throw	web/src/main/scala/controllers/WellKnownController.scala	2
