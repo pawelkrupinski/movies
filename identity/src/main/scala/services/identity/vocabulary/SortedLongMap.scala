@@ -49,7 +49,8 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
 
   /** Every key this map holds that is `gone`, removed in `change`. */
   private def removeHeld(change: SortedLongMap.PendingMerge, gone: Long => Boolean): Unit = {
-    keys.indices.foreach { i => val k = keys(i); if (!overlaid(k) && gone(k)) change.hide(k) }   // no boxing of 200k keys
+    var i = 0
+    while (i < keys.length) { val k = keys(i); if (!overlaid(k) && gone(k)) change.hide(k); i += 1 }   // no boxing of 200k keys
     overlay.foreach { case (k, v) => if (v != null && gone(k)) removeOverlaid(change, k) }
   }
   private def removeOverlaid(change: SortedLongMap.PendingMerge, key: Long): Unit =
@@ -84,12 +85,17 @@ private[identity] object SortedLongMap {
    *  entry at a time — ~100 MB of path copies at every boot's first projection, beside the boot's other work — only to
    *  copy it into these arrays. A null value is no entry, as in a merge. */
   private[identity] def of[V <: AnyRef](entries: scala.collection.Map[Long, V]): SortedLongMap[V] = {
-    val sorted = entries.iterator.collect { case (k, v) if v != null => k }.toArray
-    if (sorted.isEmpty) empty
+    val keys = new Array[Long](entries.size)
+    var n    = 0
+    entries.foreachEntry((k, v) => if (v != null) { keys(n) = k; n += 1 })
+    if (n == 0) empty
     else {
+      val sorted = if (n == keys.length) keys else java.util.Arrays.copyOf(keys, n)
       java.util.Arrays.sort(sorted)
-      val values = Array.tabulate[AnyRef](sorted.length)(i => entries(sorted(i)))
-      new SortedLongMap[V](sorted, values, LongMap.empty, sorted.length)
+      val values = new Array[AnyRef](n)
+      var i = 0
+      while (i < n) { values(i) = entries(sorted(i)); i += 1 }
+      new SortedLongMap[V](sorted, values, LongMap.empty, n)
     }
   }
 
@@ -103,13 +109,12 @@ private[identity] object SortedLongMap {
     val outK = new Array[Long](size)
     val outV = new Array[AnyRef](size)
     val adds = overlay.iterator.filter(_._2 != null).toArray.sortInPlaceBy(_._1)
-    def emit(n: Int, k: Long, v: AnyRef): Int = { outK(n) = k; outV(n) = v; n + 1 }
-    @scala.annotation.tailrec def merge(i: Int, j: Int, n: Int): Unit =
-      if (i < keys.length || j < adds.length) {
-        if (baseFirst(keys, i, adds, j)) merge(i + 1, j, if (overlay.get(keys(i)).isEmpty) emit(n, keys(i), values(i)) else n)
-        else merge(i, j + 1, emit(n, adds(j)._1, adds(j)._2))
-      }
-    merge(0, 0, 0)
+    var i, j, n = 0
+    def emit(k: Long, v: AnyRef): Unit = { outK(n) = k; outV(n) = v; n += 1 }
+    while (i < keys.length || j < adds.length) {
+      if (baseFirst(keys, i, adds, j)) { if (overlay.get(keys(i)).isEmpty) emit(keys(i), values(i)); i += 1 }
+      else { emit(adds(j)._1, adds(j)._2); j += 1 }
+    }
     new SortedLongMap[V](outK, outV, LongMap.empty, size)
   }
 

@@ -8,13 +8,14 @@ final class FilmCast private (private val held: Array[Int]) {
   /** How many of its names `listed` names. */
   def namedBy(listed: ListedCast): Int = {
     // a walk of the array itself, no collection per call: every listing of a family asks it of every candidate's cast
-    @scala.annotation.tailrec def count(at: Int, named: Int): Int =
-      if (at >= held.length) named
-      else {
-        val until = at + 1 + held(at)
-        count(until, if (listed.namesPairs(held, at + 1, until)) named + 1 else named)
-      }
-    count(0, 0)
+    var at    = 0
+    var named = 0
+    while (at < held.length) {
+      val until = at + 1 + held(at)
+      if (listed.namesPairs(held, at + 1, until)) named += 1
+      at = until
+    }
+    named
   }
   /** Each name's pairs, as a stored record keeps them ([[FilmCast.ofPairs]]). */
   def pairs: Seq[Seq[Int]] = names.map((from, until) => held.slice(from, until).toSeq)
@@ -24,14 +25,17 @@ final class FilmCast private (private val held: Array[Int]) {
   }
   /** What `java.util.Arrays.deepHashCode` gave the cast held as an array per name: the hash any map of records had. */
   override def hashCode: Int = {
-    @scala.annotation.tailrec def ownHash(pair: Int, until: Int, own: Int): Int = if (pair < until) ownHash(pair + 1, until, 31 * own + held(pair)) else own
-    @scala.annotation.tailrec def hashed(at: Int, hash: Int): Int =
-      if (at >= held.length) hash
-      else {
-        val until = at + 1 + held(at)
-        hashed(until, 31 * hash + ownHash(at + 1, until, 1))
-      }
-    hashed(0, 1)
+    var at   = 0
+    var hash = 1
+    while (at < held.length) {
+      val until = at + 1 + held(at)
+      var own   = 1
+      var pair  = at + 1
+      while (pair < until) { own = 31 * own + held(pair); pair += 1 }
+      hash = 31 * hash + own
+      at   = until
+    }
+    hash
   }
   override def toString: String = s"FilmCast(${names.size})"
 
