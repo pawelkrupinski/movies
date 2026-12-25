@@ -31,6 +31,17 @@ const pickerRow = (page: Page, label: string) =>
 const pickerCountryPill = (page: Page, label: string) =>
   page.locator('#picker-countries .picker-country-pill', { hasText: label });
 
+// Filtry → Miasto: the row navigates to the unified `/` picker, whose pills and rows are real links until its
+// script mounts it -- `window.pickerPage`, set as `initPicker` attaches every listener. A tap before then follows
+// the link itself, as a visitor's would with no script: Main #4074's "Niemcy" pill went to the live
+// showtimes.cc/de while `pickerModel.js` was still loading, so the hand-off under test never ran. Wait for the mount.
+async function openPickerFromFilters(page: Page) {
+  await page.locator('#format-filter-btn').click();
+  await page.locator('#city-picker-row').click();
+  await page.waitForURL((u) => new URL(u).pathname === '/');
+  await page.waitForFunction(() => (window as unknown as { pickerPage?: object }).pickerPage !== undefined);
+}
+
 // Multi-city: the bare `/` is the unified country + city picker (every page
 // lives under `/{city}/`). It tries browser geolocation first and falls back
 // to the picker; the Filtry → Miasto row navigates here from any page.
@@ -512,17 +523,15 @@ test.describe('the apex front door lists Poland as one link to kinowo.net', { ta
 test.describe('Filtry → Miasto navigates to the unified picker', { tag: '@agnostic' }, () => {
   test('opens on this deployment\'s own country, at its voivodeships, with no back row', async ({ page }) => {
     await gotoAndWaitForCards(page, '/poznan/');
-    await page.locator('#format-filter-btn').click();
-    await page.locator('#city-picker-row').click();
-    await page.waitForURL((u) => new URL(u).pathname === '/' && new URL(u).search === '?pick=city');
+    await openPickerFromFilters(page);
+    expect(new URL(page.url()).search).toBe('?pick=city');
     await expect(page.locator('#picker-back-row')).toBeHidden();
     await expect(pickerRow(page, 'Dolnośląskie')).toBeVisible();
   });
 
   test('picking a city in the current country navigates straight to its repertoire root', async ({ page }) => {
     await gotoAndWaitForCards(page, '/poznan/');
-    await page.locator('#format-filter-btn').click();
-    await page.locator('#city-picker-row').click();
+    await openPickerFromFilters(page);
     await pickerRow(page, 'Dolnośląskie').click();
     await pickerRow(page, 'Wrocław').click();
     await page.waitForURL((u) => new URL(u).pathname === '/wroclaw/');
@@ -530,8 +539,7 @@ test.describe('Filtry → Miasto navigates to the unified picker', { tag: '@agno
 
   test('switching the country pill switches the search box\'s level term with it', async ({ page }) => {
     await gotoAndWaitForCards(page, '/poznan/');
-    await page.locator('#format-filter-btn').click();
-    await page.locator('#city-picker-row').click();
+    await openPickerFromFilters(page);
     // Poland: one level, the voivodeship.
     await expect(page.locator('#picker-search')).toHaveAttribute('placeholder', 'Szukaj: województwo lub miasto…');
     // Germany: one level, its OWN term — not Poland's, not a bare "region".
@@ -549,8 +557,7 @@ test.describe('Filtry → Miasto navigates to the unified picker', { tag: '@agno
 
   test('picking a city in another country hands off through this origin\'s SSO start', async ({ page }) => {
     await gotoAndWaitForCards(page, '/poznan/');
-    await page.locator('#format-filter-btn').click();
-    await page.locator('#city-picker-row').click();
+    await openPickerFromFilters(page);
     // Germany is one level deep (Bundesland over its pages, no third
     // level), so one Bundesland tap reaches cities directly. The pill reads
     // "Niemcy" — the fixture always renders in Polish (`TestMessages`'s
@@ -580,8 +587,7 @@ test.describe('Filtry → Miasto navigates to the unified picker', { tag: '@agno
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ latitude: 51.1079, longitude: 17.0385 });
     await gotoAndWaitForCards(page, '/poznan/');
-    await page.locator('#format-filter-btn').click();
-    await page.locator('#city-picker-row').click();
+    await openPickerFromFilters(page);
     await page.locator('#picker-locate-btn').click();
     await page.waitForURL((u) => new URL(u).pathname === '/wroclaw/');
   });
@@ -591,8 +597,7 @@ test.describe('Filtry → Miasto navigates to the unified picker', { tag: '@agno
     // The middle of the Pacific — nowhere near any city any deployment serves.
     await context.setGeolocation({ latitude: 0, longitude: -160 });
     await gotoAndWaitForCards(page, '/poznan/');
-    await page.locator('#format-filter-btn').click();
-    await page.locator('#city-picker-row').click();
+    await openPickerFromFilters(page);
     await page.locator('#picker-locate-btn').click();
     await expect(page.locator('#picker-locate-status')).toHaveText(/./);
     // The status text only lands after the async fix and the nearest-city
