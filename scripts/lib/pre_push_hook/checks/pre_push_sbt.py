@@ -264,7 +264,7 @@ def coupling_ratchet(c: Check) -> bool:
         c.run(["python3", "scripts/design-rules/coupling_exemptions.py", "check", *c.range_args()], out=STDERR)]) == 0
 
 
-LINT_WARNINGS = "Lint/clean; Lint/ratchetsWarnings"  # the lint compile's warnings, from a clean lint compile (report_lines)
+LINT_WARNINGS = "Lint/ratchetsWarnings"  # the lint compile's warnings, deduplicated by the library (report_lines)
 WARNINGS_GATE = ["python3", "-B", "-m", "ratchets.scala_warnings", "check"]  # the library's Scala warnings gate (ratchets.tsv's scala-warnings-*)
 
 

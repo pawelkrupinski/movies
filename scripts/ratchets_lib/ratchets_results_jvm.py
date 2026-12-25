@@ -41,7 +41,7 @@ def sbt_command(directory: str, root: str) -> str:
         "--collaborators test/resources/coupling-collaborators.tsv",
         f"couplingReport {out(COUPLING_ROWS)}",
         f"quality/runMain ratchets.quality.ConceptUnits --root {root} --out {UNITS}",
-        "Lint/clean", "Lint/ratchetsWarnings"])  # a clean lint compile: an incremental one exports a warning twice (pre_push_sbt.LINT_WARNINGS)
+        "Lint/ratchetsWarnings"])  # the lint compile's warnings, one per source, line, offset and message (pre_push_sbt.LINT_WARNINGS)
 
 
 def scala_baselines(registry: str) -> List[str]:

@@ -101,11 +101,23 @@ package ratchets.build {
       }
       val sources = infos.map { case (source, _) => s"source\t$source" }.sorted
       val warnings = infos.flatMap { case (source, info) =>
-        info.getReportedProblems.toSeq.filter(_.severity == xsbti.Severity.Warn).map(p => warningRow(source, p))
+        distinctWarnings(info.getReportedProblems.toSeq).map(p => warningRow(source, p))
       }.sorted
       val temporary = new File(out.getPath + ".tmp")
       IO.writeLines(temporary, WarningsFormat +: (s"module\t$module" +: (sources ++ warnings)), IO.utf8)
       replace(temporary, out)
+    }
+
+    /** The warnings among a source's reported problems, each once. A source that Zinc recompiles in two cycles of one
+      * incremental compile (an API change that comes back round to it) has the first cycle's problems reported again by the
+      * second: one `throw` counted twice, a whole file at exactly twice its baseline (reproduced 2026-12-25: a source and
+      * a mutually-dependent one with inferred result types, one edit). A warning is its line, message and offset, so two
+      * warnings on one line with different messages, or one message at two places on a line, both stay. Zinc's analysis
+      * holds the problems of the sources it did not recompile, so the file lists every source, not only the recompiled. */
+    def distinctWarnings(problems: Seq[xsbti.Problem]): Seq[xsbti.Problem] = {
+      def offset(p: xsbti.Problem): Option[Int] = if (p.position.offset.isPresent) Some(p.position.offset.get.intValue) else None
+      def line(p: xsbti.Problem): Option[Int] = if (p.position.line.isPresent) Some(p.position.line.get.intValue) else None
+      problems.filter(_.severity == xsbti.Severity.Warn).groupBy(p => (line(p), offset(p), p.message)).values.map(_.head).toSeq
     }
 
     private def warningRow(source: String, problem: xsbti.Problem): String = {
