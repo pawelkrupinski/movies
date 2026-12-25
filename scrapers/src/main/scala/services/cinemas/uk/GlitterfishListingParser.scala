@@ -1,7 +1,7 @@
 package services.cinemas.uk
 
 import com.fasterxml.jackson.core.JsonFactory
-import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.{JsonNode, ObjectMapper}
 import org.jsoup.Jsoup
 import play.api.libs.json.{Json, Reads}
 import services.cinemas.uk.GlitterfishWire.*
@@ -56,11 +56,13 @@ object GlitterfishListingParser {
 
   private def datesOf(text: String): Seq[Date] = arrayAfter[Date](text, "ScheduleBrowser(").getOrElse(Nil)
 
-  /** The JSON array printed as `data: [` after `marker`: the first value Jackson reads from the bracket, whatever follows. */
+  /** The JSON array printed as `data: [` after `marker`: the first value Jackson reads from the bracket, whatever follows.
+   *  `readTree` is typed: its `T <: TreeNode` left to inference is Nothing, and coverage's instrumentation then casts the
+   *  tree to Nothing (a ClassCastException under scripts/coverage-report). */
   private def arrayAfter[A: Reads](text: String, marker: String): Option[Seq[A]] = {
     val data = Some(text.indexOf(marker)).filter(_ >= 0).map(text.indexOf("data:", _)).filter(_ >= 0)
     data.flatMap(at => Some(text.indexOf('[', at)).filter(_ >= 0)).map { from =>
-      Json.parse(Mapper.readTree(Factory.createParser(text.substring(from))).toString).as[Seq[A]]
+      Json.parse(Mapper.readTree[JsonNode](Factory.createParser(text.substring(from))).toString).as[Seq[A]]
     }
   }
 
