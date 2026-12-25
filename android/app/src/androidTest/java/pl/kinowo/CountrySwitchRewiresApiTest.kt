@@ -1,12 +1,9 @@
 package pl.kinowo
 
-import android.Manifest
 import android.content.Context
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotSame
 import org.junit.Before
@@ -49,24 +46,8 @@ class CountrySwitchRewiresApiTest {
     @get:Rule(order = 0)
     val fresh = FreshUserPreferences()
 
-    // MainActivity requests approximate location on launch; pre-grant it so the
-    // system dialog never steals focus (which would leave the activity paused and
-    // ActivityScenario waiting for RESUMED).
     @Before
-    fun grantLocation() {
-        val pkg = ApplicationProvider.getApplicationContext<Context>().packageName
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .grantRuntimePermission(pkg, Manifest.permission.ACCESS_COARSE_LOCATION)
-    }
-
-    private fun currentViewModel(scenario: ActivityScenario<MainActivity>): KinowoViewModel {
-        // The activity already created the VM in its own store (via `by viewModels`),
-        // so ViewModelProvider returns that existing instance without invoking a
-        // factory — we just read whichever instance the CURRENT activity holds.
-        lateinit var vm: KinowoViewModel
-        scenario.onActivity { vm = ViewModelProvider(it)[KinowoViewModel::class.java] }
-        return vm
-    }
+    fun grantLocation() = grantCoarseLocation()
 
     @Test
     fun switchingCountryDropsTheRetainedViewModel() {

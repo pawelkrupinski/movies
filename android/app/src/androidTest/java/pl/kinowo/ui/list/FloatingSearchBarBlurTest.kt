@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,21 +61,7 @@ class FloatingSearchBarBlurTest {
             val hazeState = remember { HazeState() }
             KinowoTheme {
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            var x = 0f
-                            var white = true
-                            while (x < size.width) {
-                                drawRect(
-                                    if (white) Color.White else Color.Black,
-                                    topLeft = Offset(x, 0f),
-                                    size = Size(1f, size.height),
-                                )
-                                white = !white
-                                x += 1f
-                            }
-                        }
-                    }
+                    Box(Modifier.fillMaxSize().hazeSource(hazeState)) { OnePixelBars() }
                     FloatingSearchBar(
                         value = "",
                         onValueChange = {},
@@ -115,6 +102,24 @@ class FloatingSearchBarBlurTest {
                 "(the bars average ≈128; expected $MIN_MEAN..$MAX_MEAN).",
             blurredMean in MIN_MEAN..MAX_MEAN,
         )
+    }
+
+    /** The backdrop: 1px black/white vertical bars across the whole area. */
+    @Composable
+    private fun OnePixelBars() {
+        Canvas(Modifier.fillMaxSize()) {
+            var x = 0f
+            var white = true
+            while (x < size.width) {
+                drawRect(
+                    if (white) Color.White else Color.Black,
+                    topLeft = Offset(x, 0f),
+                    size = Size(1f, size.height),
+                )
+                white = !white
+                x += 1f
+            }
+        }
     }
 
     private fun rowLuminance(bmp: Bitmap, y: Int, xs: IntRange): List<Double> = xs.map { x ->

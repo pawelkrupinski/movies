@@ -1,6 +1,5 @@
 package pl.kinowo
 
-import android.Manifest
 import android.content.Context
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
@@ -57,15 +55,8 @@ class LanguageSwitchUpdatesRenderedCaptionsTest {
     @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
 
-    // MainActivity requests approximate location on launch; pre-grant it so the
-    // system dialog never steals focus (which would leave the activity paused
-    // and ActivityScenario waiting for RESUMED).
     @Before
-    fun grantLocation() {
-        val pkg = ApplicationProvider.getApplicationContext<Context>().packageName
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .grantRuntimePermission(pkg, Manifest.permission.ACCESS_COARSE_LOCATION)
-    }
+    fun grantLocation() = grantCoarseLocation()
 
     @Test
     fun switchingLanguageRepaintsTheDatePillOnScreen() {

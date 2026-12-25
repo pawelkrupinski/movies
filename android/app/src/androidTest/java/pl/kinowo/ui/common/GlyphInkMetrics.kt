@@ -26,27 +26,18 @@ object GlyphInkMetrics {
         return dr + dg + db
     }
 
+    private fun rowHasInk(bmp: Bitmap, y: Int, bg: Int, xRange: IntRange, threshold: Int): Boolean =
+        xRange.any { x -> distance(bmp.getPixel(x, y), bg) > threshold }
+
     /**
      * Scan [xRange] (kept clear of rounded corners) for the rows whose pixels
      * differ from the [bg] fill beyond [threshold] — the glyph ink — and return
      * the empty band above and below it.
      */
     fun measure(bmp: Bitmap, bg: Int, xRange: IntRange, threshold: Int): Band {
-        var first = -1
-        var last = -1
-        for (y in 0 until bmp.height) {
-            var ink = false
-            for (x in xRange) {
-                if (distance(bmp.getPixel(x, y), bg) > threshold) {
-                    ink = true
-                    break
-                }
-            }
-            if (ink) {
-                if (first < 0) first = y
-                last = y
-            }
-        }
+        val inkRows = (0 until bmp.height).filter { y -> rowHasInk(bmp, y, bg, xRange, threshold) }
+        val first = inkRows.firstOrNull() ?: -1
+        val last = inkRows.lastOrNull() ?: -1
         require(first in 0 until bmp.height && last >= first) {
             "No glyph ink detected in ${bmp.width}x${bmp.height} over x=$xRange — sampling/threshold is off."
         }
