@@ -139,7 +139,7 @@ a kept worktree with SemanticDB on (`scripts/lib/code_tools/scalafix_tree.py`). 
   them for the library's Scala warnings gate (docs/scala-lint-compile.md).
 - **`scripts/sbt-warm undeclaredCompileDependencies unusedCompileDependencies`**: a library a module's main code names
   but does not declare, or declares but never names (sbt-explicit-dependencies; Compile only).
-- **`scripts/scalafix-organize [--check] [--main]`**: OrganizeImports (and RemoveUnused) over the sources
+- **`scripts/scalafix-organize [--check] [--main]`**: OrganizeImports and RedundantSyntax over the sources
   (`.scalafix.conf`): java/javax, scala, everything else, each import's own selectors kept. After a move or merge
   that left imports out of order.
 - **`scripts/dead-code`** (~2 min warm): production classes and methods nothing calls, from Zinc's dependencies and

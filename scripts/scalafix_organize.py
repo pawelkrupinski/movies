@@ -2,7 +2,7 @@
 """Organise imports with scalafix (.scalafix.conf: OrganizeImports, Scala 3 dialect), never by hand.
 
 IMPORTS ORGANISED BY SCALAFIX, never by hand (.scalafix.conf: OrganizeImports, Scala 3 dialect -- each source's imports
-sorted and grouped java/javax, scala, everything else -- and RemoveUnused): over every module's sources, rewritten
+sorted and grouped java/javax, scala, everything else -- and RedundantSyntax): over every module's sources, rewritten
 from the compiler's own record (SemanticDB), in the kept scalafix tree (scripts/lib/code_tools/scalafix_tree.py: the caller's
 checkout never recompiles with SemanticDB on), the result laid back over the checkout and its index.
 
@@ -13,8 +13,8 @@ checkout never recompiles with SemanticDB on), the result laid back over the che
   --main    the production sources only (every module's Compile configuration), not the specs and fixtures
 
 Run it after a move or a merge that left imports out of order, instead of editing them by hand; commit what it
-changed on its own (`git diff --cached --stat` shows it), with the layers the sources touch green. RemoveUnused
-finds nothing while the build compiles with `-Wunused:all -Werror`: an unused import already fails the compile.
+changed on its own (`git diff --cached --stat` shows it), with the layers the sources touch green. No RemoveUnused:
+the build compiles with `-Wunused:all -Werror`, so an unused import already fails the compile.
 Exit 0 done (or nothing to change); 1 --check found changes, or a step failed (its log named); 2 a usage error."""
 from __future__ import annotations
 
