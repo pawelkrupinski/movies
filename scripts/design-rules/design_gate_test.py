@@ -2,7 +2,7 @@
 # script-test-reads: scripts/ci/* scripts/design-rules/* scripts/lib/* scripts/ratchets_lib/* vendor/ratchets/python/* ratchets.tsv test/resources/design-rules.tsv vendor/ratchets/jvm/src/main/scala/ratchets/* scripts/py-quality/* scripts/js-quality/*
 """WHAT THE SHARED LIBRARY'S DESIGN GATE CANNOT KNOW ABOUT MOVIES (design_check.py is the library's, vendor/ratchets; the rules, the
 extractors and the engine have their tests there): that the registry's rows (ratchets.tsv) name the same production Swift and Kotlin
-as the mobile quality ratchet, and that every language's constants agree with the one rules table (test/resources/design-rules.tsv)."""
+as the mobile quality ratchet (which holds the mobile tests too), and that every language's constants agree with the one rules table (test/resources/design-rules.tsv)."""
 from __future__ import annotations
 
 import os
@@ -29,11 +29,18 @@ RULES = design_rules.load(ROOT)
 
 class RegistryTest(unittest.TestCase):
     def test_the_registry_names_the_mobile_quality_ratchets_production_code(self) -> None:
-        for language, suffix in (("swift", ".swift"), ("kotlin", ".kt")):
-            for path in ("ios/Kinowo/A", "ios/Tests/A", "ios/KinowoUITests/A", "android/app/src/main/j/A", "android/app/src/test/j/A",
-                         "android/app/src/tuning/j/A", "android/app/src/noTuning/j/A", "android/app/src/androidTest/j/A"):
-                self.assertEqual(quality_languages.enabled(REGISTRY)[language].holds(path + suffix),
-                                 design_languages.source_held(REGISTRY, language, path + suffix), (language, path))
+        for language, path in (("swift", "ios/Kinowo/A.swift"), ("kotlin", "android/app/src/main/j/A.kt"),
+                               ("kotlin", "android/app/src/tuning/j/A.kt"), ("kotlin", "android/app/src/noTuning/j/A.kt")):
+            self.assertTrue(quality_languages.enabled(REGISTRY)[language].holds(path), (language, path))
+            self.assertTrue(design_languages.source_held(REGISTRY, language, path), (language, path))
+
+    def test_the_mobile_test_trees_are_held_by_the_quality_ratchet_alone(self) -> None:
+        # The owner's 4a (2026-12-25): the mobile tests are held to the quality limits, as the Scala tests are;
+        # the design rules (effects, state, mixed) read production code only.
+        for language, path in (("swift", "ios/Tests/A.swift"), ("swift", "ios/KinowoUITests/A.swift"),
+                               ("kotlin", "android/app/src/test/j/A.kt"), ("kotlin", "android/app/src/androidTest/j/A.kt")):
+            self.assertTrue(quality_languages.enabled(REGISTRY)[language].holds(path), (language, path))
+            self.assertFalse(design_languages.source_held(REGISTRY, language, path), (language, path))
 
     def test_the_design_gate_holds_every_language_movies_measures(self) -> None:
         self.assertEqual(("scala", "py", "js", "swift", "kotlin"), design_languages.enabled(REGISTRY))
