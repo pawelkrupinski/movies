@@ -721,7 +721,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     }
     val repo  = MongoMovies.watched(
       MongoMovieStores.sources(specDb, java.time.Clock.systemUTC()),
-      feed = ChangeFeedOptions(changeStreamMetrics = sink))
+      feed = ChangeFeedOptions(changeStreamMetrics = sink, resumeTokens = _root_.services.movies.ResumeTokenStore.Ephemeral))
     val title = "__integration-test-changestream-stats__"
     val year  = Some(1903)
     val id    = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -809,7 +809,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val scr    = MongoMovieStores.screenings(db)
     val repo   = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr)),
-      feed = ChangeFeedOptions(screeningsMetrics = sink))
+      feed = ChangeFeedOptions(screeningsMetrics = sink, resumeTokens = _root_.services.movies.ResumeTokenStore.Ephemeral))
 
     val title  = "__integration-test-coalesce__"
     val year   = Some(1905)
@@ -893,7 +893,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val scr           = MongoMovieStores.screenings(db)
     val repo          = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr)),
-      feed = ChangeFeedOptions(changeStreamMetrics = movieSink, screeningsMetrics = screeningsSink))
+      feed = ChangeFeedOptions(changeStreamMetrics = movieSink, screeningsMetrics = screeningsSink, resumeTokens = _root_.services.movies.ResumeTokenStore.Ephemeral))
 
     val title = "__integration-test-movies-side-coalesce__"
     val year  = Some(1906)
@@ -1843,7 +1843,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       // Its clock times only share-card holds, and this projector has no share cards: pinned.
       // A full re-project from foreachRecord (stitched).
-      tools.WholeReconcile(ReadModelSweeper(ReadModelProjector(repo, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)).projection))
+      tools.WholeReconcile(ReadModelSweeper(ReadModelProjector(repo, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC), cpuClock = _root_.tools.ThreadCpuClock.threadMxBean).projection))
 
       // The reconcile RETAINED the film's screenings (pre-fix, foreachRecord returned
       // empty showtimes → projectAll produced 0 → the screenings were pruned/never written).
@@ -2364,7 +2364,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val Writes = 20
     val bounded = MongoMovies.watched(
       MongoMovieStores.sources(specDb, java.time.Clock.systemUTC()),
-      feed = ChangeFeedOptions(changeDemandWindow = Window))
+      feed = ChangeFeedOptions(changeDemandWindow = Window, resumeTokens = _root_.services.movies.ResumeTokenStore.Ephemeral))
     val release = new CountDownLatch(1)
     val applying = new CountDownLatch(1)
 

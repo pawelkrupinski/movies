@@ -20,7 +20,7 @@ trait ReadModelWiring { self: WorkerWiring =>
     threadPools.scheduler("read-model-projector")
   lazy val readModelProjector = ReadModelProjector(movieRepository, readModelRepository, readModelRepository, readModelMetrics,
     shareCardGate = readModelShareCardGate, clock = clock,
-    ratingGate = ratingGate, stopwatch = stopwatch)
+    ratingGate = ratingGate, stopwatch = stopwatch, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
   // The projector's boot reads and its change-stream subscription, on the projector's thread; stopped with the wiring.
   lazy val readModelBoot = managedResources.stopping(new ReadModelBoot(readModelProjector, readModelScheduler,
     bootStudy = Some(readModelBootStudy)))

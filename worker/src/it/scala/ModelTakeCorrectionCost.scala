@@ -49,7 +49,7 @@ object ModelTakeCorrectionCost {
     val code = l.c.country.code
     val docs = new InMemoryTmdbDocuments
     FamilyAnswerFile.fileInto(docs, answers.resolve(s"answers-$code.jsonl"))
-    val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
+    val store = new FamilyAnswerStore(docs, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val resolution = IdentityResolver.resolve(l.listings, l.lookups, l.c.normalizer, ResolveInputs.Unpinned)
     // the stage as it was: every model take passed by, as a pin is
     val pinned = resolution.copy(decisions = resolution.decisions.map(d =>

@@ -4,7 +4,7 @@ import java.time.Clock
 
 import scala.concurrent.duration.*
 
-import services.schedule.{AlwaysClaimScheduledRunStore, ScheduledRunStore}
+import services.schedule.ScheduledRunStore
 import settings.OmdbBackfillInterval
 import tools.ThreadPools
 import models.Enqueued
@@ -34,7 +34,7 @@ class OmdbBackfillReaper(
   // populated the cache (the sweep is a no-op on a cold one anyway). 0 in tests
   // that drive `tickIfClaimed` directly.
   initialDelay: OmdbBackfillReaper.InitialDelay = OmdbBackfillReaper.InitialDelay(OmdbBackfillReaper.DefaultInitialDelay),
-  runStore:     ScheduledRunStore = AlwaysClaimScheduledRunStore,
+  runStore:     ScheduledRunStore,
   clock:        Clock,
   ticks:        tools.TickRecorder = tools.TickRecorder.Unrecorded,
   threadPools:  tools.ThreadPools

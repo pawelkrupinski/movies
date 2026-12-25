@@ -63,7 +63,7 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
       def directedBy(name: String): Seq[SourceHit] = Nil
       def record(id: String): Option[SourceRecord] = None
     }
-    AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock), world.clock)(
+    AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock, feed = new services.tmdb.FiledAnswerFeed), world.clock)(
       sources = Map(VoterFamily.Imdb -> source), memory = world.memory)
   }
 

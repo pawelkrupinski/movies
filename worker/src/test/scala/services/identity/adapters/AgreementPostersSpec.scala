@@ -27,7 +27,7 @@ import tools.ThePoint.thePoint
 class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private def asker(store: PosterAnswerStore, hashing: PosterHashing, filed: () => Unit = () => (),
                     memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")) =
-    AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)(posters = store, hashing = hashing, filed = filed,
+    AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)(posters = store, hashing = hashing, filed = filed,
       memory = memory)
   private def venueTask(attempts: Int = 1) = AgreementAskers.task(Question.Poster(PosterQuestion.Venue(patria)))(attempts)
   private def filmTask(tmdbId: Int)        = AgreementAskers.task(Question.Poster(PosterQuestion.Film(TmdbId(tmdbId))))()
@@ -69,7 +69,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val gone = new PosterHashing(new Recorded(), new VipsPosterShrinker(binary = None),
       id => throw new tools.HttpStatusException(404, "GET", s"https://api.themoviedb.org/3/movie/$id/images", None), "pl")
     gone.film(TmdbId(1575247)) shouldBe Nil
-    val store = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
+    val store = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     asker(store, gone).handle(filmTask(1575247)) shouldBe HandlerOutcome.Done
     store.film(TmdbId(1575247)) shouldBe Answer.Known(Nil)
     val down = new PosterHashing(new Recorded(), new VipsPosterShrinker(binary = None),
@@ -106,7 +106,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   }
 
   "the poster store" should "be a gap until a poster is filed, and hold what was hashed, none for an unreadable one" in {
-    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
     val store    = new PosterAnswerStore(families, clock)
     store.venue(patria) shouldBe Answer.Unknown
     store.film(TmdbId(1)) shouldBe Answer.Unknown
@@ -125,7 +125,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   }
 
   it should "want a poster hashed again only once its hash is a year old" in {
-    val store = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
+    val store = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe true
     store.file(PosterQuestion.Film(TmdbId(1)), Seq(HashedPoster("/1.jpg", PosterHash(1L))))
     store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe false
@@ -145,7 +145,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     download.fetched.get shouldBe paths.size - 3
     again.map(_.path) shouldBe paths
     again.take(3) shouldBe filed
-    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
     val store    = new PosterAnswerStore(families, clock)
     store.file(PosterQuestion.Film(TmdbId(95269)), again)
     thePoint {
@@ -168,7 +168,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // them films released within ~60 days -- TMDB gets the local artwork around a release, after the film was filed
   it should "want a film released within the young window hashed again a week on, an older film only a year on" in {
     val premiere = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC).plusDays(30)
-    val store    = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock,
+    val store    = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock,
       released = Map(1 -> premiere, 2 -> premiere.minusYears(3)).get)
     Seq(1, 2, 3).foreach(film => store.file(PosterQuestion.Film(TmdbId(film)), Seq(HashedPoster(s"/$film.jpg", PosterHash(film.toLong)))))
     clock.advanceSeconds(QuestionPolicies.YoungPosterAge.toSeconds - 60)
@@ -197,7 +197,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   }
 
   it should "be hashed and filed, a projection asked for, and skipped once filed" in {
-    val store       = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
+    val store       = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     val download    = new Recorded()
     val projections = new AtomicInteger
     val handler     = asker(store, hashing(download), () => { projections.incrementAndGet(); () })
@@ -214,7 +214,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // the review pages show a candidate's TMDB poster: the paths hashed, filed beside their hashes, in their order — one
   // filing, counted once, as a filing without them was
   it should "file a film's poster paths beside the hashes read from them" in {
-    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
     val store    = new PosterAnswerStore(families, clock)
     asker(store, hashing()).handle(filmTask(1483477)) shouldBe HandlerOutcome.Done
     val filed = families.document(PosterAnswers.idOf(PosterQuestion.Film(TmdbId(1483477)))).get
@@ -233,7 +233,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // prod PL 2026-10-06: biletyna.pl refused all 226 of its posters (403) and each was filed as "no poster" for a year —
   // a failed read taken for data, the poster evidence for Binti, Fritzi and the rest gone with it
   it should "be filed as unread when the origin refuses it, asked again a week on, and asked again minutes on when the failure may pass" in {
-    val store  = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
+    val store  = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val task   = venueTask()
     asker(store, hashing(new Recorded(Some(PosterFailure.Timeout))), memory = memory).handle(task) shouldBe HandlerOutcome.Done
@@ -250,7 +250,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   // the 226 biletyna.pl posters as prod filed them on 2026-10-06: no hash, not marked unread
   it should "want a venue poster filed as none before a failed read was told from data a week on, as an unread one" in {
-    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
     val store    = new PosterAnswerStore(families, clock)
     val biletyna = "https://biletyna.pl/file/get/id/394113"
     families.put(PosterAnswers.idOf(PosterQuestion.Venue(biletyna)), new org.bson.BsonDocument("hashes", org.bson.BsonNull.VALUE))
@@ -268,7 +268,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // prod PL 2026-10-06: Kino Kryterium's poster host times out the worker, so 17 of its posters were asked again 10
   // times and more, and the correction waiting on one never decided
   it should "be given up on once its fetch has failed the policy's attempts in a row, filed as unread and remembered so" in {
-    val store    = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
+    val store    = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     val memory   = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val download = new Recorded(Some(PosterFailure.Timeout))
     val timeouts = asker(store, hashing(download), memory = memory)
@@ -294,7 +294,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // question, so a worker killed in between neither restarts the day nor ends it early.
   it should "wait out a host that turns its asks away, however often, yet give up once it has been blocked a day, across a restart" in {
     val docs     = new InMemoryTmdbDocuments   // what Mongo keeps: the answers and the question memory's markers
-    val store    = new PosterAnswerStore(new FamilyAnswerStore(docs, clock), clock)
+    val store    = new PosterAnswerStore(new FamilyAnswerStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     val question = Question.Poster(PosterQuestion.Venue(patria))
     val blocked  = new PosterDownload { def fetch(url: String) = throw new tools.CircuitOpenException("kinopatria.com", 60000L) }
     val memory   = new QuestionMemory(docs, "pl-PL")

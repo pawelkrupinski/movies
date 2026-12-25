@@ -22,7 +22,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Questio
  * family's site under `<family>|showing|<venue>`, asked again after [[QuestionPolicies.FamilyShowingAge]] — a programme
  * moves daily.
  */
-final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFeed = new FiledAnswerFeed)
+final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFeed)
     extends services.identity.agreement.AnswerChanges {
   import FamilyAnswerStore._
 

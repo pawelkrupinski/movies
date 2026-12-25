@@ -185,7 +185,7 @@ final class MongoTmdbDocuments(db: MongoDatabase) extends TmdbDocuments with Tmd
  * changes nothing the model reads, and wakes nothing.
  */
 final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
-                      feed: services.identity.agreement.AnswerFeed = new FiledAnswerFeed,
+                      feed: services.identity.agreement.AnswerFeed,
                       history: IdentityHistory = IdentityHistory.Discard, build: String = "",
                       writes: KeyedSerial[String] = KeyedSerial.callerRuns) {
   import TmdbStore._

@@ -125,7 +125,7 @@ final class RefreshingSnapshot[A](
   refreshAfter: FiniteDuration,
   clock:        Clock,
   stopwatch:    Stopwatch,
-  store:        SnapshotStore = SnapshotStore.none,
+  store:        SnapshotStore,
 )(using ec: ExecutionContext) extends Logging {
   private val RefreshAfter = 70.seconds
 

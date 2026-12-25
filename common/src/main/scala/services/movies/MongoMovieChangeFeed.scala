@@ -67,7 +67,7 @@ trait MongoMovieChangeFeed(
       postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, c.documentClass, c.codecRegistry, decodeFailures, stopwatch),
       debounce            = options.changeDebounce,
       // Only where both side collections are split out is a venue readable alone.
-      readVenues          = Option.when(screeningsStore.isDefined && slotsStore.isDefined)(readVenues))
+      readVenues          = Option.when(screeningsStore.isDefined && slotsStore.isDefined)(readVenues), debounceScheduler = _root_.services.movies.MovieChangeApply.DebounceScheduler, retryScheduler = _root_.services.movies.MovieChangeApply.RetryScheduler)
   }
 
   /** Change events handed to the apply thread but not yet applied — see

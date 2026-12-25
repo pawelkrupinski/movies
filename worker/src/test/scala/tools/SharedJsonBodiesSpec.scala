@@ -72,7 +72,7 @@ class SharedJsonBodiesSpec extends AnyFlatSpec with Matchers {
     val film = 1018
     def pass(bodies: JsonBodies) = {
       val docs     = new InMemoryTmdbDocuments
-      val store    = new TmdbStore(docs, new MutableClock(TestWiring.FixedInstant))
+      val store    = new TmdbStore(docs, new MutableClock(TestWiring.FixedInstant), feed = new services.tmdb.FiledAnswerFeed)
       val observed = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(store, bodies))
       val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")), bodies = bodies)
       (client.identityRecord(TmdbId(film)), docs.get(TmdbKind.Film, Seq(film.toString)))

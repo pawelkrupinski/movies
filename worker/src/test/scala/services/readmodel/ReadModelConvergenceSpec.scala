@@ -25,7 +25,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
     val metrics    = new RecordingReadModelProjectionMetrics()
-    val projector  = ReadModelProjector(repository, rm, rm, metrics, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val projector  = ReadModelProjector(repository, rm, rm, metrics, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean, clock = tools.SpecClock.Pinned, stopwatch = _root_.tools.SpecStopwatch.Frozen)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
     val sweeper = ReadModelSweeper(projector.projection)
     projectorBoot.start(sweeper)

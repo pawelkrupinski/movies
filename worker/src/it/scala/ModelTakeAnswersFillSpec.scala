@@ -18,7 +18,7 @@ class ModelTakeAnswersFillSpec extends AnyFlatSpec with Matchers {
   }
 
   "A fill round" should "note a venue's programme not answered yet as open, as it notes a search or a record" in {
-    val (answers, open) = noting(new FamilyAnswerStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned))
+    val (answers, open) = noting(new FamilyAnswerStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed))
     answers.showing("Kino Muza") shouldBe Answer.Unknown
     answers.titled("Klondike") shouldBe Answer.Unknown
     answers.record("10085635") shouldBe Answer.Unknown
@@ -27,7 +27,7 @@ class ModelTakeAnswersFillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read a filed programme and record as the family's store holds them, and note neither" in {
-    val store    = new FamilyAnswerStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned)
+    val store    = new FamilyAnswerStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val showings = Seq(Showing("10085635", ScreeningDays.of(Seq(java.time.LocalDate.parse("2026-10-07")))))
     store.fileShowing(VoterFamily.Filmweb, "Kino Muza", showings)
     store.fileRecord(VoterFamily.Filmweb, "10085635", Some(SourceRecord(Film("Dyrygent"))))

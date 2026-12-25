@@ -30,7 +30,7 @@ final class ChunkFanOut(
   queue:       TaskProducer,
   runTimeout:  FiniteDuration,
   chunkSpread: ScrapeChunkSpread = ScrapeChunkSpread(Duration.Zero),
-  costs:       ScrapeCostStore = ScrapeCostStore.Discarding
+  costs:       ScrapeCostStore
 ) extends Logging {
 
   /** Enqueue run `runId`'s chunks of `scraper`'s venue, keyed `cinema`; returns how many were added. */

@@ -192,7 +192,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val dropped = new AtomicLong
     val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, n => { dropped.addAndGet(n); () })
     val docs    = new HistoryTmdbDocuments(new InMemoryTmdbDocuments, history, clock, "b1")
-    val tmdb    = new TmdbStore(docs, clock, history = history, build = "b1")
+    val tmdb    = new TmdbStore(docs, clock, history = history, build = "b1", feed = new services.tmdb.FiledAnswerFeed)
     val titles  = services.movies.SingleCountryNormalizer.titleNormalizer
     val reads   = new ObservationReads
     import OneShowing.of as row

@@ -12,6 +12,6 @@ abstract class HistoryWorld {
   val clock      = new MutableClock(TestWiring.FixedInstant)
   val history    = new InMemoryIdentityHistory
   val docs       = new HistoryTmdbDocuments(new InMemoryTmdbDocuments, history, clock, "b1")
-  val store      = new TmdbStore(docs, clock, history = history, build = "b1")
+  val store      = new TmdbStore(docs, clock, history = history, build = "b1", feed = new services.tmdb.FiledAnswerFeed)
   val normalizer = new TmdbNormalizer(store, failures = new KeptFailures(history, clock, "b1"), bodies = new _root_.tools.JsonBodies)
 }

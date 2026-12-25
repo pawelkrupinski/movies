@@ -37,7 +37,7 @@ class ProdIdentityInputsSpec extends AnyFlatSpec with Matchers with ScratchDirec
   // Identity live drift #88: the UK's film 1182440 has a flat poster, whose hash is 0, and the recording's JSON read it back an Int32
   "a poster's hash" should "be read off a recording as it was filed, however small" in {
     val (root, film, hashes) = (tempDirectory("recording"), TmdbId(1182440), Seq(PosterHash(2797662422043282988L), PosterHash(0L), PosterHash(-1L)))
-    def store(docs: InMemoryTmdbDocuments) = new PosterAnswerStore(new FamilyAnswerStore(docs, SpecClock.Pinned), SpecClock.Pinned)
+    def store(docs: InMemoryTmdbDocuments) = new PosterAnswerStore(new FamilyAnswerStore(docs, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed), SpecClock.Pinned)
     val (prod, read) = (new InMemoryTmdbDocuments, new InMemoryTmdbDocuments)
     store(prod).file(PosterQuestion.Film(film), hashes.map(HashedPoster("/poster.jpg", _)))
     ProdIdentityInputs.write(root, "uk", ProdIdentityInputs.Captured(Nil, prod.get(TmdbKind.Family, Seq("poster|film|1182440"))))

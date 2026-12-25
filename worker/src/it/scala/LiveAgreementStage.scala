@@ -46,7 +46,7 @@ final class LiveAgreementStage(db: MongoDatabase, country: Country, world: Mirro
   private val tracked              = tools.ProdLookupInputs.lookups(docs, world.pages, enrichers, RefusingLookups, country, world.clock, reads)
   private val stored               = tracked
   val index: SearchFilings         = new SearchFilings(reads, query => { val _ = stored.candidates(query) }, families.fileSearch)
-  private val tmdbStore            = new TmdbStore(docs, world.clock)
+  private val tmdbStore            = new TmdbStore(docs, world.clock, feed = new services.tmdb.FiledAnswerFeed)
   val stage: AgreementStage = AgreementStageComposition(AgreementStageComposition.Sources(
     families = tools.UnmatchedClusters.familiesOf(country).map(family => family -> families.answers(family)).toMap,
     venuePages = modelReads, tmdb = stored, tmdbOf = imdb => tmdbStore.foundFirst(imdb).toAnswer, stored = verdicts, clock = world.clock,

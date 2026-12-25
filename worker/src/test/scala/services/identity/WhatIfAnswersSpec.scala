@@ -30,7 +30,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   /** A live what-if over `mirror`, no request answered, and the poster store its stage reads through it. */
   private def postersOver(mirror: InMemoryTmdbDocuments) = {
     val source = WhatIfAnswers.live(mirror, scratch(), clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
-    new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
+    new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
   }
 
   private def modelLookups(source: WhatIfAnswers.Source): IdentityLookups =

@@ -30,7 +30,7 @@ class HistoryTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
 
   "an answer the TMDB store files" should "be kept when its value moves, before and after, and not when only its stamp does" in {
     val w     = new World
-    val store = new TmdbStore(w.docs, w.clock, history = w.history, build = "b1")
+    val store = new TmdbStore(w.docs, w.clock, history = w.history, build = "b1", feed = new services.tmdb.FiledAnswerFeed)
     store.people("q", Seq(TmdbPersonId(1), TmdbPersonId(2)))
     w.clock.advance(java.time.Duration.ofDays(2)); store.people("q", Seq(TmdbPersonId(1), TmdbPersonId(2)))   // re-stamped, the same value
     w.later(); store.people("q", Seq(TmdbPersonId(3), TmdbPersonId(1), TmdbPersonId(2)))
@@ -65,7 +65,7 @@ class HistoryTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
 
   it should "read at a moment as the first change after it found it, else as it is now" in {
     val w     = new World
-    val store = new TmdbStore(w.docs, w.clock, history = w.history, build = "b1")
+    val store = new TmdbStore(w.docs, w.clock, history = w.history, build = "b1", feed = new services.tmdb.FiledAnswerFeed)
     store.people("q", Seq(TmdbPersonId(1)))
     val first = w.clock.millis()
     w.later(); store.people("q", Seq(TmdbPersonId(2)))

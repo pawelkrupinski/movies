@@ -15,7 +15,7 @@ class FilmRecordWritesSpec extends AnyFlatSpec with Matchers {
 
   "a family's record answer" should "be filed in the one format and read back with every fact" in {
     val docs  = new InMemoryTmdbDocuments
-    val store = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
+    val store = new FamilyAnswerStore(docs, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val found = SourceRecord(roots, Map("imdb" -> "tt0047395"))
     store.fileRecord(VoterFamily.Wiki, "Q7366720", Some(found))
     store.answers(VoterFamily.Wiki).record("Q7366720") shouldBe Answer.Known(Some(found))
@@ -24,7 +24,7 @@ class FilmRecordWritesSpec extends AnyFlatSpec with Matchers {
 
   "IMDb's record of a title" should "be filed in the one format and read back with every fact, none as null" in {
     val docs  = new InMemoryTmdbDocuments
-    val store = new TmdbStore(docs, tools.SpecClock.Pinned)
+    val store = new TmdbStore(docs, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val id    = TmdbStore.imdbRecordId(ImdbId("tt0047395"))
     store.imdbRecord(id, Some(roots))
     val record = docs.get(TmdbKind.Query, Seq(id)).get(id).map(_.get("record"))

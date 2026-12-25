@@ -4,7 +4,7 @@ import java.time.Clock
 
 import scala.concurrent.duration.*
 
-import services.schedule.{AlwaysClaimScheduledRunStore, ScheduledRunStore}
+import services.schedule.ScheduledRunStore
 import settings.SettleInterval
 import tools.ThreadPools
 
@@ -23,7 +23,7 @@ class SettleReaper(
   interval:     => SettleInterval,
   // How long after `start()` the first tick runs.
   initialDelay: SettleReaper.InitialDelay,
-  runStore:     ScheduledRunStore = AlwaysClaimScheduledRunStore,
+  runStore:     ScheduledRunStore,
   clock:        Clock,
   ticks:        tools.TickRecorder = tools.TickRecorder.Unrecorded,
   threadPools:  tools.ThreadPools

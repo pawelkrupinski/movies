@@ -79,7 +79,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   private final class World {
     val clock   = new MutableClock(TestWiring.FixedInstant)
     val docs    = new InMemoryTmdbDocuments
-    val store   = new TmdbStore(docs, clock)
+    val store   = new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed)
     val changed = mutable.ArrayBuffer.empty[String]
     store.onChanged(key => changed += key)
     val normalizer = new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)
@@ -104,7 +104,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
         override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { gets.incrementAndGet(); read }
         override def filmHits(ids: Seq[String]) = { gets.incrementAndGet(); super.filmHits(ids) }
       }
-      (gets, new TmdbStore(counted, clock))
+      (gets, new TmdbStore(counted, clock, feed = new services.tmdb.FiledAnswerFeed))
     }
   }
 
@@ -516,7 +516,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       override protected def aroundGet(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { pauseOnce(ids); read }
       override protected def aroundAnswers(kind: TmdbKind, ids: Seq[String])(read: => Map[String, BsonDocument]) = { pauseOnce(ids); read }
     }
-    val lookups  = new StoredTmdbLookups(new TmdbStore(docs, w.clock), language, UnansweredTmdbLookups, new ObservationReads)
+    val lookups  = new StoredTmdbLookups(new TmdbStore(docs, w.clock, feed = new services.tmdb.FiledAnswerFeed), language, UnansweredTmdbLookups, new ObservationReads)
     val queries  = Seq(CandidateQuery.Imdb(title), CandidateQuery.ImdbTitled(title))
     val outcome  = new java.util.concurrent.atomic.AtomicReference[scala.util.Try[Unit]]()
     val prefetch = DedicatedThreads.unstarted(() => outcome.set(scala.util.Try(lookups.prefetch(queries, Nil, Nil))))
@@ -643,7 +643,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     w.readRecordedFilm()
     val wholeFilmReads = new java.util.concurrent.atomic.AtomicInteger()
     val docs = readingThrough(w.docs)(kind => if (kind == TmdbKind.Film) { wholeFilmReads.incrementAndGet(); () })
-    val lookups = new StoredTmdbLookups(new TmdbStore(docs, w.clock), language, UnansweredTmdbLookups, new ObservationReads)
+    val lookups = new StoredTmdbLookups(new TmdbStore(docs, w.clock, feed = new services.tmdb.FiledAnswerFeed), language, UnansweredTmdbLookups, new ObservationReads)
     lookups.prefetch(Nil, Seq(TmdbId(film)), Nil)
     lookups.film(TmdbId(film)) shouldBe w.lookups.film(TmdbId(film))
     lookups.film(TmdbId(film)).answered.flatten shouldBe defined
@@ -886,7 +886,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w        = new World
     val bothRead = new java.util.concurrent.CyclicBarrier(2)
     // Each write's read waits for the other's: under one store-wide lock the second never arrives.
-    val store = new TmdbStore(readingThrough(w.docs)(_ => { bothRead.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }), w.clock)
+    val store = new TmdbStore(readingThrough(w.docs)(_ => { bothRead.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }), w.clock, feed = new services.tmdb.FiledAnswerFeed)
     atOnce(Seq(film, film + 1).map(id => () => store.filmPartial(TmdbId(id), TmdbStore.Partial.Local, minimalOf(local()))))
     w.docs.get(TmdbKind.Film, Seq(film.toString, (film + 1).toString)).keySet shouldBe Set(film.toString, (film + 1).toString)
   }
@@ -894,7 +894,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   "a film's two partial responses" should "both land when they arrive at once" in {
     val w     = new World
     // Widen the window between a write's read and its write, where an unguarded pair loses one partial.
-    val store = new TmdbStore(readingThrough(w.docs)(_ => Thread.sleep(50)), w.clock)
+    val store = new TmdbStore(readingThrough(w.docs)(_ => Thread.sleep(50)), w.clock, feed = new services.tmdb.FiledAnswerFeed)
     atOnce(Seq(TmdbStore.Partial.Local -> local(), TmdbStore.Partial.English -> english)
       .map { case (partial, body) => () => store.filmPartial(TmdbId(film), partial, minimalOf(body)) })
     w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString).keySet should contain allOf ("local", "english", "record")

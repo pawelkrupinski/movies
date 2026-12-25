@@ -89,7 +89,7 @@ object UnmatchedClustersFill {
       tmdb.flatMap(client => Try(client.findByImdbId(imdb).map(_.id)).toOption)
         .fold[Answer[Option[TmdbId]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) }
     }
-    val filling = new Filling(country, withWords, overviewsOf, new FamilyAnswerStore(docs, clock), tmdbOf, CachedPosters.of(harness, country, posterCache), cache, clock,
+    val filling = new Filling(country, withWords, overviewsOf, new FamilyAnswerStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed), tmdbOf, CachedPosters.of(harness, country, posterCache), cache, clock,
       // TMDB's own answers to what the stage's resolves ask beyond the capture (a fill rule's resolve of a cluster alone)
       tmdb.map(client => new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(new RealHttpFetch()), Nil)))
     overviewsOf.foreach(filling.recordedOf(_, Nil))

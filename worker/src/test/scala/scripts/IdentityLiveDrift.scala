@@ -197,7 +197,7 @@ object IdentityLiveDrift {
     // answered as the worker answers its model: prod's store first, the recording only where the worker would ask live
     val held      = new ProdLookupInputs.Held(prodLookups)
     val answering = IdentityDrift.WholeLookups(
-      ProdLookupInputs.lookups(held, prodLookups.pages, reads.enrichers, IdentityDrift.memo(reads), country, clock), new TmdbStore(held, clock).foundFirst)
+      ProdLookupInputs.lookups(held, prodLookups.pages, reads.enrichers, IdentityDrift.memo(reads), country, clock), new TmdbStore(held, clock, feed = new services.tmdb.FiledAnswerFeed).foundFirst)
     Input(country, recording, out, prodFilms, listings, slots, differences, clock, reads, answering)
   }
 

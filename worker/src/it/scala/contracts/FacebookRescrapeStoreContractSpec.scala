@@ -35,7 +35,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
 
   private val implementations = Implementations.of(classOf[FacebookRescrapeStore], classOf[MongoFacebookRescrapeStore], classOf[InMemoryFacebookRescrapeStore])
 
-  private def page(url: String, at: Instant = t0, country: String = "us") = RescrapeEntry(country, RescrapeTarget.Page(url), at)
+  private def page(url: String, at: Instant = t0, country: String = "us") = RescrapeEntry(country, RescrapeTarget.Page(url, previewed = true), at)
   private def film(id: String, at: Instant = t0, country: String = "us") = RescrapeEntry(country, RescrapeTarget.FilmPages(country, CardId(id)), at)
 
   "the FacebookRescrapeStore implementations" should "include the in-memory store and the Mongo store" in {
@@ -78,7 +78,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
       val store = fresh(cls)
       store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page("never", previewed = false), t0), page("seen", t0.plusSeconds(1))))
       store.waitingPages("us") shouldBe 2
-      store.claim("us", RescrapeKind.Page, t0.plusSeconds(60), 1.minute).map(_.target) shouldBe Some(RescrapeTarget.Page("seen"))
+      store.claim("us", RescrapeKind.Page, t0.plusSeconds(60), 1.minute).map(_.target) shouldBe Some(RescrapeTarget.Page("seen", previewed = true))
       store.claim("us", RescrapeKind.UnfetchedPage, t0.plusSeconds(60), 1.minute).map(_.target) shouldBe
         Some(RescrapeTarget.Page("never", previewed = false))
     }
@@ -92,7 +92,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
       store.add(Seq(page("p", t0))) shouldBe 0
       store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page("p", previewed = false), t0))) shouldBe 0
       store.hasDue("us", RescrapeKind.UnfetchedPage, t0.plusSeconds(60)) shouldBe false
-      store.claim("us", RescrapeKind.Page, t0.plusSeconds(60), 1.minute).map(_.target) shouldBe Some(RescrapeTarget.Page("p"))
+      store.claim("us", RescrapeKind.Page, t0.plusSeconds(60), 1.minute).map(_.target) shouldBe Some(RescrapeTarget.Page("p", previewed = true))
     }
 
     it should s"[$name] hold a waiting entry to the later of two requests' due times, never the earlier" in {
@@ -109,11 +109,11 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
       store.add(Seq(page("late", t0.plusSeconds(30)), page("early"), page("uk", country = "uk"), film("f")))
       store.hasDue("us", RescrapeKind.Page, t0) shouldBe true
       val claimed = store.claim("us", RescrapeKind.Page, t0, 5.minutes)
-      claimed.map(_.target) shouldBe Some(RescrapeTarget.Page("early"))
+      claimed.map(_.target) shouldBe Some(RescrapeTarget.Page("early", previewed = true))
       claimed.map(_.attempts) shouldBe Some(1)
       store.claim("us", RescrapeKind.Page, t0, 5.minutes) shouldBe None                 // "late" not due, "early" leased
       store.claim("us", RescrapeKind.Film, t0, 5.minutes).map(_.target) shouldBe Some(RescrapeTarget.FilmPages("us", CardId("f")))
-      store.claim("us", RescrapeKind.Page, t0.plusSeconds(301), 5.minutes).map(_.target) shouldBe Some(RescrapeTarget.Page("early"))
+      store.claim("us", RescrapeKind.Page, t0.plusSeconds(301), 5.minutes).map(_.target) shouldBe Some(RescrapeTarget.Page("early", previewed = true))
     }
 
     it should s"[$name] complete or retry only the claim it was given, not one made since" in {

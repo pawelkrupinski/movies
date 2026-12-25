@@ -20,7 +20,7 @@ final class ProjectedMongoCorpus(db: MongoDatabase) {
   val repository = MongoMovies.watched(
     MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
   val readModel  = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-  val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+  val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
   val boot       = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
   val sweeper    = ReadModelSweeper(projector.projection)
 

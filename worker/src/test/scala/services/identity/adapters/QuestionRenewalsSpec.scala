@@ -30,7 +30,7 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
                             perRound: Int = QuestionRenewals.PerRound, start: Instant = Instant.parse("2026-09-28T12:00:00Z")) {
     val clock      = new MutableClock(start)
     val docs       = new InMemoryTmdbDocuments
-    val store      = new TmdbStore(docs, clock)
+    val store      = new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed)
     val normalizer = new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)
     var families   = Seq.empty[(Set[CandidateQuery], Boolean)]
     val renewals   = new QuestionRenewals(store, records, language, _ => families, _ => read, perRound)

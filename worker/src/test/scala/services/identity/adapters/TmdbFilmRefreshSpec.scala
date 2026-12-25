@@ -49,7 +49,7 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
 
   private final class World(modelUp: Boolean = true) {
     val tmdb    = new Edited
-    val store   = new TmdbStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned)
+    val store   = new TmdbStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val changed = mutable.Buffer.empty[String]
     store.onChanged(changed += _)
     val refresh = new TmdbFilmRefresh(new ReplyTap(tmdb, new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)),

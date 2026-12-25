@@ -26,7 +26,7 @@ import tools.ThePoint.thePoint
  *  ends — and asks the tasks of the types before it still queued as it asks its own. */
 class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   private val clock = new MutableClock(Instant.parse("2026-10-04T00:00:00Z"))
-  private def world() = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+  private def world() = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
   private def newMemory() = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
 
   /** A family answering every title, or failing every ask with `failure`. */

@@ -38,7 +38,7 @@ class RatingWork(
   metrics:               RatingLatencyMetrics = RatingLatencyMetrics.NoOp,
   // Where each attempt's outcome is recorded for the /debug per-film expand
   // section. Defaults to NoOp so scripts/tests opt in rather than out.
-  attempts:              EnrichmentAttemptStore = EnrichmentAttemptStore.NoOp
+  attempts:              EnrichmentAttemptStore
 ) extends TaskWork {
   import HandlerOutcome._
 

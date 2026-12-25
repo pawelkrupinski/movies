@@ -92,7 +92,7 @@ object UnmatchedClustersCapture {
     val docs      = new InMemoryTmdbDocuments
     // prod's own family answers first (`--family-seed`: `<db>.jsonl` exports of identity_family_answers), the rest filled
     familySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.resolve(FamilyAnswerFile.exportName(c.country.code))))
-    val store     = new FamilyAnswerStore(docs, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
+    val store     = new FamilyAnswerStore(docs, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")), feed = new services.tmdb.FiledAnswerFeed)
     val families  = UnmatchedClusters.familiesOf(c.country)
     val sources   = LiveFamilySources.of(cache, c.country, families)
     val finds = new RecordedFinds(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language, bodies = new _root_.tools.JsonBodies))

@@ -8,7 +8,7 @@ import scala.concurrent.duration.*
 import scala.util.Try
 
 import play.api.Logging
-import services.schedule.{AlwaysClaimScheduledRunStore, OccurrenceKey, ScheduledRunStore}
+import services.schedule.{OccurrenceKey, ScheduledRunStore}
 import settings.ScrapeInitialDelay
 import tools.{ScheduledTick, Stoppable, TickRecorder}
 
@@ -48,7 +48,7 @@ class ScrapeReaper(
   // The due set (its roster and its readiness) and the tick that does the work of each wake.
   scrapes:   ScrapeReaper.Scrapes,
   timing:    ScrapeReaper.Timing = ScrapeReaper.Timing(),
-  runStore: ScheduledRunStore = AlwaysClaimScheduledRunStore,
+  runStore: ScheduledRunStore,
   clock:    Clock,
   // Runs the readiness wait and the ticks; a spec hands in a stepped one to cross the delays by hand.
   scheduler: ScheduledExecutorService,

@@ -45,7 +45,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       val admission = new services.tasks.ScrapeAdmission(cinemaScrapers.size, window, 1.minute, costs = new services.tasks.ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)))
       val tick      = new services.tasks.ScrapeTick(due, admission,
         new services.tasks.ScrapeEnqueuer(taskQueue, admission), 1.minute, scheduler = scheduler)
-      new ScrapeReaper(ScrapeReaper.Scrapes(due, tick), clock = _root_.tools.SpecClock.Pinned, scheduler = scheduler) {
+      new ScrapeReaper(ScrapeReaper.Scrapes(due, tick), clock = _root_.tools.SpecClock.Pinned, scheduler = scheduler, runStore = _root_.services.schedule.AlwaysClaimScheduledRunStore) {
         override def start(): Unit = scrapeStarted.set(true)
       }
     }

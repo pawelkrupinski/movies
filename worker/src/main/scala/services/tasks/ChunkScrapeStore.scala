@@ -13,7 +13,7 @@ case class ChunkRun(cinema: String, runId: ChunkRunId, expectedKeys: Seq[String]
 /** One chunk's stored parse: whether every page of it read, and which attempt of the
  *  chunk's task read it. Slice and completeness travel in ONE write, so no reduce can
  *  see one without the other. */
-case class StoredChunk(valueJson: String, complete: Boolean = true, attempt: Int = 0) {
+case class StoredChunk(valueJson: String, complete: Boolean, attempt: Int = 0) {
   /** Whether this may replace `stored`, the rule both stores apply: never when a LATER
    *  attempt stored it. A stalled attempt whose lease expired can land after its retry
    *  did, and its partial slice must not overwrite the retry's whole one. */

@@ -6,7 +6,7 @@ import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
 import scala.concurrent.duration.*
 
 import play.api.Logging
-import services.schedule.{AlwaysClaimScheduledRunStore, OccurrenceKey, ScheduledRunStore}
+import services.schedule.{OccurrenceKey, ScheduledRunStore}
 import tools.Stoppable
 import tools.{ThreadPools, ScheduledTick, TickRecorder, TickRun}
 import models.Enqueued
@@ -34,7 +34,7 @@ class ClaimedEnqueueReaper(
   enqueue:      () => Enqueued,
   interval:     => FiniteDuration,
   initialDelay: FiniteDuration,
-  runStore:     ScheduledRunStore = AlwaysClaimScheduledRunStore,
+  runStore:     ScheduledRunStore,
   clock:        Clock,
   timing:       ClaimedEnqueueReaper.Timing = ClaimedEnqueueReaper.Timing.FromBoot,
   // Where each completed run is reported (`ScheduledTickStale`).

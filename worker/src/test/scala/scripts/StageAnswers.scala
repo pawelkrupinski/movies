@@ -32,7 +32,7 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
   // VoterFamily, in either package a ref keeps it: services.identity.agreement before 2026-11-20, services.identity since.
   import services.identity.agreement.*
 
-  val store     = new FamilyAnswerStore(docs, clock)
+  val store     = new FamilyAnswerStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed)
   val posters   = new PosterAnswerStore(store, clock)
   val catalogue = new CatalogueFill(store, clock, answering.fetch)
   private val hashing = new PosterHashing(new services.sharecards.EgressPosterDownload(answering.fetch), new services.sharecards.VipsPosterShrinker(binary = None),

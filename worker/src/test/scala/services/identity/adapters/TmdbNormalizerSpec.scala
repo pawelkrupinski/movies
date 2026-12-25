@@ -24,7 +24,7 @@ class TmdbNormalizerSpec extends AnyFlatSpec with Matchers with LoneElement {
 
   // TMDB's v3 key rides the query string; the worker's log is kept for 14 days.
   "a response the store could not file" should "be logged without the request's API key" in {
-    val normalizer = new TmdbNormalizer(new TmdbStore(Unreachable, java.time.Clock.fixed(java.time.Instant.parse("2026-09-26T10:00:00Z"), java.time.ZoneOffset.UTC)), bodies = new _root_.tools.JsonBodies)
+    val normalizer = new TmdbNormalizer(new TmdbStore(Unreachable, java.time.Clock.fixed(java.time.Instant.parse("2026-09-26T10:00:00Z"), java.time.ZoneOffset.UTC), feed = new services.tmdb.FiledAnswerFeed), bodies = new _root_.tools.JsonBodies)
     val url = "https://api.themoviedb.org/3/search/movie?api_key=0123456789abcdef&language=pl-PL&query=lalka"
     val logged = LogCapture.thisThread(classOf[TmdbNormalizer].getName)(normalizer.filed("GET", url, Success("""{"results":[]}""")))
       .map(_.getFormattedMessage).loneElement
@@ -39,7 +39,7 @@ class TmdbNormalizerSpec extends AnyFlatSpec with Matchers with LoneElement {
   "a film response the pipeline reads" should "leave no parse behind on its thread" in {
     val bodies  = new tools.JsonBodies
     val fetch   = new ConstantHttpFetch("""{"id":7,"title":"Lalka","credits":{"crew":[],"cast":[]},"alternative_titles":{"titles":[]}}""")
-    val store  = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.parse("2026-09-26T10:00:00Z"), java.time.ZoneOffset.UTC))
+    val store  = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.parse("2026-09-26T10:00:00Z"), java.time.ZoneOffset.UTC), feed = new services.tmdb.FiledAnswerFeed)
     val client = new clients.HttpTmdbClient(new ReplyTap(fetch, new TmdbNormalizer(store, bodies)),
       apiKey = Some(settings.TmdbApiKey("k")), bodies = bodies)
     client.details(TmdbId(7)) shouldBe defined

@@ -33,7 +33,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
     new InlineFamilyAsks(AgreementAskers.over(store, SpecClock.Pinned)(sources = sources, filed = filed, memory = memory), pool, stopwatch, metrics)
 
   "inline family asks" should "file each family's answer before returning" in {
-    val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val pool  = Executors.newFixedThreadPool(4)
     asks(store, Map(VoterFamily.Imdb -> source(VoterFamily.Imdb, Seq(hit))), pool)(Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Family(VoterFamily.Wiki, "title|Klondike")), 5.seconds)   // no Wiki source: filed as no film
     store.wanted(FamilyAnswerStore.questionId(VoterFamily.Imdb, "title|Klondike")) shouldBe false
@@ -43,7 +43,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stop waiting at the deadline, then file a late answer and ask for a projection" in {
-    val store   = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store   = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val pool    = Executors.newFixedThreadPool(4)
     val release = new CountDownLatch(1)
     val filed   = new AtomicInteger()
@@ -63,7 +63,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
   // (prod, 7 days to 11-05), and nothing told the shared pool's wait from the ask itself: each inline ask is timed in two
   // parts, by family -- waiting for the pool, then asking (the host's pace, the wire, its retries).
   it should "time each ask's wait for the pool apart from the ask itself, by family" in {
-    val store   = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store   = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val clock   = new _root_.tools.MutableClock(java.time.Instant.parse("2026-11-05T12:00:00Z"))
     // A pool that holds each submitted task until the spec runs it: the wait for the pool is exactly the clock the spec moves
     // between the submit and the run, whatever the machine's load (no worker thread to race, no queue to spin on).
@@ -94,7 +94,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "remember a failed ask, as the queue's asker does, and not ask it inline again inside its wait" in {
-    val store  = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store  = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val pool   = Executors.newFixedThreadPool(1)
     val asked  = new AtomicInteger()

@@ -66,7 +66,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
     // Hands each reply to a listener (the TMDB normalizer files it into a store); every call reaches the fetch it decorates.
     classOf[ReplyTap] -> ((d: HttpFetch) =>
       new ReplyTap(d, new services.lookupfill.TmdbNormalizer(
-        new services.tmdb.TmdbStore(new services.tmdb.InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)), bodies = new _root_.tools.JsonBodies)))
+        new services.tmdb.TmdbStore(new services.tmdb.InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC), feed = new services.tmdb.FiledAnswerFeed), bodies = new _root_.tools.JsonBodies)))
   )
 
   private val httpFetchMayInherit: Map[(Class[?], String), String] =

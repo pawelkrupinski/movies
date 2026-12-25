@@ -50,7 +50,7 @@ object StoredLookupsEquivalence {
   def check(fetch: HttpFetch, misses: () => Long, missed: () => Seq[String], language: java.util.Locale, details: IdentityLookups,
             asked: (Map[CandidateQuery, Answer[Seq[Hit]]], Map[TmdbId, Answer[Option[Film]]])): Result = {
     val (queries, films) = asked
-    val store   = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
+    val store   = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC), feed = new services.tmdb.FiledAnswerFeed)
     val through = new ReplyTap(new MissAsGap(fetch, misses, missed), new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies))
     val filling = new TmdbIdentityLookups(new clients.HttpTmdbClient(through, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
       language = language, bodies = new _root_.tools.JsonBodies), new services.enrichment.ImdbClient(through), Nil)

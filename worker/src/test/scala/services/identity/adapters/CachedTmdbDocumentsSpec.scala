@@ -50,7 +50,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   private final class World {
     val backend = new CountingDocuments
     val cached  = new CachedTmdbDocuments(backend)
-    val store   = new TmdbStore(new CoalescedTmdbDocuments(cached), Clock.fixed(Instant.parse("2026-10-04T10:00:00Z"), ZoneOffset.UTC))
+    val store   = new TmdbStore(new CoalescedTmdbDocuments(cached), Clock.fixed(Instant.parse("2026-10-04T10:00:00Z"), ZoneOffset.UTC), feed = new services.tmdb.FiledAnswerFeed)
     val lookups = new StoredTmdbLookups(store, language, UnansweredTmdbLookups, new ObservationReads)
     def tick(queries: Seq[CandidateQuery]): Seq[Option[Seq[TmdbId]]] = {
       lookups.prefetch(queries, Nil, Nil)

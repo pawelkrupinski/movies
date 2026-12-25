@@ -86,9 +86,9 @@ final class MovieChangeStream(
   readVenues:          Option[(FilmId, Set[models.Cinema]) => Option[VenueSlots]] = None,
   // Waits out each film's debounce (built only when `debounce` is set) — injected so a spec can
   // step a debounce boundary on a hand-moved `clock` instead of sleeping across it.
-  debounceScheduler:   () => java.util.concurrent.ScheduledExecutorService = MovieChangeApply.DebounceScheduler,
+  debounceScheduler:   () => java.util.concurrent.ScheduledExecutorService,
   // Waits out the delays between a failed film's re-reads — injected so a spec steps them on a manual scheduler.
-  retryScheduler:      () => java.util.concurrent.ScheduledExecutorService = MovieChangeApply.RetryScheduler
+  retryScheduler:      () => java.util.concurrent.ScheduledExecutorService
 ) extends AutoCloseable {
 
   private val movieChanges = new ChangeStreamFanout[MovieChangeApply.Delivery, MovieChangeApply.VenueDelivery]("MovieRepository")

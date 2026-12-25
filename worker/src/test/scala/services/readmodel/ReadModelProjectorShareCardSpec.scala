@@ -41,7 +41,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
     val clock      = new tools.MutableClock(T0)
     val ledger     = new ScriptedLedger
     val readModel  = new InMemoryReadModelRepository()
-    val projector  = ReadModelProjector(repository, readModel, readModel, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(2.minutes)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock)
+    val projector  = ReadModelProjector(repository, readModel, readModel, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(2.minutes)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     def upsert(rating: Double, screened: Boolean = true): CardId = {
       repository.upsert("Foo", Some(2024), record(rating, screened))
       val row = repository.findAll().head
@@ -182,7 +182,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
     }
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val ledger     = new ScriptedLedger
-    val projector  = ReadModelProjector(repository, failing, failing, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(ShareCardGate.DefaultFirstCardHold)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val projector  = ReadModelProjector(repository, failing, failing, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(ShareCardGate.DefaultFirstCardHold)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     repository.upsert("Foo", Some(2024), record(7.5))
     val row = repository.findAll().head
     val id  = ReadModelProjection.filmId(row)
@@ -198,7 +198,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
   "With no share cards at all" should "publish at once, carrying no card" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val readModel  = new InMemoryReadModelRepository()
-    val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     repository.upsert("Foo", Some(2024), record(7.5))
     projector.onMovieUpsert(repository.findAll().head)
     readModel.findAllMovies().map(_.shareCard) shouldBe Seq(None)

@@ -62,7 +62,7 @@ object ProdLookupInputs {
               country: Country, clock: Clock, reads: ObservationReads = ObservationReads.Untracked): IdentityLookups = {
     val language = country.language.toLanguageTag
     val details  = new VenuePageLookups(VenuePageDetails.of(pageReaders, new VenuePageIndex(CapturedVenuePages.store(pages)), ObservationReads.Untracked))
-    new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock), language, details, reads), _ => live, clock,
+    new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed), language, details, reads), _ => live, clock,
       LiveAsks.remembered(new QuestionMemory(docs, language)))
   }
 

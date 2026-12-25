@@ -164,7 +164,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val read     = new GatedRead
     val clock    = new MutableClock(Start)
     val steps    = new tools.ManualScheduler(clock)
-    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock, tools.SpecStopwatch.Frozen)(
+    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock, tools.SpecStopwatch.Frozen, store = SnapshotStore.none)(
       using ExecutionContext.fromExecutor(steps))
     snapshot.refreshIfOlderThan(60.seconds)
     steps.runUntil(read.reads.get() == 1)   // the read's own task has run; its callbacks have not
@@ -185,7 +185,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
         if (refusals.getAndDecrement() > 0) throw new java.util.concurrent.RejectedExecutionException("busy") else task.run()
       def reportFailure(cause: Throwable): Unit = ()
     }
-    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, new MutableClock(Start), tools.SpecStopwatch.Frozen)(
+    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, new MutableClock(Start), tools.SpecStopwatch.Frozen, store = SnapshotStore.none)(
       using refusing)
     an[java.util.concurrent.RejectedExecutionException] should be thrownBy snapshot.get()
     snapshot.get().value shouldBe 1

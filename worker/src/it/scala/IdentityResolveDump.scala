@@ -172,7 +172,7 @@ object IdentityResolveDump {
     import services.identity.vocabulary.VoterFamily
     val fetch    = new ExperimentCacheFetch(cache.value)
     val answered = new InMemoryTmdbDocuments
-    val store    = new FamilyAnswerStore(answered, new tools.MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
+    val store    = new FamilyAnswerStore(answered, new tools.MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")), feed = new services.tmdb.FiledAnswerFeed)
     val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Metacritic, VoterFamily.RottenTomatoes) ++
       Option.when(Set("pl", "de", "es")(c.country.code))(VoterFamily.Filmweb)
     val sources  = LiveFamilySources.of(fetch, c.country, families)

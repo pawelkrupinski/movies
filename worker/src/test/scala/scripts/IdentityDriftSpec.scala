@@ -27,7 +27,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val inner = new InMemoryTmdbDocuments
     inner.put(TmdbKind.Family, Seq(id -> new BsonDocument("hits", new BsonArray()).append(TmdbStore.FetchedAt, BsonInt64(clock.millis()))))
     val docs = new IdentityDrift.GatedDocuments(inner, new IdentityDrift.Share(2, 100))
-    docs -> new FamilyAnswerStore(docs, clock)
+    docs -> new FamilyAnswerStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed)
   }
 
   // Step 6's price (the owner, 2026-10-31): a Pending take is served as decided on the inputs as they stand; the replay
@@ -191,7 +191,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "the replay's fill" should "announce its TMDB filings as the worker's TMDB store does: the stage's version moves for a search it read or a record it waits on" in {
     import services.identity.vocabulary.{Dependency, ObservationReads, Question}
     val swanLake = CandidateQuery.Title("Swan Lake")
-    val store    = new FamilyAnswerStore(new InMemoryTmdbDocuments, new MutableClock(Instant.parse("2026-10-30T12:00:00Z")))
+    val store    = new FamilyAnswerStore(new InMemoryTmdbDocuments, new MutableClock(Instant.parse("2026-10-30T12:00:00Z")), feed = new services.tmdb.FiledAnswerFeed)
     val keys     = IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set(TmdbId(1702782))), "en")
     keys.size shouldBe 2
     all(keys.map(TmdbStore.isKey)) shouldBe true
@@ -237,7 +237,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     Seq(1702782, 1702790).foreach(TmdbStoreWrites.film(tmdb, _, 2025))
     wired(worker, reads => new services.lookupfill.StoredTmdbLookups(tmdb, "en", services.identity.UnansweredTmdbLookups, reads))
     // the replay: the recording's answers, each search asked through the harness's own reads
-    val replay = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    val replay = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
     wired(replay, reads => IdentityDrift.searchReads(swanLakeLookups(), reads, "en"))
     def filed(store: FamilyAnswerStore)(file: => Unit): Option[Set[String]] = { val at = store.version; file; store.changedSince(at) }
     // its root filed again (a film more found), then the hit's film moved

@@ -24,7 +24,7 @@ class CatalogueGiveUpSpec extends AnyFlatSpec with Matchers with ScratchDirector
 
   "A catalogue question whose ask keeps failing" should "be given up as unreachable after the rounds' attempts, and asked no more" in {
     val fetch     = new Refusing
-    val catalogue = new CatalogueFill(new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned), SpecClock.Pinned, fetch)
+    val catalogue = new CatalogueFill(new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed), SpecClock.Pinned, fetch)
     (1 to AgreementQuestionRounds.Attempts).foreach { _ => catalogue.unreachable shouldBe empty; catalogue.file(Set(Refused)) }
     catalogue.unreachable shouldBe Set(Refused)
     val asked = fetch.asks.get

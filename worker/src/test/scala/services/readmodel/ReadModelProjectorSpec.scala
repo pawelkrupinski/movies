@@ -108,7 +108,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         if (withhold) models.RatingGate.withheld(movie) else movie
       def version: Int = if (withhold) 1 else 0
     }
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock, ratingGate = gate)
+    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock, ratingGate = gate, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     seedFoo(repository)
     projector.onMovieUpsert(repository.findAll().head)
     rm.findCard(CardId(fid)).required.movie.flatMap(_.ratings.imdb) shouldBe Some(8.0)
@@ -571,7 +571,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         projector.onMovieUpsert(row)
 
         val fresh = new InMemoryReadModelRepository()
-        ReadModelProjector(new InMemoryMovieRepository(normalizer = titleNormalizer), fresh, fresh, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).onMovieUpsert(row)
+        ReadModelProjector(new InMemoryMovieRepository(normalizer = titleNormalizer), fresh, fresh, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean).onMovieUpsert(row)
         withClue(s"seed $seed, step $step: ") {
           rm.findAllMovies().sortBy(_._id)         shouldBe fresh.findAllMovies().sortBy(_._id)
           rm.findAllScreenings().sortBy(_._id)     shouldBe fresh.findAllScreenings().sortBy(_._id)
@@ -1274,7 +1274,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val _ = repository.changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
     val m      = new RecordingReadModelProjectionMetrics()
     val booted = ReadModelProjector(repository, rm, rm, m,
-                                        stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(repository.findAll().head.id))
+                                        stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(repository.findAll().head.id), cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     val bootedBoot = new ReadModelBoot(booted, new CapturingScheduler)
     afterwards(bootedBoot.stop()) {
       val bootedSweeper = sweeperOf(booted)
@@ -1557,7 +1557,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
 
     val clock = new tools.MutableClock(java.time.Instant.parse("2026-09-24T00:00:00Z"))
     (1 to 48).foreach { _ =>
-      val booted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock)
+      val booted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
       val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler())
       val bootedSweeper = sweeperOf(booted)
       bootedBoot.start(bootedSweeper)
@@ -1779,7 +1779,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val rm        = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), fooAtMultikinoAnd(Seq(at("2026-06-13T20:00")), muranowTitle = banner))
     val row = repository.findAll().head
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(row.id))
+    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(row.id), cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     val sweeper = sweeperOf(projector)
     val onePartition  = hitsOf(counting)(ReadModelProjection.filmIds(row, counting))
     val oneProjection = hitsOf(counting)(ReadModelProjection.projectAll(row, counting))

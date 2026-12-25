@@ -156,7 +156,7 @@ object IdentityUnifiedDataset {
     val docs = new InMemoryTmdbDocuments
     harness.identityFamilySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.value.resolve(FamilyAnswerFile.exportName(code))))
     capture.foreach(cap => docs.put(TmdbKind.Family, cap.families.toSeq))
-    val store   = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
+    val store   = new FamilyAnswerStore(docs, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val answers: Seq[(VoterFamily, FamilyAnswers)] = UnmatchedClusters.familiesOf(c.country).map(f => f -> store.answers(f))
     val posterStore = new PosterAnswerStore(store, tools.SpecClock.Pinned)
     val posters = harness.identityPosterCache.map(cache => new CachedPosters(cache.value, live = None, c.country.language.getLanguage, offline = true))

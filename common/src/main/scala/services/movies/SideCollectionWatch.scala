@@ -54,7 +54,7 @@ final class SideCollectionWatch[Dto](
   stopwatch:      tools.Stopwatch,
   // The reopen driver, keyed by `name`. Production schedules on a daemon thread; a spec
   // can hand over one that fires when it says so.
-  reopenDriver: (String, () => Unit) => ChangeStreamReopen = ChangeStreamReopen.onDaemonScheduler
+  reopenDriver: (String, () => Unit) => ChangeStreamReopen
 ) extends Logging {
 
   /** Open the cursor; the handle stops reopening, persists the final position and

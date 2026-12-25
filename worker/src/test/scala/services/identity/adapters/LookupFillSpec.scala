@@ -74,7 +74,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     model.gaps
   }
 
-  private def store() = new TmdbStore(new InMemoryTmdbDocuments, Clock.fixed(TestWiring.FixedInstant, ZoneOffset.UTC))
+  private def store() = new TmdbStore(new InMemoryTmdbDocuments, Clock.fixed(TestWiring.FixedInstant, ZoneOffset.UTC), feed = new services.tmdb.FiledAnswerFeed)
   private def gapsOf(s: TmdbStore): Int = { val g = modelGaps(s); g.queries.size + g.films.size }
 
   "a fill round beside a normalized store" should "ask aged questions live, within what its allowance has left" in {

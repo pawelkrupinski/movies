@@ -33,7 +33,7 @@ object MongoMovies {
   def watched(
     sources: MovieStoreSources,
     tuning:  MovieStoreTuning  = MovieStoreTuning(),
-    feed:    ChangeFeedOptions = ChangeFeedOptions()
+    feed:    ChangeFeedOptions = ChangeFeedOptions(resumeTokens = _root_.services.movies.ResumeTokenStore.Ephemeral)
   ): MongoMovieRepository & MongoMovieChangeFeed = {
     val parts = assemble(sources, tuning)
     new MongoMovieRepository(parts.reads, parts.writes, sources.screenings, sources.slots, sources.normalizer, tuning.onClose)

@@ -369,7 +369,7 @@ object ReadModelProjector {
     writer:          ReadModelWriter,
     reader:          ReadModelReader,
     metrics:         ReadModelProjectionMetrics = ReadModelProjectionMetrics.noop,
-    cpuClock:        tools.ThreadCpuClock = tools.ThreadCpuClock.threadMxBean,
+    cpuClock:        tools.ThreadCpuClock,
     shareCardGate:   ShareCardGate = ShareCardGate.ungated,
     // No default: the rolling content check numbers its slice by this clock, so a spec left on the
     // wall clock re-projected its row in the half-hours that row's slice came up (Main red, 2026-09-25).

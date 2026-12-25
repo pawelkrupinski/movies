@@ -87,7 +87,7 @@ object ModelTakeAnswersFill {
     harness.identityFamilySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.value.resolve(FamilyAnswerFile.exportName(code))))
     Some(UnmatchedClusters.fixturePath(c.country)).filter(Files.exists(_)).map(UnmatchedClusters.read).foreach(cap => docs.put(TmdbKind.Family, cap.families.toSeq))
     FamilyAnswerFile.fileInto(docs, out.resolve(FamilyAnswerFile.exportName(code)))
-    val store    = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
+    val store    = new FamilyAnswerStore(docs, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val families = UnmatchedClusters.familiesOf(c.country)
     val sources  = LiveFamilySources.of(new ExperimentCacheFetch(cache), c.country, families)
     val fill     = Fill(l, code, store, families, sources, asking, () => FamilyAnswerFile.write(docs, out.resolve(FamilyAnswerFile.exportName(code))))

@@ -17,7 +17,7 @@ import services.identity.vocabulary.{Answer, ScreeningDays}
  *  is asked again after months, a record after a year. */
 class FamilyAnswerStoreSpec extends AnyFlatSpec with Matchers {
 
-  private def world() = { val clock = new MutableClock(Instant.parse("2026-10-04T00:00:00Z")); (new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock) }
+  private def world() = { val clock = new MutableClock(Instant.parse("2026-10-04T00:00:00Z")); (new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock) }
 
   "a family's answers" should "be a gap until filed, then read back as filed" in {
     val (store, _) = world()

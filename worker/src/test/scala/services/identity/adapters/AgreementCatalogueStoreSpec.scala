@@ -40,7 +40,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     new WikidataClient(new clients.tools.UrlFragmentHttpFetch(Seq(
       "P1265" -> recorded("wikidata/sparql_webedia_items.json"), "P6127" -> recorded("wikidata/sparql_letterboxd_items.json")))),
     new LetterboxdClient(new RoutingHttpFetch(letterboxdPages, unroutedIsNotFound = true)))
-  private def store() = new CatalogueAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock, pages)
+  private def store() = new CatalogueAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock, pages)
 
   "a venue's film page" should "link the one film it names in each catalogue its client declares, none it links two of" in {
     reader().links(empire) shouldBe Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("rt", "empire_of_the_sun"))
@@ -91,7 +91,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "the catalogue store" should "be a gap until filed, hold what was filed, and count among the families' answers" in {
-    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed)
     val s        = new CatalogueAnswerStore(families, clock, pages)
     val fantasy  = CatalogueId("webedia", "325279")
     s.mapped(fantasy) shouldBe Answer.Unknown
@@ -130,7 +130,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     val s           = store()
     val projections = new AtomicInteger
     val fetch       = venues
-    val handler     = AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)(catalogue = s, mapping = mapping(),
+    val handler     = AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock)(catalogue = s, mapping = mapping(),
       pages = reader(fetch), filed = () => { projections.incrementAndGet(); () })
     val ids         = AgreementAskers.task(Seq("325279", "144766").map(id => Question.Catalogue(CatalogueQuestion.Id(CatalogueId("webedia", id))))*)()
     handler.handle(ids) shouldBe HandlerOutcome.Done

@@ -45,7 +45,7 @@ final class MovieChangeApply(
   // Waits out each film's debounce (built only when `debounce` is set).
   debounceScheduler:   () => java.util.concurrent.ScheduledExecutorService,
   // Waits out the delays between a failed film's re-reads (see `rereadLater`); a spec steps it by hand.
-  retryScheduler:      () => java.util.concurrent.ScheduledExecutorService = MovieChangeApply.RetryScheduler
+  retryScheduler:      () => java.util.concurrent.ScheduledExecutorService
 ) extends Logging {
 
   // Applies change-stream events OFF the Mongo driver's Netty I/O event loops. The

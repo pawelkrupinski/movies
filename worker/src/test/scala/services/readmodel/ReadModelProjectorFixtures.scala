@@ -110,7 +110,7 @@ trait ReadModelProjectorFixtures {
   protected def projectorOver(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository,
                               metrics: ReadModelProjectionMetrics = ReadModelProjectionMetrics.noop,
                               clock: java.time.Clock = specClock): ReadModelProjector =
-    ReadModelProjector(repository, rm, rm, metrics, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock)
+    ReadModelProjector(repository, rm, rm, metrics, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
 
   protected def fixture(): (ReadModelProjector, InMemoryMovieRepository, InMemoryReadModelRepository) = {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)

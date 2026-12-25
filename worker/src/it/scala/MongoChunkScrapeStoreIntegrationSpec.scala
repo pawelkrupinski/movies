@@ -14,10 +14,10 @@ class MongoChunkScrapeStoreIntegrationSpec extends AnyFlatSpec with Matchers wit
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "chunk-store") { db =>
       val store = new MongoChunkScrapeStore(Some(db))
       val runId = store.startRun("Odeon Norwich", Seq("2026-10-01", "2026-10-02", "2026-10-03"), now, 1.hour).get
-      store.storeChunk("Odeon Norwich", runId, "2026-10-01", StoredChunk("""[{"a":1}]"""), now)
+      store.storeChunk("Odeon Norwich", runId, "2026-10-01", StoredChunk("""[{"a":1}]""", complete = true), now)
       store.storeChunk("Odeon Norwich", runId, "2026-10-02", StoredChunk("""[{"b":2}]""", complete = false, attempt = 2), now)
       store.storedKeys("Odeon Norwich", runId) shouldBe Set("2026-10-01", "2026-10-02")
-      store.loadChunks("Odeon Norwich", runId) shouldBe Map("2026-10-01" -> StoredChunk("""[{"a":1}]"""),
+      store.loadChunks("Odeon Norwich", runId) shouldBe Map("2026-10-01" -> StoredChunk("""[{"a":1}]""", complete = true),
         "2026-10-02" -> StoredChunk("""[{"b":2}]""", complete = false, attempt = 2))
       store.activeRuns().map(_.cinema) shouldBe Seq("Odeon Norwich")
     }
@@ -28,9 +28,9 @@ class MongoChunkScrapeStoreIntegrationSpec extends AnyFlatSpec with Matchers wit
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "chunk-store-attempts") { db =>
       val store = new MongoChunkScrapeStore(Some(db))
       val runId = store.startRun("Odeon Norwich", Seq("2026-10-01"), now, 1.hour).get
-      store.storeChunk("Odeon Norwich", runId, "2026-10-01", StoredChunk("whole", attempt = 2), now)
+      store.storeChunk("Odeon Norwich", runId, "2026-10-01", StoredChunk("whole", attempt = 2, complete = true), now)
       store.storeChunk("Odeon Norwich", runId, "2026-10-01", StoredChunk("partial", complete = false, attempt = 1), now)
-      store.loadChunks("Odeon Norwich", runId) shouldBe Map("2026-10-01" -> StoredChunk("whole", attempt = 2))
+      store.loadChunks("Odeon Norwich", runId) shouldBe Map("2026-10-01" -> StoredChunk("whole", attempt = 2, complete = true))
       store.storeChunk("Odeon Norwich", runId, "2026-10-01", StoredChunk("newer", complete = false, attempt = 3), now)
       store.loadChunks("Odeon Norwich", runId) shouldBe Map("2026-10-01" -> StoredChunk("newer", complete = false, attempt = 3))
     }

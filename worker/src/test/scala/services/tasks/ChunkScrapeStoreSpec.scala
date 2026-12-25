@@ -35,10 +35,10 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
   "storeChunk" should "persist per active run, ignoring a stale runId" in {
     val s = store
     val r = s.startRun("Kino", Seq("a", "b"), now, stale).get
-    s.storeChunk("Kino", r, "a", StoredChunk("VA"), now)
-    s.storeChunk("Kino", ChunkRunId("ghost"), "b", StoredChunk("VB"), now) // not the active run → ignored
+    s.storeChunk("Kino", r, "a", StoredChunk("VA", complete = true), now)
+    s.storeChunk("Kino", ChunkRunId("ghost"), "b", StoredChunk("VB", complete = true), now) // not the active run → ignored
     s.storedKeys("Kino", r) shouldBe Set("a")
-    s.loadChunks("Kino", r)  shouldBe Map("a" -> StoredChunk("VA"))
+    s.loadChunks("Kino", r)  shouldBe Map("a" -> StoredChunk("VA", complete = true))
     s.storedKeys("Kino", ChunkRunId("ghost")) shouldBe empty
   }
 
@@ -46,9 +46,9 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
   it should "keep a later attempt's slice from an earlier attempt landing after it" in {
     val s = store
     val r = s.startRun("Kino", Seq("a"), now, stale).get
-    s.storeChunk("Kino", r, "a", StoredChunk("whole", attempt = 2), now)
+    s.storeChunk("Kino", r, "a", StoredChunk("whole", attempt = 2, complete = true), now)
     s.storeChunk("Kino", r, "a", StoredChunk("partial", complete = false, attempt = 1), now)
-    s.loadChunks("Kino", r) shouldBe Map("a" -> StoredChunk("whole", attempt = 2))
+    s.loadChunks("Kino", r) shouldBe Map("a" -> StoredChunk("whole", attempt = 2, complete = true))
     s.storeChunk("Kino", r, "a", StoredChunk("newer", complete = false, attempt = 3), now)
     thePoint {
       s.loadChunks("Kino", r) shouldBe Map("a" -> StoredChunk("newer", complete = false, attempt = 3))
@@ -58,7 +58,7 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
   "completeRun" should "drop the run and its chunks only for the matching runId" in {
     val s = store
     val r = s.startRun("Kino", Seq("a"), now, stale).get
-    s.storeChunk("Kino", r, "a", StoredChunk("VA"), now)
+    s.storeChunk("Kino", r, "a", StoredChunk("VA", complete = true), now)
     s.completeRun("Kino", ChunkRunId("not-this-run"))
     s.activeRun("Kino") shouldBe defined
     s.completeRun("Kino", r)

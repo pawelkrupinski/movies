@@ -34,7 +34,7 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
   }
 
   private def rounds(source: Source) = {
-    val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     // the stage's open questions: every one the store holds no answer to
     val open  = () => Set(Blackholed, Answering).filter { case (family, question) => store.wanted(FamilyAnswerStore.questionId(family, question)) }
     store -> new AgreementQuestionRounds(store, Map(VoterFamily.Wiki -> source), "spec").run(open)(identity)
@@ -68,7 +68,7 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
       def directedBy(name: String): Seq[SourceHit] = Nil
       def record(id: String): Option[SourceRecord] = None
     }
-    val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val asked = new AgreementQuestionRounds(store, Map(VoterFamily.Filmweb -> source), "spec").run(openOf(store, blackholed))(identity)
     asked.unreachable shouldBe blackholed
     asked.rounds shouldBe AgreementQuestionRounds.Attempts
@@ -99,7 +99,7 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     val families  = VoterFamily.values.toSeq
     val inFlight  = new CountDownLatch(families.size * perFamily)
     val questions = for { family <- families; n <- 1 to perFamily } yield family -> s"director|Director $n"
-    val store     = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store     = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val sources   = families.map(f => f -> new Held(f, inFlight, counts = _ => true, holds = _ => true)).toMap
     val asked     = new AgreementQuestionRounds(store, sources, "spec", perFamily = perFamily).run(openOf(store, questions.toSet))(identity)
     asked.unreachable shouldBe empty
@@ -111,7 +111,7 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     val quickAnswered = new CountDownLatch(2)
     val slow          = VoterFamily.Wiki -> "director|Held open"
     val quick         = Seq(VoterFamily.Wiki -> "director|First", VoterFamily.Wiki -> "director|Second")
-    val store         = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
+    val store         = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val isSlow        = (name: String) => s"director|$name" == slow._2
     val source        = new Held(VoterFamily.Wiki, quickAnswered, counts = name => !isSlow(name), holds = isSlow)
     val asked         = new AgreementQuestionRounds(store, Map(VoterFamily.Wiki -> source), "spec", perFamily = 2)

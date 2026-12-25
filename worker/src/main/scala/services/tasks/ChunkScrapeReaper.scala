@@ -6,7 +6,7 @@ import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
 import scala.concurrent.duration.*
 
 import play.api.Logging
-import services.schedule.{AlwaysClaimScheduledRunStore, OccurrenceKey, ScheduledRunStore}
+import services.schedule.{OccurrenceKey, ScheduledRunStore}
 import tools.Stoppable
 import tools.{PeriodicLoop, ScheduledTick, TickRecorder}
 import models.Enqueued
@@ -37,7 +37,7 @@ class ChunkScrapeReaper(
   deadlines:    ChunkRunDeadlines,
   interval:     ChunkScrapeReaper.SweepInterval = ChunkScrapeReaper.SweepInterval(DefaultSweepInterval),
   initialDelay: ChunkScrapeReaper.InitialDelay = ChunkScrapeReaper.InitialDelay(DefaultInitialDelay),
-  runStore:     ScheduledRunStore = AlwaysClaimScheduledRunStore,
+  runStore:     ScheduledRunStore,
   clock:        Clock,
   scheduler:    ScheduledExecutorService,
   ticks:        TickRecorder = TickRecorder.Unrecorded

@@ -27,7 +27,7 @@ object RescrapeTarget {
    *  ([[services.facebook.FacebookFetches]]) — so holds a preview a card change made stale — and
    *  sent before every page it did not. One entry per URL, whichever: a page waiting as never
    *  fetched becomes previewed when it is asked for as previewed, and never goes back. */
-  final case class Page(url: String, previewed: Boolean = true) extends RescrapeTarget { val key = s"page|$url" }
+  final case class Page(url: String, previewed: Boolean) extends RescrapeTarget { val key = s"page|$url" }
 }
 
 /** The kinds of waiting entry, as the store filters on them. */

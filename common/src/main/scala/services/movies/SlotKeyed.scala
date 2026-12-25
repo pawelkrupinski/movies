@@ -105,7 +105,7 @@ trait WatchedSlotKeyedRows[Dto](
   private val resumeToken = new ChangeStreamResumeToken(ChangeStreamId(collectionName), resumeTokens, stopwatch)
 
   private lazy val changes: Option[SideCollectionWatch[Dto]] =
-    watchedCollection.map(c => new SideCollectionWatch(collectionName, c, filmIdOf, resumeToken, metrics, decodeFailures, stopwatch))
+    watchedCollection.map(c => new SideCollectionWatch(collectionName, c, filmIdOf, resumeToken, metrics, decodeFailures, stopwatch, reopenDriver = _root_.services.movies.ChangeStreamReopen.onDaemonScheduler))
 
   override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
     changes.map(_.watch((rowId, applied) => onChange(SlotKeyed.filmIdOf(rowId), applied), demand))

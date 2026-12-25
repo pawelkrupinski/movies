@@ -21,7 +21,7 @@ package services.movies
  *        re-read — see [[MovieChangeStream.Debounce]]. The worker passes its country's; None re-reads at once.
  */
 final case class ChangeFeedOptions(
-  resumeTokens:        ResumeTokenStore                    = ResumeTokenStore.Ephemeral,
+  resumeTokens:        ResumeTokenStore,
   changeStreamMetrics: ChangeStreamMetrics                 = ChangeStreamMetrics.noop,
   screeningsMetrics:   ScreeningsMetrics                   = ScreeningsMetrics.noop,
   slotsMetrics:        SideCollectionChangeMetrics         = SideCollectionChangeMetrics.noop,

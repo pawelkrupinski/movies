@@ -96,7 +96,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       val store = new MongoFacebookRescrapeStore(db.getCollection[Document](services.facebook.MongoFacebookSlots.Collection))
       awaitIndexes(db, services.facebook.MongoFacebookSlots.Collection, 2)
       val t0 = Far
-      store.add((1 to 30).map(i => RescrapeEntry("pl", RescrapeTarget.Page(s"https://kinowo.net/f/$i"), t0.plusSeconds(i.toLong * (if (i % 2 == 0) 1 else 1000)))))
+      store.add((1 to 30).map(i => RescrapeEntry("pl", RescrapeTarget.Page(s"https://kinowo.net/f/$i", previewed = true), t0.plusSeconds(i.toLong * (if (i % 2 == 0) 1 else 1000)))))
       store.add(Seq(RescrapeEntry("us", RescrapeTarget.FilmPages("us", CardId("film-1")), t0)))
       store.hasDue("pl", RescrapeKind.Page, t0.plusSeconds(100)) shouldBe true
       val claimed = store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).get
@@ -163,7 +163,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       val now   = Far
       awaitIndexes(db, "scrape_chunks", 3)
       val run   = store.startRun("helios-lodz", Seq("a", "b"), now, 1.hour).get
-      store.storeChunk("helios-lodz", run, "a", services.tasks.StoredChunk("{}"), now)
+      store.storeChunk("helios-lodz", run, "a", services.tasks.StoredChunk("{}", complete = true), now)
       store.storedKeys("helios-lodz", run)
       store.loadChunks("helios-lodz", run)
       store.activeRun("helios-lodz")

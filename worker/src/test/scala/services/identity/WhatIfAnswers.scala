@@ -78,7 +78,7 @@ object WhatIfAnswers {
     val docs: TmdbDocuments = new Layered(new OwnFreshPosters(mirror, clock), local)
     private val throttled = new Throttled(wire, pause = pause)
     private val bodies    = new tools.JsonBodies
-    private val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock), bodies,
+    private val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed), bodies,
       new KeptFailures(IdentityHistory.Discard, clock, "what-if"))
     // a tool file, dropped into older refs too: no per-ask counting (LiveAsks.Counted's shape differs between refs), and
     // the filing fetch by name (OlderRefs.filing)
@@ -114,7 +114,7 @@ object WhatIfAnswers {
   /** An IMDb id's TMDB film as `docs` holds its find; one it does not, `ask`ed (filed into `docs` by the asking fetch)
    *  and read again. */
   private def findIn(docs: TmdbDocuments, clock: java.time.Clock, ask: RefImdbId => Option[Unit]): RefImdbId => Answer[Option[RefTmdbId]] = imdb => {
-    val store = new TmdbStore(docs, clock)
+    val store = new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed)
     store.foundFirst(imdb).orElse(ask(imdb).flatMap(_ => store.foundFirst(imdb)))
       .fold[Answer[Option[RefTmdbId]]](Answer.Unknown)(Answer.Known(_))
   }
@@ -130,7 +130,7 @@ object WhatIfAnswers {
   final class OwnFreshPosters(mirror: TmdbDocuments, clock: java.time.Clock) extends ForwardingTmdbDocuments(mirror) {
     private val FilmPrefix  = "poster|film|"
     private val VenuePrefix = "poster|venue|"
-    private val own         = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
+    private val own         = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock, feed = new services.tmdb.FiledAnswerFeed), clock)
     // a venue poster too: one the mirror holds out of date (a dead link, given up on and asked again after its unread age)
     // would else shadow the fresh give-up the stage files locally, and be asked again every settle round
     override protected def withheld(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && (

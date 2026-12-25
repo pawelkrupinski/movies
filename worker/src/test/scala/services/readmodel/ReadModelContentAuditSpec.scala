@@ -44,7 +44,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   private def fooStored(): (InMemoryMovieRepository, InMemoryReadModelRepository, ReadModelProjector) = {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
-    val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
     (repository, rm, projector)
   }
@@ -69,7 +69,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
       def apply(stored: models.StoredMovieRecord, movie: ResolvedMovie) = models.RatingGate.withheld(movie)
       val version = 1
     }
-    val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, ratingGate = withholdAll)
+    val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, ratingGate = withholdAll, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     val card = cardOf(repository)
@@ -84,7 +84,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     // the production shape (see ReadModelProjectorSpec), beyond the catch-up and the heal.
     repository.putEmbeddedOutOfBand("Foo", Some(2024), record(9.9, Seq(at("2026-07-20T18:00"))))
     repository.upsert("Bar", Some(2024), record(6.0, Seq(at("2026-06-14T20:00"))))
-    val checker = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val checker = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
     afterwards(checkerBoot.stop()) {
       val checkerSweeper = ReadModelSweeper(checker.projection)
@@ -120,7 +120,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
     val writer     = new DroppingWriter(rm, throwing)
-    val projector  = ReadModelProjector(repository, writer, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val projector  = ReadModelProjector(repository, writer, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     val sweeper = ReadModelSweeper(projector.projection)
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
     projector.onMovieUpsert(repository.findAll().head)
@@ -152,7 +152,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   "a card whose stored read failed" should "not be judged — a failed read is not an empty card" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
-    ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned).onMovieUpsert({
+    ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean).onMovieUpsert({
       repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00")))); repository.findAll().head })
     val blind = new InMemoryReadModelRepository { override def findCard(id: CardId): tools.ReadOutcome[StoredCard] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new RuntimeException("down"))) }
     audit(cardOf(repository), repository, blind) shouldBe None

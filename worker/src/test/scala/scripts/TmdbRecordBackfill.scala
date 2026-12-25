@@ -231,7 +231,7 @@ object TmdbRecordBackfill {
     val apiKey = _root_.settings.ProcessConfiguration.resolve().tmdbApiKey.getOrElse {
       println("TMDB_API_KEY is not set — run under `secrets run movies TMDB_API_KEY --`."); sys.exit(1)
     }
-    val store  = new TmdbStore(new MongoTmdbDocuments(database), clock)
+    val store  = new TmdbStore(new MongoTmdbDocuments(database), clock, feed = new services.tmdb.FiledAnswerFeed)
     val client = new HttpTmdbClient(new ReplyTap(new tools.RealHttpFetch(), new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)), apiKey = Some(apiKey),
       language = country.language, bodies = new _root_.tools.JsonBodies)
     val total  = selection.toRead.size

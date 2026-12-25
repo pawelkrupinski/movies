@@ -79,7 +79,7 @@ object IdentityConjunctionProbe {
     val normalizer = TitleNormalizer.forCountry(country)
     private val docs = new InMemoryTmdbDocuments
     docs.put(TmdbKind.Family, capture.families.toSeq)
-    private val store = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
+    private val store = new FamilyAnswerStore(docs, tools.SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val answers     = UnmatchedClusters.familiesOf(country).map(f => f -> store.answers(f))
     val programmes  = modules.wiring.AgreementWiring.listedOn(country.code).map(store.answers)
     val posterStore = new PosterAnswerStore(store, tools.SpecClock.Pinned)

@@ -123,7 +123,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     var fleet: Fleet = null
     var askedDuringSend = false
     fleet = new Fleet(cities = 1, answer = { _ =>
-      if (!askedDuringSend) { askedDuringSend = true; fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page(pagesOf("film", 1).head), fleet.clock.instant()))) }
+      if (!askedDuringSend) { askedDuringSend = true; fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page(pagesOf("film", 1).head, previewed = true), fleet.clock.instant()))) }
       FacebookScrape.Accepted
     })
     fleet.request("us", "film")

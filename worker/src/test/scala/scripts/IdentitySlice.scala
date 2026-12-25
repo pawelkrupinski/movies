@@ -291,7 +291,7 @@ object IdentitySlice {
   def agree(model: Seq[ResolverDecision], core: Seq[Listing], reads: Reads, label: String): Decided = {
     // prod's filed family answers first, as the worker's store holds them; the rest asked of the recording
     val docs     = new tools.FiledAnswers.Noting(reads.filed)
-    val store    = new FamilyAnswerStore(docs, reads.clock)
+    val store    = new FamilyAnswerStore(docs, reads.clock, feed = new services.tmdb.FiledAnswerFeed)
     val posters  = new PosterAnswerStore(store, reads.clock)
     val hashing  = new PosterHashing(new services.sharecards.EgressPosterDownload(reads.fetch), new services.sharecards.VipsPosterShrinker(binary = None),
       id => reads.tmdb.posters(id, also = Seq("en")), reads.country.language.getLanguage)

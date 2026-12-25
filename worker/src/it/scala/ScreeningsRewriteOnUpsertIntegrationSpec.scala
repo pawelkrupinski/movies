@@ -101,7 +101,7 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
     val repository = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(counting), slots = Some(countSlots)))
     val readModel  = new services.readmodel.MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-    val projector  = services.readmodel.ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
+    val projector  = services.readmodel.ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     val sweeper    = services.readmodel.ReadModelSweeper(projector.projection)
     try {
       repository.upsert(title, year, recordShowing(TwoVenueFilm.When))

@@ -161,7 +161,7 @@ object ConvergenceStorage {
         screenings = Some(screenings),
         slots = Some(slots),
         stopwatch = _root_.tools.Stopwatch.System),
-      feed = ChangeFeedOptions(changeDebounce = changeDebounce))
+      feed = ChangeFeedOptions(changeDebounce = changeDebounce, resumeTokens = _root_.services.movies.ResumeTokenStore.Ephemeral))
     override lazy val screenings = new MongoScreeningsRepository(shared, stopwatch = _root_.tools.Stopwatch.System)
     override lazy val slots      = new MongoSlotsRepository(shared, stopwatch = _root_.tools.Stopwatch.System)
     override lazy val readModel: ReadModelReader & ReadModelWriter = new MongoReadModelRepository(shared, stopwatch = _root_.tools.Stopwatch.System)

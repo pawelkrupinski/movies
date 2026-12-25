@@ -156,7 +156,7 @@ object UnmatchedClusters {
              /** The family answers the stage reads: the capture's all (default), or as they arrive (a cold start). */
              documents: Option[TmdbDocuments] = None): Outcome = {
     val docs = documents.getOrElse { val all = new InMemoryTmdbDocuments; all.put(TmdbKind.Family, capture.families.toSeq); all }
-    val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
+    val store = new FamilyAnswerStore(docs, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val lookups = new Replay(capture)
     agree(if (decisions.isEmpty) capture.decisions else decisions, capture.listings, lookups,
       familiesOf(capture.country).map(f => f -> families(store.answers(f))).toMap, version = 1,

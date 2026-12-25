@@ -56,7 +56,7 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
                             schedule: TmdbChangesSweep.Schedule = TmdbChangesSweep.Schedule(0.hours)) {
     val clock = new MutableClock(start)
     val docs  = new InMemoryTmdbDocuments
-    val store = new TmdbStore(docs, clock)
+    val store = new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed)
     // What the store holds before the sweep: two films and two people.
     docs.put(TmdbKind.Film, Seq("1782278" -> new BsonDocument(), "1744659" -> new BsonDocument()))
     docs.put(TmdbKind.Person, Seq(director.toString -> new BsonDocument(), producer.toString -> new BsonDocument()))

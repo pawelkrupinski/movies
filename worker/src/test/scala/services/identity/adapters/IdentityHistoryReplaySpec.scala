@@ -51,7 +51,7 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
     /** The take at `at`, resolved again from the documents and listings as the history says they stood then. */
     def replayed(key: ListingKey, at: Long): Option[Int] = {
       val replay   = IdentityHistoryReplay.from(history, at)
-      val lookups  = new StoredTmdbLookups(new TmdbStore(replay.documents(docs), clock), language, UnansweredTmdbLookups, ObservationReads.Untracked)
+      val lookups  = new StoredTmdbLookups(new TmdbStore(replay.documents(docs), clock, feed = new services.tmdb.FiledAnswerFeed), language, UnansweredTmdbLookups, ObservationReads.Untracked)
       IdentityResolver.resolve(replay.listings(model.get.listings), lookups, titles, ResolveInputs.of(Nil)).decisions.find(_.members.contains(key)).flatMap(_.film.map(_.value))
     }
     /** A drain a minute on, and the moment its takes stood at: what moves next moves after it. */
