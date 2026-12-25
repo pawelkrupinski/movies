@@ -70,8 +70,9 @@ UNEMITTABLE = re.compile(r"Error while emitting \S*/target/stryker4s-\d+/(\S+\.s
 # Stryker4s' UnableToFixCompilerErrorsException lists each source whose mutated compile errors it could not trace back
 # to a mutant, `<module>/src/main/scala/<path>.scala: '<error>` (a quoted macro's splice; a Mongo BsonMagnets implicit
 # conversion the mutant switch's `match` hides from its expected type), then fails the whole run (Code reports #5:
-# common, identity, web and worker). sbt colours the line, so the path starts after the escape's `m`.
-UNFIXABLE = re.compile(r"(?:^|[\sm])([A-Za-z0-9_-]+/src/main/scala/[^\s:']+\.scala): '", re.MULTILINE)
+# common, identity, web and worker). sbt colours the line, so the path starts after whitespace or a colour escape --
+# never inside a word (a debug run's `Removing ... from /abs/common/src/...` would give `mon/src/...`).
+UNFIXABLE = re.compile(r"(?:^|\s|\x1b\[[0-9;]*m)([A-Za-z0-9_-]+/src/main/scala/[^\s:']+\.scala): '", re.MULTILINE)
 # Each try must leave out a source the run before did not, so the runs end with the module's sources; the bound only
 # caps the cost (a round's failed compile takes ~1.5 min). 8 was too few: worker's Mongo stores failed one a round and
 # the ninth came after the tries were spent (Code reports #6, run 51783892010).

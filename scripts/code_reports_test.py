@@ -153,6 +153,15 @@ class MutationReportTest(CodeReportsCase):
         self.assertEqual(len(runner.report_runs()), 13)
         self.assertIn(f"left out: {' '.join(stores)}", lines)
 
+    def test_a_path_is_read_whole_even_after_a_debug_line_naming_it_absolute(self) -> None:
+        # A debug-level run (strykerDebugLogTestRunnerStdout) also logs `Removing N mutants ... from /abs/<path>: '`;
+        # the absolute path is no source to leave out, and no tail of it (`mon/src/...`) is either.
+        log = ("\x1b[0m[\x1b[0m\x1b[0mdebug\x1b[0m] \x1b[0m\x1b[0mRemoving 1 mutants with compile errors from "
+               "/home/runner/work/movies/movies/common/src/main/scala/tools/KeyedStore.scala: 'L186: no drop\x1b[0m\n"
+               "\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mcommon/src/main/scala/tools/ConstructByType.scala: "
+               "'Malformed macro.\x1b[0m\n")
+        self.assertEqual(code_reports.unemittable(log), ["common/src/main/scala/tools/ConstructByType.scala"])
+
     def test_a_failed_run_still_names_the_sources_it_left_out(self) -> None:
         runner = Scripted(self.files, [TOO_LARGE, "[error] Initial test run failed.\n"])
         err = io.StringIO()
