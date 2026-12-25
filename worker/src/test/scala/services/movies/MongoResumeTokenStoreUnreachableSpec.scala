@@ -24,7 +24,7 @@ class MongoResumeTokenStoreUnreachableSpec extends AnyFlatSpec with Matchers wit
   }
 
   "clear" should "log a clear that failed" in {
-    val logged = warnings(store.clear(ChangeStreamId("movies")))
+    val logged = warnings(store.clear(ChangeStreamId("movies"), scala.concurrent.Future.unit))
     logged.exists(_.contains("resume token clear(movies) failed")) shouldBe true
   }
 }

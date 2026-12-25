@@ -29,8 +29,9 @@ trait ResumeTokenStore {
    *  shutdown), otherwise it is fire-and-forget. Completes once the write has landed or failed
    *  (a failure is logged here, never handed on): what a [[clear]] must wait for. */
   def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit]
-  /** Forget the stream's position, so the next open starts at "now". */
-  def clear(streamId: ChangeStreamId): Unit
+  /** Forget the stream's position, so the next open starts at "now", once `lastSave` (the last [[save]] sent) has
+   *  settled: deleted first, a save still in flight stored the invalid token again. The store bounds that wait. */
+  def clear(streamId: ChangeStreamId, lastSave: scala.concurrent.Future[Unit]): Unit
 }
 
 object ResumeTokenStore {
@@ -39,7 +40,7 @@ object ResumeTokenStore {
     def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] = tools.ReadOutcome.none(s"$streamId resume token (not persisted)")
     def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit] =
       scala.concurrent.Future.unit
-    def clear(streamId: ChangeStreamId): Unit = ()
+    def clear(streamId: ChangeStreamId, lastSave: scala.concurrent.Future[Unit]): Unit = ()
   }
 
   /** The positions in `database`, or none kept where there is no database. */
@@ -68,8 +69,10 @@ final class MongoResumeTokenStore(database: MongoDatabase) extends ResumeTokenSt
     write
   }
 
-  def clear(streamId: ChangeStreamId): Unit =
+  def clear(streamId: ChangeStreamId, lastSave: scala.concurrent.Future[Unit]): Unit = {
+    Try(Await.ready(lastSave, WriteTimeout)).failed.foreach(failed(s"clear($streamId) wait for the last save"))
     Try(Await.result(coll.deleteOne(Filters.eq("_id", streamId.value)).toFuture(), WriteTimeout)).failed.foreach(failed(s"clear($streamId)"))
+  }
 
   private def failed(what: String)(e: Throwable): Unit =
     logger.warn(s"change-stream resume token $what failed, dropped: ${e.getMessage}")

@@ -36,7 +36,7 @@ mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:Cat
 #
 # a loop, paging, retry or concurrency primitive: the loop's condition is the round's own answer
 mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	2026-12-09	region fan-out: the pool width (poolWidth, pure) picks the calling thread or a bounded pool made for the call, results gathered in order	3
-mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	2026-12-09	concurrent probe: rounds of virtual-thread probes in priority order, the first match or failure ends it and interrupts the rest	4
+mixed	common/src/main/scala/tools/BoundedParallel.scala:BoundedParallel.firstMatch#2	2026-12-09	concurrent probe: rounds of virtual-thread probes in priority order, the first match or failure ends it and interrupts the rest	4
 #
 # the identity model reads its evidence lazily inside the decision: what a decision asks is its read set, recorded in its receipt
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	2026-12-09	family index: resolves the corpus whole, then each family alone (on a bounded pool when threads > 1) recording its reads for replay	3
@@ -227,3 +227,5 @@ await-unsafe	web/src/main/scala/modules/webwiring/DebugWiring.scala	2026-12-25	c
 await-unsafe	worker/src/main/scala/services/tasks/ScrapeReaper.scala	2026-12-25	worker start-up: start() holds the scrape schedule until the freshness mirror has hydrated, each wait bounded by readyTimeout and logged, so a cold mirror never enqueues every cinema at once; no tick or request waits on it	1
 await-unsafe	worker/src/main/scala/services/readmodel/BootCorpusStudy.scala	2026-12-25	worker start-up: the read model boot reads take the cache hydrate derivation, waiting at most derivationWait (60 s) before reading the corpus themselves; asked once per boot	1
 await-unsafe	scrapers/src/main/scala/services/cinemas/common/SourceUrlResolving.scala	2026-12-25	worker start-up: ScrapeWiring resolves each scraper canonical source URL side by side and joins them within one boot timeout, falling back to the static links past it, so a down upstream cannot stall boot	1
+await-unsafe	common/src/main/scala/tools/BoundedParallel.scala	2026-12-25	bounded fan-out: the one join for synchronous callers -- runs N tasks on its own scoped pool (map, foreach, firstMatch in priority order) and hands the caller the results; ParallelDetailFetch and the slug probes of Metacritic and Rotten Tomatoes go through it; an own pool because a caller holding a budget permit that awaits budget tasks can deadlock	1
+await-unsafe	base/src/main/scala/tools/concurrent/BackgroundRefreshed.scala	2026-12-25	background-refreshed value: only a caller with no value yet waits, once, for the first read under way, bounded by awaitFirst (above the read own timeouts); every later caller is answered from memory and the re-read runs behind	1

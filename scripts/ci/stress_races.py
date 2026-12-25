@@ -36,7 +36,7 @@ REPORTS = ("target/test-reports/unit", "target/test-reports/it")
 
 # "<module>/<Config> <fully qualified class>"
 UNIT = (
-    "worker/Test tools.ConcurrentCandidateProbeSpec",
+    "common/Test tools.BoundedParallelFirstMatchSpec",
     "worker/Test services.sharecards.ShareCardConcurrencySpec",
     "common/Test tools.BoundedParallelSpec",
     "worker/Test tools.AdaptiveParallelSpec",

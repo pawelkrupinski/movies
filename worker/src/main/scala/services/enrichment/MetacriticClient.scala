@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import services.enrichment.scraping.JsonLdAggregateRating
 import services.titles.SamePerson
 import services.titles.{TitleMatch, YearAgreement, YearWindow}
-import tools.{ConcurrentCandidateProbe, HttpFetch, HttpRead}
+import tools.{BoundedParallel, HttpFetch, HttpRead}
 
 /**
  * Tries to resolve a film title to its canonical Metacritic page URL.
@@ -130,10 +130,10 @@ class MetacriticClient(http: HttpFetch) {
   def canonicalResolve(title: String, year: Option[Int] = None, directors: Set[String] = Set.empty): Option[Resolved] =
     // Same-title slug variants (year-suffixed vs bare, primary vs de-articled)
     // are INDEPENDENT probes — nothing about one informs another — so they fire
-    // concurrently. [[ConcurrentCandidateProbe]] still resolves the winner in
+    // concurrently. [[BoundedParallel.firstMatch]] still resolves the winner in
     // this list's own priority order, never by response speed, so this changes
     // wall-clock latency only, not which candidate wins.
-    ConcurrentCandidateProbe.firstMatch("mc-slug-probe", candidateSlugs(title, year)) { slug =>
+    BoundedParallel.firstMatch("mc-slug-probe", candidateSlugs(title, year)) { slug =>
       // 404 = "that slug isn't a film", which is what the ladder probes for, so
       // it drops through to the next candidate. A block/throttle/5xx aborts the
       // ladder instead of quietly reporting "no Metacritic page" — a failed read

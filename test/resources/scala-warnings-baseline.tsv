@@ -810,7 +810,6 @@ wart-default-arguments	worker/src/main/scala/services/tmdb/TmdbStore.scala	2
 wart-default-arguments	worker/src/main/scala/services/tmdb/TmdbStoreSweep.scala	1
 wart-default-arguments	worker/src/main/scala/services/venuepages/DetailReaper.scala	2
 wart-default-arguments	worker/src/main/scala/tools/AdaptiveParallel.scala	1
-wart-default-arguments	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala	1
 wart-default-arguments	worker/src/main/scala/tools/HeapPressure.scala	1
 wart-default-arguments	worker/src/main/scala/tools/JsonLineEncoder.scala	1
 wart-default-arguments	worker/src/main/scala/tools/LookupQuery.scala	1
@@ -2240,7 +2239,6 @@ nonunit-statement	common/src/main/scala/services/config/EnvConfigService.scala	1
 nonunit-statement	common/src/main/scala/services/facebook/FacebookAppUsage.scala	1
 nonunit-statement	common/src/main/scala/services/facebook/FacebookFetches.scala	1
 nonunit-statement	common/src/main/scala/services/fallback/FallbackStore.scala	1
-nonunit-statement	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala	1
 nonunit-statement	common/src/main/scala/services/movies/FilmWriteFence.scala	1
 nonunit-statement	common/src/main/scala/services/movies/MongoSlotKeyedRows.scala	2
 nonunit-statement	common/src/main/scala/services/movies/MovieIndexes.scala	1

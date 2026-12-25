@@ -3,7 +3,6 @@ package tools
 import java.util.concurrent.{Callable, ExecutorService, ExecutionException, TimeUnit, TimeoutException, Future as JavaFuture}
 
 import scala.concurrent.duration.*
-import scala.concurrent.{Await, Future}
 import scala.jdk.CollectionConverters.*
 
 import play.api.Logging
@@ -76,7 +75,6 @@ object ParallelDetailFetch extends Logging {
   private def drain[K, T](batch: Batch, distinct: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
     val Batch(label, timeout, maxConcurrent, clock) = batch
     logger.debug(s"$label: fetching ${distinct.size} detail pages (≤$maxConcurrent at once)")
-    val executionContext = DaemonExecutors.boundedEC(label, maxConcurrent)
     // The fetch itself runs on a second, uncapped virtual thread so the capped
     // slot can time it out and move on; an overrunning fetch is interrupted and
     // its (daemon) thread abandoned.
@@ -84,16 +82,12 @@ object ParallelDetailFetch extends Logging {
     val t0 = clock.nowMillis()
     val timedOut = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
     try {
-      val futures = distinct.map { key =>
-        val url = urlOf(key)
-        Future(boundedFetch(key, url, batch, fetchThreads, timedOut)(fetch))(using executionContext)
-      }
       // Every fetch is bounded by `timeout` from its own start, so the batch
       // settles within ceil(n / maxConcurrent) × timeout — no batch deadline needed.
-      val result = Await.result(Future.sequence(futures)(using implicitly, executionContext), Duration.Inf).flatten.toMap
+      val result = BoundedParallel.map(label, distinct, maxConcurrent)(key => boundedFetch(key, urlOf(key), batch, fetchThreads, timedOut)(fetch)).flatten.toMap
       report(label, result.size, distinct.size, timeout, clock.nowMillis() - t0, timedOut.asScala.toSeq)
       result
-    } finally { executionContext.shutdown(); fetchThreads.shutdown() }
+    } finally fetchThreads.shutdown()
   }
 
   /** One fetch on its own thread, within `timeout` of ITS start (not the batch's); an overrun is cancelled and its

@@ -546,7 +546,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // same URL is ever probed twice.
 
   /** Every URL asked for is logged (`gets`): the client's slug-variant probes run
-   *  CONCURRENTLY (`ConcurrentCandidateProbe`), which `RequestJournal`'s queue survives. */
+   *  CONCURRENTLY (`BoundedParallel.firstMatch`), which `RequestJournal`'s queue survives. */
   private def recording(respond: String => String) = new RequestJournal(new ScriptedByUrlHttpFetch(respond))
 
   private def notFound: String => String = url => UpstreamNotFound(url)
@@ -679,8 +679,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   // ── Concurrent slug-variant probing ───────────────────────────────────────
   //
-  // canonicalResolve fires its candidate slugs (via ConcurrentCandidateProbe)
-  // concurrently rather than one at a time — see tools.ConcurrentCandidateProbeSpec
+  // canonicalResolve fires its candidate slugs (via BoundedParallel.firstMatch)
+  // concurrently rather than one at a time — see tools.BoundedParallelFirstMatchSpec
   // for the primitive's own tests. These two pin the two things that matter at
   // the CLIENT level: the probes actually overlap, and priority order still decides
   // the winner rather than whichever candidate answers first.

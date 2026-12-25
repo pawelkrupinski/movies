@@ -27,6 +27,9 @@ import play.api.Logging
  */
 object BoundedParallel extends Logging {
 
+  /** The one join of every fan-out here: a synchronous caller waits for a future its own pool is running. */
+  private def join[A](pending: Future[A]): A = Await.result(pending, Duration.Inf)
+
   def foreach[A](label: String, items: Iterable[A], maxConcurrent: Int)(f: A => Unit): Unit = { val _ = map(label, items, maxConcurrent)(f) } // each `f` is Unit: only its effect is asked for
 
   /** `f` of each item, in the items' order, at most `maxConcurrent` at a time. */
@@ -37,8 +40,39 @@ object BoundedParallel extends Logging {
       val executionContext = DaemonExecutors.boundedEC(label, maxConcurrent)
       try {
         val futures = seq.map(a => Future(f(a))(using executionContext))
-        Await.result(Future.sequence(futures)(using implicitly, executionContext), Duration.Inf)
+        join(Future.sequence(futures)(using implicitly, executionContext))
       } finally executionContext.shutdown()
     }
   }
+
+  /** The first candidate (in the candidates' PRIORITY order, never "whichever answers first") whose `probe` matches.
+   *
+   *  Built for a probe ladder whose ordering is load-bearing: `MetacriticClient` and `RottenTomatoesClient` walk a
+   *  handful of candidate slugs (year-suffixed before bare) where a LATER, wrong-film candidate must never win over an
+   *  EARLIER, correct one just because its response arrived first (`MetacriticClientSpec`'s "The Odyssey").
+   *  `probe` returning `None` means "not a match, try the next"; throwing means the read itself failed (a block, a
+   *  timeout, a 5xx -- not an absence) and propagates once every earlier candidate has been found empty, exactly as a
+   *  sequential probe would have aborted there, even if a lower-priority candidate had already matched. The later
+   *  candidates are still fired before that failure is seen: the accepted cost of concurrency.
+   *
+   *  `maxConcurrent` (the three-argument form) bounds the probes in flight, batching the candidates into successive rounds of that size
+   *  (a round is evaluated only while no earlier one matched or threw): a probe costing an image download + decode
+   *  multiplies peak memory by its candidate count (web-pl's OOM kills racing 5 poster fallbacks, 2026-09-17). The
+   *  probes still running once the answer is known are interrupted, not left to finish after the call returned. */
+  def firstMatch[C, A](label: String, candidates: Seq[C])(probe: C => Option[A]): Option[A] =
+    firstMatch(label, candidates, Int.MaxValue)(probe)
+
+  /** [[firstMatch]] with at most `maxConcurrent` probes in flight, in rounds of that size. */
+  def firstMatch[C, A](label: String, candidates: Seq[C], maxConcurrent: Int)(probe: C => Option[A]): Option[A] =
+    if (candidates.isEmpty) None
+    else {
+      val executionContext = DaemonExecutors.virtualThreadEC(label)
+      try
+        candidates.grouped(math.max(1, maxConcurrent)).map { round =>
+          round.map(c => Future(probe(c))(using executionContext)).iterator
+            .map(join(_))
+            .collectFirst { case Some(a) => a }
+        }.collectFirst { case Some(a) => a }
+      finally { val _ = executionContext.shutdownNow() } // the list of never-started probes is of no use
+    }
 }

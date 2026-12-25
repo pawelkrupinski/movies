@@ -4,20 +4,20 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ThePoint.thePoint
 
-class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
+class BoundedParallelFirstMatchSpec extends AnyFlatSpec with Matchers {
 
   "firstMatch" should "return None for an empty candidate list" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq.empty[Int])(_ => Some("x")) shouldBe None
+    BoundedParallel.firstMatch("t", Seq.empty[Int])(_ => Some("x")) shouldBe None
   }
 
   it should "return the first candidate (by priority order) that matches" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
+    BoundedParallel.firstMatch("t", Seq(1, 2, 3)) { c =>
       if (c == 2) Some(s"matched-$c") else None
     } shouldBe Some("matched-2")
   }
 
   it should "return None when no candidate matches" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3))(_ => None) shouldBe None
+    BoundedParallel.firstMatch("t", Seq(1, 2, 3))(_ => None) shouldBe None
   }
 
   // The whole point: N candidates run CONCURRENTLY. Each probe arrives at an
@@ -30,7 +30,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
     val candidates = 1 to 4
     val allInFlight = new java.util.concurrent.CountDownLatch(candidates.size)
     val metAll = new java.util.concurrent.atomic.AtomicInteger(0)
-    ConcurrentCandidateProbe.firstMatch("t", candidates.toSeq) { _ =>
+    BoundedParallel.firstMatch("t", candidates.toSeq) { _ =>
       allInFlight.countDown()
       if (allInFlight.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) metAll.incrementAndGet()
       None
@@ -38,7 +38,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
     metAll.get shouldBe candidates.size
   }
 
-  // The correctness guarantee ConcurrentCandidateProbe exists for: a candidate
+  // The correctness guarantee BoundedParallel exists for: a candidate
   // that answers FASTER must never win over an earlier-priority candidate that
   // is merely slower to answer — mirrors MetacriticClientSpec's "Odyssey"
   // regression, where the wrong-film bare slug would 200 just as readily as
@@ -47,7 +47,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
   // the wrong one already has.
   it should "let priority order decide the winner, never response speed" in {
     val wrongAnswered = new java.util.concurrent.CountDownLatch(1)
-    val winner = ConcurrentCandidateProbe.firstMatch("t", Seq("slow-correct", "fast-wrong")) {
+    val winner = BoundedParallel.firstMatch("t", Seq("slow-correct", "fast-wrong")) {
       case "slow-correct" => wrongAnswered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); Some("correct")
       case "fast-wrong"   => wrongAnswered.countDown(); Some("wrong")
       case other          => fail(s"unexpected candidate $other")
@@ -64,7 +64,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
   it should "propagate an earlier candidate's failure rather than let a later candidate's match win" in {
     val boom = new RuntimeException("HTTP 503")
     val thrown = intercept[RuntimeException] {
-      ConcurrentCandidateProbe.firstMatch("t", Seq("fails", "would-match")) {
+      BoundedParallel.firstMatch("t", Seq("fails", "would-match")) {
         case "fails"       => throw boom
         case "would-match" => Some("should never be seen")
         case other         => fail(s"unexpected candidate $other")
@@ -78,7 +78,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
   // `maxConcurrent` bounds how many probes are ever IN FLIGHT at once — a poster
   // fallback race holds a full image download + decode per candidate, so an
   // unbounded fan-out multiplies peak memory by the candidate count (web-pl's
-  // OOM kills, 2026-09-17: ConcurrentCandidateProbe racing all 5 poster
+  // OOM kills, 2026-09-17: BoundedParallel racing all 5 poster
   // fallbacks at once). Batching into rounds trades some latency for a hard
   // cap on concurrent memory.
   it should "cap concurrent probes at maxConcurrent, running the rest in later rounds" in {
@@ -91,7 +91,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
     val peak     = new java.util.concurrent.atomic.AtomicInteger(0)
     val ran      = new java.util.concurrent.atomic.AtomicInteger(0)
     val pair     = new java.util.concurrent.CyclicBarrier(2)
-    ConcurrentCandidateProbe.firstMatch("t", (1 to 4).toSeq, maxConcurrent = 2) { _ =>
+    BoundedParallel.firstMatch("t", (1 to 4).toSeq, maxConcurrent = 2) { _ =>
       peak.accumulateAndGet(inFlight.incrementAndGet(), math.max)
       pair.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
       inFlight.decrementAndGet(); ran.incrementAndGet()
@@ -102,14 +102,14 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still return the highest-priority match across round boundaries" in {
-    val result = ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3, 4), maxConcurrent = 2) { c =>
+    val result = BoundedParallel.firstMatch("t", Seq(1, 2, 3, 4), maxConcurrent = 2) { c =>
       if (c == 3) Some(s"matched-$c") else None
     }
     result shouldBe Some("matched-3")
   }
 
   it should "treat an unspecified maxConcurrent exactly as before (one unbounded round)" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
+    BoundedParallel.firstMatch("t", Seq(1, 2, 3)) { c =>
       if (c == 2) Some(s"matched-$c") else None
     } shouldBe Some("matched-2")
   }
@@ -118,7 +118,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
     val bound       = SpecTimeouts.Io.toMillis
     val started     = new java.util.concurrent.CountDownLatch(1)
     val interrupted = new java.util.concurrent.CountDownLatch(1)
-    val result = ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2)) { c =>
+    val result = BoundedParallel.firstMatch("t", Seq(1, 2)) { c =>
       if (c == 1) { started.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS); Some("first") }
       else {
         started.countDown()
@@ -133,7 +133,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
   // A Scala Future completes on a NonFatal throw only: the probe's thread ended and the call waited for ever on it.
   it should "fail when a probe is cut short by an interrupt or a fatal error, never wait for it for ever" in {
     Seq(new InterruptedException("stopped"), new LinkageError("stale class")).foreach { cut =>
-      val call = DedicatedThreads.future(ConcurrentCandidateProbe.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
+      val call = DedicatedThreads.future(BoundedParallel.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
       val thrown = intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(call, SpecTimeouts.Io))
       thrown.getCause shouldBe cut
     }

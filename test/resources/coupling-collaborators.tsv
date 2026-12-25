@@ -2928,7 +2928,6 @@ tools.CircuitOpenException	data
 tools.CityCardRenderer	data
 tools.ClassArchiveTraining	collaborator
 tools.ClasspathTable	data
-tools.ConcurrentCandidateProbe	collaborator
 tools.ConnectCure	data
 tools.ConstructByType	data
 tools.CreditSpelling	data

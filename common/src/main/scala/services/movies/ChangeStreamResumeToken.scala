@@ -109,15 +109,12 @@ class ChangeStreamResumeToken(
 
   /** Drop the token so the next open starts fresh at "now" — for a too-old / invalidated
    *  token (oplog window exceeded), where resuming would loop on the same error. The stored one
-   *  is deleted only once the last save sent has landed (bounded): deleted first, a save still in
+   *  is deleted only once the last save sent has landed (the store waits, bounded): deleted first, a save still in
    *  flight stored the invalid token again. Under the same lock as [[save]], so no save starts
    *  between the wait and the delete. */
   def clear(): Unit = {
     position.updateAndGet(held => Held(held.generation + 1, None))
-    writes.run {
-      scala.util.Try(scala.concurrent.Await.ready(lastWrite, ChangeStreamResumeToken.SaveLandingWait))
-      store.clear(streamId)
-    }
+    writes.run(store.clear(streamId, lastWrite))
   }
 
   /** What a cursor reading from this position does on its terminal error, logged under the cursor's
@@ -148,9 +145,6 @@ object ChangeStreamResumeToken {
   private[movies] final case class Held(generation: Long, token: Option[BsonDocument])
 
   private val TokenSaveThrottleMs = 5000L
-
-  /** How long a [[ChangeStreamResumeToken.clear]] waits for a save still in flight: a write's own timeout. */
-  private val SaveLandingWait = scala.concurrent.duration.Duration(5, "seconds")
 
   /** Where a cursor opens. */
   sealed trait Position

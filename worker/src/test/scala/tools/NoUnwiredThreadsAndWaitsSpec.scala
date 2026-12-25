@@ -48,7 +48,6 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
     ("common/src/main/scala/tools/BoundedParallel.scala", Rule.PoolBuilt)                          -> Scoped,
     ("common/src/main/scala/tools/OffThreadInit.scala", Rule.PoolBuilt)                            ->
       "a one-task executor, shut as soon as its one start-up task is handed over: nothing long-lived for a root to own",
-    ("worker/src/main/scala/tools/ConcurrentCandidateProbe.scala", Rule.PoolBuilt)                 -> Scoped,
     ("scrapers/src/main/scala/tools/ParallelDetailFetch.scala", Rule.PoolBuilt)                    ->
       (Scoped + "; reached from the catalog's diagnostic door, which the identity tools compile into older refs"),
     ("identity/src/main/scala/services/identity/FamilyIndex.scala", Rule.PoolBuilt)                ->

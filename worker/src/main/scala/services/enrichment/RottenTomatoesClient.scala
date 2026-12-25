@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import org.jsoup.Jsoup
 import services.enrichment.scraping.{JsonLdAggregateRating, RottenTomatoesScorecard}
 import services.titles.TitleMatch
-import tools.{ConcurrentCandidateProbe, HttpFetch, HttpRead}
+import tools.{BoundedParallel, HttpFetch, HttpRead}
 
 /**
  * Tries to resolve a film title to its canonical Rotten Tomatoes page URL and,
@@ -109,8 +109,8 @@ class RottenTomatoesClient(http: HttpFetch) {
   def canonicalUrl(title: String, year: Option[Int] = None, directors: Set[String] = Set.empty): Option[String] =
     // Same-title slug variants are INDEPENDENT probes, so they fire
     // concurrently — see MetacriticClient.canonicalResolve, which shares this
-    // shape and [[ConcurrentCandidateProbe]]'s priority-preserving guarantee.
-    ConcurrentCandidateProbe.firstMatch("rt-slug-probe", candidateSlugs(title, year)) { slug =>
+    // shape and [[BoundedParallel.firstMatch]]'s priority-preserving guarantee.
+    BoundedParallel.firstMatch("rt-slug-probe", candidateSlugs(title, year)) { slug =>
       val url = s"$Site/m/$slug"
       HttpRead.pageOrNone(http, url)
         .filter(body => MetacriticClient.yearsCompatible(year, RottenTomatoesClient.parseReleaseYear(body)))

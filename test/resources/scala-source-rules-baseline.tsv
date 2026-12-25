@@ -21,8 +21,3 @@ limit	await-unsafe	0
 limit	raw-sql	0
 limit	pool-creation	0
 limit	loop-query	0
-await-unsafe	base/src/main/scala/tools/concurrent/BackgroundRefreshed.scala	1
-await-unsafe	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala	1
-await-unsafe	common/src/main/scala/tools/BoundedParallel.scala	1
-await-unsafe	scrapers/src/main/scala/tools/ParallelDetailFetch.scala	1
-await-unsafe	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala	1

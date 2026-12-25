@@ -16,7 +16,11 @@ class ResumeTokenClearOrderSpec extends AnyFlatSpec with Matchers {
     val store = new ResumeTokenStore {
       def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] = tools.ReadOutcome.none(streamId.value)
       def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit] = inFlight.future
-      def clear(streamId: ChangeStreamId): Unit = landedAtClear.set(Some(inFlight.isCompleted))
+      def clear(streamId: ChangeStreamId, lastSave: scala.concurrent.Future[Unit]): Unit = {
+        // The store's contract: wait (bounded) for the last save sent, then delete.
+        scala.concurrent.Await.ready(lastSave, _root_.tools.SpecTimeouts.Io)
+        landedAtClear.set(Some(inFlight.isCompleted))
+      }
     }
     val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), store, stopwatch = new _root_.tools.Stopwatch(() => 0L))
     token.advance(new BsonDocument("_data", new BsonString("82A1")), token.generation)

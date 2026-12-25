@@ -100,7 +100,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
       def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave) = {
         writing.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); scala.concurrent.Future.unit
       }
-      def clear(streamId: ChangeStreamId): Unit = ()
+      def clear(streamId: ChangeStreamId, lastSave: scala.concurrent.Future[Unit]): Unit = ()
     }
     val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), store, stopwatch = new _root_.tools.Stopwatch(() => 0L))
     token.advance(new BsonDocument("_data", new BsonString("one")), token.generation)
