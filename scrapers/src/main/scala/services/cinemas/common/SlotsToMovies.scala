@@ -166,6 +166,9 @@ private[cinemas] object SlotsToMovies {
   /** The dedup of a venue that lists one slot per hall: time and hall. */
   val byTimeAndRoom: SameShowing = SameShowing.On(s => (s.dateTime, s.room))
 
+  /** The dedup of a venue that lists one slot per hall and version: time, hall and format. */
+  val byTimeRoomAndFormat: SameShowing = SameShowing.On(s => (s.dateTime, s.room, s.format))
+
   /** The dedup of a venue that lists one slot per version: time and format. */
   val byTimeAndFormat: SameShowing = SameShowing.On(s => (s.dateTime, s.format))
 
