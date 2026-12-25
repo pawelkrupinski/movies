@@ -22,7 +22,10 @@ abstract class SortedHashes[S <: SortedHashes[S]](private[identity] final val he
   protected final def holdsAll(hashes: Array[Int]): Boolean = holdsAll(hashes, 0, hashes.length)
   /** Does it hold every one of `hashes` from `from` until `until` (and at least one)? */
   protected final def holdsAll(hashes: Array[Int], from: Int, until: Int): Boolean = {
-    until > from && (from until until).forall(i => java.util.Arrays.binarySearch(held, hashes(i)) >= 0)
+    until > from && holdsFrom(hashes, from, until)
+  }
+  @scala.annotation.tailrec private final def holdsFrom(hashes: Array[Int], i: Int, until: Int): Boolean = {
+    i >= until || (java.util.Arrays.binarySearch(held, hashes(i)) >= 0 && holdsFrom(hashes, i + 1, until))
   }
 
   def ++(other: S): S =
