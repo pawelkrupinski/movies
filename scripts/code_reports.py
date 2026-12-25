@@ -18,7 +18,8 @@ gates read it without setup:
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. A source whose mutated form cannot
       be emitted (a literal table past the JVM's method size: base's TextLanguage), or whose mutated compile errors
       Stryker cannot remove (a macro's splice, a Mongo BsonMagnets conversion), is left out and the run tried again.
-      Prints the report's path, the sources left out and its mutants by status. --concurrency: test runners (default 2).
+      Prints the report's path, the sources left out and its mutants by status (a failed run: the sources left out,
+      on stderr). --concurrency: test runners (default 2).
 
   scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
       the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>` and
@@ -71,7 +72,10 @@ UNEMITTABLE = re.compile(r"Error while emitting \S*/target/stryker4s-\d+/(\S+\.s
 # conversion the mutant switch's `match` hides from its expected type), then fails the whole run (Code reports #5:
 # common, identity, web and worker). sbt colours the line, so the path starts after the escape's `m`.
 UNFIXABLE = re.compile(r"(?:^|[\sm])([A-Za-z0-9_-]+/src/main/scala/[^\s:']+\.scala): '", re.MULTILINE)
-MOST_TRIES = 8
+# Each try must leave out a source the run before did not, so the runs end with the module's sources; the bound only
+# caps the cost (a round's failed compile takes ~1.5 min). 8 was too few: worker's Mongo stores failed one a round and
+# the ninth came after the tries were spent (Code reports #6, run 51783892010).
+MOST_TRIES = 40
 
 
 # ── coverage ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -210,10 +214,10 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     status, excluded = mutated(run, lambda: files.read_text_or(args.log, "", errors="replace"), args.module,
                                str(args.concurrency))
     found = newest_report(files, REPORTS)
+    left_out = f"left out: {' '.join(excluded) or 'none'}"
     if status != 0 or found is None:
-        return 1, []
-    return 0, [f"report: {files.path(found)}", f"left out: {' '.join(excluded) or 'none'}",
-               *mutation_counts(files.read_text(found))]
+        return 1, [left_out]
+    return 0, [f"report: {files.path(found)}", left_out, *mutation_counts(files.read_text(found))]
 
 
 def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
@@ -226,7 +230,7 @@ def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) 
     status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, jvm_env, args.log, commands),
                                 files)
     if status != 0:
-        print(f"{report}-report: sbt failed or wrote no report (log: {args.log})", file=sys.stderr)
+        print("\n".join([*lines, f"{report}-report: sbt failed or wrote no report (log: {args.log})"]), file=sys.stderr)
         return status
     print("\n".join([*lines, f"wall time: {machine.monotonic() - started:.0f} s"]))
     return 0

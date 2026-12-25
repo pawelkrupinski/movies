@@ -142,6 +142,25 @@ class MutationReportTest(CodeReportsCase):
         self.assertIn("left out: common/src/main/scala/tools/ConstructByType.scala "
                       "common/src/main/scala/tools/KeyedStore.scala", lines)
 
+    def test_a_module_leaving_out_one_more_source_each_round_gets_past_eight_rounds(self) -> None:
+        # Code reports #6 (51783892010): worker's mutated Mongo stores failed one a round, and the ninth,
+        # VenuePageStore, came after the eight tries were spent.
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        stores = [f"worker/src/main/scala/services/Store{n}.scala" for n in range(12)]
+        runner = Scripted(self.files, [f"[error] {path}: 'Found:    (String, String)\n" for path in stores])
+        code, lines = self.run_tool(runner, "mutation", "worker")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(runner.report_runs()), 13)
+        self.assertIn(f"left out: {' '.join(stores)}", lines)
+
+    def test_a_failed_run_still_names_the_sources_it_left_out(self) -> None:
+        runner = Scripted(self.files, [TOO_LARGE, "[error] Initial test run failed.\n"])
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = code_reports.main(["mutation", "base", "--sbt", "sbt", "--log", "/log"], self.files, runner, {})
+        self.assertEqual(code, 1)
+        self.assertIn("left out: base/src/main/scala/tools/TextLanguage.scala", err.getvalue())
+
     def test_a_failure_naming_no_new_source_fails_at_once_and_retries_are_bounded(self) -> None:
         runner = Scripted(self.files, ["[error] some other failure\n"])
         self.assertEqual(self.run_tool(runner, "mutation", "base")[0], 1)
