@@ -130,13 +130,10 @@ class ScrapeTick(
       val groupCount = math.min(n, batch.size)
       val base       = batch.size / groupCount
       val remainder  = batch.size % groupCount
-      var idx        = 0
-      (0 until groupCount).iterator.map { k =>
-        val size   = base + (if (k < remainder) 1 else 0)
-        val group  = batch.slice(idx, idx + size)
-        idx += size
-        ((interval.toMillis * k / groupCount).millis, group)
-      }.toVector
+      val sizes      = Vector.tabulate(groupCount)(k => base + (if (k < remainder) 1 else 0))
+      sizes.zip(sizes.scanLeft(0)(_ + _)).zipWithIndex.map { case ((size, start), k) =>
+        ((interval.toMillis * k / groupCount).millis, batch.slice(start, start + size))
+      }
     }
   }
 

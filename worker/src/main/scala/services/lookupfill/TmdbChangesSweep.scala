@@ -209,9 +209,10 @@ object TmdbChangesSweep {
     * DefaultedMemberForwardingSpec can hold it.
     */
   final class CountingFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
-    var asked = 0
+    private val count = new java.util.concurrent.atomic.AtomicInteger
+    def asked: Int = count.get()
     protected def next(url: String): HttpFetch = underlying
-    protected def around[A](url: String)(call: HttpFetch => A): A = { asked += 1; call(underlying) }
+    protected def around[A](url: String)(call: HttpFetch => A): A = { val _ = count.incrementAndGet(); call(underlying) }
   }
 
   /** The last day swept to its end. */

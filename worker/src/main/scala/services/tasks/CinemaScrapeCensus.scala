@@ -184,15 +184,9 @@ object CinemaScrapeCensus {
     lastFetchedAt: String => Option[Instant],
     now:           Instant
   ): ScrapeStaleness = {
-    var never = 0
-    val ages  = Vector.newBuilder[Double]
-    scrapeKeys.foreach { key =>
-      lastFetchedAt(key) match {
-        case None     => never += 1
-        case Some(at) => ages += math.max(0.0, (now.toEpochMilli - at.toEpochMilli).toDouble / 1000.0)
-      }
-    }
-    val sorted = ages.result().sorted
+    val fetched = scrapeKeys.toVector.map(lastFetchedAt)
+    val never   = fetched.count(_.isEmpty)
+    val sorted  = fetched.flatten.map(at => math.max(0.0, (now.toEpochMilli - at.toEpochMilli).toDouble / 1000.0)).sorted
     val quantiles = Quantiles.map(q => q -> (if (sorted.isEmpty) 0.0 else nearestRank(sorted, q.fraction)))
     ScrapeStaleness(sorted.lastOption.getOrElse(0.0), never, quantiles)
   }

@@ -175,25 +175,23 @@ class InMemoryUserRepository extends UserRepository {
   }
 
   def upsert(user: User): User = {
-    var kept = user
+    // The user this update stored, read off the state it made (never a var written inside the update function).
     state.updateAndGet { was =>
-      kept = stored(user.copy(sessionVersion = was.byId.get(user.id).map(_.sessionVersion).fold(user.sessionVersion)(_ max user.sessionVersion)))
+      val kept = stored(user.copy(sessionVersion = was.byId.get(user.id).map(_.sessionVersion).fold(user.sessionVersion)(_ max user.sessionVersion)))
       // Account linking can change a user's (provider, providerSub) pair —
       // sweep out any stale entries pointing to this id before re-indexing.
       // Mongo's overwrite-on-upsert gives the same effect naturally; the
       // in-memory impl has to do it explicitly.
       State(was.byId.updated(user.id, kept), was.bySub.filterNot(_._2 == user.id).updated((user.provider, user.providerSub), user.id))
-    }
-    kept
+    }.byId(user.id)
   }
 
   def revokeSessions(id: UserId): Option[User] = {
-    var revoked = Option.empty[User]
+    // The revoked user, read off the state this update made: absent there when it was absent before.
     state.updateAndGet { was =>
-      revoked = was.byId.get(id).map(found => stored(found.copy(sessionVersion = found.sessionVersion + 1)))
-      revoked.fold(was)(user => was.copy(byId = was.byId.updated(id, user)))
-    }
-    revoked
+      was.byId.get(id).map(found => stored(found.copy(sessionVersion = found.sessionVersion + 1)))
+        .fold(was)(user => was.copy(byId = was.byId.updated(id, user)))
+    }.byId.get(id)
   }
 
   def delete(id: UserId): Unit = {

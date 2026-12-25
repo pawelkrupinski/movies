@@ -40,11 +40,8 @@ object JpegHeader {
 
   /** The next marker's code, past any fill bytes. */
   private def nextMarker(in: java.io.DataInputStream): Int = {
-    var marker = in.readUnsignedByte()
-    while (marker != 0xff) marker = in.readUnsignedByte()
-    var code = in.readUnsignedByte()
-    while (code == 0xff) code = in.readUnsignedByte()
-    code
+    val _ = Iterator.continually(in.readUnsignedByte()).find(_ == 0xff) // up to the marker's 0xff
+    Iterator.continually(in.readUnsignedByte()).dropWhile(_ == 0xff).next()
   }
 
   /** A start-of-frame marker (SOF0..SOF15, less DHT, JPG and DAC). */

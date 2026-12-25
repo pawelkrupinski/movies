@@ -49,15 +49,20 @@ private[movies] final class CorpusHydrate(
     // the corpus. An empty answer is not the corpus: at boot it is as likely a Mongo that is not ready
     // yet as an empty store, so its pages are forgotten and the hydrate reads again.
     val offer: Seq[StoredMovieRecord] => Unit = page => bootReaders.foreach(_.bootPage(page))
-    var attempt = 0
-    var read    = rehydrateFrom(offer).getOrElse(0)
-    while (CorpusHydrate.readAgain(read, attempt, bootHydrateMaxAttempts.value)) {
-      bootReaders.foreach(_.bootReadEnded(BootReadEnd.Retrying))
-      attempt += 1
-      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the boot hydrate
-      read = rehydrateFrom(offer).getOrElse(0)
+    // The boot's attempts and pause, read once for the whole hydrate (CLAUDE.md, "Read once").
+    val maxAttempts = bootHydrateMaxAttempts.value
+    val pause       = bootHydrateRetry.value
+    @scala.annotation.tailrec
+    def readFrom(attempt: Int): Int = {
+      val read = rehydrateFrom(offer).getOrElse(0)
+      if (!CorpusHydrate.readAgain(read, attempt, maxAttempts)) read
+      else {
+        bootReaders.foreach(_.bootReadEnded(BootReadEnd.Retrying))
+        sleep(pause) // an interrupt (shutdown mid-boot) ends the boot hydrate
+        readFrom(attempt + 1)
+      }
     }
-    bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(read)))
+    bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(readFrom(0))))
   }
 
   /** Put every stored row and evict the keys gone from the store; how many rows it put. An incomplete

@@ -185,10 +185,9 @@ class UptimeMonitor(
         case Some(since) => buckets.tailMap(since).values()
         case None        => buckets.values()
       }
-      var sum = 0L
-      var cnt = 0L
-      relevant.forEach { b => sum += b.durationSumMs.get(); cnt += b.durationCount.get() }
-      if (cnt == 0L) None else Some(sum / cnt)
+      val all = relevant.asScala
+      val cnt = all.map(_.durationCount.get()).sum
+      if (cnt == 0L) None else Some(all.map(_.durationSumMs.get()).sum / cnt)
     }
   }
 
@@ -249,17 +248,8 @@ class UptimeMonitor(
    *  quiet reads as "no data" to an alert that needs to see the zero. */
   def recentTotals(cutoff: Long): Seq[(String, RecentTotals)] =
     bucketStore.entrySet().asScala.toSeq.map { entry =>
-      var successes = 0
-      var failures  = 0
-      var zeroes    = 0
-      val it = entry.getValue.tailMap(bucketTimestamp(cutoff), true).values().iterator()
-      while (it.hasNext) {
-        val b = it.next()
-        successes += b.successes.get()
-        failures  += b.failures.get()
-        zeroes    += b.zeroes.get()
-      }
-      entry.getKey -> RecentTotals(successes, failures, zeroes)
+      val recent = entry.getValue.tailMap(bucketTimestamp(cutoff), true).values().asScala
+      entry.getKey -> RecentTotals(recent.map(_.successes.get()).sum, recent.map(_.failures.get()).sum, recent.map(_.zeroes.get()).sum)
     }
 
   def services: Set[String] = bucketStore.keySet().asScala.toSet

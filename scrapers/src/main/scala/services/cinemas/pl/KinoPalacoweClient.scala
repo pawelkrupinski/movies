@@ -213,16 +213,12 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     }
 
   private def fetchAllEntries(): Seq[ScreeningEntry] = {
-    var entries = Seq.empty[ScreeningEntry]
-    var page    = 1
-    var hasNext = true
-    while (hasNext) {
-      val (pageEntries, next) = fetchPage(page)
-      entries = entries ++ pageEntries
-      hasNext = next
-      page   += 1
+    @scala.annotation.tailrec
+    def from(page: Int, entries: Seq[ScreeningEntry]): Seq[ScreeningEntry] = {
+      val (pageEntries, hasNext) = fetchPage(page)
+      if (hasNext) from(page + 1, entries ++ pageEntries) else entries ++ pageEntries
     }
-    entries
+    from(1, Seq.empty)
   }
 
   private def fetchPage(page: Int): (Seq[ScreeningEntry], Boolean) =

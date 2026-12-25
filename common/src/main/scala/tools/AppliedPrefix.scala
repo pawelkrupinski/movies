@@ -34,9 +34,10 @@ final class AppliedPrefix(advance: (BsonDocument, Long) => Unit) {
   private def applied(entry: Entry): Unit = {
     entry.done.set(true)
     advancing.submit {
-      var last = Option.empty[Entry]
-      while (Option(delivered.peek()).exists(_.done.get())) last = Some(delivered.poll())
-      last.foreach(e => advance(e.token, e.generation))
+      @scala.annotation.tailrec
+      def drained(last: Option[Entry]): Option[Entry] =
+        if (Option(delivered.peek()).exists(_.done.get())) drained(Option(delivered.poll())) else last
+      drained(None).foreach(e => advance(e.token, e.generation))
     }
   }
 

@@ -35,9 +35,10 @@ object Enqueued {
   /** `items` enqueued in turn until `cap` tasks are added or none are left: each asked with the room still under the
    *  cap, so one item adding several cannot overshoot it. What they came to. */
   def upTo[A](cap: Int, items: Iterator[A])(enqueue: (A, Int) => Enqueued): Enqueued = {
-    var enqueued = Zero
-    while (items.hasNext && enqueued.added < cap) enqueued += enqueue(items.next(), cap - enqueued.added)
-    enqueued
+    @scala.annotation.tailrec
+    def from(enqueued: Enqueued): Enqueued =
+      if (items.hasNext && enqueued.added < cap) from(enqueued + enqueue(items.next(), cap - enqueued.added)) else enqueued
+    from(Zero)
   }
 
   def of(result: EnqueueResult): Enqueued = result match {

@@ -118,9 +118,9 @@ class MongoFallbackStore(
   private def hydrate(c: MongoCollection[Document]): Boolean =
     tools.MongoRead(ReadTimeout)(c.find().batchSize(tools.MongoReplies.Default).toFuture()) match {
       case tools.ReadOutcome.Answered(documents) =>
-        var count = 0
-        documents.foreach(document => fromDocument(document).foreach { s => mirror.putIfAbsent(s.cinema, s); count += 1 })
-        if (count > 0) logger.info(s"Hydrated $count Filmweb-fallback state(s) from Mongo.")
+        val states = documents.flatMap(fromDocument)
+        states.foreach(s => mirror.putIfAbsent(s.cinema, s))
+        if (states.nonEmpty) logger.info(s"Hydrated ${states.size} Filmweb-fallback state(s) from Mongo.")
         true
       case other =>
         logger.warn(s"Filmweb-fallback hydrate ${other.explain} — reads hydrate again until it lands")

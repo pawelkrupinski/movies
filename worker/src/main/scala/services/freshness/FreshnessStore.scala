@@ -330,12 +330,9 @@ object MongoFreshnessStore {
     sleep:             FiniteDuration => Unit
   ): Unit =
     try {
-      var attempt = 1
-      var loaded  = scrapeLoaded(loadScrape, attempt)
-      while (!loaded && attempt < maxScrapeAttempts) {
-        sleep(ScrapeRetryDelay)
-        attempt += 1
-        loaded = scrapeLoaded(loadScrape, attempt)
-      }
+      @scala.annotation.tailrec
+      def loadFrom(attempt: Int): Unit =
+        if (!scrapeLoaded(loadScrape, attempt) && attempt < maxScrapeAttempts) { sleep(ScrapeRetryDelay); loadFrom(attempt + 1) }
+      loadFrom(1)
     } finally { val _ = scrapeReady.trySuccess(()); try loadRest() finally { val _ = restReady.trySuccess(()) } }
 }

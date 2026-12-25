@@ -61,8 +61,7 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
           logger.warn(s"identity history: a take insert failed -- takes queued until the store is reached again: $e"); batch
         }
     }.toSeq
-    var lost = 0L
-    (unwritten ++ over ++ others).foreach(e => if (!queue.offer(e)) lost += 1)
+    val lost = (unwritten ++ over ++ others).count(e => !queue.offer(e)).toLong
     if (lost > 0) dropped(lost)
   }
 

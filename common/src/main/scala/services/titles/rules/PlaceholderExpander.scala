@@ -35,14 +35,11 @@ object PlaceholderExpander {
   def expand(pattern: String, placeholders: Map[String, String] = TitleRulePlaceholders.all,
              maxDepth: Int = MaxDepth): String = {
     if (placeholders.isEmpty || !hasKnownToken(pattern, placeholders)) return pattern
-    var current = pattern
-    var depth   = 0
-    while (depth < maxDepth && hasKnownToken(current, placeholders)) {
-      current = placeholders.foldLeft(current) { case (acc, (name, expansion)) =>
-        acc.replace(token(name), expansion)
-      }
-      depth += 1
-    }
-    current
+    @scala.annotation.tailrec
+    def from(current: String, depth: Int): String =
+      if (depth < maxDepth && hasKnownToken(current, placeholders))
+        from(placeholders.foldLeft(current) { case (acc, (name, expansion)) => acc.replace(token(name), expansion) }, depth + 1)
+      else current
+    from(pattern, 0)
   }
 }
