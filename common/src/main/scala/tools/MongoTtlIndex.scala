@@ -10,6 +10,7 @@ import com.mongodb.client.model.IndexOptions as JIndexOptions
 import org.mongodb.scala.model.Indexes
 import org.mongodb.scala.{Document, MongoCollection, ObservableFuture, SingleObservableFuture}
 import play.api.Logging
+import scala.util.control.NonFatal
 
 /** Bring a single-field TTL index in line with a wanted `expireAfterSeconds`, by
  *  READING IT BACK FIRST and then REBUILDING it if it disagrees.
@@ -93,7 +94,7 @@ object MongoTtlIndex extends Logging {
           // the clear to matter — which is why no case reaches it and none is invented. It is
           // here so the invariant holds if that ever stops being true.
           mismatches.resolved(key)
-        }.recover { case exception =>
+        }.recover { case NonFatal(exception) =>
           // The read said there is no index, so a create that fails is a real failure: the
           // collection goes unreaped (or a concurrent writer's index conflicts with ours).
           logger.error(s"$label: $name has no TTL index on `$field` and one could not be created: ${exception.getMessage}")
@@ -131,7 +132,7 @@ object MongoTtlIndex extends Logging {
         logger.warn(s"$label: $name TTL index on `$field` expires after ${actual}s, want ${wantedSeconds}s — " +
           "leaving it to the process that owns this collection, which rebuilds it and reports if it cannot.")
       case TtlIndexDecision.Absent =>
-        create(collection, field, wantedSeconds).recover { case exception =>
+        create(collection, field, wantedSeconds).recover { case NonFatal(exception) =>
           // Not this process's to fix either, so it is a note rather than a mismatch: on a
           // cold collection the owner creates the index on its own next construction (and its own
           // failure to, `reconcile`'s ERROR and mismatch gauge, is where someone must act).

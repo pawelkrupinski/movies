@@ -39,9 +39,7 @@ object MovieIndexes extends Logging {
         Seq(org.mongodb.scala.bson.collection.immutable.Document("$set" -> org.mongodb.scala.bson.collection.immutable.Document("key" -> "$_id")))).toFuture(), 60.seconds)
       if (backfilled.getModifiedCount > 0)
         logger.info(s"movies: backfilled `key` from `_id` on ${backfilled.getModifiedCount} document(s) written before film ids.")
-    }.recover {
-      case exception => logger.error(s"movies `key` index/backfill failed: ${exception.getMessage}")
-    }
+    }.failed.foreach(exception => logger.error(s"movies `key` index/backfill failed: ${exception.getMessage}"))
     // One document per film: `tmdbId` unique over the documents that HAVE one. The
     // write-time fold (`MovieCache.put`) already merges a duplicate before it is written;
     // this is the store refusing the one that slips past a race, so the settle never has

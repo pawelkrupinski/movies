@@ -12,6 +12,7 @@ import org.mongodb.scala.bson.conversions.Bson
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{MongoCollection, MongoDatabase, SingleObservableFuture}
 import play.api.Logging
+import scala.util.control.NonFatal
 
 /**
  * The read side of the users store: what a caller that only resolves the
@@ -123,7 +124,7 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
   def revokeSessions(id: UserId): Option[User] = coll.flatMap { c =>
     Try(Option(Await.result(c.findOneAndUpdate(Filters.eq("id", id.value), Updates.inc("sessionVersion", 1),
       new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)).toFuture(), 10.seconds)))
-      .recover { case exception =>
+      .recover { case NonFatal(exception) =>
         logger.error(s"UserRepository.revokeSessions($id) failed: ${exception.getMessage}")
         None
       }.getOrElse(None)

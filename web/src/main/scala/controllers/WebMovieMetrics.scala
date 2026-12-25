@@ -8,6 +8,7 @@ import scala.util.Try
 import models.{City, CitySlug, Country}
 import play.api.Logging
 import tools.{ThreadPools, ScheduledTick, TickRecorder}
+import scala.util.control.NonFatal
 
 /**
  * Samples, once a minute, how many films the web is currently serving per city
@@ -72,7 +73,7 @@ class WebMovieMetrics(
     WebMovieMetrics.render(latest.get(), country) + posters.get().fold("")(_.render(country))
 
   def start(): Unit = {
-    Try(sample()).recover { case e => logger.warn(s"web-movie-metrics initial sample failed: ${e.getMessage}") }
+    Try(sample()).recover { case NonFatal(e) => logger.warn(s"web-movie-metrics initial sample failed: ${e.getMessage}") }
     val every = scala.concurrent.duration.Duration(WebMovieMetrics.SampleSeconds, TimeUnit.SECONDS)
     ticks.started("web-movie-metrics", every, every)
     scheduler.scheduleAtFixedRate(

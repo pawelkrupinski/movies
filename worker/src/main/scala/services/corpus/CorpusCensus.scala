@@ -11,6 +11,7 @@ import models.{CacheKey, StoredMovieRecord}
 import play.api.Logging
 import services.movies.MovieCache
 import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
+import scala.util.control.NonFatal
 
 /**
  * Every `movies`-census gauge the worker exposes ([[CensusGauges]]) — `WorkerCorpusMetrics`, `WorkerSourceFilmsMetrics`,
@@ -90,7 +91,7 @@ final class CorpusCensus(
   }
 
   private def publishQuietly(): Unit = {
-    Try(publish()).recover { case e => logger.warn(s"corpus-census publish failed: ${e.getMessage}") }
+    Try(publish()).recover { case NonFatal(e) => logger.warn(s"corpus-census publish failed: ${e.getMessage}") }
     ()
   }
 
@@ -103,7 +104,7 @@ final class CorpusCensus(
   // A seed that failed is tried again by the next publish: seeded once at start, it left the census publishing nothing
   // for the life of the process. A second registration only notes the same films again.
   private def seedLogged(): Unit = {
-    Try(seed()).recover { case e => logger.warn(s"corpus-census could not count the cache: ${e.getMessage}") }
+    Try(seed()).recover { case NonFatal(e) => logger.warn(s"corpus-census could not count the cache: ${e.getMessage}") }
     ()
   }
 

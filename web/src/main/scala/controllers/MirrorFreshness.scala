@@ -10,6 +10,7 @@ import org.mongodb.scala.model.{Filters, Projections, Sorts}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, documentToUntypedDocument}
 import play.api.Logging
 import services.movies.{MovieRepository, ScreeningsRepository}
+import scala.util.control.NonFatal
 
 /**
  * How current the local read-mirror's copy of ONE country's database is — the
@@ -114,7 +115,7 @@ class MongoMirrorFreshness(db: Option[MongoDatabase],
         .sort(Sorts.descending(Field))
         .limit(1)
         .toFuture(), timeout))
-      .recover { case exception => logger.debug(s"Mirror freshness read failed: ${exception.getMessage}"); Seq.empty }
+      .recover { case NonFatal(exception) => logger.debug(s"Mirror freshness read failed: ${exception.getMessage}"); Seq.empty }
       .toOption.toSeq.flatten
       .headOption
       .flatMap(document => Option(document.getDate(Field)))

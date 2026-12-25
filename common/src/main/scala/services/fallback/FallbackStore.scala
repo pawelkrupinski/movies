@@ -13,6 +13,7 @@ import org.mongodb.scala.bson.{BsonArray, BsonBoolean, BsonDateTime, BsonInt32, 
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture, documentToUntypedDocument}
 import play.api.Logging
+import scala.util.control.NonFatal
 
 /**
  * Persistence for per-cinema Filmweb-fallback state. Pure storage — the
@@ -106,7 +107,7 @@ class MongoFallbackStore(
           c.updateOne(Filters.eq("_id", state.cinema), tools.MongoUpdates.setEach(toDocument(state)), new UpdateOptions().upsert(true)).toFuture(),
           10.seconds
         )
-      }.recover { case exception => logger.error(s"Filmweb-fallback write failed for ${state.cinema}: ${exception.getMessage}") }
+      }.recover { case NonFatal(exception) => logger.error(s"Filmweb-fallback write failed for ${state.cinema}: ${exception.getMessage}") }
     }
   }
 

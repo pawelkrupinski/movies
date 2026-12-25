@@ -9,6 +9,7 @@ import models.UserId
 import org.mongodb.scala.bson.{BsonDateTime, BsonDocument, BsonString}
 import org.mongodb.scala.{Document, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
+import scala.util.control.NonFatal
 
 /**
  * [[AuthExchangeCodeStore]] over a keyed store ([[tools.KeyedStore]]) -- in Mongo, in the SHARED users database.
@@ -38,7 +39,7 @@ abstract class KeyedAuthExchangeCodeStore(documents: Option[tools.StoreDocuments
    *  two browsers arriving with the same code at once, and only the store
    *  can make that one step. */
   override def remove(code: String): Option[PendingExchangeCode] =
-    Try(codes.take(code)).recover { case exception =>
+    Try(codes.take(code)).recover { case NonFatal(exception) =>
       logger.warn(s"Auth exchange code lookup failed: ${exception.getMessage}"); None }.getOrElse(None)
 }
 

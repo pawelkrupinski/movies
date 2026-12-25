@@ -11,6 +11,7 @@ import org.bson.BsonDocument
 import org.mongodb.scala.{Observer, Subscription}
 import play.api.Logging
 import tools.ChangeStreamLiveness
+import scala.util.control.NonFatal
 
 /** [[MovieChangeStream]]'s `movies` cursor: opened after a resume position, each event's post-image
  *  decoded and handed to the apply side ([[MovieChangeApply]]) as a re-read of its film — or, with no
@@ -155,5 +156,5 @@ final class MoviesChangeCursor(
       val removed = desc.flatMap(d => Option(d.getRemovedFields)).map(_.asScala.toSet).getOrElse(Set.empty[String])
       ChangeStreamMetrics.updateKinds(updated, removed).foreach(changeStreamMetrics.recordUpdateKind)
     }
-  }.recover { case exception => logger.warn(s"change-stream metrics failed: ${exception.getMessage}") }.getOrElse(())
+  }.recover { case NonFatal(exception) => logger.warn(s"change-stream metrics failed: ${exception.getMessage}") }.getOrElse(())
 }

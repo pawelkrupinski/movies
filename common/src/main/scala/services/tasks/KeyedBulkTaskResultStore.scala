@@ -9,6 +9,7 @@ import org.mongodb.scala.{Document, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
 import models.TaskType
 import tools.{DocCodec, KeyedStore, MongoStoreDocuments, StoreDocuments, StoreReader, StoreWriter}
+import scala.util.control.NonFatal
 
 /**
  * The [[BulkTaskResultStore]] over its rows — exactly one per bulk `taskType` (keyed on
@@ -19,11 +20,11 @@ import tools.{DocCodec, KeyedStore, MongoStoreDocuments, StoreDocuments, StoreRe
 class KeyedBulkTaskResultStore(rows: StoreReader[String, BulkTaskResult] & StoreWriter[String, BulkTaskResult]) extends BulkTaskResultStore with Logging {
   override def record(result: BulkTaskResult): Unit =
     Try(rows.put(result.taskType.name, result))
-      .recover { case exception => logger.error(s"BulkTaskResultStore.record(${result.taskType.name}) failed: ${exception.getMessage}") }
+      .recover { case NonFatal(exception) => logger.error(s"BulkTaskResultStore.record(${result.taskType.name}) failed: ${exception.getMessage}") }
 
   override def latest(): Map[TaskType, BulkTaskResult] =
     Try(rows.all().map((_, r) => r.taskType -> r).toMap)
-      .recover { case exception =>
+      .recover { case NonFatal(exception) =>
         logger.warn(s"BulkTaskResultStore.latest failed: ${exception.getMessage}")
         Map.empty[TaskType, BulkTaskResult]
       }.getOrElse(Map.empty)

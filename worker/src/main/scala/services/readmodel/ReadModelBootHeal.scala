@@ -49,7 +49,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
         .map(outcome => (row.id.value, outcome, row.refile)) }
     val (lost, refiled) = ReadModelBootHeal.lostAndRefiled(projected)
     reportBootHeals(lost, refiled, complete)
-  }.recover { case exception => logger.warn(s"read-model missing-card check failed, skipped: ${exception.getMessage}") }
+  }.failed.foreach(exception => logger.warn(s"read-model missing-card check failed, skipped: ${exception.getMessage}"))
 
   /** The ready rows one of whose cards or venues the read model lacks, and whether the source read
    *  was complete. The check reads slots only (ids derive from the slot titles, never from a

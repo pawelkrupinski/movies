@@ -4,7 +4,7 @@ import java.time.Clock
 import java.util.concurrent.ScheduledExecutorService
 
 import scala.concurrent.duration.*
-import scala.util.Try
+import scala.util.{Failure, Success, Try}
 
 import play.api.Logging
 import services.movies.*
@@ -90,17 +90,15 @@ class StrandedSideRowsCleanup(
    *  is completed, so a cleanup failing each day goes stale (`ScheduledTickStale`) instead of looking healthy. */
   private def cleanupTick(): TickRun = {
     val steps = Seq(
-      Try(backstopIfDue()).recover {
-        case exception => logger.error(s"Stranded side-row cleanup tick failed: ${exception.getMessage}"); throw exception
-      },
-      Try { removeRetiredVenues(); () }.recover {
-        case exception => logger.error(s"Retired-venue side-row cleanup tick failed: ${exception.getMessage}"); throw exception
-      },
-      Try(afterSweeps()).recover {
-        case exception => logger.error(s"Side-row cleanup's after-sweep report failed: ${exception.getMessage}"); throw exception
-      })
+      logged("Stranded side-row cleanup tick")(backstopIfDue()),
+      logged("Retired-venue side-row cleanup tick") { removeRetiredVenues(); () },
+      logged("Side-row cleanup's after-sweep report")(afterSweeps()))
     TickRun.completedWhen(steps.forall(_.isSuccess))
   }
+
+  /** `step`'s outcome, its failure logged once and kept (the tick is judged on every step's outcome). */
+  private def logged[A](what: String)(step: => A): Try[A] =
+    Try(step).transform(Success(_), exception => { logger.error(s"$what failed: ${exception.getMessage}"); Failure(exception) })
 
   def stop(): Unit = scheduler.shutdown()
 }

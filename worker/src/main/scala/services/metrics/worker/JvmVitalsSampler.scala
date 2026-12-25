@@ -12,6 +12,7 @@ import scala.util.Try
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import play.api.Logging
+import scala.util.control.NonFatal
 
 /**
  * Periodic JVM native-memory + vitals sampler, on the SAME registry/`/metrics`
@@ -99,9 +100,9 @@ class JvmVitalsSampler(
   }
 
   def start(): Unit = {
-    Try(sample()).recover { case e => logger.warn(s"worker-jvm-vitals initial sample failed: ${e.getMessage}") }
+    Try(sample()).recover { case NonFatal(e) => logger.warn(s"worker-jvm-vitals initial sample failed: ${e.getMessage}") }
     scheduler.scheduleAtFixedRate(
-      () => Try(sample()).recover { case e => logger.warn(s"worker-jvm-vitals sample tick failed: ${e.getMessage}") },
+      () => Try(sample()).recover { case NonFatal(e) => logger.warn(s"worker-jvm-vitals sample tick failed: ${e.getMessage}") },
       sampleInterval.toSeconds, sampleInterval.toSeconds, TimeUnit.SECONDS)
     ()
   }

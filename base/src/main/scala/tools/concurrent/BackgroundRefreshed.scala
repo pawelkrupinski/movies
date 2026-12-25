@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.util.{Failure, Success}
+import scala.util.control.NonFatal
 
 /**
  * A value read from somewhere slow and served from memory: [[get]] answers from the last value at once and, when the
@@ -44,7 +45,7 @@ final class BackgroundRefreshed[A](awaitFirst: FiniteDuration, onRead: A => Unit
    *  needed, whatever its outcome), so a caller warming several can do them one at a time. */
   def refreshIf(isStale: A => Boolean)(read: => A): Future[Unit] = {
     val seen = current.get()
-    if (seen.forall(isStale)) refresh(seen)(read).map(_ => ()).recover { case _ => () }
+    if (seen.forall(isStale)) refresh(seen)(read).map(_ => ()).recover { case NonFatal(_) => () }
     else Future.unit
   }
 

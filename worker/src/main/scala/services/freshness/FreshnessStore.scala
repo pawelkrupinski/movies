@@ -14,6 +14,7 @@ import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFu
 import play.api.Logging
 import tools.KeysetScan
 import models.FreshnessKind
+import scala.util.control.NonFatal
 
 /**
  * Records when each unit of network-touching work (a cinema scrape, a movie's
@@ -171,7 +172,7 @@ class MongoFreshnessStore(
           (_: org.mongodb.scala.result.UpdateResult) => (),
           (exception: Throwable) => logger.debug(s"Freshness write failed for $key: ${exception.getMessage}")
         )
-      }.recover { case exception => logger.debug(s"Freshness write failed for $key: ${exception.getMessage}") }
+      }.recover { case NonFatal(exception) => logger.debug(s"Freshness write failed for $key: ${exception.getMessage}") }
     }
   }
 
@@ -186,7 +187,7 @@ class MongoFreshnessStore(
           (_: org.mongodb.scala.result.DeleteResult) => (),
           (exception: Throwable) => logger.debug(s"Freshness invalidate failed for $key: ${exception.getMessage}")
         )
-      }.recover { case exception => logger.debug(s"Freshness invalidate failed for $key: ${exception.getMessage}") }
+      }.recover { case NonFatal(exception) => logger.debug(s"Freshness invalidate failed for $key: ${exception.getMessage}") }
     }
   }
 
@@ -206,7 +207,7 @@ class MongoFreshnessStore(
     Try(Await.result(
       c.createIndex(Indexes.compoundIndex(Indexes.ascending("kind"), Indexes.ascending("_id"))).toFuture(),
       10.seconds
-    )).recover { case exception => logger.error(s"Freshness index create failed: ${exception.getMessage}") }
+    )).recover { case NonFatal(exception) => logger.error(s"Freshness index create failed: ${exception.getMessage}") }
     val scrapeLabel = FreshnessKind.CinemaScrape.label
     try MongoFreshnessStore.hydrateInPhases(
       loadScrape  = () => hydrateInto(c, Filters.eq("kind", scrapeLabel), 15.seconds, "scrape"),

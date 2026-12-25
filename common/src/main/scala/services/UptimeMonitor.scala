@@ -14,6 +14,7 @@ import org.mongodb.scala.model.{Filters, Indexes, Updates}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, SingleObservableFuture}
 import play.api.Logging
 import tools.{MongoTtlIndex, TtlIndexMismatches}
+import scala.util.control.NonFatal
 
 /**
  * The in-memory 15-minute buckets behind /uptime, persisted to `uptimeBuckets`: the one
@@ -122,7 +123,7 @@ class UptimeMonitor(
       Await.result(c.createIndex(
         Indexes.compoundIndex(Indexes.ascending("service"), Indexes.ascending("bucket"))
       ).toFuture(), 10.seconds)
-    }.recover { case exception => logger.error(s"Uptime compound index creation failed: ${exception.getMessage}") }
+    }.recover { case NonFatal(exception) => logger.error(s"Uptime compound index creation failed: ${exception.getMessage}") }
   }
 
   /** The recurring background work this monitor runs once hydrate lands, as data

@@ -11,6 +11,7 @@ import com.mongodb.client.model.ReplaceOptions
 import org.mongodb.scala.model.{Filters, Projections}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, documentToUntypedDocument}
 import play.api.Logging
+import scala.util.control.NonFatal
 
 /**
  * The durable boundary behind a [[ResolutionCache]]: a string `hintKey` → the
@@ -167,7 +168,7 @@ class MongoResolutionStore(
         (_: org.mongodb.scala.result.UpdateResult) => (),
         (exception: Throwable) => logger.debug(s"Resolution write failed for $collectionName/$hintKey: ${exception.getMessage}")
       )
-    }.recover { case exception => logger.debug(s"Resolution write failed for $collectionName/$hintKey: ${exception.getMessage}") }
+    }.recover { case NonFatal(exception) => logger.debug(s"Resolution write failed for $collectionName/$hintKey: ${exception.getMessage}") }
   }
 
   /** Reads the collection's ids and deletes those belonging to `cleanTitle`.
@@ -187,7 +188,7 @@ class MongoResolutionStore(
         logger.info(s"Resolution cache: forgot ${ids.size} $collectionName entr(ies) for '$cleanTitle'.")
         ids.size
       }
-    }.recover { case exception =>
+    }.recover { case NonFatal(exception) =>
       logger.error(s"Resolution forget failed for $collectionName/'$cleanTitle': ${exception.getMessage}"); 0
     }.getOrElse(0)
   }
