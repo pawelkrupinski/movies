@@ -66,7 +66,7 @@ class TheOldCourtClient(
       .flatMap(anchor => Option(anchor.parent).toSeq.flatMap(parseEvent(_, today)))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.bookingUrl)) { (title, group, showtimes) =>
-      val first = group.minBy(_.dateTime)
+      val first = group.leastBy(_.dateTime)
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,

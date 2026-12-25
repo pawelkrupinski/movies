@@ -43,7 +43,8 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
   /** The card's version: everything it draws — the template, the heading, the brand and, of each
    *  poster, its film and the poster's own version. */
   private def versionOf(city: City, posters: Seq[Path]): String =
-    Digest.sha256Hex((Seq(CityCardWriter.TemplateVersion.toString, city.heading, brand.toString) ++
+    // the brand as the stamp was always made of it (its case class rendering): a changed form would re-draw every card
+    Digest.sha256Hex((Seq(CityCardWriter.TemplateVersion.toString, city.heading, s"Brand(${brand.name},${brand.host},${brand.filmweb})") ++
       posters.map(poster => s"${poster.getFileName}:${store.version(poster).getOrElse("")}")).mkString("\u0000")).take(16)
 }
 

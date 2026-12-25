@@ -59,14 +59,15 @@ object Credits {
   private val AuthorshipWords = Array(" by ", " von ", " de ", " autorstwa ")
   /** Does `title` hold an authorship word ([[AuthorshipWords]]), case aside — by index alone, no allocation. */
   private def holdsAuthorshipWord(title: String): Boolean = {
-    var w = 0
-    while (w < AuthorshipWords.length) {
-      val word = AuthorshipWords(w)
-      var at   = 0
-      while (at <= title.length - word.length) { if (title.regionMatches(true, at, word, 0, word.length)) return true; at += 1 }
-      w += 1
-    }
-    false
+    @scala.annotation.tailrec
+    def from(w: Int, at: Int): Boolean =
+      if (w >= AuthorshipWords.length) false
+      else {
+        val word = AuthorshipWords(w)
+        if (at > title.length - word.length) from(w + 1, 0)
+        else title.regionMatches(true, at, word, 0, word.length) || from(w, at + 1)
+      }
+    from(0, 0)
   }
   private val AuthorCredited = {
     val part     = """\p{Lu}[\p{L}'’.-]*"""

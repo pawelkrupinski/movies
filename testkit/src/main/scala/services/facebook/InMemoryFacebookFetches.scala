@@ -9,7 +9,8 @@ import scala.jdk.CollectionConverters.*
  *  kept as [[MongoFacebookFetches]] stores it, written to BSON and read back. */
 class InMemoryFacebookFetches extends FacebookFetches {
   private val fetches = new java.util.concurrent.ConcurrentHashMap[String, Instant]
-  private def stored(url: String, at: Instant) = MongoFacebookFetches.fetchedAtOf(tools.BsonRoundTrip(MongoFacebookFetches.encode(url, at))).get
+  private def stored(url: String, at: Instant) = MongoFacebookFetches.fetchedAtOf(tools.BsonRoundTrip(MongoFacebookFetches.encode(url, at)))
+    .getOrElse(org.scalatest.Assertions.fail(s"the stored fetch of $url has no fetchedAt"))
 
   def record(fetched: Map[String, Instant]): Unit =
     fetched.foreach { case (url, written) =>

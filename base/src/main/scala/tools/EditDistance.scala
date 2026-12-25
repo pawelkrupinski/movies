@@ -32,17 +32,15 @@ object EditDistance {
    *  bounded: once the best cell of a row exceeds `max`, every distance from there
    *  on does too, so the walk stops. */
   def within(a: String, b: String, max: Int): Boolean = {
-    if (math.abs(a.length - b.length) > max) return false
-    if (a.isEmpty || b.isEmpty) return math.max(a.length, b.length) <= max
-    var previous = (0 to b.length).toArray
-    var row      = new Array[Int](b.length + 1)
-    var i = 1
-    while (i <= a.length) {
-      if (fillRow(a, b, i, previous, row) > max) return false
-      val swap = previous; previous = row; row = swap
-      i += 1
+    if (math.abs(a.length - b.length) > max) false
+    else if (a.isEmpty || b.isEmpty) math.max(a.length, b.length) <= max
+    else {
+      @scala.annotation.tailrec
+      def from(i: Int, previous: Array[Int], row: Array[Int]): Boolean =
+        if (i > a.length) previous(b.length) <= max
+        else fillRow(a, b, i, previous, row) <= max && from(i + 1, row, previous)
+      from(1, (0 to b.length).toArray, new Array[Int](b.length + 1))
     }
-    previous(b.length) <= max
   }
 
   /** Row `i` of the distance table (`a`'s first `i` characters against every prefix of `b`) into `row`, from the row

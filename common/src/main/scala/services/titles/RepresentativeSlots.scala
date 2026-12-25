@@ -29,11 +29,11 @@ object RepresentativeSlots {
    *  field by field (`MovieRecordMerge.mergeSlots`), so no order picks among them. */
   private def leastDecorated(slots: Seq[SourceData], venuesPerSpelling: Map[Seq[String], Int], latestYear: Int): SourceData = {
     val spelled = slots.map(sd => sd -> TitleContainment.tokens(sd.title.getOrElse("")))
-    val best = spelled.map(_._2).distinct.minBy { tokens =>
+    val best = spelled.map(_._2).distinct.minByOption { tokens =>
       (spelled.exists { case (_, other) => TitleContainment.decorates(other, tokens, latestYear) },
        -venuesPerSpelling.getOrElse(tokens, 0), tokens.length, tokens.mkString(" "))
     }
-    spelled.collect { case (sd, tokens) if tokens == best => sd } match {
+    spelled.collect { case (sd, tokens) if best.contains(tokens) => sd } match {
       case Seq(only) => only
       case several   => MovieRecordMerge.mergeSlots(several)
     }

@@ -169,7 +169,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   private def parseBare(entries: Seq[ScreeningEntry]): Seq[CinemaMovie] =
     SlotsToMovies.fold(entries, _.movieTitle, entry => Showtime(entry.dateTime, entry.bookingUrl, entry.room),
       distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
-        val first = group.minBy(_.dateTime)
+        val first = group.leastBy(_.dateTime)
         CinemaMovie(
           movie     = Movie(title = title, runtimeMinutes = first.runtimeMinutes, rawTitle = Some(first.rawTitle)),
           cinema    = KinoPalacowe,

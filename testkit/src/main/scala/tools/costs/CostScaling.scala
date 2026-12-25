@@ -81,7 +81,7 @@ object Work {
   /** [[counting]] behind every trait of `contracts` — for a collaborator typed as an intersection
    *  of roles (`MovieRepositoryReader & MovieChangeFeed`). */
   def countingAs[T](delegate: T, work: Work, contracts: Class[?]*): T =
-    Proxy.newProxyInstance(contracts.head.getClassLoader, contracts.toArray, new InvocationHandler {
+    Proxy.newProxyInstance(contracts.headOption.fold(org.scalatest.Assertions.fail("countingAs needs a contract to proxy"))(_.getClassLoader), contracts.toArray, new InvocationHandler {
       def invoke(proxy: AnyRef, method: Method, args: Array[AnyRef]): AnyRef = {
         val result =
           try method.invoke(delegate, (if (args == null) Array.empty[AnyRef] else args)*)

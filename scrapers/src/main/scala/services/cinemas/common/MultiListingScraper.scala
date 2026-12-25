@@ -19,7 +19,7 @@ class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaS
   require(listings.forall(_.cinema == cinema), s"${cinema.displayName}: every listing must scrape this cinema")
 
   def scrapeHosts: Set[String] = listings.flatMap(_.scrapeHosts).toSet
-  override def maxFetchAttempts: Int = listings.map(_.maxFetchAttempts).max
+  override def maxFetchAttempts: Int = listings.foldLeft(firstListing.maxFetchAttempts)((most, listing) => math.max(most, listing.maxFetchAttempts))
   /** Awaiting a source only when every listing is: one listing still read is a venue scraped. */
   override def awaitingSource: Boolean = listings.forall(_.awaitingSource)
   override def listingFeed: ListingFeed = ListingFeed.of(listings.map(_.listingFeed))

@@ -39,7 +39,7 @@ final case class CommandLine(tool: String, summary: String, options: Seq[Command
       case v: Value => s"--${v.name} <${v.meta}>" ->
         (v.help + v.default.fold("")(d => s" (default: $d)") + (if (v.repeatable) " (repeatable)" else ""))
     } :+ ("--help" -> "this text")
-    val width   = rows.map(_._1.length).max
+    val width   = rows.map(_._1.length).maxOption.getOrElse(0)
     (Seq(usage.mkString(" "), "", summary, "") ++ rows.map { case (left, right) => s"  ${left.padTo(width, ' ')}  $right" })
       .mkString("", "\n", "\n")
   }
@@ -120,7 +120,7 @@ object CommandLine {
     private val byName = commands.map(c => c.tool -> c.copy(tool = s"$tool ${c.tool}")).toMap
 
     def help: String = {
-      val width = commands.map(_.tool.length).max
+      val width = commands.map(_.tool.length).maxOption.getOrElse(0)
       (Seq(s"usage: $tool <command> [options]", "", summary, "") ++
         commands.map(c => s"  ${c.tool.padTo(width, ' ')}  ${c.summary}") ++ Seq("", s"$tool <command> --help: that command's options"))
         .mkString("", "\n", "\n")

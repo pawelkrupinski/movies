@@ -52,7 +52,7 @@ class KinoForumClient(
       .filter(!_.dateTime.toLocalDate.isBefore(today))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
-      val first = group.minBy(_.dateTime)
+      val first = group.leastBy(_.dateTime)
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = first.runtimeMinutes, countries = first.countries),
         cinema    = cinema,

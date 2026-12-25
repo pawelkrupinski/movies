@@ -186,7 +186,12 @@ class ReadModelProjector private[readmodel] (
    *  anything the change stream missed. */
   private def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = {
     val rowId = partition.stored.id
-    if (!partition.stored.readyToProject) { retireUnready(rowId); return 0 }
+    if (!partition.stored.readyToProject) { retireUnready(rowId); 0 }
+    else projectReady(rowId, partition, trigger)
+  }
+
+  /** [[project]] of a ready row: plan its cards and write them. */
+  private def projectReady(rowId: FilmId, partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = {
     // A row fans out into one card per display-title variant (Cyrillic / English
     // / banner-prefixed listings of one film); the common single-title row yields
     // exactly one. Each variant card is diffed and written independently.

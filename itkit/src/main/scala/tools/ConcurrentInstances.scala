@@ -131,10 +131,12 @@ object ConcurrentInstances {
   /** The values of every successful outcome, or a failure naming every op that threw. */
   def successes[A](outcomes: Seq[Either[Throwable, A]]): Seq[A] = {
     val failures = outcomes.collect { case Left(e) => e }
-    if (failures.nonEmpty)
-      throw new AssertionError(s"${failures.size} of ${outcomes.size} concurrent ops failed: " +
-        failures.map(e => s"${e.getClass.getSimpleName}: ${e.getMessage}").mkString("; "), failures.head)
-    outcomes.collect { case Right(a) => a }
+    failures match {
+      case first +: _ =>
+        org.scalatest.Assertions.fail(s"${failures.size} of ${outcomes.size} concurrent ops failed: " +
+          failures.map(e => s"${e.getClass.getSimpleName}: ${e.getMessage}").mkString("; "), first)
+      case _ => outcomes.collect { case Right(a) => a }
+    }
   }
 
   /** Is `actual` what SOME serial order of `ops` leaves behind, starting from `initial`? The bar for

@@ -32,7 +32,7 @@ object Stellar3CinemaParser {
     val records = Json.parse(json).validate[Stellar3Wire.Search].fold(_ => throw new IllegalArgumentException("no 'records' in the event search — the box office changed"), _.records)
     val screenings = records.filter(record => present(record.venue).contains(screen) && present(record.showType).contains(CinemaShow))
       .filter(record => time(record).exists(at => ScrapeHorizon.includes(today)(at.toLocalDate)))
-    screenings.groupBy(record => present(record.name).getOrElse("")).toSeq.sortBy(_._2.flatMap(time(_)).min).flatMap { case (_, shows) =>
+    screenings.groupBy(record => present(record.name).getOrElse("")).toSeq.sortBy(_._2.flatMap(time(_)).minOption).flatMap { case (_, shows) =>
       shows.sortBy(time(_)) match {
         case sorted @ (first +: _) => film(first, sorted, cinema)
         case _                     => None

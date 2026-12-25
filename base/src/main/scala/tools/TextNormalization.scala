@@ -138,17 +138,19 @@ object TextNormalization {
    *  letter's case (so "Ваяна" → "Vaiana", "ваяна" → "vaiana"); downstream
    *  callers lowercase for search/keys anyway. See `CyrillicToLatin`. */
   def romanizeCyrillic(s: String): String = {
-    if (!s.exists(isCyrillic)) return s
-    val sb = new StringBuilder(s.length + 4)
-    s.foreach { ch =>
-      CyrillicToLatin.get(ch.toLower) match {
-        case Some(latin) if ch.isUpper && latin.nonEmpty =>
-          sb.append(latin.take(1).map(_.toUpper)).append(latin.drop(1))
-        case Some(latin) => sb.append(latin)
-        case None        => sb.append(ch)
+    if (!s.exists(isCyrillic)) s
+    else {
+      val sb = new StringBuilder(s.length + 4)
+      s.foreach { ch =>
+        CyrillicToLatin.get(ch.toLower) match {
+          case Some(latin) if ch.isUpper && latin.nonEmpty =>
+            sb.append(latin.take(1).map(_.toUpper)).append(latin.drop(1))
+          case Some(latin) => sb.append(latin)
+          case None        => sb.append(ch)
+        }
       }
+      sb.toString
     }
-    sb.toString
   }
 
   private def isCyrillic(c: Char): Boolean =
@@ -181,8 +183,8 @@ object TextNormalization {
    *  "Sci-Fi" stays "Sci-Fi"). Used to normalise Helios' all-lowercase
    *  genre labels at the write boundary. */
   def titleCaseIfAllLower(s: String): String = {
-    if (s.isEmpty || s.exists(c => c.isLetter && c.isUpper)) return s
-    titleCaseIfAllCaps(s.toUpperCase(Locale.ROOT))
+    if (s.isEmpty || s.exists(c => c.isLetter && c.isUpper)) s
+    else titleCaseIfAllCaps(s.toUpperCase(Locale.ROOT))
   }
 
   /** Sentence-case `s`: lowercase everything, capitalise the first letter, and
@@ -194,29 +196,32 @@ object TextNormalization {
    *  (see `TitleNormalizer.recase`). Shared by the central scraper casing stage
    *  (was duplicated in RialtoClient / MultikinoParser / ScraperParse). */
   def sentenceCase(s: String): String = {
-    if (s.isEmpty) return s
-    val chars = s.toLowerCase(Locale.ROOT).toCharArray
-    chars(0) = chars(0).toUpper
-    var i = 0
-    while (i + 2 < chars.length) {
-      if (chars(i) == '.' && chars(i + 1) == ' ' && precedingTokenEndsSentence(chars, i))
-        chars(i + 2) = chars(i + 2).toUpper
-      i += 1
+    if (s.isEmpty) s
+    else {
+      val chars = s.toLowerCase(Locale.ROOT).toCharArray
+      chars(0) = chars(0).toUpper
+      var i = 0
+      while (i + 2 < chars.length) {
+        if (chars(i) == '.' && chars(i + 1) == ' ' && precedingTokenEndsSentence(chars, i))
+          chars(i + 2) = chars(i + 2).toUpper
+        i += 1
+      }
+      new String(chars)
     }
-    new String(chars)
   }
 
   /** True if the character run ending at `dotIdx - 1` looks like a sentence-
    *  ending token: a digit (sequel/chapter number) or a 4+ letter word. */
   private def precedingTokenEndsSentence(chars: Array[Char], dotIdx: Int): Boolean = {
-    if (dotIdx == 0) return false
-    val prev = chars(dotIdx - 1)
-    if (prev.isDigit) return true
-    if (!prev.isLetter) return false
-    var letters = 0
-    var j = dotIdx - 1
-    while (j >= 0 && chars(j).isLetter) { letters += 1; j -= 1 }
-    letters >= 4
+    dotIdx != 0 && {
+      val prev = chars(dotIdx - 1)
+      prev.isDigit || (prev.isLetter && {
+        var letters = 0
+        var j = dotIdx - 1
+        while (j >= 0 && chars(j).isLetter) { letters += 1; j -= 1 }
+        letters >= 4
+      })
+    }
   }
 
   /** Flatten markup to a single line of prose — every whitespace run, including

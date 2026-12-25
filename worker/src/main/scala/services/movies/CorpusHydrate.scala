@@ -159,10 +159,11 @@ private[movies] final class CorpusHydrate(
     byKey.forEach { (k, held) =>
       // Several documents under one key are the same film twice; the lowest id is the
       // survivor, deterministically, and the others are reconciled later.
-      val survivor = held.ids.minBy(_.value)
-      val _ = writeFence.ifUndisturbed(survivor, marks.of(survivor)) { // false: a live write overtook it and wins
-        if (!holdsLeanEqual(k, held.record)) changed += 1
-        store(k, held.record, survivor)
+      held.ids.minByOption(_.value).foreach { survivor =>
+        val _ = writeFence.ifUndisturbed(survivor, marks.of(survivor)) { // false: a live write overtook it and wins
+          if (!holdsLeanEqual(k, held.record)) changed += 1
+          store(k, held.record, survivor)
+        }
       }
     }
     changed

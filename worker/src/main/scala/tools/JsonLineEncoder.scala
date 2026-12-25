@@ -87,7 +87,7 @@ object JsonLineEncoder {
   /** `value` as a bare JSON literal -- an integer, a finite floating-point number, a boolean -- or `None` for one
    *  written as a string. */
   private def literal(value: Any): Option[String] = value match {
-    case n: (java.lang.Integer | java.lang.Long | java.lang.Short | java.lang.Byte) => Some(n.toString)
+    case n: (java.lang.Integer | java.lang.Long | java.lang.Short | java.lang.Byte) => Some(n.longValue.toString)
     case d: java.lang.Double if !d.isNaN && !d.isInfinite => Some(d.toString)
     case f: java.lang.Float if !f.isNaN && !f.isInfinite  => Some(f.toString)
     case b: java.lang.Boolean                             => Some(b.toString)

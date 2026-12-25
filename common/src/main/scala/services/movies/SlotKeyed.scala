@@ -318,8 +318,8 @@ object SlotKeyed {
 
   /** A bulk delete's ids as its failure line names them: the ids themselves when there are a
    *  few (the line then says WHICH film), a count otherwise. */
-  private def sample[Id](ids: Set[Id], noun: String): String =
-    if (ids.sizeIs <= 3) ids.toSeq.map(_.toString).sorted.mkString(", ") else s"${ids.size} ${noun}s"
+  private def sample(ids: Set[String], noun: String): String =
+    if (ids.sizeIs <= 3) ids.toSeq.sorted.mkString(", ") else s"${ids.size} ${noun}s"
 
   /** [[SlotKeyedRows.deleteRows]] for a Mongo side collection: one `_id $in` delete. A
    *  failure is logged and counted through [[RepositoryWrite]] and reported as 0 rows. */

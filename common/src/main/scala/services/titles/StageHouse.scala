@@ -86,9 +86,9 @@ object StageHouse {
     def short(word: String) = word.length <= 2 && word.forall(_.isLetter)
     def isInitials(run: Seq[String]) = run.sizeIs >= 2 && run.exists(_.length == 1)
     name.foldLeft(Vector.empty[Vector[String]]) { (runs, word) =>
-      runs.lastOption match {
-        case Some(run) if short(word) && run.forall(short) => runs.init :+ (run :+ word)
-        case _                                             => runs :+ Vector(word)
+      runs match {
+        case init :+ run if short(word) && run.forall(short) => init :+ (run :+ word)
+        case _                                               => runs :+ Vector(word)
       }
     }.flatMap(run => if (run.forall(short) && isInitials(run)) Seq(run.mkString) else run)
   }

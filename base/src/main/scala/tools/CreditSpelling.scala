@@ -51,17 +51,19 @@ object CreditSpelling {
    * that list spells it. Entries it doesn't know are returned unchanged.
    */
   def alignedTo(names: Seq[String], authoritative: Seq[String]): Seq[String] = {
-    if (names.isEmpty || authoritative.isEmpty) return names
-    val spellings = authoritative.iterator
-      .map(name => matchKey(name) -> name)
-      .filter { case (key, _) => key.nonEmpty }
-      .toSeq
-      // First spelling wins if the authority itself lists one name twice — the
-      // alternative is a last-one-wins map whose answer depends on list order
-      // for no reason.
-      .distinctBy { case (key, _) => key }
-      .toMap
-    names.map(name => spellings.getOrElse(matchKey(name), name))
+    if (names.isEmpty || authoritative.isEmpty) names
+    else {
+      val spellings = authoritative.iterator
+        .map(name => matchKey(name) -> name)
+        .filter { case (key, _) => key.nonEmpty }
+        .toSeq
+        // First spelling wins if the authority itself lists one name twice — the
+        // alternative is a last-one-wins map whose answer depends on list order
+        // for no reason.
+        .distinctBy { case (key, _) => key }
+        .toMap
+      names.map(name => spellings.getOrElse(matchKey(name), name))
+    }
   }
 
   /** The identity two spellings of one name share: case-folded, trimmed, and

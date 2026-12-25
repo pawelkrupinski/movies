@@ -183,6 +183,6 @@ object JvmVitalsSampler {
       name, "vmNativeMemory",
       Array[Object](Array[String]("summary")),
       Array("[Ljava.lang.String;")
-    )).fold("")(_.toString)
+    )).collect { case summary: String => summary }.getOrElse("") // the diagnostic command answers a String
   }
 }

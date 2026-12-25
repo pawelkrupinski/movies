@@ -143,7 +143,7 @@ object SlotFields {
    *  — where no copy names its own screening — the one with the lowest-ranked link. */
   private def standing(linked: Seq[Showtime], slot: Seq[Int]): Seq[Int] = {
     val specific = slot.filter(i => namesItsScreening(linked(i)))
-    if (specific.nonEmpty) specific.distinctBy(linked(_).bookingUrl) else Seq(slot.minBy(i => rank(linked(i))))
+    if (specific.nonEmpty) specific.distinctBy(linked(_).bookingUrl) else slot.minByOption(i => rank(linked(i))).toSeq
   }
 
   private def namesItsScreening(st: Showtime): Boolean = st.bookingUrl.exists(specific)

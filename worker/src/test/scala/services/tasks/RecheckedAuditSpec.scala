@@ -94,6 +94,7 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
     RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = true) shouldBe "joined the waiting re-check"
     RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = false) shouldBe "NOT queued: the re-check is running"
     RecheckedAudit.queuedNote(EnqueueResult.Added, joined = false) shouldBe "Added"
+    RecheckedAudit.queuedNote(EnqueueResult.Failed("mongo down"), joined = false) shouldBe "Failed(mongo down)"
     RecheckedAudit.suspectsOf(Seq(CardId("a") -> Nil, CardId("b") -> Seq("title differs"))) shouldBe Seq(CardId("b"))
   }
 }

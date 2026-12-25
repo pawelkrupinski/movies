@@ -1,6 +1,6 @@
 package tools
 
-import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.{Duration, FiniteDuration}
 import scala.concurrent.{Await, Future, TimeoutException}
 import scala.util.Try
 
@@ -24,7 +24,7 @@ object ProgressAwait {
       if (now == seen) throw new TimeoutException(s"$what made no progress in $window (progress $now)")
       seen = now
     }
-    f.value.get.get
+    Await.result(f, Duration.Zero)
   }
 
   private def defaultReady[T](f: Future[T], window: FiniteDuration): Boolean =

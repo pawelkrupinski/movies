@@ -93,7 +93,7 @@ class KinoPortClient(
     }
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
-      val first = group.minBy(_.dateTime)
+      val first = group.leastBy(_.dateTime)
       CinemaMovie(
         movie = Movie(
           title          = title,

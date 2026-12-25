@@ -26,6 +26,6 @@ object CpuMeter {
       val before = threads.getCurrentThreadCpuTime
       val _ = block
       threads.getCurrentThreadCpuTime - before
-    }.min.nanos
+    }.minOption.fold(fail("fastest needs at least one run"))(_.nanos)
   }
 }

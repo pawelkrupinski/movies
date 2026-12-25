@@ -109,7 +109,8 @@ object RecheckedAudit {
   private[tasks] def queuedNote(enqueued: EnqueueResult, joined: Boolean): String = enqueued match {
     case EnqueueResult.Duplicate if joined => "joined the waiting re-check"
     case EnqueueResult.Duplicate           => "NOT queued: the re-check is running"
-    case other                             => other.toString
+    case EnqueueResult.Added               => "Added"
+    case EnqueueResult.Failed(reason)      => s"Failed($reason)"
   }
 
   /** The ids a re-check task carries — every sample's that joined it — or None for a sample task. */

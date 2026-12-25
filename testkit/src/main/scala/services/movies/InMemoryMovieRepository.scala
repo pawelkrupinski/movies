@@ -207,39 +207,41 @@ class InMemoryMovieRepository(
     val storedKey = StoredMovieRecord.keyFor(key)
     // What the store holds BEFORE this call, for the unchanged-write rule at the end.
     val previous = store.get(id)
-    if (refusedByIdentity(id, key, storedKey, e, previous)) return WriteOutcome.IdentityHeld
-    val now         = clock.instant()
-    val sidesBefore = sideRowsOf(film)
-    // Same order as `MongoMovieRepository.upsert`: re-stitch first (a record can arrive
-    // stripped for cache residency, and `showtimesOf` would then drop showtimes that
-    // `replaceFilm` proceeds to delete), then store the row WITHOUT showtimes and file
-    // them under the film id.
-    //
-    // EVERY DECISION BELOW IS THE SHARED ONE, not a restatement of it. This method used to
-    // re-implement the two write rules and had fallen behind production on both: it read slots
-    // with the UNCHECKED `findForFilm`, so a failed read returning empty equalled an empty payload
-    // and reported "landed" — dropping the film's embedded cinemas with nothing on disk to replace
-    // them — and it wrote screenings with an unconditional `replaceFilm`, which deletes the rows an
-    // incomplete re-stitch could not see. A spec written against this fake would have asserted the
-    // opposite of what production does, which is the whole reason the rules moved into
-    // `SlotsRepository.applyFilm` / `ScreeningsSplit.applyFilm`.
-    val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(
-      ScreeningsSplit.reStitchChecked(_, film, e.data))
-    val restitched = stitch.data
-    // Slots go FIRST, and the embedded map is dropped only once they have actually landed —
-    // dropping it on a failed slot write is the one way this migration loses a film's
-    // cinemas outright.
-    val slotPayload = SlotsRepository.slotsOf(restitched)
-    val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, film, slotPayload, now))
-    val dataForMovies = MoviesUpsert.embeddedSlots(restitched, slotsWrite, stripFor)
-    val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
-    val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, film, ScreeningsSplit.screeningsOf(restitched), stitch, now))
-    upserts.append((t, y, e))
-    if (changesAnything(id, storedKey, row, previous, sidesBefore, film, now)) {
-      put(id, row)
-      notifyWatcher(id, t, y, e)
+    if (refusedByIdentity(id, key, storedKey, e, previous)) WriteOutcome.IdentityHeld
+    else {
+      val now         = clock.instant()
+      val sidesBefore = sideRowsOf(film)
+      // Same order as `MongoMovieRepository.upsert`: re-stitch first (a record can arrive
+      // stripped for cache residency, and `showtimesOf` would then drop showtimes that
+      // `replaceFilm` proceeds to delete), then store the row WITHOUT showtimes and file
+      // them under the film id.
+      //
+      // EVERY DECISION BELOW IS THE SHARED ONE, not a restatement of it. This method used to
+      // re-implement the two write rules and had fallen behind production on both: it read slots
+      // with the UNCHECKED `findForFilm`, so a failed read returning empty equalled an empty payload
+      // and reported "landed" — dropping the film's embedded cinemas with nothing on disk to replace
+      // them — and it wrote screenings with an unconditional `replaceFilm`, which deletes the rows an
+      // incomplete re-stitch could not see. A spec written against this fake would have asserted the
+      // opposite of what production does, which is the whole reason the rules moved into
+      // `SlotsRepository.applyFilm` / `ScreeningsSplit.applyFilm`.
+      val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(
+        ScreeningsSplit.reStitchChecked(_, film, e.data))
+      val restitched = stitch.data
+      // Slots go FIRST, and the embedded map is dropped only once they have actually landed —
+      // dropping it on a failed slot write is the one way this migration loses a film's
+      // cinemas outright.
+      val slotPayload = SlotsRepository.slotsOf(restitched)
+      val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, film, slotPayload, now))
+      val dataForMovies = MoviesUpsert.embeddedSlots(restitched, slotsWrite, stripFor)
+      val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
+      val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, film, ScreeningsSplit.screeningsOf(restitched), stitch, now))
+      upserts.append((t, y, e))
+      if (changesAnything(id, storedKey, row, previous, sidesBefore, film, now)) {
+        put(id, row)
+        notifyWatcher(id, t, y, e)
+      }
+      WriteOutcome.all(screeningsWrite.toSeq ++ slotsWrite)
     }
-    WriteOutcome.all(screeningsWrite.toSeq ++ slotsWrite)
   }
 
   /** The unique indexes' refusal, decided by the SAME rule `MongoMovieRepository.upsert` asks Mongo — before any side

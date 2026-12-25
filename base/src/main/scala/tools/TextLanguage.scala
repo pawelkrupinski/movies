@@ -61,14 +61,8 @@ object TextLanguage {
    *  language clears [[MinHits]]. Deburred before matching so a diacritic
    *  doesn't split a stopword from its ASCII spelling (`się` → `sie`,
    *  `für` → `fur`). Ties keep the first language in [[Stopwords]] order. */
-  def detect(text: String): Option[String] = {
-    val counted = hits(text)
-    if (counted.isEmpty) None
-    else {
-      val (bestLang, bestScore) = counted.maxBy(_._2)
-      Option.when(bestScore >= MinHits)(bestLang)
-    }
-  }
+  def detect(text: String): Option[String] =
+    hits(text).maxByOption(_._2).flatMap { case (bestLang, bestScore) => Option.when(bestScore >= MinHits)(bestLang) }
 
   /** Does `text` read as `language` (a tag of [[Stopwords]]): one of its stopwords at least, and more of them than of
    *  any other language's? For a title's few words, where [[detect]]'s [[MinHits]] is never cleared: "Gegen das

@@ -196,4 +196,11 @@ class SlotsToMoviesSpec extends AnyFlatSpec with Matchers {
     SlotsToMovies.basic(slots, cinema, distinctBy = SlotsToMovies.byTimeAndRoom).head.showtimes.map(s => (s.bookingUrl, s.room)) shouldBe
       Seq((Some("b1"), Some("Sala 1")), (Some("b1"), Some("Sala 2")))
   }
+
+  "a slot group" should "name its least and greatest slot by a key, the first met on a tie" in {
+    val group = new SlotsToMovies.SlotGroup(("b", 2), List(("a", 1), ("c", 2), ("d", 1)))
+    group.leastBy(_._2) shouldBe (("a", 1))
+    group.greatestBy(_._2) shouldBe (("b", 2))
+    new SlotsToMovies.SlotGroup(("only", 7), Nil).leastBy(_._2) shouldBe (("only", 7))
+  }
 }

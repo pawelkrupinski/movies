@@ -112,7 +112,7 @@ class KinoZamekClient(
     // page that has them; taking the first entry seen would drop every director
     // the moment the umbrella page happened to be scraped first.
     SlotsToMovies.foldBlocks(films, _.movie.title, _.showtimes) { (_, group, showtimes) =>
-      Some(group.maxBy(_.director.size).copy(showtimes = showtimes, director = group.flatMap(_.director).distinct))
+      Some(group.greatestBy(_.director.size).copy(showtimes = showtimes, director = group.flatMap(_.director).distinct))
     }
   }
 }

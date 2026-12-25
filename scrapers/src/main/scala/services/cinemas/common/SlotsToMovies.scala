@@ -153,6 +153,12 @@ private[cinemas] object SlotsToMovies {
     override def length: Int = rest.length + 1
     override def apply(index: Int): S = if (index == 0) first else rest(index - 1)
     override def iterator: Iterator[S] = Iterator.single(first) ++ rest.iterator
+    /** The slot with the least key, the earliest met on a tie: a group is never empty, so there is always one. */
+    def leastBy[B](key: S => B)(implicit ordering: Ordering[B]): S =
+      rest.foldLeft(first)((best, slot) => if (ordering.lt(key(slot), key(best))) slot else best)
+    /** The slot with the greatest key, the earliest met on a tie. */
+    def greatestBy[B](key: S => B)(implicit ordering: Ordering[B]): S =
+      rest.foldLeft(first)((best, slot) => if (ordering.gt(key(slot), key(best))) slot else best)
   }
 
   /** The dedup most scrapers use: a screening is the same showing iff it

@@ -70,10 +70,10 @@ object SynopsisSimilarity {
     if (normalize(reference).length < MinChars || candidates.lengthCompare(1) <= 0) None
     else {
       val scored = candidates.iterator.map(c => similarity(reference, c)).toVector
-      val bestIdx = scored.indices.maxBy(scored)        // first index wins ties → deterministic
-      val best    = scored(bestIdx)
-      val runnerUp = scored.indices.filter(_ != bestIdx).map(scored).maxOption.getOrElse(0.0)
-      Option.when(best >= min && best - runnerUp >= margin)(bestIdx)
+      scored.zipWithIndex.maxByOption(_._1).flatMap { case (best, bestIdx) => // first index wins ties → deterministic
+        val runnerUp = scored.indices.filter(_ != bestIdx).map(scored).maxOption.getOrElse(0.0)
+        Option.when(best >= min && best - runnerUp >= margin)(bestIdx)
+      }
     }
   }
 

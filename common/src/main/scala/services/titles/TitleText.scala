@@ -75,10 +75,12 @@ object TitleText {
     try Some(new String(Character.toChars(Integer.parseInt(digits, radix)))) catch { case _: IllegalArgumentException => None }
 
   def decodeEntities(s: String): String = {
-    if (!s.contains('&')) return s
-    val numeric = NumericEntity.replaceAllIn(s, m =>
-      java.util.regex.Matcher.quoteReplacement(codePointText(m.group(2), if (m.group(1).isEmpty) 10 else 16).getOrElse(m.matched)))
-    NamedEntities.foldLeft(numeric) { case (acc, (e, c)) => acc.replace(e, c) }.replace("&amp;", "&")
+    if (!s.contains('&')) s
+    else {
+      val numeric = NumericEntity.replaceAllIn(s, m =>
+        java.util.regex.Matcher.quoteReplacement(codePointText(m.group(2), if (m.group(1).isEmpty) 10 else 16).getOrElse(m.matched)))
+      NamedEntities.foldLeft(numeric) { case (acc, (e, c)) => acc.replace(e, c) }.replace("&amp;", "&")
+    }
   }
 
   /** Put back the space a listing dropped after a sentence mark: Kino Apollo

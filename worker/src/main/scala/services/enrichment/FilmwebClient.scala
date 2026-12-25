@@ -274,29 +274,31 @@ class FilmwebClient(http: HttpFetch) {
     referenceSynopsis: Option[String] = None,
     aliases:           Seq[String]    = Nil
   ): Option[Candidate] = {
-    if (candidates.isEmpty || query.trim.isEmpty) return None
-    val knownAs = (query +: aliases).filter(_.trim.nonEmpty).distinct
-    val directorAccepted = candidates.filter { c =>
-      (matchesByTitle(c, query) && matchesByDirector(c, directors) && yearGateOk(c, query, year, directors)) ||
-        matchesByDirectorAndYear(c, knownAs, year, directors)
-    }
-    // Prefer a `film` over a same-title `serial` BEFORE year-distance: a real
-    // film and a TV series share many titles ("Ziemia obiecana" — Wajda's 1974
-    // film + a 1975 series; "Beavis i Butt-Head"), and the year-closest hit was
-    // often the series. A cinema is screening the film, so the film wins when one
-    // clears the bar; a `serial` is still used when it's the only match (Polish
-    // children's shows — Kicia Kocia, Basia, Pucio — are filed only as serials).
-    def sortKey(c: Candidate): (Boolean, Int) =
-      (c.kind != "film", year.flatMap(y => c.year.map(yy => math.abs(yy - y))).getOrElse(Int.MaxValue))
-    val sorted = directorAccepted.sortBy(sortKey)
-    // Among candidates TIED at the best (film-first, year-distance) key, the one
-    // whose Filmweb `plot` is the confident closest match to the TMDB blurb wins;
-    // with no reference, no plots, or no confident winner, the stable-sort head
-    // (legacy behaviour) stands.
-    sorted.headOption.flatMap { top =>
-      val tied = sorted.takeWhile(c => sortKey(c) == sortKey(top))
-      if (tied.lengthCompare(1) > 0) brokenTie(tied, referenceSynopsis, narrowed = year.nonEmpty || directors.nonEmpty)
-      else Some(top)
+    if (candidates.isEmpty || query.trim.isEmpty) None
+    else {
+      val knownAs = (query +: aliases).filter(_.trim.nonEmpty).distinct
+      val directorAccepted = candidates.filter { c =>
+        (matchesByTitle(c, query) && matchesByDirector(c, directors) && yearGateOk(c, query, year, directors)) ||
+          matchesByDirectorAndYear(c, knownAs, year, directors)
+      }
+      // Prefer a `film` over a same-title `serial` BEFORE year-distance: a real
+      // film and a TV series share many titles ("Ziemia obiecana" — Wajda's 1974
+      // film + a 1975 series; "Beavis i Butt-Head"), and the year-closest hit was
+      // often the series. A cinema is screening the film, so the film wins when one
+      // clears the bar; a `serial` is still used when it's the only match (Polish
+      // children's shows — Kicia Kocia, Basia, Pucio — are filed only as serials).
+      def sortKey(c: Candidate): (Boolean, Int) =
+        (c.kind != "film", year.flatMap(y => c.year.map(yy => math.abs(yy - y))).getOrElse(Int.MaxValue))
+      val sorted = directorAccepted.sortBy(sortKey)
+      // Among candidates TIED at the best (film-first, year-distance) key, the one
+      // whose Filmweb `plot` is the confident closest match to the TMDB blurb wins;
+      // with no reference, no plots, or no confident winner, the stable-sort head
+      // (legacy behaviour) stands.
+      sorted.headOption.flatMap { top =>
+        val tied = sorted.takeWhile(c => sortKey(c) == sortKey(top))
+        if (tied.lengthCompare(1) > 0) brokenTie(tied, referenceSynopsis, narrowed = year.nonEmpty || directors.nonEmpty)
+        else Some(top)
+      }
     }
   }
 
