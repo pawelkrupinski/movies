@@ -55,7 +55,8 @@ final class TaskSettlement(
   /** Off the queue; a success fires the chain hook, a drop the drop hook (a buggy one must not fail the completed task). */
   private def completed(task: Task, workerId: WorkerId, completion: TaskSettlement.Settled.Complete): PollResult = {
     queue.complete(task.id, workerId)
-    if (completion.chained) Try(onCompleted(task)) else Try(onDropped(task))
+    val (hook, name) = if (completion.chained) (onCompleted, "chain") else (onDropped, "drop")
+    Try(hook(task)).failed.foreach(e => logger.error(s"Task ${task.dedupKey} completed, but its $name hook failed: ${tools.FailureText.of(e)}", e))
     PollResult.Completed
   }
 

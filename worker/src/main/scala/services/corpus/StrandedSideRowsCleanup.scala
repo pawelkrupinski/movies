@@ -91,7 +91,7 @@ class StrandedSideRowsCleanup(
   private def cleanupTick(): TickRun = {
     val steps = Seq(
       logged("Stranded side-row cleanup tick")(backstopIfDue()),
-      logged("Retired-venue side-row cleanup tick") { removeRetiredVenues(); () },
+      logged("Retired-venue side-row cleanup tick") { val _ = removeRetiredVenues() }, // the removal logs what it retired
       logged("Side-row cleanup's after-sweep report")(afterSweeps()))
     TickRun.completedWhen(steps.forall(_.isSuccess))
   }

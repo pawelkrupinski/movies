@@ -101,7 +101,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
       val film   = held(id.value.toString) && edits.exists(relevantToRecord)
       if (film) client.identityRecord(id)
       val people = store.get(TmdbKind.Person, edits.flatMap(creditedPeople).distinct.map(_.value.toString)).keySet
-      people.foreach { p => client.personDirectorCredits(TmdbPersonId(p.toInt)); () }
+      people.foreach { p => val _ = client.personDirectorCredits(TmdbPersonId(p.toInt)) } // read for the store it fills, not its answer
       cursor = cursor.copy(next = cursor.next + 1, films = cursor.films + (if (film) 1 else 0), people = cursor.people + people.size)
       docs.put(TmdbKind.Query, Seq(CursorKey -> cursor.document))
     }

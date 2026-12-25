@@ -52,7 +52,7 @@ final class LandedPages(pages: VenuePageStore, language: Locale) {
    *  read before `landed` was kept and unchanged since was never landed, and paid this check's find on every task for
    *  ever. */
   def taken(before: LandedPages.Before, read: FilmDetail): Unit =
-    if (!before.stored.landed.contains(read)) { pages.land(before.key, read); () }
+    if (!before.stored.landed.contains(read)) { val _ = pages.land(before.key, read) } // whether the page was new to the store: either is fine
 }
 
 object LandedPages {

@@ -149,7 +149,7 @@ class ReadModelStreams(
       logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the streams stay down; " +
         s"retrying every tick${ColdRetryTick.heldSuffix(held)}.")
     }
-    if (!model.hydrated) { model.coldReload(); () }
+    if (!model.hydrated) { val _ = model.coldReload() } // the reload reports its own outcome
     TickRun.Incomplete
   }
 

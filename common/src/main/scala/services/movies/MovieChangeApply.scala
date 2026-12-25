@@ -351,7 +351,7 @@ final class MovieChangeApply(
   }
 
   /** No more late re-reads: the stream is closing. */
-  private[movies] def stopRetries(): Unit = rereadRetry.shutdownNow()
+  private[movies] def stopRetries(): Unit = { val _ = rereadRetry.shutdownNow() } // the rereads never run are recomputed by the next change
 
   /** Drain at close: a re-read the debounce still holds is queued now, so it drains with the rest
    *  and its events are applied before the final positions are saved; then the applies already

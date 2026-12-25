@@ -27,7 +27,7 @@ import play.api.Logging
  */
 object BoundedParallel extends Logging {
 
-  def foreach[A](label: String, items: Iterable[A], maxConcurrent: Int)(f: A => Unit): Unit = { map(label, items, maxConcurrent)(f); () }
+  def foreach[A](label: String, items: Iterable[A], maxConcurrent: Int)(f: A => Unit): Unit = { val _ = map(label, items, maxConcurrent)(f) } // each `f` is Unit: only its effect is asked for
 
   /** `f` of each item, in the items' order, at most `maxConcurrent` at a time. */
   def map[A, B](label: String, items: Iterable[A], maxConcurrent: Int)(f: A => B): Seq[B] = {

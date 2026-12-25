@@ -38,7 +38,7 @@ class DebugStreamController(
     val feed    = new DebugRowFeed(debugCountries.stackFor(country), country, clock)
     val (queue, source) =
       Source.queue[String](DebugStreamController.BufferSize, OverflowStrategy.dropHead).preMaterialize()
-    val watches = feed.open(frame => { queue.offer(frame); () }).toSeq
+    val watches = feed.open(frame => { val _ = queue.offer(frame) }).toSeq // a full buffer drops its head by policy
     source.watchTermination() { (_, done) =>
       done.onComplete(_ => watches.foreach(_.close()))(using ExecutionContext.global)
       NotUsed

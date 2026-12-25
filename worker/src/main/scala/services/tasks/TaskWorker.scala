@@ -364,7 +364,7 @@ private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
 
   /** Wake ONE parked worker and advance the generation (the baton hands off to the
    *  next as each claim succeeds — see the class doc). */
-  def ring(): Unit = { gen.incrementAndGet(); wakeOne(); () }
+  def ring(): Unit = { gen.incrementAndGet(); val _ = wakeOne() } // whether a worker was waiting: a ring with none is no error
 
   /** Wake EVERY parked worker (shutdown only — so all see `running=false`). */
   def ringAll(): Unit = { gen.incrementAndGet(); while (wakeOne()) () }

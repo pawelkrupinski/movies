@@ -74,7 +74,7 @@ class MongoFallbackStore(
   private val hydrated = new java.util.concurrent.atomic.AtomicBoolean(coll.isEmpty)
   private val nextHydrateAt = new java.util.concurrent.atomic.AtomicLong(0L)
   private val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
-  coll.foreach(c => { attemptHydrate(c); () })
+  coll.foreach(c => { val _ = attemptHydrate(c) })
 
   /** How many hydrates were attempted — for the specs. */
   def hydrateAttempts: Int = attempts.get

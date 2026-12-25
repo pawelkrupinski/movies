@@ -32,7 +32,7 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
     // A screenings read that failed prunes none: an unread row is not an orphan.
     baseline.screeningRefs.orElse(if (mode == SweepMode.Reproject) reader.findAllScreeningRefsChecked().answered else None).getOrElse {
       logger.warn(s"read-model $kind: the screening ids could not be read — no screening is pruned this tick."); Seq.empty
-    }.iterator.filterNot(ref => tally.liveIds(ref.filmId)).foreach { ref => pruneScreening(ref, kind, tally); () }
+    }.iterator.filterNot(ref => tally.liveIds(ref.filmId)).foreach { ref => val _ = pruneScreening(ref, kind, tally) } // the tally counts what was pruned
     pruneUnlistedVenues(kind, baseline, tally)
   }
 

@@ -61,9 +61,9 @@ trait ResolutionWiring { self: WorkerWiring =>
     freshness = freshnessStore,
     // Kick a newly identified film's ratings the instant it is written — the SAME enqueuer the
     // EnrichmentReaper walks the corpus with, so both share the eligibility + due gate.
-    enqueueNewcomerRatings = (key, record) => { ratingEnqueuer.enqueueDueFor(key, record, clock.instant()); () },
+    enqueueNewcomerRatings = (key, record) => { val _ = ratingEnqueuer.enqueueDueFor(key, record, clock.instant()) }, // the enqueue's tally is the queue's to report
     // A re-identified film forces every rating source due again: its record is rebuilt without
     // the ratings its former identity held, which the cadence would otherwise keep from re-fetching.
-    forceRatingRefresh = (key, record) => { ratingEnqueuer.enqueueForcedFor(key, record, clock.instant()); () },
+    forceRatingRefresh = (key, record) => { val _ = ratingEnqueuer.enqueueForcedFor(key, record, clock.instant()) }, // the enqueue's tally is the queue's to report
     clock = clock)
 }

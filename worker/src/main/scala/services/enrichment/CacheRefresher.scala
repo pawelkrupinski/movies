@@ -110,7 +110,7 @@ abstract class CacheRefresher(
   /** `step` over every one of `rows`, [[refreshConcurrency]] at a time on threads named after `pool`
    *  ([[tools.BoundedParallel]]): how every source's walk runs. A step that throws loses the whole batch, so each
    *  source's step catches its own row's failure. */
-  protected def walkEach[A](pool: String, rows: Seq[A])(step: A => Unit): Unit = { walkMap(pool, rows)(step); () }
+  protected def walkEach[A](pool: String, rows: Seq[A])(step: A => Unit): Unit = { val _ = walkMap(pool, rows)(step) } // each step is Unit: only its effect is asked for
 
   /** [[walkEach]], keeping what each row's step answered, in `rows`' order. */
   protected def walkMap[A, B](pool: String, rows: Seq[A])(step: A => B): Seq[B] =

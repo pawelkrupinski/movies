@@ -95,7 +95,7 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
 
   override def schedule[V](callable: Callable[V], delay: Long, unit: TimeUnit): ScheduledFuture[V] =
     throw new UnsupportedOperationException("ManualScheduler runs Runnables only")
-  override def execute(command: Runnable): Unit = { schedule(command, 0L, TimeUnit.MILLISECONDS); () }
+  override def execute(command: Runnable): Unit = { val _ = schedule(command, 0L, TimeUnit.MILLISECONDS) } // `execute` hands back no handle
   override def shutdown(): Unit = stopped.set(true)
   /** As a real scheduler's: what was still waiting is discarded, never run. */
   override def shutdownNow(): java.util.List[Runnable] = { stopped.set(true); tasks.clear(); java.util.List.of() }

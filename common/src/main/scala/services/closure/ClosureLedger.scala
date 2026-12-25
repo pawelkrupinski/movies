@@ -50,7 +50,7 @@ trait ClosureLedger extends ClosureLedgerReader {
 class KeyedClosureLedger(rows: StoreReader[String, LedgerEntry] & StoreWriter[String, LedgerEntry]) extends ClosureLedger {
   def entries(): Map[String, LedgerEntry]              = rows.all().toMap
   def record(cinema: String, entry: LedgerEntry): Unit = rows.put(cinema, entry)
-  def withdraw(cinema: String): Unit                   = { rows.delete(cinema); () }
+  def withdraw(cinema: String): Unit                   = { val _ = rows.delete(cinema) } // whether a row was there: a withdrawal of none is no error
 }
 
 object KeyedClosureLedger {

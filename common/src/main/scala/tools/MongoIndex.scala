@@ -201,7 +201,7 @@ object MongoIndex extends Logging {
     val groups = Option(duplicates.getResponse.get("violations")).collect { case array: BsonArray => array.getValues.asScala.toSeq }.getOrElse(Nil)
     val documents = groups.map(_.asDocument.getArray("ids", new BsonArray()).size).sum
     val reason = afterRollback(s"${groups.size} key value(s) are held by $documents documents",
-      () => { collMod(target, index, "prepareUnique", value = false); () })
+      () => { val _ = collMod(target, index, "prepareUnique", value = false) }) // the server's reply: a failure throws
     logger.error(s"${target.label}: cannot make `$index` on ${target.ns} unique — $reason. The non-unique index is kept; " +
       "remove the duplicates and the next boot converts it.")
     Outcome.NotInPlace(reason)

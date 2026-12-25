@@ -285,6 +285,20 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     hooked(_ => throw new RuntimeException("HTTP 503"), attemptsBefore = 0) shouldBe (Nil, Nil)   // retried, neither
   }
 
+  // A chain hook that threw used to vanish in a dropped Try: the follow-up work it enqueues was lost, and nothing said so.
+  it should "complete the task when its chain hook throws, and log the hook's failure at ERROR" in {
+    val q = new InMemoryTaskQueue
+    q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
+    val handler = new TaskWork { val taskType = ImdbRating; def handle(task: Task) = HandlerOutcome.Done }
+    val worker  = TaskWorkers(q, Seq(handler), onCompleted = _ => throw new IllegalStateException("enqueue refused"), clock = specClock)
+    val lines = _root_.tools.LogCapture.thisThread(classOf[TaskSettlement].getName) {
+      worker.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    }
+    q.countByState() shouldBe empty
+    lines.map(line => (line.getLevel, line.getFormattedMessage)) shouldBe
+      Seq((ch.qos.logback.classic.Level.ERROR, "Task imdb|x completed, but its chain hook failed: enqueue refused"))
+  }
+
   it should "drop a task that has exhausted its attempts on Reschedule instead of retrying again" in {
     val (q, outcomes, result) = exhaustedBy(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("still broken"))))
     result shouldBe PollResult.Completed

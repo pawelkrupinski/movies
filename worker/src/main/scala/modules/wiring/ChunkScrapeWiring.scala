@@ -28,7 +28,7 @@ trait ChunkScrapeWiring { self: WorkerWiring =>
    *  scrape uses — so the chunked reduce records uptime and falls back to Filmweb
    *  identically. Also the sink for plan-step (nav-fetch) failures. */
   private val publishScrape: CinemaScraper => Unit =
-    inner => { cinemaScrapeRunner.run(recordingScraper(inner, FallbackEligibility.eligible(inner))); () }
+    inner => { val _ = cinemaScrapeRunner.run(recordingScraper(inner, FallbackEligibility.eligible(inner))) } // the runner records the films itself
 
   // Stagger a chunked venue's ScrapeChunk fan-out across this window instead of making
   // all ~200 (a full-horizon UK Flicks venue) claimable at once — otherwise the burst

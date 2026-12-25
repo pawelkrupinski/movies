@@ -67,7 +67,7 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
 
   /** Run `body` once, `after` from now, on this trigger's scheduler — no claim, no window: a worker's first projection,
    *  which no other projection may wait behind ([[IdentityProjection.tickChanged]] waits for it). */
-  def once(after: FiniteDuration)(body: => Unit): Unit = { submit(after.toMillis)(body); () }
+  def once(after: FiniteDuration)(body: => Unit): Unit = { val _ = submit(after.toMillis)(body) } // none is cancelled once armed
 
   /** The run `change` asked for, due in `inMillis`, made the pending one unless a later change's already is. */
   private def schedule(change: Long, inMillis: Long): Unit = {

@@ -215,7 +215,7 @@ class MongoFreshnessStore(
     try MongoFreshnessStore.hydrateInPhases(
       loadScrape  = () => hydrateInto(c, Filters.eq("kind", scrapeLabel), ScrapeHydrateTimeout, "scrape"),
       scrapeReady = scrapeReady,
-      loadRest    = () => { hydrateInto(c, Filters.ne("kind", scrapeLabel), EnrichmentHydrateTimeout, "enrichment"); () },
+      loadRest    = () => { val _ = hydrateInto(c, Filters.ne("kind", scrapeLabel), EnrichmentHydrateTimeout, "enrichment") }, // the hydrate logs a partial load itself
       restReady   = restReady,
       sleep       = sleep
     )

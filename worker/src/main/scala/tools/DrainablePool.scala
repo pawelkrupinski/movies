@@ -4,7 +4,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.FiniteDuration
-import scala.concurrent.{ExecutionContextExecutorService, Future}
+import scala.concurrent.ExecutionContextExecutorService
+import scala.util.control.NonFatal
+
+import play.api.Logging
 
 /**
  * An execution context plus the in-flight bookkeeping that tells when it has gone
@@ -26,15 +29,18 @@ import scala.concurrent.{ExecutionContextExecutorService, Future}
  */
 final class DrainablePool(executionContext: ExecutionContextExecutorService, stopwatch: Stopwatch,
                           // The wait between looks at what is still in flight: the root's `sleep`.
-                          sleep: scala.concurrent.duration.FiniteDuration => Unit) {
+                          sleep: scala.concurrent.duration.FiniteDuration => Unit) extends Logging {
 
   private val inFlight = new AtomicInteger(0)
 
-  /** Run `body` on the pool, counted so [[drain]] can wait for it. */
+  /** Run `body` on the pool, counted so [[drain]] can wait for it. A `body` that throws is logged: nothing else sees it. */
   def submit(body: => Unit): Unit = {
     inFlight.incrementAndGet()
-    Future(try body finally { inFlight.decrementAndGet(); () })(using executionContext)
-    ()
+    executionContext.execute { () =>
+      try body
+      catch { case NonFatal(e) => logger.error(s"A pooled task failed: ${FailureText.of(e)}", e) }
+      finally { inFlight.decrementAndGet(); () }
+    }
   }
 
   /** Block until nothing submitted here is still running. The pool stays usable. */

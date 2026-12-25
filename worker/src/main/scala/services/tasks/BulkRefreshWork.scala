@@ -3,7 +3,7 @@ package services.tasks
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicBoolean
 
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.ExecutionContext
 import scala.util.control.NonFatal
 
 import play.api.Logging
@@ -49,7 +49,7 @@ class BulkRefreshWork(
       Skipped
     } else {
       logger.info(s"Bulk $label refresh: starting operator-triggered run.")
-      Future {
+      executionContext.execute { () =>
         val result =
           try BulkTaskResult.from(taskType, clock.instant(), run())
           catch {
@@ -58,7 +58,7 @@ class BulkRefreshWork(
               BulkTaskResult(taskType, clock.instant(), succeeded = false, s"failed: ${e.getMessage}")
           } finally running.set(false)
         resultStore.record(result)
-      }(using executionContext)
+      }
       Done
     }
 }

@@ -30,4 +30,15 @@ class DrainablePoolSpec extends AnyFlatSpec with Matchers {
     (1 to 3).foreach(_ => pool.submit(()))
     pool.stop(within = 5.seconds) shouldBe 0
   }
+
+  // A submitted task's failure used to end in a Future nobody read: the work was gone and nothing said so.
+  it should "log a task that throws at ERROR, and still count it done" in {
+    val pool  = singleThreadPool(SpecStopwatch.Frozen)
+    val lines = LogCapture.capture(classOf[DrainablePool].getName) {
+      pool.submit(throw new IllegalStateException("boom"))
+      pool.stop(within = 5.seconds) shouldBe 0
+    }
+    lines.map(line => (line.getLevel, line.getFormattedMessage)) shouldBe
+      Seq((ch.qos.logback.classic.Level.ERROR, "A pooled task failed: boom"))
+  }
 }

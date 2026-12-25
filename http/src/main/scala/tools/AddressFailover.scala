@@ -96,7 +96,7 @@ final class AddressFailover(clock: Clock, val mode: FailoverMode, remember: Dura
   private def knownAddresses(name: String): Seq[InetAddress] =
     resolved.asScala.collect { case ((h, _), r) if h == name => r.addresses }.flatten.toSeq.distinct
 
-  private def forgetStale(at: Instant): Unit = unreachable.entrySet.removeIf(e => !failedRecently(e.getValue, at))
+  private def forgetStale(at: Instant): Unit = { val _ = unreachable.entrySet.removeIf(e => !failedRecently(e.getValue, at)) } // none stale is fine
 
   private def failure(address: InetAddress): Option[Instant] = Option(unreachable.get(address))
 

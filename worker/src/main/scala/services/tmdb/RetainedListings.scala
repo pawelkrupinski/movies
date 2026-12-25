@@ -94,7 +94,7 @@ abstract class KeyedRetainedListingStore(documents: tools.StoreDocuments, clock:
 
   /** The rows `keys` names deleted: a departed listing's twin, never a departure ([[RetainedListingStore.delete]]), so the
    *  owner's "never deleted, marked expired" (2026-11-07) does not hold them: the owner, 2026-11-07, "delete the duplicates". */
-  def delete(keys: Iterable[ListingKey]): Unit = { rows.deleteAll(keys); () }
+  def delete(keys: Iterable[ListingKey]): Unit = { val _ = rows.deleteAll(keys) } // the count deleted: none is no error
 
   /** The live rows `which` picks expired: kept, no input, their screening days stripped. */
   private def expire(which: tools.DocumentEdit => Int): Unit = {

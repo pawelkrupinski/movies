@@ -70,7 +70,7 @@ class ShareCardService(
     ()
   }
 
-  def onProjected(movie: ResolvedMovie): Unit = { request(inputs(movie)); () }
+  def onProjected(movie: ResolvedMovie): Unit = { val _ = request(inputs(movie)) } // the enqueue's outcome is the queue's to report
   def onUnscreened(movie: ResolvedMovie): Unit = ()
 
   /** Ask for the card of `next` — nothing when it is current, a render otherwise. What a projection

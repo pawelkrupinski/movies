@@ -23,7 +23,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  move its answers' version as the TMDB store files them, whoever asked: the agreement's asker or the model's fill. */
   lazy val agreementStage: services.identity.agreement.AgreementStage = {
     val stage = newAgreementStage(agreementVerdicts, clock,
-      ask = questions => { enqueueAgreementQuestions(questions, clock.instant()); () },
+      ask = questions => { val _ = enqueueAgreementQuestions(questions, clock.instant()) }, // the enqueue's tally is the queue's to report
       metrics = workerMetrics.identityAgreement.stage(country.code),
       askNow = new services.agreementasks.InlineFamilyAsks(agreementAsker,
         managedResources.executor("identity inline family asks")(tools.DaemonExecutors.boundedVirtualPool(s"identity-inline-asks-${country.code}",
@@ -161,7 +161,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  queued, and a fill round for the model's gaps ([[services.tmdb.HostRecovery]]). */
   lazy val identityHostRecovery: services.tmdb.HostRecovery =
     new services.tmdb.HostRecovery(identityQuestionMemory, () => agreementStage.wanted,
-      askAgain = (questions, now) => { enqueueAgreementQuestions(questions, now); () },
+      askAgain = (questions, now) => { val _ = enqueueAgreementQuestions(questions, now) }, // the enqueue's tally is the queue's to report
       fill = now => identityFillTrigger.requestAt(now.toEpochMilli), clock)
   /** What the enrichment chain's host breakers tell the identity questions: a host back is handed to
    *  [[identityHostRecovery]] on a thread of its own, off the request that brought the news. */

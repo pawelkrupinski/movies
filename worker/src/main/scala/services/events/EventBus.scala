@@ -28,7 +28,7 @@ class InProcessEventBus extends EventBus with Logging {
   // reads (publish) are hot and want a stable snapshot without locking.
   private val listeners = new CopyOnWriteArrayList[PartialFunction[DomainEvent, Unit]]()
 
-  def subscribe(handler: PartialFunction[DomainEvent, Unit]): Unit = listeners.add(handler)
+  def subscribe(handler: PartialFunction[DomainEvent, Unit]): Unit = { val _ = listeners.add(handler) } // a list: the add always lands
 
   def publish(event: DomainEvent): Unit = {
     val it = listeners.iterator()

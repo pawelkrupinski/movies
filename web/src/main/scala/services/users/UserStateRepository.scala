@@ -260,7 +260,7 @@ class InMemoryUserStateRepository extends UserStateRepository {
   /** Whole-row replace, for SEEDING a spec — deliberately not on the trait: production
    *  writes only through the atomic field-scoped pipelines. The Mongo-side equivalent
    *  is the test-support `UserStateRows.replace`. */
-  def upsert(state: UserState): Unit = { written(state.userId)(_ => Right(state)); () }
+  def upsert(state: UserState): Unit = { val _ = written(state.userId)(_ => Right(state)) } // the state written is the one given
 
   def setLanguage(userId: UserId, language: Option[String], now: Instant): Option[UserState] = {
     Some(written(userId)(current => Right(current.getOrElse(UserState.empty(userId, now))
