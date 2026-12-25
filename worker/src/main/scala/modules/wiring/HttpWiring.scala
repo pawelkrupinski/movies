@@ -154,9 +154,9 @@ trait HttpWiring { self: WorkerWiring =>
   // The client itself no-ops (returns None, makes no HTTP call) when OMDB_API_KEY
   // is unset; `omdbBackfill` in the ratings block builds the refresher only when
   // the key is present.
-  // `pacingClock`: its dead-key pause runs in the time requests go out in.
+  // Its dead-key pause and budget read the instant each lookup is handed: the unit of work's one read (CLAUDE.md, "Read once").
   // `omdbBudget`: the fleet's one daily OMDb budget, every country's requests counted together (OmdbBudget).
-  lazy val omdbClient = new OMDbClient(enrichmentFetch, configuration.omdbApiKey, pacingClock, omdbBudget)
+  lazy val omdbClient = new OMDbClient(enrichmentFetch, configuration.omdbApiKey, omdbBudget)
   /** OMDb's daily budget in the fleet database's `omdb_budget`. Without the fleet database -- a replay, a spec, a local
    *  run -- nothing is metered: a recording's OMDb answers are replayed, not spent, and a replay's pinned clock must
    *  not turn its bulk sweep's share into fewer lookups than prod made when it was recorded. */

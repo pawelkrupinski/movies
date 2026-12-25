@@ -112,7 +112,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
     if (url.contains("Broken")) throw new HttpStatusException(503, "GET", url, None) else omdbAnswers.get(url))
 
   private def omdbClient(budget: OmdbBudget = OmdbBudget.Unmetered) =
-    new OMDbClient(omdbHttp, apiKey = Some(settings.OmdbApiKey("test-key")), clock = _root_.tools.SpecClock.Pinned, budget = budget)
+    new OMDbClient(omdbHttp, apiKey = Some(settings.OmdbApiKey("test-key")), budget = budget)
 
   private val tmdbOriginal = (title: String) => Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some(title)))
 

@@ -310,16 +310,25 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // A TMDB film with no IMDb cross-reference that IMDb's suggestion
     // endpoint doesn't index — the Malayalam/Indian long tail OMDb's English DB
     // covers. This is the rung that would previously only fire on the daily sweep.
-    val noImdb = MovieRecord(tmdbId = Some(TmdbId(7701)))
-    val cache  = HydratedMovieCache.holding(("Varavu", Some(2026), noImdb))
-    val omdb   = new OMDbClient(RoutingHttpFetch.getOnly(Seq("?t=" ->
-      """{"Title":"Varavu","Year":"2026","imdbID":"tt37963237","Director":"Shaji Kailas","Response":"True"}""")),
-      apiKey = Some(settings.OmdbApiKey("stub")), clock = tools.SpecClock.Pinned)
-    val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")),
-      omdb = Some(omdb))
+    varavuRecoveredViaOmdb(_root_.tools.SpecClock.Pinned) shouldBe Some(ImdbId("tt37963237"))
+  }
 
-    resolver.resolveSync("Varavu", Some(2026), "Varavu")
-    cache.get(cache.keyOf("Varavu", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt37963237")
+  /** The id a recovery of "Varavu" -- a TMDB film TMDB gave none, IMDb suggesting nothing -- takes from OMDb, its clock `clock`. */
+  private def varavuRecoveredViaOmdb(clock: java.time.Clock): Option[ImdbId] = {
+    val cache = HydratedMovieCache.holding(("Varavu", Some(2026), MovieRecord(tmdbId = Some(TmdbId(7701)))))
+    val omdb  = new OMDbClient(RoutingHttpFetch.getOnly(Seq("?t=" ->
+      """{"Title":"Varavu","Year":"2026","imdbID":"tt37963237","Director":"Shaji Kailas","Response":"True"}""")),
+      apiKey = Some(settings.OmdbApiKey("stub")))
+    ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")), omdb = Some(omdb), clock = clock)
+      .resolveSync("Varavu", Some(2026), "Varavu")
+    cache.get(cache.keyOf("Varavu", Some(2026))).flatMap(_.imdbId)
+  }
+
+  it should "read the clock once per recovery: one instant for the title year and the OMDb lookup" in {
+    // a day on every read: a recovery reading it twice would judge its year and its lookup on two days
+    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-12-31T12:00:00Z")).movingEachReadBy(java.time.Duration.ofDays(1))
+    varavuRecoveredViaOmdb(clock) shouldBe Some(ImdbId("tt37963237"))
+    thePoint { clock.readCount shouldBe 1 }
   }
 
   private def cactusPearsCinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
@@ -338,7 +347,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still reach Cinemeta when OMDb cannot be read (down, or its daily quota spent)" in {
-    val omdb   = new OMDbClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)), apiKey = Some(settings.OmdbApiKey("stub")), clock = tools.SpecClock.Pinned)
+    val omdb   = new OMDbClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)), apiKey = Some(settings.OmdbApiKey("stub")))
     cactusPearsIdByCinemeta(omdb = Some(omdb)) shouldBe Some("tt31000001")
   }
 

@@ -3,7 +3,7 @@ package services.enrichment
 import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.time.{Clock, Instant}
+import java.time.Instant
 import java.util.Locale
 
 import scala.concurrent.duration.*
@@ -50,7 +50,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 // `budget`: the fleet's daily OMDb budget ([[OmdbBudget]]) -- every request takes a permit for what it is for
 // ([[OmdbAsk]]) before it goes out, and a refused permit throws [[OMDbClient.BudgetSpentException]] with no request
 // made. When OMDb itself refuses the key as spent, the budget is marked spent for the day, fleet-wide.
-class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Clock,
+class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
     budget: OmdbBudget = OmdbBudget.Unmetered)
     extends play.api.Logging {
   import OMDbClient._
@@ -65,10 +65,12 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
    *  original/English title first — OMDb is an English DB). None when the key is
    *  unset (no HTTP) or nothing is corroborated. A read that FAILED — a block, a 5xx,
    *  OMDb's own "Request limit reached!" document, a body that is not OMDb's JSON —
-   *  throws, so a dead source is never booked as a miss and backed off for days. */
-  def findImdbId(titles: Seq[String], year: Option[Int], directors: Set[String], ask: OmdbAsk = OmdbAsk.Routine): Option[ImdbId] =
+   *  throws, so a dead source is never booked as a miss and backed off for days. `at` is the caller's one instant
+   *  (CLAUDE.md, "Read once"): the pause, the budget and a refusal's pause all read it. */
+  def findImdbId(titles: Seq[String], year: Option[Int], directors: Set[String], at: Instant,
+                 ask: OmdbAsk = OmdbAsk.Routine): Option[ImdbId] =
     apiKey.map(_.value).flatMap { key =>
-      given Lookup = Lookup(ask, clock.instant())
+      given Lookup = Lookup(ask, at)
       titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
         .flatMap(t => resolveTitle(t, year, directors, key).iterator)
         .nextOption()

@@ -17,7 +17,7 @@ final class ImdbIdResolverOf private (val resolver: ImdbIdResolver, recovery: Im
   def drain(): Unit = resolver.drain()
   def resolveSync(title: String, year: Option[Int], searchTitle: String): Unit = recovery.resolve(title, year, searchTitle)
   def lookupId(searchTitle: String, year: Option[Int], record: MovieRecord = MovieRecord()): Option[String] =
-    ladder.lookupId(ImdbIdQuery.of(searchTitle, year, record)).map(_.value)
+    ladder.lookupId(ImdbIdQuery.of(searchTitle, year, record), _root_.tools.SpecClock.Pinned.instant()).map(_.value)
 }
 
 object ImdbIdResolverOf {
@@ -27,10 +27,11 @@ object ImdbIdResolverOf {
             omdb: Option[OMDbClient] = None,
             cinemeta: Option[CinemetaClient] = None, retries: ScheduledExecutorService = tools.DaemonExecutors.scheduler("imdb-id-retry"), failedLookups: FailedLookups = FailedLookups.Retried,
             random: () => Double = () => scala.util.Random.nextDouble(), stopwatch: tools.Stopwatch = _root_.tools.SpecStopwatch.Frozen,
-            sleep: FiniteDuration => Unit = tools.Sleep.Blocking)(using LatestTitleYear): ImdbIdResolverOf = {
+            sleep: FiniteDuration => Unit = tools.Sleep.Blocking,
+            clock: java.time.Clock = _root_.tools.SpecClock.Pinned)(using LatestTitleYear): ImdbIdResolverOf = {
     val ladder   = new ImdbIdLadder(new ImdbSuggestions(imdb, imdbIdCache, cache.normalizer),
       new ImdbCrossReferences(wikidata, omdb, cinemeta))
-    val recovery = new ImdbIdRecovery(cache, ladder, _root_.tools.SpecClock.Pinned)
+    val recovery = new ImdbIdRecovery(cache, ladder, clock)
     new ImdbIdResolverOf(new ImdbIdResolver(recovery, executionContext, retries, failedLookups, random, stopwatch, sleep), recovery, ladder)
   }
 }

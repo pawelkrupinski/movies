@@ -2,6 +2,8 @@ package services.enrichment
 
 import models.{FilmwebPages, ImdbId}
 
+import java.time.Instant
+
 /** The other databases' rungs of the id ladder ([[ImdbIdLadder]]), each cross-referencing the film to its IMDb id. Each
  *  is optional: None disables it (the specs that do not wire it; OMDb with `OMDB_API_KEY` unset). Letterboxd is none of
  *  them: its ids ARE TMDB's, so a film TMDB gives no IMDb id has none there either (0 of 178 pages recorded by 2026-12-13). */
@@ -21,7 +23,8 @@ final class ImdbCrossReferences(
   cinemeta: Option[CinemetaClient]
 ) {
 
-  def rungs(query: ImdbIdQuery): Seq[() => Option[ImdbId]] = {
+  /** The rungs of `query`, asked at `at`: the lookup's one instant, which OMDb's pause and budget read. */
+  def rungs(query: ImdbIdQuery, at: Instant): Seq[() => Option[ImdbId]] = {
     val titles = query.crossReferenceTitles
     Seq(
       () => viaFilmwebEntity(query),
@@ -32,7 +35,7 @@ final class ImdbCrossReferences(
       // hours later; running it inline lands it now. A lookup OMDb could not answer
       // (down, quota spent) falls through to the next rung; nothing is recorded for it.
       // A new film's ask: OMDb's budget keeps the day's last 10% for these alone (OmdbBudget).
-      () => omdb.flatMap(_.findImdbId(titles, query.year, query.directors, OmdbAsk.NewFilm)),
+      () => omdb.flatMap(_.findImdbId(titles, query.year, query.directors, at, OmdbAsk.NewFilm)),
       // Wikidata DIRECT-title — distinct from the Filmweb-id path above: for a
       // film with no Filmweb entity page, search Wikidata's film items
       // by title and bind the first whose label + P577 year corroborate. Catches

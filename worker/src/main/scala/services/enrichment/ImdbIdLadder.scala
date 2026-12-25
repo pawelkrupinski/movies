@@ -3,6 +3,8 @@ package services.enrichment
 import models.ImdbId
 import tools.AnswerLadder
 
+import java.time.Instant
+
 /**
  * Every rung that can name a film's IMDb id — IMDb's suggestion endpoint and director search ([[ImdbSuggestions]]),
  * then Wikidata, OMDb and Cinemeta ([[ImdbCrossReferences]]), then IMDb again under the film's other venue
@@ -17,7 +19,8 @@ import tools.AnswerLadder
  */
 final class ImdbIdLadder(suggestions: ImdbSuggestions, crossReferences: ImdbCrossReferences) {
 
-  def lookupId(query: ImdbIdQuery): Option[ImdbId] =
+  /** `query`'s id, every rung asked at `at`, the lookup's one instant. */
+  def lookupId(query: ImdbIdQuery, at: Instant): Option[ImdbId] =
     AnswerLadder.firstAnswer(
-      suggestions.rungs(query) ++ crossReferences.rungs(query) ++ suggestions.otherTitleRungs(query)*)
+      suggestions.rungs(query) ++ crossReferences.rungs(query, at) ++ suggestions.otherTitleRungs(query)*)
 }

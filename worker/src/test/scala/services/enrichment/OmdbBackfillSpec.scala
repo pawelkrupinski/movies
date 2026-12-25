@@ -36,7 +36,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       } else if (url.contains("?i="))
         s"""{"tomatoURL":"$RtUrl","Response":"True"}"""
       else """{"Response":"False","Error":"Movie not found!"}"""),
-    apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+    apiKey = Some(settings.OmdbApiKey("test-key"))
   )
 
   private def cacheWith(record: MovieRecord) =
@@ -76,7 +76,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val cache = cacheWith(MovieRecord(imdbId = Some(ImdbId("tt7654321"))))  // canonical id, no RT link
     val backfill = ImdbSourcesOf.backfill(cache, new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("imdbId present — no call")),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+      apiKey = Some(settings.OmdbApiKey("test-key"))
     ), clock = _root_.tools.SpecClock.Pinned)
     noException should be thrownBy backfill.refreshOneSync(keyOf(cache))
 
@@ -100,7 +100,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     // ?t= returns no match → nothing to write.
     val omdb = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+      apiKey = Some(settings.OmdbApiKey("test-key"))
     )
     ImdbSourcesOf.backfill(cache, omdb, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
     repository.upserts shouldBe empty
@@ -112,7 +112,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val cache = cacheWith(MovieRecord(imdbId = Some(ImdbId("tt0133093")), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
     val backfill = ImdbSourcesOf.backfill(cache, new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("nothing missing — no call")),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+      apiKey = Some(settings.OmdbApiKey("test-key"))
     ), clock = _root_.tools.SpecClock.Pinned)
     noException should be thrownBy backfill.refreshOneSync(keyOf(cache))
   }
@@ -121,7 +121,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val keyless = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("feature off — no call")),
-      apiKey = None, clock = tools.SpecClock.Pinned
+      apiKey = None
     )
     ImdbSourcesOf.backfill(cache, keyless, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
 
@@ -135,7 +135,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val attempts = new InMemoryOmdbAttemptStore
     val failing  = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+      apiKey = Some(settings.OmdbApiKey("test-key"))
     )
     val result = ImdbSourcesOf.backfill(cache, failing, attempts, clock = _root_.tools.SpecClock.Pinned).refreshAll()
     result.failed shouldBe Some(1)
@@ -147,7 +147,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val failing = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(503, "GET", url, None)),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+      apiKey = Some(settings.OmdbApiKey("test-key"))
     )
     a[tools.HttpStatusException] should be thrownBy ImdbSourcesOf.backfill(cache, failing, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
     cache.get(keyOf(cache)).get.imdbId shouldBe None
@@ -200,7 +200,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val sweepClock = new tools.MutableClock(Instant.parse("2026-12-02T10:00:00Z")).movingEachReadBy(java.time.Duration.ofMinutes(7))
     val noMatch = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+      apiKey = Some(settings.OmdbApiKey("test-key"))
     )
     ImdbSourcesOf.backfill(cache, noMatch, attempts, clock = sweepClock).refreshAll()
 
@@ -232,7 +232,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val attempts = new InMemoryOmdbAttemptStore
     attempts.record(filmKey(cache), 1, T0) // missed at T0, level 1 → 2-day window
     var httpCalls = 0
-    val omdb = new OMDbClient(new ScriptedByUrlHttpFetch(_ => { httpCalls += 1; """{"Response":"False","Error":"Movie not found!"}""" }), apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned)
+    val omdb = new OMDbClient(new ScriptedByUrlHttpFetch(_ => { httpCalls += 1; """{"Response":"False","Error":"Movie not found!"}""" }), apiKey = Some(settings.OmdbApiKey("k")))
     val clock = Clock.fixed(T0.plusMillis(1.hour.toMillis), ZoneOffset.UTC) // 1h later — inside the 2d window
 
     ImdbSourcesOf.backfill(cache, omdb, attempts, clock).refreshOneSync(keyOf(cache))
@@ -243,7 +243,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   it should "record a miss (level 1) when OMDb resolves nothing" in {
     val cache = cacheWith(MovieRecord(tmdbId = Some(TmdbId(603))))
     val attempts = new InMemoryOmdbAttemptStore
-    val omdb = new OMDbClient(new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""), apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned)
+    val omdb = new OMDbClient(new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""), apiKey = Some(settings.OmdbApiKey("k")))
 
     ImdbSourcesOf.backfill(cache, omdb, attempts, Clock.fixed(T0, ZoneOffset.UTC)).refreshOneSync(keyOf(cache))
     attempts.get(filmKey(cache)).map(_.level) shouldBe Some(1)
@@ -281,7 +281,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val budget = new InMemoryOmdbBudget(limit = 3)
     val omdb = new OMDbClient(
       http = new ScriptedByUrlHttpFetch(_ => { asked.incrementAndGet(); """{"Response":"False","Error":"Movie not found!"}""" }),
-      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned, budget = budget)
+      apiKey = Some(settings.OmdbApiKey("test-key")), budget = budget)
     val result = ImdbSourcesOf.backfill(cache, omdb, attempts, clock = _root_.tools.SpecClock.Pinned).refreshAll()
     asked.get shouldBe 1
     result.failed shouldBe Some(0)
