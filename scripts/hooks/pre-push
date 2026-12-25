@@ -46,8 +46,8 @@ before them (2026-11-17, "B1"). The checks:
   `mobilequality` THE SWIFT AND KOTLIN QUALITY RATCHETS (CLAUDE.md, "Code quality ratchets"), on a change to a .swift
                 under ios/, a .kt / .kts under android/, their baselines or the measure: scripts/mobile-quality-report
                 --check measures both (pinned lizard: cognitive / cyclomatic 10, function 50 lines, file 500, clones 50
-                tokens; ~2 s) and the library's `ratchets.file_quality` (via scripts/ci/file_quality_report.py) holds the production code (ios/Kinowo/, an
-                android/ module's src/main|tuning|noTuning) to test/resources/{swift,kotlin}-quality-baseline.tsv under
+                tokens; ~2 s) and the library's `ratchets.file_quality` (via scripts/ci/file_quality_report.py) holds every Swift and Kotlin file, tests
+                included (ios/, android/) to test/resources/{swift,kotlin}-quality-baseline.tsv under
                 the kinds' trailers. Its venv: scripts/python-venv, once, in ~/.cache/kinowo-python-venvs (a venv that
                 cannot be built BLOCKS)
   `configquality` THE NIX, TERRAFORM AND TWIRL-MARKUP QUALITY RATCHETS (CLAUDE.md, "Design rules"), on a change to a .nix, a
