@@ -84,7 +84,7 @@ class McswElektrowniaCinemaClientSpec extends AnyFlatSpec with Matchers with Opt
 
   private def dayHtml(day: LocalDate): String =
     if (day.isAfter(start.plusDays(16))) "<html><body>Brak seansów</body></html>"
-    else """<div class="js-event-details-filter movies-movie__single">
+    else s"""<div class="js-event-details-filter movies-movie__single">
        |<h3 class="movies-movie__single__title">Jakiś film, Polska, dramat</h3>
        |<li event-filter="1"><a href="/MSI/Default.aspx?event_id=1">18:00</a></li></div>""".stripMargin
 

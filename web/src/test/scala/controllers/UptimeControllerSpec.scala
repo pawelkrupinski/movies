@@ -42,7 +42,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
 
   /** A bar series, oldest→newest, from status keywords ("red"/"zero"/"green"/"empty"). */
   private def bars(statuses: String*): Seq[BarData] =
-    statuses.zipWithIndex.map { case (s, i) => BarData("svc", i.toLong, "", "", "", s, 0, 0, 0, Seq.empty) }
+    statuses.zipWithIndex.map { case (s, i) => BarData(s"svc", i.toLong, "", "", "", s, 0, 0, 0, Seq.empty) }
   /** A `statusesOf` lookup giving named services a crafted verdict, else no activity. */
   private def statusesFrom(crafted: Map[String, Seq[String]]): String => Seq[String] =
     n => crafted.getOrElse(n, Seq.empty)

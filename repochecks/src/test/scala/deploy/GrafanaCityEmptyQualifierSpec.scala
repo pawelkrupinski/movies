@@ -139,7 +139,7 @@ class GrafanaCityEmptyQualifierSpec extends AnyFlatSpec with Matchers {
 
   "the alert rules" should "still have exactly one query A for the city-empty alert" in {
     withClue(
-      "expected exactly one `expr:` containing kinowo_web_movies_served{scope=\"all\"}[10m]) == 0 in " +
+      s"expected exactly one `expr:` containing kinowo_web_movies_served{scope=\"all\"}[10m]) == 0 in " +
         s"${AlertRule.File} (query A of kinowo-movies-served-city-empty); found ${cityEmptyExpressions.size}. " +
         "If the rule was rewritten, update this spec's filter to find its query A again."
     ) {

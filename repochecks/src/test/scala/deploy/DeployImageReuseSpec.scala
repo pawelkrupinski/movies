@@ -152,7 +152,7 @@ class DeployImageReuseSpec extends AnyFlatSpec with Matchers {
         val code = RepoFile.withoutComments(image)
         if (tier == "web") {
           val builds = """scripts/ci/build-image\.sh (.+)""".r.findAllMatchIn(code).map(_.group(1).trim).toSeq
-          builds shouldBe Seq("web $${{ env.IMAGE_REPO }}/movies-web $${{ github.sha }}")
+          builds shouldBe Seq(s"web $${{ env.IMAGE_REPO }}/movies-web $${{ github.sha }}")
         } else {
           // From its own context (the Dockerfile's whitelist sees only `stage/`), through the same script.
           code should include("\"$PWD/scripts/ci/build-image.sh\" \\")

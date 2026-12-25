@@ -58,7 +58,7 @@ class GrafanaFieldMatcherIdSpec extends AnyFlatSpec with Matchers {
     }
 
     withClue(
-      "unknown matcher id(s) — Grafana throws on lookup and the ENTIRE dashboard " +
+      s"unknown matcher id(s) — Grafana throws on lookup and the ENTIRE dashboard " +
         s"renders as an error, not just the panel: ${unknown.mkString(", ")}. " +
         s"Valid ids: ${KnownMatcherIds.toSeq.sorted.mkString(", ")}. "
     ) {

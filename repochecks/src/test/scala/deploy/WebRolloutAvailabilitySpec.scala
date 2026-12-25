@@ -76,8 +76,8 @@ class WebRolloutAvailabilitySpec extends AnyFlatSpec with Matchers {
       .getOrElse(fail("web/base declares no terminationGracePeriodSeconds"))
     withClue(
       s"preStop sleeps ${sleep}s of a ${grace}s grace period, leaving ${grace - sleep}s for Play to " +
-      "unbind and drain before the kubelet SIGKILLs it. Raise the grace period in the same commit " +
-      "as the hook, or in-flight requests are cut instead of finished: ") {
+      s"unbind and drain before the kubelet SIGKILLs it. Raise the grace period in the same commit " +
+      s"as the hook, or in-flight requests are cut instead of finished: ") {
       (sleep + MinShutdownHeadroomSeconds) should be <= grace
     }
     info(s"preStop ${sleep}s + ${grace - sleep}s to drain = ${grace}s grace")

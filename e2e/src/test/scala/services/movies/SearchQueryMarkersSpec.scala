@@ -48,7 +48,7 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
     AllowedListing.anywhere("Gdynia Filmowa 2026 | Dobry Chłopiec+napisy SDH") ->
       "TODO(rule): a festival banner AND a glued '+napisy SDH' accessibility tail on one listing — parked",
     AllowedListing.anywhere("WORLD OF ANIMATION: SPIRITED AWAY (SUBTITLED) - DRAG BRUNCH") ->
-      "a drag brunch billed with a strand and a film: an event plus a film matches neither (the double-bill rule)",
+      s"a drag brunch billed with a strand and a film: an event plus a film matches neither (the double-bill rule)",
     AllowedListing.anywhere("Hope Sneak") ->
       ("a preview of the film Hope (Na Hong-jin, 2025) billed '<film> Sneak' — the very shape of a venue's own branded sneak that " +
         "names no film ('Movietown Sneak', 'Filmrausch Sneak' below), so no rule can strip the word without searching a venue's " +

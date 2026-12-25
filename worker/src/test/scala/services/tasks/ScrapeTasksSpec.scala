@@ -152,7 +152,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     // the flat 14h country default would have left it stale for another 12.5h.
     val ninetyMinutesOn = fixedClock.instant().plusSeconds(90 * 60)
     thePoint {
-      withClue("expected the halved ~1h period to have elapsed by +90min: ") {
+      withClue(s"expected the halved ~1h period to have elapsed by +90min: ") {
         dueWindow.isDue(venueKey, freshness.lastFetchedAt(venueKey), ninetyMinutesOn) shouldBe true
       }
     }

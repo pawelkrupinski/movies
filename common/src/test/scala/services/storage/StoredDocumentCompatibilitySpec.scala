@@ -64,17 +64,17 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
 
     withClue(
       s"$label gained a field that cannot be decoded when ABSENT. Every stored document " +
-      "written before this field existed now fails to decode, and that failure kills the " +
-      "whole keyset batch — one old row takes the entire collection scan with it. This is " +
-      "the shape of both the `web_movies.ratings` 404 and the `movies.sourceData` outage. " +
-      "Make it `Option[...]` on the DTO and default it on read:\n" +
+      s"written before this field existed now fails to decode, and that failure kills the " +
+      s"whole keyset batch — one old row takes the entire collection scan with it. This is " +
+      s"the shape of both the `web_movies.ratings` 404 and the `movies.sourceData` outage. " +
+      s"Make it `Option[...]` on the DTO and default it on read:\n" +
       added.toSeq.sorted.map(f => s"  $f").mkString("\n") + "\n") {
       added shouldBe empty
     }
 
     withClue(
       s"$label no longer requires ${paidOff.toSeq.sorted.mkString(", ")} — debt paid off. " +
-      "Delete it from this spec's `knownRequired` so the ratchet holds the new ground.\n") {
+      s"Delete it from this spec's `knownRequired` so the ratchet holds the new ground.\n") {
       paidOff shouldBe empty
     }
   }

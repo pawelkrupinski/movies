@@ -34,7 +34,7 @@ class UserStateLegacyFieldsSpec extends AnyFlatSpec with Matchers {
 
   /** A document as the /plan era wrote it: today's fields plus the two that were retired. */
   private val legacyDocument: BsonDocument = BsonDocument.parse(
-    """{
+    s"""{
        |  "userId": "u-legacy",
        |  "hiddenFilms": ["Dune"],
        |  "disabledCinemas": ["Multikino"],
@@ -56,7 +56,7 @@ class UserStateLegacyFieldsSpec extends AnyFlatSpec with Matchers {
   // `favouriteRooms` and both AFTER the live fields in the fixture, so ordering is exercised.
   it should "not let the retired fields swallow the ones that follow them" in {
     val reordered = BsonDocument.parse(
-      """{
+      s"""{
          |  "userId": "u-order",
          |  "selectedMovies": ["Old Pick"],
          |  "hiddenFilms": ["Kept"],

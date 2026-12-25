@@ -144,7 +144,7 @@ class ServedOutputInvariantsSpec extends AnyFlatSpec with Matchers with StopsIts
     // Checked in: a finding or a stale entry here is the commit's own, so it fails.
     val enforced = ServedOutputAllowlist.judge(Country.Poland, SingleCountryNormalizer.titleNormalizer, cards)
       .enforced(ServedOutputAllowlist.CorpusKind.CheckedIn)
-    withClue("Served cards break the served-output invariants — fix the stage that produced the value, or allowlist " +
+    withClue(s"Served cards break the served-output invariants — fix the stage that produced the value, or allowlist " +
       s"the card in ServedOutputAllowlist with why it is right:\n${enforced.failures.mkString("\n")}\n")(enforced.failures shouldBe empty)
   }
 }

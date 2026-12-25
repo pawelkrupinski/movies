@@ -160,7 +160,7 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
       val names = scala.concurrent.Await.result(
         client2.getDatabase(ownDb).getCollection("web_screenings").listIndexes().toFuture(),
         tools.SpecTimeouts.Io).flatMap(_.get("name").map(_.asString().getValue)).toSet
-      withClue("an index nothing queries still costs a write on every projector upsert — " +
+      withClue(s"an index nothing queries still costs a write on every projector upsert — " +
                s"re-add one only alongside the query that needs it (found $names): ") {
         names shouldBe Set("_id_")
       }

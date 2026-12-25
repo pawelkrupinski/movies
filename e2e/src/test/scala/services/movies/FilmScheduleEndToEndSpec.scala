@@ -351,7 +351,7 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
     }
     val expected = new String(Files.readAllBytes(snapshotPath), StandardCharsets.UTF_8)
     withClue(
-      "Whole-corpus snapshot mismatch. To regenerate after an intentional change:\n" +
+      s"Whole-corpus snapshot mismatch. To regenerate after an intentional change:\n" +
         s"  rm $snapshotPath && sbt 'e2e/testOnly services.movies.FilmScheduleEndToEndSpec'\n"
     ) {
       actual shouldBe expected

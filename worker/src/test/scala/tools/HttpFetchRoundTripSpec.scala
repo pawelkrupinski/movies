@@ -178,7 +178,7 @@ class HttpFetchRoundTripSpec extends AnyFlatSpec with Matchers with ScratchDirec
 
   "the contract" should "have a round-trip case for every public member of HttpFetch" in {
     val covered = shapes.map(_.member).toSet
-    withClue("HttpFetch members with no round-trip shape in this spec (add one): ") {
+    withClue(s"HttpFetch members with no round-trip shape in this spec (add one): ") {
       (HttpFetchRoundTripSpec.contract -- covered) shouldBe Set.empty
     }
     withClue("a shape names a member HttpFetch no longer has: ")((covered -- HttpFetchRoundTripSpec.contract) shouldBe Set.empty)

@@ -95,7 +95,7 @@ class GrafanaWebMetricCoverageSpec extends AnyFlatSpec with Matchers {
       .distinct
       .sorted
 
-  private val NameLiteral = """"(kinowo_[a-z0-9_]+)"""".r
+  private val NameLiteral = raw""""(kinowo_[a-z0-9_]+)"""".r
 
   /** Families `MetricsController` writes as TEXT, never through a registry, so no enumeration
    *  can reach them — the worker spec's `WebExportedFamilies` keeps them charted. */

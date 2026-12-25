@@ -179,7 +179,7 @@ class FallbackHttpFetch(
       // reached the upstream is the one whose answer this is.
       LegFailures.notFound(failed.map(_.failure)).foreach { absent =>
         logger.debug(s"FallbackHttpFetch $verb $shown — every backend failed and the last says NOT FOUND; " +
-                     "propagating that rather than a composite failure")
+                     s"propagating that rather than a composite failure")
         failureLog.cleared(key, s"answered not found (${masked(absent.getMessage)})")
         throw absent
       }

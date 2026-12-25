@@ -8,7 +8,7 @@ class FacebookTokenValidator(http: HttpFetch, facebookAppId: settings.FacebookAp
   private val appSecret = facebookAppSecret.value
 
   def validate(accessToken: String): OauthProfile = {
-    val debugUrl = "https://graph.facebook.com/debug_token" +
+    val debugUrl = s"https://graph.facebook.com/debug_token" +
       s"?input_token=${GoogleOauthProvider.urlEncode(accessToken)}" +
       s"&access_token=${GoogleOauthProvider.urlEncode(s"${facebookAppId.value}|$appSecret")}"
     FacebookDebugToken.check(http.get(debugUrl), facebookAppId)

@@ -479,7 +479,7 @@ object IdentityRefit {
     val base = start.version.replaceAll("-refit-[0-9a-f]+$", "")
     val id   = f"${MurmurHash3.seqHash(kept.map(k => s"${k.change.parameter}:${k.change.to}"))}%08x"
     refitted.copy(version = s"$base-refit-$id", provenance = start.provenance.updated("refit",
-      "scripts.IdentityRefit on the unmatched-cluster ratchet (identity-judgements.tsv, expected-matches.tsv): " +
+      s"scripts.IdentityRefit on the unmatched-cluster ratchet (identity-judgements.tsv, expected-matches.tsv): " +
         kept.map(k => s"${k.change.parameter} ${k.change.from} → ${k.change.to}").mkString("; ")))
   }
 
@@ -488,7 +488,7 @@ object IdentityRefit {
   /** The PR body: each kept change (old → new), what it gained (named) in and out of sample, and every proposal's measure. */
   def report(kept: Seq[Measured], rounds: Seq[Seq[Measured]], units: String): String = {
     val sb = new StringBuilder
-    sb ++= "## Identity rule refit\n\nRe-tuned the existing rules' numbers in `identity-weights.json` on the unmatched-cluster ratchet " +
+    sb ++= s"## Identity rule refit\n\nRe-tuned the existing rules' numbers in `identity-weights.json` on the unmatched-cluster ratchet " +
       s"(the five captures, `identity-judgements.tsv` and `expected-matches.tsv`; $units). A change is kept only with 0 wrong, 0 unjudged, 0 switched, " +
       s"no right or expected take lost, nothing unanswered, and at least $MinSupport labelled films of the fitting fold newly right; " +
       s"films hashed into fold 0 of $Folds are held out (never counted by a weight refit) and reported apart. Steps are capped " +

@@ -26,7 +26,7 @@ class UserSessionVersionCodecSpec extends AnyFlatSpec with Matchers {
   private val codec = UserCodecs.registry.get(classOf[User])
 
   private val preFieldDocument: BsonDocument = BsonDocument.parse(
-    """{
+    s"""{
        |  "id": "u-legacy",
        |  "provider": "google",
        |  "providerSub": "sub-1",

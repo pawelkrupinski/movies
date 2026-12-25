@@ -89,7 +89,7 @@ object LiveUpstream {
             cancel(
               s"$upstream is not answering (${unreachable.getClass.getSimpleName}: " +
               s"${Option(unreachable.getMessage).getOrElse("")}) — cancelled rather than failed, " +
-              "because an unreachable upstream cannot tell us whether its contract changed. " +
+              s"because an unreachable upstream cannot tell us whether its contract changed. " +
               s"The assertion's own failure was: ${failure.getMessage}",
               failure)
         }

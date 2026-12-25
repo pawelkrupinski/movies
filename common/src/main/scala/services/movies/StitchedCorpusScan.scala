@@ -58,7 +58,7 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
       // reported incomplete; the rows it could stitch are still delivered.
       pageScr.zip(pageSlots).fold {
         sideReadsComplete = false
-        logger.warn("MovieRepository.scanStitched: a side-collection read failed for a page of " +
+        logger.warn(s"MovieRepository.scanStitched: a side-collection read failed for a page of " +
           s"${ids.size} film(s) (screenings ok=${pageScr.isDefined}, slots ok=${pageSlots.isDefined}) — skipping the page and treating the " +
           "scan as incomplete, so no caller acts on films whose cinemas or showtimes it could not see.")
       } { (showtimes, slotRows) =>

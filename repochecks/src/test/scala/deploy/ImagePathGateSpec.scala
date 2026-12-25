@@ -27,7 +27,7 @@ class ImagePathGateSpec extends AnyFlatSpec with Matchers {
       s"the $tier tier's publish gate" should "match every path its image is built from" in {
         val missed = ImagePathGateSpec.imageInputs(tier).filterNot(ChangedPathsFilter(filter).matches)
         withClue(s"main.yml's `changed-$tier` filter misses paths the $tier image is built from, so a change to them " +
-            "would not publish it -- add a pattern covering each: ")(missed shouldBe empty)
+            s"would not publish it -- add a pattern covering each: ")(missed shouldBe empty)
       }
   }
 

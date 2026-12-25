@@ -31,7 +31,7 @@ class SharedJdkSetupSpec extends AnyFlatSpec with Matchers {
       if SetupJavaUse.findFirstIn(line).isDefined
     } yield s"${file.getName}: ${line.trim}"
 
-    withClue("use ./.github/actions/setup-jdk instead, so a transient network failure retries: ") {
+    withClue(s"use ./.github/actions/setup-jdk instead, so a transient network failure retries: ") {
       direct shouldBe empty
     }
   }
@@ -46,7 +46,7 @@ class SharedJdkSetupSpec extends AnyFlatSpec with Matchers {
       if SetupJavaUse.findFirstIn(line).isDefined
     } yield s"$path: ${line.trim}"
 
-    withClue("use ./.github/actions/setup-jdk instead, so a transient network failure retries: ") {
+    withClue(s"use ./.github/actions/setup-jdk instead, so a transient network failure retries: ") {
       direct shouldBe empty
     }
   }

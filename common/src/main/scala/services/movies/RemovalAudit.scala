@@ -81,7 +81,7 @@ object RemovalAudit {
   def retiredVenueRowsRemoved(source: String, screenings: Long, slots: Long, perVenue: Map[String, Long]): Unit =
     if (perVenue.nonEmpty)
       logger.info(s"[$source] $screenings screenings row(s) + $slots slot row(s) removed under ${perVenue.size} " +
-        "venue(s) no longer on the roster: reason=retired-venue venues=[" +
+        s"venue(s) no longer on the roster: reason=retired-venue venues=[" +
         s"${sample(perVenue.toSeq.sortBy(_._1).map { case (venue, rows) => s"$venue=$rows" })}]")
 
   /** A read-model card (`web_movies` doc + its `web_screenings`) removed — the

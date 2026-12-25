@@ -50,7 +50,7 @@ final class MoviesChangeCursor(
       override def onError(e: Throwable): Unit = { resumeToken.onCursorError("MovieRepository", e, logger); moviesCursorEnded() }
       override def onComplete(): Unit = moviesCursorEnded()
     })
-    logger.info("MongoMovieRepository: watching change stream (shared by all listeners)" +
+    logger.info(s"MongoMovieRepository: watching change stream (shared by all listeners)" +
       s"${if (resumeFrom.isDefined) ", resumed from persisted token" else ""}.")
   }
 

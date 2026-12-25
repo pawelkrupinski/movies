@@ -199,8 +199,8 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "split back into the film id and slot key it was built from" in {
-    val id = SlotKeyed.idOf(FilmId("film|2026"), "Kino Muza\u241fDune")
-    (SlotKeyed.filmIdOf(id), SlotKeyed.slotKeyOf(id)) shouldBe (FilmId("film|2026"), "Kino Muza\u241fDune")
+    val id = SlotKeyed.idOf(FilmId("film|2026"), s"Kino Muza\u241fDune")
+    (SlotKeyed.filmIdOf(id), SlotKeyed.slotKeyOf(id)) shouldBe (FilmId("film|2026"), s"Kino Muza\u241fDune")
   }
 
   // A partial update's `before` is the cache's record, whose slots may come from the `movies`

@@ -40,14 +40,14 @@ class ScrapeArchiveCodecsSpec extends AnyFlatSpec with Matchers {
       s"""{ "dateTime": $at }""",
       s"""{ "dateTime": $at, "bookingUrl": null, "room": null, "extra": 1 }""")}, ${film()}] }""",
     s"""{ "_id": "Helios", "lastBarren": { "at": $at, "outcome": "error" } }""",
-    s"""{ "_id": "Helios", "films": [${film("""{ "bookingUrl": "https://x/1" }""")}] }""",
+    s"""{ "_id": "Helios", "films": [${film(s"""{ "bookingUrl": "https://x/1" }""")}] }""",
     // Every field of a film set, nulls where a stored optional may hold one, and an unknown field.
     s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka", "runtimeMinutes": 120 }, "posterUrl": "https://p/1", "filmUrl": null,
        |  "synopsis": "S", "cast": ["A", "B"], "director": ["D"], "showtimes": [{ "dateTime": $at }], "externalIds": { "tmdb": "1", "imdb": "tt1" },
        |  "trailerUrl": "https://t/1", "ageRating": "12", "synopsisExcerpt": "E", "retired": 1 }] }""".stripMargin,
     // A film missing a required field: the macro fails the whole row, and so must the streamed read.
-    """{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "showtimes": [], "externalIds": {} }] }""",
-    """{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], "externalIds": {} }] }""")
+    s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "showtimes": [], "externalIds": {} }] }""",
+    s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], "externalIds": {} }] }""")
 
   "the archive's registry" should "read and write showtimes and films with the hand-written codecs" in {
     ScrapeArchiveCodecs.registry.get(classOf[Showtime]) shouldBe ShowtimeCodec

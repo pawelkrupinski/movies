@@ -320,6 +320,6 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
       }
       tries += 1
     }
-    found.getOrElse(fail("task matching predicate never appeared"))
+    found.getOrElse(fail(s"task matching predicate never appeared"))
   }
 }

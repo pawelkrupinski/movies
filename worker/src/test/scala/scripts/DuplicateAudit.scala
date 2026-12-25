@@ -73,7 +73,7 @@ object DuplicateAudit {
     // Cross-strategy: how many rows would title-only merge collapse if we
     // ALSO required imdbId consistency (the safe subset of strategy 1)?
     println()
-    println("════ Safe title-only merge ════")
+    println(s"════ Safe title-only merge ════")
     val safeMerges = byTitle.filter { case (_, group) => group.flatMap(_.record.imdbId).toSet.size <= 1 }
     val safeRows = safeMerges.values.map(_.size).sum
     println(s"  ${safeMerges.size} title groups would safely collapse")
@@ -85,7 +85,7 @@ object DuplicateAudit {
     val unsafe = byTitle.filter { case (_, group) => group.flatMap(_.record.imdbId).toSet.size > 1 }
     if (unsafe.nonEmpty) {
       println()
-      println("════ Unsafe title-only collapses (different imdbIds — would corrupt) ════")
+      println(s"════ Unsafe title-only collapses (different imdbIds — would corrupt) ════")
       unsafe.toSeq.sortBy(-_._2.size).foreach { case (key, group) =>
         println(s"  key='$key'  rows=${group.size}  imdbIds=${group.flatMap(_.record.imdbId).toSet.mkString(", ")}")
         group.foreach(r =>

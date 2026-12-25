@@ -166,7 +166,7 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
       .distinct
       .sorted
 
-  private val FleetTypeHeader = "# TYPE (kinowo_[a-z0-9_]+) ".r
+  private val FleetTypeHeader = raw"# TYPE (kinowo_[a-z0-9_]+) ".r
 
   /** Every file under `dir` that `keep` accepts, sorted by path. */
   private def filesUnder(dir: java.io.File)(keep: java.io.File => Boolean): Seq[java.io.File] = {
@@ -189,10 +189,10 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
       .distinct
       .sorted
 
-  private val NameLiteral = """"(kinowo_[a-z0-9_]+)"""".r
+  private val NameLiteral = raw""""(kinowo_[a-z0-9_]+)"""".r
 
   /** A metric builder handed an interpolated name: `.name(s"…")`. */
-  private val InterpolatedName = """\.name\(s"""".r
+  private val InterpolatedName = raw"""\.name\(s"""".r
 
   /** Every alerting and recording rule's PromQL — Prometheus's rule files and Grafana's
    *  managed alerts — without the comments and annotations that name metrics in prose
@@ -438,5 +438,5 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
    *  template-variable queries alike, since both break the same way. Deliberately not
    *  parsed as PromQL: a regex over the raw JSON cannot miss a spelling the parser
    *  would, and over-matching is caught by the base-family comparison above. */
-  private val MetricReference = "kinowo_[a-z0-9_]+".r
+  private val MetricReference = raw"kinowo_[a-z0-9_]+".r
 }
