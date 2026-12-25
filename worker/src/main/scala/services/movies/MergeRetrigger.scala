@@ -109,9 +109,8 @@ object MergeRetrigger {
     before:    MovieRecord, beforeKey: CacheKey,
     after:     MovieRecord, afterKey:  CacheKey
   )(using LatestTitleYear): Map[RetriggerKind, Set[Input]] = {
-    import tools.LibraryEquality.UntypedValues.given // an Input reads a field of any type: the table's readers answer Any
     val changed: Input => Boolean = { val memo = scala.collection.mutable.HashMap.empty[Input, Boolean]
-      input => memo.getOrElseUpdate(input, input.read(before, beforeKey) != input.read(after, afterKey)) }
+      input => memo.getOrElseUpdate(input, !java.util.Objects.equals(input.read(before, beforeKey), input.read(after, afterKey))) }
     val builder = scala.collection.mutable.HashMap.empty[RetriggerKind, Set[Input]]
     // A case that does not apply reads none of its inputs: the cinema evidence ones build the film's evidence from every
     // venue slot -- on a US wide release (3,000+ slots) tens of milliseconds and MB a side, which every projection and

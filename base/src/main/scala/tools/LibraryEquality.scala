@@ -22,12 +22,4 @@ object LibraryEquality {
   given CanEqual[Character.UnicodeBlock, Character.UnicodeBlock] = CanEqual.derived
   given CanEqual[jdk.jfr.RecordingState, jdk.jfr.RecordingState] = CanEqual.derived
   given CanEqual[java.lang.management.MemoryType, java.lang.management.MemoryType] = CanEqual.derived
-
-  /** Universal equality, for the code whose values are untyped by design -- a reflective walk over a record's fields
-   *  (a deep diff, a field-by-field audit), a table of field readers answering `Any` -- where the comparison IS the
-   *  universal one. Imported inside that method only (`import tools.LibraryEquality.UntypedValues.given`): anywhere
-   *  else it switches the strict check off. */
-  object UntypedValues {
-    given CanEqual[Any, Any] = CanEqual.derived
-  }
 }

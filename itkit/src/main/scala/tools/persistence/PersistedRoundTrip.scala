@@ -1,5 +1,7 @@
 package tools.persistence
 
+import java.util.Objects
+
 import scala.compiletime.{erasedValue, summonInline}
 import scala.concurrent.Await
 import scala.reflect.ClassTag
@@ -74,29 +76,28 @@ object PersistedRoundTrip {
   /** Where `actual` departs from `expected`, as `path: expected → actual` lines. Walks
    *  case classes field by field, so a finding names the field rather than dumping two
    *  whole records. */
-  def differences(expected: Any, actual: Any, path: String, dropped: Set[String]): Seq[String] = {
-    import tools.LibraryEquality.UntypedValues.given // a reflective walk over decoded values of any type
+  // A reflective walk over decoded values of any type: its comparisons are the universal equality (Objects.equals).
+  def differences(expected: Any, actual: Any, path: String, dropped: Set[String]): Seq[String] =
     (expected, actual) match {
       case (e: collection.Map[?, ?], a: collection.Map[?, ?]) =>
         val (em, am) = (e.asInstanceOf[collection.Map[Any, Any]], a.asInstanceOf[collection.Map[Any, Any]])
-        if (em.keySet != am.keySet) Seq(s"$path: keys ${em.keySet} → ${am.keySet}")
+        if (!Objects.equals(em.keySet, am.keySet)) Seq(s"$path: keys ${em.keySet} → ${am.keySet}")
         else em.keys.toSeq.flatMap(k => differences(em(k), am(k), s"$path[$k]", dropped))
       case (e: collection.Set[?], a: collection.Set[?]) =>
-        if (e == a) Nil else Seq(s"$path: $e → $a")
+        if (Objects.equals(e, a)) Nil else Seq(s"$path: $e → $a")
       case (e: Iterable[?], a: Iterable[?]) =>
         if (e.size != a.size) Seq(s"$path: ${e.size} element(s) → ${a.size}")
         else e.zip(a).zipWithIndex.toSeq.flatMap { case ((ev, av), i) => differences(ev, av, s"$path[$i]", dropped) }
       case (e: Array[?], a: Array[?]) =>
         differences(e.toSeq, a.toSeq, path, dropped)
       // after the collections: a `::` is a Product too, walked as the collection it is
-      case (e: Product, a: Product) if e.getClass == a.getClass && e.productArity > 0 =>
+      case (e: Product, a: Product) if Objects.equals(e.getClass, a.getClass) && e.productArity > 0 =>
         val owner = e.getClass.getSimpleName
         e.productElementNames.zip(e.productIterator.zip(a.productIterator)).toSeq.flatMap {
           case (field, _) if dropped(s"$owner.$field") => Nil
           case (field, (ev, av))                       => differences(ev, av, s"$path.$field", dropped)
         }
-      case (e, a) if e == a => Nil
+      case (e, a) if Objects.equals(e, a) => Nil
       case (e, a)           => Seq(s"$path: $e → $a")
     }
-  }
 }

@@ -1,7 +1,5 @@
 package services.cinemas.uk
 
-import tools.LibraryEquality.given
-
 import java.time.{Instant, LocalDate}
 
 import scala.jdk.CollectionConverters.*
@@ -47,7 +45,7 @@ object OmniplexParser {
 
   /** The days of the calendar to ask for: those within the horizon, the day already in hand not again. */
   def daysToAsk(calendar: Seq[LocalDate], inHand: LocalDate, withinHorizon: LocalDate => Boolean): Seq[LocalDate] =
-    calendar.filter(day => day != inHand && withinHorizon(day))
+    calendar.filter(day => !day.isEqual(inHand) && withinHorizon(day))
 
   /** The films of the day the page prints, each with that day's screenings. */
   def films(html: String, base: String, cinema: Cinema): Seq[CinemaMovie] = {
