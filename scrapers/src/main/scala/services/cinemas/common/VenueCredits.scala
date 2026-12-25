@@ -32,7 +32,7 @@ import tools.Whitespace.collapsedSpaces
  */
 object VenueCredits {
 
-  private sealed trait Field
+  private sealed trait Field derives CanEqual
   private case object Director      extends Field
   private case object Cast          extends Field
   private case object OriginalTitle extends Field

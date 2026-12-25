@@ -113,7 +113,7 @@ class SpektrixClient(
 object SpektrixClient {
 
   /** What a Spektrix client sells: films among other events, or (a client that is itself a cinema) films alone. */
-  enum Programme {
+  enum Programme derives CanEqual {
     case FilmsAmongOthers, EveryEventAFilm
   }
 

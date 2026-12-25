@@ -1,5 +1,7 @@
 package services.cinemas.pl
 
+import tools.LibraryEquality.given
+
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.Locale
 

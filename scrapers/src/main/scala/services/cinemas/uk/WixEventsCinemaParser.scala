@@ -22,7 +22,7 @@ import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 object WixEventsCinemaParser {
 
   /** Where a venue's events are listed and what its list holds. */
-  enum Programme(val listPath: String, val detailPath: String) {
+  enum Programme(val listPath: String, val detailPath: String) derives CanEqual {
     /** Empire Sandwich: the home page lists film screenings only, each sold on TicketSource. */
     case Films extends Programme("", "event-details-1")
     /** The New Vic, Tisbury: the events page lists films among music nights, each sold on its own event page. */

@@ -80,8 +80,8 @@ case class FilmDetail(
    *  canonical countries and its genres with the page's raw ones — undone by the next listing
    *  build, redone by the next re-read. */
   def changedSince(before: FilmDetail): FilmDetail = {
-    def opt[A](now: Option[A], was: Option[A]): Option[A] = if (now == was) None else now
-    def seq[A](now: Seq[A], was: Seq[A]): Seq[A]          = if (now == was) Seq.empty else now
+    def opt[A](now: Option[A], was: Option[A])(using CanEqual[A, A]): Option[A] = if (now == was) None else now
+    def seq[A](now: Seq[A], was: Seq[A])(using CanEqual[A, A]): Seq[A]          = if (now == was) Seq.empty else now
     FilmDetail(
       synopsis       = opt(synopsis, before.synopsis),
       cast           = seq(cast, before.cast),

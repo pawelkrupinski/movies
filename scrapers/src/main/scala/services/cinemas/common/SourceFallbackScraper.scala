@@ -433,7 +433,7 @@ object SourceFallbackScraper {
   /** What the fallback said when asked to cover: it served showtimes, it answered with
    *  none (its page exists and lists nothing), its page for the venue is gone (404/410,
    *  the answer kept as recorded), it failed otherwise, or the venue has none. */
-  private enum FallbackAnswer {
+  private enum FallbackAnswer derives CanEqual {
     case Served, ListedEmpty, Failed, Absent
     case Dropped(error: String)
   }

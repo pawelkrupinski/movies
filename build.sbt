@@ -617,6 +617,7 @@ lazy val scrapers = (project in file("scrapers"))
   .settings(TreeGuard.settings(Test))
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
+  .settings(strictEquality)
 
 // ── Worker app (scrape + enrich) ─────────────────────────────────────────────
 //

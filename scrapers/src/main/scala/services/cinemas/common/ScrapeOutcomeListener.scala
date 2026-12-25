@@ -6,7 +6,7 @@ import models.Cinema
  *  [[UptimeRecordingScraper]]: a fetch with screenings (`Success`), one that
  *  parsed cleanly but yielded zero (`Empty`), or one that threw (`Failure`).
  *  The same three outcomes the `UptimeMonitor` records. */
-sealed trait ScrapeOutcome
+sealed trait ScrapeOutcome derives CanEqual
 object ScrapeOutcome {
   case object Success extends ScrapeOutcome
   case object Empty   extends ScrapeOutcome

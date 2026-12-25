@@ -57,7 +57,7 @@ object PolishVenue {
   final case class OwnClient(build: PolishScraperKit => CinemaScraper) extends PolishVenue
 
   /** The egress a platform venue's host needs, when it is not the direct one. */
-  enum Route {
+  enum Route derives CanEqual {
     /** The worker's own IP. */
     case Direct
     /** Zyte's residential egress, for a host whose origin firewall blocks both the worker's IP and the Decodo proxy

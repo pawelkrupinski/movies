@@ -1,5 +1,7 @@
 package services.cinemas.uk
 
+import tools.LibraryEquality.given
+
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*

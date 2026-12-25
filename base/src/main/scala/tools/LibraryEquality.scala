@@ -17,6 +17,7 @@ object LibraryEquality {
   given CanEqual[java.time.ZoneId, java.time.ZoneId] = CanEqual.derived
   given CanEqual[java.time.Duration, java.time.Duration] = CanEqual.derived
   given CanEqual[java.time.DayOfWeek, java.time.DayOfWeek] = CanEqual.derived
+  given CanEqual[java.time.YearMonth, java.time.YearMonth] = CanEqual.derived
   given CanEqual[java.time.Month, java.time.Month] = CanEqual.derived
   given CanEqual[Character.UnicodeBlock, Character.UnicodeBlock] = CanEqual.derived
   given CanEqual[jdk.jfr.RecordingState, jdk.jfr.RecordingState] = CanEqual.derived
