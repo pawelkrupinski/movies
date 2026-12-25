@@ -799,13 +799,19 @@ lazy val web = (project in file("web"))
         (Compile / resourceManaged).value,
       ))
     }.taskValue,
-    // mongo-scala-driver, caffeine and jsoup come transitively via `common`.
+    // What web's own code names it declares itself, though common or Play carries each too (sbt-explicit-dependencies).
     libraryDependencies ++= Seq(
-      jsoup,                 // also used directly in views/helpers
+      play, playConfiguration, playExceptions, playStreams, pekkoActor, pekkoStream, pekkoHttpCore, javaxInject,
+      Dependencies.caffeine, Dependencies.icu4j,
       sentryLogback,         // error reporting
       logbackClassic,        // lifts play-logback's copy to the worker's version (LogbackVersionParitySpec)
       scalatestPlay % Test
-    ),
+    ) ++ mongoApi ++ playJsonApi ++ prometheusApi,
+    // Loaded, never named: Sentry's logback appender and logback itself (logback.xml), and the Play server modules
+    // the PlayScala plugin adds (play-server, play-pekko-http-server, play-logback), which boot the app from configuration.
+    unusedCompileDependenciesFilter -= moduleFilter("io.sentry", "sentry-logback") | moduleFilter("ch.qos.logback", "logback-classic") |
+      moduleFilter("org.playframework", "play-server*") | moduleFilter("org.playframework", "play-pekko-http-server*") |
+      moduleFilter("org.playframework", "play-logback*"),
     // Test = src/test/scala (sbt default, now that PlayLayoutPlugin is off).
     // Resources stay in the jar, not in a `conf/` directory on the classpath: the image's AOT cache
     // (tools.ClassArchiveTraining) refuses a classpath holding a non-empty directory.
