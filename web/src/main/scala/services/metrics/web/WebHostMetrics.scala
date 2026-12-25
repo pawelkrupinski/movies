@@ -87,6 +87,7 @@ class WebHostMetrics(
       .register(registry)
 
   private def meminfoField(key: String): Option[Long] =
+    // reread: /proc/meminfo is another file than the cgroup's, read only as the fallback when the cgroup sets no limit
     tools.FileRead.of(Files.readString(meminfo)).flatMap(WebHostMetrics.meminfoBytes(_, key))
 
   /** One cgroup v2 pseudo-file as a byte count. `None` when the file is absent

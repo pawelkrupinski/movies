@@ -54,12 +54,19 @@ object MixedChains {
   /** The chain rule: the roots of the call chains whose reads weigh 2 or more, with the weight. A read through a callee
     * with no site of its own is one per source line when `byLine` (two calls of one port are two fetches), else one per
     * callee.
+    *
+    * A chain's CALL GRAPH is built from every site, picked or not: a call of a method holding effect sites of its own
+    * reaches that method's unit, and so every read the unit makes, whatever IO the site's one recorded path happens to
+    * end in. That path is ONE of the callee's paths to IO, picked by the order the effect index met the methods in (a
+    * hash order of their names, project/MixedEffects.scala `reaching`): edges from the picked sites alone made which
+    * reads a chain reaches -- and so its row -- move when a class was only renamed (2026-12-25: a service's call
+    * recorded through its write left its read out of the caller's chain; renamed, through its read, put it in).
     */
   def chainRoots(
       measured: Map[String, Seq[QualityReport.Measured]],
       sites: Seq[MixedSite],
       rule: ChainRule): Seq[ChainRoot] =
-    rootsOf(chainsOf(readsOf(measured, sites, rule), rule), rule.weight)
+    rootsOf(chainsOf(readsOf(measured, sites, rule), unitsOf(measured, sites, rule), rule), rule.weight)
 
   /** How a chain rule picks and weighs reads: `picked` the sites that count, `source` the source a read is of,
     * `perLine` what makes two sites one read, `weight` a chain's reads' weight, `byLine` whether a read through a
@@ -85,9 +92,21 @@ object MixedChains {
       .map(_.minBy(s => (s.reaches.length, s.reaches)))
       .toSeq
       .filter(rule.picked)
-      .flatMap { site =>
-        holding(measured, site).filter(_.method.name != "main").map(m => site -> unitKey(m.key, site, rule.tasks))
-      }
+      .flatMap(site => unitOf(measured, site, rule))
+
+  /** Every site, picked or not, with the key of the unit of work holding it: the call graph's edges. */
+  private def unitsOf(
+      measured: Map[String, Seq[QualityReport.Measured]],
+      sites: Seq[MixedSite],
+      rule: ChainRule): Seq[(MixedSite, String)] =
+    sites.flatMap(site => unitOf(measured, site, rule))
+
+  /** A site with the key of the unit of work holding it (none in a composition root's `main`). */
+  private def unitOf(
+      measured: Map[String, Seq[QualityReport.Measured]],
+      site: MixedSite,
+      rule: ChainRule): Option[(MixedSite, String)] =
+    holding(measured, site).filter(_.method.name != "main").map(m => site -> unitKey(m.key, site, rule.tasks))
 
   /** The innermost measured method whose lines hold `site`. */
   def holding(measured: Map[String, Seq[QualityReport.Measured]], site: MixedSite): Option[QualityReport.Measured] =
@@ -96,22 +115,32 @@ object MixedChains {
       .filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
       .minByOption(_.method.lines)
 
-  /** Each unit's own reads and callees. */
-  private def chainsOf(reads: Seq[(MixedSite, String)], rule: ChainRule): Map[String, Chain] = {
-    val holders = holdersOf(reads)
-    val steps: Map[String, Seq[(MixedSite, Seq[String])]] =
-      reads.groupBy(_._2).map { case (key, rs) =>
-        key -> rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq }
-      }
+  /** Each unit's own reads (from the picked `reads`) and callees (from every site's call, `calls`). */
+  private def chainsOf(
+      reads: Seq[(MixedSite, String)],
+      calls: Seq[(MixedSite, String)],
+      rule: ChainRule): Map[String, Chain] = {
+    val holders = holdersOf(calls)
+    val readers = holdersOf(reads)
+    val readSteps = stepsOf(reads)
     // a read made on a source line of its own method: one leaf, whoever reaches it
     val direct: Map[String, Set[Leaf]] =
-      steps.map { case (key, ss) =>
+      readSteps.map { case (key, ss) =>
         key -> ss.collect { case (site, Seq(_)) => Leaf(s"$key@${site.line}", rule.source(site))(site) }.toSet
       }
-    steps.map { case (key, ss) =>
-      key -> Chain(direct(key) ++ leavesThroughCallees(key, ss, holders, direct, rule), calleesOf(ss, holders))
+    stepsOf(calls).map { case (key, ss) =>
+      val own = readSteps.getOrElse(key, Nil)
+      key -> Chain(
+        direct.getOrElse(key, Set.empty) ++ leavesThroughCallees(key, own, holders, readers, direct, rule),
+        calleesOf(ss, holders))
     }
   }
+
+  /** Each unit's sites, each with its path's steps. */
+  private def stepsOf(sites: Seq[(MixedSite, String)]): Map[String, Seq[(MixedSite, Seq[String])]] =
+    sites.groupBy(_._2).map { case (key, rs) =>
+      key -> rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq }
+    }
 
   /** The units each method's reads belong to. A task's body is no callee of its definer: it runs later, as a unit of
     * its own; nor is a request handler's.
@@ -124,7 +153,7 @@ object MixedChains {
         method -> rs.map(_._2).toSet
       }
 
-  /** The leaves a unit reads through a callee holding no reads of its own. A clock read's path through a method
+  /** The leaves a unit reads through a callee holding no effect sites of its own (an adapter's method). A clock read's path through a method
     * holding reads of its own ends in one of them: that read is the leaf, never a second one named by the call (a
     * source fetched on two call lines is two fetches, so byLine keeps a leaf a call line).
     */
@@ -132,22 +161,28 @@ object MixedChains {
       key: String,
       steps: Seq[(MixedSite, Seq[String])],
       holders: Map[String, Set[String]],
+      readers: Map[String, Set[String]],
       direct: Map[String, Set[Leaf]],
       rule: ChainRule): Set[Leaf] =
     steps.collect {
       case (site, path @ Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) =>
-        readThrough(path, holders, direct, rule.byLine).getOrElse(
+        readThrough(path, readers, direct, rule.byLine).getOrElse(
           Set(
             Leaf(
               if (rule.byLine) s"$key@${site.line}" else s"$callee>${rest.lastOption.getOrElse("")}",
               rule.source(site))(site)))
     }.flatten.toSet
 
-  /** The units a unit's reads reach through callees that hold reads of their own. */
+  /** The units a unit's calls reach through callees that hold effect sites of their own. A call of the calling method's
+    * own lambda (a task's boxing bridge running the callback it wraps) is none: the lambda's reads are its own lines',
+    * already the method's, and linking a task to its definer would charge the definer's other reads to the task.
+    */
   private def calleesOf(steps: Seq[(MixedSite, Seq[String])], holders: Map[String, Set[String]]): Set[String] =
-    steps.collect { case (_, Seq(callee, _*)) if holders.contains(lambdaless(callee)) => holders(lambdaless(callee)) }
-      .flatten
-      .toSet
+    steps.collect {
+      case (site, Seq(callee, _*))
+          if holders.contains(lambdaless(callee)) && lambdaless(callee) != lambdaless(site.method) =>
+        holders(lambdaless(callee))
+    }.flatten.toSet
 
   private def readThrough(
       path: Seq[String],
@@ -155,7 +190,7 @@ object MixedChains {
       direct: Map[String, Set[Leaf]],
       byLine: Boolean): Option[Set[Leaf]] =
     if (byLine) None
-    else path.init.reverseIterator.map(lambdaless).find(holders.contains).map(holders(_).flatMap(direct))
+    else path.init.reverseIterator.map(lambdaless).find(holders.contains).map(holders(_).flatMap(direct.getOrElse(_, Set.empty)))
 
   /** The methods a method's chain reaches (itself included) and the reads on them. */
   private def reached(chains: Map[String, Chain], root: String): (Set[String], Set[Leaf]) = {
