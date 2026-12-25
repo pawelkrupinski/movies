@@ -36,6 +36,14 @@ class TextNormalizationSpec extends AnyFlatSpec with Matchers {
     TextNormalization.romanizeCyrillic("день") shouldBe "den"           // ь dropped
   }
 
+  "titleCaseIfAllLower" should "title-case an all-lowercase label and leave any other alone" in {
+    TextNormalization.titleCaseIfAllLower("science fiction") shouldBe "Science Fiction"
+    TextNormalization.titleCaseIfAllLower("Sci-Fi") shouldBe "Sci-Fi"
+    TextNormalization.titleCaseIfAllLower("film noir w iMax") shouldBe "film noir w iMax"
+    TextNormalization.titleCaseIfAllLower("dramat, sci-fi") shouldBe "Dramat, Sci-Fi"
+    TextNormalization.titleCaseIfAllLower("") shouldBe ""
+  }
+
   "titleCaseIfAllCaps" should "leave properly-cased strings alone" in {
     TextNormalization.titleCaseIfAllCaps("Karl Urban")  shouldBe "Karl Urban"
     TextNormalization.titleCaseIfAllCaps("Anne Hathaway, Meryl Streep") shouldBe "Anne Hathaway, Meryl Streep"
