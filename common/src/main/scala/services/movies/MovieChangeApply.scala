@@ -166,7 +166,7 @@ final class MovieChangeApply(
    *  own apply after the delete. One the debounce still holds is queued after the delete, so it runs
    *  after it and reads whatever the key holds then. */
   private[movies] def barrier(id: FilmId): Unit =
-    pending.computeIfPresent(id, (_, entry) => if (entry.queued) null else entry)
+    pending.computeIfPresent(id, (_, entry) => if (entry.queued) null else entry): Unit
 
   /** Re-reads the debounce is holding for the rest of their film's burst. */
   def held: Int = pending.values().asScala.count(!_.queued)

@@ -167,7 +167,7 @@ private[readmodel] final class CorpusSweep(
     if (absentCards.nonEmpty || absentVenues.nonEmpty)
       continuing(s"read-model $kind: a row missing a projection failed to project") {
         if (projection.heal(row.id, metadataHash, absentCards, absentVenues) == HealOutcome.Repaired) tally.healed += row.id
-      }
+      }: Unit // `continuing` logged a failed heal
   }
 
   /** THE ROLLING CONTENT CHECK: one slice of the corpus per sweep, read whole

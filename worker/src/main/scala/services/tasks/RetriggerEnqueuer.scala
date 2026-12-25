@@ -20,8 +20,7 @@ final class RetriggerEnqueuer(queue: TaskProducer, freshness: FreshnessStore) {
   def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[TmdbId], searchTitle: => String, submittedAt: Instant): Unit = {
     val job = RetriggerEnqueuer.jobOf(task, key, tmdbId, searchTitle)
     job.staleStamp.foreach(freshness.invalidate)
-    queue.enqueue(job.taskType, job.dedup, job.payload, submittedAt = submittedAt)
-    ()
+    queue.enqueue(job.taskType, job.dedup, job.payload, submittedAt = submittedAt): Unit // the queue logs and meters a failed enqueue
   }
 }
 

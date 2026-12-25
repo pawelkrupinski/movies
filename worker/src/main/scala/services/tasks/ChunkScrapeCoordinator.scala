@@ -16,9 +16,8 @@ class ChunkScrapeCoordinator(store: ChunkScrapeStore, queue: TaskProducer, clock
 
   def onTaskFinished: PartialFunction[DomainEvent, Unit] = {
     case TaskFinished(TaskType.ScrapeChunk, _, payload) =>
-      maybeReduce(payload.getOrElse(ChunkScrapeKeys.CinemaKey, ""),
-                  ChunkRunId(payload.getOrElse(ChunkScrapeKeys.RunIdKey, "")), clock.instant())
-      ()
+      (maybeReduce(payload.getOrElse(ChunkScrapeKeys.CinemaKey, ""),
+                  ChunkRunId(payload.getOrElse(ChunkScrapeKeys.RunIdKey, "")), clock.instant())): Unit // the queue logged and metered a failed enqueue
   }
 
   /** Enqueue the reduce iff `runId` is still the cinema's active run AND every

@@ -25,8 +25,8 @@ object SplitBookingUrlShapes extends Matchers {
     rows.foreach { case (fields, showtimes) =>
       withClue(json(fields)) {
         val read = showtimesOf(codec.decode(new BsonDocumentReader(BsonDocument.parse(json(fields))), DecoderContext.builder().build()))
-        read shouldBe showtimes
-        read.map(_.bookingUrl) shouldBe showtimes.map(_.bookingUrl)
+        (read shouldBe showtimes): Unit // an assertion throws; its result adds nothing
+        (read.map(_.bookingUrl) shouldBe showtimes.map(_.bookingUrl)): Unit
         read.exists(_.awaitsRowPrefix) shouldBe false
       }
     }

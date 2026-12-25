@@ -14,7 +14,7 @@ sealed abstract class ClockStyle derives CanEqual {
   def hourLabel(hour: Int): String
 
   protected final def appendTwoDigits(out: java.lang.StringBuilder, n: Int): Unit =
-    out.append((n / 10 + '0').toChar).append((n % 10 + '0').toChar)
+    out.append((n / 10 + '0').toChar).append((n % 10 + '0').toChar): Unit
 }
 
 object ClockStyle {
@@ -28,7 +28,7 @@ object ClockStyle {
   /** "12:05 AM" just after midnight, "12:30 PM" just after noon, as US listings print them. */
   case object TwelveHour extends ClockStyle {
     def appendTime(out: java.lang.StringBuilder, hour: Int, minute: Int): Unit = {
-      out.append(clockHour(hour)).append(':'); appendTwoDigits(out, minute); out.append(meridiem(hour))
+      out.append(clockHour(hour)).append(':'); appendTwoDigits(out, minute); out.append(meridiem(hour)): Unit
     }
     def hourLabel(hour: Int): String = s"${clockHour(hour)}${meridiem(hour)}"
     private def clockHour(hour: Int): Int = if (hour % 12 == 0) 12 else hour % 12

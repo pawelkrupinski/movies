@@ -69,8 +69,8 @@ object DaemonExecutors {
 
   @scala.annotation.tailrec
   private def releaseWaiter(task: Runnable, reason: Throwable): Unit = task match {
-    case future: java.util.concurrent.Future[?] => future.cancel(false); ()
-    case promise: scala.concurrent.Promise[?]   => promise.tryFailure(reason); ()
+    case future: java.util.concurrent.Future[?] => future.cancel(false): Unit
+    case promise: scala.concurrent.Promise[?]   => promise.tryFailure(reason): Unit
     case wrapped: Wrapped                       => releaseWaiter(wrapped.command, reason)
     case _                                      => ()
   }

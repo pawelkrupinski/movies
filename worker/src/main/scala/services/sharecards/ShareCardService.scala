@@ -63,11 +63,11 @@ class ShareCardService(
   def readyToPublish(movie: ResolvedMovie): Boolean = existing(inputs(movie)).isDefined
 
   def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit = {
-    enqueueRender(inputs(movie), Seq(ShareCardReason.NewFilm), RenderMode.FirstCard)
+    // The queue logs a failed enqueue at ERROR and meters it: the answer adds nothing here.
+    enqueueRender(inputs(movie), Seq(ShareCardReason.NewFilm), RenderMode.FirstCard): Unit
     // One task per hold, keyed by its end, so a hold renewed after a restart gets its own.
-    outbox.tasks.enqueue(TaskType.ReleaseShareCardHold, s"share-card-hold|${movie._id}|${until.toEpochMilli}",
-      Map("filmId" -> movie._id.value), submittedAt = clock.instant(), notBefore = Some(until))
-    ()
+    (outbox.tasks.enqueue(TaskType.ReleaseShareCardHold, s"share-card-hold|${movie._id}|${until.toEpochMilli}",
+      Map("filmId" -> movie._id.value), submittedAt = clock.instant(), notBefore = Some(until))): Unit
   }
 
   def onProjected(movie: ResolvedMovie): Unit = { val _ = request(inputs(movie)) } // the enqueue's outcome is the queue's to report

@@ -37,7 +37,7 @@ open class JsonBodies {
       val value = own.fold(errors => throw JsResultException(errors), identity)
       val classes = held.get(body, _ => new ConcurrentHashMap[Class[?], Any]())
       classes.put(kind.runtimeClass, value)
-      others.foreach { case (view, read) => read.foreach(classes.put(view.kind.runtimeClass, _)) }
+      others.foreach { case (view, read) => read.foreach { decoded => classes.put(view.kind.runtimeClass, decoded); () } }
       value
     } { taken => held.invalidate(body); taken }
   }

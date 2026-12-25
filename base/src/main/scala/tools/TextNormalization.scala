@@ -64,7 +64,7 @@ object TextNormalization {
     var i    = 0
     while (i < s.length) {
       val codePoint = s.codePointAt(i)
-      if (letterOrNumber(codePoint)) kept.appendCodePoint(codePoint)
+      if (letterOrNumber(codePoint)) { kept.appendCodePoint(codePoint): Unit }
       i += Character.charCount(codePoint)
     }
     if (kept.length == s.length) s else kept.toString

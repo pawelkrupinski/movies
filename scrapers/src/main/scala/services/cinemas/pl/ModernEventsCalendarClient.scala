@@ -88,7 +88,7 @@ class ModernEventsCalendarClient(
         "application/x-www-form-urlencoded")))
       later ++= slots
       slots.exists(slot => YearMonth.from(slot.dateTime) == month)
-    }
+    }: Unit // the months walked are not read: `later` holds what they carried
 
     toMovies((slotsIn(html) ++ later.result()).filterNot(_.dateTime.toLocalDate.isBefore(today)), cinema)
   }

@@ -139,10 +139,6 @@ wart-to-string	identity/src/main/scala/services/identity/vocabulary/Dependency.s
 wart-to-string	identity/src/main/scala/services/identity/vocabulary/Memo.scala	1
 wart-to-string	identity/src/main/scala/services/identity/vocabulary/Pin.scala	1
 wart-to-string	identity/src/main/scala/services/identity/vocabulary/PinConstraints.scala	2
-value-discard	base/src/main/scala/tools/InstancePool.scala	1
-value-discard	base/src/main/scala/tools/TextNormalization.scala	1
-value-discard	common/src/main/scala/models/ClockStyle.scala	2
-value-discard	common/src/main/scala/services/movies/MovieChangeApply.scala	1
 value-discard	identity/src/main/scala/services/identity/BatchReads.scala	1
 value-discard	identity/src/main/scala/services/identity/IdentityAnswerBson.scala	4
 value-discard	identity/src/main/scala/services/identity/IdentityListingIntake.scala	1
@@ -163,11 +159,6 @@ value-discard	identity/src/main/scala/services/identity/measures/CreditRelation.
 value-discard	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala	1
 value-discard	identity/src/main/scala/services/identity/vocabulary/Memo.scala	1
 value-discard	identity/src/main/scala/services/identity/vocabulary/MultiMaps.scala	6
-value-discard	worker/src/main/scala/services/lookupfill/LookupFillAsker.scala	1
-value-discard	worker/src/main/scala/services/readmodel/CorpusSweep.scala	1
-value-discard	worker/src/main/scala/tools/JsonBodies.scala	1
-nonunit-statement	base/src/main/scala/tools/EditDistance.scala	1
-nonunit-statement	common/src/main/scala/tools/DaemonExecutors.scala	1
 nonunit-statement	identity/src/main/scala/services/identity/IdentityModelStore.scala	5
 nonunit-statement	identity/src/main/scala/services/identity/IdentityTraceStore.scala	2
 nonunit-statement	identity/src/main/scala/services/identity/IncrementalResolver.scala	4
@@ -181,8 +172,3 @@ nonunit-statement	identity/src/main/scala/services/identity/agreement/AgreementT
 nonunit-statement	identity/src/main/scala/services/identity/agreement/FamilyLookups.scala	2
 nonunit-statement	identity/src/main/scala/services/identity/vocabulary/FamilyClosure.scala	1
 nonunit-statement	identity/src/main/scala/services/identity/vocabulary/Receipt.scala	1
-nonunit-statement	scrapers/src/main/scala/services/cinemas/pl/ModernEventsCalendarClient.scala	1
-nonunit-statement	testkit/src/main/scala/services/movies/SplitBookingUrlShapes.scala	2
-nonunit-statement	worker/src/main/scala/services/sharecards/ShareCardService.scala	2
-nonunit-statement	worker/src/main/scala/services/tasks/ChunkScrapeCoordinator.scala	1
-nonunit-statement	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala	1

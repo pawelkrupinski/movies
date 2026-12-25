@@ -21,7 +21,7 @@ object EditDistance {
       var row      = new Array[Int](b.length + 1)
       var i = 1
       while (i <= a.length) {
-        fillRow(a, b, i, previous, row)
+        fillRow(a, b, i, previous, row): Unit // only the bounded form reads the row minimum, `within`
         val swap = previous; previous = row; row = swap
         i += 1
       }

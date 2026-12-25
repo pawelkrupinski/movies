@@ -12,7 +12,7 @@ final class InstancePool[A](make: () => A) {
   def use[B](work: A => B): B = {
     val instance = Option(idle.poll()).getOrElse(make())
     try work(instance)
-    finally idle.offer(instance)
+    finally { idle.offer(instance): Unit } // an unbounded queue always accepts
   }
 
   /** Instances waiting for a caller. */
