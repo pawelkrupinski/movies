@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 /** What every unit-test JVM must be pinned to. Each module's unit specs run in a JVM of their own, forked by sbt:
  *  project/ForkedTests.scala pins worker's (and every other unit module's), build.sbt pins web's (Play forks it). */
-abstract class TestJvmContract extends AnyFlatSpec with Matchers {
+abstract class TestJvmContract extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   // The share-card and poster specs draw with AWT. On macOS a non-headless JVM
   // that touches AWT registers as a foreground app and steals focus, dragging
@@ -56,8 +56,6 @@ abstract class TestJvmContract extends AnyFlatSpec with Matchers {
   // (ForkedTests.tempDirOptions); where it is not (CI, Linux), the JVM's default stays.
   it should "keep its temporary files on the cache volume whenever that volume is mounted" in {
     val volume = Path.of("/Volumes/kinowo-cache")
-    val made   = Files.createTempDirectory("test-jvm-contract")
-    try made.toAbsolutePath.normalize.startsWith(volume) shouldBe Files.isDirectory(volume)
-    finally Files.delete(made)
+    tempDirectory("test-jvm-contract").toAbsolutePath.normalize.startsWith(volume) shouldBe Files.isDirectory(volume)
   }
 }

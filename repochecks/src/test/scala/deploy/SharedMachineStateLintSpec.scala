@@ -82,7 +82,8 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
   private val FixedTempAllowed: Map[String, String] = Map.empty
 
   private val Roots = Seq("scripts", ".github", "data", "android", "ios", "infra", "tools", "page-tests-playwright").map(Paths.get(_)) ++
-    SourceTrees("common/src", "identity/src", "web/src", "worker/src", "testkit/src", "e2e/src").directories
+    SourceTrees("base/src", "http/src", "geodata/src", "common/src", "identity/src", "scrapers/src", "web/src", "worker/src",
+      "testkit/src", "itkit/src", "e2e/src", "repochecks/src").directories
 
   /** Never descended into: dependencies, build output, test resources (recorded response bodies by
    *  the ten thousand, no test code), and the GitOps checkout `fetch-gitops` links in. */
@@ -117,7 +118,7 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
   }.sorted.filterNot(_ == ThisSpec).flatMap(path => languageOf(path).map(path -> _))
 
   /** This spec quotes the very shapes it forbids, in its examples. */
-  private val ThisSpec = "worker/src/test/scala/deploy/SharedMachineStateLintSpec.scala"
+  private val ThisSpec = "repochecks/src/test/scala/deploy/SharedMachineStateLintSpec.scala"
 
   /** A line with its comment dropped: `#` for shell and Python, `//` and doc lines otherwise. */
   private def code(line: String, language: Language): String = language match {
@@ -157,6 +158,8 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
 
   /** file → why it may make a temp path nothing deletes. */
   private val LeakedTempAllowed: Map[String, String] = Map(
+    "base/src/test/scala/tools/FileReadSpec.scala" ->
+      "deletes its one file in a finally; base depends on no module, so testkit's ScratchDirectories is out of its reach",
     "ios/Tests/KinowoTestSupport/ScratchDirectory.swift" ->
       "the Swift helper itself: it remembers every directory it makes and removes what is left at process exit",
     "ios/Tests/KinowoCoreTests/Unit/PosterStoreTests.swift" ->

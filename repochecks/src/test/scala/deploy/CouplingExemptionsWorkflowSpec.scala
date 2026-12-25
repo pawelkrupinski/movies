@@ -5,6 +5,8 @@ import java.nio.file.Files
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import tools.ScratchDirectories
+
 import scala.sys.process.Process
 
 /** The weekly exemption report (`.github/workflows/coupling-exemptions.yml`; the owner, 2026-11-19: agent exemptions
@@ -17,7 +19,7 @@ import scala.sys.process.Process
  *  it names the STALE exemptions (the owner, 2026-11-20): the slack step's `sbt couplingExemptionSlack`, stubbed here,
  *  lists every `class` row whose suggested cut would bring its class within the fan-out limit, and any raises the issue.
  *  The one list also carries the week's `Design:` trailers (the owner, 2026-11-30), each with its reason and rows. */
-class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
+class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private lazy val workflow = RepoFile.read(".github/workflows/coupling-exemptions.yml")
   private lazy val list     = RepoFile.stepScript(workflow, "List the week's exceptions")
   private lazy val slack    = RepoFile.stepScript(workflow, "Read every class exemption's slack")
@@ -32,7 +34,7 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
 
   /** The monthly step run against a stub `weekly_exceptions.py --standing` and the event `event`: (exit, summary, outputs). */
   private def runStanding(report: String, event: String): (Int, String, String) = {
-    val dir  = Files.createTempDirectory("coupling-standing")
+    val dir  = tempDirectory("coupling-standing")
     val stub = dir.resolve("scripts/design-rules/weekly_exceptions.py")
     Files.createDirectories(stub.getParent)
     Files.writeString(dir.resolve("report.md"), report)
@@ -56,7 +58,7 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
 
   /** The slack step run against a stub sbt writing `report` to the task's out path: (its exit, the summary, the outputs). */
   private def runSlack(report: String): (Int, String, String) = {
-    val dir  = Files.createTempDirectory("coupling-slack")
+    val dir  = tempDirectory("coupling-slack")
     val bin  = Files.createDirectories(dir.resolve("bin"))
     Files.writeString(dir.resolve("slack-report.md"), report)
     val sbt  = bin.resolve("sbt")
@@ -99,7 +101,7 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
 
   /** The list step run against stub reports printing `report` and `nones`: (its exit, the summary, the outputs). */
   private def runList(report: String, nones: String = NoNones): (Int, String, String) = {
-    val dir  = Files.createTempDirectory("coupling-exemptions")
+    val dir  = tempDirectory("coupling-exemptions")
     val stub = dir.resolve("scripts/design-rules/weekly_exceptions.py")
     val replays = dir.resolve("scripts/ci/fix_replay_exemptions.py")
     Files.createDirectories(replays.getParent)

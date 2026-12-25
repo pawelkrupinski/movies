@@ -3,6 +3,8 @@ package deploy
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import tools.ScratchDirectories
+
 import java.nio.file.Files
 import scala.sys.process.*
 
@@ -13,7 +15,7 @@ import scala.sys.process.*
  * (`.github/actions/changed-paths/matches.sh`) over fabricated changes: a push of scripts only skips, a push of
  * `web/src/main` builds.
  */
-class PrecheckBuildCachePlanSpec extends AnyFlatSpec with Matchers {
+class PrecheckBuildCachePlanSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   private val Matcher  = ".github/actions/changed-paths/matches.sh"
   private val Workflow = RepoFile.read(".github/workflows/precheck-build-cache.yml")
@@ -21,19 +23,14 @@ class PrecheckBuildCachePlanSpec extends AnyFlatSpec with Matchers {
   private lazy val filter: Vector[String] = RepoFile.literalBlockLines(Workflow, "PATTERNS: |")
 
   private def runs(changed: Seq[String]): Boolean = {
-    val patterns = Files.createTempFile("precheck-patterns", ".txt")
-    val files    = Files.createTempFile("precheck-files", ".txt")
-    try {
-      Files.writeString(patterns, filter.mkString("", "\n", "\n"))
-      Files.writeString(files, changed.mkString("", "\n", "\n"))
-      (Seq("bash", Matcher, patterns.toString) #< files.toFile).!!.trim match {
-        case "true"  => true
-        case "false" => false
-        case other   => fail(s"$Matcher printed `$other`")
-      }
-    } finally {
-      Files.deleteIfExists(patterns)
-      Files.deleteIfExists(files)
+    val patterns = tempFile("precheck-patterns", ".txt")
+    val files    = tempFile("precheck-files", ".txt")
+    Files.writeString(patterns, filter.mkString("", "\n", "\n"))
+    Files.writeString(files, changed.mkString("", "\n", "\n"))
+    (Seq("bash", Matcher, patterns.toString) #< files.toFile).!!.trim match {
+      case "true"  => true
+      case "false" => false
+      case other   => fail(s"$Matcher printed `$other`")
     }
   }
 

@@ -6,6 +6,8 @@ import java.util.concurrent.TimeUnit
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import tools.ScratchDirectories
+
 import scala.jdk.CollectionConverters.*
 
 /**
@@ -21,7 +23,7 @@ import scala.jdk.CollectionConverters.*
  * longest boot, not a flat 150 s: beside the worker build's own compile, the tiny sbt was still compiling at 114 s, its
  * fork died about 30 s before the old kill, inside the watchdog's grace, and the spec called it a hang (Main #3905).
  */
-class ForkDeathSpec extends AnyFlatSpec with Matchers {
+class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   /** At most [[ForkDeathWatchdog]]'s grace and one poll after the fork's death, plus sbt's exit. */
   private val SecondsFromDeath = 60L
 
@@ -62,7 +64,7 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers {
   }
 
   "an sbt run whose forked test JVM dies of OOM" should "fail within the bound, saying the fork died" in {
-    val dir = Files.createTempDirectory("fork-death")
+    val dir = tempDirectory("fork-death")
     val deathStamp = dir.resolve("fork-filling-since")
     writeTinyProject(dir, deathStamp)
     val log     = dir.resolve("sbt.log")
