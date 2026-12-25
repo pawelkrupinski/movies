@@ -12,7 +12,8 @@ name: Code reports
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json.
 #
 # By hand: `gh workflow run code-reports.yml -f reports=mutation -f modules=base` (empty: both reports, every module).
-# Neither job saves the sbt build cache: an instrumented build is never one another job restores.
+# Every path an artifact keeps lies in the checkout, so it holds them at their repository paths (upload-artifact roots
+# them at the paths' common ancestor), where the library's gates read them. Neither job saves the sbt build cache: an instrumented build is never one another job restores.
 on:
     schedule:
         # Saturdays 18:23 UTC, an hour no other daily or weekly job holds
@@ -94,8 +95,9 @@ jobs:
               env:
                   MODULES: ${{ needs.plan.outputs.coverage-modules }}
               run: |
-                  scripts/coverage-report --modules "$MODULES" --sbt sbt --log "$RUNNER_TEMP/coverage.log" > "$RUNNER_TEMP/coverage.tsv"
-                  { echo '```'; cat "$RUNNER_TEMP/coverage.tsv"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  mkdir -p target
+                  scripts/coverage-report --modules "$MODULES" --sbt sbt > target/coverage-report.tsv
+                  { echo '```'; cat target/coverage-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:
@@ -104,8 +106,8 @@ jobs:
                   path: |
                       */target/scala-*/scoverage-report/
                       target/scala-*/scoverage-report/
-                      ${{ runner.temp }}/coverage.tsv
-                      ${{ runner.temp }}/coverage.log
+                      target/coverage-report.tsv
+                      target/coverage-report.log
                   if-no-files-found: ignore
                   retention-days: 90
             - uses: ./.github/actions/job-telemetry
@@ -140,8 +142,9 @@ jobs:
               env:
                   MODULE: ${{ matrix.module }}
               run: |
-                  scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt --log "$RUNNER_TEMP/mutation.log" > "$RUNNER_TEMP/mutation.tsv"
-                  { echo "### $MODULE"; echo '```'; cat "$RUNNER_TEMP/mutation.tsv"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  mkdir -p target
+                  scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt > target/mutation-report.tsv
+                  { echo "### $MODULE"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:
@@ -149,8 +152,8 @@ jobs:
                   overwrite: true
                   path: |
                       target/stryker4s-report/
-                      ${{ runner.temp }}/mutation.tsv
-                      ${{ runner.temp }}/mutation.log
+                      target/mutation-report.tsv
+                      target/mutation-report.log
                   if-no-files-found: ignore
                   retention-days: 90
             - uses: ./.github/actions/job-telemetry
