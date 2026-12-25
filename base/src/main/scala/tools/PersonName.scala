@@ -98,23 +98,25 @@ object PersonName {
    * no uppercase letter at all. See the class comment for the full rule set.
    */
   def capitalized(name: String): String = {
-    if (name.isEmpty || name.exists(Character.isUpperCase)) name
-    else {
-      val chars = name.toCharArray
-      var index = 0
-      var wordOrdinal = 0
-      while (index < chars.length) {
-        if (Character.isWhitespace(chars(index))) index += 1
-        else {
-          var end = index
-          while (end < chars.length && !Character.isWhitespace(chars(end))) end += 1
-          capitalizeWord(chars, index, end, leading = wordOrdinal == 0)
-          wordOrdinal += 1
-          index = end
-        }
+    if (name.isEmpty || name.exists(Character.isUpperCase)) name else capitalizedWords(name)
+  }
+
+  /** `name`, which has no uppercase letter, with each of its words cased by [[capitalizeWord]]. */
+  private def capitalizedWords(name: String): String = {
+    val chars = name.toCharArray
+    var index = 0
+    var wordOrdinal = 0
+    while (index < chars.length) {
+      if (Character.isWhitespace(chars(index))) index += 1
+      else {
+        var end = index
+        while (end < chars.length && !Character.isWhitespace(chars(end))) end += 1
+        capitalizeWord(chars, index, end, leading = wordOrdinal == 0)
+        wordOrdinal += 1
+        index = end
       }
-      new String(chars)
     }
+    new String(chars)
   }
 
   /** [[capitalized]] over a cast/crew list. */
