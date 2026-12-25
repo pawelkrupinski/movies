@@ -66,7 +66,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   /** `took`'s changes made for the cluster `id`: its wait kept (or none), what it asks and a poster's veto noted in
    *  `pass`; its decision. */
   def applied(id: String, took: AgreementTakes.Took, pass: AgreementPass): ResolverDecision = {
-    took.waiting.fold(takeWaits -= id)(takeWaits(id) = _)
+    took.waiting.fold(takeWaits -= id: Unit)(takeWaits(id) = _)
     pass.asked ++= took.asked
     if (took.vetoed) pass.posterVetoed += 1
     took.decision

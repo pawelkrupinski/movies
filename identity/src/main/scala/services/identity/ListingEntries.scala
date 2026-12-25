@@ -26,7 +26,7 @@ private[identity] final class ListingEntries {
   /** `k`'s entry, a new one when it has none. */
   def entry(k: ListingKey): Entry = entries.getOrElseUpdate(k, new Entry(k))
   /** `e` gone, when it holds nothing. */
-  def tidy(e: Entry): Unit = if (e.holdsNothing) entries.remove(e.key)
+  def tidy(e: Entry): Unit = if (e.holdsNothing) { entries.remove(e.key): Unit }
 
   def listingAt(k: ListingKey): Option[ProjectedListing] = entries.get(k).flatMap(e => Option(e.listing))
   def isPublished(k: ListingKey): Boolean = entries.get(k).exists(_.listing != null)
@@ -42,7 +42,7 @@ private[identity] final class ListingEntries {
   def publish(l: ProjectedListing): Unit = {
     val k = l.listing.key
     val e = entries.get(k) match {
-      case Some(e) if e.key ne k => entries.remove(k); e.key = k; entries(k) = e; e
+      case Some(e) if e.key ne k => entries.remove(k): Unit; e.key = k; entries(k) = e; e
       case Some(e)               => e
       case None                  => val e = new Entry(k); entries(k) = e; e
     }

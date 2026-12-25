@@ -94,7 +94,7 @@ object BatchReads {
     def read(question: => Question, answer: Answer[?], served: Served, resolve: Option[java.util.Set[Question]]): Unit = {
       val asked = question
       asks.incrementAndGet()
-      resolve.foreach(set => if (!set.add(asked)) repeats.incrementAndGet())
+      resolve.foreach(set => if (!set.add(asked)) { repeats.incrementAndGet(): Unit })
       val now   = packed(answer.hashCode, resolve.isDefined, served)
       val first = if (held.get < room) latest.putIfAbsent(asked, now) else latest.get(asked)
       Option(first).fold(remembered())(moved(asked, _, now))

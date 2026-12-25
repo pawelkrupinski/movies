@@ -163,7 +163,7 @@ final class IdentityListingIntake(
     // Read the venue again at the next projection, whatever was recorded: a scrape archived at the instant of the
     // one before it — a pinned clock — moves no stamp, and the archive's copy is what a venue with no accepted
     // listing publishes.
-    if (landed.decided) dirty.add(cinema.displayName)
+    if (landed.decided) { dirty.add(cinema.displayName): Unit }
     // What the venue is taken to publish now, to whoever keeps a model of it (the identity model).
     landings.published(cinema, landed).foreach(published(cinema, _))
   }

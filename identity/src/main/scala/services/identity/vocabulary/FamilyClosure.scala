@@ -50,7 +50,7 @@ object FamilyClosure {
     def find(x: String): String = rootOf(parent, x)
     val listings = blockKeys.keys.toSeq.sorted
     val node     = listings.zipWithIndex.map { case (k, i) => k -> s"\u0000$i" }.toMap
-    listings.foreach { k => find(node(k)); blockKeys(k).foreach(union(parent, node(k), _)) }
+    listings.foreach { k => find(node(k)): Unit; blockKeys(k).foreach(union(parent, node(k), _)) }
     val number = listings.map(k => find(node(k))).distinct.zipWithIndex.toMap
     listings.map(k => k -> number(find(node(k)))).toMap
   }

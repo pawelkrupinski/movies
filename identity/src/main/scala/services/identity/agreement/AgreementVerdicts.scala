@@ -139,8 +139,8 @@ object AgreementVerdicts {
         .append("ids", strings(film.ids.map { case (family, id) => family.label -> id }))
         .append("crossIds", strings(film.record.crossIds))
         .append("title", BsonString(film.record.film.title))
-      if (film.leaning.nonEmpty) d.append("leaning", BsonArray.fromIterable(film.leaning.toSeq.map(_.label).sorted.map(BsonString(_))))
-      if (film.corroborated.nonEmpty) d.append("corroborated", BsonArray.fromIterable(film.corroborated.toSeq.sorted.map(BsonString(_))))
+      if (film.leaning.nonEmpty) { d.append("leaning", BsonArray.fromIterable(film.leaning.toSeq.map(_.label).sorted.map(BsonString(_)))): Unit }
+      if (film.corroborated.nonEmpty) { d.append("corroborated", BsonArray.fromIterable(film.corroborated.toSeq.sorted.map(BsonString(_)))): Unit }
       film.record.film.year.foreach(year => d.append("year", BsonInt32(year)))
       // every fact of the record: the take reads them again from a verdict a restart loads (its title and year above
       // for the readers of the stored documents)

@@ -102,7 +102,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def questionsOf(listing: Listing, posters: (Listing, mutable.Set[Question], AgreementSnapshot) => Unit): Set[Question] = {
     val gaps    = mutable.Set.empty[Question]
     val alone   = snapshot()
-    verdictsOf(Seq(listing), gaps, mutable.Map.empty, alone)
+    verdictsOf(Seq(listing), gaps, mutable.Map.empty, alone): Unit // read for the gaps it notes in `gaps`
     posters(listing, gaps, alone)
     gaps.toSet
   }

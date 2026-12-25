@@ -122,7 +122,7 @@ private[agreement] object HeldLookups {
   def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = Round.of(keys).foreach(fetchedRound(_, source))
 
   private def fetchedRound(round: Round, source: KeySource): Unit = {
-    if (!round.tmdb.isEmpty) source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb)
+    if (!round.tmdb.isEmpty) { source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb): Unit }
     round.searches.foreach(source.tmdbReads.queried)
     round.records.foreach(source.tmdbReads.record)
     round.finds.foreach(source.tmdbReads.find)

@@ -121,7 +121,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     // A take-up is one batch: one version of every answer it reads (as [[batch]]).
     val answers  = new BatchAnswers(batchLookups)
     listings.foreach(hold)
-    clock.context(corpus.seen(listings, answers))
+    clock.context(corpus.seen(listings, answers)): Unit // a restore re-resolves from the stored families: what changed is not asked
     val since = titleRulesSince
     val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[StoredFamilyId]))
     val titles = since.flatten
@@ -298,8 +298,8 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
         None
       } else {
         back.foreach { again =>
-          settled.remove(again.listings)
-          titlesOf.remove(again.listings)
+          settled.remove(again.listings): Unit
+          titlesOf.remove(again.listings): Unit
           again.blockKeys.foreach(key => settledOfKey.get(key).foreach(_ -= again.listings))
         }
         replaced ++= joined
@@ -348,19 +348,19 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     val keyed = byKey.get(listing.key) match {
       case Some(was) if was.listing != null && (was.listing.key eq listing.key) => was
       case was                                                                  =>
-        byKey.remove(listing.key)
+        byKey.remove(listing.key): Unit
         val entry = was.getOrElse(new IncrementalResolver.Keyed)
         byKey(listing.key) = entry
         entry
     }
     if (keyed.listing == null) heldListings += 1
     keyed.listing = listing
-    atVenue.updateWith(listing.venue)(keys => Some(keys.getOrElse(Set.empty) - listing.key + listing.key))
+    atVenue.updateWith(listing.venue)(keys => Some(keys.getOrElse(Set.empty) - listing.key + listing.key)): Unit
   }
   private def release(key: ListingKey): Unit = heldListing(key).foreach { listing =>
     val keyed = byKey(key)
     keyed.listing = null; heldListings -= 1
-    if (keyed.family < 0) byKey.remove(key)
+    if (keyed.family < 0) { byKey.remove(key): Unit }
     atVenue.removeValue(listing.venue, key)
   }
 
@@ -375,7 +375,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     freedIds += id
     family.resolved.listings.foreach(key => byKey.get(key).filter(_.family == id).foreach { keyed =>
       keyed.family = -1
-      if (keyed.listing == null) byKey.remove(key)
+      if (keyed.listing == null) { byKey.remove(key): Unit }
     })
     family.resolved.blockKeys.foreach(familiesOfKey.removeValue(_, id))
     family.resolved.reads.keys.foreach(readersOf.removeValue(_, id))

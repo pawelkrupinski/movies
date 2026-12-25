@@ -91,6 +91,6 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
     digested.keySet.retainAll(current)
     events.keySet.retainAll(current)
     pieces.keySet.retainAll(current)
-    shown.keySet.retainAll(current)
+    shown.keySet.retainAll(current): Unit
   }
 }

@@ -169,8 +169,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     }
     venueListings.keys.filterNot(live).toSeq.foreach { venue =>
       keys ++= at(venue, byKeyAt).keys
-      venueListings.remove(venue)
-      byKeyAt.remove(venue)
+      venueListings.remove(venue): Unit
+      byKeyAt.remove(venue): Unit
     }
   }
 
@@ -216,7 +216,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  another poster. */
   private def keepFormer(k: ListingKey, old: ProjectedListing, now: ProjectedListing): Unit = {
     val before = Listing.factsAlone(old.listing)
-    if (before != Listing.factsAlone(now.listing) || old.listing.poster != now.listing.poster) former.put(k, before)
+    if (before != Listing.factsAlone(now.listing) || old.listing.poster != now.listing.poster) { former.put(k, before): Unit }
   }
 
   /** `k` out of the slot its `old` listing was at. */
@@ -314,7 +314,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
         refile(id, was, next)
         next.foreach(regrouped ++= _.members)
       }
-      if (decisionsOf.get(id).exists(_.isEmpty)) decisionsOf.remove(id)
+      if (decisionsOf.get(id).exists(_.isEmpty)) { decisionsOf.remove(id): Unit }
     }
     regrouped
   }

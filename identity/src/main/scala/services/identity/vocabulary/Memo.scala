@@ -83,7 +83,7 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
   def checked(key: K): Option[(Long, Long)] = checks.get(key)
   def isChecked(key: K): Boolean = checks.contains(key)
   /** The check of `from` moved to `to` (a value filed under another key), as it was under `stamp`. */
-  def moveCheck(from: K, to: K, stamp: Long): Unit = checks.get(from).filter(_._1 == stamp).fold(checks -= to)(checks(to) = _)
+  def moveCheck(from: K, to: K, stamp: Long): Unit = checks.get(from).filter(_._1 == stamp).fold(checks -= to: Unit)(checks(to) = _)
 
   /** A new pass over the entries: the filings since each version are read again. */
   def newPass(): Unit = filings.clear()

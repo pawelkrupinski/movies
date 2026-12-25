@@ -25,15 +25,15 @@ object IdentityAnswerBson {
     f.directors.foreach(ds => d.append("directors", strings(ds)))
     f.countries.foreach(cs => d.append("countries", strings(cs)))
     f.popularity.foreach(p => d.append("popularity", BsonDouble(p)))
-    if (f.imdbNumber > 0) d.append("imdbNumber", BsonInt32(f.imdbNumber))
+    if (f.imdbNumber > 0) { d.append("imdbNumber", BsonInt32(f.imdbNumber)): Unit }
     f.released.foreach(day => d.append("released", BsonString(day.toString)))
     f.releaseCountries.foreach(codes => d.append("releaseCountries", BsonString(codes)))
     f.releases.foreach(codes => d.append("releases", BsonString(codes)))
-    if (f.alternativeRuntimes.nonEmpty) d.append("alternativeRuntimes", BsonArray.fromIterable(f.alternativeRuntimes.map(BsonInt32(_))))
-    if (f.taglineKey != 0) d.append("taglineKey", BsonInt32(f.taglineKey))
+    if (f.alternativeRuntimes.nonEmpty) { d.append("alternativeRuntimes", BsonArray.fromIterable(f.alternativeRuntimes.map(BsonInt32(_)))): Unit }
+    if (f.taglineKey != 0) { d.append("taglineKey", BsonInt32(f.taglineKey)): Unit }
     f.certificates.foreach(codes => d.append("certificates", BsonString(codes)))
     f.originalLanguage.foreach(code => d.append("originalLanguage", BsonString(code)))
-    if (f.genreBits != 0) d.append("genreBits", BsonInt32(f.genreBits))
+    if (f.genreBits != 0) { d.append("genreBits", BsonInt32(f.genreBits)): Unit }
     f.cast.foreach(cast => d.append(CastField, BsonArray.fromIterable(cast.pairs.map(name => BsonArray.fromIterable(name.map(BsonInt32(_)))))))
     d
   }

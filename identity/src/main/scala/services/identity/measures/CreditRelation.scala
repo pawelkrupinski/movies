@@ -76,7 +76,7 @@ object CreditRelation {
     word.foreach { c =>
       val previous = if (out.length == 0) '\u0000' else out.charAt(out.length - 1)
       if (c == 'h' && Aspirated.indexOf(previous) >= 0) ()
-      else if (c != previous) out.append(c)
+      else if (c != previous) { out.append(c): Unit }
     }
     out.toString
   }

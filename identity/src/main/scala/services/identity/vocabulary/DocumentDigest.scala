@@ -25,7 +25,7 @@ private[identity] object DocumentDigest {
       .batchSize(tools.MongoReplies.Default).toFuture(), timeout)
       .flatMap(d => d.get("_id").map(_.asString.getValue -> d.get(field).flatMap(BsonFields.int64))).toMap
     val moved  = DocumentDigest.moved(docs, stored, field)
-    if (moved.nonEmpty) Await.result(collection.bulkWrite(moved.map(write.tupled)).toFuture(), timeout)
+    if (moved.nonEmpty) { Await.result(collection.bulkWrite(moved.map(write.tupled)).toFuture(), timeout): Unit }
     moved.size
   }
 

@@ -93,7 +93,7 @@ final class MongoIdentityModelStore(db: MongoDatabase) extends IdentityModelStor
    *  whole, each such move was its whole document in the oplog, ~230 MB/h across the countries — the oplog's largest
    *  source. The arrays a listing joins are [[bucketed]] so that the diff stays the size of what moved. */
   def replace(removed: Set[StoredFamilyId], added: Seq[StoredFamily]): Unit = {
-    if (removed.nonEmpty) Await.result(collection.deleteMany(Filters.in("_id", removed.toSeq.map(_.value)*)).toFuture(), Timeout)
+    if (removed.nonEmpty) { Await.result(collection.deleteMany(Filters.in("_id", removed.toSeq.map(_.value)*)).toFuture(), Timeout): Unit }
     added.grouped(WriteBatch).foreach { batch =>
       val docs    = batch.map(family => family.id.value -> DocumentDigest.of(encode(family), ContentField))
       val written = DocumentDigest.writeMoved(collection, docs, ContentField, Timeout) { (id, doc) =>
@@ -108,8 +108,7 @@ final class MongoIdentityModelStore(db: MongoDatabase) extends IdentityModelStor
 
   def recordRulesVersion(version: String): Unit = {
     Await.result(meta.replaceOne(Filters.equal("_id", RulesDocument), Document("_id" -> RulesDocument, "version" -> version),
-      ReplaceOptions().upsert(true)).toFuture(), Timeout)
-    ()
+      ReplaceOptions().upsert(true)).toFuture(), Timeout): Unit
   }
 
   def titleRules: Option[String] =
@@ -117,8 +116,7 @@ final class MongoIdentityModelStore(db: MongoDatabase) extends IdentityModelStor
 
   def recordTitleRules(record: String): Unit = {
     Await.result(meta.replaceOne(Filters.equal("_id", TitleRulesDocument), Document("_id" -> TitleRulesDocument, "rules" -> record),
-      ReplaceOptions().upsert(true)).toFuture(), Timeout)
-    ()
+      ReplaceOptions().upsert(true)).toFuture(), Timeout): Unit
   }
 }
 
@@ -159,7 +157,7 @@ object MongoIdentityModelStore {
    *  only its bucket in the oplog's diff. */
   private def titles(values: Set[String]): BsonArray = bucketedBy(values.toSeq.sorted)(identity, BsonString(_))
   private def readTitles(reader: org.bson.BsonReader): Set[String] = {
-    val all = Set.newBuilder[String]; BsonFields.bucketed(reader)(all += reader.readString()); all.result()
+    val all = Set.newBuilder[String]; BsonFields.bucketed(reader)(all += reader.readString()): Unit; all.result()
   }
 
   /** A decision's members, bucketed when they are in the sorted order a reader of buckets restores; else as they
@@ -218,7 +216,7 @@ object MongoIdentityModelStore {
     val titles                                  = new TitleFields
     BsonFields.document(reader) {
       case "_id"       => id = Some(reader.readString())
-      case "listings"  => listings = Some { val all = Set.newBuilder[ListingKey]; BsonFields.bucketed(reader)(all += ListingKeyBson.read(reader)); all.result() }
+      case "listings"  => listings = Some { val all = Set.newBuilder[ListingKey]; BsonFields.bucketed(reader)(all += ListingKeyBson.read(reader)): Unit; all.result() }
       case "decisions" => decisions = Some { val all = Vector.newBuilder[ResolverDecision]; BsonFields.array(reader)(all += ResolverDecisionBson.read(reader)); all.result() }
       case "blockKeys" => blockKeys = Some(BsonFields.stringSet(reader))
       case "queries"   => queries = Some(readQueries(reader))
@@ -265,15 +263,16 @@ object MongoIdentityModelStore {
   private def readNodes(reader: org.bson.BsonReader): Vector[(ListingKey, String)] = {
     val all = Vector.newBuilder[(ListingKey, String)]
     BsonFields.bucketed(reader) {
-      var key: Option[ListingKey] = None
-      var node: Option[String]    = None
+      val parts = Vector.newBuilder[Either[ListingKey, String]]
       BsonFields.document(reader) {
-        case "listing" => key = Some(ListingKeyBson.read(reader))
-        case "node"    => node = Some(reader.readString())
+        case "listing" => parts += Left(ListingKeyBson.read(reader))
+        case "node"    => parts += Right(reader.readString())
         case _         => reader.skipValue()
       }
-      all += BsonFields.required(key, "listing") -> BsonFields.required(node, "node")
-    }
+      val read = parts.result()
+      all += BsonFields.required(read.collectFirst { case Left(key) => key }, "listing") ->
+        BsonFields.required(read.collectFirst { case Right(node) => node }, "node")
+    }: Unit // whether the nodes were bucketed matters to no reader of them
     all.result()
   }
 

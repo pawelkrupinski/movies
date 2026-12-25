@@ -52,7 +52,7 @@ final class MongoAgreementKeys(db: MongoDatabase) extends AgreementKeys {
     moved.grouped(AgreementVerdicts.WriteBatch).foreach(batch => Await.result(collection.bulkWrite(batch.map(k =>
       ReplaceOneModel(Filters.equal("_id", k.key), Document(encode(k)), ReplaceOptions().upsert(true)))).toFuture(), Timeout))
     Await.result(collection.replaceOne(Filters.equal("_id", CounterId), Document("_id" -> BsonString(CounterId), "next" -> BsonInt64(next)),
-      ReplaceOptions().upsert(true)).toFuture(), Timeout)
+      ReplaceOptions().upsert(true)).toFuture(), Timeout): Unit
   }
 }
 

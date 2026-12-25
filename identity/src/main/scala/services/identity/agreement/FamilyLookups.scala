@@ -29,7 +29,7 @@ final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[St
   def weighed: Seq[SourceRecord] = read.values.toSeq
   private def hitOf(hit: SourceHit): Hit = {
     val number = numbers.getOrElseUpdate(hit.id, TmdbId(numbers.size + 1))
-    named.getOrElseUpdate(number, hit)
+    named.getOrElseUpdate(number, hit): Unit
     Hit(number, hit.title, hit.originalTitle, hit.year, 0.0)
   }
   /** The family's own id of a film this resolve numbered. */
@@ -57,7 +57,7 @@ final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[St
   }
   private def ranked(hits: Seq[SourceHit]): Seq[Hit] = hits.zipWithIndex.map { case (hit, rank) =>
     val numbered = hitOf(hit)
-    bestRank.updateWith(numbered.tmdbId)(was => Some(was.fold(rank)(_ min rank)))
+    bestRank.updateWith(numbered.tmdbId)(was => Some(was.fold(rank)(_ min rank))): Unit
     numbered
   }
 

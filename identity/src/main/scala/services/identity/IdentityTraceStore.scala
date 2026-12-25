@@ -102,7 +102,7 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
     val c = db.getCollection[Document](Collection)
     Await.result(c.createIndexes(Seq(IndexModel(Indexes.ascending("rules")), IndexModel(Indexes.ascending("film")),
       IndexModel(Indexes.ascending("family")),
-      IndexModel(Indexes.ascending("blocker"), org.mongodb.scala.model.IndexOptions().sparse(true)))).toFuture(), Timeout)
+      IndexModel(Indexes.ascending("blocker"), org.mongodb.scala.model.IndexOptions().sparse(true)))).toFuture(), Timeout): Unit
     c
   }
 
@@ -127,7 +127,7 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
       documentsWritten.addAndGet(written.toLong)
     }
     (before -- kept).grouped(WriteBatch).foreach { gone =>
-      Await.result(collection.deleteMany(Filters.in("_id", gone.toSeq*)).toFuture(), Timeout)
+      Await.result(collection.deleteMany(Filters.in("_id", gone.toSeq*)).toFuture(), Timeout): Unit
       documentsWritten.addAndGet(gone.size.toLong)
     }
   }
@@ -167,7 +167,7 @@ private[identity] final class CoalescedTraceWrites(write: (Set[StoredFamilyId], 
   /** Waits until everything handed over is written (or dropped by [[close]]): a marker queued behind the drain, which
    *  writes everything handed over before it ends. */
   def flush(): Unit =
-    try writer.submit((() => ()): Runnable).get()
+    try { writer.submit((() => ()): Runnable).get(): Unit }
     catch { case _: java.util.concurrent.RejectedExecutionException | _: java.util.concurrent.CancellationException => () }
 
   /** Drops what waits, keeps nothing handed over later, and stops the writer thread -- interrupting a write under way --

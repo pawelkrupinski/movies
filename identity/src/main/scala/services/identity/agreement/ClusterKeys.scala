@@ -80,7 +80,7 @@ final class ClusterKeys(store: AgreementKeys) {
   /** `keys`, the apply's (what [[assign]] filled, and what the apply took each keyed decision as), are the keys
    *  [[keyOf]] reads from now; the last apply's stay readable beside them. `keys` must not change after. */
   def publish(keys: java.util.IdentityHashMap[ResolverDecision, String]): Unit = {
-    published.updateAndGet(held => ClusterKeys.Published(keys, held.keyed))
+    published.updateAndGet(held => ClusterKeys.Published(keys, held.keyed)): Unit
   }
 }
 

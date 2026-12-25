@@ -26,7 +26,7 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
   override def keysIterator: Iterator[Dependency]     = dependencies.iterator
   override def valuesIterator: Iterator[Long]         = digests.iterator
   override def foreachEntry[U](f: (Dependency, Long) => U): Unit = {
-    @scala.annotation.tailrec def each(i: Int): Unit = if (i < dependencies.length) { f(dependencies(i), digests(i)); each(i + 1) }
+    @scala.annotation.tailrec def each(i: Int): Unit = if (i < dependencies.length) { f(dependencies(i), digests(i)): Unit; each(i + 1) }
     each(0)
   }
 

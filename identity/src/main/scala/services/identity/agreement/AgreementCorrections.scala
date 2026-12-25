@@ -58,7 +58,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
   /** `outcome`'s changes made, in the apply `pass`, the index and the waits — what the take waits on now noted in `pass`
    *  to ask: the families' questions, the IMDb ids, the posters; its correction. */
   private def applied(take: CorrectionRounds.ModelTake, outcome: CorrectionRounds.Outcome, pass: AgreementPass): Option[StoredCorrection] = {
-    if (outcome.spendsFresh) pass.fresh()
+    if (outcome.spendsFresh) { pass.fresh(): Unit } // spending one from the budget is the work; its grant was decided with the outcome
     outcome.afresh.foreach(filed(take, _, pass))
     correctionWaits.get(take.key).foreach(wait => pass.waitedOn(wait))
     outcome.correction
@@ -70,7 +70,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
     val verdict = afresh.verdict(key, digest, decidedUnder)
     if (!verdicts.get(key).contains(verdict)) { pass.moved += verdict; verdicts.file(verdict) }
     verdicts.check(key, digest, pass.version)
-    afresh.waiting.fold(correctionWaits -= key)(correctionWaits(key) = _)
+    afresh.waiting.fold(correctionWaits -= key: Unit)(correctionWaits(key) = _)
   }
 }
 

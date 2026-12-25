@@ -165,8 +165,8 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
 
   private def leave(listing: ListingKey, key: NodeKey): NodeKey = {
     members.get(key).map(_.held).foreach { held =>
-      held.find(_._2.key == listing).foreach { case (sorted, _) => held.remove(sorted) }
-      if (held.isEmpty) { members.remove(key); heads.remove(key) }
+      held.find(_._2.key == listing).foreach { case (sorted, _) => held.remove(sorted): Unit }
+      if (held.isEmpty) { members.remove(key): Unit; heads.remove(key): Unit }
     }
     key
   }
@@ -275,7 +275,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
             base(id) = candidate
             filmKeysOf(candidate).foreach { key => filedUnder += key; filmsByKey.addValue(key, id) }
             false
-          case None => records.remove(id); true
+          case None => records.remove(id): Unit; true
         }
       }
 
@@ -353,8 +353,8 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     private def relearnHouses(banners: mutable.HashSet[String]): Unit = {
       banners.foreach { banner =>
         val evidence = byBanner.getOrElse(banner, Map.empty).values.flatten.toSeq
-        BannerHouses.learn(evidence).of.get(banner).fold(houseOf.remove(banner))(house => houseOf.put(banner, house))
-        BannerHouses.ranking(evidence).get(banner).fold(rankingOf.remove(banner))(ranked => rankingOf.put(banner, ranked))
+        BannerHouses.learn(evidence).of.get(banner).fold(houseOf.remove(banner))(house => houseOf.put(banner, house)): Unit
+        BannerHouses.ranking(evidence).get(banner).fold(rankingOf.remove(banner))(ranked => rankingOf.put(banner, ranked)): Unit
       }
       if (banners.nonEmpty) housesView.set(None)
     }
@@ -371,11 +371,11 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     films.foreach(id => bestHits.updateWith(id)(_.map(_ -- dropped).filter(_.nonEmpty)))
     old.reached.foreach(id => reachers.removeValue(id, key))
     StageRelays.seasonWorks(old.node.evidence.measured).foreach(pair => seasonNodes.removeValue(pair, key))
-    groups.get(old.titleKey).foreach { byNode => byNode.remove(old.id); if (byNode.isEmpty) groups.remove(old.titleKey) }
+    groups.get(old.titleKey).foreach { byNode => byNode.remove(old.id): Unit; if (byNode.isEmpty) { groups.remove(old.titleKey): Unit } }
     if (old.whole.nonEmpty) wholes.countDown(old.whole)
     old.pieces.foreach(piece => spreads.get(piece).foreach { byWhole =>
-      byWhole.countDown(old.whole); if (byWhole.isEmpty) spreads.remove(piece) })
-    reachedByKey.get(old.titleKey).foreach { byNode => byNode.remove(old.id); if (byNode.isEmpty) reachedByKey.remove(old.titleKey) }
+      byWhole.countDown(old.whole); if (byWhole.isEmpty) { spreads.remove(piece): Unit } })
+    reachedByKey.get(old.titleKey).foreach { byNode => byNode.remove(old.id): Unit; if (byNode.isEmpty) { reachedByKey.remove(old.titleKey): Unit } }
     if (old.translated) translatedBy.removeValue(old.titleKey, key)
     films
   }
@@ -408,7 +408,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     val origins    = translated.flatMap(_.originalTitle).map(IdentityMeasures.key).filter(_.nonEmpty).toSet
     originsOfKey.getOrElse(key, Set.empty).diff(origins).foreach(origin => keysOfOrigin.removeValue(origin, key))
     origins.foreach(origin => keysOfOrigin.addValue(origin, key))
-    if (origins.isEmpty) originsOfKey.remove(key) else originsOfKey(key) = origins
+    if (origins.isEmpty) { originsOfKey.remove(key): Unit } else originsOfKey(key) = origins
     val films  = origins.flatMap(filmsByKey.getOrElse(_, Set.empty)).toSeq.sorted.flatMap(id => base.get(id).map(candidate => id -> fresh(candidate).film))
     // The title key's own nodes (as `groups` holds them, by node id) and what their title searches found.
     val keyed  = groups.get(key).toSeq.flatMap(_.valuesIterator.flatMap(_.headOption.map(_._2)))
@@ -416,11 +416,11 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     val next   = (IdentityMeasures.venueTitles(translated, films).toSeq.flatMap { case (id, titles) => titles.map(id -> _) } ++
       CorpusContext.titlesByFacts(keyed, found, base.get(_).map(fresh))).groupMap(_._1)(_._2).map { case (id, titles) => id -> titles.distinct.sorted }
     val before = titledBy.getOrElse(key, Set.empty)
-    if (next.isEmpty) titledBy.remove(key) else titledBy(key) = next.keySet
+    if (next.isEmpty) { titledBy.remove(key): Unit } else titledBy(key) = next.keySet
     (before ++ next.keys).filter { id =>
       val titles = next.getOrElse(id, Nil)
       val moved  = venueTitlesOf.get(id).flatMap(_.get(key)).getOrElse(Nil) != titles
-      venueTitlesOf.updateWith(id)(held => Some(held.getOrElse(Map.empty) - key ++ Option.when(titles.nonEmpty)(key -> titles)).filter(_.nonEmpty))
+      venueTitlesOf.updateWith(id)(held => Some(held.getOrElse(Map.empty) - key ++ Option.when(titles.nonEmpty)(key -> titles)).filter(_.nonEmpty)): Unit
       moved
     }
   }

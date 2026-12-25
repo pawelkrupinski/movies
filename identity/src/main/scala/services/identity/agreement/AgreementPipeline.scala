@@ -151,7 +151,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  read another is read again ([[services.identity.vocabulary.Dependency.Year]]: an input no filing announces). */
   def yearTurned(year: Int): Boolean = year != evidence.yearNow && {
     evidence.yearNow = year
-    verdicts.yearMoved(evidence)
+    verdicts.yearMoved(evidence): Unit // how many verdicts it unchecked is not asked
     true
   }
 
