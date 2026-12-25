@@ -49,11 +49,13 @@ object ResumeTokenStore {
 /** The positions in `change_stream_tokens`, written `{w:1, j:false}`: a lost save costs a replay
  *  from an older position, never data. */
 final class MongoResumeTokenStore(database: MongoDatabase) extends ResumeTokenStore with Logging {
+  private val ReadTimeout = 5.seconds
+  private val WriteTimeout = 5.seconds
   private lazy val coll: MongoCollection[Document] =
     database.getCollection[Document]("change_stream_tokens").withWriteConcern(WriteConcern.W1.withJournal(false))
 
   def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] =
-    tools.MongoRead.one(s"$streamId resume token", 5.seconds)(coll.find(Filters.eq("_id", streamId.value)).headOption())
+    tools.MongoRead.one(s"$streamId resume token", ReadTimeout)(coll.find(Filters.eq("_id", streamId.value)).headOption())
       .flatMap(_.get("token").fold[tools.ReadOutcome[BsonDocument]](tools.ReadOutcome.none(s"$streamId resume token"))(
         token => tools.ReadOutcome.Answered(token.asDocument())))
 
@@ -62,12 +64,12 @@ final class MongoResumeTokenStore(database: MongoDatabase) extends ResumeTokenSt
       Document("_id" -> streamId.value, "token" -> token), new ReplaceOptions().upsert(true)).toFuture()
       .transform(outcome => { outcome.failed.foreach(failed(s"save($streamId)")); scala.util.Success(()) })(
         using scala.concurrent.ExecutionContext.parasitic)
-    if (mode == ResumeTokenSave.Now) Try(Await.ready(write, 5.seconds)).failed.foreach(failed(s"save($streamId)"))
+    if (mode == ResumeTokenSave.Now) Try(Await.ready(write, WriteTimeout)).failed.foreach(failed(s"save($streamId)"))
     write
   }
 
   def clear(streamId: ChangeStreamId): Unit =
-    Try(Await.result(coll.deleteOne(Filters.eq("_id", streamId.value)).toFuture(), 5.seconds)).failed.foreach(failed(s"clear($streamId)"))
+    Try(Await.result(coll.deleteOne(Filters.eq("_id", streamId.value)).toFuture(), WriteTimeout)).failed.foreach(failed(s"clear($streamId)"))
 
   private def failed(what: String)(e: Throwable): Unit =
     logger.warn(s"change-stream resume token $what failed, dropped: ${e.getMessage}")

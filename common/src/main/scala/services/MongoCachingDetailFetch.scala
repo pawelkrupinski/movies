@@ -38,6 +38,7 @@ class MongoCachingDetailFetch(
   // What `fetchedAt`/`expireAt` are stamped from, and what a cached document's expiry is judged against.
   clock:          java.time.Clock
 ) extends RememberingDetailFetch(underlying) with Logging {
+  private val ReadTimeout = 10.seconds
 
   private val coll: Option[MongoCollection[Document]] = db.map(_.getCollection(MongoCachingDetailFetch.Collection))
 
@@ -66,7 +67,7 @@ class MongoCachingDetailFetch(
   private def cached(c: MongoCollection[Document], url: String): Option[Either[Int, HttpReply]] =
     // Not past its own expiry, whatever the TTL reaper (a ~60s sweep) has got round to.
     tools.WarnedRead.option(logger, s"Detail-cache read of $url")(
-      Await.result(c.find(Filters.and(Filters.eq("_id", idOf(url)), Filters.gt("expireAt", java.util.Date.from(clock.instant())))).headOption(), 10.seconds))
+      Await.result(c.find(Filters.and(Filters.eq("_id", idOf(url)), Filters.gt("expireAt", java.util.Date.from(clock.instant())))).headOption(), ReadTimeout))
       .flatten
       .flatMap { document =>
         // The plain fields first: this code's every write leaves exactly one of the three, so a `body` or `goneStatus`

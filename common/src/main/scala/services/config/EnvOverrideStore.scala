@@ -106,13 +106,15 @@ private[config] trait OverrideDocuments {
 }
 
 private[config] final class MongoOverrideDocuments(coll: MongoCollection[Document]) extends OverrideDocuments {
+  private val ReadTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
   import MongoEnvOverrideStore.{decode, encode}
   def readAll(): Try[Map[String, String]] =
-    Try(Await.result(coll.find().batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)).map(_.flatMap(decode).toMap)
+    Try(Await.result(coll.find().batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)).map(_.flatMap(decode).toMap)
   def put(key: String, value: String): Try[Unit] =
-    Try(Await.result(coll.replaceOne(Filters.eq("_id", key), encode(key, value), ReplaceOptions().upsert(true)).toFuture(), 10.seconds)).map(_ => ())
+    Try(Await.result(coll.replaceOne(Filters.eq("_id", key), encode(key, value), ReplaceOptions().upsert(true)).toFuture(), WriteTimeout)).map(_ => ())
   def remove(key: String): Try[Unit] =
-    Try(Await.result(coll.deleteOne(Filters.eq("_id", key)).toFuture(), 10.seconds)).map(_ => ())
+    Try(Await.result(coll.deleteOne(Filters.eq("_id", key)).toFuture(), WriteTimeout)).map(_ => ())
 }
 
 object MongoEnvOverrideStore {

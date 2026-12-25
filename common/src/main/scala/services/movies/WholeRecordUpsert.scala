@@ -33,6 +33,7 @@ private[movies] final class WholeRecordUpsert(
   val writeMetrics:    RepositoryWriteMetrics,
   val logger:          play.api.Logger
 ) extends UpdateSides {
+  private val ReadTimeout = 10.seconds
 
   /** Replace the stored row `id` with `merged` when it is still the document `asRead`, never inserting: false when it
    *  changed since (or is gone) — [[tools.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
@@ -53,7 +54,7 @@ private[movies] final class WholeRecordUpsert(
     // that FAILED and a document that is ABSENT both write, but only one of them is "no such
     // film", and the decision is where that is pinned. Read here, beside the replace it feeds,
     // so `NoUnguardedReadModifyWriteSpec` sees the pair (and its allowlisted WHY).
-    val stored   = Try(Await.result(movies.find(Filters.eq("_id", id)).limit(1).toFuture(), 10.seconds)).map(_.headOption)
+    val stored   = Try(Await.result(movies.find(Filters.eq("_id", id)).limit(1).toFuture(), ReadTimeout)).map(_.headOption)
     val gate = UpsertGate.of(collidesWithAnother(id, key, e, stored.toOption.flatten))
     if (!gate.isClear) refused(gate, label, e)
     else {
@@ -132,7 +133,7 @@ private[movies] final class WholeRecordUpsert(
       Try(Await.result(movies.find(Filters.and(
         Filters.ne("_id", id),
         Filters.or(List(Some(Filters.eq("key", key)), e.tmdbId.map(t => Filters.eq("tmdbId", t.value))).flatten*)
-      )).limit(1).toFuture(), 10.seconds))
+      )).limit(1).toFuture(), ReadTimeout))
         .map(_.exists(d => MoviesUpsert.heldBy(key, e.tmdbId)(MoviesUpsert.Identity(d.key, d.tmdbId))))
 
   private def logIdentityHeld(label: String, e: MovieRecord, detail: String): Unit =

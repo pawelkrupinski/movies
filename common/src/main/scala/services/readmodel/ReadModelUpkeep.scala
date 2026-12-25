@@ -87,8 +87,11 @@ class ReadModelUpkeep(
 }
 
 object ReadModelUpkeep {
-  val DefaultReloadInterval: ReadModelReloadInterval       = ReadModelReloadInterval(30.minutes)
-  val DefaultColdRetryInterval: ReadModelColdRetryInterval = ReadModelColdRetryInterval(30.seconds)
+  private val ReloadPeriod = 30.minutes
+  private val ColdRetryPeriod = 30.seconds
+  private val DriftSettleWindow = 5.seconds
+  val DefaultReloadInterval: ReadModelReloadInterval       = ReadModelReloadInterval(ReloadPeriod)
+  val DefaultColdRetryInterval: ReadModelColdRetryInterval = ReadModelColdRetryInterval(ColdRetryPeriod)
 
   /** How often the upkeep ticks and how long its backstop settles a drift: the three durations that travel together. */
   final case class Cadence(reload: ReadModelReloadInterval, coldRetry: ReadModelColdRetryInterval, driftSettle: DriftSettle = DefaultDriftSettle)
@@ -96,5 +99,5 @@ object ReadModelUpkeep {
   /** How long the backstop waits before re-counting a mismatch (see `backstopTick`): long enough
    *  for a write's change event to reach the model, short enough to hold its one thread briefly. */
   final case class DriftSettle(value: FiniteDuration) extends AnyVal
-  val DefaultDriftSettle: DriftSettle = DriftSettle(5.seconds)
+  val DefaultDriftSettle: DriftSettle = DriftSettle(DriftSettleWindow)
 }

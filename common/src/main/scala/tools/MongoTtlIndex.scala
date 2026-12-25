@@ -48,6 +48,7 @@ import scala.util.control.NonFatal
  *  Every step is a `Try`: a collection whose TTL cannot be reconciled must not
  *  stop the monitor or the resolution store from running. */
 object MongoTtlIndex extends Logging {
+  private val IndexTimeout = 10.seconds
 
   /** Ensure `collection` carries a TTL index on `field` expiring after
    *  `wantedSeconds` — creating it when absent, reconciling it when it
@@ -153,14 +154,14 @@ object MongoTtlIndex extends Logging {
       Await.result(collection.createIndex(
         Indexes.ascending(field),
         new JIndexOptions().expireAfter(wantedSeconds, TimeUnit.SECONDS)
-      ).toFuture(), 10.seconds)
+      ).toFuture(), IndexTimeout)
       ()
     }
 
   /** The existing single-field TTL index on `field`: its name and `expireAfterSeconds`. None when
    *  there is no such index, and a Failure when the indexes could not be read. */
   private def currentIndex(collection: MongoCollection[Document], field: String): Try[Option[(String, Long)]] =
-    Try(TtlIndexDecision.ttlIndexOn(Await.result(collection.listIndexes().toFuture(), 10.seconds), field))
+    Try(TtlIndexDecision.ttlIndexOn(Await.result(collection.listIndexes().toFuture(), IndexTimeout), field))
 
   /** The `expireAfterSeconds` of [[currentIndex]]. */
   private def currentExpiry(collection: MongoCollection[Document], field: String): Try[Option[Long]] =
@@ -192,7 +193,7 @@ object MongoTtlIndex extends Logging {
     val key  = collection.namespace.getFullName
     // By the name read: the read accepts any single-field index on `field`, and one whose key spec
     // is not the ascending one (descending, say) is "not found" when dropped by that spec.
-    Try(Await.result(collection.dropIndex(index).toFuture(), 10.seconds)).flatMap(_ => create(collection, field, wantedSeconds)) match {
+    Try(Await.result(collection.dropIndex(index).toFuture(), IndexTimeout)).flatMap(_ => create(collection, field, wantedSeconds)) match {
       case Failure(exception) =>
         logger.error(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
         mismatches.record(key)

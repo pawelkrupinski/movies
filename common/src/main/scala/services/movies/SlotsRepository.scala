@@ -295,6 +295,8 @@ class MongoSlotsRepository(
     with WatchedSlotKeyedRows[StoredSlotDto](SlotsRepository.Collection, _.filmId, resumeTokens, metrics, decodeFailures, stopwatch)
     with MongoSlotKeyedRows[StoredSlotDto](sharedDb, "SlotsRepository", SlotsRepository.Collection, "slots",
       paging, writeMetrics, row => SideRowId(row._id)) {
+  private val BulkWriteTimeout = 30.seconds
+  private val ReadTimeout = 10.seconds
   import SlotKeyed.idOf
 
  /** A FAILED read is answered as one rather than passing an empty map off as "this film has
@@ -388,7 +390,7 @@ class MongoSlotsRepository(
     val replaces = changedOf(slots, storedSlots(c, filmId, slots.keySet)).map { case (slotKey, slot) =>
       replacement(StoredSlotDto.of(filmId, slotKey, slot, at))
     }
-    if (replaces.nonEmpty) Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), 30.seconds)
+    if (replaces.nonEmpty) Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), BulkWriteTimeout)
   }
 
   /** The `slots` not already held exactly as `held` stores them. A failed read says no row is redundant, so every
@@ -401,7 +403,7 @@ class MongoSlotsRepository(
 
   /** The stored slots among `slotKeys` of one film, by slot key. */
   private def storedSlots(c: MongoCollection[StoredSlotDto], filmId: FilmId, slotKeys: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
-    tools.MongoRead(10.seconds)(c.find(Filters.in("_id", slotKeys.toSeq.map(idOf(filmId, _).value)*))
+    tools.MongoRead(ReadTimeout)(c.find(Filters.in("_id", slotKeys.toSeq.map(idOf(filmId, _).value)*))
       .batchSize(tools.MongoReplies.Default).toFuture()).map(_.map(row => row.slotKey -> row.slot).toMap)
 
   /** What [[WatchedSlotKeyedRows]] watches, ringing `onChange(filmId)` for every change: the caller re-reads and stitches the film. */

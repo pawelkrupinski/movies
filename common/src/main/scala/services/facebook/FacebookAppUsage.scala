@@ -42,9 +42,10 @@ trait FacebookSlots {
 
 /** The slots' schedule as the one quota document of the fleet database's re-scrape queue. */
 class MongoFacebookSlots(collection: MongoCollection[Document]) extends FacebookSlots {
+  private val WriteTimeout = 10.seconds
   def holdSlots(until: Instant): Unit = {
     Await.result(collection.updateOne(Filters.eq("_id", MongoFacebookSlots.QuotaId),
-      Updates.max(MongoFacebookSlots.NextSlot, new java.util.Date(until.toEpochMilli)), new UpdateOptions().upsert(true)).toFuture(), 10.seconds)
+      Updates.max(MongoFacebookSlots.NextSlot, new java.util.Date(until.toEpochMilli)), new UpdateOptions().upsert(true)).toFuture(), WriteTimeout)
     ()
   }
 }

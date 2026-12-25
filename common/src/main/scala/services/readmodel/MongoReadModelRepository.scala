@@ -47,6 +47,9 @@ class MongoReadModelRepository(
   // Counts each document a full scan skips as undecodable (see [[decodeTolerant]]).
   decodeFailures:       DecodeFailureMetrics = DecodeFailureMetrics.noop
 ) extends ReadModelReader with ReadModelWriter with Logging {
+  private val PageReadTimeout = 60.seconds
+  private val ReadTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
 
   // Relaxed write concern (w:1, j:false): the read model is a pure projection of
   // `movies` — every document is re-derived by the read-model sweeper's reconcile, so a write
@@ -120,7 +123,7 @@ class MongoReadModelRepository(
       keyOf          = _.getString("_id").getValue,
       fetchPage      = (afterId, limit) => {
         val found = c.find[BsonDocument](afterId.fold(Filters.empty())(Filters.gt("_id", _)))
-        Await.result(projection.fold(found)(found.projection).sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), 60.seconds)
+        Await.result(projection.fold(found)(found.projection).sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout)
       },
       onIncomplete   = exception =>
         logger.error(s"$label keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage} — $means")
@@ -236,7 +239,7 @@ class MongoReadModelRepository(
 
   private def count[T](coll: Option[MongoCollection[T]], op: String): tools.ReadOutcome[Long] = coll match {
     case Some(c) =>
-      val counted = tools.MongoRead(10.seconds)(c.countDocuments(Filters.empty(), CountOptions().hint(Indexes.ascending("_id"))).toFuture())
+      val counted = tools.MongoRead(ReadTimeout)(c.countDocuments(Filters.empty(), CountOptions().hint(Indexes.ascending("_id"))).toFuture())
       counted match {
         case tools.ReadOutcome.Failed(cause) => logger.warn(s"ReadModelRepository.$op failed: ${cause.explain}")
         case _                 => ()
@@ -273,7 +276,7 @@ class MongoReadModelRepository(
   /** Await one write, and THROW when it failed — see [[ReadModelWriter]]. Only the shutdown
    *  race (the client closed under an in-flight write) is swallowed: nothing will read the memo. */
   private def write(coll: MongoCollection[?], op: String, id: String)(body: => scala.concurrent.Future[?]): Unit =
-    try { tools.MongoWriteErrors.counted(coll)(Await.result(body, 10.seconds)); () }
+    try { tools.MongoWriteErrors.counted(coll)(Await.result(body, WriteTimeout)); () }
     catch {
       case NonFatal(exception) if tools.MongoWriteErrors.isClientClosed(exception) => ()
       case NonFatal(exception) =>
@@ -295,7 +298,7 @@ class MongoReadModelRepository(
    *  opened, so a write landing before that was in neither the hydrate nor the stream. */
   def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
     sharedDb.fold[tools.ReadOutcome[StreamCheckpoint]](tools.ReadOutcome.none("stream checkpoint (no database)")) { db =>
-      tools.MongoRead(10.seconds)(db.runCommand[org.bson.BsonDocument](Document("hello" -> 1)).toFuture()).flatMap { reply =>
+      tools.MongoRead(ReadTimeout)(db.runCommand[org.bson.BsonDocument](Document("hello" -> 1)).toFuture()).flatMap { reply =>
         Option(reply.get("operationTime")).filter(_.isTimestamp)
           .fold[tools.ReadOutcome[StreamCheckpoint]](tools.ReadOutcome.none("stream checkpoint (no operation time: a standalone)"))(
             time => tools.ReadOutcome.Answered(StreamCheckpoint(time.asTimestamp.getValue)))

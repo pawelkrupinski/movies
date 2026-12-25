@@ -30,6 +30,8 @@ import scala.concurrent.duration.*
  * rather than per-request Zyte — no reason to scrape it less).
  */
 object Freshness {
+  private val DetailEnrichTtl = 6.hours
+  private val RatingTtl = 4.hours
   import FreshnessKind._
 
   /** The compiled-in cinema-scrape freshness window. */
@@ -44,11 +46,11 @@ object Freshness {
     // The compiled-in window: no `isFresh` caller asks about scrapes (the cadence
     // runs on the wiring's resolved `ScrapeFreshness` via DueWindow instead).
     case CinemaScrape  => Some(DefaultScrapeTtl)
-    case DetailEnrich  => Some(6.hours)
-    case ImdbRating    => Some(4.hours)
-    case FilmwebRating => Some(4.hours)
-    case RtRating      => Some(4.hours)
-    case McRating      => Some(4.hours)
+    case DetailEnrich  => Some(DetailEnrichTtl)
+    case ImdbRating    => Some(RatingTtl)
+    case FilmwebRating => Some(RatingTtl)
+    case RtRating      => Some(RatingTtl)
+    case McRating      => Some(RatingTtl)
     case TmdbResolve   => None // permanent — see the missing-id reaper
   }
 }

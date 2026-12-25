@@ -64,6 +64,8 @@ class InMemoryEnvRegistryStore extends EnvRegistryStore {
 }
 
 class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistryStore with Logging {
+  private val PageReadTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
   import MongoEnvRegistryStore.*
   private val coll: Option[MongoCollection[Document]] =
     sharedDb.map(_.getCollection[Document]("env_registry"))
@@ -74,14 +76,14 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
       // nothing. Only rows that actually changed get an upsert, and a key no
       // longer read (or renamed) is deleted — the page stays correct without the
       // per-tick delete-all + insert-all churn.
-      val current = Await.result(c.find(Filters.eq("app", app)).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds).flatMap(fromDoc)
+      val current = Await.result(c.find(Filters.eq("app", app)).batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout).flatMap(fromDoc)
       val plan    = EnvRegistryStore.reconcile(current, knobs)
       if (plan.deleteIds.nonEmpty)
-        Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds.map(_.value)*)).toFuture(), 10.seconds)
+        Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds.map(_.value)*)).toFuture(), WriteTimeout)
       plan.upserts.foreach { k =>
         Await.result(
           c.replaceOne(Filters.eq("_id", idOf(k)), toDoc(k), ReplaceOptions().upsert(true)).toFuture(),
-          10.seconds)
+          WriteTimeout)
       }
       ()
     }
@@ -95,7 +97,7 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
   // override as an unknown key.
   def all(): Seq[RegisteredKnob] =
     coll.fold(Seq.empty[RegisteredKnob])(c =>
-      Await.result(c.find().batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds).flatMap(fromDoc))
+      Await.result(c.find().batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout).flatMap(fromDoc))
 }
 
 object MongoEnvRegistryStore {

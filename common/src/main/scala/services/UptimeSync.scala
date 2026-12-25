@@ -27,6 +27,7 @@ private[services] final class UptimeSync(
   // The wait between the boot hydrate's attempts.
   sleep: Long => Unit
 ) extends Logging {
+  private val ReadTimeout = 10.seconds
   import UptimeMonitor._
   import UptimeSync._
 
@@ -34,7 +35,7 @@ private[services] final class UptimeSync(
    *  query per interval — cost scales with the number of services in the window,
    *  not with the full 24h of retained history. [[tools.TickRun.Incomplete]] when the read failed (logged). */
   def poll(c: MongoCollection[Document]): tools.TickRun = Try {
-    val documents = Await.result(c.find(pollFilter(clock.millis())).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+    val documents = Await.result(c.find(pollFilter(clock.millis())).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
     // Don't clobber a bucket this process has un-flushed local changes for (its own recorded services, e.g. web's
     // OAuth fetches) — the next flush will reconcile it. External (worker) buckets are never locally dirty.
     documents.flatMap(storedBucket).filterNot(locallyDirty).foreach { stored =>

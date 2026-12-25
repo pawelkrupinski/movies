@@ -242,7 +242,9 @@ object MovieChangeStream {
   }
 
   object Debounce {
-    val Worker: Debounce = Debounce(scala.concurrent.duration.Duration(30, "seconds"), scala.concurrent.duration.Duration(2, "minutes"))
+    private val WorkerQuietPeriod = scala.concurrent.duration.Duration(30, "seconds")
+    private val WorkerBurstCap = scala.concurrent.duration.Duration(2, "minutes")
+    val Worker: Debounce = Debounce(WorkerQuietPeriod, WorkerBurstCap)
     /** The worker's debounce for `country`: on where its films' changes cluster, off elsewhere. */
     def forCountry(country: models.Country): Option[Debounce] =
       Option.when(Set[models.Country](models.Country.UnitedStates, models.Country.UnitedKingdom, models.Country.Germany)(country))(Worker)

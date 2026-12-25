@@ -79,9 +79,13 @@ final class ChangeStreamReopen(
 }
 
 object ChangeStreamReopen {
+  private val FirstReopenDelay = 1.second
+  private val SecondReopenDelay = 5.seconds
+  private val ThirdReopenDelay = 15.seconds
+  private val LastReopenDelay = 60.seconds
   /** Capped backoff: quick enough that a blip costs seconds, slow enough that a Mongo
    *  that is down for an hour sees one attempt a minute rather than thousands. */
-  val DefaultDelays: Seq[FiniteDuration] = Seq(1.second, 5.seconds, 15.seconds, 60.seconds)
+  val DefaultDelays: Seq[FiniteDuration] = Seq(FirstReopenDelay, SecondReopenDelay, ThirdReopenDelay, LastReopenDelay)
 
   /** When a reopen runs: `run` after `delay`. Closed with its driver. */
   trait Schedule extends AutoCloseable {

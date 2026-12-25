@@ -77,6 +77,7 @@ class InMemoryRatingCadenceStore extends RatingCadenceStore {
  * needed. A `null` db disables persistence; the mirror still works in-process.
  */
 class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCadenceStore with Logging {
+  private val HydratePageTimeout = 60.seconds
   private val mirror = new ConcurrentHashMap[String, RatingChangeStats]()
   // Relaxed `{w:1, j:false}` like freshness: cadence stats are a cache — a lost
   // write just means the film briefly reverts toward the base interval.
@@ -113,7 +114,7 @@ class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCa
     // already migrated away from). Each page is a bounded
     // `find(_id > last).sort(_id).limit`.
     var count = 0
-    val outcome = MongoStoreDocuments.scanDocuments(c, "RatingCadenceStore hydrate", pageTimeout = 60.seconds)(_.foreach { document =>
+    val outcome = MongoStoreDocuments.scanDocuments(c, "RatingCadenceStore hydrate", pageTimeout = HydratePageTimeout)(_.foreach { document =>
       MongoRatingCadenceStore.decodeRecord(document).foreach { case (key, stats) => mirror.put(key, stats); count += 1 }
     })
     // A short hydrate is a partly cold mirror, which the class doc already holds safe: the films
@@ -210,6 +211,8 @@ object RatingCadenceReader {
 }
 
 class MongoRatingCadenceReader(db: Option[MongoDatabase]) extends RatingCadenceReader with Logging {
+  private val HydratePageTimeout = 60.seconds
+  private val ReadTimeout = 10.seconds
   private val coll: Option[MongoCollection[Document]] = db.map(_.getCollection(RatingCadenceReader.Collection))
 
   /** Keyset-paged, matching the hydrate path in this same file — that one was given
@@ -226,7 +229,7 @@ class MongoRatingCadenceReader(db: Option[MongoDatabase]) extends RatingCadenceR
         label          = "RatingCadenceStore all",
         paging = tools.MongoReplies.Paging(2000, 3, 500),
         keyOf          = _.getString("_id"),
-        fetchPage      = MongoStoreDocuments.documentsAfter(c, 60.seconds),
+        fetchPage      = MongoStoreDocuments.documentsAfter(c, HydratePageTimeout),
         onIncomplete   = exception => logger.warn(s"Rating-cadence read keyset scan failed: ${exception.getMessage}")
       ))(MongoRatingCadenceStore.decodeRecord).required
   }
@@ -236,7 +239,7 @@ class MongoRatingCadenceReader(db: Option[MongoDatabase]) extends RatingCadenceR
     else coll.fold(Map.empty[String, RatingChangeStats]) { c =>
       // A failed read THROWS: answered empty, the report showed no cadence history for a film
       // whose history it simply could not read.
-      Await.result(c.find(Filters.in("_id", keys*)).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+      Await.result(c.find(Filters.in("_id", keys*)).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
         .flatMap(MongoRatingCadenceStore.decodeRecord).toMap
     }
 }

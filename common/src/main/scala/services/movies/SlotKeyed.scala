@@ -128,6 +128,9 @@ trait WatchedSlotKeyedRows[Dto](
  * below is load-bearing for both.
  */
 object SlotKeyed {
+  private val ReadTimeout = 60.seconds
+  private val PageReadTimeout = 60.seconds
+  private val WriteTimeout = 60.seconds
 
   /** Non-printable separator, so a composite `_id` can never collide with a slot key
    *  (which itself uses `␟` between cinema and title). */
@@ -219,7 +222,7 @@ object SlotKeyed {
    *  answer the sweep's question differently. A failed read is logged through `warn` under the
    *  caller's label. */
   def distinctFilmIdsChecked[T](c: MongoCollection[T], label: String, warn: String => Unit): tools.ReadOutcome[Set[FilmId]] =
-    logged(tools.MongoRead(60.seconds)(c.aggregate[Document](Seq(Aggregates.group("$filmId"))).batchSize(tools.MongoReplies.Default).toFuture())
+    logged(tools.MongoRead(ReadTimeout)(c.aggregate[Document](Seq(Aggregates.group("$filmId"))).batchSize(tools.MongoReplies.Default).toFuture())
       .map(_.flatMap(idOfDoc).map(FilmId(_)).toSet), s"$label.filmIds", warn)
 
   def logged[A](read: tools.ReadOutcome[A], what: String, warn: String => Unit): tools.ReadOutcome[A] = {
@@ -250,7 +253,7 @@ object SlotKeyed {
     if (filmIds.isEmpty) tools.ReadOutcome.Answered(Seq.empty)
     else {
       given ExecutionContext = ExecutionContext.parasitic
-      logged(tools.MongoRead(60.seconds)(Future.sequence(filmIds.toSeq.grouped(FilmsPerRead).map(find).toSeq)).map(_.flatten),
+      logged(tools.MongoRead(ReadTimeout)(Future.sequence(filmIds.toSeq.grouped(FilmsPerRead).map(find).toSeq)).map(_.flatten),
         s"$label.findForFilms(${filmIds.size} film(s))", warn)
     }
 
@@ -305,7 +308,7 @@ object SlotKeyed {
       keyOf          = d => idOfDoc(d).getOrElse(throw new IllegalStateException(s"$label: a row whose _id is not a string")),
       fetchPage      = (afterId, limit) => Await.result(
         c.find[Document](afterId.fold(Filters.empty())(Filters.gt("_id", _))).projection(projection)
-          .sort(org.mongodb.scala.model.Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), 60.seconds),
+          .sort(org.mongodb.scala.model.Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout),
       onIncomplete   = exception =>
         warn(s"$label failed: ${exception.getClass.getSimpleName}: ${exception.getMessage} — " +
           "reporting the read as incomplete.")
@@ -341,7 +344,7 @@ object SlotKeyed {
                           metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
     if (values.isEmpty) 0L
     else RepositoryWrite.tried(collection, key.operation, s"$collection.${key.operation}(${sample(values, key.noun)})", metrics, logger)(
-      Await.result(c.deleteMany(Filters.in(key.field, values.toSeq*)).toFuture(), 60.seconds).getDeletedCount).getOrElse(0L)
+      Await.result(c.deleteMany(Filters.in(key.field, values.toSeq*)).toFuture(), WriteTimeout).getDeletedCount).getOrElse(0L)
 }
 
 /** Whether a per-film read of a side collection's rows saw the film: what a write comparing against them may trust. */

@@ -10,6 +10,7 @@ import play.api.Logging
 
 /** The `movies` collection's indexes, built on [[MongoMovieRepository]]'s first use. */
 object MovieIndexes extends Logging {
+  private val WriteTimeout = 60.seconds
   /** The `movies` collection of the handed-in database, under [[MovieCodecs]]' registry (a view, not a clone — the
    *  underlying client is the `MongoConnection`'s) with its indexes ensured. */
   def open(db: MongoDatabase): MongoCollection[StoredMovieDto] = {
@@ -36,7 +37,7 @@ object MovieIndexes extends Logging {
     // (only documents lacking the field) and a pipeline update, so one round trip.
     Try {
       val backfilled = Await.result(coll.updateMany(Filters.exists("key", false),
-        Seq(org.mongodb.scala.bson.collection.immutable.Document("$set" -> org.mongodb.scala.bson.collection.immutable.Document("key" -> "$_id")))).toFuture(), 60.seconds)
+        Seq(org.mongodb.scala.bson.collection.immutable.Document("$set" -> org.mongodb.scala.bson.collection.immutable.Document("key" -> "$_id")))).toFuture(), WriteTimeout)
       if (backfilled.getModifiedCount > 0)
         logger.info(s"movies: backfilled `key` from `_id` on ${backfilled.getModifiedCount} document(s) written before film ids.")
     }.failed.foreach(exception => logger.error(s"movies `key` index/backfill failed: ${exception.getMessage}"))

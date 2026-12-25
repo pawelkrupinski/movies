@@ -59,6 +59,9 @@ import models.EnqueueResult
  * `findOneAndUpdate` on the primary, not from the write concern.
  */
 class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = "tasks") extends LeasedTaskQueue with Logging {
+  private val IndexTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
+  private val ReadTimeout = 10.seconds
   import MongoTaskQueue.*
 
   private val coll: Option[MongoCollection[Document]] =
@@ -72,8 +75,8 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
   private def createIndexes(database: MongoDatabase, c: MongoCollection[Document]): Unit = Try {
     tools.MongoIndex.ensure(database, collectionName, Indexes.ascending("dedupKey"),
       new JIndexOptions().unique(true).partialFilterExpression(Filters.eq("active", true)), "Task queue", tools.Sleep.BlockingMillis)
-    Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("submittedAt"))).toFuture(), 10.seconds)
-    Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("leaseExpiresAt"))).toFuture(), 10.seconds)
+    Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("submittedAt"))).toFuture(), IndexTimeout)
+    Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("leaseExpiresAt"))).toFuture(), IndexTimeout)
   }.recover { case NonFatal(exception) => logger.error(s"Task queue index creation failed: ${exception.getMessage}") }
 
   override def enqueue(
@@ -91,7 +94,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
         inserted(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead).toSeq.map { case (field, value) =>
           Updates.setOnInsert(field, value) })*)
       try {
-        val res = tools.MongoWriteErrors.counted(c)(Await.result(c.updateOne(filter, onInsert, new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(), 10.seconds))
+        val res = tools.MongoWriteErrors.counted(c)(Await.result(c.updateOne(filter, onInsert, new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(), WriteTimeout))
         if (Option(res.getUpsertedId).isDefined) EnqueueResult.Added else EnqueueResult.Duplicate
       } catch {
         // Losing the race on the unique index IS the dedup working: another writer
@@ -113,8 +116,8 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       // $min: forward only -- a task already ahead of `claimFrom` keeps its place; an eligibility set later is brought
       // to `claimFrom`, none set (eligible already) stays none ($min would set a missing field)
       try {
-        val matched = Await.result(c.updateOne(filter, Updates.min("submittedAt", at)).toFuture(), 10.seconds).getMatchedCount > 0
-        if (matched) Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), 10.seconds)
+        val matched = Await.result(c.updateOne(filter, Updates.min("submittedAt", at)).toFuture(), WriteTimeout).getMatchedCount > 0
+        if (matched) Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), WriteTimeout)
         matched
       } catch {
         case NonFatal(exception) =>
@@ -131,7 +134,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       // sees the amended payload or leaves this matching nothing — never a half-read one.
       val filter = MongoTaskQueue.waitingFilter(dedupKey)
       val update = Updates.combine(fields.toSeq.map { case (k, v) => Updates.set(s"payload.$k", v) }*)
-      try Await.result(c.updateOne(filter, update).toFuture(), 10.seconds).getMatchedCount > 0
+      try Await.result(c.updateOne(filter, update).toFuture(), WriteTimeout).getMatchedCount > 0
       catch {
         case NonFatal(exception) =>
           logger.error(s"TaskQueue.amendWaiting($dedupKey) failed: ${exception.getMessage}")
@@ -170,10 +173,10 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
         Filters.and(Filters.exists("enqueuedAt", false), Filters.lt("submittedAt", cutoff))))
     Try {
       val rows = Await.result(c.find(retired).projection(org.mongodb.scala.model.Projections.include("taskType"))
-        .limit(MongoTaskQueue.RetiredDropsPerPass).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+        .limit(MongoTaskQueue.RetiredDropsPerPass).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
       if (rows.nonEmpty) {
         // Deleted by id AND the same filter, so a row a newer image claimed meanwhile is left alone.
-        Await.result(c.deleteMany(Filters.and(Filters.in("_id", rows.map(_.getString("_id"))*), retired)).toFuture(), 10.seconds)
+        Await.result(c.deleteMany(Filters.and(Filters.in("_id", rows.map(_.getString("_id"))*), retired)).toFuture(), WriteTimeout)
         rows.groupBy(_.getString("taskType")).toSeq.sortBy(_._1).foreach { case (taskType, ofType) =>
           logger.warn(s"TaskQueue dropped ${ofType.size} waiting task(s) of retired type $taskType, unknown to this build " +
             s"and queued over ${MongoTaskQueue.RetiredTaskTypeAfter.toDays} days ago.")
@@ -195,7 +198,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
         c.countDocuments(Filters.and(
           Filters.eq("state", TaskState.Waiting),
           Filters.eq("taskType", taskType.name))).toFuture(),
-        10.seconds).toInt
+        ReadTimeout).toInt
   }
 
   /** Push: ring `onWaiting` on every freshly enqueued task. `enqueue` is the
@@ -226,30 +229,33 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
 /** The `tasks` collection as [[TaskRows]]: each [[TaskRowMatch]] a filter, each [[TaskRowChange]] an
  *  update. Blocking, like the queue; every call throws on a failed read or write. */
 private[tasks] final class MongoTaskRows(c: MongoCollection[Document]) extends TaskRows {
+  private val WriteTimeout = 10.seconds
+  private val ReadTimeout = 10.seconds
+  private val PageReadTimeout = 10.seconds
   import MongoTaskQueue.*
 
   def claimOldest(matching: TaskRowMatch, change: TaskRowChange): Option[Task] = {
     val opts = FindOneAndUpdateOptions().sort(Indexes.ascending("submittedAt")).returnDocument(ReturnDocument.AFTER)
-    tools.MongoWriteErrors.counted(c)(Await.result(c.findOneAndUpdate(filter(matching), update(change), opts).headOption(), 10.seconds))
+    tools.MongoWriteErrors.counted(c)(Await.result(c.findOneAndUpdate(filter(matching), update(change), opts).headOption(), WriteTimeout))
       .flatMap(d => TaskType.byName(d.getString("taskType")).map(toTask(d, _)))
   }
 
   def updateOne(matching: TaskRowMatch, change: TaskRowChange): Unit = {
-    Await.result(c.updateOne(filter(matching), update(change)).toFuture(), 10.seconds); ()
+    Await.result(c.updateOne(filter(matching), update(change)).toFuture(), WriteTimeout); ()
   }
 
   def updateAll(matching: TaskRowMatch, change: TaskRowChange): Int =
-    Await.result(c.updateMany(filter(matching), update(change)).toFuture(), 10.seconds).getModifiedCount.toInt
+    Await.result(c.updateMany(filter(matching), update(change)).toFuture(), WriteTimeout).getModifiedCount.toInt
 
   def deleteOne(matching: TaskRowMatch): Unit = {
-    Await.result(c.deleteOne(filter(matching)).toFuture(), 10.seconds); ()
+    Await.result(c.deleteOne(filter(matching)).toFuture(), WriteTimeout); ()
   }
 
   /** One `$group` over the matching rows instead of a `countDocuments` per state: the counts run on the 60s
    *  heartbeat AND on every `/debug` request and metrics scrape, so halving their round-trips is worth it. */
   def countByState(matching: TaskRowMatch): Map[String, Long] =
     Await.result(c.aggregate(Seq(Aggregates.filter(filter(matching)), Aggregates.group("$state", Accumulators.sum("n", 1))))
-      .batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+      .batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
       .flatMap { doc =>
         for {
           state <- doc.get("_id").filter(_.isString).map(_.asString().getValue)
@@ -261,7 +267,7 @@ private[tasks] final class MongoTaskRows(c: MongoCollection[Document]) extends T
   // sort over every active state would make Mongo blocking-sort the whole active set in memory on every 5s poll.
   def oldest(matching: TaskRowMatch, limit: Int): Seq[TaskSummary] =
     Await.result(c.find(filter(matching)).sort(Indexes.ascending("submittedAt")).limit(limit)
-      .batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds).map(toSummary)
+      .batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout).map(toSummary)
 }
 
 object MongoTaskQueue {

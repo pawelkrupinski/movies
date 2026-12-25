@@ -16,6 +16,7 @@ import scala.concurrent.duration.*
  * it wipes slots that the next healthy tick restores — the visible flicker.
  */
 object ScrapeHealth {
+  private val DefaultTargetHoldCap = 3.hours
 
   /** The depth guard's answer for one tick. */
   enum Depth {
@@ -100,7 +101,7 @@ object ScrapeHealth {
    *  Cloudflare challenge, a proxy 503), never more than the tick-count ceiling
    *  above. At PL's 60min cadence this returns 3, unchanged; every slower country
    *  drops to 1. */
-  def maxRejectionsFor(scrapeFreshness: settings.ScrapeFreshness, targetHoldCap: HoldCap = HoldCap(3.hours)): Int =
+  def maxRejectionsFor(scrapeFreshness: settings.ScrapeFreshness, targetHoldCap: HoldCap = HoldCap(DefaultTargetHoldCap)): Int =
     math.max(1, (targetHoldCap.value / scrapeFreshness.value).toInt) min MaxConsecutiveDepthRejections
 
   /** The longest a rejected venue's grace may hold its slots, in wall-clock time. */

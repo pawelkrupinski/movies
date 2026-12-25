@@ -28,6 +28,7 @@ import tools.KeysetScan
  *  "not the complete corpus" and skip its destructive step. */
 final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBackoff: FiniteDuration,
                                               decodeFailures: DecodeFailureMetrics) extends Logging {
+  private val PageReadTimeout = 60.seconds
 
   /** Every document of `collection` matching `filter`, a page at a time, handed to `onBatch`: incomplete when
    *  there is no collection. */
@@ -35,7 +36,7 @@ final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBacko
     collection match {
       case Some(c) =>
         scan[StoredMovieDto]("keyset", _._id, countIfUndecodable) { (afterId, limit) =>
-          Await.result(KeysetScan.page(c, filter, afterId, limit, tools.MongoReplies.Films).toFuture(), 60.seconds)
+          Await.result(KeysetScan.page(c, filter, afterId, limit, tools.MongoReplies.Films).toFuture(), PageReadTimeout)
         }(onBatch)
       case None => tools.ScanOutcome.Incomplete(new tools.IncompleteScanException("no movies collection"))
     }
@@ -47,7 +48,7 @@ final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBacko
     val complete = scan[String]("id keyset", identity) { (afterId, limit) =>
       val filter = afterId.fold(Filters.empty())(Filters.gt("_id", _))
       Await.result(collection.find[Document](filter).projection(Projections.include("_id"))
-        .sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), 60.seconds)
+        .sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout)
         .map(_("_id").asString.getValue)
     }(ids ++= _)
     Option.when(complete.isComplete)(ids.result())

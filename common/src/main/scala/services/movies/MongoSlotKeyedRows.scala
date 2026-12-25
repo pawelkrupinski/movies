@@ -34,6 +34,11 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   writeMetrics:   RepositoryWriteMetrics,
   rowId:          Dto => SideRowId
 ) extends SlotKeyedRows with play.api.Logging {
+  private val ReadTimeout30s = 30.seconds
+  private val WriteTimeout = 10.seconds
+  private val BulkWriteTimeout = 30.seconds
+  private val PageReadTimeout = 60.seconds
+  private val ReadTimeout10s = 10.seconds
   /** The collection, with the movie codecs, unjournaled W1 writes and the slot-keyed indexes; `None` (no database)
    *  holds no rows. */
   protected final lazy val rowsCollection: Option[MongoCollection[Dto]] = sharedDb.map { db =>
@@ -52,12 +57,12 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   protected def rowsMatching[K, V](filter: org.bson.conversions.Bson, replies: Int, what: String)(
       keyed: Seq[Dto] => Map[K, V]): tools.ReadOutcome[Map[K, V]] =
     rowsCollection.fold[tools.ReadOutcome[Map[K, V]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
-      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(filter).batchSize(replies).toFuture()).map(keyed), s"$storeName.$what", logger.warn(_))
+      SlotKeyed.logged(tools.MongoRead(ReadTimeout30s)(c.find(filter).batchSize(replies).toFuture()).map(keyed), s"$storeName.$what", logger.warn(_))
     }
 
   def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = onRows[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("deleteSlot", s"$storeName.deleteSlot($filmId,$slotKey)") {
-      Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).toFuture(), 10.seconds)
+      Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).toFuture(), WriteTimeout)
       RemovalAudit.slotRemoved(s"$collectionName.deleteSlot", filmId, slotKey, "slot-deleted")
       WriteOutcome.Written
     }
@@ -65,7 +70,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
 
   def deleteFilm(filmId: FilmId): WriteOutcome = onRows[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("deleteFilm", s"$storeName.deleteFilm($filmId)") {
-      val deleted = Await.result(c.deleteMany(SlotKeyed.filmFilter(filmId)).toFuture(), 10.seconds).getDeletedCount
+      val deleted = Await.result(c.deleteMany(SlotKeyed.filmFilter(filmId)).toFuture(), WriteTimeout).getDeletedCount
       if (deleted > 0)
         RemovalAudit.screeningsCleared(s"$collectionName.deleteFilm", filmId, deleted.toInt, remaining = 0,
           reason = "film-deleted", what = auditedRows)
@@ -79,7 +84,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
 
   /** [[replacement]] of one row, in a round-trip of its own. */
   protected def replaceRow(c: MongoCollection[Dto], dto: Dto): Unit = {
-    Await.result(c.replaceOne(Filters.eq("_id", rowId(dto).value), dto, new ReplaceOptions().upsert(true)).toFuture(), 10.seconds); ()
+    Await.result(c.replaceOne(Filters.eq("_id", rowId(dto).value), dto, new ReplaceOptions().upsert(true)).toFuture(), WriteTimeout); ()
   }
 
   /** A `replaceFilm`'s write: ONE ordered bulk round-trip of every row of `rows` replaced, then a single `deleteMany` of
@@ -88,7 +93,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
    *  never an empty request list (the delete is always there), so the driver's empty-`bulkWrite` rejection is unreachable. */
   protected def replaceFilmRows(c: MongoCollection[Dto], filmId: FilmId, rows: Seq[Dto], keep: Set[String]): Unit = {
     val dropStale = DeleteManyModel[Dto](SlotKeyed.staleSlotsFilter(filmId, keep))
-    val pruned    = Await.result(c.bulkWrite(rows.map(replacement) :+ dropStale, new BulkWriteOptions().ordered(true)).toFuture(), 30.seconds).getDeletedCount
+    val pruned    = Await.result(c.bulkWrite(rows.map(replacement) :+ dropStale, new BulkWriteOptions().ordered(true)).toFuture(), BulkWriteTimeout).getDeletedCount
     if (pruned > 0)
       RemovalAudit.screeningsCleared(s"$collectionName.replaceFilm", filmId, pruned.toInt, remaining = keep.size,
         reason = "stale-slot-prune", what = auditedRows)
@@ -119,7 +124,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
       paging         = paging,
       keyOf          = rowId(_).value,
       fetchPage      = (afterId, limit) => Await.result(
-        c.find(afterId.fold(Filters.empty())(Filters.gt("_id", _))).sort(Sorts.ascending("_id")).limit(limit).batchSize(replies).toFuture(), 60.seconds),
+        c.find(afterId.fold(Filters.empty())(Filters.gt("_id", _))).sort(Sorts.ascending("_id")).limit(limit).batchSize(replies).toFuture(), PageReadTimeout),
       onIncomplete   = exception =>
         logger.error(s"$storeName.findAll keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
     ))(Seq(_))
@@ -128,5 +133,5 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
    *  because both mean "we cannot say this write is redundant". */
   protected def storedRow(c: MongoCollection[Dto], filmId: FilmId, slotKey: String): Option[Dto] =
     tools.WarnedRead.option(logger, s"$storeName read of $filmId/$slotKey")(
-      Await.result(c.find(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).first().toFuture(), 10.seconds)).flatMap(Option(_))
+      Await.result(c.find(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).first().toFuture(), ReadTimeout10s)).flatMap(Option(_))
 }

@@ -54,6 +54,8 @@ class MongoFallbackStore(
   stopwatch: tools.Stopwatch,
   collectionName: String = MongoFallbackStore.CollectionName
 ) extends FallbackStore with Logging {
+  private val WriteTimeout = 10.seconds
+  private val ReadTimeout = 10.seconds
   import MongoFallbackStore._
 
   private val mirror = new ConcurrentHashMap[String, FallbackState]()
@@ -105,7 +107,7 @@ class MongoFallbackStore(
       Try {
         Await.result(
           c.updateOne(Filters.eq("_id", state.cinema), tools.MongoUpdates.setEach(toDocument(state)), new UpdateOptions().upsert(true)).toFuture(),
-          10.seconds
+          WriteTimeout
         )
       }.recover { case NonFatal(exception) => logger.error(s"Filmweb-fallback write failed for ${state.cinema}: ${exception.getMessage}") }
     }
@@ -114,7 +116,7 @@ class MongoFallbackStore(
   /** Load every stored state into the mirror (a state already there — written since — is kept);
    *  whether the read landed. */
   private def hydrate(c: MongoCollection[Document]): Boolean =
-    tools.MongoRead(10.seconds)(c.find().batchSize(tools.MongoReplies.Default).toFuture()) match {
+    tools.MongoRead(ReadTimeout)(c.find().batchSize(tools.MongoReplies.Default).toFuture()) match {
       case tools.ReadOutcome.Answered(documents) =>
         var count = 0
         documents.foreach(document => fromDocument(document).foreach { s => mirror.putIfAbsent(s.cinema, s); count += 1 })

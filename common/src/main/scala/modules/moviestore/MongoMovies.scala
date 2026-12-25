@@ -23,6 +23,7 @@ import tools.MonotonicStampSequence
  * and [[MovieStoreTuning]].
  */
 object MongoMovies {
+  private val ReadTimeout = 10.seconds
 
   def repository(sources: MovieStoreSources, tuning: MovieStoreTuning = MovieStoreTuning()): MongoMovieRepository = {
     val parts = assemble(sources, tuning)
@@ -71,7 +72,7 @@ object MongoMovies {
    *  says at the read (its one read: CLAUDE.md, "Read once"). */
   private def storedDocument(normalizer: TitleNormalizer, clock: java.time.Clock): MovieStoreTuning.DottedReplaceRead = (c, id) =>
     given LatestTitleYear = LatestTitleYear.of(clock)
-    Option(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", id)).first().toFuture(), 10.seconds))
+    Option(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", id)).first().toFuture(), ReadTimeout))
       .map(whole => InPlaceMovieUpdate.ReadDocument(StoredMovieDto.toDomain(
         c.codecRegistry.get(classOf[StoredMovieDto]).decode(new org.bson.BsonDocumentReader(whole), org.bson.codecs.DecoderContext.builder().build()),
         normalizer).record, whole))

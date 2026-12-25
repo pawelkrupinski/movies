@@ -20,11 +20,13 @@ import tools.MongoErrors
   * refuses to start rather than take the database over.
   */
 final class DatabaseOwner(database: MongoDatabase) {
+  private val ReadTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
   private val owners = database.getCollection[Document](DatabaseOwner.Collection)
 
   /** The country stamped on this database, if any. */
   def owner(): Option[String] =
-    Await.result(owners.find(Filters.eq("_id", DatabaseOwner.Id)).first().toFutureOption(), 10.seconds)
+    Await.result(owners.find(Filters.eq("_id", DatabaseOwner.Id)).first().toFutureOption(), ReadTimeout)
       .flatMap(_.get("country").map(_.asString().getValue))
 
   /** Stamp `country` on this database, or throw when another country already owns it.
@@ -34,7 +36,7 @@ final class DatabaseOwner(database: MongoDatabase) {
    *  and both stamp it, the second overwriting the first while the first kept running. */
   def claim(country: Country): Unit = {
     MongoErrors.unlessDuplicateKey(Await.result(owners.insertOne(  // a duplicate is the stamp already there
-      Document("_id" -> DatabaseOwner.Id, "country" -> country.code)).toFuture(), 10.seconds))
+      Document("_id" -> DatabaseOwner.Id, "country" -> country.code)).toFuture(), WriteTimeout))
     DatabaseOwner.refusal(database.name, country, owner()).foreach(throw _)
   }
 }

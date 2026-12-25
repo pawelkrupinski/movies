@@ -55,6 +55,7 @@ class UptimeMonitor(
   // The wait (millis) between the boot hydrate's attempts: the root's sleep (`tools.Sleep`), a spec's no-op.
   sleep: Long => Unit
 ) extends UptimeRecorder with UptimeHistory with Logging {
+  private val IndexTimeout = 10.seconds
   import UptimeMonitor._
 
   // Bucket writes that failed since the last flush reported them, synchronously or in their subscriber.
@@ -122,7 +123,7 @@ class UptimeMonitor(
     Try {
       Await.result(c.createIndex(
         Indexes.compoundIndex(Indexes.ascending("service"), Indexes.ascending("bucket"))
-      ).toFuture(), 10.seconds)
+      ).toFuture(), IndexTimeout)
     }.recover { case NonFatal(exception) => logger.error(s"Uptime compound index creation failed: ${exception.getMessage}") }
   }
 

@@ -28,6 +28,7 @@ final class MongoMovieReads(
   normalizer: TitleNormalizer,
   logger:     play.api.Logger
 ) {
+  private val ReadTimeout = 10.seconds
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
   def readVenues(filmId: FilmId, cinemas: Set[models.Cinema]): Option[VenueSlots] = stitch.readVenues(filmId, cinemas)
 
@@ -78,7 +79,7 @@ final class MongoMovieReads(
     (coll, ids) match {
       case (None, _)  => ids.map(id => tools.ReadOutcome.none(s"film $id"))
       case (Some(c), _) =>
-        tools.MongoRead(10.seconds)(c.find(Filters.in("_id", ids.map(_.value)*)).batchSize(tools.MongoReplies.Films).toFuture()) match {
+        tools.MongoRead(ReadTimeout)(c.find(Filters.in("_id", ids.map(_.value)*)).batchSize(tools.MongoReplies.Films).toFuture()) match {
           case tools.ReadOutcome.Answered(dtos) =>
             val decoded = stitch.decodeMany(dtos)
             ids.map(id => decoded.get(id.value).fold[tools.ReadOutcome[StoredMovieRecord]](tools.ReadOutcome.none(s"film $id")) {
@@ -102,7 +103,7 @@ final class MongoMovieReads(
 
   private def findOneChecked(filter: Bson, what: String, showtimes: models.ShowtimeReading = models.ShowtimeReading.Included)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = coll match {
     case Some(c) =>
-      tools.MongoRead.one(what, 10.seconds)(c.find(filter).headOption()) match {
+      tools.MongoRead.one(what, ReadTimeout)(c.find(filter).headOption()) match {
         case tools.ReadOutcome.Answered(dto) =>
           // A row whose slots or screenings could not be read is not readable either.
           stitch.decode(dto, showtimes).fold[tools.ReadOutcome[StoredMovieRecord]](

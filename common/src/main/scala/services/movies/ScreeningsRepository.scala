@@ -221,6 +221,7 @@ class MongoScreeningsRepository(
     with WatchedSlotKeyedRows[StoredScreeningsDto](ScreeningsRepository.Collection, _.filmId, resumeTokens, metrics, decodeFailures, stopwatch)
     with MongoSlotKeyedRows[StoredScreeningsDto](sharedDb, "ScreeningsRepository", ScreeningsRepository.Collection, "screenings",
       paging, writeMetrics, row => SideRowId(row._id)) {
+  private val WriteTimeout = 10.seconds
   import SlotKeyed.idOf
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */
@@ -341,7 +342,7 @@ class MongoScreeningsRepository(
       val key = ListingKey.serialised(listingKey)
       val modified = Await.result(c.updateOne(
         Filters.and(Filters.eq("_id", idOf(filmId, slotKey).value), Filters.ne(SlotKeyed.ListingKeyField, key)),
-        Updates.combine(Updates.set(SlotKeyed.ListingKeyField, key), Updates.set("updatedAt", at))).toFuture(), 10.seconds).getModifiedCount
+        Updates.combine(Updates.set(SlotKeyed.ListingKeyField, key), Updates.set("updatedAt", at))).toFuture(), WriteTimeout).getModifiedCount
       metrics.recordWrite(if (modified > 0) ScreeningsMetrics.Outcome.Written else ScreeningsMetrics.Outcome.Unchanged, 1)
       WriteOutcome.Written
     }
