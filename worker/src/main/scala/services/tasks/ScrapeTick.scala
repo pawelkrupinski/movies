@@ -94,10 +94,8 @@ class ScrapeTick(
   private def enqueueSpreadOut(batch: Vector[(String, String)], now: Instant): Int = {
     val plan   = planSlices(batch, enqueueSpread.value)
     val spread = new SpreadTick(plan.size, now)
-    val ((_, first), later) = plan match {
-      case planned +: rest => (planned, rest)
-      case _               => throw new IllegalStateException("planSlices plans a first group, empty for an empty batch")
-    }
+    val first = plan.headOption.fold(Vector.empty[(String, String)])(_._2) // planSlices always plans a first group
+    val later = plan.drop(1)
     val enqueuedNow = enqueuer.enqueueUpTo(first, first.size, admission.unbounded, now)
     later.foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread, now.plusMillis(offset.toMillis))) }
     spread.ended(enqueuedNow.run)

@@ -134,7 +134,7 @@ object ReadModelDerivationCorpus {
       val fields = line.split('\t')
       RowHashes(fields.head, fields.slice(1, fields.length - 1).map(_.split("=", 2)).map(kv => kv(0) -> kv(1)).toMap, fields.last)
     }
-    Recorded(Derivation(DerivationVersion(version), DerivationScope.parse(scope)), rows.map(r => r.id -> r).toMap)
+    Recorded(Derivation(DerivationVersion(version), DerivationScope.parse(scope).getOrElse(throw new IllegalArgumentException(s"no derivation scope '$scope'"))), rows.map(r => r.id -> r).toMap)
   }
 
   /** The rows whose projection under the current code is not the one recorded. */

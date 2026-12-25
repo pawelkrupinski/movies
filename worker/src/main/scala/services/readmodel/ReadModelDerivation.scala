@@ -18,8 +18,7 @@ enum DerivationScope(val label: String, val reprojected: String) derives CanEqua
 }
 
 object DerivationScope {
-  def parse(label: String): DerivationScope =
-    values.find(_.label == label).getOrElse(throw new IllegalArgumentException(s"no derivation scope '$label'"))
+  def parse(label: String): Option[DerivationScope] = values.find(_.label == label)
 
   /** What a pass owes for several changes at once: cards alone only when every one of them was. */
   def union(scopes: Iterable[DerivationScope]): DerivationScope =

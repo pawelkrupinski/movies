@@ -32,4 +32,10 @@ class ReadModelDerivationSpec extends AnyFlatSpec with Matchers {
   "the history" should "name each version once, so a recorded one resolves to a single place in it" in {
     ReadModelDerivation.History.map(_.version).distinct shouldBe ReadModelDerivation.History.map(_.version)
   }
+
+  "a scope label" should "parse to its scope, and an unknown one to none" in {
+    DerivationScope.parse("cards") shouldBe Some(Cards)
+    DerivationScope.parse("full") shouldBe Some(Full)
+    DerivationScope.parse("no such scope") shouldBe None
+  }
 }
