@@ -522,6 +522,12 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({SAFETY: grown}, "a nowarn\n\nDesign: no trailer admits it")
         self.assert_fails(grown, "suppress-warnings a/src/test/scala/B.scala", rng=f"{self.base}..{head}")
 
+    def test_a_suppression_the_suppress_warnings_table_holds_is_its_own(self):
+        """The library's v0.56.0 table: a dated row holds the file's `@nowarn` count at its limit, so the safety row needs no baseline."""
+        table = "suppress-warnings\ta/src/test/scala/B.scala\t2026-12-25\told-ref compatibility file: one of two imports is always unused\t1\n"
+        self.commit({"test/resources/suppress-warnings-exceptions.tsv": table}, "except a nowarn")
+        self.assert_passes(rows("suppress-warnings\ta/src/test/scala/B.scala\t1"))
+
     def test_a_safety_key_the_exceptions_hold_is_theirs(self):
         table = "partial-call\ta/src/main/scala/B.scala\t2026-12-09\twhy\t2\n"
         self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a codec")

@@ -94,6 +94,7 @@ from ratchets.baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
+SUPPRESS_EXCEPTIONS = "test/resources/suppress-warnings-exceptions.tsv"  # the `suppress-warnings` rows of the safety ratchet (the library's v0.56.0 table)
 # THE QUALITY EXCEPTIONS (the owner, 2026-12-16: "fix all or exempt with reason" and "make it a rule for new code"): a
 # function, file, clone group, module cycle or file's annotation debt past a quality limit kept on purpose, in every ratcheted
 # language (Scala, Python, JS/TS, Swift, Kotlin, Nix, Terraform, the Twirl markup), one dated row each
@@ -153,6 +154,7 @@ class Ratchet:
     unadmitted: Tuple[str, ...] = ()  # kinds no trailer admits a rise of: the baseline only falls
     whole: bool = False  # THE FAMILY RATCHET's shape: every measured row recorded, keys are root FQNs, a new family within its score admitted
     table_kept: bool = False  # a kept key is a dated row of test/resources/quality-exceptions.tsv (2026-12-16)
+    own_table: str = ""  # a table of its own whose dated rows hold a key instead of the baseline (the safety ratchet's suppress-warnings)
 
     @property
     def spec(self) -> baseline_ratchet.Spec:
@@ -161,7 +163,7 @@ class Ratchet:
             title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header,
             hint=f"{self.hint}\n{RENAME_NOTE}", update_command=UPDATE_COMMAND, held_rows="rows past a limit",
             trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted,
-            exceptions=QUALITY_EXCEPTIONS if self.table_kept else "", exception_owns=owner("scala"))
+            exceptions=QUALITY_EXCEPTIONS if self.table_kept else self.own_table, exception_owns=owner("scala"))
         if not self.whole:
             return common
         return dataclasses.replace(common, held_rows="family rows", follows=RootRenames, fresh=baseline_ratchet.new_family_within_limit,
@@ -275,14 +277,14 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   list-empty         <path> of ANY Scala source (tests and project/ too), its `List.empty` / `List()` (write `Nil`)
 #   list-append        <path> of any Scala source, its appends to a certain List (`:+`, `:+=`, `++ List(...)`): prepend and
 #                      reverse, or grow a Vector (ratchets.quality.ListAppends; the owner, 2026-12-13: none, and no exception row)
-#   suppress-warnings  <path> of ANY Scala source, its `@SuppressWarnings` / `@nowarn` (WarningSuppressions; kept: scala-warnings-exceptions.tsv)
+#   suppress-warnings  <path> of ANY Scala source, its `@SuppressWarnings` / `@nowarn` (WarningSuppressions; kept: suppress-warnings-exceptions.tsv)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
             "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
             " total (a match, a fold, `headOption`, `Option(...)`), turn the flag into an enum or two methods, group the"
             " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`)."
             " A List: write `Nil` for `List.empty`, and prepend (`x :: acc`) then `.reverse` once, or grow a Vector, for an append.",
-            unadmitted=SAFETY_KINDS + LIST_KINDS),
+            unadmitted=SAFETY_KINDS + LIST_KINDS, own_table=SUPPRESS_EXCEPTIONS),
     Ratchet("typed-ids", "test/resources/scala-typed-ids-baseline.tsv", "Design", ID_KINDS,
             """# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (ratchets.quality.TypedIds; CLAUDE.md,

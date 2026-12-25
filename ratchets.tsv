@@ -135,6 +135,9 @@ floor	test/resources/scala-source-rules-baseline.tsv:source-rule-sources	1500
 setting	scala-warnings-files	target/ratchets/*.lint.warnings.tsv
 setting	scala-warnings-baseline	test/resources/scala-warnings-baseline.tsv
 setting	scala-warnings-exceptions	test/resources/scala-warnings-exceptions.tsv
+setting	suppress-warnings-exceptions	test/resources/suppress-warnings-exceptions.tsv
+table	test/resources/suppress-warnings-exceptions.tsv	trailers=Design:suppress-warnings;limited=yes;distinct=yes;key.suppress-warnings=source;standing=Sources whose warning suppression a fatal-warnings compile needs
+table-language	test/resources/suppress-warnings-exceptions.tsv	JVM
 table-language	test/resources/scala-warnings-baseline.tsv	Scala
 table-language	test/resources/scala-warnings-exceptions.tsv	Scala
 # the lint compile read 2145 sources when frozen (2026-12-25, 101 of them generated): fewer than 1800 is a module not linted

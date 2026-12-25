@@ -390,7 +390,10 @@ warnings file by hand.
 every Scala source, main and test). Every `@SuppressWarnings(...)` and `@nowarn` annotation (bare or qualified, on a class, def, val or
 expression) counts per source into `test/resources/scala-safety-baseline.tsv` (`suppress-warnings`, limit 0): the 32 the sources held in 21
 files were frozen once by the bump's first `--update` (THE INTRODUCTION), a row only falls and no trailer admits a rise. Fix the warning, or keep
-one as a dated, specific row of `scala-warnings-exceptions.tsv` under `Design:`. `scripts/ratchet-explain suppress-warnings <path>` lists each.
+one as a dated, specific row of `scala-warnings-exceptions.tsv` under `Design:`. **The annotations `-Werror` needs are DATED exception rows**
+(the owner, 2026-12-25; the library's v0.56.0 `suppress-warnings-exceptions`): the 30 that remained (AnyThrowable's two E235 catches and the 28 in the old-ref
+compatibility files, where one of two imports is always unused) are `suppress-warnings` rows of `test/resources/suppress-warnings-exceptions.tsv`, each its
+file's annotation count, the baseline holding none; a new one is fixed or takes a row there under `Design: suppress-warnings`. `scripts/ratchet-explain suppress-warnings <path>` lists each.
 
 **Coverage only falls; surviving mutants go to zero** (the owner, 2026-12-25; production Scala, the shared library's v0.46.0 report
 gates). The weekly `.github/workflows/code-reports.yml` writes every production module's scoverage and stryker4s reports

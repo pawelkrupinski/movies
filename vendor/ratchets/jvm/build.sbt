@@ -32,12 +32,12 @@ Test / baseDirectory := { val directory = (ThisProject / baseDirectory).value / 
 
 // The measures are compiled by consumers under their own strict flags: a warning here is a consumer's broken build. The main
 // sources are held to the strictest consumer's set (core's sbt-tpolecat flags, read from its CI log 2026-12-20: a
-// non-exhaustive match on scalameta's Parsed failed its compile only there); the specs keep the defaults.
+// non-exhaustive match on scalameta's Parsed failed its compile only there). The specs and their fixtures too: a consumer
+// compiles them as well (2026-12-25: an unused parameter in a v0.55.0 fixture failed core's quality Test compile).
 val consumerStrictness = Seq(
   "-deprecation", "-feature", "-unchecked", "-Ycheck-all-patmat", "-Wunused:explicits", "-Wunused:imports", "-Wunused:locals",
   "-Wunused:params", "-Wunused:patvars", "-Wunused:privates", "-Wconf:msg=unused implicit parameter:s", "-Werror")
 Compile / scalacOptions ++= consumerStrictness
-Test / scalacOptions ~= (_.filterNot(consumerStrictness.contains))
 
 // THE LIBRARY HOLDS ITSELF TO ITS OWN JVM MEASURES (bin/ratchets, ci.yaml job `ratchets`): `sbt measureSelf` runs the quality and
 // coupling measures a consumer runs (QualityReport, EffectSites, CouplingReport) over this build's own production code and writes

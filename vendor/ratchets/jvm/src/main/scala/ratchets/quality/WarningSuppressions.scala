@@ -12,7 +12,8 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   * alone).
   *
   * The remedy is in the explanation of each hit: fix the warning, or keep it as a dated row, with its reason, of the
-  * `scala-warnings-exceptions` table.
+  * `scala-warnings-exceptions` table; an annotation a fatal-warnings compile needs is a dated row of the
+  * `suppress-warnings-exceptions` table, held to its file's count.
   */
 object WarningSuppressions {
 
@@ -21,7 +22,9 @@ object WarningSuppressions {
   val Kind: String = "suppress-warnings"
 
   private val Annotations = Set("SuppressWarnings", "nowarn")
-  private val Remedy = "fix the warning, or add a dated row to the scala-warnings-exceptions table"
+  private val Remedy =
+    "fix the warning, or add a dated row to the scala-warnings-exceptions table" +
+      " (an annotation a fatal-warnings compile needs: the suppress-warnings-exceptions table)"
 
   /** The hits of `sources` (path -> text), in path and line order; a source scalameta cannot parse fails, naming it. */
   def of(sources: Seq[(String, String)]): Seq[Hit] = SourceHits.in(Kind, sources)(hitsIn)

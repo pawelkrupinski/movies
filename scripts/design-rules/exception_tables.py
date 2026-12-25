@@ -35,10 +35,12 @@ WARNINGS_EXCEPTIONS = exemptions.Table(exemptions.setting("scala-warnings-except
                                        standing="Scala compiler and WartRemover warnings kept after review")  # the Scala warnings gate's table
 MUTANTS_EXCEPTIONS = exemptions.Table(exemptions.setting("mutants-exceptions"), trailers={"Mutation": ("surviving-mutants",)},
                                      standing="Surviving mutants kept on purpose")  # the surviving-mutants gate's table (code-reports.yml)
+SUPPRESS_EXCEPTIONS = exemptions.Table(exemptions.setting("suppress-warnings-exceptions"), trailers={"Design": ("suppress-warnings",)},
+                                       standing="Sources whose warning suppression a fatal-warnings compile needs")  # the suppress-warnings kind's table
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, DESIGN_EXEMPTIONS, DESIGN_INTRODUCTIONS, SLEEP_EXCEPTIONS, CONCURRENCY_EXCEPTIONS, shell_gate.KEEPS_TABLE, data_tables.TABLE,
     fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE, CONCEPT_EXCEPTIONS, WARNINGS_EXCEPTIONS,
-    MUTANTS_EXCEPTIONS)
+    MUTANTS_EXCEPTIONS, SUPPRESS_EXCEPTIONS)
 # a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
 ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming", "Mutation", "Coverage")
 WATCHED: Dict[str, Tuple[str, ...]] = {
