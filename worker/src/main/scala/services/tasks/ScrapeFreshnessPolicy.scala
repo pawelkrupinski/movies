@@ -110,7 +110,7 @@ class ScrapeFreshnessPolicy(
    *  it is down, and stamped either way. */
   private def park(key: String, now: Instant, streak: Int, error: Option[Throwable]): Unit = {
     val onProxy = error.exists(tools.AllBackendsFailedException.legFailed(_, tools.ProxyChain.ProxyLeg)) &&
-      proxyParking.exists(_.parkIfProxyDown(key))
+      proxyParking.exists(_.parkIfProxyDown(key, now))
     logger.warn(ScrapeFreshnessPolicy.parkedNote(key, streak, onProxy))
     freshness.markFresh(key, FreshnessKind.CinemaScrape, now)
   }

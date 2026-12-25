@@ -117,11 +117,24 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val clock   = new MutableClock(start)
     val probe   = new FlippableProbe
     val parking = new ProxyParking(probe, clock)
-    (1 to 50).foreach(i => parking.parkIfProxyDown(s"scrape|venue-$i") shouldBe true)
+    (1 to 50).foreach(i => parking.parkIfProxyDown(s"scrape|venue-$i", clock.instant()) shouldBe true)
     probe.asked.get shouldBe 1
     clock.advance(java.time.Duration.ofMillis(ProxyParking.ProbeInterval.toMillis + 1))
     thePoint {
-      parking.parkIfProxyDown("scrape|one-more") shouldBe true
+      parking.parkIfProxyDown("scrape|one-more", clock.instant()) shouldBe true
+      probe.asked.get shouldBe 2
+    }
+  }
+
+  it should "judge the verdict's age at the failing task's instant, reading no clock of its own" in {
+    val clock   = new MutableClock(start) // never advanced: only the task's instant moves
+    val probe   = new FlippableProbe
+    val parking = new ProxyParking(probe, clock)
+    parking.parkIfProxyDown("scrape|first", start) shouldBe true
+    parking.parkIfProxyDown("scrape|inside", start.plusMillis(ProxyParking.ProbeInterval.toMillis - 1)) shouldBe true
+    probe.asked.get shouldBe 1
+    thePoint {
+      parking.parkIfProxyDown("scrape|later", start.plusMillis(ProxyParking.ProbeInterval.toMillis + 1)) shouldBe true
       probe.asked.get shouldBe 2
     }
   }
@@ -156,12 +169,12 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
       def passes(): Boolean = { if (asked.incrementAndGet() == 2) { inProbe.countDown(); release.await() }; true }
     }
     val parking = new ProxyParking(probe, clock)
-    parking.parkIfProxyDown("first") shouldBe false // probe 1 passes: the verdict is taken
+    parking.parkIfProxyDown("first", clock.instant()) shouldBe false // probe 1 passes: the verdict is taken
     clock.advance(java.time.Duration.ofMillis(ProxyParking.ProbeInterval.toMillis + 1))
 
-    val refresher = java.util.concurrent.CompletableFuture.supplyAsync(() => parking.parkIfProxyDown("second")) // probe 2, held in flight
+    val refresher = java.util.concurrent.CompletableFuture.supplyAsync(() => parking.parkIfProxyDown("second", clock.instant())) // probe 2, held in flight
     inProbe.await()
-    parking.parkIfProxyDown("third") shouldBe false // a rival parks meanwhile: no second probe
+    parking.parkIfProxyDown("third", clock.instant()) shouldBe false // a rival parks meanwhile: no second probe
     asked.get shouldBe 2
 
     release.countDown()

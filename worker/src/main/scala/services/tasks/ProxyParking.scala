@@ -33,9 +33,9 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
   private val verdict = new tools.concurrent.ExpiringSnapshot[(Boolean, Instant)]
 
   /** Park `key` on the proxy being down — if the probe says it is. False (and nothing parked) when it passes: the
-   *  venue's failure is then its own. */
-  def parkIfProxyDown(key: String): Boolean = {
-    val down = !probeAtMost(interval)
+   *  venue's failure is then its own. `now` is the failing task's one clock read, which the verdict's age is judged at. */
+  def parkIfProxyDown(key: String, now: Instant): Boolean = {
+    val down = !probeAtMost(interval, now)
     if (down) { parked.add(key); () }
     down
   }
@@ -52,15 +52,14 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
    *  (and forget them). Nothing parked → no probe at all. */
   def releaseIfRecovered(): Seq[String] =
     if (parked.isEmpty) Nil
-    else if (!probeAtMost(Duration.Zero)) Nil
+    else if (!probeAtMost(Duration.Zero, clock.instant())) Nil
     else {
       val released = parked.asScala.toSeq.sorted
       released.foreach(parked.remove)
       released
     }
 
-  private def probeAtMost(maxAge: FiniteDuration): Boolean = {
-    val now = clock.instant()
+  private def probeAtMost(maxAge: FiniteDuration, now: Instant): Boolean = {
     verdict.get(held => !ProxyParking.fresh(held, maxAge, now)) {
       val passes = probe.passes()
       ProxyParking.changed(verdict.peek, passes).foreach(logger.warn(_))
