@@ -67,6 +67,11 @@ class CreditSpellingSpec extends AnyFlatSpec with Matchers {
     ) shouldBe Seq("Danny DeVito")
   }
 
+  it should "treat a whitespace run as a word break, never as nothing" in {
+    CreditSpelling.alignedTo(Seq("SandraBullock", "sandra   bullock"), Seq("Sandra Bullock")) shouldBe
+      Seq("SandraBullock", "Sandra Bullock")
+  }
+
   it should "return already-agreeing names byte-identical" in {
     val names = Seq("Christoph Waltz", "Sandra Bullock")
     CreditSpelling.alignedTo(names, names) shouldBe names

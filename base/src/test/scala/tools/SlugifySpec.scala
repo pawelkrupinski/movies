@@ -21,6 +21,7 @@ class SlugifySpec extends AnyFlatSpec with Matchers {
     // NFD leaves ß intact, so without the explicit fold this would read
     // "groe-freiheit" — a slug that reads as a typo.
     Slugify("Große Freiheit") shouldBe "grosse-freiheit"
+    Slugify("GROẞE FREIHEIT") shouldBe "grosse-freiheit"   // the capital sharp s folds too
   }
 
   it should "romanize Cyrillic instead of folding it away to nothing" in {
