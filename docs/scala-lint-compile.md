@@ -7,9 +7,11 @@ their own (`lint`: classes in `<module>/target/scala-<version>/lint-classes`, it
 with every finding a WARNING -- the wiring the shared ratchets library's Scala warnings gate reads (its README, "Scala
 warnings", from v0.45.0):
 
-- WartRemover (sbt-wartremover 3.6.3), as `only-warn-traverser`s: OptionPartial, IterableOps, TryPartial, Null, Var,
-  Return, Throw, AsInstanceOf, IsInstanceOf, NonUnitStatements, StringPlusAny, DefaultArguments, Any, ToString,
-  PlatformDefault, Equals;
+- WartRemover (sbt-wartremover 3.6.3), as `only-warn-traverser`s: OptionPartial, IterableOps, TryPartial, Var,
+  Return, Throw, IsInstanceOf, StringPlusAny, Any, ToString, PlatformDefault, Equals. Left out as duplicates of another
+  check: NonUnitStatements (-Wnonunit-statement), Null and AsInstanceOf (the `partial-call` rule) and, since the
+  library's v0.50.0, DefaultArguments (the `default-boolean` / `default-collaborator` source rules, which count only a
+  Boolean or a collaborator default; the owner's 2026-12-25 decisions 3a and 2a);
 - the Scala 3 flags `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` -- with no `-Werror`, no
   `-Wconf` silence of the unused / discarded values (the normal build keeps those two on only for ScanOutcome,
   ReadOutcome and GuardedWrite), and no cap on the warnings reported (`-Xmaxwarns`). The other `-Wconf` rules (Twirl

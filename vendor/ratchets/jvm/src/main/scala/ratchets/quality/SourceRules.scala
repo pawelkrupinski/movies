@@ -25,6 +25,8 @@ import scala.meta.prettyprinters.XtensionSyntax
   *   - pool-creation: `Executors.new*`, `new ThreadPoolExecutor`, `new ScheduledThreadPoolExecutor`, `new Thread`;
   *     one row a source, so a consumer exempts the sources whose shutdown path it has verified
   *   - loop-query: a call on a `...Repo`, `...Repository` or `...Dao` value inside a loop ([[LoopQueries]])
+  *   - default-collaborator, default-boolean: a parameter whose default builds or names a collaborator, and a
+  *     `Boolean` parameter with a default; a data default counts for neither ([[DefaultArguments]])
   *
   * A composition root that must hold an `await-unsafe` or `pool-creation` site, or a CLI that prints, is a dated row of
   * the consumer's exception table with its reason, never a code change here.
@@ -32,17 +34,19 @@ import scala.meta.prettyprinters.XtensionSyntax
 object SourceRules {
 
   /** What a kind reads from one source's tree. */
-  final private case class Rule(kind: String, find: Tree => Seq[Safety.Finding], outsideAdapters: Boolean = false)
+  final private case class Rule(kind: String, find: Tree => Seq[Safety.Finding], outsideAdapters: Boolean)
 
   private val Rules: Seq[Rule] = Seq(
-    Rule("catch-all", CatchAlls.of),
-    Rule("impl-suffix", implSuffixes),
-    Rule("magic-duration", DurationLiterals.of),
-    Rule("println", printing),
+    Rule("catch-all", CatchAlls.of, outsideAdapters = false),
+    Rule("impl-suffix", implSuffixes, outsideAdapters = false),
+    Rule("magic-duration", DurationLiterals.of, outsideAdapters = false),
+    Rule("println", printing, outsideAdapters = false),
     Rule("await-unsafe", awaitUnsafe, outsideAdapters = true),
-    Rule("raw-sql", rawSql),
-    Rule("pool-creation", poolCreation),
-    Rule("loop-query", LoopQueries.of)
+    Rule("raw-sql", rawSql, outsideAdapters = false),
+    Rule("pool-creation", poolCreation, outsideAdapters = false),
+    Rule("loop-query", LoopQueries.of, outsideAdapters = false),
+    Rule(DefaultArguments.Collaborator, defaults(DefaultArguments.Collaborator), outsideAdapters = false),
+    Rule(DefaultArguments.Boolean, defaults(DefaultArguments.Boolean), outsideAdapters = false)
   )
 
   /** Every kind the rules measure. */
@@ -167,6 +171,9 @@ object SourceRules {
         lastName(fun).filter(SqlCalls).map(name => finding(apply, s"$name(...)"))
       case _ => Nil
     }
+
+  private def defaults(kind: String)(tree: Tree): Seq[Safety.Finding] =
+    DefaultArguments.of(tree).collect { case (`kind`, found) => found }
 
   private val Pools = Set("ThreadPoolExecutor", "ScheduledThreadPoolExecutor", "Thread")
 

@@ -5,7 +5,7 @@ setting	design-rules	test/resources/design-rules.tsv
 setting	design-exemptions	test/resources/design-exemptions.tsv
 setting	sleep-table	test/resources/sleep-exceptions.tsv
 setting	concurrency-table	test/resources/concurrency-exceptions.tsv
-table	test/resources/scala-warnings-exceptions.tsv	trailers=Design:wart-as-instance-of,wart-null,wart-to-string,wart-iterable-ops,wart-return;limited=yes;standing=Scala compiler and WartRemover warnings kept after review
+table	test/resources/scala-warnings-exceptions.tsv	trailers=Design:wart-to-string,wart-iterable-ops,wart-return,wart-var,wart-any;limited=yes;standing=Scala compiler and WartRemover warnings kept after review
 # What each registered table holds (library v0.31.0 `table-language`; `python3 -m ratchets.tables languages` refuses a table
 # with none): the languages its rows' keys name, the commonest first (a key naming no file takes the first).
 table-language	test/resources/coupling-exemptions.tsv	JVM
@@ -39,6 +39,7 @@ table-language	test/resources/scala-mixed-baseline.tsv	Scala
 table-language	test/resources/scala-point-markers-baseline.tsv	Scala
 table-language	test/resources/scala-ports-baseline.tsv	Scala
 table-language	test/resources/scala-source-rules-baseline.tsv	Scala
+table-language	test/resources/scala-default-arguments-baseline.tsv	Scala
 table-language	test/resources/scala-safety-baseline.tsv	Scala
 table-language	test/resources/scala-typed-ids-baseline.tsv	Scala
 table-language	test/resources/scala-value-class-baseline.tsv	Scala
@@ -103,7 +104,7 @@ table	test/resources/design-exemptions.tsv	trailers=Naming:suffix,abbreviation|D
 table	test/resources/design-introductions.tsv	trailers=Design:scope;limited=yes
 table	test/resources/family-exceptions.tsv	trailers=Design:family;limited=yes;standing=Python and JS/TS families kept on purpose
 table	scripts/design-rules/fanout-allow.tsv	kinds=allow;limited=no
-table	test/resources/scala-mixed-exceptions.tsv	trailers=Design:mixed,clock-reads,repeat-reads,construction-io,copies,test-clone-lines,swallowed-error,partial-call,boolean-parameter,parameters,string-id,hand-json,value-class-lambda,port-bare-impl,private-transport,port-subclass-client,catch-all,impl-suffix,magic-duration,println,await-unsafe,raw-sql,pool-creation,loop-query,family;limited=yes;standing=Mixed methods, read call chains and clone groups kept as exceptions
+table	test/resources/scala-mixed-exceptions.tsv	trailers=Design:mixed,clock-reads,repeat-reads,construction-io,copies,test-clone-lines,swallowed-error,partial-call,boolean-parameter,parameters,string-id,hand-json,value-class-lambda,port-bare-impl,private-transport,port-subclass-client,catch-all,impl-suffix,magic-duration,println,await-unsafe,raw-sql,pool-creation,loop-query,default-boolean,default-collaborator,family;limited=yes;standing=Mixed methods, read call chains and clone groups kept as exceptions
 table	test/resources/shell-keeps.tsv	kinds=keep;limited=no
 table	test/resources/sleep-exceptions.tsv	trailers=Design:sleep-use;limited=yes;unlisted=use(s) with no row in test/resources/sleep-exceptions.tsv -- take the root's `sleep` (tools.Sleep), wait on an event, or add a dated row saying why
 table	test/resources/concurrency-exceptions.tsv	trailers=Design:lock-use,volatile-use,thread-new;limited=yes;standing=Locks, volatiles and hand-made threads kept as exceptions

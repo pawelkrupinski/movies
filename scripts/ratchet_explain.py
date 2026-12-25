@@ -20,7 +20,8 @@ fixed by adding its pair to the measures' negative fixtures (the shared ratchets
   port-bare-impl | private-transport | port-subclass-client <path>
                                      each link of a port's chain off its forwarding base, transport built by hand or client
                                      subclassing the port: where, and what (ratchets.quality.PortDecorators)
-  catch-all | impl-suffix | magic-duration | println | await-unsafe | raw-sql | pool-creation | loop-query <path>
+  catch-all | impl-suffix | magic-duration | println | await-unsafe | raw-sql | pool-creation | loop-query
+  | default-boolean | default-collaborator <path>
                                      each instance a per-source rule counts: where, and what (ratchets.quality.SourceRules)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
   family <root FQN>                  a family of implementations: its score and components, its dominant component and why,
@@ -66,7 +67,7 @@ TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters", "list-empty", "list-append")
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
-SOURCE_RULE_KINDS = ("catch-all", "impl-suffix", "magic-duration", "println", "await-unsafe", "raw-sql", "pool-creation", "loop-query")
+SOURCE_RULE_KINDS = ("catch-all", "impl-suffix", "magic-duration", "println", "await-unsafe", "raw-sql", "pool-creation", "loop-query", "default-boolean", "default-collaborator")
 QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id", "hand-json", "value-class-lambda", "point-marker") + PORT_KINDS + SOURCE_RULE_KINDS + ("family",)
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to
@@ -82,7 +83,8 @@ BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TY
              **{kind: "test/resources/scala-point-markers-baseline.tsv" for kind in ("point-marker",)},
              "construction-io": "test/resources/scala-construction-baseline.tsv", "family": "test/resources/scala-family-baseline.tsv",
              **{kind: "test/resources/scala-ports-baseline.tsv" for kind in PORT_KINDS},
-             **{kind: "test/resources/scala-source-rules-baseline.tsv" for kind in SOURCE_RULE_KINDS}}
+             **{kind: "test/resources/scala-source-rules-baseline.tsv" for kind in SOURCE_RULE_KINDS},
+             "default-boolean": "test/resources/scala-default-arguments-baseline.tsv", "default-collaborator": "test/resources/scala-default-arguments-baseline.tsv"}
 
 
 class Usage(Exception):

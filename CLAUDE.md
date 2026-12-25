@@ -354,7 +354,7 @@ that travel together into the value the domain already names. Good: `Try(text.to
 `def refresh(force: Boolean)`, a constructor of nine loose strings. `scripts/ratchet-explain <kind> <key>` lists each
 instance a row counts; a false positive gets its pair in the measures' negative fixtures first.
 
-**Sources say what they mean** (2026-12-25, the shared library's v0.44.0; production Scala, `ratchets.quality.SourceRules`). Eight
+**Sources say what they mean** (2026-12-25, the shared library's v0.44.0; production Scala, `ratchets.quality.SourceRules`). Ten
 per-source rules, each limit 0, counted by the pre-push `sbt` quality step into `test/resources/scala-source-rules-baseline.tsv`
 (frozen once by their introduction, 2026-12-25), which only falls -- no trailer adds or raises a row: (1) `catch-all`, a catch or
 `.recover` arm catching every error (`case _`, `case e`, `case _: Throwable`; `swallowed-error` asks whether it drops it, one arm can
@@ -366,16 +366,19 @@ the `val` naming it; (4) `println`, `print` / `printf` / `System.out` / `System.
 `ScheduledThreadPoolExecutor`, `new Thread`: reuse the existing pool; (8) `loop-query`, a call on a `...Repo` / `...Repository` /
 `...Dao` value inside a `foreach` / `traverse` / collection `map` lambda, an N+1 heuristic read from the text alone (it flags an
 Option a method call returns, a lookalike name and a batch call in a loop -- a visibly single value, `Option(..)`, `.headOption`, `.find`, a
-`Try` or a val so initialised, is no loop since v0.46.2 --; it misses `for` comprehensions): one batched read ("Batch reads").
+`Try` or a val so initialised, is no loop since v0.46.2 --; it misses `for` comprehensions): one batched read ("Batch reads"); (9) `default-boolean`, a default on a `Boolean` parameter, and
+(10) `default-collaborator`, a default naming a role (`...Clock`, `...Client`, `...Repository`, `...Executor`, ...), a world call
+(`now`, `getenv`) or `new` of a non-data class: an enum, or the root injects it (v0.50.0, frozen by their own introduction in
+`test/resources/scala-default-arguments-baseline.tsv`; data defaults never count, a constant of an object named like a role does: a dated row).
 A site that must stay -- a pool whose shutdown path (stop taking work, `shutdown`, a bounded `awaitTermination`) is verified, a
-command-line main's println, a composition root's `Await`, a confirmed `loop-query` false positive -- is a dated, specific row of
+command-line main's println, a composition root's `Await`, a confirmed `loop-query` false positive, a data case class named `...Service` -- is a dated, specific row of
 `scala-mixed-exceptions.tsv` under `Design: <why>`, keyed by its source, its limit its count. `scripts/ratchet-explain <kind> <path>`
 lists each instance a row counts.
 
 **Scala warnings are frozen and only fall** (2026-12-25, the shared library's v0.45.0 warnings gate, `ratchets.scala_warnings`; production
 Scala). `project/LintCompile.scala` compiles every module's main sources once more, in a `Lint` configuration of their own (no -Werror,
--Wunused:all / -Wvalue-discard / -Wnonunit-statement / -Wsafe-init, fifteen WartRemover warts warn-only; `NonUnitStatements` left out as a
-duplicate of -Wnonunit-statement), and `Lint/ratchetsWarnings` writes what it reported to `target/ratchets/<module>.lint.warnings.tsv`. The
+-Wunused:all / -Wvalue-discard / -Wnonunit-statement / -Wsafe-init, twelve WartRemover warts warn-only; left out as duplicates: `NonUnitStatements` of
+-Wnonunit-statement, `Null` / `AsInstanceOf` of `partial-call`, `DefaultArguments` of the `default-*` source rules), and `Lint/ratchetsWarnings` writes what it reported to `target/ratchets/<module>.lint.warnings.tsv`. The
 gate counts them per kind (`wart-<name>`, `unused-<choice>`, `value-discard`, `nonunit-statement`, `safe-init`, `scalac-other`) and file
 into `test/resources/scala-warnings-baseline.tsv`, frozen once by its introduction (the new baseline file, 2026-12-25), each limit 0: a
 row only falls (`PYTHONPATH=vendor/ratchets/python python3 -m ratchets.scala_warnings update` records it), a file without one gains none,

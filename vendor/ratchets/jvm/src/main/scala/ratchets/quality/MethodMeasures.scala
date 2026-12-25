@@ -255,7 +255,7 @@ object MethodMeasures {
       case m: Term.Match =>
         structural(nesting)
         walk(m.expr, nesting)
-        cases(m.casesBlock.cases, nesting + 1, twoArms = MixedDecisions.twoArms(m.casesBlock.cases))
+        cases(m.casesBlock.cases, nesting + 1, twoArmLabel(MixedDecisions.twoArms(m.casesBlock.cases)))
       case pf: Term.PartialFunction =>
         structural(nesting)
         partialFunction(pf.cases, nesting + 1)
@@ -263,7 +263,7 @@ object MethodMeasures {
         walk(tr.expr, nesting)
         tr.catchClause.foreach { block =>
           structural(nesting)
-          cases(block.cases, nesting + 1)
+          cases(block.cases, nesting + 1, _ => "case")
         }
         tr.finallyp.foreach(walk(_, nesting))
       case tr: Term.TryWithHandler =>
@@ -370,24 +370,18 @@ object MethodMeasures {
       cases(
         all,
         nesting,
-        destructuring = isDestructuring(all),
-        twoArms = MixedDecisions.twoArms(all),
-        typeTest = typeTest(all))
+        if (isDestructuring(all)) _ => DestructuringCase
+        else if (typeTest(all)) _ => MixedDecisions.TypeTestCase
+        else twoArmLabel(MixedDecisions.twoArms(all)))
 
-    private def cases(
-        all: Seq[Case],
-        nesting: Int,
-        destructuring: Boolean = false,
-        twoArms: Boolean = false,
-        typeTest: Boolean = false): Unit =
+    /** The label of each arm of a match whose arms are two (`twoArms`: the second is the arm that decides) or any other. */
+    private def twoArmLabel(twoArms: Boolean): Int => String =
+      index => if (twoArms && index == 1) MixedDecisions.TwoArmCase else "case"
+
+    private def cases(all: Seq[Case], nesting: Int, label: Int => String): Unit =
       all.zipWithIndex.foreach { (c, index) =>
         val isDefault = index == all.size - 1 && c.cond.isEmpty && c.pat.is[Pat.Wildcard]
-        val what =
-          if (destructuring) DestructuringCase
-          else if (typeTest) MixedDecisions.TypeTestCase
-          else if (twoArms && index == 1) MixedDecisions.TwoArmCase
-          else "case"
-        if (!isDefault) decide(c, what)
+        if (!isDefault) decide(c, label(index))
         c.cond.foreach { guard =>
           decide(guard, "guard")
           walk(guard, nesting)

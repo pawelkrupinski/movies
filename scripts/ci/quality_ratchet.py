@@ -37,6 +37,8 @@
 #   source-rules catch-all / impl-suffix / magic-duration / println / await-unsafe / raw-sql / pool-creation / loop-query of a
 #                production source  test/resources/scala-source-rules-baseline.tsv  (none: only falls)
 #                (ratchets.quality.SourceRules: CLAUDE.md, "Sources say what they mean"; frozen 2026-12-25 by its introduction)
+#   default-arguments  default-boolean / default-collaborator of a production source  test/resources/scala-default-arguments-baseline.tsv
+#                (none: only falls; the same SourceRules, the library's v0.50.0, frozen 2026-12-25 by their own introduction)
 #   family       EVERY family of implementations  test/resources/scala-family-baseline.tsv  (none: only falls)
 #                (`family <root>` its score, `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smells;
 #                ratchets.quality.Families: CLAUDE.md, "A family of implementations is reviewed as one"); the owner, 2026-12-15: every
@@ -127,9 +129,11 @@ VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambda
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # ratchets.quality.PortDecorators, per source
 # ratchets.quality.SourceRules (the library's v0.44.0), per production source, limit 0 (CLAUDE.md, "Sources say what they mean")
 SOURCE_RULE_KINDS = ("catch-all", "impl-suffix", "magic-duration", "println", "await-unsafe", "raw-sql", "pool-creation", "loop-query")
+# the same SourceRules' two default-argument kinds (the library's v0.50.0), frozen in a baseline of their own by their introduction
+DEFAULT_ARGUMENT_KINDS = ("default-boolean", "default-collaborator")
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # ratchets.quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + SOURCE_RULE_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + SOURCE_RULE_KINDS + DEFAULT_ARGUMENT_KINDS
 
 
 def integer(text: str) -> float:
@@ -384,6 +388,20 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " the existing one, or has a verified shutdown path -- or keep it as a dated row of scala-mixed-exceptions.tsv"
             " (`Design: <why>`): no trailer admits a baseline row.",
             unadmitted=SOURCE_RULE_KINDS),
+    Ratchet("default-arguments", "test/resources/scala-default-arguments-baseline.tsv", "Design", DEFAULT_ARGUMENT_KINDS,
+            """# THE SCALA DEFAULT-ARGUMENTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# What the two default-argument rules found in the production Scala on 2026-12-25 (ratchets.quality.SourceRules, the library's
+# v0.50.0, replacing WartRemover's DefaultArguments, which counted every default: the owner's decision 2a; CLAUDE.md, "Sources say
+# what they mean"), frozen by their introduction to be cut. Each kind's limit is 0, one row a source; a data default never counts:
+#   default-boolean       <path>, its defaults on a `Boolean` parameter: an enum, or two methods
+#   default-collaborator  <path>, its defaults whose type or expression names a role (`...Clock`, `...Client`, `...Repository`,
+#                         `...Executor`, `...Store`, ...), a world call (`now`, `randomUUID`, `getenv`, ...) or `new` of a non-data class
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
+# dated, specific row of scala-mixed-exceptions.tsv (a data case class whose name ends in a role), added under `Design: <why>`.""",
+            "Cut it: a Boolean default becomes an enum or two methods; a collaborator default is passed in by the composition"
+            " root (CLAUDE.md, \"SOLID\") -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`): no trailer"
+            " admits a baseline row.",
+            unadmitted=DEFAULT_ARGUMENT_KINDS),
     Ratchet("family", "test/resources/scala-family-baseline.tsv", "Design", FAMILY_KINDS,
             """# THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,

@@ -33,11 +33,13 @@ object LintCompile extends AutoPlugin {
   val Lint = config("lint").extend(Compile).hide
   private val WartPlugin = config("wartremover-plugin").hide
 
-  // the library's worked wiring's warts but NonUnitStatements, which reports nothing under Scala 3 and duplicates
-  // -Wnonunit-statement (the owner: a duplicate check is skipped)
+  // the library's worked wiring's warts but the duplicates of another check (the owner: a duplicate check is skipped):
+  // NonUnitStatements (reports nothing under Scala 3, duplicates -Wnonunit-statement), Null and AsInstanceOf (the
+  // partial-call rule, 2026-12-25 "3a") and DefaultArguments (the default-boolean and default-collaborator source rules,
+  // which count only a Boolean or a collaborator default, 2026-12-25 "2a")
   val warts: Seq[Wart] = Seq(
-    Wart.OptionPartial, Wart.IterableOps, Wart.TryPartial, Wart.Null, Wart.Var, Wart.Return, Wart.Throw,
-    Wart.AsInstanceOf, Wart.IsInstanceOf, Wart.StringPlusAny, Wart.DefaultArguments, Wart.Any,
+    Wart.OptionPartial, Wart.IterableOps, Wart.TryPartial, Wart.Var, Wart.Return, Wart.Throw,
+    Wart.IsInstanceOf, Wart.StringPlusAny, Wart.Any,
     Wart.ToString, Wart.PlatformDefault, Wart.Equals)
 
   private val lints = Seq("-Wunused:all", "-Wvalue-discard", "-Wnonunit-statement", "-Wsafe-init")
