@@ -1,5 +1,9 @@
 package ratchets.quality
 
+import ratchets.config.TsvRows
+
+import java.nio.file.{FileSystems, Paths}
+
 import scala.meta.*
 import scala.meta.prettyprinters.XtensionSyntax
 
@@ -14,7 +18,9 @@ import scala.meta.prettyprinters.XtensionSyntax
   *   - impl-suffix: a class, trait, object or enum named `...Impl`
   *   - magic-duration: a numeric duration literal outside the `val` that names it ([[DurationLiterals]])
   *   - println: `println`, `print`, `printf`, `Console.print*`, `System.out` and `System.err`
-  *   - await-unsafe: `Await.result`, `Await.ready`, `Unsafe.unsafe` and any `unsafeRun*`
+  *   - await-unsafe: `Await.result`, `Await.ready`, `Unsafe.unsafe` and any `unsafeRun*`, in a source that is no adapter
+  *     (the `adapter` and `repository` globs of quality/baselines/effect-rules.tsv: a synchronous adapter over an async
+  *     driver is the sanctioned blocking boundary at an IO leaf; [[Adapters]])
   *   - raw-sql: the `sql` and `infix` interpolators, and `executeQuery` / `prepareStatement` called with an argument
   *   - pool-creation: `Executors.new*`, `new ThreadPoolExecutor`, `new ScheduledThreadPoolExecutor`, `new Thread`;
   *     one row a source, so a consumer exempts the sources whose shutdown path it has verified
@@ -26,14 +32,14 @@ import scala.meta.prettyprinters.XtensionSyntax
 object SourceRules {
 
   /** What a kind reads from one source's tree. */
-  final private case class Rule(kind: String, find: Tree => Seq[Safety.Finding])
+  final private case class Rule(kind: String, find: Tree => Seq[Safety.Finding], outsideAdapters: Boolean = false)
 
   private val Rules: Seq[Rule] = Seq(
     Rule("catch-all", CatchAlls.of),
     Rule("impl-suffix", implSuffixes),
     Rule("magic-duration", DurationLiterals.of),
     Rule("println", printing),
-    Rule("await-unsafe", awaitUnsafe),
+    Rule("await-unsafe", awaitUnsafe, outsideAdapters = true),
     Rule("raw-sql", rawSql),
     Rule("pool-creation", poolCreation),
     Rule("loop-query", LoopQueries.of)
@@ -42,10 +48,39 @@ object SourceRules {
   /** Every kind the rules measure. */
   val Kinds: Seq[String] = Rules.map(_.kind)
 
-  /** Each kind's findings by source path (a source with none left out). */
-  def of(trees: Map[String, Tree]): Map[String, Map[String, Seq[Safety.Finding]]] =
+  /** The sources a kind that leaves the adapters out does not read: the effect rules' `adapter` / `repository` globs. */
+  trait Adapters {
+    def isAdapter(path: String): Boolean
+  }
+
+  object Adapters {
+
+    /** No source is an adapter: every site counts. */
+    val None: Adapters = _ => false
+
+    /** The effect rules table's `adapter` and `repository` globs (the rows MixedEffects.Rules reads as adapters; read
+      * here by glob alone so the quality package takes no dependency on the bytecode one). Globs covering EVERY source
+      * are refused: they would silence the kinds that leave adapters out (a `**` row, a table read against the wrong tree).
+      */
+    def of(ruleLines: Seq[String], paths: Iterable[String]): Adapters = {
+      val matchers = TsvRows.of(ruleLines).collect {
+        case Seq("adapter" | "repository", glob, _*) => FileSystems.getDefault.getPathMatcher("glob:" + glob)
+      }
+      val adapters: Adapters = path => matchers.exists(_.matches(Paths.get(path)))
+      if (paths.nonEmpty && paths.forall(adapters.isAdapter))
+        throw new IllegalStateException(
+          s"${EffectMeasures.RulesTable}: its adapter rows cover all ${paths.size} production sources, so no site would count")
+      adapters
+    }
+  }
+
+  /** Each kind's findings by source path (a source with none left out; an adapter's sources left out of the kinds that
+    * skip adapters).
+    */
+  def of(trees: Map[String, Tree], adapters: Adapters = Adapters.None): Map[String, Map[String, Seq[Safety.Finding]]] =
     Rules.map { rule =>
-      rule.kind -> trees.toSeq.map((path, tree) => path -> rule.find(tree).sortBy(_.line)).filter(_._2.nonEmpty).toMap
+      val read = if (rule.outsideAdapters) trees.filterNot((path, _) => adapters.isAdapter(path)) else trees
+      rule.kind -> read.toSeq.map((path, tree) => path -> rule.find(tree).sortBy(_.line)).filter(_._2.nonEmpty).toMap
     }.toMap
 
   /** The vacuity floor's count, then each kind's limit and its sources' counts. */

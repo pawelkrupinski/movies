@@ -41,7 +41,6 @@ await-unsafe	common/src/main/scala/services/movies/MongoMovieWrites.scala	1
 await-unsafe	common/src/main/scala/services/movies/MongoSlotKeyedRows.scala	6
 await-unsafe	common/src/main/scala/services/movies/MovieIndexes.scala	1
 await-unsafe	common/src/main/scala/services/movies/MovieListingReader.scala	1
-await-unsafe	common/src/main/scala/services/movies/MoviesKeysetPages.scala	2
 await-unsafe	common/src/main/scala/services/movies/ResumeTokenStore.scala	2
 await-unsafe	common/src/main/scala/services/movies/ScreeningsRepository.scala	1
 await-unsafe	common/src/main/scala/services/movies/SlotKeyed.scala	2
@@ -52,13 +51,10 @@ await-unsafe	common/src/main/scala/services/readmodel/MongoReadModelRepository.s
 await-unsafe	common/src/main/scala/services/tasks/MongoTaskQueue.scala	15
 await-unsafe	common/src/main/scala/tools/BoundedParallel.scala	1
 await-unsafe	common/src/main/scala/tools/FleetHostPace.scala	2
-await-unsafe	common/src/main/scala/tools/KeysetScan.scala	2
 await-unsafe	common/src/main/scala/tools/MongoClients.scala	1
 await-unsafe	common/src/main/scala/tools/MongoGuard.scala	2
-await-unsafe	common/src/main/scala/tools/MongoIndex.scala	4
 await-unsafe	common/src/main/scala/tools/MongoRead.scala	1
 await-unsafe	common/src/main/scala/tools/MongoStoreDocuments.scala	4
-await-unsafe	common/src/main/scala/tools/MongoTtlIndex.scala	3
 await-unsafe	common/src/main/scala/tools/MongoUnrecoveredHosts.scala	3
 await-unsafe	common/src/main/scala/tools/StampedRows.scala	2
 await-unsafe	identity/src/main/scala/services/identity/IdentityModelStore.scala	6

@@ -200,7 +200,11 @@ object QualityReport {
       else PortDecorators.measure(PortDecorators.sources(root, rules), ports)
     private val construction =
       options.get("--construction").map(sites => ConstructionIo.sites(Files.readAllLines(Paths.get(sites)).asScala.toSeq))
-    private val sourceRules = SourceRules.of(measurement.trees)
+    private val sourceRules = SourceRules.of(
+      measurement.trees,
+      SourceRules.Adapters.of(
+        Files.readAllLines(root.resolve(EffectMeasures.RulesTable)).asScala.toSeq,
+        measurement.trees.keys))
     private val listAppends = ListAppends.of(
       root,
       ListAppends.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq),
