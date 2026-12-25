@@ -60,8 +60,7 @@ class SiteRatings[A](
    *  the page's own; a page read whole is stored whole. Returns the badge the score became if it moved. */
   private def take(key: CacheKey, row: MovieRecord, found: Found[A], now: Instant)(using services.evidence.LatestTitleYear): Option[String] = found match {
     case Found.Link(url, probed, how) =>
-      logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
-      val _ = cache.putIfPresent(key, columns.withUrl(_, url)) // false: the row is gone
+      storeLink(key, url, how)
       probed match {
         case Some(score) => cache.get(key).flatMap(current => persistIfMoved(key, url, columns.score(current), score))
         case None        => cache.get(key).flatMap(scoreFrom(key, _, url, now))
@@ -167,11 +166,16 @@ class SiteRatings[A](
         logger.debug(s"${site.walkLabel}: ${key.cleanTitle} lookup failed: ${exception.getMessage}")
     }
 
+  /** A link found for `key`, put on its row (none when the row is gone). */
+  private def storeLink(key: CacheKey, url: String, how: String): Unit = {
+    logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
+    val _ = cache.putIfPresent(key, columns.withUrl(_, url)) // false: the row is gone
+  }
+
   /** A page step 1 found, stored; whether it counts as discovered. */
   private def store(key: CacheKey, row: MovieRecord, found: Found[A], now: Instant)(using services.evidence.LatestTitleYear): Boolean = found match {
     case Found.Link(url, _, how) =>
-      logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
-      val _ = cache.putIfPresent(key, columns.withUrl(_, url))
+      storeLink(key, url, how)
       true
     case whole: Found.Whole[A] =>
       take(key, row, whole, now).foreach(badge => recordCadenceChange(key, row.tmdbId, Some(badge)))
