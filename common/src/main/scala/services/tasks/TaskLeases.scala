@@ -7,12 +7,12 @@ import scala.util.control.NonFatal
 
 import play.api.Logging
 
-/** Which task rows a lease rule applies to: every condition given must hold. The rules state their
- *  conditions as this data so the Mongo store translates them to a filter and the in-memory store
- *  evaluates them — neither decides which rows a rule reaches. */
 /** Which task types a [[TaskRowMatch]] reaches: any, or only those this build has a decoder for. */
 enum TaskTypeScope derives CanEqual { case All, KnownOnly }
 
+/** Which task rows a lease rule applies to: every condition given must hold. The rules state their
+ *  conditions as this data so the Mongo store translates them to a filter and the in-memory store
+ *  evaluates them — neither decides which rows a rule reaches. */
 final case class TaskRowMatch(
   id:                 Option[String]  = None,
   state:              Option[String]  = None,
