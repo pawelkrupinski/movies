@@ -31,5 +31,15 @@ class BoundedCacheSpec extends AnyFlatSpec with Matchers {
 
   it should "refuse an overhead that would let entries weigh almost nothing" in {
     an[IllegalArgumentException] should be thrownBy BoundedCache.ofWeight[String, String](100, entryOverhead = 0)((_, _) => 0)
+    the[IllegalArgumentException] thrownBy BoundedCache.ofWeight[String, String](100, entryOverhead = 63)((_, _) => 0) should
+      have message "requirement failed: an entry overhead below 64 lets entries weigh almost nothing, got 63"
+    noException should be thrownBy BoundedCache.ofWeight[String, String](100, entryOverhead = 65)((_, _) => 0)
+  }
+
+  "A cache bound" should "be positive, by size or by weight" in {
+    the[IllegalArgumentException] thrownBy BoundedCache.ofSize(0) should
+      have message "requirement failed: a cache bound must be positive, got 0"
+    the[IllegalArgumentException] thrownBy BoundedCache.ofWeight[String, String](0)((_, _) => 0) should
+      have message "requirement failed: a cache bound must be positive, got 0"
   }
 }
