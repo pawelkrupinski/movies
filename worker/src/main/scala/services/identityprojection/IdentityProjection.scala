@@ -235,28 +235,26 @@ final class IdentityProjection(
   /** One projection, every line it logs on this thread carrying its id (`projection_id`, the clock's instant at its start),
    *  mode and trigger ([[ProjectionTriggers.next]]) — what ties a tick's take changes, summary and warnings together in VictoriaLogs. */
   private def project(mode: IdentityProjection.Mode): ProjectionTick = {
-    trigger = triggers.next(mode)
+    val trigger = triggers.next(mode)
     // The projection's one read of the clock (CLAUDE.md, "Read once"): its id, its guard's instant and the latest year
     // its titles are read under.
     val at = clock.instant()
     tools.LogFields.within("projection_id" -> at.toString, "projection_mode" -> mode.label,
-      "projection_trigger" -> trigger)(projectNow(mode, at))
+      "projection_trigger" -> trigger)(projectNow(mode, at, trigger))
   }
 
   /** What asked for each projection, as its `trigger` names it. */
   private val triggers = new ProjectionTriggers
-  /** The running projection's trigger ([[ProjectionTriggers.next]]), which its take-change lines name. */
-  private var trigger = "deploy"
   /** Note what asks for the projection the caller is about to request: a scrape the model took in, an answer filed, a
    *  stored film another writer moved. The next projection names it as its `trigger` ([[ProjectionTriggers.next]]). */
   def asked(trigger: IdentityProjection.Trigger): Unit = triggers.asked(trigger)
 
-  private def projectNow(mode: IdentityProjection.Mode, at: java.time.Instant): ProjectionTick = {
+  private def projectNow(mode: IdentityProjection.Mode, at: java.time.Instant, trigger: String): ProjectionTick = {
     // Until this projection has written everything it planned, the next one projects the whole corpus.
     val previous = progress.getAndUpdate(_.begun)
     val phases   = new ProjectionPhases(tools.Stopwatch.start())
     val venues   = phases("listings")(if (mode.readsChanged) changedListings() else listings())
-    val run      = new ProjectionRun(mode, previous, venues, phases("snapshot")(cache.snapshot()), at)
+    val run      = new ProjectionRun(mode, previous, venues, phases("snapshot")(cache.snapshot()), at, trigger)
     mapping.load().fold(why => refuse(run, phases, IdentityProjectionMetrics.Refusal.UnreadableMap, why), resolveAndProject(run, phases, _))
   }
 
@@ -344,7 +342,7 @@ final class IdentityProjection(
     after.drift.foreach(drift(_, p.scoped.changed.keys, p.scoped.index, tick, run.stored))
     // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
     // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
-    takeReports(run, scoping.written(wrote, plan.retired, run.at), p.resolution, wrote, scoping.live, trigger)
+    takeReports(run, scoping.written(wrote, plan.retired, run.at), p.resolution, wrote, scoping.live, run.trigger)
     if (after.commits) committed(run, counters.size + plan.counterAdditions.size, scope)
     tick
   }

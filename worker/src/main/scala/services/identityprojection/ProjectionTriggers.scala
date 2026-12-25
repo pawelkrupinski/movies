@@ -7,7 +7,7 @@ private[services] final class ProjectionTriggers {
   /** What asked for a projection since the last one began ([[asked]]): drained by the next. */
   private val askedFor = new java.util.concurrent.atomic.AtomicReference(Set.empty[IdentityProjection.Trigger])
   /** Whether this process has projected yet: its first projection is a deploy's (or a pod restart's). */
-  private var projected = false
+  private val projected = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** Note what asks for the projection the caller is about to request. */
   def asked(trigger: IdentityProjection.Trigger): Unit = { askedFor.updateAndGet(_ + trigger); () }
@@ -16,8 +16,7 @@ private[services] final class ProjectionTriggers {
    *  the period, else what [[asked]] for it since the last (`scrape`, `answer`, `film-change`, several joined by `+`), or
    *  `retry` for an unsettled projection run again with nothing new asked. */
   def next(mode: IdentityProjection.Mode): String = {
-    val first = !projected
-    projected = true
+    val first = !projected.getAndSet(true)
     val asked = askedFor.getAndSet(Set.empty)
     if (first) "deploy"
     else if (mode != IdentityProjection.Mode.Changed) "periodic"

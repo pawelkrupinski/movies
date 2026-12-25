@@ -81,7 +81,8 @@ class JvmVitalsSampler(
   processRss.set(0.0)
   offbookGap.set(0.0)
 
-  private var tick      = 0L
+  // The samples taken: the first by `start`'s caller, the rest by the scheduler's thread.
+  private val tick = new java.util.concurrent.atomic.AtomicLong(0L)
 
   /** Read NMT, publish per-category committed bytes, and (every `LogEveryTicks`
    *  ticks) emit the durable VITALS line. Throws a reading's failure after publishing the rest ([[start]] logs it). */
@@ -93,8 +94,7 @@ class JvmVitalsSampler(
     val rss = parseVmRssBytes(status.getOrElse(""))
     rss.foreach(r => processRss.set(r.toDouble))
     offbookBytes(committed, rss).foreach(gap => offbookGap.set(gap.toDouble))
-    if (tick % LogEveryTicks == 0) logger.info(vitalsLine(committed, rss))
-    tick += 1
+    if (tick.getAndIncrement() % LogEveryTicks == 0) logger.info(vitalsLine(committed, rss))
     // Each reading is published first, so one that failed costs only its own gauges; the tick's handler says the failure.
     nmt.failed.toOption.orElse(status.failed.toOption).foreach[Unit](failure => throw failure)
   }

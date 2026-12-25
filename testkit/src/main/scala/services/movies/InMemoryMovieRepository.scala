@@ -199,16 +199,6 @@ class InMemoryMovieRepository(
     val slotsForStorage = (data: Map[Source, SourceData]) => InMemoryMovieRepository.this.slotsForStorage(data)
   }
 
-  private var enforceIdentity = true
-
-  /** Store a document the unique indexes would refuse today — the legacy data (written before
-   *  they existed) and lost races the hydrate's reconcile exists for. Every other write is held
-   *  to them, as Mongo holds it. */
-  def seedPreIndexDocument(film: FilmId, title: String, year: Option[Int], e: MovieRecord): WriteOutcome = serial.run {
-    enforceIdentity = false
-    try upsert(film, CacheKey(title, year, normalizer), e) finally enforceIdentity = true
-  }
-
   def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = serial.run(upsertRow(film, key, e))
 
   private def upsertRow(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = {
@@ -256,7 +246,7 @@ class InMemoryMovieRepository(
    *  row is written, so a refused write leaves the film as it was. */
   private def refusedByIdentity(id: String, key: CacheKey, storedKey: String, e: MovieRecord, previous: Option[StoredMovieRecord]): Boolean = {
     val identity = (r: StoredMovieRecord) => MoviesUpsert.Identity(Some(r.key(normalizer)), r.record.tmdbId)
-    val held = enforceIdentity && MoviesUpsert.identityChanging(previous.map(identity), storedKey, e.tmdbId) &&
+    val held = MoviesUpsert.identityChanging(previous.map(identity), storedKey, e.tmdbId) &&
       store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
     // Mongo's upsert says so too; without it a refused write here was silent.
     if (held) InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +

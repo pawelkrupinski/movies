@@ -77,10 +77,6 @@ class MongoConnection(
 
   private val connectionRequired = required == MongoRequirement.Required
 
-  // Set by `init` (so declared before `initResult`): the boot's connect failed only on reachability, and this
-  // requirement reconnects such a connection in the background.
-  private var unreachableAtBoot = false
-
   // Stops the background reconnect. Without it a closed connection keeps probing
   // — and could publish a live client into a connection its owner has already
   // torn down — plus every test that exercises the degraded path would leak a
@@ -96,25 +92,28 @@ class MongoConnection(
   // `database` at the top of `start()` so the chain fires before any
   // background worker tries to read or write. When `required`, a failure
   // here throws straight out of construction and aborts boot.
-  // `var` because a `required` connection that found Mongo UNREACHABLE starts
+  // An atomic `state` because a `required` connection that found Mongo UNREACHABLE starts
   // degraded and swaps a live client in from the background retry (see
-  // `retryInBackground`). `@volatile` so readers on request threads see it.
+  // `retryInBackground`), read by request threads.
   // Declared before `state`: the boot's reconnect starts from the constructor body below it.
   /** The scheduler the background reconnect runs on, while there is one: shut by `close()`. */
   private val reconnecter = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
 
   private val attempting = new java.util.concurrent.atomic.AtomicReference[Option[Thread]](None)
-  private val state = new java.util.concurrent.atomic.AtomicReference(Conn(closed = false, init()))
+  /** The boot's connect, made once by the constructing thread: its connection, and whether it failed only on reachability
+   *  with a requirement that reconnects such a connection in the background. */
+  private val boot  = init()
+  private val state = new java.util.concurrent.atomic.AtomicReference(Conn(closed = false, boot.result))
 
   // A connection that found Mongo unreachable at boot is the degraded one (a required one's every other
   // failure threw): reconnect in the background. Started only HERE, once `initResult` is assigned — the
   // reconnect loop reads it straight away, and started from inside `init` it could read the unassigned
   // field, die on an NPE, and leave the connection degraded for good.
-  if (unreachableAtBoot) settings.connectionString.foreach(retryInBackground)
+  if (boot.unreachable) settings.connectionString.foreach(retryInBackground)
 
   /** A required (or wanted) connection that found Mongo unreachable at boot: every repository wired from
    *  [[database]] then holds `None` for good — see [[DatabaseBinding]]. */
-  val boundDegraded: Boolean = unreachableAtBoot
+  val boundDegraded: Boolean = boot.unreachable
 
   /** The reconnect published a database nothing wired at boot will read: restart to use it. */
   def restartRequired: Boolean = boundDegraded && initResult._2.isDefined
@@ -227,17 +226,17 @@ class MongoConnection(
     else if (sharedClient.isEmpty) client.close()
   }
 
-  private def init(): (Option[MongoClient], Option[MongoDatabase]) =
+  private def init(): MongoConnection.Boot =
     settings.connectionString match {
       case None =>
         if (connectionRequired)
           throw new IllegalStateException(
             "MONGODB_URI is not set but a Mongo connection is required — refusing to start.")
         logger.info("MONGODB_URI not set — MongoConnection disabled.")
-        (None, None)
+        MongoConnection.Boot((None, None), unreachable = false)
       case Some(connectionString) =>
         connect(connectionString) match {
-          case Success((client, db)) => (Some(client), Some(db))
+          case Success((client, db)) => MongoConnection.Boot((Some(client), Some(db)), unreachable = false)
           case Failure(exception)    => unconnected(connectionString, exception)
         }
     }
@@ -255,24 +254,28 @@ class MongoConnection(
    *  probe restarts the process: the repositories wired now keep their `None` for good
    *  (see DatabaseBinding). A MISCONFIGURATION still aborts: nothing about a bad URI
    *  or bad credentials fixes itself, so failing loudly at boot is right. */
-  private def unconnected(connectionString: String, exception: Throwable): (Option[MongoClient], Option[MongoDatabase]) = {
+  private def unconnected(connectionString: String, exception: Throwable): MongoConnection.Boot = {
     val hint      = MongoConnection.localUriHint(connectionString)
     val transient = MongoConnection.isTransient(exception)
     if (connectionRequired && !transient)
       throw new IllegalStateException(
         s"MongoConnection init failed and a Mongo connection is required — refusing to start: ${exception.getMessage}$hint",
         exception)
-    unreachableAtBoot = transient && required != MongoRequirement.Optional
-    if (unreachableAtBoot)
+    val unreachable = transient && required != MongoRequirement.Optional
+    if (unreachable)
       logger.error(s"MongoConnection to $dbName is UNREACHABLE (${exception.getMessage}) — " +
         s"starting DEGRADED rather than crash-looping; retrying in the background.$hint")
     else
       logger.error(s"MongoConnection init failed (${exception.getMessage}) — disabled.$hint")
-    (None, None)
+    MongoConnection.Boot((None, None), unreachable)
   }
 }
 
 object MongoConnection {
+  /** The boot's connect attempt: the connection it made (none when it failed), and whether it failed only on reachability
+   *  with a requirement that reconnects in the background. */
+  private final case class Boot(result: (Option[MongoClient], Option[MongoDatabase]), unreachable: Boolean)
+
   /** What a failed connect to a LOCAL URI adds to its log line: how to reach prod, which is never local. */
   private def localUriHint(connectionString: String): String =
     if (connectionString.contains("127.0.0.1") || connectionString.contains("localhost"))
