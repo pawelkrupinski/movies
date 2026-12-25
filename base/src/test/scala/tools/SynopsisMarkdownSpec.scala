@@ -67,8 +67,26 @@ class SynopsisMarkdownSpec extends AnyFlatSpec with Matchers {
     SynopsisMarkdown.sanitize(unit * 9) shouldBe unit
   }
 
+  it should "drop a lone star that opens no emphasis" in {
+    SynopsisMarkdown.sanitize("Bilet 5 * 2 zł") shouldBe "Bilet 5  2 zł"
+  }
+
+  "toInlineHtml" should "escape every angle bracket and ampersand of the prose" in {
+    SynopsisMarkdown.toInlineHtml("a > b < c & d") shouldBe "a &gt; b &lt; c &amp; d"
+  }
+
   "collapseRepeats" should "reduce an exact k-fold repeat to one copy" in {
     SynopsisMarkdown.collapseRepeats("ab" * 5) shouldBe "ab"
+  }
+
+  it should "reduce the shortest repeat, two letters, to one" in {
+    SynopsisMarkdown.collapseRepeats("aa") shouldBe "a"
+    SynopsisMarkdown.collapseRepeats("a") shouldBe "a"
+  }
+
+  "comparable" should "pair the markdown with its plain text, and be none when nothing is left" in {
+    SynopsisMarkdown.comparable("**Lalka** " * 2) shouldBe Some("**Lalka**" -> "Lalka")
+    SynopsisMarkdown.comparable("") shouldBe None
   }
 
   it should "leave a non-periodic string unchanged" in {
