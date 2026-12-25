@@ -80,7 +80,7 @@ object Dependencies {
   // resolved jar's version -- so none of these moves a resolved version: bump them WITH their parent (Play, the Mongo
   // driver, scalatestplus-play), and the two tasks name any that then disagrees.
   private val playJsonVersion      = "3.0.6"   // what Play 3.0.12 brings
-  private val pekkoVersion         = "1.0.3"   // what Play 3.0.12 brings
+  private val pekkoVersion         = "1.7.1"   // what Play 3.0.12 brings
   private val pekkoHttpVersion     = "1.0.1"   // what Play 3.0.12 brings
   private val jacksonVersion       = "2.14.3"  // what play-json 3.0.6 brings
   private val slf4jVersion         = "2.0.20"  // what logback 1.6.10 brings
