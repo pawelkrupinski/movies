@@ -27,6 +27,9 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     state.get().answers.get((reader.detailGroup, page))
   }
 
+  /** What the index holds of the pages, for a spec to size: the answers alone, not the runner and store beside them. */
+  private[identityvenuepages] def held: Held = state.get()
+
   /** Is `page` of `reader`'s group still unread: no [[answer]] yet, neither a detail nor gone? */
   def unanswered(reader: PageReader, page: String): Boolean = answer(reader, page).isEmpty
 

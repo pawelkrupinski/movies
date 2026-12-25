@@ -687,6 +687,7 @@ lazy val worker = (project in file("worker"))
       imageioWebp,
       scalatestPlay % Test,
       scalatestScalaCheck % Test,
+      Dependencies.jol % Test,
     ) ++ mongoApi ++ playJsonApi ++ prometheusApi,
     // Loaded, never named: the logback appender Sentry reports through (logback.xml) and the webp ImageReader
     // (ImageIO's service registry): unusedCompileDependencies is told so.
@@ -695,6 +696,8 @@ lazy val worker = (project in file("worker"))
   .settings(unitReportSettings, testOrderSettings, workerRowSettings)
   .settings(ForkedTests.settings(Test, heap = "2g"))
   .settings(TreeGuard.settings(Test))
+  // JOL's field offsets read the "magic" way, as identity's footprint bounds do (VenuePageIndexHeldSizeSpec).
+  .settings(Test / javaOptions += "-Djol.magicFieldOffset=true")
   .settings(UnitClasspathGuard.settings)
   .settings(itReportSettings, itRowSettings, liveSitesSettings)
   // Fails the it run when a repository write failed and was swallowed into a WARN.
