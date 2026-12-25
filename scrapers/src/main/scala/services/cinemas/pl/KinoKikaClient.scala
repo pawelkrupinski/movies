@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingLedger, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Kika (Kraków) — a four-screen kinokawiarnia at ul. Krasickiego 18, run
@@ -59,7 +60,7 @@ object KinoKikaClient {
   // CSS class on row divs: "row 2026-06-07" (date embedded as a class token)
   private val DateClassPat = """(\d{4}-\d{2}-\d{2})""".r
   // "godz. 16:45"
-  private val GodzPat = raw"""godz\.\s*(${ScrapeClock.ClockText})""".r
+  private val GodzPat = rx"""godz\.\s*(${ScrapeClock.ClockText})"""
   // "sala KIKA", "sala PUFA" etc. — the room name after "sala"
   private val SalaPat = """sala\s+(\S+)""".r
 

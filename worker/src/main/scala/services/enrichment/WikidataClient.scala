@@ -10,6 +10,7 @@ import services.titles.{YearAgreement, YearWindow}
 import settings.WikidataUserAgent
 import services.enrichment.WikidataWire.{Entity, Value}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
+import tools.RegexText.rx
 
 /**
  * Harvests film-database cross-reference ids from a Filmweb entity id via
@@ -100,7 +101,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
    *  object (`{"time":"+2026-01-01T00:00:00Z",…}`), not a plain string. */
   private def firstPublicationYear(entity: Entity): Option[Int] =
     claimValues(entity, PPublicationDate).flatMap(_.time)
-      .flatMap(t => raw"(\d{4})".r.findFirstIn(t)).map(_.toInt).headOption
+      .flatMap(t => rx"(\d{4})".findFirstIn(t)).map(_.toInt).headOption
 
   /** Bind a title-search hit only when its label corroborates: an exact
    *  (deburred) label, or a contains-match with a P577 year within one of the
@@ -289,7 +290,7 @@ object WikidataClient {
     val labels   = item.labels.getOrElse(Map.empty).toSeq.sortBy(l => rank(l._1)).flatMap(_._2.value)
     val aliases  = item.aliases.getOrElse(Map.empty).toSeq.sortBy(a => rank(a._1)).flatMap(_._2.flatMap(_.value))
     val original = claimValues(item, "P1476").flatMap(_.text).headOption
-    val year     = claimValues(item, PPublicationDate).flatMap(_.time).flatMap(t => raw"(18|19|20)\d\d".r.findFirstIn(t)).map(_.toInt).minOption
+    val year     = claimValues(item, PPublicationDate).flatMap(_.time).flatMap(t => rx"(18|19|20)\d\d".findFirstIn(t)).map(_.toInt).minOption
     val runtime  = claimValues(item, "P2047").flatMap(_.amount).flatMap(_.toDoubleOption).headOption.map(_.toInt)
     val directors = directorIds(item).flatMap(named.get).flatMap(labelOf(_, "en"))
     val crossIds = Map("wikidata" -> id) ++ CrossIds.flatMap { case (property, database, own) => firstClaim(item, property).map(value => database -> own(value)) }

@@ -39,7 +39,7 @@ class KinoCentrumCswClient(
       slots,
       keyOf      = _.title,
       showtimeOf = s => Showtime(s.dateTime, bookingUrl = s.ticketUrl),
-      distinctBy = _.dateTime
+      distinctBy = SlotsToMovies.byTime
     ) { (title, group, showtimes) =>
       CinemaMovie(
         movie     = Movie(title),

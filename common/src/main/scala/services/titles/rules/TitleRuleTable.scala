@@ -72,7 +72,7 @@ object TitleRuleTable {
 
     private def flagsOf(flags: String): Set[String] = {
       val flagSet = flags.split(',').map(_.trim).filter(_.nonEmpty).toSet
-      flagSet.diff(Set("all", "seed")).foreach(f => fail(s"unknown flag '$f'"))
+      flagSet.diff(Set("all", "seed")).foreach[Unit](f => fail(s"unknown flag '$f'"))
       flagSet
     }
 

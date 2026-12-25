@@ -8,6 +8,7 @@ import scala.jdk.CollectionConverters.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeImages}
 import services.cinemas.uk.UkText.plain
+import tools.RegexText.rx
 
 /**
  * Pure reading of a Ticket Tailor box office's public pages (captured 2026-12-06 at `tickettailor.com/events/gscimax` and
@@ -32,7 +33,7 @@ private[uk] object TicketTailorPages {
   private val EventId   = """/events/[^/]+/(\d+)""".r
   private val Escape    = """\\x([0-9A-Fa-f]{2})""".r
   private val DayBlock  = """selectableDates\["(\d{4}-\d{2}-\d{2})"\]""".r
-  private val TimeOfDay = raw"""(?s)url: "([^"]+)",.*?date_string: "\s*<var>${ScrapeClock.ClockParts}\s*([AaPp][Mm])</var>""".r
+  private val TimeOfDay = rx"""(?s)url: "([^"]+)",.*?date_string: "\s*<var>${ScrapeClock.ClockParts}\s*([AaPp][Mm])</var>"""
 
   /** The events an organiser's list page prints, in its order. */
   def events(html: String): Seq[Event] =

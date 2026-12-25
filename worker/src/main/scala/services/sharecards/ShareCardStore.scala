@@ -157,7 +157,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
       // the rename, so another writer can never land between the two.
       if (asked.isEmpty && superseded.isEmpty) renamed(temp, target)
       else holding(lockFor(target)) {
-        refusal(target, asked, asked.flatMap(_ => this.asked(target)), superseded.exists(_())).foreach(refused => throw refused)
+        refusal(target, asked, asked.flatMap(_ => this.asked(target)), superseded.exists(_())).foreach[Unit](refused => throw refused)
         renamed(temp, target)
       }
     } finally { val _ = Files.deleteIfExists(temp) }
@@ -325,7 +325,7 @@ sealed class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, re
     val why =
       if (overBudgetNow.get) Some("the directory is over its budget")
       else Some(free()).filter(_ < minimumFreeBytes).map(f => s"the volume has $f bytes free, under the $minimumFreeBytes-byte floor")
-    why.foreach { reason => refused(kind); throw new NoRoomForShareCard(kind, reason) }
+    why.foreach[Unit] { reason => refused(kind); throw new NoRoomForShareCard(kind, reason) }
   }
 }
 

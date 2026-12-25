@@ -6,6 +6,7 @@ import java.time.LocalDateTime
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
 import services.cinemas.common.{ScrapeClock, ScrapeImages}
+import tools.RegexText.rx
 
 /**
  * The "Ticket Manager" box office (ASP.NET MVC) that small Polish culture houses
@@ -27,7 +28,7 @@ object TicketManagerFeed {
   /** The feed of the box office at `siteRoot` (with its trailing slash). */
   def feedUrl(siteRoot: String): String = s"${siteRoot}Repertuar/Kalendarz1JsonDane?filter=$siteRoot"
 
-  private val ScreeningHour = raw"""godz\.\s*(${ScrapeClock.ClockTextDotted})""".r
+  private val ScreeningHour = rx"""godz\.\s*(${ScrapeClock.ClockTextDotted})"""
 
   /** Every screening in the feed; an event lacking a title or a `godz.` time is
    *  skipped. Anything but an array — an error object, an HTML page — is no

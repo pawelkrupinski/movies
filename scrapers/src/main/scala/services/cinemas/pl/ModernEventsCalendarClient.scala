@@ -14,6 +14,7 @@ import play.api.libs.json.Json
 import services.cinemas.common.{AgeRating, PageDetails, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.RegexText.rx
 
 /** The WordPress page on which a venue embeds its Modern Events Calendar
  *  shortcode. The shortcode's own attributes (skin, category filter) travel
@@ -103,8 +104,8 @@ object ModernEventsCalendarClient {
 
   private val DayId       = """(?:^|_)(\d{8})$""".r
   private val DayFormat   = DateTimeFormatter.BASIC_ISO_DATE
-  private val ClockTime   = raw"""(?i)${ScrapeClock.ClockParts}\s*([ap]\.?m\.?)?""".r
-  private val LeadingTime = raw"""^${ScrapeClock.ClockTextDotted}\s*[–—-]\s*""".r
+  private val ClockTime   = rx"""(?i)${ScrapeClock.ClockParts}\s*([ap]\.?m\.?)?"""
+  private val LeadingTime = rx"""^${ScrapeClock.ClockTextDotted}\s*[–—-]\s*"""
 
   /** The calendar's AJAX handle: which skin, its serialised shortcode `atts`,
    *  the endpoint, and the month the page itself rendered. */

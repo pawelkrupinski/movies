@@ -108,7 +108,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
 
     def showtimeOf(event: ScreeningEntry) = {
       val dKey    = dateKey(event.dateTime.getYear, event.dateTime.getMonthValue, event.dateTime.getDayOfMonth)
-      val timeKey = "%02d:%02d".format(event.dateTime.getHour, event.dateTime.getMinute)
+      val timeKey = event.dateTime.format(HourMinute)
       Showtime(event.dateTime, event.bookingUrl, roomMap.get((event.movie.title.toLowerCase(Locale.ROOT), dKey, timeKey)))
     }
     SlotsToMovies.fold(screenings, _.movie.title, showtimeOf, distinctBy = SlotsToMovies.keepEvery,
@@ -136,8 +136,9 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
       case _              => None
     }
 
-  private def dateKey(year: Int, month: Int, day: Int): String =
-    "%02d.%02d.%d".format(day, month, year)
+  private def dateKey(year: Int, month: Int, day: Int): String = f"$day%02d.$month%02d.$year%d"
+
+  private val HourMinute = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
   private case class ArticleDetails(filmUrl: Option[String], synopsis: Option[String], posterUrl: Option[String], genres: Seq[String])
 

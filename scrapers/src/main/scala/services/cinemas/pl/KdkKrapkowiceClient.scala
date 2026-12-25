@@ -64,6 +64,6 @@ object KdkKrapkowiceClient {
                           facts = ListingFacts(genres = ScraperParse.genreNames(genres)))
     }
 
-    SlotsToMovies.basic(slots, cinema, distinctBy = s => (s.dateTime, s.format))
+    SlotsToMovies.basic(slots, cinema, distinctBy = SlotsToMovies.byTimeAndFormat)
   }
 }

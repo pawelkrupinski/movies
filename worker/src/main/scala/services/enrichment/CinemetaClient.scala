@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 
 import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
+import tools.RegexText.rx
 
 /**
  * Cinemeta (Stremio's public catalogue addon) as an IMDb-id resolver of last
@@ -83,5 +84,5 @@ object CinemetaClient {
 
   /** `releaseInfo` is a year ("2026") or a range ("2011-2019"); take the first year. */
   private def firstYear(releaseInfo: String): Option[Int] =
-    raw"(\d{4})".r.findFirstIn(releaseInfo).map(_.toInt)
+    rx"(\d{4})".findFirstIn(releaseInfo).map(_.toInt)
 }

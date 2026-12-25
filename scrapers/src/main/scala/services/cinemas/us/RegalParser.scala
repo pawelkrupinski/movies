@@ -6,7 +6,7 @@ import java.util.Locale
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import services.cinemas.us.RegalWire.given
-import services.cinemas.common.SlotsToMovies
+import services.cinemas.common.{SameShowing, SlotsToMovies}
 import services.cinemas.common.{AgeRating, FilmDetail}
 
 /**
@@ -85,7 +85,7 @@ object RegalParser {
       // One film can appear more than once across a theatre's rows (a re-issue
       // sharing a code, a batch answering twice); union rather than pick one.
     SlotsToMovies.foldBlocks(rows, (row: (String, String, Seq[Showtime])) => row._1, _._3,
-      distinctBy = s => (s.dateTime, s.room, s.format), order = SlotsToMovies.MovieOrder.byKey) { (code, group, showtimes) =>
+      distinctBy = SameShowing.On(s => (s.dateTime, s.room, s.format)), order = SlotsToMovies.MovieOrder.byKey) { (code, group, showtimes) =>
         Some(CinemaMovie(
           movie     = Movie(title = group.first._2),
           cinema    = cinema,

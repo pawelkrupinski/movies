@@ -11,6 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Parczew. `kinoparczew.pl` (WordPress/Elementor) lists its current
@@ -53,7 +54,7 @@ object KinoParczewClient {
 
   // "Codziennie od 02.10.2026 do 08.10.2026 o godzinie 16:00 i 19:00"
   private val Run =
-    raw"""(?i)codziennie\s+od\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\s+do\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\s+o\s+godzinie\s+${ScrapeClock.ClockParts}(?:\s+i\s+${ScrapeClock.ClockParts})?""".r
+    rx"""(?i)codziennie\s+od\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\s+do\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\s+o\s+godzinie\s+${ScrapeClock.ClockParts}(?:\s+i\s+${ScrapeClock.ClockParts})?"""
 
   def filmLinks(homeHtml: String): Seq[String] =
     Jsoup.parse(homeHtml, HomeUrl).select("a[href*=/filmy/]").asScala.toSeq

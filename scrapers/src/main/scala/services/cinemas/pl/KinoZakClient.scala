@@ -10,6 +10,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Żak — the film screen of Klub Żak in Gdańsk (Trójmiasto). The site
@@ -165,7 +166,7 @@ object KinoZakClient {
   /** "DD[ - DD] <month-genitive> o HH:MM" — the day-range separator is a hyphen
    *  or an en/em-dash with optional surrounding spaces. */
   private val SeansLine =
-    raw"""(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+([\p{L}]+)\s+o\s+(${ScrapeClock.ClockText})""".r
+    rx"""(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+([\p{L}]+)\s+o\s+(${ScrapeClock.ClockText})"""
 
   /** Polish month abbreviations as the calendar listing spells them
    *  (`Cze`, `Lip`, …) → month number. */

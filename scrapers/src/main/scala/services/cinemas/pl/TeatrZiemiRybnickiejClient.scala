@@ -11,6 +11,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
 import services.cinemas.common.{ListingLedger, ListingPages, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.RegexText.rx
 
 /**
  * Teatr Ziemi Rybnickiej runs a cinema programme on its own site rather than
@@ -178,7 +179,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
   // "8.06.2026, godz. 15.30" (detail page uses a dot in the time;
   // the listing uses a colon — accept both).
   private val DateTimePat =
-    raw"""(\d{1,2})\.(\d{1,2})\.(\d{4})\s*,?\s*godz\.?\s*${ScrapeClock.ClockPartsDotted}""".r
+    rx"""(\d{1,2})\.(\d{1,2})\.(\d{4})\s*,?\s*godz\.?\s*${ScrapeClock.ClockPartsDotted}"""
 
   private def parseShowtimes(root: Element): Seq[Showtime] =
     root.select(".dates li").asScala.toSeq.flatMap { li =>

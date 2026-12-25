@@ -46,7 +46,8 @@ object BroadwayLetchworthParser {
     calendar.filter(day => day != inHand && !day.isBefore(today) && ScrapeHorizon.includes(today)(day))
 
   /** The path of a day's page. */
-  def dayPath(day: LocalDate): String = f"/cinema/whats-on/${day.getYear}%04d/${day.getMonthValue}%02d/${day.getDayOfMonth}%02d/"
+  private val DayPath = java.time.format.DateTimeFormatter.ofPattern("uuuu/MM/dd")
+  def dayPath(day: LocalDate): String = s"/cinema/whats-on/${day.format(DayPath)}/"
 
   /** One day's teasers as films with that day's showings (none for a day before `today`). */
   def films(html: String, base: String, cinema: Cinema, day: LocalDate, today: LocalDate): Seq[CinemaMovie] = {

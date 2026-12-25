@@ -40,7 +40,7 @@ class AmondoClient(protected val http: HttpFetch
       pane.select("div.movie-tabs").asScala.toSeq.flatMap(block => blockSlots(block, date))
     }
 
-    SlotsToMovies.bySlug(slots, cinema, slug => s"$BaseUrl/movies/$slug/", distinctBy = s => (s.dateTime, s.room))
+    SlotsToMovies.bySlug(slots, cinema, slug => s"$BaseUrl/movies/$slug/", distinctBy = SlotsToMovies.byTimeAndRoom)
   }
 
   override val detailGroup: String = "amondo"

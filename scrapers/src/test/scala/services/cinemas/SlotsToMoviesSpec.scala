@@ -81,7 +81,7 @@ class SlotsToMoviesSpec extends AnyFlatSpec with Matchers {
       Seq(Slot("Dune", dt(20), Some("b1")), Slot("Dune", dt(20), Some("b2"))),
       keyOf      = _.title,
       showtimeOf = s => Showtime(s.dateTime, s.booking),
-      distinctBy = _.dateTime // dedup on time alone, ignoring booking
+      distinctBy = SlotsToMovies.byTime // dedup on time alone, ignoring booking
     ) { (title, _, showtimes) =>
       CinemaMovie(Movie(title), cinema, None, None, None, Nil, Nil, showtimes)
     }

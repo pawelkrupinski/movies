@@ -10,6 +10,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ChunkedCinemaScraper, ListingLedger, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Moskwa (Kielce) — a WordPress site using the My Calendar plugin. The
@@ -77,7 +78,7 @@ object KinoMoskwaClient {
     s"$BaseUrl/kalendarz/?yr=${date.getYear}&month=${date.getMonthValue}&dy=${date.getDayOfMonth}&time=day&mcat=all"
 
   // Room suffix: /S/ = sala Studyjna (small), /D/ = sala Moskwa (large).
-  private val TimeRoomPat = raw"""(${ScrapeClock.ClockText})/([DS])/""".r
+  private val TimeRoomPat = rx"""(${ScrapeClock.ClockText})/([DS])/"""
   // Strip leading ordinal "N. " added by My Calendar.
   private val OrdinalPat  = """^\d+\.\s+""".r
 

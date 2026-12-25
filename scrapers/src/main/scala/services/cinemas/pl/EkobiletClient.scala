@@ -14,6 +14,7 @@ import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Generic client for cinemas ticketed through ekobilet.pl. The venue landing
@@ -330,7 +331,7 @@ object EkobiletClient {
   /** A credit's label in a labelled credits paragraph — never the synopsis, whose prose would not
    *  open with one. */
   private val CreditLabels = "reżyseria|scenariusz|obsada|muzyka|zdjęcia|montaż|produkcja|kraj"
-  private val CreditsLabel = raw"""(?iu)\b($CreditLabels)\s*:""".r
+  private val CreditsLabel = rx"""(?iu)\b($CreditLabels)\s*:"""
 
   private val CountriesGroup = "countries"
   private val YearGroup      = "year"
@@ -341,5 +342,5 @@ object EkobiletClient {
    *  the paragraph's start and requiring a letters-only country list before the
    *  year, so a synopsis that merely mentions a year never matches. */
   private val MetadataLine =
-    raw"""(?iu)^(?<$CountriesGroup>\p{L}[\p{L} ,.-]*?)\s+(?<$YearGroup>\d{4})(?:\s*,\s*(?<$RuntimeGroup>\d+)\s*min\.?)?(?:\s*(?:$CreditLabels)\s*:.*)?$$""".r
+    rx"""(?iu)^(?<$CountriesGroup>\p{L}[\p{L} ,.-]*?)\s+(?<$YearGroup>\d{4})(?:\s*,\s*(?<$RuntimeGroup>\d+)\s*min\.?)?(?:\s*(?:$CreditLabels)\s*:.*)?$$"""
 }

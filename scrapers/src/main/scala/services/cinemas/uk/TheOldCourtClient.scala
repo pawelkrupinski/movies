@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.RegexText.rx
 
 /**
  * The Old Court, Windsor — an arts centre whose cinema strand we could not read.
@@ -87,7 +88,7 @@ object TheOldCourtClient {
   private val CinemaBookingPath = "/sales/the-old-court-cinema/"
 
   /** "Fri 7th Aug 20:30-21:15" — the end time is ignored; the start is the showtime. */
-  private val WhenPat = raw"""\b(\d{1,2})(?:st|nd|rd|th)\s+([A-Za-z]{3,})\s+${ScrapeClock.ClockParts}""".r
+  private val WhenPat = rx"""\b(\d{1,2})(?:st|nd|rd|th)\s+([A-Za-z]{3,})\s+${ScrapeClock.ClockParts}"""
 
   /** Programme-strand labels the venue appends to a real film title. "The Old
    *  Courters" is its seniors' club matinee, so "Tuner (The Old Courters)" and

@@ -13,6 +13,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * KINOMUZEUM (Muzeum Sztuki Nowoczesnej, Warszawa). The `/pl/repertuar` page is
@@ -104,7 +105,7 @@ object KinomuzeumClient {
   def parseDate(raw: String, today: LocalDate): Option[LocalDate] =
     ScrapeDates.parseDayMonth(raw).flatMap(ScrapeDates.upcomingMonthDate(_, today))
 
-  private val ClockOnly = raw"""^${ScrapeClock.ClockText}$$""".r
+  private val ClockOnly = rx"""^${ScrapeClock.ClockText}$$"""
 
   def parseTime(date: LocalDate, time: String): Option[LocalDateTime] =
     ScrapeClock.atClock(date, time)

@@ -129,7 +129,7 @@ class FallbackHttpFetch(
     def leg[T](name: String, answer: => T, text: T => String): Either[FallbackHttpFetch.LegFailure, T] =
       try {
         val body = answer
-        ChallengePage.detect(text(body)).foreach { vendor =>
+        ChallengePage.detect(text(body)).foreach[Unit] { vendor =>
           throw new UnexpectedBodyException(url, s"a $vendor challenge page", text(body))
         }
         safeOutcome(name, None)
@@ -177,7 +177,7 @@ class FallbackHttpFetch(
       // Only the LAST backend's verdict qualifies. An earlier leg missing (no
       // fixture recorded) says nothing about the resource; the leg that actually
       // reached the upstream is the one whose answer this is.
-      LegFailures.notFound(failed.map(_.failure)).foreach { absent =>
+      LegFailures.notFound(failed.map(_.failure)).foreach[Unit] { absent =>
         logger.debug(s"FallbackHttpFetch $verb $shown — every backend failed and the last says NOT FOUND; " +
                      s"propagating that rather than a composite failure")
         failureLog.cleared(key, s"answered not found (${masked(absent.getMessage)})")
@@ -195,7 +195,7 @@ class FallbackHttpFetch(
       // composite it saw a plain RuntimeException, so TMDB's 429s through the recording's
       // direct → proxy route were never paced and ~6,000 a minute went out (record-scrape-fixtures).
       // The leg asking for the longest wait wins; every leg's failure rides along as suppressed.
-      LegFailures.longestRateLimit(failed.map(_.failure)).foreach { limit =>
+      LegFailures.longestRateLimit(failed.map(_.failure)).foreach[Unit] { limit =>
         limit.addSuppressed(composite)
         throw limit
       }

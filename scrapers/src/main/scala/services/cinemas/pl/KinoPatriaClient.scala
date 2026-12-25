@@ -11,6 +11,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeI
 import services.cinemas.common.SlotsToMovies
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Patria (Ruda Śląska) — a single-screen independent cinema hosted on a
@@ -58,7 +59,7 @@ object KinoPatriaClient {
   val RepertoireUrl = "https://kinopatria.com/repertuar/"
 
   // "19.15", " 15.00" — dot-separated HH.MM (not HH:MM) with optional leading space
-  private val TimePat = raw"""^\s*${ScrapeClock.ClockPartsDotted}\s*$$""".r
+  private val TimePat = rx"""^\s*${ScrapeClock.ClockPartsDotted}\s*$$"""
 
   // "DD-MM-YYYY" as emitted by data-date attributes in the daily tabs
   private val DailyDatePat = """^(\d{2})-(\d{2})-(\d{4})$""".r
@@ -88,7 +89,7 @@ object KinoPatriaClient {
     // Merge: a title present in both sections gets its showtimes combined;
     // the daily section carries absolute dates so is preferred for overlap
     // resolution — we use distinctBy(dateTime) after merging.
-    SlotsToMovies.mergeMovies(dailyMovies ++ weeklyMovies, _.movie.title, distinctBy = _.dateTime)
+    SlotsToMovies.mergeMovies(dailyMovies ++ weeklyMovies, _.movie.title, distinctBy = SlotsToMovies.byTime)
   }
 
   /** A film as its item shows it: the title and showtimes its section gives, and the credits and running time every

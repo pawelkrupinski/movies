@@ -138,7 +138,7 @@ class FlicksClient(
    *  Overrides the identity default only to keep the exact (time, booking) dedup
    *  key and the by-title final ordering. */
   override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
-    ChunkedCinemaScraper.mergeByIdentity(chunks.toSeq.sortBy(_._1).flatMap(_._2), s => (s.dateTime, s.bookingUrl))
+    ChunkedCinemaScraper.mergeByIdentity(chunks.toSeq.sortBy(_._1).flatMap(_._2), SlotsToMovies.byTimeAndBooking)
       .filter(_.showtimes.nonEmpty)
       .sortBy(_.movie.title)
 

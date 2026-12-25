@@ -37,7 +37,7 @@ object RedirectGuard {
     location.filter(_ => RedirectStatuses(code)).flatMap { raw =>
       val from = request.uri()
       val to   = from.resolve(raw)
-      refusal(from, to, localLiteral).foreach(why => throw new RefusedRedirectException(request.method(), from, code, to, why))
+      refusal(from, to, localLiteral).foreach[Unit](why => throw new RefusedRedirectException(request.method(), from, code, to, why))
       if (from.getScheme.equalsIgnoreCase("https") && to.getScheme.equalsIgnoreCase("http")) None
       else if (hops >= MaxHops) throw new RefusedRedirectException(request.method(), from, code, to, s"more than $MaxHops redirects")
       else Some(redirected(request, to, asGet = code == 303 || ((code == 301 || code == 302) && request.method() == "POST")))

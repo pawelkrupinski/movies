@@ -10,6 +10,7 @@ import play.api.libs.json.*
 import services.cinemas.common.{DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Arsenal – Institut für Film und Videokunst (Berlin) — a repertory house whose programme is
@@ -82,7 +83,7 @@ object ArsenalBerlinClient {
     posterUrl:      Option[String]
   )
 
-  private val DayAndClock = raw"""(\d{1,2})\.(\d{1,2})\.\s+${ScrapeClock.ClockParts}""".r.unanchored
+  private val DayAndClock = rx"""(\d{1,2})\.(\d{1,2})\.\s+${ScrapeClock.ClockParts}""".unanchored
   private val Minutes     = """(\d+)\s*Min""".r.unanchored
   private val Year        = """\b(1[89]\d\d|20\d\d)\b""".r
 

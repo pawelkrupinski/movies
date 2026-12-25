@@ -5,12 +5,13 @@ import java.util.Locale
 
 import scala.util.matching.Regex
 import tools.TimeValue
+import tools.RegexText.rx
 
 /** Clock times as the cinema pages print them: the shared patterns and their readers. */
 private[cinemas] object ScrapeClock {
 
   /** A clock time as the pages print it, for a client's own pattern to compose with
-    * `raw"""…${ScrapeClock.ClockParts}…"""` instead of spelling the digits again
+    * `rx"""…${ScrapeClock.ClockParts}…"""` instead of spelling the digits again
     * (`NoHandRolledClockPatternSpec`). The `Parts` forms capture the hour and the minute,
     * read back by [[clockAt]]; the `Text` forms capture nothing, for a pattern that captures
     * the whole time and reads it with [[parseHHmm]]. `Dotted` also takes the "19.30" a
@@ -68,7 +69,7 @@ private[cinemas] object ScrapeClock {
     }
 
   // The marker must end its word: "12:00 Amazing Grace" is noon, not midnight.
-  private val MeridiemClock = raw"""(?i)$ClockPartsDotted\s*([ap]\.?m\.?(?!\p{L}))?""".r
+  private val MeridiemClock = rx"""(?i)$ClockPartsDotted\s*([ap]\.?m\.?(?!\p{L}))?"""
 
   /** The first clock in `text`, colon or dot, 24-hour or marked as [[meridiemClockAt]] reads
     * it: "16:00", "3:30pm", "7.45 P.M.". */

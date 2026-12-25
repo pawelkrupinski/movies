@@ -9,6 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
+import tools.RegexText.rx
 
 /**
  * Pure reading of the Hailsham Pavilion's own site (a WordPress theme, captured 2026-12-06). The home page lists the programme a
@@ -55,7 +56,7 @@ object HailshamPavilionParser {
   private val Dash       = """^(.*?)\s+[–-]\s+(.*)$""".r
   private val Presenter  = """^(.*?),\s*Presented by .*$""".r
   private val DayText    = """(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\s+(\d{4})""".r
-  private val SingleDay  = raw"""(?i)^\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\s+\d{4})\s*\|\s*${ScrapeClock.ClockParts}\s*([ap]m)\s*$$""".r
+  private val SingleDay  = rx"""(?i)^\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\s+\d{4})\s*\|\s*${ScrapeClock.ClockParts}\s*([ap]m)\s*$$"""
   private val Header     = """(?:((?:19|20)\d\d)\s*\|\s*)?Duration:\s*(.*)""".r
   private val TicketPage = """https://www\.tickettailor\.com/events/[^/]+/\d+/select-date""".r
 

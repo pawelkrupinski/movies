@@ -67,7 +67,7 @@ object KinoScenaKulturaClient {
       slots,
       keyOf      = _.title,
       showtimeOf = s => Showtime(s.dateTime, None),
-      distinctBy = _.dateTime
+      distinctBy = SlotsToMovies.byTime
     ) { (title, group, showtimes) =>
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = group.flatMap(_.runtime).headOption,

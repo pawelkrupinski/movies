@@ -8,6 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScrapeImages}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
+import tools.RegexText.rx
 
 /**
  * Pure reading of a Digitickets cinema category (Tower Mill, Heart of Hawick, captured 2026-12-07):
@@ -55,7 +56,7 @@ object DigiticketsCinemaParser {
   private val Cast     = """(?i)^Cast:\s*(.+)$""".r
   private val Note     = """(?i)^Suitable for \d+ years.*""".r
   private val Day      = """(?i)^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+\d{1,2}.*""".r
-  private val Clock    = raw"""\b${ScrapeClock.ClockParts}\b""".r
+  private val Clock    = rx"""\b${ScrapeClock.ClockParts}\b"""
 
   /** The title without its certificate and run dates, the run's first day and the certificate the title carried. */
   private def titled(printed: String): (String, Option[LocalDate], Option[String]) = printed match {

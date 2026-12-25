@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.RegexText.rx
 
 /**
  * A venue whose site runs on CinemaPlus (cinemaplus.com), the ticketing platform small US
@@ -93,7 +94,7 @@ object CinemaPlusClient {
     days.flatMap(day => (if (shown.contains(day)) Some(venue) else others.get(day)).map(_ -> day))
 
   private val DayId = """js-(\d{4}-\d{2}-\d{2})""".r
-  private val ShowtimeButton = raw"""(?i)^${ScrapeClock.ClockParts}\s*([ap])\.?m?\.?$$""".r
+  private val ShowtimeButton = rx"""(?i)^${ScrapeClock.ClockParts}\s*([ap])\.?m?\.?$$"""
 
   final case class Slot(title: String, card: Element, showtime: Showtime)
 

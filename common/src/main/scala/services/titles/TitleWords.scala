@@ -101,7 +101,7 @@ object TitleWords {
    *  A stem has no word to hold, so a concept read this way may not have one. */
   def tokens(concepts: Concept*): Set[String] = {
     val all = phrases(concepts*)
-    all.find(_.contains('*')).foreach(p => throw new IllegalStateException(s"'$p' is a stem: ${concepts.map(_.id).mkString(", ")} are read as words"))
+    all.find(_.contains('*')).foreach[Unit](p => throw new IllegalStateException(s"'$p' is a stem: ${concepts.map(_.id).mkString(", ")} are read as words"))
     all.flatMap(TitleContainment.tokens).filter(_.lengthIs > 1).toSet
   }
 

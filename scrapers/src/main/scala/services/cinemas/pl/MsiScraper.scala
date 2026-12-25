@@ -8,6 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{ScrapeClock, ScrapeDates, SiteEventId}
 import services.cinemas.common.{SlotsToMovies, SynopsisProse}
+import tools.RegexText.rx
 
 /**
  * Shared parsing logic for the MSI ticketing platform used by several Polish
@@ -65,7 +66,7 @@ private[cinemas] object MsiScraper {
   // `\p{L}`, not `\w`: Java's `\w` is ASCII-only by default, so the one Polish
   // month abbreviation carrying a diacritic — "paź" — never matched, and every
   // OCTOBER screening was silently dropped at every MSI venue.
-  private val EventTimePat = raw"""(\d{1,2})\s+(\p{L}+)\s+${ScrapeClock.ClockParts}""".r
+  private val EventTimePat = rx"""(\d{1,2})\s+(\p{L}+)\s+${ScrapeClock.ClockParts}"""
 
   // The MSI page also embeds full film metadata in a `var RepertoireEvents = [
   // {…} ]` JS array (one flat object per screening) that Jsoup doesn't surface.

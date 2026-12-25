@@ -11,6 +11,7 @@ import services.cinemas.common.{ScrapeClock, ScrapeDates}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
+import tools.RegexText.rx
 
 /**
  * Kino Awangarda 2 (Olsztyn). A bespoke Joomla site whose weekly repertoire is a
@@ -65,7 +66,7 @@ object KinoAwangarda2Client {
   /** The screening time on a film line: `HH.MM` (or `HH:MM`). The only `DD.MM`-
    *  shaped token on a screening line is the time (day headers are separate
    *  blocks), so the first match is the showtime. */
-  private val ScreeningTime = raw"""\b${ScrapeClock.ClockPartsDotted}\b""".r
+  private val ScreeningTime = rx"""\b${ScrapeClock.ClockPartsDotted}\b"""
 
   /** A quoted substring inside the link text. */
   private val Quoted = """"([^"]+)"""".r

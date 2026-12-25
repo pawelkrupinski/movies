@@ -14,6 +14,7 @@ import services.titles.FormatTags
 import services.cinemas.common.{SingleSiteScraper, ListingPages}
 import tools.{HttpFetch, HttpRead}
 import services.cinemas.common.ScrapeRuntime
+import tools.RegexText.rx
 
 /**
  * Służewski Dom Kultury cinema (Warszawa). The Joomla "kino" category page is
@@ -29,7 +30,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   private val ListingUrl = s"$BaseUrl/wydarzenia/rodzaj-wydarzenia/kino"
   private val PageSize   = 11
   private val MaxStart   = 200
-  private val DateTimePat = raw"""(\d{2}\.\d{2}\.\d{4})\s*/\s*\S+\s*/\s*${ScrapeClock.ClockPartsDotted}""".r
+  private val DateTimePat = rx"""(\d{2}\.\d{2}\.\d{4})\s*/\s*\S+\s*/\s*${ScrapeClock.ClockPartsDotted}"""
 
   private case class Item(title: String, dateTime: LocalDateTime, detailUrl: String, poster: Option[String])
 

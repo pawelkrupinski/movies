@@ -10,6 +10,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
 import tools.HttpFetch
+import tools.RegexText.rx
 
 /**
  * Kino Karolinka (CK Karolinka, Lubliniec) — a mixed cultural venue whose
@@ -38,7 +39,7 @@ object KinoKarolinkaClient {
   val RepertoireUrl = s"$BaseUrl/wydarzenia"
 
   private val FilmMarker  = "Kino Karolinka"
-  private val TimePat     = raw"""godz\.?\s*(${ScrapeClock.ClockText})""".r
+  private val TimePat     = rx"""godz\.?\s*(${ScrapeClock.ClockText})"""
 
   def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)

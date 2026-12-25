@@ -11,6 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
 import tools.HttpFetch
+import tools.RegexText.rx
 
 /**
  * Kino Metalowiec, run by Samorządowy Ośrodek Kultury w Nowej Dębie. Its
@@ -55,7 +56,7 @@ object KinoMetalowiecNowaDebaClient {
   val RepertoireUrl = "https://www.soknowadeba.pl/repertuar-kina-metalowiec/"
 
   private val DayHeader    = """^(\d{1,2})\s+(\p{L}+)(?:\s*\(\p{L}+\))?$""".r   // "12 grudnia", or "12 grudnia (sobota)"
-  private val Screening    = raw"""^(${ScrapeClock.ClockText})\s+(.+)$$""".r
+  private val Screening    = rx"""^(${ScrapeClock.ClockText})\s+(.+)$$"""
   private val AgeYears     = """(\d+)\s*\+""".r
   private val YouTubeUrl   = """"youtube_url":"([^"]+)"""".r
   private val DetailsMark  = "DATA WYŚWIETLANIA"

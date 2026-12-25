@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.plain
+import tools.RegexText.rx
 
 /**
  * Pure reading of a Diary programme site (the Star and Shadow Cinema's `starandshadow.org.uk` and the Cube Microplex's
@@ -23,7 +24,7 @@ import services.cinemas.uk.UkText.plain
  */
 object DiaryProgrammeParser {
 
-  private val Showing  = (UkPrintedDay.Pattern.regex + raw"""\s*//\s*${ScrapeClock.ClockParts}""").r
+  private val Showing  = (UkPrintedDay.Pattern.regex + rx"""\s*//\s*${ScrapeClock.ClockParts}""".regex).r
   private val Trailer  = """https://www\.youtube\.com/embed/[\w-]+""".r
   private val Year     = """\b(1[89]\d\d|20\d\d)\b""".r
   private val Minutes  = """(?i)(\d+)\s*m(?:in|ins|ns|inutes)\b""".r

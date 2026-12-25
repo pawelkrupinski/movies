@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ScrapeClock, ScrapeDates}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, TimeValue}
+import tools.RegexText.rx
 
 /**
  * Kino Praha (Mazowiecki Teatr Muzyczny im. Jana Kiepury, Warszawa). Its own
@@ -57,7 +58,7 @@ object PrahaClient {
   // both tolerated without capturing the weekday (redundant with the date
   // itself) and without requiring the year (see `parseStamp`, which infers it
   // from `today` via `ScrapeDates.upcomingDate` when absent).
-  private val StampPat = raw"""(\d{1,2})\s+(\p{L}+)(?:\s+(\d{4}))?(?:\s*\([^)]*\))?\s*/\s*${ScrapeClock.ClockParts}""".r
+  private val StampPat = rx"""(\d{1,2})\s+(\p{L}+)(?:\s+(\d{4}))?(?:\s*\([^)]*\))?\s*/\s*${ScrapeClock.ClockParts}"""
 
   def parse(html: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
@@ -77,7 +78,7 @@ object PrahaClient {
       )
     }
 
-    SlotsToMovies.basic(slots, cinema, distinctBy = _.dateTime)
+    SlotsToMovies.basic(slots, cinema, distinctBy = SlotsToMovies.byTime)
   }
 
   /** "10 Cze 2026 / 15:30" or the yearless "12 Wrz / 16:10" → `LocalDateTime`;

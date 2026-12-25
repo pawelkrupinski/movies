@@ -121,7 +121,7 @@ object WorkerMain extends Logging {
   private def bootableCountries(process: ProcessConfiguration, health: HttpServer): Seq[Country] = {
     val countries = process.workerCountries.value
     process.unknownCountryCodes.foreach(code => logger.warn(s"Unknown country code '${code.value}' in KINOWO_COUNTRIES — skipping."))
-    unsupportedCountries(countries).foreach { why =>
+    unsupportedCountries(countries).foreach[Unit] { why =>
       logger.error(why)
       health.stop(0)
       sys.exit(1)

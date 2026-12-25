@@ -13,6 +13,7 @@ import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, ListingFeed, ListingLedger, ListingPages, ScrapeClock, SourceUrlResolving}
 import tools.{HttpFetch, HttpRead, JsonText, ParallelDetailFetch}
+import tools.RegexText.rx
 
 /**
  * Universal Filmweb showtimes scraper, driven by Filmweb's JSON API rather
@@ -201,7 +202,7 @@ object FilmwebShowtimesClient {
     s"https://www.filmweb.pl/showtimes/${enc(city)}/${enc(name)}-$cinemaId"
   }
 
-  private val HourPat     = raw"""^${ScrapeClock.ClockPartsDotted}$$""".r
+  private val HourPat     = rx"""^${ScrapeClock.ClockPartsDotted}$$"""
 
   // The language-version flags Filmweb sets on a seance map to the project's format-token vocabulary (mirrors
   // `NoveKinoClient.FormatWord`): "subtitles" NAP, "dubbing" DUB, "lektor" LEK -- see `formatTokens`.

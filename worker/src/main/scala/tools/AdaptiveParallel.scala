@@ -59,7 +59,7 @@ object AdaptiveParallel {
     def complete(): Seq[(A, Try[B])] = {
       // A scoped pool, as BoundedParallel's: `workers` tasks that all run at once, each ending when the queue is spent.
       BoundedParallel.foreach("adaptive-parallel", 0 until workers, workers)(guarded)
-      fatal.get.foreach(throw _)
+      fatal.get.foreach[Unit](throw _)
       items.indices.map(i => items(i) -> Option(results.get(i)).getOrElse(
         Failure(new IllegalStateException("never processed"))))
     }

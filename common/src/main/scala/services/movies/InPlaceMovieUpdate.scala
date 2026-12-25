@@ -101,7 +101,7 @@ object InPlaceMovieUpdate {
   /** The rows a dotted replace changed, from how its guarded write ended: one landed, none where the row was absent,
    *  thrown where it changed under every attempt. */
   def replaced(id: String, ended: tools.GuardedWrite[?]): Long = ended match {
-    case tools.GuardedWrite.Landed(_)                 => 1L
+    case _: tools.GuardedWrite.Landed[?]              => 1L
     case tools.GuardedWrite.Unneeded                  => 0L
     case tools.GuardedWrite.ChangedUnderYou(attempts) =>
       throw new IllegalStateException(s"'$id' changed between its read and its replace $attempts times in a row")

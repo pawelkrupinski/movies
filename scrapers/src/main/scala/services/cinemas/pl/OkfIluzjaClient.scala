@@ -54,7 +54,7 @@ class OkfIluzjaClient(
 
     // Group by filmUrl (the per-film page slug) so the same title on multiple
     // days collapses into one CinemaMovie with all its showtimes.
-    SlotsToMovies.fold(slots, _.filmUrl, s => Showtime(s.dateTime, bookingUrl = None), distinctBy = _.dateTime) { (_, group, showtimes) =>
+    SlotsToMovies.fold(slots, _.filmUrl, s => Showtime(s.dateTime, bookingUrl = None), distinctBy = SlotsToMovies.byTime) { (_, group, showtimes) =>
       val head = group.first
       CinemaMovie(
         movie     = Movie(head.title, releaseYear = head.year, countries = head.countries),

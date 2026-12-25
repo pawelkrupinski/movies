@@ -11,6 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{AgeRating, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Wars (Wysokie Mazowieckie). Filmweb carries only a sliver of this venue;
@@ -94,7 +95,7 @@ object KinoWarsClient {
    *  that day's shows ("godz. 17:00 i 20:00"). Anchored so a date quoted inside
    *  the synopsis prose is never read as a screening. */
   private val ScreeningDay = """^\d{1,2}\.\d{1,2}\.\d{4}(?=\s*r\.)""".r
-  private val TimeToken = raw"""\b(${ScrapeClock.ClockText})\b""".r
+  private val TimeToken = rx"""\b(${ScrapeClock.ClockText})\b"""
   /** The trailing `/ PL` (Polish film) or bare `/` left once a version word is peeled. */
   private val TrailingVersionSlash = """\s*/\s*(?:PL)?\s*$""".r
 

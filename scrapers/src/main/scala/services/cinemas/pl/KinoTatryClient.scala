@@ -12,6 +12,7 @@ import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
 import services.cinemas.common.{ListingFacts, ScraperParse}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Tatry — the independent repertory cinema at ul. Sienkiewicza 40 in Łódź.
@@ -71,7 +72,7 @@ object KinoTatryClient {
   val BaseUrl     = "https://kinotatrylodz.pl"
   val HomepageUrl = s"$BaseUrl/"
 
-  private val TimePat    = raw"""(${ScrapeClock.ClockText})""".r
+  private val TimePat    = rx"""(${ScrapeClock.ClockText})"""
   private val YearPat    = """(\d{4})""".r
 
   /** The film page's facts: its `<li><strong>label</strong>value</li>` rows (genres, "Premiera" year, running time,

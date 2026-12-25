@@ -13,6 +13,7 @@ import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Cinemas hosted on the Bilety24 platform (e.g. Kino Luna, Kino Elektronik).
@@ -53,7 +54,7 @@ class Bilety24Client(
 object Bilety24Client {
 
   // Buy-button title: "Kup bilet - Film: <Title> - YYYY-MM-DD HH:MM - <City>"
-  private val ButtonTitlePat = raw"""Kup bilet - Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-""".r
+  private val ButtonTitlePat = rx"""Kup bilet - Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-"""
 
   /** A Bilety24 event page's `p.movie-parameters` pipe line ("Dramat | Komedia | 120 min"): the runtime, and every
    *  other segment a genre (title-cased when the page shouts it). Shared by every venue on a Bilety24 shop. */

@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
 import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.RegexText.rx
 
 /**
  * A house of Mitchell Theatres (mitchelltheatres.com), the Kansas / Oklahoma / Texas / New
@@ -66,7 +67,7 @@ object MitchellTheatresClient {
    *  (or the template changed). */
   val Marker: HttpRead.PageMarker = HttpRead.PageMarker("showtimespage")
 
-  private val ShowtimeLabel = raw"""(?i)^${ScrapeClock.ClockParts}\s*([ap])\.?m\.?$$""".r
+  private val ShowtimeLabel = rx"""(?i)^${ScrapeClock.ClockParts}\s*([ap])\.?m\.?$$"""
 
   /** "7:05pm" / "1:25pm" / "12:10am" → the time of day; anything else is not a showtime. */
   def timeOf(label: String): Option[java.time.LocalTime] =

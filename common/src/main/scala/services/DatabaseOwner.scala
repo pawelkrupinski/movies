@@ -37,7 +37,7 @@ final class DatabaseOwner(database: MongoDatabase) {
   def claim(country: Country): Unit = {
     val _ = MongoErrors.unlessDuplicateKey(Await.result(owners.insertOne(  // a duplicate is the stamp already there
       Document("_id" -> DatabaseOwner.Id, "country" -> country.code)).toFuture(), WriteTimeout))
-    DatabaseOwner.refusal(database.name, country, owner()).foreach(throw _)
+    DatabaseOwner.refusal(database.name, country, owner()).foreach[Unit](throw _)
   }
 }
 

@@ -11,6 +11,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * The cinema run by MDK (Miejski Dom Kultury), Myszków. A WordPress site on
@@ -58,7 +59,7 @@ object KinoMDKMyszkowClient {
   // "25, 26, 27.09.2026" — a comma day-list, then the shared month.year.
   private val DateListPat = """([\d,\s]+)\.(\d{1,2})\.(\d{4})""".r
   private val RuntimePat  = """czas trwania:\s*(\d+)\s*min""".r
-  private val TimePat     = raw"""godz\.?\s*(${ScrapeClock.ClockText})""".r
+  private val TimePat     = rx"""godz\.?\s*(${ScrapeClock.ClockText})"""
 
   private val BoilerplateStarts = Seq("czas trwania", "źródło", "bilety", "data")
 

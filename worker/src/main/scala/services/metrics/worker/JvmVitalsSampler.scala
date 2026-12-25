@@ -96,7 +96,7 @@ class JvmVitalsSampler(
     if (tick % LogEveryTicks == 0) logger.info(vitalsLine(committed, rss))
     tick += 1
     // Each reading is published first, so one that failed costs only its own gauges; the tick's handler says the failure.
-    nmt.failed.toOption.orElse(status.failed.toOption).foreach(failure => throw failure)
+    nmt.failed.toOption.orElse(status.failed.toOption).foreach[Unit](failure => throw failure)
   }
 
   def start(): Unit = {

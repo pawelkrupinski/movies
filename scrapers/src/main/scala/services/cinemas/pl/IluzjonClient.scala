@@ -13,6 +13,7 @@ import services.cinemas.common.SynopsisProse
 import services.titles.FormatTags
 import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Iluzjon (Filmoteka Narodowa, Warszawa). The `/repertuar.html` page is a
@@ -37,7 +38,7 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
   private val ListingUrl  = s"$BaseUrl/repertuar.html"
   private val FilmIdPat   = """filmy/info/(\d+)/""".r
   private val RecommendedAge = """(?i)wiek:\s*(\d{1,2}\+)""".r   // "Rekomendowany wiek: 7+"
-  private val TimeTitlePat = raw"""^${ScrapeClock.ClockParts}\s*-\s*(.+)$$""".r
+  private val TimeTitlePat = rx"""^${ScrapeClock.ClockParts}\s*-\s*(.+)$$"""
 
   private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, room: Option[String],
                              booking: Option[String], poster: Option[String], detailPath: String,

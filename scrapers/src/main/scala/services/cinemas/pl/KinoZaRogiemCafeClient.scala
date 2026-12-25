@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{FilmPageCard, ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates}
 import tools.HttpFetch
+import tools.RegexText.rx
 
 /**
  * Kino za Rogiem Cafe (Rzeszów) — a small independent cinema running a custom
@@ -48,7 +49,7 @@ object KinoZaRogiemCafeClient {
   val RepertoireUrl = s"$BaseUrl/repertuar/"
 
   // "Dzisiaj, 11:00" or "Jutro, 17:30"
-  private val RelativeDatePat = raw"""(Dzisiaj|Jutro),\s*(${ScrapeClock.ClockText})""".r
+  private val RelativeDatePat = rx"""(Dzisiaj|Jutro),\s*(${ScrapeClock.ClockText})"""
 
   // /film/<slug>/ URL
   private val SlugPat = """/film/([^/]+)/""".r

@@ -112,9 +112,11 @@ object FilmwebDiffJson {
     }
   }
 
+  private val IsoMinute = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+
   /** ISO `yyyy-MM-dd'T'HH:mm` strings, sorted ascending. */
   private def isoTimes(times: Seq[LocalDateTime]): Seq[String] =
-    times.sorted.map(t => f"${t.toLocalDate}T${t.getHour}%02d:${t.getMinute}%02d")
+    times.sorted.map(_.format(IsoMinute))
 
   // Multiset ops over LocalDateTime: count duplicates correctly. Shared with
   // FilmwebDiff's text/CSV path so all three outputs agree — a duplicate slot on

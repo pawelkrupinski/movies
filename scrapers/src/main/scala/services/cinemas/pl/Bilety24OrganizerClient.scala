@@ -12,6 +12,7 @@ import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Client for cinemas on the CURRENT bilety24.pl platform, whose venue pages now
@@ -98,7 +99,7 @@ object Bilety24OrganizerClient {
 
   // title="Film: <Title> - 2026-06-19 18:50 - Katowice" — the title may itself
   // contain " - ", so the non-greedy capture stops at the first " - <ISO date>".
-  private val SlotPat = raw"""(?s)Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-""".r
+  private val SlotPat = rx"""(?s)Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-"""
 
   // Trailing programme-strand markers Forum Bolesławiec glues with an underscore:
   // "_DKF" (Dyskusyjny Klub Filmowy), "_FKS" (Filmowy Klub Seniora).

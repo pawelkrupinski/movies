@@ -15,6 +15,7 @@ import services.cinemas.common.{OnlyMovieEventsFilter, PageDetails, FilmDetail, 
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Ursynowskie Centrum Kultury „Alternatywy" (Warszawa). Filmweb carries no
@@ -66,7 +67,7 @@ class AlternatywyClient(
       parseRepertoire(HttpRead.page(http, RepertoireUrl)).filter(_.title.nonEmpty),
       keyOf      = _.title,
       showtimeOf = _.showtime,
-      distinctBy = s => (s.dateTime, s.room)
+      distinctBy = SlotsToMovies.byTimeAndRoom
     ) { (title, group, showtimes) =>
       CinemaMovie(
         movie     = Movie(title, rawTitle = group.map(_.rawTitle).headOption),
@@ -119,7 +120,7 @@ class AlternatywyClient(
 object AlternatywyClient {
   val RepertoireUrl = "https://alternatywy.art/repertuar/"
 
-  private val TimePat = raw"""^${ScrapeClock.ClockParts}$$""".r
+  private val TimePat = rx"""^${ScrapeClock.ClockParts}$$"""
 
   /** Titles arrive in the image alt as `Okładka „Title"`, `Okładka Title`, or
    *  with a trailing event subtitle (`„Flying Lion"  Adam Święs Trio`). The

@@ -1,6 +1,6 @@
 package services.cinemas.common
 
-import models.{CinemaMovie, Showtime}
+import models.CinemaMovie
 import models.EmptyListing
 
 /** One chunked scrape's plan: the chunk keys, and — only when there are none — whether the
@@ -85,11 +85,11 @@ object ChunkedCinemaScraper {
    *  `sameShowtime` is what makes two showtimes one; by default everything a
    *  showtime carries. */
   def mergeByIdentity(movies: Seq[CinemaMovie],
-                      sameShowtime: Showtime => Any = s => (s.dateTime, s.bookingUrl, s.room, s.format)): Seq[CinemaMovie] =
+                      sameShowtime: SameShowing = SameShowing.On(s => (s.dateTime, s.bookingUrl, s.room, s.format))): Seq[CinemaMovie] =
     movies.groupBy(m => m.filmUrl.getOrElse(m.movie.title)).toSeq
       .sortBy(_._1)
       .flatMap { case (_, group) =>
-        group.headOption.map(_.copy(showtimes = group.flatMap(_.showtimes).distinctBy(sameShowtime).sortBy(_.dateTime)))
+        group.headOption.map(_.copy(showtimes = sameShowtime.distinct(group.flatMap(_.showtimes)).sortBy(_.dateTime)))
       }
 }
 

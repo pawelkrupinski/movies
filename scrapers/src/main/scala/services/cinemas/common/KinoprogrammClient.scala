@@ -205,7 +205,7 @@ object KinoprogrammClient {
   private[common] def toMovies(films: Seq[Film], cinema: Cinema, venueUrl: Option[String],
                                detailOf: String => FilmDetail): Seq[CinemaMovie] =
     SlotsToMovies.foldBlocks(films, film => film.filmPath.getOrElse(film.title), _.showtimes,
-      distinctBy = s => (s.dateTime, s.format)) { (_, same, showtimes) =>
+      distinctBy = SlotsToMovies.byTimeAndFormat) { (_, same, showtimes) =>
       val first  = same.first
       val detail = first.filmPath.fold(FilmDetail())(detailOf)
       Some(CinemaMovie(

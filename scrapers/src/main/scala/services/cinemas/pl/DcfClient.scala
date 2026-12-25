@@ -13,6 +13,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{CinemaScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Dolnośląskie Centrum Filmowe (Wrocław). The repertoire page lists every
@@ -32,7 +33,7 @@ class DcfClient(protected val http: HttpFetch
   private val TicketBase    = "https://dcf.bilety24.pl/kup-bilety/?id="
 
   // aria-label: "Tytuł; Miejsce: Sala Warszawa; Data: 05.06.2026 15:30"
-  private val AriaPat = raw"""^(.+?); Miejsce: (.+?); Data: (\d{2}\.\d{2}\.\d{4}) (${ScrapeClock.IsoClockText})$$""".r
+  private val AriaPat = rx"""^(.+?); Miejsce: (.+?); Data: (\d{2}\.\d{2}\.\d{4}) (${ScrapeClock.IsoClockText})$$"""
   private val FilmIdPat   = """film-(\d+)""".r
 
   private case class RawSlot(dateTime: LocalDateTime, room: Option[String], bookingUrl: Option[String])

@@ -78,7 +78,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   private def movies(showings: Seq[DayShowing], details: Map[String, Option[Document]], today: LocalDate): Seq[CinemaMovie] = {
     val bookings = details.map((slug, detail) => slug -> detail.toSeq.flatMap(detailBookings(_, today)).toMap)
     SlotsToMovies.foldBlocks(showings, _.slug, s => s.dateTimes.map(dt => Showtime(dt, bookings(s.slug).get(dt), None, versionOf(details(s.slug)))),
-      distinctBy = _.dateTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
+      distinctBy = SlotsToMovies.byTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
       buildMovie(slug, group, details(slug), showtimes)
     }
   }

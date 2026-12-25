@@ -21,7 +21,7 @@ object ThreadLeaks {
     // The body runs in a ThreadGroup of its own so the threads it leaks can be told apart: only a raw thread takes a group.
     val runner  = Thread.ofPlatform().group(group).name("thread-leaks-body").start(() => failure.set(AnyThrowable.captured(body).left.toOption))
     runner.join()
-    failure.get.foreach(throw _)
+    failure.get.foreach[Unit](throw _)
     val started = Thread.getAllStackTraces.keySet.asScala.toSeq
       .filter(t => !t.isDaemon && t != runner && Option(t.getThreadGroup).exists(g => g == group || group.parentOf(g)))
     started.foreach(_.join(grace.toMillis))

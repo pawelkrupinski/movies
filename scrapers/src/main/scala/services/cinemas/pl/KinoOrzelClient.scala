@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, SiteFilmId}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.HttpFetch
+import tools.RegexText.rx
 
 /**
  * Kino Orzeł — the art-house screen run by Miejskie Centrum Kultury in
@@ -53,7 +54,7 @@ object KinoOrzelClient {
   // title itself can contain " - " (e.g. "KONWICKI: pisarz - scenarzysta …"),
   // so the non-greedy name group is anchored by the date that must follow the
   // separating dash — backtracking lands the split on the real date boundary.
-  private val TitlePat     = raw"""^Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-\s*.+$$""".r
+  private val TitlePat     = rx"""^Film:\s*(.+?)\s*-\s*(\d{4}-\d{2}-\d{2})\s+(${ScrapeClock.IsoClockText})\s*-\s*.+$$"""
 
   private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, booking: String, poster: Option[String])
 

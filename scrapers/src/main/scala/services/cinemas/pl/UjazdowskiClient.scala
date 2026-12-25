@@ -77,7 +77,7 @@ class UjazdowskiClient(
 
     def detailUrl(slug: String) = s"$BaseUrl/kino/repertuar/$slug"
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, Some(detailUrl(s.slug)), None, Nil),
-      distinctBy = _.dateTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
+      distinctBy = SlotsToMovies.byTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
         val primary = group.first
         val meta    = UjazdowskiClient.parseMeta(primary.meta.getOrElse(""))
         CinemaMovie(

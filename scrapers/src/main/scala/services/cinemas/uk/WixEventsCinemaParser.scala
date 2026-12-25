@@ -20,6 +20,7 @@ import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
  * seller of its own sells on the event's page, which is then the booking link.
  */
 object WixEventsCinemaParser {
+  private val ClockKey = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
   /** Where a venue's events are listed and what its list holds. */
   enum Programme(val listPath: String, val detailPath: String) derives CanEqual {
@@ -68,7 +69,7 @@ object WixEventsCinemaParser {
       title  = Certified.replaceFirstIn(FilmClub.replaceFirstIn(TypedDay.replaceFirstIn(raw, ""), ""), "").trim if title.nonEmpty
       if isFilm(raw, event.descriptionText.getOrElse(""), programme)
       when  <- WixEventsClient.startOf(event, TimeZones.UnitedKingdom)
-      booked = bookings.get((when.toLocalDate.toString, f"${when.getHour}%02d:${when.getMinute}%02d"))
+      booked = bookings.get((when.toLocalDate.toString, when.format(ClockKey)))
     } yield Slot(title, raw, event, when, booked.orElse(eventPage(event, origin, programme).filter(_ => programme == Programme.Mixed)))
   }
 

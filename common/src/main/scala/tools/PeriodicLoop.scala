@@ -1,6 +1,6 @@
 package tools
 
-import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
+import java.util.concurrent.{ScheduledExecutorService, ScheduledFuture, TimeUnit}
 
 import scala.concurrent.duration.*
 import scala.util.control.NonFatal
@@ -31,10 +31,9 @@ final class PeriodicLoop private (name: String, run: () => TickRun, interval: =>
   }
 
   /** The run armed on the scheduler's own repetition (`repeat`: its fixed rate or fixed delay), `interval` read once. */
-  private def arm(repeat: (Runnable, Long, Long, TimeUnit) => Any): Unit = {
+  private def arm(repeat: (Runnable, Long, Long, TimeUnit) => ScheduledFuture[?]): Unit = {
     val every = interval
-    repeat(() => ScheduledTick.recorded(name, every, logger, ticks)(run()), initialDelay.toMillis, every.toMillis, TimeUnit.MILLISECONDS)
-    ()
+    val _ = repeat(() => ScheduledTick.recorded(name, every, logger, ticks)(run()), initialDelay.toMillis, every.toMillis, TimeUnit.MILLISECONDS)
   }
 
   private def scheduleNext(delay: FiniteDuration): Unit = {

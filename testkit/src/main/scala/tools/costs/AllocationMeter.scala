@@ -17,7 +17,7 @@ import org.scalatest.Assertions.fail
 object AllocationMeter {
 
   /** Bytes `block` allocated on this thread, run once. */
-  def once(block: => Any): Long = of(block)._2
+  def once[A](block: => A): Long = of(block)._2
 
   /** `block`'s value and the bytes it allocated on this thread, run once. */
   def of[A](block: => A): (A, Long) = {
@@ -26,11 +26,11 @@ object AllocationMeter {
   }
 
   /** The median of `runs` measurements of `block`, after `warmups` unmeasured runs. */
-  def median(warmups: Int = 5, runs: Int = 7)(block: => Any): Long = medianFrom(warmups, runs)(())(_ => block)
+  def median[A](warmups: Int = 5, runs: Int = 7)(block: => A): Long = medianFrom(warmups, runs)(())(_ => block)
 
   /** [[median]] of `block` over a `fresh` state built, unmeasured, before each run — a cold cache, a
    *  new controller: what a cache-miss budget measures without counting the construction. */
-  def medianFrom[S](warmups: Int = 5, runs: Int = 7)(fresh: => S)(block: S => Any): Long = {
+  def medianFrom[S, A](warmups: Int = 5, runs: Int = 7)(fresh: => S)(block: S => A): Long = {
     (1 to warmups).foreach(_ => block(fresh))
     middle(Vector.fill(runs) { val state = fresh; once(block(state)) })
   }

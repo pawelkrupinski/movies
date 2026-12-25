@@ -8,14 +8,15 @@ import models.*
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import tools.PersonName
+import tools.RegexText.rx
 
 /** One day's sessions fragment of a Flicks venue (`<market base>/cinema/sessions/<slug>/<YYYY-MM-DD>/`, see
  *  [[FlicksClient]]) read into its session slots: a `cinema-times__article` card per film, its sessions under it. */
 object FlicksDayPage extends SlimmedPage {
 
   private[common] val SlugPat    = """/movie/([^/?#]+)""".r
-  private val OptTimePat = raw"""${ScrapeClock.ClockParts}:\d{2}""".r
-  private val AmPmPat    = raw"""(?i)${ScrapeClock.ClockParts}\s*(am|pm)""".r
+  private val OptTimePat = rx"""${ScrapeClock.ClockParts}:\d{2}"""
+  private val AmPmPat    = rx"""(?i)${ScrapeClock.ClockParts}\s*(am|pm)"""
   // Keys lifted from a session button's `data-eventjson` blob (jsoup returns it
   // entity-decoded, so we match against real quotes). `content_cast`,
   // `content_genre` and `content_director` are comma-separated lists; `content_awards` has no model

@@ -69,9 +69,9 @@ object RetryClassificationTable {
     val rows = (root \ "rows").as[Seq[JsObject]].map { row =>
       Row((row \ "source").as[String], (row \ "error").as[String], Verdict.parse((row \ "verdict").as[String]))
     }
-    rows.filterNot(r => sources.contains(r.source)).foreach(r => throw new IllegalArgumentException(s"row $r names an undeclared source"))
+    rows.filterNot(r => sources.contains(r.source)).foreach[Unit](r => throw new IllegalArgumentException(s"row $r names an undeclared source"))
     rows.groupBy(r => (r.source, r.error)).collect { case (key, dups) if dups.size > 1 => key }
-      .foreach(key => throw new IllegalArgumentException(s"duplicate row $key"))
+      .foreach[Unit](key => throw new IllegalArgumentException(s"duplicate row $key"))
     Table(sources, rows)
   }
 }

@@ -11,6 +11,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse, Scrape
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, VenueCredits}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 class RialtoClient(http: HttpFetch
 ) extends CinemaScraper with DetailEnricher {
@@ -21,7 +22,7 @@ class RialtoClient(http: HttpFetch
   private val BaseUrl       = "https://www.kinorialto.poznan.pl"
 
 
-  private val DateTimePat = raw"""- (\d{4}-\d{2}-\d{2}) (${ScrapeClock.IsoClockText}) -""".r
+  private val DateTimePat = rx"""- (\d{4}-\d{2}-\d{2}) (${ScrapeClock.IsoClockText}) -"""
   // The event page (not the repertoire listing) heads the description with a
   // pipe-delimited parameters line whose first segment is the genre list:
   //   `<p class="movie-parameters">Dramat, Komedia | 120 min</p>`

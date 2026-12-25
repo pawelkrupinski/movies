@@ -13,6 +13,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, Scraper
 import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * KinoPort — the art-house screen run by GCSW (Gdańskie Centrum Sztuki
@@ -133,7 +134,7 @@ object KinoPortClient {
    *  (U+2013) or a plain hyphen. The separator is OPTIONAL: some screenings
    *  (first seen 2026-09-19, e.g. "12:30 PUCIO KOCHA ZWIERZAKI") drop it
    *  entirely, running the time straight into the title. */
-  private val TimeTitlePat = raw"""^${ScrapeClock.ClockParts}\s*(?:[–-]\s*)?(.+)$$""".r
+  private val TimeTitlePat = rx"""^${ScrapeClock.ClockParts}\s*(?:[–-]\s*)?(.+)$$"""
   /** ` (72′)` — runtime in minutes, U+2032 PRIME, immediately after the strong. */
   private val RuntimePat = """\((\d{1,3})′\)""".r
   /** `2026, reż. Mikołaj Janik` / `2025` — the caption line, whether wrapped in
@@ -145,7 +146,7 @@ object KinoPortClient {
    *  prefix; a name straight after the year comma is still the director. */
   private val DirectorNoCreditWordPat = """^\d{4}\s*,\s*(.+?)\s*$""".r
   /** A card's `17:30` — the whole `__time` text. */
-  private val CardTimePat    = raw"^${ScrapeClock.ClockParts}$$".r
+  private val CardTimePat    = rx"^${ScrapeClock.ClockParts}$$"
   /** A card meta part `102’` — runtime in minutes, U+2019 (or the older U+2032 PRIME). */
   private val CardRuntimePat = "^(\\d{1,3})[’′]$".r
   /** A card meta part `2026` — the release year, alone between `·`s. */

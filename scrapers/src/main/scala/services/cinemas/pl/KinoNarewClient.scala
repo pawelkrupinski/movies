@@ -11,6 +11,7 @@ import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScraperPars
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
+import tools.RegexText.rx
 
 /**
  * Kino Narew, the cinema hall of MCKiS Pułtusk. Its `mckispultusk.pl/kino-narew/`
@@ -49,7 +50,7 @@ object KinoNarewClient {
   // en/em-dash; the second day is optional (a single-day listing).
   private val DateRange = """(\d{1,2})(?:\s*[–—-]\s*(\d{1,2}))?\s+(\p{L}+)\s+(\d{4})r\.""".r
   // "godz. 17.00/2D/dubbing" — the hour/minute separator is a literal dot.
-  private val GodzTime  = raw"""godz\.?\s*${ScrapeClock.ClockPartsDotted}""".r
+  private val GodzTime  = rx"""godz\.?\s*${ScrapeClock.ClockPartsDotted}"""
 
   private case class RawSlot(movie: Movie, dateTime: java.time.LocalDateTime, format: List[String], synopsis: Option[String],
                              poster: Option[String], ageRating: Option[String], trailerUrl: Option[String])

@@ -60,7 +60,7 @@ class KinoPromienClient(
       slots.filter(_._1.title.nonEmpty),
       keyOf      = _._1.title,
       showtimeOf = { case (_, dt, _) => Showtime(dt, None) },
-      distinctBy = _.dateTime
+      distinctBy = SlotsToMovies.byTime
     ) { (title, group, showtimes) =>
       val page = group.first._1
       CinemaMovie(

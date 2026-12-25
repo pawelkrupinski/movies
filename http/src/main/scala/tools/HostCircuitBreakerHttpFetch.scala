@@ -245,7 +245,7 @@ class HostCircuitBreakerHttpFetch(
   }
 
   protected def aroundHost[T](host: String, url: String)(call: HttpFetch => T): T = {
-    admit(host).foreach(refusal => throw refusal)
+    admit(host).foreach[Unit](refusal => throw refusal)
     // A fatal error (an OutOfMemoryError, a LinkageError) is this JVM's, never the host's answer: it goes through
     // unrecorded, as an interrupt does.
     try { val result = call(delegate); onSuccess(host); result }

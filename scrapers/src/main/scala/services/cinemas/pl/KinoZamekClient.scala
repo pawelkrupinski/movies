@@ -13,6 +13,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{OnlyMovieEventsFilter, ListingPages}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Zamek — the cinema screen of the Zamek Książąt Pomorskich (Castle of the
@@ -125,7 +126,7 @@ object KinoZamekClient {
     * `21 czerwca (niedziela), godz. 19:00`. The weekday parenthetical is optional
     * because not every entry carries one. */
   private val ScreeningLine =
-    raw"""(?i)(\d{1,2})\s+(\p{L}+)\b[^,]*,\s*godz(?:ina)?\.?\s*${ScrapeClock.ClockPartsDotted}""".r
+    rx"""(?i)(\d{1,2})\s+(\p{L}+)\b[^,]*,\s*godz(?:ina)?\.?\s*${ScrapeClock.ClockPartsDotted}"""
 
   /** `12-06-2026` inside the comma-separated `p.event-details` list. */
   private val EventDetailsDate = """(\d{2})-(\d{2})-(\d{4})""".r
@@ -168,7 +169,7 @@ object KinoZamekClient {
     val isCycle = screenings.flatMap(_.heading).distinct.sizeIs > 1
 
     SlotsToMovies.foldBlocks(screenings, screening => if (isCycle) screening.heading.orElse(pageTitle) else pageTitle,
-      s => Seq(Showtime(LocalDateTime.of(s.date, s.time), bookingUrl = None)), distinctBy = _.dateTime) {
+      s => Seq(Showtime(LocalDateTime.of(s.date, s.time), bookingUrl = None)), distinctBy = SlotsToMovies.byTime) {
       case (Some(rawTitle), group, showtimes) if rawTitle.nonEmpty => Some(
         CinemaMovie(
           movie     = Movie(ScraperParse.sentenceCase(stripStrand(rawTitle))),

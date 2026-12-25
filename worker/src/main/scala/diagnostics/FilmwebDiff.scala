@@ -452,8 +452,10 @@ object FilmwebDiff {
         Option.when(fwOnly.nonEmpty)(s"      fw-only:   ${fmtTimes(fwOnly)}")).toSeq
   }
 
+  private val MonthDayClock = java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")
+
   private def fmtTimes(times: Seq[LocalDateTime]): String =
-    times.sorted.map(t => t.toLocalDate.toString.drop(5) + " " + "%02d:%02d".format(t.getHour, t.getMinute))
+    times.sorted.map(_.format(MonthDayClock))
       .mkString(", ")
 
   private def summaryTable(diffs: Seq[CinemaDiff]): String = {

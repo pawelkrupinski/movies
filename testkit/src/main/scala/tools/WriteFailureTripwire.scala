@@ -53,7 +53,7 @@ final class WriteFailureTripwire extends Reporter {
   }
 
   def apply(event: Event): Unit = event match {
-    case e: RunStarting  => e.configMap.get(DirKey).foreach(dir => sink.writeTo(Paths.get(dir.toString)))
+    case e: RunStarting  => e.configMap.getOptional[String](DirKey).foreach(dir => sink.writeTo(Paths.get(dir)))
     case e: TestStarting => lastStarted.put(e.threadName, s"${e.suiteClassName.getOrElse(e.suiteName)} / ${e.testName}"); ()
     // Detached at the end: sbt may keep logback's classloader layer across runs, and an
     // appender left on its root would write this run's sink into the next.

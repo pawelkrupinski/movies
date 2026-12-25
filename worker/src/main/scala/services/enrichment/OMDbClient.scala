@@ -124,7 +124,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
 
   /** Take one call of `ask`'s share of the day's budget; THROWS when it is spent. */
   private def takeBudget(lookup: Lookup): Unit =
-    OMDbClient.refusal(budget.take(lookup.ask, lookup.at), lookup.ask, lookup.at).foreach(refused => throw refused)
+    OMDbClient.refusal(budget.take(lookup.ask, lookup.at), lookup.ask, lookup.at).foreach[Unit](refused => throw refused)
 
   /** OMDb refused the key with `failure`. Its day's quota gone (its 401 or its "Request limit reached!" document):
    *  nobody in the fleet asks again until its day turns. A bad key ("Invalid API key!") is the pause's alone. */

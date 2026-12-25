@@ -10,6 +10,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
+import tools.RegexText.rx
 
 /**
  * Kino Kępa at PROM Kultury Saska Kępa (Warszawa). The "kino-kepa" category
@@ -56,7 +57,7 @@ class PromKepaClient(http: HttpFetch) extends SingleSiteScraper {
 
 object PromKepaClient {
 
-  private val TimelinePat = raw"""(\d{1,2}\.\d{2}\.\d{4},\s*${ScrapeClock.ClockText})""".r
+  private val TimelinePat = rx"""(\d{1,2}\.\d{2}\.\d{4},\s*${ScrapeClock.ClockText})"""
   // "reż. David Frankel, USA 2026, 120'"
   private val MetaPat = """reż\.\s*(.+?),\s*(.+?)\s+((?:19|20)\d{2}),\s*(\d+)['’]""".r
 
