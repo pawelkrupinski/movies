@@ -15,7 +15,7 @@ object Versioned {
 
 /** The answer of a write the store executes only while the document is still at the version the decision read
  *  (a Mongo `updateOne` filtered on it; the in-memory store's compare-and-set). */
-enum VersionedWrite {
+enum VersionedWrite derives CanEqual {
   /** The write landed over the version it expected; the document is one version on. */
   case Landed
   /** The document had moved on: nothing was written, and the decision is made again over what is there now. */

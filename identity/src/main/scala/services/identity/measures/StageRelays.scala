@@ -20,7 +20,7 @@ object StageRelays {
    *  work ([[StageWorks]]), aired the same day? TMDB holds the Royal Opera's 10 November 2026 "Carmen" as 1151422 "Royal
    *  Opera House: Carmen" and as 1702759 "Royal Ballet & Opera 2026/27: Carmen". */
   def sameBroadcast(a: Film, b: Film): Boolean =
-    a.released.isDefined && a.released == b.released && a.stageWorkIds.exists(b.stageWorkIds) &&
+    a.released.exists(b.released.contains) && a.stageWorkIds.exists(b.stageWorkIds) &&
       a.houseNames.exists(x => b.houseNames.exists(namesOneHouse(x, _)))
   /** Which of one broadcast's records ([[sameBroadcast]]) every listing of it takes, first in this order: the one dating
    *  its season (the series the house files its season under), then one IMDb also holds, then the lower id — so all of

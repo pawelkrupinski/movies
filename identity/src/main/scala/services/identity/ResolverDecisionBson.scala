@@ -7,6 +7,7 @@ import scala.util.chaining.scalaUtilChainingOps
 import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonDouble, BsonInt32, BsonNull, BsonString, BsonValue}
 import services.identity.measures.{DecisionTrace, ResolverDecision}
 import services.identity.vocabulary.{BsonFields, CandidateQuery, ListingKeyBson, Question}
+import tools.DriverEquality.given
 
 /** A [[ResolverDecision]] as BSON fields — the one encoding every identity collection storing a
  *  decision uses (`identity_model_families`). */

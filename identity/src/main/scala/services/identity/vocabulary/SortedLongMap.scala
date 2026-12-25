@@ -41,7 +41,7 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
     val change = new SortedLongMap.PendingMerge(overlay, size)
     added.foreachEntry { (k, v) =>
       val held = lookup(k)
-      if (held == null) { if (v != null) change.add(k, v) } else if (held != v) change.replace(k, v)
+      if (held == null) { if (v != null) change.add(k, v) } else if (!java.util.Objects.equals(held, v)) change.replace(k, v)
     }
     removeHeld(change, k => removed(k) && !added.contains(k))
     rebuilt(change.overlay, change.size)

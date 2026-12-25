@@ -62,7 +62,7 @@ private[identity] object Scored {
   /** Where IMDb's suggestions for the listing's own title put the film: its 1-based place, among `of` films. */
   final case class ImdbPlace(place: Int, of: Int)
   /** What a [[Scored.denial]] comes of: the listing's own evidence (or none at all), or a pin on the film. */
-  enum DeniedBy {
+  enum DeniedBy derives CanEqual {
     case Evidence, Pin
   }
   /** A scored candidate the resolver takes, with the confidence it is taken at. */

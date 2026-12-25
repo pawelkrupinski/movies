@@ -29,7 +29,7 @@ case class CinemaMovie(
   // 300 characters name are still identity evidence. Archived with the listing; never reaches a slot, the
   // read model or the page. `None` wherever the venue's synopsis is whole (it is `synopsis` then).
   synopsisExcerpt: Option[String]  = None
-) {
+) derives CanEqual {
   /** How many of its showtimes lie after `now`. */
   def upcomingShowtimes(now: LocalDateTime): Int = showtimes.count(_.dateTime.isAfter(now))
 }

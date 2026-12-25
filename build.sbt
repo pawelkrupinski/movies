@@ -511,6 +511,7 @@ lazy val identity = (project in file("identity"))
   .settings(Test / javaOptions += "-Djol.magicFieldOffset=true")
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
+  .settings(strictEquality)
 
 // ── Shared test support (not deployed) ───────────────────────────────────────
 //

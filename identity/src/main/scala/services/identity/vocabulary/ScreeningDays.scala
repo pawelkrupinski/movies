@@ -1,4 +1,5 @@
 package services.identity.vocabulary
+import tools.LibraryEquality.given
 
 /** The days a listing screens on, each once, in order — held as epoch days: a corpus holds a listing per film and
  *  venue, and most screen on a handful of days. Or [[ScreeningDays.Unknown]]: a read of them that failed — no day,
@@ -6,7 +7,7 @@ package services.identity.vocabulary
  *  ([[ScreeningDays.ofSeason]]): a lean read keeps no day of a film billing no stage work, only the first it screens
  *  on, which dates the season it screens in and nothing else — no day of it is read as a screening day. */
 final class ScreeningDays private (private val epochDays: Array[Int], private val seasonOnly: Option[Int] = scala.None,
-                                   private val firstYearOnly: Option[Int] = scala.None) {
+                                   private val firstYearOnly: Option[Int] = scala.None) derives CanEqual {
   /** No day, and known to be none. */
   def isEmpty: Boolean = epochDays.isEmpty
   /** The days could not be read. */

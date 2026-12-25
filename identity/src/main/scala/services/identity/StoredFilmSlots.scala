@@ -11,7 +11,7 @@ import services.titles.YearWindow
 
 /** A stored film a listing is on before a projection — the film it inherits its id from
  *  ([[ProjectionIndexing.index]]): its film id and TMDB id. */
-final case class StoredFilmRef(id: FilmId, tmdbId: Option[TmdbId])
+final case class StoredFilmRef(id: FilmId, tmdbId: Option[TmdbId]) derives CanEqual
 
 object StoredFilmRef {
   /** The ref of a stored film row. */

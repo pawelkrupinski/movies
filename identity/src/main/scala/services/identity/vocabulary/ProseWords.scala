@@ -8,7 +8,7 @@ package services.identity.vocabulary
  * the sorted hashes, never the text: a corpus holds one per listing and per film read, and a description capitalises a
  * handful of its words.
  */
-final class ProseWords private (stems: Array[Int]) extends SortedHashes[ProseWords](stems) {
+final class ProseWords private (stems: Array[Int]) extends SortedHashes[ProseWords](stems) derives CanEqual {
   protected def holding(sorted: Array[Int]): ProseWords = ProseWords.held(sorted)
   protected def unit: String = "words"
 }

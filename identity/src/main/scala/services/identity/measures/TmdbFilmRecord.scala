@@ -121,7 +121,7 @@ object TmdbFilmRecord {
   }
   object Release {
     /** What a release's note says it is: an ordinary screening, or an edition (a cut, a restoration). */
-    enum Kind { case Screening, Edition }
+    enum Kind derives CanEqual { case Screening, Edition }
 
     /** The releases [[TmdbReleaseDates.releases]] ran together. */
     def all(codes: String): Seq[Release] = codes.grouped(7).filter(_.length == 7).flatMap(code =>

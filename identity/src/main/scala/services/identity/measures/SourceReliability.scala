@@ -27,7 +27,7 @@ import services.identity.vocabulary.{CatalogueId, CatalogueSources}
  */
 object SourceReliability {
 
-  enum Trust { case Decide, StandsUnlessContradicted, Support, Ignore }
+  enum Trust derives CanEqual { case Decide, StandsUnlessContradicted, Support, Ignore }
 
   /** The facts a source states, and who reads each. */
   enum Fact {

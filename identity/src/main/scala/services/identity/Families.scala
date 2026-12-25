@@ -199,9 +199,9 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
 
 private[identity] object Families {
   /** What blocks nodes into families: their links and matched films, or (a mutation of the teeth tests) the sanitised title alone. */
-  enum Blocking { case ByLinks, TitleOnly }
+  enum Blocking derives CanEqual { case ByLinks, TitleOnly }
   /** Whether a sibling was taken alone by a film. */
-  enum Taking { case Taken, Untaken }
+  enum Taking derives CanEqual { case Taken, Untaken }
   object Taking {
     def of(taken: Option[?]): Taking = if (taken.isDefined) Taken else Untaken
   }

@@ -63,7 +63,7 @@ import services.titles.TitleForms
  */
 object IdentityResolver {
 
-  private[identity] enum Mutation {
+  private[identity] enum Mutation derives CanEqual {
     case None
     /** A2 broken: must-links applied in arrival order, first wins. */
     case FirstWins

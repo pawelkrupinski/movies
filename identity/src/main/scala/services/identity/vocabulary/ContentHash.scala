@@ -15,7 +15,7 @@ import scala.util.hashing.MurmurHash3
 private[identity] object ContentHash {
 
   def of(value: Any): Long = value match {
-    case null                => 0x9e3779b97f4a7c15L
+    case absent if java.util.Objects.isNull(absent) => 0x9e3779b97f4a7c15L
     // The corpus-wide learned decorations every listing carries: the rules version's already
     // (`IncrementalResolver.rulesVersion`), so a change rebuilds every family. Walked per listing,
     // they were 9.5 s of a US take-up's digests.

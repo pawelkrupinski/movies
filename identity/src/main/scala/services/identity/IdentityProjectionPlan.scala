@@ -10,7 +10,7 @@ import services.titles.TitleNormalizer
  *  its showtimes (`row`), and of its showtimes. A US projection held every listing's row and showtimes (1.7M, ~560 MB
  *  live) through each tick to build the slots of the few films that changed; a slot that must be built reads its
  *  venue's rows again ([[VenueSlotSource.rowsOf]]), a batch of venues at a time. */
-final case class ProjectedListing(listing: Listing, row: Int, showtimes: Int)
+final case class ProjectedListing(listing: Listing, row: Int, showtimes: Int) derives CanEqual
 
 object ProjectedListing {
   def of(listing: Listing, row: CinemaMovie): ProjectedListing = of(listing, row, row.showtimes.##)

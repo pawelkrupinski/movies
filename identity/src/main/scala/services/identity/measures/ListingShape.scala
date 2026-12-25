@@ -138,7 +138,7 @@ object ListingShape {
   // ── a piece billed beside the film ─────────────────────────────────────────────────────────
 
   /** Whose a banner's slot is ([[billedBeside]]): the venue's whatever it says, or only as its words say. */
-  enum BannerSlot { case TheVenues, AsItReads }
+  enum BannerSlot derives CanEqual { case TheVenues, AsItReads }
 
   /** The PIECE of the billing beside the film's title that bills another thing — a subtitle the film does not carry, a
    *  performer, a show, a strand — so the film's title names only ONE piece of a longer billing, not the billing: DE

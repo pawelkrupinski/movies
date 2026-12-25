@@ -18,7 +18,7 @@ private[identity] final case class Denial(why: String, kind: Denial.Kind = Denia
 }
 
 private[identity] object Denial {
-  enum Kind {
+  enum Kind derives CanEqual {
     /** The listing's own evidence, a pin, or a family's rule. */
     case Evidence
     /** The film is not the WORK the listing's billing or feed names, by its kind: a short beside a feed's link to a

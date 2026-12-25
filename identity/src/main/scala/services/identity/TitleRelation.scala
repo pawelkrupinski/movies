@@ -83,7 +83,7 @@ object TitleRelation {
   def groupKey(evidence: Evidence): String = IdentityMeasures.key(evidence.title)
 
   /** Whether two titles naming only the same original title link ([[tier]]). */
-  enum SharedOriginal { case Links, Ignored }
+  enum SharedOriginal derives CanEqual { case Links, Ignored }
 
   /** The title must-link the model joins two nodes by, and why ([[ConstraintEdges]]: 2 the same sanitised title, 3 the same
    *  search form -- not one either title only bills BESIDE another listing's title (`beside`) -- or an original title

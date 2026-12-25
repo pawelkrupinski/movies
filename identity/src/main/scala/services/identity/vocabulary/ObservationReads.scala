@@ -163,7 +163,7 @@ object ObservationReads {
   val Ignored: Reading = _ => ()
 
   /** Which questions an index keeps. */
-  enum Keeps {
+  enum Keeps derives CanEqual {
     case Every, Searches, Nothing
     def keeps(question: Question): Boolean = this match {
       case Every    => true

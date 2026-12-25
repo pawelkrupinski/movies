@@ -40,7 +40,7 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[TmdbId]
                                   unanswered: Int = 0, agreed: Map[String, String] = Map.empty,
                                   candidate: Option[ResolverDecision.Leaning] = None, awaits: Set[Question] = Set.empty,
                                   filmTitled: Set[ListingKey] = Set.empty)(
-                                  val trace: DecisionTrace = DecisionTrace.Empty) {
+                                  val trace: DecisionTrace = DecisionTrace.Empty) derives CanEqual {
   /** This decision with only what a stage after the model reads of its trace ([[DecisionTrace.kept]]). */
   def withTraceKept: ResolverDecision = copy()(DecisionTrace.kept(this))
 
@@ -126,7 +126,7 @@ object ResolverDecision {
   /** A film of a fallback source a no-match takes: the source's name and its own id ("imdb", "tt0064570"; the agreement's
    *  "wikidata", "Q141180912" and "filmweb", "10105049"), the probability its evidence gave it, and the film's title and
    *  year as the source files them — what a link to a page keyed by both (Filmweb's) is built of. */
-  final case class Fallback(source: String, id: String, probability: Double, title: Option[String] = None, year: Option[Int] = None)
+  final case class Fallback(source: String, id: String, probability: Double, title: Option[String] = None, year: Option[Int] = None) derives CanEqual
   /** The film a no-match leans to, and IMDb's title number for it ([[Film.imdbNumber]]). */
   final case class Leaning(film: TmdbId, imdbNumber: Int)
 }
@@ -173,7 +173,7 @@ object Resolution {
  *  @param stage   the rule a stage after the model took (or withdrew) the film by, as one id — `fill:<rule>`,
  *                 `correction:<evidence>`, `withdrawal:<evidence>` ([[agreement.AgreementStage]]); none for the model's own */
 final case class DecisionTrace(pooled: Option[String], vetoed: Option[DecisionTrace.Veto], nodes: Map[ListingKey, DecisionTrace.Node],
-                               stage: Option[String] = None) {
+                               stage: Option[String] = None) derives CanEqual {
   /** `key`'s rule ids, by kind: `accept:`, `pooled:`, `veto:`, `join:`, `apart:`, and for a member no rule took alone,
    *  `refused:<rule>:<the first condition that stopped it>` for each rule. */
   def rulesOf(key: ListingKey): Seq[RuleId] = {

@@ -11,7 +11,7 @@ import scala.util.hashing.MurmurHash3
  * does not ("Richard E. Grant", "Glynn-Carney"). Held as the sorted hashes, never the text: a corpus holds one per
  * listing, and a synopsis names a handful of people among hundreds of words.
  */
-final class VenueNames private (pairs: Array[Int]) extends SortedHashes[VenueNames](pairs) {
+final class VenueNames private (pairs: Array[Int]) extends SortedHashes[VenueNames](pairs) derives CanEqual {
   protected def holding(sorted: Array[Int]): VenueNames = if (sorted.isEmpty) VenueNames.None else new VenueNames(sorted)
   protected def unit: String = "pairs"
 
@@ -56,7 +56,7 @@ object VenueNames {
   private def joins(c: Char): Boolean = Character.isWhitespace(c) && c != '\n' && c != '\r' || c == '-' || c == '\'' || c == '’' || c == '.'
 
   /** Which words of a text its runs are read over. */
-  private enum Words { case All, Capitalised }
+  private enum Words derives CanEqual { case All, Capitalised }
 
   /** Every pair of neighbouring words of each run of `text`, by hash — of the `words` asked for. */
   private def collect(text: String, words: Words, into: scala.collection.mutable.ArrayBuilder[Int]): Unit =

@@ -56,7 +56,7 @@ private[identity] object BilledPiece {
    *  or other venues stating the film's. A FILL's film is no agreed record but the model's lean the families lean to too,
    *  and reads [[Keeps.FactsOrCurrent]]: those, or a current release the venue bills a note beside (DE "ROYA - Eintritt
    *  frei mit Seebrücke Würzburg e.V.", the 2026 film with free entry from a charity). */
-  enum Keeps { case All, Facts, FactsOrCurrent }
+  enum Keeps derives CanEqual { case All, Facts, FactsOrCurrent }
 
   def of(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film, tmdbId: Option[TmdbId],
          measures: Map[String, Measure], corroborated: Double, recurs: String => Boolean,

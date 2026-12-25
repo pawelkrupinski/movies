@@ -76,5 +76,5 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
 
 private[agreement] object AgreementCorrections {
   /** Whether a model take may be corrected ([[AgreementCorrections.correctable]]). */
-  enum Correctable { case Yes, No }
+  enum Correctable derives CanEqual { case Yes, No }
 }

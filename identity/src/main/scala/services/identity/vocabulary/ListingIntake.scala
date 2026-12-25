@@ -33,7 +33,7 @@ object ListingIntake {
   /** One scrape of one venue, as the runner hands it over. */
   final case class Offer(films: Seq[CinemaMovie], listingIsComplete: Boolean, sourceKey: Option[String], viaFallback: Boolean)
 
-  enum Outcome {
+  enum Outcome derives CanEqual {
     /** The scrape is the venue's listing now. */
     case Replaced
     /** The scrape was added to the listing: nothing it failed to mention is withdrawn. */

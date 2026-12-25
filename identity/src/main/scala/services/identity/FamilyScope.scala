@@ -181,7 +181,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
 
 private[identity] object FamilyScope {
   /** The pool a scope reads: the TMDB films its members reached, or their fallback-source films. */
-  enum PoolOf { case Reached, Fallback }
+  enum PoolOf derives CanEqual { case Reached, Fallback }
 
   /** The value of the greatest summed weight, the smallest on a tie. */
   private def modal[A: Ordering](values: Seq[(A, Int)]): Option[A] =

@@ -129,7 +129,7 @@ object VenueSlotMemo {
    *  each row's previous film and the detail fields of the slots those films held at the venue — every input of
    *  `ScrapeListing.prepare` and `CinemaSlotBuilder.build` that is not fixed for the worker — the reads of the
    *  listings' pages included (`pages`, [[services.movies.VenuePageFacts.digest]]). */
-  final case class Key(venue: String, rows: Int, keys: Int, priors: Int, size: Int, pages: Int = 0) {
+  final case class Key(venue: String, rows: Int, keys: Int, priors: Int, size: Int, pages: Int = 0) derives CanEqual {
     /** The memo's 64 bits of this key: what it keeps a venue's slots under. */
     def id: Long = ContentHash.of(this)
     /** The memo's 64 bits of the venue's listings this key is of, whatever their rows and priors. */

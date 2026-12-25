@@ -35,7 +35,7 @@ import services.titles.TitleContainment
  * (`MeasuredListing.shapes`), so it is searched and read by the title relation; the listing's
  * own title, its card and its programme are untouched.
  */
-final case class TitleDecorations(prefixes: Set[Seq[String]], suffixes: Set[Seq[String]], tails: Set[Seq[String]] = Set.empty) {
+final case class TitleDecorations(prefixes: Set[Seq[String]], suffixes: Set[Seq[String]], tails: Set[Seq[String]] = Set.empty) derives CanEqual {
 
   /** Every spelling of `title` with ONE learned decoration taken off either edge, the title's own
    *  text kept (its casing and punctuation, which the search reads): "(4DX Rewind) Shrek" →

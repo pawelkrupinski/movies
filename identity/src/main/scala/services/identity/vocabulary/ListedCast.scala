@@ -9,7 +9,7 @@ import scala.util.hashing.MurmurHash3
  * words or more, and no entry of one word — a mononymous star ("Rajinikanth"), a puppet ("Animal") or a role in brackets
  * ("Paul Marque (Romeo)") no pair can name. A part between commas, semicolons, slashes or brackets is an entry.
  */
-final class ListedCast private (pairs: Array[Int]) extends SortedHashes[ListedCast](pairs) {
+final class ListedCast private (pairs: Array[Int]) extends SortedHashes[ListedCast](pairs) derives CanEqual {
   protected def holding(sorted: Array[Int]): ListedCast = if (sorted.isEmpty) ListedCast.None else new ListedCast(sorted)
   protected def unit: String = "pairs"
 

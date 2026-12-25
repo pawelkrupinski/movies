@@ -121,7 +121,7 @@ object NonFilmEvents {
     def distributed: Boolean = DistributedKinds(kind)
     /** Another edition, other episodes or a session of another length: each a fact both state and disagree on. */
     def apartFrom(other: Facts): Boolean = {
-      def differ[A](a: Option[A], b: Option[A]) = a.isDefined && b.isDefined && a != b
+      def differ[A](a: Option[A], b: Option[A])(using CanEqual[A, A]) = a.isDefined && b.isDefined && a != b
       kind != other.kind || differ(edition, other.edition) || differ(episodes, other.episodes) || differ(minutes, other.minutes)
     }
   }

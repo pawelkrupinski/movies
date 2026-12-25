@@ -15,7 +15,7 @@ final case class WaitingOn(modelGaps: Int, questions: Set[Question], tmdb: Waiti
 
 object WaitingOn {
   /** Whether the agreement's fill waits on a TMDB answer. */
-  enum TmdbWait { case Waiting, NotWaiting }
+  enum TmdbWait derives CanEqual { case Waiting, NotWaiting }
 
   /** What a decision the agreement does not wait on waits on: the model's gaps alone. */
   def model(decision: ResolverDecision): WaitingOn = WaitingOn(decision.unanswered, Set.empty, TmdbWait.NotWaiting)

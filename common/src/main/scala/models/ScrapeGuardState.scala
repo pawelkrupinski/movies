@@ -15,7 +15,7 @@ final case class ScrapeGuardState(
   sourceKey:         Option[String] = None,
   depthRejections:   Int            = 0,
   breadthRejections: Int            = 0
-)
+) derives CanEqual
 
 object ScrapeGuardState {
   val Fresh: ScrapeGuardState = ScrapeGuardState()

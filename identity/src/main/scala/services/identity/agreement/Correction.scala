@@ -4,7 +4,7 @@ import models.TmdbId
 import services.identity.measures.{FactRelations, Film}
 
 /** Whether two films' credited directors share one: the same person (`Shared`), other people (`Apart`), or a record credits none. */
-enum DirectorOverlap {
+enum DirectorOverlap derives CanEqual {
   case Shared, Apart, Unknown
 }
 

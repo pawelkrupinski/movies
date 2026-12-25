@@ -99,7 +99,7 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
 
 private[agreement] object AgreementSnapshot {
   /** Whether a family's answer to a question is still fresh, stale, or the family was never asked. */
-  enum Freshness {
+  enum Freshness derives CanEqual {
     case Fresh, Stale, NotAsked
   }
 

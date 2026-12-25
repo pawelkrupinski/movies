@@ -142,7 +142,7 @@ object TakeReversals {
     if (change.basisAfter.contains(ResolverDecision.Basis.Pinned) || change.basisBefore.contains(ResolverDecision.Basis.Pinned)) Some("review")
     else change.trigger
   object Reversal {
-    enum Holding { case Same, Regrouped }
+    enum Holding derives CanEqual { case Same, Regrouped }
   }
 
   private def deployed(change: TakeChange): Boolean = reportedTrigger(change).contains("deploy")

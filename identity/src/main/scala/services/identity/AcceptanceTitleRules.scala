@@ -6,6 +6,7 @@ import services.identity.measures.Scored.Accepted
 import services.identity.measures.{Film, IdentityMeasures, ListingShape, Measure, MeasuredListing, MultiFilmBill, Scored}
 import services.titles.NonMovieEventClassifier
 import services.titles.billing.{BillingPieces, Credits}
+import tools.LibraryEquality.given
 
 /** What the acceptance rules that take a film by how its title is searched and billed ask: the exact and segment top
  *  hits, IMDb's suggestion, and the sole result ([[AcceptanceRuleTable]]); and what makes a listing a BILL of several

@@ -7,7 +7,7 @@ import models.{Cinema, CinemaMovie}
  *  venue, a bare listing beside its credited siblings. Measured on recording 36633286921 across the
  *  five corpora: no chain reuses an id for another film, and its ids are global to it. A box office's own
  *  event numbering is not ([[CatalogueSources.BoxOfficeOwn]]): its id is scoped by the venue that published it. */
-final case class CatalogueId(source: String, id: String) {
+final case class CatalogueId(source: String, id: String) derives CanEqual {
   /** Its family block key and must-link identity. */
   def key: String = s"c:$source:$id"
 }

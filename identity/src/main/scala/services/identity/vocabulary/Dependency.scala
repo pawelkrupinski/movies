@@ -13,7 +13,7 @@ import models.{ListingKey, TmdbId}
  * [[Dependency.parse]]) is what a receipt is stored and fed by — total both ways, a stored id no dependency has kept as
  * [[Dependency.Unparsed]], which never stands.
  */
-enum Dependency {
+enum Dependency derives CanEqual {
   /** A question's answer, as the store filing it holds it: a family's question ([[Question.Family]]). */
   case Answer(question: Question.Family)
   /** Whether the question memory holds an attempt of `question` (the settle rule reads it: an attempt is evidence of no
@@ -68,7 +68,7 @@ enum Dependency {
 
 object Dependency {
   /** Which lookups a [[Dependency.Lookup]] went through: the venues' store, or TMDB's (the store, else live). */
-  enum Via(val label: String) {
+  enum Via(val label: String) derives CanEqual {
     case Venues extends Via("venues")
     case Tmdb   extends Via("tmdb")
   }

@@ -45,12 +45,12 @@ object ConstraintSolver {
 
   final case class Constraint[K](a: K, b: K, must: Boolean, tier: Int, reason: String)
 
-  private[identity] enum Presentation { case Canonical, AsGiven }
+  private[identity] enum Presentation derives CanEqual { case Canonical, AsGiven }
   /** The film of a root holding none. */
   private val NoFilm = TmdbId(Int.MinValue)
 
   /** Whether the bare spellings an ambiguity left alone are grouped (rule 4) or each left apart. */
-  enum Ambiguous { case Apart, Together }
+  enum Ambiguous derives CanEqual { case Apart, Together }
 
   /** Components as sorted node lists, themselves sorted by their smallest node. `films`: the film
    *  each node already holds, if any — no component ever holds two. */

@@ -290,7 +290,7 @@ final class AgreementStage private[agreement] (
 
 object AgreementStage {
   /** Which apply of the stage's life: its `First` (the boot's, which meets every cluster) or a later one. */
-  enum Apply { case First, Later }
+  enum Apply derives CanEqual { case First, Later }
   object Apply {
     def of(loadedAt: Option[?]): Apply = if (loadedAt.isEmpty) First else Later
   }

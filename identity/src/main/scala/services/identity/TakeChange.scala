@@ -44,7 +44,7 @@ final case class TakeChange(listing: ListingKey, previousFilm: Option[FilmId], b
 
 object TakeChange {
   /** Where a newly decided listing's cluster stood: a cluster of its own, or one that already holds a listing on a stored film. */
-  enum Placing { case NewCluster, JoinedPlaced }
+  enum Placing derives CanEqual { case NewCluster, JoinedPlaced }
 
   enum Kind {
     case Decided, Joined, Lost, Changed, Gained

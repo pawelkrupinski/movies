@@ -9,7 +9,7 @@ package services.identity.vocabulary
  * §10: 19 right, 0 wrong, against 17 / 0 with TMDB's own spread).
  */
 enum VoterFamily(val label: String, val database: String, val priorSpread: Double, val searchesDirectors: Boolean, val latinTitlesOnly: Boolean,
-                 val namesFilms: Boolean = true) {
+                 val namesFilms: Boolean = true) derives CanEqual {
   /** IMDb's own title and name search, and its records (Cinemeta and OMDb mirror it). */
   case Imdb extends VoterFamily("imdb", "imdb", 1.5, searchesDirectors = true, latinTitlesOnly = false)
   /** Wikidata's film items, and the Wikipedia articles that name them. */

@@ -191,7 +191,7 @@ final case class Listing(
       catalogueIds == that.catalogueIds && listedCast == that.listedCast && certificate == that.certificate && standing == that.standing
   private def sameDating(that: Listing): Boolean =
     yearUpperBound == that.yearUpperBound && performanceYear == that.performanceYear && screenedSeason == that.screenedSeason &&
-      anniversaryScreeningYear == that.anniversaryScreeningYear && airDays == that.airDays && relayScreeningYear == that.relayScreeningYear
+      anniversaryScreeningYear == that.anniversaryScreeningYear && airDays.sameElements(that.airDays) && relayScreeningYear == that.relayScreeningYear
   override def hashCode: Int = {
     import scala.util.hashing.MurmurHash3.{finalizeHash, mix, mixLast}
     val fields = Array(cinema.##, key.##, rawTitle.##, title.##, cleanTitle.##, year.##, directors.##, runtime.##, page.##, originalTitle.##,

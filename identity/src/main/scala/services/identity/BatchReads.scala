@@ -56,7 +56,7 @@ object BatchReads {
   object Counts { val None: Counts = Counts(0, 0, 0, 0, 0, 0, 0) }
 
   /** How a read was answered: from a prefetch, or asked one by one. */
-  enum Served { case Prefetched, Singly }
+  enum Served derives CanEqual { case Prefetched, Singly }
 
   /** Where a read is counted: the batch it is one of, and the resolve inside it whose repeats are its own -- handed down
    *  with the lookups that read ([[TrackedLookups]]), whatever thread reads through them. */

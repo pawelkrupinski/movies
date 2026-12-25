@@ -217,7 +217,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
 private[agreement] object AgreementEvidence {
   /** Whether the stage reads a TMDB. */
-  enum Tmdb { case Present, Absent }
+  enum Tmdb derives CanEqual { case Present, Absent }
 
   /** `evidence`'s keys as `now` holds them ([[over]]). */
   private final class SnapshotKeys(evidence: AgreementEvidence, now: AgreementSnapshot) extends KeySource {

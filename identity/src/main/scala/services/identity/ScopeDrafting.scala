@@ -47,7 +47,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
     Regroupings(
       merges  = clusters.map { case (ms, _) => ms.flatMap(previousOf.get).map(_.id).size - 1 }.filter(_ > 0).sum,
       splits  = previousFilms.count(f => f.listings.flatMap(newIdOf.get).sizeIs > 1),
-      moves   = previousOf.count { case (l, ref) => newIdOf.get(l).map(c => previousIdOf(c).getOrElse(s"#$c")) != Some(ref.id) },
+      moves   = previousOf.count { case (l, ref) => !newIdOf.get(l).exists(c => previousIdOf(c).contains(ref.id)) },
       fresh   = drafts.count(_.inherited.isEmpty),
       retired = retired.size)
   }

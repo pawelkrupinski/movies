@@ -57,7 +57,7 @@ final class VenueBacking(groups: Map[String, Seq[(String, MeasuredListing)]]) {
   def sources(titleGroups: Seq[String], f: Film, ownSource: String, act: Authority.Act = Authority.Act.Corroborate): Int =
     countedBut(titleGroups, f, act, Read.Source, ownSource, ownSource)
 
-  private enum Read { case Origin, Source }
+  private enum Read derives CanEqual { case Origin, Source }
   // Each group's backers of a film counted for `act`, read as origins or sources, once per group, film and act: every
   // listing scored against the film asked it again, each backer filtered and cut into its origin per call, and a
   // family's kept spellings make every group longer and every pool wider (VenueBacking.corroborating 129 -> 403 JFR

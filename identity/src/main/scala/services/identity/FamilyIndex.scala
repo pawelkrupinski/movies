@@ -223,7 +223,7 @@ object FamilyIndex {
   final case class Built(index: FamilyIndex, whole: Resolution, apart: Seq[ListingKey], recorded: Seq[Recorded])
 
   /** What [[build]] keeps of a family's reads: their digests (the entry), or their values too. */
-  enum Kept { case Digests, Values }
+  enum Kept derives CanEqual { case Digests, Values }
 
   /** Every family of `listings`' resolve, each resolved alone against the corpus's context and recorded; [[Kept.Values]]: each
    *  family's reads kept as values too ([[Recorded]], in entry order), for [[replayAlone]]. */

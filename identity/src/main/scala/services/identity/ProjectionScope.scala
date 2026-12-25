@@ -7,7 +7,7 @@ import services.titles.TitleNormalizer
 
 /** A cluster across projections: the TMDB film a matched one is (the clusters of one film are one), or an unmatched
  *  decision's first listing — so a cluster that did not move is the same one next tick, whatever moved around it. */
-enum ClusterId {
+enum ClusterId derives CanEqual {
   case Matched(film: TmdbId)
   case Unmatched(first: ListingKey)
 }
@@ -24,7 +24,7 @@ object ClusterId {
  *  projection holds anyway -- not the agreement stage's own waits, which depend on what an apply read and cost a pass
  *  over every decision each tick. */
 final case class Cluster(members: Set[ListingKey], film: Option[TmdbId], fallback: Option[ResolverDecision.Fallback] = None,
-                         provisional: Boolean = false)
+                         provisional: Boolean = false) derives CanEqual
 
 object Cluster {
   /** Cluster `id` of `decisions`, over the listings `published`: none when it publishes none. */

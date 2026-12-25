@@ -200,7 +200,7 @@ private[identity] object CoalescedTraceWrites {
   val CloseWithin: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(10, "seconds")
 
   /** Whether the writer still keeps what is handed over: once shut, a drain racing the stop keeps nothing. */
-  enum Intake { case Open, Shut }
+  enum Intake derives CanEqual { case Open, Shut }
 
   /** The removals and each family's latest hand-over, in hand-over order; `intake` shut: nothing is kept any more. */
   final case class Waiting(removed: Set[StoredFamilyId], pending: scala.collection.immutable.VectorMap[StoredFamilyId, () => IterableOnce[ListingTrace]],

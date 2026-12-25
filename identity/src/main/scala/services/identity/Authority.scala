@@ -40,7 +40,7 @@ import services.identity.vocabulary.Denial
 private[identity] object Authority {
 
   /** Whose statement a piece of evidence is. */
-  enum Provenance {
+  enum Provenance derives CanEqual {
     case Own, Present, Kept, Feed
   }
 

@@ -457,7 +457,7 @@ object IncrementalResolver {
 
   /** The teeth tests' mutants: each drops one reason a family is re-resolved, and the
    *  event-sequence spec must catch it. */
-  enum Mutation {
+  enum Mutation derives CanEqual {
     case None
     /** A family whose slice of the corpus context changed is left as it was. */
     case IgnoreContext

@@ -84,7 +84,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
 
 private[identity] object Deciding {
   /** Whether a member billing its cluster's film as one piece beside another thing is decided `Apart`, as no film, or `Kept` with its cluster. */
-  enum Pieces { case Apart, Kept }
+  enum Pieces derives CanEqual { case Apart, Kept }
 
   /** A family as clustering and voting left it: its members and scope, the films they took alone (`accepted`) or voted
    *  (`votes`) -- `filmOf` either --, and its final round of clusters. */

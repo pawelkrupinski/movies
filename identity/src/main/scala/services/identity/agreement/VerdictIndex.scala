@@ -142,7 +142,7 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
 
 private[identity] object VerdictIndex {
   /** Which verdicts a digest names: the model takes' or the corrections'. */
-  enum Verdicts { case Takes, Corrections }
+  enum Verdicts derives CanEqual { case Takes, Corrections }
 
   /** The answers' version a process starts at: what was filed before it -- this worker's own filings, which cannot move
    *  while it is down -- every stored verdict read, but for its predecessor's last filings, which its last apply never
