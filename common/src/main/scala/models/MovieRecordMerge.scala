@@ -86,10 +86,10 @@ object MovieRecordMerge {
    *  fields survive; every other row's per-source `data` is unioned onto it.
    *  Used wherever several stored rows resolve to one merge key at once, e.g. the
    *  cache's `rehydrate` (a late merge-key rule makes two documents collide).
-   *  `records` must be non-empty. */
-  def unionAll(records: Seq[MovieRecord]): MovieRecord = {
-    val canonical = records.find(_.tmdbId.isDefined).orElse(records.headOption)
-      .getOrElse(throw new IllegalArgumentException("MovieRecordMerge.unionAll: no records"))
+   *  `first` and `rest` are the rows, at least one by construction. */
+  def unionAll(first: MovieRecord, rest: MovieRecord*): MovieRecord = {
+    val records   = first +: rest
+    val canonical = records.find(_.tmdbId.isDefined).getOrElse(first)
     // The fields fold pairwise; the slots do not (below). Folding them with `union` merged every
     // row's slots into a growing map at each step only to discard it: ~11% of the US pipeline's
     // CPU in JFR, quadratic in a wide release's rows.
@@ -114,15 +114,8 @@ object MovieRecordMerge {
     canonical: Map[Source, SourceData],
     victim:    Map[Source, SourceData]
   ): Map[Source, SourceData] =
-    (canonical.keySet ++ victim.keySet).iterator.map { src =>
-      val mergedSlot = (canonical.get(src), victim.get(src)) match {
-        case (Some(a), Some(b)) => mergeSlot(a, b)
-        case (Some(a), None)    => a
-        case (None,    Some(b)) => b
-        case (None,    None)    => throw new MatchError(src)   // unreachable: src ∈ keys union
-      }
-      src -> mergedSlot
-    }.toMap
+    canonical.map { case (src, own) => src -> victim.get(src).fold(own)(mergeSlot(own, _)) } ++
+      victim.filterNot { case (src, _) => canonical.contains(src) }
 
   /** Reconcile two slots filed under the SAME source, as a COMMUTATIVE function of
    *  the pair: `mergeSlot(a, b) == mergeSlot(b, a)`.

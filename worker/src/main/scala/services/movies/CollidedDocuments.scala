@@ -13,8 +13,8 @@ private[movies] object CollidedDocuments {
       case read                        => read.answered.isDefined
     }) {
       reads.flatMap(_.answered).map(_.record) match {
-        case Seq() => None
-        case whole => Some(MovieRecordMerge.unionAll(whole))
+        case first +: rest => Some(MovieRecordMerge.unionAll(first, rest*))
+        case _             => None
       }
     }
 }

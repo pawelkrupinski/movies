@@ -271,10 +271,10 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
   /** The slot two rows of one film fold to, each holding its own under the chain. */
   private def foldedSlot(first: SourceData, second: SourceData): SourceData =
-    MovieRecordMerge.unionAll(Seq(
+    MovieRecordMerge.unionAll(
       MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> first)),
       MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> second))
-    )).data(CinemaCityChain)
+    ).data(CinemaCityChain)
 
   private val horror   = chainSlot("Horror", "Backrooms. Bez wyjścia")
   private val thriller = chainSlot("Thriller", "Backrooms. Bez wyjścia - wersja rozszerzona")
@@ -304,8 +304,8 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     val slot    = SourceData(title = Some("Diuna"), showtimes = Seq(later, earlier))
     val row     = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Helios -> slot))
     val other   = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
-    MovieRecordMerge.unionAll(Seq(row, other)).data(Helios).showtimes shouldBe Seq(later, earlier)
-    MovieRecordMerge.unionAll(Seq(row)).data(Helios) should be theSameInstanceAs slot
+    MovieRecordMerge.unionAll(row, other).data(Helios).showtimes shouldBe Seq(later, earlier)
+    MovieRecordMerge.unionAll(row).data(Helios) should be theSameInstanceAs slot
   }
 
   "merging two Tmdb slots" should "keep every listing title's search, the better-ranked one where both measured it, in any order" in {

@@ -67,8 +67,8 @@ class MovieRecordMergePropertySpec extends IdentityPropertySpec {
 
     // (a ⊕ b) has 4 fields and beats c, so "Diuna" survives; (a ⊕ c) is settled
     // on c's richer slot first, so "Dune" survives and b cannot undo it.
-    MovieRecordMerge.unionAll(Seq(row(a), row(b), row(c))).data(Helios).title shouldBe
-      MovieRecordMerge.unionAll(Seq(row(a), row(c), row(b))).data(Helios).title
+    MovieRecordMerge.unionAll(row(a), row(b), row(c)).data(Helios).title shouldBe
+      MovieRecordMerge.unionAll(row(a), row(c), row(b)).data(Helios).title
 
   }
 
@@ -87,8 +87,8 @@ class MovieRecordMergePropertySpec extends IdentityPropertySpec {
     } yield rows.head.copy(tmdbId = Some(TmdbId(1))) +: rows.tail
 
     forAll(withPermutation(genResolvedRows), minSuccessful(1000)) { case (rows, permuted) =>
-      val expected = MovieRecordMerge.unionAll(rows)
-      val actual   = MovieRecordMerge.unionAll(permuted)
+      val expected = MovieRecordMerge.unionAll(rows.head, rows.tail*)
+      val actual   = MovieRecordMerge.unionAll(permuted.head, permuted.tail*)
       actual.data shouldBe expected.data
       showtimesOf(actual) shouldBe showtimesOf(expected)
       actual.retainedSynopses shouldBe expected.retainedSynopses
