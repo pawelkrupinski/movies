@@ -17,6 +17,14 @@ class LogThrottleSpec extends AnyFlatSpec with Matchers {
     throttle.admit() shouldBe None
   }
 
+  it should "admit a call that comes well after the interval, not only one that lands on it" in {
+    var now      = 0L
+    val throttle = new LogThrottle(intervalNanos = 100, new Stopwatch(() => now))
+    throttle.admit() shouldBe Some(0)
+    now = 250
+    throttle.admit() shouldBe Some(0)
+  }
+
   it should "keep its allowance to itself" in {
     val first  = new LogThrottle(intervalNanos = Long.MaxValue, new _root_.tools.Stopwatch(() => 0L))
     val second = new LogThrottle(intervalNanos = Long.MaxValue, new _root_.tools.Stopwatch(() => 0L))
