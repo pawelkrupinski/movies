@@ -35,6 +35,9 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 
 ## Design and rules
 
+- [scala-lint-compile.md](scala-lint-compile.md) — the `lint` configuration, the quality compile (WartRemover's warts and
+  the Scala 3 warning flags as warnings, in a configuration of its own) the ratchets library's Scala warnings gate
+  reads; the sbt-explicit-dependencies checks.
 - [read-model-convergence.md](read-model-convergence.md) — "the prune is a no-op": every update path must leave the
   read model as a settle would.
 - [design/compute-then-commit.md](design/compute-then-commit.md) — the rule that effects live only in adapters and

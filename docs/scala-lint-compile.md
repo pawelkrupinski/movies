@@ -1,0 +1,47 @@
+# The Scala quality compile and the dependency checks
+
+## The `lint` configuration (project/LintCompile.scala)
+
+Every module's MAIN sources (all but `quality`, the vendored ratchets library) compiled once more, in a configuration of
+their own (`lint`: classes in `<module>/target/scala-<version>/lint-classes`, its own Zinc state, both incremental),
+with every finding a WARNING -- the wiring the shared ratchets library's Scala warnings gate reads (its README, "Scala
+warnings", from v0.45.0):
+
+- WartRemover (sbt-wartremover 3.6.3), as `only-warn-traverser`s: OptionPartial, IterableOps, TryPartial, Null, Var,
+  Return, Throw, AsInstanceOf, IsInstanceOf, NonUnitStatements, StringPlusAny, DefaultArguments, Any, ToString,
+  PlatformDefault, Equals;
+- the Scala 3 flags `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` -- with no `-Werror`, no
+  `-Wconf` silence of the unused / discarded values (the normal build keeps those two on only for ScanOutcome,
+  ReadOutcome and GuardedWrite), and no cap on the warnings reported (`-Xmaxwarns`). The other `-Wconf` rules (Twirl
+  views, Play's router, the play-json ArrowAssoc deprecation) still apply.
+
+```
+scripts/sbt-warm Lint/compile                # the compile, today
+scripts/sbt-warm Lint/ratchetsWarnings       # from the ratchets v0.45.0 bump: target/ratchets/<module>.lint.warnings.tsv
+```
+
+The export, `RatchetsExport.warningsIn(Lint)`, comes with the library's v0.45.0; LintCompile's `warningsExport` is the
+one place the bump fills in (it is empty before). The bump also freezes the gate's baseline; movies holds none before it.
+
+Nothing else changes: the normal Compile / Test / it / page compiles keep their options (-Werror, the silences) and
+never load WartRemover -- the plugin's compiler-plugin entry is taken off every module's `libraryDependencies` and its
+jar resolved in a hidden configuration only the `lint` compile names. Test sources are not linted (-Wsafe-init crashes
+on them, project/MainSourceInitChecks.scala).
+
+Cost on a warm sbt-warm server (2026-12-25, 2143 main sources): 24 s cold (no lint classes), 9 s when nothing changed.
+First count (by a throwaway per-file tally of Zinc's recorded warnings): 5104 warnings in 1230 files -- wart Equals 2377,
+DefaultArguments 889, Var 434, Throw 378, Any 278, ToString 105, Null 80, IterableOps 68, Return 50, AsInstanceOf 15,
+OptionPartial 6, StringPlusAny 5, IsInstanceOf 1, NonUnitStatements 0; -Wnonunit-statement 242, -Wvalue-discard 176;
+-Wunused and -Wsafe-init 0 (the normal build already refuses both).
+
+## `undeclaredCompileDependencies` / `unusedCompileDependencies` (sbt-explicit-dependencies 0.3.1)
+
+```
+scripts/sbt-warm undeclaredCompileDependencies unusedCompileDependencies
+```
+
+Every library a module's main code names directly is declared by that module (project/Dependencies.scala's "Declared
+where used" block, pinned at the version its parent library brings), and none it never names. A library loaded but
+never named (Sentry's logback appender, the webp ImageReader, the Play server modules, PMD's Scala module) is kept with
+an `unusedCompileDependenciesFilter` exclusion saying why. The plugin reads the Compile configuration only: test scopes
+are not checked.

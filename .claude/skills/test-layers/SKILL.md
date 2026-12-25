@@ -133,6 +133,12 @@ a kept worktree with SemanticDB on (`scripts/lib/code_tools/scalafix_tree.py`). 
   every reference re-pointed from SemanticDB (`scripts/scalafix-rules/MoveSymbol.scala`), every configuration
   compiled before the result is staged in the checkout. Use it instead of hand-editing imports; then
   `scripts/pure-move-check`, as any move.
+- **`scripts/sbt-warm Lint/compile`** (~10-25 s warm): the quality compile -- every module's main sources under
+  WartRemover's warts and `-Wunused:all -Wvalue-discard -Wnonunit-statement -Wsafe-init`, all as warnings, in its own
+  `lint` configuration (the normal build is untouched); from the ratchets v0.45.0 bump `Lint/ratchetsWarnings` exports
+  them for the library's Scala warnings gate (docs/scala-lint-compile.md).
+- **`scripts/sbt-warm undeclaredCompileDependencies unusedCompileDependencies`**: a library a module's main code names
+  but does not declare, or declares but never names (sbt-explicit-dependencies; Compile only).
 - **`scripts/scalafix-organize [--check] [--main]`**: OrganizeImports (and RemoveUnused) over the sources
   (`.scalafix.conf`): java/javax, scala, everything else, each import's own selectors kept. After a move or merge
   that left imports out of order.
