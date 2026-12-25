@@ -163,6 +163,11 @@ class DecisionsOverValuesTest(unittest.TestCase):
         self.assertEqual(("/state", "/cache"), self.warm.directories({"KINOWO_SBT_WARM_STATE": "/state", "KINOWO_SBT_CACHE": "/cache"}, "/h"))
         self.assertEqual(("/h/.cache/kinowo-sbt-warm", "/h/.cache/sbt-movies-cache"), self.warm.directories({}, "/h"))
 
+    def test_temporary_files_go_to_the_directory_given_for_the_shell_and_the_jvm(self) -> None:
+        self.assertEqual({"TMPDIR": "/v/tmp", "SBT_OPTS": "-Xss4m -Djava.io.tmpdir=/v/tmp"},
+                         self.warm.temporary_directory({"SBT_OPTS": "-Xss4m", "TMPDIR": "/var/x"}, "/v/tmp"))
+        self.assertEqual({"TMPDIR": "/v/tmp", "SBT_OPTS": "-Djava.io.tmpdir=/v/tmp"}, self.warm.temporary_directory({}, "/v/tmp"))
+
     def test_ci_sbt_is_the_one_beside_it_unless_the_environment_names_another(self) -> None:
         self.assertEqual(["/x/ci-sbt", os.path.join(ROOT, "scripts", "ci-sbt")],
                          [self.warm.ci_sbt_path({"KINOWO_CI_SBT": "/x/ci-sbt"}), self.warm.ci_sbt_path({})])

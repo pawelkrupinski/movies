@@ -131,7 +131,7 @@ import hashlib
 import os
 import sys
 import time
-from typing import Callable, List, Mapping, MutableMapping, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SELF = os.path.join(HERE, "sbt-warm")
@@ -184,6 +184,17 @@ def directories(env: Mapping[str, str], home: str) -> Tuple[str, str]:
             env.get("KINOWO_SBT_CACHE") or os.path.join(home, ".cache/sbt-movies-cache"))
 
 
+# The no-log cache volume the worktrees live on: mounted, its `tmp` takes the server's and every process it starts
+# temporary files (TMPDIR, the JVM's java.io.tmpdir), off the boot Data volume, whose fseventsd logs each one and ran at
+# 100% CPU for 2.5 days once its log directory filled (2026-12-24). project/ForkedTests.scala points the test JVMs there.
+CACHE_VOLUME = "/Volumes/kinowo-cache"
+
+
+def temporary_directory(env: Mapping[str, str], directory: str) -> Dict[str, str]:
+    """The environment that sends temporary files to `directory`: TMPDIR, and java.io.tmpdir appended to SBT_OPTS."""
+    return {"TMPDIR": directory, "SBT_OPTS": f"{env.get('SBT_OPTS', '')} -Djava.io.tmpdir={directory}".strip()}
+
+
 def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     """THE COMPOSITION ROOT: every collaborator a call (or the keeper) uses."""
     home = os.path.expanduser("~")
@@ -191,6 +202,10 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     state, sbt_cache = directories(env, home)
     files = Files(LocalDisk(), "/")
     files.make_directories(state)
+    if files.is_dir(CACHE_VOLUME):
+        temporary = os.path.join(CACHE_VOLUME, "tmp")
+        files.make_directories(temporary)
+        env.update(temporary_directory(env, temporary))
     root = checkout_root()
     checkout = Checkout(root, hashlib.sha1(root.encode()).hexdigest()[:12], state)
     now = datetime.datetime.now

@@ -2,6 +2,7 @@ package tools
 
 import java.awt.GraphicsEnvironment
 import java.net.{InetAddress, ServerSocket}
+import java.nio.file.{Files, Path}
 
 import scala.util.{Try, Using}
 
@@ -47,5 +48,15 @@ abstract class TestJvmContract extends AnyFlatSpec with Matchers {
   // the JVM's application classloader.
   it should "be a test JVM of its own, never the sbt server" in {
     getClass.getClassLoader.getClass.getName should not startWith "sbt."
+  }
+
+  // A spec's temporary tree (ForkDeathSpec's whole sbt project, CouplingExemptionsWorkflowSpec's tables) written under
+  // the per-user $TMPDIR on the boot Data volume is logged by fseventsd: its log directory filled and it ran at 100% CPU
+  // for 2.5 days (2026-12-24). Where the no-log cache volume is mounted, the test JVM's temporary files go there
+  // (ForkedTests.tempDirOptions); where it is not (CI, Linux), the JVM's default stays.
+  it should "keep its temporary files on the cache volume whenever that volume is mounted" in {
+    val volume  = Path.of("/Volumes/kinowo-cache")
+    val tempDir = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath.normalize
+    tempDir.startsWith(volume) shouldBe Files.isDirectory(volume)
   }
 }
