@@ -55,8 +55,9 @@ abstract class TestJvmContract extends AnyFlatSpec with Matchers {
   // for 2.5 days (2026-12-24). Where the no-log cache volume is mounted, the test JVM's temporary files go there
   // (ForkedTests.tempDirOptions); where it is not (CI, Linux), the JVM's default stays.
   it should "keep its temporary files on the cache volume whenever that volume is mounted" in {
-    val volume  = Path.of("/Volumes/kinowo-cache")
-    val tempDir = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath.normalize
-    tempDir.startsWith(volume) shouldBe Files.isDirectory(volume)
+    val volume = Path.of("/Volumes/kinowo-cache")
+    val made   = Files.createTempDirectory("test-jvm-contract")
+    try made.toAbsolutePath.normalize.startsWith(volume) shouldBe Files.isDirectory(volume)
+    finally Files.delete(made)
   }
 }
