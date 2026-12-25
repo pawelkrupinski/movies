@@ -718,6 +718,39 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
   }
 
+  // The rows held through the boot reads were read back one `findByIdChecked` each: a round trip per row on a boot
+  // whose stream had delivered hundreds of changes. They are read as one batch (CLAUDE.md, "Batch reads").
+  it should "read every row the stream changed while they ran in one batched read" in {
+    val batches = new java.util.concurrent.atomic.AtomicReference[List[Set[FilmId]]](Nil)
+    val landed  = new AtomicBoolean(false)
+    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
+        val complete = super.foreachRecordWithSlots(f)
+        if (landed.compareAndSet(false, true)) {   // two changes land while the boot reads run
+          upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
+          upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
+        }
+        complete
+      }
+      override def findManyChecked(ids: Seq[FilmId])(using services.evidence.LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] = {
+        batches.updateAndGet(ids.toSet :: _)
+        super.findManyChecked(ids)
+      }
+    }
+    repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00"))
+    val rm = new InMemoryReadModelRepository()
+    val projector = projectorOver(repository, rm)
+    val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
+    afterwards(projectorBoot.stop()) {
+      projectorBoot.prepare(sweeperOf(projector))
+      landed.get shouldBe true
+      thePoint {
+        batches.get shouldBe List(repository.findAll().map(_.id).toSet)
+        rm.findAllMovies().map(_._id).toSet should have size 2
+      }
+    }
+  }
+
   /** A projector restarted over `repository` and `rm`, its boot studying the corpus the cache's boot read hands it. */
   private def studyingBoot(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository) = {
     val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)

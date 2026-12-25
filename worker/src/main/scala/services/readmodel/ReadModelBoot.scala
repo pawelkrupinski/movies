@@ -95,12 +95,15 @@ final class ReadModelBoot(
     while (rows.nonEmpty) {
       val latestYear = LatestTitleYear.of(projection.clock) // this round's one read of the year (CLAUDE.md, "Read once")
       given LatestTitleYear = latestYear
-      rows.foreach { rowId =>
-        val id = rowId
+      // One batched read for the round's rows (CLAUDE.md, "Batch reads"); a read that throws leaves them all to the prune
+      // sweep's heal, as a failed read of one row leaves that row.
+      val outcomes = continuing(s"read model: reading the ${rows.size} rows held through the boot reads failed")(
+        projection.movieRepository.findManyChecked(rows)).getOrElse(Nil)
+      rows.zip(outcomes).foreach { (rowId, outcome) =>
         continuing(s"read model: applying the change to $rowId held through the boot reads failed") {
-          projection.movieRepository.findByIdChecked(id).fold(
+          outcome.fold(
             answered = projector.onMovieUpsert,
-            absent   = projector.onMovieDelete(id),
+            absent   = projector.onMovieDelete(rowId),
             failed   = logger.warn(s"read model: $rowId changed during the boot reads and could not be read — the prune sweep heals it."))
         }
       }
