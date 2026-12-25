@@ -84,7 +84,7 @@ BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TY
              "construction-io": "test/resources/scala-construction-baseline.tsv", "family": "test/resources/scala-family-baseline.tsv",
              **{kind: "test/resources/scala-ports-baseline.tsv" for kind in PORT_KINDS},
              **{kind: "test/resources/scala-source-rules-baseline.tsv" for kind in SOURCE_RULE_KINDS},
-             "default-boolean": "test/resources/scala-default-arguments-baseline.tsv", "default-collaborator": "test/resources/scala-default-arguments-baseline.tsv"}
+             "default-boolean": "test/resources/scala-source-rules-baseline.tsv", "default-collaborator": "test/resources/scala-source-rules-baseline.tsv"}
 
 
 class Usage(Exception):

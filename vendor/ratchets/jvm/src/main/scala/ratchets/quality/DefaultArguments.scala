@@ -16,6 +16,10 @@ import scala.meta.prettyprinters.XtensionSyntax
   *     the default calls a member that reads the world ([[WorldCalls]]: `now`, `randomUUID`, `currentTimeMillis`,
   *     `nanoTime`, `getenv`, `getProperty`), or it is `new X(...)` of a class that is no plain data ([[DataClasses]]).
   *
+  * A default that is no call (no argument list, no `new`) is judged by its last name alone: `path: String =
+  * SomeClient.DefaultPath` and `kind: Programme = SomeClient.Programme` are constants or enum cases selected off a
+  * role-named object, so they do not count; `Clients.HttpClient` (a role-named member) does.
+  *
   * Not counted: `None`, `Nil`, literals, a named constant (`DefaultTimeout`), `Seq.empty`-like values, a case class's
   * `apply`, a pure value (`Codec.UTF8`, `Duration.Zero`, `Locale.ROOT`). False positives: a domain case class whose name
   * ends in a role (a `Client` entity, a `Store` value): a row of the consumer's exception table. A default hidden behind
@@ -73,8 +77,22 @@ object DefaultArguments {
     case _                                => Nil
   }
 
+  /** A default that is no call names the world only by what it ends in: `SomeClient.DefaultPath` or `SomeClient.Programme` is
+    * a constant or an enum case selected off a role-named object, and `Clients.HttpClient` is a role-named member. A call anywhere
+    * in it (`SomeClient.default()`, `SomeClient.live(config).get`, `new X(..)`) reads its whole head chain.
+    */
+  private def namesOf(default: Term): Seq[String] =
+    if (isPath(default)) chain(default).takeRight(1) else chain(default)
+
+  /** A stable path of names with no call anywhere in it: `a.b.C`, not `a.b(c).d`. */
+  private def isPath(term: Term): Boolean = term match {
+    case _: Term.Name              => true
+    case Term.Select(qualifier, _) => isPath(qualifier)
+    case _                         => false
+  }
+
   private def reachesWorld(default: Term): Boolean = {
-    val names = chain(default)
+    val names = namesOf(default)
     names.exists(hasRole) || names.exists(WorldCalls) || newOfNonData(default)
   }
 

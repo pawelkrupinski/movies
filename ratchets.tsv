@@ -39,7 +39,6 @@ table-language	test/resources/scala-mixed-baseline.tsv	Scala
 table-language	test/resources/scala-point-markers-baseline.tsv	Scala
 table-language	test/resources/scala-ports-baseline.tsv	Scala
 table-language	test/resources/scala-source-rules-baseline.tsv	Scala
-table-language	test/resources/scala-default-arguments-baseline.tsv	Scala
 table-language	test/resources/scala-safety-baseline.tsv	Scala
 table-language	test/resources/scala-typed-ids-baseline.tsv	Scala
 table-language	test/resources/scala-value-class-baseline.tsv	Scala

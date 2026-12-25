@@ -83,7 +83,7 @@ BY_PATTERN = (
              "test/resources/coupling-exemptions.tsv", "test/resources/coupling-fanout-refs.tsv",
              "test/resources/coupling-collaborators.tsv", "test/resources/complexity-baseline.tsv",
              "test/resources/length-baseline.tsv", "test/resources/duplication-baseline.tsv", "test/resources/test-duplication-baseline.tsv", "test/resources/test-length-baseline.tsv",
-             "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv", "test/resources/scala-hand-json-baseline.tsv", "test/resources/scala-value-class-baseline.tsv", "test/resources/scala-point-markers-baseline.tsv", "test/resources/scala-ports-baseline.tsv", "test/resources/scala-source-rules-baseline.tsv", "test/resources/scala-default-arguments-baseline.tsv",
+             "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv", "test/resources/scala-hand-json-baseline.tsv", "test/resources/scala-value-class-baseline.tsv", "test/resources/scala-point-markers-baseline.tsv", "test/resources/scala-ports-baseline.tsv", "test/resources/scala-source-rules-baseline.tsv",
              "test/resources/scala-family-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv",
              "scripts/design-rules/mixed_exceptions.py",
              "quality/baselines/*", "scripts/ci/quality_ratchet.py", "scripts/design-rules/data_tables.py",

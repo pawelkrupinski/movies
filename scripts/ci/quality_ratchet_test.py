@@ -30,7 +30,6 @@ POINTS = "test/resources/scala-point-markers-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 SOURCE_RULES = "test/resources/scala-source-rules-baseline.tsv"
-DEFAULT_ARGUMENTS = "test/resources/scala-default-arguments-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 TEST_LENGTH = "test/resources/test-length-baseline.tsv"
 FAMILY = "test/resources/scala-family-baseline.tsv"
@@ -116,7 +115,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, DEFAULT_ARGUMENTS: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -559,15 +558,24 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_passes(rows("catch-all\ta/src/main/scala/A.scala\t1", "pool-creation\ta/src/main/scala/C.scala\t1", drop=("catch-all\ta/",)))
 
     def test_a_default_argument_added_is_refused_whatever_the_trailer_a_data_case_class_is_the_tables(self):
-        """The default-arguments baseline (the library's v0.50.0, frozen 2026-12-25 by its introduction) only falls: a new
+        """The default-* kinds of the source-rules baseline (the library's v0.50.0, frozen 2026-12-25 by its introduction) only fall: a new
         source's Boolean or collaborator default is refused and no trailer admits it; a data case class named like a role
         (the measure's known false positive) is a dated row of scala-mixed-exceptions.tsv, which then holds it."""
         self.commit({"test/resources/scala-mixed-exceptions.tsv": "default-collaborator\ta/src/main/scala/C.scala\t2026-12-25\twhy\t1\n"}, "a data Service")
         self.assert_passes(rows("default-collaborator\ta/src/main/scala/C.scala\t1"))
         for kind in ("default-boolean", "default-collaborator"):
             added = rows(f"{kind}\ta/src/main/scala/B.scala\t1")
-            head = self.commit({DEFAULT_ARGUMENTS: added}, "a new default\n\nDesign: no trailer admits it")
+            head = self.commit({SOURCE_RULES: added}, "a new default\n\nDesign: no trailer admits it")
             self.assert_fails(added, f"{kind} a/src/main/scala/B.scala", rng=f"{self.base}..{head}")
+
+    def test_a_kind_new_to_the_source_rules_baseline_is_opted_in_with_its_limit_row(self):
+        """A kind the base's baseline held no `limit` row of is opted in by the push adding it (the library's v0.51.1): the
+        default-* kinds folded into the source-rules baseline froze their sites there, no separate file needed."""
+        without = rows(drop=("limit\tdefault-",))
+        start = self.commit({SOURCE_RULES: without}, "source rules before the default kinds")
+        opted = rows("default-boolean\ta/src/main/scala/B.scala\t2", "default-collaborator\ta/src/main/scala/B.scala\t1")
+        head = self.commit({SOURCE_RULES: opted}, "the default kinds folded in")
+        self.assert_passes(opted, rng=f"{start}..{head}")
 
     def test_hand_json_added_or_raised_is_refused_whatever_the_trailer_a_fall_is_recorded(self):
         """The hand-json baseline (the owner, 2026-12-13) only falls: a new source's limit is 0, a frozen source never rises,

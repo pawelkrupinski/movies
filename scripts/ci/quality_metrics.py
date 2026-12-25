@@ -113,7 +113,6 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/scala-ports-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-construction-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-source-rules-baseline.tsv", "design", "scala"),
-    Baseline("test/resources/scala-default-arguments-baseline.tsv", "design", "scala"),
     Baseline("test/resources/test-duplication-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-family-baseline.tsv", "design", "scala"),
     Baseline("test/resources/shell-baseline.tsv", "migration", "shell"),

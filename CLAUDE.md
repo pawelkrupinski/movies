@@ -368,8 +368,8 @@ the `val` naming it; (4) `println`, `print` / `printf` / `System.out` / `System.
 Option a method call returns, a lookalike name and a batch call in a loop -- a visibly single value, `Option(..)`, `.headOption`, `.find`, a
 `Try` or a val so initialised, is no loop since v0.46.2 --; it misses `for` comprehensions): one batched read ("Batch reads"); (9) `default-boolean`, a default on a `Boolean` parameter, and
 (10) `default-collaborator`, a default naming a role (`...Clock`, `...Client`, `...Repository`, `...Executor`, ...), a world call
-(`now`, `getenv`) or `new` of a non-data class: an enum, or the root injects it (v0.50.0, frozen by their own introduction in
-`test/resources/scala-default-arguments-baseline.tsv`; data defaults never count, a constant of an object named like a role does: a dated row).
+(`now`, `getenv`) or `new` of a non-data class: an enum, or the root injects it (v0.50.0, frozen by their introduction in the
+same baseline since v0.51.1; data defaults never count, nor, since v0.51.1, a constant or enum case off a role-named object).
 A site that must stay -- a pool whose shutdown path (stop taking work, `shutdown`, a bounded `awaitTermination`) is verified, a
 command-line main's println, a composition root's `Await`, a confirmed `loop-query` false positive, a data case class named `...Service` -- is a dated, specific row of
 `scala-mixed-exceptions.tsv` under `Design: <why>`, keyed by its source, its limit its count. `scripts/ratchet-explain <kind> <path>`
