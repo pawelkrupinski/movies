@@ -1,5 +1,7 @@
 package testsupport
 
+import tools.LibraryEquality.given
+
 import java.nio.file.{FileSystems, Files, Path, Paths}
 
 import scala.jdk.CollectionConverters.*

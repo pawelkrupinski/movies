@@ -1,5 +1,7 @@
 package services.movies
 
+import tools.LibraryEquality.given
+
 import java.io.{BufferedReader, InputStreamReader, PrintWriter}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, Paths}

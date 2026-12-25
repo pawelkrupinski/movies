@@ -1,5 +1,7 @@
 package tools
 
+import tools.LibraryEquality.given
+
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*

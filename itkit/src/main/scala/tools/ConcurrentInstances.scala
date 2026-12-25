@@ -140,6 +140,6 @@ object ConcurrentInstances {
   /** Is `actual` what SOME serial order of `ops` leaves behind, starting from `initial`? The bar for
    *  concurrent read-modify-writes: a lost update is a state no order produces. Tries every
    *  permutation, so keep `ops` to a handful (8 is 40,320 orders). */
-  def matchesSomeSerialOrder[S, O](initial: S, ops: Seq[O], actual: S)(apply: (S, O) => S): Boolean =
+  def matchesSomeSerialOrder[S, O](initial: S, ops: Seq[O], actual: S)(apply: (S, O) => S)(using CanEqual[S, S]): Boolean =
     ops.permutations.exists(_.foldLeft(initial)(apply) == actual)
 }

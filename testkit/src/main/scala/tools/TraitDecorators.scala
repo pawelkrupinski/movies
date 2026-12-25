@@ -1,5 +1,7 @@
 package tools
 
+import tools.LibraryEquality.given
+
 import java.io.File
 import java.lang.reflect.{InvocationHandler, Method, Modifier, ParameterizedType, Proxy, Type}
 import java.nio.file.{Files, Path, Paths}

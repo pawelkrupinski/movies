@@ -9,13 +9,13 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters.*
 
 /** Whether a failed connect is one the host's next address may cure ([[HttpTransport.curableByNextAddress]]). */
-enum ConnectCure {
+enum ConnectCure derives CanEqual {
   case Curable, Incurable
 }
 
 /** Whether a failed connect moves its address behind the others ([[Active]]) or only the lookup's order is kept
  *  ([[OrderOnly]]: the JVM caches lookups, so which address a connect tried is unknown). */
-enum FailoverMode {
+enum FailoverMode derives CanEqual {
   case Active, OrderOnly
 }
 

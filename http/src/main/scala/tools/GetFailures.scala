@@ -7,7 +7,7 @@ package tools
  * each attempt's line at DEBUG: warned at every attempt as well, one broken page asked three times wrote six warnings,
  * and a call that recovered on its second try still wrote two. A POST is never retried, so it always warns at the leaf.
  */
-enum GetFailures {
+enum GetFailures derives CanEqual {
   /** No retry above: the leaf warns (a residential-proxy leg, a tool's bare fetch, the web's). */
   case WarnedHere
   /** Built under a [[RetryingHttpFetch]] (`HttpWiring.pacedWire`): the retry warns once for the whole call. */

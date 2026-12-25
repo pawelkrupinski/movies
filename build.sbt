@@ -292,6 +292,21 @@ lazy val itReportSettings = Seq(
     ((LocalRootProject / baseDirectory).value / "target" / "test-reports" / "it").toString)
 )
 
+// ── Strict equality, module by module ────────────────────────────────────────
+//
+// Scala 3's multiversal equality (`-language:strictEquality`) on a module's every compile: a `==`, `!=` or literal
+// `match` between two types with no `CanEqual` given fails the build (-Werror), so a comparison of unrelated types --
+// always false -- can no longer compile. It replaces WartRemover's `Wart.Equals`, which the lint compile drops for a
+// strict module (project/LintCompile.scala). The owner's 1a, 2026-12-25: turned on one module at a time, smallest
+// first; a module's case classes and enums take `derives CanEqual`, a cross-type comparison its own `given`. Main
+// sources only: the test configurations (Test, and the test doubles' Fixtures, which extends Compile) take the switch
+// off again (ScalaTest's `shouldBe` asks a `CanEqual` of every assertion, so the test trees are a lane of their own).
+lazy val strictEquality = Seq(
+  Compile / scalacOptions += LintCompile.StrictEquality,
+  Test / scalacOptions -= LintCompile.StrictEquality,
+  Fixtures / scalacOptions -= LintCompile.StrictEquality,
+)
+
 // ── Generated roster and geography data ──────────────────────────────────────
 //
 // ~20k lines of generated tables (`data/**/scripts/generate_*.py` write them; never edited by hand) in plain tuples
@@ -300,6 +315,7 @@ lazy val itReportSettings = Seq(
 // regenerated roster recompiles only them and what reads them.
 lazy val geodata = (project in file("geodata"))
   .settings(name := "geodata")
+  .settings(strictEquality)
   .settings(noApiDocs)
 
 // ── Base helpers ─────────────────────────────────────────────────────────────
@@ -322,6 +338,7 @@ lazy val base = (project in file("base"))
   .settings(TreeGuard.settings(Test))
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
+  .settings(strictEquality)
 
 // ── HTTP module ──────────────────────────────────────────────────────────────
 //
@@ -332,6 +349,7 @@ lazy val base = (project in file("base"))
 // ThrottledHttpFetch, ...) stay in common.
 lazy val http = (project in file("http"))
   .dependsOn(base)
+  .settings(strictEquality)
   .configs(Fixtures)
   .settings(
     name := "http",
@@ -518,6 +536,7 @@ lazy val testkit = (project in file("testkit"))
       playJson) ++ scalatestApi,
   )
   .settings(noApiDocs)
+  .settings(strictEquality)
 
 // ── Integration test support (not deployed) ──────────────────────────────────
 //
@@ -535,6 +554,7 @@ lazy val itkit = (project in file("itkit"))
     libraryDependencies ++= scalatestApi ++ mongoApi,
   )
   .settings(noApiDocs)
+  .settings(strictEquality)
 
 // ── Repository checks (not deployed) ─────────────────────────────────────────
 //

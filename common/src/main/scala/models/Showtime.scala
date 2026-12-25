@@ -30,7 +30,7 @@ final class Showtime private (
   // Stored token-wise (not as "2D/NAP/ATMOS") so different cinemas' separators
   // (Helios "/", Cinema City " ") don't leak into deduplication logic.
   val format: List[String]
-) extends Product with Serializable {
+) extends Product with Serializable derives CanEqual {
 
   def bookingUrl: Option[String] = urlRest match {
     case null              => None

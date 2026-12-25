@@ -44,7 +44,7 @@ object Equivalence {
   }
 
   /** `reading` with its reading of `input` broken: the first line changed, or a line added where it read none. */
-  def broken[I](reading: I => Seq[String], input: I): I => Seq[String] = { i =>
+  def broken[I](reading: I => Seq[String], input: I)(using CanEqual[I, I]): I => Seq[String] = { i =>
     val lines = reading(i)
     if (i != input) lines else lines.headOption.fold(Seq("<deliberately broken>"))(first => (first + " <deliberately broken>") +: lines.drop(1))
   }
@@ -53,7 +53,7 @@ object Equivalence {
    *  them) byte-identically, after the self-checks above. `show`: how a mismatch names its input. The verdict, for the
    *  spec's `info`. */
   def assertEquivalent[I](inputs: Iterable[I], frozen: I => Seq[String], current: I => Seq[String], minimum: Int,
-                          show: I => String = (i: I) => String.valueOf(i)): Verdict[I] = {
+                          show: I => String = (i: I) => String.valueOf(i))(using CanEqual[I, I]): Verdict[I] = {
     val corpus = inputs.toSeq
     if (frozen eq current) Assertions.fail("the frozen side and the new one are the same function: it compares a side with itself")
     if (corpus.size < minimum) Assertions.fail(s"the corpus holds ${corpus.size} inputs, fewer than the $minimum it must: a fixture went missing?")

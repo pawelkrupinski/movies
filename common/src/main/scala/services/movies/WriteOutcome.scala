@@ -26,7 +26,7 @@ import play.api.{Logger, MarkerContext}
  *    `kinowo_worker_repository_write_failed_total`, and a caller that has already updated
  *    an in-memory copy must roll it back so the next identical write is retried.
  */
-sealed trait WriteOutcome {
+sealed trait WriteOutcome derives CanEqual {
   def failed: Boolean = false
 
   /** Run `next` only when this did not fail — a composite write reports its first failure. */

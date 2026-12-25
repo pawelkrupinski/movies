@@ -1,5 +1,7 @@
 package tools.contracts
 
+import tools.LibraryEquality.given
+
 /**
  * The guard behind the persistence role splits (`MovieRepositoryReader` / `MovieChangeFeed` /
  * `MovieRepository`, `ScrapeArchiveReader` / `ScrapeArchiveRepository`, `TaskProducer` /

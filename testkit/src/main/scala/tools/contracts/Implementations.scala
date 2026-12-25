@@ -1,5 +1,7 @@
 package tools.contracts
 
+import tools.LibraryEquality.given
+
 import java.io.File
 import java.lang.reflect.{Constructor, Modifier, Type}
 import java.nio.file.{Files, Path, Paths}

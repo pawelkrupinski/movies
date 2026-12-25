@@ -159,7 +159,7 @@ object ScreeningsRepository {
  * title-derived slot key. Nothing serves from it yet. `None` only for a row whose slot is no
  * venue's listing, and for a row written before the field existed.
  */
-final case class ListedShowtimes(showtimes: Seq[Showtime], listingKey: Option[ListingKey])
+final case class ListedShowtimes(showtimes: Seq[Showtime], listingKey: Option[ListingKey]) derives CanEqual
 
 /** Storage DTO for one cinema slot's screenings — the macro codec target for the
  *  `screenings` collection. `_id = "<filmId><slotKey>"`; `filmId` is indexed

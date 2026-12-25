@@ -101,7 +101,7 @@ case class SourceData(
   // per listing title key (`PinnedGateMeasures.titleSearch`). Evidence the rating gate scores
   // (`StoredIdentityConfidence`), never a verdict. Empty on rows resolved before it existed.
   titleSearches:   Seq[TitleSearch] = Seq.empty
-) {
+) derives CanEqual {
   // Record IDENTITY / metadata equality is showtime-AGNOSTIC: canonicalize / settle /
   // divert compare records to decide film identity + row structure, which never depend
   // on showtimes — and a cache record is stripped (Nil showtimes + a digest) while a

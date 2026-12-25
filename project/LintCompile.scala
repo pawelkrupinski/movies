@@ -42,6 +42,15 @@ object LintCompile extends AutoPlugin {
     Wart.IsInstanceOf, Wart.StringPlusAny, Wart.Any,
     Wart.ToString, Wart.PlatformDefault, Wart.Equals)
 
+  /** Scala 3's multiversal-equality switch: a module compiled with it refuses every `==` / `!=` / `match` between types
+   * with no `CanEqual`, so its normal compile (-Werror) already holds what `Wart.Equals` only warns about. */
+  val StrictEquality = "-language:strictEquality"
+
+  /** The warts a module is linted with: `Wart.Equals` only while its normal compile is not strict (the owner's 1a,
+   * 2026-12-25: strictEquality replaces the wart, module by module). */
+  def wartsFor(compileOptions: Seq[String]): Seq[Wart] =
+    if (compileOptions.contains(StrictEquality)) warts.filterNot(_ == Wart.Equals) else warts
+
   private val lints = Seq("-Wunused:all", "-Wvalue-discard", "-Wnonunit-statement", "-Wsafe-init")
 
   // the build.sbt rule silencing every unused / discarded value but ScanOutcome, ReadOutcome and GuardedWrite
@@ -67,7 +76,7 @@ object LintCompile extends AutoPlugin {
         val kept = (Compile / scalacOptions).value.filterNot(option => option == "-Werror" || silencesValueWarnings(option))
         (kept ++ lints).distinct ++ Seq("-Xmaxwarns", "1000000") ++
           pluginJars.map(jar => s"-Xplugin:${jar.getAbsolutePath}") ++
-          warts.map(wart => s"-P:wartremover:only-warn-traverser:${wart.clazz}")
+          wartsFor((Compile / scalacOptions).value).map(wart => s"-P:wartremover:only-warn-traverser:${wart.clazz}")
       },
     ) ++ warningsExport
 }
