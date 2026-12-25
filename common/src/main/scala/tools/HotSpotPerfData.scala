@@ -36,7 +36,7 @@ final class HotSpotPerfData private (buffer: MappedByteBuffer) {
   }
 }
 
-object HotSpotPerfData {
+object HotSpotPerfData extends play.api.Logging {
   private val Magic          = 0xcafec0c0
   private val ByteOrderAt    = 4
   private val EntryOffsetAt  = 24
@@ -63,16 +63,19 @@ object HotSpotPerfData {
    *  directory it reports (`getconf DARWIN_USER_TEMP_DIR`) for when `java.io.tmpdir` was overridden. */
   private def candidateDirectories(): Seq[Path] = {
     val tempDir = try Some { val probe = Files.createTempFile("hsperf", ""); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }
-    (Paths.get("/tmp") +: (tempDir.toSeq ++ macUserTempDir().toSeq)).distinct
+    val perUser = macUserTempDir()
+    perUser.left.foreach(logger.debug(_))
+    (Paths.get("/tmp") +: (tempDir.toSeq ++ perUser.toOption.toSeq)).distinct
   }
 
-  /** None where the OS has no such variable (Linux's getconf exits non-zero) or no getconf. */
-  private def macUserTempDir(): Option[Path] =
+  /** The OS's per-user temp directory, or why there is none: Linux's getconf exits non-zero, and a machine may have no getconf. */
+  private def macUserTempDir(): Either[String, Path] =
     try {
-      val process = new ProcessBuilder("getconf", "DARWIN_USER_TEMP_DIR").redirectErrorStream(true).start()
-      val output  = try new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim finally process.destroy()
-      Option.when(process.waitFor() == 0 && output.nonEmpty)(Paths.get(output))
-    } catch { case _: IOException => None }
+      val process  = new ProcessBuilder("getconf", "DARWIN_USER_TEMP_DIR").redirectErrorStream(true).start()
+      val output   = try new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim finally process.destroy()
+      val exitCode = process.waitFor()
+      Either.cond(exitCode == 0 && output.nonEmpty, Paths.get(output), s"getconf DARWIN_USER_TEMP_DIR exited $exitCode: no per-user temp directory")
+    } catch { case e: IOException => Left(s"getconf DARWIN_USER_TEMP_DIR could not run: ${e.getMessage}") }
 
   /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException). */
   private def open(file: Path): Option[HotSpotPerfData] = try Some {
