@@ -114,18 +114,16 @@ sealed abstract class City(
   def cinemaPillMap: Map[String, String]       = cinemas.map(c => c.displayName -> c.pillName).toMap
 }
 
-// Its parameters keep `City`'s field names (-Wshadow:all would rename them): the 41 declarations name their arguments
-// `slug = ..., lat = ...` like the data they are, and build_pages.py reads them by those names.
+// Its parameters are named apart from `City`'s fields (-Wshadow:all): the 41 declarations name their arguments
+// `citySlug = ..., centreLat = ...` like the data they are, and build_pages.py reads them by those names.
 /** One of the 41 major Polish cities: hand-declined labels, and only the venues inside it
  *  ([[PolishPages.majorCinemas]], filed under its slug). Every other Polish page is a
  *  generated [[PolishPage]]. The 41 are declared in `MajorPolishCities.scala`, where
  *  `data/pl/scripts/build_pages.py` reads them; not `sealed`, so they can sit there, but its
  *  constructor is the package's alone. */
-// Shadowing is deliberate: the 41 cities pass `slug = ..., lat = ...` by name (read by build_pages.py), so the parameters keep City's names
-@annotation.nowarn("msg=shadows field")
-abstract class MajorPolishCity private[models] (slug: String, labels: CityLabels, lat: Double, lon: Double)
-  extends City(CitySlug(slug), labels, lat, lon, TimeZones.Poland) {
-  val cinemas: Seq[Cinema] = PolishPages.majorCinemas(slug)
+abstract class MajorPolishCity private[models] (citySlug: CitySlug, cityLabels: CityLabels, centreLat: Double, centreLon: Double)
+  extends City(citySlug, cityLabels, centreLat, centreLon, TimeZones.Poland) {
+  val cinemas: Seq[Cinema] = PolishPages.majorCinemas(citySlug.value)
 }
 
 /** A Polish page that is not one of the 41 major cities: a town with a few

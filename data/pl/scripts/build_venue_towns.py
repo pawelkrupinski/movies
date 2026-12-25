@@ -159,7 +159,7 @@ LISTING_LINK = re.compile(r'href="/showtimes/[^"/]+/([^"]+)-(\d+)"')
 def city_labels() -> dict:
     """City slug -> the city's own name, which is also its name on Filmweb."""
     return dict(re.findall(
-        r'slug\s*=\s*"([^"]+)",\s*\n\s*labels\s*=\s*CityLabels\(nominative\s*=\s*"([^"]+)"',
+        r'citySlug\s*=\s*CitySlug\("([^"]+)"\),\s*\n\s*cityLabels\s*=\s*CityLabels\(nominative\s*=\s*"([^"]+)"',
         CITY.read_text()))
 
 

@@ -153,13 +153,22 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     import scala.collection.mutable
     // a hub reaching 2,000 roots, none of them apart: the pairwise test read the cannot-links 4,000,000 times
     var reads = 0
-    // counted by a map that tells its reads: the solver's own map type, whose subclassing is deprecated, not forbidden
-    @scala.annotation.nowarn("cat=deprecation")
-    val cannot = new mutable.HashMap[Int, mutable.Set[Int]]() {
-      override def getOrElse[V1 >: mutable.Set[Int]](key: Int, default: => V1): V1 = { reads += 1; super.getOrElse(key, default) }
+    // counted by sets that tell their probes (the map's own class is deprecated to subclass): a root's cannot-links are
+    // probed by `isEmpty` and `exists` once each, a pairwise test would `contains` them once per pair
+    final class ProbeCountingSet(member: Int) extends mutable.AbstractSet[Int] {
+      private val members = mutable.HashSet(member)
+      override def contains(elem: Int): Boolean = { reads += 1; members.contains(elem) }
+      override def isEmpty: Boolean = { reads += 1; members.isEmpty }
+      override def exists(p: Int => Boolean): Boolean = { reads += 1; members.exists(p) }
+      override def iterator: Iterator[Int] = members.iterator
+      override def size: Int = members.size
+      override def addOne(elem: Int): this.type = { members.addOne(elem); this }
+      override def clear(): Unit = members.clear()
+      override def subtractOne(elem: Int): this.type = { members.subtractOne(elem); this }
     }
-    (0 until 2000).foreach(i => cannot(i) = mutable.Set(i + 5000))
+    val cannot = mutable.HashMap.empty[Int, mutable.Set[Int]]
+    (0 until 2000).foreach(i => cannot(i) = new ProbeCountingSet(i + 5000))
     ConstraintSolver.anyForbidden((0 until 2000).toSet, cannot, mutable.HashMap.empty) shouldBe false
-    reads should be <= 2000
+    reads should be <= 2 * 2000
   }
 }
