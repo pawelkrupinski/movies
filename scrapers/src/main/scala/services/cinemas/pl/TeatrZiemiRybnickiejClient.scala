@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -44,7 +43,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val detailUrls = parseListing(HttpRead.page(http, ListingUrl))
-    val byUrl = ListingPages.readMore("teatr-ziemi-rybnickiej", detailUrls, identity[String], timeout = 1.minute) { url =>
+    val byUrl = ListingPages.readMore("teatr-ziemi-rybnickiej", detailUrls, identity[String], timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url)).flatMap(html => parseDetail(html, url))
     }.toMap
     detailUrls.flatMap(byUrl.get).flatten

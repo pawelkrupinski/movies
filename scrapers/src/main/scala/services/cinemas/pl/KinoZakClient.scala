@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -54,7 +53,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
     // The same detail HTML also carries the `reż. …` credits line, so we read
     // the director and production year out of it in that one fetch.
     val detailUrls  = cards.filter(_.listingTimes.isEmpty).map(_.detailUrl).distinct
-    val detailByUrl = ListingPages.readMore("kino-zak-details", detailUrls, identity, timeout = 1.minute) { url =>
+    val detailByUrl = ListingPages.readMore("kino-zak-details", detailUrls, identity, timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url)).map(parseDetail).getOrElse(Detail.empty)
     }.toMap
     movies(cards, detailByUrl, today)

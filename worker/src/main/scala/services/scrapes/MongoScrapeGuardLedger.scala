@@ -35,6 +35,8 @@ import tools.{Versioned, VersionedWrite}
  * count, the later one reads and decides again.
  */
 class MongoScrapeGuardLedger(sharedDb: Option[MongoDatabase]) extends ScrapeGuardLedger with BestEffortVenueStore {
+  private val ReadTimeout = 10.seconds
+  private val GuardedWriteTimeout = 10.seconds
   protected val storeName = "ScrapeGuardLedger"
 
   private val Field        = "guard"
@@ -47,7 +49,7 @@ class MongoScrapeGuardLedger(sharedDb: Option[MongoDatabase]) extends ScrapeGuar
   def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]] = coll.fold(Option(Versioned(ScrapeGuardState.Fresh, 0L))) { c =>
     bestEffort(cinema, "get")(Await.result(
       c.find(Filters.eq("_id", cinema.displayName)).projection(Projections.include(Field, VersionField)).headOption(),
-      10.seconds)).map(row => Versioned(
+      ReadTimeout)).map(row => Versioned(
         row.flatMap(_.get[BsonDocument](Field)).fold(ScrapeGuardState.Fresh)(ScrapeGuardState.decode),
         MongoGuard.versionOf(row.flatMap(_.get(VersionField)))))
   }
@@ -56,6 +58,6 @@ class MongoScrapeGuardLedger(sharedDb: Option[MongoDatabase]) extends ScrapeGuar
     versionedWrite(cinema, "put")(MongoGuard.updateIfUnchanged(c,
       MongoGuard.atVersion(new BsonString(cinema.displayName), VersionField, expected),
       Updates.combine(Updates.set(Field, ScrapeGuardState.encode(state)), MongoGuard.bumped(VersionField)),
-      10.seconds, absent = MongoGuard.AbsentRow.Create))
+      GuardedWriteTimeout, absent = MongoGuard.AbsentRow.Create))
   }
 }

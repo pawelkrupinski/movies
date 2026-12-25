@@ -59,6 +59,8 @@ import tools.TlsTrust
  * Filmweb failures backs off harder.
  */
 object FilmwebDiff {
+  private val FailingRequestInterval = 8.seconds
+  private val RequestInterval = 1500.millis
 
   // How many OUR-side scrapes run at once. Each hits a different cinema host and
   // fans its own detail fetches out internally, so a handful of concurrent
@@ -236,7 +238,7 @@ object FilmwebDiff {
   /** Filmweb's interval between two of its requests: 1.5 s, and 8 s once 3 cinemas' fetches in a row failed —
    *  Filmweb soft-blocks a caller it finds aggressive by holding its sockets open. */
   private[diagnostics] def filmwebInterval(consecutiveFailures: Int): FiniteDuration =
-    if (consecutiveFailures >= 3) 8.seconds else 1500.millis
+    if (consecutiveFailures >= 3) FailingRequestInterval else RequestInterval
 
   /** The run's pace for Filmweb's host ([[filmwebInterval]] after the failures so far), every other host unpaced; told of
    *  each cinema's fetch as it ends. Read by the pacer's thread and told by the run's: its one count is atomic. */

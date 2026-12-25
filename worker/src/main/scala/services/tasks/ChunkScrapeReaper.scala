@@ -42,6 +42,7 @@ class ChunkScrapeReaper(
   scheduler:    ScheduledExecutorService,
   ticks:        TickRecorder = TickRecorder.Unrecorded
 ) extends Stoppable with Logging {
+  private val NoOffset = 0.seconds
 
   def start(): Unit = {
     scheduleBootSweep()
@@ -61,7 +62,7 @@ class ChunkScrapeReaper(
       logger, scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
 
   private[tasks] def sweepIfClaimed(now: Instant): Enqueued = {
-    val key = OccurrenceKey.at("chunk-scrape", now.toEpochMilli, interval.value, 0.seconds)
+    val key = OccurrenceKey.at("chunk-scrape", now.toEpochMilli, interval.value, NoOffset)
     if (runStore.claim(key)) sweep(now) else Enqueued.Zero
   }
 

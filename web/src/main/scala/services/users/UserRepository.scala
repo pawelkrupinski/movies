@@ -74,6 +74,8 @@ trait UserRepository extends UserLookup {
  * a session-only user that doesn't persist. It never opens a client of its own.
  */
 class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepository with Logging {
+  private val ReadTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
 
   private lazy val coll: Option[MongoCollection[User]] = database.map { db =>
     // UNIQUE, because `id` is the key every write addresses: `upsert` is a findOneAndUpdate
@@ -96,20 +98,20 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
   def findById(id: UserId): Option[User] = coll.flatMap { c =>
     // A read failure PROPAGATES: `None` means "no such row", and callers act on it —
     // sign the visitor out, rebuild the user as new, confirm a deletion that never ran.
-    Await.result(c.find(Filters.eq("id", id.value)).headOption(), 10.seconds)
+    Await.result(c.find(Filters.eq("id", id.value)).headOption(), ReadTimeout)
   }
 
   def findByProviderSub(provider: String, providerSub: String): Option[User] = coll.flatMap { c =>
     Await.result(
       c.find(Filters.and(Filters.eq("provider", provider), Filters.eq("providerSub", providerSub)))
        .headOption(),
-      10.seconds
+      ReadTimeout
     )
   }
 
   // A failure PROPAGATES, as a read's does: the deletion's callers answer "done" on return.
   def delete(id: UserId): Unit = coll.foreach { c =>
-    Await.result(c.deleteOne(Filters.eq("id", id.value)).toFuture(), 10.seconds)
+    Await.result(c.deleteOne(Filters.eq("id", id.value)).toFuture(), WriteTimeout)
     ()
   }
 
@@ -117,13 +119,13 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
   // one never written is a session every later request reads as signed out.
   def upsert(user: User): User = coll.fold(user) { c =>
     Option(Await.result(c.findOneAndUpdate(Filters.eq("id", user.id.value), MongoUserRepository.upsertPipeline(user),
-      new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)).toFuture(), 10.seconds))
+      new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)).toFuture(), WriteTimeout))
       .getOrElse(user)
   }
 
   def revokeSessions(id: UserId): Option[User] = coll.flatMap { c =>
     Try(Option(Await.result(c.findOneAndUpdate(Filters.eq("id", id.value), Updates.inc("sessionVersion", 1),
-      new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)).toFuture(), 10.seconds)))
+      new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)).toFuture(), WriteTimeout)))
       .recover { case NonFatal(exception) =>
         logger.error(s"UserRepository.revokeSessions($id) failed: ${exception.getMessage}")
         None

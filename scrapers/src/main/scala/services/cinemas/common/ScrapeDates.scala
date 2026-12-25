@@ -149,7 +149,7 @@ private[cinemas] object ScrapeDates {
     * never capped. The year is chosen with a 29 lutego this year lacks placed on
     * the 28th, so one listed in December lands on next year's leap day; `None`
     * when the day doesn't exist in the year chosen. */
-  def upcomingDate(dayMonth: MonthDay, today: LocalDate, grace: TemporalAmount = Period.ofDays(60)): Option[LocalDate] = {
+  def upcomingDate(dayMonth: MonthDay, today: LocalDate, grace: TemporalAmount = DefaultGrace): Option[LocalDate] = {
     val leftoverFrom = Seq(today.minus(grace), today.minus(LeftoverRow)).maxBy(_.toEpochDay)
     val candidate    = dayMonth.atYear(today.getYear)
     val year =
@@ -163,6 +163,7 @@ private[cinemas] object ScrapeDates {
   /** How long a past screening can linger on a page: the only span a yearless
     * date is read as last year's in. */
   private val LeftoverRow: Period = Period.ofDays(31)
+  private val DefaultGrace: Period = Period.ofDays(60)
 
   /** [[upcomingDate]] at month granularity: this year for the current month
     * and any later one, next year for an earlier month — for a calendar that

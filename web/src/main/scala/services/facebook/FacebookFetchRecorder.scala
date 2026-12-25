@@ -24,10 +24,11 @@ final class FacebookFetchRecorder(store: FacebookFetches, clock: Clock, stopwatc
                                   // Where each completed flush is reported (`ScheduledTickStale`).
                                   ticks: TickRecorder = TickRecorder.Unrecorded,
                                   threadPools: ThreadPools) extends tools.Stoppable with Logging {
+  private val FailureLogInterval = 10.minutes
   import FacebookFetchRecorder.*
 
   private val pending  = new ConcurrentHashMap[String, Instant]()
-  private val failures = new LogThrottle(10.minutes.toNanos, stopwatch)
+  private val failures = new LogThrottle(FailureLogInterval.toNanos, stopwatch)
 
   // lazy: the pool is made when the recorder starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
   private lazy val scheduler = threadPools.scheduler("facebook-fetches")

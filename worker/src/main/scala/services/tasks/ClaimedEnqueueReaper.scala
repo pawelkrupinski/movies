@@ -47,6 +47,7 @@ class ClaimedEnqueueReaper(
   // scheduler `<occurrence>-reaper`) by default.
   recordedAs: Option[String] = None
 ) extends Stoppable with Logging {
+  private val NoOffset = 0.seconds
 
   private val tick: String = recordedAs.getOrElse(occurrence)
 
@@ -87,7 +88,7 @@ class ClaimedEnqueueReaper(
 
   private def offset: FiniteDuration = timing match {
     case ClaimedEnqueueReaper.Timing.Aligned(offset) => offset
-    case ClaimedEnqueueReaper.Timing.FromBoot        => 0.seconds
+    case ClaimedEnqueueReaper.Timing.FromBoot        => NoOffset
   }
 
   override def stop(): Unit = { scheduler.shutdown(); () }

@@ -166,9 +166,10 @@ object TmdbChangesSweep {
   }
 
   object Schedule {
+    private val PhaseWindow = 1.day
     /** The country's schedule, its phase hashed from its code into the day: stable across restarts, no storage. */
     def forCountry(code: String): Schedule =
-      Schedule(DueBoundary.hashedPhaseMillis(s"tmdb-changes-sweep|$code", 1.day.toMillis).millis)
+      Schedule(DueBoundary.hashedPhaseMillis(s"tmdb-changes-sweep|$code", PhaseWindow.toMillis).millis)
   }
 
   /** How often the sweep ticks: its allowances are a minute's. */

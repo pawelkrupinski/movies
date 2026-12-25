@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.time.{LocalDate, LocalDateTime}
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.math.Ordering.Implicits.infixOrderingOps
 
@@ -54,7 +53,7 @@ class KinoTatryClient(
     // The homepage IS the listing: a failed fetch fails the scrape (red), not an empty one.
     val cards = parseHomepage(HttpRead.page(http, HomepageUrl), today, cinema)
     // A detail page only adds facts: one that fails drops no film.
-    val details = ListingPages.readEnrichment("kino-tatry-detail", cards.flatMap(_.filmUrl).distinct, identity, timeout = 1.minute) { url =>
+    val details = ListingPages.readEnrichment("kino-tatry-detail", cards.flatMap(_.filmUrl).distinct, identity, timeout = ListingPages.SlowPageTimeout) { url =>
       detailFacts(HttpRead.page(http, url))
     }
     withDetails(cards, details.flatMap((url, attempt) => attempt.toOption.map(url -> _)).toMap)

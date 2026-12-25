@@ -9,6 +9,7 @@ import services.{UptimeMonitor, UptimeTier}
  *  What sits behind the `AdminAction` gate: /uptime, /tasks and /admin/config,
  *  and the read-only views of worker-owned state they render. */
 trait AdminWiring { self: Wiring =>
+  private val DefaultConfigRefresh = scala.concurrent.duration.Duration(30L, "seconds")
 
   // UptimeTier.Surfacing: the worker records all scraper + enrichment metrics
   // and writes them (batched) to the shared uptimeBuckets collection. This
@@ -62,7 +63,7 @@ trait AdminWiring { self: Wiring =>
     registry     = envRegistryStore,
     env          = env,
     tickInterval = processConfiguration.configRefreshInterval(
-      settings.ConfigRefreshInterval(scala.concurrent.duration.Duration(30L, "seconds"))), threadPools = threadPools))
+      settings.ConfigRefreshInterval(DefaultConfigRefresh)), threadPools = threadPools))
   lazy val envConfigController = new EnvConfigController(controllerComponents, adminAction,
     new services.config.EnvConfigAdmin(envOverrideStore, envRegistryStore))
 

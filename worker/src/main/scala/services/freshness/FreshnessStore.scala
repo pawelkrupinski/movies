@@ -115,6 +115,9 @@ class MongoFreshnessStore(
   // The wait between failed scrape-phase hydrate attempts: the root's `sleep`.
   sleep:            FiniteDuration => Unit
 ) extends FreshnessStore with Logging {
+  private val IndexTimeout = 10.seconds
+  private val ScrapeHydrateTimeout = 15.seconds
+  private val EnrichmentHydrateTimeout = 60.seconds
   private val mirror = new StampMirror
   // Relaxed `{w:1, j:false}` like the task queue: freshness stamps are a cache
   // (a lost write just means a redundant re-fetch later), so the journal/majority
@@ -206,13 +209,13 @@ class MongoFreshnessStore(
     // slow path, never blocks the hydrate.
     Try(Await.result(
       c.createIndex(Indexes.compoundIndex(Indexes.ascending("kind"), Indexes.ascending("_id"))).toFuture(),
-      10.seconds
+      IndexTimeout
     )).recover { case NonFatal(exception) => logger.error(s"Freshness index create failed: ${exception.getMessage}") }
     val scrapeLabel = FreshnessKind.CinemaScrape.label
     try MongoFreshnessStore.hydrateInPhases(
-      loadScrape  = () => hydrateInto(c, Filters.eq("kind", scrapeLabel), 15.seconds, "scrape"),
+      loadScrape  = () => hydrateInto(c, Filters.eq("kind", scrapeLabel), ScrapeHydrateTimeout, "scrape"),
       scrapeReady = scrapeReady,
-      loadRest    = () => { hydrateInto(c, Filters.ne("kind", scrapeLabel), 60.seconds, "enrichment"); () },
+      loadRest    = () => { hydrateInto(c, Filters.ne("kind", scrapeLabel), EnrichmentHydrateTimeout, "enrichment"); () },
       restReady   = restReady,
       sleep       = sleep
     )

@@ -39,6 +39,11 @@ class MongoScrapeArchiveRepository(
   // Called once per lean page whose stage relays' days could not be read (`screeningDays`).
   daysUnread: () => Unit = () => ()
 ) extends VersionedScrapeArchive with BestEffortVenueStore {
+  private val WriteTimeout = 30.seconds
+  private val GuardedWriteTimeout = 30.seconds
+  private val ReadTimeout30s = 30.seconds
+  private val PageReadTimeout = 60.seconds
+  private val ReadTimeout60s = 60.seconds
   protected val storeName = "ScrapeArchiveRepository"
 
   private lazy val coll: Option[MongoCollection[StoredScrapeDto]] = sharedDb.map { db =>
@@ -62,7 +67,7 @@ class MongoScrapeArchiveRepository(
     coll.foreach { c =>
       val (id, update) = successUpdate(cinema, city, scrape)
       bestEffort(cinema, "record") {
-        Await.result(c.updateOne(Filters.eq("_id", id), update, new UpdateOptions().upsert(true)).toFuture(), 30.seconds)
+        Await.result(c.updateOne(Filters.eq("_id", id), update, new UpdateOptions().upsert(true)).toFuture(), WriteTimeout)
       }
     }
 
@@ -72,7 +77,7 @@ class MongoScrapeArchiveRepository(
       val (id, update) = successUpdate(cinema, city, scrape)
       versionedWrite(cinema, "replaceListing")(
         MongoGuard.updateIfUnchanged(c, MongoGuard.atVersion(new BsonString(id), MongoScrapeArchiveRepository.VersionField, expected),
-          update, 30.seconds, absent = MongoGuard.AbsentRow.Create))
+          update, GuardedWriteTimeout, absent = MongoGuard.AbsentRow.Create))
     }
 
   private def successUpdate(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): (String, Bson) = {
@@ -106,7 +111,7 @@ class MongoScrapeArchiveRepository(
         } { (asRead, update) =>
           MongoGuard.updateIfUnchanged(c,
             MongoGuard.unchanged(new BsonString(cinema.displayName), asRead, MongoScrapeArchiveRepository.BarrenGuardFields),
-            update, 30.seconds, absent = MongoGuard.AbsentRow.Create)
+            update, GuardedWriteTimeout, absent = MongoGuard.AbsentRow.Create)
         }
         written match {
           case tools.GuardedWrite.ChangedUnderYou(attempts) =>
@@ -121,7 +126,7 @@ class MongoScrapeArchiveRepository(
    *  seam a spec uses to land a write between this read and the marker's. */
   protected def barrenGuardRead(cinema: Cinema): Option[BsonDocument] = coll.flatMap { c =>
     Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", cinema.displayName))
-      .projection(Projections.include(MongoScrapeArchiveRepository.BarrenGuardFields*)).headOption(), 30.seconds)
+      .projection(Projections.include(MongoScrapeArchiveRepository.BarrenGuardFields*)).headOption(), ReadTimeout30s)
   }
 
   private def decodeStored(document: BsonDocument): StoredScrapeDto =
@@ -137,7 +142,7 @@ class MongoScrapeArchiveRepository(
 
   def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] =
     coll.fold[Try[Versioned[Option[ArchivedScrape]]]](Success(Versioned(None, 0L))) { c =>
-      val row = Try(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", cinema.displayName)).headOption(), 30.seconds))
+      val row = Try(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", cinema.displayName)).headOption(), ReadTimeout30s))
       row.failed.foreach(e => logger.warn(s"ScrapeArchiveRepository.find(${cinema.displayName}) failed: ${e.getMessage}"))
       row.map(document => Versioned(document.flatMap(decodedRow(cinema, _)),
         MongoGuard.versionOf(document.flatMap(d => Option(d.get(MongoScrapeArchiveRepository.VersionField))))))
@@ -177,7 +182,7 @@ class MongoScrapeArchiveRepository(
             .projection(Projections.include("scrapedAt", "lastBarren.noScheduleListed"))
             .sort(org.mongodb.scala.model.Sorts.ascending("_id"))
             .limit(limit).batchSize(tools.MongoReplies.ScrapeArchive).toFuture(),
-          60.seconds)
+          PageReadTimeout)
       },
       onIncomplete   = exception =>
         logger.error(s"ScrapeArchiveRepository.contentStamps incomplete after retries: " +
@@ -329,7 +334,7 @@ class MongoScrapeArchiveRepository(
     val matched = new BsonDocument("$match", new BsonDocument("_id", new BsonDocument("$in",
       new BsonArray(venues.distinct.map(v => BsonString(v): org.bson.BsonValue).asJava))))
     val docs = Await.result(c.withDocumentClass[BsonDocument]().aggregate[BsonDocument](Seq(matched, pick))
-      .batchSize(tools.MongoReplies.Default).toFuture(), 60.seconds)
+      .batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout60s)
     docs.iterator.flatMap { d =>
       val venue = d.getString("_id").getValue
       d.getArray("f").getValues.asScala.iterator.map(_.asDocument).flatMap { f =>
@@ -361,7 +366,7 @@ class MongoScrapeArchiveRepository(
         c.withDocumentClass[org.bson.BsonDocument]().find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))
           .projection(Projections.include("_id")).sort(org.mongodb.scala.model.Sorts.ascending("_id")).limit(limit)
           .batchSize(tools.MongoReplies.Default).toFuture(),
-        60.seconds),
+        PageReadTimeout),
       onIncomplete   = scanIncomplete
     )(page => page.iterator.map(_.getString("_id").getValue).filter(id => Cinema.byDisplayName.get(id).exists(keep)).foreach(take))
 
@@ -372,7 +377,7 @@ class MongoScrapeArchiveRepository(
       keys           = ids,
       paging         = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, ScanAttempts, ScanBackoff.toMillis),
       inFlight       = MongoScrapeArchiveRepository.ScanPagesInFlight,
-      fetchKeys      = page => Await.result(rowsFind(c, page, lean).toFuture(), 60.seconds),
+      fetchKeys      = page => Await.result(rowsFind(c, page, lean).toFuture(), PageReadTimeout),
       onIncomplete   = scanIncomplete
     )(consume)
 

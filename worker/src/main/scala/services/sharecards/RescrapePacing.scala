@@ -6,6 +6,7 @@ import services.facebook.FacebookUsageBrake
 
 /** The pace of the fleet's Facebook re-scrapes, which every country's [[FacebookRescrapeDrain]] keeps. */
 object RescrapePacing {
+  private val BackoffStep = 1.minute
   /** The fleet's pace: one request every 20 s across every country on average, never two closer
    *  than 15 s (the slot schedule's [[TickEvery]] of slack) — 180 an hour, ABOVE what Facebook
    *  allows: it refused the app (code 4) after 45-105 requests each hour on 2026-10-11/12, and each
@@ -30,5 +31,5 @@ object RescrapePacing {
   val FilmsPerTick: Int = 20
 
   /** A refused page's wait before its next attempt: 1, 2, 4, 8 minutes. */
-  def backoff(attempts: Int): FiniteDuration = 1.minute * (1L << (attempts - 1).max(0).min(10))
+  def backoff(attempts: Int): FiniteDuration = BackoffStep * (1L << (attempts - 1).max(0).min(10))
 }

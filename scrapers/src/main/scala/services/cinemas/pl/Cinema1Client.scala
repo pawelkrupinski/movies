@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime, OffsetDateTime}
 
-import scala.concurrent.duration.*
 
 import models.*
 import play.api.libs.json.*
@@ -61,7 +60,7 @@ class Cinema1Client(
     val roomByScreen = ListingPages.readOptional("cinema1-rooms")(HttpRead.page(http, screenHeadUrl(cinemaId))).map(parseScreenHeads).getOrElse(Map.empty)
 
     val movieIds  = screenings.map(_.movieId).distinct
-    val movieById = ListingPages.readMore("cinema1-movies", movieIds, movieUrl, timeout = 1.minute) { url =>
+    val movieById = ListingPages.readMore("cinema1-movies", movieIds, movieUrl, timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url)).flatMap(parseMovie)
     }.toMap
 

@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.time.LocalDate
 
-import scala.concurrent.duration.*
 import scala.util.Try
 
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeHorizon, SiteFilmId, SiteScreenId}
@@ -57,7 +56,7 @@ final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: He
   // the listing complete.
   private def movieDetails(regular: Map[String, ApiScreening], events: Map[String, ApiScreening])(using ListingLedger): Map[SiteFilmId, ApiMovieInfo] = {
     val filmIds         = filmIdsOf(regular)
-    val movieBodies     = ListingPages.readMore("helios-movies", filmIds, movieUrl, timeout = 1.minute)(HttpRead.page(detailFetch, _)).toMap
+    val movieBodies     = ListingPages.readMore("helios-movies", filmIds, movieUrl, timeout = ListingPages.SlowPageTimeout)(HttpRead.page(detailFetch, _)).toMap
     val eventFilmBodies = enrichment("helios-event-films", filmIdsOf(events).filterNot(filmIds.contains), movieUrl)
     (movieBodies ++ eventFilmBodies).flatMap { case (id, body) => parseApiMovieBody(body).map(id -> _) }
   }
@@ -69,7 +68,7 @@ final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: He
       .flatMap { case (id, body) => parseScreenName(body).map(id -> _) }
 
   private def enrichment[Id](label: String, ids: Seq[Id], url: Id => String): Map[Id, String] =
-    ListingPages.readEnrichment(label, ids, url, timeout = 1.minute)(HttpRead.page(detailFetch, _))
+    ListingPages.readEnrichment(label, ids, url, timeout = ListingPages.SlowPageTimeout)(HttpRead.page(detailFetch, _))
       .flatMap { case (id, attempt) => attempt.toOption.map(id -> _) }.toMap
 
   private def filmIdsOf(screenings: Map[String, ApiScreening]): Seq[SiteFilmId] =

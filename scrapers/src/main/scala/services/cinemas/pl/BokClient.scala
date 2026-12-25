@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -62,7 +61,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
     val laterDays = ListingPages.readMore("bok-days", laterTabs, _._2)(url => HttpRead.page(http, url))
     val showings  = showingsOf((listingDay -> listing) +: laterDays.map((tab, html) => tab._1 -> html))
     val slugs    = showings.map(_.slug).distinct
-    val detailPages = ListingPages.readMore("bok-films", slugs, s => s"$BaseUrl/$prefix/$s", timeout = 1.minute) { url =>
+    val detailPages = ListingPages.readMore("bok-films", slugs, s => s"$BaseUrl/$prefix/$s", timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url))
     }.toMap
     movies(showings, slugs.map(slug => slug -> detailPages.getOrElse(slug, None).map(Jsoup.parse)).toMap, day)

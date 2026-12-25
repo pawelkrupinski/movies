@@ -48,6 +48,7 @@ import play.api.Logging
  * time.
  */
 object RetryWithBackoff extends Logging {
+  private val ApplyDuration = 1.second
 
   sealed trait AttemptOutcome { def attempt: Int; def durationMs: Long }
   object AttemptOutcome {
@@ -58,7 +59,7 @@ object RetryWithBackoff extends Logging {
   def apply[T](
     label:          String,
     maxAttempts:    Int            = 3,
-    initialBackoff: FiniteDuration = 1.second,
+    initialBackoff: FiniteDuration = ApplyDuration,
     // The wait between attempts: the root's sleep (`tools.Sleep`), a spec's recorder. Required: no hidden Thread.sleep.
     sleep:          Long => Unit,
     onAttempt:      AttemptOutcome => Unit = _ => (),

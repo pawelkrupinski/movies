@@ -30,6 +30,9 @@ import scala.util.control.NonFatal
  *    idempotent on chunk retry, never over a later attempt's. TTL on `storedAt`.
  */
 class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrapeStore with Logging {
+  private val IndexTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
+  private val ReadTimeout = 10.seconds
   import MongoChunkScrapeStore._
 
   private val runs: Option[MongoCollection[Document]] =
@@ -41,11 +44,11 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
 
   private def createIndexes(r: MongoCollection[Document], ch: Option[MongoCollection[Document]]): Unit = Try {
     Await.result(r.createIndex(Indexes.ascending("createdAt"),
-      new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), 10.seconds)
+      new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), IndexTimeout)
     ch.foreach { c =>
-      Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("cinema"), Indexes.ascending("runId"))).toFuture(), 10.seconds)
+      Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("cinema"), Indexes.ascending("runId"))).toFuture(), IndexTimeout)
       Await.result(c.createIndex(Indexes.ascending("storedAt"),
-        new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), 10.seconds)
+        new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), IndexTimeout)
     }
   }.recover { case NonFatal(e) => logger.error(s"scrape-run index creation failed: ${e.getMessage}") }
 
@@ -55,7 +58,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
       val doc = runDoc(cinema, runId, expectedKeys, now)
       // 1) Try to claim by inserting the per-cinema doc. Winning the unique-_id
       //    race = no active run existed.
-      val inserted = Try { Await.result(c.insertOne(doc).toFuture(), 10.seconds); true }.recover {
+      val inserted = Try { Await.result(c.insertOne(doc).toFuture(), WriteTimeout); true }.recover {
         case e: MongoWriteException if tools.MongoErrors.isDuplicateKey(e) => false
         case NonFatal(e) => logger.error(s"startRun insert for $cinema failed: ${e.getMessage}"); false
       }.getOrElse(false)
@@ -66,7 +69,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
         val filter = Filters.and(Filters.eq("_id", cinema), Filters.lt("createdAt", staleThreshold))
         Try {
           Await.result(c.findOneAndReplace(filter, doc,
-            FindOneAndReplaceOptions().returnDocument(ReturnDocument.AFTER)).headOption(), 10.seconds)
+            FindOneAndReplaceOptions().returnDocument(ReturnDocument.AFTER)).headOption(), WriteTimeout)
         }.recover { case NonFatal(e) => logger.error(s"startRun replace for $cinema failed: ${e.getMessage}"); None }
           .getOrElse(None)
           .map(_ => runId)
@@ -78,7 +81,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
   // no stored chunks let the reduce publish an empty/partial listing and then complete the
   // run, deleting the chunks it never read. A throw fails the task, which retries.
   def activeRun(cinema: String): Option[ChunkRun] = runs.flatMap { c =>
-    Await.result(c.find(Filters.eq("_id", cinema)).headOption(), 10.seconds).map(toRun)
+    Await.result(c.find(Filters.eq("_id", cinema)).headOption(), ReadTimeout).map(toRun)
   }
 
   // A failed write THROWS too: logged and dropped, a lost INCOMPLETE marker let the run reduce as a
@@ -91,7 +94,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
     val update = Updates.combine(Updates.setOnInsert("_id", id), tools.MongoUpdates.setEach(chunkDoc(cinema, runId, key, chunk, now)))
     try {
       val _ = Await.result(c.updateOne(Filters.and(Filters.eq("_id", id), Filters.not(Filters.gt("attempt", chunk.attempt))), update,
-        new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(), 10.seconds)
+        new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(), WriteTimeout)
     } catch {
       case e: MongoWriteException if tools.MongoErrors.isDuplicateKey(e) =>
         logger.info(s"storeChunk($cinema/$runId/$key) attempt ${chunk.attempt} kept out: a later attempt stored it")
@@ -103,26 +106,26 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
   def storedKeys(cinema: String, runId: ChunkRunId): Set[String] = chunks.toSeq.flatMap { c =>
     Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value)))
       .projection(org.mongodb.scala.model.Projections.include("key"))
-      .batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+      .batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
   }.map(_.getString("key")).toSet
 
   def loadChunks(cinema: String, runId: ChunkRunId): Map[String, StoredChunk] =
     loadDocs(cinema, runId).map(d => d.getString("key") -> toChunk(d)).toMap
 
   private def loadDocs(cinema: String, runId: ChunkRunId): Seq[Document] = chunks.toSeq.flatMap { c =>
-    Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value))).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+    Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value))).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
   }
 
   def activeRuns(): Seq[ChunkRun] = runs.toSeq.flatMap { c =>
-    Await.result(c.find().batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds).map(toRun)
+    Await.result(c.find().batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout).map(toRun)
   }
 
   // A failed delete THROWS: swallowed, a run doc left behind kept the venue from being planned again until its deadline,
   // which then reduced a run with nothing stored. The run goes first, so a retry finds no run and the chunks it could
   // not drop go with their TTL.
   def completeRun(cinema: String, runId: ChunkRunId): Unit = {
-    runs.foreach(c => Await.result(c.deleteOne(Filters.and(Filters.eq("_id", cinema), Filters.eq("runId", runId.value))).toFuture(), 10.seconds))
-    chunks.foreach(c => Await.result(c.deleteMany(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value))).toFuture(), 10.seconds))
+    runs.foreach(c => Await.result(c.deleteOne(Filters.and(Filters.eq("_id", cinema), Filters.eq("runId", runId.value))).toFuture(), WriteTimeout))
+    chunks.foreach(c => Await.result(c.deleteMany(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value))).toFuture(), WriteTimeout))
     ()
   }
 }

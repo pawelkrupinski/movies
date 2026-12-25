@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -48,7 +47,7 @@ class KinoSokolSokolkaClient(http: HttpFetch, override val cinema: Cinema = Kino
     val series = parseGrid(HttpRead.page(http, RepertoireUrl))
     val urls   = series.map(_.detailUrl).distinct
 
-    val detailByUrl = ListingPages.readMore("kino-sokolka", urls, identity[String], timeout = 1.minute) { url =>
+    val detailByUrl = ListingPages.readMore("kino-sokolka", urls, identity[String], timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url)).map(parseDetail)
     }.toMap
 

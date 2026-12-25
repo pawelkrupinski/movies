@@ -13,6 +13,8 @@ import settings.{BootHydrateRetryInterval, CacheRehydrateInterval}
  *  scrape and enrichment writes through, and the per-country title vocabulary
  *  they all key by. */
 trait CorpusWiring { self: WorkerWiring =>
+  private val DefaultBootHydrateRetry = 1.second
+  private val DefaultRehydrateInterval = 6.hours
 
   // Showtimes split: per-cinema showtimes live in the separate `screenings`
   // collection, not embedded in the (formerly 1-2MB) movies doc the change stream
@@ -79,9 +81,9 @@ trait CorpusWiring { self: WorkerWiring =>
   lazy val movieCacheMirror: CorpusMirror =
     new CorpusMirror(
       bootHydrateMaxAttempts = configuration.bootHydrateMaxAttempts,
-      bootHydrateRetry       = configuration.bootHydrateRetryInterval(BootHydrateRetryInterval(1.second)),
+      bootHydrateRetry       = configuration.bootHydrateRetryInterval(BootHydrateRetryInterval(DefaultBootHydrateRetry)),
       cacheMetrics           = corpusMetrics,
-      rehydrateInterval      = configuration.cacheRehydrateInterval(CacheRehydrateInterval(6.hours)),
+      rehydrateInterval      = configuration.cacheRehydrateInterval(CacheRehydrateInterval(DefaultRehydrateInterval)),
       // The boot's other whole-corpus readers take the hydrate's read rather than read it again.
       bootReaders            = Seq(readModelBootStudy),
       ticks                  = ticks,

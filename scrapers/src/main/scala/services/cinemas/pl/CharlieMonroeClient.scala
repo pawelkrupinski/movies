@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDateTime, ZonedDateTime}
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Success
 
@@ -52,7 +51,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
       director = if (movie.director.isEmpty) facts.director else movie.director)
 
   private def fetchDetails(urls: Seq[String]): Map[String, DetailFacts] =
-    ListingPages.readEnrichment("charlie-monroe-detail", urls, identity, timeout = 1.minute)(fetchDetailFactsFor)
+    ListingPages.readEnrichment("charlie-monroe-detail", urls, identity, timeout = ListingPages.SlowPageTimeout)(fetchDetailFactsFor)
       .collect { case (url, Success(facts)) => url -> facts }.toMap
 
   private def fetchDetailFactsFor(detailUrl: String): DetailFacts =

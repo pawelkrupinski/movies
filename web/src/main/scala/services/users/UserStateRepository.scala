@@ -78,6 +78,8 @@ class MongoUserStateRepository(
   // Whether the unique `userId` index is in place — the web's `UserStateIndexMetrics`.
   indexHealth: UserStateIndexHealth = UserStateIndexHealth.none
 ) extends UserStateRepository with Logging {
+  private val ReadTimeout = 10.seconds
+  private val WriteTimeout = 10.seconds
   import UserStateWriteOutcomes.{Endpoint, Outcome}
 
   // Lazy: building the store does no IO ("No IO at construction"). `open` seeds the write-error series, and the first
@@ -94,7 +96,7 @@ class MongoUserStateRepository(
   def find(userId: UserId): Option[UserState] = coll.flatMap { c =>
     // A read failure PROPAGATES: `None` means "no state yet", which the controller would
     // serve as an empty hidden-films list with a fresh validator.
-    Await.result(c.find(Filters.eq("userId", userId.value)).headOption(), 10.seconds)
+    Await.result(c.find(Filters.eq("userId", userId.value)).headOption(), ReadTimeout)
   }
 
   def changeHiddenFilms(userId: UserId, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] =
@@ -115,7 +117,7 @@ class MongoUserStateRepository(
       case Some(c) =>
         val options = new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)
         def attempt(): UserState =
-          tools.MongoWriteErrors.counted(c)(Await.result(c.findOneAndUpdate(Filters.eq("userId", userId.value), update, options).toFuture(), 10.seconds))
+          tools.MongoWriteErrors.counted(c)(Await.result(c.findOneAndUpdate(Filters.eq("userId", userId.value), update, options).toFuture(), WriteTimeout))
         val written = Try(attempt() -> Outcome.Ok).recover {
           // Two first-ever writes for one user both upserting: the unique `userId`
           // index turns the loser's insert away. The row exists now, so the retry
@@ -129,7 +131,7 @@ class MongoUserStateRepository(
     }
 
   def delete(userId: UserId): Unit = coll.foreach { c =>
-    tools.MongoWriteErrors.counted(c)(Await.result(c.deleteOne(Filters.eq("userId", userId.value)).toFuture(), 10.seconds))
+    tools.MongoWriteErrors.counted(c)(Await.result(c.deleteOne(Filters.eq("userId", userId.value)).toFuture(), WriteTimeout))
     ()
   }
 

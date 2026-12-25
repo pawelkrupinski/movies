@@ -118,7 +118,7 @@ object KeyedRetainedListingStore {
 final class MongoRetainedListingStore private (documents: tools.MongoStoreDocuments, clock: java.time.Clock)
     extends KeyedRetainedListingStore(documents, clock) with Logging {
   def this(db: MongoDatabase, clock: java.time.Clock) = this(
-    tools.MongoStoreDocuments.of(db.getCollection(MongoRetainedListingStore.Collection), timeout = 30.seconds), clock)
+    tools.MongoStoreDocuments.of(db.getCollection(MongoRetainedListingStore.Collection), timeout = MongoRetainedListingStore.StoreTimeout), clock)
 
   /** [[MongoRetainedListingStore.WipeIndex]] made (idempotent): the worker's store does it at boot ([[MongoRetainedListingStore.indexed]]), before its
    *  first take-up reads the live rows, so no read scans the collection. A reader alone (the nightly recording's capture, a
@@ -129,6 +129,7 @@ final class MongoRetainedListingStore private (documents: tools.MongoStoreDocume
 }
 
 object MongoRetainedListingStore {
+  private val StoreTimeout = 30.seconds
   val Collection = "identity_retained"
   /** The worker's store: [[MongoRetainedListingStore.ensureIndex]] run as it is made, at boot. */
   def indexed(db: MongoDatabase, clock: java.time.Clock): MongoRetainedListingStore = {

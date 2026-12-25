@@ -55,6 +55,7 @@ class ScrapeReaper(
   // Where the schedule is reported started; the tick's work reports each run completed ([[ScrapeTick]]).
   ticks: TickRecorder = TickRecorder.Unrecorded
 ) extends Stoppable with Logging {
+  private val NoOffset = 0.seconds
 
   def start(): Unit = {
     if (scrapes.due.rosterSize == 0) { logger.info("ScrapeReaper: no cinemas; not starting."); return }
@@ -86,7 +87,7 @@ class ScrapeReaper(
    *  otherwise another machine is enqueuing this window's stale cinemas, so
    *  skip (a no-op, which completes). Returns the number enqueued (0 when the claim was lost). */
   private[tasks] def tickIfClaimed(now: Instant): Int = {
-    val key = OccurrenceKey.at("scrape", now.toEpochMilli, timing.interval.value, 0.seconds)
+    val key = OccurrenceKey.at("scrape", now.toEpochMilli, timing.interval.value, NoOffset)
     if (runStore.claim(key)) tick(now) else { scrapes.tick.skipped(now); 0 }
   }
 
@@ -97,6 +98,9 @@ class ScrapeReaper(
 }
 
 object ScrapeReaper {
+  private val DefaultTickInterval = 1.minute
+  private val NoInitialDelay = 0.seconds
+  private val DefaultReadyTimeout = 30.seconds
   /** What the reaper schedules: the `due` set (the roster it reaps, and when its freshness stamps are loaded) and the `tick`
    *  whose work each wake does. */
   final case class Scrapes(due: DueScrapes, tick: ScrapeTick)
@@ -106,8 +110,8 @@ object ScrapeReaper {
    *  `readyTimeout`: how long each readiness wait blocks before logging and waiting again. We never tick against a not-ready
    *  mirror (that was the boot storm) — readiness itself now completes only once a hydrate SUCCEEDS or its bounded retry budget
    *  is spent (see MongoFreshnessStore.hydrateInPhases), so this just paces the holding log. */
-  final case class Timing(interval: TickInterval = TickInterval(1.minute), initialDelay: ScrapeInitialDelay = ScrapeInitialDelay(0.seconds),
-                          readyTimeout: ReadyTimeout = ReadyTimeout(30.seconds))
+  final case class Timing(interval: TickInterval = TickInterval(DefaultTickInterval), initialDelay: ScrapeInitialDelay = ScrapeInitialDelay(NoInitialDelay),
+                          readyTimeout: ReadyTimeout = ReadyTimeout(DefaultReadyTimeout))
 
 
   /** How often the reaper wakes to enqueue what has come due. */

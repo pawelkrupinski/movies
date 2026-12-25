@@ -9,6 +9,7 @@ import tools.ChangeStreamLiveness
 /** How a prune sweep's heal verdict ([[SweepVerdict]]) waits for the change stream to apply what it
  *  had in flight when the sweep was done. */
 object StreamApplyWait {
+  private val ApplyMargin = Duration(60L, TimeUnit.SECONDS)
   /** How long a write that landed while a sweep ran may take to be DELIVERED by its
    *  cursor, before the wait below can see it queued. */
   private val InFlightDeliveryGrace = Duration(2000L, TimeUnit.MILLISECONDS)
@@ -17,7 +18,7 @@ object StreamApplyWait {
    *  2-minute cap, a film the debounce was holding was counted a miss whenever its burst outlasted
    *  the wait — `ReadModelHealsRecurring` in the US, UK and Germany from 2026-09-30. */
   private[services] val InFlightApplyTimeout: FiniteDuration =
-    services.movies.MovieChangeStream.Debounce.Worker.cap + Duration(60L, TimeUnit.SECONDS)
+    services.movies.MovieChangeStream.Debounce.Worker.cap + ApplyMargin
 
   /** The wait on a swept projection's source stream, sleeping on `sleep`. */
   def sleeping(sleep: FiniteDuration => Unit): SweptProjection => Unit =

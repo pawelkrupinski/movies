@@ -135,6 +135,10 @@ class MongoResolutionStore(
   // Where a TTL index this store could not bring into line is recorded.
   ttlMismatches: tools.TtlIndexMismatches
 ) extends ResolutionStore with Logging {
+  private val ReadTimeout5s = 5.seconds
+  private val ReadTimeout10s = 10.seconds
+  private val WriteTimeout10s = 10.seconds
+  private val WriteTimeout30s = 30.seconds
 
 
   private val coll: Option[MongoCollection[Document]] =
@@ -148,7 +152,7 @@ class MongoResolutionStore(
       val now    = clock.instant()
       val cutoff = new java.util.Date(now.minusMillis(ResolutionStore.Ttl.toMillis).toEpochMilli)
       tools.WarnedRead.option(logger, s"Resolution read of $collectionName/$hintKey")(
-        Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), 5.seconds)).flatten
+        Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), ReadTimeout5s)).flatten
         .flatMap(document => for {
           value <- Option(document.getString("value"))
           at    <- Option(document.getDate("at"))
@@ -179,12 +183,12 @@ class MongoResolutionStore(
    *  as a regex would let it drift from `ResolutionKeys.belongsTo`. */
   override def removeForFilm(cleanTitle: String): Int = coll.fold(0) { c =>
     Try {
-      val ids = Await.result(c.find().projection(Projections.include("_id")).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+      val ids = Await.result(c.find().projection(Projections.include("_id")).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout10s)
         .map(_.getString("_id"))
         .filter(ResolutionKeys.belongsTo(_, cleanTitle, normalizer))
       if (ids.isEmpty) 0
       else {
-        Await.result(c.deleteMany(Filters.in("_id", ids*)).toFuture(), 10.seconds)
+        Await.result(c.deleteMany(Filters.in("_id", ids*)).toFuture(), WriteTimeout10s)
         logger.info(s"Resolution cache: forgot ${ids.size} $collectionName entr(ies) for '$cleanTitle'.")
         ids.size
       }
@@ -196,8 +200,8 @@ class MongoResolutionStore(
   /** A failure PROPAGATES: answered as "0 forgotten", an operator's bulk refresh reported itself
    *  dispatched while every stored resolution stayed, to be replayed instead of re-probed. */
   override def removeAll(): Int = coll.fold(0) { c =>
-    val n = Await.result(c.countDocuments().toFuture(), 10.seconds).headOption.getOrElse(0L).toInt
-    Await.result(c.deleteMany(Filters.empty()).toFuture(), 30.seconds)
+    val n = Await.result(c.countDocuments().toFuture(), ReadTimeout10s).headOption.getOrElse(0L).toInt
+    Await.result(c.deleteMany(Filters.empty()).toFuture(), WriteTimeout30s)
     if (n > 0) logger.info(s"Resolution cache: forgot all $n $collectionName entr(ies) for an operator bulk refresh.")
     n
   }

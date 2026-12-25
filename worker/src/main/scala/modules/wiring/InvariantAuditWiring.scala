@@ -17,6 +17,10 @@ import settings.{ReadModelAuditSample, ShareCardAuditSample}
  *   - SHARE CARDS: sampled `web_movies.shareCard` pointers against the card directory
  *     ([[ShareCardAudit]]) — only where this worker has the directory. */
 trait InvariantAuditWiring { self: WorkerWiring =>
+  private val ContentAuditInterval = 1.hour
+  private val ContentAuditInitialDelay = 20.minutes
+  private val ShareCardAuditInterval = 1.hour
+  private val ShareCardAuditInitialDelay = 25.minutes
 
   lazy val readModelContentAudit: RecheckedAudit =
     new RecheckedAudit("read-model-content", TaskType.AuditReadModelContent, taskQueue,
@@ -41,8 +45,8 @@ trait InvariantAuditWiring { self: WorkerWiring =>
     def enqueue(taskType: TaskType, key: String): () => Enqueued =
       () => taskQueue.enqueued(taskType, key, submittedAt = clock.instant())
     Seq(new ClaimedEnqueueReaper("read-model-content-audit",
-      enqueue(TaskType.AuditReadModelContent, "read-model-content-audit"), 1.hour, 20.minutes, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools)) ++
+      enqueue(TaskType.AuditReadModelContent, "read-model-content-audit"), ContentAuditInterval, ContentAuditInitialDelay, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools)) ++
     Option.when(shareCardsEnabled)(new ClaimedEnqueueReaper("share-card-audit",
-      enqueue(TaskType.AuditShareCards, "share-card-audit"), 1.hour, 25.minutes, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools))
+      enqueue(TaskType.AuditShareCards, "share-card-audit"), ShareCardAuditInterval, ShareCardAuditInitialDelay, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools))
   })
 }

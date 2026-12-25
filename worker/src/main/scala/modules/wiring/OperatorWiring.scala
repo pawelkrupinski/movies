@@ -12,6 +12,7 @@ import settings.ConfigRefreshInterval
  *  `/admin/config`, and the corpus-wide / per-row refresh handlers behind the
  *  `/tasks` and `/debug` buttons. */
 trait OperatorWiring { self: WorkerWiring =>
+  private val DefaultConfigRefresh = 30.seconds
 
   // Live config: install the Mongo override cache as Env's override source and
   // publish this process's (non-secret) knobs to the shared registry so the web
@@ -21,7 +22,7 @@ trait OperatorWiring { self: WorkerWiring =>
     overrides = new MongoEnvOverrideStore(mongoConnection.database),
     registry  = new MongoEnvRegistryStore(mongoConnection.database),
     env          = env,
-    tickInterval = configuration.configRefreshInterval(ConfigRefreshInterval(30.seconds)),
+    tickInterval = configuration.configRefreshInterval(ConfigRefreshInterval(DefaultConfigRefresh)),
     ticks        = ticks,
     threadPools  = threadPools))
 

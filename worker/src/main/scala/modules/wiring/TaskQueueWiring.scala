@@ -13,6 +13,7 @@ import settings.{HeapDumpDirectory, LivenessStaleAfter, WorkerPoolSize}
  *  and cluster-wide run claims the reapers schedule from, and the fixed pool
  *  that drains the queue — with its heartbeat and wedged-JVM watchdog. */
 trait TaskQueueWiring { self: WorkerWiring =>
+  private val DefaultLivenessStaleAfter = 5.minutes
 
   // Metered (counts every enqueue attempt, incl. cache-served duplicates) wraps the
   // local dedup cache (skips the redundant enqueue round-trip) wraps Mongo.
@@ -85,7 +86,7 @@ trait TaskQueueWiring { self: WorkerWiring =>
   // heap to the Fly volume (so a leak-vs-too-tight analysis is possible offline) and
   // exits non-zero so Fly reschedules. Threshold sits several heartbeat intervals
   // above the 1-min pulse so GC jitter never trips it.
-  def livenessStaleAfter: LivenessStaleAfter = configuration.livenessStaleAfter(LivenessStaleAfter(5.minutes))
+  def livenessStaleAfter: LivenessStaleAfter = configuration.livenessStaleAfter(LivenessStaleAfter(DefaultLivenessStaleAfter))
   def heapDumpDirectory: HeapDumpDirectory   = configuration.heapDumpDirectory
   lazy val livenessWatchdog = managedResources.stopping(new LivenessWatchdog(
     lastBeatMillis     = () => workerHeartbeat.lastTickMillis,

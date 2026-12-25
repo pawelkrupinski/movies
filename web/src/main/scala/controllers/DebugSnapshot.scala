@@ -127,9 +127,10 @@ final class RefreshingSnapshot[A](
   stopwatch:    Stopwatch,
   store:        SnapshotStore = SnapshotStore.none,
 )(using ec: ExecutionContext) extends Logging {
+  private val RefreshAfter = 70.seconds
 
   // The 70 s sits above the reads' own 60 s timeouts, so an inner timeout fires (and logs) first.
-  private val held     = new BackgroundRefreshed[DebugSnapshot[A]](70.seconds, saveIfNewest, reReadFailed)
+  private val held     = new BackgroundRefreshed[DebugSnapshot[A]](RefreshAfter, saveIfNewest, reReadFailed)
   private val restored = new AtomicBoolean(false)
 
   def get(): DebugSnapshot[A] = {

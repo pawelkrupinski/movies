@@ -24,6 +24,12 @@ import tools.{DaemonExecutors, HostScrapeStats}
  *  plain-scrape task path: handler + the reaper that enqueues it. The chunked
  *  (map-reduce) path is [[ChunkScrapeWiring]]. */
 trait ScrapeWiring { self: WorkerWiring =>
+  private val FilmwebIdRetryAfter = scala.concurrent.duration.FiniteDuration(30L, java.util.concurrent.TimeUnit.MINUTES)
+  private val FallbackStatsFloor = 1.minute
+  private val FallbackStatsCeiling = 10.minutes
+  private val DefaultInitialScrapeDelay = 45.seconds
+  private val DefaultScrapeBootRamp = 5.minutes
+  private val DefaultScrapeReaperInterval = 1.minute
 
   // ── Cinema scrapers ───────────────────────────────────────────────────────
   // The per-city scraper graph lives in CinemaScraperCatalog (Mongo-free, so a
@@ -104,7 +110,7 @@ trait ScrapeWiring { self: WorkerWiring =>
       () => if (!filmwebEnabled) Map.empty
             else new FilmwebCinemaIdResolver(httpFetch).resolveAllOrThrow()
               .flatMap(r => r.filmwebId.map(r.cinema -> _)).toMap,
-      fallback = Map.empty, retryAfter = scala.concurrent.duration.FiniteDuration(30L, java.util.concurrent.TimeUnit.MINUTES), clock)
+      fallback = Map.empty, retryAfter = FilmwebIdRetryAfter, clock)
 
   protected def filmwebFallbackFor(cinema: Cinema): Option[CinemaScraper] =
     filmwebFallbackIds.get(cinema).map(id =>
@@ -276,7 +282,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   /** Fallback fetches' own duration stats: a fallback feed walks a venue's whole programme in
    *  one call (a Flicks fallback, every day tab in turn, through the shared pace gate), so it
    *  is held to minutes, not the per-host seconds a primary scrape gets. */
-  lazy val fallbackScrapeStats: HostScrapeStats = new HostScrapeStats(floor = 1.minute, ceiling = 10.minutes)
+  lazy val fallbackScrapeStats: HostScrapeStats = new HostScrapeStats(floor = FallbackStatsFloor, ceiling = FallbackStatsCeiling)
 
   /** A fallback feed bounded like a primary scrape — cut and interrupted past its adaptive
    *  budget, so a stalling feed fails the fallback instead of holding the scrape's slot. */
@@ -294,7 +300,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   // pile onto the cache hydrate and drain the shared-CPU credit balance to zero.
   // The ScrapeReaper's first tick enqueues every stale cinema (all of them on a
   // cold boot) for the TaskWorker to drain at once.
-  def initialScrapeDelay: ScrapeInitialDelay = configuration.scrapeInitialDelay(ScrapeInitialDelay(45.seconds))
+  def initialScrapeDelay: ScrapeInitialDelay = configuration.scrapeInitialDelay(ScrapeInitialDelay(DefaultInitialScrapeDelay))
 
   // Cap on stale cinemas enqueued per reaper tick. A cold boot (or a long backlog)
   // would otherwise queue every cinema at once and let the TaskWorker pool drain
@@ -381,7 +387,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   // first tick, so the whole-corpus backlog drains gradually (pool idles → the just-
   // reset CPU-credit balance rebuilds) rather than pinning the pool flat-out and
   // re-draining credit — the residual boot-storm spike. See ScrapeAdmission.bootRamp.
-  def scrapeBootRamp: ScrapeBootRamp = configuration.scrapeBootRamp(ScrapeBootRamp(5.minutes))
+  def scrapeBootRamp: ScrapeBootRamp = configuration.scrapeBootRamp(ScrapeBootRamp(DefaultScrapeBootRamp))
   // How many staggered sub-slices each healthy reaper tick spreads its due batch
   // over the 1-min interval, so the batch's scrape parses don't clump into a single
   // CPU spike that floors the CPU-credit balance (the parse-wave burst). Same total
@@ -399,7 +405,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   // country's scrapers. Default 1 (unchunked).
   def scrapeTasksPerVenue: ScrapeTasksPerVenue = configuration.scrapeTasksPerVenue(ScrapeTasksPerVenue(1))
   /** How often the scrape reaper ticks. */
-  def scrapeReaperInterval: ScrapeReaper.TickInterval = ScrapeReaper.TickInterval(1.minute)
+  def scrapeReaperInterval: ScrapeReaper.TickInterval = ScrapeReaper.TickInterval(DefaultScrapeReaperInterval)
   /** What a scrape-reaper tick may admit: it reads the SAME spread the chunk planner staggers a venue's fan-out by. */
   lazy val scrapeAdmission: ScrapeAdmission = new ScrapeAdmission(cinemaScrapers.size, scrapeDueWindow.period,
     scrapeReaperInterval.value, maxEnqueuePerTick = maxScrapeEnqueuePerTick, bootRamp = scrapeBootRamp,

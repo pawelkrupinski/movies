@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -39,7 +38,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val items = listingItems()
 
-    val details = ListingPages.readMore("sdk-details", items.map(_.detailUrl).distinct, identity[String], timeout = 1.minute) { url =>
+    val details = ListingPages.readMore("sdk-details", items.map(_.detailUrl).distinct, identity[String], timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url)).map(Jsoup.parse)
     }.toMap
 

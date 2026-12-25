@@ -116,6 +116,8 @@ class ReadModelSweeper private[readmodel] (
 }
 
 object ReadModelSweeper {
+  private val PruneEvery = scala.concurrent.duration.Duration(1800L, TimeUnit.SECONDS)
+  private val PruneBootWait = scala.concurrent.duration.Duration(300L, TimeUnit.SECONDS)
   /** A sweeper over `projection` and the parts of its passes — the boot heal, the verdict on a sweep's heals, the
    *  corpus pass ([[CorpusSweep.apply]]) — as the worker's composition root and the specs build it. Every
    *  part logs as the sweeper: a sweep's lines read as the sweeper's, which they are. */
@@ -137,9 +139,9 @@ object ReadModelSweeper {
 
   /** The id-only orphan prune's compiled-in cadence: every 30 minutes, first 5 minutes after boot. */
   val DefaultPruneInterval: ReadModelPruneInterval =
-    ReadModelPruneInterval(scala.concurrent.duration.Duration(1800L, TimeUnit.SECONDS))
+    ReadModelPruneInterval(PruneEvery)
   val DefaultPruneBootDelay: ReadModelPruneBootDelay =
-    ReadModelPruneBootDelay(scala.concurrent.duration.Duration(300L, TimeUnit.SECONDS))
+    ReadModelPruneBootDelay(PruneBootWait)
 
   /** The most unlisted venue rows one sweep prunes: 20, or 1% of the read model's venue rows when
    *  that is more. A stream's missed removals come a few at a time (one on 2026-09-30); past this,

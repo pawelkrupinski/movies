@@ -16,6 +16,7 @@ import settings.{EnrichmentMaxEnqueuePerTick, EnrichmentTickInterval, OmdbBackfi
  *  `SiteRatings`), the queue handlers that run them per row, the reaper that is the SOLE enqueue path, and the OMDb
  *  identifier backfill that is off unless its key is set. */
 trait RatingsWiring { self: WorkerWiring =>
+  private val NoInitialDelay = 0.seconds
 
   // The rating refreshers refresh synchronously (the queue's RatingWork / the
   // operator bulk walk), so they own no EC — only imdbIdResolver still runs
@@ -127,6 +128,6 @@ trait RatingsWiring { self: WorkerWiring =>
     maxEnqueuePerTick = maxEnrichmentEnqueuePerTick, clock = clock)
   // Its schedule: a tick every `enrichmentTickInterval`, one machine a window, held until the rating stamps hydrated.
   lazy val enrichmentReaperSchedule = managedResources.stopping(new ClaimedEnqueueReaper(EnrichmentReaper.Occurrence,
-    () => enrichmentReaper.tick(), enrichmentTickInterval.value, initialDelay = 0.seconds, scheduledRunStore, clock,
+    () => enrichmentReaper.tick(), enrichmentTickInterval.value, initialDelay = NoInitialDelay, scheduledRunStore, clock,
     ticks = ticks, threadPools = threadPools, ready = () => enrichmentReaper.ready, recordedAs = Some(EnrichmentReaper.Tick)))
 }

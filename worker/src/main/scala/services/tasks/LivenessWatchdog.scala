@@ -82,8 +82,9 @@ class LivenessWatchdog(
 }
 
 object LivenessWatchdog {
+  private val DefaultCheckInterval = 1.minute
   /** When the watchdog acts: the heartbeat pulse may be `staleAfter` old, and is checked every `checkEvery`. */
-  final case class Timing(staleAfter: LivenessStaleAfter, checkEvery: CheckInterval = CheckInterval(1.minute))
+  final case class Timing(staleAfter: LivenessStaleAfter, checkEvery: CheckInterval = CheckInterval(DefaultCheckInterval))
 
   /** How often the watchdog checks the heartbeat. */
   final case class CheckInterval(value: FiniteDuration) extends AnyVal

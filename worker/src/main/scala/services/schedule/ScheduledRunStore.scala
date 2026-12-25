@@ -59,9 +59,10 @@ abstract class KeyedScheduledRunStore(claims: tools.StoreOnce[String, Instant], 
 }
 
 object KeyedScheduledRunStore {
+  private val ClaimTtl = 48.hours
   /** How long a claimed-occurrence document lives before it is deleted. Comfortably longer than any job's period so a
    *  claim can't expire while its window is still live, short enough to keep the collection small. */
-  val Expiry: tools.DocumentExpiry = tools.DocumentExpiry("claimedAt", 48.hours)
+  val Expiry: tools.DocumentExpiry = tools.DocumentExpiry("claimedAt", ClaimTtl)
 
   /** A claim's document: when it was claimed. */
   val Codec: tools.DocCodec[Instant] = new tools.DocCodec[Instant] {

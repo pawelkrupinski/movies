@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalTime}
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -39,7 +38,7 @@ class KinoParczewClient(http: HttpFetch, override val cinema: Cinema = KinoParcz
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val filmUrls = KinoParczewClient.filmLinks(HttpRead.page(http, KinoParczewClient.HomeUrl))
-    val byUrl = ListingPages.readMore("kino-parczew", filmUrls, identity[String], timeout = 30.seconds) { url =>
+    val byUrl = ListingPages.readMore("kino-parczew", filmUrls, identity[String]) { url =>
       Option(HttpRead.page(http, url)).flatMap(KinoParczewClient.parseFilm(_, url, cinema))
     }.toMap
     filmUrls.flatMap(byUrl.get).flatten.sortBy(_.movie.title)

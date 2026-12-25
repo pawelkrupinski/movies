@@ -43,6 +43,9 @@ trait MirrorFreshness {
 }
 
 object MirrorFreshness {
+  private val LabelSecondsBelow = 1.minute
+  private val LabelMinutesBelow = 1.hour
+  private val LabelHoursBelow = 2.days
   /** Nothing is mirrored — prod, and every caller that reads its data straight
    *  from the source. The `/debug` navbar then shows no age, because there is no
    *  copy that could be behind. */
@@ -68,9 +71,9 @@ object MirrorFreshness {
    *  to read `2d` rather than `48h`. An age has to be legible at both ends — a
    *  healthy mirror is seconds behind, a wedged one days. */
   def label(behind: FiniteDuration): String =
-    if (behind < 1.minute)    s"${behind.toSeconds}s"
-    else if (behind < 1.hour) s"${behind.toMinutes}m"
-    else if (behind < 2.days) s"${behind.toHours}h"
+    if (behind < LabelSecondsBelow)    s"${behind.toSeconds}s"
+    else if (behind < LabelMinutesBelow) s"${behind.toMinutes}m"
+    else if (behind < LabelHoursBelow) s"${behind.toHours}h"
     else                      s"${behind.toDays}d"
 
   /** The age to render, or None when there is nothing mirrored to age. A mirror

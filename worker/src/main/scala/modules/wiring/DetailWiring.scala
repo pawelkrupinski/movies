@@ -13,6 +13,7 @@ import settings.{DetailMaxEnqueuePerTick, DetailTickInterval}
  *  through EnrichDetails queue tasks, the handler that fetches it, and the
  *  event-driven enqueuers + periodic reaper that put those tasks on the queue. */
 trait DetailWiring { self: WorkerWiring =>
+  private val NoInitialDelay = 0.seconds
 
   // Cinemas that defer their per-film detail (implement DetailEnricher) scrape
   // BARE; their detail is filled via EnrichDetails queue tasks. Indexed by
@@ -71,6 +72,6 @@ trait DetailWiring { self: WorkerWiring =>
   // held until the detail stamps hydrated.
   lazy val detailReaperSchedule: Option[ClaimedEnqueueReaper] = managedResources.stoppingEach(
     Option.when(pageFetchingEnrichers.nonEmpty)(new ClaimedEnqueueReaper(DetailReaper.Occurrence, () => detailReaper.run(),
-      detailTickInterval.value, initialDelay = 0.seconds, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools,
+      detailTickInterval.value, initialDelay = NoInitialDelay, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools,
       ready = () => detailReaper.ready, recordedAs = Some(DetailReaper.Tick))))
 }

@@ -43,6 +43,7 @@ case class SourceAttemptStatus(
 }
 
 object FilmAttemptReport {
+  private val BuildFromTimeout = 30.seconds
   /** The four rating sources, in the order [[services.tasks.RatingSources]]
    *  enqueues them, so the page reads in the same order the pipeline works. */
   val Sources: Seq[FreshnessKind] =
@@ -89,7 +90,7 @@ object FilmAttemptReport {
     tmdbId:        Option[TmdbId],
     attemptReader: EnrichmentAttemptReader,
     cadenceReader: RatingCadenceReader,
-    timeout:       FiniteDuration = 30.seconds
+    timeout:       FiniteDuration = BuildFromTimeout
   )(using ExecutionContext): Seq[SourceAttemptStatus] = {
     val keys = tmdbId.toSeq.flatMap(keysFor)
     if (keys.isEmpty) Seq.empty

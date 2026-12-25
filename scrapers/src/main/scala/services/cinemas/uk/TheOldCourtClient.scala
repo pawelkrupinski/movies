@@ -83,6 +83,7 @@ object TheOldCourtClient {
   val EventsUrl = s"$BaseUrl/events"
 
   /** The box office files cinema tickets under this path and nothing else does. */
+  private val NextDayGrace = Period.ofDays(1)
   private val CinemaBookingPath = "/sales/the-old-court-cinema/"
 
   /** "Fri 7th Aug 20:30-21:15" — the end time is ignored; the start is the showtime. */
@@ -140,7 +141,7 @@ object TheOldCourtClient {
         month    <- ScrapeDates.englishMonth(m.group(2))
         time     <- ScrapeClock.clockAt(m, 3)
         dayMonth <- TimeValue.of(MonthDay.of(month, m.group(1).toInt))
-        date     <- ScrapeDates.upcomingDate(dayMonth, today, grace = Period.ofDays(1))
+        date     <- ScrapeDates.upcomingDate(dayMonth, today, grace = NextDayGrace)
       } yield LocalDateTime.of(date, time)
     }
 

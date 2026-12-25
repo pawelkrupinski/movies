@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -55,7 +54,7 @@ class FalenicaClient(http: HttpFetch
     val films = Jsoup.parse(HttpRead.page(http, ListingUrl)).select("div.repe-box").asScala.toSeq.flatMap(parseListItem)
       .distinctBy(_.slug)
 
-    val pages = ListingPages.readMore("falenica-details", films.map(_.slug), s => s"$BaseUrl/filmy/$s/", timeout = 1.minute) { url =>
+    val pages = ListingPages.readMore("falenica-details", films.map(_.slug), s => s"$BaseUrl/filmy/$s/", timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url)).map(Jsoup.parse)
     }.toMap
 

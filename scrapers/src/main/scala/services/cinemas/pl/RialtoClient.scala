@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.util.Locale
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -69,7 +68,7 @@ class RialtoClient(http: HttpFetch
     val filmEntries = parseRepertoire(HttpRead.page(http, RepertoireUrl))
 
     val eventDataByUrl: Map[String, Option[EventData]] =
-      ListingPages.readMore("rialto-events", filmEntries.map(_.eventUrl).distinct, identity[String], maxConcurrent = 1, timeout = 1.minute) { url =>
+      ListingPages.readMore("rialto-events", filmEntries.map(_.eventUrl).distinct, identity[String], maxConcurrent = 1, timeout = ListingPages.SlowPageTimeout) { url =>
         Option(HttpRead.page(http, url)).map(html => EventData(parseEventPage(html), parseGenres(html)))
       }.toMap
 

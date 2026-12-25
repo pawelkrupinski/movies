@@ -124,4 +124,6 @@ object ListingPages extends play.api.Logging {
   def reportFailed(attempts: Iterable[Try[?]])(using ListingLedger): Unit = attempts.foreach(_.failed.foreach(ListingReads.pageFailed(_)))
 
   private val PageTimeout: FiniteDuration = 30.seconds
+  /** For a venue whose pages answer slowly: the explicit `timeout` of its reads. */
+  val SlowPageTimeout: FiniteDuration = 1.minute
 }

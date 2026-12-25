@@ -89,6 +89,9 @@ final class InMemoryVenuePageStore extends VenuePageStore {
 
 /** `venue_pages`: `{_id: "<group>|<page>", group, page, readAt, gone?, <FilmDetail fields>, landed?: {<FilmDetail fields>}}`. */
 final class MongoVenuePageStore(database: MongoDatabase) extends VenuePageStore with Logging {
+  private val PageReadTimeout10s = 10.seconds
+  private val WriteTimeout = 10.seconds
+  private val PageReadTimeout30s = 30.seconds
   private val collection: MongoCollection[Document] = database.getCollection(MongoVenuePageStore.Collection)
 
   def get(key: VenuePageKey): Option[VenuePage] = document(key).flatMap(MongoVenuePageStore.pageOf)
@@ -100,7 +103,7 @@ final class MongoVenuePageStore(database: MongoDatabase) extends VenuePageStore 
   }
 
   private def document(key: VenuePageKey): Option[Document] =
-    Await.result(collection.find(Filters.eq("_id", key.id)).headOption(), 10.seconds)
+    Await.result(collection.find(Filters.eq("_id", key.id)).headOption(), PageReadTimeout10s)
 
   // Every field the read states set, every one it does not unset: a replace, but for `landed`, which is not the read's.
   def put(page: VenuePage): Boolean = {
@@ -116,7 +119,7 @@ final class MongoVenuePageStore(database: MongoDatabase) extends VenuePageStore 
       Updates.set(MongoVenuePageStore.Landed, MongoVenuePageStore.detailDocument(detail).toBsonDocument)).toFuture())
 
   private def acknowledged(key: VenuePageKey, write: scala.concurrent.Future[org.mongodb.scala.result.UpdateResult]): Boolean =
-    Try(Await.result(write, 10.seconds)).fold(
+    Try(Await.result(write, WriteTimeout)).fold(
       exception => { logger.error(s"venue_pages write failed for ${key.id}: ${exception.getMessage}"); false },
       _.wasAcknowledged())
 
@@ -127,7 +130,7 @@ final class MongoVenuePageStore(database: MongoDatabase) extends VenuePageStore 
       keyOf          = _.getString("_id"),
       fetchPage      = (afterId, limit) => {
         val find = afterId.fold(collection.find())(after => collection.find(Filters.gt("_id", after)))
-        Await.result(find.sort(Sorts.ascending("_id")).limit(limit).toFuture(), 30.seconds)
+        Await.result(find.sort(Sorts.ascending("_id")).limit(limit).toFuture(), PageReadTimeout30s)
       },
       onIncomplete   = exception => logger.warn(s"venue_pages scan incomplete: ${exception.getMessage}")
     )(_.flatMap(MongoVenuePageStore.pageOf).foreach(onPage))

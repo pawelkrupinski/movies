@@ -21,6 +21,7 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
                             // Where each completed tick is reported (`ScheduledTickStale`).
                             ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
                             threadPools: tools.ThreadPools) extends tools.Stoppable with Logging {
+  private val FailureLogInterval = 10.minutes
   import RescrapePacing.TickEvery
 
   /** One drain tick: [[tools.TickRun.Incomplete]] when a film's pages could not be read (that film deferred or dropped,
@@ -34,7 +35,7 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
 
   // One tick at a time on one thread; a failed tick (the fleet database unreachable) is logged
   // at most once per ten minutes and the next tick tries again.
-  private val failures = new LogThrottle(10.minutes.toNanos, stopwatch)
+  private val failures = new LogThrottle(FailureLogInterval.toNanos, stopwatch)
   // The running schedule, if any: claimed by compare-and-set, so two starts never both schedule.
   private val scheduler = new java.util.concurrent.atomic.AtomicReference[Option[ScheduledExecutorService]](None)
 

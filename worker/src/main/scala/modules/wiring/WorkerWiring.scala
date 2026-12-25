@@ -373,6 +373,8 @@ class WorkerWiring(
 }
 
 object WorkerWiring {
+  private val LookupFillEvery = scala.concurrent.duration.Duration(30, "minutes")
+  private val LookupFillBootDelay = scala.concurrent.duration.Duration(5, "minutes")
   /** The model's input gate from a listing's venue-page wait and its families' questions: the ONE composition the worker
    *  and the drift replay (`IdentityDrift.Worker`) both read, so the replay holds what the worker holds. Back ON with the
    *  gate's `askLedTo` (2026-11-06): off from ~13:35Z, image 5ec9cf7's DE and US holds having ended at the 10-minute bound,
@@ -414,10 +416,10 @@ object WorkerWiring {
   /** The fill's cadence: the settle's former 30 minutes, which its per-round allowance was measured
    *  against. */
   val DefaultLookupFillInterval: settings.IdentityLookupFillInterval =
-    settings.IdentityLookupFillInterval(scala.concurrent.duration.Duration(30, "minutes"))
+    settings.IdentityLookupFillInterval(LookupFillEvery)
   /** Clear of the boot's scrape burst and the model's take-up. */
   val DefaultIdentityLookupFillInitialDelay: settings.IdentityLookupFillInitialDelay =
-    settings.IdentityLookupFillInitialDelay(scala.concurrent.duration.Duration(5, "minutes"))
+    settings.IdentityLookupFillInitialDelay(LookupFillBootDelay)
 
   /** The closure sweep's cadence: its evidence moves in days (a gone venue is re-probed
    *  daily), so a daily verdict loses nothing. */

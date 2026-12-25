@@ -99,6 +99,8 @@ class VistaAuthHarvester(
 }
 
 object VistaAuthHarvester {
+  private val ConnectTimeout = Duration.ofSeconds(30)
+  private val RequestTimeout = Duration.ofSeconds(120)
   /** How long a failed harvest waits before the next: each try is a paid Zyte browser fetch, and the failure on
    *  2026-11-04 was retried by every Odeon chunk that asked for a token — 131 tries in 16 minutes. */
   val FailureCooldown: FiniteDuration = 10.minutes
@@ -127,13 +129,13 @@ object VistaAuthHarvester {
                     meter: HttpOutcomeRecorder = HttpOutcomeRecorder.noop): Option[String] =
     apiKey.flatMap { key =>
       meteredBrowserHtml(meter) {
-        val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build()
+        val client = HttpClient.newBuilder().connectTimeout(ConnectTimeout).build()
         val body   = Json.obj("url" -> chain.tokenPageUrl, "browserHtml" -> true).toString
         val request = HttpRequest.newBuilder()
           .uri(URI.create(ZyteEndpoint))
           .header("Authorization", ZyteClient.basicAuth(key))
           .header("Content-Type", "application/json")
-          .timeout(Duration.ofSeconds(120))
+          .timeout(RequestTimeout)
           .POST(HttpRequest.BodyPublishers.ofString(body, UTF_8))
           .build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofString(UTF_8))

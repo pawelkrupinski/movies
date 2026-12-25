@@ -95,13 +95,15 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
 }
 
 object EventTrigger {
+  private val AnswerQuiet = 1.second
+  private val AnswerCap = 5.seconds
   /** Each window's burst since the last run ([[EventBursts]]), the current backoff, and the number of the last change. */
   private final case class State(bursts: Map[MovieChangeStream.Debounce, EventBursts.Burst], backoff: FiniteDuration, change: Long)
   /** The run scheduled, and the number of the change that asked for it. */
   private final case class Pending(change: Long, future: Option[ScheduledFuture[?]])
   /** An answer the identity can be updated by — the agreement's family answers: projected within seconds of it, a
    *  burst of them every few seconds at most. */
-  val Answer: MovieChangeStream.Debounce = MovieChangeStream.Debounce(1.second, 5.seconds)
+  val Answer: MovieChangeStream.Debounce = MovieChangeStream.Debounce(AnswerQuiet, AnswerCap)
   /** How long an unsettled projection waits before it is tried again, and the most that wait doubles to. */
   val RetryAfter: FiniteDuration  = 1.minute
   val RetryAtMost: FiniteDuration = 15.minutes

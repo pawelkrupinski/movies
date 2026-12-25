@@ -23,6 +23,12 @@ import settings.{ShareCardBackfillMaxBacklog, ShareCardMinimumFree, ShareCardSto
  *  quota, each country on its own thread ([[FacebookRescrapeDrain]]). Without a writable directory the whole
  *  pipeline is off and the projection runs with [[ShareCardLedger.none]]. */
 trait ShareCardWiring { self: WorkerWiring =>
+  private val BudgetPruneInterval = 10.minutes
+  private val BudgetPruneInitialDelay = 4.minutes
+  private val DailyPruneInterval = 24.hours
+  private val DailyPruneInitialDelay = 5.minutes
+  private val CityCardInterval = 1.minute
+  private val CityCardInitialDelay = 3.minutes
 
   lazy val shareCardStore: ShareCardStore = {
     val directory = configuration.shareCardDirectory.forCountry(country)
@@ -159,12 +165,12 @@ trait ShareCardWiring { self: WorkerWiring =>
       Seq(
         new ClaimedEnqueueReaper("share-card-budget",
           enqueue(TaskType.PruneShareCards, "share-card-budget", Map(PruneShareCardsWork.ModeKey -> PruneShareCardsWork.Budget)),
-          10.minutes, 4.minutes, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools),
+          BudgetPruneInterval, BudgetPruneInitialDelay, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools),
         new ClaimedEnqueueReaper("share-card-prune",
           enqueue(TaskType.PruneShareCards, "share-card-prune", Map(PruneShareCardsWork.ModeKey -> PruneShareCardsWork.Daily)),
-          24.hours, 5.minutes, scheduledRunStore, clock, ClaimedEnqueueReaper.Timing.Aligned(ShareCardWiring.DailyPruneAt), ticks, threadPools = threadPools),
+          DailyPruneInterval, DailyPruneInitialDelay, scheduledRunStore, clock, ClaimedEnqueueReaper.Timing.Aligned(ShareCardWiring.DailyPruneAt), ticks, threadPools = threadPools),
         // The city cards' weekly spread, ticked every minute like the scrape reaper.
-        new ClaimedEnqueueReaper("city-card", () => cityCardService.enqueueDue(), 1.minute, 3.minutes, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools))
+        new ClaimedEnqueueReaper("city-card", () => cityCardService.enqueueDue(), CityCardInterval, CityCardInitialDelay, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools))
     })
 }
 

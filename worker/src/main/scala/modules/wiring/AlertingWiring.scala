@@ -15,6 +15,7 @@ import settings.{AlertRoute, TelegramRoute, FilmwebDropThreshold, ProcessConfigu
  *  `kinowo_worker_alerter_enabled` gauge and the boot WARN (see [[EnvGatedFeature]]).
  *  See reference_fallback_telegram_channel. */
 trait AlertingWiring { self: WorkerWiring =>
+  private val AlertBurstWindow = FiniteDuration(1L, TimeUnit.HOURS)
 
   private def notifierFor(route: TelegramRoute): TelegramNotifier = new TelegramNotifier(httpFetch, route, country.code, workerMetrics.telegramNotifications.recorderFor(country.code))
 
@@ -28,7 +29,7 @@ trait AlertingWiring { self: WorkerWiring =>
   // over at once, and a thousand pages bury the one that means something.
   private lazy val fallbackPagers: Option[BurstLimitedPager] =
     fallbackTelegramNotifier.map(notifier =>
-      new BurstLimitedPager(notifier.send, AlertBurst(10, FiniteDuration(1L, TimeUnit.HOURS)), clock))
+      new BurstLimitedPager(notifier.send, AlertBurst(10, AlertBurstWindow), clock))
 
   protected def fallbackPager(kind: TelegramAlertKind): String => Unit =
     message => fallbackPagers.foreach(_.pagerFor(kind)(message))

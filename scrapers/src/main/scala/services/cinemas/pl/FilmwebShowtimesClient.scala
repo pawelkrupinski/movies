@@ -112,7 +112,7 @@ class FilmwebShowtimesClient(
   // the listing incomplete.
   private def readInfos(seances: Seq[RawSeance])(using ListingLedger): Map[FilmwebId, Option[FilmInfo]] = {
     val infoReads = ListingPages.readEnrichment("filmweb-title-info", seances.map(_.filmId).distinct, id => titleInfoUrl(id),
-      timeout = 1.minute) { url => parseFilmInfo(HttpRead.page(http, url)) }
+      timeout = ListingPages.SlowPageTimeout) { url => parseFilmInfo(HttpRead.page(http, url)) }
     val titled = seances.filter(_.fallbackTitle.nonEmpty).map(_.filmId).toSet
     ListingPages.reportFailed(infoReads.filterNot(read => titled(read._1)).map(_._2))
     infoReads.flatMap { case (id, attempt) => attempt.toOption.map(id -> _) }.toMap

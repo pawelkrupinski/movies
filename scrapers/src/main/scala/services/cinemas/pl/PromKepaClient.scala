@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.util.Locale
 
-import scala.concurrent.duration.*
 
 import models.*
 import org.jsoup.Jsoup
@@ -32,7 +31,7 @@ class PromKepaClient(http: HttpFetch) extends SingleSiteScraper {
     val listing = HttpRead.page(http, ListingUrl)
     val slugs   = EventPat.findAllMatchIn(listing).map(_.group(1)).toSeq.distinct
 
-    val pages = ListingPages.readMore("prom-kepa-events", slugs, s => s"$BaseUrl/wydarzenie/$s", timeout = 1.minute) { url =>
+    val pages = ListingPages.readMore("prom-kepa-events", slugs, s => s"$BaseUrl/wydarzenie/$s", timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url))
     }.toMap
     val events = slugs.flatMap(s => pages.getOrElse(s, None).flatMap(html => PromKepaClient.parseEvent(html, s)))

@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.time.{LocalDate, LocalDateTime}
 
-import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import models.*
@@ -56,11 +55,11 @@ class KinoBajkaBlonieClient(
   // stand in for the screening films whose dates all failed.
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val filmUrls = Seq(FilmsUrl, HomeUrl).map(HttpRead.page(http, _)).flatMap(filmLinks).distinct
-    val filmIds = ListingPages.readEach("kino-blonie", filmUrls, identity[String], timeout = 30.seconds) { url =>
+    val filmIds = ListingPages.readEach("kino-blonie", filmUrls, identity[String]) { url =>
       val page = Jsoup.parse(HttpRead.page(http, url), url)
       filmIdOf(page).map(page -> _)
     }.flatMap { case (url, film) => film.map(url -> _) }.toMap
-    val dated = ListingPages.readEach("kino-blonie-dates", filmIds.keys.toSeq, identity[String], timeout = 30.seconds) { url =>
+    val dated = ListingPages.readEach("kino-blonie-dates", filmIds.keys.toSeq, identity[String]) { url =>
       val (page, id) = filmIds(url)
       parseFilm(page, url, showtimesOf(HttpRead.postPage(http, AjaxUrl, datesBody(id, today), FormContentType)), cinema)
     }.toMap

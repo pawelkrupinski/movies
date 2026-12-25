@@ -176,10 +176,11 @@ object RememberedFailurePosterDownload {
 class HttpPosterDownload(maxBytes: Long = PosterPipeline.MaxDownloadBytes,
                          timeout: Duration = Duration.ofSeconds(20),
                          tls: javax.net.ssl.SSLContext = TlsTrust.newContext()) extends PosterDownload with Logging {
+  private val ConnectTimeout = Duration.ofSeconds(15)
   private val client = HttpClient.newBuilder()
     .version(HttpClient.Version.HTTP_1_1)
     .followRedirects(HttpClient.Redirect.NORMAL)
-    .connectTimeout(Duration.ofSeconds(15))
+    .connectTimeout(ConnectTimeout)
     .sslContext(tls)
     .build()
 

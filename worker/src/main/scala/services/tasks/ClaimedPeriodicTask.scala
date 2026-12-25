@@ -24,6 +24,7 @@ class ClaimedPeriodicTask(name: String, run: () => TickRun, interval: => FiniteD
                           // Where the task's scheduler comes from (named after it); a spec hands in a stepped one.
                           threadPools: ThreadPools)
     extends Stoppable with Logging {
+  private val NoOffset = 0.seconds
 
   // lazy: the pool is made when the task starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
   private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler(name)
@@ -39,7 +40,7 @@ class ClaimedPeriodicTask(name: String, run: () => TickRun, interval: => FiniteD
   /** Run only if this machine wins the current window's claim: how the run went, or `None` when another replica holds
    *  the window (a no-op, which completes). */
   def tickIfClaimed(): Option[TickRun] = {
-    val key = OccurrenceKey.at(name, clock.millis(), interval, 0.seconds)
+    val key = OccurrenceKey.at(name, clock.millis(), interval, NoOffset)
     Option.when(runStore.claim(key))(run())
   }
 

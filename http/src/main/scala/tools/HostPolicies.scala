@@ -20,6 +20,16 @@ import java.time.Duration
  *  before any client does. Keep every member a strict `val`; a lazy row could
  *  reorder that. */
 object HostPolicies {
+  private val ReadTimeoutDurationofSeconds4 = Duration.ofSeconds(4)
+  private val ReadTimeoutDurationofSeconds15 = Duration.ofSeconds(15)
+  private val ReadTimeoutDurationofSeconds10 = Duration.ofSeconds(10)
+  private val ReadTimeoutDurationofSeconds40 = Duration.ofSeconds(40)
+  private val ReadTimeoutDurationofMinutes3 = Duration.ofMinutes(3)
+  private val Every1400Millis = Duration.ofMillis(1400)
+  private val Every1000Millis = Duration.ofMillis(1000)
+  private val Every500Millis = Duration.ofMillis(500)
+  private val Every200Millis = Duration.ofMillis(200)
+  private val ReadTimeoutDurationofSeconds8 = Duration.ofSeconds(8)
 
   /** The tight default connect budget: a live host's TCP+TLS handshake finishes
    *  in well under a second, so 5s frees a stalled fan-out slot fast. See the
@@ -69,7 +79,7 @@ object HostPolicies {
     // for the cooldown (it degrades to its NUXT repertoire; detail only enriches).
     // HTTP/2: ~30 venues' list + detail calls land on this one nginx origin at once, and
     // a warm h2 connection carries a 5-request burst in ~170ms vs ~430ms over HTTP/1.1.
-    HostPolicy(Set("restapi.helios.pl"), requestTimeout = Duration.ofSeconds(4), httpVersion = HttpClient.Version.HTTP_2),
+    HostPolicy(Set("restapi.helios.pl"), requestTimeout = ReadTimeoutDurationofSeconds4, httpVersion = HttpClient.Version.HTTP_2),
 
     // Filmweb (Varnish, no Cloudflare) and IMDb's suggestion CDN (CloudFront, `findId`):
     // fetched concurrently by enrichment and identity lookups, where a warm h2 connection
@@ -83,13 +93,13 @@ object HostPolicies {
     // hang can stretch a page past the 30s default and pin a rating-refresh slot.
     // 15s frees the slot ~2× sooner while clearing the healthy tail; metascore
     // enrichment is best-effort, retried next cycle, so an occasional cut is free.
-    HostPolicy(Set("metacritic.com"), requestTimeout = Duration.ofSeconds(15)),
+    HostPolicy(Set("metacritic.com"), requestTimeout = ReadTimeoutDurationofSeconds15),
 
     // Kino Muza (Poznań). Its pages answer in ~1-3s (homepage and /movie/<slug>/, 2026-11-12),
     // but from 2026-11-07 a detail page would sometimes hang the full 30s default, three
     // attempts in a row (~1,250 lines in five days): 90s held per page, and four of them
     // before the breaker opened. 10s clears the healthy tail threefold and trips it 3x sooner.
-    HostPolicy(Set("kinomuza.pl"), requestTimeout = Duration.ofSeconds(10)),
+    HostPolicy(Set("kinomuza.pl"), requestTimeout = ReadTimeoutDurationofSeconds10),
 
     // Kino Iluzjon (Filmoteka Narodowa). Its TLS handshake is pathologically slow
     // — the TCP connect lands instantly but the handshake itself takes 20-30s (the
@@ -97,11 +107,11 @@ object HostPolicies {
     // the 5s default connect budget every fetch died with HttpConnectTimeout-
     // Exception, leaving it perpetually red on /uptime though the page returns 200
     // given time. 40s covers the handshake; the read budget stays the default.
-    HostPolicy(Set("iluzjon.fn.org.pl"), connectTimeout = Duration.ofSeconds(40)),
+    HostPolicy(Set("iluzjon.fn.org.pl"), connectTimeout = ReadTimeoutDurationofSeconds40),
 
     // Zyte's extract API retries a hard upstream inside one call, so a slow answer is normal: 3 minutes. The bound still
     // matters: an API that accepted the connection and never answered once parked the calling scrape thread for ever.
-    HostPolicy(Set("api.zyte.com"), requestTimeout = Duration.ofMinutes(3)),
+    HostPolicy(Set("api.zyte.com"), requestTimeout = ReadTimeoutDurationofMinutes3),
 
     // IMDb's GraphQL CDN — the endpoint every IMDb rating and the whole
     // SourceData(Imdb) slot (director, cast, runtime, poster) comes from. On
@@ -169,7 +179,7 @@ object HostPolicies {
     // re-tuning without a redeploy.
     HostPolicy(
       Set("filmstarts.de"),
-      minRequestInterval = Some(Duration.ofMillis(1400)),
+      minRequestInterval = Some(Every1400Millis),
       paceKnob           = Some(PaceKnob.Filmstarts),
     ),
 
@@ -186,7 +196,7 @@ object HostPolicies {
     // too, that is the first thing to check.
     HostPolicy(
       Set("kinoprogramm.com"),
-      minRequestInterval = Some(Duration.ofMillis(1000)),
+      minRequestInterval = Some(Every1000Millis),
       paceKnob           = Some(PaceKnob.Kinoprogramm),
       headers            = Map("User-Agent" -> HostPolicies.KinoprogrammUserAgent),
     ),
@@ -198,7 +208,7 @@ object HostPolicies {
     // sweeps the few hundred kinoheld venues in minutes. Retunable live.
     HostPolicy(
       Set("kinoheld.de"),
-      minRequestInterval = Some(Duration.ofMillis(500)),
+      minRequestInterval = Some(Every500Millis),
       paceKnob           = Some(PaceKnob.Kinoheld),
     ),
 
@@ -208,7 +218,7 @@ object HostPolicies {
     // limit, so 200ms is a courtesy that still sweeps it well inside DE's cadence.
     HostPolicy(
       Set("api.cineamo.com"),
-      minRequestInterval = Some(Duration.ofMillis(200)),
+      minRequestInterval = Some(Every200Millis),
       paceKnob           = Some(PaceKnob.Cineamo),
     ),
 
@@ -238,7 +248,7 @@ object HostPolicies {
     // in movies-gitops/worker/overlays/es/patch.yaml ever drift apart.
     HostPolicy(
       Set("sensacine.com"),
-      minRequestInterval = Some(Duration.ofMillis(1400)),
+      minRequestInterval = Some(Every1400Millis),
       paceKnob           = Some(PaceKnob.Sensacine),
     ),
 
@@ -274,7 +284,7 @@ object HostPolicies {
     // kinowo-worker-diag for the throttle % rather than assuming this pace still holds.
     HostPolicy(
       Set("flicks.co.uk"),
-      minRequestInterval = Some(Duration.ofMillis(200)),
+      minRequestInterval = Some(Every200Millis),
       paceKnob           = Some(PaceKnob.Flicks),
     ),
     // Flicks' US market (`flicks.us`) — the SAME platform on a different ccTLD,
@@ -327,7 +337,7 @@ object HostPolicies {
     // this pacer cannot see which IP a request leaves on.
     HostPolicy(
       Set("flicks.us"),
-      minRequestInterval = Some(Duration.ofMillis(200)),
+      minRequestInterval = Some(Every200Millis),
       paceKnob           = Some(PaceKnob.FlicksUs),
     ),
 
@@ -356,17 +366,17 @@ object HostPolicies {
     // negligible against any cadence the US worker could plausibly run.
     HostPolicy(
       Set("drafthouse.com"),
-      minRequestInterval = Some(Duration.ofMillis(500)),
+      minRequestInterval = Some(Every500Millis),
       paceKnob           = Some(PaceKnob.Alamo),
     ),
     HostPolicy(
       Set("showcasecinemas.com"),
-      minRequestInterval = Some(Duration.ofMillis(500)),
+      minRequestInterval = Some(Every500Millis),
       paceKnob           = Some(PaceKnob.ShowcaseUs),
     ),
     HostPolicy(
       Set("landmarktheatres.com"),
-      minRequestInterval = Some(Duration.ofMillis(500)),
+      minRequestInterval = Some(Every500Millis),
       paceKnob           = Some(PaceKnob.Landmark),
     ),
 
@@ -384,7 +394,7 @@ object HostPolicies {
     // `CinemaScraperCatalogSpec` fails on a venue whose host has no pace here.
     HostPolicy(
       OcineHosts,
-      minRequestInterval = Some(Duration.ofMillis(1000)),
+      minRequestInterval = Some(Every1000Millis),
       paceKnob           = Some(PaceKnob.Ocine),
     ),
 
@@ -397,7 +407,7 @@ object HostPolicies {
     // 2026-10-12 harvest ran 2 req/s with no 429).
     HostPolicy(
       Set("taquilla.com"),
-      minRequestInterval = Some(Duration.ofMillis(1000)),
+      minRequestInterval = Some(Every1000Millis),
       paceKnob           = Some(PaceKnob.Taquilla),
     ),
 
@@ -416,7 +426,7 @@ object HostPolicies {
     // shape as Helios's REST API above. A cut-off enrichment fetch costs
     // nothing: `EnrichDetailsWork` reports it `Done` unmarked, so the next
     // scrape re-enqueues it.
-    HostPolicy(Set("kinosfinks.okn.edu.pl"), requestTimeout = Duration.ofSeconds(8)),
+    HostPolicy(Set("kinosfinks.okn.edu.pl"), requestTimeout = ReadTimeoutDurationofSeconds8),
     // bilety24.pl: ~40 organiser listings on www, the venues' own `<venue>.bilety24.pl` sub-domains, and every
     // film's event page behind them (EnrichDetails). From our egress a page answers in about 1 s (p50 1.0 s, p99 3.7 s,
     // max 4.0 s over 214 requests at 4 concurrent, 2026-11-12), with no 429 or 403 in 14 days of logs: it does not
@@ -424,7 +434,7 @@ object HostPolicies {
     // night, starting and ending inside single worker pods (so on their side). That was ~2,000 sitting out the 30 s
     // default, each pinning a task slot, while the immediate retry of ~80% of them succeeded. 10 s is 2.5x the slowest
     // healthy answer, so a stall now gives up early, the retry runs, and a stalled host trips the breaker sooner.
-    HostPolicy(Set("bilety24.pl"), requestTimeout = Duration.ofSeconds(10)),
+    HostPolicy(Set("bilety24.pl"), requestTimeout = ReadTimeoutDurationofSeconds10),
 
     // Wikidata — the identity agreement's Wiki family (searches, film items, their directors' labels), asked by every
     // country's worker from the same egress. Its first hour (2026-10-04) 429'd: five workers each running their four
@@ -434,7 +444,7 @@ object HostPolicies {
     // is deferred to its slot, not parked on a thread. KINOWO_WIKIDATA_FLEET_PACE_MS retunes it live. Its SPARQL endpoint
     // (the catalogue take's id mapping, one query a batch of ids) keeps the same pace, in its own host's slots.
     HostPolicy(Set("www.wikidata.org", "query.wikidata.org"),
-      fleetMinInterval = Some(Duration.ofMillis(500)),
+      fleetMinInterval = Some(Every500Millis),
       fleetPaceKnob    = Some(PaceKnob.WikidataFleet)),
   )
 
