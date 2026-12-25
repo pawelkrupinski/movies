@@ -365,9 +365,10 @@ lazy val common = (project in file("common"))
     // standard sbt layout: src/main/scala, src/test/scala, src/test/resources
     libraryDependencies ++= Seq(
       play,             // play.api.Logging (the only Play API the shared code uses)
-      mongoScalaDriver,
       Dependencies.caffeine,   // qualified: Play's autoImport also defines `caffeine`
       jsoup,
+      slf4jApi,
+      jacksonCore,      // tools.JsonText's parse failure
       // Prometheus client. Lives here, not in one app, because BOTH deployed
       // JVMs expose exposition text on their own /metrics: the worker's task
       // pipeline and the web app's uptime/served gauges + JVM resource
@@ -375,18 +376,18 @@ lazy val common = (project in file("common"))
       // `PrometheusExposition` are the shared pieces they both build on, so the
       // dependency belongs at the shared layer they live in.
       // `-instrumentation-jvm` supplies the standard process/JVM collectors.
-      prometheusCore,
       prometheusText,
       prometheusJvm,
       // The log-level counter's appender (services.metrics.LogLevelMetrics) is a logback class. Provided: the
       // worker declares logback itself and the web gets it from Play, so common names the API without shipping a copy.
       logbackClassic % Provided,
+      logbackCore % Provided,
       // common's test config covers ONLY its own specs (models, codecs, Mongo,
       // DaemonExecutors, …) — the shared fakes live in `testkit`, not here, so
       // common's test surface stays lean and self-contained.
       scalatestPlay % Test,
       scalatestScalaCheck % Test,
-    ),
+    ) ++ mongoApi ++ playJsonApi ++ prometheusApi,
     // The shared time doubles (`sharedTestDoubles`), the test-impact selection's reader names, which
     // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the same-file edges the
     // selection reads (SameFileEdgesSpec).
