@@ -65,7 +65,7 @@ class McswElektrowniaCinemaClient(
     // this used to ask for, so a fortnight of the schedule was invisible.
     // See [[ScrapeHorizon.liveDays]] — same walk as the other per-day clients.
     val byDate = scala.collection.mutable.LinkedHashMap.empty[LocalDate, Try[Seq[RawSlot]]]
-    ScrapeHorizon.liveDays(today) { date =>
+    val _ = ScrapeHorizon.liveDays(today) { date => // the dates walked: what they hold was gathered on the way
       byDate.getOrElseUpdate(date, Try(HttpRead.page(http, dayUrl(date))).map(parseDayPage(_, date))).toOption.exists(_.nonEmpty)
     }
     ListingPages.requireAnyReached(byDate.values)

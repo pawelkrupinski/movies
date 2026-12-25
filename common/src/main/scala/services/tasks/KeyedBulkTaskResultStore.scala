@@ -19,7 +19,7 @@ import scala.util.control.NonFatal
  */
 class KeyedBulkTaskResultStore(rows: StoreReader[String, BulkTaskResult] & StoreWriter[String, BulkTaskResult]) extends BulkTaskResultStore with Logging {
   override def record(result: BulkTaskResult): Unit =
-    Try(rows.put(result.taskType.name, result))
+    val _ = Try(rows.put(result.taskType.name, result))
       .recover { case NonFatal(exception) => logger.error(s"BulkTaskResultStore.record(${result.taskType.name}) failed: ${exception.getMessage}") }
 
   override def latest(): Map[TaskType, BulkTaskResult] =

@@ -35,7 +35,7 @@ final class DatabaseOwner(database: MongoDatabase) {
    *  at once exactly one insert lands. Reading first let both see an unowned database
    *  and both stamp it, the second overwriting the first while the first kept running. */
   def claim(country: Country): Unit = {
-    MongoErrors.unlessDuplicateKey(Await.result(owners.insertOne(  // a duplicate is the stamp already there
+    val _ = MongoErrors.unlessDuplicateKey(Await.result(owners.insertOne(  // a duplicate is the stamp already there
       Document("_id" -> DatabaseOwner.Id, "country" -> country.code)).toFuture(), WriteTimeout))
     DatabaseOwner.refusal(database.name, country, owner()).foreach(throw _)
   }

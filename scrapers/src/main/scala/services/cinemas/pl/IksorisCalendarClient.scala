@@ -56,7 +56,7 @@ class IksorisCalendarClient(
     val first     = YearMonth.from(day)
     val thisMonth = scheduledDays(HttpRead.page(http, calendarUrl(page, first)))
     val later     = Seq.newBuilder[LocalDate]
-    ScrapeHorizon.liveMonths(first.plusMonths(1)) { month =>
+    val _ = ScrapeHorizon.liveMonths(first.plusMonths(1)) { month => // the dates walked: what they hold was gathered on the way
       val days = scheduledDays(HttpRead.page(http, calendarUrl(page, month)))
       later ++= days
       days.nonEmpty

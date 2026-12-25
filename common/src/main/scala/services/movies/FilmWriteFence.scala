@@ -62,7 +62,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   /** Run a local write of `id` — the resident row's change AND the store write behind it. */
   def writing[A](id: FilmId)(write: => A): A = {
     val stripe = stripeOf(id)
-    stripe.serial.run {
+    val _ = stripe.serial.run {
       stripe.started += 1
       stripe.recent((stripe.started % FilmWriteFence.RememberedWrites).toInt) = id
       stripe.inFlight += id

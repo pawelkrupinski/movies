@@ -45,7 +45,7 @@ class EnvConfigService(
   /** Read the overrides (the boot's read, before any Env read sees them), wire the cache into Env and start the
    *  refresh/publish loop. */
   def start(): Unit = {
-    overrides.refresh()
+    val _ = overrides.refresh() // a failed read logs itself; the publish tick reads again
     env.installOverrides(overrides.lookup)
     ticks.started("env-config-publish", tickInterval.value, scala.concurrent.duration.Duration.Zero)
     scheduler.scheduleWithFixedDelay(

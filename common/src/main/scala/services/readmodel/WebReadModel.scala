@@ -325,7 +325,7 @@ class WebReadModel(
       byCity.computeIfAbsent(s.city, _ => new ConcurrentHashMap[ScreeningId, CityScreening]())
         .compute(s._id, (id, held) => if (applied.contains(id)) held else s)
       seenByCity.computeIfAbsent(s.city, _ => new java.util.HashSet[ScreeningId]()).add(s._id)
-      nextFilmCities.computeIfAbsent(s.filmId, _ => new java.util.HashSet[CitySlug]()).add(s.city)
+      val _ = nextFilmCities.computeIfAbsent(s.filmId, _ => new java.util.HashSet[CitySlug]()).add(s.city)
     }
 
     def conclude(scan: tools.ScanOutcome): Unit =
@@ -333,7 +333,7 @@ class WebReadModel(
         // A bucket left empty stays: removing it would race a stream apply already holding it.
         byCity.forEach { (city, bucket) =>
           val seen = Option(seenByCity.get(city)).getOrElse(java.util.Collections.emptySet[ScreeningId]())
-          bucket.keySet().removeIf(id => !seen.contains(id) && !applied.contains(id))
+          val _ = bucket.keySet().removeIf(id => !seen.contains(id) && !applied.contains(id))
         }
         // The incrementally-grown superset made exact again — with the rows the streams applied
         // meanwhile, which the scan may not have read.
@@ -368,7 +368,7 @@ class WebReadModel(
   }
 
   /** [[reload]], as a tick's run: [[TickRun.Incomplete]] when the read could not complete (logged by the reload). */
-  private[readmodel] def reloaded(): TickRun = { reload(); TickRun.completedWhen(lastReloadComplete) }
+  private[readmodel] def reloaded(): TickRun = { val _ = reload(); TickRun.completedWhen(lastReloadComplete) }
 
   /** The mismatch between the server-side counts and the model, described, or `None` when they
    *  agree. A count that could not be taken is a mismatch: it is no evidence the model is right. */

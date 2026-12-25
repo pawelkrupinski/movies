@@ -151,7 +151,7 @@ class MsiClient(
     val slots    = Seq.newBuilder[MsiScraper.RawSlot]
     var namesLabelsFeed = false
 
-    ScrapeHorizon.liveMonths(YearMonth.from(today)) { month =>
+    val _ = ScrapeHorizon.liveMonths(YearMonth.from(today)) { month => // the dates walked: what they hold was gathered on the way
       val body = Try(HttpRead.page(http, monthUrl(baseUrl, mvcPath, month, monthOrder)))
       attempts += body
       namesLabelsFeed ||= body.toOption.exists(_.contains(LabelsFeedRoute))

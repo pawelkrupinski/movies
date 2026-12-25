@@ -42,7 +42,7 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
    *  [[MongoIndex]], which never throws — an existing non-unique index is converted in place,
    *  and a collection that cannot be indexed must not stop the monitor from running. */
   def ensureIndex(database: MongoDatabase): Unit = {
-    MongoIndex.ensure(database, ServiceTags.Collection, Indexes.ascending("service"), new JIndexOptions().unique(true), "uptimeServiceTags", tools.Sleep.BlockingMillis)
+    val _ = MongoIndex.ensure(database, ServiceTags.Collection, Indexes.ascending("service"), new JIndexOptions().unique(true), "uptimeServiceTags", tools.Sleep.BlockingMillis)
     ()
   }
 

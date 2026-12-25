@@ -107,7 +107,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
     hold(cinema, fingerprints)
     val before = copying.getOrElse(cinema, Set.empty)
     if (copied != before) {
-      if (copied.isEmpty) copying.remove(cinema) else copying.update(cinema, copied)
+      if (copied.isEmpty) copying -= cinema else copying(cinema) = copied
       (copied -- before).foreach(other => logger.warn(s"copied feed ($countryCode): '${cinema.displayName}' lists " +
         s"${shared(other)} of its ${fingerprints.length} listings through '${other.displayName}'s own booking sessions — " +
         "one venue's feed under another's name? Check both in CinemaScraperCatalog; two venues genuinely sharing " +

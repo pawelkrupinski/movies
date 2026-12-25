@@ -21,7 +21,7 @@ import play.api.Logger
  */
 object ScheduledTick {
   def logged[A](name: String, logger: Logger)(tick: => A): Unit =
-    try { tick; () }
+    try { val _ = tick }
     catch { case NonFatal(e) => logger.error(s"$name tick failed: $e", e) }
 
   /** [[logged]], and `ticks.completed(name, interval, at)` when the run returned rather than threw — and did not return

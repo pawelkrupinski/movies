@@ -87,7 +87,7 @@ object MongoTtlIndex extends Logging {
         rebuild(collection, field, index, wantedSeconds, label, mismatches)
 
       case TtlIndexDecision.Absent =>
-        create(collection, field, wantedSeconds).map { _ =>
+        val _ = create(collection, field, wantedSeconds).map { _ =>
           // SYMMETRY, so a namespace cannot stay counted after it is healthy again. Every
           // branch that ends with the index correct clears the entry; every branch that ends
           // with it wrong records one. There is no path to this today — `reconcile` runs once
@@ -133,7 +133,7 @@ object MongoTtlIndex extends Logging {
         logger.warn(s"$label: $name TTL index on `$field` expires after ${actual}s, want ${wantedSeconds}s — " +
           "leaving it to the process that owns this collection, which rebuilds it and reports if it cannot.")
       case TtlIndexDecision.Absent =>
-        create(collection, field, wantedSeconds).recover { case NonFatal(exception) =>
+        val _ = create(collection, field, wantedSeconds).recover { case NonFatal(exception) =>
           // Not this process's to fix either, so it is a note rather than a mismatch: on a
           // cold collection the owner creates the index on its own next construction (and its own
           // failure to, `reconcile`'s ERROR and mismatch gauge, is where someone must act).
@@ -151,11 +151,10 @@ object MongoTtlIndex extends Logging {
    *  already there and disagrees. */
   private def create(collection: MongoCollection[Document], field: String, wantedSeconds: Long): Try[Unit] =
     Try {
-      Await.result(collection.createIndex(
+      val _ = Await.result(collection.createIndex(
         Indexes.ascending(field),
         new JIndexOptions().expireAfter(wantedSeconds, TimeUnit.SECONDS)
       ).toFuture(), IndexTimeout)
-      ()
     }
 
   /** The existing single-field TTL index on `field`: its name and `expireAfterSeconds`. None when

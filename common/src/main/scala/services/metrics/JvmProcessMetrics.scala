@@ -48,7 +48,7 @@ object JvmProcessMetrics {
    *  class list (`aot-classes.txt`) lacks. It rising from one release to the next is code the list
    *  has not caught up with; scripts/aot-class-list.py regenerates it. */
   private def registerArchivedClasses(registry: PrometheusRegistry, perf: tools.HotSpotPerfData): Unit =
-    io.prometheus.metrics.core.metrics.GaugeWithCallback.builder()
+    val _ = io.prometheus.metrics.core.metrics.GaugeWithCallback.builder()
       .name("jvm_classes_archived_loaded").help("Loaded classes that came from the AOT cache")
       .callback(callback => perf.long("java.cls.sharedLoadedClasses").foreach(value => callback.call(value.toDouble)))
       .register(registry)

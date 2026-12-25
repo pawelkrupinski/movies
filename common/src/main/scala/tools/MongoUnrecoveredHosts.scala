@@ -23,14 +23,12 @@ final class MongoUnrecoveredHosts(db: MongoDatabase, chain: String) extends Unre
       .flatMap(decode).sortBy(_.host)
 
   def failed(host: UnrecoveredHosts.Host): Unit = {
-    Await.result(collection.replaceOne(Filters.eq("_id", idOf(chain, host.host)), encode(chain, host),
+    val _ = Await.result(collection.replaceOne(Filters.eq("_id", idOf(chain, host.host)), encode(chain, host),
       ReplaceOptions().upsert(true)).toFuture(), Timeout)
-    ()
   }
 
   def recovered(host: String): Unit = {
-    Await.result(collection.deleteOne(Filters.eq("_id", idOf(chain, host))).toFuture(), Timeout)
-    ()
+    val _ = Await.result(collection.deleteOne(Filters.eq("_id", idOf(chain, host))).toFuture(), Timeout)
   }
 }
 

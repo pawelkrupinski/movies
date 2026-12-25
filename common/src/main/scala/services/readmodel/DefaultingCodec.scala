@@ -46,7 +46,7 @@ final class DefaultingCodec[A](inner: Codec[A], template: BsonDocument) extends 
   override def decode(reader: BsonReader, context: DecoderContext): A = {
     val document = new BsonDocumentCodec().decode(reader, context)
     template.forEach { (field, default) =>
-      if (!document.containsKey(field)) document.put(field, default)
+      if (!document.containsKey(field)) { val _ = document.put(field, default) }
       ()
     }
     inner.decode(new BsonDocumentReader(document), context)

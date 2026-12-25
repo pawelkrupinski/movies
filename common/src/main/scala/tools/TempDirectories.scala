@@ -49,12 +49,12 @@ object TempDirectories {
   private def deleteTree(path: Path): Unit =
     try
       if (Files.isDirectory(path) && !Files.isSymbolicLink(path))
-        Files.walkFileTree(
+        val _ = Files.walkFileTree(
           path,
           new SimpleFileVisitor[Path] {
             // A spec that took a directory's permissions away (to make a write fail) does not keep it from going.
             override def preVisitDirectory(directory: Path, attributes: BasicFileAttributes): FileVisitResult = {
-              grantOwner(directory)
+              val _ = grantOwner(directory)
               FileVisitResult.CONTINUE
             }
             override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
@@ -85,6 +85,6 @@ object TempDirectories {
   }
 
   private def quietly(delete: => Boolean): Unit =
-    try delete
+    try { val _ = delete } // false: already gone
     catch { case _: IOException => () }
 }

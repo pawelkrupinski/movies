@@ -72,12 +72,15 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
 
   for (database <- db; c <- coll) tools.OffThreadInit.start("tasks-init")(createIndexes(database, c))
 
-  private def createIndexes(database: MongoDatabase, c: MongoCollection[Document]): Unit = Try {
-    tools.MongoIndex.ensure(database, collectionName, Indexes.ascending("dedupKey"),
-      new JIndexOptions().unique(true).partialFilterExpression(Filters.eq("active", true)), "Task queue", tools.Sleep.BlockingMillis)
-    Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("submittedAt"))).toFuture(), IndexTimeout)
-    Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("leaseExpiresAt"))).toFuture(), IndexTimeout)
-  }.recover { case NonFatal(exception) => logger.error(s"Task queue index creation failed: ${exception.getMessage}") }
+  private def createIndexes(database: MongoDatabase, c: MongoCollection[Document]): Unit = {
+    val created = Try {
+      val _ = tools.MongoIndex.ensure(database, collectionName, Indexes.ascending("dedupKey"), // an index not in place logs why itself
+        new JIndexOptions().unique(true).partialFilterExpression(Filters.eq("active", true)), "Task queue", tools.Sleep.BlockingMillis)
+      val _ = Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("submittedAt"))).toFuture(), IndexTimeout)
+      val _ = Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("leaseExpiresAt"))).toFuture(), IndexTimeout)
+    }
+    created.failed.foreach(exception => logger.error(s"Task queue index creation failed: ${exception.getMessage}"))
+  }
 
   override def enqueue(
     taskType:    TaskType,
@@ -117,7 +120,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       // to `claimFrom`, none set (eligible already) stays none ($min would set a missing field)
       try {
         val matched = Await.result(c.updateOne(filter, Updates.min("submittedAt", at)).toFuture(), WriteTimeout).getMatchedCount > 0
-        if (matched) Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), WriteTimeout)
+        if (matched) { val _ = Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), WriteTimeout) }
         matched
       } catch {
         case NonFatal(exception) =>
@@ -171,19 +174,18 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       Filters.or(
         Filters.lt("enqueuedAt", cutoff),
         Filters.and(Filters.exists("enqueuedAt", false), Filters.lt("submittedAt", cutoff))))
-    Try {
+    val _ = Try {
       val rows = Await.result(c.find(retired).projection(org.mongodb.scala.model.Projections.include("taskType"))
         .limit(MongoTaskQueue.RetiredDropsPerPass).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
       if (rows.nonEmpty) {
         // Deleted by id AND the same filter, so a row a newer image claimed meanwhile is left alone.
-        Await.result(c.deleteMany(Filters.and(Filters.in("_id", rows.map(_.getString("_id"))*), retired)).toFuture(), WriteTimeout)
+        val _ = Await.result(c.deleteMany(Filters.and(Filters.in("_id", rows.map(_.getString("_id"))*), retired)).toFuture(), WriteTimeout)
         rows.groupBy(_.getString("taskType")).toSeq.sortBy(_._1).foreach { case (taskType, ofType) =>
           logger.warn(s"TaskQueue dropped ${ofType.size} waiting task(s) of retired type $taskType, unknown to this build " +
             s"and queued over ${MongoTaskQueue.RetiredTaskTypeAfter.toDays} days ago.")
         }
       }
     }.recover { case NonFatal(exception) => logger.error(s"TaskQueue retired-type sweep failed: ${exception.getMessage}") }
-    ()
   }
 
   // Counts via the {state, submittedAt} index prefix, then filters taskType over
@@ -241,14 +243,14 @@ private[tasks] final class MongoTaskRows(c: MongoCollection[Document]) extends T
   }
 
   def updateOne(matching: TaskRowMatch, change: TaskRowChange): Unit = {
-    Await.result(c.updateOne(filter(matching), update(change)).toFuture(), WriteTimeout); ()
+    val _ = Await.result(c.updateOne(filter(matching), update(change)).toFuture(), WriteTimeout)
   }
 
   def updateAll(matching: TaskRowMatch, change: TaskRowChange): Int =
     Await.result(c.updateMany(filter(matching), update(change)).toFuture(), WriteTimeout).getModifiedCount.toInt
 
   def deleteOne(matching: TaskRowMatch): Unit = {
-    Await.result(c.deleteOne(filter(matching)).toFuture(), WriteTimeout); ()
+    val _ = Await.result(c.deleteOne(filter(matching)).toFuture(), WriteTimeout)
   }
 
   /** One `$group` over the matching rows instead of a `countDocuments` per state: the counts run on the 60s

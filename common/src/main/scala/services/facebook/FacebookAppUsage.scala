@@ -44,7 +44,7 @@ trait FacebookSlots {
 class MongoFacebookSlots(collection: MongoCollection[Document]) extends FacebookSlots {
   private val WriteTimeout = 10.seconds
   def holdSlots(until: Instant): Unit = {
-    Await.result(collection.updateOne(Filters.eq("_id", MongoFacebookSlots.QuotaId),
+    val _ = Await.result(collection.updateOne(Filters.eq("_id", MongoFacebookSlots.QuotaId),
       Updates.max(MongoFacebookSlots.NextSlot, new java.util.Date(until.toEpochMilli)), new UpdateOptions().upsert(true)).toFuture(), WriteTimeout)
     ()
   }

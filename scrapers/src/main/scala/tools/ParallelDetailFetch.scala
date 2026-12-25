@@ -98,7 +98,7 @@ object ParallelDetailFetch extends Logging {
     val deadline = clock.nowMillis() + batch.timeout.toMillis
     val attempt  = fetchThreads.submit((() => fetch(url)): Callable[T])
     val answered = clock.await(attempt, deadline).map(key -> _)
-    if (answered.isEmpty) { attempt.cancel(true); timedOut.add(url) }
+    if (answered.isEmpty) { attempt.cancel(true); val _ = timedOut.add(url) }
     answered
   }
 

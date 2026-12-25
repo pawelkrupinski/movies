@@ -89,7 +89,7 @@ class MongoFallbackStore(
 
   private def ensureHydrated(): Unit =
     if (!hydrated.get) coll.foreach { c =>
-      hydration.get(landed => landed.isEmpty && stopwatch.nanoTime() - nextHydrateAt.get >= 0)(attemptHydrate(c))
+      val _ = hydration.get(landed => landed.isEmpty && stopwatch.nanoTime() - nextHydrateAt.get >= 0)(attemptHydrate(c)) // the hydrated flag below says whether it landed
       if (!hydrated.get) throw new IllegalStateException(s"$collectionName could not be read — fallback state unknown")
     }
 

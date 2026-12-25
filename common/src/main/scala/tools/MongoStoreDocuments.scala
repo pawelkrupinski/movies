@@ -118,13 +118,11 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
   }
 
   def raise(id: BsonValue, field: String, atLeast: Long): Unit = written {
-    await(collection.updateOne(byId(id), Updates.max(field, atLeast), UpdateOptions().upsert(true)).toFuture())
-    ()
+    val _ = await(collection.updateOne(byId(id), Updates.max(field, atLeast), UpdateOptions().upsert(true)).toFuture())
   }
 
   def append(id: BsonValue, field: String, element: BsonValue, keep: Int): Unit = written {
-    await(collection.updateOne(byId(id), Updates.pushEach(field, PushOptions().slice(-keep), element), UpdateOptions().upsert(true)).toFuture())
-    ()
+    val _ = await(collection.updateOne(byId(id), Updates.pushEach(field, PushOptions().slice(-keep), element), UpdateOptions().upsert(true)).toFuture())
   }
 
   /** A secondary index on `keys`, made now (idempotent; throws when it cannot be made): a store whose reads depend on it
@@ -135,12 +133,11 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
   def createUniqueIndex(keys: org.bson.conversions.Bson): Unit = makeIndex(keys, IndexOptions().unique(true))
 
   private def makeIndex(keys: org.bson.conversions.Bson, options: IndexOptions): Unit = {
-    await(collection.createIndex(keys, options).toFuture())
-    ()
+    val _ = await(collection.createIndex(keys, options).toFuture())
   }
 
   private def made(id: BsonValue, field: String): Unit =
-    try { await(collection.updateOne(byId(id), Updates.setOnInsert(field, 0L), UpdateOptions().upsert(true)).toFuture()); () }
+    try { val _ = await(collection.updateOne(byId(id), Updates.setOnInsert(field, 0L), UpdateOptions().upsert(true)).toFuture()) }
     catch { case e: com.mongodb.MongoException if e.getCode == DuplicateKey => () }
 }
 

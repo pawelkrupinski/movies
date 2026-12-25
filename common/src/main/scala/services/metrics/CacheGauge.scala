@@ -34,7 +34,7 @@ object CacheGauge {
               (field: CacheOccupancy => Option[Double], registrations: () => Seq[Registration]): Unit = {
     val builder = GaugeWithCallback.builder().name(name).help(help).labelNames("country", "cache")
     unit.foreach(builder.unit)
-    builder
+    val _ = builder
       .callback { callback =>
         registrations().foreach { registration =>
           field(registration.read()).foreach(value => callback.call(value, registration.country, registration.cache))

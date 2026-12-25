@@ -58,7 +58,7 @@ class KinoprogrammClient(
     // A week that fails to fetch or parse counts as blank; only a walk on which
     // EVERY week failed fails the scrape (`ScrapeHorizon` rethrows), so one bad
     // week still lets the rest of the programme through.
-    ScrapeHorizon.liveWeeks(referenceDay) { weekStart =>
+    val _ = ScrapeHorizon.liveWeeks(referenceDay) { weekStart => // the dates walked: what they hold was gathered on the way
       val week = parseWeek(HttpRead.page(http, weekUrl(weekStart)))
         .map(film => film.copy(showtimes = film.showtimes.filterNot(_.dateTime.toLocalDate.isBefore(referenceDay))))
         .filter(_.showtimes.nonEmpty)

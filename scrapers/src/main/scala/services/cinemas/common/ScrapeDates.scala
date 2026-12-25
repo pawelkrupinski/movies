@@ -195,7 +195,7 @@ private[cinemas] object ScrapeDates {
     row: (E, LocalDate) => IterableOnce[A]
   ): Seq[A] = {
     val out = Seq.newBuilder[A]
-    items.foldLeft(Option.empty[LocalDate]) { (day, item) =>
+    val _ = items.foldLeft(Option.empty[LocalDate]) { (day, item) => // the last day read: the rows are in out
       if (dayHeader.isDefinedAt(item)) dayHeader(item)
       else { day.foreach(d => out ++= row(item, d)); day }
     }

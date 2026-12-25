@@ -70,7 +70,7 @@ class UjazdowskiClient(
     // `ut` is the day's midnight-Warsaw epoch (DST-aware). Walk forward from
     // today for as long as the programme runs; a missing day 404s → no slots,
     // and enough of those in a row ends the walk.
-    ScrapeHorizon.liveDays(today) { day =>
+    val _ = ScrapeHorizon.liveDays(today) { day => // the dates walked: what they hold was gathered on the way
       slotsFor(day.atStartOfDay(WarsawZone).toEpochSecond.toString).nonEmpty
     }
     val slots = byUt.values.toSeq.flatten

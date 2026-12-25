@@ -117,7 +117,7 @@ object RepositoryWrite {
     }
 
   /** [[attempt]] for a write whose body only returns once it has landed. */
-  def unit(collection: String, op: String, what: => String, metrics: RepositoryWriteMetrics, logger: Logger)
-          (body: => Any): WriteOutcome =
-    attempt(collection, op, what, metrics, logger) { body; WriteOutcome.Written }
+  def unit[A](collection: String, op: String, what: => String, metrics: RepositoryWriteMetrics, logger: Logger)
+          (body: => A): WriteOutcome =
+    attempt(collection, op, what, metrics, logger) { val _ = body; WriteOutcome.Written }
 }

@@ -51,7 +51,7 @@ class Bilety24SubdomainClient(
     // the walk parses a day to learn whether the programme goes on, so the
     // results are kept rather than asked for twice.
     val byDate = scala.collection.mutable.LinkedHashMap.empty[LocalDate, Try[Seq[CinemaMovie]]]
-    ScrapeHorizon.liveDays(today) { d =>
+    val _ = ScrapeHorizon.liveDays(today) { d => // the dates walked: what they hold was gathered on the way
       byDate.getOrElseUpdate(d,
         Try(HttpRead.page(http, s"$repertuarUrl${sep}b24_day=$d")).map(html => Bilety24OrganizerClient.parse(html, cinema, titles)))
         .toOption.exists(_.nonEmpty)

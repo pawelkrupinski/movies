@@ -38,5 +38,5 @@ private[movies] final class CorpusIndex {
 
   // Only this key's own id: `put` on another key may already have claimed the id.
   private def forget(key: CacheKey): Unit =
-    Option(idByKey.remove(key)).foreach(id => if (keyById.get(id) == key) keyById.remove(id))
+    Option(idByKey.remove(key)).foreach(id => if (keyById.get(id) == key) { val _ = keyById.remove(id) })
 }

@@ -154,7 +154,7 @@ class MongoConnection(
     // round-trips fine. The wait is the settings' probe timeout (default 30s) rather
     // than the old hard-coded 10s — see `DefaultProbeTimeout`.
     tools.AnyThrowable.rethrownAfter {
-      Await.result(db.getCollection("movies").countDocuments().toFuture(), settings.probeWait)
+      val _ = Await.result(db.getCollection("movies").countDocuments().toFuture(), settings.probeWait) // the probe: only that it round-trips
       onConnected(db)
     } { e => MongoWriteErrors.observeRead(dbName, e); if (sharedClient.isEmpty) client.close() }
     logger.info(s"MongoConnection connected to $dbName")

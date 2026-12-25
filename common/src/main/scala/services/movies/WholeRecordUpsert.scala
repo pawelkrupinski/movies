@@ -86,7 +86,7 @@ private[movies] final class WholeRecordUpsert(
     // Not knowing is no answer: writing on would land the slots before a `movies` write the
     // index may refuse, the strand the pre-check exists to prevent. Reported, so the caller's
     // next identical scrape retries the whole upsert.
-    case UpsertGate.Unknown(cause) => RepositoryWrite.unit(MovieRepository.Collection, "upsert", label, writeMetrics, logger)(throw cause)
+    case UpsertGate.Unknown(cause) => RepositoryWrite.unit[Unit](MovieRepository.Collection, "upsert", label, writeMetrics, logger)(throw cause)
     case _                         => logIdentityHeld(label, e, ""); WriteOutcome.IdentityHeld
   }
 
@@ -97,7 +97,7 @@ private[movies] final class WholeRecordUpsert(
   private def replaceMovies(id: String, plan: MoviesUpsert.Plan): Try[UpsertLanding] =
     if (plan.unchanged) Try(UpsertLanding.Landed)
     else UpsertLanding.of(
-      Try { Await.result(movies.replaceOne(Filters.eq("_id", id), plan.document, new ReplaceOptions().upsert(true)).toFuture(), MovieRepository.WriteTimeout); () },
+      Try(Await.result(movies.replaceOne(Filters.eq("_id", id), plan.document, new ReplaceOptions().upsert(true)).toFuture(), MovieRepository.WriteTimeout)).map(_ => ()),
       isDuplicateKey)
 
   /** The record an upsert writes, its slots' showtimes re-stitched. A whole-record write can carry

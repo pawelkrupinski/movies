@@ -58,7 +58,7 @@ class MongoFacebookFetches(collection: MongoCollection[Document]) extends Facebo
       val upserts = fetched.toSeq.map { case (url, at) =>
         new UpdateOneModel[Document](Filters.eq("_id", url), Updates.max(FetchedAt, date(at)), new UpdateOptions().upsert(true))
       }
-      Await.result(collection.bulkWrite(upserts, new BulkWriteOptions().ordered(false)).toFuture(), Timeout)
+      val _ = Await.result(collection.bulkWrite(upserts, new BulkWriteOptions().ordered(false)).toFuture(), Timeout)
       ()
     }
 

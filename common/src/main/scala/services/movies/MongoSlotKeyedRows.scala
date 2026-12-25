@@ -62,7 +62,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
 
   def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = onRows[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("deleteSlot", s"$storeName.deleteSlot($filmId,$slotKey)") {
-      Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).toFuture(), WriteTimeout)
+      val _ = Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).toFuture(), WriteTimeout)
       RemovalAudit.slotRemoved(s"$collectionName.deleteSlot", filmId, slotKey, "slot-deleted")
       WriteOutcome.Written
     }
@@ -84,7 +84,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
 
   /** [[replacement]] of one row, in a round-trip of its own. */
   protected def replaceRow(c: MongoCollection[Dto], dto: Dto): Unit = {
-    Await.result(c.replaceOne(Filters.eq("_id", rowId(dto).value), dto, new ReplaceOptions().upsert(true)).toFuture(), WriteTimeout); ()
+    val _ = Await.result(c.replaceOne(Filters.eq("_id", rowId(dto).value), dto, new ReplaceOptions().upsert(true)).toFuture(), WriteTimeout)
   }
 
   /** A `replaceFilm`'s write: ONE ordered bulk round-trip of every row of `rows` replaced, then a single `deleteMany` of

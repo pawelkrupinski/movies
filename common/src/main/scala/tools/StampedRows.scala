@@ -77,6 +77,6 @@ object StampedRows {
   /** `durable`'s rows, deleting each from `mirror` too — a store whose reads come from a mirror. */
   def mirrored(durable: StampedRows, mirror: StampedRows): StampedRows = new StampedRows {
     def stampedBefore(cutoff: Instant): Seq[(String, Instant)] = durable.stampedBefore(cutoff)
-    def deleteIfStill(stamped: Seq[(String, Instant)]): Int = { val n = durable.deleteIfStill(stamped); mirror.deleteIfStill(stamped); n }
+    def deleteIfStill(stamped: Seq[(String, Instant)]): Int = { val n = durable.deleteIfStill(stamped); val _ = mirror.deleteIfStill(stamped); n } // the durable count is the answer
   }
 }

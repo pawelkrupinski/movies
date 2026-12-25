@@ -164,7 +164,7 @@ object MongoIndex extends Logging {
   private def convertToUnique(target: Target, index: String): Outcome = {
     val ns = target.ns
     retryRaced(ConversionAttempts, target.pause)(
-      () => { collMod(target, index, "prepareUnique", value = true); collMod(target, index, "unique", value = true) },
+      () => { val _ = collMod(target, index, "prepareUnique", value = true); val _ = collMod(target, index, "unique", value = true) },
       () => uniqueNow(target, index)) match {
       case Success(_) =>
         logger.info(s"${target.label}: converted the plain index `$index` on $ns to unique in place.")

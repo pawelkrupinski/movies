@@ -79,7 +79,7 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
       val current = Await.result(c.find(Filters.eq("app", app)).batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout).flatMap(fromDoc)
       val plan    = EnvRegistryStore.reconcile(current, knobs)
       if (plan.deleteIds.nonEmpty)
-        Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds.map(_.value)*)).toFuture(), WriteTimeout)
+        { val _ = Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds.map(_.value)*)).toFuture(), WriteTimeout) }
       plan.upserts.foreach { k =>
         Await.result(
           c.replaceOne(Filters.eq("_id", idOf(k)), toDoc(k), ReplaceOptions().upsert(true)).toFuture(),

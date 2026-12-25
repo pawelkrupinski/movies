@@ -390,7 +390,7 @@ class MongoSlotsRepository(
     val replaces = changedOf(slots, storedSlots(c, filmId, slots.keySet)).map { case (slotKey, slot) =>
       replacement(StoredSlotDto.of(filmId, slotKey, slot, at))
     }
-    if (replaces.nonEmpty) Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), BulkWriteTimeout)
+    if (replaces.nonEmpty) { val _ = Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), BulkWriteTimeout) }
   }
 
   /** The `slots` not already held exactly as `held` stores them. A failed read says no row is redundant, so every

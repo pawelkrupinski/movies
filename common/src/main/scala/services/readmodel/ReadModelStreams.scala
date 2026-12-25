@@ -36,7 +36,7 @@ class ReadModelStreams(
     // events re-apply what the hydrate may already hold; every applier is idempotent.
     // A checkpoint that could not be TAKEN opens nothing: the cold-retry tick's reopen does, from one.
     val checkpoint = reader.streamCheckpoint()
-    model.reload()
+    val _ = model.reload() // the movie count: not needed to open the streams
     ColdRetryTick.checkpointOf(checkpoint) match {
       case ColdRetryTick.Checkpoint.Unavailable(cause) =>
         logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the watches open on the cold-retry cadence.")

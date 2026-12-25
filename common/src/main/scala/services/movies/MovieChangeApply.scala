@@ -117,7 +117,7 @@ final class MovieChangeApply(
     def rideWith(ack: () => Unit, venue: Option[models.Cinema], pushing: Option[MovieChangeStream.Debounce], now: Long): Unit = {
       acks.add(ack)
       val pushed = if (queued) None else pushing
-      riding.updateAndGet(r => MovieChangeApply.Riding(pushed.fold(r.dueAt)(_.dueFor(openedAt, now)), MovieChangeApply.venuesAfter(r.venues, venue)))
+      val _ = riding.updateAndGet(r => MovieChangeApply.Riding(pushed.fold(r.dueAt)(_.dueFor(openedAt, now)), MovieChangeApply.venuesAfter(r.venues, venue)))
     }
     /** True for exactly one caller: the timer and `close` may race to queue it. */
     def handOff(): Boolean = handedOff.compareAndSet(false, true)
@@ -347,7 +347,7 @@ final class MovieChangeApply(
         logger.warn(s"MovieRepository change stream (${hold.cursor}): re-reading $filmId still fails — trying again later.")
         rereadLater(filmId, hold, failures + 1)
       }
-    } finally backlog.decrementAndGet()
+    } finally { val _ = backlog.decrementAndGet() }
   }
 
   /** No more late re-reads: the stream is closing. */
