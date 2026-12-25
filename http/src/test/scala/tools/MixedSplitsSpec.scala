@@ -69,7 +69,7 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
 
   it should "throw the retry's failure carrying the cold read's and the warm-up's" in {
     var calls = 0
-    val thrown = the[IllegalStateException] thrownBy WarmedRetry[String] {
+    val thrown = the[IllegalStateException] thrownBy WarmedRetry[String, Nothing] {
       calls += 1; throw new IllegalStateException(s"read $calls")
     }(_ => throw new IllegalArgumentException("refused"))
     thrown.getMessage shouldBe "read 2"
@@ -78,7 +78,7 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
 
   it should "let an error through without a retry" in {
     var calls = 0
-    an[AssertionError] should be thrownBy WarmedRetry[String] { calls += 1; throw new AssertionError("bug") }(_ => ())
+    an[AssertionError] should be thrownBy WarmedRetry[String, Unit] { calls += 1; throw new AssertionError("bug") }(_ => ())
     calls shouldBe 1
   }
 }

@@ -36,7 +36,7 @@ final class ExpiringSnapshot[A] {
       val mine = new CompletableFuture[Unit]
       if (inFlight.compareAndSet(None, Some(mine))) {
         try refreshUnlessFresh(isStale, refresh)
-        finally { inFlight.set(None); mine.complete(()) }
+        finally { inFlight.set(None); val _ = mine.complete(()) }
       } else waitForRival(seen, isStale, refresh)
     }
   }

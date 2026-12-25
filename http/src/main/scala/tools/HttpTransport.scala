@@ -140,8 +140,8 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
     val bounded  = new CompletableFuture[A]
     exchange.whenComplete { (value, failure) =>
       Option(failure) match {
-        case None         => bounded.complete(value)
-        case Some(thrown) => bounded.completeExceptionally(unwrap(thrown))
+        case None         => { val _ = bounded.complete(value) } // only this callback completes it
+        case Some(thrown) => { val _ = bounded.completeExceptionally(unwrap(thrown)) }
       }
     }
     bounded.orTimeout(deadline.toMillis, TimeUnit.MILLISECONDS).exceptionallyCompose { failure =>

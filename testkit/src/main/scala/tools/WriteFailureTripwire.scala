@@ -99,7 +99,7 @@ object WriteFailureTripwire {
 
   /** The logback root, or None when logging is not logback (nothing to trip on). */
   private def rootLogger(): Option[LogbackLogger] = {
-    Eventually.poll(pollMs = 10)(LoggerFactory.getILoggerFactory.isInstanceOf[LoggerContext])
+    val _ = Eventually.poll(pollMs = 10)(LoggerFactory.getILoggerFactory.isInstanceOf[LoggerContext]) // never settled: not logback, the match below answers None
     LoggerFactory.getILoggerFactory match {
       case context: LoggerContext => Some(context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME))
       case _                      => None
@@ -130,7 +130,7 @@ object WriteFailureTripwire {
     def record(event: ILoggingEvent): Unit = serial.run {
       val line = s"thread ${event.getThreadName}" + testOn(event.getThreadName).fold("")(t => s" (last test started there: $t)") +
         s": ${describe(event)}"
-      if (file.isDefined) append(line) else held += line
+      if (file.isDefined) append(line) else { held += line; () }
     }
 
     private def append(line: String): Unit = file.filter(f => generationOf(f.getParent) == generation).foreach { f =>

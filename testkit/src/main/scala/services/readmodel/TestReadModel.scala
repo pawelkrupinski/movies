@@ -36,7 +36,7 @@ object TestReadModel {
    *  the cache's own rows, not rebuild them from (title, year, record). */
   def fromRows(rows: Seq[StoredMovieRecord], clock: Clock = tools.SpecClock.Pinned): WebReadModel = {
     val readModel = WebReadModel.opened(storeRows(rows), clock = clock)
-    readModel.reload()
+    val _ = readModel.reload() // the movie count: the rows are what a spec reads
     readModel
   }
 

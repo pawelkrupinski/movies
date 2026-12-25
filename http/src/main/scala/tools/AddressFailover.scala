@@ -103,7 +103,7 @@ final class AddressFailover(clock: Clock, val mode: FailoverMode, remember: Dura
   /** Decide and record in ONE atomic step on the host: two connects that began together and fail together
    *  otherwise both pass the check, and the second blames an address the first's move put at the head, never tried. */
   private def moveFirstBehind(name: String, addresses: Seq[InetAddress], startedAt: Instant, at: Instant): Unit =
-    lastMoved.compute(name, (_, previous) =>
+    val _ = lastMoved.compute(name, (_, previous) =>
       if (Option(previous).exists(_.isAfter(startedAt))) previous
       else {
         ordered(addresses, at).headOption.foreach(tried => unreachable.put(tried, at))

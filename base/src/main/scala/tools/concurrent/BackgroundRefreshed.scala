@@ -36,7 +36,7 @@ final class BackgroundRefreshed[A](awaitFirst: FiniteDuration, onRead: A => Unit
   def get(isStale: A => Boolean)(read: => A): A = {
     val seen = current.get()
     seen.fold(Await.result(refresh(seen)(read), awaitFirst)) { value =>
-      if (isStale(value)) refresh(seen)(read)
+      if (isStale(value)) { val _ = refresh(seen)(read) } // served stale meanwhile: its outcome reaches onRead / onFailure
       value
     }
   }

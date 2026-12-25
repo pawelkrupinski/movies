@@ -68,7 +68,7 @@ object HttpRead {
   /** [[page]] for a site whose first read may be refused until a session exists: on any failure `warmup` runs
    *  against the same fetch and the page is read once more ([[WarmedRetry]]: a second failure carries the first read's
    *  and the warm-up's). */
-  def pageAfterWarmup(fetch: HttpFetch, url: String)(warmup: HttpFetch => Any): String =
+  def pageAfterWarmup[W](fetch: HttpFetch, url: String)(warmup: HttpFetch => W): String =
     WarmedRetry(page(fetch, url))(_ => warmup(fetch))
 
   /** [[page]] for a page served in reply to a POST (a WordPress admin-ajax day, a GraphQL

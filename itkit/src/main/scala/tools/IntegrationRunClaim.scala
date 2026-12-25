@@ -94,7 +94,7 @@ object IntegrationRunClaim {
       def idOf(run: RunProcess) = s"$prefix|${run.pid}"
       val mine = Document("_id" -> idOf(self), "prefix" -> prefix, "pid" -> self.pid) ++
         self.startedAt.fold(Document())(at => Document("startedAt" -> at.toEpochMilli))
-      Await.result(runs.replaceOne(Filters.eq("_id", idOf(self)), mine, ReplaceOptions().upsert(true)).toFuture(), SpecTimeouts.Io)
+      val _ = Await.result(runs.replaceOne(Filters.eq("_id", idOf(self)), mine, ReplaceOptions().upsert(true)).toFuture(), SpecTimeouts.Io)
       val holders = Await.result(runs.find(Filters.eq("prefix", prefix)).toFuture(), SpecTimeouts.Io).map { d =>
         RunProcess(d("pid").asInt64.getValue, d.get("startedAt").map(v => Instant.ofEpochMilli(v.asInt64.getValue)))
       }
@@ -103,7 +103,7 @@ object IntegrationRunClaim {
       }
       val others = rivals(self, holders, live, sameRun)
       if (others.nonEmpty) {
-        Await.result(runs.deleteOne(Filters.eq("_id", idOf(self))).toFuture(), SpecTimeouts.Io)
+        val _ = Await.result(runs.deleteOne(Filters.eq("_id", idOf(self))).toFuture(), SpecTimeouts.Io)
         throw new IllegalStateException(
           s"""MONGODB_DB=$prefix is in use by another live it/ run (pid ${others.map(_.pid).mkString(", ")}) on ${IntegrationMongo.redact(uri)}.
              |

@@ -12,7 +12,7 @@ final class CountingNormalizer(ruleSet: services.titles.rules.TitleRuleSet,
   def calls: Int = n.get
   def reset(): Unit = n.set(0)
   override def sanitize(title: String): String = {
-    if (counted(title)) n.incrementAndGet()
+    if (counted(title)) { val _ = n.incrementAndGet() }
     super.sanitize(title)
   }
 }

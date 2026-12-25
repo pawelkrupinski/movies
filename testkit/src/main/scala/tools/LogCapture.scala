@@ -71,7 +71,7 @@ object LogCapture {
    *  `getLogger` returns the real logger, so this waits for it; when it is already
    *  done (every call but the first), the first probe already holds. */
   def logbackLogger(name: String): LogbackLogger = {
-    Eventually.poll(pollMs = 10)(LoggerFactory.getLogger(name).isInstanceOf[LogbackLogger])
+    val _ = Eventually.poll(pollMs = 10)(LoggerFactory.getLogger(name).isInstanceOf[LogbackLogger]) // never settled: the cast below names it
     LoggerFactory.getLogger(name).asInstanceOf[LogbackLogger]
   }
 
@@ -130,7 +130,7 @@ object LogCapture {
         h.setContext(l.getLoggerContext)
         h.start()
         l.addAppender(h)
-        if (old != null) settled.remove(old)
+        if (old != null) { val _ = settled.remove(old) }
         h
       })
     settle(logger, hub)

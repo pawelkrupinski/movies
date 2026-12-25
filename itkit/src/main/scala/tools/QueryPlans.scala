@@ -52,7 +52,7 @@ object QueryPlans {
     val sent = new ConcurrentLinkedQueue[BsonDocument]()
     listening(target, purpose, new CommandListener {
       override def commandStarted(event: CommandStartedEvent): Unit =
-        if (Planned(event.getCommandName) && !isChangeStream(event.getCommand)) sent.add(event.getCommand.clone())
+        if (Planned(event.getCommandName) && !isChangeStream(event.getCommand)) { val _ = sent.add(event.getCommand.clone()) } // an unbounded queue: always true
     })(database => body(database, () => sent.asScala.toSeq))
   }
 
@@ -81,7 +81,7 @@ object QueryPlans {
         case "find" | "aggregate" if !isChangeStream(event.getCommand) =>
           val id = sequence.incrementAndGet()
           exchanges.put(id, (event.getCommand.clone(), new AtomicLong()))
-          byRequest.put(event.getRequestId, id)
+          val _ = byRequest.put(event.getRequestId, id)
         case "getMore" =>
           Option(cursors.get(event.getCommand.getInt64("getMore").getValue)).foreach(id => byRequest.put(event.getRequestId, id))
         case _ => ()
@@ -92,7 +92,7 @@ object QueryPlans {
           val batch  = if (cursor.containsKey("firstBatch")) cursor.getArray("firstBatch") else cursor.getArray("nextBatch")
           exchanges.get(id)._2.addAndGet(batch.size.toLong)
           val next = cursor.getInt64("id").getValue
-          if (next != 0L) cursors.put(next, id)
+          if (next != 0L) { val _ = cursors.put(next, id) }
         }
     }
   }
@@ -169,7 +169,7 @@ object QueryPlans {
 
   private def statements(command: BsonDocument): Seq[BsonDocument] = {
     val bare = new BsonDocument()
-    command.entrySet.asScala.foreach(entry => if (!Plumbing.contains(entry.getKey)) bare.put(entry.getKey, entry.getValue))
+    command.entrySet.asScala.foreach(entry => if (!Plumbing.contains(entry.getKey)) { val _ = bare.put(entry.getKey, entry.getValue) })
     bare.getFirstKey match {
       case verb @ ("update" | "delete") =>
         val field = if (verb == "update") "updates" else "deletes"

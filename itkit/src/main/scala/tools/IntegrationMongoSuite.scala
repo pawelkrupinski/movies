@@ -21,7 +21,7 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
   }
 
   /** `collection`'s indexes, which `matching` must accept at least one of; a miss prints them all. */
-  protected final def shouldHaveIndex(db: org.mongodb.scala.MongoDatabase, collection: String)(matching: org.mongodb.scala.Document => Boolean): Unit = {
+  protected final def shouldHaveIndex(db: org.mongodb.scala.MongoDatabase, collection: String)(matching: org.mongodb.scala.Document => Boolean): org.scalatest.Assertion = {
     val indexes = scala.concurrent.Await.result(db.getCollection[org.mongodb.scala.Document](collection).listIndexes().toFuture(), SpecTimeouts.Io)
     withClue(s"indexes: ${indexes.map(_.toJson())}\n")(assert(indexes.exists(matching)))
   }
@@ -30,7 +30,7 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
    *  and closed after `body`. */
   protected final def withFinds(label: String)(body: (org.mongodb.scala.MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]) => Unit): Unit = {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    withListener(label, ListeningMongo.onStarted(event => if (event.getCommandName == "find") finds.add(event.getCommand.clone())))(body(_, finds))
+    withListener(label, ListeningMongo.onStarted(event => if (event.getCommandName == "find") { val _ = finds.add(event.getCommand.clone()) }))(body(_, finds))
   }
 
   /** As [[withFinds]], recording the name of every command. */

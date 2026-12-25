@@ -31,7 +31,7 @@ final class NormalizerTrace extends TitleNormalizer.Reader {
   def read(country: String, method: String, args: Array[String], out: String): Unit = {
     val reading = Reading(country, method, args.toVector)
     val before  = read.putIfAbsent(reading, out)
-    if ((before ne null) && before != out) unstable.add(reading)
+    if ((before ne null) && before != out) { val _ = unstable.add(reading) }
   }
 
   def size: Int = read.size
@@ -47,7 +47,7 @@ final class NormalizerTrace extends TitleNormalizer.Reader {
         out.write('\n')
       }
     finally out.close()
-    Files.move(part, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    val _ = Files.move(part, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
   }
 }
 

@@ -124,7 +124,7 @@ object ConcurrentInstances {
       }
       val deadline = System.nanoTime() + joinTimeout.toNanos
       racers.foreach(f => Try(f.get(math.max(1L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)))   // a timeout leaves that op's default Left
-    } finally pool.shutdownNow()
+    } finally { val _ = pool.shutdownNow() } // every racer was joined or timed out: what never started is left as its default
     outcomes.toSeq
   }
 

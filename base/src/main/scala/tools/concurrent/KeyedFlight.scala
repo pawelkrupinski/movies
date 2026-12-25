@@ -21,7 +21,7 @@ final class KeyedFlight[K, V](ifThrown: V, answers: KeyedFlight.Answers) {
         finally {
           mine.complete(ifThrown)
           answers match {
-            case KeyedFlight.Answers.Freed => flights.remove(key, mine)
+            case KeyedFlight.Answers.Freed => { val _ = flights.remove(key, mine) } // false only when a rival replaced it: nothing to free
             case KeyedFlight.Answers.Kept  => ()
           }
         }

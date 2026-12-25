@@ -44,8 +44,8 @@ final class TcpForwarder private (server: ServerSocket, host: String, targetPort
   }
 
   private def pipe(from: Socket, to: Socket): Unit = DedicatedThreads.execute { () =>
-    try from.getInputStream.transferTo(to.getOutputStream) catch { case _: java.io.IOException => () }
-    finally { closeQuietly(from); closeQuietly(to); open.remove(from); open.remove(to) }
+    try { val _ = from.getInputStream.transferTo(to.getOutputStream) } catch { case _: java.io.IOException => () }
+    finally { closeQuietly(from); closeQuietly(to); val _ = open.remove(from); val _ = open.remove(to) }
   }
 
   private def closeQuietly(socket: java.io.Closeable): Unit = try socket.close() catch { case _: java.io.IOException => () }

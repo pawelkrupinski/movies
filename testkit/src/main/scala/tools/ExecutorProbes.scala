@@ -24,7 +24,7 @@ object ExecutorProbes {
 
     def during[A](body: => A): A = {
       most.accumulateAndGet(active.incrementAndGet(), math.max)
-      try body finally active.decrementAndGet()
+      try body finally { val _ = active.decrementAndGet() }
     }
 
     def holding[A](millis: Long)(result: => A): A = during { Thread.sleep(millis); result }

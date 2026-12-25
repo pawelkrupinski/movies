@@ -67,7 +67,7 @@ object PersistedRoundTrip {
    *  type carries none, and the decoder skips it as it skips any unknown field. */
   private def store(database: MongoDatabase, name: String, document: BsonDocument): BsonDocument = {
     val collection = database.getCollection[BsonDocument](s"roundtrip_$name")
-    Await.result(collection.insertOne(document).toFuture(), SpecTimeouts.Io)
+    val _ = Await.result(collection.insertOne(document).toFuture(), SpecTimeouts.Io)
     Await.result(collection.find(Filters.eq("_id", document.get("_id"))).head(), SpecTimeouts.Io)
   }
 

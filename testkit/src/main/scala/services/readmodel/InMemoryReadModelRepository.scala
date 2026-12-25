@@ -94,25 +94,25 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   def upsertMovie(written: ResolvedMovie): Unit = {
     val m = storedMovie(written)
-    serial.run { moviesStore.put(m._id.value, m); movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id.value, deleted = false) }
+    val _ = serial.run { moviesStore(m._id.value) = m; movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id.value, deleted = false) }
     movieWatcher.get.foreach { case (onUpsert, _) => onUpsert(m) }
   }
 
   def deleteMovie(card: CardId): Unit = {
     val id = card.value
-    serial.run { moviesStore.remove(id); movieDeletes += id; writeOrder += s"del-movie:$id"; history += Change(movies = true, id, deleted = true) }
+    val _ = serial.run { moviesStore -= id; movieDeletes += id; writeOrder += s"del-movie:$id"; history += Change(movies = true, id, deleted = true) }
     movieWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
 
   def upsertScreening(written: CityScreening): Unit = {
     val s = storedScreening(written)
-    serial.run { screeningsStore.put(s._id.value, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id.value, deleted = false) }
+    val _ = serial.run { screeningsStore(s._id.value) = s; screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id.value, deleted = false) }
     screeningWatcher.get.foreach { case (onUpsert, _) => onUpsert(s) }
   }
 
   def deleteScreening(screening: ScreeningId): Unit = {
     val id = screening.value
-    serial.run { screeningsStore.remove(id); screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
+    val _ = serial.run { screeningsStore -= id; screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
     screeningWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
 

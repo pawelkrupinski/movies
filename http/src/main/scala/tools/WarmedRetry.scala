@@ -10,12 +10,12 @@ package tools
 object WarmedRetry {
 
   /** `attempt`; on its failure, `warm` (given the cold failure) and `attempt` once more. */
-  def apply[T](attempt: => T)(warm: Exception => Any): T =
+  def apply[T, W](attempt: => T)(warm: Exception => W): T =
     try attempt
     catch { case cold: Exception => retried(attempt, cold, warmFailure(warm(cold))) }
 
-  private def warmFailure(warm: => Any): Option[Exception] =
-    try { warm; None }
+  private def warmFailure[W](warm: => W): Option[Exception] =
+    try { val _ = warm; None } // only whether warming threw
     catch { case refused: Exception => Some(refused) }
 
   private def retried[T](attempt: => T, cold: Exception, warmFailure: Option[Exception]): T =

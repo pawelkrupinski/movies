@@ -85,7 +85,7 @@ class UnwritableScreeningsRepository extends InMemoryScreeningsRepository() with
   /** Populate a film's rows, bypassing the write block — so a spec can set up the state a
    *  failed copy is supposed to preserve. */
   def seed(filmId: FilmId, slots: Map[String, ListedShowtimes]): Unit = {
-    super.replaceFilm(filmId, slots, tools.SpecClock.PinnedInstant); ()
+    val _ = super.replaceFilm(filmId, slots, tools.SpecClock.PinnedInstant) // the seed is set up, not judged
   }
   override def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: java.time.Instant,
                            stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome =

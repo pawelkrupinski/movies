@@ -19,12 +19,12 @@ object CpuMeter {
   private val threads = ManagementFactory.getThreadMXBean
 
   /** The fastest of `runs` measurements of the CPU `block` takes on this thread, after one unmeasured warm-up. */
-  def fastest(runs: Int = 5)(block: => Any): FiniteDuration = {
+  def fastest[A](runs: Int = 5)(block: => A): FiniteDuration = {
     if (!threads.isCurrentThreadCpuTimeSupported) fail("this JVM cannot measure per-thread CPU time; the suites run on HotSpot")
-    block
+    val _ = block // the warm-up: its value is not measured
     (1 to runs).map { _ =>
       val before = threads.getCurrentThreadCpuTime
-      block
+      val _ = block
       threads.getCurrentThreadCpuTime - before
     }.min.nanos
   }

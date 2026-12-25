@@ -24,7 +24,7 @@ final class ScratchGitRepository private (val root: Path, private var tick: Int,
    *  `ScratchDirectories.tempDirectory`, so they go when the suite ends. */
   def this(temp: String => Path) = {
     this(temp("scratch-git"), 0, temp)
-    git("init", "-q", "-b", "main")
+    val _ = git("init", "-q", "-b", "main")
   }
 
   def git(args: String*): String =
@@ -41,10 +41,10 @@ final class ScratchGitRepository private (val root: Path, private var tick: Int,
       Files.createDirectories(file.getParent)
       Files.writeString(file, content)
     }
-    git("add", "-A")
+    val _ = git("add", "-A") // its output: none on success, a failure throws
     tick += 1
     val date = s"2026-01-01T00:${f"$tick%02d"}:00Z"
-    process(Seq("git", "commit", "-q", "-m", subject), "GIT_AUTHOR_DATE" -> date, "GIT_COMMITTER_DATE" -> date).!!
+    val _ = process(Seq("git", "commit", "-q", "-m", subject), "GIT_AUTHOR_DATE" -> date, "GIT_COMMITTER_DATE" -> date).!!
     git("rev-parse", "HEAD")
   }
 
@@ -57,7 +57,7 @@ final class ScratchGitRepository private (val root: Path, private var tick: Int,
     Using.resource(Files.walk(root)) { paths =>
       paths.forEach { source =>
         val dest = target.resolve(root.relativize(source))
-        if (Files.isDirectory(source)) Files.createDirectories(dest)
+        val _ = if (Files.isDirectory(source)) Files.createDirectories(dest)
         else Files.copy(source, dest, StandardCopyOption.COPY_ATTRIBUTES)
       }
     }

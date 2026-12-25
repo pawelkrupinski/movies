@@ -64,7 +64,7 @@ class InMemoryMovieRepository(
     val at     = clock.instant()
     given LatestTitleYear = LatestTitleYear.at(at) // each read and write reads it once, as MongoMovieReads does
     val stored = tools.BsonRoundTrip.throughCodec(MovieCodecs.registry.get(classOf[StoredMovieDto]))(StoredMovieDto.fromDomain(id, row.record, at))
-    store.put(id, row.copy(record = StoredMovieDto.toDomain(stored, normalizer).record)); updatedAtById.put(id, at); ()
+    store(id) = row.copy(record = StoredMovieDto.toDomain(stored, normalizer).record); updatedAtById(id) = at
   }
   val upserts         = mutable.ListBuffer.empty[(String, Option[Int], MovieRecord)]
   val deletes         = mutable.ListBuffer.empty[(String, Option[Int])]
@@ -321,8 +321,8 @@ class InMemoryMovieRepository(
 
   def delete(film: FilmId): WriteOutcome = serial.run {
     val id = film.value
-    updatedAtById.remove(id)
-    readMemo.remove(id)
+    updatedAtById -= id
+    readMemo -= id
     store.remove(id).fold[WriteOutcome](WriteOutcome.Written) { removed =>
       // the cascade the real repository owns
       val sideDeletes = screenings.map(_.deleteFilm(film)) ++ slots.map(_.deleteFilm(film))
