@@ -306,9 +306,7 @@ object AgreementStage {
 
   /** The same decisions, object for object: the model hands each unchanged decision over as the same object. */
   private[agreement] def sameDecisions(a: Resolution, b: Resolution): Boolean = {
-    val (x, y) = (a.decisions.iterator, b.decisions.iterator)
-    while (x.hasNext && y.hasNext) if (!(x.next() eq y.next())) return false
-    !x.hasNext && !y.hasNext
+    a.decisions.iterator.corresponds(b.decisions.iterator)(_ eq _)
   }
 
   /** The staging events of one apply's waits, `before` it and `after` it, at `now`: a cluster put to wait (since its

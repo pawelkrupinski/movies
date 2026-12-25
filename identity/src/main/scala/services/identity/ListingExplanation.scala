@@ -38,7 +38,7 @@ object ListingExplanation {
       val titled   = keyed.keys
       val accepted = blockKeysOf(node.id).toSeq.sorted.filterNot(titled).map(key => key -> "a film it, or a node sharing its keys, accepted")
       val members  = stages.generation.nodes.filter(member => familyOf(member.id) == familyOf(node.id))
-      val anchor   = members.minBy(member => (-member.weight, member.id))
+      val anchor   = members.minByOption(member => (-member.weight, member.id)).getOrElse(node)
       val decision = resolution.decisionOf(listing)
       ListingExplanation(node.label, familyOf(node.id), members.map(_.weight).sum, keyed.kept ++ accepted, keyed.dropped,
         if (anchor eq node) Nil else chain(node, anchor, members, blockKeysOf), decision, scoredOf(node).map(NodeCandidates.CandidateScore.of(_, calibration)))

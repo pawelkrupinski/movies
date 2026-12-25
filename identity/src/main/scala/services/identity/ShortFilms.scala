@@ -33,8 +33,7 @@ private[identity] object ShortFilms {
 
   /** Does every running time stated for `film` — at least one — make it a short? */
   def isShort(film: Film): Boolean = {
-    val runs = runtimesOf(film)
-    runs.nonEmpty && runs.max <= MaxMinutes
+    runtimesOf(film).maxOption.exists(_ <= MaxMinutes)
   }
 
   private val ShortWords = TitleWords.foldedPattern(TitleWords.Concept.ShortFilm).r
@@ -73,6 +72,6 @@ private[identity] object ShortFilms {
    *  short's premiere and its Q&A in 60 minutes, DE Lichtblick's "Buddies" [81′] {Rahul Hansraj} is the 2026 film TMDB
    *  still states 5 minutes for. */
   def untaken(listing: MeasuredListing, tmdbId: TmdbId, film: Film, linked: Set[TmdbId]): Option[String] =
-    Option.when(isShort(film) && listing.statedRuntime.isEmpty && !linked(tmdbId) && !billsAShort(listing))(
-      s"a ${runtimesOf(film).max}-minute short, its title naming a feature-length film too, or its billing more than the short")
+    runtimesOf(film).maxOption.filter(_ <= MaxMinutes).filter(_ => listing.statedRuntime.isEmpty && !linked(tmdbId) && !billsAShort(listing)).map(
+      longest => s"a $longest-minute short, its title naming a feature-length film too, or its billing more than the short")
 }

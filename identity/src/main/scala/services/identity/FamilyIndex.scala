@@ -191,7 +191,7 @@ object FamilyIndex {
     /** The content digest of everything it read — equal digests under one rules version, equal decisions. */
     lazy val digest: Long = ContentHash.of((members, context.map { case (read, d) => read.id -> d },
       answers.map { case (dependency, d) => Dependency.encode(dependency) -> d }, pins, blockKeys))
-    def name: String = members.keys.minBy(_.toString).toString
+    def name: String = members.keys.map(_.toString).minOption.getOrElse("")
 
     /** Why this entry no longer stands against `now`, each moved input named; empty: every read digests as recorded,
      *  no member moved, and no listing outside it shares a block key — it decides as it decided. */

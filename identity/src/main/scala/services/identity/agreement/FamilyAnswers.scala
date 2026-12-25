@@ -19,11 +19,11 @@ final case class SourceRecord(film: Film, crossIds: Map[String, String] = Map.em
 object SourceRecord {
   /** TMDB's record of film `tmdbId`: linked by its TMDB id, and by the IMDb id TMDB names, if any. */
   def ofTmdb(tmdbId: TmdbId, film: Film): SourceRecord =
-    SourceRecord(film, Map("tmdb" -> tmdbId.toString) ++ IdentityMeasures.imdbId(film.imdbNumber).map("imdb" -> _.value))
+    SourceRecord(film, Map("tmdb" -> tmdbId.value.toString) ++ IdentityMeasures.imdbId(film.imdbNumber).map("imdb" -> _.value))
 
   /** The TMDB film a no-match leans to, as the agreement links it: by its TMDB and IMDb ids alone. */
   def ofLeaning(lean: services.identity.measures.ResolverDecision.Leaning): SourceRecord =
-    SourceRecord(Film(""), Map("tmdb" -> lean.film.toString) ++ IdentityMeasures.imdbId(lean.imdbNumber).map("imdb" -> _.value))
+    SourceRecord(Film(""), Map("tmdb" -> lean.film.value.toString) ++ IdentityMeasures.imdbId(lean.imdbNumber).map("imdb" -> _.value))
 }
 
 /** One film a venue's programme on a family's site screens — the family's own id for it — and the days it does. */

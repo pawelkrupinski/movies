@@ -125,7 +125,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   private def placedByImdb(nodes: Seq[EvidenceNode])(scored: Scored): Scored = {
     val lists = nodes.map(node => reach(node).imdbSuggested).filter(_.nonEmpty)
     val place = lists.flatMap(list => Option(list.indexOf(scored.candidate.tmdbId)).filter(_ >= 0).map(i => Scored.ImdbPlace(i + 1, list.size)))
-    place.minByOption(_.place).fold(scored)(best => scored.copy(imdb = Some(best.copy(of = lists.map(_.size).max))))
+    place.minByOption(_.place).fold(scored)(best => scored.copy(imdb = Some(best.copy(of = lists.map(_.size).maxOption.getOrElse(best.of)))))
   }
 
   /** The cluster's members read as ONE listing: the title most of its listings carry (the
@@ -136,8 +136,11 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   // Voting, the vote on a cluster's rest and the decisions each pool the same clusters again.
   private val pooledMemo = mutable.HashMap.empty[Seq[NodeId], Seq[Scored]]
 
-  private def scorePooled(cluster: Seq[EvidenceNode]): Seq[Scored] = {
-    val lead    = cluster.minBy(node => (-node.weight, node.id))
+  private def scorePooled(cluster: Seq[EvidenceNode]): Seq[Scored] =
+    cluster.minByOption(node => (-node.weight, node.id)).fold[Seq[Scored]](Nil)(scoreLed(cluster, _))
+
+  /** [[scorePooled]] of a cluster with its `lead`: the member whose title the pooled listing carries. */
+  private def scoreLed(cluster: Seq[EvidenceNode], lead: EvidenceNode): Seq[Scored] = {
     val listing = pooledListing(cluster, lead)
     val reached = cluster.map(reach)
     val linked  = cluster.flatMap(node => feedLinked(node).map(_._2)).toSet

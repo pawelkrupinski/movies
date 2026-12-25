@@ -261,10 +261,12 @@ object Agreement {
     if (!record.film.year.exists(released => released > ListingShape.SilentEraEnd && thisYear.forall(released < _))) None
     else {
       val runs = recordRuntimes(record)
-      listings.iterator.filter(listing => SourceReliability.factsOf(listing).trust(Fact.Runtime) == Trust.Decide && !billsAPart(listing, record))
-        .flatMap(_.runtime.filter(stated => models.FilmRuntime.plausible(stated) && stated >= services.identity.ShortFilms.FeatureMinutes))
-        .find(stated => runs.nonEmpty && runs.forall(stated < _ - RuntimeShort) && stated * 2 > runs.max)
-        .map(_ -> runs.max)
+      runs.maxOption.flatMap { longest =>
+        listings.iterator.filter(listing => SourceReliability.factsOf(listing).trust(Fact.Runtime) == Trust.Decide && !billsAPart(listing, record))
+          .flatMap(_.runtime.filter(stated => models.FilmRuntime.plausible(stated) && stated >= services.identity.ShortFilms.FeatureMinutes))
+          .find(stated => runs.forall(stated < _ - RuntimeShort) && stated * 2 > longest)
+          .map(_ -> longest)
+      }
     }
 
   /** Does the listing's title bill a part of a work ("Teil 1", "Part II", "część 2", "Vol. 1") that none of the record's
@@ -339,7 +341,7 @@ object Agreement {
   private def copiesAnothersTitle(listing: Listing, records: Seq[SourceRecord]): Boolean = {
     val tmdb = records.flatMap(_.crossIds.get("tmdb"))
     listing.originalTitle.isDefined && SourceReliability.copiesOriginalTitle(listing) && tmdb.nonEmpty &&
-      SourceReliability.tmdbLinked(listing).exists { case (_, linked) => !tmdb.contains(linked.toString) }
+      SourceReliability.tmdbLinked(listing).exists { case (_, linked) => !tmdb.contains(linked.value.toString) }
   }
 
   /** Is the listing's original title a feed's copy ([[SourceReliability.copiesOriginalTitle]]) one edit from its billing's —

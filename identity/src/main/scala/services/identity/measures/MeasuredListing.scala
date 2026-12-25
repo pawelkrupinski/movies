@@ -57,7 +57,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   private[identity] lazy val eventWords: Seq[String] = FilmNess.eventWords(this)
   private[identity] lazy val nonEventWords: Set[String] = if (eventWords.isEmpty) Set.empty else FilmNess.otherWords(this)
   /** How many words the billing shares with `title` at most, over its titles ([[IdentityMeasures.sharedWords]]). */
-  private[identity] def wordsBilledOf(title: String): Int = titles.map(IdentityMeasures.sharedWords(title, _)).max
+  private[identity] def wordsBilledOf(title: String): Int = titles.map(IdentityMeasures.sharedWords(title, _)).maxOption.getOrElse(0)
   /** The directors credited beside the published `year` — one listing's own, unless a pooled
    *  read took its year and its credits from different listings (`yearCredits`). */
   def creditedBesideYear: Seq[String] = yearCredits.getOrElse(directors)

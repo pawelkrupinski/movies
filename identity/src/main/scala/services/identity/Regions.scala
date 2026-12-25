@@ -35,9 +35,9 @@ private[identity] object Regions {
     merged.map(unit => (unit.size, unit.min(using byFirst), unit)).sortWith { case ((sa, fa, _), (sb, fb, _)) =>
       sa < sb || (sa == sb && byFirst.lt(fa, fb)) }.map(_._3)
       .foldLeft(Vector.empty[Set[ListingKey]]) { (batches, unit) =>
-        batches.lastOption match {
-          case Some(open) if open.size + unit.size <= limit => batches.init :+ (open ++ unit)
-          case _                                            => batches :+ unit
+        batches match {
+          case before :+ open if open.size + unit.size <= limit => before :+ (open ++ unit)
+          case _                                                => batches :+ unit
         }
       }
   }

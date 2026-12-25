@@ -45,7 +45,7 @@ private[identity] final class CopiedTitleDenial(pool: FamilyPool, links: FeedLin
     // Unfall", Panahi's 2025 film beside a 2025 short). Only where the feed copied a title the venue does not bill
     // ([[FeedLink.copiesAnotherTitle]]): a short the venue's own original title is, is its namesake
     if (linked.isDefined && FeedLink.copiesAnotherTitle(listing) && ShortFilms.isShort(candidate.film))
-      Some(Denial(s"a short, its feed ($feed) linking ${linked.fold("")(_.toString)}", Denial.Kind.NotTheWork(creditOverrules = false)))
+      Some(Denial(s"a short, its feed ($feed) linking ${linked.fold("")(_.value.toString)}", Denial.Kind.NotTheWork(creditOverrules = false)))
     else Option.when(listing.originalTitle.nonEmpty && !sameYear(listing, candidate) && !billsItsWords(listing, candidate, linked) &&
       IdentityMeasures.names(pool.titleRelation(listing, candidate).value, listing, candidate.film) && !namedByItsBilling(listing, candidate))(
       Denial(s"named only by the title its feed ($feed) copied" + linked.fold("")(film => s" from $film")))

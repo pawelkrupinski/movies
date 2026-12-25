@@ -291,17 +291,18 @@ object SuspectTakes {
     val stated = measured.statedRuntime
     // a short several venues bill at once: no programme of shorts is a wide release
     lazy val venues = billings.venuesBilling(listing)
+    val longest = runs.maxOption
     if (stated.isEmpty && ShortFilms.isShort(film) && venues >= Agreement.WidelyBilled)
-      Some(Suspicion(Signal.Runtime, s"a ${runs.max}-minute short taken for a title $venues venues bill"))
-    else stated.filter(_ => runs.nonEmpty).flatMap { stated =>
+      longest.map(run => Suspicion(Signal.Runtime, s"a $run-minute short taken for a title $venues venues bill"))
+    else longest.flatMap(run => stated.flatMap { stated =>
       if (stated <= ShortFilms.MaxMinutes) None // a venue billing a short: its programme, not the film's running time
       else if (ShortFilms.featureLengthFor(film, stated))
-        Some(Suspicion(Signal.Runtime, s"a ${runs.max}-minute short taken for a listing running $stated minutes"))
+        Some(Suspicion(Signal.Runtime, s"a $run-minute short taken for a listing running $stated minutes"))
       // only a listing running SHORTER than every cut: a longer one is the venue's slot — the film with its wine, its Q&A,
       // its adverts ("Psycho with wine" 170 minutes), right on every judged take (2026-10-28: 17 of 17, none wrong)
       else Option.when(runs.forall(x => x - stated >= math.max(IdentityMeasures.RuntimeContradiction.toDouble, stated * 0.3)))(
         Suspicion(Signal.Runtime, s"the listing runs $stated minutes, the film ${runs.sorted.mkString("/")}"))
-    }
+    })
   }
 
   // ── (d) sequel ───────────────────────────────────────────────────────────────────────────

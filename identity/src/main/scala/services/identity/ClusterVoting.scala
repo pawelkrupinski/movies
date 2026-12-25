@@ -177,13 +177,13 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
       val taking   = members.filter(sibling => linked(sibling.id) && accepted.contains(sibling.id) && sibling.evidence.measured.seasonYear.isEmpty)
       val venuesOf = taking.groupMapReduce(sibling => accepted(sibling.id))(_.venues)(_ ++ _)
       val own      = cluster.flatMap(_.venues).toSet
-      if (venuesOf.sizeIs >= 2) {
-        val (film, venues) = venuesOf.toSeq.minBy { case (filmId, filmVenues) => (-filmVenues.size, filmId) }
+      venuesOf.toSeq.minByOption { case (filmId, filmVenues) => (-filmVenues.size, filmId) }.filter(_ => venuesOf.sizeIs >= 2).fold(
+        unanimous(cluster, members, accepted, linked, own)) { case (film, venues) =>
         val total = (venuesOf.values.flatten ++ (own -- venues)).toSet.size
         val bound = RateBounds.lower95(venues.size, total)
         Option.when(calibration.showsRatings(bound) && !cluster.exists(families.denies(_, film)))(
           (film, bound, s"title family's majority film $film: ${venues.size} of $total venue(s), at least ${ResolverDecision.percent(bound)}"))
-      } else unanimous(cluster, members, accepted, linked, own)
+      }
     }.flatten
 
   /** The film a facts-free cluster takes from a UNANIMOUS title family ([[familyMajority]]). Its siblings here are the

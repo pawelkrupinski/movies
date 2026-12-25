@@ -255,8 +255,8 @@ private[identity] object TitleRelationMeasures {
       // A listing whose facts single out no record here, or several, says nothing; one singling out another denies.
       ls.map(_._3).filter(_.sizeIs == 1).distinct match {
         case Seq(Seq(id)) =>
-          val spelling = ls.map(_._2).min
-          Option.when(learnedByFacts(spelling, ls.flatMap(_._4).distinct, id, pool))(id -> spelling)
+          ls.map(_._2).minOption.flatMap(spelling =>
+            Option.when(learnedByFacts(spelling, ls.flatMap(_._4).distinct, id, pool))(id -> spelling))
         case _ => None
       }
     }

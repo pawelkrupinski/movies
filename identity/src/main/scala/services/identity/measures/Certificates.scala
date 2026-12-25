@@ -26,7 +26,10 @@ object Certificates {
   val Ladders: Map[String, Ladder] = Map(
     // the BBFC's own list ([[services.titles.BbfcCertificate]]), 12A and 12 one step: the same age, with or without an adult
     "GB" -> Ladder((BbfcCertificate.Public :+ BbfcCertificate.Restricted).foldLeft(Seq.empty[Set[String]]) { (steps, c) =>
-      if (c == "12" && steps.lastOption.contains(Set("12A"))) steps.init :+ Set("12A", "12") else steps :+ Set(c) }),
+      steps match {
+        case before :+ last if c == "12" && last == Set("12A") => before :+ Set("12A", "12")
+        case _                                 => steps :+ Set(c)
+      } }),
     "DE" -> Ladder(Seq(Set("0"), Set("6"), Set("12"), Set("16"), Set("18"))),
     "US" -> Ladder(Seq(Set("G"), Set("PG"), Set("PG-13"), Set("R"), Set("NC-17"))),
     "ES" -> Ladder(Seq(Set("A", "APTA", "TP", "APTA(I)"), Set("7", "+7", "7(I)"), Set("12", "+12"), Set("16", "+16"), Set("18", "+18"))))

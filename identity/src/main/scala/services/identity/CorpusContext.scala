@@ -153,7 +153,7 @@ private[identity] object CorpusContext {
   final case class Reads(titles: Set[String], groups: Set[String], segments: Set[String], banners: Set[String], films: Set[TmdbId],
                          queries: Set[CandidateQuery]) {
     /** The keys [[Changed.keys]] names them by — a title group is filed under its title key. */
-    def keys: Set[String] = (titles ++ groups).map("t:" + _) ++ segments.map("s:" + _) ++ banners.map("b:" + _) ++ films.map("f:" + _)
+    def keys: Set[String] = (titles ++ groups).map("t:" + _) ++ segments.map("s:" + _) ++ banners.map("b:" + _) ++ films.map(id => s"f:${id.value}")
   }
   object Reads {
     def of(members: Seq[EvidenceNode], pool: Seq[Film], films: Set[TmdbId], queries: Set[CandidateQuery],
@@ -169,7 +169,7 @@ private[identity] object CorpusContext {
    *  groups), whole-title shapes, banners, and films whose candidate changed. A family whose
    *  [[Reads]] touch none of them reads exactly what it read before. */
   final case class Changed(titles: Set[String], segments: Set[String], banners: Set[String], films: Set[TmdbId]) {
-    def keys: Set[String] = titles.map("t:" + _) ++ segments.map("s:" + _) ++ banners.map("b:" + _) ++ films.map("f:" + _)
+    def keys: Set[String] = titles.map("t:" + _) ++ segments.map("s:" + _) ++ banners.map("b:" + _) ++ films.map(id => s"f:${id.value}")
     def ++(other: Changed): Changed = Changed(titles ++ other.titles, segments ++ other.segments, banners ++ other.banners, films ++ other.films)
   }
   object Changed { val None: Changed = Changed(Set.empty, Set.empty, Set.empty, Set.empty) }

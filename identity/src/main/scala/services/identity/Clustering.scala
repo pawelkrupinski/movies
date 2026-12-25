@@ -56,7 +56,7 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
     val presentation = if (mutation == Mutation.FirstWins) ConstraintSolver.Presentation.AsGiven else ConstraintSolver.Presentation.Canonical
     val presented = if (mutation == Mutation.FirstWins) {
       val position = ordered.zipWithIndex.map { case (listing, index) => listing.sortKey -> index }.toMap
-      members.sortBy(node => node.listings.map(listing => position(listing.sortKey)).min)
+      members.sortBy(node => node.listings.map(listing => position(listing.sortKey)).minOption.getOrElse(Int.MaxValue))
     } else members
     val orderedConstraints = if (mutation == Mutation.FirstWins) {
       val position = presented.zipWithIndex.map { case (node, index) => node.id -> index }.toMap

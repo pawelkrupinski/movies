@@ -113,8 +113,8 @@ object PosterEvidence {
       val pieces = BillingPieces.pieces(title)
       (if (pieces.sizeIs <= 1) pieces else pieces.filter(piece => named.exists(TitleContainment.tokens(piece).containsSlice(_)))).flatMap(yearsOf)
     }.toSet.filterNot(year => anniversary.exists(years => FactRelations.yearsNear(year - years, released)))
-    Option.when(billed.nonEmpty && billed.forall(year => !FactRelations.yearsNear(year, released)) &&
-      !film.titles.exists(yearsOf(_).exists(billed)))(billed.min)
+    billed.minOption.filter(_ => billed.forall(year => !FactRelations.yearsNear(year, released)) &&
+      !film.titles.exists(yearsOf(_).exists(billed)))
   }
 
   /** Does a title piece of the listing number the very title the film's own titles number none of — "Begegnungen der

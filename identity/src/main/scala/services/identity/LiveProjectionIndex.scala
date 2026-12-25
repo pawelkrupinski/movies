@@ -461,24 +461,24 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     if (storedById.get(id).exists(was => was.record.tmdbId == r.record.tmdbId && pickedAlike(was, r, touched) &&
         layoutOf(was, touched).toSet == layoutOf(r, touched).toSet)) {
       storedById = storedById.updated(id, r)
-      return
-    }
-    val slots  = r.record.data.toSeq.map { case (source, sd) => source -> StoredSlots.slotOf(source, sd) }
-    unstore(id, reslot)
-    storedById = storedById.updated(id, r)
-    val ref   = StoredFilmRef.of(r)
-    slots.foreach { case (source, slot) =>
-      slot.at.foreach { at =>
-        val slot = slotAt(at)
-        slot.films = slot.films.updated(id, ref -> source)
-        reslot ++= slot.keys
-      }
-      // The listing the slot is — at the slot's own title almost always (re-pointed above), but a slot folded under
-      // another title than its listing's is reached only here.
-      slot.key.map(canonical).foreach { k =>
-        val e = entries.entry(k)
-        e.owners = e.owners.filterNot(_.id == id) + ref
-        reslot += k
+    } else {
+      val slots  = r.record.data.toSeq.map { case (source, sd) => source -> StoredSlots.slotOf(source, sd) }
+      unstore(id, reslot)
+      storedById = storedById.updated(id, r)
+      val ref   = StoredFilmRef.of(r)
+      slots.foreach { case (source, slot) =>
+        slot.at.foreach { at =>
+          val slot = slotAt(at)
+          slot.films = slot.films.updated(id, ref -> source)
+          reslot ++= slot.keys
+        }
+        // The listing the slot is — at the slot's own title almost always (re-pointed above), but a slot folded under
+        // another title than its listing's is reached only here.
+        slot.key.map(canonical).foreach { k =>
+          val e = entries.entry(k)
+          e.owners = e.owners.filterNot(_.id == id) + ref
+          reslot += k
+        }
       }
     }
   }
