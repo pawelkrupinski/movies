@@ -94,7 +94,6 @@ from ratchets.baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
-SUPPRESS_EXCEPTIONS = "test/resources/suppress-warnings-exceptions.tsv"  # the `suppress-warnings` rows of the safety ratchet (the library's v0.56.0 table)
 # THE QUALITY EXCEPTIONS (the owner, 2026-12-16: "fix all or exempt with reason" and "make it a rule for new code"): a
 # function, file, clone group, module cycle or file's annotation debt past a quality limit kept on purpose, in every ratcheted
 # language (Scala, Python, JS/TS, Swift, Kotlin, Nix, Terraform, the Twirl markup), one dated row each
@@ -282,9 +281,8 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
             "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
             " total (a match, a fold, `headOption`, `Option(...)`), turn the flag into an enum or two methods, group the"
-            " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`)."
-            " A List: write `Nil` for `List.empty`, and prepend (`x :: acc`) then `.reverse` once, or grow a Vector, for an append.",
-            unadmitted=SAFETY_KINDS + LIST_KINDS, own_table=SUPPRESS_EXCEPTIONS),
+            " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`). A List: write `Nil` for `List.empty`, and prepend (`x :: acc`) then `.reverse` once, or grow a Vector, for an append.",
+            unadmitted=SAFETY_KINDS + LIST_KINDS, own_table="test/resources/suppress-warnings-exceptions.tsv"),
     Ratchet("typed-ids", "test/resources/scala-typed-ids-baseline.tsv", "Design", ID_KINDS,
             """# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (ratchets.quality.TypedIds; CLAUDE.md,
