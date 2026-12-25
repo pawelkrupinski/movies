@@ -134,6 +134,39 @@ class MutationReportTest(CodeReportsCase):
         self.assertEqual(self.run_tool(Scripted(self.files, []), "mutation", "base")[0], 1)
 
 
+class CoresTest(CodeReportsCase):
+    """Ratchets results #2 (2026-12-25): uncapped, the coverage job's sbt and its three test forks burnt 12-13 cores
+    of the measure cpuset's 14 where the runner scheduler charges a measurement 4, and every measurement queued."""
+
+    def test_cores_hold_every_jvm_and_run_one_test_fork_at_a_time(self) -> None:
+        for argv in (["coverage", "--modules", "base"], ["mutation", "base"]):
+            self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+            runner = Scripted(self.files, [])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code_reports.main([*argv, "--sbt", "sbt", "--log", "/log", "--cores", "4"], self.files, runner,
+                                  {"JAVA_TOOL_OPTIONS": "-Dx=1"})
+            for command in runner.commands:
+                self.assertEqual(command.env.get("JAVA_TOOL_OPTIONS"), "-Dx=1 -XX:ActiveProcessorCount=4", argv)
+                self.assertEqual(command.env.get("KINOWO_TEST_FORKS"), "1", argv)
+
+    def test_no_cores_leaves_the_environment_as_it_was(self) -> None:
+        runner = Scripted(self.files, [])
+        self.run_tool(runner, "coverage", "--modules", "base")
+        self.assertTrue(all("JAVA_TOOL_OPTIONS" not in c.env and "KINOWO_TEST_FORKS" not in c.env
+                            for c in runner.commands))
+
+    def test_the_workflow_caps_both_reports_at_the_schedulers_measurement_budget(self) -> None:
+        sys.path.insert(0, os.path.join(code_reports.TOOLS, "scripts", "ci"))
+        from runner_scheduling.model import Config  # noqa: E402
+        budget = int(Config().job_cpus["measure"])
+        with open(os.path.join(code_reports.TOOLS, ".github", "workflows", "code-reports.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        for tool in ("scripts/coverage-report", "scripts/mutation-report"):
+            runs = [line for line in workflow.splitlines() if line.strip().startswith(tool)]
+            self.assertTrue(runs and all(f"--cores {budget}" in line for line in runs), tool)
+
+
 class PlanTest(unittest.TestCase):
     def test_a_scheduled_run_writes_both_reports_over_every_module(self) -> None:
         every = list(code_reports.PRODUCTION_MODULES)

@@ -96,7 +96,9 @@ jobs:
                   MODULES: ${{ needs.plan.outputs.coverage-modules }}
               run: |
                   mkdir -p target
-                  scripts/coverage-report --modules "$MODULES" --sbt sbt > target/coverage-report.tsv
+                  # --cores 4: the runner scheduler's measurement budget (job_cpus); a container has no CPU quota, and
+                  # uncapped this job burnt 12-13 of the measure cpuset's 14 CPUs (2026-12-25, Ratchets results #2).
+                  scripts/coverage-report --modules "$MODULES" --sbt sbt --cores 4 > target/coverage-report.tsv
                   { echo '```'; cat target/coverage-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
@@ -143,7 +145,7 @@ jobs:
                   MODULE: ${{ matrix.module }}
               run: |
                   mkdir -p target
-                  scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt > target/mutation-report.tsv
+                  scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### $MODULE"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}

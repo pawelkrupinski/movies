@@ -5,14 +5,14 @@ THE WHOLE-MODULE CODE REPORTS, for the shared ratchets library's coverage gate (
 mutation gate (surviving mutants per file) to read; never a gate here. Each writes its tool's DEFAULT report, where the
 gates read it without setup:
 
-  scripts/coverage-report [--modules base,http,...] [--sbt PROGRAM] [--log FILE]
+  scripts/coverage-report [--modules base,http,...] [--sbt PROGRAM] [--cores N] [--log FILE]
       coverage turned on in the modules asked (`set <module>/coverageEnabled`, the Scala 3 compiler's own instrumentation;
       generated sources -- Twirl views, routes, BuildInfo, all under target/ -- left out), their unit specs run, then
       scoverage's reports: `<module>/target/scala-<version>/scoverage-report/scoverage.xml` and the aggregate's
       `target/scala-<version>/scoverage-report/scoverage.xml`. Prints a line a module and one for the aggregate (`all`):
       name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
 
-  scripts/mutation-report <module> [--concurrency N] [--sbt PROGRAM] [--log FILE]
+  scripts/mutation-report <module> [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. A source whose mutated form cannot
@@ -27,6 +27,11 @@ gates read it without setup:
   --sbt       the sbt to run (default: scripts/sbt-warm --local, this checkout's kept server, charged by the governor;
               CI passes `sbt`)
   --log       sbt's output (default: target/<report>-report.log)
+  --cores     the cores every JVM of the run may use: `-XX:ActiveProcessorCount=N` in JAVA_TOOL_OPTIONS (sbt, its test
+              forks, Stryker's test runners) and one test fork at a time (KINOWO_TEST_FORKS=1). CI passes the runner
+              scheduler's measurement budget (runner_scheduling/model.py `job_cpus`): a container has no CPU quota,
+              and unbounded, Code reports #2's coverage burnt 12-13 of the measure cpuset's 14 CPUs for hours while
+              31 measurement jobs waited on cores (2026-12-25, Ratchets results #2 stuck).
 
 Instrumentation never reaches the normal build: the plugins (project/refactor-tools.sbt) instrument nothing until a `set`
 asks, `session clear` drops those settings after each run (a failed one too), and no run publishes its build to
@@ -158,6 +163,15 @@ def planned(argv: List[str]) -> int:
 
 
 # ── running ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+def capped(env: Mapping[str, str], cores: int) -> Mapping[str, str]:
+    """`env` with every JVM held to `cores` (0: unchanged): the flag appended to JAVA_TOOL_OPTIONS, which sbt's test
+    forks and Stryker's runners inherit, and the test forks run one at a time, so the run's JVMs share the cores."""
+    if cores <= 0:
+        return env
+    options = " ".join(o for o in (env.get("JAVA_TOOL_OPTIONS", ""), f"-XX:ActiveProcessorCount={cores}") if o)
+    return {**env, "JAVA_TOOL_OPTIONS": options, "KINOWO_TEST_FORKS": "1"}
+
+
 def run_then_clear(runner: Runner, sbt: Sequence[str], env: Mapping[str, str], log: str, commands: Sequence[str]) -> int:
     """`commands` in one sbt call, its output to `log`; then `session clear` in a call of its own, whatever the first
     answered (in a kept server a failed command leaves the sets behind). Neither publishes to the shared build cache."""
@@ -175,6 +189,7 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
         parser.add_argument("module", choices=PRODUCTION_MODULES)
         parser.add_argument("--concurrency", type=int, default=2)
     parser.add_argument("--sbt", default="")
+    parser.add_argument("--cores", type=int, default=0)
     parser.add_argument("--log", default=os.path.join(TOOLS, "target", f"{report}-report.log"))
     return parser.parse_args(argv)
 
@@ -199,8 +214,10 @@ def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) 
         return planned(argv[1:])
     report, args = argv[0], parsed(argv[0], argv[1:])
     sbt = [args.sbt] if args.sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
+    jvm_env = capped(env, args.cores)
     started = machine.monotonic()
-    status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, env, args.log, commands), files)
+    status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, jvm_env, args.log, commands),
+                                files)
     if status != 0:
         print(f"{report}-report: sbt failed or wrote no report (log: {args.log})", file=sys.stderr)
         return status
