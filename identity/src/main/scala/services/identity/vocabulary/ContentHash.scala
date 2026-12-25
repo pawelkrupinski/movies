@@ -50,9 +50,8 @@ private[identity] object ContentHash {
 
   /** SplitMix64's finaliser: every input bit reaches every output bit. */
   private def mix(z0: Long): Long = {
-    var z = z0
-    z = (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L
-    z = (z ^ (z >>> 27)) * 0x94d049bb133111ebL
-    z ^ (z >>> 31)
+    val a = (z0 ^ (z0 >>> 30)) * 0xbf58476d1ce4e5b9L
+    val b = (a ^ (a >>> 27)) * 0x94d049bb133111ebL
+    b ^ (b >>> 31)
   }
 }

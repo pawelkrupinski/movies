@@ -25,7 +25,7 @@ object CreditRelation {
    *  ASCII. */
   private[identity] val toLatin = new tools.InstancePool(() => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII"))
   private[identity] def latinized(name: String): String = if (isAscii(name)) name else toLatin.use(_.transliterate(name))
-  private[identity] def isAscii(s: String): Boolean = { var i = 0; while (i < s.length && s.charAt(i) < 0x80) i += 1; i == s.length }
+  private[identity] def isAscii(s: String): Boolean = s.forall(_ < 0x80)
 
   /** Credit lists as the director relation compares them, each written form found once. */
   final class Credits(raw: Iterable[String]) {
@@ -73,13 +73,10 @@ object CreditRelation {
   private[identity] def transliterated(x: String, y: String): Boolean = x != y && transliterationKey(x) == transliterationKey(y)
   private def transliterationKey(word: String): String = {
     val out = new java.lang.StringBuilder(word.length)
-    var i = 0
-    while (i < word.length) {
-      val c = word.charAt(i)
+    word.foreach { c =>
       val previous = if (out.length == 0) '\u0000' else out.charAt(out.length - 1)
       if (c == 'h' && Aspirated.indexOf(previous) >= 0) ()
       else if (c != previous) out.append(c)
-      i += 1
     }
     out.toString
   }

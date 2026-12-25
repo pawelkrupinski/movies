@@ -97,27 +97,16 @@ private[identity] object YearRuntimeMeasures {
   /** Each runtime the record states ([[Film.runtime]], its [[Film.alternativeRuntimes]]) and each of its billed cuts'
    *  ([[FilmCuts]]: a billed cut runs as the film), the unknown (0) left out. Walked in place, not as a collection: every
    *  listing is measured against every candidate. */
-  private def eachRuntime(f: Film)(visit: Int => Unit): Unit = {
-    def known(runtime: Int): Unit = if (runtime > 0) visit(runtime)
-    f.runtime.foreach(known)
-    if (f.alternativeRuntimes.nonEmpty) f.alternativeRuntimes.foreach(known)
-    FilmCuts.of(f.imdbNumber).foreach(cut => known(cut.runtime))
-  }
-  /** The longest of the record's runtimes ([[eachRuntime]]), 0 when it states none. */
-  private def longestRuntime(f: Film): Int = {
-    var longest = 0
-    eachRuntime(f)(runtime => longest = math.max(longest, runtime))
-    longest
-  }
-  /** The stated runtime less the record's runtime closest to it ([[eachRuntime]], [[closerRuntime]]). */
-  private def closestOff(stated: Int, f: Film): Int = {
-    var off = Int.MaxValue
-    eachRuntime(f) { runtime =>
+  private def runtimes(f: Film): Seq[Int] =
+    (f.runtime.toSeq ++ f.alternativeRuntimes ++ FilmCuts.of(f.imdbNumber).map(_.runtime)).filter(_ > 0)
+  /** The longest of the record's runtimes ([[runtimes]]), 0 when it states none. */
+  private def longestRuntime(f: Film): Int = runtimes(f).foldLeft(0)(math.max)
+  /** The stated runtime less the record's runtime closest to it ([[runtimes]], [[closerRuntime]]). */
+  private def closestOff(stated: Int, f: Film): Int =
+    runtimes(f).foldLeft(Int.MaxValue) { (off, runtime) =>
       val d = stated - runtime
-      if (closerRuntime(d, off)) off = d
+      if (closerRuntime(d, off)) d else off
     }
-    off
-  }
   /** Is a runtime `d` minutes off the stated one closer to it than the closest yet (`off`): fewer minutes off, or as many
    *  and the venue's longer? */
   private def closerRuntime(d: Int, off: Int): Boolean = math.abs(d) < math.abs(off) || (math.abs(d) == math.abs(off) && d > off)

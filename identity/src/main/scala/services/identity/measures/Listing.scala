@@ -195,17 +195,8 @@ final case class Listing(
   override def hashCode: Int = {
     import scala.util.hashing.MurmurHash3.{finalizeHash, mix, mixLast}
     val fields = Array(cinema.##, key.##, rawTitle.##, title.##, cleanTitle.##, year.##, directors.##, runtime.##, page.##, originalTitle.##,
-      countries.##, catalogueIds.##, isKept.##)
-    var h = 0x4c697374
-    var i = 0
-    while (i < fields.length) { h = mix(h, fields(i)); i += 1 }
-    h = mix(h, searchTitle.##)
-    h = mix(h, properTitle.##)
-    h = mix(h, listedCast.##)
-    h = mix(h, certificate.##)
-    h = mix(h, yearUpperBound.##)
-    h = mix(h, performanceYear.##)
-    finalizeHash(mixLast(h, screenedSeason.##), fields.length + 7)
+      countries.##, catalogueIds.##, isKept.##, searchTitle.##, properTitle.##, listedCast.##, certificate.##, yearUpperBound.##, performanceYear.##)
+    finalizeHash(mixLast(fields.foldLeft(0x4c697374)(mix), screenedSeason.##), 20)
   }
 
   /** A TOTAL order over listings, as text: the key first, then every published field, so two
@@ -356,8 +347,7 @@ object Listing {
    *  countries last, so the one a set keeps per key ([[distinct]]) never depends on arrival order. The
    *  countries stay out of the key itself: it names a node ([[EvidenceNode.id]]). */
   implicit val ordering: Ordering[Listing] = (a, b) => {
-    var i = 0; var c = 0
-    while (c == 0 && i < SortFields.size) { c = SortFields(i)(a).compareTo(SortFields(i)(b)); i += 1 }
+    val c = SortFields.iterator.map(field => field(a).compareTo(field(b))).find(_ != 0).getOrElse(0)
     if (c == 0) a.countries.mkString(",").compareTo(b.countries.mkString(",")) else c
   }
 

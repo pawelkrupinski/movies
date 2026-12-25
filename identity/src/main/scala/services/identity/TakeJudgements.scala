@@ -29,14 +29,10 @@ object TakeJudgements {
 
   /** Whether `raw` holds whitespace other than single plain spaces: every listing a projection takes is asked. */
   private def hasOtherSpace(raw: String): Boolean = {
-    var i = 0
-    var other = false
-    while (!other && i < raw.length) {
+    raw.indices.exists { i =>
       val c = raw.charAt(i)
-      other = space(c) && (c != ' ' || (i + 1 < raw.length && space(raw.charAt(i + 1))))
-      i += 1
+      space(c) && (c != ' ' || (i + 1 < raw.length && space(raw.charAt(i + 1))))
     }
-    other
   }
 
   /** What the judgements say of a take: it is a film they call right, one they deny, or none they judge. */
@@ -99,20 +95,20 @@ object TakeJudgements {
   def withdraw(resolution: Resolution, index: Index): Resolution =
     if (index.size == 0) resolution
     else {
-      var moved = false
-      val decisions = resolution.decisions.flatMap { d =>
-        d.film.fold(Seq(d)) { film =>
+      val outcomes = resolution.decisions.map { d =>
+        d.film.fold((Seq(d), false)) { film =>
           val (judged, kept) = d.members.partition(k => index.denied(k.venue, k.rawTitle)(film))
-          if (judged.isEmpty) Seq(d)
+          if (judged.isEmpty) (Seq(d), false)
           else {
-            moved = true
             val line = s"withdrawn: a hand judgement calls tmdb:$film wrong for this billing (identity-judgements.tsv)"
-            Option.when(kept.nonEmpty)(d.copy(members = kept)(d.trace)).toSeq :+
+            (Option.when(kept.nonEmpty)(d.copy(members = kept)(d.trace)).toSeq :+
               d.copy(members = judged, film = None, basis = ResolverDecision.Basis.Withdrawn, explanation = d.explanation :+ line,
-                fallback = None, agreed = Map.empty)(d.trace.copy(stage = Some(WithdrawnRule)))
+                fallback = None, agreed = Map.empty)(d.trace.copy(stage = Some(WithdrawnRule))), true)
           }
         }
       }
+      val decisions = outcomes.flatMap(_._1)
+      val moved     = outcomes.exists(_._2)
       if (moved) resolution.copy(decisions = decisions) else resolution
     }
 

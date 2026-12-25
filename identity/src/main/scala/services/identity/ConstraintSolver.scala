@@ -46,8 +46,6 @@ object ConstraintSolver {
   final case class Constraint[K](a: K, b: K, must: Boolean, tier: Int, reason: String)
 
   private[identity] enum Presentation derives CanEqual { case Canonical, AsGiven }
-  /** The film of a root holding none. */
-  private val NoFilm = TmdbId(Int.MinValue)
 
   /** Whether the bare spellings an ambiguity left alone are grouped (rule 4) or each left apart. */
   enum Ambiguous derives CanEqual { case Apart, Together }
@@ -74,17 +72,9 @@ object ConstraintSolver {
    *  and a cannot-link pair is a root whose cannot-links meet the roots. */
   private[identity] def anyForbidden(roots: Set[Int], cannot: scala.collection.mutable.HashMap[Int, scala.collection.mutable.Set[Int]],
                                      film: scala.collection.mutable.HashMap[Int, TmdbId]): Boolean = {
-    var held = Option.empty[TmdbId]
-    roots.exists { r =>
-      val own = film.getOrElse(r, NoFilm)
-      val twoFilms = film.contains(r) && (held match {
-        case Some(other) => other != own
-        case None        => held = Some(own); false
-      })
-      twoFilms || {
-        val apart = cannot.getOrElse(r, null)
-        apart != null && apart.nonEmpty && (if (apart.size < roots.size) apart.exists(roots) else roots.exists(apart.contains))
-      }
+    roots.iterator.flatMap(film.get).distinct.take(2).size > 1 || roots.exists { r =>
+      val apart = cannot.getOrElse(r, null)
+      apart != null && apart.nonEmpty && (if (apart.size < roots.size) apart.exists(roots) else roots.exists(apart.contains))
     }
   }
 
@@ -125,7 +115,8 @@ object ConstraintSolver {
 
     private def cannotOf(r: Int) = cannot.getOrElseUpdate(r, scala.collection.mutable.Set.empty[Int])
 
-    def find(i: Int): Int = { var r = i; while (parent(r) != r) { parent(r) = parent(parent(r)); r = parent(r) }; r }
+    @scala.annotation.tailrec def find(i: Int): Int =
+      if (parent(i) == i) i else { parent(i) = parent(parent(i)); find(parent(i)) }
 
     private def union(ra: Int, rb: Int): Unit = {
       // The smaller rank survives: a choice by the node's place in the total order.

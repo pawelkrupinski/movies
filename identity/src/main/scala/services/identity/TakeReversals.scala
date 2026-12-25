@@ -72,12 +72,13 @@ final class TakeReversals(horizon: FiniteDuration = TakeReversals.Horizon, maxHe
   /** Drops the least recently changed listings past the capacity, and every one changed longer than the horizon ago. */
   private def forget(now: Long): Unit = {
     val eldest = held.values.iterator
-    var stale  = true
-    while (stale && eldest.hasNext) {
-      val h = eldest.next()
-      stale = held.size > maxHeld || now - h.at > horizon.toMillis
-      if (stale) eldest.remove()
-    }
+    @scala.annotation.tailrec def drop(): Unit =
+      if (eldest.hasNext) {
+        val h     = eldest.next()
+        val stale = held.size > maxHeld || now - h.at > horizon.toMillis
+        if (stale) { eldest.remove(); drop() }
+      }
+    drop()
   }
 }
 

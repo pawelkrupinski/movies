@@ -154,16 +154,19 @@ private[identity] object TitleShapeMeasures {
     // pieces are all held already — in the order a round over every shape would add them (by splitter, then shape).
     val held     = scala.collection.mutable.LinkedHashSet.empty[String]
     // a box office's certificate is no part of any shape: searched whole, "Obsession (18)" finds "80 Day Obsession: Day 18"
-    var frontier = titles.map(services.titles.billing.BillingParse(_).uncertified).filter(_.nonEmpty).distinct
+    val first    = titles.map(services.titles.billing.BillingParse(_).uncertified).filter(_.nonEmpty).distinct
     // a title quoting two works bills both: none of its spellings is cut to one quoted title
-    val quotesOne = !frontier.exists(title => Quoted.findAllMatchIn(title).size >= 2)
-    held ++= frontier
-    while (frontier.nonEmpty) {
-      // a learned decoration never cuts into an author's credit: its name is no film's title ("… by Noël Coward")
-      frontier = (frontier.flatMap(SearchTitles.candidates(_, None)) ++ frontier.flatMap(t => decorations.strip(creditedWork(t).getOrElse(t))) ++ frontier.flatMap(beforeItsYear) ++
-        frontier.flatMap(delimitedPieces(_, quotesOne))).map(_.trim).filter(shape => shape.nonEmpty && !held(shape)).distinct
-      held ++= frontier
-    }
+    val quotesOne = !first.exists(title => Quoted.findAllMatchIn(title).size >= 2)
+    held ++= first
+    @scala.annotation.tailrec def widen(frontier: Seq[String]): Unit =
+      if (frontier.nonEmpty) {
+        // a learned decoration never cuts into an author's credit: its name is no film's title ("… by Noël Coward")
+        val next = (frontier.flatMap(SearchTitles.candidates(_, None)) ++ frontier.flatMap(t => decorations.strip(creditedWork(t).getOrElse(t))) ++ frontier.flatMap(beforeItsYear) ++
+          frontier.flatMap(delimitedPieces(_, quotesOne))).map(_.trim).filter(shape => shape.nonEmpty && !held(shape)).distinct
+        held ++= next
+        widen(next)
+      }
+    widen(first)
     held.toSeq
   }
 
@@ -357,9 +360,10 @@ private[identity] object TitleShapeMeasures {
   /** The one index two titles' words of one count differ at, or -1 for none or more than one: counted in place, not as a
    *  vector of them per pair. */
   private def onlyDifferingWord(a: Seq[String], b: Seq[String]): Int = {
-    var at = -1; var i = 0; var n = 0
-    while (i < a.size && n < 2) { if (a(i) != b(i)) { at = i; n += 1 }; i += 1 }
-    if (n == 1) at else -1
+    a.indices.iterator.filter(i => a(i) != b(i)).take(2).toList match {
+      case at :: Nil => at
+      case _         => -1
+    }
   }
   /** Are two words a typo apart: five letters or more each, neither a number nor a Roman numeral, one edit between them? */
   private def typoApart(x: String, y: String): Boolean =

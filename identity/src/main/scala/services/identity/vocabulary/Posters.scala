@@ -32,11 +32,9 @@ object PosterHash {
     val row  = new Array[Int](cut)
     for (y <- 0 until h) {
       image.getRGB(x0, y, cut, 1, row, 0, cut)
-      var x = 0
-      while (x < cut) {
+      for (x <- 0 until cut) {
         val p = row(x)
         grey(y)(x) = 0.299 * ((p >> 16) & 0xff) + 0.587 * ((p >> 8) & 0xff) + 0.114 * (p & 0xff)
-        x += 1
       }
     }
     ofGrey(areaAverage(grey, cut, h))
@@ -51,8 +49,8 @@ object PosterHash {
     }
     val (xs, ys) = (spans(w), spans(h))
     Array.tabulate(Side, Side) { (ty, tx) =>
-      var sum = 0.0; var weight = 0.0
-      for ((y, wy) <- ys(ty); (x, wx) <- xs(tx)) { sum += grey(y)(x) * wy * wx; weight += wy * wx }
+      val (sum, weight) = (for ((y, wy) <- ys(ty); (x, wx) <- xs(tx)) yield (y, wy, x, wx))
+        .foldLeft((0.0, 0.0)) { case ((sum, weight), (y, wy, x, wx)) => (sum + grey(y)(x) * wy * wx, weight + wy * wx) }
       sum / weight
     }
   }

@@ -47,9 +47,9 @@ object ListedCast {
     /** Reads one text of the field, its end ending its last entry. */
     def entries(text: String): Unit = {
       words = 0; previous = 0
-      var i = 0
       val n = text.length
-      while (i <= n && !oneWord) i = step(text, i, n)
+      @scala.annotation.tailrec def from(i: Int): Unit = if (i <= n && !oneWord) from(step(text, i, n))
+      from(0)
     }
 
     /** Reads what starts at `i` -- a word, an entry's end or a separator -- and returns where the next read starts. */
@@ -84,14 +84,15 @@ object ListedCast {
   /** The folded words of `name`, each as its hash. */
   private[identity] def wordsOf(name: String): Array[Int] = {
     val found = scala.collection.mutable.ArrayBuilder.make[Int]
-    var i = 0
-    while (i < name.length) {
-      if (Character.isLetterOrDigit(name.charAt(i))) {
-        val end = VenueNames.wordEnd(name, i)
-        found += VenueNames.foldedHash(name, i, end)
-        i = end
-      } else i += 1
-    }
+    @scala.annotation.tailrec def from(i: Int): Unit =
+      if (i < name.length) {
+        if (Character.isLetterOrDigit(name.charAt(i))) {
+          val end = VenueNames.wordEnd(name, i)
+          found += VenueNames.foldedHash(name, i, end)
+          from(end)
+        } else from(i + 1)
+      }
+    from(0)
     found.result()
   }
 

@@ -57,10 +57,10 @@ object FamilyClosure {
 
   /** The root of `x`'s set in the union-find `parent` (`x` its own set when new), the path to it compressed. */
   private def rootOf(parent: scala.collection.mutable.HashMap[String, String], x: String): String = {
-    var r = parent.getOrElseUpdate(x, x)
-    while (parent(r) != r) r = parent(r)
-    var c = x
-    while (parent(c) != r) { val n = parent(c); parent(c) = r; c = n }
+    @scala.annotation.tailrec def top(r: String): String = if (parent(r) == r) r else top(parent(r))
+    @scala.annotation.tailrec def compress(c: String, r: String): Unit = if (parent(c) != r) { val n = parent(c); parent(c) = r; compress(n, r) }
+    val r = top(parent.getOrElseUpdate(x, x))
+    compress(x, r)
     r
   }
 

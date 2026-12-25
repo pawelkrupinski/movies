@@ -68,15 +68,23 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   // No closure per filing: each holder's set swapped by compare-and-set, the maps' entries made by shared functions. A
   // key's holder dropped once empty (forget) may have just been filed into: filed again into the one now in the map.
   private def filed(question: Question, key: String): Unit = {
-    var held = readers.computeIfAbsent(key, ObservationReads.NewReaders)
-    held.add(question)
-    while (readers.get(key) ne held) { held = readers.computeIfAbsent(key, ObservationReads.NewReaders); held.add(question) }
+    val held = filedInto(question, key)
     // The question's entry is the one computeIfAbsent returns, never a get after a put: a forget (the question asked anew on
     // another thread) between the two left null. A forget after it leaves this filing in a detached entry: filed again into
     // the one now in the map, so the filing wins -- the question is being asked here now, its keys are tracked.
-    var asked = keysOf.computeIfAbsent(question, ObservationReads.NewAsked)
-    asked.add(held.key)
-    while (keysOf.get(question) ne asked) { asked = keysOf.computeIfAbsent(question, ObservationReads.NewAsked); asked.add(held.key) }
+    askedOf(question, held.key)
+  }
+
+  @scala.annotation.tailrec private def filedInto(question: Question, key: String): Readers = {
+    val held = readers.computeIfAbsent(key, ObservationReads.NewReaders)
+    held.add(question)
+    if (readers.get(key) eq held) held else filedInto(question, key)
+  }
+
+  @scala.annotation.tailrec private def askedOf(question: Question, key: String): Unit = {
+    val asked = keysOf.computeIfAbsent(question, ObservationReads.NewAsked)
+    asked.add(key)
+    if (keysOf.get(question) ne asked) askedOf(question, key)
   }
 
   /** Drop what `question` read: it is being asked anew. */
@@ -140,8 +148,8 @@ object ObservationReads {
   private final class Readers(val key: String) {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[Question]](Set.empty)
     def questions: Set[Question] = held.get
-    def add(question: Question): Unit = { var was = held.get; while (!was(question) && !held.compareAndSet(was, was + question)) was = held.get }
-    def remove(question: Question): Unit = { var was = held.get; while (was(question) && !held.compareAndSet(was, was - question)) was = held.get }
+    def add(question: Question): Unit = { held.updateAndGet(was => if (was(question)) was else was + question); () }
+    def remove(question: Question): Unit = { held.updateAndGet(was => if (was(question)) was - question else was); () }
   }
   private val NewReaders: java.util.function.Function[String, Readers] = key => new Readers(key)
   /** A key's holder dropped once no question reads it. */
@@ -154,7 +162,7 @@ object ObservationReads {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[String]](initial)
     def keys: Set[String] = held.get
     def reads(key: String): Boolean = held.get.contains(key)
-    def add(key: String): Unit = { var was = held.get; while (!was(key) && !held.compareAndSet(was, was + key)) was = held.get }
+    def add(key: String): Unit = { held.updateAndGet(was => if (was(key)) was else was + key); () }
   }
 
   /** One question's reading ([[ObservationReads.reading]]): names each store key its answer reads. */

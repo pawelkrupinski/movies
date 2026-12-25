@@ -26,8 +26,8 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
   override def keysIterator: Iterator[Dependency]     = dependencies.iterator
   override def valuesIterator: Iterator[Long]         = digests.iterator
   override def foreachEntry[U](f: (Dependency, Long) => U): Unit = {
-    var i = 0
-    while (i < dependencies.length) { f(dependencies(i), digests(i)); i += 1 }
+    @scala.annotation.tailrec def each(i: Int): Unit = if (i < dependencies.length) { f(dependencies(i), digests(i)); each(i + 1) }
+    each(0)
   }
 
   /** This receipt with each dependency as `canonical` has it, its digests and table the same: receipts handed the same object
@@ -42,19 +42,18 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
     if (table.length == 0) scanned(key)
     else {
       val mask = table.length - 1
-      var slot = Receipt.spread(key.hashCode) & mask
-      var found = -1
-      while (found < 0 && table(slot) != 0) {
-        val at = table(slot) - 1
-        if (dependencies(at) == key) found = at else slot = (slot + 1) & mask
-      }
-      found
+      @scala.annotation.tailrec def probe(slot: Int): Int =
+        if (table(slot) == 0) -1
+        else {
+          val at = table(slot) - 1
+          if (dependencies(at) == key) at else probe((slot + 1) & mask)
+        }
+      probe(Receipt.spread(key.hashCode) & mask)
     }
 
   private def scanned(key: Dependency): Int = {
-    var i = 0
-    while (i < dependencies.length && dependencies(i) != key) i += 1
-    if (i < dependencies.length) i else -1
+    @scala.annotation.tailrec def at(i: Int): Int = if (i >= dependencies.length) -1 else if (dependencies(i) == key) i else at(i + 1)
+    at(0)
   }
 }
 
@@ -71,8 +70,7 @@ object Receipt {
     case _ =>
       val dependencies = new Array[Dependency](reads.size)
       val digests      = new Array[Long](reads.size)
-      var i = 0
-      reads.foreachEntry { (read, digest) => dependencies(i) = read; digests(i) = digest; i += 1 }
+      reads.iterator.zipWithIndex.foreach { case ((read, digest), i) => dependencies(i) = read; digests(i) = digest }
       new Receipt(dependencies, digests, tableOf(dependencies))
   }
 
@@ -83,9 +81,8 @@ object Receipt {
       val table = new Array[Int](Integer.highestOneBit(dependencies.length * 2 - 1) << 1)
       val mask  = table.length - 1
       dependencies.indices.foreach { at =>
-        var slot = spread(dependencies(at).hashCode) & mask
-        while (table(slot) != 0) slot = (slot + 1) & mask
-        table(slot) = at + 1
+        @scala.annotation.tailrec def free(slot: Int): Int = if (table(slot) != 0) free((slot + 1) & mask) else slot
+        table(free(spread(dependencies(at).hashCode) & mask)) = at + 1
       }
       table
     }

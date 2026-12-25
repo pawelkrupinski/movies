@@ -59,28 +59,24 @@ object ProseWords {
 
   /** Where the word of `text` starting at `start` ends: the first index past its letters. */
   private def wordEnd(text: String, start: Int): Int = {
-    var j = start
-    while (j < text.length && Character.isLetter(text.charAt(j))) j += 1
-    j
+    @scala.annotation.tailrec def past(j: Int): Int = if (j < text.length && Character.isLetter(text.charAt(j))) past(j + 1) else j
+    past(start)
   }
 
   /** The stem of each word of `text` it counts ([[isCounted]]), added to `stems` as its hash. */
   private def collectStems(text: String, capitalisedOnly: Boolean, sentenceFirst: Boolean, stems: Stems): Unit = {
-    var first = true   // the next word opens a sentence
-    var i     = 0
-    val n     = text.length
-    while (i < n) {
-      val c = text.charAt(i)
-      if (Character.isLetter(c)) {
-        val j = wordEnd(text, i)
-        if (isCounted(j - i, c, first, capitalisedOnly, sentenceFirst)) stems.add(stemHash(text, i, j))
-        first = false
-        i = j
-      } else {
-        if (endsASentence(c)) first = true
-        i += 1
+    val n = text.length
+    // `first`: the next word opens a sentence
+    @scala.annotation.tailrec def from(i: Int, first: Boolean): Unit =
+      if (i < n) {
+        val c = text.charAt(i)
+        if (Character.isLetter(c)) {
+          val j = wordEnd(text, i)
+          if (isCounted(j - i, c, first, capitalisedOnly, sentenceFirst)) stems.add(stemHash(text, i, j))
+          from(j, first = false)
+        } else from(i + 1, first || endsASentence(c))
       }
-    }
+    from(0, first = true)
   }
 
   /** Is a word of `length` letters opening with `initial` counted — one opening a sentence when `first`? */
@@ -90,9 +86,7 @@ object ProseWords {
   /** The folded stem's hash of the word `text(from until to)`, as its String's would be, built char by char: no word is
    *  copied. */
   private def stemHash(text: String, from: Int, to: Int): Int = {
-    var h = 0
-    var k = from
-    while (k < from + Stem && k < to) { h = 31 * h + VenueNames.fold(text.charAt(k)); k += 1 }
-    h
+    @scala.annotation.tailrec def hashed(k: Int, h: Int): Int = if (k < from + Stem && k < to) hashed(k + 1, 31 * h + VenueNames.fold(text.charAt(k))) else h
+    hashed(from, 0)
   }
 }

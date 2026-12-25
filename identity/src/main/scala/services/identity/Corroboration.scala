@@ -189,12 +189,11 @@ private[identity] object Corroboration {
     val vouched = scala.collection.mutable.Set.from(cluster.filter(own(_).nonEmpty).map(_.id))
     val titled  = cluster.filter(own(_).nonEmpty).flatMap(titles).toSet
     cluster.filter(node => !disputed.contains(node.id) && titles(node).exists(titled)).foreach(vouched += _.id)
-    var frontier = vouched.toSeq
-    while (frontier.nonEmpty) {
-      frontier = frontier.flatMap(joined.getOrElse(_, Nil)).collect {
+    @scala.annotation.tailrec def spread(frontier: Seq[NodeId]): Unit =
+      if (frontier.nonEmpty) spread(frontier.flatMap(joined.getOrElse(_, Nil)).collect {
         case (id, reason) if reason == ConstraintEdges.SameCatalogueId || !disputed.contains(id) => id
-      }.filter(vouched.add)
-    }
+      }.filter(vouched.add))
+    spread(vouched.toSeq)
     vouched
   }
 

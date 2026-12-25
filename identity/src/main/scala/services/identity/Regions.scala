@@ -15,8 +15,9 @@ private[identity] object Regions {
     val units = handed.toIndexedSeq
     // Overlapping units merged by a union-find over their indices, each listing naming the first unit holding it.
     val parent = Array.tabulate(units.size)(identity)
-    def root(i: Int): Int = { var r = i; while (parent(r) != r) r = parent(r); var j = i
-                              while (parent(j) != r) { val up = parent(j); parent(j) = r; j = up }; r }
+    @scala.annotation.tailrec def top(r: Int): Int = if (parent(r) == r) r else top(parent(r))
+    @scala.annotation.tailrec def compress(j: Int, r: Int): Unit = if (parent(j) != r) { val up = parent(j); parent(j) = r; compress(up, r) }
+    def root(i: Int): Int = { val r = top(i); compress(i, r); r }
     val firstUnit = mutable.HashMap.empty[ListingKey, Int]
     units.zipWithIndex.foreach { case (unit, i) =>
       unit.foreach(key => firstUnit.get(key).fold(firstUnit(key) = i)(other => parent(root(i)) = root(other)))

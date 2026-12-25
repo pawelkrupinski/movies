@@ -22,9 +22,7 @@ abstract class SortedHashes[S <: SortedHashes[S]](private[identity] final val he
   protected final def holdsAll(hashes: Array[Int]): Boolean = holdsAll(hashes, 0, hashes.length)
   /** Does it hold every one of `hashes` from `from` until `until` (and at least one)? */
   protected final def holdsAll(hashes: Array[Int], from: Int, until: Int): Boolean = {
-    var i = from
-    while (i < until && java.util.Arrays.binarySearch(held, hashes(i)) >= 0) i += 1
-    until > from && i == until
+    until > from && (from until until).forall(i => java.util.Arrays.binarySearch(held, hashes(i)) >= 0)
   }
 
   def ++(other: S): S =
@@ -56,9 +54,10 @@ object SortedHashes {
     if (count == 0) Array.emptyIntArray
     else {
       java.util.Arrays.sort(hashes, 0, count)
-      var kept = 1
-      var i    = 1
-      while (i < count) { if (hashes(i) != hashes(kept - 1)) { hashes(kept) = hashes(i); kept += 1 }; i += 1 }
-      java.util.Arrays.copyOf(hashes, kept)
+      @scala.annotation.tailrec def compacted(i: Int, kept: Int): Int =
+        if (i >= count) kept
+        else if (hashes(i) != hashes(kept - 1)) { hashes(kept) = hashes(i); compacted(i + 1, kept + 1) }
+        else compacted(i + 1, kept)
+      java.util.Arrays.copyOf(hashes, compacted(1, 1))
     }
 }

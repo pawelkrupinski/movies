@@ -64,17 +64,14 @@ object VenueNames {
 
   /** The end of the word of letters and digits starting at `from` in `text`. */
   private[identity] def wordEnd(text: String, from: Int): Int = {
-    var end = from
-    while (end < text.length && Character.isLetterOrDigit(text.charAt(end))) end += 1
-    end
+    @scala.annotation.tailrec def past(end: Int): Int = if (end < text.length && Character.isLetterOrDigit(text.charAt(end))) past(end + 1) else end
+    past(from)
   }
 
   /** The folded word `text(from until to)`'s hash, as its String's would be, built char by char: no word is copied. */
   private[identity] def foldedHash(text: String, from: Int, to: Int): Int = {
-    var h = 0
-    var i = from
-    while (i < to) { h = 31 * h + fold(text.charAt(i)); i += 1 }
-    h
+    @scala.annotation.tailrec def hashed(i: Int, h: Int): Int = if (i < to) hashed(i + 1, 31 * h + fold(text.charAt(i))) else h
+    hashed(from, 0)
   }
 
   /** A walk along a text's runs of words ([[collect]]), the pairs of neighbouring words put `into` as it goes. */
@@ -84,12 +81,13 @@ object VenueNames {
     private var hyphened = false      // the run's last word ended at a hyphen: a name's lower-case part follows it ("Bong Joon-ho")
 
     def read(text: String): Unit = {
-      var i = 0
-      while (i < text.length) {
-        val c = text.charAt(i)
-        if (Character.isLetterOrDigit(c)) i = word(text, i)
-        else { between(c); i += 1 }
-      }
+      @scala.annotation.tailrec def from(i: Int): Unit =
+        if (i < text.length) {
+          val c = text.charAt(i)
+          if (Character.isLetterOrDigit(c)) from(word(text, i))
+          else { between(c); from(i + 1) }
+        }
+      from(0)
     }
 
     /** Reads the word starting at `from`, returning its end. */

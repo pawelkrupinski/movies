@@ -86,9 +86,8 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
    *  [[releasedIn]] answers, read by the resolver per candidate without the unknown case. */
   private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries match {
     case Some(codes) =>
-      var i = 0
-      while (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) i += 2
-      (i + 1 < codes.length) == dated
+      @scala.annotation.tailrec def firstAt(i: Int): Int = if (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) firstAt(i + 2) else i
+      (firstAt(0) + 1 < codes.length) == dated
     case None => false
   }
   /** Its title, original title and alternative titles, in that order: every derived form below reads these. */

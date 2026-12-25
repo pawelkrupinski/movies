@@ -30,7 +30,7 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
   // edge between two families means the scoping would silently drop it, so the resolve stops.
   private val roundAEdges = edges.of(nodes, acceptedAll.get(_))
   private val crossings = FamilyClosure.crossings(familyOf, roundAEdges.map(edge => FamilyClosure.Edge(edge.a, edge.b, edge.must, edge.reason)))
-  crossings.headOption.foreach(first => throw new FamilyCrossing(crossings.size, s"${crossings.size} edge(s) cross a family, e.g. $first"))
+  crossings.headOption.foreach[Unit](first => throw new FamilyCrossing(crossings.size, s"${crossings.size} edge(s) cross a family, e.g. $first"))
   private val roundAByFamily = roundAEdges.groupBy(edge => familyOf(edge.a))
 
   /** The films `members` took alone -- their own matches, but those a catalogue id contests, and their pins' films. */
