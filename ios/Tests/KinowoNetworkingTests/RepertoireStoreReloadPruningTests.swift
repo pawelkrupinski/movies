@@ -26,6 +26,23 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         super.tearDown()
     }
 
+    private func makeStore(clock: FixedClock = .reference) -> RepertoireStore {
+        RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache,
+                        posters: .throwaway(), clock: clock)
+    }
+
+    /// The server answers the listing with `films`, and has no cinema list.
+    private func serveFilms(_ films: [Film]) {
+        serve(jsonResponse(films))
+    }
+
+    /// The server answers the listing with `listing`, and has no cinema list.
+    private func serve(_ listing: URLProtocolStub.Response) {
+        URLProtocolStub.handler = { request in
+            request.url!.path.hasSuffix("/cinemas") ? .init(statusCode: 404, headers: [:], body: Data()) : listing
+        }
+    }
+
     // MARK: - A freshly-decoded (200) response
 
     /// Even though the server is expected to have already dropped past
@@ -39,13 +56,9 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         let (date, time) = warsawDateAndTime(now.addingTimeInterval(-45 * 60))
         let stalePayload = [film(date: date, time: time)]
 
-        URLProtocolStub.handler = { request in
-            request.url!.path.hasSuffix("/cinemas")
-                ? .init(statusCode: 404, headers: [:], body: Data())
-                : jsonResponse(stalePayload)
-        }
+        serveFilms(stalePayload)
 
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+        let store = makeStore()
         await store.reload(now: now)
 
         XCTAssertTrue(store.films.isEmpty,
@@ -57,12 +70,8 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         let now = Date()
         let (date, time) = warsawDateAndTime(now.addingTimeInterval(60 * 60))
         let payload = [film(date: date, time: time)]
-        URLProtocolStub.handler = { request in
-            request.url!.path.hasSuffix("/cinemas")
-                ? .init(statusCode: 404, headers: [:], body: Data())
-                : jsonResponse(payload)
-        }
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+        serveFilms(payload)
+        let store = makeStore()
         let heard = LockedValue(false)
         withObservationTracking { _ = store.films } onChange: { heard.withLock { $0 = true } }
         await store.reload(now: now)
@@ -77,13 +86,9 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         let (date, time) = warsawDateAndTime(now.addingTimeInterval(-10 * 60))
         let payload = [film(date: date, time: time)]
 
-        URLProtocolStub.handler = { request in
-            request.url!.path.hasSuffix("/cinemas")
-                ? .init(statusCode: 404, headers: [:], body: Data())
-                : jsonResponse(payload)
-        }
+        serveFilms(payload)
 
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+        let store = makeStore()
         await store.reload(now: now)
 
         XCTAssertEqual(store.films.count, 1,
@@ -98,7 +103,7 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         let (date, time) = warsawDateAndTime(now.addingTimeInterval(60 * 60))
         let first = [film(date: date, time: time, title: "First")]
         cache.save(first, deployment: deployment, city: city, lastModified: "first-tag")
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+        let store = makeStore()
 
         store.loadCachedData(now: now)
         XCTAssertEqual(store.films.map(\.title), ["First"], "an empty listing is filled from the cache")
@@ -122,13 +127,9 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         let staleCachedPayload = [film(date: date, time: time)]
         cache.save(staleCachedPayload, deployment: deployment, city: city, lastModified: "cached-tag")
 
-        URLProtocolStub.handler = { request in
-            request.url!.path.hasSuffix("/cinemas")
-                ? .init(statusCode: 404, headers: [:], body: Data())
-                : .init(statusCode: 304, headers: [:], body: Data())
-        }
+        serve(.init(statusCode: 304, headers: [:], body: Data()))
 
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+        let store = makeStore()
         XCTAssertTrue(store.films.isEmpty, "precondition: a fresh store starts with no in-memory films")
         await store.reload(now: now)
 
@@ -147,13 +148,9 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
         let clock = FixedClock.reference
         let (date, time) = warsawDateAndTime(clock.now().addingTimeInterval(60 * 60))
         let payload = [film(date: date, time: time, title: "After The Clock")]
-        URLProtocolStub.handler = { request in
-            request.url!.path.hasSuffix("/cinemas")
-                ? .init(statusCode: 404, headers: [:], body: Data())
-                : jsonResponse(payload)
-        }
+        serveFilms(payload)
 
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: clock)
+        let store = makeStore(clock: clock)
         store.use(citySlug: otherCity)
         let landed = await pollUntil { store.loadedCitySlug == otherCity }
 
@@ -187,7 +184,7 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
             return jsonResponse([newCityFilm])
         }
 
-        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+        let store = makeStore()
         let slowReload = Task { await store.reload(now: FixedClock.reference.now()) }
         let slowRequestOnTheWire = await pollUntil { URLProtocolStub.requestedURLs.contains { $0.path.contains("/\(self.city)/") } }
         XCTAssertTrue(slowRequestOnTheWire)

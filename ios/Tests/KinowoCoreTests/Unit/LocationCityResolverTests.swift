@@ -10,89 +10,13 @@ import SwiftUI
 import XCTest
 @testable import KinowoCore
 
-/// Records the CoreLocation commands the resolver issues instead of performing
-/// them, so a test can assert both WHAT it asked for and WHEN.
-final class RecordingLocationRequester: LocationRequesting {
-    var authorizationStatus: CLAuthorizationStatus
-    /// The fix CoreLocation is holding — what the resolver's `readHeldFix` reads.
-    let heldFix: HeldFix
-    private(set) var authorizationRequests = 0
-    private(set) var locationRequests = 0
-
-    var mainThreadLocationReads: Int { heldFix.mainThreadReads }
-
-    init(status: CLAuthorizationStatus, location: CLLocation? = nil) {
-        authorizationStatus = status
-        heldFix = HeldFix(location)
-    }
-
-    func requestWhenInUseAuthorization() { authorizationRequests += 1 }
-    func requestLocation() { locationRequests += 1 }
-}
-
-/// The fix CoreLocation is holding, as `CLLocationManager.location` would
-/// report it (`nil` is a manager that has never had one), read off the main
-/// thread by the resolver — so `Sendable`, its read count behind a lock.
-final class HeldFix: Sendable {
-    private let fix: CLLocation?
-    /// How many reads happened ON THE MAIN THREAD. The real getter is a
-    /// synchronous XPC round trip to locationd, which can stall for most of a
-    /// minute (a freshly booted device), so any read there freezes the UI.
-    private let mainThreadReadCount = OSAllocatedUnfairLock(initialState: 0)
-
-    init(_ fix: CLLocation?) { self.fix = fix }
-
-    var mainThreadReads: Int { mainThreadReadCount.withLock { $0 } }
-
-    func read() -> CLLocation? {
-        if Thread.isMainThread { mainThreadReadCount.withLock { $0 += 1 } }
-        return fix
-    }
-}
-
-extension LocationCityResolver {
-    /// A resolver over `requester` that reads the fix it holds.
-    convenience init(requester: RecordingLocationRequester, clock: any Clock = SystemClock(),
-                     authorizationTimeout: TimeInterval, fixTimeout: TimeInterval) {
-        let heldFix = requester.heldFix
-        self.init(requester: requester, readHeldFix: { heldFix.read() }, clock: clock,
-                  authorizationTimeout: authorizationTimeout, fixTimeout: fixTimeout)
-    }
-}
-
-/// The "user granted when-in-use" status. `.authorizedWhenInUse` doesn't exist
-/// on macOS, where `swift test` runs, and the resolver treats the two grants
-/// identically — so the suite names whichever one the platform has.
-#if os(iOS)
-private let granted = CLAuthorizationStatus.authorizedWhenInUse
-#else
-private let granted = CLAuthorizationStatus.authorizedAlways
-#endif
-
-/// Resumes a continuation once, with whichever answer arrives first.
-private final class LockedAnswer<T: Sendable>: Sendable {
-    private let pending = OSAllocatedUnfairLock<CheckedContinuation<T?, Never>?>(initialState: nil)
-
-    func arm(_ continuation: CheckedContinuation<T?, Never>) { pending.withLock { $0 = continuation } }
-
-    /// Whether this answer was the first.
-    @discardableResult
-    func resume(_ answer: T?) -> Bool {
-        let continuation = pending.withLock { pending in
-            defer { pending = nil }
-            return pending
-        }
-        continuation?.resume(returning: answer)
-        return continuation != nil
-    }
-}
-
 /// A file-scope constant rather than a test property: `async let` hands it to a
 /// child task, which a main-actor-isolated property can't be.
 private let cities = [
     City(slug: "poznan", name: "Poznań", lat: 52.4064, lon: 16.9252, country: "pl"),
     City(slug: "warszawa", name: "Warszawa", lat: 52.2297, lon: 21.0122, country: "pl"),
 ]
+private let berlin = City(slug: "berlin", name: "Berlin", lat: 52.5200, lon: 13.4050, country: "de")
 
 @MainActor
 final class LocationCityResolverTests: XCTestCase {
@@ -106,6 +30,14 @@ final class LocationCityResolverTests: XCTestCase {
             verticalAccuracy: -1,
             timestamp: Date().addingTimeInterval(-secondsOld)
         )
+    }
+
+    /// A resolver over a requester whose location access is granted, holding
+    /// `held` (no fix by default), its authorization deadline generous.
+    private func grantedResolver(holding held: CLLocation? = nil, fixTimeout: TimeInterval = 30)
+        -> (requester: RecordingLocationRequester, resolver: LocationCityResolver) {
+        let requester = RecordingLocationRequester(status: granted, location: held)
+        return (requester, LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: fixTimeout))
     }
 
     /// `request`'s answer, or `nil` when none comes within five seconds — a
@@ -170,8 +102,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// The fix deadline still bites once we're actually waiting on the system:
     /// authorized, asked, nothing came back.
     func testAuthorizedButNoFixTimesOutToUnavailable() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 0.05)
+        let (requester, resolver) = grantedResolver(fixTimeout: 0.05)
 
         let outcome = await resolver.resolve(in: "pl", cities: cities)
 
@@ -221,8 +152,7 @@ final class LocationCityResolverTests: XCTestCase {
 
     /// A fix outside every city's radius is still no city to offer.
     func testFixOutOfRangeResolvesToUnavailable() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         async let outcome = resolver.resolve(in: "pl", cities: cities)
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
@@ -236,12 +166,9 @@ final class LocationCityResolverTests: XCTestCase {
     /// unlike `resolve(in:cities:)`, it must resolve to a city whose country is
     /// NOT the one passed anywhere — there's no country to pass at all.
     func testResolveAnyCountryCrossesCountryBorders() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
-        let berlin = City(slug: "berlin", name: "Berlin", lat: 52.5200, lon: 13.4050, country: "de")
-        let crossCountryCities = cities + [berlin]
+        let (requester, resolver) = grantedResolver()
 
-        async let outcome = resolver.resolveAnyCountry(cities: crossCountryCities)
+        async let outcome = resolver.resolveAnyCountry(cities: cities + [berlin])
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
         resolver.deliverFix(lat: 52.5200, lon: 13.4050)
 
@@ -252,9 +179,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// `resolveAnyCountry`'s genuine miss: a fix over 100 km from every city of
     /// every country stays `.unavailable`, same cutoff as the scoped resolver.
     func testResolveAnyCountryStillMissesWhenOutOfRangeOfEveryCountry() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
-        let berlin = City(slug: "berlin", name: "Berlin", lat: 52.5200, lon: 13.4050, country: "de")
+        let (requester, resolver) = grantedResolver()
 
         async let outcome = resolver.resolveAnyCountry(cities: cities + [berlin])
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
@@ -270,11 +195,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// staring at the manual city list — Android has always read its
     /// `lastLocation` first.
     func testACachedFixAnswersWithoutWaitingForAFreshOne() async {
-        let requester = RecordingLocationRequester(
-            status: granted,
-            location: fix(lat: 52.4064, lon: 16.9252, secondsOld: 60)
-        )
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver(holding: fix(lat: 52.4064, lon: 16.9252, secondsOld: 60))
 
         let outcome = await resolver.resolve(in: "pl", cities: cities)
 
@@ -284,11 +205,7 @@ final class LocationCityResolverTests: XCTestCase {
 
     /// Old enough to have travelled, so a fresh fix is worth asking for.
     func testAStaleCachedFixStillAsksForAFreshOne() async {
-        let requester = RecordingLocationRequester(
-            status: granted,
-            location: fix(lat: 52.2297, lon: 21.0122, secondsOld: 3600)
-        )
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver(holding: fix(lat: 52.2297, lon: 21.0122, secondsOld: 3600))
 
         async let outcome = resolver.resolve(in: "pl", cities: cities)
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
@@ -302,11 +219,8 @@ final class LocationCityResolverTests: XCTestCase {
     /// An hours-old fix names the right city far more often than not, and the
     /// alternative is the list the user was trying to skip.
     func testAStaleFixIsBetterThanNoCityWhenTheFreshOneNeverLands() async {
-        let requester = RecordingLocationRequester(
-            status: granted,
-            location: fix(lat: 52.2297, lon: 21.0122, secondsOld: 3600)
-        )
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 0.05)
+        let (requester, resolver) = grantedResolver(holding: fix(lat: 52.2297, lon: 21.0122, secondsOld: 3600),
+                                                    fixTimeout: 0.05)
 
         let outcome = await resolver.resolve(in: "pl", cities: cities)
 
@@ -317,8 +231,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// `kCLErrorLocationUnknown` is "not yet", not "never" — the radios warming
     /// up on a first launch. Giving up on it threw the whole gate away.
     func testATransientFailureAsksAgainWithinTheDeadline() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         async let outcome = resolver.resolve(in: "pl", cities: cities)
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
@@ -352,8 +265,7 @@ final class LocationCityResolverTests: XCTestCase {
 
     /// A non-transient CoreLocation error has nothing to retry.
     func testAFinalFailureGivesUpWithoutRetrying() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         async let outcome = resolver.resolve(in: "pl", cities: cities)
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
@@ -367,8 +279,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// `resolveIfAuthorized` is the silent app-open check: never prompts, and
     /// hands back the raw coordinate rather than a city.
     func testResolveIfAuthorizedReturnsTheRawCoordinate() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         async let coordinate = resolver.resolveIfAuthorized()
         await waitUntil { requester.locationRequests == 1 } // the resolver is now awaiting the fix
@@ -441,8 +352,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// A no-fix timeout on the silent check resolves the coordinate request,
     /// not the gate's `Outcome` one.
     func testResolveIfAuthorizedTimesOutToNil() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 0.05)
+        let (requester, resolver) = grantedResolver(fixTimeout: 0.05)
 
         let coordinate = await resolver.resolveIfAuthorized()
 
@@ -457,8 +367,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// answers both, and finishing the first must not disarm the deadline the
     /// other still waits on.
     func testOneFixAnswersACoordinateCheckAndACityRequestInFlightTogether() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         let coordinate = answer { await resolver.resolveIfAuthorized() }
         await waitUntil { requester.locationRequests == 1 }
@@ -475,8 +384,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// With both requests in flight and no fix ever landing, the deadline ends
     /// both: neither waits forever on a fix the other's answer used up.
     func testTheDeadlineEndsEveryRequestInFlight() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 0.05)
+        let (requester, resolver) = grantedResolver(fixTimeout: 0.05)
 
         let coordinate = answer { await resolver.resolveIfAuthorized() }
         let outcome = answer { await resolver.resolve(in: "pl", cities: cities) }
@@ -491,8 +399,7 @@ final class LocationCityResolverTests: XCTestCase {
     /// caller is answered `.unavailable` (its manual list) rather than left
     /// awaiting a continuation nobody holds any more.
     func testASecondCityRequestSupersedesTheFirst() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         let first = answer { await resolver.resolve(in: "pl", cities: cities) }
         await waitUntil { requester.locationRequests == 1 }
@@ -508,8 +415,7 @@ final class LocationCityResolverTests: XCTestCase {
 
     /// Likewise a second silent check supersedes the first, answered `nil`.
     func testASecondCoordinateCheckSupersedesTheFirst() async {
-        let requester = RecordingLocationRequester(status: granted)
-        let resolver = LocationCityResolver(requester: requester, authorizationTimeout: 30, fixTimeout: 30)
+        let (requester, resolver) = grantedResolver()
 
         let first = answer { await resolver.resolveIfAuthorized() }
         await waitUntil { requester.locationRequests == 1 }

@@ -33,3 +33,15 @@ extension ConditionalPayloadCache {
         ScratchDirectory.discard(directory)
     }
 }
+
+extension ConditionalPayloadCache {
+    /// Where an entry is keyed: the deployment and the city slug.
+    typealias Place = (deployment: URL, city: String)
+
+    /// The `Last-Modified` a read at `read` is handed after an empty payload was
+    /// saved at `saved` stamped `stamp`.
+    func lastModified(at read: Place, afterSaving saved: Place, stampedAs stamp: String) async -> String? {
+        save([], deployment: saved.deployment, city: saved.city, lastModified: stamp)
+        return await lastModified(deployment: read.deployment, city: read.city)
+    }
+}

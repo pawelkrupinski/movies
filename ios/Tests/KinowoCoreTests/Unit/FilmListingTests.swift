@@ -6,7 +6,7 @@ import KinowoTestSupport
 /// `compareCards`), held to `test/resources/film-listing.json`, which Android's FilmListingTest and
 /// the web's page and server specs read too: every case through the pipeline as the view model runs
 /// it, `filteredFor(...).sorted(by:)`.
-final class FilmListingTests: XCTestCase {
+final class FilmListingTests: XCTestCase, ListingFixtures {
 
     private struct Vectors: Decodable {
         struct Row: Decodable { let date: String; let cinema: String; let times: [String] }
@@ -48,26 +48,11 @@ final class FilmListingTests: XCTestCase {
     private let vectors = Result { try SharedVectors.load("film-listing.json", as: Vectors.self) }
 
     private func film(_ entry: Vectors.Entry) -> Film {
-        var days: [DayShowings] = []
-        for row in entry.showings {
-            let showtimes = row.times.map { Showtime(time: $0, format: "2D NAP", room: nil, bookingURL: nil) }
-            if let d = days.firstIndex(where: { $0.date == row.date }) {
-                var cinemas = days[d].cinemas
-                if let c = cinemas.firstIndex(where: { $0.cinema == row.cinema }) {
-                    cinemas[c] = CinemaShowings(cinema: row.cinema, cinemaURL: nil, showtimes: cinemas[c].showtimes + showtimes)
-                } else {
-                    cinemas.append(CinemaShowings(cinema: row.cinema, cinemaURL: nil, showtimes: showtimes))
-                }
-                days[d] = DayShowings(date: row.date, label: row.date, cinemas: cinemas)
-            } else {
-                days.append(DayShowings(date: row.date, label: row.date,
-                                        cinemas: [CinemaShowings(cinema: row.cinema, cinemaURL: nil, showtimes: showtimes)]))
-            }
-        }
         var film = Film(title: entry.title, posterURL: nil, fallbackPosterURLs: [],
                         runtimeMinutes: 100, releaseYear: nil, genres: entry.genres ?? [],
                         ratings: entry.ratings ?? .empty, countries: entry.countries ?? [],
-                        directors: entry.directors ?? [], cast: entry.cast ?? [], showings: days)
+                        directors: entry.directors ?? [], cast: entry.cast ?? [],
+                        showings: days(entry.showings.map { ($0.date, $0.cinema, $0.times) }))
         film.searchTitles = entry.searchTitles
         return film
     }

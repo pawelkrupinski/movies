@@ -9,12 +9,9 @@ import XCTest
 /// not the live roster (the bundled-seed test at the bottom does that).
 final class CitySubregionTests: XCTestCase {
 
-    private let birmingham = City(slug: "birmingham", name: "Birmingham", lat: 52.46, lon: -1.9,
-                                   country: "uk", region: "England", subregion: "West Midlands")
-    private let dudley = City(slug: "dudley", name: "Dudley", lat: 52.5, lon: -2.09,
-                               country: "uk", region: "England", subregion: "West Midlands")
-    private let cheshire = City(slug: "cheshire", name: "Cheshire", lat: 53.29, lon: -2.5,
-                                 country: "uk", region: "England")
+    private let birmingham = SyntheticUKCities.birmingham
+    private let dudley = SyntheticUKCities.dudley
+    private let cheshire = SyntheticUKCities.cheshire
     private let london = City(slug: "london", name: "London", lat: 51.51, lon: -0.13,
                                country: "uk", region: "England")
 

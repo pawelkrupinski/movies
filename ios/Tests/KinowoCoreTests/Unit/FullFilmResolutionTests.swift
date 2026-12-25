@@ -7,11 +7,7 @@ import XCTest
 /// film by title from the unfiltered `store.films` via `fullFilm(for:)`.
 /// Guards that the resolution restores every day rather than rendering the
 /// single-day grid copy (the "detail only shows one day" bug).
-final class FullFilmResolutionTests: XCTestCase {
-
-    private func slot(_ time: String) -> Showtime {
-        Showtime(time: time, format: "2D", room: nil, bookingURL: nil)
-    }
+final class FullFilmResolutionTests: XCTestCase, ListingFixtures {
 
     private func day(_ date: String, _ label: String) -> DayShowings {
         DayShowings(date: date, label: label, cinemas: [
@@ -19,19 +15,8 @@ final class FullFilmResolutionTests: XCTestCase {
         ])
     }
 
-    private func film(_ title: String, _ days: [DayShowings]) -> Film {
-        Film(title: title, posterURL: nil, fallbackPosterURLs: [],
-             runtimeMinutes: 90, releaseYear: nil, genres: [], ratings: .empty,
-             countries: [], directors: [], cast: [], showings: days)
-    }
-
     /// `now` pinned so `filteredFor(.today)` resolves "today" to 2026-05-22.
-    private func pinnedNow() -> Date {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "Europe/Warsaw")!
-        return DateComponents(calendar: cal, timeZone: cal.timeZone,
-                              year: 2026, month: 5, day: 22, hour: 9, minute: 0).date!
-    }
+    private func pinnedNow() -> Date { warsawDate(year: 2026, month: 5, day: 22, hour: 9) }
 
     func testResolvesAllDaysFromTheDayFilteredGridCopy() {
         let now = pinnedNow()

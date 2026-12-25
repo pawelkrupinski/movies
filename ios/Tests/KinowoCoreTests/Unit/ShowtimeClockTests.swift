@@ -1,28 +1,10 @@
 import XCTest
 @testable import KinowoCore
 
-final class ShowtimeClockTests: XCTestCase {
-
-    private static let warsawCalendar: Calendar = {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "Europe/Warsaw")!
-        return cal
-    }()
-
-    private func warsawDate(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> Date {
-        DateComponents(
-            calendar: Self.warsawCalendar,
-            timeZone: Self.warsawCalendar.timeZone,
-            year: year, month: month, day: day, hour: hour, minute: minute
-        ).date!
-    }
-
-    private func slot(_ time: String) -> Showtime {
-        Showtime(time: time, format: "2D", room: nil, bookingURL: nil)
-    }
+final class ShowtimeClockTests: XCTestCase, ListingFixtures {
 
     private func cg(_ times: [String]) -> CinemaShowings {
-        CinemaShowings(cinema: "X", cinemaURL: nil, showtimes: times.map(slot))
+        CinemaShowings(cinema: "X", cinemaURL: nil, showtimes: times.map { slot($0) })
     }
 
     private func pinnedNow() -> Date { warsawDate(year: 2026, month: 5, day: 22, hour: 18, minute: 0) }

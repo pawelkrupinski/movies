@@ -7,12 +7,9 @@ import XCTest
 /// `CitySubregionTests`), which only ever look at the level they're building.
 final class CitySearchRowsTests: XCTestCase {
 
-    private let birmingham = City(slug: "birmingham", name: "Birmingham", lat: 52.46, lon: -1.9,
-                                   country: "uk", region: "England", subregion: "West Midlands")
-    private let dudley = City(slug: "dudley", name: "Dudley", lat: 52.5, lon: -2.09,
-                               country: "uk", region: "England", subregion: "West Midlands")
-    private let cheshire = City(slug: "cheshire", name: "Cheshire", lat: 53.29, lon: -2.5,
-                                 country: "uk", region: "England")
+    private let birmingham = SyntheticUKCities.birmingham
+    private let dudley = SyntheticUKCities.dudley
+    private let cheshire = SyntheticUKCities.cheshire
     private let glasgow = City(slug: "glasgow", name: "Glasgow", lat: 55.86, lon: -4.25,
                                 country: "uk", region: "Scotland")
 

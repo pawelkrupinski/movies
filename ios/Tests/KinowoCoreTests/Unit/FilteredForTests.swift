@@ -3,28 +3,7 @@ import XCTest
 
 /// Format, clock and combined-axis cases of `filteredFor`; the filter and sort axes themselves are
 /// `film-listing.json`'s, read by `FilmListingTests`.
-final class FilteredForTests: XCTestCase {
-
-    private func slot(_ time: String, _ format: String = "2D NAP") -> Showtime {
-        Showtime(time: time, format: format, room: nil, bookingURL: nil)
-    }
-
-    private func cinema(_ name: String, _ times: [Showtime]) -> CinemaShowings {
-        CinemaShowings(cinema: name, cinemaURL: nil, showtimes: times)
-    }
-
-    private func day(_ date: String, _ cinemas: [CinemaShowings]) -> DayShowings {
-        DayShowings(date: date, label: date, cinemas: cinemas)
-    }
-
-    private func film(
-        _ title: String, _ days: [DayShowings],
-        countries: [String] = [], genres: [String] = [], directors: [String] = [], cast: [String] = []
-    ) -> Film {
-        Film(title: title, posterURL: nil, fallbackPosterURLs: [],
-             runtimeMinutes: 100, releaseYear: nil, genres: genres, ratings: .empty, countries: countries,
-             directors: directors, cast: cast, showings: days)
-    }
+final class FilteredForTests: XCTestCase, ListingFixtures {
 
     // Pinned, never read off the wall clock: XCTest builds every test instance before the
     // first test runs, so a day read from `Date()` here is stale once a run crosses Warsaw

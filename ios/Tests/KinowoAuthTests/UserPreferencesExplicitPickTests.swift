@@ -7,21 +7,7 @@ import KinowoTestSupport
 /// that country's cities; the flag has to survive a relaunch and has to stop
 /// applying the moment a city is actually chosen.
 @MainActor
-final class UserPreferencesExplicitPickTests: XCTestCase {
-
-    private var defaults: UserDefaults!
-
-    private static let suite = "UserPreferencesExplicitPickTests"
-
-    override func setUp() async throws {
-        try await super.setUp()
-        defaults = .scratch(suiteName: Self.suite)
-    }
-
-    override func tearDown() async throws {
-        defaults.discardScratch(suiteName: Self.suite)
-        try await super.tearDown()
-    }
+final class UserPreferencesExplicitPickTests: ScratchDefaultsTestCase {
 
     func testNothingToHonourBeforeACountryIsPicked() {
         XCTAssertFalse(UserPreferences(store: defaults).awaitingExplicitCityPick)

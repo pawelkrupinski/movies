@@ -6,24 +6,11 @@ import KinowoTestSupport
 /// and so locally too, as on Android. A single device-wide set let one
 /// country's hides leak into another on a country switch.
 @MainActor
-final class UserPreferencesHiddenFilmsPerCountryTests: XCTestCase {
-
-    private static let suite = "UserPreferencesHiddenFilmsPerCountryTests"
-    private var defaults: UserDefaults!
+final class UserPreferencesHiddenFilmsPerCountryTests: ScratchDefaultsTestCase {
 
     private let poland        = Country.all.first { $0.code == "pl" }!
     private let unitedKingdom = Country.all.first { $0.code == "uk" }!
     private let germany       = Country.all.first { $0.code == "de" }!
-
-    override func setUp() async throws {
-        try await super.setUp()
-        defaults = .scratch(suiteName: Self.suite)
-    }
-
-    override func tearDown() async throws {
-        defaults.discardScratch(suiteName: Self.suite)
-        try await super.tearDown()
-    }
 
     func testACountrySwitchShowsThatCountrysOwnSetAndSwitchingBackRestoresTheFirst() {
         let prefs = UserPreferences(store: defaults)

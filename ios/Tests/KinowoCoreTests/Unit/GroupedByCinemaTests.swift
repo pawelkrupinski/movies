@@ -4,7 +4,7 @@ import KinowoTestSupport
 
 /// `[Film].groupedByCinema()`, held to `test/resources/cinema-grouping.json`, which Android's
 /// GroupedByCinemaTest reads too (the web renders no whole-listing by-cinema view).
-final class GroupedByCinemaTests: XCTestCase {
+final class GroupedByCinemaTests: XCTestCase, ListingFixtures {
 
     private struct Row: Decodable, Equatable { let date: String; let cinema: String; let times: [String] }
     private struct Entry: Decodable, Equatable { let title: String; let showings: [Row] }
@@ -15,18 +15,7 @@ final class GroupedByCinemaTests: XCTestCase {
     }
 
     private func film(_ entry: Entry) -> Film {
-        var days: [DayShowings] = []
-        for row in entry.showings {
-            let showtimes = row.times.map { Showtime(time: $0, format: "2D NAP", room: nil, bookingURL: nil) }
-            let group = CinemaShowings(cinema: row.cinema, cinemaURL: nil, showtimes: showtimes)
-            if let d = days.firstIndex(where: { $0.date == row.date }) {
-                days[d] = DayShowings(date: row.date, label: row.date, cinemas: days[d].cinemas + [group])
-            } else {
-                days.append(DayShowings(date: row.date, label: row.date, cinemas: [group]))
-            }
-        }
-        return Film(title: entry.title, posterURL: nil, fallbackPosterURLs: [],
-                    runtimeMinutes: 100, releaseYear: nil, genres: [], ratings: .empty, countries: [], directors: [], cast: [], showings: days)
+        film(entry.title, days(entry.showings.map { ($0.date, $0.cinema, $0.times) }))
     }
 
     private func entry(_ film: Film) -> Entry {

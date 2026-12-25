@@ -8,20 +8,7 @@ import KinowoTestSupport
 /// `LanguageSelection` is owned by the `KinowoAuth` SPM target because
 /// `UserPreferences` routes the resolved/persisted language through it.
 @MainActor
-final class LanguageSelectionTests: XCTestCase {
-
-    private var defaults: UserDefaults!
-    private static let suite = "LanguageSelectionTests"
-
-    override func setUp() async throws {
-        try await super.setUp()
-        defaults = .scratch(suiteName: Self.suite)
-    }
-
-    override func tearDown() async throws {
-        defaults.discardScratch(suiteName: Self.suite)
-        try await super.tearDown()
-    }
+final class LanguageSelectionTests: ScratchDefaultsTestCase {
 
     // MARK: - resolved(explicit:preferredLanguages:storefrontCountry:), the same four steps over values read
 

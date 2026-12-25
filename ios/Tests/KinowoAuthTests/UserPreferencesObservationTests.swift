@@ -8,21 +8,7 @@ import KinowoTestSupport
 /// `@Published` write re-rendered every view holding the preferences — a
 /// swipe-hint stamp redrew each film card.
 @MainActor
-final class UserPreferencesObservationTests: XCTestCase {
-
-    private var defaults: UserDefaults!
-
-    private static let suite = "UserPreferencesObservationTests"
-
-    override func setUp() async throws {
-        try await super.setUp()
-        defaults = .scratch(suiteName: Self.suite)
-    }
-
-    override func tearDown() async throws {
-        defaults.discardScratch(suiteName: Self.suite)
-        try await super.tearDown()
-    }
+final class UserPreferencesObservationTests: ScratchDefaultsTestCase {
 
     /// How many times a reader of `read` is told about a change while `edit` runs.
     private func changesHeard(reading read: () -> Void, during edit: () -> Void) -> Int {

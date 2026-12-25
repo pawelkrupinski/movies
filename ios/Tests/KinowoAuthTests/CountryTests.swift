@@ -9,20 +9,7 @@ import KinowoTestSupport
 /// forbids sharing one file across two targets. Mirrors the Android `CountryTest`
 /// so the two apps can't drift.
 @MainActor
-final class CountryTests: XCTestCase {
-
-    private var defaults: UserDefaults!
-    private static let suite = "CountryTests"
-
-    override func setUp() async throws {
-        try await super.setUp()
-        defaults = .scratch(suiteName: Self.suite)
-    }
-
-    override func tearDown() async throws {
-        defaults.discardScratch(suiteName: Self.suite)
-        try await super.tearDown()
-    }
+final class CountryTests: ScratchDefaultsTestCase {
 
     // MARK: - Registry
 

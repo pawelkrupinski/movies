@@ -16,8 +16,8 @@ final class RepertoireCacheLastModifiedTests: XCTestCase {
 
     func testSaveAndLoadLastModifiedForSameDeploymentAndCity() async {
         let value = "Sun, 25 May 2026 10:00:00 GMT"
-        cache.save([], deployment: poland, city: "poznan", lastModified: value)
-        let stamp = await cache.lastModified(deployment: poland, city: "poznan")
+        let stamp = await cache.lastModified(at: (poland, "poznan"), afterSaving: (poland, "poznan"),
+                                             stampedAs: value)
         XCTAssertEqual(stamp, value)
     }
 
@@ -26,9 +26,8 @@ final class RepertoireCacheLastModifiedTests: XCTestCase {
     /// the grid on the old city. A different city must therefore get no
     /// conditional header (nil).
     func testLastModifiedIsNilForADifferentCity() async {
-        cache.save([], deployment: poland, city: "poznan",
-                             lastModified: "Sun, 25 May 2026 10:00:00 GMT")
-        let stamp = await cache.lastModified(deployment: poland, city: "warszawa")
+        let stamp = await cache.lastModified(at: (poland, "warszawa"), afterSaving: (poland, "poznan"),
+                                             stampedAs: "Sun, 25 May 2026 10:00:00 GMT")
         XCTAssertNil(stamp)
     }
 
@@ -39,9 +38,8 @@ final class RepertoireCacheLastModifiedTests: XCTestCase {
     /// though Germany had a full listing. A deployment switch must send no
     /// conditional header.
     func testLastModifiedIsNilForADifferentDeploymentOfTheSameCity() async {
-        cache.save([], deployment: poland, city: "berlin",
-                             lastModified: "Sun, 26 Jul 2026 17:29:46 GMT")
-        let stamp = await cache.lastModified(deployment: germany, city: "berlin")
+        let stamp = await cache.lastModified(at: (germany, "berlin"), afterSaving: (poland, "berlin"),
+                                             stampedAs: "Sun, 26 Jul 2026 17:29:46 GMT")
         XCTAssertNil(stamp)
     }
 

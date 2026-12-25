@@ -31,29 +31,18 @@ final class DetailsCacheTests: XCTestCase {
         XCTAssertEqual(cache.load(deployment: poland, city: "poznan"), details)
     }
 
-    func testSaveAndLoadLastModifiedForSameDeploymentAndCity() async {
+    /// The stamp is keyed as `RepertoireCacheLastModifiedTests` says the repertoire's is:
+    /// handed back for the place it was saved at, never replayed across a city switch, nor
+    /// across a deployment switch (this endpoint also answers `200 []` for a city the
+    /// deployment doesn't serve).
+    func testTheStampIsHandedBackOnlyForTheDeploymentAndCityItWasSavedFor() async {
         let value = "Sun, 31 May 2026 10:00:00 GMT"
-        cache.save([], deployment: poland, city: "poznan", lastModified: value)
-        let stamp = await cache.lastModified(deployment: poland, city: "poznan")
-        XCTAssertEqual(stamp, value)
-    }
-
-    /// See `RepertoireCacheLastModifiedTests`: the global server timestamp must
-    /// not be replayed across a city switch.
-    func testLastModifiedIsNilForADifferentCity() async {
-        cache.save([], deployment: poland, city: "poznan",
-                          lastModified: "Sun, 31 May 2026 10:00:00 GMT")
-        let stamp = await cache.lastModified(deployment: poland, city: "warszawa")
-        XCTAssertNil(stamp)
-    }
-
-    /// …nor across a deployment switch, which is the same trap: this endpoint
-    /// also answers `200 []` for a city the deployment doesn't serve.
-    func testLastModifiedIsNilForADifferentDeploymentOfTheSameCity() async {
-        cache.save([], deployment: poland, city: "berlin",
-                          lastModified: "Sun, 31 May 2026 10:00:00 GMT")
-        let stamp = await cache.lastModified(deployment: germany, city: "berlin")
-        XCTAssertNil(stamp)
+        let samePlace = await cache.lastModified(at: (poland, "poznan"), afterSaving: (poland, "poznan"), stampedAs: value)
+        let otherCity = await cache.lastModified(at: (poland, "warszawa"), afterSaving: (poland, "poznan"), stampedAs: value)
+        let otherDeployment = await cache.lastModified(at: (germany, "berlin"), afterSaving: (poland, "berlin"), stampedAs: value)
+        XCTAssertEqual(samePlace, value)
+        XCTAssertNil(otherCity)
+        XCTAssertNil(otherDeployment)
     }
 
     func testCachedBodyIsNilForADifferentDeploymentOfTheSameCity() {

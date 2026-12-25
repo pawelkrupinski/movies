@@ -1,22 +1,7 @@
 import XCTest
 @testable import KinowoCore
 
-final class DateFilterTests: XCTestCase {
-
-    private static let warsawCalendar: Calendar = {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "Europe/Warsaw")!
-        return cal
-    }()
-
-    private func warsawDate(year: Int, month: Int, day: Int, hour: Int = 12, minute: Int = 0) -> Date {
-        let comps = DateComponents(
-            calendar: Self.warsawCalendar,
-            timeZone: Self.warsawCalendar.timeZone,
-            year: year, month: month, day: day, hour: hour, minute: minute
-        )
-        return comps.date!
-    }
+final class DateFilterTests: XCTestCase, ListingFixtures {
 
     func testAnytimeMatchesAnyDate() {
         let now = warsawDate(year: 2026, month: 5, day: 22)

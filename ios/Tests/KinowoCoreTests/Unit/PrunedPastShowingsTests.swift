@@ -1,61 +1,24 @@
 import XCTest
 @testable import KinowoCore
 
-final class PrunedPastShowingsTests: XCTestCase {
-
-    private static let warsawCalendar: Calendar = {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "Europe/Warsaw")!
-        return cal
-    }()
-
-    private func warsawDate(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> Date {
-        DateComponents(
-            calendar: Self.warsawCalendar,
-            timeZone: Self.warsawCalendar.timeZone,
-            year: year, month: month, day: day, hour: hour, minute: minute
-        ).date!
-    }
-
-    private func slot(_ time: String) -> Showtime {
-        Showtime(time: time, format: "2D", room: nil, bookingURL: nil)
-    }
-
-    private func cinema(_ name: String, _ times: [Showtime]) -> CinemaShowings {
-        CinemaShowings(cinema: name, cinemaURL: nil, showtimes: times)
-    }
-
-    private func day(_ date: String, _ cinemas: [CinemaShowings]) -> DayShowings {
-        DayShowings(date: date, label: date, cinemas: cinemas)
-    }
-
-    private func film(_ title: String, _ days: [DayShowings]) -> Film {
-        Film(title: title, posterURL: nil, fallbackPosterURLs: [],
-             runtimeMinutes: 90, releaseYear: nil, genres: [], ratings: .empty, countries: [], directors: [], cast: [], showings: days)
-    }
+final class PrunedPastShowingsTests: XCTestCase, ListingFixtures {
 
     private func pinnedNow() -> Date { warsawDate(year: 2026, month: 5, day: 22, hour: 18, minute: 0) }
 
+    /// The times one cinema's slots today keep once pruned at `pinnedNow()`.
+    private func timesKeptToday(of times: [String]) -> [String] {
+        let films = [film("F", [day("2026-05-22", [cinema("Helonki", times.map { slot($0) })])])]
+        return films.prunedPastShowings(now: pinnedNow())[0].showings[0].cinemas[0].showtimes.map(\.time)
+    }
+
     func testDropsSlotPast30MinuteGraceKeepsSlotInside() {
-        let now = pinnedNow()
-        let films = [film("F", [day("2026-05-22", [
-            cinema("Helonki", [slot("17:29"), slot("17:35")]),
-        ])])]
-        let pruned = films.prunedPastShowings(now: now)
-        let kept = pruned[0].showings[0].cinemas[0].showtimes.map(\.time)
-        XCTAssertEqual(kept, ["17:35"])
+        XCTAssertEqual(timesKeptToday(of: ["17:29", "17:35"]), ["17:35"])
     }
 
     func testDropsSlotExactlyAtNowMinus30() {
         // Web uses strict `isAfter(now - 30min)` — a slot at exactly that
         // moment is dropped.
-        let now = pinnedNow()
-        let films = [film("F", [day("2026-05-22", [
-            cinema("Helonki", [slot("17:30"), slot("17:31")]),
-        ])])]
-        let pruned = films.prunedPastShowings(now: now)
-        let kept = pruned[0].showings[0].cinemas[0].showtimes.map(\.time)
-        XCTAssertEqual(kept, ["17:31"])
+        XCTAssertEqual(timesKeptToday(of: ["17:30", "17:31"]), ["17:31"])
     }
 
     func testCinemasInsideDayReorderedByEarliestRemaining() {
