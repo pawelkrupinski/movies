@@ -32,7 +32,7 @@ trait MongoWiring { self: Wiring =>
   // connections that borrowed it, since their own close() deliberately leaves it
   // alone.
   protected lazy val mongoSharedClient: Option[org.mongodb.scala.MongoClient] = {
-    mongoWriteErrors
+    val _ = mongoWriteErrors // forced first: its series counts the shared client's writes
     mongoAddress.clientSettings(mongoTuning).map(tools.MongoClients.shared)
   }
 

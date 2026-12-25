@@ -13,19 +13,19 @@ package controllers
 final case class PosterCensus(byHost: Map[String, Int], sharing: Map[String, Int]) {
   def render(country: String): String = {
     val sb = new StringBuilder
-    sb.append("# HELP ").append(PosterCensus.PosterHostName)
+    val _ = sb.append("# HELP ").append(PosterCensus.PosterHostName)
       .append(" The country's served films (distinct across its cities) by the registrable domain of the poster their card draws, `none` for no poster (the card's placeholder), `other` for hosts under the floor.\n")
-    sb.append("# TYPE ").append(PosterCensus.PosterHostName).append(" gauge\n")
+    val _ = sb.append("# TYPE ").append(PosterCensus.PosterHostName).append(" gauge\n")
     byHost.toSeq.sortBy(_._1).foreach { case (h, n) => line(sb, PosterCensus.PosterHostName, country, h, n) }
-    sb.append("# HELP ").append(PosterCensus.SharedPosterName)
+    val _ = sb.append("# HELP ").append(PosterCensus.SharedPosterName)
       .append(" The country's served films whose poster is one image three or more films share (a placeholder or a site-wide image, not a poster), by the image's registrable domain.\n")
-    sb.append("# TYPE ").append(PosterCensus.SharedPosterName).append(" gauge\n")
+    val _ = sb.append("# TYPE ").append(PosterCensus.SharedPosterName).append(" gauge\n")
     sharing.toSeq.sortBy(_._1).foreach { case (h, n) => line(sb, PosterCensus.SharedPosterName, country, h, n) }
     sb.toString
   }
 
   private def line(sb: StringBuilder, name: String, country: String, host: String, n: Int): Unit =
-    sb.append(name).append("{country=\"").append(country).append("\",poster_host=\"").append(host)
+    val _ = sb.append(name).append("{country=\"").append(country).append("\",poster_host=\"").append(host)
       .append("\"} ").append(n).append('\n')
 }
 

@@ -45,7 +45,7 @@ object WebJvmMetrics {
   def registered(): WebJvmMetrics = {
     val registry = new PrometheusRegistry()
     JvmProcessMetrics.register(registry)
-    LogLevelMetrics.web(registry).attach()
+    val _ = LogLevelMetrics.web(registry).attach() // attached for its side effect: the gauges read the live levels
     new WebJvmMetrics(registry)
   }
 }

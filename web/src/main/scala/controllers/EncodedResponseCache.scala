@@ -126,11 +126,11 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
   private def refreshInBackground(key: String, version: Instant, renderBody: => ResponseBody): Unit =
     if (refreshing.add(key)) {
       val refresh: Runnable = () =>
-        try render(key, version, renderBody)
+        try { val _ = render(key, version, renderBody) } // a background refresh: the next ask is served what it stored
         catch {
           case NonFatal(e) => renderFailed(key, version, e)
         }
-        finally refreshing.remove(key)
+        finally { val _ = refreshing.remove(key) }
       try refreshExecutor.execute(refresh)
       catch {
         // Shutting down: nothing will run it, so free the key and keep serving the copy.
@@ -156,7 +156,7 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
     if (entry.bytes.size.toLong + tools.BoundedCache.MinEntryOverhead > maxBytes) entries.invalidate(key)
     // A render finishing after a NEWER one was stored (a background refresh
     // overtaken by a synchronous render) must not put the older version back.
-    else entries.asMap.merge(key, entry, (held, rendered) => if (held.version.isAfter(rendered.version)) held else rendered)
+    else { val _ = entries.asMap.merge(key, entry, (held, rendered) => if (held.version.isAfter(rendered.version)) held else rendered) }
 }
 
 object EncodedResponseCache {

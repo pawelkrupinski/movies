@@ -118,13 +118,13 @@ object ShowingsMarkup {
     val slots  = linkableOnly(showtimes)
     val prefix = Showtime.commonUrlPrefix(slots)
     out.append("<div class=\"cinema-group\"")
-    if (prefix.nonEmpty) { out.append(" data-u=\""); escapeInto(out, prefix); out.append('"') }
+    if (prefix.nonEmpty) { out.append(" data-u=\""); escapeInto(out, prefix); val _ = out.append('"') }
     out.append("><div class=\"cinema-label\">")
     cinemaLabelInto(out, label)
     out.append("</div><div>")
     val venueStyle = style.copy(zone = models.VenueClock.zoneOf(label.cinema, style.zone))
     for (slot <- slots) badgeInto(out, slot, day, prefix, venueStyle)
-    out.append("</div></div>")
+    val _ = out.append("</div></div>")
   }
 
   /** The cinema's name: a link to its page for the film on the listing that carries it, a bare `<a>` that borrows
@@ -133,9 +133,9 @@ object ShowingsMarkup {
     case Some(url) if label.linksPage =>
       out.append("<a href=\""); escapeInto(out, url)
       out.append("\" target=\"_blank\" rel=\"nofollow\" class=\"cinema-label-link\">")
-      escapeInto(out, label.cinema.displayName); out.append(" &#8599;</a>")
+      escapeInto(out, label.cinema.displayName); val _ = out.append(" &#8599;</a>")
     case Some(_) =>
-      out.append("<a>"); escapeInto(out, label.cinema.displayName); out.append(" &#8599;</a>")
+      out.append("<a>"); escapeInto(out, label.cinema.displayName); val _ = out.append(" &#8599;</a>")
     case None =>
       escapeInto(out, label.cinema.displayName)
   }
@@ -181,19 +181,19 @@ object ShowingsMarkup {
     // Omitted rather than emitted empty: most slots carry neither, and the readers treat
     // a missing attribute and an empty one alike (`badge.dataset.format || ''`).
     slot.room.foreach { room => out.append(" data-room=\""); escapeInto(out, room); out.append('"') }
-    if (slot.format.nonEmpty) { out.append(" data-format=\""); escapeInto(out, slot.format.mkString(" ")); out.append('"') }
+    if (slot.format.nonEmpty) { out.append(" data-format=\""); escapeInto(out, slot.format.mkString(" ")); val _ = out.append('"') }
     explicitExpiry(slot, day, style.zone).foreach(at => out.append(" data-expires=\"").append(at).append('"'))
     out.append('>')
     appendTime(out, slot.dateTime, style.clock)
     val tokens = slot.format.filterNot(style.commonToks.contains)
-    if (tokens.nonEmpty) { out.append("<span class=\"badge-fmt\">"); escapeInto(out, tokens.mkString(" ")); out.append("</span>") }
-    out.append("</").append(tag).append('>')
+    if (tokens.nonEmpty) { out.append("<span class=\"badge-fmt\">"); escapeInto(out, tokens.mkString(" ")); val _ = out.append("</span>") }
+    val _ = out.append("</").append(tag).append('>')
   }
 
   /** The slot's clock time in the country's [[models.ClockStyle]], without allocating it —
    *  or, on a 24-hour clock, `LocalTime.toString`'s full form when it carries seconds. */
   private def appendTime(out: java.lang.StringBuilder, at: java.time.LocalDateTime, clock: models.ClockStyle): Unit =
-    if ((at.getSecond != 0 || at.getNano != 0) && clock == models.ClockStyle.TwentyFourHour) out.append(at.toLocalTime.toString)
+    if ((at.getSecond != 0 || at.getNano != 0) && clock == models.ClockStyle.TwentyFourHour) { val _ = out.append(at.toLocalTime.toString) }
     else clock.appendTime(out, at.getHour, at.getMinute)
 
   /** `value` from `from` on, HTML-escaped into `out` exactly as Twirl's

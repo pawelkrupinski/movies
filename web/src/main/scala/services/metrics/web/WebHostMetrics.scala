@@ -78,7 +78,7 @@ class WebHostMetrics(
 ) {
 
   private def gauge(name: String, help: String, read: () => Option[Long]): Unit =
-    GaugeWithCallback.builder()
+    val _ = GaugeWithCallback.builder()
       .name(name)
       .help(help)
       .unit(io.prometheus.metrics.model.snapshots.Unit.BYTES)

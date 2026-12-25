@@ -365,7 +365,7 @@ object MovieControllerService {
   private def upcomingPerCinema(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut): java.util.LinkedHashMap[Cinema, ArrayBuffer[Showtime]] = {
     val perCinema = new java.util.LinkedHashMap[Cinema, ArrayBuffer[Showtime]]()
     for (sc <- screenings; cinema <- cinemaByName(sc.cinema); venueCut = cutoff.at(cinema); st <- sc.showtimes)
-      if (st.dateTime.isAfter(venueCut)) perCinema.computeIfAbsent(cinema, _ => ArrayBuffer.empty).addOne(st)
+      if (st.dateTime.isAfter(venueCut)) { val _ = perCinema.computeIfAbsent(cinema, _ => ArrayBuffer.empty).addOne(st) }
     perCinema
   }
 

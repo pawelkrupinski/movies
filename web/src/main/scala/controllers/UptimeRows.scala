@@ -91,7 +91,7 @@ object UptimeBarPayload {
 
   private def writeSlots(out: StringBuilder, slots: Seq[BarData]): Unit =
     commaSeparated(out, slots.iterator) { b =>
-      out += '[' ++= b.bucketTimestamp.toString += ','
+      val _ = out += '[' ++= b.bucketTimestamp.toString += ','
       quote(out, b.timeFrom) += ','; quote(out, b.timeTo) += ','; quote(out, b.dateLabel) += ']'
     }
 
@@ -111,7 +111,7 @@ object UptimeBarPayload {
   private def writeBucket(out: StringBuilder, b: BarData, slotIndex: Map[Long, Int],
                           statuses: Interned, errors: Interned): Unit = {
     val flags = (if (b.fallback) FallbackFlag else 0) | (if (b.thin) ThinFlag else 0)
-    out += '[' ++= slotIndex(b.bucketTimestamp).toString += ',' ++= statuses.of(b.status).toString +=
+    val _ = out += '[' ++= slotIndex(b.bucketTimestamp).toString += ',' ++= statuses.of(b.status).toString +=
       ',' ++= b.successes.toString += ',' ++= b.failures.toString += ',' ++= b.zeroes.toString += ',' ++= flags.toString
     b.errors.foreach(e => out += ',' ++= errors.of(e).toString)
     out += ']'
@@ -128,7 +128,7 @@ object UptimeBarPayload {
 
   private def quoteAll(out: StringBuilder, values: Iterable[String]): Unit = {
     out += '['
-    commaSeparated(out, values.iterator)(quote(out, _))
+    commaSeparated(out, values.iterator)(value => { val _ = quote(out, value) })
     out += ']'
   }
 

@@ -131,8 +131,7 @@ class MongoUserStateRepository(
     }
 
   def delete(userId: UserId): Unit = coll.foreach { c =>
-    tools.MongoWriteErrors.counted(c)(Await.result(c.deleteOne(Filters.eq("userId", userId.value)).toFuture(), WriteTimeout))
-    ()
+    val _ = tools.MongoWriteErrors.counted(c)(Await.result(c.deleteOne(Filters.eq("userId", userId.value)).toFuture(), WriteTimeout))
   }
 
   def close(): Unit = ()

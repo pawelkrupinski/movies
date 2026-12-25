@@ -111,8 +111,7 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
 
   // A failure PROPAGATES, as a read's does: the deletion's callers answer "done" on return.
   def delete(id: UserId): Unit = coll.foreach { c =>
-    Await.result(c.deleteOne(Filters.eq("id", id.value)).toFuture(), WriteTimeout)
-    ()
+    val _ = Await.result(c.deleteOne(Filters.eq("id", id.value)).toFuture(), WriteTimeout)
   }
 
   // A failure PROPAGATES: a sign-in hands out a cookie naming the row this returns, and

@@ -73,10 +73,10 @@ class WebMovieMetrics(
     WebMovieMetrics.render(latest.get(), country) + posters.get().fold("")(_.render(country))
 
   def start(): Unit = {
-    Try(sample()).recover { case NonFatal(e) => logger.warn(s"web-movie-metrics initial sample failed: ${e.getMessage}") }
+    val _ = Try(sample()).recover { case NonFatal(e) => logger.warn(s"web-movie-metrics initial sample failed: ${e.getMessage}") }
     val every = scala.concurrent.duration.Duration(WebMovieMetrics.SampleSeconds, TimeUnit.SECONDS)
     ticks.started("web-movie-metrics", every, every)
-    scheduler.scheduleAtFixedRate(
+    val _ = scheduler.scheduleAtFixedRate( // cancelled by the scheduler's shutdown
       () => ScheduledTick.recorded("web-movie-metrics", every, logger, ticks)(sample()),
       WebMovieMetrics.SampleSeconds, WebMovieMetrics.SampleSeconds, TimeUnit.SECONDS)
   }
@@ -109,9 +109,9 @@ object WebMovieMetrics {
    *  deterministic. */
   def render(counts: Seq[CityCounts], country: String): String = {
     val sb = new StringBuilder
-    sb.append("# HELP ").append(Name)
+    val _ = sb.append("# HELP ").append(Name)
       .append(" Films the web is currently serving per country and city, by scope: all future showings, or showing tomorrow.\n")
-    sb.append("# TYPE ").append(Name).append(" gauge\n")
+    val _ = sb.append("# TYPE ").append(Name).append(" gauge\n")
     counts.sortBy(_.citySlug).foreach { c =>
       appendLine(sb, country, c.citySlug, "all", c.all)
       appendLine(sb, country, c.citySlug, "tomorrow", c.tomorrow)
@@ -120,6 +120,6 @@ object WebMovieMetrics {
   }
 
   private def appendLine(sb: StringBuilder, country: String, citySlug: CitySlug, scope: String, value: Int): Unit =
-    sb.append(Name).append("{country=\"").append(country).append("\",city=\"").append(citySlug)
+    val _ = sb.append(Name).append("{country=\"").append(country).append("\",city=\"").append(citySlug)
       .append("\",scope=\"").append(scope).append("\"} ").append(value).append('\n')
 }

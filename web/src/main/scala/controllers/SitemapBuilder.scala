@@ -59,11 +59,11 @@ object SitemapBuilder {
   def build(origin: String, country: models.Country, entries: Seq[(City, Seq[FilmSchedule])],
             lastmod: City => Option[String] = _ => None, landing: Landing = Landing.Included): String = {
     val sb = new StringBuilder
-    sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
-    sb.append("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
+    val _ = sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
+    val _ = sb.append("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
 
     def url(loc: String, stamp: Option[String]): Unit = {
-      sb.append("  <url><loc>").append(escape(origin + loc)).append("</loc>")
+      val _ = sb.append("  <url><loc>").append(escape(origin + loc)).append("</loc>")
       stamp.foreach(m => sb.append("<lastmod>").append(m).append("</lastmod>"))
       sb.append("</url>\n")
     }
@@ -113,9 +113,9 @@ object SitemapBuilder {
    *  file, where it would look like that city's page to a crawler. */
   def cityIndex(origin: String, country: models.Country): String = {
     val sb = new StringBuilder
-    sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
-    sb.append("""<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
-    sb.append("  <sitemap><loc>").append(escape(origin + country.mountPath + "sitemap-root.xml")).append("</loc></sitemap>\n")
+    val _ = sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
+    val _ = sb.append("""<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
+    val _ = sb.append("  <sitemap><loc>").append(escape(origin + country.mountPath + "sitemap-root.xml")).append("</loc></sitemap>\n")
     country.cities.foreach { city =>
       sb.append("  <sitemap><loc>").append(escape(origin + CityPath(city) + "/sitemap.xml")).append("</loc></sitemap>\n")
     }
@@ -135,8 +135,8 @@ object SitemapBuilder {
    *  callers pass the countries mounted under a path prefix, and only those. */
   def index(countries: Seq[models.Country]): String = {
     val sb = new StringBuilder
-    sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
-    sb.append("""<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
+    val _ = sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
+    val _ = sb.append("""<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
     countries.flatMap(_.webUrl).foreach { base =>
       sb.append("  <sitemap><loc>").append(escape(base + "/sitemap.xml")).append("</loc></sitemap>\n")
     }

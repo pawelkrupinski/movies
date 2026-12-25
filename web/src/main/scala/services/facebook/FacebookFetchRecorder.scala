@@ -43,7 +43,7 @@ final class FacebookFetchRecorder(store: FacebookFetches, clock: Clock, stopwatc
 
   /** A film page served at `url` to a client naming itself `userAgent`: joins the batch when that
    *  is Facebook's crawler. */
-  def served(userAgent: Option[String], url: String): Unit = { if (joinsBatch(userAgent, url)) pending.put(url, clock.instant()); () }
+  def served(userAgent: Option[String], url: String): Unit = { if (joinsBatch(userAgent, url)) { val _ = pending.put(url, clock.instant()) } }
 
   /** Whether a fetch of `url` by `userAgent` is Facebook's, and the batch has room for it (or already holds the page). */
   private def joinsBatch(userAgent: Option[String], url: String): Boolean =
@@ -63,7 +63,7 @@ final class FacebookFetchRecorder(store: FacebookFetches, clock: Clock, stopwatc
 
   def stop(): Unit = {
     scheduler.shutdownNow()
-    flush(); ()
+    val _ = flush() // the last batch: a failure logs itself
   }
 }
 

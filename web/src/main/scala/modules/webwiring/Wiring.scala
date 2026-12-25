@@ -55,7 +55,7 @@ trait Wiring
   // errors surface in the boot timeline, not mid-request), then start the cache
   // — hydrate from Mongo + open the change stream that keeps it warm.
   protected def start(): Unit = {
-    mongoConnection.database
+    val _ = mongoConnection.database // forced for its boot probe
     // Install the override source first so boot-time knob reads already see flips.
     envConfigService.start()
     // Hydrate the read model from the derived collections + open their change
@@ -69,7 +69,7 @@ trait Wiring
     // Force the Dev-only per-country debug stacks so their extra database views'
     // boot probes surface now, not on the first /debug?country= switch. A no-op
     // in prod (no extras) and cheap in Dev (one shared client, N db views).
-    debugCountries
+    val _ = debugCountries
   }
 
   /** Every pool and closeable this wiring created, shut by [[stop]] newest first — before Mongo closes. */

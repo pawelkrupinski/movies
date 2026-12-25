@@ -80,9 +80,9 @@ object ReadModelDump {
       val cinemas   = scala.collection.mutable.HashMap.empty[CardId, Set[String]]
       val showtimes = scala.collection.mutable.HashMap.empty[CardId, Int]
       val scan = reader.foreachServedScreening { (s: CityScreening) =>
-        docs.updateWith(s.filmId)(n => Some(n.getOrElse(0) + 1))
-        cinemas.updateWith(s.filmId)(c => Some(c.getOrElse(Set.empty) + s.cinema))
-        showtimes.updateWith(s.filmId)(n => Some(n.getOrElse(0) + s.showtimes.size))
+        docs(s.filmId) = docs.getOrElse(s.filmId, 0) + 1
+        cinemas(s.filmId) = cinemas.getOrElse(s.filmId, Set.empty) + s.cinema
+        showtimes(s.filmId) = showtimes.getOrElse(s.filmId, 0) + s.showtimes.size
       }
       Option.when(scan.isComplete) {
         val counts = docs.iterator.map { case (film, n) => film -> ScreeningCounts(n, cinemas(film).size, showtimes(film)) }.toMap

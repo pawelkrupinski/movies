@@ -37,8 +37,7 @@ class UptimeStreamController(cc: ControllerComponents, adminAction: AdminAction,
       .preMaterialize()
 
     val listener: BucketListener = { (service, snapshot) =>
-      queue.offer(bars.bar(service, snapshot))
-      ()
+      val _ = queue.offer(bars.bar(service, snapshot)) // dropHead keeps the newest; a closed stream unhooks this on termination
     }
     monitor.addListener(listener)
 

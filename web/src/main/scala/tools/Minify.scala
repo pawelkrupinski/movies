@@ -156,7 +156,7 @@ object Minify extends Minifier {
   /** Trim trailing horizontal whitespace already in `sb`, then one '\n'. */
   private def endLine(sb: java.lang.StringBuilder): Unit = {
     while (sb.length > 0 && isHorizontalSpace(sb.charAt(sb.length - 1))) sb.setLength(sb.length - 1)
-    if (sb.length == 0 || sb.charAt(sb.length - 1) != '\n') sb.append('\n')
+    if (sb.length == 0 || sb.charAt(sb.length - 1) != '\n') { val _ = sb.append('\n') }
   }
 
   // ── CSS ───────────────────────────────────────────────────────────────────

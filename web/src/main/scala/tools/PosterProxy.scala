@@ -155,7 +155,7 @@ object PosterProxy {
     val host  = url.substring(hostAt, if (slash < 0) url.length else slash).toLowerCase(Locale.ROOT)
     Option.unless(SkipHosts.contains(host) || skipsDomain(host)) {
       val out = new java.lang.StringBuilder(Query.length + (url.length - from) * 2 + Hints.length)
-      FormEncoding.append(url, from, out.append(Query))
+      val _ = FormEncoding.append(url, from, out.append(Query))
       out.append(Hints).toString
     }
   }

@@ -153,9 +153,9 @@ trait DebugWiring { self: Wiring =>
     freshnessOf = db => debugMirrorClient.fold(controllers.MirrorFreshness.notMirrored)(client =>
       new controllers.MongoMirrorFreshness(Some(client.getDatabase(db)))))
 
-  lazy val debugController  = { debugSnapshotTicker; new DebugController(controllerComponents, debugCountries, environmentMode,
+  lazy val debugController  = { val _ = debugSnapshotTicker; new DebugController(controllerComponents, debugCountries, environmentMode,
     cinemaSourceUrls = () => ServiceTags.cinemaUrls(uptimeMonitor.serviceTagsSnapshot()), clock = clock) }
-  lazy val cadenceController = { debugSnapshotTicker; new CadenceController(controllerComponents, debugCountries, environmentMode, clock) }
+  lazy val cadenceController = { val _ = debugSnapshotTicker; new CadenceController(controllerComponents, debugCountries, environmentMode, clock) }
   lazy val debugReadModelController = new DebugReadModelController(controllerComponents, environmentMode, debugReadModels, clock)
   lazy val tuneController = new TuneController(controllerComponents, environmentMode, cityRequests)
   lazy val shareCardGalleryController = new controllers.ShareCardGalleryController(controllerComponents, environmentMode,

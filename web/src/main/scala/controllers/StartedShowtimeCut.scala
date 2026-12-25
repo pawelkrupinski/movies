@@ -27,7 +27,7 @@ final class StartedShowtimeCut private (cityCut: LocalDateTime, venueCuts: Map[m
     var onCityClock = LocalDateTime.MAX
     val offClock    = scala.collection.mutable.Map.empty[models.Cinema, LocalDateTime]
     showtimes.foreach { case (cinema, at) =>
-      if (venueCuts.contains(cinema)) offClock.updateWith(cinema)(held => Some(held.filter(_.isBefore(at)).getOrElse(at)))
+      if (venueCuts.contains(cinema)) offClock(cinema) = offClock.get(cinema).filter(_.isBefore(at)).getOrElse(at)
       else if (at.isBefore(onCityClock)) onCityClock = at
     }
     StartedShowtimeCut.Earliest(onCityClock, offClock.toMap)

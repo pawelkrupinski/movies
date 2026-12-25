@@ -25,7 +25,7 @@ final class MemoisedMessages(underlying: Messages) extends Messages {
     else {
       Option(plain.get(key)).getOrElse {
         val formatted = underlying(key)
-        if (plain.size < MemoisedMessages.MaxKeys) plain.putIfAbsent(key, formatted)
+        if (plain.size < MemoisedMessages.MaxKeys) { val _ = plain.putIfAbsent(key, formatted) }
         formatted
       }
     }

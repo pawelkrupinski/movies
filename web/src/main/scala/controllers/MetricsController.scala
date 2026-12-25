@@ -110,8 +110,8 @@ object MetricsController {
   /** One gauge family in the Prometheus text format: its HELP and TYPE lines, then a sample per `(label, value)`,
    *  labelled with the country and `labelName` = the label, in the order given. */
   private def appendGauge(sb: StringBuilder, name: String, help: String, country: String, labelName: String)(samples: Seq[(String, Int)]): Unit = {
-    sb.append("# HELP ").append(name).append(' ').append(help).append('\n')
-    sb.append("# TYPE ").append(name).append(" gauge\n")
+    val _ = sb.append("# HELP ").append(name).append(' ').append(help).append('\n')
+    val _ = sb.append("# TYPE ").append(name).append(" gauge\n")
     samples.foreach { case (label, value) =>
       sb.append(name).append("{country=\"").append(country).append("\",").append(labelName).append("=\"")
         .append(escapeLabel(label)).append("\"} ").append(value).append('\n')
