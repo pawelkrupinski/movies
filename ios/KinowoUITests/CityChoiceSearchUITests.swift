@@ -16,15 +16,7 @@ final class CityChoiceSearchUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        FixtureLaunch.pinCountryAndLanguage(app)
-        app.launchEnvironment["KINOWO_CLEAR_CITY"] = "1"
-        app.launchEnvironment["KINOWO_FORCE_DETECTED_CITY"] = "warszawa"
-        app.launch()
-
-        let chooseOther = app.buttons[A11y.CityGate.chooseOtherButton]
-        XCTAssertTrue(chooseOther.waitForExistence(timeout: 10),
-                      "Confirm screen never offered the 'choose another city' button")
-        chooseOther.tap()
+        FixtureLaunch.intoManualCityPicker(app)
     }
 
     override func tearDown() async throws { app = nil }

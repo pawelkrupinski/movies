@@ -22,16 +22,9 @@ final class CityChoiceLocateUITests: XCTestCase {
 
     func testLocateButtonHitNavigatesToConfirmScreen() throws {
         app = XCUIApplication()
-        FixtureLaunch.pinCountryAndLanguage(app)
-        app.launchEnvironment["KINOWO_CLEAR_CITY"] = "1"
         // First launch also detects Warszawa — reach the manual picker via
         // "choose another city" first, exactly like `CityChoiceSearchUITests`.
-        app.launchEnvironment["KINOWO_FORCE_DETECTED_CITY"] = "warszawa"
-        app.launch()
-
-        let chooseOther = app.buttons[A11y.CityGate.chooseOtherButton]
-        XCTAssertTrue(chooseOther.waitForExistence(timeout: 10))
-        chooseOther.tap()
+        FixtureLaunch.intoManualCityPicker(app)
 
         let locate = app.buttons[A11y.CityGate.locateButton]
         XCTAssertTrue(locate.waitForExistence(timeout: 10), "Manual picker never showed the locate button")
@@ -46,18 +39,10 @@ final class CityChoiceLocateUITests: XCTestCase {
 
     func testLocateButtonMissShowsNoNearbyMessage() throws {
         app = XCUIApplication()
-        FixtureLaunch.pinCountryAndLanguage(app)
-        app.launchEnvironment["KINOWO_CLEAR_CITY"] = "1"
         // Reaches the picker via the ordinary first-launch hit + "choose
         // another city" — `CityResolverView` never reads the unavailable
         // flag below, only `CityChoiceView.locate()` does.
-        app.launchEnvironment["KINOWO_FORCE_DETECTED_CITY"] = "warszawa"
-        app.launchEnvironment["KINOWO_FORCE_LOCATE_UNAVAILABLE"] = "1"
-        app.launch()
-
-        let chooseOther = app.buttons[A11y.CityGate.chooseOtherButton]
-        XCTAssertTrue(chooseOther.waitForExistence(timeout: 10))
-        chooseOther.tap()
+        FixtureLaunch.intoManualCityPicker(app, environment: ["KINOWO_FORCE_LOCATE_UNAVAILABLE": "1"])
 
         let locate = app.buttons[A11y.CityGate.locateButton]
         XCTAssertTrue(locate.waitForExistence(timeout: 10), "Manual picker never showed the locate button")

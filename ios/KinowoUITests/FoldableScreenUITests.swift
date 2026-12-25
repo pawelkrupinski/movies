@@ -14,11 +14,7 @@ final class FoldableScreenUITests: XCTestCase {
         try XCTSkipIf(!Foldable.isDevice, "this device has no hinge")
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        FixtureLaunch.intoGrid(app, environment: ["KINOWO_UITEST_SEED_POSTER": "1"])
-        let anytime = app.buttons[A11y.TopBar.datePillAnytime]
-        XCTAssertTrue(anytime.waitForExistence(timeout: 30), "Top bar never appeared")
-        anytime.tap()
-        XCTAssertTrue(FixtureLaunch.firstFilmCard(app).waitForExistence(timeout: 30), "Grid never filled")
+        FixtureLaunch.intoPosterGrid(app)
     }
 
     override func tearDown() async throws { app = nil }

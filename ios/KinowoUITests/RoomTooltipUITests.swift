@@ -40,7 +40,7 @@ final class RoomTooltipUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         launchIntoGrid(pinningTooltips: false)
-        cardFrame = firstFilmCard().frame
+        cardFrame = FixtureLaunch.firstFilmCard(app).frame
         app.terminate()
         app = XCUIApplication()
         launchIntoGrid(pinningTooltips: true)
@@ -49,13 +49,7 @@ final class RoomTooltipUITests: XCTestCase {
     private func launchIntoGrid(pinningTooltips: Bool) {
         var environment = ["KINOWO_UITEST_ROOM_SHOWTIMES": "1"]
         if pinningTooltips { environment["KINOWO_UITEST_PIN_ROOM_TOOLTIPS"] = "1" }
-        FixtureLaunch.intoGrid(app, environment: environment)
-        // "Wszystkie" so the grid has cards regardless of the hour (see
-        // CardShareMenuUITests).
-        let anytime = app.buttons[A11y.TopBar.datePillAnytime]
-        XCTAssertTrue(anytime.waitForExistence(timeout: 30), "Top bar never appeared")
-        anytime.tap()
-        XCTAssertTrue(firstFilmCard().waitForExistence(timeout: 30), "Grid never appeared")
+        FixtureLaunch.intoAnytimeGrid(app, environment: environment)
     }
 
     override func tearDown() async throws { app = nil }
@@ -64,9 +58,9 @@ final class RoomTooltipUITests: XCTestCase {
         let card = cardFrame
         var checked: [String] = []
         for (time, room) in slots {
-            let pill = firstFilmCard().staticTexts[time].firstMatch
+            let pill = FixtureLaunch.firstFilmCard(app).staticTexts[time].firstMatch
             guard pill.waitForExistence(timeout: 5) else { continue }
-            let tooltip = firstFilmCard()
+            let tooltip = FixtureLaunch.firstFilmCard(app)
                 .descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier == %@ AND label == %@",
                                       A11y.FilmCard.roomTooltip, room))
@@ -86,13 +80,5 @@ final class RoomTooltipUITests: XCTestCase {
         // clamp and the wrap went untested.
         XCTAssertGreaterThanOrEqual(checked.count, 2, "Too few pills shown on the card to test the clamp")
         XCTAssertTrue(checked.contains(slots.last!.1), "The over-wide room's pill isn't on the first card")
-    }
-
-    private func filmCards() -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(identifier: A11y.FilmGrid.cell)
-    }
-
-    private func firstFilmCard() -> XCUIElement {
-        filmCards().firstMatch
     }
 }

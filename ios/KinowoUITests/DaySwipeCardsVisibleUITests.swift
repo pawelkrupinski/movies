@@ -32,7 +32,7 @@ final class DaySwipeCardsVisibleUITests: XCTestCase {
     /// listing, and leave the new day's cards on screen — it must NOT push that
     /// film's detail screen.
     func testSwipingOnACardChangesDayWithoutOpeningTheFilm() throws {
-        XCTAssertTrue(anyCard().waitForExistence(timeout: 30), "Grid never mounted")
+        XCTAssertTrue(FixtureLaunch.firstFilmCard(app).waitForExistence(timeout: 30), "Grid never mounted")
         Thread.sleep(forTimeInterval: 1.0)
         let screen = app.windows.firstMatch.frame
         guard let card = rightmostOnScreenCard(in: screen) else {
@@ -69,41 +69,15 @@ final class DaySwipeCardsVisibleUITests: XCTestCase {
         // 2. The swipe advanced the day.
         XCTAssertTrue(committed == .completed, "Swipe-left from Dziś should commit to Jutro")
         // 3. The new day's cards are on screen — not blank, not gone.
-        XCTAssertNotNil(onScreenCard(in: screen),
+        XCTAssertNotNil(app.onScreenFilmCards(in: screen).first,
                         "After swiping, the next day's cards are not on screen")
     }
 
     // MARK: - Helpers
 
-    private func allCards() -> [XCUIElement] {
-        app.descendants(matching: .any)
-            .matching(identifier: A11y.FilmGrid.cell)
-            .allElementsBoundByIndex
-    }
-
-    private func anyCard() -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: A11y.FilmGrid.cell)
-            .firstMatch
-    }
-
-    private func onScreenCards(in screen: CGRect) -> [XCUIElement] {
-        allCards().filter { c in
-            let f = c.frame
-            guard f.width > 1, f.height > 1 else { return false }
-            return f.minX >= screen.minX - 1
-                && f.minX < screen.maxX
-                && screen.intersects(f)
-        }
-    }
-
-    private func onScreenCard(in screen: CGRect) -> XCUIElement? {
-        onScreenCards(in: screen).first
-    }
-
     /// The on-screen card furthest right, so a leftward drag from its centre
     /// across 70% of the screen ends on screen.
     private func rightmostOnScreenCard(in screen: CGRect) -> XCUIElement? {
-        onScreenCards(in: screen).max { $0.frame.midX < $1.frame.midX }
+        app.onScreenFilmCards(in: screen).max { $0.frame.midX < $1.frame.midX }
     }
 }

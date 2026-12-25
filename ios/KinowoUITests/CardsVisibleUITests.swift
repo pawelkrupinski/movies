@@ -40,13 +40,13 @@ final class CardsVisibleUITests: XCTestCase {
     func testAtLeastOneCardIsVisibleAndHittableAtLaunch() throws {
         // Wait until *some* card mounts (any page), then look for an on-screen one.
         XCTAssertTrue(
-            anyCard().waitForExistence(timeout: 30),
+            FixtureLaunch.firstFilmCard(app).waitForExistence(timeout: 30),
             "Grid never mounted — no film card in the tree at all")
         // Let the first-frame paged layout settle.
         Thread.sleep(forTimeInterval: 1.5)
 
         let screen = app.windows.firstMatch.frame
-        let onScreen = onScreenCard(in: screen)
+        let onScreen = app.onScreenFilmCards(in: screen).first
 
         XCTAssertNotNil(
             onScreen,
@@ -69,7 +69,7 @@ final class CardsVisibleUITests: XCTestCase {
     /// here is the regression guard for "always show the cinema label".
     func testCinemaLabelShownEvenWithASingleCinema() throws {
         XCTAssertTrue(
-            anyCard().waitForExistence(timeout: 30),
+            FixtureLaunch.firstFilmCard(app).waitForExistence(timeout: 30),
             "Grid never mounted — no film card in the tree at all")
         XCTAssertTrue(
             app.staticTexts["Kino"].firstMatch.waitForExistence(timeout: 10),
@@ -87,7 +87,7 @@ final class CardsVisibleUITests: XCTestCase {
     /// generic element rather than a plain `staticText`.
     func testAgeRatingBadgeShownWhenFilmHasCertificate() throws {
         XCTAssertTrue(
-            anyCard().waitForExistence(timeout: 30),
+            FixtureLaunch.firstFilmCard(app).waitForExistence(timeout: 30),
             "Grid never mounted — no film card in the tree at all")
         let badge = app.descendants(matching: .any)
             .matching(identifier: A11y.FilmCard.ageRating)
@@ -99,34 +99,7 @@ final class CardsVisibleUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func allCards() -> [XCUIElement] {
-        app.descendants(matching: .any)
-            .matching(identifier: A11y.FilmGrid.cell)
-            .allElementsBoundByIndex
-    }
-
-    private func anyCard() -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: A11y.FilmGrid.cell)
-            .firstMatch
-    }
-
-    /// The first card whose frame sits within the visible screen bounds (a real,
-    /// non-zero, on-screen frame) — i.e. a card on the current day's page, not an
-    /// off-screen neighbour page.
-    private func onScreenCard(in screen: CGRect) -> XCUIElement? {
-        allCards().first { c in
-            let f = c.frame
-            guard f.width > 1, f.height > 1 else { return false }
-            // Must overlap the screen horizontally with its origin on-screen:
-            // neighbour-page cards sit at minX ≈ -screenWidth (left) or ≈ +screenWidth.
-            return f.minX >= screen.minX - 1
-                && f.minX < screen.maxX
-                && screen.intersects(f)
-        }
-    }
-
     private func allCardFrames() -> String {
-        allCards().prefix(8).map { "\($0.frame)" }.joined(separator: ", ")
+        app.filmCards.prefix(8).map { "\($0.frame)" }.joined(separator: ", ")
     }
 }

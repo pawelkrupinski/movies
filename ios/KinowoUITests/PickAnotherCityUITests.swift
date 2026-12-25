@@ -26,20 +26,11 @@ final class PickAnotherCityUITests: XCTestCase {
         // List/Form lazily materializes rows, so it isn't in the accessibility
         // tree until scrolled into view (unlike `dimensionSection`, near the
         // top, which every other Filtry test anchors on).
-        let pickButton = app.buttons[A11y.FiltersSheet.pickAnotherCityButton]
-        for _ in 0..<8 where !pickButton.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(pickButton.exists,
-                      "Filtry never showed the 'Choose another city' button")
-        pickButton.tap()
+        let pickButton = FixtureLaunch.tapPickAnotherCity(app)
 
         // Filtry closed and the grid gave way to the gate: the film cells are
         // gone, and (under this fixture's forced-detected-city env) the gate
         // lands back on the confirm screen rather than the grid.
-        let confirm = app.buttons[A11y.CityGate.confirmButton]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10),
-                      "CityGate never re-armed after 'Choose another city'")
         XCTAssertFalse(pickButton.exists,
                        "Filtry sheet is still on screen after 'Choose another city'")
         XCTAssertFalse(FixtureLaunch.firstFilmCard(app).exists,

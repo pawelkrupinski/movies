@@ -14,14 +14,7 @@ final class WindowFillsScreenUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        FixtureLaunch.intoGrid(app, environment: ["KINOWO_UITEST_SEED_POSTER": "1"])
-
-        // "Wszystkie" guarantees a dense, multi-row grid regardless of the hour.
-        let anytime = app.buttons[A11y.TopBar.datePillAnytime]
-        XCTAssertTrue(anytime.waitForExistence(timeout: 30), "Top bar never appeared")
-        anytime.tap()
-        XCTAssertTrue(cells().firstMatch.waitForExistence(timeout: 30),
-                      "Grid never filled after switching to Wszystkie")
+        FixtureLaunch.intoPosterGrid(app)
     }
 
     override func tearDown() async throws {
@@ -45,9 +38,7 @@ final class WindowFillsScreenUITests: XCTestCase {
         // `GridItem(.adaptive(minimum: 160), spacing: 12)` inside 12 pt side
         // padding fits as many 160 pt columns as the padded width holds.
         let expectedColumns = max(1, Int((window.width - 24 + 12) / (160 + 12)))
-        let frames = cells().allElementsBoundByIndex
-            .map { $0.frame }
-            .filter { $0.width > 1 && $0.height > 1 }
+        let frames = app.filmCardFrames
         let topY = frames.map { $0.minY }.min() ?? 0
         let topRow = frames.filter { abs($0.minY - topY) < 8 }.count
         XCTAssertEqual(topRow, expectedColumns,
@@ -81,9 +72,7 @@ final class WindowFillsScreenUITests: XCTestCase {
         let filtry = app.buttons[A11y.TopBar.filtryButton]
         XCTAssertTrue(filtry.waitForExistence(timeout: 10), "Filtry button never appeared")
         let barRight = filtry.frame.maxX
-        let frames = cells().allElementsBoundByIndex
-            .map { $0.frame }
-            .filter { $0.width > 1 && $0.height > 1 }
+        let frames = app.filmCardFrames
         XCTAssertFalse(frames.isEmpty, "Grid is empty")
         let gridLeft = frames.map { $0.minX }.min() ?? 0
         let gridRight = frames.map { $0.maxX }.max() ?? 0
@@ -91,9 +80,5 @@ final class WindowFillsScreenUITests: XCTestCase {
                                     "the grid starts at x=\(Int(gridLeft)), off the screen's left edge")
         XCTAssertEqual(gridRight, barRight, accuracy: 6,
                        "the grid ends at x=\(Int(gridRight)) but the top bar at \(Int(barRight)) — one of them runs under a side system bar")
-    }
-
-    private func cells() -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(identifier: A11y.FilmGrid.cell)
     }
 }

@@ -46,7 +46,7 @@ final class DetailPosterCacheUITests: XCTestCase {
     }
 
     func testDetailHeaderRendersTheCachedPoster() throws {
-        openFirstFilm()
+        FixtureLaunch.openFirstFilmDetail(app, timeout: 15)
 
         // The header poster is a `Button`, which is one accessibility element:
         // its children's identifiers don't surface, but its LABEL is built
@@ -63,7 +63,7 @@ final class DetailPosterCacheUITests: XCTestCase {
         // in a Button, so the loaded-poster identifier does surface there —
         // proof the detail screen's loader produced an image rather than
         // sitting on a spinner. Same `detailPoster` the header uses.
-        openFirstFilm()
+        FixtureLaunch.openFirstFilmDetail(app, timeout: 15)
         app.buttons[A11y.FilmDetail.poster].tap()
 
         XCTAssertTrue(app.buttons[A11y.FilmDetail.closeButton].waitForExistence(timeout: 10),
@@ -92,17 +92,5 @@ final class DetailPosterCacheUITests: XCTestCase {
             usleep(200_000)
         }
         return false
-    }
-
-    /// Tap the poster region (top of the card), not the centre: the card's
-    /// rating links and showtime chips keep their own hit areas, so a centre
-    /// tap can land on one of those instead of the NavigationLink.
-    private func openFirstFilm() {
-        FixtureLaunch.firstFilmCard(app)
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18)).tap()
-        let title = app.descendants(matching: .any)
-            .matching(identifier: A11y.Tuning.detailTitle).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 15),
-                      "Tapping the card never reached the detail screen")
     }
 }

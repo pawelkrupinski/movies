@@ -15,14 +15,7 @@ final class PosterFullScreenUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        FixtureLaunch.intoGrid(app, environment: ["KINOWO_UITEST_SEED_POSTER": "1"])
-
-        // "Wszystkie" so the grid has cards regardless of the hour — late in the
-        // evening "Dziś" can be empty (see ios uitests-at-night).
-        let anytime = app.buttons[A11y.TopBar.datePillAnytime]
-        XCTAssertTrue(anytime.waitForExistence(timeout: 30), "Top bar never appeared")
-        anytime.tap()
-        XCTAssertTrue(firstFilmCard().waitForExistence(timeout: 30), "Grid never appeared")
+        FixtureLaunch.intoPosterGrid(app)
     }
 
     override func tearDown() async throws { app = nil }
@@ -90,27 +83,11 @@ final class PosterFullScreenUITests: XCTestCase {
     }
 
     private func openFirstFilmAndFindPoster() -> XCUIElement {
-        // Tap the poster region (top of the card), not the centre: the card's
-        // rating links and showtime chips keep their own hit areas, so a
-        // centre tap can land on one of those instead of the NavigationLink
-        // (see FilmGridView). The poster area has no interactive child.
-        firstFilmCard().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18)).tap()
-        // Confirm we actually navigated to the detail screen before hunting for
-        // the poster — the title carries its own identifier.
-        let title = app.descendants(matching: .any)
-            .matching(identifier: A11y.Tuning.detailTitle)
-            .firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "Detail screen never opened")
+        FixtureLaunch.openFirstFilmDetail(app)
 
         let poster = app.buttons[A11y.FilmDetail.poster]
         XCTAssertTrue(poster.waitForExistence(timeout: 5), "Detail poster never appeared")
         return poster
-    }
-
-    private func firstFilmCard() -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(identifier: A11y.FilmGrid.cell)
-            .firstMatch
     }
 
     private func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval) -> Bool {

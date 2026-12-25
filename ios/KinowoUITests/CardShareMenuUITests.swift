@@ -22,18 +22,7 @@ final class CardShareMenuUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        FixtureLaunch.intoGrid(app, environment: ["KINOWO_UITEST_SEED_POSTER": "1"])
-
-        // "Wszystkie" so the grid has cards regardless of the hour — late in the
-        // evening "Dziś" can be empty (see ios uitests-at-night).
-        let anytime = app.buttons[A11y.TopBar.datePillAnytime]
-        XCTAssertTrue(anytime.waitForExistence(timeout: 30), "Top bar never appeared")
-        anytime.tap()
-        // The tap pages the listing's TabView to "Wszystkie"; the press waits for that page to be the selected one,
-        // so it never lands on the page change itself.
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: anytime)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed, "Wszystkie never became the selected day")
-        XCTAssertTrue(FixtureLaunch.firstFilmCard(app).waitForExistence(timeout: 30), "Grid never appeared")
+        FixtureLaunch.intoPosterGrid(app)
     }
 
     override func tearDown() async throws { app = nil }

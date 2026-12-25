@@ -20,10 +20,7 @@ final class CityGateButtonSizeUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        FixtureLaunch.pinCountryAndLanguage(app)
-        app.launchEnvironment["KINOWO_CLEAR_CITY"] = "1"
-        app.launchEnvironment["KINOWO_FORCE_DETECTED_CITY"] = "warszawa"
-        app.launch()
+        FixtureLaunch.intoCityGate(app)
     }
 
     override func tearDown() async throws { app = nil }

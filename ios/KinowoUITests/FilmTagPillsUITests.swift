@@ -17,7 +17,7 @@ final class FilmTagPillsUITests: XCTestCase {
     override func tearDown() async throws { app = nil }
 
     func testPressingTagsKeepsOnlyTheSlotsCarryingThem() throws {
-        openFirstFilm()
+        FixtureLaunch.openFirstFilmDetail(app)
         for token in ["2D", "3D", "DUB", "NAP"] {
             XCTAssertTrue(pill(token).waitForExistence(timeout: 5), "No \(token) pill over the showings")
         }
@@ -32,15 +32,6 @@ final class FilmTagPillsUITests: XCTestCase {
 
         pill("3D").tap(); pill("DUB").tap(); pill("NAP").tap()
         XCTAssertEqual(shownSlots(), ["23:55", "23:56", "23:57", "23:58"])
-    }
-
-    private func openFirstFilm() {
-        let card = app.descendants(matching: .any).matching(identifier: A11y.FilmGrid.cell).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 30), "Grid never appeared")
-        // The poster region: the rating links and showtime chips keep their own hit areas.
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18)).tap()
-        let title = app.descendants(matching: .any).matching(identifier: A11y.Tuning.detailTitle).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "Detail screen never opened")
     }
 
     private func pill(_ token: String) -> XCUIElement {

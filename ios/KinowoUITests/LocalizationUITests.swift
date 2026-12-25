@@ -105,20 +105,7 @@ final class LocalizationUITests: XCTestCase {
                           searchPlaceholder: "Film suchen",
                           filtersButton: "Filter")
 
-        app.buttons[A11y.TopBar.filtryButton].tap()
-
-        // The button sits near the bottom of the Filtry `Form` — scroll it
-        // into view, same as `PickAnotherCityUITests`.
-        let pickButton = app.buttons[A11y.FiltersSheet.pickAnotherCityButton]
-        for _ in 0..<8 where !pickButton.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(pickButton.exists, "Filtry never showed the 'Choose another city' button")
-        pickButton.tap()
-
-        let confirm = app.buttons[A11y.CityGate.confirmButton]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "CityGate never re-armed")
-        app.buttons[A11y.CityGate.chooseOtherButton].tap()
+        FixtureLaunch.openManualPickerFromFilters(app)
 
         // Country pills now resolve through the `country.<code>` catalog key
         // (see `CityGate`'s `countryPicker`), so the pill reads Poland's name
@@ -132,14 +119,7 @@ final class LocalizationUITests: XCTestCase {
         // directly — but "Warszawa" sits below the fold of the alphabetical
         // list, so it isn't in the accessibility tree until the search field
         // narrows to it (same reasoning as `CityChoiceSearchUITests`).
-        let search = app.textFields[A11y.CityGate.searchField]
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "No search field on the picker")
-        search.tap()
-        search.typeText("warszawa")
-
-        let warszawa = app.buttons["Warszawa"]
-        XCTAssertTrue(warszawa.waitForExistence(timeout: 10), "Poland's city list never appeared")
-        warszawa.tap()
+        FixtureLaunch.pickCity(app, searching: "warszawa", named: "Warszawa")
 
         // Back on the grid, now under Poland — and still German, proving the
         // country switch left the independent language preference untouched.
@@ -163,19 +143,7 @@ final class LocalizationUITests: XCTestCase {
     func testCountryPickerTranslatesCountryNamesButNotCityNames() throws {
         launch(country: "uk", language: "de")
 
-        app.buttons[A11y.TopBar.filtryButton].tap()
-
-        // Same scroll-into-view as `testSwitchingCountryDoesNotChangeLanguage`.
-        let pickButton = app.buttons[A11y.FiltersSheet.pickAnotherCityButton]
-        for _ in 0..<8 where !pickButton.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(pickButton.exists, "Filtry never showed the 'Choose another city' button")
-        pickButton.tap()
-
-        let confirm = app.buttons[A11y.CityGate.confirmButton]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "CityGate never re-armed")
-        app.buttons[A11y.CityGate.chooseOtherButton].tap()
+        FixtureLaunch.openManualPickerFromFilters(app)
 
         // Both pills read their GERMAN translation, not their own native
         // name — Poland's own name is "Polska", the UK's is "United Kingdom";
@@ -197,14 +165,7 @@ final class LocalizationUITests: XCTestCase {
         // as `testSwitchingCountryDoesNotChangeLanguage`. It must still read
         // "Warszawa", not a German rendering, because a city's name is the
         // city's own name and never runs through the language catalog.
-        let search = app.textFields[A11y.CityGate.searchField]
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "No search field on the picker")
-        search.tap()
-        search.typeText("warszawa")
-
-        let warszawa = app.buttons["Warszawa"]
-        XCTAssertTrue(warszawa.waitForExistence(timeout: 10),
-                      "Poland's city list never showed Warszawa under its own, untranslated name")
+        FixtureLaunch.pickCity(app, searching: "warszawa", named: "Warszawa")
     }
 
     /// The regression this guards: `KinowoApp.body` must apply
@@ -236,20 +197,7 @@ final class LocalizationUITests: XCTestCase {
     func testLanguagePickerChangesUIInSessionWithoutRelaunch() throws {
         launch(country: "pl", language: "pl")
 
-        app.buttons[A11y.TopBar.filtryButton].tap()
-
-        // Sits near the bottom of the Filtry `Form`, same as
-        // `pickAnotherCityButton` in `testSwitchingCountryDoesNotChangeLanguage`.
-        let picker = app.buttons[A11y.FiltersSheet.languagePicker]
-        for _ in 0..<8 where !picker.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(picker.exists, "Filtry never showed the language picker")
-        picker.tap()
-
-        let english = app.buttons["English"]
-        XCTAssertTrue(english.waitForExistence(timeout: 5), "Language picker never offered English")
-        english.tap()
+        pickLanguageInFilters("English")
 
         // `.id(prefs.selectedLanguage)` on the root (see `KinowoApp.body`) tears
         // down and remounts the whole tree on a language switch, which closes
@@ -285,10 +233,7 @@ final class LocalizationUITests: XCTestCase {
         // by the sort picker and date pills above.
         filtersButton.tap()
 
-        let sortPicker = app.buttons[A11y.FiltersSheet.sortPicker]
-        XCTAssertTrue(sortPicker.waitForExistence(timeout: 10), "Filtry never showed the sort picker")
-        XCTAssertTrue(sortPicker.label.contains("Next showing"),
-                     "Sort picker read \"\(sortPicker.label)\", expected it to mention the English \"Next showing\" option")
+        assertSortPickerMentions("Next showing")
     }
 
     // MARK: - detail screen
@@ -319,6 +264,26 @@ final class LocalizationUITests: XCTestCase {
     }
 
     // MARK: - helpers
+
+    /// Open Filtry and pick `language` from its language picker, which sits near the bottom of the
+    /// `Form` and so is only in the accessibility tree once scrolled to.
+    private func pickLanguageInFilters(_ language: String) {
+        app.buttons[A11y.TopBar.filtryButton].tap()
+        let picker = app.buttons[A11y.FiltersSheet.languagePicker]
+        FixtureLaunch.scrollIntoView(picker, in: app, missing: "Filtry never showed the language picker")
+        picker.tap()
+
+        let option = app.buttons[language]
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "Language picker never offered \(language)")
+        option.tap()
+    }
+
+    private func assertSortPickerMentions(_ option: String) {
+        let sortPicker = app.buttons[A11y.FiltersSheet.sortPicker]
+        XCTAssertTrue(sortPicker.waitForExistence(timeout: 10), "Filtry never showed the sort picker")
+        XCTAssertTrue(sortPicker.label.contains(option),
+                      "Sort picker read \"\(sortPicker.label)\", expected it to mention the English \"\(option)\" option")
+    }
 
     /// The UI language is independent of country (`LanguageSelection`) and
     /// reaches the UI by two separate routes, both of which a caption must

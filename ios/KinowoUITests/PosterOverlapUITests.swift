@@ -51,7 +51,7 @@ final class PosterOverlapUITests: XCTestCase {
         PosterGridFixture.assertServed(by: server)
 
         for _ in 0..<10 {
-            if let hit = firstOverlap(cellFrames()) {
+            if let hit = firstOverlap(app.filmCardFrames) {
                 attachFailureDiagnostics(hit)
                 let area = Int(hit.intersection.width * hit.intersection.height)
                 XCTFail("""
@@ -68,14 +68,6 @@ final class PosterOverlapUITests: XCTestCase {
     }
 
     // MARK: - helpers
-
-    private func cellFrames() -> [CGRect] {
-        app.descendants(matching: .any)
-            .matching(identifier: A11y.FilmGrid.cell)
-            .allElementsBoundByIndex
-            .map { $0.frame }
-            .filter { $0.width > 1 && $0.height > 1 }
-    }
 
     /// First pair of visible cells whose frames intersect in BOTH axes,
     /// ignoring hairline (<2pt) touches from rounding.
