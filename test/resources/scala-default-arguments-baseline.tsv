@@ -1,12 +1,5 @@
-# THE SCALA DEFAULT-ARGUMENTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# What the two default-argument rules found in the production Scala on 2026-12-25 (ratchets.quality.SourceRules, the library's
-# v0.50.0, replacing WartRemover's DefaultArguments, which counted every default: the owner's decision 2a; CLAUDE.md, "Sources say
-# what they mean"), frozen by their introduction to be cut. Each kind's limit is 0, one row a source; a data default never counts:
-#   default-boolean       <path>, its defaults on a `Boolean` parameter: an enum, or two methods
-#   default-collaborator  <path>, its defaults whose type or expression names a role (`...Clock`, `...Client`, `...Repository`,
-#                         `...Executor`, `...Store`, ...), a world call (`now`, `randomUUID`, `getenv`, ...) or `new` of a non-data class
-# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
-# dated, specific row of scala-mixed-exceptions.tsv (a data case class whose name ends in a role), added under `Design: <why>`.
+# THE SCALA DEFAULT-ARGUMENTS BASELINE (scripts/quality-report --update writes it): ratchets.quality.SourceRules' default-boolean and default-collaborator
+# per production source (the library's v0.50.0; CLAUDE.md, "Sources say what they mean"), frozen 2026-12-25 by their introduction, limit 0, only falling: no trailer adds a row.
 limit	default-boolean	0
 limit	default-collaborator	0
 default-boolean	common/src/main/scala/models/MovieRecord.scala	1
@@ -30,7 +23,6 @@ default-boolean	identity/src/main/scala/services/identity/measures/StageRelays.s
 default-boolean	identity/src/main/scala/services/identity/vocabulary/VoterFamily.scala	1
 default-boolean	scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala	1
 default-boolean	scrapers/src/main/scala/services/cinemas/roster/RosterLocationAudit.scala	1
-default-boolean	web/src/main/scala/controllers/TuneSamples.scala	1
 default-boolean	web/src/main/scala/controllers/UptimeRows.scala	2
 default-boolean	worker/src/main/scala/services/enrichment/MetacriticClient.scala	1
 default-boolean	worker/src/main/scala/services/identityprojection/IdentityProjection.scala	1
@@ -39,9 +31,7 @@ default-boolean	worker/src/main/scala/services/sharecards/RescrapeEntry.scala	1
 default-boolean	worker/src/main/scala/services/tasks/ChunkScrapeStore.scala	1
 default-boolean	worker/src/main/scala/services/tmdb/IdentityHistory.scala	1
 default-boolean	worker/src/main/scala/services/tmdb/TmdbStore.scala	1
-default-boolean	worker/src/main/scala/tools/JsonLineEncoder.scala	1
 default-boolean	worker/src/main/scala/tools/OgCardRenderer.scala	1
-default-boolean	worker/src/main/scala/tools/ThrottledHttpFetch.scala	1
 default-collaborator	common/src/main/scala/services/UptimeMonitor.scala	2
 default-collaborator	common/src/main/scala/services/movies/ChangeFeedOptions.scala	1
 default-collaborator	common/src/main/scala/services/movies/MovieChangeApply.scala	1
@@ -53,10 +43,8 @@ default-collaborator	http/src/main/scala/tools/CachingDetailFetch.scala	1
 default-collaborator	http/src/main/scala/tools/RealHttpFetch.scala	1
 default-collaborator	identity/src/main/scala/services/identity/IncrementalResolver.scala	1
 default-collaborator	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala	1
-default-collaborator	scrapers/src/main/scala/services/cinemas/common/CinemaScrapeRunner.scala	1
 default-collaborator	web/src/main/scala/controllers/DebugSnapshot.scala	1
 default-collaborator	web/src/main/scala/services/metrics/web/WebHostMetrics.scala	1
-default-collaborator	web/src/main/scala/services/review/CachingReviewSource.scala	1
 default-collaborator	worker/src/main/scala/clients/HttpTmdbClient.scala	2
 default-collaborator	worker/src/main/scala/modules/wiring/AgreementWiring.scala	1
 default-collaborator	worker/src/main/scala/services/identitymodel/ListingRetainer.scala	1
@@ -75,7 +63,6 @@ default-collaborator	worker/src/main/scala/services/tasks/RecheckedAudit.scala	1
 default-collaborator	worker/src/main/scala/services/tasks/ScrapeAdmission.scala	1
 default-collaborator	worker/src/main/scala/services/tasks/ScrapeReaper.scala	1
 default-collaborator	worker/src/main/scala/services/tasks/SettleReaper.scala	1
-default-collaborator	worker/src/main/scala/services/tasks/WorkerTaskMetrics.scala	1
 default-collaborator	worker/src/main/scala/services/tmdb/FamilyAnswerStore.scala	1
 default-collaborator	worker/src/main/scala/services/tmdb/IdentityTmdbLayer.scala	1
 default-collaborator	worker/src/main/scala/services/tmdb/RetainedListings.scala	1
