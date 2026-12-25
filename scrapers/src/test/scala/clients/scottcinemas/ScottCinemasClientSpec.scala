@@ -113,7 +113,7 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
 
   it should "read a film's page once for every Scott venue, at the one host, through the shared cache" in {
     val pageAsked = new ConcurrentLinkedQueue[String]
-    val shared    = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = { pageAsked.add(url); super.get(url) } }, scala.concurrent.duration.DurationInt(2).hours)
+    val shared    = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = { pageAsked.add(url); super.get(url) } }, scala.concurrent.duration.DurationInt(2).hours, maintenance = java.util.concurrent.ForkJoinPool.commonPool())
     val details = Seq("exmouth", "sidmouth", "barnstaple").map { town =>
       val origin = s"https://$town.scottcinemas.co.uk"
       new ScottCinemasClient(counting, origin, venue, () => at, shared).fetchFilmDetail(s"$origin/film/hexed").value

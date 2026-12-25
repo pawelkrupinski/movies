@@ -48,7 +48,7 @@ object FilmwebUrlAudit {
       sys.exit(1)
     }
     val cache   = HydratedMovieCache.over(repository)
-    val tmdb    = new HttpTmdbClient(new RealHttpFetch, apiKey = configuration.tmdbApiKey)
+    val tmdb    = new HttpTmdbClient(new RealHttpFetch, apiKey = configuration.tmdbApiKey, bodies = new _root_.tools.JsonBodies)
     val filmweb = new FilmwebClient(new RealHttpFetch)
     val ratings = new SiteRatings(cache, new FilmwebRatings(new RatingSiteFilms(tmdb, cache.normalizer), filmweb, cache.normalizer),
       RatingColumns.Filmweb, tools.Stopwatch.System, clock)

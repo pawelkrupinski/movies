@@ -52,8 +52,8 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
     val store   = new TmdbStore(new InMemoryTmdbDocuments, tools.SpecClock.Pinned)
     val changed = mutable.Buffer.empty[String]
     store.onChanged(changed += _)
-    val refresh = new TmdbFilmRefresh(new ReplyTap(tmdb, new TmdbNormalizer(store)),
-      TmdbFilmRefresh.liveLookups(new HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k")))),
+    val refresh = new TmdbFilmRefresh(new ReplyTap(tmdb, new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)),
+      TmdbFilmRefresh.liveLookups(new HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies)),
       families = () => Option.when(modelUp)(TmdbFilmRefresh.Family.of(questions, Seq(oczy, zar, lalka, banner))),
       fold = services.titles.TitleNormalizer.forCountry(models.Country.Poland).sanitize)
     def filed(query: CandidateQuery): Boolean = store.get(TmdbKind.Query, Seq(TmdbStore.questionId("pl-PL", query))).nonEmpty

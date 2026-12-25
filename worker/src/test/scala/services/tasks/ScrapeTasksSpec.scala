@@ -24,7 +24,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   /** A reaper tick over one venue, ticking every minute: what the slice plan is read from. */
   private def slicingTick: ScrapeTick = {
     val due       = new DueScrapes(Seq(new StubCinemaScraper(Multikino, movieAt(Multikino))), new InMemoryFreshnessStore, new DueWindow(Freshness.DefaultScrapeTtl))
-    val admission = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute)
+    val admission = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute, costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)))
     new ScrapeTick(due, admission, new ScrapeEnqueuer(new InMemoryTaskQueue, admission), 1.minute,
       scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
   }
@@ -554,7 +554,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "ramp the per-tick cap from a fraction up to the full cap over bootRamp" in {
     val t0 = Instant.parse("2026-07-03T09:40:00Z")
     val reaper = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(10), bootRamp = settings.ScrapeBootRamp(10.minutes))
+      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(10), bootRamp = settings.ScrapeBootRamp(10.minutes), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)))
     reaper.rampedCap(t0) shouldBe 2                       // first tick: floor = max(1, 10/5)
     reaper.rampedCap(t0.plusSeconds(5 * 60)) shouldBe 5   // half-way through the ramp
     reaper.rampedCap(t0.plusSeconds(10 * 60)) shouldBe 10 // ramp complete → full cap
@@ -564,10 +564,10 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "leave the cap unramped when bootRamp is disabled (the default) or the cap is unbounded" in {
     val t0 = Instant.parse("2026-07-03T09:40:00Z")
     // bootRamp defaults to 0 → no ramp, full cap from the first tick.
-    val noRamp = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute, maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(10))
+    val noRamp = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute, maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(10), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)))
     noRamp.rampedCap(t0) shouldBe 10
     // Unbounded cap (the direct-tick test default) is never ramped.
-    val unbounded = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute, bootRamp = settings.ScrapeBootRamp(10.minutes))
+    val unbounded = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute, bootRamp = settings.ScrapeBootRamp(10.minutes), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)))
     thePoint {
       unbounded.rampedCap(t0) shouldBe Int.MaxValue
     }

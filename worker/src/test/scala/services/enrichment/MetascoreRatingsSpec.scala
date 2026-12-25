@@ -230,7 +230,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   // cannot answer: each is that row's failure, the walk goes on, and the score is still re-read off the stored link.
   it should "survive a TMDB details read that fails, counting each row failed and still rescoring its stored link" in {
     val cache = HydratedMovieCache.holding(scored70, inception74)
-    val tmdbDown = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")))
+    val tmdbDown = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")), bodies = new _root_.tools.JsonBodies)
     val rates = SiteRatingsOf.metacritic(cache, tmdbDown, mcStub(Map(Url -> Some(85), url2 -> Some(60))))
 
     val result = rates.refreshAll()
@@ -259,7 +259,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     }"""
     val tmdb = new HttpTmdbClient(http = new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/671?")) tmdbBody
-        else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")))
+        else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")), bodies = new _root_.tools.JsonBodies)
 
     val repository = new InMemoryMovieRepository(Seq(
       ("Harry Potter i Kamień filozoficzny", Some(2001), MovieRecord(
@@ -299,7 +299,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val gets = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
       ("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(42))))   // no metacriticUrl → discovery
-    ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
     val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, countingMc(gets))
 
     rates.refreshOneSync(cache.keyOf("Foo", Some(2024)))
@@ -321,7 +321,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   private def twoStingRows() = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
     ("The Sting", Some(2024), MovieRecord(tmdbId = Some(TmdbId(42)))),
     ("The Sting", Some(2025), MovieRecord(tmdbId = Some(TmdbId(99))))
-  ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+  ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
   private val TheSting = "https://www.metacritic.com/movie/the-sting"
   private def stingMc(gets: java.util.concurrent.atomic.AtomicInteger): MetacriticClient =
     new MetacriticClient(new ScriptedByUrlHttpFetch(url => {

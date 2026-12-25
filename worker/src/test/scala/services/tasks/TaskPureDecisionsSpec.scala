@@ -27,7 +27,7 @@ class TaskPureDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A scrape enqueue's admission" should "stop at the cap and admit up to it" in {
-    val room = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute).unbounded
+    val room = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute, costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1))).unbounded
     ScrapeEnqueuer.admits(Enqueued(1, 0), 1.0, cap = 2, room, "k") shouldBe true
     ScrapeEnqueuer.admits(Enqueued(2, 0), 2.0, cap = 2, room, "k") shouldBe false
   }

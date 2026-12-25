@@ -40,7 +40,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   )
 
   private def cacheWith(record: MovieRecord) =
-    new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Film", Some(2024), record)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Film", Some(2024), record)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
   private def keyOf(cache: CaffeineMovieCache) = cache.keyOf("Film", Some(2024))
 
   // ── golden path: recover the IMDb id, and only that ───────────────────────────

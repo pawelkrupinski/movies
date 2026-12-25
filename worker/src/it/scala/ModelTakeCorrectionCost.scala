@@ -57,7 +57,7 @@ object ModelTakeCorrectionCost {
         d.copy(basis = ResolverDecision.Basis.Pinned)(d.trace) else d))
     val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
     val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
-      language = l.c.country.language))
+      language = l.c.country.language, bodies = new _root_.tools.JsonBodies))
     val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
       tmdb.flatMap(client => scala.util.Try(client.findByImdbId(id).map(_.id)).toOption.flatten)))
     println(s"[$code] ${resolution.decisions.count(_.film.isDefined)} takes, ${docs.size(TmdbKind.Family)} answers")

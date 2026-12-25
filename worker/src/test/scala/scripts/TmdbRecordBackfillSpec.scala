@@ -48,8 +48,8 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
 
     val chosen = select(states(docs, film, TmdbId(2)), scope = None)
     chosen.toRead shouldBe Seq(film)
-    val fetch  = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(new TmdbStore(docs, time)))
-    val client = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")))
+    val fetch  = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true), new TmdbNormalizer(new TmdbStore(docs, time), bodies = new _root_.tools.JsonBodies))
+    val client = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies)
     readAll(chosen.toRead, client.readRecordAgain, time, time.advanceMillis).read shouldBe 1
 
     states(docs, film) shouldBe Seq(RecordState(film, hasCast = true, hasLanguage = true, hasGenres = true))

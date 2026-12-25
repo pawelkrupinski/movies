@@ -272,7 +272,7 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
   private def twoFooRows() = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
     ("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(42)))),
     ("Foo", Some(2025), MovieRecord(tmdbId = Some(TmdbId(99))))
-  ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+  ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
   private def countingRt(gets: java.util.concurrent.atomic.AtomicInteger): RottenTomatoesClient =
     new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(_ => { gets.incrementAndGet(); pageWithScore(80) }))
 

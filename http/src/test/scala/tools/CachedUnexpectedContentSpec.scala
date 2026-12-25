@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import java.util.concurrent.ForkJoinPool
 
 /** A JSON read answered with a page through a detail cache or a memo wrapping a [[FallbackHttpFetch]] is still counted on the
  *  leg that answered it: the cache keeps the reply's `answeredBy`, on the read that fetched and on every read it replays. */
@@ -25,7 +26,7 @@ class CachedUnexpectedContentSpec extends AnyFlatSpec with Matchers {
 
   "CachingDetailFetch" should "count the unexpected content on the leg that answered, fetched or replayed" in {
     val seen = mutable.ListBuffer.empty[String]
-    readTwice(new CachingDetailFetch(chain(seen)))
+    readTwice(new CachingDetailFetch(chain(seen), maintenance = ForkJoinPool.commonPool()))
     seen.toList.filter(_.endsWith(HttpOutcome.UnexpectedContent.toString)) shouldBe unexpectedTwice
   }
 
@@ -37,7 +38,7 @@ class CachedUnexpectedContentSpec extends AnyFlatSpec with Matchers {
 
   "CachingDetailFetch" should "share one metadata value across entries, not copy it per entry" in {
     val fetch = new CachingDetailFetch(new FallbackHttpFetch(Seq("proxy" -> new clients.tools.ConstantHttpFetch("page")),
-      new Stopwatch(() => 0L)))
+      new Stopwatch(() => 0L)), maintenance = ForkJoinPool.commonPool())
     Seq("https://x.test/a", "https://x.test/b").foreach(fetch.getReply(_, Map.empty)) // fetch and remember each
     val a = fetch.getReply("https://x.test/a", Map.empty); val b = fetch.getReply("https://x.test/b", Map.empty) // replayed from memory
     a.answeredBy shouldBe List("proxy")

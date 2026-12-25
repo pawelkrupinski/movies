@@ -1,6 +1,6 @@
 package tools
 
-import java.util.concurrent.{Executor, ForkJoinPool, TimeUnit}
+import java.util.concurrent.{Executor, TimeUnit}
 
 import scala.concurrent.duration.*
 
@@ -42,8 +42,8 @@ class CachingDetailFetch(
   // WHERE EVICTION RUNS, and the only reason it is a parameter: Caffeine defers
   // maintenance here, so a
   // spec asserting on the bound has to run it on the calling thread to know it
-  // has happened. Production keeps the common pool.
-  maintenance: Executor      = ForkJoinPool.commonPool()
+  // has happened. Production passes the common pool.
+  maintenance: Executor
 ) extends RememberingDetailFetch(underlying) {
 
   // One cache for both outcomes: a URL is either a body or a remembered permanent

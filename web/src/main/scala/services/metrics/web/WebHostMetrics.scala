@@ -73,7 +73,7 @@ class WebHostMetrics(
   registry: PrometheusRegistry,
   country: String,
   meminfo: Path = Paths.get("/proc/meminfo"),
-  diskRoot: File = new File("/"),
+  diskRoot: File,
   cgroup: Path = Paths.get("/sys/fs/cgroup")
 ) {
 

@@ -12,7 +12,7 @@ import clients.HttpTmdbClient
 class TmdbClientFailedReadSpec extends AnyFlatSpec with Matchers {
 
   // 403: a real failure (a block), and not transient, so the client does not retry it.
-  private val client = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")))
+  private val client = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")), bodies = new _root_.tools.JsonBodies)
 
   "TmdbClient" should "throw, not answer empty, when the credits read fails" in {
     an[Exception] should be thrownBy client.crewIds(TmdbId(1))
@@ -34,6 +34,6 @@ class TmdbClientFailedReadSpec extends AnyFlatSpec with Matchers {
   // their 24 h link cache.
   it should "throw, not answer none, when the details read fails, and answer none for an id TMDB does not know" in {
     an[Exception] should be thrownBy client.details(TmdbId(1))
-    new HttpTmdbClient(new FailingHttpFetch(404), apiKey = Some(settings.TmdbApiKey("test-key"))).details(TmdbId(1)) shouldBe None
+    new HttpTmdbClient(new FailingHttpFetch(404), apiKey = Some(settings.TmdbApiKey("test-key")), bodies = new _root_.tools.JsonBodies).details(TmdbId(1)) shouldBe None
   }
 }

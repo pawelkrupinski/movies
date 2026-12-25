@@ -56,7 +56,7 @@ final class MovieChangeStream(
   reread:              FilmId => tools.ReadOutcome[StoredMovieRecord],
   // Marked before every `reread`, so a consumer that also writes films (the cache) can tell a
   // read taken before its own write from one taken after — see [[FilmWriteFence]].
-  fence:               FilmWriteFence = new FilmWriteFence(),
+  fence:               FilmWriteFence,
   resumeToken:         ChangeStreamResumeToken,
   changeStreamMetrics: ChangeStreamMetrics,
   screeningsMetrics:   SideCollectionChangeMetrics,

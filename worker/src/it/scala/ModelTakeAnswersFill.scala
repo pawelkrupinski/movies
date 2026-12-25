@@ -148,7 +148,7 @@ object ModelTakeAnswersFill {
   private def findsOf(fill: Fill, harness: settings.HarnessConfiguration, out: Path, verdicts: Seq[Seq[FamilyVerdict]]): java.util.concurrent.ConcurrentHashMap[String, String] = {
     val c = fill.l.c
     val tmdb = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
-      language = c.country.language))
+      language = c.country.language, bodies = new _root_.tools.JsonBodies))
     val findsFile = out.resolve(s"finds-${fill.code}.tsv")
     val finds = new java.util.concurrent.ConcurrentHashMap[String, String]()
     if (Files.exists(findsFile)) Files.readAllLines(findsFile).asScala.map(_.split('\t')).foreach(a => finds.put(a(0), a.lift(1).getOrElse("")))

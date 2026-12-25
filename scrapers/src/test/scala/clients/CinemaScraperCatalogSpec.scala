@@ -25,6 +25,7 @@ import java.time.{LocalDate, LocalDateTime}
 import scala.concurrent.duration._
 import scala.io.Codec
 import scala.util.Using
+import java.util.concurrent.ForkJoinPool
 
 /**
  * Guards the per-cinema fetch seams the catalog wires for venues whose origin
@@ -85,7 +86,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
 
   /** A catalog over `egress` on a clock fixed at 2026-06-06, its chains' detail caches built by `chainDetailCache`. */
   private def catalogOver(egress: CinemaEgress,
-                          chainDetailCache: (String, HttpFetch, scala.concurrent.duration.FiniteDuration) => HttpFetch = (_, h, ttl) => new CachingDetailFetch(h, ttl)) =
+                          chainDetailCache: (String, HttpFetch, scala.concurrent.duration.FiniteDuration) => HttpFetch = (_, h, ttl) => new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool())) =
     new CinemaScraperCatalog(egress, venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
       chainDetailCache = chainDetailCache, titles = titleNormalizer,
       lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
@@ -1449,7 +1450,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val caches      = scala.collection.mutable.Map.empty[String, HttpFetch]
     val built = new CinemaScraperCatalog(
       CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { if (h ne _root_.tools.StoredOnlyFetch) caches(chain) = h; new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
+      chainDetailCache = (chain, h, ttl) => { if (h ne _root_.tools.StoredOnlyFetch) caches(chain) = h; new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()) }, titles = titleNormalizer,
       lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
     val usVenues = built.all.collect { case f: FlicksClient if f.detailGroup == FlicksClient.detailGroupOf(FlicksMarket.UnitedStates) => f }
     usVenues.size should be > 1
@@ -1493,7 +1494,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   /** Each detail cache the catalogue builds: the chain it is for and how long it keeps a page. */
   private def detailTtlsAsked(): Seq[(String, FiniteDuration)] = {
     val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
+    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()) })
     requested.toSeq
   }
 

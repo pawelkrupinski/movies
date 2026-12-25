@@ -51,9 +51,9 @@ object StoredLookupsEquivalence {
             asked: (Map[CandidateQuery, Answer[Seq[Hit]]], Map[TmdbId, Answer[Option[Film]]])): Result = {
     val (queries, films) = asked
     val store   = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
-    val through = new ReplyTap(new MissAsGap(fetch, misses, missed), new TmdbNormalizer(store))
+    val through = new ReplyTap(new MissAsGap(fetch, misses, missed), new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies))
     val filling = new TmdbIdentityLookups(new clients.HttpTmdbClient(through, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
-      language = language), new services.enrichment.ImdbClient(through), Nil)
+      language = language, bodies = new _root_.tools.JsonBodies), new services.enrichment.ImdbClient(through), Nil)
     queries.keys.toSeq.sorted.foreach(filling.candidates)
     films.keys.toSeq.sorted.foreach(filling.film)
 

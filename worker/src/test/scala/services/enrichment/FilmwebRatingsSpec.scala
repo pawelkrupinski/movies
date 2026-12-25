@@ -233,7 +233,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val tmdb = new HttpTmdbClient(http = new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/693134?")) tmdbBody
         else if (url.contains("/movie/693134/credits")) creditsBody
-        else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")))
+        else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")), bodies = new _root_.tools.JsonBodies)
 
     val repository = new InMemoryMovieRepository(Seq(
       ("Diuna: Część druga", Some(2024), MovieRecord(
@@ -274,7 +274,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val tmdb = new HttpTmdbClient(http = new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/682507?")) tmdbBody
         else if (url.contains("/movie/682507/credits")) creditsBody
-        else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")))
+        else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")), bodies = new _root_.tools.JsonBodies)
 
     val repository = new InMemoryMovieRepository(Seq(
       ("Belle", Some(2021), MovieRecord(
@@ -377,7 +377,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
         data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Ostatni konsjerż"), releaseYear = Some(2025)))
       ))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, retrigger = (_, _, kinds, _) => { captured += kinds; () }, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = new CaffeineMovieCache(repository, retrigger = (_, _, kinds, _) => { captured += kinds; () }, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
     val ratings = filmwebRatingsOver(cache, Map(
       "/live/search"      -> """{"searchHits":[{"id":900,"type":"film","matchedTitle":"Ostatni konsjerż"}]}""",
       "/film/900/info"    -> """{"title":"Ostatni konsjerż","originalTitle":"Der letzte Concierge","year":2025}""",
@@ -561,7 +561,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   /** The Filmweb searches two audits of the same row make with `resolutions` in between. */
   private def searchesOfTwoAudits(resolutions: services.resolution.ResolutionCache): Int = {
     val site = countedFilmwebSite()
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
     val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(site), resolutions)
 
     ratings.auditOneSync("Foo", Some(2024))

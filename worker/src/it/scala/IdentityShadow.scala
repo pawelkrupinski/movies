@@ -173,7 +173,7 @@ object IdentityShadow {
 
   /** The corpus's recorded TMDB and IMDb answers as the identity lookups, its venue pages read through `w`; `gaps` counts the questions it cannot answer. */
   def lookupsOf(c: Corpus, w: ArchiveReplayWiring, gaps: TmdbIdentityLookups.Gaps): TmdbIdentityLookups =
-    new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language),
+    new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language, bodies = new _root_.tools.JsonBodies),
       new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, gaps)
 
   /** [[lookupsOf]] with the corpus's own gaps, each question answered once ([[Memo]]). */

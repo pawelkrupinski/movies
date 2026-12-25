@@ -61,8 +61,8 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     docs.put(TmdbKind.Film, Seq("1782278" -> new BsonDocument(), "1744659" -> new BsonDocument()))
     docs.put(TmdbKind.Person, Seq(director.toString -> new BsonDocument(), producer.toString -> new BsonDocument()))
     /** A worker's sweep over the store; a new one is a restart. */
-    def sweep(): TmdbChangesSweep = new TmdbChangesSweep(store, docs, new ReplyTap(tmdb, new TmdbNormalizer(store)),
-      new HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))), "pl-PL", schedule, clock)
+    def sweep(): TmdbChangesSweep = new TmdbChangesSweep(store, docs, new ReplyTap(tmdb, new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)),
+      new HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies), "pl-PL", schedule, clock)
     var current: TmdbChangesSweep = sweep()
     def swept(day: String): Unit =
       docs.put(TmdbKind.Query, Seq(TmdbChangesSweep.SweptThrough -> new BsonDocument("day", BsonString(day))))

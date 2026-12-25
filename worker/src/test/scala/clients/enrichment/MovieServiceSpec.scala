@@ -23,7 +23,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   /** A movie service over an empty cache, reading TMDB through `fetch`. */
   private def serviceOver(fetch: tools.HttpFetch): MovieService =
     new MovieService(services.movies.HydratedMovieCache.over(new services.movies.InMemoryMovieRepository(normalizer = titleNormalizer)), new services.events.InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key")), bodies = new _root_.tools.JsonBodies), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
 
   "normalize" should "lowercase the input and remove whitespace/punctuation" in {
     titleNormalizer.sanitize("Drzewo Magii") shouldBe "drzewomagii"

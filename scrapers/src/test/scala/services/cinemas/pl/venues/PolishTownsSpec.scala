@@ -11,6 +11,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 
 import java.time.LocalDate
+import java.util.concurrent.ForkJoinPool
 
 /** The Polish towns' venue registries, and the catalog building whatever registries it is handed. */
 class PolishTownsSpec extends AnyFlatSpec with Matchers {
@@ -48,7 +49,7 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
     val catalog = new PolishScraperCatalog(
       CinemaEgress(direct, multikino = direct, biletyna = biletyna, zyte = zyte, flicks = direct, vue = direct,
         vista = direct, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
-      VenueClock.fixedOn(LocalDate.of(2026, 6, 6)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
+      VenueClock.fixedOn(LocalDate.of(2026, 6, 6)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()),
       titleNormalizer, OneTown.venues, services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
 
     catalog.scrapers.map(_.cinema) shouldBe Seq(KinoKameralne, KinoKryterium, KinoOstrovia)
@@ -65,7 +66,7 @@ private object RecordedPortal {
     val catalog = new PolishScraperCatalog(
       CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
         vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
-      VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
+      VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()),
       titleNormalizer, venues,
       services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
     catalog.scrapers.find(_.cinema == cinema).getOrElse(throw new IllegalStateException(s"no scraper for $cinema")).fetch()

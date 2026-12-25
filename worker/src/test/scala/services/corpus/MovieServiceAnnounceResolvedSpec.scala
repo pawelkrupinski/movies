@@ -33,7 +33,7 @@ import scala.concurrent.duration._
  */
 class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
 
-  private val deadTmdb = new HttpTmdbClient(http = clients.tools.FailingHttpFetch.dead("unused"), apiKey = None)
+  private val deadTmdb = new HttpTmdbClient(http = clients.tools.FailingHttpFetch.dead("unused"), apiKey = None, bodies = new _root_.tools.JsonBodies)
 
   private def fixture(): (MovieService, ListBuffer[DomainEvent], InMemoryFreshnessStore, InMemoryTaskQueue) = {
     val bus  = new InProcessEventBus()

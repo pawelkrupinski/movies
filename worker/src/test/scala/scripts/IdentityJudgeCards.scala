@@ -97,7 +97,7 @@ object IdentityJudgeCards {
 
   /** TMDB live, for the records a capture never read: only with a key, and never asked twice for one film. */
   private def liveLookups(): Option[IdentityLookups] = settings.ProcessConfiguration.resolve().tmdbApiKey.map { key =>
-    new TmdbIdentityLookups(new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(key)),
+    new TmdbIdentityLookups(new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(key), bodies = new _root_.tools.JsonBodies),
       new services.enrichment.ImdbClient(new tools.RealHttpFetch()), Nil)
   }
 

@@ -25,14 +25,14 @@ trait InvariantAuditWiring { self: WorkerWiring =>
   lazy val readModelContentAudit: RecheckedAudit =
     new RecheckedAudit("read-model-content", TaskType.AuditReadModelContent, taskQueue,
       workerMetrics.readModelContentAudit.forCountry(country.code), clock,
-      sampleSize = configuration.readModelAuditSample(ReadModelAuditSample(50)))(
+      sampleSize = configuration.readModelAuditSample(ReadModelAuditSample(50)), random = new scala.util.Random())(
       // each card's check reads the latest title year once, as it starts (CLAUDE.md, "Read once")
       ReadModelContentAudit.differences(_, movieRepository, readModelRepository, ratingGate)(using services.evidence.LatestTitleYear.of(clock)))
 
   lazy val shareCardAudit: RecheckedAudit =
     new RecheckedAudit("share-card", TaskType.AuditShareCards, taskQueue,
       workerMetrics.shareCardAudit.forCountry(country.code), clock,
-      sampleSize = configuration.shareCardAuditSample(ShareCardAuditSample(50)))(
+      sampleSize = configuration.shareCardAuditSample(ShareCardAuditSample(50)), random = new scala.util.Random())(
       ShareCardAudit.check(_, readModelRepository, shareCardStore))
 
   lazy val auditHandlers: Seq[TaskWork] =

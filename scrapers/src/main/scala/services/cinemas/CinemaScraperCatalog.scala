@@ -13,6 +13,7 @@ import services.cinemas.es.{ArtesieteClient, OcineClient, SpanishOwnSourcesData,
 import services.cinemas.us.{AlamoDrafthouseClient, UsChainVenues, UsIndependentVenues, UsWebediaClients}
 import services.titles.TitleNormalizer
 import tools.{CachingDetailFetch, HttpFetch, StoredOnlyFetch}
+import java.util.concurrent.ForkJoinPool
 
 /**
  * The single place that constructs every cinema's live scraper and files them under
@@ -64,7 +65,7 @@ class CinemaScraperCatalog(
   def this(http: HttpFetch, venueClock: VenueClock, clock: Clock,
            titles: TitleNormalizer = TitleNormalizer.forCountry(Country.default),
            proxyShards: Option[IndexedSeq[HttpFetch]] = None) =
-    this(CinemaEgress.diagnostic(http, clock, proxyShards), venueClock, (_, h, ttl) => new CachingDetailFetch(h, ttl), titles, _ => scala.util.Success(Nil),
+    this(CinemaEgress.diagnostic(http, clock, proxyShards), venueClock, (_, h, ttl) => new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()), titles, _ => scala.util.Success(Nil),
       CinemaScraperCatalog.OnTheAskingThread)
 
   /** Poland's hand-wired venues, from each town's venue registry. */

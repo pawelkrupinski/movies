@@ -82,7 +82,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val store   = new TmdbStore(docs, clock)
     val changed = mutable.ArrayBuffer.empty[String]
     store.onChanged(key => changed += key)
-    val normalizer = new TmdbNormalizer(store)
+    val normalizer = new TmdbNormalizer(store, bodies = new _root_.tools.JsonBodies)
     def lookups = new StoredTmdbLookups(store, language, UnansweredTmdbLookups, new ObservationReads)
     /** The recorded film's local and English responses, filed through the normalizer as a fetch of them would. */
     def filedFilm(): Unit = {
@@ -92,7 +92,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     /** The recorded film read through TMDB's client over the recorded fixtures, so the store holds its record. */
     def readRecordedFilm(): HttpTmdbClient = {
       val observed = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true), normalizer)
-      val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")))
+      val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies)
       client.identityRecord(TmdbId(film)) shouldBe defined
       client
     }
@@ -120,7 +120,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   "a film's record" should "read back as the client's own parse of its two responses, popularity to its bucket" in {
     val w = new World
     val observed = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true), w.normalizer)
-    val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")))
+    val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies)
     val parsed   = client.identityRecord(TmdbId(film))
     parsed shouldBe defined
     w.lookups.film(TmdbId(film)) shouldBe Answer.Known(parsed.map(f => f.copy(popularity = f.popularity.map(p => PopularityBucket.rounded(p)))))
@@ -701,7 +701,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     w.lookups.releaseDay(TmdbId(met)) shouldBe Answer.Unknown
     val fetch = new MetSamsonFetch
     new HttpTmdbClient(new ReplyTap(fetch, w.normalizer), apiKey = Some(settings.TmdbApiKey("k")),
-      language = java.util.Locale.forLanguageTag(language)).readRecordAgain(TmdbId(met))
+      language = java.util.Locale.forLanguageTag(language), bodies = new _root_.tools.JsonBodies).readRecordAgain(TmdbId(met))
     fetch.asked should have size 1   // the localized record alone: no poster, no English partial
     w.lookups.releaseDay(TmdbId(met)) shouldBe Answer.Known(Some(java.time.LocalDate.of(2026, 12, 5)))
     w.changed should contain (TmdbStore.keyOf(TmdbKind.Film, met.toString))
@@ -926,7 +926,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     // TMDB knows the film only as "Compostelle".
     val w        = new World
     val fetch    = new ReplyTap(new CaminoFetch, w.normalizer)
-    val live     = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
+    val live     = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies),
       new services.enrichment.ImdbClient(fetch), Nil)
     val query    = CandidateQuery.ImdbTitled("Camino dla opornych")
     val answered = live.candidates(query)
@@ -964,7 +964,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  fallback film it finds: the one TMDB has no record of. */
   private def snowLeopardAskedLive(world: World, fetch: _root_.tools.HttpFetch): (TmdbIdentityLookups, CandidateQuery, TmdbId) = {
     val filing = new ReplyTap(fetch, world.normalizer)
-    (new TmdbIdentityLookups(new HttpTmdbClient(filing, apiKey = Some(settings.TmdbApiKey("k"))), new services.enrichment.ImdbClient(filing), Nil),
+    (new TmdbIdentityLookups(new HttpTmdbClient(filing, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies), new services.enrichment.ImdbClient(filing), Nil),
       CandidateQuery.ImdbTitled("Snow Leopard"), FallbackIds.ofImdbId(ImdbId("tt13920372")).get)
   }
 
@@ -984,7 +984,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   it should "be unknown to the store until IMDb's record of the film is filed" in {
     val w     = new World
     val fetch = new ReplyTap(snowLeopardFetch(), w.normalizer)
-    new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
+    new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies),
       new services.enrichment.ImdbClient(fetch), Nil).candidates(CandidateQuery.ImdbTitled("Snow Leopard"))
     w.lookups.film(FallbackIds.ofImdbId(ImdbId("tt13920372")).get) shouldBe Answer.Unknown
   }
@@ -1017,7 +1017,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     // as IMDb's answer without the miss counted: the store, which files nothing for a miss, said Unknown.
     var misses = 0L
     val fetch  = new AnyMethodByUrlHttpFetch(url => { misses += 1; throw new HttpStatusException(404, "GET", url, None) })
-    val live = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
+    val live = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k")), bodies = new _root_.tools.JsonBodies),
       new services.enrichment.ImdbClient(fetch), Nil, _root_.tools.RecordedCorpus.CountedGaps(() => misses))
     live.candidates(CandidateQuery.ImdbTitled("B-Movie")) shouldBe Answer.Unknown
     live.candidates(CandidateQuery.Imdb("B-Movie")) shouldBe Answer.Unknown

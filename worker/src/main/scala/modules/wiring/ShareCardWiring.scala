@@ -137,7 +137,7 @@ trait ShareCardWiring { self: WorkerWiring =>
     new CityCardService(country.cities, shareCardStore, new CityCardWriter(shareCardStore,
       new CityFilms(readModelRepository, country.cities.iterator.map(_.slug).toSet),
       tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), shareCardMetrics),
-      taskQueue, shareCardMetrics, clock)
+      taskQueue, shareCardMetrics, clock, schedule = new services.tasks.DueWindow(CityCardService.Period))
 
   lazy val shareCardBackfill: ShareCardBackfill =
     new ShareCardBackfill(shareCardService, readModelRepository, taskQueue, shareCardMetrics, clock,

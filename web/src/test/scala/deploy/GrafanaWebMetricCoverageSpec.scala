@@ -47,7 +47,7 @@ class GrafanaWebMetricCoverageSpec extends AnyFlatSpec with Matchers {
   private lazy val webFamilies: Seq[String] = {
     val registry = new PrometheusRegistry()
     new WebHttpMetrics(registry, "pl")
-    new WebHostMetrics(registry, "pl")
+    new WebHostMetrics(registry, "pl", diskRoot = new File("/"))
     new WebCacheMetrics(registry, "pl", Seq("probe" -> (() => CacheOccupancy(entries = 0L))))
     new UserStateWriteMetrics(registry, "pl")
     new UserStateIndexMetrics(registry, "pl")

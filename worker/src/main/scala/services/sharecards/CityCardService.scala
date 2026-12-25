@@ -42,7 +42,7 @@ class CityCardService(
   queue:   TaskProducer,
   metrics: ShareCardMetrics,
   clock:   Clock,
-  schedule: DueWindow = new DueWindow(CityCardService.Period),
+  schedule: DueWindow,
   maxEnqueuePerTick: Int = CityCardService.MaxEnqueuePerTick
 ) {
   import CityCardService.*

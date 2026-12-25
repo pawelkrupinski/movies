@@ -34,7 +34,7 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
     val clock = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
     val chain = HttpWiring.pacedWire(wire, new settings.ProcessConfiguration(tools.Env.of()), new InMemoryFleetHostPace,
       clock, ms => clock.advanceMillis(ms))
-    new HttpTmdbClient(chain, apiKey = Some(settings.TmdbApiKey("test-key")))
+    new HttpTmdbClient(chain, apiKey = Some(settings.TmdbApiKey("test-key")), bodies = new _root_.tools.JsonBodies)
   }
 
   "TmdbClient" should "have a transient TMDB 500 asked again by the chain, and succeed on the next try" in {

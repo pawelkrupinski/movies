@@ -48,7 +48,7 @@ class HttpTmdbClient(
   // How a film's two responses (`details`, `fullDetails`, `filmAnswers`) are parsed: shared with
   // the identity store's normalizer, which parsed the same bodies a moment before on this thread
   // (`tools.JsonBodies`) — every reader of them takes that parse, so none stays on the thread.
-  bodies: _root_.tools.JsonBodies = new _root_.tools.JsonBodies,
+  bodies: _root_.tools.JsonBodies,
 ) extends TmdbClient with play.api.Logging {
 
   import TmdbClient.{ApiBase, urlEncode}

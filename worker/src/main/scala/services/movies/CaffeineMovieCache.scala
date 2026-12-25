@@ -43,7 +43,7 @@ class CaffeineMovieCache(
   // Where the cache interns the strings a slot repeats across cinemas. The worker hands every
   // country's cache the process's one pool (owned by `WorkerMetrics`, whose gauges read it); a
   // lone cache — tests included — gets its own.
-  val stringPool: StringPool = new StringPool,
+  val stringPool: StringPool,
   // How the cache is kept in step with its store — the boot hydrate, the rehydrates and the
   // change-stream mirror ([[CorpusMirror]]). The worker's root builds it with its retry budget,
   // cadence, metrics and boot readers; specs and a lone cache take the defaults.

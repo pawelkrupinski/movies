@@ -40,7 +40,7 @@ class TmdbReleaseDatesClientSpec extends AnyFlatSpec with Matchers {
       .getOrElse(throw new java.io.FileNotFoundException(url))))
 
   private def client(fetch: HttpFetch, language: Locale) =
-    new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key")), language = language)
+    new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key")), language = language, bodies = new _root_.tools.JsonBodies)
 
   "the release-dates endpoint" should "yield the DEPLOYMENT country's certification from a real payload" in {
     val gb = recording(Map(((_: String).contains("/release_dates")) -> releaseDates))

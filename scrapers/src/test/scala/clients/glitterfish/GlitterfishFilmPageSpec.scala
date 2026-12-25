@@ -49,7 +49,7 @@ class GlitterfishFilmPageSpec extends AnyFlatSpec with Matchers with OptionValue
 
   it should "read a platform's film page once for every venue, at the one host, through the shared cache" in {
     val asked  = new java.util.concurrent.ConcurrentLinkedQueue[String]
-    val shared = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("glitterfish") { override def get(url: String): String = { asked.add(url); super.get(url) } }, 2.hours)
+    val shared = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("glitterfish") { override def get(url: String): String = { asked.add(url); super.get(url) } }, 2.hours, maintenance = java.util.concurrent.ForkJoinPool.commonPool())
     def venue(origin: String, name: String) = new GlitterfishGuideClient(new FakeHttpFetch("glitterfish"), origin, UkRoster(name), () => Instant.EPOCH, shared)
     val light   = Seq("walsall" -> "TheLightWalsall", "sheffield" -> "TheLightSheffield", "bolton" -> "TheLightBolton")
     val details = light.map { case (town, name) => venue(s"https://$town.thelight.co.uk", name).fetchFilmDetail(s"https://$town.thelight.co.uk/the-nightmare-before-christmas.html").value }

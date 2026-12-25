@@ -10,6 +10,7 @@ import services.tasks.{CachingTaskQueue, TaskQueue}
 
 import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
+import java.util.concurrent.ForkJoinPool
 
 /**
  * A decorator must forward every member its trait gives a DEFAULT body, or say why not.
@@ -44,7 +45,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
     classOf[ThrottledHttpFetch]          -> ((d: HttpFetch) => new ThrottledHttpFetch(d, clock = SpecClock.Pinned, hostWait = HostWait.parked(_ => ()))),
     classOf[HostCircuitBreakerHttpFetch] -> ((d: HttpFetch) => new HostCircuitBreakerHttpFetch(d, clock = SpecClock.Pinned)),
     classOf[MemoizedHttpFetch]           -> ((d: HttpFetch) => new MemoizedHttpFetch(d)),
-    classOf[CachingDetailFetch]          -> ((d: HttpFetch) => new CachingDetailFetch(d)),
+    classOf[CachingDetailFetch]          -> ((d: HttpFetch) => new CachingDetailFetch(d, maintenance = ForkJoinPool.commonPool())),
     classOf[MongoCachingDetailFetch]     -> ((d: HttpFetch) => new MongoCachingDetailFetch(d, None, 1.hour, services.DetailCacheChain("decorator_probe"), new tools.TtlIndexMismatches, _root_.tools.SpecClock.Pinned)),
     classOf[HttpTelemetry]               -> ((d: HttpFetch) => new HttpTelemetry(d, new OutcomeCounting(HttpOutcomeRecorder.noop))),
     classOf[StickyShardHttpFetch]        -> ((d: HttpFetch) => new StickyShardHttpFetch(IndexedSeq(d))),
@@ -65,7 +66,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
     // Hands each reply to a listener (the TMDB normalizer files it into a store); every call reaches the fetch it decorates.
     classOf[ReplyTap] -> ((d: HttpFetch) =>
       new ReplyTap(d, new services.lookupfill.TmdbNormalizer(
-        new services.tmdb.TmdbStore(new services.tmdb.InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)))))
+        new services.tmdb.TmdbStore(new services.tmdb.InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)), bodies = new _root_.tools.JsonBodies)))
   )
 
   private val httpFetchMayInherit: Map[(Class[?], String), String] =

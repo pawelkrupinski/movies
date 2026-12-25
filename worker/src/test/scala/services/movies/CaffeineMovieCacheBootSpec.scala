@@ -11,7 +11,7 @@ class CaffeineMovieCacheBootSpec extends AnyFlatSpec with Matchers {
 
   "a CaffeineMovieCache" should "read its store at the boot step, never while it is built" in {
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer,
-      clock = _root_.tools.SpecClock.Pinned)
+      clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool)
     cache.hydrated shouldBe false
     cache.bootHydrated().hydrated shouldBe true
   }

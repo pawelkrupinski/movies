@@ -141,9 +141,9 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val stored = "https://www.rottentomatoes.com/m/the_odyssey"
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
       ("The Odyssey", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1368337)), rottenTomatoesUrl = Some(stored)))), normalizer = normalizer),
-      normalizer = normalizer, clock = tools.SpecClock.Pinned).bootHydrated()
+      normalizer = normalizer, clock = tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
     val asked = mutable.Set.empty[String]
-    val rt = services.enrichment.SiteRatingsOf.rottenTomatoes(cache, new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None),
+    val rt = services.enrichment.SiteRatingsOf.rottenTomatoes(cache, new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None, bodies = new _root_.tools.JsonBodies),
       new services.enrichment.RottenTomatoesClient(http = new clients.tools.ScriptedByUrlHttpFetch(url => { asked += url; tools.UpstreamNotFound(url) })))
     new RatingRefreshSource("rt", rt, cache, new Links).refresh(Seq("1368337"))
     asked should contain("https://www.rottentomatoes.com/m/theodyssey")   // the link derived again

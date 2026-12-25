@@ -29,7 +29,7 @@ import tools.ReplyTap
  * nothing is written, and what the store held stands. Such a failure — a 429, a timeout, the circuit open — is kept in
  * the identity history instead ([[FailureHistory]]): the answer a read went without, which an explanation of a take names.
  */
-final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tools.JsonBodies,
+final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies,
                            failures: FailureHistory = FailureHistory.Discard) extends ReplyTap.Listener with Logging {
   import TmdbStore.Partial
 

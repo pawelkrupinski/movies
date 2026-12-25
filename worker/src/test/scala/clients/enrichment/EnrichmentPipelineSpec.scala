@@ -85,7 +85,7 @@ class EnrichmentPipelineSpec extends AnyFlatSpec with Matchers {
         "/external_ids" -> Mk2TmdbExternalIds
       )),
       apiKey = Some(settings.TmdbApiKey("stub"))
-    )
+    , bodies = new _root_.tools.JsonBodies)
     val filmweb = new FilmwebClient(
       http = stubFetch(Map(
         "/live/search"          -> Mk2FilmwebSearch,

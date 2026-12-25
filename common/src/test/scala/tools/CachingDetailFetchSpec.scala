@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.concurrent.duration._
 import models.FreshnessKind
 import tools.ThePoint.thePoint
+import java.util.concurrent.ForkJoinPool
 
 class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
@@ -18,7 +19,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   "CachingDetailFetch" should "fetch once and serve the cached body on repeat within the TTL" in {
     val under = countingFetch(Map("u" -> (() => "BODY")))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     c.get("u") shouldBe "BODY"
     c.get("u") shouldBe "BODY"
     under.calls shouldBe 1
@@ -26,7 +27,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "answer a reply (what HttpRead asks for) from the same memory as a get" in {
     val under = countingFetch(Map("u" -> (() => "BODY")))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     c.getReply("u", Map.empty).body shouldBe "BODY"
     c.get("u") shouldBe "BODY"
     c.getReply("u", Map("X" -> "1")).body shouldBe "BODY"
@@ -36,7 +37,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "re-fetch once the TTL has elapsed" in {
     val tick = new MutableClock(java.time.Instant.EPOCH)
     val under = countingFetch(Map("u" -> (() => "BODY")))
-    val c = new CachingDetailFetch(under, ttl = 1.hour, ticker = tick.ticker)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, ticker = tick.ticker, maintenance = ForkJoinPool.commonPool())
     c.get("u")
     tick.advanceSeconds(2.hours.toSeconds)
     c.get("u")
@@ -46,7 +47,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "NOT cache a failed fetch, so a transient blip isn't pinned for the TTL" in {
     var fail = true
     val under = countingFetch(Map("u" -> (() => if (fail) throw new RuntimeException("boom") else "OK")))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     a[RuntimeException] should be thrownBy c.get("u")
     fail = false
     thePoint {
@@ -57,7 +58,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "cache each URL independently" in {
     val under = countingFetch(Map("a" -> (() => "A"), "b" -> (() => "B")))
-    val c = new CachingDetailFetch(under)
+    val c = new CachingDetailFetch(under, maintenance = ForkJoinPool.commonPool())
     c.get("a"); c.get("b"); c.get("a"); c.get("b")
     under.calls shouldBe 2
   }
@@ -69,7 +70,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
    *  resolution is gated on. Same {404, 410} rule `HttpStatusException.isDurable` draws. */
   it should "remember a 404, so a permanently-missing detail page is fetched once" in {
     val under = countingFetch(Map("gone" -> statusFailure(404)))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     a [HttpStatusException] should be thrownBy c.get("gone")
     a [HttpStatusException] should be thrownBy c.get("gone")
     a [HttpStatusException] should be thrownBy c.get("gone")
@@ -78,7 +79,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "remember a 410 the same way" in {
     val under = countingFetch(Map("gone" -> statusFailure(410)))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     a [HttpStatusException] should be thrownBy c.get("gone")
     a [HttpStatusException] should be thrownBy c.get("gone")
     under.calls shouldBe 1
@@ -86,14 +87,14 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "re-raise a remembered 404 with its status intact, not a bare failure" in {
     val under = countingFetch(Map("gone" -> statusFailure(404)))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     a [HttpStatusException] should be thrownBy c.get("gone")
     the [HttpStatusException] thrownBy c.get("gone") should have (Symbol("code") (404))
   }
 
   it should "still retry a 500, which says nothing permanent about the URL" in {
     val under = countingFetch(Map("flaky" -> (() => throw new HttpStatusException(500, "GET", "flaky", None))))
-    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     a [HttpStatusException] should be thrownBy c.get("flaky")
     a [HttpStatusException] should be thrownBy c.get("flaky")
     under.calls shouldBe 2
@@ -165,7 +166,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
     val tick  = new MutableClock(java.time.Instant.EPOCH)
     var fail  = true
     val under = countingFetch(Map("u" -> (() => if (fail) throw new HttpStatusException(404, "GET", "u", None) else "BACK")))
-    val c = new CachingDetailFetch(under, ttl = 1.hour, ticker = tick.ticker)
+    val c = new CachingDetailFetch(under, ttl = 1.hour, ticker = tick.ticker, maintenance = ForkJoinPool.commonPool())
     a [HttpStatusException] should be thrownBy c.get("u")
     fail = false
     tick.advanceSeconds(2.hours.toSeconds)

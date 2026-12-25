@@ -41,7 +41,7 @@ final class RecheckedAudit(
   clock:        Clock,
   sampleSize:   AuditSample,
   recheckAfter: RecheckedAudit.RecheckDelay = RecheckedAudit.RecheckDelay(RecheckedAudit.RecheckAfter),
-  random:       Random         = new Random()
+  random:       Random
 )(check: CardId => Option[Seq[String]]) extends Logging {
   import RecheckedAudit.*
 

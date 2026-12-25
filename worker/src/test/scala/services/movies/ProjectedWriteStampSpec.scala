@@ -21,7 +21,7 @@ class ProjectedWriteStampSpec extends AnyFlatSpec with Matchers {
 
   private final class World {
     val clock  = new MutableClock(Instant.parse("2036-01-01T00:00:00Z")).movingEachReadBy(Duration.ofSeconds(1))
-    val cache  = new CaffeineMovieCache(InMemoryMovieRepository.withSideRows(normalizer = normalizer), normalizer = normalizer, clock = clock).bootHydrated()
+    val cache  = new CaffeineMovieCache(InMemoryMovieRepository.withSideRows(normalizer = normalizer), normalizer = normalizer, clock = clock, stringPool = new _root_.models.StringPool).bootHydrated()
     val reads  = clock.readCount // the cache's own boot reads, before any projected write
   }
 

@@ -3,6 +3,7 @@ package modules.webwiring
 import controllers.{MetricsController, WebMovieMetrics}
 import services.metrics.web.{LegacyAddressMetrics, WebCacheMetrics, WebDecodeFailureMetrics, WebHostMetrics, WebHttpMetrics, WebJvmMetrics, WebRenderMetrics, WebRouteUsageMetrics}
 import services.users.{UserStateIndexMetrics, UserStateWriteMetrics}
+import java.io.File
 
 /** ── /metrics ──────────────────────────────────────────────────────────────
  *  Everything the web tier exposes to Prometheus, on ONE registry: the served
@@ -43,7 +44,7 @@ trait MetricsWiring { self: Wiring =>
   // NOT lazy: nothing reads this object again — registering its callback gauges
   // on the registry IS its whole job — so a `lazy val` would never be forced and
   // the panels would stay as blank as they were with Fly's metrics gone.
-  @scala.annotation.unused private val webHostMetrics = new WebHostMetrics(webJvmMetrics.registry, metricsCountry.code)
+  @scala.annotation.unused private val webHostMetrics = new WebHostMetrics(webJvmMetrics.registry, metricsCountry.code, diskRoot = new File("/"))
   // How much heap the gzipped-response cache is holding, against its budget. NOT
   // lazy for the same reason as the line above: registering the gauges is the
   // whole job. It forces `encodedResponseCache`, which is only a map — no I/O, no

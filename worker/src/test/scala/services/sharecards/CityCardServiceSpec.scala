@@ -187,7 +187,7 @@ object CityCardServiceSpec {
       metrics: ShareCardMetrics, clock: java.time.Clock, cap: Int = CityCardService.MaxEnqueuePerTick): CityCardService =
     new CityCardService(country.cities, store, new CityCardWriter(store, new CityFilms(reader, country.cities.iterator.map(_.slug).toSet),
       tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), metrics), queue, metrics, clock,
-      maxEnqueuePerTick = cap)
+      maxEnqueuePerTick = cap, schedule = new services.tasks.DueWindow(CityCardService.Period))
 
   def near(c: Color, target: Color, tol: Int = 40): Boolean =
     math.abs(c.getRed - target.getRed) <= tol && math.abs(c.getGreen - target.getGreen) <= tol && math.abs(c.getBlue - target.getBlue) <= tol

@@ -13,7 +13,7 @@ object SiteRatingsOf {
   private val silent: Cadence = (_, _, _) => ()
 
   /** A TMDB the spec never reaches: its HTTP fails on any request, so a flow that asks it fails loudly. */
-  def noTmdb: TmdbClient = new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None)
+  def noTmdb: TmdbClient = new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None, bodies = new _root_.tools.JsonBodies)
 
   /** The film every site searches by, over the cache's title rules, as the wiring builds it. */
   def films(cache: MovieCache, tmdb: TmdbClient): RatingSiteFilms = new RatingSiteFilms(tmdb, cache.normalizer)

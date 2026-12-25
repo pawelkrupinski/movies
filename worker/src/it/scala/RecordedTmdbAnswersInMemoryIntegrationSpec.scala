@@ -33,7 +33,7 @@ class RecordedTmdbAnswersInMemoryIntegrationSpec extends AnyFlatSpec with Matche
 
   /** Every recorded answer of `slice` filed into `docs` as the replay files it: through the normalizer, in a fixed order. */
   private def file(slice: Path, docs: TmdbDocuments): Unit = {
-    val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock))
+    val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock), bodies = new _root_.tools.JsonBodies)
     SliceHttp.read(slice.resolve("http.jsonl.gz")).toSeq.sortBy(_._1.render).foreach {
       case (SliceHttp.Request("GET", url, None), SliceHttp.Outcome.Body(body))        => normalizer.filed("GET", url, Success(body))
       case (SliceHttp.Request("POST", url, Some(sent)), SliceHttp.Outcome.Body(body)) => normalizer.filedPost(url, sent, Success(body))

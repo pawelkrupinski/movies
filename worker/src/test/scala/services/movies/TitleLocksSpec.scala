@@ -12,7 +12,7 @@ import tools.SpecTimeouts
 class TitleLocksSpec extends AnyFlatSpec with Matchers {
 
   private def newCache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer),
-    normalizer = SingleCountryNormalizer.titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    normalizer = SingleCountryNormalizer.titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
 
   private def started(body: => Unit): Thread = { DedicatedThreads.started(() => body) }
 

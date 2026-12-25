@@ -76,5 +76,5 @@ object CachedPosters {
   def of(harness: settings.HarnessConfiguration, country: models.Country, dir: Option[Path] = None): CachedPosters =
     new CachedPosters(dir.orElse(harness.identityPosterCache.map(_.value)).getOrElse(Path.of("target", "identity-posters")),
       harness.identityLiveGaps.map(key => new HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
-        language = country.language)), country.language.getLanguage)
+        language = country.language, bodies = new _root_.tools.JsonBodies)), country.language.getLanguage)
 }

@@ -9,6 +9,7 @@ import services.cinemas.pl.HeliosClient
 
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import java.util.concurrent.ForkJoinPool
 
 /**
  * Chain-level detail dedup: a film's `/api/movie/{id}` detail is identical
@@ -25,7 +26,7 @@ class HeliosClientDetailDedupSpec extends AnyFlatSpec with Matchers {
 
   "Two Helios locations sharing one detail cache" should "fetch each film's detail only once" in {
     val http         = logged()
-    val sharedDetail = new CachingDetailFetch(http, 6.hours)
+    val sharedDetail = new CachingDetailFetch(http, 6.hours, maintenance = ForkJoinPool.commonPool())
     val locationA   = new HeliosClient(http, detailHttp = Some(sharedDetail), titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay)
     val locationB   = new HeliosClient(http, detailHttp = Some(sharedDetail), titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay)
 

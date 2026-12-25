@@ -31,7 +31,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // re-derives the display title from the record on read (like Mongo), so a
     // title-less record would surface its sanitized _id prefix, not "Drzewo Magii".
     val record   = mkEnrichment("tt1").copy(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Drzewo Magii"))))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Drzewo Magii", Some(2024), record)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Drzewo Magii", Some(2024), record)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, stringPool = new _root_.models.StringPool).bootHydrated()
 
     cache.get(cache.keyOf("Drzewo Magii", Some(2024))) shouldBe Some(record)
     cache.snapshot().map(r => (r.title, r.year)) shouldBe Seq(("Drzewo Magii", Some(2024)))
@@ -67,7 +67,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   it should "meter what the backstop rehydrate catches that the change stream missed" in {
     val repo  = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt-foo"))), normalizer = titleNormalizer)
     val m     = new RecordingCacheMetrics
-    val cache = new CaffeineMovieCache(repo, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(cacheMetrics = m, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated() // boot hydrate counts Foo as changed
+    val cache = new CaffeineMovieCache(repo, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(cacheMetrics = m, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking), stringPool = new _root_.models.StringPool).bootHydrated() // boot hydrate counts Foo as changed
     m.reset()
     // The source diverged out-of-band while no stream applied it: Foo removed, Bar added.
     repo.delete("Foo", Some(2024))
@@ -528,7 +528,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
         { seen += year.value; super.findByKeyChecked(key) }
     }
     val yearly = new _root_.tools.MutableClock(java.time.Instant.parse("2026-12-31T23:59:00Z")).movingEachReadBy(java.time.Duration.ofDays(366))
-    val cache  = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = yearly).bootHydrated()
+    val cache  = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = yearly, stringPool = new _root_.models.StringPool).bootHydrated()
     val key    = cache.keyOf("Cold", Some(2024))
     val unit   = services.evidence.LatestTitleYear(2100)
 
@@ -544,7 +544,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
   "the retrigger after a write" should "run under the year its caller read, never one read off the cache's own clock" in {
     val yearly = new _root_.tools.MutableClock(java.time.Instant.parse("2026-12-31T23:59:00Z")).movingEachReadBy(java.time.Duration.ofDays(366))
-    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = yearly).bootHydrated()
+    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = yearly, stringPool = new _root_.models.StringPool).bootHydrated()
     val key    = cache.keyOf("Fresh", Some(2024))
     val unit   = services.evidence.LatestTitleYear(2100)
 

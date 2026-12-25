@@ -76,14 +76,14 @@ object UnmatchedClustersFill {
     // the overviews the synopsis evidence asks, off the recording's TMDB tree
     val overviewsOf = recorded.map { opened =>
       val client = new clients.HttpTmdbClient(opened.fetch, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
-        language = country.language)
+        language = country.language, bodies = new _root_.tools.JsonBodies)
       new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(opened.fetch), Nil, opened.gaps)
     }
     val clock    = new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z"))
     val docs     = new InMemoryTmdbDocuments
     val cache    = new ExperimentCacheFetch(agreementCache)
     val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
-      language = country.language))
+      language = country.language, bodies = new _root_.tools.JsonBodies))
     val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]](original.finds.asJava)
     val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Option(finds.get(imdb)).map(Answer.Known(_)).getOrElse {
       tmdb.flatMap(client => Try(client.findByImdbId(imdb).map(_.id)).toOption)

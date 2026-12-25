@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
 
-import settings.{ScrapeBootRamp, ScrapeChunkSpread, ScrapeMaxEnqueuePerTick, ScrapeMaxOutstandingTasks, ScrapeTasksPerVenue}
+import settings.{ScrapeBootRamp, ScrapeChunkSpread, ScrapeMaxEnqueuePerTick, ScrapeMaxOutstandingTasks}
 
 /**
  * How much one [[ScrapeReaper]] tick may admit: the per-tick venue cap (ramped up after boot) and the
@@ -71,7 +71,7 @@ final class ScrapeAdmission(
   // the country has any, its configured prior (`KINOWO_SCRAPE_TASKS_PER_VENUE`). Default:
   // a flat prior of 1, which leaves the bound behaving exactly as a venue count for
   // callers that don't wire costs.
-  costs: ScrapeCostEstimates = new ScrapeCostEstimates(ScrapeTasksPerVenue(1)),
+  costs: ScrapeCostEstimates,
   // How long a chunked venue's fan-out is staggered over
   // ([[ScrapeCadence.ChunkEnqueueSpread]]). The budget needs it because that spread
   // sets how long a venue OCCUPIES the budget: its chunks only become eligible
