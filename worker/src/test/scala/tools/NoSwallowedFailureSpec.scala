@@ -121,9 +121,12 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("common/src/main/scala/settings/MongoMirror.scala", "databaseFromUri",
       "(try Option(new com.mongodb.ConnectionString(uri).getDatabase) catch { case _: IllegalArgumentException => None })") ->
       "a total read, not a swallow: only the ConnectionString's refusal of a malformed URI is none, and `MongoConnection` then applies its own required/optional handling to that URI; any other throw propagates",
-    ("common/src/main/scala/tools/HotSpotPerfData.scala", "own",
+    ("common/src/main/scala/tools/HotSpotPerfData.scala", "candidateDirectories",
       "val tempDir = try Some { val probe = Files.createTempFile(\"hsperf\", \"\"); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }") ->
       "a probe of the per-user temp directory: a file system that refuses a temp file has no perf data there, and `own` answers none for a JVM that keeps none; any other throw propagates",
+    ("common/src/main/scala/tools/HotSpotPerfData.scala", "macUserTempDir",
+      "} catch { case _: IOException => None }") ->
+      "a probe of the OS's per-user temp directory: a machine without getconf has no such directory to add, and `own` still tries `/tmp` and `java.io.tmpdir`; any other throw propagates",
     ("web/src/main/scala/services/auth/FacebookSignedRequest.scala", "decode",
       "try Some(Base64.getUrlDecoder.decode(segment)) catch { case _: IllegalArgumentException => None }") ->
       "a total read, not a swallow: only the decoder's refusal of a segment that is not base64url is none, which the caller refuses as a malformed signed_request; any other throw propagates",
