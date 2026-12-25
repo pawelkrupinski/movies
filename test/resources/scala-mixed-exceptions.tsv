@@ -10,7 +10,6 @@
 # kind	path:Owner.method	added	why	limit
 #
 # the decision IS the effect's own answer: the store's or the service's reply decides the next step, read once, in order
-mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.load	2026-12-09	tag load: a keyset scan applying each page of tags as it arrives, a partial read kept as Incomplete; the page IS the read	3
 mixed	common/src/main/scala/services/movies/SideCollectionWatch.scala:SideCollectionWatch.Cursor.open	2026-12-09	cursor open: the persisted position read decides deferral (reopen on backoff) or a subscription from it; the read and the open are one lifecycle step	3
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.record	2026-12-09	OMDb call: the probe gate, the budget take and the answer's refusal check are the key's own state machine around one request	4
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	2026-12-09	OMDb day budget: the store's conditional increment below the ceiling IS the grant, its answer picks Granted or Spent with the retry time	3
