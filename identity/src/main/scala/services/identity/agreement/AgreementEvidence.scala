@@ -70,8 +70,14 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** The version of the families' answers the apply under way runs at, and the year it reads a release as current by
    *  — an input every verdict's receipt names ([[Dependency.Year]]): set by the stage as it starts an apply. */
-  var version = -1L
-  var yearNow = -1
+  def version: Long                = applyingVersion.get
+  def version_=(version: Long): Unit = applyingVersion.set(version)
+  def yearNow: Int                  = applyingYear.get
+  def yearNow_=(year: Int): Unit    = applyingYear.set(year)
+  // written by the applying thread as an apply starts, and read by any thread looking at the waits too ([[StageWaits]]:
+  // the staging publisher's thread compares a kept correction's reads through them): atomics, so it reads the last set
+  private val applyingVersion = new java.util.concurrent.atomic.AtomicLong(-1L)
+  private val applyingYear    = new java.util.concurrent.atomic.AtomicInteger(-1)
   /** The answers the apply under way reads, one version of each ([[AgreementSnapshot]]): set by the stage as it starts
    *  an apply, with `version`. What a unit of work besides an apply reads ([[AgreementPipeline.questionsOf]], a look at
    *  the waits) is a [[snapshot]] of its own. */

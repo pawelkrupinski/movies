@@ -1,7 +1,5 @@
 package services.identity.agreement
 
-import scala.collection.mutable
-
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Question, VoterFamily}
@@ -361,19 +359,15 @@ object AgreementStage {
       val agreedNow = decisions.filter(_.basis == ResolverDecision.Basis.Agreed)
       val byBasis   = decisions.groupMapReduce(_.basis)(_ => 1)(_ + _)
       def taken(basis: ResolverDecision.Basis) = byBasis.getOrElse(basis, 0)
-      val open      = mutable.Map.empty[VoterFamily, Int]
-      var finds, postersOpen, catalogueOpen, undated = 0
-      wanted.foreach {
-        case Question.Family(family, _) => open(family) = open.getOrElse(family, 0) + 1
-        case Question.Find(_)           => finds += 1
-        case Question.Poster(_)         => postersOpen += 1
-        case Question.Catalogue(_)      => catalogueOpen += 1
-        case Question.Record(_)         => undated += 1
-        case _                          => ()
-      }
+      val open      = wanted.toSeq.collect { case Question.Family(family, _) => family }.groupMapReduce(identity)(_ => 1)(_ + _)
+      def asking(kind: PartialFunction[Question, Unit]): Int = wanted.count(kind.isDefinedAt)
+      val finds         = asking { case Question.Find(_) => }
+      val postersOpen   = asking { case Question.Poster(_) => }
+      val catalogueOpen = asking { case Question.Catalogue(_) => }
+      val undated       = asking { case Question.Record(_) => }
       Applied(waiting = waiting, verdicts = held().count(_.correction.isEmpty), agreed = held().count(_.agreed.isDefined),
         takenTmdb = agreedNow.count(_.film.isDefined), takenFallback = agreedNow.count(_.fallback.isDefined),
-        open = open.toMap, finds = finds, resolves = pass.resolves, seconds = seconds,
+        open = open, finds = finds, resolves = pass.resolves, seconds = seconds,
         takenPoster = taken(ResolverDecision.Basis.Poster), posterVetoed = pass.posterVetoed, posters = postersOpen,
         takenBroadcast = taken(ResolverDecision.Basis.Broadcast), takenFilled = taken(ResolverDecision.Basis.Filled),
         takenCatalogue = taken(ResolverDecision.Basis.Catalogue), catalogue = catalogueOpen, undated = undated,

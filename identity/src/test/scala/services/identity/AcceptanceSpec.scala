@@ -71,22 +71,22 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val solo  = MeasuredListing("Solo", year = Some(2024), runtime = Some(102), directors = Seq("Sophie Dupuis"))
     val full  = (952200, Film("Solo", year = Some(2023), runtime = Some(102), directors = Some(Seq("Sophie Dupuis"))), Some(5))
     val empty = (1450958, Film("Solo", directors = Some(Seq("Sophie Dupuis"))), None)
-    acceptance.byRule("directors-title")(ranked(solo, full, empty)).map(_._1.candidate.tmdbId) shouldBe Some(952200)
+    acceptance.byRule(_.DirectorsTitle)(ranked(solo, full, empty)).map(_._1.candidate.tmdbId) shouldBe Some(952200)
     // two full records of hers stay two films
     val remake = (999, Film("Solo", year = Some(2025), runtime = Some(95), directors = Some(Seq("Sophie Dupuis"))), None)
     thePoint {
-      acceptance.byRule("directors-title")(ranked(solo, full, remake)) shouldBe None
+      acceptance.byRule(_.DirectorsTitle)(ranked(solo, full, remake)) shouldBe None
     }
   }
 
   "season-record" should "take the one season record carrying the listing's title, and leave two seasons to the season" in {
     // UK "Royal Ballet and Opera: Romeo and Juliet" ×127 is the RBO's 2026/27 record; "…: Tosca" has 2025/26 and 2026/27
     val rj = MeasuredListing("Royal Ballet and Opera: Romeo and Juliet", runtime = Some(170))
-    acceptance.byRule("season-record")(ranked(rj, (1702789, Film("Royal Ballet & Opera 2026/27: Romeo and Juliet", year = Some(2027)), Some(1))))
+    acceptance.byRule(_.SeasonRecord)(ranked(rj, (1702789, Film("Royal Ballet & Opera 2026/27: Romeo and Juliet", year = Some(2027)), Some(1))))
       .map(_._1.candidate.tmdbId) shouldBe Some(1702789)
     val tosca = MeasuredListing("Royal Ballet and Opera: Tosca", runtime = Some(195))
     thePoint {
-      acceptance.byRule("season-record")(ranked(tosca, (1482356, Film("Royal Ballet & Opera 2025/26: Tosca", year = Some(2025)), None),
+      acceptance.byRule(_.SeasonRecord)(ranked(tosca, (1482356, Film("Royal Ballet & Opera 2025/26: Tosca", year = Some(2025)), None),
         (1702784, Film("Royal Ballet & Opera 2026/27: Tosca", year = Some(2027)), None))) shouldBe None
     }
   }
@@ -96,8 +96,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // the RBO's 25 May 2027 relay: TMDB's "The Royal Ballet: Romeo and Juliet (2021/22)" carries its title once the season
     // is out, and is four seasons off its year
     val rj = MeasuredListing("The Royal Ballet: Romeo & Juliet", year = Some(2025), runtime = Some(170))
-    acceptance.byRule("season-record")(ranked(rj, (875143, Film("The Royal Ballet: Romeo and Juliet (2021/22)", runtime = Some(170)), Some(5)))) shouldBe None
-    acceptance.byRule("season-record")(ranked(rj.copy(year = Some(2022)), (875143, Film("The Royal Ballet: Romeo and Juliet (2021/22)", runtime = Some(170)), Some(5))))
+    acceptance.byRule(_.SeasonRecord)(ranked(rj, (875143, Film("The Royal Ballet: Romeo and Juliet (2021/22)", runtime = Some(170)), Some(5)))) shouldBe None
+    acceptance.byRule(_.SeasonRecord)(ranked(rj.copy(year = Some(2022)), (875143, Film("The Royal Ballet: Romeo and Juliet (2021/22)", runtime = Some(170)), Some(5))))
       .map(_._1.candidate.tmdbId) shouldBe Some(875143)
   }
 
@@ -106,8 +106,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // staging's premiere, not the broadcast; the 2021/22 record stays another season's
     val rj = MeasuredListing("The Royal Ballet: Romeo & Juliet", year = Some(2025), runtime = Some(170), dating = ListingDating(screenedSeason = Some(2026)))
     val season = (1702789, Film("Royal Ballet & Opera 2026/27: Romeo and Juliet", year = Some(2027)), Some(7))
-    acceptance.byRule("season-record")(ranked(rj, season)).map(_._1.candidate.tmdbId) shouldBe Some(1702789)
-    acceptance.byRule("season-record")(ranked(rj, (875143, Film("The Royal Ballet: Romeo and Juliet (2021/22)", runtime = Some(170)), Some(5)))) shouldBe None
+    acceptance.byRule(_.SeasonRecord)(ranked(rj, season)).map(_._1.candidate.tmdbId) shouldBe Some(1702789)
+    acceptance.byRule(_.SeasonRecord)(ranked(rj, (875143, Film("The Royal Ballet: Romeo and Juliet (2021/22)", runtime = Some(170)), Some(5)))) shouldBe None
   }
 
   it should "take the season its screenings broadcast it in when two seasons' records carry its title" in {
@@ -117,9 +117,9 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val swanLake = MeasuredListing("Royal Ballet & Opera: Swan Lake", dating = ListingDating(broadcastSeason = Some(2026), screenedSeason = Some(2026)))
     val seasons  = Seq((1300034, Film("Royal Ballet & Opera 2024/25: Swan Lake", year = Some(2025)), Some(1)),
       (1702782, Film("Royal Ballet & Opera 2026/27: Swan Lake", year = Some(2027)), Some(2)))
-    acceptance.byRule("season-record")(ranked(swanLake, seasons *)).map(_._1.candidate.tmdbId) shouldBe Some(1702782)
+    acceptance.byRule(_.SeasonRecord)(ranked(swanLake, seasons *)).map(_._1.candidate.tmdbId) shouldBe Some(1702782)
     // screening in neither season leaves the two to nobody
-    acceptance.byRule("season-record")(ranked(swanLake.copy(dating = swanLake.dating.copy(broadcastSeason = Some(2028), screenedSeason = Some(2028))), seasons *)) shouldBe None
+    acceptance.byRule(_.SeasonRecord)(ranked(swanLake.copy(dating = swanLake.dating.copy(broadcastSeason = Some(2028), screenedSeason = Some(2028))), seasons *)) shouldBe None
   }
 
   "a relay billing its house and no season" should "take its house's record of the season its screenings broadcast it in" in {
@@ -135,15 +135,15 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // Nutcracker" [2025], screening in the 2026/27 season, took the 2025/26 record by its year once pooled
     val nutcracker = MeasuredListing("Royal Ballet: The Nutcracker", year = Some(2025), runtime = Some(140), dating = ListingDating(screenedSeason = Some(2026), screeningsSeason = Some(2026)))
     val season2025 = (1483678, Film("Royal Ballet & Opera 2025/26: The Nutcracker", year = Some(2025)), Some(1))
-    acceptance.byRule("relay-record")(ranked(nutcracker, season2025)) shouldBe None
+    acceptance.byRule(_.RelayRecord)(ranked(nutcracker, season2025)) shouldBe None
     // a year dating a relay spans two seasons: of a record in each, the one dated that very year — UK Palace Cinema
     // Gorleston's "RBO: THE NUTCRACKER 2026" (1 December 2026) is the 2026/27 relay, not the 2025/26 one
     val gorleston  = MeasuredListing("RBO: THE NUTCRACKER", rawTitle = Some("RBO: THE NUTCRACKER 2026"), year = Some(2026), dating = ListingDating(screeningsSeason = Some(2026)))
     val nutcracker2026 = (1702761, Film("Royal Ballet & Opera 2026/27: The Nutcracker", year = Some(2026)), Some(2))
-    acceptance.byRule("relay-record")(ranked(gorleston, season2025, nutcracker2026)).map(_._1.candidate.tmdbId) shouldBe Some(1702761)
+    acceptance.byRule(_.RelayRecord)(ranked(gorleston, season2025, nutcracker2026)).map(_._1.candidate.tmdbId) shouldBe Some(1702761)
     // its venue states no year: the one its title closes on dates the relay (recording 573)
     val gorlestonAsBilled = MeasuredListing("RBO: THE NUTCRACKER 2026", searchTitles = Seq("Royal Ballet & Opera: THE NUTCRACKER 2026"), dating = ListingDating(screeningsSeason = Some(2026)))
-    acceptance.byRule("relay-record")(ranked(gorlestonAsBilled, season2025, nutcracker2026)).map(_._1.candidate.tmdbId) shouldBe Some(1702761)
+    acceptance.byRule(_.RelayRecord)(ranked(gorlestonAsBilled, season2025, nutcracker2026)).map(_._1.candidate.tmdbId) shouldBe Some(1702761)
     // ...and so does a year it closes on shortened to two digits: UK The Beehive Honiton's "The Met: La Fanciulla del West
     // 27" (26 January 2027, UK mirror 2026-11-15) is the Met's 2026/27 relay aired 23 January 2027, whose record TMDB
     // titles with no season; its "The Met: Samson and Delilah 26" (December 2026) the 2026/27 Samson
@@ -152,21 +152,21 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       released = Some(java.time.LocalDate.of(2027, 1, 23))), None)
     val fanciulla18 = (552397, Film("The Metropolitan Opera: La Fanciulla del West", year = Some(2018),
       released = Some(java.time.LocalDate.of(2018, 10, 27))), Some(1))
-    acceptance.byRule("relay-record")(ranked(fanciulla, fanciulla18, fanciulla27)).map(_._1.candidate.tmdbId) shouldBe Some(1703629)
+    acceptance.byRule(_.RelayRecord)(ranked(fanciulla, fanciulla18, fanciulla27)).map(_._1.candidate.tmdbId) shouldBe Some(1703629)
     val samsonShort   = MeasuredListing("The Met: Samson and Delilah 26", dating = ListingDating(screeningsSeason = Some(2026)))
     val samsonSeason  = (1703624, Film("The Metropolitan Opera 2026/27: Samson et Dalila", year = Some(2026)), None)
-    acceptance.byRule("relay-record")(ranked(samsonShort, samsonSeason)).map(_._1.candidate.tmdbId) shouldBe Some(1703624)
+    acceptance.byRule(_.RelayRecord)(ranked(samsonShort, samsonSeason)).map(_._1.candidate.tmdbId) shouldBe Some(1703624)
     // two digits before its screenings' season date nothing, as four do not
-    acceptance.byRule("relay-record")(ranked(MeasuredListing("The Met: La Fanciulla del West 18", dating = ListingDating(screeningsSeason = Some(2026))), fanciulla18, fanciulla27)) shouldBe None
+    acceptance.byRule(_.RelayRecord)(ranked(MeasuredListing("The Met: La Fanciulla del West 18", dating = ListingDating(screeningsSeason = Some(2026))), fanciulla18, fanciulla27)) shouldBe None
     // a record of its screenings' season aired on a day it screens is the broadcast, whatever older year its title dates
     // the staging by: UK Ilkley's "The Royal Ballet: The Nutcracker (2025)" (1 December 2026, recording 573) is the 2026/27
     // relay aired 29 November -- 112 Flicks venues bill it "RBO Cinema Season 2026-27: The Nutcracker (2025)"
     def ilkley(day: Int, month: Int) = MeasuredListing("The Royal Ballet: The Nutcracker (2025)", dating = ListingDating(screeningsSeason = Some(2026), airDays = Seq(java.time.LocalDate.of(2026, month, day))))
     val aired2025 = (1483678, Film("Royal Ballet & Opera 2025/26: The Nutcracker", year = Some(2025), released = Some(java.time.LocalDate.of(2025, 12, 10))), Some(1))
     val aired2026 = (1702761, Film("Royal Ballet & Opera 2026/27: The Nutcracker", year = Some(2026), released = Some(java.time.LocalDate.of(2026, 11, 29))), Some(2))
-    acceptance.byRule("relay-record")(ranked(ilkley(1, 12), aired2025, aired2026)).map(_._1.candidate.tmdbId) shouldBe Some(1702761)
+    acceptance.byRule(_.RelayRecord)(ranked(ilkley(1, 12), aired2025, aired2026)).map(_._1.candidate.tmdbId) shouldBe Some(1702761)
     // a screening on no air day keeps its title's year: an encore of the staging it dates
-    acceptance.byRule("relay-record")(ranked(ilkley(21, 11), aired2025, aired2026)).map(_._1.candidate.tmdbId) shouldBe Some(1483678)
+    acceptance.byRule(_.RelayRecord)(ranked(ilkley(21, 11), aired2025, aired2026)).map(_._1.candidate.tmdbId) shouldBe Some(1483678)
     // an encore dates no performance: it airs its screenings' season's record, or the season before's; and a director it
     // credits off its house's record of ANOTHER work is a copied credit, no other production — US Showcase's "The
     // Metropolitan Opera: Samson et Dalila ENCORE (2026)" {Louisa Proske} (9 December 2026, recording 573) is the Met's
@@ -176,13 +176,13 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val samson2026 = (1703624, Film("The Metropolitan Opera 2026/27: Samson et Dalila", year = Some(2026), directors = Some(Seq("Darko Tresnjak"))), Some(2))
     val samson2018 = (543703, Film("The Metropolitan Opera: Samson et Dalila", year = Some(2018), directors = Some(Seq("Gary Halvorson"))), Some(6))
     val macbethMet = (1703622, Film("The Metropolitan Opera: Macbeth", year = Some(2026), directors = Some(Seq("Louisa Proske"))), None)
-    acceptance.byRule("relay-record")(ranked(samsonEncore, samson2026, samson2018, macbethMet)).map(_._1.candidate.tmdbId) shouldBe Some(1703624)
+    acceptance.byRule(_.RelayRecord)(ranked(samsonEncore, samson2026, samson2018, macbethMet)).map(_._1.candidate.tmdbId) shouldBe Some(1703624)
     // a credit no record of another of its house's works carries still denies
-    acceptance.byRule("relay-record")(ranked(samsonEncore, samson2026, samson2018)) shouldBe None
+    acceptance.byRule(_.RelayRecord)(ranked(samsonEncore, samson2026, samson2018)) shouldBe None
     // a record of another season than its screenings' is no staging it screens, however its house bills the work
-    acceptance.byRule("season-record")(ranked(macbeth.copy(dating = macbeth.dating.copy(broadcastSeason = Some(2027), screenedSeason = Some(2027))), staging2014, season2026)) shouldBe None
+    acceptance.byRule(_.SeasonRecord)(ranked(macbeth.copy(dating = macbeth.dating.copy(broadcastSeason = Some(2027), screenedSeason = Some(2027))), staging2014, season2026)) shouldBe None
     // nor is another house's: "MET" names no Royal Ballet & Opera
-    acceptance.byRule("season-record")(ranked(macbeth, (1, Film("Royal Ballet & Opera 2026/27: Macbeth", year = Some(2027)), Some(1)))) shouldBe None
+    acceptance.byRule(_.SeasonRecord)(ranked(macbeth, (1, Film("Royal Ballet & Opera 2026/27: Macbeth", year = Some(2027)), Some(1)))) shouldBe None
 
     val romeo = MeasuredListing("Romeo & Juliet - The Royal Ballet", dating = ListingDating(broadcastSeason = Some(2026), screenedSeason = Some(2026)))
     thePoint {
@@ -198,8 +198,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val day       = java.time.LocalDate.of(2026, 10, 17)
     val season    = (1703622, Film("The Metropolitan Opera 2026/27: Macbeth", year = Some(2026), released = Some(day)), Some(1))
     val revival   = MeasuredListing("MET Opera: Macbeth (Verdi)", year = Some(2014), dating = ListingDating(screenedSeason = Some(2026), airDays = Seq(day.plusDays(1))))
-    acceptance.byRule("season-record")(ranked(revival, season)).map(_._1.candidate.tmdbId) shouldBe Some(1703622)
-    acceptance.byRule("season-record")(ranked(revival.copy(dating = revival.dating.copy(airDays = Seq(day.plusMonths(4)))), season)) shouldBe None
+    acceptance.byRule(_.SeasonRecord)(ranked(revival, season)).map(_._1.candidate.tmdbId) shouldBe Some(1703622)
+    acceptance.byRule(_.SeasonRecord)(ranked(revival.copy(dating = revival.dating.copy(airDays = Seq(day.plusMonths(4)))), season)) shouldBe None
   }
 
   it should "take the season record of its work when its title dates it by a bare year" in {
@@ -271,9 +271,9 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val tosca   = MeasuredListing("Royal Ballet and Opera: Tosca", runtime = Some(195), directors = Seq("Oliver Mears"))
     val season1 = (1482356, Film("Royal Ballet & Opera 2025/26: Tosca", year = Some(2025), runtime = Some(195), directors = Some(Seq("Oliver Mears"))), None)
     val season2 = (1702784, Film("Royal Ballet & Opera 2026/27: Tosca", year = Some(2027)), None)
-    acceptance.byRule("directors-work")(ranked(tosca, season1, season2)) shouldBe None
+    acceptance.byRule(_.DirectorsWork)(ranked(tosca, season1, season2)) shouldBe None
     // the one record billing the work alone is his staging, and taken
-    acceptance.byRule("directors-work")(ranked(tosca, season1)).map(_._1.candidate.tmdbId) shouldBe Some(1482356)
+    acceptance.byRule(_.DirectorsWork)(ranked(tosca, season1)).map(_._1.candidate.tmdbId) shouldBe Some(1482356)
   }
 
   "a listing crediting a director" should "take the one record its title names exactly by that director, however the database ranks it" in {
@@ -289,19 +289,19 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val his     = (54001, Film("The Traveler", originalTitle = Some("Mossafer"), year = Some(1974), runtime = Some(73),
       directors = Some(Seq("Abbas Kiarostami"))), Some(9))
     val first   = (68543, Film("Podróż na Księżyc", year = Some(2011), runtime = Some(100), directors = Some(Seq("Someone Else")), popularity = Some(3.0)), Some(1))
-    acceptance.byRule("directors-title")(ranked(listing, first, his)).map(_._1.candidate.tmdbId) shouldBe Some(54001)
+    acceptance.byRule(_.DirectorsTitle)(ranked(listing, first, his)).map(_._1.candidate.tmdbId) shouldBe Some(54001)
     // US Landmark's "Legend (1986)", published as "Legend": the billing itself, its year aside
     val legend = MeasuredListing("Legend (1986)", originalTitle = Some("Legend"), directors = Seq("Ridley Scott"))
     val scott  = (11976, Film("Legend", year = Some(1985), runtime = Some(94), directors = Some(Seq("Ridley Scott"))), Some(3))
-    acceptance.byRule("directors-title")(ranked(legend, scott)).map(_._1.candidate.tmdbId) shouldBe Some(11976)
+    acceptance.byRule(_.DirectorsTitle)(ranked(legend, scott)).map(_._1.candidate.tmdbId) shouldBe Some(11976)
     // DE Goli's "The Piano Tuner (Dokumentarfilm)", published as "The Piano Tuner" {David Doucette}: a decorated piece
     val goli     = MeasuredListing("The Piano Tuner (Dokumentarfilm)", originalTitle = Some("The Piano Tuner"), directors = Seq("David Doucette"))
     val doucette = (1571662, Film("The Piano Tuner", year = Some(2025), runtime = Some(128), directors = Some(Seq("David Doucette"))), Some(5))
-    acceptance.byRule("directors-title")(ranked(goli, doucette)).map(_._1.candidate.tmdbId) shouldBe Some(1571662)
+    acceptance.byRule(_.DirectorsTitle)(ranked(goli, doucette)).map(_._1.candidate.tmdbId) shouldBe Some(1571662)
     // the original title naming only the director's longer title is no exact naming
     val longer = (54001, Film("The Traveler's Return", originalTitle = Some("Mossafer 2"), directors = Some(Seq("Abbas Kiarostami"))), Some(9))
     thePoint {
-      acceptance.byRule("directors-title")(ranked(listing, first, longer)) shouldBe None
+      acceptance.byRule(_.DirectorsTitle)(ranked(listing, first, longer)) shouldBe None
     }
   }
 
@@ -311,12 +311,12 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val keswick   = MeasuredListing("KFC Presents: Hen", runtime = Some(118), directors = Seq("György Pálfi"))
     val afrikaans = (1534155, Film("Hen", year = Some(2025), runtime = Some(108), directors = Some(Seq("Someone Else"))), Some(1))
     val palfi     = (1382513, Film("Hen", year = Some(2026), runtime = Some(96), directors = Some(Seq("György Pálfi"))), Some(2))
-    acceptance.byRule("directors-title")(ranked(keswick, afrikaans, palfi)).map(_._1.candidate.tmdbId) shouldBe Some(1382513)
+    acceptance.byRule(_.DirectorsTitle)(ranked(keswick, afrikaans, palfi)).map(_._1.candidate.tmdbId) shouldBe Some(1382513)
     // a piece beside a second work, or a word merely ending the billing, names no film alone
-    acceptance.byRule("directors-title")(ranked(MeasuredListing("KFC Presents: Hen + Taxidermia", directors = Seq("György Pálfi")), afrikaans, palfi)) shouldBe None
-    acceptance.byRule("directors-title")(ranked(MeasuredListing("Little Red Hen", directors = Seq("György Pálfi")), afrikaans, palfi)) shouldBe None
+    acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("KFC Presents: Hen + Taxidermia", directors = Seq("György Pálfi")), afrikaans, palfi)) shouldBe None
+    acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("Little Red Hen", directors = Seq("György Pálfi")), afrikaans, palfi)) shouldBe None
     // the director credited by the venue's text alone is no billed credit
-    acceptance.byRule("directors-title")(ranked(MeasuredListing("KFC Presents: Hen", runtime = Some(118)), afrikaans, palfi)) shouldBe None
+    acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("KFC Presents: Hen", runtime = Some(118)), afrikaans, palfi)) shouldBe None
   }
 
   it should "take nothing by a published original title that is a part or a near-spelling of the billing, or beside a record the billing names" in {
@@ -325,24 +325,24 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // ("Tino Bomelino", a comedian, as Tino {Anna Lucía Alcalá Pérez}; "Ping Pong Session" as Ping Pong {Yu Tianji}),
     // a near-spelling of it ("Ganes", the band, as Ganges {Talía Carolina Osorio}) …
     val tino = (1020336, Film("Tino", year = Some(2022), runtime = Some(4), directors = Some(Seq("Anna Lucía Alcalá Pérez"))), Some(1))
-    acceptance.byRule("directors-title")(ranked(MeasuredListing("Tino Bomelino", originalTitle = Some("Tino"), directors = Seq("Anna Lucía Alcalá Pérez")), tino)) shouldBe None
+    acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("Tino Bomelino", originalTitle = Some("Tino"), directors = Seq("Anna Lucía Alcalá Pérez")), tino)) shouldBe None
     val yu = (1559695, Film("Ping Pong", year = Some(2025), runtime = Some(16), directors = Some(Seq("Yu Tianji"))), Some(18))
-    acceptance.byRule("directors-title")(ranked(MeasuredListing("Ping Pong Session", originalTitle = Some("Ping Pong"), directors = Seq("Yu Tianji")), yu)) shouldBe None
-    def hit(billed: String, original: String, director: String) = acceptance.byRule("directors-title")(ranked(
+    acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("Ping Pong Session", originalTitle = Some("Ping Pong"), directors = Seq("Yu Tianji")), yu)) shouldBe None
+    def hit(billed: String, original: String, director: String) = acceptance.byRule(_.DirectorsTitle)(ranked(
       MeasuredListing(billed, originalTitle = Some(original), directors = Seq(director)), (7, Film(original, year = Some(2025), directors = Some(Seq(director))), Some(5))))
     hit("Punkabend #93", "'93", "Mike Wood") shouldBe None
     hit("Christmas Time Machine", "Time Machine", "Zihan Gao") shouldBe None
     hit("DAS PACK", "Pack", "Peiqi Peng") shouldBe None
     hit("Dancing Queens & Band „live and kicking“ – A Tribute to ABBA", "Live Forever", "Connor Withall") shouldBe None
     val ganges = (608716, Film("Ganges", year = Some(2019), runtime = Some(75), directors = Some(Seq("Talía Carolina Osorio"))), Some(1))
-    acceptance.byRule("directors-title")(ranked(MeasuredListing("Ganes", originalTitle = Some("Ganges"), directors = Seq("Talía Carolina Osorio")), ganges)) shouldBe None
+    acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("Ganes", originalTitle = Some("Ganges"), directors = Seq("Talía Carolina Osorio")), ganges)) shouldBe None
     // … or beside the record the billed title names exactly: Fontane Klub's "Ich bin Dein" runs Iram Haq's 100 minutes,
     // published with Claudia Bille Stræde's credit from another "Jeg er din"
     val haq     = (215028, Film("Ich bin Dein", originalTitle = Some("Jeg er din"), year = Some(2013), runtime = Some(100),
       directors = Some(Seq("Iram Haq"))), Some(1))
     val straede = (1366306, Film("Jeg er din", year = Some(2014), directors = Some(Seq("Claudia Bille Stræde"))), Some(2))
     thePoint {
-      acceptance.byRule("directors-title")(ranked(MeasuredListing("Ich bin Dein", originalTitle = Some("Jeg er din"), runtime = Some(100),
+      acceptance.byRule(_.DirectorsTitle)(ranked(MeasuredListing("Ich bin Dein", originalTitle = Some("Jeg er din"), runtime = Some(100),
         directors = Seq("Claudia Bille Stræde")), haq, straede)) shouldBe None
     }
   }
@@ -362,10 +362,10 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // which no rule took, and one venue's evidence stayed at 28.9%.
     val day   = MeasuredListing("DZIEŃ KINA POLSKIEGO: Przepraszam, czy tu biją")
     val film  = (318545, Film("Przepraszam, czy tu biją?", year = Some(1976)), Some(1))
-    def segment(l: MeasuredListing, films: (Int, Film, Option[Int])*) = acceptance.byRule("segment-top-hit")(ranked(l, films *)).map(_._1.candidate.tmdbId)
+    def segment(l: MeasuredListing, films: (Int, Film, Option[Int])*) = acceptance.byRule(_.SegmentTopHit)(ranked(l, films *)).map(_._1.candidate.tmdbId)
     segment(day, film) shouldBe Some(318545)
     // credited as the exact top hit it is once the banner is off, never less than its own probability
-    acceptance.byRule("segment-top-hit")(ranked(day, film)).map(_._2).get should be >= 0.99
+    acceptance.byRule(_.SegmentTopHit)(ranked(day, film)).map(_._2).get should be >= 0.99
     // not its search's FIRST hit: no answer
     segment(day, film.copy(_3 = Some(2)), (9, Film("Inny film"), Some(1))) shouldBe None
     // a programme naming two films: neither ("Akademia Polskiego Filmu: Ostatni etap | Majdanek - cmentarz Europy"; a
@@ -391,7 +391,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     places.toMap.get(sc.candidate.tmdbId).fold(sc)(place => sc.copy(imdb = Some(Scored.ImdbPlace(place, of)),
       suggestedOnly = sc.rank.isEmpty && !sc.category("title").exists(IdentityMeasures.Rivalling)))
   }
-  private def byImdb(scored: Seq[Scored]): Option[Int] = acceptance.byRule("imdb-suggested")(scored).map(_._1.candidate.tmdbId.value)
+  private def byImdb(scored: Seq[Scored]): Option[Int] = acceptance.byRule(_.ImdbSuggested)(scored).map(_._1.candidate.tmdbId.value)
 
   "a film IMDb suggests for the listing's title" should "be taken on the old pipeline's rungs: its director, its year, or the only suggestion the title names" in {
     // PL "Superfutrzak i złośliwa wiewiórka" {Joona Tena}: TMDB holds the film only under its Finnish title; IMDb
@@ -489,7 +489,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val karma  = MeasuredListing("Loving Karma", runtime = Some(78))
     val record = (1563699, Film("Loving Karma", year = Some(2026), runtime = Some(85)), Some(1))
     def sole(scored: Seq[Scored], id: Int) = scored.map(sc => if (sc.candidate.tmdbId == TmdbId(id)) sc.copy(soleResult = true) else sc)
-    def bySole(scored: Seq[Scored]) = acceptance.byRule("sole-result")(scored).map(_._1.candidate.tmdbId)
+    def bySole(scored: Seq[Scored]) = acceptance.byRule(_.SoleResult)(scored).map(_._1.candidate.tmdbId)
     bySole(ranked(karma, record)) shouldBe None
     bySole(sole(ranked(karma, record), 1563699)) shouldBe Some(1563699)
     // a runtime that contradicts it, a one-word piece, another film the title names, a double bill: no
@@ -510,7 +510,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // that happens to hold them — DE "Simply Christmas" (a band's Advent concert), "80ER PARTY", "Anime Nights" (six
     // nights of different films), "DAS GEHEIME FILMARCHIV" (a secret-classic series), "Bodies in Translation" (a stage show)
     def sole(l: String, film: String) =
-      acceptance.byRule("sole-result")(ranked(MeasuredListing(l), (9, Film(film, year = Some(2022)), Some(1))).map(_.copy(soleResult = true))).map(_._1.candidate.tmdbId)
+      acceptance.byRule(_.SoleResult)(ranked(MeasuredListing(l), (9, Film(film, year = Some(2022)), Some(1))).map(_.copy(soleResult = true))).map(_._1.candidate.tmdbId)
     sole("Simply Christmas", "Steve's Simply Happy Christmas Cook-A-Long") shouldBe None
     sole("80ER PARTY", "Die Stärksten 80er Clips – Saturn-Party Edition") shouldBe None
     sole("Anime Nights", "Crunchyroll Anime Nights - Mob Psycho 100") shouldBe None
@@ -662,7 +662,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val later   = (396227, Film("National Theatre Live: Hamlet", year = Some(2015), runtime = Some(217)), Some(2))
     val candidates = ranked(listing, older, later).map(scored =>
       if (scored.candidate.tmdbId == TmdbId(396227)) scored.copy(houseProduction = false) else scored)
-    acceptance.byRule("house-production")(candidates) shouldBe None
+    acceptance.byRule(_.HouseProduction)(candidates) shouldBe None
   }
 
   it should "take nothing when its runtime contradicts the house's record" in {
@@ -687,7 +687,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val candidates = Seq(scored(280, film, 1), scored(473793, makingOf, 2)).sortBy(candidate => -candidate.probability)
     thePoint {
       candidates.find(_.candidate.tmdbId == TmdbId(473793)).map(_.houseProduction) shouldBe Some(true)
-      acceptance.byRule("house-production")(candidates) shouldBe None
+      acceptance.byRule(_.HouseProduction)(candidates) shouldBe None
     }
   }
 
@@ -715,22 +715,22 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       (605886, Film("Mizantrop", year = Some(2023), runtime = Some(119), directors = Some(Seq("Damián Szifron"))), Some(1)))
     acceptedBy(ranked(mizantrop(Some(2026)), records *), 1693710) shouldBe Some("relay-director")
     // in January 2027 both her 2026/27 relays have aired: two productions, no answer
-    acceptance.byRule("relay-director")(ranked(mizantrop(Some(2027)), records *)) shouldBe None
+    acceptance.byRule(_.RelayDirector)(ranked(mizantrop(Some(2027)), records *)) shouldBe None
     // another season's screenings air neither
-    acceptance.byRule("relay-director")(ranked(mizantrop(Some(2028), season = 2028), records *)) shouldBe None
+    acceptance.byRule(_.RelayDirector)(ranked(mizantrop(Some(2028), season = 2028), records *)) shouldBe None
     // no credit, no production
-    acceptance.byRule("relay-director")(ranked(mizantrop(None, directors = Nil), records *)) shouldBe None
+    acceptance.byRule(_.RelayDirector)(ranked(mizantrop(None, directors = Nil), records *)) shouldBe None
     // nor a credit of another director
-    acceptance.byRule("relay-director")(ranked(mizantrop(Some(2026), directors = Seq("Sam Yates")), records *)) shouldBe None
+    acceptance.byRule(_.RelayDirector)(ranked(mizantrop(Some(2026), directors = Seq("Sam Yates")), records *)) shouldBe None
     // a billing naming no house is no relay: the bare play by her stays the work's rules'
     val bare = MeasuredListing("Mizantrop", runtime = Some(115), directors = Seq("Indhu Rubasingham"),
       dating = ListingDating(screeningsSeason = Some(2026), relayScreeningYear = Some(2026)))
-    acceptance.byRule("relay-director")(ranked(bare, records *)) shouldBe None
+    acceptance.byRule(_.RelayDirector)(ranked(bare, records *)) shouldBe None
     // nor is another banner's record of her: the Met's relay of an opera she staged is no National Theatre production
     val met = (1703700, Film("The Metropolitan Opera: Mizantrop", year = Some(2026), runtime = Some(150), directors = Some(Seq("Indhu Rubasingham")),
       released = Some(java.time.LocalDate.of(2026, 10, 3))), None)
     thePoint {
-      acceptance.byRule("relay-director")(ranked(mizantrop(Some(2026)), met +: records.drop(1) *)) shouldBe None
+      acceptance.byRule(_.RelayDirector)(ranked(mizantrop(Some(2026)), met +: records.drop(1) *)) shouldBe None
     }
   }
 
@@ -747,7 +747,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // Carmen this way, though Eyre's 2009 staging is another record
     val dated = MeasuredListing("NT Live: The Misanthrope (2009)", runtime = Some(180))
     thePoint {
-      acceptance.byRule("house-production")(ranked(dated, bare :+ national *)) shouldBe None
+      acceptance.byRule(_.HouseProduction)(ranked(dated, bare :+ national *)) shouldBe None
       acceptance.refusals(ranked(dated, bare :+ national *)).find(_.rule == "house-production").map(_.why) shouldBe
         Some("its house's record is from another year than its title dates")
       // A film no rule takes names none.
@@ -947,14 +947,14 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val renamed  = (1770237, Film("BTS WORLD TOUR [ARIRANG] in Buenos Aires", year = Some(2026), runtime = Some(195), directors = Some(Nil)), Some(1))
     val saoPaulo = (1770234, Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), runtime = Some(195),
       directors = Some(Seq("Jungjae HA"))), Some(3))
-    acceptance.byRule("directors-work")(ranked(buenosAires, renamed, saoPaulo)) shouldBe None
+    acceptance.byRule(_.DirectorsWork)(ranked(buenosAires, renamed, saoPaulo)) shouldBe None
     taken(ranked(buenosAires, renamed, saoPaulo)) should not be Some(1770234)
     // a staging billed under two houses' banners is still its director's work
     val ntLive  = MeasuredListing("NT Live: The Importance of Being Earnest", runtime = Some(180), directors = Seq("Max Webster"))
     val national = (1438380, Film("National Theatre Live: The Importance of Being Earnest", year = Some(2025), runtime = Some(180),
       directors = Some(Seq("Max Webster"))), Some(4))
     thePoint {
-      acceptance.byRule("directors-work")(ranked(ntLive, national)).map(_._1.candidate.tmdbId) shouldBe Some(1438380)
+      acceptance.byRule(_.DirectorsWork)(ranked(ntLive, national)).map(_._1.candidate.tmdbId) shouldBe Some(1438380)
     }
   }
 }

@@ -59,11 +59,10 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
    *  (the alone rules' order it reads off [[refusals]]). */
   private[identity] def pooledOrder: Seq[String] = "season-production" +: pooledRules.map(_.name)
 
-  /** What the rule called `name` says of `ranked`, its vetoes asked — for a spec holding one rule to its cases. */
-  private[identity] def ruleVerdict(name: String)(ranked: Seq[Scored]): Verdict =
-    (aloneRules ++ pooledRules).find(_.name == name).getOrElse(throw new NoSuchElementException(s"no rule $name")).accepts(weighing(ranked), Vetoes)
-  /** What the rule called `name` alone takes of `ranked`. */
-  private[identity] def byRule(name: String)(ranked: Seq[Scored]): Option[Accepted] = ruleVerdict(name)(ranked).toOption
+  /** What the rule of the table `rule` picks alone takes of `ranked`, its vetoes asked — for a spec holding one rule to
+   *  its cases. */
+  private[identity] def byRule(rule: AcceptanceRuleTable => AcceptanceRule)(ranked: Seq[Scored]): Option[Accepted] =
+    rule(rules).accepts(weighing(ranked), Vetoes).toOption
 
   /** The listing's exact top hit ([[ExactTopHit]]), asked only whether its title numbers another instalment: what the
    *  decision's confidence reads. */

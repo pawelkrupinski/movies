@@ -61,15 +61,21 @@ object StoredCorrection {
   /** What a take's stored correction stands on, read without decoding an answer or building a string: the film, its
    *  listings' keys and each one's poster and screening days — a take whose listings move is read afresh
    *  ([[AgreementCorrections]]). */
-  def digestOf(decision: ResolverDecision, listingOf: ListingKey => Option[Listing]): Long = {
-    var members = 0
-    var facts   = 0
-    decision.members.foreach { key =>
-      members += key.hashCode
-      listingOf(key).foreach(listing => facts += listing.poster.hashCode * 31 + listing.screenings.hashCode)
+  def digestOf(decision: ResolverDecision, listingOf: ListingKey => Option[Listing]): Long =
+    digestFrom(decision.film.hashCode, decision.members.iterator, listingOf, members = 0, facts = 0)
+
+  /** [[digestOf]] over the keys `each` has left, `members` and `facts` summed so far: no box nor closure a key. */
+  @scala.annotation.tailrec
+  private def digestFrom(film: Int, each: Iterator[ListingKey], listingOf: ListingKey => Option[Listing], members: Int, facts: Int): Long =
+    if (!each.hasNext) (film.toLong << 32) ^ (members.toLong << 16) ^ (facts.toLong & 0xffffffffL)
+    else {
+      val key = each.next()
+      val withListing = listingOf(key) match {
+        case Some(listing) => facts + listing.poster.hashCode * 31 + listing.screenings.hashCode
+        case None          => facts
+      }
+      digestFrom(film, each, listingOf, members + key.hashCode, withListing)
     }
-    (decision.film.hashCode.toLong << 32) ^ (members.toLong << 16) ^ (facts.toLong & 0xffffffffL)
-  }
 }
 
 /** The film a fill rule takes for a cluster: the rule's signal, the film's TMDB id or IMDb id, and the explanation line

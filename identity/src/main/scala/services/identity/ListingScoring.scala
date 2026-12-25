@@ -21,15 +21,16 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   // opornych" with the original "Santiago", which Gordon Douglas's 1956 film is titled — the original is a fact its
   // own measure weighs, and IMDb's title names the film the listing's title is.
   private lazy val untranslated = listing.copy(originalTitle = None)
-  private val titledBy   = IdentityMeasures.soleImdbTitled(imdbTitles).filter { case (id, _) =>
-    // a film of the pool's, its IMDb title its to take, that no other film of the pool carries as its own
-    pool.candidates.find(_.tmdbId == id).exists(candidate => IdentityMeasures.takesImdbTitle(listing, candidate.film)) &&
+  // a film of the pool's, its IMDb title its to take, that no other film of the pool carries as its own: the candidate
+  // and the titles IMDb lists it under
+  private val titledBy   = IdentityMeasures.soleImdbTitled(imdbTitles).flatMap { case (id, titles) =>
+    pool.candidates.find(_.tmdbId == id).filter(candidate => IdentityMeasures.takesImdbTitle(listing, candidate.film) &&
       !pool.candidates.exists(other => other.tmdbId != id &&
-        IdentityMeasures.TitlesItsOwn(pool.relate(untranslated, other.film).value)) }
-  private val scoredPool = titledBy.fold(pool.candidates) { case (id, titles) => pool.candidates.map(candidate =>
-    if (candidate.tmdbId == id) candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film, titles.toSeq.sorted)) else candidate) }
-  private val relationOf = titledBy.fold(related) { case (id, _) =>
-    related.updated(id, pool.relate(listing, scoredPool.find(_.tmdbId == id).map(_.film).getOrElse(throw new IllegalStateException(s"the pool scored the film it titles by venue: $id")))) }
+        IdentityMeasures.TitlesItsOwn(pool.relate(untranslated, other.film).value))).map(_ -> titles.toSeq.sorted) }
+  private val scoredPool = titledBy.fold(pool.candidates) { case (titled, titles) => pool.candidates.map(candidate =>
+    if (candidate.tmdbId == titled.tmdbId) candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film, titles)) else candidate) }
+  private val relationOf = titledBy.fold(related) { case (titled, titles) =>
+    related.updated(titled.tmdbId, pool.relate(listing, IdentityMeasures.withVenueTitles(titled.film, titles))) }
   private val relation   = relationOf.view.mapValues(_.value).toMap
   private def ownReach(id: TmdbId) = ranks.contains(id) || walked(id) || shared(id)
   private val reachable = scoredPool.filter(candidate => ownReach(candidate.tmdbId) ||

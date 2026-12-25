@@ -27,20 +27,22 @@ object VenueListings {
    *  `record` as it goes: it reads no further than the listing that settles it. */
   def listed(listings: Seq[Listing], family: VoterFamily, programme: String => Answer[Seq[Showing]],
              record: String => Answer[Option[SourceRecord]]): Answer[Option[SourceRecord]] = {
-    // a listing naming another film than one before it settles it: no film, whatever a gap would answer
-    var unknown = false
-    var film    = Option.empty[SourceRecord]
-    var naming  = 0
-    val each    = listings.iterator
-    // a programme given up on (Failed) names nothing
-    while (each.hasNext) named(each.next(), family, programme, record).failedAs(None) match {
-      case Answer.Unknown                                                    => unknown = true
-      case Answer.Known(None) | Answer.Failed                                =>
-      case Answer.Known(Some(one)) if film.exists(_.crossIds != one.crossIds) => return Answer.Known(None)
-      case Answer.Known(one)                                                 => film = one; naming += 1
-    }
-    // half of them at least: one venue's programme speaks for no cluster of many
-    if (unknown) Answer.Unknown else Answer.Known(film.filter(_ => naming * 2 >= listings.size))
+    val each = listings.iterator
+    // a listing naming another film than one before it settles it: no film, whatever a gap would answer; `naming`: the
+    // listings naming `film` so far
+    @scala.annotation.tailrec
+    def from(unknown: Boolean, film: Option[SourceRecord], naming: Int): Answer[Option[SourceRecord]] =
+      if (!each.hasNext)
+        // half of them at least: one venue's programme speaks for no cluster of many
+        if (unknown) Answer.Unknown else Answer.Known(film.filter(_ => naming * 2 >= listings.size))
+      // a programme given up on (Failed) names nothing
+      else named(each.next(), family, programme, record).failedAs(None) match {
+        case Answer.Unknown                                                    => from(unknown = true, film, naming)
+        case Answer.Known(None) | Answer.Failed                                => from(unknown, film, naming)
+        case Answer.Known(Some(one)) if film.exists(_.crossIds != one.crossIds) => Answer.Known(None)
+        case Answer.Known(one)                                                 => from(unknown, one, naming + 1)
+      }
+    from(unknown = false, film = None, naming = 0)
   }
 
   /** The films `listing`'s venue's `programme` shows on its days: the records [[listed]] reads of it. */

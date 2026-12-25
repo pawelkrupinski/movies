@@ -29,12 +29,18 @@ private[services] object BsonFields {
   /** The elements of a listing-keyed array the reader is at, stored flat or split into buckets of arrays
    *  ([[services.identity.MongoIdentityModelStore.bucketed]]); true when it was bucketed. */
   def bucketed(reader: BsonReader)(element: => Unit): Boolean = {
-    var split = false
-    array(reader) {
-      if (reader.getCurrentBsonType == BsonType.ARRAY) { split = true; array(reader)(element) } else element
-    }
+    reader.readStartArray()
+    val split = bucketsFrom(reader, element, split = false)
+    reader.readEndArray()
     split
   }
+
+  /** The rest of [[bucketed]]'s array, each element or bucket read by `element`: true when a bucket was met, or `split`. */
+  @scala.annotation.tailrec
+  private def bucketsFrom(reader: BsonReader, element: => Unit, split: Boolean): Boolean =
+    if (reader.readBsonType() == BsonType.END_OF_DOCUMENT) split
+    else if (reader.getCurrentBsonType == BsonType.ARRAY) { array(reader)(element); bucketsFrom(reader, element, split = true) }
+    else { element; bucketsFrom(reader, element, split) }
 
   def strings(reader: BsonReader): Vector[String] = { val all = Vector.newBuilder[String]; array(reader)(all += reader.readString()); all.result() }
   def stringSet(reader: BsonReader): Set[String]  = { val all = Set.newBuilder[String]; array(reader)(all += reader.readString()); all.result() }
