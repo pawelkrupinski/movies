@@ -140,11 +140,12 @@ final class InMemoryFilmIdCounterStore extends KeyedFilmIdCounterStore(new tools
 
 /** The `identity_film_ids` collection: `{_id: filmId, counter}`, `counter` uniquely indexed. */
 final class MongoFilmIdCounterStore(database: MongoDatabase) extends KeyedFilmIdCounterStore(new tools.KeyedStore(
-  tools.MongoStoreDocuments.of(database.getCollection(MongoFilmIdCounterStore.Collection), timeout = 120.seconds,
+  tools.MongoStoreDocuments.of(database.getCollection(MongoFilmIdCounterStore.Collection), timeout = MongoFilmIdCounterStore.StoreTimeout,
     beforeInsert = () => MongoFilmIdCounterStore.ensureCounterIndex(database)),
   KeyedFilmIdCounterStore.Keys, KeyedFilmIdCounterStore.Counters))
 
 object MongoFilmIdCounterStore extends Logging {
+  private val StoreTimeout = 120.seconds
   val Collection = "identity_film_ids"
 
   /** An entry's document: `{_id: filmId, counter}`. */

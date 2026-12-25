@@ -70,9 +70,9 @@ private[movies] trait MirroredCorpus {
  */
 final class CorpusMirror(
   bootHydrateMaxAttempts: BootHydrateMaxAttempts   = BootHydrateMaxAttempts(0),
-  bootHydrateRetry:       BootHydrateRetryInterval = BootHydrateRetryInterval(1.second),
+  bootHydrateRetry:       BootHydrateRetryInterval = BootHydrateRetryInterval(DefaultBootHydrateRetry),
   cacheMetrics:           CacheSyncMetrics         = CacheSyncMetrics.noop,
-  rehydrateInterval:      CacheRehydrateInterval   = CacheRehydrateInterval(6.hours),
+  rehydrateInterval:      CacheRehydrateInterval   = CacheRehydrateInterval(DefaultRehydrateInterval),
   bootReaders:            Seq[BootCorpusReader]    = Nil,
   ticks:                  TickRecorder             = TickRecorder.Unrecorded,
   threadPools:            ThreadPools,
@@ -167,6 +167,8 @@ final class CorpusMirror(
 }
 
 object CorpusMirror {
+  private val DefaultBootHydrateRetry = 1.second
+  private val DefaultRehydrateInterval = 6.hours
   /** The mirror of a lone cache — specs, tools, and any cache built without its root's: no boot-hydrate retry, the
    *  compiled-in cadence, ticks unrecorded, unmanaged threads, `sleep` between boot-hydrate attempts. */
   def standalone(sleep: FiniteDuration => Unit): CorpusMirror = new CorpusMirror(threadPools = ThreadPools.Unmanaged, sleep = sleep)

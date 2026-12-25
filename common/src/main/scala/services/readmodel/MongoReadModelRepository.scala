@@ -42,8 +42,8 @@ class MongoReadModelRepository(
   // Injectable so tests force multiple pages with a handful of rows; see [[KeysetScan]].
   paging:               tools.MongoReplies.Paging = tools.MongoReplies.Paging(batchSize = 500),
   // The wait for each of findCard's two reads by `_id`. Injectable so a test can make a read run out.
-  findCardMovieTimeout:      FiniteDuration = 10.seconds,
-  findCardScreeningsTimeout: FiniteDuration = 30.seconds,
+  findCardMovieTimeout:      FiniteDuration = DefaultFindCardMovieTimeout,
+  findCardScreeningsTimeout: FiniteDuration = DefaultFindCardScreeningsTimeout,
   // Counts each document a full scan skips as undecodable (see [[decodeTolerant]]).
   decodeFailures:       DecodeFailureMetrics = DecodeFailureMetrics.noop
 ) extends ReadModelReader with ReadModelWriter with Logging {
@@ -356,6 +356,8 @@ class MongoReadModelRepository(
 }
 
 object MongoReadModelRepository {
+  private val DefaultFindCardMovieTimeout = 10.seconds
+  private val DefaultFindCardScreeningsTimeout = 30.seconds
   /** The two derived collections. Named here rather than inline so
    *  [[services.DebugMirror]] can state what the local /debug mirror has to carry. */
   val MoviesCollection     = "web_movies"

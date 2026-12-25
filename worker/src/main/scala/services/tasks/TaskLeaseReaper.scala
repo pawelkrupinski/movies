@@ -17,7 +17,7 @@ import tools.{PeriodicLoop, TickRecorder, TickRun}
  */
 final class TaskLeaseReaper(
   queue:        TaskConsumer,
-  reapInterval: TaskWorker.ReapInterval = TaskWorker.ReapInterval(30.seconds),
+  reapInterval: TaskWorker.ReapInterval = TaskWorker.ReapInterval(TaskLeaseReaper.DefaultReapInterval),
   clock:        Clock,
   // Where each completed lease reap is reported (`ScheduledTickStale`).
   ticks:        TickRecorder = TickRecorder.Unrecorded,
@@ -56,4 +56,8 @@ final class TaskLeaseReaper(
 
   /** How often leases are reaped. */
   def interval: TaskWorker.ReapInterval = reapInterval
+}
+
+object TaskLeaseReaper {
+  private val DefaultReapInterval = 30.seconds
 }

@@ -55,7 +55,7 @@ class FilmwebShowtimesClient(
   cinemaId: FilmwebCinemaId,
   override val cinema: Cinema,
   // How long the seances page may take before it counts as failed.
-  pageTimeout: FiniteDuration = 1.minute
+  pageTimeout: FiniteDuration = DefaultPageTimeout
 ) extends CinemaScraper with SourceUrlResolving {
 
   import FilmwebShowtimesClient._
@@ -174,6 +174,7 @@ class FilmwebShowtimesClient(
 }
 
 object FilmwebShowtimesClient {
+  private val DefaultPageTimeout = 1.minute
   private val ApiBase     = "https://www.filmweb.pl/api/v1"
   private val PosterBase  = "https://fwcdn.pl/fpo"
 

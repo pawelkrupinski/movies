@@ -75,7 +75,7 @@ trait NeverSent { self: Throwable => }
 class HostCircuitBreakerHttpFetch(
   fetch:            HttpFetch,
   failureThreshold: Int            = 4,
-  openDuration:     FiniteDuration = 60.seconds,
+  openDuration:     FiniteDuration = DefaultOpenDuration,
   // The longest a host is skipped between two probes: each probe that fails doubles the cooldown before the next,
   // from `openDuration` up to this, so a host down for hours is not probed (and logged) every minute.
   maxOpenDuration:  FiniteDuration = HostCircuitBreakerHttpFetch.MaxOpenDuration,
@@ -271,6 +271,7 @@ class HostCircuitBreakerHttpFetch(
 }
 
 object HostCircuitBreakerHttpFetch {
+  private val DefaultOpenDuration = 60.seconds
   /** A host's breaker changing state, as its listener hears it: once each time it happens. */
   enum Transition {
     /** The host failed `failureThreshold` times in a row: skipped from now (not said again while a probe re-opens it). */

@@ -30,7 +30,7 @@ import models.EnqueueResult
  */
 class CachingTaskQueue(
   delegate: TaskQueue,
-  ttl:      FiniteDuration = 3.minutes,
+  ttl:      FiniteDuration = CachingTaskQueue.DefaultTtl,
   maxKeys:  Long           = 100000L
 ) extends ForwardingTaskQueue(delegate) {
 
@@ -83,4 +83,8 @@ class CachingTaskQueue(
 
   // A released task is still active (back to waiting) — its cache entry is kept, by
   // not decorating `release`, so we don't re-enqueue it while it waits.
+}
+
+object CachingTaskQueue {
+  private val DefaultTtl = 3.minutes
 }

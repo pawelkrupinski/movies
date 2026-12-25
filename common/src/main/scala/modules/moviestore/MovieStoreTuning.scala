@@ -23,7 +23,7 @@ import services.movies.{DecodeFailureMetrics, InPlaceMovieUpdate, RepositoryWrit
 final case class MovieStoreTuning(
   findAllBatchSize:           Int                                    = 200,
   foreachRecordBatchAttempts: Int                                    = 4,
-  foreachRecordBatchBackoff:  FiniteDuration                         = 500.millis,
+  foreachRecordBatchBackoff:  FiniteDuration                         = DefaultRecordBatchBackoff,
   writeMetrics:               RepositoryWriteMetrics                 = RepositoryWriteMetrics.noop,
   decodeFailures:             DecodeFailureMetrics                   = DecodeFailureMetrics.noop,
   dottedReplaceRead:          MovieStoreTuning.DottedReplaceRead => MovieStoreTuning.DottedReplaceRead = identity,
@@ -31,6 +31,7 @@ final case class MovieStoreTuning(
 )
 
 object MovieStoreTuning {
+  private val DefaultRecordBatchBackoff = 500.millis
   /** The read of the stored document the dotted-name fallback patches, from a collection and an `_id`. */
   type DottedReplaceRead = (MongoCollection[StoredMovieDto], String) => Option[InPlaceMovieUpdate.ReadDocument]
 }

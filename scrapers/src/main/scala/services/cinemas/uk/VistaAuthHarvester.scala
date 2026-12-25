@@ -51,7 +51,7 @@ class VistaAuthHarvester(
   chain:         VistaChain,
   fetchPage:     () => Option[String],
   now:           () => Long,
-  refreshMargin: FiniteDuration = 2.hours
+  refreshMargin: FiniteDuration = DefaultRefreshMargin
 ) extends VistaBearer with Logging {
   import VistaAuthHarvester._
 
@@ -99,6 +99,7 @@ class VistaAuthHarvester(
 }
 
 object VistaAuthHarvester {
+  private val DefaultRefreshMargin = 2.hours
   private val ConnectTimeout = Duration.ofSeconds(30)
   private val RequestTimeout = Duration.ofSeconds(120)
   /** How long a failed harvest waits before the next: each try is a paid Zyte browser fetch, and the failure on

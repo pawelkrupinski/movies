@@ -174,7 +174,7 @@ object RememberedFailurePosterDownload {
  *  cap enforced while streaming, so a multi-hundred-megabyte "poster" is abandoned at the cap
  *  rather than written out. */
 class HttpPosterDownload(maxBytes: Long = PosterPipeline.MaxDownloadBytes,
-                         timeout: Duration = Duration.ofSeconds(20),
+                         timeout: Duration = HttpPosterDownload.DefaultDownloadTimeout,
                          tls: javax.net.ssl.SSLContext = TlsTrust.newContext()) extends PosterDownload with Logging {
   private val ConnectTimeout = Duration.ofSeconds(15)
   private val client = HttpClient.newBuilder()
@@ -265,7 +265,7 @@ class VipsPosterShrinker(
   // The `vips` binary, if any — see [[VipsPosterShrinker.locate]]; None decodes on the JDK.
   binary:        Option[VipsPosterShrinker.Binary],
   memoryCap:     settings.PosterDecodeMemoryCap = VipsPosterShrinker.DefaultMemoryCap,
-  timeout:       VipsPosterShrinker.Timeout     = VipsPosterShrinker.Timeout(30.seconds),
+  timeout:       VipsPosterShrinker.Timeout     = VipsPosterShrinker.Timeout(VipsPosterShrinker.DefaultShrinkTimeout),
   val gate:      PosterDecodeGate = VipsPosterShrinker.newGate()
 ) extends PosterShrinker with Logging {
 
@@ -307,6 +307,7 @@ class VipsPosterShrinker(
 }
 
 object VipsPosterShrinker {
+  private val DefaultShrinkTimeout = 30.seconds
   /** The decode's memory cap unless configured otherwise ([[PosterPipeline.DefaultDecodeMemoryCapMb]]). */
   val DefaultMemoryCap: settings.PosterDecodeMemoryCap = settings.PosterDecodeMemoryCap(PosterPipeline.DefaultDecodeMemoryCapMb)
 
@@ -479,4 +480,8 @@ object ShareCardPosters {
 
   /** A poster's key: 16 hex characters of the SHA-256 of its URL. */
   def key(url: String): String = tools.Digest.sha256Hex(url).take(16)
+}
+
+object HttpPosterDownload {
+  private val DefaultDownloadTimeout = Duration.ofSeconds(20)
 }

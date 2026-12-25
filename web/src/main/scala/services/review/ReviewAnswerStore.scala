@@ -51,9 +51,10 @@ object KeyedReviewAnswerStore {
  * so a mirror re-seed, which drops and refills the mirrored collections, can never touch them, and so they never reach prod.
  */
 final class MongoReviewAnswerStore(db: MongoDatabase) extends KeyedReviewAnswerStore(
-  tools.MongoStoreDocuments.of(db.getCollection(MongoReviewAnswerStore.Collection), timeout = 30.seconds))
+  tools.MongoStoreDocuments.of(db.getCollection(MongoReviewAnswerStore.Collection), timeout = MongoReviewAnswerStore.StoreTimeout))
 
 object MongoReviewAnswerStore {
+  private val StoreTimeout = 30.seconds
   val Collection = "review_answers"
   /** The database on the local mirror instance the answers live in — never a mirrored one. */
   val Database   = "review_local"

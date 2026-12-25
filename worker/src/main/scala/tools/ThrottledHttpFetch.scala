@@ -53,7 +53,7 @@ import scala.annotation.unused
 class ThrottledHttpFetch(
   fetch:        HttpFetch,
   maxAttempts:  Int            = 4,
-  defaultPause: FiniteDuration = 5.seconds,
+  defaultPause: FiniteDuration = DefaultPause,
   // The ceiling on how long a single 429 parks a host. This pause is SHARED per
   // host ("pausing all calls to it"), so it is NOT just the offending request's
   // backoff — it freezes the whole fleet's calls to that host for its duration.
@@ -65,11 +65,11 @@ class ThrottledHttpFetch(
   // collapsed). Since obeying the long ask neither prevents the next 429 nor is
   // worth freezing everything for, cap at 60s: a real backoff that keeps the shared
   // freeze short. TMDB and other small-Retry-After hosts sit well under it, unchanged.
-  maxPause:     FiniteDuration = 60.seconds,
+  maxPause:     FiniteDuration = DefaultMaxPause,
   jitterMillis: () => Long     = () => (scala.util.Random.nextDouble() * 250).toLong,
   clock:          java.time.Clock,
   hostWait:     HostWait,
-  summaryInterval: FiniteDuration = 5.minutes,
+  summaryInterval: FiniteDuration = DefaultSummaryInterval,
   // Where the pace-report goes. Defaults to this class's logger; injected in
   // tests so the summary can be asserted on as data instead of scraped out of
   // captured log output.
@@ -203,6 +203,9 @@ private final class HostCallStats(startedMs: Long) {
 }
 
 object ThrottledHttpFetch {
+  private val DefaultPause = 5.seconds
+  private val DefaultMaxPause = 60.seconds
+  private val DefaultSummaryInterval = 5.minutes
   /** What the gate does with one failed attempt. */
   enum Response {
     /** A rate limit: stand the host down for its `Retry-After` (else the default pause), then try again. */

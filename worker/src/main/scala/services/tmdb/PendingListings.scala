@@ -59,9 +59,10 @@ object KeyedPendingListingStore {
 
 /** The `identity_pending` collection. */
 final class MongoPendingListingStore(db: MongoDatabase) extends KeyedPendingListingStore(
-  tools.MongoStoreDocuments.of(db.getCollection(MongoPendingListingStore.Collection), timeout = 30.seconds))
+  tools.MongoStoreDocuments.of(db.getCollection(MongoPendingListingStore.Collection), timeout = MongoPendingListingStore.StoreTimeout))
 
 object MongoPendingListingStore {
+  private val StoreTimeout = 30.seconds
   val Collection = "identity_pending"
 
   def docOf(pending: PendingListingStore.Pending): Document = {

@@ -33,7 +33,7 @@ class EnvConfigService(
   // The process's config: overrides are installed into it, and its registry of
   // read knobs is what gets published.
   env:            Env,
-  tickInterval:   ConfigRefreshInterval = ConfigRefreshInterval(30.seconds),
+  tickInterval:   ConfigRefreshInterval = ConfigRefreshInterval(EnvConfigService.DefaultTickInterval),
   // Where each completed publish is reported (`ScheduledTickStale`).
   ticks:          TickRecorder = TickRecorder.Unrecorded,
   threadPools:    ThreadPools
@@ -64,4 +64,8 @@ class EnvConfigService(
   }
 
   override def stop(): Unit = { scheduler.shutdown(); () }
+}
+
+object EnvConfigService {
+  private val DefaultTickInterval = 30.seconds
 }

@@ -36,7 +36,7 @@ class RetryingCinemaScraper(
   // The wait between attempts: the root's sleep (`tools.Sleep`), a spec's no-op.
   sleep:          Long => Unit,
   maxAttempts:    Int            = 3,
-  initialBackoff: FiniteDuration = 1.second
+  initialBackoff: FiniteDuration = RetryingCinemaScraper.DefaultInitialBackoff
 ) extends DelegatingCinemaScraper(delegate) {
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
@@ -50,4 +50,8 @@ class RetryingCinemaScraper(
       // says nothing about the attempt that succeeded.
       ListingReads.attempt(delegate.fetch())
     }
+}
+
+object RetryingCinemaScraper {
+  private val DefaultInitialBackoff = 1.second
 }

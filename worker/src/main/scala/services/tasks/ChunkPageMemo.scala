@@ -82,8 +82,9 @@ final class InMemoryChunkPageMemo(clock: Clock) extends KeyedChunkPageMemo(Keyed
  *  outlives its date by that at most. */
 final class MongoChunkPageMemo(db: Option[MongoDatabase], clock: Clock) extends KeyedChunkPageMemo(
   KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(d.getCollection(MongoChunkPageMemo.Collection),
-    expiry = Some(DocumentExpiry(KeyedChunkPageMemo.Stamp, 7.days)))), KeyedChunkPageMemo.codec(clock)))
+    expiry = Some(DocumentExpiry(KeyedChunkPageMemo.Stamp, MongoChunkPageMemo.PageMemoTtl)))), KeyedChunkPageMemo.codec(clock)))
 
 object MongoChunkPageMemo {
+  private val PageMemoTtl = 7.days
   val Collection = "scrape_chunk_pages"
 }

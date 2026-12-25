@@ -35,8 +35,8 @@ import models.Enqueued
  */
 class ChunkScrapeReaper(
   deadlines:    ChunkRunDeadlines,
-  interval:     ChunkScrapeReaper.SweepInterval = ChunkScrapeReaper.SweepInterval(1.hour),
-  initialDelay: ChunkScrapeReaper.InitialDelay = ChunkScrapeReaper.InitialDelay(45.seconds),
+  interval:     ChunkScrapeReaper.SweepInterval = ChunkScrapeReaper.SweepInterval(DefaultSweepInterval),
+  initialDelay: ChunkScrapeReaper.InitialDelay = ChunkScrapeReaper.InitialDelay(DefaultInitialDelay),
   runStore:     ScheduledRunStore = AlwaysClaimScheduledRunStore,
   clock:        Clock,
   scheduler:    ScheduledExecutorService,
@@ -73,6 +73,8 @@ class ChunkScrapeReaper(
 }
 
 object ChunkScrapeReaper {
+  private val DefaultSweepInterval = 1.hour
+  private val DefaultInitialDelay = 45.seconds
   /** How often the backstop sweeps every run for ones whose deadline no live process holds. */
   final case class SweepInterval(value: FiniteDuration) extends AnyVal
   /** How long after `start()` the boot sweep runs. */

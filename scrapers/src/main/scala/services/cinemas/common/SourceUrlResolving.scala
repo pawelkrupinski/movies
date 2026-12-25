@@ -19,7 +19,7 @@ trait SourceUrlResolving {
  *  (the wiring bounds it, keeping us well under the upstream's soft limits) and tolerant — a venue whose resolve fails
  *  is simply absent, keeping its static `sourceUrl`; past `timeout` overall none is, so a slow or down upstream cannot
  *  stall worker boot. */
-final class SourceUrlResolution(executionContext: ExecutionContext, timeout: FiniteDuration = 60.seconds) extends play.api.Logging {
+final class SourceUrlResolution(executionContext: ExecutionContext, timeout: FiniteDuration = SourceUrlResolution.DefaultTimeout) extends play.api.Logging {
 
   /** `cinema displayName -> canonical URL` for the resolvable scrapers among `scrapers`. */
   def resolveAll(scrapers: Seq[CinemaScraper]): Map[String, String] = {
@@ -49,4 +49,8 @@ final class SourceUrlResolution(executionContext: ExecutionContext, timeout: Fin
 
   private def canonical(pairs: Seq[(String, Option[String])]): Map[String, String] =
     pairs.collect { case (name, Some(url)) => name -> url }.toMap
+}
+
+object SourceUrlResolution {
+  private val DefaultTimeout = 60.seconds
 }

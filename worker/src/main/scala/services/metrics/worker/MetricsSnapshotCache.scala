@@ -34,7 +34,7 @@ class MetricsSnapshotCache(
   // The exposition as of the instant a refresh read once, for the stamp and the samples alike.
   render:     java.time.Instant => String,
   // The fewest milliseconds between two renders, however often the endpoint is read.
-  minRefresh: FiniteDuration           = 10.seconds,
+  minRefresh: FiniteDuration           = MetricsSnapshotCache.DefaultMinRefresh,
   scheduler:  ScheduledExecutorService,
   clock:      java.time.Clock
 ) extends Logging {
@@ -78,4 +78,8 @@ class MetricsSnapshotCache(
   def start(): Unit = refresh()
 
   def stop(): Unit = { scheduler.shutdownNow(); () }
+}
+
+object MetricsSnapshotCache {
+  private val DefaultMinRefresh = 10.seconds
 }

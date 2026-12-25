@@ -158,7 +158,7 @@ object TmdbChangesSweep {
    * checked over `spread` (under a day, so a day's window is done before the next opens), at between
    * `minPerMinute` and `maxPerMinute` requests a minute; its change-list pages at `listingPerMinute`.
    */
-  final case class Schedule(phase: FiniteDuration, spread: FiniteDuration = 20.hours, minPerMinute: Int = 2,
+  final case class Schedule(phase: FiniteDuration, spread: FiniteDuration = DefaultSpread, minPerMinute: Int = 2,
                             maxPerMinute: Int = 60, listingPerMinute: Int = 20) {
     /** A window's rate: its films (a request each, and a re-fetch for the few relevant) over the spread. */
     def perMinuteFor(films: Int): Int =
@@ -166,6 +166,7 @@ object TmdbChangesSweep {
   }
 
   object Schedule {
+    private val DefaultSpread = 20.hours
     private val PhaseWindow = 1.day
     /** The country's schedule, its phase hashed from its code into the day: stable across restarts, no storage. */
     def forCountry(code: String): Schedule =

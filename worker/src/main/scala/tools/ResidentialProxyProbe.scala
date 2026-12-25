@@ -30,7 +30,7 @@ final class ResidentialProxyProbe(
   config:  ProxyConfig,
   // What each CONNECT asks for. A neutral host, never a scraped one: the probe must not count as a visit to a site.
   target:  String         = ResidentialProxyProbe.Target,
-  timeout: FiniteDuration = 5.seconds
+  timeout: FiniteDuration = DefaultTimeout
 ) extends ProxyProbe with Logging {
 
   private val authorization =
@@ -59,6 +59,7 @@ final class ResidentialProxyProbe(
 }
 
 object ResidentialProxyProbe {
+  private val DefaultTimeout = 5.seconds
 
   /** The CONNECT target: a neutral, always-up host. */
   val Target = "www.cloudflare.com:443"

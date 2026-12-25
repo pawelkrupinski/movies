@@ -21,9 +21,9 @@ import services.identity.measures.ResolverDecision
  * would have replaced. The Why fold's traces and the export's film links, read on a click, go straight through.
  */
 final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
-                                      refreshAfter: FiniteDuration = 30.seconds,
+                                      refreshAfter: FiniteDuration = CachingReviewSource.DefaultRefreshAfter,
                                       // an hour: a page opened after a break answers at once, from reads at most that old
-                                      expireAfter: FiniteDuration = 1.hour,
+                                      expireAfter: FiniteDuration = CachingReviewSource.DefaultExpireAfter,
                                       // what both ages are measured on: the system's nanosecond ticker outside specs
                                       ticker: Ticker = Ticker.systemTicker(),
                                       refreshOn: Executor = ForkJoinPool.commonPool()) extends ReviewSource {
@@ -65,4 +65,9 @@ final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
     val minutes = math.ceil(Duration.between(since, clock.instant()).toMillis / 60000.0).toLong.max(0L)
     slotTimesKept.get(minutes).filter { case (_, at) => !at.isBefore(since) }
   }
+}
+
+object CachingReviewSource {
+  private val DefaultRefreshAfter = 30.seconds
+  private val DefaultExpireAfter = 1.hour
 }

@@ -89,8 +89,9 @@ class InMemoryOmdbAttemptStore extends KeyedOmdbAttemptStore(KeyedStore.text(new
 class MongoOmdbAttemptStore(db: Option[MongoDatabase]) extends KeyedOmdbAttemptStore(
   KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(
     d.getCollection(MongoOmdbAttemptStore.Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping),
-    expiry = Some(DocumentExpiry(KeyedOmdbAttemptStore.Stamp, 90.days)))), KeyedOmdbAttemptStore.Codec))
+    expiry = Some(DocumentExpiry(KeyedOmdbAttemptStore.Stamp, MongoOmdbAttemptStore.AttemptTtl)))), KeyedOmdbAttemptStore.Codec))
 
 object MongoOmdbAttemptStore {
+  private val AttemptTtl = 90.days
   val Collection = "omdb_attempts"
 }

@@ -74,9 +74,9 @@ class TaskWorker(
   dispatch:          TaskDispatch,
   // Returns expired leases to waiting, and rings the pool when a held task becomes claimable.
   leases:            TaskLeaseReaper,
-  processingTimeout: TaskWorker.ProcessingTimeout = TaskWorker.ProcessingTimeout(5.minutes),
-  retryBackoff:      TaskWorker.RetryBackoff = TaskWorker.RetryBackoff(2.seconds),
-  idleBackstop:      TaskWorker.IdleBackstop = TaskWorker.IdleBackstop(30.seconds),
+  processingTimeout: TaskWorker.ProcessingTimeout = TaskWorker.ProcessingTimeout(DefaultProcessingTimeout),
+  retryBackoff:      TaskWorker.RetryBackoff = TaskWorker.RetryBackoff(DefaultRetryBackoff),
+  idleBackstop:      TaskWorker.IdleBackstop = TaskWorker.IdleBackstop(DefaultIdleBackstop),
   poolSize:          WorkerPoolSize = WorkerPoolSize(TaskWorker.DefaultPoolSize),
   // Metrics hook: notified on every claim (and, through the dispatch's settlement, every handler
   // outcome). Default no-op keeps the worker decoupled from the metrics sink; the composition root
@@ -245,6 +245,9 @@ class TaskWorker(
 }
 
 object TaskWorker {
+  private val DefaultProcessingTimeout = 5.minutes
+  private val DefaultRetryBackoff = 2.seconds
+  private val DefaultIdleBackstop = 30.seconds
 
   /** How long a stopping worker waits for its in-flight handlers before handing their tasks back itself — well inside
    *  the pod's 30 s termination grace, which the rest of the shutdown shares. */

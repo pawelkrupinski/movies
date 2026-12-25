@@ -38,7 +38,7 @@ final class ScrapeAdmission(
   // clears. Anchored at the first tick (post-hydrate), so it covers exactly the
   // cold-restart window. Default 0 disables it, leaving tests/harness that drive
   // `tick()` directly (and the deterministic snapshot) unaffected.
-  bootRamp: ScrapeBootRamp = ScrapeBootRamp(0.seconds),
+  bootRamp: ScrapeBootRamp = ScrapeBootRamp(NoBootRamp),
   // Ceiling on outstanding scrape TASKS ([[ScrapeEnqueuer.outstanding]]) — the
   // smoothing bound, which is now the only one. It sat beside a throttled "emergency
   // brake" that trimmed enqueue while an external signal said the box was CPU-starved;
@@ -182,6 +182,7 @@ final class ScrapeAdmission(
 }
 
 object ScrapeAdmission {
+  private val NoBootRamp = 0.seconds
 
   /** The room left under a budget in TASKS, and the one rule for what fits in it: each
    *  venue priced at its own expected cost, so one heavy venue takes the room of many
