@@ -2729,6 +2729,7 @@ services.tasks.TaskRows	collaborator
 services.tasks.TaskSettlement	collaborator
 services.tasks.TaskState	data
 services.tasks.TaskSummary	data
+services.tasks.TaskTypeScope	data
 services.tasks.TaskWork	collaborator
 services.tasks.TaskWorker	collaborator
 services.tasks.VenueCadenceStore	collaborator
