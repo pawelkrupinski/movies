@@ -40,7 +40,7 @@ object ScrapeReapers {
     val due       = new DueScrapes(scrapers, freshness, dueWindow, inFlight)
     val admission = new ScrapeAdmission(scrapers.size, dueWindow.period, interval.value, maxEnqueuePerTick, bootRamp,
       maxOutstandingScrapeTasks, costs, chunkSpread)
-    val enqueuer  = new ScrapeEnqueuer(queue, admission, clock)
+    val enqueuer  = new ScrapeEnqueuer(queue, admission)
     val tick = scheduleSlice match {
       case None => new ScrapeTick(due, admission, enqueuer, interval.value, enqueueSpread, ticks, scheduler)
       case Some(deferred) => new ScrapeTick(due, admission, enqueuer, interval.value, enqueueSpread, ticks, scheduler) {

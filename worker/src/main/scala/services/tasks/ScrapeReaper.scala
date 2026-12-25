@@ -90,11 +90,12 @@ class ScrapeReaper(
    *  skip (a no-op, which completes). Returns the number enqueued (0 when the claim was lost). */
   private[tasks] def tickIfClaimed(now: Instant): Int = {
     val key = OccurrenceKey.at("scrape", now.toEpochMilli, timing.interval.value, NoOffset)
-    if (runStore.claim(key)) tick(now) else { scrapes.tick.skipped(now); 0 }
+    if (runStore.claim(key)) scrapes.tick.run(now) else { scrapes.tick.skipped(now); 0 }
   }
 
-  /** One tick's work ([[ScrapeTick]]). Package-private so tests can drive it directly — bypasses the occurrence claim. */
-  private[tasks] def tick(now: Instant = clock.instant()): Int = scrapes.tick.run(now)
+  /** One tick's work ([[ScrapeTick]]) at the clock's instant. Package-private so tests can drive it directly — bypasses
+   *  the occurrence claim; the scheduled task runs [[tickIfClaimed]] with the instant it read. */
+  private[tasks] def tick(): Int = scrapes.tick.run(clock.instant())
 
   override def stop(): Unit = { scheduler.shutdown(); () }
 }

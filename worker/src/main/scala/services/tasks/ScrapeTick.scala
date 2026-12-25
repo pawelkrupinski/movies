@@ -79,7 +79,7 @@ class ScrapeTick(
 
   /** Un-spread healthy path (the default): enqueue the whole capped batch now. */
   private def enqueueAll(due: Vector[(String, String)], now: Instant, room: ScrapeAdmission.Room, outstanding: Int): Int = {
-    val enqueued = enqueuer.enqueueUpTo(due, admission.rampedCap(now), room)
+    val enqueued = enqueuer.enqueueUpTo(due, admission.rampedCap(now), room, now)
     enqueued.addedNote(n => s"ScrapeReaper enqueued $n stale cinema(s) ($outstanding scrape task(s) already waiting).").foreach(note => logger.info(note))
     complete(enqueued.run, now)
     enqueued.added
@@ -98,16 +98,17 @@ class ScrapeTick(
       case planned +: rest => (planned, rest)
       case _               => throw new IllegalStateException("planSlices plans a first group, empty for an empty batch")
     }
-    val enqueuedNow = enqueuer.enqueueUpTo(first, first.size, admission.unbounded)
-    later.foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
+    val enqueuedNow = enqueuer.enqueueUpTo(first, first.size, admission.unbounded, now)
+    later.foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread, now.plusMillis(offset.toMillis))) }
     spread.ended(enqueuedNow.run)
     ScrapeTick.spreadSummary(enqueuedNow.added, plan).foreach(message => logger.info(message))
     enqueuedNow.added
   }
 
-  private def enqueueSlice(offset: FiniteDuration, group: Vector[(String, String)], spread: SpreadTick): Unit =
+  /** A later slice, submitted at `at`: the tick's instant plus its offset, the moment it was planned for. */
+  private def enqueueSlice(offset: FiniteDuration, group: Vector[(String, String)], spread: SpreadTick, at: Instant): Unit =
     ScheduledTick.logged(s"ScrapeReaper slice at +${offset.toSeconds}s", logger) {
-      val n = Try(enqueuer.enqueueUpTo(group, group.size, admission.unbounded))
+      val n = Try(enqueuer.enqueueUpTo(group, group.size, admission.unbounded, at))
       spread.ended(n.fold(_ => TickRun.Incomplete, _.run))
       n.fold(throw _, identity).addedNote(count => s"ScrapeReaper enqueued $count stale cinema(s) (spread slice at +${offset.toSeconds}s).").foreach(note => logger.info(note))
     }

@@ -414,7 +414,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     val scheduler = threadPools.scheduler("scrape-reaper")
     val interval  = scrapeReaperInterval
     val due       = dueScrapes
-    val tick      = new ScrapeTick(due, scrapeAdmission, new ScrapeEnqueuer(taskQueue, scrapeAdmission, clock), interval.value,
+    val tick      = new ScrapeTick(due, scrapeAdmission, new ScrapeEnqueuer(taskQueue, scrapeAdmission), interval.value,
       scrapeEnqueueSpreadSlices, ticks, scheduler)
     managedResources.stopping(new ScrapeReaper(ScrapeReaper.Scrapes(due, tick), ScrapeReaper.Timing(interval, initialDelay = initialScrapeDelay),
       runStore = scheduledRunStore, clock = clock, scheduler = scheduler, ticks = ticks))

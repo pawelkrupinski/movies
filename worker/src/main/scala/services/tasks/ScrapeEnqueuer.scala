@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.Clock
+import java.time.Instant
 
 import scala.util.Try
 
@@ -10,7 +10,7 @@ import models.Enqueued
 
 /** The queue side of a [[ScrapeReaper]] tick: how much scrape work is already waiting, and the
  *  enqueue of the venues admitted. */
-final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission, clock: Clock) extends Logging {
+final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission) extends Logging {
 
   /** Outstanding work in TASKS. A waiting ScrapeCinema is counted as the fan-out it is
    *  about to become, not the one task it currently is: on a chunked country the
@@ -37,11 +37,11 @@ final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission, cloc
 
   /** Enqueue due cinemas in order until `cap` NEW tasks have been added or the next
    *  doesn't fit `room`; already-waiting/working cinemas dedup for free (they count
-   *  against neither). Returns how many tasks were actually added, and how many enqueues failed. */
-  def enqueueUpTo(due: Vector[(String, String)], cap: Int, room: ScrapeAdmission.Room): Enqueued = {
+   *  against neither), each submitted at `now`, the tick's one instant. Returns how many tasks were actually added, and
+   *  how many enqueues failed. */
+  def enqueueUpTo(due: Vector[(String, String)], cap: Int, room: ScrapeAdmission.Room, now: Instant): Enqueued = {
     var enqueued = Enqueued.Zero
     var spent    = 0.0
-    val now      = clock.instant()
     due.iterator.takeWhile { case (key, _) => ScrapeEnqueuer.admits(enqueued, spent, cap, room, key) }
       .foreach { case (key, displayName) =>
         val result = queue.enqueued(TaskType.ScrapeCinema, key, Map(ScrapeCinemaWork.CinemaKey -> displayName), submittedAt = now)

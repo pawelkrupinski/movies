@@ -56,7 +56,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
 
     /** One reaper tick, then the worker runs everything it enqueued. What it ran, by venue. */
     def round(): Seq[Cinema] = {
-      reaper.tick(clock.instant())
+      reaper.tickIfClaimed(clock.instant())
       val ran = Seq.newBuilder[Cinema]
       var next = queue.claim(WorkerId("w"), 1.minute, clock.instant())
       while (next.isDefined) {

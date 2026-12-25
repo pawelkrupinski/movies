@@ -25,7 +25,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   private def slicingTick: ScrapeTick = {
     val due       = new DueScrapes(Seq(new StubCinemaScraper(Multikino, movieAt(Multikino))), new InMemoryFreshnessStore, new DueWindow(Freshness.DefaultScrapeTtl))
     val admission = new ScrapeAdmission(1, Freshness.DefaultScrapeTtl, 1.minute)
-    new ScrapeTick(due, admission, new ScrapeEnqueuer(new InMemoryTaskQueue, admission, _root_.tools.SpecClock.Pinned), 1.minute,
+    new ScrapeTick(due, admission, new ScrapeEnqueuer(new InMemoryTaskQueue, admission), 1.minute,
       scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
   }
 
@@ -503,6 +503,17 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
+  it should "submit a tick's tasks at the instant the tick is handed, not a second read of its clock" in {
+    val queue  = new InMemoryTaskQueue
+    val tickAt = Instant.parse("2026-07-03T09:40:00Z")
+    // a minute on every read: a second read of it would stamp the enqueue at another instant
+    val clock  = new _root_.tools.MutableClock(tickAt).movingEachReadBy(java.time.Duration.ofMinutes(1))
+    val reaper = ScrapeReapers(Seq(new StubCinemaScraper(Multikino, movieAt(Multikino))), queue, new InMemoryFreshnessStore, clock = clock,
+      scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    reaper.tickIfClaimed(tickAt) shouldBe 1
+    thePoint { queue.monitor(10).active.map(_.submittedAt) shouldBe Seq(tickAt) }
+  }
+
   it should "not enqueue a cinema that is still fresh" in {
     val scraper = new StubCinemaScraper(KinoApollo, movieAt(KinoApollo))
     val fresh   = new InMemoryFreshnessStore
@@ -568,8 +579,8 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val reaper   = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
       maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(5), bootRamp = settings.ScrapeBootRamp(10.minutes), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
     val t0 = Instant.parse("2026-07-03T09:40:00Z")
-    reaper.tick(t0) shouldBe 1                        // ramped floor max(1,5/5)=1 — NOT all 5 due (the pre-ramp behaviour)
-    reaper.tick(t0.plusSeconds(10 * 60)) shouldBe 4   // ramp done → full cap 5, minus the 1 still waiting (deduped)
+    reaper.tickIfClaimed(t0) shouldBe 1                        // ramped floor max(1,5/5)=1 — NOT all 5 due (the pre-ramp behaviour)
+    reaper.tickIfClaimed(t0.plusSeconds(10 * 60)) shouldBe 4   // ramp done → full cap 5, minus the 1 still waiting (deduped)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 5L
   }
 
