@@ -63,6 +63,7 @@ limit\tboolean-parameter\t0
 limit\tparameters\t6
 limit\tlist-empty\t0
 limit\tlist-append\t0
+limit\tsuppress-warnings\t0
 limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
 limit\thand-json\t0
@@ -514,6 +515,12 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({SAFETY: grown, "test/resources/scala-mixed-exceptions.tsv": table},
                            "an empty List\n\nDesign: no trailer admits it")
         self.assert_fails(grown, "list-empty a/src/test/scala/B.scala", "list-append project/C.scala", rng=f"{self.base}..{head}")
+
+    def test_a_suppression_is_refused_whatever_the_trailer(self):
+        """The library's v0.53.0 `suppress-warnings` kind (the owner, 2026-12-25): a `@SuppressWarnings` or `@nowarn` row rising is refused."""
+        grown = rows("suppress-warnings\ta/src/test/scala/B.scala\t1")
+        head = self.commit({SAFETY: grown}, "a nowarn\n\nDesign: no trailer admits it")
+        self.assert_fails(grown, "suppress-warnings a/src/test/scala/B.scala", rng=f"{self.base}..{head}")
 
     def test_a_safety_key_the_exceptions_hold_is_theirs(self):
         table = "partial-call\ta/src/main/scala/B.scala\t2026-12-09\twhy\t2\n"
