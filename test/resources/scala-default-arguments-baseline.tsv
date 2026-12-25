@@ -65,5 +65,4 @@ default-collaborator	worker/src/main/scala/services/tasks/ScrapeReaper.scala	1
 default-collaborator	worker/src/main/scala/services/tasks/SettleReaper.scala	1
 default-collaborator	worker/src/main/scala/services/tmdb/FamilyAnswerStore.scala	1
 default-collaborator	worker/src/main/scala/services/tmdb/IdentityTmdbLayer.scala	1
-default-collaborator	worker/src/main/scala/services/tmdb/RetainedListings.scala	1
 default-collaborator	worker/src/main/scala/services/tmdb/TmdbStore.scala	1

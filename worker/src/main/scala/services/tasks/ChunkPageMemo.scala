@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.Clock
+import java.time.Instant
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -14,7 +14,8 @@ import tools.{DocCodec, DocumentExpiry, InMemoryStoreDocuments, KeyedStore, Mong
  *  page is parsed — it is a saving, never an input. */
 trait ChunkPageMemo {
   def recall(cinema: String, key: String): Option[ChunkPageMemo.Entry]
-  def remember(cinema: String, key: String, entry: ChunkPageMemo.Entry): Unit
+  /** `entry` remembered for the chunk, stamped `at` (the unit of work's one instant: its TTL expires on it). */
+  def remember(cinema: String, key: String, entry: ChunkPageMemo.Entry, at: Instant): Unit
 }
 
 object ChunkPageMemo {
@@ -24,7 +25,7 @@ object ChunkPageMemo {
   /** No memo: every page parsed. */
   val none: ChunkPageMemo = new ChunkPageMemo {
     def recall(cinema: String, key: String): Option[Entry] = None
-    def remember(cinema: String, key: String, entry: Entry): Unit = ()
+    def remember(cinema: String, key: String, entry: Entry, at: Instant): Unit = ()
   }
 
   /** What a page's memo says to do with it: its slice stands, or the page is parsed again (and why, as the metric's outcome). */
@@ -49,24 +50,31 @@ object ChunkPageMemo {
 
 /** The memo over its rows, one small document per (cinema, chunk key): Mongo and in-memory differ only
  *  in the rows. A read that fails answers None (logged at WARN) and a write that fails is logged — a saving, never an input. */
-class KeyedChunkPageMemo(rows: StoreReader[String, ChunkPageMemo.Entry] & StoreWriter[String, ChunkPageMemo.Entry]) extends ChunkPageMemo with Logging {
+class KeyedChunkPageMemo(rows: StoreReader[String, KeyedChunkPageMemo.Row] & StoreWriter[String, KeyedChunkPageMemo.Row])
+    extends ChunkPageMemo with Logging {
   private def id(cinema: String, key: String) = s"$cinema|$key"
 
   def recall(cinema: String, key: String): Option[ChunkPageMemo.Entry] =
-    tools.WarnedRead.option(logger, s"scrape_chunk_pages read of $cinema/$key")(rows.get(id(cinema, key))).flatten
+    tools.WarnedRead.option(logger, s"scrape_chunk_pages read of $cinema/$key")(rows.get(id(cinema, key))).flatten.map(_.entry)
 
-  def remember(cinema: String, key: String, entry: ChunkPageMemo.Entry): Unit =
-    Try(rows.put(id(cinema, key), entry)).failed.foreach(e => logger.error(s"scrape_chunk_pages write for $cinema/$key failed: ${e.getMessage}"))
+  def remember(cinema: String, key: String, entry: ChunkPageMemo.Entry, at: Instant): Unit =
+    Try(rows.put(id(cinema, key), KeyedChunkPageMemo.Row(entry, at)))
+      .failed.foreach(e => logger.error(s"scrape_chunk_pages write for $cinema/$key failed: ${e.getMessage}"))
 }
 
 object KeyedChunkPageMemo {
-  /** `{_id: cinema|key, page, parser, slice, at}`, `at` when it was written by `clock`. */
-  def codec(clock: Clock): DocCodec[ChunkPageMemo.Entry] = new DocCodec[ChunkPageMemo.Entry] {
-    def encode(entry: ChunkPageMemo.Entry): Document =
-      Document("page" -> entry.page, "parser" -> entry.parser, "slice" -> entry.slice, Stamp -> new java.util.Date(clock.millis()))
-    def decode(d: Document): Option[ChunkPageMemo.Entry] =
+  /** A stored entry and when it was written: the caller's instant, so the codec reads no clock of its own. */
+  final case class Row(entry: ChunkPageMemo.Entry, at: Instant)
+
+  /** `{_id: cinema|key, page, parser, slice, at}`, `at` when it was written. One without `at` is no row: a saving, never an input. */
+  val Codec: DocCodec[Row] = new DocCodec[Row] {
+    def encode(row: Row): Document =
+      Document("page" -> row.entry.page, "parser" -> row.entry.parser, "slice" -> row.entry.slice, Stamp -> java.util.Date.from(row.at))
+    def decode(d: Document): Option[Row] =
       for { page <- d.get("page").map(_.asString.getValue); parser <- d.get("parser").filter(_.isString).map(_.asString.getValue)
-            slice <- d.get("slice").map(_.asString.getValue) } yield ChunkPageMemo.Entry(page, parser, slice)
+            slice <- d.get("slice").map(_.asString.getValue)
+            at    <- d.get(Stamp).filter(_.isDateTime).map(v => Instant.ofEpochMilli(v.asDateTime.getValue)) }
+      yield Row(ChunkPageMemo.Entry(page, parser, slice), at)
     override def stampField: Option[String] = Some(Stamp)
   }
 
@@ -75,14 +83,14 @@ object KeyedChunkPageMemo {
 }
 
 /** The memo in a map: tests, and a worker without Mongo. */
-final class InMemoryChunkPageMemo(clock: Clock) extends KeyedChunkPageMemo(KeyedStore.text(new InMemoryStoreDocuments(), KeyedChunkPageMemo.codec(clock)))
+final class InMemoryChunkPageMemo extends KeyedChunkPageMemo(KeyedStore.text(new InMemoryStoreDocuments(), KeyedChunkPageMemo.Codec))
 
 /** The memo in Mongo (`scrape_chunk_pages`), because a worker restarts on every deploy, many times
  *  between two scrapes of a venue: each document gone a week after it was last written — a day page
  *  outlives its date by that at most. */
-final class MongoChunkPageMemo(db: Option[MongoDatabase], clock: Clock) extends KeyedChunkPageMemo(
+final class MongoChunkPageMemo(db: Option[MongoDatabase]) extends KeyedChunkPageMemo(
   KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(d.getCollection(MongoChunkPageMemo.Collection),
-    expiry = Some(DocumentExpiry(KeyedChunkPageMemo.Stamp, MongoChunkPageMemo.PageMemoTtl)))), KeyedChunkPageMemo.codec(clock)))
+    expiry = Some(DocumentExpiry(KeyedChunkPageMemo.Stamp, MongoChunkPageMemo.PageMemoTtl)))), KeyedChunkPageMemo.Codec))
 
 object MongoChunkPageMemo {
   private val PageMemoTtl = 7.days

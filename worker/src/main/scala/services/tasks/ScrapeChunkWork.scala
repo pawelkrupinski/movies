@@ -46,9 +46,10 @@ class ScrapeChunkWork(
         case Some(scraper) =>
           val label = s"chunk '$key' for $cinema run $runId"
           try {
-            val (slice, complete) = slices.read(cinema, key, scraper, label)
+            val now               = clock.instant()
+            val (slice, complete) = slices.read(cinema, key, scraper, label, now)
             if (!complete) logger.info(s"$label stored INCOMPLETE: a page failed")
-            store.storeChunk(cinema, runId, key, StoredChunk(slice, complete, task.attempts), clock.instant())
+            store.storeChunk(cinema, runId, key, StoredChunk(slice, complete, task.attempts), now)
             Done
           } catch {
             // The host's breaker is open, so this chunk never reached the wire ([[HostDownDeferrals]]);

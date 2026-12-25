@@ -35,15 +35,15 @@ class MongoRetainedListingStoreIntegrationSpec extends AnyFlatSpec with Matchers
   "the retained listings' store" should "expire a row instead of deleting it, keep its details without its days, and never read it back" in {
     IsolatedMongoDatabase.withDatabase(mongoTarget, "identity-retained-archive") { db =>
       val clock = new MutableClock(t0)
-      val store = new MongoRetainedListingStore(db, clock)
+      val store = new MongoRetainedListingStore(db)
       val lalka = listing("Lalka")
-      store.update(Seq(ListingRetention.Departed(lalka, t0.toEpochMilli)), Nil)
+      store.update(Seq(ListingRetention.Departed(lalka, t0.toEpochMilli)), Nil, clock.millis())
       store.read().get.map(_.listing.key) shouldBe Seq(lalka.key)
       docs(db).loneElement.getInt64(MongoRetainedListingStore.Updated).getValue shouldBe t0.toEpochMilli
       docs(db).loneElement.getDocument("listing").containsKey("screenings") shouldBe true
 
       clock.advance(Duration.ofDays(61))                                         // past the window, or billed again
-      store.update(Nil, Seq(lalka.key))
+      store.update(Nil, Seq(lalka.key), clock.millis())
       store.read().get shouldBe empty                                            // never an input again
       val expired = docs(db).loneElement
       expired.getInt64(MongoRetainedListingStore.Expired).getValue shouldBe t0.plus(Duration.ofDays(61)).toEpochMilli
@@ -52,11 +52,11 @@ class MongoRetainedListingStoreIntegrationSpec extends AnyFlatSpec with Matchers
       expired.getDocument("listing").getString("rawTitle").getValue shouldBe "Lalka" // its details kept
 
       clock.advance(Duration.ofDays(1))                                          // it departs again: its one row, live
-      store.update(Seq(ListingRetention.Departed(lalka, clock.millis())), Nil)
+      store.update(Seq(ListingRetention.Departed(lalka, clock.millis())), Nil, clock.millis())
       docs(db).loneElement.containsKey(MongoRetainedListingStore.Expired) shouldBe false
       store.read().get.map(_.listing.key) shouldBe Seq(lalka.key)
       // a replace expires what it does not name, and deletes nothing
-      store.replace(Nil)
+      store.replace(Nil, clock.millis())
       store.read().get shouldBe empty
       docs(db).size shouldBe 1
     }
@@ -64,7 +64,7 @@ class MongoRetainedListingStoreIntegrationSpec extends AnyFlatSpec with Matchers
 
   it should "hold its index from boot, before any write: a fresh worker's first take-up read scans nothing" in {
     IsolatedMongoDatabase.withDatabase(mongoTarget, "identity-retained-boot-index") { db =>
-      val store = MongoRetainedListingStore.indexed(db, new MutableClock(t0))
+      val store = MongoRetainedListingStore.indexed(db)
       val keys  = Await.result(db.getCollection[Document](MongoRetainedListingStore.Collection).listIndexes().toFuture(), SpecTimeouts.Io)
         .map(_.toBsonDocument.getDocument("key"))
       keys should contain(MongoRetainedListingStore.WipeIndex.toBsonDocument)
@@ -75,13 +75,13 @@ class MongoRetainedListingStoreIntegrationSpec extends AnyFlatSpec with Matchers
   it should "read only the live rows, and wipe by age, through its index, however many rows have expired" in {
     IsolatedMongoDatabase.withDatabase(mongoTarget, "identity-retained-index") { db =>
       val clock = new MutableClock(t0)
-      val store = MongoRetainedListingStore.indexed(db, clock)
+      val store = MongoRetainedListingStore.indexed(db)
       // ten expired rows for every live one: the archive's growth against what the worker reads
       val live    = (1 to 50).map(i => ListingRetention.Departed(listing(s"Live $i"), t0.toEpochMilli))
       val expired = (1 to 500).map(i => ListingRetention.Departed(listing(s"Gone $i"), t0.toEpochMilli))
-      store.update(live ++ expired, Nil)
+      store.update(live ++ expired, Nil, clock.millis())
       clock.advance(Duration.ofDays(61))
-      store.update(Nil, expired.map(_.listing.key))
+      store.update(Nil, expired.map(_.listing.key), clock.millis())
       store.read().get.size shouldBe live.size
 
       val coll = db.getCollection[Document](MongoRetainedListingStore.Collection)

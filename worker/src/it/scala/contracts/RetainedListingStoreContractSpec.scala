@@ -8,7 +8,6 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.ListingRetention
 import services.identity.vocabulary.ScreeningDays
 import services.tmdb.{MongoRetainedListingStore, RetainedListingStore}
-import tools.MutableClock
 import tools.ThePoint.thePoint
 
 /** The departed listings, as both stores keep them: nothing read until something was written, the rows in key order with
@@ -25,10 +24,10 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
   private val Seq(first, second, third) = Seq("Lalka", "Diuna", "Zjawa").map(departed(_)).sortBy(d => models.ListingKey.serialised(d.listing.key))
 
   private val implementations: Seq[(String, () => RetainedListingStore)] = Seq(
-    "InMemory" -> (() => new RetainedListingStore.InMemory(None)),
+    "InMemory" -> (() => RetainedListingStore.InMemory(None)),
     "MongoRetainedListingStore" -> (() => {
       isolated.freshCollection(MongoRetainedListingStore.Collection)
-      MongoRetainedListingStore.indexed(isolated.database, new MutableClock(t0))
+      MongoRetainedListingStore.indexed(isolated.database)
     }))
 
   private def keys(store: RetainedListingStore) = store.read().map(_.map(_.listing.key))
@@ -37,7 +36,7 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
     s"[$name]" should "read nothing until something was written, and an empty set once an empty one was" in {
       val store = fresh()
       store.read() shouldBe None
-      store.update(Nil, Nil)
+      store.update(Nil, Nil, t0.toEpochMilli)
       thePoint {
         store.read() shouldBe Some(Nil)
       }
@@ -45,17 +44,17 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
 
     it should "read what an update wrote in key order, each with the time it left" in {
       val store = fresh()
-      store.update(Seq(second, first.copy(at = 5L)), Nil)
+      store.update(Seq(second, first.copy(at = 5L)), Nil, t0.toEpochMilli)
       store.read().map(_.map(d => d.listing.key -> d.at)) shouldBe Some(Seq(first.listing.key -> 5L, second.listing.key -> t0.toEpochMilli))
     }
 
     it should "stop reading a released listing, and read it again when it departs again, once" in {
       val store = fresh()
-      store.update(Seq(first, second), Nil)
-      store.update(Nil, Seq(first.listing.key, third.listing.key))
+      store.update(Seq(first, second), Nil, t0.toEpochMilli)
+      store.update(Nil, Seq(first.listing.key, third.listing.key), t0.toEpochMilli)
       keys(store) shouldBe Some(Seq(second.listing.key))
-      store.update(Seq(first), Nil)
-      store.update(Seq(first), Nil)
+      store.update(Seq(first), Nil, t0.toEpochMilli)
+      store.update(Seq(first), Nil, t0.toEpochMilli)
       thePoint {
         keys(store) shouldBe Some(Seq(first.listing.key, second.listing.key))
       }
@@ -63,10 +62,10 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
 
     it should "keep exactly the listings a replace names, and nothing it does not" in {
       val store = fresh()
-      store.update(Seq(first, second), Nil)
-      store.replace(Seq(second, third))
+      store.update(Seq(first, second), Nil, t0.toEpochMilli)
+      store.replace(Seq(second, third), t0.toEpochMilli)
       keys(store) shouldBe Some(Seq(second.listing.key, third.listing.key))
-      store.replace(Nil)
+      store.replace(Nil, t0.toEpochMilli)
       thePoint {
         store.read() shouldBe Some(Nil)
       }
@@ -74,7 +73,7 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
 
     it should "forget a deleted listing for good" in {
       val store = fresh()
-      store.update(Seq(first, second), Nil)
+      store.update(Seq(first, second), Nil, t0.toEpochMilli)
       store.delete(Seq(first.listing.key))
       store.delete(Nil)
       keys(store) shouldBe Some(Seq(second.listing.key))
@@ -82,7 +81,7 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
 
     it should "read a listing written before departures were dated as Unknown" in {
       val store = fresh()
-      store.update(RetainedListingStore.undated(Seq(first.listing)), Nil)
+      store.update(RetainedListingStore.undated(Seq(first.listing)), Nil, t0.toEpochMilli)
       store.read().map(_.map(_.at)) shouldBe Some(Seq(ListingRetention.Unknown))
     }
   }

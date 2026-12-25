@@ -25,25 +25,31 @@ trait RetainedListingStore {
    *  history). One written before departures were dated reads [[ListingRetention.Unknown]] as its departure. */
   def read(): Option[Seq[ListingRetention.Departed]]
   /** `departed` written, each over what was held under its key; `released` (billed again, or aged out) no input
-   *  again: never read back (the Mongo store keeps their rows, expired). */
-  def update(departed: Seq[ListingRetention.Departed], released: Iterable[ListingKey]): Unit
-  /** Exactly `departed` read back, nothing else (the Mongo store expires every other row). */
-  def replace(departed: Seq[ListingRetention.Departed]): Unit
+   *  again: never read back (the Mongo store keeps their rows, expired). Every row it writes is stamped `now` (epoch
+   *  millis), the caller's one instant. */
+  def update(departed: Seq[ListingRetention.Departed], released: Iterable[ListingKey], now: Long): Unit
+  /** Exactly `departed` read back, nothing else (the Mongo store expires every other row), each row written stamped `now`. */
+  def replace(departed: Seq[ListingRetention.Departed], now: Long): Unit
   /** `keys` removed for good, not expired: departed rows whose own listing is billed again under another key
    *  ([[ListingRetention.returnedUnderAnotherKey]]) -- duplicates, never a departure to keep a record of. */
   def delete(keys: Iterable[ListingKey]): Unit
 }
 
 object RetainedListingStore {
-  /** The departed listings in memory, as [[MongoRetainedListingStore]] keeps them; `initial` None is a set never written. */
-  final class InMemory(initial: Option[Seq[ListingRetention.Departed]] = Some(Nil), clock: java.time.Clock = InMemory.Unmoving)
-      extends KeyedRetainedListingStore(new tools.InMemoryStoreDocuments(), clock) {
-    initial.foreach(replace)
-  }
+  /** The departed listings in memory, as [[MongoRetainedListingStore]] keeps them. */
+  final class InMemory private () extends KeyedRetainedListingStore(new tools.InMemoryStoreDocuments())
 
   object InMemory {
-    /** The clock of a set whose `updatedAt` nothing reads. */
-    val Unmoving: java.time.Clock = java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)
+    /** The `updatedAt` of the rows a set starts with: nothing reads it. */
+    val Seeded: Long = 0L
+
+    /** A store holding `initial`, written as a take-up would replace it; `initial` None is a set never written. Built,
+     *  then written: building it writes nothing (CLAUDE.md, "No IO at construction"). */
+    def apply(initial: Option[Seq[ListingRetention.Departed]] = Some(Nil)): InMemory = {
+      val store = new InMemory()
+      initial.foreach(store.replace(_, Seeded))
+      store
+    }
   }
 
   /** `listings` persisted before departures were dated (a recording's capture, a fixture): each [[ListingRetention.Unknown]],
@@ -62,7 +68,7 @@ object RetainedListingStore {
 /** The departed listings in a keyed store ([[tools.KeyedStore]]) -- in Mongo the `identity_retained` collection: one document per listing that ever departed, `_id` its serialised key (a listing
  *  that departs again REPLACES its row, never adds one), `listing` it as [[ListingBson]] writes it (its days included),
  *  `departedAt` when it left (absent on one written before 2026-11-03: [[ListingRetention.Unknown]], dated and written back
- *  by the take-up), `updatedAt` when the row was last written (the injected clock), and one marker that the set was
+ *  by the take-up), `updatedAt` when the row was last written (the writer's instant), and one marker that the set was
  *  written at all.
  *
  *  A row is never deleted (the owner, 2026-11-07: "write and update all listings forever to mongo db (but not memory)
@@ -71,25 +77,22 @@ object RetainedListingStore {
  *  showtimes": the listing's details stay, title, facts, venue, links, timestamps). An expired row is no input and is
  *  never read into memory: [[read]] asks for the live rows alone, `expiredAt: null`, through the index on
  *  (`expiredAt`, `updatedAt`), which also makes a future wipe by age an indexed range ([[MongoRetainedListingStore.expiredBefore]]). */
-abstract class KeyedRetainedListingStore(documents: tools.StoreDocuments, clock: java.time.Clock) extends RetainedListingStore {
+abstract class KeyedRetainedListingStore(documents: tools.StoreDocuments) extends RetainedListingStore {
   import MongoRetainedListingStore.{Expired, Updated, Written}
-  private val rows = new tools.KeyedStore(documents, KeyedRetainedListingStore.Keys, new tools.DocCodec[ListingRetention.Departed] {
-    def encode(departed: ListingRetention.Departed): Document = MongoRetainedListingStore.docOf(departed, clock.millis())
-    def decode(document: Document): Option[ListingRetention.Departed] = MongoRetainedListingStore.departedOf(document.toBsonDocument)
-  })
+  private val rows   = new tools.KeyedStore(documents, KeyedRetainedListingStore.Keys, KeyedRetainedListingStore.Rows)
   private val marker = new tools.KeyedStore(documents, tools.KeyCodec.Text, tools.NoFields)
 
   def read(): Option[Seq[ListingRetention.Departed]] =
-    Option.when(marker.get(Written).isDefined)(rows.unmarked(Expired).map(_._2))
+    Option.when(marker.get(Written).isDefined)(rows.unmarked(Expired).map(_._2.departed))
 
-  def update(departed: Seq[ListingRetention.Departed], released: Iterable[ListingKey]): Unit = {
-    expire(rows.mark(released, Expired, _))
-    put(departed)
+  def update(departed: Seq[ListingRetention.Departed], released: Iterable[ListingKey], now: Long): Unit = {
+    expire(rows.mark(released, Expired, _), now)
+    put(departed, now)
   }
 
-  def replace(departed: Seq[ListingRetention.Departed]): Unit = {
-    expire(rows.markAllBut(departed.map(_.listing.key), Expired, _, Seq(new BsonString(Written))))
-    put(departed)
+  def replace(departed: Seq[ListingRetention.Departed], now: Long): Unit = {
+    expire(rows.markAllBut(departed.map(_.listing.key), Expired, _, Seq(new BsonString(Written))), now)
+    put(departed, now)
   }
 
   /** The rows `keys` names deleted: a departed listing's twin, never a departure ([[RetainedListingStore.delete]]), so the
@@ -97,13 +100,13 @@ abstract class KeyedRetainedListingStore(documents: tools.StoreDocuments, clock:
   def delete(keys: Iterable[ListingKey]): Unit = { val _ = rows.deleteAll(keys) } // the count deleted: none is no error
 
   /** The live rows `which` picks expired: kept, no input, their screening days stripped. */
-  private def expire(which: tools.DocumentEdit => Int): Unit = {
-    val now = new BsonInt64(clock.millis())
-    val _ = which(tools.DocumentEdit(Seq(Expired -> now, Updated -> now), Seq("listing.screenings"))) // the rows it expired: none is fine
+  private def expire(which: tools.DocumentEdit => Int, now: Long): Unit = {
+    val at = new BsonInt64(now)
+    val _ = which(tools.DocumentEdit(Seq(Expired -> at, Updated -> at), Seq("listing.screenings"))) // the rows it expired: none is fine
   }
 
-  private def put(departed: Seq[ListingRetention.Departed]): Unit = {
-    rows.putAll(departed.map(d => d.listing.key -> d))
+  private def put(departed: Seq[ListingRetention.Departed], now: Long): Unit = {
+    rows.putAll(departed.map(d => d.listing.key -> KeyedRetainedListingStore.Row(d, now)))
     marker.put(Written, ())
   }
 }
@@ -111,13 +114,25 @@ abstract class KeyedRetainedListingStore(documents: tools.StoreDocuments, clock:
 object KeyedRetainedListingStore {
   /** A listing's `_id`: its serialised key. The marker's is no key. */
   val Keys: tools.KeyCodec[ListingKey] = tools.KeyCodec.textual(ListingKey.serialised, ListingKey.parse)
+
+  /** A departed listing's row and when it was written (epoch millis): the writer's instant, so the codec reads no clock. */
+  final case class Row(departed: ListingRetention.Departed, updatedAt: Long)
+
+  /** A row as [[MongoRetainedListingStore.docOf]] writes it; one read back without `updatedAt` reads 0 (nothing reads it back). */
+  val Rows: tools.DocCodec[Row] = new tools.DocCodec[Row] {
+    def encode(row: Row): Document = MongoRetainedListingStore.docOf(row.departed, row.updatedAt)
+    def decode(document: Document): Option[Row] = {
+      val doc = document.toBsonDocument
+      MongoRetainedListingStore.departedOf(doc).map(Row(_, Option(doc.get(MongoRetainedListingStore.Updated)).filter(_.isNumber).fold(0L)(_.asNumber.longValue)))
+    }
+  }
 }
 
 /** The `identity_retained` collection, its index made by [[MongoRetainedListingStore.indexed]]. */
-final class MongoRetainedListingStore private (documents: tools.MongoStoreDocuments, clock: java.time.Clock)
-    extends KeyedRetainedListingStore(documents, clock) with Logging {
-  def this(db: MongoDatabase, clock: java.time.Clock) = this(
-    tools.MongoStoreDocuments.of(db.getCollection(MongoRetainedListingStore.Collection), timeout = MongoRetainedListingStore.StoreTimeout), clock)
+final class MongoRetainedListingStore private (documents: tools.MongoStoreDocuments)
+    extends KeyedRetainedListingStore(documents) with Logging {
+  def this(db: MongoDatabase) = this(
+    tools.MongoStoreDocuments.of(db.getCollection(MongoRetainedListingStore.Collection), timeout = MongoRetainedListingStore.StoreTimeout))
 
   /** [[MongoRetainedListingStore.WipeIndex]] made (idempotent): the worker's store does it at boot ([[MongoRetainedListingStore.indexed]]), before its
    *  first take-up reads the live rows, so no read scans the collection. A reader alone (the nightly recording's capture, a
@@ -131,8 +146,8 @@ object MongoRetainedListingStore {
   private val StoreTimeout = 30.seconds
   val Collection = "identity_retained"
   /** The worker's store: [[MongoRetainedListingStore.ensureIndex]] run as it is made, at boot. */
-  def indexed(db: MongoDatabase, clock: java.time.Clock): MongoRetainedListingStore = {
-    val store = new MongoRetainedListingStore(db, clock)
+  def indexed(db: MongoDatabase): MongoRetainedListingStore = {
+    val store = new MongoRetainedListingStore(db)
     store.ensureIndex()
     store
   }
@@ -140,7 +155,7 @@ object MongoRetainedListingStore {
   val Written = "written"
   /** When a row stopped being an input (epoch millis): absent on a live one. */
   val Expired = "expiredAt"
-  /** When a row was last written (epoch millis, the store's clock): on every insert, replace and expiry. */
+  /** When a row was last written (epoch millis, the writer's instant): on every insert, replace and expiry. */
   val Updated = "updatedAt"
   /** The live rows, the marker among them: what the store reads. `null` matches a missing field, and uses [[WipeIndex]]. */
   val Live: org.bson.conversions.Bson = Filters.eq(Expired, org.bson.BsonNull.VALUE)

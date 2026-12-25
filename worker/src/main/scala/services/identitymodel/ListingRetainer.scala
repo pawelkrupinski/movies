@@ -53,14 +53,14 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
     aged.foreach(departed.remove)
     val moved    = rekept(engine.listings.iterator, departed.values.asScala.toSeq, retained.asScala.toSet, seen, leaving.toSet, now)
     retained.clear(); moved.keptKeys.foreach(retained.add)
-    persistDepartures(left, back, aged)
+    persistDepartures(left, back, aged, now)
     (billed ++ moved.newly, moved.dropped)
   }
 
   /** The departures written when any moved: those `left` now, those `back` and those `aged` past the window deleted. */
   private def persistDepartures(left: Map[models.ListingKey, ListingRetention.Departed], back: Set[models.ListingKey],
-                                aged: Seq[models.ListingKey]): Unit =
-    ListingRetainer.departureWrite(left, back, aged).foreach((update, deleted) => persist(retainedStore.update(update, deleted)))
+                                aged: Seq[models.ListingKey], now: Long): Unit =
+    ListingRetainer.departureWrite(left, back, aged).foreach((update, deleted) => persist(retainedStore.update(update, deleted, now)))
 
   /** The billed listings of `leaving` that depart now ([[ListingRetainer.departures]]); the stored twins of a listing
    *  billed again under another key are deleted -- those alone, so the delete never reaches the archive's expired row of an
@@ -108,7 +108,7 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
     val resumed   = ListingRetainer.resumption(ListingRetainer.StoreRead.of(read), stored, present, now, retentionWindow)
     deleteTwins(resumed.twins, IdentityModelMetrics.Phase.Boot)
     resumed.live.foreach(d => departed.put(d.listing.key, d))
-    if (resumed.rewrite) persist(retainedStore.replace(resumed.live))
+    if (resumed.rewrite) persist(retainedStore.replace(resumed.live, now))
     val kept = ListingRetention.retainedAt(resumed.live, present, now, normalizer, formsOf, retentionWindow)
     kept.foreach(l => retained.add(l.key))
     ListingRetainer.resumedLine(stored.size, kept.size, resumed, retentionWindow).foreach(line => logger.info(line))
@@ -176,7 +176,7 @@ object ListingRetainer {
    *  what a take-up reads the departed listings from when the store was never written), and how long a departed listing
    *  stays an input (`window`, [[ListingRetention.live]]: the worker's typed config `settings.IdentityRetentionWindow`). In
    *  memory, nothing held before, [[ListingRetention.DefaultMaxAge]], by default. */
-  final case class Settings(store: RetainedListingStore = new RetainedListingStore.InMemory(),
+  final case class Settings(store: RetainedListingStore = RetainedListingStore.InMemory(),
                             heldBefore: () => Seq[Listing] = () => Nil,
                             window: java.time.Duration = ListingRetention.DefaultMaxAge)
   object Settings {

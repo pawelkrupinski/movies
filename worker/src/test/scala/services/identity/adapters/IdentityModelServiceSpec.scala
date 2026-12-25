@@ -75,8 +75,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
                                         order: Seq[ListingRetention.Departed] => Seq[ListingRetention.Departed] = identity,
                                         onDelete: Iterable[ListingKey] => Unit = _ => ()) extends RetainedListingStore {
     def read() = held.read().map(order)
-    def update(departed: Seq[ListingRetention.Departed], released: Iterable[ListingKey]): Unit = held.update(departed, released)
-    def replace(departed: Seq[ListingRetention.Departed]): Unit = held.replace(departed)
+    def update(departed: Seq[ListingRetention.Departed], released: Iterable[ListingKey], now: Long): Unit = held.update(departed, released, now)
+    def replace(departed: Seq[ListingRetention.Departed], now: Long): Unit = held.replace(departed, now)
     def delete(keys: Iterable[ListingKey]): Unit = { onDelete(keys); held.delete(keys) }
   }
 
@@ -130,7 +130,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val lookups = new Keyed(reads)
     val store   = new InMemoryIdentityModelStore
     /** The kept listings' store, which outlives a service as `identity_retained` outlives a worker. */
-    var retained: RetainedListingStore = new RetainedListingStore.InMemory()
+    var retained: RetainedListingStore = RetainedListingStore.InMemory()
     var scrapes = Map.empty[Cinema, Seq[CinemaMovie]]
     var pageWait: PageWait = PageWait.Never
     var clock: java.time.Clock = _root_.tools.SpecClock.Pinned
@@ -418,7 +418,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrapes = Map(Helios -> Seq(movie(Helios, "Lalka", Some(2026)), movie(Helios, "Matilda")))   // lent: a page, a year
     val twin    = listingsOf(Map(Helios -> Seq(bare(Helios, "Lalka"))))                              // as billed before: bare
     val other   = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Matilda", Some(1996)))))          // a real departure
-    world.retained = new RetainedListingStore.InMemory(Some(RetainedListingStore.undated(twin ++ other)))
+    world.retained = RetainedListingStore.InMemory(Some(RetainedListingStore.undated(twin ++ other)))
     val service = world.takenUp()
     val held = service.peek(10.seconds).get.listings.map(_.key)
     held should not contain twin.head.key
@@ -443,7 +443,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   it should "delete from the store, and count, only the twins it holds: none for a listing leaving as its twin arrives" in {
     val world   = new World
     val deleted = scala.collection.mutable.ArrayBuffer.empty[ListingKey]
-    val held    = new RetainedListingStore.InMemory()
+    val held    = RetainedListingStore.InMemory()
     world.retained = new RetainedStoreOver(held, onDelete = deleted ++= _)
     world.scrapes = Map(Helios -> Seq(bare(Helios, "Lalka"), movie(Helios, "Matilda")), Multikino -> Seq(movie(Multikino, "Lalka", Some(2025))))
     val service = world.takenUp()
@@ -473,7 +473,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       world.scrapes = Map(Helios -> Seq(movie(Helios, "Lalka"), movie(Helios, "Matilda")))
       val stored = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Lalka 2D", Some(1968)),
         movie(Multikino, "Matilda", Some(1996)), movie(Multikino, "Matilda (napisy)"), movie(Multikino, "Pinokio"))))
-      val held   = new RetainedListingStore.InMemory(Some(RetainedListingStore.undated(stored)))
+      val held   = RetainedListingStore.InMemory(Some(RetainedListingStore.undated(stored)))
       world.retained = new RetainedStoreOver(held, order)
       val service = world.takenUp()
       val model = service.peek(10.seconds).get
@@ -489,7 +489,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val world = new World
     world.scrapes = Map(Helios -> Seq(movie(Helios, "Matilda")))
     val stored  = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Lalka", Some(2025)))))
-    world.retained = new RetainedListingStore.InMemory(Some(RetainedListingStore.undated(stored)))   // written before 2026-11-03
+    world.retained = RetainedListingStore.InMemory(Some(RetainedListingStore.undated(stored)))   // written before 2026-11-03
     val service = world.takenUp()
     service.peek(10.seconds).get.listings.map(_.key.venue) shouldBe Seq(Helios.displayName)
     // migrated, not lost: dated to the take-up, an input a later "Lalka" keeps again
@@ -508,7 +508,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.clock    = clock
     world.scrapes  = Map(Helios -> Seq(movie(Helios, "Lalka")))
     val stored     = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Lalka", Some(2025)))))
-    world.retained = new RetainedListingStore.InMemory(Some(_root_.tools.ProdRetained.departures(stored, recordedAt)))
+    world.retained = RetainedListingStore.InMemory(Some(_root_.tools.ProdRetained.departures(stored, recordedAt)))
     val service    = world.service()
     service.takeUp()
         service.peek(10.seconds).get.listings.map(_.key) should contain(keptLalka)

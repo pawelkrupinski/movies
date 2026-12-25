@@ -8,10 +8,11 @@ import org.scalatest.matchers.should.Matchers
 class ChunkPageMemoIntegrationSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
   "MongoChunkPageMemo" should "recall the last entry remembered for a chunk, and none for another" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "chunk-page-memo") { db =>
-      val memo = new MongoChunkPageMemo(Some(db), tools.MongoTtlSpecClock.Pinned)
+      val memo = new MongoChunkPageMemo(Some(db))
+      val at   = tools.MongoTtlSpecClock.Pinned.instant()
       memo.recall("Odeon Norwich", "2026-10-02") shouldBe None
-      memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("abc", "1", """[{"t":1}]"""))
-      memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("def", "2", """[{"t":2}]"""))
+      memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("abc", "1", """[{"t":1}]"""), at)
+      memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("def", "2", """[{"t":2}]"""), at)
       memo.recall("Odeon Norwich", "2026-10-02") shouldBe Some(ChunkPageMemo.Entry("def", "2", """[{"t":2}]"""))
       memo.recall("Odeon Norwich", "2026-10-03") shouldBe None
     }

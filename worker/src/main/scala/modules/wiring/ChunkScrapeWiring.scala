@@ -40,7 +40,7 @@ trait ChunkScrapeWiring { self: WorkerWiring =>
     new ChunkFanOut(taskQueue, ChunkScrapePlanner.DefaultRunTimeout, scrapeChunkSpread, scrapeCostStore),
     chunkedListingPublisher, new FailedChunkPlan(publishScrape, scrapeFreshnessPolicy, gonePageScrapePolicy), clock = clock,
     runStarted = chunkRunDeadlines.arm)
-  lazy val chunkPageMemo: services.tasks.ChunkPageMemo = new services.tasks.MongoChunkPageMemo(mongoConnection.database, clock = clock)
+  lazy val chunkPageMemo: services.tasks.ChunkPageMemo = new services.tasks.MongoChunkPageMemo(mongoConnection.database)
   /** Publishes a chunked venue's listing — its reduce, or an empty plan's — and stamps it. */
   lazy val chunkedListingPublisher  = new ChunkedListingPublisher(publishScrape, scrapeFreshnessPolicy)
   lazy val scrapeChunkHandler       = new ScrapeChunkWork(chunkScrapers, chunkScrapeStore,

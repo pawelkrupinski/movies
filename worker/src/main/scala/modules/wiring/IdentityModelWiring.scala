@@ -44,8 +44,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
       new services.tmdb.MongoPendingListingStore(_))
   /** Every listing that left, with its facts and departure, persisted (`identity_retained`): the input ListingRetention keeps from. */
   lazy val identityRetainedStore: services.tmdb.RetainedListingStore =
-    mongoConnection.database.fold[services.tmdb.RetainedListingStore](new services.tmdb.RetainedListingStore.InMemory())(
-      services.tmdb.MongoRetainedListingStore.indexed(_, clock))
+    mongoConnection.database.fold[services.tmdb.RetainedListingStore](services.tmdb.RetainedListingStore.InMemory())(
+      services.tmdb.MongoRetainedListingStore.indexed(_))
   /** The listings the identity history last saw the model hold: what the kept set starts from before it was ever
    *  persisted (`RetainedListingStore.fromHistory`). */
   protected def identityHeldBefore(): Seq[services.identity.measures.Listing] =

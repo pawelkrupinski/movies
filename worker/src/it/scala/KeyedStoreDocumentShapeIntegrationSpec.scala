@@ -95,8 +95,8 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
   }
 
   "scrape_chunk_pages" should "hold {_id: cinema|key, page, parser, slice, at} under a 7-day TTL on at" in {
-    val memo = new MongoChunkPageMemo(Some(db), tools.MongoTtlSpecClock.Pinned)
-    memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("12:34", "1", "[]"))
+    val memo = new MongoChunkPageMemo(Some(db))
+    memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("12:34", "1", "[]"), at)
     documents("scrape_chunk_pages") shouldBe Seq(
       s"""{"_id": "Odeon Norwich|2026-10-02", "page": "12:34", "parser": "1", "slice": "[]", "at": $date}""")
     eventually(indexes("scrape_chunk_pages") shouldBe Set("""at_1 {"at": 1} 604800"""))
