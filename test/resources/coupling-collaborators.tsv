@@ -1123,6 +1123,7 @@ services.cinemas.common.RangesReader	collaborator
 services.cinemas.common.ReReleaseBilling	data
 services.cinemas.common.RetiredSourceScraper	collaborator
 services.cinemas.common.RetryingCinemaScraper	collaborator
+services.cinemas.common.SameShowing	collaborator
 services.cinemas.common.ScrapeClock	data
 services.cinemas.common.ScrapeDates	data
 services.cinemas.common.ScrapeErrors	data
@@ -3067,6 +3068,7 @@ tools.RealHttpFetch	collaborator
 tools.RedactedUrl	data
 tools.RedirectGuard	collaborator
 tools.RefusedRedirectException	data
+tools.RegexText	data
 tools.RelativeTime	data
 tools.RememberedOutcomes	collaborator
 tools.RememberingDetailFetch	collaborator
