@@ -512,7 +512,10 @@ lazy val testkit = (project in file("testkit"))
     name := "testkit",
     publish / skip := true,
     // ScalaCheck too: the property specs' base (`services.IdentityPropertySpec`) is one of the shared doubles.
-    libraryDependencies ++= Seq(scalatestPlay, scalatestScalaCheck),
+    // (no scalatestplus-play: testkit's own code names scalatest itself; each module's specs declare scalatestPlay % Test)
+    libraryDependencies ++= Seq(scalatestScalaCheck, scalacheck, scalatestFlatSpec, scalatestMatchersCore, scalatestShouldMatchers,
+      play, Dependencies.caffeine, logbackClassic, logbackCore, slf4jApi, prometheusModel, mongoScalaDriver, mongoScalaBson, mongoBson,
+      playJson) ++ scalatestApi,
   )
   .settings(noApiDocs)
 
@@ -529,7 +532,7 @@ lazy val itkit = (project in file("itkit"))
   .settings(
     name := "itkit",
     publish / skip := true,
-    libraryDependencies ++= Seq(scalatestPlay),
+    libraryDependencies ++= scalatestApi ++ mongoApi,
   )
   .settings(noApiDocs)
 
