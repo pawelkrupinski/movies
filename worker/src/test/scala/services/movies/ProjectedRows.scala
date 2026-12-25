@@ -7,5 +7,5 @@ import models.{CacheKey, FilmId, MovieRecord}
  *  updates a row; the outcome is the write's, for a spec of a store that refuses it. */
 object ProjectedRows {
   def write(cache: CaffeineMovieCache, key: CacheKey, record: MovieRecord): WriteOutcome =
-    cache.writeProjected(cache.idOf(key).getOrElse(FilmId.fresh(key, cache.indexSnapshot.valuesIterator.toSet)), key, record)
+    cache.writeProjected(cache.idOf(key).getOrElse(FilmId.fresh(key, cache.indexSnapshot.valuesIterator.toSet)), key, record, _root_.tools.SpecClock.PinnedInstant)
 }

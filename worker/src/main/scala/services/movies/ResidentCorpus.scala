@@ -123,7 +123,9 @@ private[movies] final class ResidentCorpus(
   // put in the same instant as the last one still moves it.
   private val _lastModified = new java.util.concurrent.atomic.AtomicReference[java.time.Instant](clock.instant())
   def lastModified: java.time.Instant = _lastModified.get()
-  def touch(): Unit = { _lastModified.updateAndGet(tools.MonotonicStamp.after(_, clock)); () }
+  def touch(): Unit = touchAt(clock.instant())
+  /** [[touch]] for a clock reading the caller already took (its unit of work's one read): still strictly after the last stamp. */
+  def touchAt(now: java.time.Instant): Unit = { _lastModified.updateAndGet(tools.MonotonicStamp.past(_, now, java.time.temporal.ChronoUnit.NANOS)); () }
 
   // Above the mirror, which tells these listeners of another writer's changes.
   private val changeListeners = new java.util.concurrent.CopyOnWriteArrayList[FilmId => Unit]()

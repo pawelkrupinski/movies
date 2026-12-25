@@ -270,7 +270,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
       val id  = cache.idOf(key).get
 
       // The identity projection's write: the film's last venue stopped listing it.
-      cache.writeProjected(id, key, mkRecord("tt1", Map.empty)) shouldBe WriteOutcome.Written
+      cache.writeProjected(id, key, mkRecord("tt1", Map.empty), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
       scheduler.executed should have size 1
       scheduler.runExecuted()
 
@@ -305,11 +305,11 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
       val key = cache.keyOf("Back", Some(2026))
       val id  = cache.idOf(key).get
 
-      cache.writeProjected(id, key, mkRecord("tt3", Map(Helios -> cinemaSlot("Back"), models.Multikino -> cinemaSlot("Back"))))
+      cache.writeProjected(id, key, mkRecord("tt3", Map(Helios -> cinemaSlot("Back"), models.Multikino -> cinemaSlot("Back"))), _root_.tools.SpecClock.PinnedInstant)
       scheduler.executed shouldBe empty
 
-      cache.writeProjected(id, key, mkRecord("tt3", Map.empty))
-      cache.writeProjected(id, key, mkRecord("tt3", Map(Helios -> cinemaSlot("Back"))))   // before the drain ran
+      cache.writeProjected(id, key, mkRecord("tt3", Map.empty), _root_.tools.SpecClock.PinnedInstant)
+      cache.writeProjected(id, key, mkRecord("tt3", Map(Helios -> cinemaSlot("Back"))), _root_.tools.SpecClock.PinnedInstant)   // before the drain ran
       scheduler.runExecuted()
 
       thePoint {
@@ -324,7 +324,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
       titleNormalizer = titleNormalizer)
     whileCleanupRuns(repository) { (cache, scheduler) =>
       val key = cache.keyOf("Unread", Some(2026))
-      cache.writeProjected(cache.idOf(key).get, key, mkRecord("tt4", Map.empty))
+      cache.writeProjected(cache.idOf(key).get, key, mkRecord("tt4", Map.empty), _root_.tools.SpecClock.PinnedInstant)
       scheduler.runExecuted()
 
       cache.get(key)     should not be empty

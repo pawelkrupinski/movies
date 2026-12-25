@@ -28,9 +28,9 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
     val (apart, ordered) = films.partition(f => independent(f.id))
     val unwritten = tools.BoundedParallel.map("identity-projection-writes", apart, ProjectionWrite.WriteConcurrency)(f => Option.unless(write(f, patchable, stored, at))(f))
     val first = unwritten.flatten ++ attempt(ordered, patchable, stored, at)
-    retired.foreach(retire)
+    retired.foreach(retire(_, at))
     val second = attempt(first, patchable, stored, at)
-    val parked = second.map(ProjectedFilmWrites.parkedAs).filter(f => cache.writeProjected(f.id, CacheKey.stored(f.title, f.key), f.record) == WriteOutcome.Written)
+    val parked = second.map(ProjectedFilmWrites.parkedAs).filter(f => cache.writeProjected(f.id, CacheKey.stored(f.title, f.key), f.record, at) == WriteOutcome.Written)
     val last = attempt(second, patchable, stored, at)
     warnLeft(last, parked)
     val declined = last.map(_.id).toSet
@@ -44,7 +44,7 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
     val key     = CacheKey.stored(f.title, f.key)
     val patch   = patchable(f)
     val (beforeKey, before) = ProjectedFilmWrites.before(key, patch, stored(f.id), cache.get(key))
-    val written = patch.fold(cache.writeProjected(f.id, key, f.record))(cache.patchProjected(f.id, key, _, f.record, f.touched)) == WriteOutcome.Written
+    val written = patch.fold(cache.writeProjected(f.id, key, f.record, at))(cache.patchProjected(f.id, key, _, f.record, at, f.touched)) == WriteOutcome.Written
     // A film the projection rewrote re-asks the enrichments whose inputs the write changed (a cinema's director, an
     // original title, its title and year: MergeRetrigger), as a merge does -- or a lookup asked before they came in keeps
     // its answer while a whole resolve, all of them there from the start, gives another (Verify scrape recording #23).
@@ -60,8 +60,8 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
     fs.filterNot(write(_, patchable, stored, at))
 
   /** Retire `id`, a refusal logged. */
-  private def retire(id: FilmId): Unit = {
-    val outcome = cache.retireProjected(id)
+  private def retire(id: FilmId, at: java.time.Instant): Unit = {
+    val outcome = cache.retireProjected(id, at)
     if (outcome != WriteOutcome.Written) tools.LogFields.warn(logger.underlyingLogger, s"identity projection: retiring $id: $outcome",
       Seq("film" -> id.value, "outcome" -> outcome.toString))
   }

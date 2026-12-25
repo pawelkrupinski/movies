@@ -17,7 +17,7 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
     resident.index.idOf(key).fold(write)(repository.writeFence.writing(_)(write))
 
   /** Write the identity projection's row at `key` under `id`, the film's earlier key evicted when it moved. */
-  def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
+  def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord, at: java.time.Instant): WriteOutcome =
     CacheWrites.heldByAnother(resident.index.idOf(key), id).fold(
       repository.writeFence.writing(id) {
         val clean   = ResidentRecords.withoutZeroRatings(e)
@@ -25,13 +25,13 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
         if (outcome == WriteOutcome.Written) {
           resident.index.keyOf(id).filter(_ != key).foreach(evict)
           store(key, resident.shape.replacing(resident.held(key), clean), id)
-          touch()
+          resident.touchAt(at)
         }
         outcome
       })(_ => WriteOutcome.IdentityHeld)
 
   /** The patch of a projected row resident as `before`, written when it still is `before` at `key` under `id`; whether it landed. */
-  def patch(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord, only: Option[Set[models.Source]]): Boolean =
+  def patch(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord, only: Option[Set[models.Source]], at: java.time.Instant): Boolean =
     resident.index.idOf(key).contains(id) && repository.writeFence.writing(id) {
       // Resident as the projection read it: what the store holds, so the patch from it is the whole change.
       resident.held(key).exists(_ eq before) && {
@@ -39,7 +39,7 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
         // Diffed only `only` when given: the sources that may differ, every other the same slot on both sides.
         val diff = CacheWrites.diffOf(before, clean, only)
         repository.updateIfPresent(id, key, diff.before, diff.after) &&
-          { store(key, resident.shape.over(before, clean), id); touch(); true }
+          { store(key, resident.shape.over(before, clean), id); resident.touchAt(at); true }
       }
     }
 

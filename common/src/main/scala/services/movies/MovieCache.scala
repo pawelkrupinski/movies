@@ -89,7 +89,7 @@ trait MovieCache extends MovieCacheReader {
    *  the projection, not the write, decides identity; the store's unique `key` and `tmdbId` indexes
    *  still refuse a second holder (`WriteOutcome.IdentityHeld`). A write under a new key retitles
    *  the film: its old key leaves the cache with it. */
-  private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome
+  private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord, at: java.time.Instant): WriteOutcome
   /** [[writeProjected]] of a film the projection rewrites under the id, key and TMDB id it is held under, as only what
    *  differs from `before` — the record this cache holds for it, as the projection read it: the changed fields, venue
    *  slot rows and screenings (`MovieRepository.updateIfPresent`), never the film whole, so a film at hundreds of
@@ -97,12 +97,13 @@ trait MovieCache extends MovieCacheReader {
    *  `before`, another id, key or TMDB id, a patch that fails, a store without the showtimes and slots split — is
    *  written whole, by [[writeProjected]]. */
   private[services] def patchProjected(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord,
-                                       only: Option[Set[Source]] = None): WriteOutcome
+                                       at: java.time.Instant, only: Option[Set[Source]] = None): WriteOutcome
   /** Whether the films held here keep every slot lean — the showtimes in `screenings`, the slots in `movie_slots` — so a
    *  slot written lean is one the store already holds the showtimes of. */
   private[services] def holdsSlotsLean: Boolean
-  /** Remove film `id` — one the projection retired — with its side rows, from the store and the cache. */
-  private[services] def retireProjected(id: FilmId): WriteOutcome
+  /** Remove film `id` — one the projection retired — with its side rows, from the store and the cache. `at`, as for every projected
+   *  write, is the projection's one read of the clock: the cache's change stamp is taken from it, never from a read of its own. */
+  private[services] def retireProjected(id: FilmId, at: java.time.Instant): WriteOutcome
   private[services] def putIfPresent(key: CacheKey, updater: MovieRecord => MovieRecord): Boolean
   /** [[putIfPresent]] of an update to `sources`' slots alone, each set to `slotOf` what it held — in work independent of
    *  the row's other slots. Like `putIfPresent`, true says the row is resident and holds the update, so with no

@@ -48,11 +48,11 @@ object ProjectedPatchCheck {
   /** The patch against the whole write; `Left` names the first difference. */
   def patchesAsWrittenWhole(world: () => World): Either[String, Unit] = {
     val (patched, whole) = (world(), world())
-    Seq(patched, whole).foreach(_.cache.writeProjected(id, key, first))
+    Seq(patched, whole).foreach(_.cache.writeProjected(id, key, first, _root_.tools.SpecClock.PinnedInstant))
     val before = resident(patched)
     patched.screenings.reset(); patched.slots.reset()
-    val outcome = patched.cache.patchProjected(id, key, before, next(before))
-    whole.cache.writeProjected(id, key, next(resident(whole)))
+    val outcome = patched.cache.patchProjected(id, key, before, next(before), _root_.tools.SpecClock.PinnedInstant)
+    whole.cache.writeProjected(id, key, next(resident(whole)), _root_.tools.SpecClock.PinnedInstant)
     if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
     else if (patched.screenings.filmReadCalls.get() + patched.slots.filmReadCalls.get() != 0)
       Left(s"the patch read the film back: ${patched.screenings.filmReadCalls.get()} screenings read(s), " +
@@ -66,7 +66,7 @@ object ProjectedPatchCheck {
 
   /** The record `w`'s cache holds once the projection wrote `first`. */
   private def holdingFirst(w: World): MovieRecord = {
-    w.cache.writeProjected(id, key, first)
+    w.cache.writeProjected(id, key, first, _root_.tools.SpecClock.PinnedInstant)
     resident(w)
   }
 
@@ -76,7 +76,7 @@ object ProjectedPatchCheck {
     val stale = holdingFirst(w)
     w.cache.putIfPresent(key, _.copy(metascore = Some(61)))
     w.screenings.reset(); w.slots.reset()
-    val outcome = w.cache.patchProjected(id, key, stale, next(stale))
+    val outcome = w.cache.patchProjected(id, key, stale, next(stale), _root_.tools.SpecClock.PinnedInstant)
     val stored  = held(w)
     if (outcome != WriteOutcome.Written) Left(s"the write reported $outcome")
     else if (w.screenings.filmReadCalls.get() == 0) Left("the moved film was patched from a record the cache no longer held")
@@ -92,7 +92,7 @@ object ProjectedPatchCheck {
     val w = world()
     val before = holdingFirst(w)
     w.screenings.reset(); w.slots.reset()
-    val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + slot(Multikino, 0, 5)))
+    val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + slot(Multikino, 0, 5)), _root_.tools.SpecClock.PinnedInstant)
     if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
     else if (w.slots.writes.get() != 0) Left(s"a showtimes-only patch wrote ${w.slots.writes.get()} slot row(s)")
     else if (held(w)._2.get(slot(Multikino)._1.displayName).map(_.size) != Some(2)) Left(s"the showtimes were not written: ${held(w)._2}")
@@ -106,7 +106,7 @@ object ProjectedPatchCheck {
     val before = holdingFirst(w)
     val (venue, held) = slot(Helios, 3)
     val lean = w.cache.stringPool.slot(ShowtimesDigest.stripSlot(held))   // equal to the resident slot, another object
-    val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + (venue -> lean)))
+    val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + (venue -> lean)), _root_.tools.SpecClock.PinnedInstant)
     val after = resident(w)
     if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
     else if (!after.data.get(venue).exists(_ eq lean)) Left("the cache holds a copy of the lean slot it was handed")

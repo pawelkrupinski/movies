@@ -54,7 +54,7 @@ class CaffeineMovieCache(
   // The resident corpus — the Caffeine map, its index and the funnels that are the only ways into it ([[ResidentCorpus]]).
   private val resident = new ResidentCorpus(repository, normalizer, clock, stringPool)
   private val writes   = new ResidentWrites(repository, resident, listingIntakeMetrics)
-  import resident.{evict, touch}
+  import resident.evict
   private val corpusIndex   = resident.index
   private val residentShape = resident.shape
 
@@ -110,7 +110,7 @@ class CaffeineMovieCache(
 
   private[services] def get(key: CacheKey): Option[MovieRecord] = resident.held(key)
 
-  private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = writes.writeProjected(id, key, e)
+  private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord, at: java.time.Instant): WriteOutcome = writes.writeProjected(id, key, e, at)
 
   /** Showtimes held apart from slots (the production storage split): a store holding them inline compares slots
    *  showtime-blind, so a patch would not see a slot whose showtimes alone moved. */
@@ -120,18 +120,18 @@ class CaffeineMovieCache(
   private def patchable(before: MovieRecord, after: MovieRecord): Boolean = holdsSlotsLean && CacheWrites.patchable(before, after)
 
   private[services] def patchProjected(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord,
-                                       only: Option[Set[Source]]): WriteOutcome = {
+                                       at: java.time.Instant, only: Option[Set[Source]]): WriteOutcome = {
     val patched = patchable(before, after) &&
-      withTitleLock(key.cleanTitle)(writes.patch(id, key, before, after, only))
-    Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after))
+      withTitleLock(key.cleanTitle)(writes.patch(id, key, before, after, only, at))
+    Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after, at))
   }
 
-  private[services] def retireProjected(id: FilmId): WriteOutcome = {
+  private[services] def retireProjected(id: FilmId, at: java.time.Instant): WriteOutcome = {
     val outcome = repository.delete(id)
     if (outcome == WriteOutcome.Written) {
       corpusIndex.keyOf(id).foreach(evict)
       RemovalAudit.filmRemoved("identity.projection", id.value, reason = "retired-by-overlap")
-      touch()
+      resident.touchAt(at)
     }
     outcome
   }

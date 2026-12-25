@@ -26,12 +26,12 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     val cache   = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val changed = scala.collection.mutable.ListBuffer.empty[FilmId]
     cache.onChanged(changed += _)
-    cache.writeProjected(id, filmKey, film)
+    cache.writeProjected(id, filmKey, film, _root_.tools.SpecClock.PinnedInstant)
     def resident: MovieRecord = cache.snapshot().find(_.id == id).get.record
     /** The projection patches Multikino's second showtime to another hour. */
     def moveMultikinoShowtime(): Unit = {
       val before = resident
-      cache.patchProjected(id, filmKey, before, before.copy(data = before.data + slot(Multikino, 0, 5))) shouldBe WriteOutcome.Written
+      cache.patchProjected(id, filmKey, before, before.copy(data = before.data + slot(Multikino, 0, 5)), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
       ()
     }
     /** The change stream brings the stored film as another writer left it, scored `metascore`. */
@@ -100,7 +100,7 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     val w = new World
     val (source, sd) = slot(Helios, 3)
     val cast = sd.copy(cast = Seq("Ann Lee", "Bo Chan"))
-    w.cache.patchProjected(id, filmKey, w.resident, w.resident.copy(data = w.resident.data + (source -> cast))) shouldBe WriteOutcome.Written
+    w.cache.patchProjected(id, filmKey, w.resident, w.resident.copy(data = w.resident.data + (source -> cast)), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
     val stored = w.repository.findByIdChecked(id).answered.get
     val reordered = stored.record.data(source).copy(cast = Seq("Bo Chan", "Ann Lee"))
     w.cache.mirroring.applyUpsert(stored.copy(record = stored.record.copy(data = stored.record.data + (source -> reordered))), FilmWriteFence.Unfenced)
@@ -112,7 +112,7 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
   "a projection's patch of a film whose slots the cache holds" should "keep the record's map, not a copy of it" in {
     val w = new World
     val before = w.resident
-    w.cache.patchProjected(id, filmKey, before, before.copy(metascore = Some(70))) shouldBe WriteOutcome.Written
+    w.cache.patchProjected(id, filmKey, before, before.copy(metascore = Some(70)), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
     assert(w.cache.get(filmKey).get.data eq before.data, "the map of held slots was copied")
   }
 
@@ -134,11 +134,11 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     w.cache.putIfPresent(filmKey, identity)                         // moved nothing
     heard shouldBe empty
     val before = w.resident
-    w.cache.patchProjected(id, filmKey, before, before.copy(metascore = Some(70))) shouldBe WriteOutcome.Written
+    w.cache.patchProjected(id, filmKey, before, before.copy(metascore = Some(70)), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
     w.streamAnotherWritersMetascore(61)
     w.cache.putIfPresent(filmKey, _.copy(metascore = Some(62)))
     thePoint {
-      w.cache.retireProjected(id) shouldBe WriteOutcome.Written
+      w.cache.retireProjected(id, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
       heard.toSeq shouldBe Seq(filmKey -> Some(Some(70)), filmKey -> Some(Some(61)), filmKey -> Some(Some(62)), filmKey -> None)
     }
   }

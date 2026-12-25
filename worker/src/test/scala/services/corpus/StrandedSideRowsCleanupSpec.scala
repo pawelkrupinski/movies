@@ -219,7 +219,7 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     screenings.findForFilm(id) should not be empty
     slots.findForFilm(id) should not be empty
 
-    cache.retireProjected(id) shouldBe WriteOutcome.Written
+    cache.retireProjected(id, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
 
     screenings.findForFilm(id) shouldBe empty
     slots.findForFilm(id) shouldBe empty

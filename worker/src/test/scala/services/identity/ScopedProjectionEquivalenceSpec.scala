@@ -357,7 +357,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       rng.nextInt(3) match {
         case 0 if films.nonEmpty =>
           val gone = films(rng.nextInt(films.size)).id
-          scoped.cache.retireProjected(gone); whole.cache.retireProjected(gone)
+          scoped.cache.retireProjected(gone, _root_.tools.SpecClock.PinnedInstant); whole.cache.retireProjected(gone, _root_.tools.SpecClock.PinnedInstant)
         case n =>
           val shown = s.programme.getOrElse(cinema, Vector.empty)
           val row   = if (n == 1 && shown.nonEmpty) shown(rng.nextInt(shown.size)) else s.listing(cinema)
@@ -454,7 +454,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     // The venue drops the older film for another (an empty scrape would be held by the scrape guard).
     val instead = older.copy(movie = Movie("Diuna", releaseYear = Some(2021)))
     s.programme(Rialto) = Vector(instead)
-    both(w => { w.cache.retireProjected(holder); w.scrape(Map(Rialto -> Vector(instead))) })
+    both(w => { w.cache.retireProjected(holder, _root_.tools.SpecClock.PinnedInstant); w.scrape(Map(Rialto -> Vector(instead))) })
     val (a, _) = both(_.projection.tick())
     thePoint {
       a.scoped shouldBe true

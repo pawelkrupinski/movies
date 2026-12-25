@@ -96,14 +96,14 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
       case 2 => anyKey.fold("—") { key => cache.putIfPresent(key, _.copy(metascore = Some(50 + rng.nextInt(40)))); s"rating of ${key.cleanTitle}" }
       case 3 => anyKey.fold("—") { key =>
           val id = cache.idOf(key).get
-          next += 1; cache.writeProjected(id, cache.keyOf(s"Film $next", Some(2026)), film(rng, next)); s"retitle ${key.cleanTitle} to Film $next"
+          next += 1; cache.writeProjected(id, cache.keyOf(s"Film $next", Some(2026)), film(rng, next), _root_.tools.SpecClock.PinnedInstant); s"retitle ${key.cleanTitle} to Film $next"
         }
       case 4 => anyKey.fold("—") { key =>
           val id = cache.idOf(key).get
           val before = cache.get(key).get
-          cache.patchProjected(id, key, before, before.copy(data = film(rng, 99).data)); s"patch ${key.cleanTitle}"
+          cache.patchProjected(id, key, before, before.copy(data = film(rng, 99).data), _root_.tools.SpecClock.PinnedInstant); s"patch ${key.cleanTitle}"
         }
-      case 5 => anyKey.fold("—") { key => cache.retireProjected(cache.idOf(key).get); s"retire ${key.cleanTitle}" }
+      case 5 => anyKey.fold("—") { key => cache.retireProjected(cache.idOf(key).get, _root_.tools.SpecClock.PinnedInstant); s"retire ${key.cleanTitle}" }
       case 6 => anyKey.fold("—") { key => cache.invalidate(key); s"invalidate ${key.cleanTitle}" }
       case 7 => anyKey.fold("—") { key =>
           // another process's write, through the change stream
