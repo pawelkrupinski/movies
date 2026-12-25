@@ -67,7 +67,7 @@ class DcfClient(protected val http: HttpFetch
         movie     = Movie(title),
         cinema    = cinema,
         posterUrl = primary.poster,
-        filmUrl   = Some(EventBase + primary.filmId),
+        filmUrl   = Some(EventBase + primary.filmId.value),
         showtimes = showtimes
       ))
     }

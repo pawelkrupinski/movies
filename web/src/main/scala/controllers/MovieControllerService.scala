@@ -2,6 +2,7 @@ package controllers
 
 import java.time.{LocalDate, LocalDateTime}
 
+import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
 
 import models.*
@@ -225,20 +226,17 @@ class MovieControllerService(
         schedule.slug == slug &&
         rows.size == current.size && sameRows(current)
 
-    // Every row still one of `current`'s, by identity — indexed loops rather than
+    // Every row still one of `current`'s, by identity — an indexed loop and a tail-recursive scan rather than
     // `forall`/`exists`, whose closures were a fifth of what a sitemap allocated (it
     // checks every film of every city).
     private def sameRows(current: Vector[CityScreening]): Boolean = {
       var i = 0
-      while (i < rows.length) {
-        val row = rows(i)
-        var j = 0
-        while (j < current.length && !(current(j) eq row)) j += 1
-        if (j == current.length) return false
-        i += 1
-      }
-      true
+      while (i < rows.length && holds(current, rows(i), 0)) i += 1
+      i == rows.length
     }
+
+    @tailrec private def holds(current: Vector[CityScreening], row: CityScreening, from: Int): Boolean =
+      from < current.length && ((current(from) eq row) || holds(current, row, from + 1))
   }
 
   private val built: com.github.benmanes.caffeine.cache.Cache[(CitySlug, CardId), Built] =
@@ -317,9 +315,11 @@ object MovieControllerService {
    *  its resolved movie's). */
   private def listedBefore(aEarliest: LocalDateTime, a: ResolvedMovie, bEarliest: LocalDateTime, b: ResolvedMovie): Boolean = {
     val byTime = aEarliest.compareTo(bEarliest)
-    if (byTime != 0) return byTime < 0
-    val byTitle = a.title.compareTo(b.title)
-    if (byTitle != 0) byTitle < 0 else a._id.value.compareTo(b._id.value) < 0
+    if (byTime != 0) byTime < 0
+    else {
+      val byTitle = a.title.compareTo(b.title)
+      if (byTitle != 0) byTitle < 0 else a._id.value.compareTo(b._id.value) < 0
+    }
   }
 
   /** A film's upcoming showtimes in a city, as far as [[servedFilms]] reads them: the earliest, and whether one is on its day. */
@@ -392,9 +392,11 @@ object MovieControllerService {
   /** Dates ascending, a date's cinemas by their earliest showtime that day, `displayName` breaking ties. */
   private def runBefore(x: (LocalDate, CinemaShowtimes), y: (LocalDate, CinemaShowtimes)): Boolean = {
     val byDate = x._1.compareTo(y._1)
-    if (byDate != 0) return byDate < 0
-    val byFirst = firstOf(x._2).compareTo(firstOf(y._2))
-    if (byFirst != 0) byFirst < 0 else x._2.cinema.displayName < y._2.cinema.displayName
+    if (byDate != 0) byDate < 0
+    else {
+      val byFirst = firstOf(x._2).compareTo(firstOf(y._2))
+      if (byFirst != 0) byFirst < 0 else x._2.cinema.displayName < y._2.cinema.displayName
+    }
   }
 
   /** A run's first showtime; a run of none (they are built around one) sorts last. */

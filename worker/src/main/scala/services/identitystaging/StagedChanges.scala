@@ -34,7 +34,7 @@ private[services] final class StagedChanges(clusterKey: ResolverDecision => Stri
       val priors   = changes.flatMap(c => c.change.prior.map(c.change.listing -> _)).distinctBy(_._1)
       val formerly = changes.iterator.flatMap(c => c.change.formerly.map(c.change.listing -> _)).toMap
       val listed   = shown.zip(reading.listings(shown)).map { case (k, l) => formerly.get(k).fold(l)(f => l.copy(formerly = StagedEvidence.listing(f))) }
-      StagedCluster(s"$key@$projection/${kind.label}${was.fold("")("/" + _)}", listed, listings.size, take, 0,
+      StagedCluster(s"$key@$projection/${kind.label}${was.fold("")(film => s"/${film.value}")}", listed, listings.size, take, 0,
         onTmdb = false, Nil, 0, 0, at, resolvedAt = Some(at), resolution = Some(kind.label), was = was,
         before = Option.when(lead.change.moved)(reading.prior(was, priors, take.film)), trigger = lead.change.trigger)
     }

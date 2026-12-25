@@ -86,7 +86,7 @@ object NormalizerTraceCheck {
   /** The reading `method` of `args` by `n`, rendered as the trace renders it; `None` when `n` cannot make it. */
   def reread(n: TitleNormalizer, method: String, args: Seq[String]): Option[String] = method match {
     // the readings over a group of titles, by the trace's own encoding of their arguments
-    case "mergeKey"         => args.headOption.map(title => n.mergeKey(title, args.tail))
+    case "mergeKey"         => args.headOption.map(title => n.mergeKey(title, args.drop(1)))
     case "preferredDisplay" => Some(String.valueOf(n.preferredDisplay(args)))
     case "chooseDisplay"    => args match {
         case fallback +: tmdb +: hasTmdb +: year +: perCinema =>
@@ -97,11 +97,11 @@ object NormalizerTraceCheck {
       // one or two titles, a venue by its display name where the method takes one
       n.getClass.getMethods.find(m => m.getName == method && m.getParameterCount == args.size &&
         m.getParameterTypes.forall(t => t == classOf[String] || t == classOf[models.Cinema])).flatMap { m =>
-        val values = m.getParameterTypes.toSeq.zip(args).map {
+        val values: Seq[Option[AnyRef]] = m.getParameterTypes.toSeq.zip(args).map {
           case (t, a) if t == classOf[models.Cinema] => models.Cinema.byDisplayName.get(a)
           case (_, a)                                 => Some(a)
         }
-        Option.when(values.forall(_.isDefined))(String.valueOf(m.invoke(n, values.map(_.get.asInstanceOf[AnyRef])*)))
+        Option.when(values.forall(_.isDefined))(String.valueOf(m.invoke(n, values.flatten*)))
       }
   }
 }

@@ -31,7 +31,7 @@ trait MongoFilmRecordReads extends MongoReviewReads {
 
   def filmRecords(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard] =
     tmdbIds.distinct.grouped(500).flatMap { ids =>
-      val records = await(collection(ReviewCollections.TmdbFilms).find(Filters.in("_id", ids.map(_.toString)*)).projection(Projections.include("record", "hit", "local.credits.cast"))
+      val records = await(collection(ReviewCollections.TmdbFilms).find(Filters.in("_id", ids.map(_.value.toString)*)).projection(Projections.include("record", "hit", "local.credits.cast"))
         .batchSize(tools.MongoReplies.Default).toFuture()).flatMap(d => filmRecord(d.toBsonDocument))
       val posterIds = TmdbPosterLookup.answerIds(ids)
       val posters = await(collection(ReviewCollections.FamilyAnswers).find(Filters.in("_id", posterIds.keys.toSeq*))

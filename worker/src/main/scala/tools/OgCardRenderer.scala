@@ -466,7 +466,7 @@ object OgCardRenderer {
     val words = text.trim.split("\\s+").filter(_.nonEmpty).toSeq
     val lines = words.foldLeft(Vector.empty[String]) { (lines, word) =>
       lines.lastOption.map(last => s"$last $word").filter(fm.stringWidth(_) <= maxW) match {
-        case Some(longer) => lines.init :+ longer
+        case Some(longer) => lines.dropRight(1) :+ longer
         case None         => lines :+ word
       }
     }
@@ -476,10 +476,12 @@ object OgCardRenderer {
   /** Trim `s` with a trailing ellipsis until it fits `maxW`. */
   private def ellipsize(g: Graphics2D, s: String, maxW: Int): String = {
     val fm = g.getFontMetrics
-    if (fm.stringWidth(s) <= maxW) return s
-    val ell = "…"
-    var end = s.length
-    while (end > 0 && fm.stringWidth(s.substring(0, end) + ell) > maxW) end -= 1
-    s.substring(0, end).trim + ell
+    if (fm.stringWidth(s) <= maxW) s
+    else {
+      val ell = "…"
+      var end = s.length
+      while (end > 0 && fm.stringWidth(s.substring(0, end) + ell) > maxW) end -= 1
+      s.substring(0, end).trim + ell
+    }
   }
 }

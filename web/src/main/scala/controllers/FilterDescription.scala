@@ -182,11 +182,13 @@ object FilterDescription {
    *  word truncations out of the FB preview (`"filmy w Sala…"` reads better
    *  than `"filmy w Sa…"`). */
   private def truncate(s: String, max: Int): String = {
-    if (s.length <= max) return s
-    val sliced = s.take(max - 1)
-    val cut    = sliced.lastIndexOf(' ')
-    val head   = if (cut > max / 2) sliced.substring(0, cut) else sliced
-    head.stripSuffix(",").stripSuffix(" ") + "…"
+    if (s.length <= max) s
+    else {
+      val sliced = s.take(max - 1)
+      val cut    = sliced.lastIndexOf(' ')
+      val head   = if (cut > max / 2) sliced.substring(0, cut) else sliced
+      head.stripSuffix(",").stripSuffix(" ") + "…"
+    }
   }
 
   /** Every per-filter phrase the URL carries, in the order the description lists them. */

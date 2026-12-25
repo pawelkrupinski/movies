@@ -148,15 +148,15 @@ object PosterProxy {
    *  `URLEncoder` pass and an interpolation: a card proxies its poster and
    *  every fallback, and that was ~3.6 MB of a Warsaw listing render whose
    *  cards were not cached. */
-  private def weserv(url: String): Option[String] = {
-    if (Option(url).forall(_.isEmpty)) return None
+  private def weserv(url: String): Option[String] = Option(url).filter(_.nonEmpty).flatMap { _ =>
     val from = if (url.startsWith("http://")) 7 else 0
     val hostAt = if (url.startsWith("https://")) 8 else from
     val slash = url.indexOf('/', hostAt)
     val host  = url.substring(hostAt, if (slash < 0) url.length else slash).toLowerCase(Locale.ROOT)
-    if (SkipHosts.contains(host) || skipsDomain(host)) return None
-    val out = new java.lang.StringBuilder(Query.length + (url.length - from) * 2 + Hints.length)
-    FormEncoding.append(url, from, out.append(Query))
-    Some(out.append(Hints).toString)
+    Option.unless(SkipHosts.contains(host) || skipsDomain(host)) {
+      val out = new java.lang.StringBuilder(Query.length + (url.length - from) * 2 + Hints.length)
+      FormEncoding.append(url, from, out.append(Query))
+      out.append(Hints).toString
+    }
   }
 }

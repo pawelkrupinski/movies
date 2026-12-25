@@ -36,7 +36,7 @@ object StagedEvidence {
     "poster"           -> l.poster)
 
   def film(id: TmdbId, f: Film): Seq[StagedFact] = facts(
-    "tmdb"               -> Some(id.toString),
+    "tmdb"               -> Some(id.value.toString),
     "imdb"               -> Option.when(f.imdbNumber > 0)(f"tt${f.imdbNumber}%07d"),
     "title"              -> Some(f.title),
     "original title"     -> f.originalTitle,

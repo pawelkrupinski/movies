@@ -322,9 +322,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   private val SizedVariant = """-(\d+)x(\d+)\.[A-Za-z]+$""".r
   private val FullVariant  = """(?:-scaled)?\.[A-Za-z]+$""".r
 
-  private def pickPoster(urls: Seq[String]): Option[String] =
-    if (urls.isEmpty) None
-    else Some(urls.distinct.maxBy(posterRank))
+  private def pickPoster(urls: Seq[String]): Option[String] = urls.distinct.maxByOption(posterRank)
 
   private def posterRank(url: String): Int =
     SizedVariant.findFirstMatchIn(url).map(_.group(2).toInt).getOrElse {

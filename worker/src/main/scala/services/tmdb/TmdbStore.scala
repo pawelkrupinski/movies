@@ -259,13 +259,13 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   /** A person's directing and writing credits. */
   private[services] def person(id: TmdbPersonId, directed: Seq[Hit], wrote: Seq[Hit]): Unit = {
     hitsSeen(directed ++ wrote)
-    update(TmdbKind.Person, id.toString)(_ => new BsonDocument("directed", ints(directed.map(_.tmdbId.value))).append("wrote", ints(wrote.map(_.tmdbId.value))))
+    update(TmdbKind.Person, id.value.toString)(_ => new BsonDocument("directed", ints(directed.map(_.tmdbId.value))).append("wrote", ints(wrote.map(_.tmdbId.value))))
   }
 
   /** One of a film's two record responses — `Partial.Local` or `Partial.English` — as the minimal
    *  document `TmdbFilmRecord` reads; the record is re-parsed once both are known. */
   private[services] def filmPartial(id: TmdbId, partial: Partial, minimal: JsValue): Unit =
-    update(TmdbKind.Film, id.toString)(withPartial(_, partial, minimal))
+    update(TmdbKind.Film, id.value.toString)(withPartial(_, partial, minimal))
 
   /** A search or credit naming films: it files a hit where no record is held, and never renews a film it
    *  only named — it did not fetch the film's record, and renewing each named film once it was a day old
@@ -274,8 +274,8 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
    *  carries the popularity TMDB had when it was fetched, and the bucket the resolver reads must not depend
    *  on which answer arrived last. */
   private def hitsSeen(hits: Seq[Hit]): Unit = {
-    val byId = hits.groupBy(_.tmdbId.toString).view.mapValues(_.minBy(hitOrder)).toMap
-    updateAll(TmdbKind.Film, hits.map(_.tmdbId.toString), renew = false) { (id, before) =>
+    val byId = hits.groupBy(_.tmdbId.value.toString).view.mapValues(_.minBy(hitOrder)).toMap
+    updateAll(TmdbKind.Film, hits.map(_.tmdbId.value.toString), renew = false) { (id, before) =>
       val d = before.getOrElse(new BsonDocument())
       if (Option(d.get("record")).exists(_.isDocument)) d
       else {
@@ -297,7 +297,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   /** The release date each of `ids`' records holds (TMDB's `release_date`), for those that hold one: the
    *  day the rating schedule holds a film's ratings near ([[services.tasks.PremiereRatingWatch]]). */
   def releasedOn(ids: Seq[TmdbId]): Map[TmdbId, java.time.LocalDate] =
-    docs.answers(TmdbKind.Film, ids.map(_.toString)).flatMap { case (id, d) =>
+    docs.answers(TmdbKind.Film, ids.map(_.value.toString)).flatMap { case (id, d) =>
       Option(d.get("record")).flatMap(IdentityAnswerBson.filmOf).flatMap(_.released).map(TmdbId(id.toInt) -> _)
     }
   /** The film TMDB's find of `imdbId` named first — `Some(None)` when it named none, `None` while no find is held. */

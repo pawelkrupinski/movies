@@ -67,9 +67,9 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
     await(collection.find(due(country, kind, now)).limit(1).toFuture()).nonEmpty
 
   def claim(country: String, kind: RescrapeKind, now: Instant, lease: FiniteDuration): Option[RescrapeEntry] =
-    Option(await(collection.findOneAndUpdate(due(country, kind, now),
+    await(collection.findOneAndUpdate(due(country, kind, now),
       Updates.combine(Updates.set("notBefore", date(now.plusMillis(lease.toMillis))), Updates.inc("attempts", 1), Updates.unset(AskedAgainAt)),
-      new FindOneAndUpdateOptions().sort(Sorts.ascending("enqueuedAt")).returnDocument(ReturnDocument.AFTER)).toFutureOption()).orNull)
+      new FindOneAndUpdateOptions().sort(Sorts.ascending("enqueuedAt")).returnDocument(ReturnDocument.AFTER)).toFutureOption())
       .map(entryOf)
 
   private def claimed(entry: RescrapeEntry) = Filters.and(Filters.eq("_id", entry.key), Filters.eq("attempts", entry.attempts))

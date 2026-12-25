@@ -43,16 +43,18 @@ object ConcurrentCandidateProbe {
    *  not change the priority-order or failure-propagation guarantees above. */
   def firstMatch[C, A](label: String, candidates: Seq[C], maxConcurrent: Int = Int.MaxValue)
                        (probe: C => Option[A]): Option[A] = {
-    if (candidates.isEmpty) return None
-    val ec = DaemonExecutors.virtualThreadEC(label)
-    try
-      candidates.grouped(math.max(1, maxConcurrent)).map { round =>
-        round.map(c => Future(probe(c))(using ec)).iterator
-          .map(Await.result(_, Duration.Inf))
-          .collectFirst { case Some(a) => a }
-      }.collectFirst { case Some(a) => a }
-    // The probes still running once the answer is known (a match, or a failure) are interrupted, not left to finish
-    // their requests after the call returned.
-    finally { ec.shutdownNow(); () }
+    if (candidates.isEmpty) None
+    else {
+      val ec = DaemonExecutors.virtualThreadEC(label)
+      try
+        candidates.grouped(math.max(1, maxConcurrent)).map { round =>
+          round.map(c => Future(probe(c))(using ec)).iterator
+            .map(Await.result(_, Duration.Inf))
+            .collectFirst { case Some(a) => a }
+        }.collectFirst { case Some(a) => a }
+      // The probes still running once the answer is known (a match, or a failure) are interrupted, not left to finish
+      // their requests after the call returned.
+      finally { ec.shutdownNow(); () }
+    }
   }
 }

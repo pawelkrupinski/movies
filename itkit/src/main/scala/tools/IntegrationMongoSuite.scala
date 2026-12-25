@@ -15,10 +15,9 @@ import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
 
   protected final val mongoTarget: IntegrationMongoTarget = {
-    val target = IntegrationMongoTarget.from(configuration)
-    assume(target.isDefined, "MONGODB_URI not set")
-    target.get.requireThrowaway()
-    target.get
+    val target = IntegrationMongoTarget.from(configuration).getOrElse(cancel("MONGODB_URI not set"))
+    target.requireThrowaway()
+    target
   }
 
   /** `collection`'s indexes, which `matching` must accept at least one of; a miss prints them all. */

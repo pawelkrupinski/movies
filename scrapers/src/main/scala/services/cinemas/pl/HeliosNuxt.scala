@@ -154,31 +154,29 @@ object HeliosNuxt {
   }
 
   // Locate the `(function(parameters){body}(values))` IIFE and return (parameterMap, body).
-  private def extractIifeBody(html: String): Option[(Map[String, Option[String]], String)] = {
-    val index = html.lastIndexOf("window.__NUXT__")
-    if (index < 0) return None
-    val script      = html.substring(index)
-    val parametersStart = script.indexOf("(function(") + "(function(".length
-    val parametersEnd   = script.indexOf("){", parametersStart)
-    val bodyEnd     = script.indexOf("}(")
-    if (parametersStart < "(function(".length || parametersEnd < 0 || bodyEnd < 0) return None
-
-    val parameterNames = script.substring(parametersStart, parametersEnd).split(",").toSeq
-    val valuesRaw  = script.substring(bodyEnd + 2)
-    val valuesEnd  = valuesRaw.lastIndexOf("))")
-
-    // A values list that is no JSON array (the page's format changed) leaves every parameter unresolved.
-    val parameterMap =
-      if (valuesEnd < 0) Map.empty[String, Option[String]]
-      else {
-        val clean = valuesRaw.substring(0, valuesEnd)
-          .replaceAll("""Array\(\d+\)""", "null")
-          .replace("undefined", "null")
-        JsonText.decoded[Seq[Option[String]]]("[" + clean + "]")(using HeliosNuxtWire.parameterValues)
-          .fold(Map.empty[String, Option[String]])(values => parameterNames.zip(values).toMap)
+  private def extractIifeBody(html: String): Option[(Map[String, Option[String]], String)] =
+    Some(html.lastIndexOf("window.__NUXT__")).filter(_ >= 0).map(html.substring).flatMap { script =>
+      val parametersStart = script.indexOf("(function(") + "(function(".length
+      val parametersEnd   = script.indexOf("){", parametersStart)
+      val bodyEnd         = script.indexOf("}(")
+      Option.unless(parametersStart < "(function(".length || parametersEnd < 0 || bodyEnd < 0) {
+        val parameterNames = script.substring(parametersStart, parametersEnd).split(",").toSeq
+        (parameterValues(parameterNames, script.substring(bodyEnd + 2)), script.substring(parametersEnd + 2, bodyEnd))
       }
+    }
 
-    Some((parameterMap, script.substring(parametersEnd + 2, bodyEnd)))
+  /** The IIFE's `parameterNames` bound to the values list `valuesRaw` opens with. A values list that is no JSON array
+   *  (the page's format changed) leaves every parameter unresolved. */
+  private def parameterValues(parameterNames: Seq[String], valuesRaw: String): Map[String, Option[String]] = {
+    val valuesEnd = valuesRaw.lastIndexOf("))")
+    if (valuesEnd < 0) Map.empty[String, Option[String]]
+    else {
+      val clean = valuesRaw.substring(0, valuesEnd)
+        .replaceAll("""Array\(\d+\)""", "null")
+        .replace("undefined", "null")
+      JsonText.decoded[Seq[Option[String]]]("[" + clean + "]")(using HeliosNuxtWire.parameterValues)
+        .fold(Map.empty[String, Option[String]])(values => parameterNames.zip(values).toMap)
+    }
   }
 
   // A resolver turns a token — either a `"literal"` or a single-identifier parameter

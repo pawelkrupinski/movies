@@ -72,7 +72,7 @@ object FilmIdCounters {
    *  counter below 1. */
   def of(entries: Seq[FilmIdCounter]): Either[String, FilmIdCounters] = {
     def twice[K](key: FilmIdCounter => K): Seq[K] = entries.groupBy(key).collect { case (k, es) if es.sizeIs > 1 => k }.toSeq
-    val films    = twice(_.filmId).map(_.toString).sorted
+    val films    = twice(_.filmId).map(_.value).sorted
     val counters = twice(_.counter).sorted
     val invalid  = entries.filter(_.counter < 1).map(_.filmId).sorted
     if (films.nonEmpty) Left(s"film ids mapped twice: ${films.take(5).mkString(", ")}")

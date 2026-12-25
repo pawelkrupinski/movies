@@ -70,7 +70,7 @@ object CostSpacedPhaseOffset {
       val turn = (to - before(key) + 1.5) % 1.0 - 0.5
       (turn * periodMillisOf(key).toDouble).toLong
     }.filter(shift => math.abs(shift) > MovedMillis).toVector
-    Moves(shifts.count(_ < 0), shifts.count(_ > 0), if (shifts.isEmpty) 0L else shifts.map(math.abs).max / 60000L)
+    Moves(shifts.count(_ < 0), shifts.count(_ > 0), shifts.map(math.abs).maxOption.fold(0L)(_ / 60000L))
   }
 
   /** Below this a move is noise — a cost re-measured by a task or two. */

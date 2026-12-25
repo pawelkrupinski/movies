@@ -46,7 +46,7 @@ object Equivalence {
   /** `reading` with its reading of `input` broken: the first line changed, or a line added where it read none. */
   def broken[I](reading: I => Seq[String], input: I): I => Seq[String] = { i =>
     val lines = reading(i)
-    if (i != input) lines else lines.headOption.fold(Seq("<deliberately broken>"))(first => (first + " <deliberately broken>") +: lines.tail)
+    if (i != input) lines else lines.headOption.fold(Seq("<deliberately broken>"))(first => (first + " <deliberately broken>") +: lines.drop(1))
   }
 
   /** The equivalence phase's one assertion: `frozen` and `current` read every one of `inputs` (at least `minimum` of

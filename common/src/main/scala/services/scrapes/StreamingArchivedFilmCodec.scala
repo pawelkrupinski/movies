@@ -62,19 +62,17 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
   }
 
   /** Read the optional scalar field `name` into `read`; false when `name` is not one. */
-  private def readScalar(read: StreamingArchivedFilmCodec.Fields, name: String, r: BsonReader): Boolean = {
+  private def readScalar(read: StreamingArchivedFilmCodec.Fields, name: String, r: BsonReader): Boolean =
     name match {
-      case "posterUrl"       => read.posterUrl = BsonReads.optionalString(r)
-      case "filmUrl"         => read.filmUrl = BsonReads.optionalString(r)
-      case "synopsis"        => read.synopsis = BsonReads.optionalString(r)
-      case "trailerUrl"      => read.trailerUrl = BsonReads.optionalString(r)
-      case "ageRating"       => read.ageRating = BsonReads.optionalString(r)
-      case "synopsisExcerpt" => read.excerpt = BsonReads.optionalString(r)
-      case "showtimesDigest" => read.showtimesDigest = if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); None } else Some(r.readInt32())
-      case _                 => return false
+      case "posterUrl"       => read.posterUrl = BsonReads.optionalString(r); true
+      case "filmUrl"         => read.filmUrl = BsonReads.optionalString(r); true
+      case "synopsis"        => read.synopsis = BsonReads.optionalString(r); true
+      case "trailerUrl"      => read.trailerUrl = BsonReads.optionalString(r); true
+      case "ageRating"       => read.ageRating = BsonReads.optionalString(r); true
+      case "synopsisExcerpt" => read.excerpt = BsonReads.optionalString(r); true
+      case "showtimesDigest" => read.showtimesDigest = if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); None } else Some(r.readInt32()); true
+      case _                 => false
     }
-    true
-  }
 
   /** Read every other field `name` into `read`, skipping one it does not know. */
   private def readStructured(read: StreamingArchivedFilmCodec.Fields, name: String, r: BsonReader, c: DecoderContext): Unit = name match {

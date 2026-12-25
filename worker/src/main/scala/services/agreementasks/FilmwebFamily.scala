@@ -11,7 +11,7 @@ final class FilmwebFamily(filmweb: FilmwebClient, programmes: String => Seq[Show
   val family: VoterFamily = VoterFamily.Filmweb
   override def showing(venue: String): Seq[Showing] = programmes(venue)
   def titled(text: String): Seq[SourceHit] =
-    filmweb.search(text).filter(_.kind == "film").take(FamilySources.SearchedFilms).map(hit => SourceHit(hit.id.toString, "", None, None))
+    filmweb.search(text).filter(_.kind == "film").take(FamilySources.SearchedFilms).map(hit => SourceHit(hit.id.value.toString, "", None, None))
   def directedBy(name: String): Seq[SourceHit] = Nil
   def record(id: String): Option[SourceRecord] = id.toIntOption.map(models.FilmwebId(_)).flatMap { film =>
     filmweb.info(film).map { info =>

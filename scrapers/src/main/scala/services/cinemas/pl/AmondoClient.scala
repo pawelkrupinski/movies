@@ -119,33 +119,35 @@ object AmondoClient {
 
   def parseDetail(html: String): FilmDetail = {
     val document  = Jsoup.parse(html)
-    if (detailsDescribeAnotherFilm(document)) return FilmDetail()
-    val prod = infoLi(document, "produkcja")
-    val year = prod.flatMap(ScraperParse.yearTokenIn)
-    val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim.stripSuffix(","))
-                      .toSeq.flatMap(ScraperParse.commaItems)
-    FilmDetail(
-      runtimeMinutes = infoLi(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
-      releaseYear    = year,
-      ageRating      = Option(document.selectFirst("span.certificate")).map(_.text.trim).filter(_.nonEmpty),
-      trailerUrl     = Option(document.selectFirst("a.venobox[href]")).map(_.attr("href"))
-                         .flatMap(ScraperParse.canonicalTrailer),
-      countries      = countries,
-      director       = infoLi(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
-      // The plot lives in `div.filmPosterSection__plot`, but the DOM varies:
-      // sometimes the prose is inside that div (prefixed with a "KUP BILET"
-      // booking anchor), sometimes the div is empty and the prose sits in a
-      // sibling <p> next to the booking <p>. Combine the plot div with its
-      // sibling paragraphs, dropping the "KUP BILET" anchor either way.
-      synopsis       = Option(document.selectFirst("div.filmPosterSection__plot")).flatMap { plot =>
-                         Option(plot.parent).map { blurb =>
-                           val plotText = SynopsisProse.cleanSynopsis(plot, "a")
-                           val paraText = blurb.select("> p").asScala.toSeq
-                             .filter(p => Option(p.selectFirst("a.gooutButton")).isEmpty)
-                             .map(_.text.trim).filter(_.nonEmpty)
-                           SynopsisProse.stripUrls((plotText +: paraText).filter(_.nonEmpty).mkString(" ").trim)
-                         }
-                       }.filter(_.length > 20)
-    )
+    if (detailsDescribeAnotherFilm(document)) FilmDetail()
+    else {
+      val prod = infoLi(document, "produkcja")
+      val year = prod.flatMap(ScraperParse.yearTokenIn)
+      val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim.stripSuffix(","))
+                        .toSeq.flatMap(ScraperParse.commaItems)
+      FilmDetail(
+        runtimeMinutes = infoLi(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
+        releaseYear    = year,
+        ageRating      = Option(document.selectFirst("span.certificate")).map(_.text.trim).filter(_.nonEmpty),
+        trailerUrl     = Option(document.selectFirst("a.venobox[href]")).map(_.attr("href"))
+                           .flatMap(ScraperParse.canonicalTrailer),
+        countries      = countries,
+        director       = infoLi(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
+        // The plot lives in `div.filmPosterSection__plot`, but the DOM varies:
+        // sometimes the prose is inside that div (prefixed with a "KUP BILET"
+        // booking anchor), sometimes the div is empty and the prose sits in a
+        // sibling <p> next to the booking <p>. Combine the plot div with its
+        // sibling paragraphs, dropping the "KUP BILET" anchor either way.
+        synopsis       = Option(document.selectFirst("div.filmPosterSection__plot")).flatMap { plot =>
+                           Option(plot.parent).map { blurb =>
+                             val plotText = SynopsisProse.cleanSynopsis(plot, "a")
+                             val paraText = blurb.select("> p").asScala.toSeq
+                               .filter(p => Option(p.selectFirst("a.gooutButton")).isEmpty)
+                               .map(_.text.trim).filter(_.nonEmpty)
+                             SynopsisProse.stripUrls((plotText +: paraText).filter(_.nonEmpty).mkString(" ").trim)
+                           }
+                         }.filter(_.length > 20)
+      )
+    }
   }
 }

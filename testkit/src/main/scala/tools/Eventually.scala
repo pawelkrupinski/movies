@@ -1,6 +1,7 @@
 package tools
 
-import scala.util.control.NonFatal
+import scala.annotation.tailrec
+import scala.util.{Failure, Success, Try}
 
 /** Tiny polling helpers for tests that exercise event-driven async work — a change
  *  stream, a cursor fan-out, a worker-pool dispatch — where the assertion needs a
@@ -14,19 +15,20 @@ object Eventually {
                  timeoutMs: Long = SpecTimeouts.Settle.toMillis,
                  pollMs: Long = 20): org.scalatest.Assertion = {
     val deadline = System.nanoTime() / 1000000 + timeoutMs
-    while (true) {
+    @tailrec def attempt(): org.scalatest.Assertion = {
       // Only an attempt STARTED at or after the deadline is the last: one that began before it and
       // overran it (a stalled machine) still leaves the try at the deadline owed.
       val startedAt = System.nanoTime() / 1000000
-      try return check
-      catch {
-        case NonFatal(t) =>
+      Try(check) match {
+        case Success(passed) => passed
+        case Failure(t) =>
           if (startedAt >= deadline) throw t
           val remaining = deadline - System.nanoTime() / 1000000
           if (remaining > 0) Thread.sleep(math.min(pollMs, remaining))
+          attempt()
       }
     }
-    throw new IllegalStateException("unreachable")
+    attempt()
   }
 
   /** Poll `probe` until it holds or `timeoutMs` elapses, returning whatever it last

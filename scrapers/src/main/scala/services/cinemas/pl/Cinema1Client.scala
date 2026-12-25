@@ -55,30 +55,31 @@ class Cinema1Client(
     // The per-film and room lookups below stay tolerant — they only enrich.
     val day        = today
     val screenings = parseScreenings(HttpRead.page(http, screeningsUrl(cinemaId, day.atStartOfDay, day.plusYears(1).atStartOfDay)))
-    if (screenings.isEmpty) return Seq.empty
+    if (screenings.isEmpty) Seq.empty
+    else {
+      val roomByScreen = ListingPages.readOptional("cinema1-rooms")(HttpRead.page(http, screenHeadUrl(cinemaId))).map(parseScreenHeads).getOrElse(Map.empty)
 
-    val roomByScreen = ListingPages.readOptional("cinema1-rooms")(HttpRead.page(http, screenHeadUrl(cinemaId))).map(parseScreenHeads).getOrElse(Map.empty)
+      val movieIds  = screenings.map(_.movieId).distinct
+      val movieById = ListingPages.readMore("cinema1-movies", movieIds, movieUrl, timeout = ListingPages.SlowPageTimeout) { url =>
+        Option(HttpRead.page(http, url)).flatMap(parseMovie)
+      }.toMap
 
-    val movieIds  = screenings.map(_.movieId).distinct
-    val movieById = ListingPages.readMore("cinema1-movies", movieIds, movieUrl, timeout = ListingPages.SlowPageTimeout) { url =>
-      Option(HttpRead.page(http, url)).flatMap(parseMovie)
-    }.toMap
-
-    SlotsToMovies.foldBlocks(screenings, _.movieId,
-      s => Seq(Showtime(s.dateTime, Some(bookingUrl(cinemaId, s.screeningId)), roomByScreen.get(s.screenId), s.format)),
-      distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (movieId, _, showtimes) =>
-      movieById.getOrElse(movieId, None).map { m =>
-        CinemaMovie(
-          movie     = Movie(m.title, m.runtimeMinutes, m.releaseYear, countries = m.countries, genres = m.genres,
-                          originalTitle = m.originalTitle, releaseYearUpperBound = m.premiereYear),
-          cinema    = cinema,
-          posterUrl = m.posters.headOption,
-          synopsis  = m.synopsis,
-          cast      = m.cast,
-          director  = m.director,
-          showtimes = showtimes,
-          ageRating = m.ageRating
-        )
+      SlotsToMovies.foldBlocks(screenings, _.movieId,
+        s => Seq(Showtime(s.dateTime, Some(bookingUrl(cinemaId, s.screeningId)), roomByScreen.get(s.screenId), s.format)),
+        distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (movieId, _, showtimes) =>
+        movieById.getOrElse(movieId, None).map { m =>
+          CinemaMovie(
+            movie     = Movie(m.title, m.runtimeMinutes, m.releaseYear, countries = m.countries, genres = m.genres,
+                            originalTitle = m.originalTitle, releaseYearUpperBound = m.premiereYear),
+            cinema    = cinema,
+            posterUrl = m.posters.headOption,
+            synopsis  = m.synopsis,
+            cast      = m.cast,
+            director  = m.director,
+            showtimes = showtimes,
+            ageRating = m.ageRating
+          )
+        }
       }
     }
   }

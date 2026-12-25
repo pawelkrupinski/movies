@@ -58,13 +58,15 @@ class ScrapeReaper(
   private val NoOffset = 0.seconds
 
   def start(): Unit = {
-    if (scrapes.due.rosterSize == 0) { logger.info("ScrapeReaper: no cinemas; not starting."); return }
-    // Defer onto the scheduler thread so we can block it on the freshness hydrate
-    // without holding up boot wiring; it then schedules the periodic ticks.
-    scheduler.execute(() => ScheduledTick.logged("ScrapeReaper start", logger)(awaitReadyThenStart()))
-    // Armed now, not once the freshness mirror is ready: a hydrate that never finishes is no scraping too.
-    ticks.started(ScrapeTick.Name, timing.interval.value, timing.initialDelay.value)
-    logger.info(s"ScrapeReaper started over ${scrapes.due.rosterSize} cinemas, first tick after freshness hydrate then ${timing.initialDelay.value.toSeconds}s, every ${timing.interval.value.toSeconds}s.")
+    if (scrapes.due.rosterSize == 0) logger.info("ScrapeReaper: no cinemas; not starting.")
+    else {
+      // Defer onto the scheduler thread so we can block it on the freshness hydrate
+      // without holding up boot wiring; it then schedules the periodic ticks.
+      scheduler.execute(() => ScheduledTick.logged("ScrapeReaper start", logger)(awaitReadyThenStart()))
+      // Armed now, not once the freshness mirror is ready: a hydrate that never finishes is no scraping too.
+      ticks.started(ScrapeTick.Name, timing.interval.value, timing.initialDelay.value)
+      logger.info(s"ScrapeReaper started over ${scrapes.due.rosterSize} cinemas, first tick after freshness hydrate then ${timing.initialDelay.value.toSeconds}s, every ${timing.interval.value.toSeconds}s.")
+    }
   }
 
   // Wait until the scrape freshness stamps are actually loaded, THEN begin the

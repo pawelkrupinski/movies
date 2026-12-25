@@ -60,9 +60,11 @@ class HeliosClient(
     // scrape is degraded, so return nothing and let the empty-scrape guard retain
     // the prior repertoire until NUXT recovers (a retry can't help — the redirect
     // persists for the whole degraded window).
-    if (nuxt.isEmpty) return Seq.empty
-    val enriched = enrichFromRest(nuxt, rest)
-    mergeDuplicateFilms(removeLessSpecificOverlaps(enriched ++ restOnlyMovies(enriched, rest))).sortBy(_.movie.title)
+    if (nuxt.isEmpty) Seq.empty
+    else {
+      val enriched = enrichFromRest(nuxt, rest)
+      mergeDuplicateFilms(removeLessSpecificOverlaps(enriched ++ restOnlyMovies(enriched, rest))).sortBy(_.movie.title)
+    }
   }
 
   // ── REST enrichment of NUXT movies ────────────────────────────────────────

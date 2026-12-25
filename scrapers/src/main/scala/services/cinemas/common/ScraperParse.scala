@@ -203,7 +203,7 @@ private[cinemas] object ScraperParse {
 
   /** The Filmweb film id a film link's slug ends in — `filmweb.pl/film/Mistyczka-2026-10125135` → 10125135. */
   def filmwebSlugId(url: String): Option[String] =
-    Option.when(models.FilmwebPages.isFilmPage(url))(models.FilmwebPages.idOf(url)).flatten.map(_.toString)
+    Option.when(models.FilmwebPages.isFilmPage(url))(models.FilmwebPages.idOf(url)).flatten.map(_.value.toString)
 
   /** Canonical `https://www.youtube.com/watch?v=<id>` form for a YouTube
     * embed / watch / `youtu.be` URL; Vimeo URLs pass through unchanged for the

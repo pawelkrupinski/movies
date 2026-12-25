@@ -45,27 +45,28 @@ class ScrapeCinemaWork(
   override def handle(task: Task): HandlerOutcome = {
     val key = task.dedupKey
     val now = clock.instant()   // the task's one read
-    if (!due.isDue(key, now)) return Skipped
-
-    val cinemaName = task.payload.getOrElse(CinemaKey, "")
-    val chunked    = chunkPlanner.filter(_.scraper(cinemaName).isDefined)
-    chunkPlanner.flatMap(_.scraper(cinemaName)).orElse(scrapersByKey.get(cinemaName)) match {
-      case None =>
-        // Cinema no longer in the catalogue (deploy changed it) — drop the task: a policy, nothing to act on.
-        logger.warn(s"No scraper for task $key; dropping.")
-      // A gone venue is stamped as it skips — an unstamped cinema is what makes the reaper
-      // re-enqueue it every tick and jump the queue ahead of healthy ones. Checked before the
-      // chunked branch: every Filmstarts venue is chunked, and planning first kept 28 gone
-      // German pages probed ~7 times a day (2026-10).
-      case Some(scraper) if pages.skipsScrape(scraper, now) => outcome.skipped(key, now)
-      // Chunked cinema: fan out into ScrapeChunk tasks (or no-op if a run is already active).
-      // Freshness is marked by whichever step TERMINATES the scrape — the reduce on success, the
-      // planner itself on an empty or failed plan — not here. The run doc is the per-cinema
-      // mutex, so a duplicate ScrapeCinema while a run is in flight just no-ops.
-      case Some(_) if chunked.isDefined => chunked.foreach(_.planLogged(cinemaName, now))
-      case Some(scraper) => plain.run(key, scraper, now)
+    if (!due.isDue(key, now)) Skipped
+    else {
+      val cinemaName = task.payload.getOrElse(CinemaKey, "")
+      val chunked    = chunkPlanner.filter(_.scraper(cinemaName).isDefined)
+      chunkPlanner.flatMap(_.scraper(cinemaName)).orElse(scrapersByKey.get(cinemaName)) match {
+        case None =>
+          // Cinema no longer in the catalogue (deploy changed it) — drop the task: a policy, nothing to act on.
+          logger.warn(s"No scraper for task $key; dropping.")
+        // A gone venue is stamped as it skips — an unstamped cinema is what makes the reaper
+        // re-enqueue it every tick and jump the queue ahead of healthy ones. Checked before the
+        // chunked branch: every Filmstarts venue is chunked, and planning first kept 28 gone
+        // German pages probed ~7 times a day (2026-10).
+        case Some(scraper) if pages.skipsScrape(scraper, now) => outcome.skipped(key, now)
+        // Chunked cinema: fan out into ScrapeChunk tasks (or no-op if a run is already active).
+        // Freshness is marked by whichever step TERMINATES the scrape — the reduce on success, the
+        // planner itself on an empty or failed plan — not here. The run doc is the per-cinema
+        // mutex, so a duplicate ScrapeCinema while a run is in flight just no-ops.
+        case Some(_) if chunked.isDefined => chunked.foreach(_.planLogged(cinemaName, now))
+        case Some(scraper) => plain.run(key, scraper, now)
+      }
+      Done
     }
-    Done
   }
 }
 

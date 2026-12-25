@@ -311,10 +311,12 @@ class ReadModelProjector private[readmodel] (
    *  screens), a variant card that appears or goes (a derivation that moves those is not
    *  cards-only), and a row that lost its readiness. */
   private def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = {
-    if (!partition.stored.readyToProject) return 0
-    val cards = cardProjection.cards(partition, ProjectTrigger.Derivation).map(_._1)
-    cards.filter(card => lastMovie.contains(card._id) && !shareCardGate.holds(card._id))
-      .count(projected => cardStore.rewrite(shareCardGate.withShareCard(projected)))
+    if (!partition.stored.readyToProject) 0
+    else {
+      val cards = cardProjection.cards(partition, ProjectTrigger.Derivation).map(_._1)
+      cards.filter(card => lastMovie.contains(card._id) && !shareCardGate.holds(card._id))
+        .count(projected => cardStore.rewrite(shareCardGate.withShareCard(projected)))
+    }
   }
 
   /** On the memo's `writer`. Re-project a row whose cards under `absentCards` and whose

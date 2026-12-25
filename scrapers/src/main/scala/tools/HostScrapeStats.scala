@@ -58,9 +58,10 @@ class HostScrapeStats(
   /** Record a completed scrape of `venue` on `host`. Negative values (a clock
    *  going backwards) are ignored rather than poisoning the median. */
   def record(host: String, venue: String, durationMs: Long): Unit = {
-    if (durationMs < 0) return
-    append(samplesByHost, host, durationMs, window)
-    append(samplesByVenue, venue, durationMs, venueWindow)
+    if (durationMs >= 0) {
+      append(samplesByHost, host, durationMs, window)
+      append(samplesByVenue, venue, durationMs, venueWindow)
+    }
   }
 
   /** The adaptive budget a single scrape of `venue` on `host` is allowed:

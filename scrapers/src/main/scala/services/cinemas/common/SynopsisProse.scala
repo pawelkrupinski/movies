@@ -94,21 +94,18 @@ object SynopsisProse {
     // Even parts ⇒ ODD markers ⇒ unbalanced (malformed source HTML — unclosed or
     // adoption-agency-split tags). Drop every marker of this type rather than
     // ship a broken half-pair; the prose still renders, just unemphasised.
-    if (parts.length % 2 == 0) return s.replace(mark, "")
-    val sb = new StringBuilder
-    parts.iterator.zipWithIndex.foreach { case (part, i) =>
-      if (i % 2 == 0) sb.append(part)
-      else {
+    if (parts.length % 2 == 0) s.replace(mark, "")
+    else parts.iterator.zipWithIndex.map {
+      case (part, i) if i % 2 == 0 => part
+      case (part, _) =>
         val lead = part.takeWhile(isWsLike)
-        if (lead.length == part.length) sb.append(part)  // all whitespace-like → drop markers, keep spacing
+        if (lead.length == part.length) part  // all whitespace-like → drop markers, keep spacing
         else {
           val trail = part.reverse.takeWhile(isWsLike).reverse
           val core  = part.substring(lead.length, part.length - trail.length)
-          sb.append(lead).append(mark).append(core).append(mark).append(trail)
+          s"$lead$mark$core$mark$trail"
         }
-      }
-    }
-    sb.toString
+    }.mkString
   }
 
   /** Extract clean synopsis prose from a container element that also wraps

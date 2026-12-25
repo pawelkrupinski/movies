@@ -22,7 +22,7 @@ object BlankHolds {
     tmdbId.map(id => Shown(Some(id), None)).orElse(record.flatMap { r =>
       def taken(source: String, id: Option[String]) = id.map(i => Shown(None, Some(ResolverDecision.Fallback(source, i, 1.0))))
       taken("imdb", r.imdbId.map(_.value)).orElse(taken("wikidata", r.wikidataId.map(_.value)))
-        .orElse(taken("filmweb", r.filmwebUrl.flatMap(models.FilmwebPages.idOf).map(_.toString)))
+        .orElse(taken("filmweb", r.filmwebUrl.flatMap(models.FilmwebPages.idOf).map(_.value.toString)))
     })
 
   /** [[held]] over the store: each listing's stored film (`previousAt`) read as [[shownOn]] its record (`stored`, by id). */

@@ -134,7 +134,7 @@ class FilmwebShowtimesClient(
         posterUrl   = info.flatMap(_.posterUrl),
         filmUrl     = Some(filmPageUrl(filmId)),
         showtimes   = showtimes,
-        externalIds = Map("filmweb" -> filmId.toString)
+        externalIds = Map("filmweb" -> filmId.value.toString)
       )
     }
 

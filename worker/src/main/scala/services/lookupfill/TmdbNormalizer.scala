@@ -61,7 +61,7 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
    *  overwritten (the review of 082bc97ed: a good localized response was replaced by "absent" when only the English one
    *  kept failing). */
   def recordAbsent(id: TmdbId): Unit = {
-    val held = store.get(TmdbKind.Film, Seq(id.toString)).get(id.toString)
+    val held = store.get(TmdbKind.Film, Seq(id.value.toString)).get(id.value.toString)
     Partial.values.filterNot(p => held.exists(_.containsKey(p.field))).foreach(p => store.filmPartial(id, p, Json.obj("crew" -> JsArray())))
   }
 }

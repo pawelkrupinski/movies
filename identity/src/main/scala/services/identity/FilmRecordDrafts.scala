@@ -117,7 +117,7 @@ private[identity] object FilmRecordDrafts {
       .copy(wikidataId = cluster.fallback.collect { case ResolverDecision.Fallback("wikidata", id, _, _, _) => WikidataId(id) })
     cluster.fallback match {
       case Some(ResolverDecision.Fallback("filmweb", id, _, title, year))
-          if !linked.filmwebUrl.flatMap(FilmwebPages.idOf).map(_.toString).contains(id) =>
+          if !linked.filmwebUrl.flatMap(FilmwebPages.idOf).map(_.value.toString).contains(id) =>
         linked.copy(filmwebUrl = id.toIntOption.map(film => FilmwebPages.url(FilmwebId(film), "film", title.getOrElse(anchor), year)), filmwebRating = None,
           data = linked.data - Filmweb)
       case _ => linked

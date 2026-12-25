@@ -39,26 +39,27 @@ class ScrapeChunkWork(
     val cinema = task.payload.getOrElse(ChunkScrapeKeys.CinemaKey, "")
     val runId  = ChunkRunId(task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""))
     val key    = task.payload.getOrElse(ChunkScrapeKeys.ChunkKey, "")
-    if (!store.activeRun(cinema).exists(_.runId == runId)) return Skipped // superseded/stale run
-
-    chunkScrapers.get(cinema) match {
-      case None => Done // cinema dropped from the catalogue
-      case Some(scraper) =>
-        val label = s"chunk '$key' for $cinema run $runId"
-        try {
-          val (slice, complete) = slices.read(cinema, key, scraper, label)
-          if (!complete) logger.info(s"$label stored INCOMPLETE: a page failed")
-          store.storeChunk(cinema, runId, key, StoredChunk(slice, complete, task.attempts), clock.instant())
-          Done
-        } catch {
-          // The host's breaker is open, so this chunk never reached the wire ([[HostDownDeferrals]]);
-          // otherwise a failed fetch, or a store that failed to land the slice: retry the chunk. A stop's interrupt
-          // is neither: it reaches the dispatch, which hands the chunk back without spending an attempt.
-          case NonFatal(e: Exception) => deferrals.deferral(e, label).getOrElse {
-            logger.warn(s"$label failed: ${tools.FailureText.of(e)}")
-            Reschedule(Some(tools.FailureText.of(e)))
+    if (!store.activeRun(cinema).exists(_.runId == runId)) Skipped // superseded/stale run
+    else {
+      chunkScrapers.get(cinema) match {
+        case None => Done // cinema dropped from the catalogue
+        case Some(scraper) =>
+          val label = s"chunk '$key' for $cinema run $runId"
+          try {
+            val (slice, complete) = slices.read(cinema, key, scraper, label)
+            if (!complete) logger.info(s"$label stored INCOMPLETE: a page failed")
+            store.storeChunk(cinema, runId, key, StoredChunk(slice, complete, task.attempts), clock.instant())
+            Done
+          } catch {
+            // The host's breaker is open, so this chunk never reached the wire ([[HostDownDeferrals]]);
+            // otherwise a failed fetch, or a store that failed to land the slice: retry the chunk. A stop's interrupt
+            // is neither: it reaches the dispatch, which hands the chunk back without spending an attempt.
+            case NonFatal(e: Exception) => deferrals.deferral(e, label).getOrElse {
+              logger.warn(s"$label failed: ${tools.FailureText.of(e)}")
+              Reschedule(Some(tools.FailureText.of(e)))
+            }
           }
-        }
+      }
     }
   }
 }

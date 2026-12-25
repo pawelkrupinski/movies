@@ -43,8 +43,7 @@ final class ChildJvm(javaHome: JavaHome, classPath: JavaClassPath) {
   /** This test run's classpath, whether sbt forked it (`java.class.path`) or runs it in its own
    *  layered class loaders (their URLs). */
   private def classpath: String = {
-    def urls(loader: ClassLoader): Seq[String] = loader match {
-      case null              => Nil
+    def urls(loader: ClassLoader): Seq[String] = Option(loader).toSeq.flatMap {
       case u: URLClassLoader => u.getURLs.toSeq.flatMap(url => Try(Paths.get(url.toURI).toString).toOption) ++ urls(u.getParent)
       case other             => urls(other.getParent)
     }

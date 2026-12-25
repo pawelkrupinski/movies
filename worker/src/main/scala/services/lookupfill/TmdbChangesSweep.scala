@@ -94,13 +94,13 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
   private def check(window: Window, client: TmdbClient, counted: CountingFetch): Unit = {
     var cursor = cursorOf(window)
     val slice  = window.ids.slice(cursor.next, cursor.next + window.perMinute)
-    val held   = store.get(TmdbKind.Film, slice.map(_.toString)).keySet
+    val held   = store.get(TmdbKind.Film, slice.map(_.value.toString)).keySet
     slice.iterator.takeWhile(_ => counted.asked < window.perMinute).foreach { id =>
       val edits  = try client.movieChanges(id, window.from, window.to)
         catch { case e if NonFatal(e) && !LookupFillLiveFetch.isOverload(e) => Unreadable }
-      val film   = held(id.toString) && edits.exists(relevantToRecord)
+      val film   = held(id.value.toString) && edits.exists(relevantToRecord)
       if (film) client.identityRecord(id)
-      val people = store.get(TmdbKind.Person, edits.flatMap(creditedPeople).distinct.map(_.toString)).keySet
+      val people = store.get(TmdbKind.Person, edits.flatMap(creditedPeople).distinct.map(_.value.toString)).keySet
       people.foreach { p => client.personDirectorCredits(TmdbPersonId(p.toInt)); () }
       cursor = cursor.copy(next = cursor.next + 1, films = cursor.films + (if (film) 1 else 0), people = cursor.people + people.size)
       docs.put(TmdbKind.Query, Seq(CursorKey -> cursor.document))

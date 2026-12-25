@@ -71,15 +71,23 @@ object Minify extends Minifier {
     sb.append(html, from, tagStart)
     // Walk through the opening tag's attributes to find the `>`.
     val openEnd = html.indexOf('>', tagStart)
-    if (openEnd < 0) { sb.append(html, tagStart, html.length); return html.length }
-    sb.append(html, tagStart, openEnd + 1)
-    // Self-closing or void tag — no body to minify.
-    if (html.charAt(openEnd - 1) == '/') return openEnd + 1
-    val closeTag   = s"</$tagName>"
-    val closeStart = html.indexOf(closeTag, openEnd + 1)
-    if (closeStart < 0) { sb.append(html, openEnd + 1, html.length); html.length }
+    if (openEnd < 0) { sb.append(html, tagStart, html.length); html.length }
     else {
-      sb.append(minifier(html.substring(openEnd + 1, closeStart)))
+      sb.append(html, tagStart, openEnd + 1)
+      // Self-closing or void tag — no body to minify.
+      if (html.charAt(openEnd - 1) == '/') openEnd + 1
+      else copyBody(html, openEnd + 1, tagName, minifier, sb)
+    }
+  }
+
+  /** Copies the body opening at `bodyStart` through `minifier`, and its closing tag; answers the index after it. */
+  private def copyBody(html: String, bodyStart: Int, tagName: String, minifier: String => String,
+                       sb: java.lang.StringBuilder): Int = {
+    val closeTag   = s"</$tagName>"
+    val closeStart = html.indexOf(closeTag, bodyStart)
+    if (closeStart < 0) { sb.append(html, bodyStart, html.length); html.length }
+    else {
+      sb.append(minifier(html.substring(bodyStart, closeStart)))
       sb.append(closeTag)
       closeStart + closeTag.length
     }

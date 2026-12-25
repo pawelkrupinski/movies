@@ -27,7 +27,7 @@ final case class FilmRef(source: String, id: String) {
 }
 
 object FilmRef {
-  def tmdb(id: TmdbId): FilmRef = FilmRef("tmdb", id.toString)
+  def tmdb(id: TmdbId): FilmRef = FilmRef("tmdb", id.value.toString)
 
   val Sources: Set[String] = Set("tmdb", "imdb", "filmweb", "wikidata", "rt", "letterboxd", "metacritic")
 

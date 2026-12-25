@@ -98,11 +98,10 @@ class AlternatywyClient(
 
   private def screeningFrom(quad: Seq[String], img: Element): Option[Screening] = {
     val Seq(dayStr, monthStr, timeStr, roomStr) = quad
-    if (!roomStr.toLowerCase(Locale.ROOT).startsWith("sala:")) return None
     val rawTitle = img.attr("alt")
     val title    = cleanTitle(rawTitle, titles)
-    if (title.isEmpty) return None
-    for {
+    if (!roomStr.toLowerCase(Locale.ROOT).startsWith("sala:") || title.isEmpty) None
+    else for {
       day        <- dayStr.toIntOption
       month      <- ScrapeDates.PolishMonths.get(monthStr.trim.toLowerCase(Locale.ROOT))
       time       <- TimePat.findFirstMatchIn(timeStr.trim).flatMap(ScrapeClock.clockAt(_, 1))

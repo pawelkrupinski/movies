@@ -43,18 +43,19 @@ class FilmwebDropAlerter(
 
   def onOutcome(cinema: Cinema, outcome: ScrapeOutcome): Unit = {
     val name = cinema.displayName
-    if (!filmwebCinemas.contains(name)) return
-    outcome match {
-      case ScrapeOutcome.Success =>
-        everServed.putIfAbsent(name, ())
-        downStreak.remove(name)
-        alerted.remove(name)            // recovered — a future drop can alert again
-      case ScrapeOutcome.Empty | ScrapeOutcome.Failure =>
-        val streak = downStreak.getOrElse(name, 0) + 1
-        downStreak.update(name, streak)
-        // putIfAbsent returns None the first crossing → alert once until recovery.
-        if (everServed.contains(name) && streak >= threshold.value && alerted.putIfAbsent(name, ()).isEmpty)
-          sendAlert(alertText(cinema, outcome, streak))
+    if (filmwebCinemas.contains(name)) {
+      outcome match {
+        case ScrapeOutcome.Success =>
+          everServed.putIfAbsent(name, ())
+          downStreak.remove(name)
+          alerted.remove(name)            // recovered — a future drop can alert again
+        case ScrapeOutcome.Empty | ScrapeOutcome.Failure =>
+          val streak = downStreak.getOrElse(name, 0) + 1
+          downStreak.update(name, streak)
+          // putIfAbsent returns None the first crossing → alert once until recovery.
+          if (everServed.contains(name) && streak >= threshold.value && alerted.putIfAbsent(name, ()).isEmpty)
+            sendAlert(alertText(cinema, outcome, streak))
+      }
     }
   }
 

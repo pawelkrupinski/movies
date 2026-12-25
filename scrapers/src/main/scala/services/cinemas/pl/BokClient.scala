@@ -108,7 +108,6 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
    *  at least one time. Upcoming-only ("Zapowiedzi") cards have no times and are
    *  dropped, so they don't masquerade as scheduled screenings. */
   private def showingsOn(html: String, date: LocalDate): Seq[DayShowing] = {
-    if (html.isEmpty) return Seq.empty
     Jsoup.parse(html).select("a.movie-list[href]").asScala.toSeq.flatMap { card =>
       val href  = card.attr("href")
       val slug  = href.stripPrefix(s"/$prefix/").stripPrefix("/")

@@ -60,8 +60,6 @@ object VisualTicketClient {
   private val SeansFimowyRe = """(?i)\s*-\s*seans filmowy.*$""".r
 
   private[cinemas] def parse(html: String, cinema: Cinema, locationId: VisualTicketLocationId, baseUrl: String = ""): Seq[CinemaMovie] = {
-    if (html.isEmpty) return Seq.empty
-
     val doc = Jsoup.parse(html, if (baseUrl.nonEmpty) baseUrl else "https://bilety.palac.art.pl")
 
     // Each screening is a self-contained `div.event-item` block whose

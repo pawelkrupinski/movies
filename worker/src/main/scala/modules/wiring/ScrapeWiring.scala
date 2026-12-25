@@ -244,7 +244,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     case FallbackSource.SensaCine(theaterId) =>
       FallbackPlan(source, () => Some(theaterId.value), () => Some(cinemaScraperCatalog.sensacineScraper(theaterId, cinema)))
     case FallbackSource.Filmweb =>
-      FallbackPlan(source, () => filmwebFallbackIds.get(cinema).map(_.toString), () => filmwebFallbackFor(cinema))
+      FallbackPlan(source, () => filmwebFallbackIds.get(cinema).map(_.value.toString), () => filmwebFallbackFor(cinema))
   }
 
   /** Wrap a scrape source with the outcome recorder + its fallback source

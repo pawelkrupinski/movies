@@ -6,7 +6,6 @@ import java.io.PrintWriter
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.concurrent.duration.*
-import scala.concurrent.{Await, Future}
 import scala.util.{Failure, Success, Try}
 
 import models.*
@@ -15,7 +14,7 @@ import services.cinemas.CinemaScraperCatalog
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingReads}
 import services.cinemas.pl.FilmwebCinemaIdResolver.{Fuzzy, Override, OverrideSuppressed, Resolution, Source, Unmatched}
 import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
-import tools.DaemonExecutors
+import tools.BoundedParallel
 import tools.HttpFetch
 import tools.IssuerCertificateFetching
 import tools.ProxyTunnelAuthentication
@@ -318,13 +317,7 @@ object FilmwebDiff {
    *  The keying is by `scraper.cinema`, so parallelism can't misattribute one
    *  cinema's films to another. `package`-visible for direct testing. */
   private[diagnostics] def fetchOursInParallel(scrapers: Seq[CinemaScraper]): Map[Cinema, Try[Seq[CinemaMovie]]] = {
-    if (scrapers.isEmpty) return Map.empty
-    given pool: scala.concurrent.ExecutionContextExecutorService =
-      DaemonExecutors.boundedEC("fwdiff-ours", OurFetchWorkers)
-    try {
-      val futures = scrapers.map(scraper => Future(scraper.cinema -> completeListing(scraper.fetch())))
-      Await.result(Future.sequence(futures), Duration.Inf).toMap
-    } finally pool.shutdown()
+    BoundedParallel.map("fwdiff-ours", scrapers, OurFetchWorkers)(scraper => scraper.cinema -> completeListing(scraper.fetch())).toMap
   }
 
   private def writeFile(path: String, content: String): Try[Unit] = Try {

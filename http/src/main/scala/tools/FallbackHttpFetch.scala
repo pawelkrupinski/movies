@@ -232,8 +232,8 @@ object AllBackendsFailedException {
    *  than count the failure against the work: it is the composite form of a bare [[CircuitOpenException]]. */
   def hostDown(error: Throwable): Option[CircuitOpenException] = composite(error).flatMap { all =>
     val open = all.legFailures.collect { case c: CircuitOpenException => c }
-    if (open.nonEmpty && all.legFailures.forall { case _: CircuitOpenException => true; case f => RetryingHttpFetch.recoverable(f) })
-      Some(open.minBy(_.openForMs))
+    if (all.legFailures.forall { case _: CircuitOpenException => true; case f => RetryingHttpFetch.recoverable(f) })
+      open.minByOption(_.openForMs)
     else None
   }
 

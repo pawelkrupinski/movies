@@ -76,12 +76,6 @@ object PersistedRoundTrip {
    *  whole records. */
   def differences(expected: Any, actual: Any, path: String, dropped: Set[String]): Seq[String] =
     (expected, actual) match {
-      case (e: Product, a: Product) if e.getClass == a.getClass && e.productArity > 0 && !e.isInstanceOf[Iterable[?]] =>
-        val owner = e.getClass.getSimpleName
-        e.productElementNames.zip(e.productIterator.zip(a.productIterator)).toSeq.flatMap {
-          case (field, _) if dropped(s"$owner.$field") => Nil
-          case (field, (ev, av))                       => differences(ev, av, s"$path.$field", dropped)
-        }
       case (e: collection.Map[?, ?], a: collection.Map[?, ?]) =>
         val (em, am) = (e.asInstanceOf[collection.Map[Any, Any]], a.asInstanceOf[collection.Map[Any, Any]])
         if (em.keySet != am.keySet) Seq(s"$path: keys ${em.keySet} → ${am.keySet}")
@@ -93,6 +87,13 @@ object PersistedRoundTrip {
         else e.zip(a).zipWithIndex.toSeq.flatMap { case ((ev, av), i) => differences(ev, av, s"$path[$i]", dropped) }
       case (e: Array[?], a: Array[?]) =>
         differences(e.toSeq, a.toSeq, path, dropped)
+      // after the collections: a `::` is a Product too, walked as the collection it is
+      case (e: Product, a: Product) if e.getClass == a.getClass && e.productArity > 0 =>
+        val owner = e.getClass.getSimpleName
+        e.productElementNames.zip(e.productIterator.zip(a.productIterator)).toSeq.flatMap {
+          case (field, _) if dropped(s"$owner.$field") => Nil
+          case (field, (ev, av))                       => differences(ev, av, s"$path.$field", dropped)
+        }
       case (e, a) if e == a => Nil
       case (e, a)           => Seq(s"$path: $e → $a")
     }
