@@ -46,17 +46,33 @@ object HotSpotPerfData {
   private val DataTypeAt     = 12
   private val DataOffsetAt   = 16
 
-  /** This JVM's perf data, where HotSpot writes it: `/tmp` on Linux, the per-user temp directory on
-   *  macOS. None when the JVM keeps none (`-XX:-UsePerfData`) or the file is unreadable. */
+  /** This JVM's perf data, where HotSpot writes it: `/tmp` on Linux, the per-user temp directory on macOS. HotSpot
+   *  picks that directory itself and ignores `-Djava.io.tmpdir` and `$TMPDIR`, so a JVM started with another temp
+   *  directory (the test forks, the sbt server) still has its perf data at the OS's one. None when the JVM keeps
+   *  none (`-XX:-UsePerfData`) or the file is unreadable. */
   def own(): Option[HotSpotPerfData] = {
     val process = ProcessHandle.current()
     val user    = process.info().user().orElse("")
-    val tempDir = try Some { val probe = Files.createTempFile("hsperf", ""); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }
-    (Paths.get("/tmp") +: tempDir.toSeq).distinct
+    candidateDirectories()
       .map(_.resolve(s"hsperfdata_$user").resolve(process.pid.toString))
       .find(Files.isReadable(_))
       .flatMap(open)
   }
+
+  /** `/tmp`, this JVM's `java.io.tmpdir` (the macOS default is the per-user directory) and, where the OS has one, the per-user
+   *  directory it reports (`getconf DARWIN_USER_TEMP_DIR`) for when `java.io.tmpdir` was overridden. */
+  private def candidateDirectories(): Seq[Path] = {
+    val tempDir = try Some { val probe = Files.createTempFile("hsperf", ""); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }
+    (Paths.get("/tmp") +: (tempDir.toSeq ++ macUserTempDir().toSeq)).distinct
+  }
+
+  /** None where the OS has no such variable (Linux's getconf exits non-zero) or no getconf. */
+  private def macUserTempDir(): Option[Path] =
+    try {
+      val process = new ProcessBuilder("getconf", "DARWIN_USER_TEMP_DIR").redirectErrorStream(true).start()
+      val output  = try new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8).trim finally process.destroy()
+      Option.when(process.waitFor() == 0 && output.nonEmpty)(Paths.get(output))
+    } catch { case _: IOException => None }
 
   /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException). */
   private def open(file: Path): Option[HotSpotPerfData] = try Some {
