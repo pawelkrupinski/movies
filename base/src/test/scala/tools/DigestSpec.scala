@@ -20,6 +20,19 @@ class DigestSpec extends AnyFlatSpec with Matchers {
     Digest.classesHex(Seq(cls, classOf[Digest.type])) should not be Digest.classesHex(Seq(cls))
   }
 
+  it should "digest each class's name, then its class file's bytes" in {
+    val cls   = classOf[DigestSpec]
+    val bytes = cls.getResourceAsStream(s"/${cls.getName.replace('.', '/')}.class").readAllBytes()
+    val sha1  = java.security.MessageDigest.getInstance("SHA-1")
+    sha1.update(cls.getName.getBytes("UTF-8"))
+    sha1.update(bytes)
+    Digest.classesHex(Seq(cls)) shouldBe sha1.digest().map(b => f"${b & 0xff}%02x").mkString
+  }
+
+  "contentEtag" should "quote the SHA-256's first 16 hex characters" in {
+    Digest.contentEtag("abc") shouldBe "\"ba7816bf8f01cfea\""
+  }
+
   "murmur64" should "be the two-seed MurmurHash3 every stored identity digest was written with" in {
     import scala.util.hashing.MurmurHash3.stringHash
     for (text <- Seq("", "Lalka", "pl|Kino Muza|Lalka\u0000x")) {
