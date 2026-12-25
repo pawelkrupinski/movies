@@ -1,5 +1,7 @@
 package tools
 
+import tools.DriverEquality.given
+
 import org.bson.{BsonReader, BsonType}
 
 /** The BSON reads the hand-written decoders share. Stateless. */

@@ -7,7 +7,7 @@ package services
  *  boot, disabling a misconfigured connection like `Optional`, but reconnects an unreachable one like `Required`
  *  (and, reconnected, asks for the restart that rebinds what was wired without it) — a database the process can
  *  run without but should not lose to one slow probe at boot (the worker's fleet database). */
-enum MongoRequirement {
+enum MongoRequirement derives CanEqual {
   case Required, Optional, Wanted
 }
 

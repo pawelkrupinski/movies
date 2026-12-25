@@ -35,7 +35,7 @@ object HealthPort { def apply(value: Int): HealthPort = value; extension (x: Hea
 /** `PATH` — the directories an executable (vips) is looked for in, in order. */
 final case class ExecutableSearchPath(value: Seq[Path]) extends AnyVal
 /** `APP_MODE` — an explicit override of the mode Play derived for itself. */
-enum ApplicationMode { case Development, Test, Production }
+enum ApplicationMode derives CanEqual { case Development, Test, Production }
 /** Which kind of process a composition root is — the web tier, a worker, or a one-off tool's
  *  `main` — named where an outside system must tell them apart (mongod's `appName`). */
 enum ProcessTier(val label: String) {

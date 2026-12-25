@@ -1,5 +1,7 @@
 package models
 
+import tools.LibraryEquality.given
+
 /** Each rating site's SEARCH page for a title: the click-through when no direct page is known,
  *  and what a card whose identity is in doubt links to instead of a page that may be another
  *  film's (`services.readmodel.RatingGate`). */

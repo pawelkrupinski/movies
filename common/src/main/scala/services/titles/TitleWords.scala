@@ -17,7 +17,7 @@ object TitleWords {
   val Resource = "title-words.tsv"
 
   /** A concept and its readers (who reads it is what a word added to it changes). */
-  enum Concept(val id: String) {
+  enum Concept(val id: String) derives CanEqual {
     /** `IdentityMeasures.AnniversaryYears`, `services.titles.billing.DecorationWords.EditionWords`. */
     case Anniversary     extends Concept("anniversary")
     /** `services.titles.billing.DecorationWords.EditionWords`. */

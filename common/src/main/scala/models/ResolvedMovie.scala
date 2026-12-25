@@ -79,7 +79,7 @@ case class ResolvedMovie(
   // while an answer it reads is not filed yet (`MovieRecord.tmdbProvisional`). The card and the API mark it; the film
   // shown is the take as decided now, never an earlier one. Defaulted + last, so legacy documents decode as decided.
   provisional:        Boolean             = false
-) {
+) derives CanEqual {
   /** Readable alias for the Mongo `_id`. */
   def id: CardId = _id
 

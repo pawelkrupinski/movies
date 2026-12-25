@@ -29,8 +29,8 @@ object ScheduledTick {
   def recorded[A](name: String, interval: => FiniteDuration, logger: Logger, ticks: TickRecorder)(tick: => A): Unit =
     try {
       tick match {
-        case TickRun.Incomplete => ()
-        case _                  => ticks.completed(name, interval, ticks.now())
+        case _: TickRun.Incomplete.type => ()
+        case _                          => ticks.completed(name, interval, ticks.now())
       }
     }
     catch { case NonFatal(e) => logger.error(s"$name tick failed: $e", e) }
@@ -42,7 +42,7 @@ object ScheduledTick {
  * deliberate no-op (nothing due, not seeded yet, the window claimed by another replica) is [[TickRun.Completed]]: the
  * loop ran, and a healthy standby must not go stale.
  */
-enum TickRun {
+enum TickRun derives CanEqual {
   case Completed, Incomplete
 }
 

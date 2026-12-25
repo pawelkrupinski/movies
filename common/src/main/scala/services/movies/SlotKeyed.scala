@@ -348,7 +348,7 @@ object SlotKeyed {
 }
 
 /** Whether a per-film read of a side collection's rows saw the film: what a write comparing against them may trust. */
-enum FilmRowsRead {
+enum FilmRowsRead derives CanEqual {
   /** The read answered: its rows are the film's stored rows. */
   case Seen
   /** The read did not answer: no rows say nothing of what is stored. */

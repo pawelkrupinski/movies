@@ -1,5 +1,7 @@
 package services.movies
 
+import tools.DriverEquality.given
+
 import java.time.Instant
 
 import models.{Showtime, ShowtimeCodec, SourceData, TitleSearch}

@@ -99,7 +99,7 @@ case class MovieRecord(
   // shell for a slug it holds no film under AND, to datacenter addresses, for a real film, so one sighting proves
   // nothing. Defaulted and last, like `tmdbBasis`: every older row decodes as never seen.
   metacriticShellSeenAt: Option[java.time.Instant] = None
-) {
+) derives CanEqual {
 
   /** Equal-weight average of every external rating we hold, each normalised
    *  to a 0–10 scale so the four sources are comparable (Metacritic and

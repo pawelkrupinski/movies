@@ -17,6 +17,8 @@ object LibraryEquality {
   given CanEqual[java.time.ZoneId, java.time.ZoneId] = CanEqual.derived
   given CanEqual[java.time.Duration, java.time.Duration] = CanEqual.derived
   given CanEqual[java.time.DayOfWeek, java.time.DayOfWeek] = CanEqual.derived
+  given CanEqual[java.time.Month, java.time.Month] = CanEqual.derived
+  given CanEqual[Character.UnicodeBlock, Character.UnicodeBlock] = CanEqual.derived
 
   /** Universal equality, for the one kind of code whose comparison IS the universal one: a reflective walk over
    *  values of any type (a deep diff of decoded records). Imported inside that method only

@@ -33,7 +33,7 @@ case class CityScreening(
   filmUrl:   Option[String],
   showtimes: Seq[Showtime],
   listingKeys: Seq[String] = Seq.empty
-) {
+) derives CanEqual {
   /** Readable alias for the Mongo `_id`. */
   def id: ScreeningId = _id
 }

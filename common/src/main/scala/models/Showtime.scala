@@ -1,5 +1,7 @@
 package models
 
+import tools.LibraryEquality.given
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDateTime
 
@@ -90,7 +92,7 @@ final class Showtime private (
     if (urlRest == null || that.urlRest == null) urlRest == null && that.urlRest == null
     else (urlRest, that.urlRest) match {
       case (a: Array[Byte], b: Array[Byte]) if urlPrefix eq that.urlPrefix => java.util.Arrays.equals(a, b)
-      case (a: Some[?], b: Some[?])                                        => a == b
+      case (a: Some[String @unchecked], b: Some[String @unchecked])        => a == b
       case _                                                               => bookingUrl == that.bookingUrl
     }
 

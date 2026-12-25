@@ -3,7 +3,7 @@ package services.movies
 import scala.util.Try
 
 /** What the duplicate-key pre-check's read says about a whole-record upsert ([[WholeRecordUpsert]]). */
-enum UpsertGate {
+enum UpsertGate derives CanEqual {
   /** Whether the upsert may go on to write. */
   def isClear: Boolean = this == Clear
 

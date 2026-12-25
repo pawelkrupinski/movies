@@ -132,7 +132,7 @@ class ChangeStreamResumeToken(
 
 /** When a resume-token save is made: [[Now]] (the clean shutdown's, written synchronously) or [[WhenDue]] (fire-and-forget,
  *  once the throttle has passed). */
-enum ResumeTokenSave {
+enum ResumeTokenSave derives CanEqual {
   case Now, WhenDue
 }
 

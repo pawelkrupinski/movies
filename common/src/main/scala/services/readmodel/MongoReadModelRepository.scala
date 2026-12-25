@@ -1,5 +1,7 @@
 package services.readmodel
 
+import tools.DriverEquality.given
+
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.concurrent.Await

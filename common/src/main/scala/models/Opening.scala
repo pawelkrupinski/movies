@@ -1,5 +1,7 @@
 package models
 
+import tools.LibraryEquality.given
+
 import java.time.{Instant, LocalDate, Month, ZoneOffset}
 
 /**

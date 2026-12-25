@@ -176,4 +176,4 @@ object SourceData {
  *  where the film ranked (1-based; `None` when no search returned it) and how many OTHER films
  *  they returned that the title names as closely (`IdentityMeasures.rivals`). Keyed by the
  *  listing title's comparison key (`IdentityMeasures.key`). */
-final case class TitleSearch(titleKey: String, rank: Option[Int], rivals: Int)
+final case class TitleSearch(titleKey: String, rank: Option[Int], rivals: Int) derives CanEqual

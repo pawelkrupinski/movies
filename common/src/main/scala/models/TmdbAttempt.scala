@@ -21,7 +21,7 @@ import java.time.{Duration, Instant}
  * `evidence` is the fingerprint of [[FilmEvidence]] plus the derived search
  * terms (see [[TmdbAttempt.fingerprint]]); it identifies the inputs, not the row.
  */
-final case class TmdbAttempt(evidence: String, at: Instant) {
+final case class TmdbAttempt(evidence: String, at: Instant) derives CanEqual {
   /** Does this attempt already answer for `evidence` as of `now`? */
   def covers(evidence: String, now: Instant): Boolean =
     this.evidence == evidence && !at.isBefore(now.minus(TmdbAttempt.RetryAfter))

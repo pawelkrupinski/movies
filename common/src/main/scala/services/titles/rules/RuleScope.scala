@@ -11,7 +11,7 @@ package services.titles.rules
  *  `GlobalStructural` only rewrites the title used for EXTERNAL LOOKUPS
  *  (`apiQuery`) — the stored row is untouched, so its effect can be previewed
  *  non-destructively. */
-sealed trait RuleScope { def name: String; def changesRecord: Boolean }
+sealed trait RuleScope derives CanEqual { def name: String; def changesRecord: Boolean }
 
 object RuleScope {
   /** Per-cinema cleanup applied to the raw scraped title before it becomes a

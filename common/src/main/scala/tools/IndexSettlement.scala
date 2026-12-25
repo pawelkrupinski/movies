@@ -1,5 +1,7 @@
 package tools
 
+import tools.DriverEquality.given
+
 import java.util.concurrent.TimeUnit
 
 import scala.jdk.CollectionConverters.*

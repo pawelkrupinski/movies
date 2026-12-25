@@ -129,18 +129,18 @@ case class TitleRule(
 }
 
 /** How many of its pattern's matches a [[TitleRule]] rewrites: every one, or the first. */
-enum MatchReach {
+enum MatchReach derives CanEqual {
   case EveryMatch, FirstMatch
 }
 
 /** Whether a [[TitleRule]] is in force: every table row is; a row whose `{{NAME}}` placeholder no expansion resolves is
  *  switched off ([[TitleRuleSet]]). */
-enum RuleState {
+enum RuleState derives CanEqual {
   case Enabled, Disabled
 }
 
 /** What a [[TitleRule]]'s replacement writes: one language's words, or a PROPER NAME every country bills alike. */
-enum ReplacementWords {
+enum ReplacementWords derives CanEqual {
   case LanguageWords, ProperName
 }
 

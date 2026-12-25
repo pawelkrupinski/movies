@@ -39,7 +39,7 @@ final case class TaskRowChange(
 )
 
 /** Whether a release gives back the attempt the claim charged. */
-enum AttemptRefund {
+enum AttemptRefund derives CanEqual {
   case Refund, Keep
 }
 

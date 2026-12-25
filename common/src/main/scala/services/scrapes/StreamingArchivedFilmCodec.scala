@@ -1,5 +1,7 @@
 package services.scrapes
 
+import tools.DriverEquality.given
+
 import models.Movie
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}

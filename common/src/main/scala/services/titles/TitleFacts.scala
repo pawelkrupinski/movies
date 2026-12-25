@@ -35,7 +35,7 @@ object TitleFacts {
 
 
   final case class Facts(directors: Seq[String] = Nil, originalTitle: Option[String] = None,
-                         runtimeMinutes: Option[Int] = None, ageRating: Option[String] = None)
+                         runtimeMinutes: Option[Int] = None, ageRating: Option[String] = None) derives CanEqual
   object Facts { val empty: Facts = Facts() }
 
   /** A title with the facts it billed taken off it. */

@@ -4,7 +4,7 @@ package models
  *  handler. The `name` is the on-disk discriminator, so keep it stable. A type may be
  *  deleted while rows of it are still queued: `MongoTaskQueue.claim` drops a row whose
  *  name no longer decodes. */
-sealed trait TaskType { def name: String }
+sealed trait TaskType derives CanEqual { def name: String }
 
 object TaskType {
   case object ScrapeCinema  extends TaskType { val name = "ScrapeCinema"  }

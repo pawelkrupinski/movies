@@ -6,7 +6,7 @@ package models
  * two cache entries. Equality uses the normalised form; `cleanTitle` retains
  * the original casing for display in snapshots.
  */
-case class CacheKey private (cleanTitle: String, year: Option[Int], normalized: String) {
+case class CacheKey private (cleanTitle: String, year: Option[Int], normalized: String) derives CanEqual {
   override def hashCode(): Int = (normalized, year).hashCode()
   override def equals(other: Any): Boolean = other match {
     case k: CacheKey => k.normalized == normalized && k.year == year

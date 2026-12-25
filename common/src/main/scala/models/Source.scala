@@ -16,7 +16,7 @@ package models
  * (in `Cinema.scala`) is the second leaf, so the rule is bent by exposing
  * `Source` as a non-sealed trait. The concrete `case object` cases here plus
  * `Cinema.all` keep `Source.all` fully enumerable. */
-trait Source { def displayName: String }
+trait Source derives CanEqual { def displayName: String }
 
 case object Tmdb    extends Source { val displayName: String = "TMDB" }
 case object Imdb    extends Source { val displayName: String = "IMDB" }

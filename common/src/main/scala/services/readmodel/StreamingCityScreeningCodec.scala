@@ -1,5 +1,7 @@
 package services.readmodel
 
+import tools.DriverEquality.given
+
 import models.{CardId, CityScreening, CitySlug, ScreeningId, Showtime}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}

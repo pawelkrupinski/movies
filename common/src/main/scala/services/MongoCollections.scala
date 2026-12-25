@@ -1,7 +1,7 @@
 package services
 
 /** Which database a collection lives in. */
-enum CollectionDatabase {
+enum CollectionDatabase derives CanEqual {
   /** Each country's own corpus database ([[models.Country.mongoDb]], `MONGODB_DB` overriding it). */
   case Corpus
   /** The database every country's deployment shares ([[FleetDatabase]]). */

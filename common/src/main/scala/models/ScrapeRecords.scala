@@ -1,10 +1,12 @@
 package models
 
+import tools.LibraryEquality.given
+
 import java.time.Instant
 
 /** What a scrape attempt amounted to. Mirrors how the uptime view reads a
  *  cinema: it produced a listing, it came back blank, or it blew up. */
-sealed abstract class ScrapeOutcome(val label: String)
+sealed abstract class ScrapeOutcome(val label: String) derives CanEqual
 
 object ScrapeOutcome {
   /** The client returned films. The only outcome that carries content. */

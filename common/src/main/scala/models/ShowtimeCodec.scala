@@ -1,5 +1,7 @@
 package models
 
+import tools.DriverEquality.given
+
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
 import tools.{BsonReads, JavaTimeCodecs}

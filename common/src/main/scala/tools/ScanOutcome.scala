@@ -23,7 +23,7 @@ package tools
  * — chain two scans with `andThen`, and turn a collecting scan into a read with `collected(rows)`. An
  * in-memory store answers `ScanOutcome.complete`.
  */
-sealed trait ScanOutcome {
+sealed trait ScanOutcome derives CanEqual {
   import ScanOutcome._
 
   def isComplete: Boolean = this == Complete

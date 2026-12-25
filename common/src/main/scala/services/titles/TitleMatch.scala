@@ -1,5 +1,7 @@
 package services.titles
 
+import tools.LibraryEquality.given
+
 import java.util.Locale
 
 import tools.{EditDistance, TextNormalization}

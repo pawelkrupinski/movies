@@ -4,7 +4,7 @@ import java.util.Locale
 
 
 /** Whether the Filmweb rating/fallback path is wired for a country. */
-enum FilmwebPath {
+enum FilmwebPath derives CanEqual {
   case Wired, Absent
 }
 

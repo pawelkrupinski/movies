@@ -5,4 +5,8 @@ package tools
 object DriverEquality {
   given CanEqual[play.api.Mode, play.api.Mode] = CanEqual.derived
   given CanEqual[com.mongodb.ErrorCategory, com.mongodb.ErrorCategory] = CanEqual.derived
+  given CanEqual[com.mongodb.client.model.changestream.OperationType, com.mongodb.client.model.changestream.OperationType] =
+    CanEqual.derived
+  given CanEqual[org.bson.BsonType, org.bson.BsonType] = CanEqual.derived
+  given CanEqual[org.bson.BsonValue, org.bson.BsonValue] = CanEqual.derived
 }

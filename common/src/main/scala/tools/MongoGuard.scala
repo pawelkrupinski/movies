@@ -50,7 +50,7 @@ object MongoGuard {
   def bumped(field: String): Bson = Updates.inc(field, 1L)
 
   /** What a guarded write does with a row that was absent when read. */
-  enum AbsentRow {
+  enum AbsentRow derives CanEqual {
     /** Create it; a duplicate `_id` then is the guard's insert meeting a row another writer created since the read. */
     case Create
     /** A row deleted since the read stays deleted. */

@@ -378,6 +378,7 @@ lazy val http = (project in file("http"))
 
 lazy val common = (project in file("common"))
   .dependsOn(geodata, base, http % "compile->compile;test->fixtures")
+  .settings(strictEquality)
   .settings(
     name := "common",
     // standard sbt layout: src/main/scala, src/test/scala, src/test/resources

@@ -1,7 +1,7 @@
 package services
 
 /** Whether a successful cinema scrape held screenings but none in the near term. */
-enum ListingThinness {
+enum ListingThinness derives CanEqual {
   case Ordinary, Thin
 }
 

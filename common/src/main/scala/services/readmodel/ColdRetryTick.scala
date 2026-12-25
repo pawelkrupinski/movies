@@ -47,7 +47,7 @@ object ColdRetryTick {
 
   /** What the model has read: never the corpus whole (`Cold`), a warm model owed a read of the writes made while the
    *  streams were down (`CatchUpOwed`), or up to date (`Warm`). */
-  enum ModelReads { case Cold, CatchUpOwed, Warm }
+  enum ModelReads derives CanEqual { case Cold, CatchUpOwed, Warm }
 
   def decide(streams: Streams, backoff: Backoff, model: ModelReads): Decision = streams match {
     case Streams.Down =>

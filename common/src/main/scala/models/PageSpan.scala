@@ -1,7 +1,7 @@
 package models
 
 /** Whether a generated page names one town or a cluster of towns ("X i okolice", "X area"). */
-enum PageSpan {
+enum PageSpan derives CanEqual {
   case SingleTown, TownCluster
 }
 

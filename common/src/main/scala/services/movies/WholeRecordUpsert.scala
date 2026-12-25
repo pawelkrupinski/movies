@@ -1,5 +1,7 @@
 package services.movies
 
+import tools.DriverEquality.given
+
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.util.Try

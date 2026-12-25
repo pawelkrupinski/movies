@@ -25,7 +25,7 @@ import scala.jdk.CollectionConverters.*
  * codec to BSON and reads it back ([[tools.BsonRoundTrip]]), before the no-op guard compares it.
  *
  */
-final class InMemorySlotRows[A](stored: (FilmId, String, A) => A) {
+final class InMemorySlotRows[A](stored: (FilmId, String, A) => A)(using CanEqual[A, A]) {
   import InMemorySlotRows.FilmRows
 
   // One immutable value per film (its rows and each row's last-change instant), changed only through

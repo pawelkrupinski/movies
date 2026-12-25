@@ -1,7 +1,7 @@
 package services.titles
 
 /** What two sides' years say of each other: they agree, they are both known and differ, or one side is silent. */
-enum YearAgreement {
+enum YearAgreement derives CanEqual {
   case Agrees, Disagrees, Unknown
 }
 

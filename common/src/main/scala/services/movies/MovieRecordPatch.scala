@@ -1,5 +1,7 @@
 package services.movies
 
+import tools.LibraryEquality.given
+
 import models.{ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, TmdbId, WikidataId}
 
 /**
@@ -133,7 +135,7 @@ object MovieRecordPatch {
     else if (after) FieldUpdate.SetTo(true)
     else FieldUpdate.Unset
 
-  private def diffOpt[A](before: Option[A], after: Option[A]): FieldUpdate[A] =
+  private def diffOpt[A](before: Option[A], after: Option[A])(using CanEqual[A, A]): FieldUpdate[A] =
     if (before == after) FieldUpdate.NoChange
     else after match {
       case Some(v) => FieldUpdate.SetTo(v)
@@ -155,7 +157,7 @@ object MovieRecordPatch {
     }.toMap
 }
 
-enum FieldUpdate[+A]:
+enum FieldUpdate[+A] derives CanEqual:
   case NoChange
   case Unset
   case SetTo(value: A)

@@ -1,5 +1,7 @@
 package services.readmodel
 
+import tools.LibraryEquality.given
+
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*

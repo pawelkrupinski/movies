@@ -72,7 +72,7 @@ case class StoredMovieDto(
   // own — and prod documents still carry it; the codec skips a field it does not name
   // (pinned by `MovieRecordFieldWiringSpec`).
   updatedAt:         Instant
-)
+) derives CanEqual
 
 object StoredMovieDto {
   // `title`/`year` are no longer persisted: the `_id` is `sanitize(title)|year`,
