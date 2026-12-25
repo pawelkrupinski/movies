@@ -82,6 +82,22 @@ class TextNormalizationSpec extends AnyFlatSpec with Matchers {
     TextNormalization.titleCaseIfAllCaps("1984 / 2049") shouldBe "1984 / 2049"
   }
 
+  // ── sentenceCase ─────────────────────────────────────────────────────────────
+
+  "sentenceCase" should "capitalise after a 4+ letter word or a digit, never after a short abbreviation" in {
+    TextNormalization.sentenceCase("MAVKA. PRAWDZIWY MIT") shouldBe "Mavka. Prawdziwy mit"
+    TextNormalization.sentenceCase("KINO. ALE") shouldBe "Kino. Ale"
+    TextNormalization.sentenceCase("SKARPETEK 3. ALE KOSMOS") shouldBe "Skarpetek 3. Ale kosmos"
+    TextNormalization.sentenceCase("FILM ANG. NAPISAMI") shouldBe "Film ang. napisami"
+  }
+
+  it should "not capitalise after a dot ending no word, nor read before the string's start" in {
+    TextNormalization.sentenceCase(". abc") shouldBe ". abc"
+    TextNormalization.sentenceCase("(1). abc") shouldBe "(1). abc"
+    TextNormalization.sentenceCase("KINO. ") shouldBe "Kino. "
+    TextNormalization.sentenceCase("") shouldBe ""
+  }
+
   // ── dropTrailingPartialNameIfLong ──────────────────────────────────────────
 
   "dropTrailingPartialNameIfLong" should "leave short strings alone" in {
@@ -97,6 +113,11 @@ class TextNormalizationSpec extends AnyFlatSpec with Matchers {
       "CHIN HAN, JOE TASLIM, HIROYUKI SANADA, DESMOND CHIAM, ANA THU NGUYEN, MAX HUANG, C.J. BLOOMFI"
     TextNormalization.dropTrailingPartialNameIfLong(truncated) should endWith ("MAX HUANG")
     TextNormalization.dropTrailingPartialNameIfLong(truncated) should not include "BLOOMFI"
+  }
+
+  it should "cut from the threshold's length on, not only past it" in {
+    val atThreshold = "a" * 228 + ",b"
+    TextNormalization.dropTrailingPartialNameIfLong(atThreshold) shouldBe "a" * 228
   }
 
   it should "leave the input alone when there's no comma to cut on (single-name suspected truncation)" in {
@@ -146,7 +167,11 @@ class TextNormalizationSpec extends AnyFlatSpec with Matchers {
 
   // ── stripUrls ─────────────────────────────────────────────────────────────
 
-  "stripUrls" should "drop a leading YouTube watch URL folded into a synopsis" in {
+  "stripUrls" should "keep one blank line between paragraphs however many there were" in {
+    TextNormalization.stripUrls("Akapit.\n\n\n\nDrugi.") shouldBe "Akapit.\n\nDrugi."
+  }
+
+  it should "drop a leading YouTube watch URL folded into a synopsis" in {
     // Exact production shape (confirmed in prod Mongo): KINOkawiarnia Stacja
     // Falenica's detail page has the distributor's "watch on YouTube" link
     // pasted into the synopsis block (`div.section.tresc`), so `FalenicaClient`'s
