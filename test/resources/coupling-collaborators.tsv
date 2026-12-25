@@ -1048,6 +1048,7 @@ services.auth.OauthProfile	data
 services.auth.OauthProvider	collaborator
 services.auth.PendingExchangeCode	data
 services.auth.ProviderAnswer	data
+services.auth.SignInRefusal	data
 services.cadence.CadenceReport	data
 services.cadence.InMemoryRatingCadenceStore	collaborator
 services.cadence.MongoRatingCadenceReader	collaborator

@@ -1,6 +1,6 @@
 package controllers
 
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.User
 import play.api.Logging
@@ -36,17 +36,11 @@ class NativeSignInController(
     NativeSignInController.tokenRequest(body).fold(identity, signIn)
 
   private def signIn(request: NativeSignInController.TokenRequest): Result = {
-    val rejected = Unauthorized(Json.obj("error" -> SignInFlow.TokenRejected))
-    Try(nativeTokens.profile(request.provider, request.token, request.fullName, request.redirectUri)) match {
-      case Failure(e) =>
-        logger.warn(s"Token validation failed for ${request.provider}: ${e.getMessage}", e)
-        rejected
-      case Success(Left(refusal)) =>
-        logger.warn(s"Token validation failed for ${request.provider}: ${refusal.message}")
-        rejected
-      case Success(Right(profile)) =>
-        SignInFlow.signIn(accounts, request.provider, profile, clock.instant(), failed = InternalServerError(Json.obj("error" -> "Couldn't complete sign-in.")))(SignInFlow.signedInJson)
-    }
+    val profile = Try(nativeTokens.profile(request.provider, request.token, request.fullName, request.redirectUri)).toEither.flatMap(_.left.map(_.exception))
+    profile.left.foreach(e => logger.warn(s"Token validation failed for ${request.provider}: ${e.getMessage}", e))
+    profile.fold(
+      _ => Unauthorized(Json.obj("error" -> SignInFlow.TokenRejected)),
+      SignInFlow.signIn(accounts, request.provider, _, clock.instant(), failed = InternalServerError(Json.obj("error" -> "Couldn't complete sign-in.")))(SignInFlow.signedInJson))
   }
 
   def exchange(): Action[JsValue] = Action(parse.json) { request => PerUserResponse(redeemExchangeCode(request.body)) }
