@@ -6,7 +6,9 @@ name: Code reports
 # Weekly on ci-runner's measure lane, never on a push, and never THE GATE (no row of .github/gating-checks.tsv): a red
 # here is the weekly report's issue, not a hold on landing.
 #
-#   coverage            scripts/coverage-report: every production module's unit specs under scoverage; the artifact
+#   coverage            scripts/coverage-report: every production module's unit specs AND the integration suites of web and
+#                       worker (`itAll`'s, against a throwaway Mongo replica set started as ci.yml's integration-test rows
+#                       do; scoverage merges their measurements into the owning module's report) under scoverage; the artifact
 #                       `coverage-report` keeps each module's and the aggregate's scoverage.xml at scoverage's default
 #                       paths (<module>/target/scala-*/scoverage-report/, target/scala-*/scoverage-report/).
 #   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs; the artifact
@@ -94,8 +96,10 @@ jobs:
     coverage:
         needs: [plan]
         if: needs.plan.outputs.coverage == 'true'
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
-        timeout-minutes: 240
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
+        # 240 for the unit specs alone; the integration suites (ci.yml's rows run them in 31 min at most, uninstrumented) add
+        # to it until a run measures the total (CiRowTimeoutSpec-style: lower it to about twice the measured run).
+        timeout-minutes: 300
         steps:
             - uses: actions/checkout@v5
             - uses: ./.github/actions/job-telemetry
@@ -105,12 +109,29 @@ jobs:
             # The deploy specs read the GitOps manifests at their old path (ci.yml's `test` job says why).
             - name: Check out the gitops manifests (movies-gitops main, anonymously)
               run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/pawelkrupinski/movies-gitops" infra/kubernetes
+            # The integration suites' throwaway Mongo (single-node replica set: change streams), as ci.yml's
+            # integration-test rows start it, in the background beside the sbt restore and waited for before the run.
+            - name: Start MongoDB (single-node replica set, for change streams)
+              uses: ./.github/actions/pull-pinned-image
+              with:
+                  image: mongo
+                  then: scripts/ci/start-mongo-replset.sh
+                  background: mongo-start
+                  dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+              env:
+                  MONGO_MAJORITY_JOURNAL: 'false'
             - uses: ./.github/actions/setup-sbt-build
               with:
                   target-cache-restore-only: 'true'
-            - name: Coverage of every module under its unit specs
+            - name: Wait for MongoDB, started in the background above
+              run: scripts/ci/in-background.sh wait mongo-start 240
+            - name: Coverage of every module under its unit specs and the integration suites
               env:
                   MODULES: ${{ needs.plan.outputs.coverage-modules }}
+                  TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+                  MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
+                  MONGODB_DB: kinowo
               run: |
                   mkdir -p target
                   # --cores 4: the runner scheduler's measurement budget (job_cpus); a container has no CPU quota, and

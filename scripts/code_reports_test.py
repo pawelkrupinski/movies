@@ -80,6 +80,26 @@ class CoverageReportTest(CodeReportsCase):
             "all base/Test/test http/Test/test", "base/coverageReport", "http/coverageReport", "coverageAggregate"]])
         self.assert_cleared_unpublished(runner)
 
+    def coverage_argv(self, *argv: str) -> List[str]:
+        runner = Scripted(self.files, [])
+        self.assertEqual(self.run_tool(runner, "coverage", *argv)[0], 0)
+        return runner.report_runs()[0]
+
+    def test_the_integration_suites_of_web_and_worker_run_after_the_unit_specs_before_the_reports(self) -> None:
+        argv = self.coverage_argv("--modules", "base,web,worker")
+        self.assertEqual(argv[argv.index("all base/Test/test web/Test/test worker/Test/test") + 1],
+                         "all web/IntegrationTest/test worker/IntegrationTest/test")
+        self.assertLess(argv.index("all web/IntegrationTest/test worker/IntegrationTest/test"),
+                        argv.index("base/coverageReport"))
+
+    def test_a_module_without_an_it_config_gets_no_integration_run(self) -> None:
+        self.assertFalse([a for a in self.coverage_argv("--modules", "base,http") if "IntegrationTest" in a])
+        self.assertEqual(self.coverage_argv("--modules", "base,worker")[-4], "all worker/IntegrationTest/test")
+
+    def test_no_integration_flag_runs_unit_specs_only(self) -> None:
+        self.assertFalse([a for a in self.coverage_argv("--modules", "web,worker", "--no-integration")
+                          if "IntegrationTest" in a])
+
     def test_the_summary_reads_each_module_and_the_aggregate_where_scoverage_wrote_them(self) -> None:
         _, lines = self.run_tool(Scripted(self.files, []), "coverage", "--modules", "base,http")
         self.assertEqual(lines[:4], [code_reports.HEADER, "base\t10\t7\t3\t70.00", "http\t4\t4\t0\t100.00",

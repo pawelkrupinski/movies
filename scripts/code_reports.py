@@ -5,9 +5,11 @@ THE WHOLE-MODULE CODE REPORTS, for the shared ratchets library's coverage gate (
 mutation gate (surviving mutants per file) to read; this tool writes them, the weekly workflow runs the gates over
 them. Each writes its tool's DEFAULT report, where the gates read it without setup:
 
-  scripts/coverage-report [--modules base,http,...] [--sbt PROGRAM] [--cores N] [--log FILE]
+  scripts/coverage-report [--modules base,http,...] [--no-integration] [--sbt PROGRAM] [--cores N] [--log FILE]
       coverage turned on in the modules asked (`set <module>/coverageEnabled`, the Scala 3 compiler's own instrumentation;
-      generated sources -- Twirl views, routes, BuildInfo, all under target/ -- left out), their unit specs run, then
+      generated sources -- Twirl views, routes, BuildInfo, all under target/ -- left out), their unit specs and the integration
+      suites of web and worker (`<module>/IntegrationTest/test`, what `itAll` runs; they need MONGODB_URI / MONGODB_DB
+      on a replica set, scripts/ci/start-mongo-replset.sh; --no-integration skips them) run, then
       scoverage's reports: `<module>/target/scala-<version>/scoverage-report/scoverage.xml` and the aggregate's
       `target/scala-<version>/scoverage-report/scoverage.xml`. Prints a line a module and one for the aggregate (`all`):
       name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
@@ -63,6 +65,11 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The modules holding production code with unit specs of their own (geodata has none; the kits, e2e, quality and
 # repochecks hold no production code).
 PRODUCTION_MODULES = ("base", "http", "common", "identity", "scrapers", "web", "worker")
+# The modules with an `it` config (build.sbt `.configs(IntegrationTest)`): their integration suites run as `itAll` does, so
+# the statements they alone reach count (scoverage writes each statement into its owning module's data whichever project's
+# tests ran it, so unit and integration measurements merge in one `coverageReport`). They need Mongo (MONGODB_URI), as CI's
+# `integration-test` rows do.
+INTEGRATION_MODULES = ("web", "worker")
 GENERATED = ".*/target/.*"
 CLEAR = "session clear"
 UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
@@ -71,12 +78,15 @@ REPORTS = os.path.join("target", "stryker4s-report")
 
 
 # ── coverage ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-def coverage_commands(modules: Sequence[str]) -> List[str]:
-    """Coverage on in `modules` only, their unit specs run, each module's report and the aggregate written."""
+def coverage_commands(modules: Sequence[str], integration: bool = True) -> List[str]:
+    """Coverage on in `modules` only, their unit specs and (`integration`) the integration suites of those that have
+    them run, each module's report and the aggregate written."""
     sets = [c for m in modules for c in (f"set {m}/coverageEnabled := true",
                                          f'set {m}/coverageExcludedFiles := "{GENERATED}"')]
     tests = "all " + " ".join(f"{m}/Test/test" for m in modules)
-    return sets + [tests] + [f"{m}/coverageReport" for m in modules] + ["coverageAggregate"]
+    its = [m for m in modules if integration and m in INTEGRATION_MODULES]
+    integration_tests = ["all " + " ".join(f"{m}/IntegrationTest/test" for m in its)] if its else []
+    return sets + [tests] + integration_tests + [f"{m}/coverageReport" for m in modules] + ["coverageAggregate"]
 
 
 def coverage_line(name: str, xml: str) -> str:
@@ -169,6 +179,7 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=f"{report}-report", description=(__doc__ or "").splitlines()[0])
     if report == "coverage":
         parser.add_argument("--modules", default=",".join(PRODUCTION_MODULES))
+        parser.add_argument("--no-integration", action="store_true", help="unit specs only (no Mongo needed)")
     else:
         parser.add_argument("module", choices=PRODUCTION_MODULES)
         parser.add_argument("--concurrency", type=int, default=2)
@@ -183,7 +194,7 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     """(status, the lines to print) of one report."""
     if report == "coverage":
         modules = [m for m in args.modules.split(",") if m]
-        return (1, []) if run(coverage_commands(modules)) != 0 else (0, coverage_summary(files, modules))
+        return (1, []) if run(coverage_commands(modules, not args.no_integration)) != 0 else (0, coverage_summary(files, modules))
     status = run(mutation_commands(args.module, str(args.concurrency)))
     found = newest_report(files, REPORTS)
     if status != 0 or found is None:
