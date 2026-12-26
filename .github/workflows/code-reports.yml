@@ -167,6 +167,9 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            # The job's ceiling is an expression, so the timings reporter reads it off this line (ci_timings.py `CEILING_LINE`).
+            - name: Report the row's ceiling
+              run: echo "ci-job-ceiling ${{ matrix.module == 'base' && 15 || matrix.module == 'http' && 25 || matrix.module == 'scrapers' && 250 || 360 }} minutes"
             # The deploy specs read the GitOps manifests at their old path (ci.yml's `test` job says why).
             - name: Check out the gitops manifests (movies-gitops main, anonymously)
               run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/pawelkrupinski/movies-gitops" infra/kubernetes
