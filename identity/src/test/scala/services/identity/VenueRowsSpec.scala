@@ -38,4 +38,29 @@ class VenueRowsSpec extends AnyFlatSpec with Matchers {
     VenueSlots.filmPages(KinoApollo, rows.take(1), normalizer, VenueSlots.VenueRows(Map.empty, Map(has -> hasRead, kawalski -> kawalskiRead))) shouldBe
       Set.empty                                                            // one page of the title
   }
+
+  it should "be told apart by a year gap wider than production-to-release alone, or by credits sharing no one" in {
+    val rows = Seq(row("Lalka", Some(has)), row("Lalka", Some(kawalski)))
+    def apart(a: SourceData, b: SourceData) =
+      VenueSlots.filmPages(KinoApollo, rows, normalizer, VenueSlots.VenueRows(Map.empty, Map(has -> a, kawalski -> b)))
+    val same = Seq("Maciej Kawalski")
+    val gap  = services.titles.YearWindow.ProductionToRelease
+    apart(SourceData(releaseYear = Some(2000), director = same), SourceData(releaseYear = Some(2000 + gap), director = same)) shouldBe Set.empty
+    apart(SourceData(releaseYear = Some(2000), director = same), SourceData(releaseYear = Some(2000 + gap + 1), director = same)) shouldBe Set(has, kawalski)
+    apart(SourceData(releaseYear = Some(2000 + gap + 1), director = same), SourceData(releaseYear = Some(2000), director = same)) shouldBe Set(has, kawalski)
+    apart(SourceData(releaseYear = Some(2000), director = same), SourceData(director = same)) shouldBe Set.empty
+    apart(SourceData(director = same), SourceData(director = same)) shouldBe Set.empty
+    apart(SourceData(releaseYear = Some(2000)), SourceData(releaseYear = Some(2000))) shouldBe Set.empty
+    apart(SourceData(releaseYear = Some(2000), director = same), SourceData(releaseYear = Some(2000), director = Seq("Wojciech Jerzy Has"))) shouldBe
+      Set(has, kawalski)
+    apart(SourceData(releaseYear = Some(2000), director = same), SourceData(releaseYear = Some(2000), director = Seq("  "))) shouldBe Set.empty
+  }
+
+  "A key's rows" should "stand for them by the smallest row, whatever order the venue prints them in" in {
+    val a = row("Lalka", None).copy(posterUrl = Some("https://x/a.jpg"))
+    val b = row("Lalka", None).copy(posterUrl = Some("https://x/b.jpg"))
+    val chosen = Seq(a, b).minBy(ProjectedListing.rowDigest)
+    VenueSlots.first(KinoApollo, Seq(a, b), normalizer) shouldBe chosen
+    VenueSlots.first(KinoApollo, Seq(b, a), normalizer) shouldBe chosen
+  }
 }
