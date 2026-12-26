@@ -123,6 +123,26 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     spent.outOfTime shouldBe 1
   }
 
+  "The corpus report" should "walk a family of up to its largest walked size, and count a bigger one as too large" in {
+    val corpus = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
+    val fits   = walk(corpus, PopulationMonotonicity.WalkBounds(maxFamily = 2))
+    (fits.walked, fits.tooLarge) shouldBe (1, 0)
+    val large  = walk(corpus, PopulationMonotonicity.WalkBounds(maxFamily = 1))
+    (large.families, large.walked, large.tooLarge) shouldBe (1, 0, 1)
+  }
+
+  "A family's flips" should "be titled by its lead, name its bare members, and be none when none was found" in {
+    import PopulationMonotonicity.FamilyFlips
+    val bare    = FilmTable.listing(models.KinoMuza, "Klondike Bare")
+    val unknown = FilmTable.listing(models.Multikino, "Klondike II")
+    val members = pair :+ bare :+ unknown
+    val nodeOf  = PopulationMonotonicity.Subsets.of(pair :+ bare, table, normalizer, ResolveInputs.Unpinned).generation.nodeOfListing
+    val found   = Seq(flipOf(bare.key, "tmdb:1", "none", "tmdb:1"))
+    // the dated billings publish a year, the bare one nothing; a member no node holds is not read as bare
+    FamilyFlips.of(pair.head, members, found, nodeOf) shouldBe Some(FamilyFlips(pair.head.rawTitle, 4, found, Set(bare.key)))
+    FamilyFlips.of(pair.head, members, Nil, nodeOf) shouldBe None
+  }
+
   "The corpus with listings absent" should "drop them from their title's group and reach, leave the other titles, and stay itself when none is absent" in {
     val all    = pair :+ FilmTable.listing(models.KinoMuza, "Other", Some(2020))
     val generation = PopulationMonotonicity.Subsets.of(all, table, normalizer, ResolveInputs.Unpinned).generation

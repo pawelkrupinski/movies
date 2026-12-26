@@ -56,8 +56,8 @@ object PopulationMonotonicity {
     /** Its shape: between two films, or a film dropped to none and given back, or none taken a film and dropped again. */
     def shape: String = {
       val decided = TakeFlips.withoutRepeats(takes.flatMap(_._2))
-      val back    = decided.indices.find(i => decided.indexOf(decided(i)) < i).map(decided).getOrElse("")
-      if (back == TakeFlips.NoFilm) "none-film-none"
+      val back    = decided.indices.find(i => decided.indexOf(decided(i)) < i).map(decided)
+      if (back.contains(TakeFlips.NoFilm)) "none-film-none"
       else if (decided.contains(TakeFlips.NoFilm)) "film-none-film"
       else "film-film-film"
     }
@@ -132,6 +132,13 @@ object PopulationMonotonicity {
   /** One family's flips: its smallest listing's title, how many listings it holds, its flips and which of them are of a
    *  BARE listing (one publishing no fact of its own). */
   final case class FamilyFlips(title: String, listings: Int, flips: Seq[Flip], bare: Set[ListingKey])
+  object FamilyFlips {
+    /** The flips `found` of the family `members`, `lead` its first listing, `nodeOf` naming each member's node: none
+     *  when none was found. */
+    def of(lead: Listing, members: Seq[Listing], found: Seq[Flip], nodeOf: Map[ListingKey, EvidenceNode]): Option[FamilyFlips] =
+      Option.when(found.nonEmpty)(FamilyFlips(lead.rawTitle, members.size, found,
+        members.map(_.key).toSet.filter(key => nodeOf.get(key).exists(!_.evidence.measured.publishesAFact))))
+  }
 
   /** A corpus's report: the multi-listing families, how many were walked (the rest past `maxFamily` or the time budget),
    *  the families that flipped, how many listings' whole-family take differed from the corpus resolve's (A3: 0 expected),
@@ -151,15 +158,14 @@ object PopulationMonotonicity {
         f" a3_apart=$apart contested_bare=${contested.size} contested_bare_taking=$contestedTaking seconds=$seconds%.0f"
   }
 
-  /** How far a report walks: `count` arrival chains a family, until `budgetSeconds` is spent, on `threads` threads. */
-  final case class WalkBounds(count: Int = 4, budgetSeconds: Double = 900, threads: Int = 1)
+  /** How far a report walks: `count` arrival chains a family, until `budgetSeconds` is spent, on `threads` threads, each
+   *  family of at most `maxFamily` listings (a bigger one is counted as too large). */
+  final case class WalkBounds(count: Int = 4, budgetSeconds: Double = 900, threads: Int = 1, maxFamily: Int = 300)
 
   /** The most steps an arrival chain is cut into. */
   private val Steps = 6
-  /** The largest family a report walks; a bigger one is counted as too large. */
-  private val MaxFamily = 300
 
-  /** Every family of `whole` (the corpus resolve of `listings`) holding two listings or more, at most `MaxFamily`, walked
+  /** Every family of `whole` (the corpus resolve of `listings`) holding two listings or more, at most `maxFamily`, walked
    *  along `count` arrival chains of at most `Steps` steps, smallest family id first, until `budgetSeconds` is spent on
    *  `stopwatch` (the caller's: a tool's composition root hands down its own). On `threads` threads: each family's walk
    *  reads the corpus's context and answers and writes nothing they hold (its resolves build their own generation and
@@ -173,11 +179,12 @@ object PopulationMonotonicity {
     val subsets    = Subsets.of(all, lookups, normalizer, inputs)
     val nodeOf     = subsets.generation.nodeOfListing
     val families   = multiListingFamilies(all, whole.familyOf, _ => true)
-    val (fits, large) = families.partition(_._2.sizeIs <= MaxFamily)
+    val (fits, large) = families.partition(_._2.sizeIs <= maxFamily)
     // a family is walked only when it starts inside the budget; none when it does not
-    def walkedInTime(members: Seq[Listing]): Option[(Option[FamilyFlips], Int)] =
-      Option.when(started.seconds < budgetSeconds)(new FamilyWalk(members, subsets, whole).walked(nodeOf, count, Steps))
-    val walks     = Regions.inOrder(fits, threads) { case (_, members) => walkedInTime(members) }
+    def walkedInTime(lead: Listing, members: Seq[Listing]): Option[(Option[FamilyFlips], Int)] =
+      Option.when(started.seconds < budgetSeconds)(new FamilyWalk(lead, members, subsets, whole).walked(nodeOf, count, Steps))
+    // a family holds two listings or more (multiListingFamilies): it has a lead
+    val walks     = Regions.inOrder(fits, threads) { case (_, members) => members.headOption.flatMap(walkedInTime(_, members)) }
     val walked    = walks.count(_.isDefined)
     val apart     = walks.flatten.map(_._2).sum
     val flipped   = walks.flatten.flatMap(_._1)
@@ -190,29 +197,22 @@ object PopulationMonotonicity {
   private[identity] def multiListingFamilies(listings: Seq[Listing], familyOf: Map[ListingKey, Int], focus: ListingKey => Boolean): Seq[(Int, Seq[Listing])] =
     listings.groupBy(l => familyOf.getOrElse(l.key, -1)).toSeq.filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => focus(l.key)) }.sortBy(_._1)
 
-  /** One family walked: its flips, if any, and how many of its listings' whole-family take differed from the corpus's. */
-  private final class FamilyWalk(members: Seq[Listing], subsets: Subsets, whole: Resolution) {
-    private var apart        = 0
-    private var wholeCounted = false
+  /** One family walked, `lead` its first listing: its flips, if any, and how many of its listings' whole-family take
+   *  differed from the corpus's. */
+  private final class FamilyWalk(lead: Listing, members: Seq[Listing], subsets: Subsets, whole: Resolution) {
     private val keys  = members.map(_.key).toSet
-    private val lead  = members.headOption.getOrElse(throw new IllegalStateException("a walked family holds two listings or more"))
 
     private def resolve(prefix: Seq[Listing]): Map[ListingKey, Option[String]] = {
       val r = subsets.resolve(keys, prefix)
-      val taken = prefix.flatMap(l => r.decisionOf.get(l.key).map(d => l.key -> takeOf(d))).toMap
-      // every chain ends in the whole family: its listings are counted on the first chain's alone
-      if (prefix.sizeIs == members.size && !wholeCounted) {
-        wholeCounted = true
-        apart = members.count(l => whole.decisionOf.get(l.key).map(takeOf) != taken.get(l.key))
-      }
-      taken
+      prefix.flatMap(l => r.decisionOf.get(l.key).map(d => l.key -> takeOf(d))).toMap
     }
 
     def walked(nodeOf: Map[ListingKey, EvidenceNode], count: Int, steps: Int): (Option[FamilyFlips], Int) = {
-      val seed  = MurmurHash3.stringHash(lead.sortKey).toLong
-      val found = flips(members, resolve, seed, count, steps)
-      (Option.when(found.nonEmpty)(FamilyFlips(lead.rawTitle, members.size, found,
-        keys.filter(key => nodeOf.get(key).exists(!_.evidence.measured.publishesAFact)))), apart)
+      val seed   = MurmurHash3.stringHash(lead.sortKey).toLong
+      val found  = flips(members, resolve, seed, count, steps)
+      val alone  = resolve(members)
+      val apart  = members.count(l => whole.decisionOf.get(l.key).map(takeOf) != alone.get(l.key))
+      (FamilyFlips.of(lead, members, found, nodeOf), apart)
     }
   }
 
@@ -236,19 +236,19 @@ object PopulationMonotonicity {
 
   private final class Without(context: CorpusContext, absent: Set[ListingKey], index: Without.Index) extends CorpusContext {
     private val touched: Map[NodeId, EvidenceNode] = absent.flatMap(index.nodeOf.get).map(node => node.id -> node).toMap
-    private val titles: Set[String]               = touched.values.map(CorpusContext.titleOf).toSet
     // a touched node's present name: its smallest present listing's sort key, none when every listing is absent
     private def renamed(id: NodeId): Option[NodeId] = touched.get(id).fold(Option(id))(node =>
       node.listings.filterNot(l => absent(l.key)).map(_.sortKey).minOption.map(NodeId(_)))
     def candidate(id: TmdbId): Option[Candidate] = context.candidate(id)
     def houses: BannerHouses = context.houses
     def houseRanking: Map[String, Seq[BannerHouses.Contender]] = context.houseRanking
+    // the index's groups are the corpus's own (CorpusContext.gathered's titleGroups, over the same nodes), absent ones out
     def titleGroup(key: String): Seq[(String, MeasuredListing)] =
-      if (!titles(key)) context.titleGroup(key) else index.groups.getOrElse(key, Nil).collect { case (k, entry) if !absent(k) => entry }
+      index.groups.getOrElse(key, Nil).collect { case (k, entry) if !absent(k) => entry }
     def wholeTitle(sanitised: String): Boolean = context.wholeTitle(sanitised)
     def segmentSpread(sanitised: String): Int = context.segmentSpread(sanitised)
     def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] =
-      if (!titles(key)) context.reachedBy(key) else context.reachedBy(key).flatMap { case (id, reached) => renamed(id).map(_ -> reached) }
+      context.reachedBy(key).flatMap { case (id, reached) => renamed(id).map(_ -> reached) }
     def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = context.ranked(query)
     override def evidenceOf(listing: Listing): Option[Evidence] = context.evidenceOf(listing)
   }
