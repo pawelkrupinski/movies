@@ -16,22 +16,6 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   private val T0 = Instant.parse("2026-06-01T10:00:00Z")
 
-  /** The ledger as the projection sees it: which cards exist is set by the spec. */
-  private final class ScriptedLedger extends ShareCardLedger {
-    var cards     = Map.empty[CardId, String]
-    val requested = scala.collection.mutable.Buffer.empty[(CardId, Instant)]
-    val projected = scala.collection.mutable.Buffer.empty[CardId]
-    val landed    = scala.collection.mutable.Buffer.empty[CardId]
-    def current(movie: ResolvedMovie): Option[String]      = cards.get(movie._id)
-    def readyToPublish(movie: ResolvedMovie): Boolean      = cards.contains(movie._id)
-    def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit = requested += (movie._id -> until)
-    def onPendingCardLanded(filmId: CardId): Unit          = landed += filmId
-    def onProjected(movie: ResolvedMovie): Unit = projected += movie._id
-    def onUnscreened(movie: ResolvedMovie): Unit = projected += movie._id
-    val retired = scala.collection.mutable.Buffer.empty[CardId]
-    def onRetired(filmId: CardId): Unit                    = retired += filmId
-  }
-
   private def slot(screened: Boolean) = SourceData(title = Some("Foo"), releaseYear = Some(2024), filmUrl = Some("https://mk/foo"),
     showtimes = if (screened) Seq(Showtime(LocalDateTime.parse("2026-06-02T18:00"), None)) else Nil)
   private def record(rating: Double, screened: Boolean = true) =
@@ -39,7 +23,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   private class Setup(val repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer)) {
     val clock      = new tools.MutableClock(T0)
-    val ledger     = new ScriptedLedger
+    val ledger     = new ScriptedShareCardLedger
     val readModel  = new InMemoryReadModelRepository()
     val projector  = ReadModelProjector(repository, readModel, readModel, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(2.minutes)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     def upsert(rating: Double, screened: Boolean = true): CardId = {
@@ -181,7 +165,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
       override def deleteScreening(id: ScreeningId): Unit = throw new RuntimeException("simulated screenings delete failure")
     }
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
-    val ledger     = new ScriptedLedger
+    val ledger     = new ScriptedShareCardLedger
     val projector  = ReadModelProjector(repository, failing, failing, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(ShareCardGate.DefaultFirstCardHold)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     repository.upsert("Foo", Some(2024), record(7.5))
     val row = repository.findAll().head

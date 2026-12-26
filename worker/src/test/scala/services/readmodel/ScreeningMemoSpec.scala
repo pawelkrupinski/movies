@@ -150,4 +150,74 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     WrittenScreening(7, Some(9)) shouldBe WrittenScreening(7, Some(9))
     WrittenScreening(7, Some(9)).output shouldBe 7
   }
+
+  // The memo's bookkeeping, read where it is kept: a card with no rows holds no entry, and the count of whole-id keys
+  // is what lets a lookup by id skip every card.
+  private def held(memo: ScreeningMemo, name: String): AnyRef = {
+    val field = classOf[ScreeningMemo].getDeclaredField(name)
+    field.setAccessible(true)
+    field.get(memo)
+  }
+  private def cardsHeld(memo: ScreeningMemo): Set[String] =
+    held(memo, "byCard").asInstanceOf[scala.collection.mutable.HashMap[String, Map[String, WrittenScreening]]].keySet.toSet
+  private def wholeKeys(memo: ScreeningMemo): Int = held(memo, "wholeKeys").asInstanceOf[Int]
+
+  "replacing a card's rows" should "drop a row that is no longer there while the others stay as they were" in {
+    val memo = new ScreeningMemo
+    memo.update(CardId("c"), Map(ScreeningId("c|a") -> written(1), ScreeningId("c|b") -> written(2)))
+    memo.update(CardId("c"), Map(ScreeningId("c|a") -> written(1)))
+    memo.of(CardId("c")) shouldBe Map(ScreeningId("c|a") -> written(1))
+    memo.size(CardId("c")) shouldBe 1
+  }
+
+  it should "hold no entry for a card given no rows, new to the memo or not" in {
+    val memo = new ScreeningMemo
+    memo.update(CardId("never"), Map.empty)
+    memo.updateRows(CardId("never"), Nil)
+    memo.update(CardId("c"), Map(ScreeningId("c|a") -> written(1)))
+    memo.update(CardId("c"), Map.empty)
+    thePoint {
+      cardsHeld(memo) shouldBe empty
+    }
+  }
+
+  "the whole-id count" should "count a row whose id is not under its card, and no other" in {
+    val memo = new ScreeningMemo
+    memo.update(CardId("c"), Map(ScreeningId("c|v") -> written(1)))
+    wholeKeys(memo) shouldBe 0
+    memo.update(CardId("c2"), Map(ScreeningId("zzzz") -> written(2)))              // not the card's prefix
+    wholeKeys(memo) shouldBe 1
+    memo.update(CardId("c3"), Map(ScreeningId("x|yyyy") -> written(3)))            // a `|` in the right place, the wrong card
+    wholeKeys(memo) shouldBe 2
+    memo.update(CardId("c4"), Map(ScreeningId("c4|") -> written(4)))               // the card's name and a bar: no venue
+    wholeKeys(memo) shouldBe 3
+    thePoint {
+      memo.of(CardId("c2")) shouldBe Map(ScreeningId("zzzz") -> written(2))
+      memo.of(CardId("c3")) shouldBe Map(ScreeningId("x|yyyy") -> written(3))
+      memo.of(CardId("c4")) shouldBe Map(ScreeningId("c4|") -> written(4))
+    }
+  }
+
+  it should "count only the rows a replacement adds, and drop the one a forgotten row held" in {
+    val memo = new ScreeningMemo
+    memo.update(CardId("c"), Map(ScreeningId("c|v") -> written(1), ScreeningId("stray1") -> written(2)))
+    wholeKeys(memo) shouldBe 1
+    memo.updateRows(CardId("c"), Seq(ScreeningId("stray1") -> written(3), ScreeningId("stray2") -> written(4), ScreeningId("c|w") -> written(5)))
+    wholeKeys(memo) shouldBe 2
+    memo.forget(CardId("c"), ScreeningId("c|v"))
+    wholeKeys(memo) shouldBe 2
+    memo.forget(CardId("c"), ScreeningId("stray1"))
+    thePoint {
+      wholeKeys(memo) shouldBe 1
+    }
+  }
+
+  "forgetting a card's last row" should "forget the card" in {
+    val memo = new ScreeningMemo
+    memo.update(CardId("c"), Map(ScreeningId("c|a") -> written(1)))
+    memo.forget(CardId("c"), ScreeningId("c|a"))
+    thePoint {
+      cardsHeld(memo) shouldBe empty
+    }
+  }
 }
