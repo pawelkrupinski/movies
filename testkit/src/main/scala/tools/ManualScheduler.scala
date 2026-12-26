@@ -30,7 +30,7 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
       unit.convert(dueMillis - clock.millis(), TimeUnit.MILLISECONDS)
     }
     def compareTo(other: Delayed): Int = java.lang.Long.compare(getDelay(TimeUnit.MILLISECONDS), other.getDelay(TimeUnit.MILLISECONDS))
-    def cancel(mayInterrupt: Boolean): Boolean = { if (mayInterrupt) interrupting.incrementAndGet(); phase.compareAndSet(0, 2) }
+    def cancel(mayInterrupt: Boolean): Boolean = { if (mayInterrupt) { val _ = interrupting.incrementAndGet() }; phase.compareAndSet(0, 2) }
     def isCancelled: Boolean = phase.get == 2
     def isDone: Boolean      = phase.get != 0
     def get(): Unit = ()

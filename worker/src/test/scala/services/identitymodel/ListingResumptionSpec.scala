@@ -1,26 +1,13 @@
 package services.identitymodel
 
-import java.time.{Duration, LocalDateTime}
-
-import models.{CinemaMovie, Helios, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.ListingRetention
 import services.identity.ListingRetention.Departed
-import services.identity.measures.Listing
-import services.movies.SingleCountryNormalizer
+import services.identitymodel.ListingFixtures.*
 
 /** What a take-up resumes of the stored departed listings, decided over the values read: no store, history or clock. */
 class ListingResumptionSpec extends AnyFlatSpec with Matchers {
-
-  private val normalizer = SingleCountryNormalizer.titleNormalizer
-  private val show       = Showtime(LocalDateTime.of(2099, 3, 1, 18, 0), None)
-  private def listing(n: Int): Listing = Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None,
-    Some(s"https://example.org/helios/$n"), None, Nil, Nil, Seq(show)), normalizer)
-
-  private val window = Duration.ofDays(7)
-  private val now    = 30L * 86400000L
-  private def daysAgo(days: Long) = now - days * 86400000L
 
   "a take-up" should "resume the departed listings within the window, not billed, and leave a store that holds just those" in {
     val stored  = Seq(Departed(listing(1), daysAgo(2)), Departed(listing(2), daysAgo(3)))

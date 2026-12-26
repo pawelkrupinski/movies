@@ -7,30 +7,25 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.concurrent.duration.*
 
 import ch.qos.logback.classic.Level
-import models.{CinemaMovie, Helios, Movie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{IdentityCalibration, IncrementalResolver, InMemoryIdentityModelStore, NoFilmLookups}
-import services.identity.measures.Listing
 import services.identity.vocabulary.ObservationReads
-import services.movies.SingleCountryNormalizer
 import services.tmdb.{HistoryEntry, IdentityHistory}
-import tools.{LogCapture, ManualScheduler, MutableClock, SpecPool}
+import tools.{LogCapture, ManualScheduler, MutableClock, SpecPool, SpecTimeouts}
 import tools.ThePoint.thePoint
 
 /** What the model's thread says and schedules when a take-up, a drain or a reader's request fails: the log lines at their
  *  levels, the one deadline a failure leaves, and what a cancelled request leaves running. */
 class IdentityModelServiceLogSpec extends AnyFlatSpec with Matchers {
-  private val normalizer = SingleCountryNormalizer.titleNormalizer
+  private val normalizer = ListingFixtures.normalizer
   private val serviceLog = classOf[IdentityModelService].getName
   private val start      = Instant.parse("2026-12-26T10:00:00Z")
   private val settle     = 10.seconds
 
   private def engine(): IncrementalResolver =
     new IncrementalResolver(NoFilmLookups, normalizer, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)
-  private def listing(n: Int): Listing =
-    Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None, Some(s"https://example.org/helios/$n"), None, Nil, Nil, Nil), normalizer)
-  private def scraped(service: IdentityModelService): Unit = service.venueScraped("Helios", Seq(listing(1)))
+  private def scraped(service: IdentityModelService): Unit = service.venueScraped("Helios", Seq(ListingFixtures.listing(1)))
 
   private final class Told extends IdentityModelMetrics {
     val rebuilds = new AtomicInteger()
@@ -146,9 +141,9 @@ class IdentityModelServiceLogSpec extends AnyFlatSpec with Matchers {
     val interrupted = new AtomicBoolean(false)
     SpecPool.shuttingDown(scheduler) {
       service.takeUp()
-      service.caughtUp(100.millis)(_ => try release.await(5, TimeUnit.SECONDS) catch { case _: InterruptedException => interrupted.set(true); false }) shouldBe None
+      service.caughtUp(100.millis)(_ => try release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) catch { case _: InterruptedException => interrupted.set(true); false }) shouldBe None
       release.countDown()
-      scheduler.submit((() => ()): Runnable).get(5, TimeUnit.SECONDS)
+      scheduler.submit((() => ()): Runnable).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       thePoint { interrupted.get shouldBe false }
     }
   }

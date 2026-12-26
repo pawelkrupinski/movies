@@ -1,15 +1,13 @@
 package services.identitymodel
 
-import java.time.{Duration, LocalDateTime}
-
 import ch.qos.logback.classic.Level
-import models.{CinemaMovie, Helios, ListingKey, Movie, Showtime}
+import models.ListingKey
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{IncrementalResolver, InMemoryIdentityModelStore, ListingRetention, NoFilmLookups, IdentityCalibration}
 import services.identity.ListingRetention.Departed
 import services.identity.measures.Listing
-import services.movies.SingleCountryNormalizer
+import services.identitymodel.ListingFixtures.*
 import services.tmdb.RetainedListingStore
 import tools.LogCapture
 import tools.ThePoint.thePoint
@@ -17,14 +15,6 @@ import tools.ThePoint.thePoint
 /** The kept listings' bookkeeping over a store that records what it was asked: what a take-up reads, writes and says, and
  *  what a drain writes only when a departure moved. */
 class ListingRetainerSpec extends AnyFlatSpec with Matchers {
-  private val normalizer = SingleCountryNormalizer.titleNormalizer
-  private val show       = Showtime(LocalDateTime.of(2099, 3, 1, 18, 0), None)
-  private def listing(n: Int): Listing = Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None,
-    Some(s"https://example.org/helios/$n"), None, Nil, Nil, Seq(show)), normalizer)
-
-  private val window = Duration.ofDays(7)
-  private val now    = 30L * 86400000L
-  private def daysAgo(days: Long) = now - days * 86400000L
   private val retainerLog = classOf[ListingRetainer].getName
 
   /** A store holding `rows` that records every call; `failWrites` makes each write throw. */

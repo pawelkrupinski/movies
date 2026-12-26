@@ -2,21 +2,17 @@ package services.identitymodel
 
 import java.time.Duration
 
-import models.{CinemaMovie, Helios, Movie, TmdbId}
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.measures.Listing
 import services.identity.vocabulary.Question
 import services.identitymodel.ModelInputGate.Held
-import services.movies.SingleCountryNormalizer
 import services.tmdb.PendingListingStore.Pending
+import services.identitymodel.ListingFixtures.listing
 import tools.ThePoint.thePoint
 
 /** How the input gate's held listings move, decided over the values read: no store, readiness, clock or gate. */
 class HoldingSpec extends AnyFlatSpec with Matchers {
-  private val normalizer = SingleCountryNormalizer.titleNormalizer
-  private def listing(n: Int): Listing =
-    Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None, Some(s"https://example.org/helios/$n"), None, Nil, Nil, Nil), normalizer)
   private val first  = Question.FilmRecord(TmdbId(1))
   private val second = Question.FilmRecord(TmdbId(2))
 
