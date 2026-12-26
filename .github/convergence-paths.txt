@@ -237,6 +237,7 @@ scripts/ci/scheduled_failure_issue.py
 scripts/ci/seed-sbt-runner.sh
 scripts/ci/seed_sbt_runner.py
 scripts/ci/stop_stray_sbt.py
+scripts/ci/suite_ceiling.py
 scripts/identity_tools_cli.py
 scripts/tool-conventions
 scripts/tool_conventions_cli.py

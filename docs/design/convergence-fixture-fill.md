@@ -133,7 +133,8 @@ of them held every production landing. Now each phase owns one question:
   same recording (1542's Logemann pair reproduced on recording 2582 hermetically), so it runs, bounded, in verify.
 - **Bounded.** Verify uses the identity lane's ceilings (row 55, suite 30 minutes), sized from green hermetic rows,
   on the recorder's runner (`movies-measure` on ci-runner, `ubuntu-22.04` while it is off), right behind the capture. Any leg whose suite stops at its
-  ceiling says **"timed out under load"** with the runner's load average — infra, rerun it — instead of a plain red.
+  ceiling says **"timed out under load"** or that the runner's cores are throttled — infra, rerun it — or that the
+  runner does not explain it (`scripts/ci/suite_ceiling.py`), instead of a plain red.
 - **Clearing a verify red** takes a later green verify on main: tonight's, or one dispatched on the **same**
   recording once the fix has landed (`gh workflow run verify-scrape-recording.yml --ref main -f
   recording=<capture run id>`), ~30 minutes rather than another night.

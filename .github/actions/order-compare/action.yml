@@ -67,10 +67,13 @@ runs:
         pattern: order-pass-${{ inputs.code }}-${{ inputs.phase }}-pass*
         path: ${{ runner.temp }}/order-pass
         merge-multiple: true
-    # A pass row that died (exit 137, Verify scrape recording #14) uploaded no corpus: named, never a test failure.
+    # A pass row that died (exit 137, Verify scrape recording #14) uploaded no corpus: named, never a test failure,
+    # with the cause its own commit status gives (leg-verdict.sh).
     - name: Check both passes arrived
       shell: bash
-      run: scripts/ci/order-passes-present.sh "${{ runner.temp }}/order-pass" "${{ inputs.phase == 'order-independence-p01' && '0,1' || '1,2' }}" "${{ inputs.phase }}"
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: scripts/ci/order-passes-present.sh "${{ runner.temp }}/order-pass" "${{ inputs.phase == 'order-independence-p01' && '0,1' || '1,2' }}" "${{ inputs.phase }}" "${{ inputs.country }}"
     - name: Compare the ${{ inputs.country }} ${{ inputs.phase }} passes
       id: suite
       shell: bash

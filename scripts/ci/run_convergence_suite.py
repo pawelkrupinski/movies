@@ -19,7 +19,12 @@ step passes (no verdict over live fallbacks; Verify scrape recording judges the 
 started to $RUNNER_TEMP/suite-started, for "Say whether the suite ran out of time".
 
   run_convergence_suite.py      env: SUITE_COMMAND (the sbt commands, shell-quoted), SUITE_LABEL ("<country> <phase>"), HEAP, JVM_OPTIONS,
-                                PROFILE, RECORDING, RUNNER_TEMP, GITHUB_OUTPUT"""
+                                PROFILE, RECORDING, RUNNER_TEMP, GITHUB_OUTPUT
+  run_convergence_suite.py ceiling      after a red suite: when it was stopped at its ceiling, say what the runner had to do with it
+                                (suite_ceiling.py) as an ::error, in the job summary and as the leg's commit status
+                                ($RUNNER_TEMP/leg-verdict-why, which outlives a job log the runner stopped shipping, as in
+                                run #2301); a red before it is the suite's own. env: LEG, LIMIT_MINUTES, RUNNER_TEMP,
+                                GITHUB_STEP_SUMMARY"""
 from __future__ import annotations
 
 import os
@@ -31,6 +36,7 @@ from typing import Callable, List, Mapping, Optional, Protocol, Sequence
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
+import suite_ceiling  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 PROFILE_FLAGS = ["-J-XX:StartFlightRecording=filename=convergence.jfr,settings=profile,dumponexit=true",
@@ -126,6 +132,19 @@ def run_suite(env: Mapping[str, str], files: Files, machine: Machine, say: Calla
         stop_sampling()
 
 
+def report_ceiling(env: Mapping[str, str], files: Files, now: float, say: Callable[[str], None]) -> None:
+    started = files.read_text_or(files.path(env["RUNNER_TEMP"], "suite-started"), "").strip()
+    limit = int(env["LIMIT_MINUTES"])
+    # Within a minute of the ceiling: the step was stopped there, not failed on its own.
+    if not started or now - int(started) < limit * 60 - 60:
+        return
+    runner = suite_ceiling.runner_of(files.read_text("/proc/cpuinfo"), files.read_text("/proc/loadavg"))
+    why, annotation = suite_ceiling.judge(env["LEG"], limit, runner)
+    say(annotation)
+    files.append_text(env["GITHUB_STEP_SUMMARY"], f"### {env['LEG']} {why}\n")
+    files.write_text(files.path(env["RUNNER_TEMP"], "leg-verdict-why"), why + "\n")
+
+
 class RunnerMachine:
     """The real processes."""
 
@@ -147,6 +166,9 @@ class RunnerMachine:
 
 def main() -> int:
     """The composition root: the environment, the disk and the processes."""
+    if sys.argv[1:] == ["ceiling"]:
+        report_ceiling(ci_machine.environment(), Files.here(), ci_machine.wall(), print)
+        return 0
     return run_suite(ci_machine.environment(), Files.here(), RunnerMachine(), print)
 
 
