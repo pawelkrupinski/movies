@@ -68,4 +68,31 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
     docs.put(Seq(StagingDoc("pl|cluster|a", "pl", "cluster", clock.instant(), play.api.libs.json.Json.stringify(old + ("take" -> take)))))
     new IdentityStaging(docs).ofCountry("pl").map(_.take.explanation) shouldBe Seq(Nil)
   }
+
+  it should "read nothing of a store that holds nothing" in {
+    store().read(Map.empty) shouldBe Nil
+    store().ofCountry("pl") shouldBe Nil
+  }
+
+  it should "keep a resolution until `keptFor` after it resolved, or after the publish when it names no time" in {
+    val written = scala.collection.mutable.ListBuffer.empty[StagingDoc]
+    val memory  = new InMemoryStagingDocuments
+    val docs    = new StagingDocuments {
+      def index(): Seq[StagingEntry]                    = memory.index()
+      def bodies(ids: Seq[String]): Map[String, String] = memory.bodies(ids)
+      def put(more: Seq[StagingDoc]): Unit              = { written ++= more; memory.put(more) }
+      def remove(ids: Seq[String]): Unit                = memory.remove(ids)
+    }
+    val resolvedAt = clock.millis() - 60000
+    new IdentityStaging(docs).publish("pl", Nil, Nil, beat(0),
+      resolved = Seq(cluster("a").copy(resolvedAt = Some(resolvedAt)), cluster("b")), keptFor = java.time.Duration.ofHours(2))
+    written.filter(_.kind == "resolved").map(d => d.id -> d.expireAt).toMap shouldBe Map(
+      "pl|r|a" -> Some(Instant.ofEpochMilli(resolvedAt).plusSeconds(7200)), "pl|r|b" -> Some(clock.instant().plusSeconds(7200)))
+  }
+
+  it should "be in memory without a database" in {
+    val staging = IdentityStaging.in(None)
+    staging.publish("pl", Seq(cluster("a")), Nil, beat(1))
+    staging.ofCountry("pl") shouldBe Seq(cluster("a"))
+  }
 }
