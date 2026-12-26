@@ -13,9 +13,9 @@ import java.io.File
 object RepoRoot {
 
   lazy val dir: File = {
-    var d = new File(".").getCanonicalFile
-    while (d != null && !new File(d, "build.sbt").exists()) d = d.getParentFile
-    Option(d).getOrElse(sys.error(s"repo root (build.sbt) not found from ${new File(".").getCanonicalPath}"))
+    val here = new File(".").getCanonicalFile
+    Iterator.iterate(here)(_.getParentFile).takeWhile(_ != null).find(d => new File(d, "build.sbt").exists())
+      .getOrElse(sys.error(s"repo root (build.sbt) not found from ${here.getPath}"))
   }
 
   /** A repo-root-relative path, e.g. `RepoRoot.file("web/src/main/assets/img")`. */
