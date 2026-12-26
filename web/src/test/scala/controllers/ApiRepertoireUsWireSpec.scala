@@ -99,8 +99,7 @@ class ApiRepertoireUsWireSpec extends AnyFlatSpec with Matchers {
 
   fixtures.foreach { rel =>
     "A US city's /api/repertoire body" should s"be what the decoder fixture $rel holds" in {
-      // web's Test JVM is forked in `web/` (guarded by TestJvmSpec), so the repo root is its parent.
-      val file    = new java.io.File("..", rel)
+      val file    = testsupport.RepoRoot.file(rel)   // not "../": the mutation runners run the specs from the repository root
       val current = if (file.exists()) new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8) else null
       if (current != body) {
         Files.write(file.toPath, body.getBytes(StandardCharsets.UTF_8))

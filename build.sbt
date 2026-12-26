@@ -431,7 +431,7 @@ lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/Manual
   "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/ThePoint", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "tools/KeyedStoreContract", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
-  "testsupport/SourceTrees", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
+  "testsupport/SourceTrees", "testsupport/RepoRoot", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"
 })
 

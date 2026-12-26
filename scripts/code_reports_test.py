@@ -152,6 +152,27 @@ class MutationReportTest(CodeReportsCase):
         self.assertEqual(lines[0], "report: /work/target/stryker4s-report/2026-12-08/report.json")
         self.assertEqual(lines[1:4], ["Killed\t2", "Survived\t1", "total\t3"])
 
+    def test_a_shard_mutates_its_sources_alone_and_the_shards_cover_every_source_once(self) -> None:
+        sources = {f"identity/src/main/scala/s/F{i}.scala": "x" * (i * 10) for i in range(1, 14)}
+        for path, text in sources.items():
+            self.files.write_text(path, text)
+        self.files.write_text("identity/src/main/scala/s/notes.md", "not scala")
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        mutated: List[List[str]] = []
+        for shard in range(1, 4):
+            runner = Scripted(self.files, [])
+            self.assertEqual(self.run_tool(runner, "mutation", "identity", "--shard", f"{shard}/3")[0], 0)
+            line = next(a for a in runner.report_runs()[0] if a.startswith("set identity/strykerMutate"))
+            mutated.append(re.findall(r'"([^"]+)"', line))
+        self.assertEqual(sorted(p for group in mutated for p in group), sorted(sources))
+        self.assertTrue(all(len(group) >= 4 for group in mutated))
+
+    def test_a_malformed_shard_is_a_usage_error(self) -> None:
+        for shard in ("0/3", "4/3", "x", "1/"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                self.run_tool(Scripted(self.files, []), "mutation", "identity", "--shard", shard)
+            self.assertEqual(raised.exception.code, 2, shard)
+
     def test_a_failed_run_is_not_tried_again_and_exits_1(self) -> None:
         # The stopgap gone: upstream 1.1.2's unemittable or unfixable sources were left out and the run tried again
         # (Code reports #5, #6); the fork mutates them, so a failure is the run's verdict.
@@ -209,7 +230,7 @@ def tool_file(path: str) -> str:
 class MutatedSourcesTest(unittest.TestCase):
     def test_a_failed_mutation_job_uploads_the_mutated_sources(self) -> None:
         text = workflow_text()
-        self.assertIn("name: mutated-sources-${{ matrix.module }}", text)
+        self.assertIn("name: mutated-sources-${{ matrix.name }}", text)
         self.assertIn("path: target/stryker4s-*/**/src/main/scala/", text)
 
     def test_the_mutation_run_keeps_its_mutated_copy_and_starts_without_old_ones(self) -> None:
@@ -278,13 +299,20 @@ class PlanTest(unittest.TestCase):
     def test_a_scheduled_run_writes_both_reports_over_every_module(self) -> None:
         every = list(code_reports.PRODUCTION_MODULES)
         self.assertEqual(code_reports.plan("", []), ["coverage=true", "mutation=true", f"coverage-modules={','.join(every)}",
-                                                     f"mutation-modules={json.dumps(every)}", "coverage-gate=true",
-                                                     "mutation-gate=true"])
+                                                     f"mutation-rows={json.dumps(code_reports.mutation_rows(every))}",
+                                                     "coverage-gate=true", "mutation-gate=true"])
 
     def test_a_dispatch_narrows_the_reports_and_the_modules_in_the_build_order(self) -> None:
         self.assertEqual(code_reports.plan("mutation", ["web", "base"]),
-                         ["coverage=false", "mutation=true", "coverage-modules=base,web", 'mutation-modules=["base", "web"]',
-                          "coverage-gate=false", "mutation-gate=false"])
+                         ["coverage=false", "mutation=true", "coverage-modules=base,web",
+                          'mutation-rows=[{"module": "base", "shard": "", "name": "base"}, '
+                          '{"module": "web", "shard": "", "name": "web"}]', "coverage-gate=false", "mutation-gate=false"])
+
+    def test_identity_is_a_row_a_shard_and_every_other_module_one_row(self) -> None:
+        rows = code_reports.mutation_rows(["base", "identity"])
+        self.assertEqual([r["name"] for r in rows], ["base"] + [f"identity-{i}of6" for i in range(1, 7)])
+        self.assertEqual([r["shard"] for r in rows], [""] + [f"{i}/6" for i in range(1, 7)])
+        self.assertEqual({r["module"] for r in rows[1:]}, {"identity"})
 
     def test_a_gate_runs_only_over_its_report_of_every_module(self) -> None:
         every = list(code_reports.PRODUCTION_MODULES)
