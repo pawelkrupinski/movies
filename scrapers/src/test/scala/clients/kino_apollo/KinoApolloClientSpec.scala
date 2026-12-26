@@ -333,4 +333,99 @@ class KinoApolloClientSpec extends AnyFlatSpec with Matchers with _root_.clients
     detailOf(niewinniTitle).flatMap(_.trailerUrl)       shouldBe Some("https://www.youtube.com/watch?v=RYlitj4DpgE")
   }
 
+
+  // ── Pattern edges (mutation tests) ────────────────────────────────────────
+  // The recorded fixtures format every anchor and label one way; these pages are the same markup written the other
+  // ways Elementor emits it (no whitespace after a colon, attributes on a wrapper, whitespace after an anchor's `>`),
+  // so each pattern's whitespace and character-class edges are pinned.
+
+  private def editorPage(body: String): String =
+    s"""<html><body><div class="elementor-widget-text-editor"><div class="elementor-widget-container">$body</div></div></body></html>"""
+
+  private val bookingUrl = "https://bilety.kinoapollo.pl/event/view/id/"
+
+  private def event(id: Int, time: String, title: String, posters: Seq[String], detailSlug: String): String =
+    s"""<div class="jet-listing-dynamic-field__content" >15.05.2026</div>
+       |<a href="$bookingUrl$id" class="l">
+       |  <span class="jet-listing-dynamic-link__label">$time</span></a>
+       |<div itemprop="name" class="t"><div class="jet-listing-dynamic-field__content">$title</div></div>
+       |${posters.map(u => s"""<img src="$u"/>""").mkString("\n")}
+       |<a href="$bookingUrl$id" class="l">
+       |  <span class="jet-listing-dynamic-link__label">Kup bilet</span></a>
+       |<a href="https://kinoapollo.pl/kino/$detailSlug/" class="l">
+       |  <span class="jet-listing-dynamic-link__label">Czytaj opis</span></a>""".stripMargin
+
+  private def posterOf(urls: String*): Option[String] =
+    client.parseHtml(event(1, "18:00", "Film", urls, "film")).flatMap(_.posterUrl).headOption
+
+  private val base = "https://kinoapollo.pl/wp-content/uploads/2026/04/p"
+
+  "KinoApolloClient.parseHtml" should "read an event whose anchors are followed by whitespace and whose title wrapper has attributes" in {
+    val movie = client.parseHtml(event(7, "18:00", "Film", Nil, "film")).head
+    movie.movie.title shouldBe "Film"
+    movie.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 5, 15, 18, 0))
+    movie.filmUrl shouldBe Some("https://kinoapollo.pl/kino/film/")
+  }
+
+  it should "rank the -scaled original above an unsuffixed original above a sized variant" in {
+    posterOf(s"$base-683x1024.jpg", s"$base.jpg", s"$base-scaled.jpg") shouldBe Some(s"$base-scaled.jpg")
+    posterOf(s"$base-683x1024.jpg", s"$base.jpg") shouldBe Some(s"$base.jpg")
+    posterOf(s"$base-200x300.jpg", s"$base-683x1024.jpg") shouldBe Some(s"$base-683x1024.jpg")
+  }
+
+  it should "expose the scrape host and detail group" in {
+    client.scrapeHosts shouldBe Set("kinoapollo.pl", "bilety.kinoapollo.pl")
+    client.detailGroup shouldBe "kino-apollo"
+  }
+
+  "KinoApolloClient.parseCountries" should "read the countries however the Producent label is spaced" in {
+    client.parseCountries("""<span>Producent:</span>Francja | 2026</div>""")            shouldBe Seq("Francja")
+    client.parseCountries("""<span>Producent: </span> Francja, Włochy | 2026</div>""")  shouldBe Seq("Francja", "Włochy")
+    client.parseCountries("""<span>Producent:</span>Francja, Włochy</div>""")            shouldBe Seq("Francja", "Włochy")
+  }
+
+  it should "leave countries empty when any part is not a country" in {
+    client.parseCountries("""<span>Producent:</span> Francja, Zespół Filmowy „Kadr” | 2026</div>""") shouldBe empty
+  }
+
+  "KinoApolloClient.parseYear" should "read the year however the Producent label is spaced" in {
+    client.parseYear("""<span>Producent:</span>2025</div>""")   shouldBe Some(2025)
+    client.parseYear("""<span>Producent: </span> 2025</div>""") shouldBe Some(2025)
+  }
+
+  "KinoApolloClient.parseGenres" should "read the genre list with or without a space after the label" in {
+    client.parseGenres("Uwagi:</span> Gatunek:Familijny, Przygodowy <br>") shouldBe Seq("Familijny", "Przygodowy")
+    client.parseGenres("Uwagi:</span> gatunek: Dramat | 2026")              shouldBe Seq("Dramat")
+  }
+
+  "KinoApolloClient.parseRuntime" should "read the runtime when whitespace sits between the label and its span" in {
+    client.parseRuntime("""Czas trwania: </span> 95 min.""") shouldBe Some(95)
+  }
+
+  "KinoApolloClient.parseDetail" should "read director, cast and original title when the labels carry no space or the links carry attributes" in {
+    val d = client.parseDetail(editorPage(
+      """<p>Reżyseria:<a href="/r">Ben Gregor</a><br>Obsada:<a href="/c">Andrew Garfield, Claire Foy</a><br>Oryginalny tytuł:THE MAGIC TREE<br></p>"""))
+    d.director      shouldBe Seq("Ben Gregor")
+    d.cast          shouldBe Seq("Andrew Garfield", "Claire Foy")
+    d.originalTitle shouldBe Some("THE MAGIC TREE")
+  }
+
+  it should "read director, cast and original title when the labels are followed by spaces" in {
+    val d = client.parseDetail(editorPage(
+      """<p><b>Reżyseria: <a>Ben Gregor</a></b><br><b> Obsada: <a>Andrew Garfield</a></b><br>Oryginalny tytuł: THE MAGIC TREE<br></p>"""))
+    d.director      shouldBe Seq("Ben Gregor")
+    d.cast          shouldBe Seq("Andrew Garfield")
+    d.originalTitle shouldBe Some("THE MAGIC TREE")
+  }
+
+  it should "read the Wajda-layout cast with and without a space after its label" in {
+    client.parseDetail(editorPage("<p><strong>obsada/cast:</strong>Anna Nowak, Jan Kowalski<br></p>")).cast shouldBe Seq("Anna Nowak", "Jan Kowalski")
+    client.parseDetail(editorPage("<p><strong>obsada/cast:</strong> Anna Nowak<br></p>")).cast               shouldBe Seq("Anna Nowak")
+  }
+
+  it should "join the synopsis paragraphs with a blank line and leave out the credits paragraphs" in {
+    client.parseDetail(editorPage("<p>First paragraph.</p><p>Reżyseria:<a>X</a></p><p>Second paragraph.</p>")).synopsis shouldBe
+      Some("First paragraph.\n\nSecond paragraph.")
+  }
+
 }
