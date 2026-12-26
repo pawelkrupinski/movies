@@ -366,7 +366,9 @@ lazy val http = (project in file("http"))
     Fixtures / scalaSource := baseDirectory.value / "src" / "fixtures" / "scala",
     Test / unmanagedClasspath ++= (Fixtures / exportedProducts).value,
     // testkit's point marker (tools.ThePoint): every test config can mark its tests' points (http's specs cannot reach testkit)
-    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "ThePoint.scala",
+    // Likewise the shared doubles the specs moved here from common and worker use (the hand-moved clock and the stopwatch), compiled in as sources, as common's test config does with `sharedTestDoubles`.
+    Test / unmanagedSources ++= Seq("tools/ThePoint", "tools/MutableClock", "tools/SpecStopwatch").map(name =>
+      (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"),
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
