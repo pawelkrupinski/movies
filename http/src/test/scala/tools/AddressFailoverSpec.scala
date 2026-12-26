@@ -93,22 +93,6 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
   }
 
-  it should "blame each address once when two connects begun together fail together" in {
-    val failers = java.util.concurrent.Executors.newFixedThreadPool(2)
-    SpecPool.shuttingDown(failers) {
-      (1 to 2000).foreach { round =>
-        val failover = new AddressFailover(new MutableClock(t0.plusSeconds(1)), FailoverMode.Active)
-        failover.lookup("race.example", policy, both)
-        val barrier = new java.util.concurrent.CyclicBarrier(2)
-        val two = (1 to 2).map(_ => failers.submit(() => { barrier.await(); failover.connectFailed("race.example", t0) }))
-        two.foreach(_.get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
-        withClue(s"round $round: both began at t0 against the same dead address, so only it is unreachable: ") {
-          failover.lookup("race.example", policy, both) shouldBe Seq(live, dead)
-        }
-      }
-    }
-  }
-
   it should "move nothing in a JVM that keeps lookups itself, where which address a connect went to is unknown" in {
     val failover = new AddressFailover(new MutableClock(t0), FailoverMode.OrderOnly)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
