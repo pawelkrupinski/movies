@@ -3,9 +3,8 @@ package services.identity.agreement
 import models.{ImdbId, KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question, VoterFamily}
-import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
+import services.identity.vocabulary.{Answer, Question, VoterFamily}
+import services.identity.{FilmTable, IdentityCalibration, NoFilmLookups}
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
@@ -16,22 +15,9 @@ class AgreementEvidenceSpec extends AnyFlatSpec with Matchers {
   private val record  = Question.FilmRecord(TmdbId(913760))
   private val listing = FilmTable.listing(KinoMuza, "Lalka", year = Some(2025))
 
-  private val venues: IdentityLookups = new IdentityLookups {
-    def hasDetail(l: Listing): Boolean                  = false
-    def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-    def candidates(q: CandidateQuery): Answer[Seq[Hit]] = Answer.Known(Nil)
-    def film(id: TmdbId): Answer[Option[Film]]          = Answer.Known(None)
-  }
-  private val answers: FamilyAnswers = new FamilyAnswers {
-    val family: VoterFamily                              = VoterFamily.Imdb
-    def titled(text: String): Answer[Seq[SourceHit]]     = Answer.Known(Nil)
-    def directedBy(name: String): Answer[Seq[SourceHit]] = Answer.Known(Nil)
-    def record(id: String): Answer[Option[SourceRecord]] = Answer.Known(None)
-  }
-
   /** An evidence whose attempts are `attempted`, as the stage's sources report them. */
   private def evidence(attempted: mutable.Set[Question]): AgreementEvidence =
-    AgreementStageFixture(Map(VoterFamily.Imdb -> answers), venues, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,
+    AgreementStageFixture(HeldFamilyAnswers.silentIn(VoterFamily.Imdb), NoFilmLookups, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,
       tmdbOf = _ => Answer.Known(Some(TmdbId(1))), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned,
       attempted = attempted.contains).pipeline.evidence
 

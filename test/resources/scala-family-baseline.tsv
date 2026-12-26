@@ -37,6 +37,7 @@ family	services.identity.CorpusContext	0
 family	services.identity.FilmDatabase	0
 family	services.identity.IdentityTraceSink	0
 family	services.identity.ListingReadiness	0
+family	services.identity.PageWait	0
 family	services.identity.agreement.AgreementVerdicts	0
 family	services.identity.agreement.FamilyAnswers	0
 family	services.identity.agreement.FamilyResolveKeys.ResolveKey	0
