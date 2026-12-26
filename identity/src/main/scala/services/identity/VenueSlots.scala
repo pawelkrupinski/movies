@@ -80,10 +80,8 @@ class VenueSlotMemo(environment: Long = 0L) {
    *  ([[VenueSlotMemo.written]]), which the next projection would otherwise build again only to get `lean` back. */
   private[identity] def store(key: VenueSlotMemo.Key, lean: Seq[(Source, SourceData)], keep: Boolean,
                               writtenAs: Option[Long] = None): Unit = {
-    if (keep) {
-      current(key.id) = VenueSlotMemo.Entry(lean, fingerprint(key, lean))
-      val after = writtenAs.fold(key)(VenueSlotMemo.written(key, lean, _))
-      if (after != key) current(after.id) = VenueSlotMemo.Entry(lean, fingerprint(after, lean))
+    if (keep) (key +: writtenAs.map(VenueSlotMemo.written(key, lean, _)).toSeq).foreach { under =>
+      current(under.id) = VenueSlotMemo.Entry(lean, fingerprint(under, lean))
     }
     builds += 1
   }
@@ -283,21 +281,18 @@ object VenueSlots {
    *  and keeps its one slot: the exception moves no other key. */
   private[identity] def filmPages(cinema: Cinema, rows: Seq[CinemaMovie], normalizer: TitleNormalizer, venue: VenueRows): Set[String] = {
     rows.groupBy(cm => ScrapeListing.slotKey(cinema, cm, normalizer)).valuesIterator.flatMap { ofTitle =>
+      // a title of one page has no two reads to tell apart
       val paged = ofTitle.flatMap(VenueRows.page).distinct
-      if (paged.sizeIs < 2) Nil
-      else {
-        if (anyTwoFilms(paged.flatMap(venue.pages.get), normalizer)) paged else Nil
-      }
+      if (anyTwoFilms(paged.flatMap(venue.pages.get), normalizer)) paged else Nil
     }.toSet
   }
 
   /** Do two of `reads` name two films: years a production-to-release gap apart, or credits naming no one in common? */
-  private def anyTwoFilms(reads: Seq[SourceData], normalizer: TitleNormalizer): Boolean = reads.combinations(2).exists {
+  private def anyTwoFilms(reads: Seq[SourceData], normalizer: TitleNormalizer): Boolean = reads.combinations(2).collect {
     case Seq(a, b) =>
       a.releaseYear.zip(b.releaseYear).exists { case (x, y) => (x - y).abs > YearWindow.ProductionToRelease } ||
         ListingConstraints.venueCreditsApart(a.director, b.director, normalizer).isDefined
-    case _ => false
-  }
+  }.contains(true)
 
   /** The slot a listing under `title` lands in: the venue's one slot for the title, or — for a page [[filmPages]] keeps
    *  apart — the page's own, its key the title's marked with the page's hash (the same in every JVM): a wire key is a
