@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer
  *  build was needed, and when the rows read are the rows listed ([[VenueSlots.readAsListed]]). */
 class VenueSlotMemoSpec extends AnyFlatSpec with Matchers {
   private val start = java.time.LocalDateTime.of(2027, 3, 14, 18, 0)
-  private def lean(title: String, at: models.Cinema = KinoMuza) = Seq((CinemaShowing(at, title.toLowerCase): models.Source) ->
+  private def lean(title: String, at: models.Cinema = KinoMuza) = Seq((CinemaShowing(at, title.toLowerCase(java.util.Locale.ROOT)): models.Source) ->
     models.ShowtimesDigest.stripSlot(SourceData(title = Some(title), showtimes = Seq(Showtime(start, None)))))
   private val lalka = VenueSlotMemo.Key("Kino Muza", rows = 1, keys = 2, priors = 3, size = 1)
   private val obcy  = VenueSlotMemo.Key("Kino Apollo", rows = 4, keys = 5, priors = 6, size = 1)

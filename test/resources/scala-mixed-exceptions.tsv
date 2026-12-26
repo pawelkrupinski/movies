@@ -39,8 +39,6 @@ mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	20
 mixed	common/src/main/scala/tools/BoundedParallel.scala:BoundedParallel.firstMatch#2	2026-12-09	concurrent probe: rounds of virtual-thread probes in priority order, the first match or failure ends it and interrupts the rest	4
 #
 # the identity model reads its evidence lazily inside the decision: what a decision asks is its read set, recorded in its receipt
-mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	2026-12-09	family index: resolves the corpus whole, then each family alone (on a bounded pool when threads > 1) recording its reads for replay	3
-mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.FamilyWalk.resolve	2026-12-09	population walk (the family explorer): resolves a prefix of a family and counts the whole family's apart listings once	3
 mixed	identity/src/main/scala/services/identity/ScrapeLanding.scala:ScrapeLanding.filed	2026-12-09	scrape landing: the listing's versioned replace decides whether the guard is written; Moved means re-decide, Failed is logged by the store	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread	2026-12-09	agreement receipt reread: each dependency kind read again its own way (attempt store, year, venue or TMDB lookup, family answer)	7
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.staleOf	2026-12-09	agreement staleness: a family answer the receipt holds is asked again when the answer store calls it stale	3
