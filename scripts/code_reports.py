@@ -17,7 +17,7 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
       mutants by status. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.2, from GitHub Packages), which mutates every source
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.4, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
       keeps upstream (project/stryker4s.sbt).
