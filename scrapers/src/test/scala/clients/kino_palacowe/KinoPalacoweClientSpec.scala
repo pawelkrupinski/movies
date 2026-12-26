@@ -1,17 +1,18 @@
 package clients.kino_palacowe
 
 import tools.RoutingHttpFetch
-import clients.tools.FakeHttpFetch
+import clients.tools.{ConstantHttpFetch, FakeHttpFetch}
 import models.{KinoPalacowe, Showtime}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.OptionValues
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoPalacoweClient
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[KinoPalacoweClient] {
+class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsAndDetailsByTitle[KinoPalacoweClient] {
 
   protected val client  = new KinoPalacoweClient(new FakeHttpFetch("kino-palacowe"), titles = titleNormalizer)
   protected val results = client.fetch()
@@ -296,6 +297,95 @@ class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with _root_.clien
   it should "still drop the decoration another title bills after its pipe" in {
     akademia.map(_.movie.title) should contain ("Dzień Kina Polskiego: Przez ścianę")
     akademia.map(_.movie.title).filter(_.contains(" | ")).forall(_.startsWith("Akademia Polskiego Filmu: ")) shouldBe true
+  }
+
+  // ── Pattern and entry edges (mutation tests) ──────────────────────────────
+
+  private def pageClient(html: String) = new KinoPalacoweClient(new ConstantHttpFetch(html), titles = titleNormalizer)
+  private def detailOfPage(html: String) = pageClient(html).fetchFilmDetail("https://kinopalacowe.pl/filmy/x/").value
+
+  private def entry(fields: String): String = s"{$fields}"
+  private def listing(entries: String*): Seq[models.CinemaMovie] =
+    pageClient(s"""{"next":false,"results":[{"subsections":[{"entries":[${entries.mkString(",")}]}]}]}""").fetch()
+
+  private def screening(title: String, date: String, extra: String = ""): String =
+    entry(s""""url":"/filmy/${title.toLowerCase}/","ticket_type":2,"title":"$title","start_date":"$date","start_time":"18:00"$extra""")
+
+  "KinoPalacoweClient.fetch" should "list only the screenings of a film page sold as a ticket type 2, under a title" in {
+    val movies = listing(
+      screening("Alpha", "2026-11-20"),
+      entry(""""url":"/other/beta/","ticket_type":2,"title":"Beta","start_date":"2026-11-20","start_time":"18:00""""),
+      entry(""""url":"/filmy/gamma/","ticket_type":1,"title":"Gamma","start_date":"2026-11-20","start_time":"18:00""""),
+      entry(""""url":"/filmy/delta/","ticket_type":2,"start_date":"2026-11-20","start_time":"18:00""""))
+    movies.map(_.movie.title) shouldBe Seq("Alpha")
+  }
+
+  it should "take its facts from the film's earliest screening" in {
+    val movies = listing(
+      screening("Alpha", "2026-11-22", ""","duration":100,"photo":{"sizes":{"lg":"/late.jpg"}}"""),
+      screening("Alpha", "2026-11-20", ""","duration":90,"photo":{"sizes":{"lg":"/early.jpg"}}"""))
+    movies.map(_.movie.runtimeMinutes) shouldBe Seq(Some(90))
+    movies.flatMap(_.posterUrl)        shouldBe Seq("https://kinopalacowe.pl/early.jpg")
+  }
+
+  it should "fall back to the image when the large photo is empty, and keep an absolute photo URL as it is" in {
+    listing(screening("Alpha", "2026-11-20", ""","photo":{"sizes":{"lg":""},"image":"/img.jpg"}""")).flatMap(_.posterUrl) shouldBe
+      Seq("https://kinopalacowe.pl/img.jpg")
+    listing(screening("Alpha", "2026-11-20", ""","photo":{"sizes":{"lg":"https://cdn.example.com/lg.jpg"},"image":"/img.jpg"}""")).flatMap(_.posterUrl) shouldBe
+      Seq("https://cdn.example.com/lg.jpg")
+  }
+
+  it should "read a runtime stated in prose in the lead, in hours and minutes or either alone" in {
+    def runtimeOf(lead: String) =
+      listing(screening("Alpha", "2026-11-20", s""","lead":"$lead"""")).flatMap(_.movie.runtimeMinutes)
+    runtimeOf("Czas trwania: 1 godzina i 56 minut") shouldBe Seq(116)
+    runtimeOf("Czas trwania: 2 godziny 5 minut")    shouldBe Seq(125)
+    runtimeOf("Czas trwania:95 minut")              shouldBe Seq(95)
+    runtimeOf("czas trwania: 2 godziny")            shouldBe Seq(120)
+    runtimeOf("Czas trwania: 1godzina i 56minuty")  shouldBe Seq(116)
+    runtimeOf("Czas trwania: 1 godzina, bez minut") shouldBe Seq(60)
+  }
+
+  it should "expose its detail group" in {
+    client.detailGroup shouldBe "kino-palacowe"
+  }
+
+  "KinoPalacoweClient.fetchFilmDetail" should "read the credits line however it is spaced, nbsp included" in {
+    val d = detailOfPage("<p>reż.\u00a0Jan Kowalski, Polska 2025, 90'</p>")
+    d.director shouldBe Seq("Jan Kowalski")
+    d.countries shouldBe Seq("Polska")
+    d.releaseYear shouldBe Some(2025)
+    d.runtimeMinutes shouldBe Some(90)
+    val glued = detailOfPage("<p>reż.  Jan Kowalski, Niemcy2025 , 90’</p>")
+    glued.director shouldBe Seq("Jan Kowalski")
+    glued.releaseYear shouldBe Some(2025)
+    glued.runtimeMinutes shouldBe Some(90)
+    detailOfPage("<p>reż. Jan Kowalski, Polska 2025.114'</p>").runtimeMinutes shouldBe Some(114)
+    detailOfPage("<p>reż. Jan Kowalski, Polska 2025,95'</p>").runtimeMinutes  shouldBe Some(95)
+  }
+
+  it should "take the last chunk of the credits line as the country when none is a known one" in {
+    val d = detailOfPage("<p>reż. Jan Kowalski, Xanadu 2025, 90'</p>")
+    d.director  shouldBe Seq("Jan Kowalski")
+    d.countries shouldBe Seq("Xanadu")
+  }
+
+  it should "keep a trailer or a genre of a page whose credits line is missing" in {
+    val trailer = """<a class="gallery__movie big" href="https://www.youtube.com/watch?v=MNwsZzIFF3s">t</a>"""
+    detailOfPage(trailer).trailerUrl shouldBe Some("https://www.youtube.com/watch?v=MNwsZzIFF3s")
+    detailOfPage(trailer).genres     shouldBe Nil
+    detailOfPage("<p>Gatunek: dramat.</p>").genres     shouldBe Seq("Dramat")
+    detailOfPage("<p>Gatunek: dramat.</p>").trailerUrl shouldBe None
+  }
+
+  "KinoPalacoweClient.pageSynopsis" should "end its prose at a credits line written without a space after the comma" in {
+    val html = """<div class="photoAndText__text" data-text="x"><div>Prose.</div><div>TITLE,reż. X, Polska 2004, 141'</div></div>"""
+    client.pageSynopsis(html) shouldBe Some("Prose.")
+  }
+
+  it should "keep a line that is only half bracketed" in {
+    val html = """<div class="photoAndText__text" data-text="x"><p>Prose.</p><p>[Alt text]</p><p>[opened only</p><p>closed only]</p></div>"""
+    client.pageSynopsis(html) shouldBe Some("Prose.\n\n[opened only\n\nclosed only]")
   }
 
 }
