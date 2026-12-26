@@ -131,7 +131,7 @@ class MutationReportTest(CodeReportsCase):
         argv = runner.report_runs()[0]
         widened = [a for a in argv if a.startswith("set worker / Test / ")]
         self.assertEqual([a.split(" ")[5] for a in widened], ["fullClasspath", "testGrouping", "envVars", "testOptions"])
-        self.assertIn("IntegrationTest / exportedProducts", widened[0])
+        self.assertIn("IntegrationTest / classDirectory", widened[0])
         self.assertIn("IntegrationTest / testGrouping", widened[1])
         self.assertIn('"TEST_DATABASE_PER_JVM" -> "true"', widened[2])
         self.assertIn('"-l", "integration.LiveSites"', widened[3])

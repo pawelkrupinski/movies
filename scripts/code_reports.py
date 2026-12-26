@@ -118,9 +118,11 @@ def integration_widening(module: str) -> List[str]:
     `it` is a config of the same project that extends Test, so its envVars and testOptions delegate to Test's: reading
     them back into Test is a cycle, and the two additions are written out (the live-sites tag the `it` config always
     excludes, build.sbt; a database prefix a runner JVM). Its classpath is read without its unmanagedClasspath (which holds
-    Test's own fullClasspath, another cycle)."""
+    Test's own fullClasspath, another cycle) and without its exportedProducts, which waits on the it compile, which waits
+    on Test's fullClasspath: a deadlock; the class directory is a setting, and testGrouping compiles it before any test runs."""
     test, it = f"{module} / Test", f"{module} / IntegrationTest"
-    classpath = " ++ ".join(f"({it} / {k}).value" for k in ("managedClasspath", "internalDependencyClasspath", "exportedProducts"))
+    classpath = " ++ ".join([f"({it} / {k}).value" for k in ("managedClasspath", "internalDependencyClasspath")] +
+                            [f"Seq(Attributed.blank(({it} / {k}).value))" for k in ("classDirectory", "resourceDirectory")])
     return [f"set {test} / fullClasspath := (({test} / fullClasspath).value ++ {classpath}).distinct",
             f"set {test} / testGrouping := ({test} / testGrouping).value ++ ({it} / testGrouping).value",
             f'set {test} / envVars += ("TEST_DATABASE_PER_JVM" -> "true")',
