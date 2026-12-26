@@ -137,8 +137,9 @@ object FamilyIndex {
       recorded.detailed.getOrElse(listing.key, throw Unindexed(s"has-detail|${listing.key}"))
   }
 
-  /** The source behind a replay's lookups, never asked: a replay reads its recorded answers only. */
-  private object Unasked extends IdentityLookups {
+  /** The source behind a replay's lookups, never asked: a replay reads its recorded answers only, and an ask reaching it
+   *  fails loudly rather than answer from nowhere. */
+  private[identity] object Unasked extends IdentityLookups {
     private def never = throw new IllegalStateException("a replay reads its recorded answers only")
     def hasDetail(listing: Listing): Boolean = never
     def detail(listing: Listing): Answer[Option[DetailFacts]] = never

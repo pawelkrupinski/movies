@@ -139,6 +139,14 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     dunes.members.map(l => s"has-detail|${l.key}") should contain(noDetail.read)
   }
 
+  it should "answer a replay's lookups from nothing but its recorded answers: an ask reaching the source behind them fails" in {
+    val dune = listings.head
+    Seq[() => Any](() => FamilyIndex.Unasked.hasDetail(dune), () => FamilyIndex.Unasked.detail(dune),
+      () => FamilyIndex.Unasked.candidates(CandidateQuery.Title("dune")), () => FamilyIndex.Unasked.film(TmdbId(438631))).foreach { ask =>
+      the[IllegalStateException] thrownBy ask() should have message "a replay reads its recorded answers only"
+    }
+  }
+
   it should "build the same index over a thread pool as serially" in {
     val pooled = FamilyIndex.build(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, threads = 2)
     pooled.index.entries.map(_.digest) shouldBe base.index.entries.map(_.digest)
