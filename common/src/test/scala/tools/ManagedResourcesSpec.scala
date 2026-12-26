@@ -78,4 +78,14 @@ class ManagedResourcesSpec extends AnyFlatSpec with Matchers {
     managed.register("late", "late")(closed += _)
     closed.toList shouldBe List("late")
   }
+
+  "unterminated" should "name an executor still running, and none of the services and resources it holds, which have no running to wait out" in {
+    val managed = new ManagedResources(new Stopwatch(() => 0L))
+    managed.executor("pool")(DaemonExecutors.scheduler("managed-unterminated"))
+    managed.register("client", "client")(_ => ())
+    managed.stopping(new Stoppable { def stop(): Unit = () })
+    managed.unterminated shouldBe Seq("pool")
+    managed.closeAll()
+    managed.unterminated shouldBe empty
+  }
 }
