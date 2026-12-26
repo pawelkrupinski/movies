@@ -76,4 +76,16 @@ class TempDirectoriesSpec extends AnyFlatSpec with Matchers {
     TempDirectories.delete(root)
     Files.exists(root) shouldBe false
   }
+
+  it should "remove a tree whose directory lacks any one of read, write and execute" in {
+    Seq("-wx------", "r-x------", "rw-------", "r--------", "-w-------", "--x------", "---------").foreach { permissions =>
+      val root   = TempDirectories.create("temp-directories-perm-")
+      val locked = Files.createDirectories(root.resolve("locked/inner"))
+      Files.writeString(locked.resolve("f"), "x")
+      Files.writeString(locked.getParent.resolve("g"), "x")
+      Files.setPosixFilePermissions(locked.getParent, PosixFilePermissions.fromString(permissions))
+      TempDirectories.delete(root)
+      withClue(s"[$permissions] ")(Files.exists(root) shouldBe false)
+    }
+  }
 }

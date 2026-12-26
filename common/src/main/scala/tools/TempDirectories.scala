@@ -46,35 +46,34 @@ object TempDirectories {
     path
   }
 
+  /** A file or a link is a leaf of the walk (a link is never followed), and a path already gone fails its visit, which goes on. */
   private def deleteTree(path: Path): Unit =
-    try
-      if (Files.isDirectory(path) && !Files.isSymbolicLink(path))
-        val _ = Files.walkFileTree(
-          path,
-          new SimpleFileVisitor[Path] {
-            // A spec that took a directory's permissions away (to make a write fail) does not keep it from going.
-            override def preVisitDirectory(directory: Path, attributes: BasicFileAttributes): FileVisitResult = {
-              val _ = grantOwner(directory)
-              FileVisitResult.CONTINUE
-            }
-            override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
-              quietly(Files.deleteIfExists(file))
-              FileVisitResult.CONTINUE
-            }
-            // An unreadable directory fails to open before its pre-visit: granted, then walked on its own.
-            override def visitFileFailed(file: Path, failure: IOException): FileVisitResult = {
-              if (Files.isDirectory(file) && !Files.isSymbolicLink(file) && grantOwner(file)) deleteTree(file)
-              else quietly(Files.deleteIfExists(file))
-              FileVisitResult.CONTINUE
-            }
-            override def postVisitDirectory(directory: Path, failure: IOException): FileVisitResult = {
-              quietly(Files.deleteIfExists(directory))
-              FileVisitResult.CONTINUE
-            }
+    try {
+      val _ = Files.walkFileTree(
+        path,
+        new SimpleFileVisitor[Path] {
+          // A spec that took a directory's permissions away (to make a write fail) does not keep it from going.
+          override def preVisitDirectory(directory: Path, attributes: BasicFileAttributes): FileVisitResult = {
+            val _ = grantOwner(directory)
+            FileVisitResult.CONTINUE
           }
-        )
-      else quietly(Files.deleteIfExists(path))
-    catch { case _: IOException => () }
+          override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
+            quietly(Files.deleteIfExists(file))
+            FileVisitResult.CONTINUE
+          }
+          // An unreadable directory fails to open before its pre-visit: granted, then walked on its own.
+          override def visitFileFailed(file: Path, failure: IOException): FileVisitResult = {
+            if (Files.isDirectory(file) && !Files.isSymbolicLink(file) && grantOwner(file)) deleteTree(file)
+            else quietly(Files.deleteIfExists(file))
+            FileVisitResult.CONTINUE
+          }
+          override def postVisitDirectory(directory: Path, failure: IOException): FileVisitResult = {
+            quietly(Files.deleteIfExists(directory))
+            FileVisitResult.CONTINUE
+          }
+        }
+      )
+    } catch { case _: IOException => () }
 
   /** Whether `directory` now lets its owner list, enter and change it (false when it already did, or cannot). */
   private def grantOwner(directory: Path): Boolean = {

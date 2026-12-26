@@ -50,16 +50,23 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
       case IdSelection.Only(ids)   => ids.toSet
       case IdSelection.AllBut(ids) => id => !ids.contains(id)
     }
-    held.keySet.asScala.toSeq.filter(chosen).count { id =>
-      var edited = false
-      held.computeIfPresent(id, (_, bytes) => {
-        val document = read(bytes)
-        edited = InMemoryStoreDocuments.absent(document, field)
-        if (edited) tools.BsonRoundTrip.bytes(InMemoryStoreDocuments.edited(document, edit)) else bytes
-      })
-      edited
-    }
+    held.keySet.asScala.toSeq.filter(chosen).count(id => swapped(id) { bytes =>
+      val document = read(bytes)
+      Option.when(InMemoryStoreDocuments.absent(document, field))(tools.BsonRoundTrip.bytes(InMemoryStoreDocuments.edited(document, edit)))
+    })
   }
+
+  /** `id`'s document replaced by what `next` makes of it, when it makes one and the document is still the one it read
+   *  (else read again): whether it was replaced. */
+  @scala.annotation.tailrec
+  private def swapped(id: BsonValue)(next: RawBsonDocument => Option[RawBsonDocument]): Boolean =
+    Option(held.get(id)) match {
+      case None        => false
+      case Some(bytes) => next(bytes) match {
+        case None              => false
+        case Some(replacement) => held.replace(id, bytes, replacement) || swapped(id)(next)
+      }
+    }
 
   def replace(documents: Seq[BsonDocument]): Unit = {
     swept()

@@ -24,4 +24,14 @@ class InMemoryStoreDocumentsUniqueSpec extends AnyFlatSpec with Matchers {
       withClue(s"round $round: ")(landed.get shouldBe 1)
     }
   }
+
+  it should "refuse a clash in any one of several unique fields, and let a document without them through" in {
+    val store = InMemoryStoreDocuments.uniqueBy("counter", "other")
+    def both(id: String, counter: Int, other: Int) = doc(id, counter).append("other", new BsonInt32(other))
+    store.insertAll(Seq(both("a", 1, 1))) shouldBe 1
+    store.insertAll(Seq(both("b", 2, 1))) shouldBe 0                                        // only the second field clashes
+    store.insertAll(Seq(both("c", 1, 2))) shouldBe 0                                        // only the first
+    store.insertAll(Seq(both("d", 3, 3))) shouldBe 1
+    store.insertAll(Seq(new BsonDocument("_id", new BsonString("e")), new BsonDocument("_id", new BsonString("f")))) shouldBe 2
+  }
 }

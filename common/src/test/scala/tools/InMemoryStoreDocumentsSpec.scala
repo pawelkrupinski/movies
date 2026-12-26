@@ -47,4 +47,78 @@ class InMemoryStoreDocumentsSpec extends AnyFlatSpec with Matchers {
       Seq(new BsonInt32(-3), new BsonInt32(2), new BsonInt64(10), new BsonString("a"), new BsonString("b"), new BsonString("ﬁ"),
         new BsonString("😀"))
   }
+
+  "InMemoryStoreDocuments" should "refuse a document with no _id, saying so" in {
+    the[IllegalArgumentException] thrownBy new InMemoryStoreDocuments().replace(Seq(new BsonDocument("x", new BsonInt32(1)))) should
+      have message "a stored document needs an _id"
+  }
+
+  it should "make a counter's, a floor's and a list's document with its own _id" in {
+    val documents = new InMemoryStoreDocuments()
+    val id        = new BsonString("fresh")
+    documents.increment(id, "n", 1, None)
+    documents.raise(new BsonString("raised"), "n", 5)
+    documents.append(new BsonString("listed"), "l", new BsonInt32(1), 3)
+    documents.find(Seq(id, new BsonString("raised"), new BsonString("listed"))).map(_.get("_id")) shouldBe
+      Seq(id, new BsonString("raised"), new BsonString("listed"))
+  }
+
+  it should "stop a ceiling at a counter raised past it, and keep a number's type at a floor it already stands on" in {
+    val documents = new InMemoryStoreDocuments()
+    val id        = new BsonString("k")
+    documents.raise(id, "n", 10)
+    documents.increment(id, "n", 1, Some(4)) shouldBe None
+    documents.replace(Seq(new BsonDocument("_id", new BsonString("int")).append("n", new BsonInt32(20))))
+    documents.raise(new BsonString("int"), "n", 20)
+    documents.find(Seq(new BsonString("int"))).head.get("n") shouldBe new BsonInt32(20)
+    documents.raise(new BsonString("int"), "n", 21)
+    documents.find(Seq(new BsonString("int"))).head.get("n") shouldBe new BsonInt64(21)
+  }
+
+  it should "leave a document already marked as it was marked, however the later edit would set it" in {
+    val documents = new InMemoryStoreDocuments()
+    documents.replace(Seq(new BsonDocument("_id", new BsonString("a"))))
+    val ids = Seq(new BsonString("a"))
+    documents.editAbsent("gone", IdSelection.Only(ids), DocumentEdit(Seq("gone" -> new BsonInt64(1)), Nil)) shouldBe 1
+    documents.editAbsent("gone", IdSelection.Only(ids), DocumentEdit(Seq("gone" -> new BsonInt64(2)), Nil)) shouldBe 0
+    documents.find(ids).head.get("gone") shouldBe new BsonInt64(1)
+    documents.editAbsent("gone", IdSelection.AllBut(Nil), DocumentEdit(Seq("gone" -> new BsonInt64(3)), Nil)) shouldBe 0
+    documents.editAbsent("gone", IdSelection.Only(Seq(new BsonString("never"))), DocumentEdit(Seq("gone" -> new BsonInt64(3)), Nil)) shouldBe 0
+  }
+
+  it should "sweep only the rows it holds a date for, and delete one only while its stamp is the one given" in {
+    val documents = new InMemoryStoreDocuments()
+    documents.replace(Seq(stamped("dated", t0), new BsonDocument("_id", new BsonString("undated"))))
+    val sweep = documents.stamped("at")
+    sweep.stampedBefore(t0.plusSeconds(1)) shouldBe Seq("dated" -> t0)
+    sweep.deleteIfStill(Seq("undated" -> t0)) shouldBe 0
+    sweep.deleteIfStill(Seq("dated" -> t0.plusSeconds(1))) shouldBe 0
+    sweep.deleteIfStill(Seq("dated" -> t0)) shouldBe 1
+    documents.find(Seq(new BsonString("dated"), new BsonString("undated"))).map(_.getString("_id").getValue) shouldBe Seq("undated")
+  }
+
+  "InMemoryStoreDocuments' _id order" should "put any other type after the strings" in {
+    val ids = Seq(new org.bson.BsonBoolean(true), new BsonString("z"), new BsonInt32(1))
+    ids.sortWith((a, b) => InMemoryStoreDocuments.IdOrder.compare(a, b) < 0) shouldBe Seq(new BsonInt32(1), new BsonString("z"), new org.bson.BsonBoolean(true))
+  }
+
+  "StoreDocuments.Absent" should "hold nothing, and say every write was refused or dropped" in {
+    val none = StoreDocuments.Absent
+    val id   = new BsonString("a")
+    none.find(Seq(id)) shouldBe Nil
+    none.scan(_ => fail("a page")) shouldBe ScanOutcome.Complete
+    none.insert(new BsonDocument("_id", id)) shouldBe false
+    none.insertAll(Seq(new BsonDocument("_id", id))) shouldBe 0
+    none.take(id) shouldBe None
+    none.delete(Seq(id)) shouldBe 0
+    none.increment(id, "n", 1, None) shouldBe None
+    none.scanAbsent("m", _ => fail("a page")) shouldBe ScanOutcome.Complete
+    none.editAbsent("m", IdSelection.Only(Seq(id)), DocumentEdit(Nil, Nil)) shouldBe 0
+    none.stamped("at").stampedBefore(t0) shouldBe Nil
+    none.replace(Seq(new BsonDocument("_id", id)))
+    none.replaceDetached(new BsonDocument("_id", id))(_ => fail("a failure"))
+    none.raise(id, "n", 1)
+    none.append(id, "l", new BsonInt32(1), 2)
+    none.find(Seq(id)) shouldBe Nil
+  }
 }
