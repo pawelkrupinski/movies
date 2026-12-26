@@ -132,6 +132,15 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "a decision of no listings" should "wait on what the model alone lacks, serve as the model decided, and be no cluster the stage waits on" in {
+    val stage   = seventeenStage(new SeventeenTour, new InMemoryAgreementVerdicts, NoFilmLookups)
+    val nothing = ResolverDecision(Nil, None, 0.0, ResolverDecision.Basis.BelowThreshold, Nil)()
+    stage.waits.waitingOn(nothing) shouldBe services.identity.measures.WaitingOn.model(nothing)
+    stage.waits.outcomeOf(nothing) shouldBe nothing.outcome
+    stage.waits.standing(nothing) shouldBe false
+    stage.waits.questionsOf("a cluster nobody waits on") shouldBe empty
+  }
+
   // PL "Lalka (Dolly)" ×5: the fill's own resolve of the cluster asked TMDB what its store did not hold yet; the verdict
   // was kept with no fill, and stood once TMDB had answered — the families' agreement on Dolly never reached the fill again
   it should "read the fill again once TMDB answers what it could not, never keeping a verdict decided blind" in {

@@ -189,6 +189,28 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "an index of searches alone" should "keep a search's keys, and ignore a record's, a page's, and everything of the untracked one" in {
+    val searches = ObservationReads.ofSearches()
+    searches.readingSearch(filer)("k1")
+    searches.readingRecord(models.TmdbId(1))("k2")
+    searches.reading(Question.VenuePage(models.ListingKey.Native("v", "p", "t")))("k3")
+    searches.trackedKeys shouldBe Set("k1")
+    (searches.keepsPages, new ObservationReads().keepsPages, ObservationReads.Untracked.keepsPages) shouldBe (false, true, false)
+    ObservationReads.Untracked.readingSearch(filer)("k4")
+    ObservationReads.Untracked.trackedKeys shouldBe empty
+  }
+
+  "an index of every question" should "name the keys its records and searches read, each a fetch of its own" in {
+    val reads = new ObservationReads
+    val start = reads.position()
+    reads.readingSearch(earlier)("search")
+    reads.readingRecord(models.TmdbId(7))("record")
+    reads.trackedKeys shouldBe Set("search", "record")
+    reads.position() should be >= start + 2
+    reads.tracks(Question.FilmRecord(models.TmdbId(7))) shouldBe true
+    reads.changedBy(Map("record" -> reads.changed())).films shouldBe Set(models.TmdbId(7))
+  }
+
   /** A question index running `race` once, right after its first entry-making call returns: the other thread's forget. */
   private final class ForgetsAfterFirstEntry(race: java.util.concurrent.atomic.AtomicReference[Runnable])
       extends java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked] {

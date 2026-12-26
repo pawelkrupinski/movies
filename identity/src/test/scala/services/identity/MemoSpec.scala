@@ -97,4 +97,21 @@ class MemoSpec extends AnyFlatSpec with Matchers {
       tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.check(bytes)
     }
   }
+
+  "a memo built on its defaults" should "hold every dependency in its index, push none, and tell nobody of a first or last reader" in {
+    val memo = new Memo[String, Cached](_.reads)
+    memo.put("k", Cached(1, Map(title -> 1L)))
+    memo.remove("k")
+    (memo.contains("k"), memo.size) shouldBe (false, 0)
+  }
+
+  "a memo's check" should "move to another key under its stamp, and be dropped from there under another" in {
+    val memo = new Memo[String, Cached](_.reads)
+    memo.put("from", Cached(1, Map(title -> 1L))); memo.check("from", stamp = 7L, version = 3L)
+    memo.contains("from") shouldBe true
+    memo.moveCheck("from", "to", 7L)
+    memo.checked("to") shouldBe Some((7L, 3L))
+    memo.moveCheck("from", "to", 8L)
+    memo.checked("to") shouldBe None
+  }
 }

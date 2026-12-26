@@ -188,6 +188,31 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     ListedCast.of(Seq("Paul Marque (Romeo), Sae Eun Park (Julia)")) shouldBe ListedCast.None
   }
 
+  it should "combine as sets of pairs, keep a long field's every pair and say what it holds" in {
+    val first  = ListedCast.of(Seq("Gong Li, He Saifei"))
+    val second = ListedCast.of(Seq("Gong Li, Zhang Yimou"))
+    (first & second).size shouldBe 1
+    (first -- second).size shouldBe 1
+    (first ++ second).size shouldBe 3
+    (first & ListedCast.None) shouldBe ListedCast.None
+    (first -- first) shouldBe ListedCast.None
+    first.toString should include ("ListedCast(2 pairs #")
+    // a field of twenty-one words holds twenty pairs: more than the sixteen its walk starts with
+    val long = ListedCast.of(Seq((1 to 21).map(n => s"Word$n").mkString(" "), "Ann Lee, Bo Kim"))
+    long.size shouldBe 22
+  }
+
+  "the names a synopsis holds" should "combine as sets of pairs, and say what they hold" in {
+    val first  = VenueNames.of(Seq("Gong Li and He Saifei"))
+    val second = VenueNames.of(Seq("Gong Li and Zhang Yimou"))
+    (first & second).size shouldBe 1
+    (first -- second).size should be > 0
+    (first ++ second).size should be > first.size
+    (first & VenueNames.None) shouldBe VenueNames.None
+    (first -- first) shouldBe VenueNames.None
+    first.toString should (startWith ("VenueNames(") and include (" pairs #"))
+  }
+
   "a film's cast" should "be no evidence in other letters than a venue's, nor for an animated film or a documentary" in {
     FilmCast.of(Seq("Γιάννης Κοκιασμένος", "Μαρία Διακοπαναγιώτου", "Αργύρης Πανταζάρας")) shouldBe None
     FilmCast.of(doll2026) shouldBe defined

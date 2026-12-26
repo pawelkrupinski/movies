@@ -218,4 +218,19 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
       ("3 scrape", Map(other -> own(4)), Set(other)), ("4 fill", Map(stranger -> own(2), other -> own(4)), Set.empty))
       .unsteady(answersOnly) shouldBe empty
   }
+
+  "a listing served once" should "be a wrong take only where the full data takes another film, and unrecorded ones serve none throughout" in {
+    val once = replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> own(1)), Set.empty))
+    once.wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(w => (w.take.step, w.before)) shouldBe Seq(("1 boot", None))
+    once.wrongTakes(Map(stranger -> "tmdb:1"), byAnswers) shouldBe empty
+    once.servedNone(Seq(other), Map(other -> "tmdb:1")) shouldBe Vector(1, 1)
+    once.servedNone(Seq(other), Map(other -> TakeFlips.NoFilm)) shouldBe Vector(0, 0)
+  }
+
+  "a take with no film and a pending answer" should "be a wait, and no stretch without a take is a value in between" in {
+    waiting.waiting shouldBe true
+    own(1).waiting shouldBe false
+    TakeFlips.Served("none", "Decided: none").waiting shouldBe false
+    TakeFlips.Unsteady(stranger, Vector.empty).inBetween shouldBe false
+  }
 }

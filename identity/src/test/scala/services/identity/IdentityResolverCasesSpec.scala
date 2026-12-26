@@ -2960,6 +2960,16 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "The explanation of a family's heaviest node" should "say it is the family's own, read under the resolver's own defaults" in {
+    val films = Seq(F(14836, "Coraline", 2009, "Henry Selick", 100))
+    val plain = listing(Multikino, "Coraline", Some(2009), Some("Henry Selick"))
+    val told  = ListingExplanation.of(Seq(plain), new FilmTable(films, normalizer), normalizer)(Set(plain.key)).head
+    told.chain shouldBe empty
+    told.render should (contain ("  the family's heaviest node itself") and not contain "  in this family by:")
+    told.candidates.map(_.tmdbId) shouldBe Seq(14836)
+    told.render.head should startWith ("listing in node")
+  }
+
   "A family's anatomy" should "name the key that glues it and the piece it leaves without that key" in {
     val films   = Seq(F(1321666, "Lalka", 2026, "Maciej Kawalski", 162))
     val plain   = listing(Helios, "Lalka", Some(2026), Some("Maciej Kawalski"))

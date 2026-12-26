@@ -19,4 +19,17 @@ class RegionsPoolWidthSpec extends AnyFlatSpec with Matchers {
       intercept[IllegalStateException](Regions.inOrder(Seq(1, 2), 2)(n => if (n == 2) throw boom else n)) shouldBe boom
     }
   }
+
+  "Units of listings packed into batches" should "merge the ones that overlap, smallest batch first, and open another where a batch would pass the limit" in {
+    import models.ListingKey
+    def key(title: String): ListingKey = ListingKey.Published("helios", title, None, Nil)
+    val (a, b, c, d, e) = (key("a"), key("b"), key("c"), key("d"), key("e"))
+    // a-b, b-c and c-d chain into one unit of four; e stands alone, and is the smaller
+    val chained: Seq[Set[ListingKey]] = Seq(Set(a, b), Set(b, c), Set(c, d), Set(e))
+    Regions.pack(chained, limit = 4) shouldBe Seq(Set(e), Set(a, b, c, d))
+    Regions.pack(chained, limit = 5) shouldBe Seq(Set(a, b, c, d, e))
+    // the same units in another order pack alike
+    Regions.pack(chained.reverse, limit = 4) shouldBe Regions.pack(chained, limit = 4)
+    Regions.pack(Nil, limit = 4) shouldBe empty
+  }
 }

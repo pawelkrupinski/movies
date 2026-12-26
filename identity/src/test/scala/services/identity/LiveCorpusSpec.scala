@@ -7,7 +7,7 @@ import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
 import scala.jdk.CollectionConverters.*
-import services.identity.vocabulary.{CandidateQuery, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{CandidateQuery, PinConstraints, Question, TitleDecorations}
 import services.identity.measures.Listing
 import tools.ThePoint.thePoint
 
@@ -85,6 +85,11 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     val divergences = IndependentCases.flatMap(cases) { case (corpus, seed) =>
       divergence(s"${corpus.label} / $seed", corpus.listings, corpus.lookups, seed) }
     divergences shouldBe empty
+  }
+
+  it should "equal it over listings whose titles sanitise to nothing, which no title group or whole title holds" in {
+    val listings = Seq(FilmTable.listing(models.Helios, "???"), FilmTable.listing(models.Multikino, "!!!"), FilmTable.listing(models.Multikino, "Lalka"))
+    IndependentCases.flatMap(Seeds)(seed => divergence(s"punctuation titles / $seed", listings, new FilmTable(Nil, normalizer), seed)) shouldBe empty
   }
 
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
@@ -168,5 +173,25 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
         s"seed $seed: ${beside(kind)} ${kind.getSimpleName}s held by ${recorded.size} hits beside their records"))
     }
     sharedCopies shouldBe empty
+  }
+
+  it should "hold open exactly the questions it holds unanswered: its gaps, and no question of another kind" in {
+    val (_, live, _, _) = heldBesideEvidence(3L)
+    val gaps = live.gaps
+    (gaps.queries.size + gaps.films.size) should be > 0
+    gaps.queries.map(query => live.holdsOpen(Question.Candidate(query))) should (not be empty and contain only true)
+    gaps.films.map(id => live.holdsOpen(Question.FilmRecord(id))) should (not be empty and contain only true)
+    live.holdsOpen(Question.Candidate(CandidateQuery.Title("a title no node asked"))) shouldBe false
+    live.holdsOpen(Question.Person(models.TmdbPersonId(1))) shouldBe false
+  }
+
+  "a corpus film map" should "hold a film's value by its id, whichever way it was added, and give them back" in {
+    val films = LiveCorpus.FilmMap.empty[String]
+    films += (TmdbId(5) -> "five")
+    films.update(TmdbId(7), "seven")
+    (films.contains(TmdbId(5)), films.contains(TmdbId(6)), films.get(TmdbId(7)), films.knownSize) shouldBe (true, false, Some("seven"), 2)
+    films.toMap shouldBe Map(TmdbId(5) -> "five", TmdbId(7) -> "seven")
+    films -= TmdbId(5)
+    films.keySet shouldBe Set(TmdbId(7))
   }
 }
