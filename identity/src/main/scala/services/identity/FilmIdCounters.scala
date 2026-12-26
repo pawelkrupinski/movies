@@ -148,10 +148,6 @@ object MongoFilmIdCounterStore extends Logging {
   private val StoreTimeout = 120.seconds
   val Collection = "identity_film_ids"
 
-  /** An entry's document: `{_id: filmId, counter}`. */
-  private[identity] def encode(entry: FilmIdCounter): org.bson.BsonDocument =
-    new org.bson.BsonDocument("_id", new org.bson.BsonString(entry.filmId.value)).append("counter", new org.bson.BsonInt64(entry.counter))
-
   /** The entries `docs` hold, one by one. A document that does not decode is logged and skipped —
    *  failing the whole read on it stopped every film id being assigned until someone edited the
    *  collection by hand — without ever freeing what it holds:
