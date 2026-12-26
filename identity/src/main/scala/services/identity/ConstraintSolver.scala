@@ -35,10 +35,10 @@ import models.TmdbId
  *
  * Why the partition is a function of the SET: `solve` reads its input only through sorts under a
  * total order of the elements themselves, so every presentation of one set produces the identical
- * sequences; every later step is a deterministic fold over them, and the union-find keeps the
- * representative of smaller rank, never the one an edge happened to arrive with.
+ * sequences; every later step is a deterministic fold over them. Which root a union keeps only names
+ * a component: no step reads it.
  *
- * [[Presentation.AsGiven]] exists only for the teeth tests: the same fold without the sorts and
+ * [[Presentation.AsGiven]] exists only for the teeth tests: the same fold without the must-links' sort and
  * without tiers — "first wins". The order-independence properties must catch it.
  */
 object ConstraintSolver {
@@ -82,7 +82,9 @@ object ConstraintSolver {
                                    films: Map[K, TmdbId] = Map.empty[K, TmdbId], ambiguous: Ambiguous = Ambiguous.Apart)
                                   (implicit ord: Ordering[K]): Seq[Seq[K]] = {
     val canonical   = presentation == Presentation.Canonical
-    val sortedNodes = if (canonical) nodes.distinct.sorted else nodes.distinct
+    // sorted under either presentation: a node's rank names its component's root, which no partition reads; only the
+    // order the must-links are applied in tells AsGiven from Canonical
+    val sortedNodes = nodes.distinct.sorted
     val index       = sortedNodes.zipWithIndex.toMap
     val partition   = new Partition(sortedNodes.size,
       constraints.iterator.filterNot(_.must).map(c => (index(c.a), index(c.b))),
@@ -118,9 +120,8 @@ object ConstraintSolver {
     @scala.annotation.tailrec def find(i: Int): Int =
       if (parent(i) == i) i else { parent(i) = parent(parent(i)); find(parent(i)) }
 
-    private def union(ra: Int, rb: Int): Unit = {
-      // The smaller rank survives: a choice by the node's place in the total order.
-      val (keep, gone) = if (ra < rb) (ra, rb) else (rb, ra)
+    /** `rb`'s component into `ra`'s, `ra` its root: which root survives names the component and nothing else. */
+    private def union(keep: Int, gone: Int): Unit = {
       parent(gone) = keep
       film.remove(gone).foreach(f => film(keep) = f)
       cannot.remove(gone).foreach { gs =>
@@ -167,7 +168,8 @@ object ConstraintSolver {
     private def joinBare(edges: Seq[(Int, Int, Int)]): Unit = {
       import partition.find
       val mixed = scala.collection.mutable.Set.from((0 until partition.size).iterator.filterNot(bare).map(find))
-      edges.foreach { case (_, a, b) => if (bare(a) && bare(b) && !mixed(find(a)) && !mixed(find(b))) partition.join(a, b) }
+      // a node that is no bare one is in `mixed`, its component never joined here: so both ends are bare ones
+      edges.foreach { case (_, a, b) => if (!mixed(find(a)) && !mixed(find(b))) partition.join(a, b) }
     }
 
     private def bare(node: Int) = ambiguous(node) && !sides(node)
