@@ -873,6 +873,7 @@ models.Tmdb	data
 models.TmdbAttempt	data
 models.TmdbId$package	data
 models.TmdbPersonId$package	data
+models.TmdbTake	data
 models.Torun	data
 models.TownRanking	data
 models.TrailerEmbed	data

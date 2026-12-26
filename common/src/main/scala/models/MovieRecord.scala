@@ -98,6 +98,8 @@ case class MovieRecord(
   // nothing. Defaulted and last, like `tmdbBasis`: every older row decodes as never seen.
   metacriticShellSeenAt: Option[java.time.Instant] = None
 ) derives CanEqual {
+  /** Is its take provisional ([[TmdbTake.Provisional]]), as the card and the API mark it? */
+  def isProvisional: Boolean = tmdbTake == TmdbTake.Provisional
 
   /** Equal-weight average of every external rating we hold, each normalised
    *  to a 0–10 scale so the four sources are comparable (Metacritic and

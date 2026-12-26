@@ -65,7 +65,7 @@ case class BarrenAttemptDto(
   sourceKey: Option[String] = None
 ) {
   def toDomain: Option[BarrenAttempt] =
-    ScrapeOutcome.byLabel(outcome).map(o => BarrenAttempt(at, o, error, since, failedRuns, NoScheduleFlagDto.emptyListingOf(noScheduleListed), sourceKey))
+    ScrapeOutcome.byLabel(outcome).map(o => BarrenAttempt(at, o, error, since, failedRuns, NoScheduleFlagDto(noScheduleListed).emptyListing, sourceKey))
 }
 
 object BarrenAttemptDto {
@@ -95,16 +95,13 @@ case class StoredScrapeDto(
  *  `StoredScrapeDto` would pull every archived film along with the one timestamp
  *  wanted. */
 case class ContentStampDto(_id: String, scrapedAt: Option[Instant], lastBarren: Option[NoScheduleFlagDto]) {
-  def toDomain: ContentStamp = ContentStamp(scrapedAt, lastBarren.fold(EmptyListing.Unvouched)(flag => NoScheduleFlagDto.emptyListingOf(flag.noScheduleListed)))
+  def toDomain: ContentStamp = ContentStamp(scrapedAt, lastBarren.fold(EmptyListing.Unvouched)(_.emptyListing))
 }
 
 /** `lastBarren` projected down to its one flag. */
-case class NoScheduleFlagDto(noScheduleListed: Option[Boolean])
-
-object NoScheduleFlagDto {
+case class NoScheduleFlagDto(noScheduleListed: Option[Boolean]) {
   /** The stored flag as the domain reads it: written only when true, so an absent one is an unvouched empty. */
-  def emptyListingOf(flag: Option[Boolean]): EmptyListing =
-    if (flag.contains(true)) EmptyListing.NoScheduleListed else EmptyListing.Unvouched
+  def emptyListing: EmptyListing = if (noScheduleListed.contains(true)) EmptyListing.NoScheduleListed else EmptyListing.Unvouched
 }
 
 object StoredScrapeDto {
