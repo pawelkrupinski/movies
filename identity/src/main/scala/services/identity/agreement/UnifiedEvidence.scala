@@ -219,8 +219,8 @@ object UnifiedEvidence {
     // over an older namesake (DE Gröben-Lichtspiele's "Camouflage OmU": Cineamo and Filmweb on the 2026 Ukrainian film).
     private val copiedYearDenied = if (c.listings.isEmpty || c.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year))) Map.empty[Int, Int]
       else c.nodes.flatMap(_.candidates).filter(first => first.rank.contains(1) && first.denied && first.titleNamesIt &&
-        first.film.year.exists(_ >= c.thisYear - 1) && first.measures.get("year.delta").exists(!_.isMissing))
-        .flatMap(first => first.film.year.map(first.tmdbId -> _)).toMap
+        first.measures.get("year.delta").exists(!_.isMissing))
+        .flatMap(first => first.film.year.filter(_ >= c.thisYear - 1).map(first.tmdbId -> _)).toMap
     // the listings whose venue credits a director ([[PinnedSignals]]' family.director): a feed's credit is its entry's
     private val credited   = asStated.filter(listing => SourceReliability.decides(listing, SourceReliability.Fact.Directors) && listing.directors.nonEmpty)
     // the namesakes the release veto kept beside one it took out ([[PinnedSignals]]' family.releaseKept)
