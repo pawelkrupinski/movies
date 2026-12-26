@@ -88,7 +88,7 @@ class HostCircuitBreakerAnnouncementsSpec extends AnyFlatSpec with Matchers {
     }
     val cb = new HostCircuitBreakerHttpFetch(new RequestLoggingHttpFetch(), clock = new MutableClock(start), remembered = memory)
     cb.unrecoveredHosts shouldBe empty
-    log.about("could not read the hosts left unrecovered") should not be empty
+    log.about("could not read the hosts left unrecovered") should contain ("error" -> "breaker: could not read the hosts left unrecovered; starting with none")
   }
 
   it should "log, and carry on, when it cannot keep a host's state" in {
@@ -101,7 +101,7 @@ class HostCircuitBreakerAnnouncementsSpec extends AnyFlatSpec with Matchers {
     val cb   = new HostCircuitBreakerHttpFetch(new RequestLoggingHttpFetch(timeout), failureThreshold = 1, clock = new MutableClock(start), remembered = memory)
     a[HttpTimeoutException] should be thrownBy cb.get(s"https://$name/x")
     cb.unrecoveredHosts shouldBe Seq(name)
-    log.about("could not keep a host's state").map(_._1) should contain("error")
+    log.about("could not keep a host's state") should contain ("error" -> "breaker: could not keep a host's state")
   }
 
   it should "log a listener that fails, naming the transition and the host, and still serve the request" in {

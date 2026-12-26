@@ -136,6 +136,16 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     }
   }
 
+  it should "admit the half-open probe at the very millisecond its window runs out, and re-arm the window for the next caller" in {
+    val (delegate, clock, cb) = breakerOpenedBy4Timeouts()
+    clock.advanceSeconds(60)
+    delegate.respond = _ => throw new InterruptedException() // says nothing of the host: only the admission can have moved the window
+    an[InterruptedException] should be thrownBy cb.get(urlA)
+    thePoint {
+      cb.openRemainingMillis(hostA) shouldBe 60000L
+    }
+  }
+
   // A fatal error (a StackOverflowError in a parse, a LinkageError off a stale class) is this JVM failing, not the host
   // answering: caught as Throwable, it fell to the "the host answered" branch, cleared the counted failures and
   // closed the breaker on a half-open probe the host had said nothing to.
