@@ -1,7 +1,5 @@
 package services.cinemas.pl
 
-import tools.LibraryEquality.given
-
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.Locale
 
@@ -51,17 +49,10 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val listing = HttpRead.page(http, s"$BaseUrl/$prefix")
     val day     = today
-    val days    = dayLinks(listing, day)
-
-    // Fetch every day page (today's is the listing we already have); parse the
-    // showing cards on each into per-slug, per-day screenings.
-    // dayLinks always holds today's tab, first or not; the listing in hand is the first tab's page.
-    val (listingDay, laterTabs) = days match {
-      case (first, _) :: rest => (first, rest)
-      case Nil                => (day, Nil)
-    }
+    // The listing in hand is today's page; the other day tabs are fetched.
+    val laterTabs = dayLinks(listing, day)
     val laterDays = ListingPages.readMore("bok-days", laterTabs, _._2)(url => HttpRead.page(http, url))
-    val showings  = showingsOf((listingDay -> listing) +: laterDays.map((tab, html) => tab._1 -> html))
+    val showings  = showingsOf((day -> listing) +: laterDays.map((tab, html) => tab._1 -> html))
     val slugs    = showings.map(_.slug).distinct
     val detailPages = ListingPages.readMore("bok-films", slugs, s => s"$BaseUrl/$prefix/$s", timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url))
@@ -87,23 +78,18 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   private def versionOf(detail: Option[Document]): List[String] =
     detail.flatMap(metaRow(_, "ograniczenie wiekowe")).toList.flatMap(FormatTags.formatTokensIn)
 
-  /** The day tabs: "Dziś" → today (the bare `/<prefix>` URL), then a week of
-   *  `/<prefix>,ts:<epoch-seconds>` links whose timestamp is local midnight of
-   *  the day. Falls back to today-only if the calendar markup is missing. */
+  /** The day tabs after today's: a week of `/<prefix>,ts:<epoch-seconds>` links whose timestamp is local midnight of
+   *  the day (the "Dziś" tab has none, and is the listing already in hand). None when the calendar markup is missing. */
   private def dayLinks(listing: String, today: LocalDate): List[(LocalDate, String)] = {
     val document  = Jsoup.parse(listing)
     val tabs = document.select("div.calendar-submenu-week a.day[href]").asScala.toList
     val parsed = tabs.flatMap { a =>
       val href = a.attr("href")
-      BokClient.TimestampPat.findFirstMatchIn(href) match {
-        case Some(m) =>
-          val date = Instant.ofEpochSecond(m.group(1).toLong).atZone(Warsaw).toLocalDate
-          Some(date -> s"$BaseUrl$href")
-        case None => Some(today -> s"$BaseUrl/$prefix") // the "Dziś" tab
+      BokClient.TimestampPat.findFirstMatchIn(href).map { m =>
+        Instant.ofEpochSecond(m.group(1).toLong).atZone(Warsaw).toLocalDate -> s"$BaseUrl$href"
       }
     }
-    val withToday = if (parsed.exists(_._1 == today)) parsed else (today -> s"$BaseUrl/$prefix") :: parsed
-    withToday.distinctBy(_._1)
+    parsed.filterNot(_._1.isEqual(today)).distinctBy(_._1)
   }
 
   /** Films actually screening on `date`: every `a.movie-list` card that carries

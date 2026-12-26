@@ -224,7 +224,7 @@ object KinoStudioClient {
       block.copy(times = TimePat.findAllMatchIn(strong).flatMap(m => ScrapeClock.clockAt(m, 1)).toSeq)
     }
     else if (MetaLabels.exists(lower.contains)) block.copy(meta = metadata(block.meta, el))
-    else if (block.synopsis.isEmpty && el.select("em").size > 0)
+    else if (block.synopsis.isEmpty)
       block.copy(synopsis = Option(el.selectFirst("em")).map(_.text.trim).filter(_.length > 20))
     else block
   }
@@ -269,7 +269,7 @@ object KinoStudioClient {
    *  normalised back to a plain space before the trim. */
   private def bold(line: String): String =
     Option(Jsoup.parseBodyFragment(line).body.selectFirst("strong"))
-      .map(_.text).getOrElse("").replaceAll("\\u00A0", " ").trim
+      .map(_.text).getOrElse("").trim
 
   private def boldList(line: String): Seq[String] =
     ScraperParse.commaItems(bold(line))

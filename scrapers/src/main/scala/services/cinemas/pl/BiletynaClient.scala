@@ -76,7 +76,7 @@ class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cine
 
   private def fromNationalFeed: Option[Seq[CinemaMovie]] =
     nationalFeed.flatMap { feed =>
-      try feed.eventsAt(page).map(records => BiletynaClient.parse("", cinema, records))
+      try feed.eventsAt(page).map(BiletynaClient.parseFeed(cinema, _))
       catch { case e: Exception =>
         logger.warn(s"biletyna national feed unreadable, reading ${page.url} instead: ${e.getMessage}")
         None
@@ -130,7 +130,14 @@ object BiletynaClient {
    *  records past the page's cap ([[remainingEvents]]) — merged on the booking
    *  link, so an event both carry counts once. */
   def parse(html: String, cinema: Cinema, more: Seq[BiletynaWire.FeedRecord] = Nil): Seq[CinemaMovie] = {
-    val listed = jsonLdNodes(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent)
+    moviesOf(cinema, jsonLdNodes(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent))
+  }
+
+  /** The events of the national feed's records alone, for a venue it lists. */
+  def parseFeed(cinema: Cinema, records: Seq[BiletynaWire.FeedRecord]): Seq[CinemaMovie] =
+    moviesOf(cinema, records.flatMap(parseFeedEvent))
+
+  private def moviesOf(cinema: Cinema, listed: Seq[RawSlot]): Seq[CinemaMovie] = {
     // Only the feed states a screening's format; the place page's copy of the same event takes it from there.
     val formatByUrl = listed.filter(_.format.nonEmpty).map(s => s.url -> s.format).toMap
     val slots = listed
@@ -246,7 +253,7 @@ object BiletynaClient {
   private[pl] def remainingEvents(http: HttpFetch, page: BiletynaPlacePage, html: String): Seq[BiletynaWire.FeedRecord] =
     hallToPage(page, html).toSeq.flatMap { hall =>
       ListingPages.walkWhole(MaxFeedPages, s"${page.url}: event feed for hall ${hall.value} did not end after $MaxFeedPages pages")(
-        hallFeedPage(http, page, hall, _))(_.lastOption.exists(_.size >= FeedPageSize)).flatten
+        hallFeedPage(http, page, hall, _))(_.lastOption.fold(0)(_.size) >= FeedPageSize).flatten
     }
 
   /** The hall whose event feed holds the rest of a capped place page's events: None when the page is not full. A full

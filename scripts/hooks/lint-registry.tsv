@@ -402,3 +402,8 @@ scrapers:clients.secondfeed.SecondFeedFactsEdgesSpec	test/resources/fixtures/sec
 scrapers:clients.sherborne.SherborneParseEdgesSpec	test/resources/fixtures/sherborne/www.sherbornecinema.co.uk/*
 scrapers:services.cinemas.KinoFenomenParseEdgesSpec	test/resources/fixtures/kino-fenomen/*
 scrapers:services.cinemas.CharlieMonroeEnrichEdgesSpec	test/resources/fixtures/08-06-2026/kinomalta.pl/*
+scrapers:clients.bok.BokParseEdgesSpec	test/resources/fixtures/kino-na-boku/*
+scrapers:services.cinemas.pl.McswElektrowniaParseEdgesSpec	test/resources/fixtures/mcsw-elektrownia/kino.mcswelektrownia.pl/MSI/mvc/pl.119152b5
+scrapers:clients.kino_studio.KinoStudioParseEdgesSpec	test/resources/fixtures/kino-studio-opole/* test/resources/fixtures/kino-studio-opole-dead/* test/resources/fixtures/kino-studio-opole-legacy-markup/*
+scrapers:clients.kinoport.KinoPortParseEdgesSpec	test/resources/fixtures/kinoport/* test/resources/fixtures/kinoport-markup-change-2026-09/* test/resources/fixtures/kinoport-card-layout-2026-10/*
+scrapers:services.cinemas.pl.BiletynaParseEdgesSpec	test/resources/fixtures/biletyna-national/biletyna.pl/* test/resources/fixtures/biletyna-filmweb-desynced/biletyna.pl/*

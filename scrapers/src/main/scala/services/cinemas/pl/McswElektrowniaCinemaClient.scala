@@ -118,6 +118,8 @@ object McswElektrowniaCinemaClient {
   // The venue's markers before the code ("KS N"), and a note in brackets ("(kopia cyfrowa 4K, …)").
   private val Markers       = """(?:\s*,?\s*\b(?:KS|N)\b)+\s*$""".r
   private val Note          = """\s*\([^)]*\)""".r
+  /** A title and, after a dash, the tail glued to it ("OBCY-kryminał/Francja"). */
+  private val DashedTitle  = """(.+?\S)\s*[-–]\s*(\S.*)""".r
   private val Age           = """(?i)^(?:od\s*)?(\d{1,2})\s*lat(?:\s+(?:KS|N))*$""".r
   private val VersionOf     = Map('D' -> "DUB", 'T' -> "NAP")
   private val VersionWords  = Map("dubbing" -> "DUB", "napisy" -> "NAP", "lektor" -> "LEK")
@@ -155,9 +157,11 @@ object McswElektrowniaCinemaClient {
     // states nothing is still the title's — "POWIEDZ MI, CO CZUJESZ".
     val titleSegments = 1 + segments.drop(1).takeWhile(s => isCapitalised(s) && s.split("/").exists(piece(_).isEmpty)).size
     val (head, rest) = (segments.take(titleSegments).mkString(", "), segments.drop(titleSegments))
-    val dashed = """^(.+?\S)\s*[-–]\s*(\S.*)$""".r.findFirstMatchIn(head).flatMap { m =>
-      val tail = m.group(2).split("/").toSeq.map(piece)
-      Option.when(tail.forall(_.isDefined))(m.group(1).trim -> tail.flatten.flatten)
+    val dashed = head match {
+      case DashedTitle(name, rest) =>
+        val tail = rest.split("/").toSeq.map(piece)
+        Option.when(tail.forall(_.isDefined))(name.trim -> tail.flatten.flatten)
+      case _ => None
     }
     val (title, fromDash) = dashed.getOrElse(head.trim -> Nil)
     val pieces = fromDash ++ rest.flatMap(_.split("/")).flatMap(piece(_).getOrElse(Nil))

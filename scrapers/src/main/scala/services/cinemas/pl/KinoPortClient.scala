@@ -203,8 +203,8 @@ object KinoPortClient {
     } yield {
       // "102’ · 2026 · Morgan Matthews · dramat": runtime and year are recognised by
       // shape, and the director is the part straight after the year.
-      val meta  = Option(screening.selectFirst(".gcsw-screening__meta")).map(_.text).getOrElse("")
-        .split("·").map(_.trim).filter(_.nonEmpty).toSeq
+      val meta  = Option(screening.selectFirst(".gcsw-screening__meta")).toSeq
+        .flatMap(_.text.split("·").toSeq).map(_.trim).filter(_.nonEmpty)
       val yearAt = meta.indexWhere(CardYearPat.matches)
       RawSlot(
         title          = title,
@@ -287,7 +287,7 @@ object KinoPortClient {
         dateTime       = LocalDateTime.of(date, time),
         postUrl        = postUrl,
         runtimeMinutes = RuntimePat.findFirstMatchIn(paragraph.text).map(_.group(1).toInt),
-        releaseYear    = YearPat.findFirstMatchIn(caption).map(_.group(1).toInt),
+        releaseYear    = caption.flatMap(YearPat.findFirstMatchIn).map(_.group(1).toInt),
         director       = directorOf(caption)
       )
     }
@@ -296,19 +296,18 @@ object KinoPortClient {
    *  in `<em>` (posts through August 2026) or left as plain text after a
    *  `<br>` (September 2026 on). Reads the raw HTML and splits on `<br>`
    *  rather than `Element.text`, which collapses line breaks entirely. */
-  private def captionOf(paragraph: Element): String =
-    Option(paragraph.selectFirst("em")).map(_.text.trim).filter(_.nonEmpty).getOrElse {
+  private def captionOf(paragraph: Element): Option[String] =
+    Option(paragraph.selectFirst("em")).map(_.text.trim).filter(_.nonEmpty).orElse {
       paragraph.html.split("""<br\s*/?>""").drop(1).headOption
-        .map(line => Jsoup.parseBodyFragment(line).body.text.trim).getOrElse("")
+        .map(line => Jsoup.parseBodyFragment(line).body.text.trim)
     }
 
   /** `reż. Mikołaj Janik` when the caption spells the credit out; September
    *  2026's captions dropped that word, leaving just `1962, Orson Welles`, so
    *  a name straight after the year comma is taken as the director too. */
-  private def directorOf(caption: String): Seq[String] = {
-    val credited = DirectorPat.findFirstMatchIn(caption).map(_.group(1))
-    val fallback = if (credited.isEmpty) DirectorNoCreditWordPat.findFirstMatchIn(caption).map(_.group(1)) else None
-    (credited orElse fallback).toSeq
+  private def directorOf(caption: Option[String]): Seq[String] = {
+    val credited = caption.flatMap(DirectorPat.findFirstMatchIn).map(_.group(1))
+    (credited orElse caption.flatMap(DirectorNoCreditWordPat.findFirstMatchIn).map(_.group(1))).toSeq
       .flatMap(DirectorSeparator.split(_).toSeq)
       .map(_.trim).filter(_.nonEmpty)
   }
