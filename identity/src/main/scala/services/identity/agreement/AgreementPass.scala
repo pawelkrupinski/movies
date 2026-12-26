@@ -65,8 +65,7 @@ private[agreement] final class AgreementPass(val version: Long, corrections: Int
   def wanted(postersAtOnce: Int, tried: Question => Boolean): Set[Question] = {
     val (renewed, rest) = asked.partition { case question @ Question.Poster(_) => tried(question); case _ => false }
     val draining = correctionPosters ++ renewed.iterator.collect { case Question.Poster(poster) => poster }
-    val capped = if (draining.sizeIs <= postersAtOnce) draining
-      else draining.toSeq.sortBy(poster => (tried(Question.Poster(poster)), PosterAnswers.idOf(poster))).take(postersAtOnce)
+    val capped = draining.toSeq.sortBy(poster => (tried(Question.Poster(poster)), PosterAnswers.idOf(poster))).take(postersAtOnce)
     rest.toSet ++ capped.iterator.map(Question.Poster(_))
   }
 }
