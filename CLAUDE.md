@@ -400,11 +400,14 @@ gates). The weekly `.github/workflows/code-reports.yml` writes every production 
 (`scripts/coverage-report`, `scripts/mutation-report`) and then judges them, per FILE: `ratchets.uncovered_gate` (statements no test
 ran, `test/resources/uncovered-baseline.tsv`) and `ratchets.mutants_gate` (Survived + NoCoverage mutants,
 `test/resources/mutants-baseline.tsv`). COVERAGE is a falling-only ratchet with no zero target. SURVIVING
-MUTANTS are frozen per module, then cut to ZERO module by module (the owner's 5a/6a): a test kills them, or a mutant that
-must stay (equivalent, a log line's text) is a dated, specific row of
-`test/resources/mutants-exceptions.tsv` under `Mutation: <why>`. A row only falls -- record it with `PYTHONPATH=vendor/ratchets/python
-python3 -m ratchets.<gate> update` over the run's artifacts (the gate reads them at their repository paths) --; a rise needs a test, or its
-row raised under `Coverage:` / `Mutation:`. Both go highest-value code first -- movies has no money path, so: the identity
+MUTANTS are frozen per module, then cut to ZERO module by module (the owner's 5a/6a): a test kills them. **No exception rows, no excluded
+files** (the owner, 2026-12-26): `test/resources/mutants-exceptions.tsv` stays empty (`scripts/code_reports_test.py` refuses a row) -- an
+equivalent mutant is made catchable: inject the clock or randomness so a test hits the exact boundary, delete the redundant code (verified
+from every caller, in its own commit), or rewrite it; behaviour is pinned by a test first and never changes. **A log call below ERROR is
+Ignored** (the same date): the mutation job's fork overlay sets `strykerMacroCalls := Seq("trace", "debug", "info", "warn")`, matched by
+method NAME alone, so no production method of ours carries one of those names (a test holds it); error and alert texts stay mutated and
+asserted. A rise needs a test, or its baseline row raised under `Coverage:` / `Mutation:` -- record a fall with `PYTHONPATH=vendor/ratchets/python
+python3 -m ratchets.<gate> update` over the run's artifacts (the gate reads them at their repository paths). Both go highest-value code first -- movies has no money path, so: the identity
 resolver, the scrapers' parsing, the read-model projection. Never on a push: the reports take hours, so a red is the weekly run's issue, not THE GATE.
 
 **Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append

@@ -14,6 +14,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import unittest
 from typing import List, Sequence, Tuple
@@ -205,6 +206,32 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn("maven.pkg.github.com/bitcashier/stryker4s", tool_file(".github/stryker4s-fork/resolvers.sbt"))
         self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))
         self.assertNotIn("sbt-stryker4s\" %", tool_file("project/refactor-tools.sbt"))
+
+    def test_log_calls_below_error_are_ignored_by_name_so_no_production_method_of_ours_has_one(self) -> None:
+        self.assertIn('ThisBuild / strykerMacroCalls := Seq("trace", "debug", "info", "warn")',
+                      tool_file(".github/stryker4s-fork/resolvers.sbt"))
+        clashes = production_defs_named(("trace", "debug", "info", "warn"))
+        self.assertEqual(clashes, ["web/src/main/scala/controllers/DebugController.scala: debug", "worker/src/main/scala/tools/LogFields.scala: info", "worker/src/main/scala/tools/LogFields.scala: warn"])
+
+    def test_movies_keeps_no_surviving_mutant_exception_rows(self) -> None:
+        rows = [line for line in tool_file("test/resources/mutants-exceptions.tsv").splitlines()
+                if line.strip() and not line.startswith("#")]
+        self.assertEqual(rows, [])
+
+
+def production_defs_named(names: Tuple[str, ...]) -> List[str]:
+    """`<file>: <name>` of every `def <name>(` in a production Scala source (LogFields' two are log calls themselves; DebugController.debug is an action only the generated routes call)."""
+    found: List[str] = []
+    pattern = re.compile(r"\bdef (" + "|".join(names) + r")\b")
+    for module in code_reports.PRODUCTION_MODULES:
+        top = os.path.join(code_reports.TOOLS, module, "src", "main", "scala")
+        for root, _, files in os.walk(top):
+            for name in sorted(files):
+                path = os.path.join(root, name)
+                if name.endswith(".scala"):
+                    with open(path, encoding="utf-8") as f:
+                        found += [f"{os.path.relpath(path, code_reports.TOOLS)}: {m.group(1)}" for m in pattern.finditer(f.read())]
+    return sorted(found)
 
 
 class PlanTest(unittest.TestCase):

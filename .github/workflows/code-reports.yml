@@ -20,7 +20,7 @@ name: Code reports
 #   uncovered gate      (the coverage job's last step, over its own reports, where scoverage's absolute paths are the
 #                       checkout's) python3 -m ratchets.uncovered_gate check: test/resources/uncovered-baseline.tsv.
 #   mutants gate        every module's mutation artifact into target/, then python3 -m ratchets.mutants_gate check:
-#                       test/resources/mutants-baseline.tsv, kept mutants in test/resources/mutants-exceptions.tsv.
+#                       test/resources/mutants-baseline.tsv, no kept mutants (test/resources/mutants-exceptions.tsv stays empty).
 # Each gate runs only over its report of EVERY module (the plan's coverage-gate / mutation-gate): a narrowed dispatch is
 # a report alone. A fall is recorded by `update` over the artifacts in a commit; a rise needs a test (or `Coverage:` /
 # `Mutation:` and its row raised).

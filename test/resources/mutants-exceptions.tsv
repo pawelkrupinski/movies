@@ -1,7 +1,5 @@
-# THE SURVIVING MUTANTS KEPT ON PURPOSE (ratchets.mutants_gate over the weekly code-reports workflow's stryker4s reports; CLAUDE.md,
-# "Coverage and mutation"): the owner's target is ZERO surviving mutants (Survived + NoCoverage), so a file's mutants are killed by a
-# test, or kept here with a specific reason -- an equivalent mutant (no behaviour can tell it apart), a log line's text, a timing constant.
-# surviving-mutants<TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why its mutants stay alive><TAB><limit: its surviving mutants>
-# A rise past the limit is refused, a fall is refused until the limit is lowered to it; a row added or loosened needs
-# `Mutation: <why>` in its commit's final trailer block. The weekly and monthly exception reports list it
-# (scripts/design-rules/exception_tables.py).
+# NO ROWS (the owner, 2026-12-26; CLAUDE.md, "Coverage only falls; surviving mutants go to zero"): movies keeps no surviving-mutant
+# exception. An equivalent mutant is made catchable instead -- the clock or randomness injected so a test hits the exact boundary,
+# redundant code deleted (verified from every caller, in its own commit), or the code rewritten -- and a log line's text below
+# ERROR is Ignored by the stryker4s fork's macro-calls (.github/stryker4s-fork/resolvers.sbt). scripts/code_reports_test.py refuses
+# any row here. The file stays only because ratchets.mutants_gate reads it (ratchets.tsv, `mutants-exceptions`).
