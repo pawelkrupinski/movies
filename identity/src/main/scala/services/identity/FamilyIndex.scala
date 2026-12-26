@@ -247,13 +247,7 @@ object FamilyIndex {
         ledger.reads, inputs.pins.idsTouching(keys.toSet), takes, rules), apart,
         Option.when(kept == Kept.Values)(Recorded(members, context.values.toMap, ledger.answers.toMap, ledger.detailed.toMap)))
     }
-    val built =
-      if (threads <= 1 || families.sizeIs < 2) families.map(entryOf)
-      else {
-        val pool = tools.DaemonExecutors.boundedEC("family-index", threads)
-        try families.map(members => pool.submit(() => entryOf(members))).map(_.get())
-        finally { val _ = pool.shutdownNow() }
-      }
+    val built = Regions.inOrder(families, threads)(entryOf)
     Built(new FamilyIndex(built.map(_._1)), whole, built.flatMap(_._2), built.flatMap(_._3))
   }
 
