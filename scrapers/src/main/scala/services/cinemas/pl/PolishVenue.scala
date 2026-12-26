@@ -120,15 +120,21 @@ trait PolishVenueRegistry {
   protected final def msiByDate(cinema: Cinema, baseUrl: String): PolishVenue =
     PolishVenue.Msi(cinema, baseUrl, MsiClient.DefaultMvcPath, None, None, None, Set.empty, PolishVenue.Route.Direct,
       MsiClient.MonthOrder.ByDate)
-  /** A venue's own reader, then its portal's standard MSI month pages ([[MsiClient]]) when the reader lists nothing
-   *  (`FirstAnsweringScraper`): a portal moved to MSI's standard pages whose old pages the recorded corpora hold. */
+  /** A venue's own reader, then its portal's standard MSI month pages ([[MsiClient]]) when the reader lists nothing: a
+   *  portal moved to MSI's standard pages whose old pages the recorded corpora hold. */
   protected final def ownThenMsi(cinema: Cinema, baseUrl: String)(build: PolishScraperKit => CinemaScraper): PolishVenue =
-    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(
-      build(kit), Seq(new MsiClient(kit.http, baseUrl, cinema, kit.today))))
+    ownThen(build)(kit => new MsiClient(kit.http, baseUrl, cinema, kit.today))
+  /** A venue's own reader, which alone states its films' details, then the systembiletowy.pl install selling its tickets
+   *  ([[SystemBiletowyClient]]) when the reader fails or lists nothing: a site often down while its ticketing host is up. */
+  protected final def ownThenSystemBiletowy(cinema: Cinema, portal: String)(build: PolishScraperKit => CinemaScraper): PolishVenue =
+    ownThen(build)(kit => new SystemBiletowyClient(kit.http, VisualSoftPortal(portal), cinema, titles = kit.titles))
   /** A venue's own reader over the direct route, then over the residential proxy when the direct page lists nothing: a site
    *  that answers an address it distrusts with a 200 page holding no programme. */
   protected final def ownDirectThenProxied(build: HttpFetch => CinemaScraper): PolishVenue =
-    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(build(kit.http), Seq(build(kit.biletynaFetch))))
+    ownThen(kit => build(kit.http))(kit => build(kit.biletynaFetch))
+  /** A venue's own reader, then `next` when that one fails or lists nothing (`FirstAnsweringScraper`). */
+  private def ownThen(build: PolishScraperKit => CinemaScraper)(next: PolishScraperKit => CinemaScraper): PolishVenue =
+    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(build(kit), Seq(next(kit))))
   protected final def biletyna(cinema: Cinema, page: String): PolishVenue = PolishVenue.Biletyna(cinema, BiletynaPlacePage(page))
   protected final def biletynaHalls(cinema: Cinema, halls: Seq[(String, String)]): PolishVenue =
     PolishVenue.BiletynaHalls(cinema, halls.map { case (page, hall) => BiletynaPlacePage(page) -> hall })

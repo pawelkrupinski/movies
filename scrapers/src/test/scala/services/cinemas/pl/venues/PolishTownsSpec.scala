@@ -59,7 +59,7 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
   }
 }
 
-/** The registry's own wiring of `venues` over the portal recorded as fixture `fixture` on 2026-11-27, `cinema` scraped through it. */
+/** The registry's own wiring of `venues` over the portal recorded as fixture `fixture`, `cinema` scraped through it. */
 private object RecordedPortal {
   def scrape(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = {
     val portal = new FakeHttpFetch(fixture)
@@ -124,5 +124,23 @@ class KinoSDKWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.Opt
   it should "badge a film with the minimum age its event is filed under" in {
     sanok.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).startsWith("ebenezer scrooge")).value.ageRating shouldBe Some("10+")
     sanok.flatMap(_.ageRating).distinct should not contain "BO"
+  }
+}
+
+/** Kino Sfinks (Kraków): its own site answered every page `HTTP 503` (its host out of PHP resources) from 2026-12-20 to
+ *  12-23 and again from 12-25, and Filmweb does not list the venue, so nothing covered it. Every screening its site
+ *  lists books on ksk.systembiletowy.pl, a host of its own that stayed up. Replays the Kraków registry's own wiring over
+ *  that feed as recorded on 2026-12-27, the venue's own site answering nothing. */
+class KinoSfinksWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValues {
+
+  private lazy val sfinks =
+    RecordedPortal.scrape("kino-sfinks-down", MalopolskieVenues.KrakowVenues.venues, models.KinoSfinks)
+
+  "Kino Sfinks's wiring" should "read the venue's ticketing feed when its own site is down" in {
+    sfinks.map(_.cinema).toSet shouldBe Set(models.KinoSfinks)
+    sfinks.flatMap(_.showtimes) should have size 83
+    val hamlet = sfinks.find(_.movie.title == "Ostatni Hamlet").value.showtimes.minBy(_.dateTime)
+    hamlet.dateTime shouldBe java.time.LocalDateTime.of(2027, 1, 29, 17, 0)
+    hamlet.bookingUrl.value should startWith("https://ksk.systembiletowy.pl/kup-bilet/ostatni-hamlet-2027-01-29-17-00")
   }
 }

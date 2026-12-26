@@ -15,7 +15,8 @@ object MalopolskieVenues {
       // the two Mikro screens share one instance
       systemBiletowy(KinoMikro, "https://bilety.kinomikro.pl", institution = Some(Institution("Kino Mikro"))),
       systemBiletowy(MikroBronowice, "https://bilety.kinomikro.pl", institution = Some(Institution("Mikro Bronowice"))),
-      own(kit => new KinoSfinksClient(kit.http, KinoSfinks)),
+      // its own site's host runs out of resources for days (HTTP 503); every screening books on this instance
+      ownThenSystemBiletowy(KinoSfinks, "https://ksk.systembiletowy.pl")(kit => new KinoSfinksClient(kit.http, KinoSfinks)),
       own(kit => new KinoPodBaranamiClient(kit.http, KinoPodBaranami, kit.today)),
       msiByDate(KinoKijow, "https://kupbilet.kijow.pl"),
       own(kit => new KinoKikaClient(kit.http, KinoKika)),
