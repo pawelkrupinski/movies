@@ -223,7 +223,7 @@ final class ModelInputGate(
   private def attempt(write: Holding.Write, now: Long): Holding.Sent =
     scala.util.Try(store.update(write.rows, write.gone)).fold(
       e => {
-        val run  = writeFailures.updateAndGet(previous => Some(FailureRun.failed(previous, now))).getOrElse(FailureRun.failed(None, now))
+        val run  = FailureRun.failed(writeFailures.getAndUpdate(previous => Some(FailureRun.failed(previous, now))), now)
         val line = s"identity model: the held listings could not be written -- written again at the next drain (${run.count} in a row): $e"
         if (run.attempt == FailureRun.Attempt.GaveUp) logger.error(line) else logger.warn(line)
         Holding.Sent.Failed

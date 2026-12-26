@@ -133,4 +133,32 @@ class HoldingSpec extends AnyFlatSpec with Matchers {
     Holding.unwrittenAfter(before, write, sent = Holding.Sent.Went) shouldBe Set.empty
     Holding.unwrittenAfter(before, write, sent = Holding.Sent.Failed) shouldBe Set(listing(1).key, listing(2).key, listing(3).key)
   }
+
+  "the hold's log line" should "name the first three questions sorted, and say what the model keeps" in {
+    val fourth = Question.Record(TmdbId(4))
+    val third  = Question.Record(TmdbId(3))
+    val second = Question.Record(TmdbId(2))
+    val first  = Question.Record(TmdbId(1))
+    val ids    = Seq(fourth, third, second, first).flatMap(_.id).sorted
+    ids.size shouldBe 4
+    val fresh  = Holding.hold(None, "Helios", listing(1), None, Set(fourth, third, second, first), now = 0L).log
+    fresh shouldBe Some(s"identity model: held ${ModelInputGate.described(listing(1).key)} on 4 question(s) of its own " +
+      s"(${ids.take(3).mkString(", ")}); the model holds no version of it")
+    Holding.hold(None, "Helios", listing(1), Some(listing(2)), Set(first), now = 0L).log shouldBe
+      Some(s"identity model: held ${ModelInputGate.described(listing(1).key)} on 1 question(s) of its own " +
+        s"(${first.id.get}); the model keeps the version it holds")
+  }
+
+  "the bound's warning at the cap" should "name exactly 20 and add no count of the rest" in {
+    val promoted = (1 to 20).map(i => Holding.Promoted(listing(i), late = true, 1.0))
+    val line     = Holding.boundedLine(promoted, "10 min")
+    line shouldBe s"identity model: 20 held listing(s) taken in past the 10 min bound: " +
+      promoted.map(p => s"${ModelInputGate.described(p.listing.key)} (1s)").mkString("; ")
+    Holding.boundedLine(promoted :+ Holding.Promoted(listing(21), late = true, 1.0), "10 min") should endWith("(1s); and 1 more")
+  }
+
+  "the rows of a take-up" should "release only the keys its present listings no longer bill" in {
+    val rows = Seq(Pending(listing(1).key, None, 1L), Pending(listing(2).key, None, 1L))
+    Holding.unbilled(rows, Set(listing(1).key)) shouldBe Seq(listing(2).key)
+  }
 }

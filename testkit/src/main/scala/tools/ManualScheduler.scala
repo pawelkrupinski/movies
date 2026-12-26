@@ -30,7 +30,7 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
       unit.convert(dueMillis - clock.millis(), TimeUnit.MILLISECONDS)
     }
     def compareTo(other: Delayed): Int = java.lang.Long.compare(getDelay(TimeUnit.MILLISECONDS), other.getDelay(TimeUnit.MILLISECONDS))
-    def cancel(mayInterrupt: Boolean): Boolean = phase.compareAndSet(0, 2)
+    def cancel(mayInterrupt: Boolean): Boolean = { if (mayInterrupt) interrupting.incrementAndGet(); phase.compareAndSet(0, 2) }
     def isCancelled: Boolean = phase.get == 2
     def isDone: Boolean      = phase.get != 0
     def get(): Unit = ()
@@ -40,7 +40,12 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   // Concurrent structures, no monitor: a task is claimed by `remove` (true for one caller only).
   private val tasks    = new java.util.concurrent.CopyOnWriteArrayList[Task]
   private val sequence = new java.util.concurrent.atomic.AtomicLong(0L)
+  private val interrupting = new AtomicInteger(0)
   private val stopped = new AtomicBoolean(false)
+
+  /** How many of its tasks were cancelled with `mayInterruptIfRunning` set: a waiting task has no thread to interrupt, so a caller
+   *  cancelling one with it means more than it needs to. */
+  def interruptingCancels: Int = interrupting.get
   // Set by [[neverTerminates]]: a task in flight that ignores its interrupt, so a stop's bounded wait runs out.
   private val stuck   = new AtomicBoolean(false)
   private val delayReadHook = new java.util.concurrent.atomic.AtomicReference[Option[() => Unit]](None)

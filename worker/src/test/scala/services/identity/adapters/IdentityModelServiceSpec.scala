@@ -1221,4 +1221,123 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       }
     }
   }
+
+  it should "wake a question a key's later announcement reached after the question read it, the two merged to the later" in {
+    val world   = handDrained(new World)
+    val service = world.takenUp()
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Matilda")))
+    service.drain()
+    val query = CandidateQuery.Title("Matilda")
+    val key   = "q:" + query.sortKey
+    service.observed(key)
+    world.reads.reading(Question.Candidate(query))(key)                                // the question reads it anew, after the first
+    service.observed(key)
+    service.drain().map(_.familiesResolved) shouldBe Some(1)
+  }
+
+  it should "take a listing billed as the model holds it in at once, whatever its family has not answered" in {
+    val world   = handDrained(new World)
+    val service = world.takenUp()
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
+    world.families.unanswered = Set("Lalka")
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
+    thePoint {
+      world.pendingStore.read() shouldBe empty
+      world.families.asked shouldBe empty
+    }
+  }
+
+  it should "name only the listings taken in past the bound in its warning, and tell its metrics of the ones taken in time" in {
+    val world = handDrained(new World)
+    val clock = world.clock.asInstanceOf[_root_.tools.MutableClock]
+    val service = world.takenUp()
+    world.families.unanswered = Set("Lalka", "Matilda")
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
+    clock.advance(java.time.Duration.ofMinutes(5))
+    world.scrapeAndDrain(service, Helios, Seq(movie(Helios, "Matilda")))
+    clock.advance(ModelInputGate.MaxHold.minusMinutes(5).plusSeconds(1))
+    world.families.unanswered = Set("Lalka")                                           // Matilda's answered; Lalka's never will be
+    val logged = tools.LogCapture.thisThread(classOf[ModelInputGate].getName) { service.drain() }
+    thePoint {
+      logged.map(_.getFormattedMessage) shouldBe Seq(
+        s"identity model: 1 held listing(s) taken in past the 10 min bound: ${Multikino.displayName} | Lalka (601s)")
+      world.gate.bounds.last shouldBe Seq(601.0)
+      world.gate.promotions.last shouldBe (Seq(301.0) -> IdentityModelMetrics.Phase.Drain)
+    }
+  }
+
+  it should "tell its metrics of no promotion when every listing it takes in came past the bound" in {
+    val world = handDrained(new World)
+    val clock = world.clock.asInstanceOf[_root_.tools.MutableClock]
+    val service = world.takenUp()
+    world.lalkaVersionHeld(service)
+    clock.advance(ModelInputGate.MaxHold.plusSeconds(1))
+    service.drain()
+    thePoint {
+      world.gate.bounds.last shouldBe Seq(601.0)
+      world.gate.promotions shouldBe empty
+    }
+  }
+
+  it should "show several listings new to it in key order" in {
+    val world   = new World
+    val service = world.takenUp()
+    world.families.unanswered = Set("Lalka", "Matilda")
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Matilda"), movie(Multikino, "Lalka", Some(2025))))
+    service.drain()
+    service.peek(10.seconds).get.resolution.decisions.flatMap(_.members.map(_.rawTitle)) shouldBe Seq("Lalka", "Matilda")
+  }
+
+  it should "hold a re-keyed listing over the first, by key, of the versions its venue held under the same title" in {
+    val world   = handDrained(new World)
+    val service = world.takenUp()
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka"), movie(Multikino, "LALKA")))
+    val first = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Lalka"), movie(Multikino, "LALKA")))).map(_.key).minBy(ListingKey.serialised)
+    world.families.unanswered = Set("lalka")
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "lalka")))
+    world.pendingStore.read().loneElement.ready.map(_.key) shouldBe Some(first)
+  }
+
+  it should "let a held listing go once its questions are answered and its venue bills it again" in {
+    val world   = handDrained(new World)
+    val service = world.takenUp()
+    world.lalkaVersionHeld(service)
+    world.families.unanswered = Set.empty
+    world.scrapeAndDrain(service, Multikino, Seq(movie(Multikino, "Lalka", Some(1968))))
+    thePoint {
+      world.pendingStore.read() shouldBe empty
+      world.gate.heldReports.last shouldBe (0 -> 0.0)
+    }
+  }
+
+  it should "let a held listing go once its venue bills it no more" in {
+    val world   = handDrained(new World)
+    val service = world.takenUp()
+    world.lalkaVersionHeld(service)
+    world.scrapeAndDrain(service, Multikino, Nil)
+    thePoint {
+      world.pendingStore.read() shouldBe empty
+      world.gate.heldReports.last shouldBe (0 -> 0.0)
+    }
+  }
+
+  it should "give each listing the families of the model, once it has taken them up" in {
+    val world   = new World
+    val service = world.takenUp()
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Matilda")))
+    service.drain()
+    val families = service.familyOf(10.seconds).get
+    thePoint {
+      families.keySet.map(_.rawTitle) shouldBe Set("Lalka", "Matilda")
+      families.values.toSet.size shouldBe 2
+    }
+  }
+
+  it should "answer none to a reader once its scheduler is shut down" in {
+    val world     = new World
+    val scheduler = Executors.newSingleThreadScheduledExecutor()
+    val service   = new IdentityModelService(() => world.newResolver(), world.reads, () => Nil, normalizer, 1.second, scheduler, clock = _root_.tools.SpecClock.Pinned)
+    SpecPool.shuttingDown(scheduler) { () }
+    service.peek(1.second) shouldBe None
+  }
 }

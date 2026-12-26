@@ -72,7 +72,7 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
     .register(registry)
 
   /** Count `n` documents a round's batched store read fetched and no answer read, for `country`. */
-  def storeUnread(country: String)(n: Long): Unit = if (n > 0) storeUnread.labelValues(country).inc(n.toDouble)
+  def storeUnread(country: String)(n: Long): Unit = storeUnread.labelValues(country).inc(n.toDouble)
 
   /** Count `n` history entries dropped for `country` ([[services.tmdb.AsyncIdentityHistory]]). */
   def historyDropped(country: String)(n: Long): Unit = historyDropped.labelValues(country).inc(n.toDouble)

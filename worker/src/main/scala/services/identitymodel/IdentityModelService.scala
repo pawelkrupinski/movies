@@ -15,7 +15,7 @@ import services.titles.TitleNormalizer
 
 /** The model as a reader sees it: its resolution, what its lookups do not know yet, its listings. */
 final case class ModelSnapshot(resolution: Resolution, gaps: AnswersChanged, listings: Seq[Listing],
-                               questions: Seq[(Set[CandidateQuery], Boolean)] = Nil)
+                               questions: Seq[(Set[CandidateQuery], Boolean)])
 
 /** What the model did with one drained batch of events. */
 final case class ModelBatch(venues: Int, observations: Int, familiesResolved: Int, families: Int, seconds: Double,
@@ -233,7 +233,7 @@ final class IdentityModelService(
   private def drainAndReschedule(): Unit = {
     val now = clock.instant()   // the wake's one read: its tick, its next deadline and the schedule of it
     tickAt(now)
-    val takeUpRetry = if (model.isEmpty) retryAt else scala.None
+    val takeUpRetry = retryAt   // set only while the model is down: a take-up that succeeds clears it
     val settleRetry = Option.when(settleFailed.get)(now.plusMillis(settle.toMillis))
     (takeUpRetry ++ settleRetry).minOption.foreach(at => scheduleWake(Some(at), now.toEpochMilli))
   }
@@ -256,7 +256,7 @@ final class IdentityModelService(
   }
 
   /** A failed take-up's backoff has passed at `now`. */
-  private def retryDue(now: java.time.Instant): Boolean = model.isEmpty && retryAt.exists(at => !now.isBefore(at))
+  private def retryDue(now: java.time.Instant): Boolean = retryAt.exists(at => !now.isBefore(at))
 
   private def tryTakeUp(now: Long, failed: String = "take-up failed"): Unit =
     try takeUpAt(now) catch { case NonFatal(e) => logger.error(s"identity model: $failed: $e", e); takeUpFailed(now) }
@@ -321,7 +321,7 @@ final class IdentityModelService(
 
   /** `seen` and `gone`, as they move what `engine` holds, into the history ([[ListingHistoryEntries]]). */
   private def kept(engine: IncrementalResolver, seen: Seq[Listing], gone: Seq[models.ListingKey], now: Long): Unit =
-    if (history ne IdentityHistory.Discard) history.append(ListingHistoryEntries.of(engine.held, seen, gone, now, build))
+    history.append(ListingHistoryEntries.of(engine.held, seen, gone, now, build))
 
   /** A NEW listing whose venue page is unread (`pageWait`) has its page asked for, once. Whether it is taken in meanwhile
    *  is the input gate's ([[gate]]): held while the read was never attempted, then taken in -- decided Pending on the

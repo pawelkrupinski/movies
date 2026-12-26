@@ -26,6 +26,7 @@ class IdentityModelWakeSpec extends AnyFlatSpec with Matchers {
     IdentityModelService.wakePlan(at, now = 1000L, dueAt = Some(5000L), burstSince = 400L, settle) shouldBe WakePlan(400L, 8000L, replace = false)
     IdentityModelService.wakePlan(at, now = 1000L, dueAt = Some(9000L), burstSince = 400L, settle) shouldBe WakePlan(400L, 8000L, replace = true)
     IdentityModelService.wakePlan(at, now = 1000L, dueAt = None, burstSince = 400L, settle).replace shouldBe true
+    IdentityModelService.wakePlan(at, now = 1000L, dueAt = Some(8000L), burstSince = 400L, settle).replace shouldBe false
   }
 
   "a drain" should "be worth resolving when a venue, an observation or a promotion moved" in {

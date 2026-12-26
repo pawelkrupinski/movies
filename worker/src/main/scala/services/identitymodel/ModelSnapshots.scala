@@ -11,8 +11,7 @@ object ModelSnapshots {
   /** `engine`'s snapshot, `shown` -- the held new listings shown while their questions are open -- among its decisions. */
   def of(engine: IncrementalResolver, shown: Seq[ModelInputGate.Held]): ModelSnapshot = {
     val resolution = engine.resolution
-    if (shown.isEmpty) ModelSnapshot(resolution, engine.gaps, engine.listings, QuestionRenewals.of(engine.familyQuestions))
-    else ModelSnapshot(resolution.copy(decisions = resolution.decisions ++ shown.map(waiting)), engine.gaps,
+    ModelSnapshot(resolution.copy(decisions = resolution.decisions ++ shown.map(waiting)), engine.gaps,
       engine.listings ++ shown.map(_.newest), QuestionRenewals.of(engine.familyQuestions))
   }
 

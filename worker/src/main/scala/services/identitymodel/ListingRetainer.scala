@@ -77,7 +77,7 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
   /** The listings kept recomputed WHOLE from the departed (`departedNow`) and the billed ones ([[ListingRetention.retainedAt]]),
    *  held as kept from now: those newly kept, and the keys the model lets go -- those `going` or kept before (`retainedNow`),
    *  kept no more and not billed. Nothing departed and nothing kept: the model's listings are not even read. */
-  private def rekept(listings: => Iterator[Listing], departedNow: Seq[ListingRetention.Departed], retainedNow: Set[models.ListingKey],
+  private[identitymodel] def rekept(listings: => Iterator[Listing], departedNow: Seq[ListingRetention.Departed], retainedNow: Set[models.ListingKey],
                      seen: ListingRetainer.Seen, going: Set[models.ListingKey], now: Long): ListingRetainer.Rekept =
     if (departedNow.isEmpty && retainedNow.isEmpty) ListingRetainer.Rekept(Nil, going.toSeq, Set.empty)
     else {
@@ -154,8 +154,7 @@ object ListingRetainer {
                  heldOf: models.ListingKey => Option[Listing], now: Long): Departures = {
     val leftAll = leaving.iterator.filterNot(k => retained(k) || seen.keys(k)).flatMap(k => heldOf(k).map(k -> _))
       .map((k, listing) => k -> ListingRetention.Departed(listing, now)).toMap
-    val twins   = if (seen.listings.isEmpty || (departed.isEmpty && leftAll.isEmpty)) Set.empty[models.ListingKey]
-                  else ListingRetention.returnedUnderAnotherKey((departed ++ leftAll.values).map(_.listing), seen.listings).iterator.map(_.key).toSet
+    val twins   = ListingRetention.returnedUnderAnotherKey((departed ++ leftAll.values).map(_.listing), seen.listings).iterator.map(_.key).toSet
     Departures(leftAll -- twins, twins)
   }
 
