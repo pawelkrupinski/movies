@@ -90,4 +90,23 @@ class RedactedUrlSpec extends AnyFlatSpec with Matchers {
     RedactedUrl.carriesCredential("""{"query":"query Titles($id:ID!){title(id:$id){titleText{text}}}","variables":{"id":"tt1"}}""") shouldBe false
     RedactedUrl.carriesCredential("monkey=1&keystone=2") shouldBe false
   }
+
+  it should "split the query at its first '?', each parameter at its first '=' and the fragment at its first '#'" in {
+    RedactedUrl("https://x/y?a=1?api_key=zz") shouldBe "https://x/y?a=1?api_key=zz"
+    RedactedUrl("https://x/y?api_key=a=b") shouldBe "https://x/y?api_key=***"
+    RedactedUrl("https://x/y?api_key=abc#one#two") shouldBe "https://x/y?api_key=***#one#two"
+  }
+
+  "RedactedUrl.maskedParameters" should "name each credential parameter as spelled, and only those" in {
+    RedactedUrl.maskedParameters("https://x/y?Api_Key=abc&language=pl&client_secret=s&flag&key=k") shouldBe
+      Seq("Api_Key", "client_secret", "key")
+    RedactedUrl.maskedParameters("https://x/y") shouldBe Nil
+  }
+
+  it should "read the query up to its fragment, from its first '?' and each parameter's first '='" in {
+    RedactedUrl.maskedParameters("https://x/y?api_key=abc#key=in-fragment") shouldBe Seq("api_key")
+    RedactedUrl.maskedParameters("https://x/y?a=1?api_key=zz") shouldBe Nil
+    RedactedUrl.maskedParameters("https://x/y?api_key=a=b") shouldBe Seq("api_key")
+    RedactedUrl.maskedParameters("https://x/y?q=1&&key=k") shouldBe Seq("key")
+  }
 }

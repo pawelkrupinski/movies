@@ -53,5 +53,8 @@ object ClassLog {
 
   private val byName = new ConcurrentHashMap[String, Attached]()
 
-  def of(cls: Class[?]): ClassLog = byName.computeIfAbsent(cls.getName, name => new Attached(name)).log
+  def of(cls: Class[?]): ClassLog = named(cls.getName.stripSuffix("$"))
+
+  /** The log of the logger called `name`: an object's is its class name without the `$` (as Play's `Logging` names it). */
+  def named(name: String): ClassLog = byName.computeIfAbsent(name, n => new Attached(n)).log
 }

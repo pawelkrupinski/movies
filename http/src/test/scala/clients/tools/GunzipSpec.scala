@@ -52,4 +52,19 @@ class GunzipSpec extends AnyFlatSpec with Matchers {
   it should "handle an empty array" in {
     Gunzip.decode(Array.emptyByteArray) shouldBe Array.emptyByteArray
   }
+
+  it should "unwrap at most four layers, leaving what lies beneath them as it is" in {
+    val original = Json.getBytes(StandardCharsets.UTF_8)
+    val fiveDeep = (1 to 5).foldLeft(original)((inner, _) => gzip(inner))
+    val decoded  = Gunzip.decode(fiveDeep)
+    Gunzip.startsWithGzipMagic(decoded) shouldBe true
+    Gunzip.decode(decoded) shouldBe original
+  }
+
+  it should "read two bytes of gzip magic as a layer, which then does not decompress" in {
+    val thrown = the[java.util.zip.ZipException] thrownBy Gunzip.decode(Array[Byte](0x1F.toByte, 0x8B.toByte))
+    thrown.getMessage shouldBe "gzip layer 1 of 2 bytes does not decompress"
+    Gunzip.startsWithGzipMagic(Array[Byte](0x1F.toByte)) shouldBe false
+    Gunzip.startsWithGzipMagic(Array[Byte](0x1F.toByte, 0x8A.toByte)) shouldBe false
+  }
 }
