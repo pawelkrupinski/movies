@@ -10,6 +10,8 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   private val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
   private val klondikeVenues = Seq(models.KinoMuza, models.Multikino)
   private val pair  = klondikeVenues.map(FilmTable.listing(_, "Klondike", Some(2022)))
+  private def walk(corpus: services.identity.measures.Resolution, bounds: PopulationMonotonicity.WalkBounds) =
+    PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L), bounds)
   private val table = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
 
   "A take sequence" should "go back to a value it left only as A -> B -> A, Pending steps skipped and repeats collapsed" in {
@@ -58,7 +60,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   "The corpus report" should "count each listing whose whole-family take differs from the corpus's once, however many chains end in it" in {
     // the corpus resolved without the film: both listings take none there, the film when the family is walked
     val corpus = IdentityResolver.resolve(pair, new FilmTable(Nil, normalizer), normalizer, ResolveInputs.Unpinned)
-    val report = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L), bounds = PopulationMonotonicity.WalkBounds(count = 4))
+    val report = walk(corpus, PopulationMonotonicity.WalkBounds(count = 4))
     report.walked shouldBe 1
     report.apart shouldBe 2
   }
@@ -113,12 +115,11 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
 
   "The corpus report" should "count no listing apart, and no family flipped, when the corpus took what the walk takes; walk none once its budget is spent" in {
     val corpus = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
-    val report = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L))
+    val report = walk(corpus, PopulationMonotonicity.WalkBounds())
     report.walked shouldBe 1
     report.apart shouldBe 0
     report.flipped shouldBe empty
-    val spent = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L),
-      PopulationMonotonicity.WalkBounds(budgetSeconds = 0))
+    val spent = walk(corpus, PopulationMonotonicity.WalkBounds(budgetSeconds = 0))
     spent.walked shouldBe 0
     spent.outOfTime shouldBe 1
   }
