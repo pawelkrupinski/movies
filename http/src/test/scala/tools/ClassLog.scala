@@ -35,17 +35,24 @@ final class ClassLog private (logger: LogbackLogger) {
   def during(body: => Unit): Seq[ILoggingEvent] = { body; events.asScala.toSeq }
 
   /** The `(level, message)` of every line so far that mentions `marker`, level lower-case, oldest first. */
-  def about(marker: String): List[(String, String)] =
-    events.asScala.toList.filter(_.getFormattedMessage.contains(marker)).map(e => e.getLevel.toString.toLowerCase(java.util.Locale.ROOT) -> e.getFormattedMessage)
+  def about(marker: String): List[(String, String)] = mentioning(marker).map(said)
 
-  /** The lines mentioning `marker` that `body` adds: the logger is shared by every spec of the JVM, and a mutation run
-   *  keeps one JVM across mutants, so a constant message an earlier test (or the unmutated run) logged would otherwise
-   *  satisfy an assertion on the message the mutant has changed. */
+  /** The lines mentioning `marker` that `body` adds ON THIS THREAD: the logger is shared by every spec of the JVM, and a
+   *  mutation run keeps one JVM across mutants, so a constant message an earlier test (or the unmutated run) logged would
+   *  otherwise satisfy an assertion on the message the mutant has changed, and one a spec running beside this logs
+   *  meanwhile would count as the body's own (Main #4147). */
   def addedBy(marker: String)(body: => Unit): List[(String, String)] = {
-    val before = about(marker).size
+    val thread = Thread.currentThread().getName
+    def own    = mentioning(marker).filter(_.getThreadName == thread)
+    val before = own.size
     body
-    about(marker).drop(before)
+    own.drop(before).map(said)
   }
+
+  private def mentioning(marker: String): List[ILoggingEvent] = events.asScala.toList.filter(_.getFormattedMessage.contains(marker))
+
+  private def said(event: ILoggingEvent): (String, String) =
+    event.getLevel.toString.toLowerCase(java.util.Locale.ROOT) -> event.getFormattedMessage
 }
 
 object ClassLog {
