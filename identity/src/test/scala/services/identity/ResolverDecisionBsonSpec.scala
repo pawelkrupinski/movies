@@ -60,4 +60,38 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
     stored.getDocument("fallback").put("probability", org.mongodb.scala.bson.BsonInt32(1))
     ResolverDecisionBson.decode(stored) shouldBe decided
   }
+
+  it should "read back the trace a no-match keeps: the rules its nodes accepted by, their candidates, and the pooled rule, by the members' place" in {
+    val other   = ListingKey.Published("Kino Muza", "Snow Leopard", Some(2020), Nil)
+    val members = Seq(snowLeopard, other)
+    val first   = members.sorted(using ListingKey.ordering).head
+    val trace   = DecisionTrace(Some("pooled-rule"), None, Map(first -> DecisionTrace.Node(Some("title-year"), Nil, Nil, candidate = Some(TmdbId(7)))))
+    val kept    = ResolverDecision(members, None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)(trace)
+    val stored  = ResolverDecisionBson.encode(kept)
+    stored.getDocument("trace").getArray("nodes").size shouldBe 1
+    ResolverDecisionBson.decode(stored).trace shouldBe trace
+    ResolverDecisionBson.decode(stored).trace.nodes.keySet shouldBe Set(first)
+  }
+
+  it should "store no trace of a decision with nothing to keep, and read its trace as empty" in {
+    val bare = ResolverDecision(Seq(snowLeopard), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)()
+    ResolverDecisionBson.encode(bare).get("trace").isNull shouldBe true
+    ResolverDecisionBson.decode(ResolverDecisionBson.encode(bare)).trace shouldBe DecisionTrace.Empty
+  }
+
+  it should "skip a field it does not know, at the top and in a fallback or a leaning" in {
+    val taken  = ResolverDecision(Seq(snowLeopard), None, 0.8, ResolverDecision.Basis.BelowThreshold, Nil,
+      fallback = Some(ResolverDecision.Fallback("imdb", "tt1", 0.5)), leaning = Some(ResolverDecision.Leaning(TmdbId(5), 9)))()
+    val stored = ResolverDecisionBson.encode(taken)
+    stored.put("surplus", org.mongodb.scala.bson.BsonString("later"))
+    stored.getDocument("fallback").put("surplus", org.mongodb.scala.bson.BsonInt32(1))
+    stored.getDocument("leaning").put("surplus", org.mongodb.scala.bson.BsonInt32(1))
+    ResolverDecisionBson.decode(stored) shouldBe taken
+  }
+
+  "an awaited question's stored id" should "name no question when it is of no known shape" in {
+    ResolverDecisionBson.awaitedOf("x|1") shouldBe None
+    ResolverDecisionBson.awaitedOf("nonsense") shouldBe None
+    ResolverDecisionBson.awaitedOf("f|not-a-number") shouldBe None
+  }
 }
