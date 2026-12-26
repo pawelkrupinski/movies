@@ -373,4 +373,9 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     some shouldBe more
     some.mkString(" ") should not include "570"
   }
+
+  "a calibration the classpath lacks" should "fail at its first use, naming its path" in {
+    the[IllegalStateException] thrownBy IdentityCalibration.required("no-such-weights.json") should have message
+      "no-such-weights.json is not on the classpath"
+  }
 }
