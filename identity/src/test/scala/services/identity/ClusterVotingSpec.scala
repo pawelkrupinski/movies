@@ -97,6 +97,11 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   private def listed(title: String, venues: Range, year: Option[Int] = None, director: Option[String] = None): Seq[Listing] =
     venues.map(i => FilmTable.listing(uk(i), title, year, director))
 
+  /** A bare "Sense and Sensibility" and the 2026 film's and the 1995 film's billings, each at its venues. */
+  private def senseListings(bare: Range, modern: Range, old: Range): (Seq[Listing], Seq[Listing], Seq[Listing]) =
+    (listed("Sense and Sensibility", bare), listed("Sense and Sensibility", modern, Some(2026), Some("Oakley")),
+      listed("Sense and Sensibility", old, Some(1995), Some("Ang Lee")))
+
   private def titleEdges(cluster: EvidenceNode, siblings: EvidenceNode*): Seq[ResolverEdge] =
     siblings.map(sibling => ResolverEdge(cluster.id, sibling.id, must = true, 2, "same-title"))
 
@@ -115,8 +120,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   }
 
   "A facts-free cluster's title family" should "vote its majority film, the cluster's own venue counted against it" in {
-    val (bare, modern, old) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 13, Some(2026), Some("Oakley")),
-      listed("Sense and Sensibility", 13 until 15, Some(1995), Some("Ang Lee")))
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
     implicit val family: Family = new Family(bare ++ modern ++ old, sense)
     val bound = RateBounds.lower95(12, 15)
     majorityOf(bare, Seq(modern, old), modern -> 1, old -> 2) shouldBe
@@ -124,38 +128,34 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "count a cluster venue that is also a majority venue once" in {
-    val (bare, modern, old) = (listed("Sense and Sensibility", 1 until 2), listed("Sense and Sensibility", 1 until 13, Some(2026), Some("Oakley")),
-      listed("Sense and Sensibility", 13 until 15, Some(1995), Some("Ang Lee")))
+    val (bare, modern, old) = senseListings(1 until 2, 1 until 13, 13 until 15)
     implicit val family: Family = new Family(bare ++ modern ++ old, sense)
     majorityOf(bare, Seq(modern, old), modern -> 1, old -> 2).map(_._3) shouldBe
       Some(s"title family's majority film ${TmdbId(1)}: 12 of 14 venue(s), at least ${percent(RateBounds.lower95(12, 14))}")
   }
 
   it should "take no majority film a split family does not clearly back" in {
-    val (bare, modern, old) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 5, Some(2026), Some("Oakley")),
-      listed("Sense and Sensibility", 5 until 8, Some(1995), Some("Ang Lee")))
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 5, 5 until 8)
     implicit val family: Family = new Family(bare ++ modern ++ old, sense)
     majorityOf(bare, Seq(modern, old), modern -> 1, old -> 2) shouldBe None
   }
 
   it should "need two films backed to settle it by a majority, however many" in {
-    val (bare, modern) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 13, Some(2026), Some("Oakley")))
-    val (old, third)   = (listed("Sense and Sensibility", 13 until 15, Some(1995), Some("Ang Lee")), listed("Sense and Sensibility", 15 until 16, Some(2000), Some("Third")))
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
+    val third               = listed("Sense and Sensibility", 15 until 16, Some(2000), Some("Third"))
     implicit val family: Family = new Family(bare ++ modern ++ old ++ third, sense)
     majorityOf(bare, Seq(modern, old, third), modern -> 1, old -> 2, third -> 3).map(_._3) shouldBe
       Some(s"title family's majority film ${TmdbId(1)}: 12 of 16 venue(s), at least ${percent(RateBounds.lower95(12, 16))}")
   }
 
   it should "pick the film of more venues, not fewer" in {
-    val (bare, modern, old) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 3, Some(2026), Some("Oakley")),
-      listed("Sense and Sensibility", 3 until 15, Some(1995), Some("Ang Lee")))
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 3, 3 until 15)
     implicit val family: Family = new Family(bare ++ modern ++ old, sense)
     majorityOf(bare, Seq(modern, old), modern -> 1, old -> 2).map(_._1) shouldBe Some(TmdbId(2))
   }
 
   it should "count only the siblings a title link joins to it that took a film alone, a season's billing apart" in {
-    val (bare, modern, old) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 13, Some(2026), Some("Oakley")),
-      listed("Sense and Sensibility", 13 until 15, Some(1995), Some("Ang Lee")))
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
     val season   = listed("RBO Sezon Kinowy 2026-27: Sense and Sensibility", 15 until 30)
     val unlinked = listed("Sense and Sensibility", 30 until 40, Some(1996), Some("Someone"))
     implicit val family: Family = new Family(bare ++ modern ++ old ++ season ++ unlinked, sense)
@@ -317,8 +317,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   }
 
   "The votes of a resolve's unaccepted clusters" should "follow the title family's majority for a facts-free cluster and the pooled evidence for the rest" in {
-    val (bare, modern, old) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 13, Some(2026), Some("Oakley")),
-      listed("Sense and Sensibility", 13 until 15, Some(1995), Some("Ang Lee")))
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
     val peerListing = listed("Sense and Sensibility", 15 until 16, Some(2026))
     implicit val family: Family = new Family(bare ++ modern ++ old ++ peerListing, sense)
     val cluster = family.node(bare.head)
