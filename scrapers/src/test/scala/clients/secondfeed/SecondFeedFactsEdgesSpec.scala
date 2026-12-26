@@ -56,14 +56,14 @@ class SecondFeedFactsEdgesSpec extends AnyFlatSpec with Matchers {
   it should "log how many bare rows the second feed lent its facts to, and nothing when it lent none" in {
     val before = listed
     var after  = Seq.empty[CinemaMovie]
-    val lentLog = LogCapture.capture(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
+    val lentLog = LogCapture.thisThread(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
       after = new SecondFeedFacts(primary, second, _ => Success(Nil)).fetch()
     }
     val filled = after.zip(before).count((a, b) => a != b)
     filled should be > 0
     infos(lentLog) shouldBe Seq("INFO" -> s"Cinema Borken: KinoheldClient lent its facts to $filled bare row(s)")
 
-    val quiet = LogCapture.capture(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
+    val quiet = LogCapture.thisThread(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
       new SecondFeedFacts(primary, secondReturning(Nil), _ => Success(Nil)).fetch()
     }
     quiet shouldBe empty
@@ -71,14 +71,14 @@ class SecondFeedFactsEdgesSpec extends AnyFlatSpec with Matchers {
 
   it should "log a failed second feed with the rows it kept lent, and a warning when the stored listing could not be read either" in {
     val failing = secondReturning(throw new IOException("kinoheld 429"))
-    val keptLog = LogCapture.capture(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
+    val keptLog = LogCapture.thisThread(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
       new SecondFeedFacts(primary, failing, _ => Success(Nil)).fetch()
     }
     infos(keptLog) shouldBe Seq("INFO" ->
       ("Cinema Borken: the second feed <anonymous> failed, the facts it lent last time kept on 0 bare row(s): IOException: kinoheld 429")
         .replace("<anonymous>", failing.getClass.getSimpleName))
 
-    val unreadLog = LogCapture.capture(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
+    val unreadLog = LogCapture.thisThread(Logger, Some(ch.qos.logback.classic.Level.INFO)) {
       new SecondFeedFacts(primary, failing, _ => Failure(new IOException("mongo down"))).fetch()
     }
     infos(unreadLog).map(_._1) shouldBe Seq("WARN", "INFO")
