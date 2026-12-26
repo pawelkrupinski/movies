@@ -91,7 +91,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A report" should "read its figures off the families that flipped and the contested listings taking a film" in {
-    import PopulationMonotonicity.{Flip, FamilyFlips, Report}
+    import PopulationMonotonicity.{FamilyFlips, Report}
     val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t).key)
     def flip(key: models.ListingKey, takes: String*) = flipOf(key, takes*)
     val film   = flip(a, "tmdb:1", "tmdb:2", "tmdb:1")
