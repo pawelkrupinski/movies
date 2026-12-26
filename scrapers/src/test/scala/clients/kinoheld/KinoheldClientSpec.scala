@@ -289,4 +289,94 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
     KinoheldClient.morePages(Seq(KinoheldClient.Page(Seq(show), hasMorePages = true), KinoheldClient.Page(Nil, hasMorePages = true))) shouldBe false
     KinoheldClient.morePages(Seq(KinoheldClient.Page(Seq(show), hasMorePages = false))) shouldBe false
   }
+
+  "KinoheldClient.morePages" should "not go on from an empty programme" in {
+    KinoheldClient.morePages(Nil) shouldBe false
+  }
+
+  "KinoheldClient.formatTokens" should "read each language flag a venue sets without a subtitle language" in {
+    KinoheldClient.formatTokens(Seq("LANGUAGE" -> "omeu"), None)      shouldBe List("OmeU")
+    KinoheldClient.formatTokens(Seq("LANGUAGE" -> "omu"), None)       shouldBe List("OmU")
+    KinoheldClient.formatTokens(Seq("LANGUAGE" -> "subtitled"), None) shouldBe List("OmU")
+    KinoheldClient.formatTokens(Seq("LANGUAGE" -> "ov"), None)        shouldBe List("OV")
+  }
+
+  "KinoheldClient.linkTrusted" should "count a three-letter word as a shared word" in {
+    KinoheldClient.linkTrusted("Ben", "Ben", None) shouldBe true
+  }
+
+  // A renamed entry: the title shares no word with the original title, and neither the slug nor the poster is named
+  // from the title. Each case below changes one input so that the entry is NOT renamed, or is, for one reason only.
+  "KinoheldClient.entryRenamed" should "count the transliterated spelling of a title word when the slug shares it" in {
+    // "über" is slugged "ueber", "käse" "kaese", "köln" "koeln", "fuß" "fuss"
+    for ((word, slugged) <- Seq("Über" -> "ueber", "Käse" -> "kaese", "Köln" -> "koeln", "Fuß" -> "fuss"))
+      withClue(word) {
+        KinoheldClient.entryRenamed(s"$word Xylo", Some("Completely Different"), Some(s"$slugged-qqqq"), None) shouldBe false
+      }
+  }
+
+  it should "take one spelling of the title word as shared when the slug has it, not all of them" in {
+    KinoheldClient.entryRenamed("Über Hund", Some("Completely Different"), Some("ueber-katze"), None) shouldBe false
+  }
+
+  it should "need the slug to share half of the SHORTER of the two names" in {
+    KinoheldClient.entryRenamed("Hund", Some("Completely Different"), Some("hund-katze-maus-vogel"), None) shouldBe false
+  }
+
+  it should "name the poster by its file, not by the directories of its URL" in {
+    KinoheldClient.entryRenamed("Hund", Some("Completely Different"), Some("zeta-omega"),
+      Some("https://hund.example.com/posters/gamma-delta-1.v2.jpg")) shouldBe true
+  }
+
+  it should "not call an entry renamed when its slug names the original title in another spelling" in {
+    KinoheldClient.entryRenamed("Hund Katze", Some("Ueber Alles"), Some("über-alles"), None) shouldBe false
+  }
+
+  it should "count words of three letters, and hash-like words of ten or more letters and digits as none" in {
+    // "ben" is a counted word: shared with the slug, the entry is not renamed
+    KinoheldClient.entryRenamed("Ben Xylophon", Some("Completely Different"), Some("ben-qwerty"), None) shouldBe false
+    // a title that is only a hash names no word, so there is nothing a renaming could contradict
+    KinoheldClient.entryRenamed("3f2a9b1c8d", Some("Completely Different"), Some("other-thing"), None)     shouldBe false
+    KinoheldClient.entryRenamed("3f2a9b1c8d7e", Some("Completely Different"), Some("other-thing"), None)   shouldBe false
+    // a long word with a letter past f, a short word with a digit, and a long word of letters only are words
+    KinoheldClient.entryRenamed("abcdefghij1", Some("Completely Different"), Some("other-thing"), None) shouldBe true
+    KinoheldClient.entryRenamed("Abc1", Some("Completely Different"), Some("other-thing"), None)        shouldBe true
+    KinoheldClient.entryRenamed("Abcdef", Some("Completely Different"), Some("other-thing"), None)       shouldBe true
+  }
+
+  private def programOf(movie: String, name: String): KinoheldClient.Show = {
+    val body =
+      s"""{"data":{"programShows":{"paginatorInfo":{"hasMorePages":false},"data":[{
+         |"name":"$name","beginning":"2026-11-07T20:00:00+01:00","urlSlug":"1","deeplink":null,
+         |"flags":[],"subtitleLanguage":null,"auditorium":null,"cinema":null,"movie":$movie}]}}}""".stripMargin
+    KinoheldClient.parsePage(body, latestYear = 2026).shows.loneElement
+  }
+
+  private def movieJson(title: String, original: String, duration: Int, year: String): String =
+    s"""{"id":"9","title":"$title","titleOriginal":"$original","urlSlug":"slug","duration":$duration,
+       |"productionYear":"$year","description":null}""".stripMargin
+
+  "KinoheldClient.parsePage" should "keep a linked film's year up to the latest year, from the first four characters of its date" in {
+    val film = programOf(movieJson("Gamma Film", "Gamma Film", 90, "2026-05-01"), "Gamma Film").film
+    film.year           shouldBe Some(2026)
+    film.runtimeMinutes shouldBe Some(90)
+    programOf(movieJson("Gamma Film", "Gamma Film", 90, "2027-05-01"), "Gamma Film").film.year shouldBe None
+  }
+
+  it should "read a runtime of zero as none" in {
+    programOf(movieJson("Gamma Film", "Gamma Film", 0, "2025"), "Gamma Film").film.runtimeMinutes shouldBe None
+  }
+
+  it should "trust an entry stating a runtime or a year, and doubt an event's entry stating neither" in {
+    // "Ping Pong Session" on the entry made for "Ping Pong": guessed facts only when it states no year and no runtime
+    val withRuntime = programOf(movieJson("Ping Pong Session", "Ping Pong", 90, ""), "Ping Pong Session")
+    withRuntime.film.id           shouldBe Some("9")
+    withRuntime.guessedEntry      shouldBe None
+    val withYear = programOf(movieJson("Ping Pong Session", "Ping Pong", 0, "2025-01-01"), "Ping Pong Session")
+    withYear.film.id              shouldBe Some("9")
+    withYear.guessedEntry         shouldBe None
+    val neither = programOf(movieJson("Ping Pong Session", "Ping Pong", 0, ""), "Ping Pong Session")
+    neither.film.id               shouldBe None
+    neither.guessedEntry          shouldBe Some("9")
+  }
 }
