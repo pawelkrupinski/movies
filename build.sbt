@@ -88,6 +88,12 @@ ThisBuild / scalacOptions ++= Seq(
   // a statement — a `def f(): Unit = repo.scan(...)`, a lambda handed to `foreach` or `boot.step`.
   "-Wnonunit-statement",
   "-Wvalue-discard",
+  // A pattern no value of the scrutinee's type can match (a case for a class the sealed parent never extends) is dead
+  // code the compiler can prove; clean on every module's main and test sources when measured (2026-12-26).
+  "-Wimplausible-patterns",
+  // A recursive call that leaves a parameter to its default (`go(n - 1)` where `go(n, acc = 0)` meant to carry `acc`)
+  // silently restarts the accumulator; clean on every module's main and test sources when measured (2026-12-26).
+  "-Wrecurse-with-default",
   "-Wconf:msg=(?s)^(?!.*\\b(ScanOutcome|ReadOutcome|GuardedWrite)\\b).*(unused value|[dD]iscarded non-Unit value).*:silent",
   // Scala 3.10.0 deprecates `Predef.ArrowAssoc` (a source `a -> b` now resolves to an extension method, unflagged), but
   // a library macro compiled before 3.10 still splices the old conversion into our code: play-json 3.0.6's
