@@ -72,9 +72,9 @@ object TextLanguage {
     counted.collectFirst { case (`language`, own) => own }.exists(own => own >= 1 && counted.forall { case (lang, n) => lang == language || n < own })
   }
 
-  /** Each language's stopword count in `text`, in [[Stopwords]] order; empty when it holds no word. */
+  /** Each language's stopword count in `text`, in [[Stopwords]] order. */
   private def hits(text: String): Vector[(String, Int)] = {
     val tokens = Word.findAllIn(TextNormalization.deburr(text).toLowerCase(Locale.ROOT)).toVector
-    if (tokens.isEmpty) Vector.empty else Stopwords.map { case (lang, words) => lang -> tokens.count(words.contains) }
+    Stopwords.map { case (lang, words) => lang -> tokens.count(words.contains) }
   }
 }

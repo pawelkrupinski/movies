@@ -1475,6 +1475,8 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val flicks  = readers.market(ukPage).getOrElse(fail("no reader for a Flicks UK page"))
     flicks.detailGroup shouldBe FlicksClient.detailGroupOf(FlicksMarket.UnitedKingdom)
     flicks.fetchFilmDetail(ukPage) shouldBe None // not stored: no detail, and no request
+    flicks.landsOnVenueSlot shouldBe true // a market's page is every linking venue's
+    built.all.collectFirst { case venue: FlicksClient => venue.sharesPage(ukPage) } shouldBe Some(false) // the market reader's page, no venue client's
     egressReads shouldBe empty
     readers.market("https://www.flicks.us/movie/minions-3/").map(_.detailGroup) shouldBe Some(FlicksClient.detailGroupOf(FlicksMarket.UnitedStates))
     readers.market(services.cinemas.uk.PicturehouseClient.filmUrl(SiteFilmId("12345"))).map(_.detailGroup) shouldBe Some(services.cinemas.uk.PicturehouseClient.DetailGroup)

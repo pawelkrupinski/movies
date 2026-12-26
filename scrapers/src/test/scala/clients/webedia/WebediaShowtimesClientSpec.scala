@@ -55,6 +55,16 @@ class WebediaShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
     vaiana.countries shouldBe Seq("USA")
   }
 
+  it should "name a person billed with one name only, as cast and as director" in {
+    val oneNamed = """{"results":[{"movie":{"internalId":42,"title":"Einnamig",
+      "cast":{"nodes":[{"rank":1,"actor":{"firstName":"Cher"}},{"rank":2,"actor":{"lastName":"Zendaya"}},{"rank":3,"actor":{}}]},
+      "credits":[{"position":{"name":"DIRECTOR"},"person":{"firstName":"McG"}},{"position":{"name":"DIRECTOR"},"person":{"lastName":"Kitano"}},
+                 {"position":{"name":"DIRECTOR"},"person":{}}]}}]}"""
+    val film = WebediaShowtimesPage.parsePage(oneNamed, WebediaMarket.Germany).films.head
+    film.cast shouldBe Seq("Cher", "Zendaya")
+    film.director shouldBe Seq("McG", "Kitano")
+  }
+
   it should "carry the German FSK certificate verbatim off the first release that has one" in {
     // Single-release films: the code is right there.
     page.films.find(_.title == "Vaiana").value.ageRating.value shouldBe "FSK 6"

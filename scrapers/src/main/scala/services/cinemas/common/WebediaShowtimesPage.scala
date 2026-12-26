@@ -81,7 +81,7 @@ object WebediaShowtimesPage {
    *  DIRECTOR, "First Last" (either part may be absent). */
   private def parseDirectors(credits: Seq[Credit]): Seq[String] =
     credits.filter(_.position.contains("DIRECTOR"))
-      .map(c => s"${c.firstName.getOrElse("")} ${c.lastName.getOrElse("")}".trim).filter(_.nonEmpty).distinct
+      .flatMap(c => personName(c.firstName, c.lastName)).distinct
 
   /** Flatten the version-bucketed `showtimes` object into a flat screening list.
    *  Each bucket (`original`/`dubbed`/`local`, each optionally `_st`/`_sme`) is
@@ -168,10 +168,9 @@ object WebediaShowtimesPage {
     val isDubbed   = key.startsWith("dubbed")
     val isOriginal = key.startsWith("original") ||
       (!isLocal && !isDubbed && tags.exists(_.contains("localization.version.original")))
-    if (isLocal)         Nil
-    else if (isOriginal) originalVersionTokens(tags.filter(_.contains("localization.subtitle.")), market)
-    else if (isDubbed)   List(dubbedToken(tags, market))
-    else                 Nil
+    if (isOriginal)    originalVersionTokens(tags.filter(_.contains("localization.subtitle.")), market)
+    else if (isDubbed) List(dubbedToken(tags, market))
+    else               Nil
   }
 
   private def originalVersionTokens(subtitles: Seq[String], market: WebediaMarket): List[String] = {

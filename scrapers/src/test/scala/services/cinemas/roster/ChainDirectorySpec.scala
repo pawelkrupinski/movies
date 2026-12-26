@@ -53,7 +53,7 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   "readDirectory" should "report a venue whose id the chain no longer lists as gone" in {
     val venue = AuditedVenue(CitySlug("leszno"), "Multikino Leszno", "https://www.multikino.pl", Seq("Leszno"))
     val Right(readings) = RosterSourceReader.readDirectory(recorded, Today)(Multikino, Seq(ChainVenueId("0099") -> venue)): @unchecked
-    readings.map(_._2) should matchPattern { case Seq(Gone(_)) => }
+    readings.map(_._2) shouldBe Seq(Gone("id 0099 not in Multikino's venue list"))
   }
 
   it should "note a list it could not read, once for all its venues, without failing the run" in {
@@ -63,6 +63,12 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
       case Left(DirectoryNotRead("Multikino", 2, _, false)) =>
     }
     DirectoryNotRead("Multikino", 2, "HTTP 403", failing = false).failing shouldBe false
+  }
+
+  it should "note a list that answered with no venue at all as not read, without failing the run" in {
+    val venues = Seq(ChainVenueId("1") -> AuditedVenue(CitySlug("leszno"), "Helios", "https://www.helios.pl", Seq("Leszno")))
+    RosterSourceReader.readDirectory(FetchedPage(_, "[]"), Today)(Helios, venues) shouldBe
+      Left(DirectoryNotRead("Helios", 1, "no venues in the answer", failing = false))
   }
 
   // A list that answered but does not parse names the parse failure; it used to fold into

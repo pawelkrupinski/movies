@@ -43,6 +43,11 @@ class TextLanguageSpec extends AnyFlatSpec with Matchers {
     TextLanguage.detect("Opis z sieci Cinema City.") shouldBe None
   }
 
+  it should "trust a guess from three stopwords up" in {
+    TextLanguage.detect("Kot na dachu i pies w domu") shouldBe Some("pl")
+    TextLanguage.detect("Kot na dachu i pies") shouldBe None
+  }
+
   it should "return None for an empty string" in {
     TextLanguage.detect("") shouldBe None
   }
@@ -59,7 +64,17 @@ class TextLanguageSpec extends AnyFlatSpec with Matchers {
     TextLanguage.readsAs("Gegen das Vergessen", "en") shouldBe false
     // no stopword of any language: a foreign title reads as none
     TextLanguage.readsAs("Ekmek parası", "de") shouldBe false
-    // as many of another language's: neither
+    // more of another language's
     TextLanguage.readsAs("Der Weg of the World", "de") shouldBe false
+    // as many of another language's: neither
+    TextLanguage.readsAs("Der Herr of Pop", "de") shouldBe false
+    TextLanguage.readsAs("Der Herr of Pop", "en") shouldBe false
+    // several of its own and none of another's
+    TextLanguage.readsAs("Die Reise und das Meer", "de") shouldBe true
+    TextLanguage.readsAs("", "de") shouldBe false
+  }
+
+  it should "read nothing as a language it keeps no stopwords of" in {
+    TextLanguage.readsAs("Gegen das Vergessen", "fr") shouldBe false
   }
 }

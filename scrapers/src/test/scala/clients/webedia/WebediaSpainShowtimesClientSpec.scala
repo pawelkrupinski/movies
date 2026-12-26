@@ -351,4 +351,11 @@ class WebediaSpainShowtimesClientSpec extends AnyFlatSpec with Matchers with Opt
   private def clientOver(http: tools.HttpFetch) =
     new WebediaShowtimesClient(http, WebediaMarket.Spain, WebediaTheaterId("E0291"), venue,
       today = LocalDate.of(2026, 9, 1))
+
+  it should "read an unrecognised bucket's version off its tags, and none where they state none" in {
+    def spain(tags: String*) = WebediaShowtimesPage.formatTokens("premiere", tags, WebediaMarket.Spain)
+    spain("Format.Projection.Digital", "Localization.Version.Original") shouldBe List("VO")
+    spain("Format.Projection.Digital") shouldBe Nil
+    spain() shouldBe Nil
+  }
 }

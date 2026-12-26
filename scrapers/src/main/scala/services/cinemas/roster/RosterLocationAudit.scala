@@ -108,6 +108,9 @@ object RosterLocationAudit {
    *  which a town spelled like ours (two Środas, two Ostrówów) would slip past. */
   val MaxKmFromHub = 75.0
 
+  /** Is `km` further out than any venue filed on purpose: past [[MaxKmFromHub]], not at it. */
+  private[roster] def isFar(km: Double): Boolean = km > MaxKmFromHub
+
   /** Pages allowed to read no town before the run blames itself. */
   private def coverageTolerance(pages: Int): Int = math.max(2, pages / 10)
 
@@ -130,21 +133,21 @@ object RosterLocationAudit {
 
   private def farFromHub(located: Seq[(AuditedVenue, Located)]): Seq[RosterFinding] =
     located.flatMap { case (v, Located(p, _)) =>
-      for { hub <- v.hub; at <- p.location; km = hub.kmTo(at) if km > MaxKmFromHub } yield FarFromHub(v, p, km)
+      for { hub <- v.hub; at <- p.location; km = hub.kmTo(at) if isFar(km) } yield FarFromHub(v, p, km)
     }
 
   private def staleUrls(located: Seq[(AuditedVenue, Located)]): Seq[RosterFinding] =
     located.collect {
       case (v, Located(_, finalUrl)) if VenueSourcePage.forUrl(v.sourceUrl).exists(p =>
-                                          finalUrl.stripSuffix("/") != p.pageUrl(v.sourceUrl).stripSuffix("/")) => StaleUrl(v, finalUrl)
+                                          finalUrl.stripSuffix("/") != p.pageUrl(v.sourceUrl)) => StaleUrl(v, finalUrl)
     }
 
   private def sharedAddresses(located: Seq[(AuditedVenue, Located)]): Seq[RosterFinding] =
     located
-      .flatMap { case (v, Located(p, _)) => p.street.map(s => (Slugify.stable(p.town), streetKey(s)) -> (v, p)) }
+      .flatMap { case (v, Located(p, _)) => p.street.map(s => (Slugify.stable(p.town), streetKey(s)) -> (v, p.town, s)) }
       .groupMap(_._1)(_._2).toSeq
-      .collect { case (_, all @ ((_, first) +: _)) if all.map(_._1.cinema).distinct.size > 1 =>
-        SharedAddress(all.map(_._1), first.town, first.street.getOrElse(""))
+      .collect { case (_, all @ ((_, town, street) +: _)) if all.map(_._1.cinema).distinct.size > 1 =>
+        SharedAddress(all.map(_._1), town, street)
       }
 
   /** A street as a comparable key: folded, the `ul.`/`al.`/`pl.` prefix

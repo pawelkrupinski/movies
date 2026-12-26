@@ -8,5 +8,5 @@ import scala.util.matching.Regex
 object RegexText {
   extension (context: StringContext)
     def rx(pieces: String*): Regex =
-      context.parts.zipAll(pieces, "", "").map((part, piece) => part + piece).mkString.r
+      context.parts.zip(pieces :+ "").map((part, piece) => part + piece).mkString.r
 }
