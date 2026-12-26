@@ -186,7 +186,7 @@ def tool_file(path: str) -> str:
 
 
 class StrykerForkTest(unittest.TestCase):
-    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.4 from bitcashier's GitHub
+    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.5 from bitcashier's GitHub
     Packages, and nothing else needs its token: the normal build keeps upstream."""
 
     def test_the_mutation_job_alone_lays_the_fork_in_and_gets_the_token(self) -> None:
@@ -201,7 +201,7 @@ class StrykerForkTest(unittest.TestCase):
             "secrets.STRYKER4S_PACKAGES_TOKEN"))
 
     def test_the_overlay_names_the_fork_and_the_normal_build_keeps_upstream(self) -> None:
-        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.4"', tool_file(".github/stryker4s-fork/plugins.sbt"))
+        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.5"', tool_file(".github/stryker4s-fork/plugins.sbt"))
         self.assertIn("maven.pkg.github.com/bitcashier/stryker4s", tool_file(".github/stryker4s-fork/resolvers.sbt"))
         self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))
         self.assertNotIn("sbt-stryker4s\" %", tool_file("project/refactor-tools.sbt"))

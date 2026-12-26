@@ -13,7 +13,7 @@ name: Code reports
 #                       paths (<module>/target/scala-*/scoverage-report/, target/scala-*/scoverage-report/).
 #   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs; the artifact
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json. Under the
-#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.4, bitcashier's GitHub
+#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.5, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
 #                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
 #                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone.
