@@ -21,16 +21,18 @@ final class SerialRunner {
   private val draining = new AtomicBoolean(false)
   private val owner    = new AtomicReference[Option[Thread]](None)
 
+  private def onDrainingThread: Boolean = owner.get.filter(_ eq Thread.currentThread).nonEmpty
+
   /** Queue `task` and run it, with every task queued before it, unless another thread is already
    *  draining -- which then runs it. Returns without waiting for it; a failure is thrown to the thread that drained. */
   def submit(task: => Unit): Unit =
-    if (owner.get.contains(Thread.currentThread)) task
+    if (onDrainingThread) task
     else { queue.add(() => task); drain() }
 
   /** [[submit]] `task` and wait for its result (a failure is rethrown here). An interrupt belongs to the thread it was
    *  sent to: when `task` ran on another caller's thread and that thread's interrupt cut it short, it starts again. */
   def run[A](task: => A): A =
-    if (owner.get.contains(Thread.currentThread)) task
+    if (onDrainingThread) task
     else {
       val caller = Thread.currentThread
       val turn   = new FutureTask[Option[A]](() =>
