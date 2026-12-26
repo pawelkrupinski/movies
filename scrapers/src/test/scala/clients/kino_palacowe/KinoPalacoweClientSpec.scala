@@ -309,7 +309,7 @@ class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with OptionValues
     pageClient(s"""{"next":false,"results":[{"subsections":[{"entries":[${entries.mkString(",")}]}]}]}""").fetch()
 
   private def screening(title: String, date: String, extra: String = ""): String =
-    entry(s""""url":"/filmy/${title.toLowerCase}/","ticket_type":2,"title":"$title","start_date":"$date","start_time":"18:00"$extra""")
+    entry(s""""url":"/filmy/${title.toLowerCase(java.util.Locale.ROOT)}/","ticket_type":2,"title":"$title","start_date":"$date","start_time":"18:00"$extra""")
 
   "KinoPalacoweClient.fetch" should "list only the screenings of a film page sold as a ticket type 2, under a title" in {
     val movies = listing(
