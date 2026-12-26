@@ -52,7 +52,7 @@ class ApiRatingPendingSpec extends AnyFlatSpec with Matchers {
   ).foreach { rel =>
     it should s"be what the decoder fixture $rel holds" in {
       val body    = bodyOf(pendingRecord)
-      val file    = new java.io.File("..", rel)
+      val file    = testsupport.RepoRoot.file(rel)   // not "../": the mutation runners run the specs from the repository root
       val current = if (file.exists()) new String(java.nio.file.Files.readAllBytes(file.toPath), java.nio.charset.StandardCharsets.UTF_8) else null
       if (current != body) {
         java.nio.file.Files.write(file.toPath, body.getBytes(java.nio.charset.StandardCharsets.UTF_8))

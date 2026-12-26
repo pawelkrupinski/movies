@@ -14,11 +14,13 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       `target/scala-<version>/scoverage-report/scoverage.xml`. Prints a line a module and one for the aggregate (`all`):
       name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
 
-  scripts/mutation-report <module> [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE]
+  scripts/mutation-report <module> [--shard I/N] [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
-      mutants by status. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
+      mutants by status. --shard I/N: only the I-th of N size-balanced groups of the module's sources (SHARDED_MODULES: the
+      identity module outgrew one 6 h job), every spec still run; the shards' reports name disjoint files, which the
+      surviving-mutants gate merges. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
       (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.6, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
@@ -26,7 +28,7 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
 
   scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
       the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>`,
-      `mutation-modules=<json list>`, and `coverage-gate` / `mutation-gate` (true when that report runs over EVERY module:
+      `mutation-rows=<json list of {module, shard, name}>` (a row a module, a SHARDED_MODULES module a row a shard), and `coverage-gate` / `mutation-gate` (true when that report runs over EVERY module:
       only a whole report is judged by the library's uncovered and surviving-mutants gates) for $GITHUB_OUTPUT. Empty
       flags (a scheduled run's) are both reports, every module.
 
@@ -70,6 +72,9 @@ PRODUCTION_MODULES = ("base", "http", "common", "identity", "scrapers", "web", "
 # tests ran it, so unit and integration measurements merge in one `coverageReport`). They need Mongo (MONGODB_URI), as CI's
 # `integration-test` rows do.
 INTEGRATION_MODULES = ("web", "worker")
+# The modules whose mutation run is cut into this many jobs, each mutating its size-balanced share of the sources: identity's
+# one job hit the 6 h limit (Code reports #13, 51959643455) and a killed job writes no report at all.
+SHARDED_MODULES = {"identity": 6}
 GENERATED = ".*/target/.*"
 LIVE_SITES_TAG = "integration.LiveSites"  # build.sbt's LiveSitesTag: a canary of a third-party site, never run in a report
 CLEAR = "session clear"
@@ -129,10 +134,30 @@ def integration_widening(module: str) -> List[str]:
             f'set {test} / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", "{LIVE_SITES_TAG}")']
 
 
-def mutation_commands(module: str, concurrency: str) -> List[str]:
-    """scripts/mutation-check's settings over every source of the module, every one of its specs (and, for a module with an
-    `it` config, its integration suites: they need Mongo, MONGODB_URI)."""
-    commands = settings(module, [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
+def shard_of(sources: Sequence[Tuple[str, int]], index: int, count: int) -> List[str]:
+    """The `index`-th (1-based) of `count` groups of `sources` (path, size): the largest first onto the lightest group
+    (ties by path), so the groups hold about the same bytes and every source is in exactly one."""
+    groups: List[List[str]] = [[] for _ in range(count)]
+    weights = [0] * count
+    for path, size in sorted(sources, key=lambda source: (-source[1], source[0])):
+        lightest = weights.index(min(weights))
+        groups[lightest].append(path)
+        weights[lightest] += size
+    return sorted(groups[index - 1])
+
+
+def parsed_shard(text: str) -> Tuple[int, int]:
+    """`I/N` as (I, N); ValueError unless 1 <= I <= N."""
+    index, _, count = text.partition("/")
+    if not (index.isdigit() and count.isdigit() and 1 <= int(index) <= int(count)):
+        raise ValueError(f"--shard wants I/N with 1 <= I <= N, not {text!r}")
+    return int(index), int(count)
+
+
+def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = ()) -> List[str]:
+    """scripts/mutation-check's settings over every source of the module (`sources`: only these, a shard's), every one of its
+    specs (and, for a module with an `it` config, its integration suites: they need Mongo, MONGODB_URI)."""
+    commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
     # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
     keep = [f"set {module}/strykerCleanTmpDir := false"]
@@ -151,6 +176,17 @@ PLANNED = {"": ("coverage", "mutation"), "both": ("coverage", "mutation"), "cove
            "mutation": ("mutation",)}
 
 
+def mutation_rows(modules: Sequence[str]) -> List[Mapping[str, str]]:
+    """The mutation job's matrix rows: a row a module, a SHARDED_MODULES module a row a shard (`shard` is `I/N`, empty for
+    a whole module; `name` names the job and its artifact)."""
+    rows: List[Mapping[str, str]] = []
+    for module in modules:
+        count = SHARDED_MODULES.get(module, 0)
+        rows += ([{"module": module, "shard": f"{i}/{count}", "name": f"{module}-{i}of{count}"} for i in range(1, count + 1)]
+                 if count else [{"module": module, "shard": "", "name": module}])
+    return rows
+
+
 def plan(reports: str, modules: Sequence[str]) -> List[str]:
     """The plan job's output lines; ValueError on an unknown report or module."""
     unknown = [m for m in modules if m not in PRODUCTION_MODULES]
@@ -161,7 +197,7 @@ def plan(reports: str, modules: Sequence[str]) -> List[str]:
     every = len(chosen) == len(PRODUCTION_MODULES)  # a gate judges a whole report: a narrowed one would read as files gone
     return [f"coverage={str('coverage' in PLANNED[reports]).lower()}",
             f"mutation={str('mutation' in PLANNED[reports]).lower()}",
-            f"coverage-modules={','.join(chosen)}", f"mutation-modules={json.dumps(chosen)}",
+            f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(mutation_rows(chosen))}",
             f"coverage-gate={str('coverage' in PLANNED[reports] and every).lower()}",
             f"mutation-gate={str('mutation' in PLANNED[reports] and every).lower()}"]
 
@@ -206,10 +242,27 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
     else:
         parser.add_argument("module", choices=PRODUCTION_MODULES)
         parser.add_argument("--concurrency", type=int, default=2)
+        parser.add_argument("--shard", default="", help="I/N: the I-th of N size-balanced groups of the module's sources")
     parser.add_argument("--sbt", default="")
     parser.add_argument("--cores", type=int, default=0)
     parser.add_argument("--log", default=os.path.join(TOOLS, "target", f"{report}-report.log"))
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if getattr(args, "shard", ""):
+        try:
+            parsed_shard(args.shard)
+        except ValueError as e:
+            parser.error(str(e))
+    return args
+
+
+def shard_sources(files: Files, module: str, shard: str) -> List[str]:
+    """The repository-relative sources of `module`'s shard `I/N`; none for no shard (the whole module)."""
+    if not shard:
+        return []
+    index, count = parsed_shard(shard)
+    root = files.path("")
+    found = [p for p in files.under(f"{module}/src/main/scala") if p.endswith(".scala")]
+    return shard_of([(os.path.relpath(p, root), files.size(p)) for p in found], index, count)
 
 
 def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[str]], int], files: Files
@@ -218,7 +271,7 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     if report == "coverage":
         modules = [m for m in args.modules.split(",") if m]
         return (1, []) if run(coverage_commands(modules, not args.no_integration)) != 0 else (0, coverage_summary(files, modules))
-    status = run(mutation_commands(args.module, str(args.concurrency)))
+    status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard)))
     found = newest_report(files, REPORTS)
     if status != 0 or found is None:
         return 1, []

@@ -9,6 +9,8 @@ class ResolverAllocationIntegrationSpec extends AnyFlatSpec with Matchers {
   "the resolver's hottest helpers" should "allocate within their budgets with nothing scalar-replaced" in {
     val (exit, output) = tools.ChildJvm(settings.HarnessConfiguration.resolve())
       .run("services.identity.ResolverAllocationSpec", jvmArgs = Seq("-XX:-DoEscapeAnalysis", "-XX:AutoBoxCacheMax=16384"))
-    withClue(s"ResolverAllocationSpec without escape analysis said:\n$output\n")(exit shouldBe 0)
+    // One line: the mutation runner's failure summary prints a message's first line only (Code reports #13 showed this
+    // spec's clue as "said:" and nothing after it).
+    withClue(s"ResolverAllocationSpec without escape analysis said: ${output.linesIterator.mkString(" | ")}\n")(exit shouldBe 0)
   }
 }

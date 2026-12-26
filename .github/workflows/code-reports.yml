@@ -13,7 +13,8 @@ name: Code reports
 #                       paths (<module>/target/scala-*/scoverage-report/, target/scala-*/scoverage-report/).
 #   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs (web and worker: and their integration suites, against a Mongo
 #                       started as the coverage job's, a database prefix a runner JVM, TEST_DATABASE_PER_JVM); the artifact
-#                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json. Under the
+#                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json (identity, past one 6 h job, is cut
+#                       into six size-balanced shards, `mutation-report-identity-<i>of6`, whose disjoint files the gate merges). Under the
 #                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.6, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
 #                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
@@ -68,7 +69,7 @@ jobs:
             coverage: ${{ steps.plan.outputs.coverage }}
             mutation: ${{ steps.plan.outputs.mutation }}
             coverage-modules: ${{ steps.plan.outputs.coverage-modules }}
-            mutation-modules: ${{ steps.plan.outputs.mutation-modules }}
+            mutation-rows: ${{ steps.plan.outputs.mutation-rows }}
             coverage-gate: ${{ steps.plan.outputs.coverage-gate }}
             mutation-gate: ${{ steps.plan.outputs.mutation-gate }}
         steps:
@@ -170,19 +171,20 @@ jobs:
                   job-status: ${{ job.status }}
 
     mutation:
-        name: mutation (${{ matrix.module }})
+        name: mutation (${{ matrix.name }})
         needs: [plan]
         if: needs.plan.outputs.mutation == 'true'
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
-        # Two test JVMs a row (--concurrency 2), at most two rows at once: ci-runner's measure lane serves measurements too.
+        # Two test JVMs a row (--concurrency 2), at most three rows at once: ci-runner's measure lane serves measurements too.
         # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
         # four the fork first runs keep 360 until a run measures them.
         timeout-minutes: ${{ matrix.module == 'base' && 15 || matrix.module == 'http' && 25 || matrix.module == 'scrapers' && 250 || 360 }}
         strategy:
             fail-fast: false
-            max-parallel: 2
+            max-parallel: 3
+            # A row a module, a row a shard of the module code_reports.py SHARDED_MODULES cuts: {module, shard, name}.
             matrix:
-                module: ${{ fromJson(needs.plan.outputs.mutation-modules) }}
+                include: ${{ fromJson(needs.plan.outputs.mutation-rows) }}
         steps:
             - uses: actions/checkout@v5
             - uses: ./.github/actions/job-telemetry
@@ -217,6 +219,7 @@ jobs:
             - name: Mutation testing of ${{ matrix.module }}
               env:
                   MODULE: ${{ matrix.module }}
+                  SHARD: ${{ matrix.shard }}
                   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
                   MONGODB_DB: kinowo
@@ -226,12 +229,12 @@ jobs:
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
-                  { echo "### $MODULE"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
+                  { echo "### ${{ matrix.name }}"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:
-                  name: mutation-report-${{ matrix.module }}
+                  name: mutation-report-${{ matrix.name }}
                   overwrite: true
                   path: |
                       target/stryker4s-report/
@@ -244,7 +247,7 @@ jobs:
             - uses: actions/upload-artifact@v6
               if: ${{ failure() }}
               with:
-                  name: mutated-sources-${{ matrix.module }}
+                  name: mutated-sources-${{ matrix.name }}
                   overwrite: true
                   path: target/stryker4s-*/**/src/main/scala/
                   if-no-files-found: ignore
