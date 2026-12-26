@@ -19,7 +19,7 @@ class StagingDocumentsContractSpec extends AnyFlatSpec with Matchers with Before
   private lazy val isolatedDatabase = IsolatedMongoDatabase.open(mongoTarget, "staging-documents-contract")
   override protected def afterAll(): Unit = try isolatedDatabase.drop() finally super.afterAll()
 
-  private val at = Instant.parse("2026-12-26T10:00:00Z")
+  private val at = tools.MongoTtlSpecClock.Pinned.instant()
   private def doc(id: String, body: String = "{}", kind: String = "cluster", expireAt: Option[Instant] = None) =
     StagingDoc(id, "pl", kind, at, body, expireAt)
 
