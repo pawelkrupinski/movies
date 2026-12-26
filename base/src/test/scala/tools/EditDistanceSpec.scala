@@ -29,4 +29,13 @@ class EditDistanceSpec extends AnyFlatSpec with Matchers {
       EditDistance.within(b, a, max) shouldBe (d <= max)
     }
   }
+
+  "between and within" should "treat an empty side as the other side's length" in {
+    EditDistance.between("", "ab") shouldBe 2
+    EditDistance.between("abc", "") shouldBe 3
+    EditDistance.within("", "ab", 2) shouldBe true
+    EditDistance.within("", "ab", 1) shouldBe false
+    EditDistance.within("abc", "", 3) shouldBe true
+    EditDistance.within("abc", "", 2) shouldBe false
+  }
 }

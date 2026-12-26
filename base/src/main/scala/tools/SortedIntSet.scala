@@ -25,6 +25,6 @@ object SortedIntSet {
     java.util.Arrays.sort(sorted)
     var kept = 0
     sorted.indices.foreach { i => if (i == 0 || sorted(i) != sorted(i - 1)) { sorted(kept) = sorted(i); kept += 1 } }
-    new SortedIntSet(if (kept == sorted.length) sorted else java.util.Arrays.copyOf(sorted, kept))
+    new SortedIntSet(java.util.Arrays.copyOf(sorted, kept))
   }
 }

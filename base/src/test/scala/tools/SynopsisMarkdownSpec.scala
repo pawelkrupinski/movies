@@ -97,4 +97,14 @@ class SynopsisMarkdownSpec extends AnyFlatSpec with Matchers {
     SynopsisMarkdown.collapseRepeats("Zwykły, niepowtórzony opis filmu.") shouldBe
       "Zwykły, niepowtórzony opis filmu."
   }
+
+  it should "leave an empty or one-character text unchanged" in {
+    SynopsisMarkdown.collapseRepeats("") shouldBe ""
+    SynopsisMarkdown.collapseRepeats("a") shouldBe "a"
+    SynopsisMarkdown.collapseRepeats("aa") shouldBe "a"
+  }
+
+  "sanitize" should "drop an unmatched bold marker before it can pair with an italic one" in {
+    SynopsisMarkdown.sanitize("**foo*") shouldBe "foo"
+  }
 }

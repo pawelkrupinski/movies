@@ -251,4 +251,35 @@ class TextNormalizationSpec extends AnyFlatSpec with Matchers {
     TextNormalization.CyrillicShared.keySet.intersect("гєёїйюя".toSet) shouldBe empty
     "щука".map(TextNormalization.CyrillicShared).mkString shouldBe "shchuka"
   }
+
+  "the pass-through folds" should "return the very same string when there is nothing to fold" in {
+    val plain = new String("Top Gun 2")
+    TextNormalization.deburr(plain) should be theSameInstanceAs plain
+    TextNormalization.lettersAndDigitsOnly(new String("abc123")) shouldBe "abc123"
+    val letters = new String("abc123")
+    TextNormalization.lettersAndDigitsOnly(letters) should be theSameInstanceAs letters
+    val latin = new String("Vaiana")
+    TextNormalization.romanizeCyrillic(latin) should be theSameInstanceAs latin
+    TextNormalization.lettersAndDigitsOnly("a-b") shouldBe "ab"
+  }
+
+  "deburr" should "fold from the first non-ASCII character, DEL still ASCII" in {
+    TextNormalization.deburr("abc\u007f") shouldBe "abc\u007f"
+    TextNormalization.deburr("abcé") shouldBe "abce"
+    TextNormalization.deburr("é") shouldBe "e"
+  }
+
+  "romanizeCyrillic" should "romanize a title that mixes Cyrillic with other characters" in {
+    TextNormalization.romanizeCyrillic("Ваяна 2") shouldBe "Vaiana 2"
+    TextNormalization.romanizeCyrillic("2 Ваяна") shouldBe "2 Vaiana"
+  }
+
+  "titleCaseIfAllCaps" should "leave digits and punctuation as they are" in {
+    TextNormalization.titleCaseIfAllCaps("TOP GUN 2: MAVERICK") shouldBe "Top Gun 2: Maverick"
+  }
+
+  "stripUrls" should "leave a gap where an address sat inside a word's neighbours" in {
+    TextNormalization.stripUrls("see,http://x.test/a tail") shouldBe "see, tail"
+    TextNormalization.stripUrls("a(www.x.test)b") shouldBe "a("
+  }
 }

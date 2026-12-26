@@ -173,8 +173,7 @@ object TextNormalization {
     if (s.exists(c => c.isLetter && c.isLower)) s
     else s.indices.map { i =>
       val character = s.charAt(i)
-      if (!character.isLetter) character
-      else if (i > 0 && s.charAt(i - 1).isLetter) character.toLower
+      if (i > 0 && s.charAt(i - 1).isLetter) character.toLower
       else character.toUpper
     }.mkString
 
@@ -264,7 +263,7 @@ object TextNormalization {
    * via `/api/details`) are deliberately preserved.
    */
   def stripUrls(s: String): String = {
-    val noUrls   = UrlToken.matcher(s).replaceAll(" ")
+    val noUrls   = UrlToken.matcher(s).replaceAll("")
     val oneLine  = HorizontalGaps.matcher(noUrls).replaceAll(" ")   // collapse horizontal runs, keep '\n'
     val tightNl  = SpacedNewline.matcher(oneLine).replaceAll("\n")  // drop spaces hugging a newline
     BlankLineRuns.matcher(tightNl).replaceAll("\n\n").trim          // cap blank-line runs at one
