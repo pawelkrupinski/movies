@@ -335,9 +335,8 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     }
   }
 
-  // A projection's listing read held the intake's monitor across both archives' reads (the concurrency review's L8), and
-  // the model's take-up waited on it for its boot seed: a take-up never waits on a projection's archive reads.
-  "the identity model's take-up" should "answer while a projection's listing read is still reading the archives" in {
+  /** An intake whose first accepted-archive read waits on `release` once it has signalled `entered`; Lalka is archived. */
+  private def gatedIntake(): (java.util.concurrent.CountDownLatch, java.util.concurrent.CountDownLatch, IdentityListingIntake) = {
     val entered, release = new java.util.concurrent.CountDownLatch(1)
     val first = new java.util.concurrent.atomic.AtomicBoolean(true)
     val accepted = new Counting {
@@ -348,7 +347,13 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     }
     val archive = new Counting
     archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0))
-    val intake = intakeOver(accepted, archive)
+    (entered, release, intakeOver(accepted, archive))
+  }
+
+  // A projection's listing read held the intake's monitor across both archives' reads (the concurrency review's L8), and
+  // the model's take-up waited on it for its boot seed: a take-up never waits on a projection's archive reads.
+  "the identity model's take-up" should "answer while a projection's listing read is still reading the archives" in {
+    val (entered, release, intake) = gatedIntake()
     val projection = java.util.concurrent.CompletableFuture.supplyAsync(() => intake.projectedByVenue(live).flatMap(_._2))
     entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     val takenUp = tools.Answered.at("the take-up's archive read")(intake.identities(live))
@@ -368,17 +373,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
   }
 
   it should "drop a boot's seed once the projection has read for itself while the take-up was reading" in {
-    val entered, release = new java.util.concurrent.CountDownLatch(1)
-    val first = new java.util.concurrent.atomic.AtomicBoolean(true)
-    val accepted = new Counting {
-      override def scanLean(keep: Cinema => Boolean, keepsDays: CinemaMovie => Boolean)(consume: Seq[LeanListing] => Unit): tools.ScanOutcome = {
-        if (first.getAndSet(false)) { entered.countDown(); release.await() }
-        super.scanLean(keep, keepsDays)(consume)
-      }
-    }
-    val archive = new Counting
-    archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0))
-    val intake = intakeOver(accepted, archive)
+    val (entered, release, intake) = gatedIntake()
     val takeUp = java.util.concurrent.CompletableFuture.supplyAsync(() => intake.identities(live))
     entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     val projected = intake.projectedByVenue(live).flatMap(_._2)
