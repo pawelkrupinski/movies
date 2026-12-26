@@ -3,7 +3,7 @@
 .copy_layout): a fake Chrome that keeps the card's HTML it was handed and writes the screenshot, a fake sips. Nothing
 renders and no listing of this checkout is written. What the shell test checked through the sourced helpers -- where
 the card's copy comes from, what the card is built of, one icon fanned out -- is read here off the card each run
-hands Chrome; the drift guards (Theme.kt's colours, OgCardGenerator's taglines, the committed cards and .gitignore)
+hands Chrome; the drift guards (Theme.kt's colours, HomeCard's taglines, the committed cards and .gitignore)
 read this checkout. The same cases hold the shell tool and its Python rewrite (cli_harness.tool_path)."""
 from __future__ import annotations
 
@@ -270,9 +270,9 @@ class RepositoryTest(unittest.TestCase):
             self.assertIn(css.replace("{}", colour[name]), card, name)
 
     def test_the_taglines_are_the_web_share_cards(self) -> None:
-        og = read("web/src/page/scala/tools/OgCardGenerator.scala")
+        headings = read("common/src/main/scala/models/HomeCard.scala")
         for tagline in re.findall(r"<p>(.*)</p>", self.card()):
-            self.assertIn(f'"{tagline}"', og)
+            self.assertIn(f'"{tagline}"', headings)
 
     def test_every_listing_the_app_ships_has_its_own_tagline(self) -> None:
         # English is the FALLBACK, not a translation: es-ES shipped an English card until it had its own line

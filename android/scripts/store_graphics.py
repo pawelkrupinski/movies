@@ -57,7 +57,7 @@ RENDER_WAIT = 90
 # The one-line tagline under the wordmark. NOT short-description.txt: that is the
 # store blurb, which in English and German spends its 80 characters listing rating
 # sources and reads as a paragraph on a card. These are the same strings the web
-# share-cards use — OgCardGenerator.homeTagline — so the card, the OG image and the
+# share-cards use — models.HomeCard.heading — so the card, the OG image and the
 # site all say the same thing in each language (store_graphics_test.py holds them to it).
 TAGLINES = {
     "pl-PL": "Repertuar kin w Twoim mieście",
