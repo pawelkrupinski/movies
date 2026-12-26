@@ -38,4 +38,20 @@ class CacheOccupancySpec extends AnyFlatSpec with Matchers {
     read.evictions shouldBe Some(0L)
     read.hitRatio shouldBe Some(0.5)
   }
+
+  it should "report nothing for the counters of a cache that records no stats" in {
+    val silent = holdingTwo(Caffeine.newBuilder().maximumSize(10))
+    silent.getIfPresent("a")
+    CacheOccupancy.of(silent).evictions shouldBe None
+    CacheOccupancy.of(silent).hitRatio shouldBe None
+  }
+
+  it should "report evictions of a stats-recording cache that was only written to, with no hit ratio yet" in {
+    val evicting = Caffeine.newBuilder().maximumSize(1).recordStats().executor(_.run()).build[String, String]()
+    evicting.put("a", "1"); evicting.put("b", "2")
+    evicting.cleanUp()
+    val read = CacheOccupancy.of(evicting)
+    read.evictions shouldBe Some(1L)
+    read.hitRatio shouldBe None
+  }
 }

@@ -24,16 +24,24 @@ class IndexSettlementSpec extends AnyFlatSpec with Matchers {
     settled(index("key_1"), new IndexOptions().unique(true)) shouldBe Convert("key_1")
   }
 
-  it should "refuse a unique index where a plain one is wanted" in {
-    settled(index("key_1", "unique" -> BsonBoolean.TRUE), new IndexOptions()) should matchPattern {
-      case Refuse(reason, line) if reason.contains("is unique and a plain one is wanted") && line.startsWith("test: cannot build `key_1` on db.movies") =>
-    }
+  it should "refuse a unique index where a plain one is wanted, saying so in full" in {
+    val existing = index("key_1", "unique" -> BsonBoolean.TRUE)
+    val reason   = s"the existing index ${existing.toJson} is unique and a plain one is wanted"
+    settled(existing, new IndexOptions()) shouldBe
+      Refuse(reason, s"test: cannot build `key_1` on db.movies — $reason; the unique index is kept.")
   }
 
-  it should "refuse an index that differs in more than uniqueness, before looking at uniqueness" in {
-    settled(index("key_1", "sparse" -> BsonBoolean.TRUE), new IndexOptions().unique(true)) should matchPattern {
-      case Refuse(reason, _) if reason.contains("differs in more than uniqueness") =>
-    }
+  it should "refuse an index that differs in more than uniqueness, before looking at uniqueness, saying so in full" in {
+    val existing = index("key_1", "sparse" -> BsonBoolean.TRUE)
+    val reason   = s"the existing index ${existing.toJson} differs in more than uniqueness"
+    settled(existing, new IndexOptions().unique(true)) shouldBe Refuse(
+      reason, s"test: cannot build `key_1` on db.movies in place — $reason; the old index is kept. Rebuild it by hand.")
+  }
+
+  it should "read a stored sparse: false as no sparseness, and a unique flag it does not have as false" in {
+    settled(index("key_1", "sparse" -> BsonBoolean.FALSE), new IndexOptions()) shouldBe Keep
+    settled(index("key_1", "unique" -> BsonBoolean.FALSE), new IndexOptions()) shouldBe Keep
+    settled(index("key_1", "sparse" -> BsonBoolean.TRUE), new IndexOptions().sparse(true)) shouldBe Keep
   }
 
   it should "compare an expiry whatever width it was stored in" in {

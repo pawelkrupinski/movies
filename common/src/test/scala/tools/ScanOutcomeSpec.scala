@@ -34,4 +34,22 @@ class ScanOutcomeSpec extends AnyFlatSpec with Matchers {
     outcome.explain should include("the corpus read was absent")
     pages shouldBe 0
   }
+
+  "ScanOutcome.explain" should "say complete, or name the cause's class and message" in {
+    ScanOutcome.Complete.explain shouldBe "complete"
+    ScanOutcome.Incomplete(new IllegalStateException("short")).explain shouldBe "incomplete: IllegalStateException: short"
+  }
+
+  "ScanOutcome.collected" should "wrap the rows of a complete scan, and carry a short one's cause as the failure" in {
+    ScanOutcome.Complete.collected(Seq(1)) shouldBe ReadOutcome.Answered(Seq(1))
+    val cause = new RuntimeException("short")
+    ScanOutcome.Incomplete(cause).collected(Seq(1)) shouldBe ReadOutcome.Failed(ReadFailure.Thrown(cause))
+  }
+
+  "ScanOutcome.of" should "be complete when whole, else incomplete with the reason as its exception's message" in {
+    ScanOutcome.of(whole = true, "why") shouldBe ScanOutcome.Complete
+    val outcome = ScanOutcome.of(whole = false, "the cache was short")
+    outcome.isComplete shouldBe false
+    outcome.explain should endWith("the cache was short")
+  }
 }

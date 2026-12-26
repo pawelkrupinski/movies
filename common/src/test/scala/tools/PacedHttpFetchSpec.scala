@@ -138,6 +138,13 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     delegate.calls shouldBe 2
   }
 
+  it should "warn that getAsync bypasses the pace for a paced url, and say nothing for an unpaced one" in {
+    val (_, paced, _, _) = fixture()
+    val warned = LogCapture.thisThread(classOf[PacedHttpFetch].getName)(paced.getAsync(Paced).join())
+    warned.map(_.getFormattedMessage) shouldBe Seq(s"getAsync bypasses the pace configured for $Paced — use get to stay paced.")
+    LogCapture.thisThread(classOf[PacedHttpFetch].getName)(paced.getAsync(Unpaced).join()) shouldBe empty
+  }
+
   it should "read the pace for a real paced host off the HostPolicies table" in {
     // The production lookup, not the fixture's stub — guards the wiring between
     // the policy row and the decorator.

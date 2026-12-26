@@ -35,6 +35,7 @@ class FleetPacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     (1 to 5).foreach(_ => pl.get(wikidata))   // slots to +2.0 s taken
     val back = intercept[CircuitOpenException](pl.get(wikidata))
     (back.host, back.openForMs) shouldBe (("www.wikidata.org", 2500L))
+    back.lastFailure shouldBe Some("the pace for this host")
     w.clock.advanceMillis(2500)
     pl.get(wikidata) shouldBe "ok"            // its time come, it is served
   }

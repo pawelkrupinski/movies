@@ -33,4 +33,16 @@ class FailureRunSpec extends AnyFlatSpec with Matchers {
   it should "start a new run after a success dropped the old one" in {
     FailureRun.failed(None, 99L) shouldBe FailureRun(1, 99L, Retrying)
   }
+
+  it should "give up past the thresholds too, not only exactly on them" in {
+    val burst  = (1 to 6).foldLeft(Option.empty[FailureRun])((p, i) => fail(p, i.toLong))   // six failures, a few ms: still retrying
+    burst.map(_.attempt) shouldBe Some(Retrying)
+    val later  = fail(burst, FailureRun.GiveUpAfterMillis + 10_000L)                         // the seventh, well over a minute in
+    later shouldBe Some(FailureRun(7, 1L, GaveUp))
+  }
+
+  it should "not give up just short of the span, however many failures" in {
+    val run = (1 to 9).foldLeft(Option.empty[FailureRun])((p, i) => fail(p, if (i == 9) FailureRun.GiveUpAfterMillis - 1 else 0L))
+    run.map(_.attempt) shouldBe Some(Retrying)
+  }
 }

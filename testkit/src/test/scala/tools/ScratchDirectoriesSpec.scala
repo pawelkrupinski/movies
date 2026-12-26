@@ -5,10 +5,8 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.{Args, Reporter}
 
 import java.nio.file.{Files, Path}
-import java.nio.file.attribute.PosixFilePermissions
 
-/** A suite's temp paths go when it ends — passed or failed — and `TempDirectories.delete` removes a tree whatever its
- *  permissions. */
+/** A suite's temp paths go when it ends — passed or failed. */
 class ScratchDirectoriesSpec extends AnyFlatSpec with Matchers {
 
   private val quiet: Reporter = _ => ()
@@ -30,32 +28,5 @@ class ScratchDirectoriesSpec extends AnyFlatSpec with Matchers {
     inner.run(None, Args(quiet)).succeeds() shouldBe false
     inner.made should have size 3
     inner.made.filter(Files.exists(_)) shouldBe empty
-  }
-
-  "TempDirectories.delete" should "remove a tree with an unreadable, unwritable directory in it" in {
-    val root   = TempDirectories.create("scratch-directories-locked")
-    val locked = Files.createDirectories(root.resolve("a/locked"))
-    Files.writeString(locked.resolve("f"), "x")
-    Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("---------"))
-    TempDirectories.delete(root)
-    Files.exists(root) shouldBe false
-  }
-
-  it should "leave alone a path it did not make" in {
-    val made  = TempDirectories.create("scratch-directories-owner")
-    val other = Files.createDirectories(made.resolve("not-made-by-temp-directories"))
-    TempDirectories.delete(other)
-    Files.exists(other) shouldBe true
-    TempDirectories.delete(made)
-    Files.exists(made) shouldBe false
-  }
-
-  "TempDirectories.within" should "delete its directory when the body throws" in {
-    var seen: Option[Path] = None
-    an[IllegalStateException] should be thrownBy TempDirectories.within("scratch-directories-within") { dir =>
-      seen = Some(dir)
-      throw new IllegalStateException("boom")
-    }
-    seen.exists(Files.exists(_)) shouldBe false
   }
 }

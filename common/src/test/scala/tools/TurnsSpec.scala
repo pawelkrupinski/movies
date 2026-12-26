@@ -54,11 +54,24 @@ class TurnsSpec extends AnyFlatSpec with Matchers {
     scheduler.pendingDueMillis should have size 1
     turns.close()
     scheduler.pendingDueMillis shouldBe empty
+    scheduler.interruptingCancels shouldBe 0              // a stopped tick lets a running one finish
   }
 
   it should "never wait at a pace of nothing, nor schedule anything for it" in {
     val scheduler = new ManualScheduler(new MutableClock(Instant.EPOCH))
     Turns.scheduled(scheduler)(Duration.Zero).await()
     scheduler.pendingDueMillis shouldBe empty
+  }
+
+  it should "never wait at a negative pace either, nor schedule anything for it" in {
+    val scheduler = new ManualScheduler(new MutableClock(Instant.EPOCH))
+    Turns.scheduled(scheduler)(Duration(-1, SECONDS)).await()
+    scheduler.pendingDueMillis shouldBe empty
+  }
+
+  "unpaced turns" should "never wait, whatever the pace asked for, and close quietly" in {
+    val turns = Turns.Unpaced(10.seconds)
+    turns.await()
+    turns.close()
   }
 }

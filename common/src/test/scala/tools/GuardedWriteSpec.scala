@@ -59,4 +59,24 @@ class GuardedWriteSpec extends AnyFlatSpec with Matchers {
     a[java.io.IOException] should be thrownBy
       GuardedWrite(3)(() => throw new java.io.IOException("down"))(_ => Some("x"))((_, _) => true)
   }
+
+  it should "take one attempt as enough to land, and give up after exactly one or two when the row keeps moving" in {
+    GuardedWrite(1)(() => 1)(v => Some(v))((_, _) => true) shouldBe GuardedWrite.Landed(1)
+    Seq(1, 2).foreach { attempts =>
+      var reads = 0
+      GuardedWrite(attempts)(() => { reads += 1; reads })(v => Some(v))((_, _) => false) shouldBe GuardedWrite.ChangedUnderYou(attempts)
+      reads shouldBe attempts
+    }
+  }
+
+  it should "refuse no attempts at all, saying so" in {
+    the[IllegalArgumentException] thrownBy GuardedWrite(0)(() => 1)(v => Some(v))((_, _) => true) should
+      have message "requirement failed: a guarded write needs at least one attempt, not 0"
+  }
+
+  "an outcome" should "say it landed only when the write did" in {
+    GuardedWrite.Landed("x").landed shouldBe true
+    GuardedWrite.Unneeded.landed shouldBe false
+    GuardedWrite.ChangedUnderYou(2).landed shouldBe false
+  }
 }
