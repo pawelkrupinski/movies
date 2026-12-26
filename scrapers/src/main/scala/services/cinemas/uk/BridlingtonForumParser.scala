@@ -49,7 +49,7 @@ object BridlingtonForumParser {
           title       = title,
           certificate = certificate,
           posterUrl   = Option(card.selectFirst("[style*=background-image]")).flatMap(el => Background.findFirstMatchIn(el.attr("style"))).map(_.group(1).trim).filter(_.nonEmpty),
-          trailerUrl  = Option(card.selectFirst("a.playimgwrapcinema[href^=https://www.youtube.com/watch]")).map(_.attr("href").trim).filter(_.nonEmpty),
+          trailerUrl  = Option(card.selectFirst("a.playimgwrapcinema[href^=https://www.youtube.com/watch]")).map(_.attr("href").trim),
           pageUrl     = Option(card.selectFirst("a.eyeimgwrapcinema[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
           ticketFilm  = Option(card.selectFirst("a.moviescms[href]")).flatMap(link => TicketFilm.findFirstMatchIn(link.attr("href"))).map(_.group(1)))
       }
@@ -66,7 +66,7 @@ object BridlingtonForumParser {
       cast      = credits(page, "div.castnames"),
       synopsis  = Option(page.selectFirst("div.synopsis")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
       posterUrl = Option(page.selectFirst("div.moviedetailposterwrap img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
-      trailerUrl = page.select("a[href^=https://www.youtube.com/watch]").asScala.headOption.map(_.attr("href").trim).filter(_.nonEmpty))
+      trailerUrl = page.select("a[href^=https://www.youtube.com/watch]").asScala.headOption.map(_.attr("href").trim))
   }
 
   /** A credits line ("A, B", "A · B"); the venue's "TBC" is no name. */
@@ -99,7 +99,7 @@ object BridlingtonForumParser {
   /** The films as the Forum lists them: each card's facts, its page's (`pages`, the page's HTML in `entries`' order, none for a card with no page link) and its screenings. */
   def films(entries: Seq[Listed], pages: Seq[Option[String]], cinema: Cinema): Seq[CinemaMovie] =
     entries.zip(pages).map { (listed, html) =>
-      val page = html.fold(NoPage)(filmPage(_, listed.card.pageUrl.getOrElse("")))
+      val page = (for { url <- listed.card.pageUrl; body <- html } yield filmPage(body, url)).getOrElse(NoPage)
       CinemaMovie(
         movie      = Movie(title = listed.card.title),
         cinema     = cinema,

@@ -76,7 +76,7 @@ object EventsCalendarCinemaParser {
     val parsed = for {
       raw   <- event.title.map(html => Jsoup.parse(html).text.collapsedSpaces)
       start <- event.startDate.flatMap(s => ScraperParse.isoDateTime(s.replace(' ', 'T')))
-      description = Jsoup.parse(event.description.getOrElse("")).body
+      description = Jsoup.parse(event.description.toSeq.mkString).body
       labelled    = labelledValues(description)
       title <- titled(raw, labelled)
       page      = event.url
@@ -150,5 +150,5 @@ object EventsCalendarCinemaParser {
   private def isFact(p: Element): Boolean = p.tagName == "p" && p.children.asScala.headOption.exists(c => c.tagName == "strong" && p.text.startsWith(c.text))
 
   private def isBoilerplate(p: Element): Boolean =
-    Boilerplate.findFirstIn(p.text.trim).isDefined || p.children.asScala.headOption.exists(c => (c.tagName == "em" || c.tagName == "strong") && c.text == p.text)
+    Boilerplate.findFirstIn(p.text.trim).isDefined || p.children.asScala.headOption.exists(c => c.tagName == "em" && c.text == p.text) // a lone bold line is a fact line already
 }

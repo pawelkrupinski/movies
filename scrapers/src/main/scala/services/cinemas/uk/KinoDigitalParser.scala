@@ -26,7 +26,7 @@ import tools.TimeValue
  */
 object KinoDigitalParser {
 
-  private final case class Slot(film: Film, dateTime: LocalDateTime, booking: Option[String], format: List[String], room: Option[String]) extends BookedScreening {
+  private final case class Slot(id: SiteFilmId, film: Film, dateTime: LocalDateTime, booking: Option[String], format: List[String], room: Option[String]) extends BookedScreening {
     override def showtime: Showtime = Showtime(dateTime, booking, room, format)
   }
 
@@ -51,8 +51,8 @@ object KinoDigitalParser {
       if ScrapeHorizon.includes(today)(start.toLocalDate)
       id      <- session.filmId.toSeq
       film    <- catalogue.get(id).toSeq
-    } yield Slot(film, start, session.number.map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), session.screenNumber.map(id => s"Screen $id"))
-    SlotsToMovies.fold(slots, slot => slot.film.filmId.getOrElse(SiteFilmId("")), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
+    } yield Slot(id, film, start, session.number.map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), session.screenNumber.map(id => s"Screen $id"))
+    SlotsToMovies.fold(slots, _.id, _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
   }
 
   private def onSale(session: Session): Boolean =

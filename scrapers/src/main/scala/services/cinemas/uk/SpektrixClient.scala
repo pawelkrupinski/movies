@@ -240,7 +240,7 @@ object SpektrixClient {
     event.attributes.texts.exists {
       case (FilmNumberAttribute(), value) if value.trim.matches("""\d+""") => true
       case (key, value)                   => key.startsWith("attribute_") && VenueCategory.namesFilm(value)
-    } || event.attributes.flags.exists(key => key.startsWith("attribute_") && FilmKey.findFirstIn(key.stripPrefix("attribute_")).isDefined)
+    } || event.attributes.flags.exists(key => key.startsWith("attribute_") && FilmKey.findFirstIn(key).isDefined)
 
   private def filmEventsById(events: Seq[Event], programme: Programme): Map[String, Event] =
     (if (programme == Programme.EveryEventAFilm) events else filmsOf(events)).flatMap(e => e.id.map(_ -> e)).toMap

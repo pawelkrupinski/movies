@@ -26,7 +26,7 @@ object HeliosRest {
   }
 
   final case class ApiMovieInfo(
-    title:         Option[String],
+    title:         String,
     originalTitle: Option[String],
     duration:      Option[Int],
     description:   Option[String],
@@ -82,7 +82,7 @@ object HeliosRest {
     decoded[HeliosRestWire.Movie](body).flatMap(movie =>
       movie.title.filter(_.nonEmpty).map { title =>
         ApiMovieInfo(
-          title         = Some(title),
+          title         = title,
           originalTitle = movie.originalTitle.filter(_.nonEmpty),
           duration      = movie.duration,
           description   = movie.description.filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),

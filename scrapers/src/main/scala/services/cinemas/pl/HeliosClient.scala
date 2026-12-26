@@ -3,6 +3,8 @@ package services.cinemas.pl
 import java.time.LocalDate
 import java.util.Locale
 
+import scala.util.matching.Regex
+
 import models.*
 import services.cinemas.common.{ChainVenueId, CinemaScraper, ListingFeed, ListingLedger}
 import services.cinemas.pl.HeliosNuxt.{BookingBase, cleanTitle}
@@ -86,9 +88,9 @@ class HeliosClient(
       // the event itself names, whatever either is titled ("… w Helios Anime" screens
       // a body titled "All You Need Is Killl").
       val restInfo = cm.showtimes
-        .flatMap(_.bookingUrl).flatMap(extractScreeningId)
+        .flatMap(_.bookingUrl).flatMap(HeliosClient.screeningIdOf)
         .flatMap(rest.screeningsById.get).headOption
-        .flatMap(s => s.movieId.flatMap(rest.movieDetails.get).filter(info => s.event || info.title.map(cleanTitle(_, titles)).contains(cm.movie.title)))
+        .flatMap(s => s.movieId.flatMap(rest.movieDetails.get).filter(info => s.event || cleanTitle(info.title, titles) == cm.movie.title))
 
       cm.copy(
         movie     = cm.movie.copy(
@@ -119,16 +121,16 @@ class HeliosClient(
       .flatMap(s => s.movieId.map(_ -> s)).groupMap(_._1)(_._2).toSeq
       .flatMap { case (movieId, screenings) =>
         rest.movieDetails.get(movieId)
-          .filterNot(_.title.map(cleanTitle(_, titles)).exists(nuxtTitles))
+          .filterNot(info => nuxtTitles(cleanTitle(info.title, titles)))
           .map(info => CinemaMovie(
             movie = Movie(
-              title          = cleanTitle(info.title.getOrElse(movieId.value), titles),
+              title          = cleanTitle(info.title, titles),
               runtimeMinutes = info.duration,
               releaseYear    = info.year,
               originalTitle  = info.originalTitle,
               countries      = info.countries,
               genres         = info.genres,
-              rawTitle       = Some(info.title.getOrElse(movieId.value))
+              rawTitle       = Some(info.title)
             ),
             cinema    = config.cinema,
             posterUrl = info.posterUrl,
@@ -153,15 +155,10 @@ class HeliosClient(
     ))
 
   private def enrichShowtime(st: Showtime, rest: RestData): Showtime =
-    st.bookingUrl.flatMap(extractScreeningId).flatMap(rest.screeningsById.get) match {
+    st.bookingUrl.flatMap(HeliosClient.screeningIdOf).flatMap(rest.screeningsById.get) match {
       case Some(rs) => st.copy(room = rest.screenNames.get(rs.screenId), format = rs.format)
       case None     => st
     }
-
-  private def extractScreeningId(bookingUrl: String): Option[String] =
-    if (bookingUrl.startsWith(s"$BookingBase/"))
-      Some(bookingUrl.stripPrefix(s"$BookingBase/").takeWhile(_ != '?'))
-    else None
 
   // The NUXT page sometimes lists the same physical screening under both a generic
   // film title and a more-specific event/promo title (e.g. "Tom i Jerry" and
@@ -189,7 +186,7 @@ class HeliosClient(
       if (HeliosClient.mergeRank(a) >= HeliosClient.mergeRank(b)) HeliosClient.mergeInto(a, b) else HeliosClient.mergeInto(b, a)
     })
 
-  private def removeLessSpecificOverlaps(movies: Seq[CinemaMovie]): Seq[CinemaMovie] = {
+  private[cinemas] def removeLessSpecificOverlaps(movies: Seq[CinemaMovie]): Seq[CinemaMovie] = {
     val timesByTitle = movies.map(m => m.movie.title -> m.showtimes.map(_.dateTime).toSet).toMap
     val norm         = (s: String) => s.toLowerCase(Locale.ROOT).collapsedSpaces
     movies.filterNot { m =>
@@ -203,6 +200,15 @@ class HeliosClient(
 }
 
 object HeliosClient {
+  /** A screening's booking link, `<BookingBase>/<screening id>?...`: the id is what the REST feed files the screening under. */
+  private val ScreeningBooking = s"""(?s)${Regex.quote(BookingBase)}/([^?]*).*""".r
+
+  /** The screening a booking link is for; none for a link that is no booking of the Helios box office. */
+  private[cinemas] def screeningIdOf(bookingUrl: String): Option[String] = bookingUrl match {
+    case ScreeningBooking(id) => Some(id)
+    case _                    => None
+  }
+
   /** Which of two listings of one film is the base of their merge: the canonical `/filmy` film page first, then any
    *  page, then a known year. */
   private def mergeRank(m: CinemaMovie): Int =

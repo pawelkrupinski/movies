@@ -407,3 +407,8 @@ scrapers:services.cinemas.pl.McswElektrowniaParseEdgesSpec	test/resources/fixtur
 scrapers:clients.kino_studio.KinoStudioParseEdgesSpec	test/resources/fixtures/kino-studio-opole/* test/resources/fixtures/kino-studio-opole-dead/* test/resources/fixtures/kino-studio-opole-legacy-markup/*
 scrapers:clients.kinoport.KinoPortParseEdgesSpec	test/resources/fixtures/kinoport/* test/resources/fixtures/kinoport-markup-change-2026-09/* test/resources/fixtures/kinoport-card-layout-2026-10/*
 scrapers:services.cinemas.pl.BiletynaParseEdgesSpec	test/resources/fixtures/biletyna-national/biletyna.pl/* test/resources/fixtures/biletyna-filmweb-desynced/biletyna.pl/*
+scrapers:services.cinemas.uk.KinoDigitalParseEdgesSpec	test/resources/fixtures/kino-digital/*
+scrapers:clients.bridlington.BridlingtonForumParseEdgesSpec	test/resources/fixtures/bridlington-forum/*
+scrapers:clients.eventscalendar.EventsCalendarParseEdgesSpec	test/resources/fixtures/events-calendar/*
+scrapers:clients.helios.HeliosRestOnlyEdgesSpec	test/resources/fixtures/helios/rest-enrichment/*
+scrapers:services.cinemas.uk.SpektrixParseEdgesSpec	test/resources/fixtures/spektrix/system.spektrix.com/ica/*
