@@ -7,6 +7,10 @@ import org.scalatest.matchers.should.Matchers
  *  is. The property itself runs over real families in the worker's `PopulationMonotonicitySpec`. */
 class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   import PopulationMonotonicity.returns
+  private val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
+  private val klondikeVenues = Seq(models.KinoMuza, models.Multikino)
+  private val pair  = klondikeVenues.map(FilmTable.listing(_, "Klondike", Some(2022)))
+  private val table = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
 
   "A take sequence" should "go back to a value it left only as A -> B -> A, Pending steps skipped and repeats collapsed" in {
     returns(Seq(Some("tmdb:1"), Some("tmdb:2"), Some("tmdb:1"))) shouldBe true
@@ -52,9 +56,6 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "The corpus report" should "count each listing whose whole-family take differs from the corpus's once, however many chains end in it" in {
-    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
-    val pair = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)))
-    val table = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
     // the corpus resolved without the film: both listings take none there, the film when the family is walked
     val corpus = IdentityResolver.resolve(pair, new FilmTable(Nil, normalizer), normalizer, ResolveInputs.Unpinned)
     val report = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L), bounds = PopulationMonotonicity.WalkBounds(count = 4))
@@ -111,9 +112,6 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "The corpus report" should "count no listing apart, and no family flipped, when the corpus took what the walk takes; walk none once its budget is spent" in {
-    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
-    val pair   = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)))
-    val table  = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
     val corpus = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
     val report = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L))
     report.walked shouldBe 1
@@ -126,16 +124,13 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "The corpus with listings absent" should "drop them from their title's group and reach, leave the other titles, and stay itself when none is absent" in {
-    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
-    val pair   = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)),
-      FilmTable.listing(models.KinoMuza, "Other", Some(2020)))
-    val table  = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
-    val generation = PopulationMonotonicity.Subsets.of(pair, table, normalizer, ResolveInputs.Unpinned).generation
+    val all    = pair :+ FilmTable.listing(models.KinoMuza, "Other", Some(2020))
+    val generation = PopulationMonotonicity.Subsets.of(all, table, normalizer, ResolveInputs.Unpinned).generation
     val index  = new PopulationMonotonicity.Without.Index(generation)
     val whole  = generation.context
     index(whole, Set.empty) should be theSameInstanceAs whole
     val klondike = generation.nodeOfListing(pair.head.key)
-    val other    = generation.nodeOfListing(pair(2).key)
+    val other    = generation.nodeOfListing(all(2).key)
     val titleKlondike = CorpusContext.titleOf(klondike)
     val titleOther    = CorpusContext.titleOf(other)
     val absent = index(whole, Set(pair.head.key))
@@ -146,7 +141,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     whole.reachedBy(titleKlondike).map(_._1) should contain(klondike.id)
     absent.reachedBy(titleKlondike).map(_._1) should not contain klondike.id
     absent.reachedBy(titleKlondike).map(_._1).toSet shouldBe Set(vocabulary.NodeId(pair(1).sortKey))
-    index(whole, pair.map(_.key).toSet - pair(2).key).reachedBy(titleKlondike) shouldBe empty
+    index(whole, pair.map(_.key).toSet).reachedBy(titleKlondike) shouldBe empty
   }
 
   "The flips of a population" should "name each listing whose take went back along a chain, with its takes by prefix size" in {
@@ -163,9 +158,6 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A whole resolve's takes" should "name each listing's take, the film for a resolved pair" in {
-    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
-    val pair  = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)))
-    val table = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
     PopulationMonotonicity.wholeTakes(table, normalizer, ResolveInputs.Unpinned)(pair) shouldBe pair.map(_.key -> Some("tmdb:1")).toMap
   }
 }
