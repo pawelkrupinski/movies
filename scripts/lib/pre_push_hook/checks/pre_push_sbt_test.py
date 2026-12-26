@@ -7,7 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from pre_push_hook.checks.pre_push_sbt import folded  # noqa: E402
+from pre_push_hook.checks.pre_push_sbt import folded, sbt_run  # noqa: E402
 
 LOCAL_TESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), *[os.pardir] * 3, "hooks", "local-tests.txt")
 
@@ -47,6 +47,17 @@ class FoldedTest(unittest.TestCase):
         lint = "repochecks/Test/testOnly deploy.ForkDeathSpec"
         ran = [line for line in folded([lint], basic) if "deploy.ForkDeathSpec" in line.replace("-deploy.ForkDeathSpec", "")]
         self.assertEqual([lint], ran)
+
+
+class SbtRunTest(unittest.TestCase):
+    def test_a_kept_server_drops_its_session_settings_before_the_check(self) -> None:
+        """A `set` left in the server (coverage instrumentation) must not reach the classes the ratchets read."""
+        self.assertEqual(["/r/scripts/sbt-warm", "session clear; Test/compile; effectSites a b c"],
+                         sbt_run("/r", True, ["Test/compile", "effectSites a b c"]))
+
+    def test_a_batch_sbt_starts_with_no_session_and_runs_the_lines_as_given(self) -> None:
+        self.assertEqual(["sbt", "-batch", "-Dsbt.server.forcestart=false", "Test/compile"],
+                         sbt_run("/r", False, ["Test/compile"]))
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ if [ -z "$out" ]; then out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 cd "$root"
-"$root/scripts/sbt-warm" "qualityTastyInputs; effectSites $out/effects.tsv $out/touches.tsv $out/construction.tsv; quality/runMain ratchets.quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv --report $out/report.md --tasty-inputs target/quality/tasty-inputs.tsv --effects $out/effects.tsv --touches $out/touches.tsv --construction $out/construction.tsv --collaborators test/resources/coupling-collaborators.tsv --explain $out/explain.tsv" \
+"$root/scripts/sbt-warm" "session clear; qualityTastyInputs; effectSites $out/effects.tsv $out/touches.tsv $out/construction.tsv; quality/runMain ratchets.quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv --report $out/report.md --tasty-inputs target/quality/tasty-inputs.tsv --effects $out/effects.tsv --touches $out/touches.tsv --construction $out/construction.tsv --collaborators test/resources/coupling-collaborators.tsv --explain $out/explain.tsv" \
     > "$out/sbt.log" 2>&1 \
     || { tail -30 "$out/sbt.log" >&2; echo "quality-report: sbt quality/runMain failed (log: $out/sbt.log)" >&2; exit 2; }
 cat "$out/report.md"

@@ -229,11 +229,24 @@ def sbt_lines(c: Check) -> Tuple[List[str], List[str]]:
 COMPILE_FAILED = re.compile(r"Compilation failed|compileIncremental")
 
 
+# A kept server keeps every `set` typed into it until a `session clear`: the check measures the committed build, never a
+# session's (2026-12-26: a hand-typed `set ThisBuild / coverageEnabled := true` left in a worktree's server compiled
+# scoverage's probes into every production class, and the mixed and clock-reads ratchets refused methods no change touched)
+SESSION_CLEAR = "session clear"
+
+
+def sbt_run(root: str, kept_server: bool, lines: Sequence[str]) -> List[str]:
+    """The one run's command: through scripts/sbt-warm, its session's settings dropped first, when the checkout keeps a
+    server (a bare `sbt --client` held no busy lock, so the server's keeper could stop it mid-check, 2026-10-19), else
+    `sbt -batch`, which starts with none."""
+    if kept_server:
+        return [f"{root}/scripts/sbt-warm", "; ".join([SESSION_CLEAR, *lines])]
+    return ["sbt", "-batch", "-Dsbt.server.forcestart=false", *lines]
+
+
 def ran_sbt(c: Check, lines: List[str]) -> bool:
-    """The one run, through scripts/sbt-warm when the checkout keeps a server (a bare `sbt --client` held no busy
-    lock, so the server's keeper could stop it mid-check, 2026-10-19), else `sbt -batch`; its summary when it failed."""
-    run = ([f"{c.text('root')}/scripts/sbt-warm", "; ".join(lines)] if c.text("sbt_client") == "1"
-           else ["sbt", "-batch", "-Dsbt.server.forcestart=false", *lines])
+    """The one run (sbt_run); its summary when it failed."""
+    run = sbt_run(c.text("root"), c.text("sbt_client") == "1", lines)
     if c.logged(run, c.tmp("sbt.log")) == 0:
         return True
     summary(c, c.tmp("sbt.log"))
