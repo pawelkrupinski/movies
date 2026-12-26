@@ -225,6 +225,7 @@ jobs:
                   cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
+                  rm -rf target/stryker4s-[0-9]*
                   scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### $MODULE"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6

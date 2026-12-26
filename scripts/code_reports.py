@@ -134,7 +134,9 @@ def mutation_commands(module: str, concurrency: str) -> List[str]:
     `it` config, its integration suites: they need Mongo, MONGODB_URI)."""
     commands = settings(module, [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
-    return commands[:-1] + widening + commands[-1:]
+    # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
+    keep = [f"set {module}/strykerCleanTmpDir := false"]
+    return commands[:-1] + keep + widening + commands[-1:]
 
 
 def mutation_counts(report: str) -> List[str]:

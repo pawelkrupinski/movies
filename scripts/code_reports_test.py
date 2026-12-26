@@ -212,6 +212,12 @@ class MutatedSourcesTest(unittest.TestCase):
         self.assertIn("name: mutated-sources-${{ matrix.module }}", text)
         self.assertIn("path: target/stryker4s-*/**/src/main/scala/", text)
 
+    def test_the_mutation_run_keeps_its_mutated_copy_and_starts_without_old_ones(self) -> None:
+        commands = code_reports.mutation_commands("identity", "2")
+        self.assertIn("set identity/strykerCleanTmpDir := false", commands)
+        self.assertEqual("identity/stryker", commands[-1])
+        self.assertIn("rm -rf target/stryker4s-[0-9]*", workflow_text())
+
 
 class StrykerForkTest(unittest.TestCase):
     """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.6 from bitcashier's GitHub
