@@ -470,4 +470,27 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     val twins = colours :+ F(13, "Niebieski II", 1993, "Krzysztof Kieslowski", 98, 5.0, searched = false)
     lectureVotes(twins, Some(1993), Some(98)) shouldBe empty
   }
+
+  // the director's 1994 film rated highest, though his little-known 1993 one fits the lecture's facts better
+  private val fitsBetter = Seq(F(10, "Niebieski", 1993, "Krzysztof Kieslowski", 110, 5.0, searched = false),
+    F(13, "Kolor", 1993, "Krzysztof Kieslowski", 98, 0.3, searched = false), F(11, "Czerwony", 1994, "Krzysztof Kieslowski", 99, 4.0, searched = false))
+
+  it should "not be voted when one rival fits better, however many fit worse" in {
+    lectureVotes(fitsBetter, Some(1993), Some(98)) shouldBe empty
+    // a rival fitting worse and rated lower beside it changes nothing
+    lectureVotes(fitsBetter :+ F(12, "Bialy", 1993, "Krzysztof Kieslowski", 104, 0.2, searched = false), Some(1993), Some(98)) shouldBe empty
+  }
+
+  "A film a member's own title search returned" should "be voted though a rival the walk reached fits the facts better" in {
+    val returned = fitsBetter.map(f => if (f.id == 11) f.copy(title = "Czerwony wyklad o kolorach", searched = true) else f)
+    lectureVotes(returned, Some(1993), Some(98)).map(_._1) shouldBe Seq(11)
+  }
+
+  "A film one member's title names" should "be voted for the whole cluster, though the others' titles name none" in {
+    val lecture = FilmTable.listing(uk(0), "Wyklad o kolorach", Some(1993), Some("Krzysztof Kieslowski"), Some(98))
+    val red     = FilmTable.listing(uk(1), "Czerwony", Some(1993), None, Some(98))
+    val family  = new Family(Seq(lecture, red), fitsBetter.map(f => if (f.id == 11) f.copy(searched = true) else f))
+    val cluster = Seq(family.node(lecture), family.node(red))
+    family.voting.vote(cluster, family.stages.families.scopeOf(cluster.head)).map(_._2._1.value) shouldBe Seq(11, 11)
+  }
 }
