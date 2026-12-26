@@ -65,6 +65,8 @@ family	services.tasks.TaskObserver	0
 family	services.tasks.TaskWork	0
 family	services.titles.TitleForms	0
 family	services.tmdb.IdentityHistory	0
+family	services.tmdb.PendingListingStore	0
+family	services.tmdb.RetainedListingStore	0
 family	services.tmdb.TmdbDocumentRetention	0
 family	services.users.UserLookup	0
 family	services.users.UserStateRepository	0
