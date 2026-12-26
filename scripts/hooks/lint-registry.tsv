@@ -397,3 +397,8 @@ scrapers:services.cinemas.us.SquarespaceEventsWireSpec	test/resources/fixtures/s
 scrapers:services.cinemas.pl.MultikinoWireSpec	test/resources/fixtures/multikino/*
 scrapers:services.cinemas.uk.SpektrixWireSpec	test/resources/fixtures/spektrix/system.spektrix.com/onfife/api/v3/*
 repochecks:deploy.CouplingTablesSpec	scripts/ci/coupling_tables.py scripts/ci/coupling_tables_test.py scripts/ci/coupling_rows.py scripts/ci/coupling_exemption_table.py test/resources/coupling-baseline.tsv test/resources/coupling-layers.tsv test/resources/coupling-exemptions.tsv vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/CouplingBaseline.scala test/resources/quality-exceptions.tsv */src/main/scala/*
+scrapers:services.cinemas.MsiScraperEdgesSpec	test/resources/fixtures/08-06-2026/kupbilet.kijow.pl/MSI/mvc/pl.2d84502a test/resources/fixtures/kino-max-swiebodzin/repertuar.maxkino.eu/MSI/mvc/pl.8781cb26 test/resources/fixtures/kino-wolnosc-szczecinek/bilety.sapik.pl/MSI/mvc/pl.462fe369 test/resources/fixtures/msi-production/bilety.zamek.szczecin.pl/MSI/mvc/pl.8781cb26
+scrapers:clients.secondfeed.SecondFeedFactsEdgesSpec	test/resources/fixtures/second-feed-facts/*
+scrapers:clients.sherborne.SherborneParseEdgesSpec	test/resources/fixtures/sherborne/www.sherbornecinema.co.uk/*
+scrapers:services.cinemas.KinoFenomenParseEdgesSpec	test/resources/fixtures/kino-fenomen/*
+scrapers:services.cinemas.CharlieMonroeEnrichEdgesSpec	test/resources/fixtures/08-06-2026/kinomalta.pl/*
