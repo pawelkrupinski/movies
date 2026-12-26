@@ -45,10 +45,9 @@ object VenueNames {
   /** A letter folded as `TextNormalization.deburr` and lower case fold it — accents off, `ł` as `l` — looked up for the
    *  Latin letters, which is every name a venue in these countries prints; any other only lower-cased. */
   private[identity] def fold(c: Char): Char = if (c < Folded.length) Folded(c) else Character.toLowerCase(c)
-  private val Folded: Array[Char] = Array.tabulate(0x0250) { code =>
-    val folded = tools.TextNormalization.deburr(code.toChar.toString).toLowerCase(java.util.Locale.ROOT)
-    if (folded.length == 1) folded.charAt(0) else Character.toLowerCase(code.toChar)
-  }
+  // every code below U+0250 folds to exactly one char (VenueNamesSpec holds it)
+  private val Folded: Array[Char] = Array.tabulate(0x0250)(code =>
+    tools.TextNormalization.deburr(code.toChar.toString).toLowerCase(java.util.Locale.ROOT).charAt(0))
 
   private def pairHash(a: Int, b: Int): Int = MurmurHash3.finalizeHash(MurmurHash3.mixLast(MurmurHash3.mix(0x4e616d65, a), b), 2)
 
