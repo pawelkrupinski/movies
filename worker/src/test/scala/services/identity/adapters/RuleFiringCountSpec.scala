@@ -58,4 +58,21 @@ class RuleFiringCountSpec extends AnyFlatSpec with Matchers {
     new RuleFiringCount(normalizer, (_, _) => reported += 1, _.run(), () => true).submit(resolution(accepted), Seq(programme))
     reported shouldBe 0
   }
+
+  it should "say under its name that nothing was counted under pressure, that counting failed, and what a count found" in {
+    val loggerName = classOf[RuleFiringCount].getName
+    def logged(count: RuleFiringCount): Seq[(String, String)] = tools.LogCapture.capture(loggerName, Some(ch.qos.logback.classic.Level.INFO))(
+      count.submit(resolution(accepted, filled), Seq(programme, lalka, obcy, undecided))).map(e => (e.getLevel.toString, e.getFormattedMessage))
+    logged(new RuleFiringCount(normalizer, (_, _) => (), _.run(), () => true)) shouldBe
+      Seq(("INFO", "identity rule firings: not counted, the heap is near its limit; the next projection of the corpus counts"))
+    logged(new RuleFiringCount(normalizer, (_, _) => throw new IllegalStateException("boom"), _.run(), () => false)) shouldBe
+      Seq(("WARN", "identity rule firings: counting failed"))
+    logged(new RuleFiringCount(normalizer, (_, _) => (), _.run(), () => false)).map(_._2) shouldBe
+      Seq("identity rule firings: counted 4 listing(s), 6 rule(s) fired (accept 1, apart 1, join 1, refused 1, stage 1, title 1)")
+  }
+
+  it should "name a rule's kind by its first segment" in {
+    RuleFiringCount.kindOf(RuleId("accept:sole-work")) shouldBe "accept"
+    RuleFiringCount.kindOf(RuleId("plain")) shouldBe "plain"
+  }
 }

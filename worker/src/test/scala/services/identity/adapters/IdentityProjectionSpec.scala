@@ -722,6 +722,11 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     lost("trigger") shouldBe "periodic"
     // nothing Lalka's take stood on moved and the decision did: the code's, what the build alert pages on
     lost("cause") shouldBe "code"
+    // a changed take names the film its listing is on now
+    val changedLine = events.find(e => e.getFormattedMessage.startsWith("identity take change: changed") &&
+      e.getFormattedMessage.contains(Rialto.displayName)).map(fieldsOf).get
+    changedLine.contains("film_after") shouldBe true
+    changedLine("title_after").toString should not be empty
     val summary = events.find(_.getFormattedMessage.startsWith("identity take change: summary")).get
     summary.getFormattedMessage should include("5 take changes (changed 2, lost 3)")
     fieldsOf(summary)("lost") shouldBe 3

@@ -92,7 +92,7 @@ object SuspectTakeCount {
     val judged = corpus.takes.map(take => take -> judgements.verdict(take.listing.venue, take.listing.rawTitle, idsOf(take)))
     val verdictOf = judged.iterator.map { case (take, v) => (take.listing.venue, take.listing.rawTitle, take.film) -> v }.toMap
     val unjudged = SuspectTakes.suspected(corpus.takes, year, corpus.billings).filter { case (take, _) =>
-      verdictOf.get((take.listing.venue, take.listing.rawTitle, take.film)).forall(_ == TakeJudgements.Verdict.Unjudged) }
+      verdictOf((take.listing.venue, take.listing.rawTitle, take.film)) == TakeJudgements.Verdict.Unjudged }
     val wrong = judged.collect { case (take, TakeJudgements.Verdict.Denied) => take }
     Counted(bySignal(unjudged.map { case (take, found) => (take.listing.rawTitle, take.film) -> found }), unjudged, wrong,
       wrong.map(take => (take.listing.rawTitle, take.film)).distinct.size)

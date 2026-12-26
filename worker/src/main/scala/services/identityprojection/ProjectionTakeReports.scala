@@ -84,14 +84,13 @@ object ProjectionTakeReports {
   /** The lines of each listing still published that the writes left on no film ([[LiveProjectionIndex.unplaced]]): no take
    *  change, so a line of its own, naming the listing and the film it left ([[TakeChangeLines.unplaced]]). */
   def unplacedLines(unplaced: Seq[TakeChange.Unplaced], resolution: Resolution, stored: Seq[StoredMovieRecord],
-                    live: LiveProjectionIndex, trigger: String, takeLines: TakeChangeLines): Seq[TakeChangeLines.Line] =
-    if (unplaced.isEmpty) Nil
-    else {
-      val decisions = decisionsOf(resolution, unplaced.iterator.map(_.listing).toSet)
-      val titles    = stored.iterator.map(r => r.id -> r.title).toMap
-      unplaced.take(ProjectionTakeReports.TakeChangesLogged).map(u =>
-        takeLines.unplaced(u, titles.get(u.film), decisions.get(u.listing), live.listing(u.listing), Some(trigger)))
-    }
+                    live: LiveProjectionIndex, trigger: String, takeLines: TakeChangeLines): Seq[TakeChangeLines.Line] = {
+    // read only for a listing left unplaced: a projection that left none reads neither
+    lazy val decisions = decisionsOf(resolution, unplaced.iterator.map(_.listing).toSet)
+    lazy val titles    = stored.iterator.map(r => r.id -> r.title).toMap
+    unplaced.take(ProjectionTakeReports.TakeChangesLogged).map(u =>
+      takeLines.unplaced(u, titles.get(u.film), decisions.get(u.listing), live.listing(u.listing), Some(trigger)))
+  }
 
   /** The decision naming each of `wanted`. */
   private def decisionsOf(resolution: Resolution, wanted: Set[ListingKey]): Map[ListingKey, ResolverDecision] =

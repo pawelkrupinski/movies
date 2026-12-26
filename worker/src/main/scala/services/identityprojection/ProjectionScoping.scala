@@ -15,7 +15,7 @@ import services.titles.TitleNormalizer
  *  (`agreement.AgreementStage.unsettledSinceBoot`): a take with no film of one is never written over the film the store
  *  shows ([[BlankHolds]]). */
 final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Option[Seq[(Cinema, String)]],
-                              unsettledSinceBoot: ResolverDecision => Boolean = _ => false) {
+                              unsettledSinceBoot: ResolverDecision => Boolean) {
   private var index = new LiveProjectionIndex(normalizer)
   /** What moved under projections that were refused and wrote nothing: still to project. */
   private var carried = ProjectionScope.Changes.none
@@ -70,8 +70,7 @@ object ProjectionScoping {
    *  moved), as changes; none when the feed holds filings and none moved. */
   def pageChanges(moved: Option[Seq[(Cinema, String)]], venues: Seq[(Cinema, Seq[ProjectedListing])]): ProjectionScope.Changes = {
     val byCinema = moved.map(_.groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap)
-    if (byCinema.exists(_.isEmpty)) ProjectionScope.Changes.none
-    else ProjectionScope.Changes(venues.iterator.flatMap { case (cinema, listings) =>
+    ProjectionScope.Changes(venues.iterator.flatMap { case (cinema, listings) =>
       val pages = byCinema.fold(Option[String => Boolean](_ => true))(_.get(cinema))
       pages.fold(Iterator.empty[ListingKey])(onPage => listings.iterator.map(_.listing.key).filter {
         case ListingKey.Native(_, page, _) => onPage(page)

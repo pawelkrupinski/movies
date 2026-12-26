@@ -87,6 +87,10 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ProjectionScoping.pageChanges(Some(Seq(rialto -> "page-1")), venues).listings shouldBe empty
     ProjectionScoping.pageChanges(Some(Nil), venues) shouldBe ProjectionScope.Changes.none
     ProjectionScoping.pageChanges(None, venues).listings should have size 2
+    // a listing no venue page backs (a published one) is no listing a page moved under
+    val published = ProjectedListing(Listing(models.KinoMuza, ListingKey.Published(models.KinoMuza.displayName, "Belle", None, Nil), "Belle", "Belle", "Belle",
+      None, Nil, None, None, None), 0, 1)
+    ProjectionScoping.pageChanges(None, Seq[(models.Cinema, Seq[ProjectedListing])](muza -> Seq(published))).listings shouldBe empty
   }
 
   "the drafter's scope" should "widen only a scope short of the whole corpus, and say what its slot memo reused" in {
@@ -98,6 +102,8 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ProjectionScope.widened(index, ProjectionScope.Whole, Seq("f|2020"), Set.empty, normalizer) shouldBe None
     ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope.Whole) shouldBe
       Seq("venue slots reused 3, built 4 (rows moved 1, priors moved 2, new 3)")
+    ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope(whole = false, Set(FilmId("a"), FilmId("b")), Set.empty, Set(ListingKey.Published("V", "T", None, Nil)))) shouldBe
+      Seq("venue slots reused 3, built 4 (rows moved 1, priors moved 2, new 3)", "scope 2 stored films, 0 clusters, 1 listings")
     ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope(whole = false, Set(FilmId("a")), Set.empty, Set.empty)).size shouldBe 2
   }
 
