@@ -358,4 +358,54 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
       projection.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS).map(_.listing.title) shouldBe Seq("Lalka")
     }
   }
+
+  it should "answer a take-up after its own first read from what it holds, and take nothing for the projection from it" in {
+    val w = new World
+    w.archiveLalkaAndDiuna()
+    val read = w.project()._1
+    w.intake.identities(live).map(_._1).toSet shouldBe Set(Multikino, Helios)
+    w.project() shouldBe ((read, 0))
+  }
+
+  it should "drop a boot's seed once the projection has read for itself while the take-up was reading" in {
+    val entered, release = new java.util.concurrent.CountDownLatch(1)
+    val first = new java.util.concurrent.atomic.AtomicBoolean(true)
+    val accepted = new Counting {
+      override def scanLean(keep: Cinema => Boolean, keepsDays: CinemaMovie => Boolean)(consume: Seq[LeanListing] => Unit): tools.ScanOutcome = {
+        if (first.getAndSet(false)) { entered.countDown(); release.await() }
+        super.scanLean(keep, keepsDays)(consume)
+      }
+    }
+    val archive = new Counting
+    archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0))
+    val intake = intakeOver(accepted, archive)
+    val takeUp = java.util.concurrent.CompletableFuture.supplyAsync(() => intake.identities(live))
+    entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    val projected = intake.projectedByVenue(live).flatMap(_._2)
+    release.countDown()
+    takeUp.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+    thePoint {
+      projected.map(_.listing.title) shouldBe Seq("Lalka")
+      intake.projectedByVenue(live).flatMap(_._2) shouldBe projected
+    }
+  }
+
+  it should "hold a stage relay's days across a read of its venue again, by the days it read" in {
+    val w = new World
+    w.archive.store(Multikino, clock.instant(), film(Multikino, "NT Live: Hamlet", 0, 1))
+    val (first, _) = w.project()
+    w.archive.store(Multikino, clock.instant().plusSeconds(60), film(Multikino, "NT Live: Hamlet", 0, 1))
+    val (again, read) = w.project()
+    thePoint {
+      first.map(_.listing.screenings.isEmpty) shouldBe Seq(false)
+      read shouldBe 1
+      again shouldBe first
+    }
+  }
+
+  "a projection's read of an archive that stops after its first page" should "hold nothing of it: a partial read is not a smaller archive" in {
+    val rows   = Seq(ArchivedScrape(Multikino, Cinema.cityOf(Multikino), Some(models.SuccessfulScrape(clock.instant(), listingComplete = true, Seq(film(Multikino, "Lalka", 0)))), None),
+      ArchivedScrape(Helios, Cinema.cityOf(Helios), Some(models.SuccessfulScrape(clock.instant(), listingComplete = true, Seq(film(Helios, "Diuna", 1)))), None))
+    intakeOver(new PagedScrapeArchive(Nil, 1), new PagedScrapeArchive(rows, 1, completes = false)).projectedByVenue(live) shouldBe empty
+  }
 }

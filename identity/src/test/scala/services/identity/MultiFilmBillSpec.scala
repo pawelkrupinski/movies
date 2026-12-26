@@ -63,4 +63,12 @@ class MultiFilmBillSpec extends AnyFlatSpec with Matchers {
     MultiFilmBill.billsBeside(Seq("The Dark Knight Trilogy"), Film("The Dark Knight")) shouldBe true
     MultiFilmBill.billsBeside(Seq("Lord Of The Rings Triple (Extended Version - English)"), Film("English", year = Some(2025))) shouldBe true
   }
+
+  "a bare title" should "bill two whole works only when what it joins names no event" in {
+    MultiFilmBill.billsTwoWholeWorksIn("The Gruffalo + The Gruffalo's Child") shouldBe true
+    MultiFilmBill.billsTwoWholeWorksIn("The Lion in Winter + Live Organ") shouldBe false
+    MultiFilmBill.billsTwoWholeWorksIn("Riverwoods + Q&A") shouldBe false
+    MultiFilmBill.billsTwoWholeWorksIn("Lalka (AD + CC)") shouldBe false
+    MultiFilmBill.billsTwoWholeWorksIn("Lalka") shouldBe false
+  }
 }

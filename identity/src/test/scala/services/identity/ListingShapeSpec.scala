@@ -266,4 +266,9 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
       ListingShape.relays(film, film.rawTitle.toLowerCase(java.util.Locale.ROOT)) shouldBe false
     }
   }
+
+  "a raw title alone" should "relay a screened broadcast, and a film's title not" in {
+    ListingShape.relaysTitle("NT Live: Hamlet") shouldBe true
+    ListingShape.relaysTitle("Lalka") shouldBe false
+  }
 }

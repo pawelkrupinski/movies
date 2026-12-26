@@ -34,4 +34,12 @@ class FactRelationsSpec extends AnyFlatSpec with Matchers {
     FactRelations.otherPeople(Seq("Kira Muratova"), Seq("Андрей Тарковский")) shouldBe true
     FactRelations.otherPeople(Seq("Andrei Tarkovsky"), Seq("Андрей Тарковский")) shouldBe false
   }
+
+  "a director in another spelling" should "be the same person across alphabets and transliterations, never another one" in {
+    FactRelations.samePersonInAnySpelling("Andrei Tarkovsky", "Andrei Tarkovsky") shouldBe true
+    FactRelations.samePersonInAnySpelling("Jungjae HA", "Ha Jung-jae") shouldBe true
+    FactRelations.samePersonInAnySpelling("Konchalovsky", "Konczałowski") shouldBe true
+    FactRelations.samePersonInAnySpelling("Agnieszka Holland", "Andrzej Wajda") shouldBe false
+    FactRelations.spellingKey("Kontschalowski") shouldBe FactRelations.spellingKey("Konchalovsky")
+  }
 }

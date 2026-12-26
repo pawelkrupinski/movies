@@ -222,6 +222,8 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   "a listing served once" should "be a wrong take only where the full data takes another film, and unrecorded ones serve none throughout" in {
     val once = replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> own(1)), Set.empty))
     once.wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(w => (w.take.step, w.before)) shouldBe Seq(("1 boot", None))
+    once.wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.line) shouldBe
+      Seq("Riverside Theatre Woodbridge | The Stranger: first take -> tmdb:1 [1 boot: OwnMatch: own match]; the full data takes tmdb:3")
     once.wrongTakes(Map(stranger -> "tmdb:1"), byAnswers) shouldBe empty
     once.servedNone(Seq(other), Map(other -> "tmdb:1")) shouldBe Vector(1, 1)
     once.servedNone(Seq(other), Map(other -> TakeFlips.NoFilm)) shouldBe Vector(0, 0)
@@ -232,5 +234,10 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
     own(1).waiting shouldBe false
     TakeFlips.Served("none", "Decided: none").waiting shouldBe false
     TakeFlips.Unsteady(stranger, Vector.empty).inBetween shouldBe false
+  }
+
+  "a provisional film followed by a wait with no film" should "be wrong until a decided take ends its stretch, the wait no end of it" in {
+    replay(("1 boot", Map(stranger -> provisional(2)), Set.empty), ("2 fill", Map(stranger -> waiting), Set.empty),
+      ("3 answer", Map(stranger -> own(3)), Set.empty)).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe Seq("1 boot")
   }
 }
