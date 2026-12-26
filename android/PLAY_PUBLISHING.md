@@ -102,11 +102,19 @@ Store-listing changes still go through Google's review before they appear live.
 
 **What's committed:** the listing **text** (`title` / `short-description` /
 `full-description` per locale, plus `contact-*` and `default-language`) lives in
-git under `app/src/main/play/`, so edits are reviewable diffs. The **graphics**
-(icon / feature graphic / screenshots) are git-ignored — large binaries that
-change rarely; `bootstrapReleaseListing` re-fetches them on demand, and GPP
-no-ops on absent graphics, so a repo-driven `publishReleaseListing` pushes only
-the committed text (it never blanks the live graphics).
+git under `app/src/main/play/`, so edits are reviewable diffs. The **phone
+screenshots** and the **feature graphic** are committed too, so
+`publishReleaseListing` replaces the live ones with what is in git; only the
+icon copies (made from `android/store/icon/1.png`) and the `candidates/`
+scratch directories are git-ignored.
+
+**New screenshots:** `scripts/store-images.sh` shoots ten candidate sets for
+every App Store and Google Play listing (one city each), opens a page to pick
+from, and commits what you pick in a worktree of its own, with the Play feature
+graphic redrawn. It publishes nothing: the page ends with the commands that land
+the commit and send the listings. `scripts/store-images.sh schedule` makes this
+Mac shoot a new batch every two weeks, at night. The Android half needs the
+`kinowo_xl` emulator device; when it is missing the script says how to make it.
 
 **Safety:** only `release` publishes — the `tuneRelease` / `releaseFast`
 variants are disabled in `app/build.gradle.kts` so a stray all-variants

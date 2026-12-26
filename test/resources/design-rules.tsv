@@ -158,6 +158,8 @@ adapter	py	scripts/lib/harness/cli_harness.py	process env clock
 adapter	py	scripts/lib/processes/machine.py	process env clock files
 # the store-screenshot drivers' edge: the network, the disk, the clock and macOS's `open` their shared engine decides over
 adapter	py	scripts/lib/mobile/store_edge.py	process clock files network
+# the store-image picker's page server: a localhost socket, and the images it is told it may serve
+adapter	py	scripts/lib/mobile/store_images/page_server.py	network files clock
 adapter	js	web/src/main/assets/js/shared/clock.js	clock
 adapter	js	web/src/main/assets/js/shared/local-store.js	storage
 adapter	js	web/src/main/assets/js/shared/network.js	network
@@ -246,6 +248,7 @@ layer	py	scripts/lib/web_templates	2	what reads the web tier's Twirl templates a
 layer	py	scripts/lib/code_tools	2	what the quality and refactoring tools share: the pinned node tools, the deployed Scala, the scalafix and touched-code trees
 layer	py	scripts/lib/script_tests/select	2	which self-tests run-script-tests runs: found, changed, floored, selected
 layer	py	scripts/lib/pre_push_hook/plan	2	the pre-push hook's plan: the paths a push changes, its modes, units, lints and the repository it reads
+layer	py	scripts/lib/mobile/store_images	3	the store-image picker: its runs, picks, page and schedule
 layer	py	scripts/lib/mobile	3	the mobile apps' store screenshots and seeded test order
 layer	py	scripts/lib/sbt_warm	3	scripts/sbt-warm's kept sbt servers: their cache, keeper, client and calls
 layer	py	scripts/lib/script_tests	3	run-script-tests' run: the governed pool, its report, the Linux container

@@ -39,20 +39,28 @@ class Country:
     # the catalog's ENDONYM, identical in every locale, so it doubles as a tap target whatever the app's language
     name: str
     base: str
-    # the gate's localized "Country" header: seeing it proves the country switch landed
+    # the gate's localized "Country" header: the city gate is up, in this language
     header: str
     # the listing's "All dates" pill (R.string.all): proof the LISTING is on screen rather than a film's detail
     listing_marker: str
     # the area picker's confirm button, shown only by SPLIT cities
     showlist_label: str
+    # the listing's filters icon, by its description (R.string.filters), and the sheet's cinema section (filter_cinemas)
+    filters: str
+    cinemas: str
 
 
 COUNTRY = {
-    "pl": Country("pl-PL", "pl", "Polska", "https://kinowo.net", "Kraj", "Wszystkie", "Pokaż repertuar"),
-    "uk": Country("en-GB", "en", "United Kingdom", "https://showtimes.cc/uk", "Country", "All", "Show listings"),
-    "de": Country("de-DE", "de", "Deutschland", "https://showtimes.cc/de", "Land", "Alle", "Programm anzeigen"),
-    "us": Country("en-US", "en", "United States", "https://showtimes.cc/us", "Country", "All", "Show listings"),
-    "es": Country("es-ES", "es", "España", "https://showtimes.cc/es", "País", "Todo", "Ver la cartelera"),
+    "pl": Country("pl-PL", "pl", "Polska", "https://kinowo.net", "Kraj", "Wszystkie", "Pokaż repertuar",
+                  "Filtry", "Kina"),
+    "uk": Country("en-GB", "en", "United Kingdom", "https://showtimes.cc/uk", "Country", "All", "Show listings",
+                  "Filters", "Cinemas"),
+    "de": Country("de-DE", "de", "Deutschland", "https://showtimes.cc/de", "Land", "Alle", "Programm anzeigen",
+                  "Filter", "Kinos"),
+    "us": Country("en-US", "en", "United States", "https://showtimes.cc/us", "Country", "All", "Show listings",
+                  "Filters", "Cinemas"),
+    "es": Country("es-ES", "es", "España", "https://showtimes.cc/es", "País", "Todo", "Ver la cartelera",
+                  "Filtros", "Cines"),
 }
 LOCALE_COUNTRY = {c.locale: code for code, c in COUNTRY.items()}
 

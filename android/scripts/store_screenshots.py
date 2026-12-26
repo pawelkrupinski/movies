@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate Google Play phone screenshots for the Kinowo / Showtimes app.
 Just run it — it boots the emulator, installs the app, drives the four store
-screens per city and pads them to a Play-safe ratio. One build makes pl/en/de
-shots: picking a country in the gate forces that locale + backend.
+screens per city and pads them to a Play-safe ratio. One build shoots every
+country: the app is started in the listing's language, the gate picks its backend.
 
   android/scripts/store-screenshots.sh en-GB "Birmingham"      # → candidates dir
   android/scripts/store-screenshots.sh pl-PL "Poznan" /tmp/x   # → a scratch dir
@@ -54,7 +54,7 @@ on with the next city instead of losing the rest of that country.
 When done it shuts down every emulator IT booted (a reused, already-running one
 is left alone) and opens the shots in Preview (macOS). Env: EMULATORS=<k>
 parallel emulator count · CLEAN_FILM="…" for a clean German detail (showtimes-de
-lags) · BUILD=1 force rebuild+install · AVD=<name> · NO_OPEN=1 skip the Preview."""
+lags) · STORE_SETS=<dir> one set per city for the picker (scripts/store-images.sh) · BUILD=1 force rebuild+install · AVD=<name> · NO_OPEN=1 skip the Preview."""
 from __future__ import annotations
 
 import os
@@ -70,18 +70,15 @@ from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, LogStream, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, cmd_top, countries_of, country_top, effective_k, exit_code, naps,
-                                      noise_file, open_preview, preview_all, run_worker, usage_of,
-                                      worker_slice)
+                                      noise_file, open_preview, preview_all, usage_of, worker_slice)
+from mobile.store_sets import run_cities  # noqa: E402
 from tool_process import SubprocessRunner  # noqa: E402
 from store_screenshots_device import ACT, PKG, Device, Rig, boot_pool, build_apk, pool_serial  # noqa: E402
 from store_screenshots_ui import Screen, search_term  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
-# kinowo_xl (Pixel 9 Pro XL, 1344×2992) tap coordinates
-ALL_DATES = (1140, 164)        # list: "All / Wszystkie / Alle" pill
-FILTERS = (1260, 164)          # list: filters icon
+# kinowo_xl (Pixel 9 Pro XL, 1344×2992) tap coordinates: what no label names; the rest is tapped by label
 FILM = (250, 1275)             # list: first film → detail
-CINEMA = (180, 682)            # Filtry: cinema section header
 SEARCH_FILM = (694, 2800)      # list: "Search films" field
 
 
@@ -111,7 +108,7 @@ class Driver:
         else:
             self.device.ensure_emulator()
             self.device.ensure_app()
-        self.open_app()
+        self.open_app(country)
         self.pick_country(country)
         self.load_city(country, term, wait)
         with self.rig.stage() as stage:
@@ -123,28 +120,31 @@ class Driver:
         if not self.rig.env.get("NO_OPEN"):
             self.open_preview(shots)
 
-    def open_app(self) -> None:
+    def open_app(self, country: str) -> None:
+        """The app started afresh in the listing's own language: it reads the device's, whatever country it shows."""
         self.out.step("opening app")
         self.device.must("shell", "pm", "clear", PKG)
         self.device.adb("shell", "pm", "grant", PKG, "android.permission.ACCESS_COARSE_LOCATION")
+        self.device.must("shell", "cmd", "locale", "set-app-locales", PKG, "--locales", COUNTRY[country].locale)
         self.device.must("shell", "am", "start", "-n", f"{PKG}/{ACT}")
-        # a country PILL, not a big frame: right after `am start` the launcher is still on screen
-        if not self.screen.wait_gate(150):
+        # the gate's own header, not a big frame: right after `am start` the launcher is still on screen
+        if not self.screen.wait_text(COUNTRY[country].header, 150):
             raise self.out.die("the city gate never appeared — cold launch may have failed (see BUILD=1).")
         self.out.done()
 
     def pick_country(self, country: str) -> None:
-        """The target pill always tapped (a country persisted by a previous run would leak in), and the localized
-        header coming back proves the switch (the app recreates itself between the two)."""
+        """The target pill tapped, and the gate waited for again: the app recreates itself for the new country. That
+        the switch landed is proven in the filters sheet, which names the city's country (`check_place`)."""
         name = COUNTRY[country].name
         self.out.step(f"country → {name}")
-        pill = self.screen.scroll_to_country(name)
+        pill = self.screen.scroll_to_country(country)
         if not pill:
             raise self.out.die(f"'{name}' is not in the country row, even after scrolling it —\n   the app's catalog "
                                "may not carry that country yet.")
         self.device.tap(pill)
+        self.nap(4)
         if not self.screen.wait_text(COUNTRY[country].header, 150):
-            raise self.out.die(f"country never switched to {name} — the pill tap didn't land.")
+            raise self.out.die(f"the city gate never came back after picking {name}.")
         self.nap(2)
         self.out.done()
 
@@ -167,11 +167,18 @@ class Driver:
             raise self.out.die(f"still on the city gate after picking {term} — nothing was captured.")
         self.out.done()
 
+    def check_place(self, country: str, term: str) -> None:
+        """The filters sheet's city line, "<city>, <country>": a pill tap that missed would shoot another country's
+        city of the same name."""
+        if not self.screen.wait_text(f"{term}, {COUNTRY[country].name}", 20):
+            raise self.out.die(f"the filters do not say '{term}, {COUNTRY[country].name}' — the app shows another place.")
+
     def shoot_screens(self, country: str, term: str, wait: int, stage: str) -> None:
-        """Listing, detail, the Filtry sheet and its cinema section; a poster-bearing grid is waited for."""
+        """Listing, detail, the filters sheet and its cinema section; a poster-bearing grid is waited for."""
+        words = COUNTRY[country]
         clean_film = self.rig.env.get("CLEAN_FILM", "")
         self.out.step("capturing 4 screens")
-        self.device.tap(ALL_DATES)
+        self.screen.tap_text(words.listing_marker, 60)
         if not self.screen.wait_frame(wait + 25, 900000):
             self.out.warn(f"{term} list looks empty/blank — re-run")
         self.nap(3)
@@ -184,18 +191,16 @@ class Driver:
         self.device.tap(FILM)
         self.nap(5)
         self.device.snap(os.path.join(stage, "2.png"))
-        # the detail's SHARE icon sits where the listing's FILTERS icon does: wait for the listing to come back
         self.device.back()
         self.nap(2)
         if clean_film:
             self.device.back()
             self.nap(1)
-        if not self.screen.wait_text(COUNTRY[country].listing_marker, 20):
-            self.out.warn(f"{term}: the listing did not come back after the detail — screen 3 may be wrong")
-        self.device.tap(FILTERS)
+        self.screen.tap_text(words.filters, 20)
         self.nap(4)
+        self.check_place(country, term)
         self.device.snap(os.path.join(stage, "3.png"))
-        self.device.tap(CINEMA)
+        self.screen.tap_text(words.cinemas, 20)
         self.nap(3)
         self.device.snap(os.path.join(stage, "4.png"))
         self.device.back()
@@ -262,7 +267,7 @@ class Pool:
             store = Store(env, output, main.store.listings, main.store.edge, countries=main.store.countries)
             worker = Driver(store, rig, pool_serial(w))
             try:
-                run_worker(store, w, self.k, self.n, self.offset, worker.capture)
+                run_cities(store, w, self.k, self.n, self.offset, worker.capture)
             except Exception:
                 log.write(traceback.format_exc())
                 code = 1

@@ -67,7 +67,8 @@ Env: IOS_PHONE / IOS_TABLET / IOS_TABLET_11 pick the devices · SHOT_CLASSES
 names the passes ("phone-screenshots tablet-screenshots" by default; add
 tablet-11-screenshots for the 11" iPad; SHOT_CLASS=<one> still pins a single
 pass) · SETTLE=<s> per-screen wait (posters come off the network) · BUILD=1
-force a rebuild · NO_OPEN=1 skip the Preview."""
+force a rebuild · STORE_SETS=<dir> one set per city for the picker
+(scripts/store-images.sh) · NO_OPEN=1 skip the Preview."""
 from __future__ import annotations
 
 import json
@@ -84,7 +85,8 @@ from seams.tool_files import Files  # noqa: E402
 from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, city_slug, cmd_top, country_base, countries_of, country_top,
                                       exit_code, get, naps, noise_file, open_preview, preview_all,
-                                      run_worker, usage_of)
+                                      usage_of)
+from mobile.store_sets import run_cities  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 BUNDLE = "dev.kinowo.Kinowo"
@@ -159,6 +161,11 @@ class SimHost:
         """`simctl list devices` as JSON text."""
         return self.runner.capture(Command(["xcrun", "simctl", "list", "devices", *which, "-j"], self.env)).stdout
 
+    def created(self, name: str) -> str:
+        """The udid of a new simulator of the device type `name` (Xcode's updates drop older devices, not their types);
+        "" when there is no such type."""
+        return self.runner.capture(Command(["xcrun", "simctl", "create", name, name], self.env)).stdout.strip()
+
     def can_run(self, path: str) -> bool:
         return os.access(path, os.X_OK)
 
@@ -200,7 +207,7 @@ class Simulators:
 
     def ensure_device(self, name: str) -> str:
         """The udid of an available simulator named `name`, a booted one preferred; booted if it is not."""
-        udid = preferred_udid(self.devices("available"), name)
+        udid = preferred_udid(self.devices("available"), name) or self.host.created(name)
         if not udid:
             raise self.output.die(f"no simulator named '{name}' — install it in Xcode, or set IOS_PHONE / IOS_TABLET.")
         if state_of(self.devices(), udid) != "Booted":
@@ -243,22 +250,36 @@ class Simulators:
         self.simctl("status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel",
                     "100", "--cellularBars", "4", "--wifiBars", "3")
 
-    def shoot(self, udid: str, slug: str, url: str, out: str, country: str, filters: bool) -> bool:
-        """One screen: the app launched on `url` through its launch-env hook (NOT `simctl openurl`, whose "Open in
-        Showtimes?" dialog the shot would catch), the split-city area sheet marked seen, the Filtry sheet opened
-        when asked (the app tests for the key's PRESENCE, so it is set only then)."""
+    def launch(self, udid: str, slug: str, url: str, country: str, filters: bool) -> bool:
+        """The app launched on `url` through its launch-env hook (NOT `simctl openurl`, whose "Open in Showtimes?"
+        dialog the shot would catch), the split-city area sheet and the day-swipe hint marked seen, the Filtry sheet
+        opened when asked (the app tests for the key's PRESENCE, so it is set only then)."""
         self.simctl("terminate", udid, BUNDLE)
         hooks = {"SIMCTL_CHILD_KINOWO_UITEST_DEEPLINK": url}
         if filters:
             hooks["SIMCTL_CHILD_KINOWO_UITEST_OPEN_FILTERS"] = "1"
-        launched = self.host.run(["xcrun", "simctl", "launch", udid, BUNDLE, "-areaPickerSeenCities", f'("{slug}")',
-                             *language_args(country)], env={**self.env, **hooks})
-        if launched != 0:
-            return False
-        naps(self.env, float(self.env.get("SETTLE") or "6"))
-        if self.simctl("io", udid, "screenshot", out) != 0:
-            return False
-        return self.host.has_content(out)
+        today = machine.local_text("%Y-%m-%d", machine.wall())
+        return self.host.run(["xcrun", "simctl", "launch", udid, BUNDLE, "-areaPickerSeenCities", f'("{slug}")',
+                              "-swipeHintShownDate", today, *language_args(country)], env={**self.env, **hooks}) == 0
+
+    def show(self, udid: str, slug: str, url: str, country: str, settles: int = 1, filters: bool = False) -> bool:
+        """The app on `url`, given `settles` settling times to draw."""
+        launched = self.launch(udid, slug, url, country, filters)
+        if launched:
+            naps(self.env, settles * float(self.env.get("SETTLE") or "6"))
+        return launched
+
+    def warm(self, udid: str, slug: str, country: str) -> None:
+        """The city opened once, unshot, for long enough to fetch its listing and first posters: London's listing is
+        7 MB, and a first shot taken cold showed empty posters and the listing where a film belonged."""
+        self.show(udid, slug, f"kinowo://{slug}", country, settles=3)
+
+    def snap(self, udid: str, out: str) -> bool:
+        return self.simctl("io", udid, "screenshot", out) == 0 and self.host.has_content(out)
+
+    def shoot(self, udid: str, slug: str, url: str, out: str, country: str, filters: bool) -> bool:
+        """One screen: the app on `url`, and its picture taken."""
+        return self.show(udid, slug, url, country, filters=filters) and self.snap(udid, out)
 
 
 def first_film(edge: Edge, country: str, slug: str) -> str:
@@ -297,6 +318,7 @@ class Driver:
             self.out.warn(f"{term}: no film from the API — repeating the listing for shot 3")
         shots = self.store.shot_paths(dest, first)
         self.out.step(f"capturing {self.store.shots_per_city} screens")
+        self.sims.warm(udid, slug, country)
         for i, (url, out) in enumerate(zip(capture_urls(slug, film), shots)):
             if not self.sims.shoot(udid, slug, url, out, country, filters=i == len(shots) - 1):
                 raise self.out.die(f"{term}: screen {i + 1} never rendered — the simulator may be starved.")
@@ -317,7 +339,7 @@ class Driver:
         self.sims.build()
         quiet = Driver(Store({**self.store.env, "NO_OPEN": "1"}, self.out, self.store.listings, self.store.edge, self.store.shot_class,
                              self.store.shots_per_city, self.store.countries), self.sims)
-        run_worker(quiet.store, 0, 1, n, offset, quiet.capture)
+        run_cities(quiet.store, 0, 1, n, offset, quiet.capture)
         if want_preview:
             preview_all(self.store, before, self.open_preview)
 

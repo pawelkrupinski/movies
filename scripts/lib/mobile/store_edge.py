@@ -13,8 +13,16 @@ import urllib.request
 from typing import Iterable, List, Mapping, Sequence
 
 
+# The site's edge refuses urllib's own name (403), so a request says what it is
+USER_AGENT = "kinowo-store-screenshots/1.0"
+
+
+def request_for(url: str) -> urllib.request.Request:
+    return urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+
+
 def fetch_json(url: str, timeout: float) -> object:
-    with urllib.request.urlopen(url, timeout=timeout) as response:
+    with urllib.request.urlopen(request_for(url), timeout=timeout) as response:
         return json.loads(response.read())
 
 
@@ -67,6 +75,10 @@ class Edge:
 
     def existing(self, paths: Iterable[str]) -> List[str]:
         return existing(paths)
+
+    def write_json(self, path: str, value: object) -> None:
+        with open(path, "w") as out:
+            json.dump(value, out)
 
     def has_opener(self) -> bool:
         return shutil.which("open", path=self.env.get("PATH")) is not None

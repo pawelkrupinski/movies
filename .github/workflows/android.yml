@@ -19,7 +19,8 @@ on:
             # and the lookup tables they guard are SHARED with the iOS capture.
             # Without these, editing the file that actually broke Spain's
             # capture would not run the test that catches it.
-            - 'scripts/lib/store_screenshots*.py'
+            - 'scripts/lib/mobile/**'
+            - 'scripts/store_images*.py'
             - 'scripts/lib/harness/cli_harness.py'
             - 'ios/scripts/store-screenshots.sh'
             - 'ios/scripts/store_screenshots*.py'
@@ -60,7 +61,8 @@ on:
             # and the lookup tables they guard are SHARED with the iOS capture.
             # Without these, editing the file that actually broke Spain's
             # capture would not run the test that catches it.
-            - 'scripts/lib/store_screenshots*.py'
+            - 'scripts/lib/mobile/**'
+            - 'scripts/store_images*.py'
             - 'scripts/lib/harness/cli_harness.py'
             - 'ios/scripts/store-screenshots.sh'
             - 'ios/scripts/store_screenshots*.py'
@@ -277,6 +279,7 @@ jobs:
                   python3 android/scripts/store_screenshots_test.py
                   python3 android/scripts/store_graphics_test.py
                   python3 ios/scripts/store_screenshots_test.py
+                  python3 scripts/store_images_test.py
                   python3 scripts/mobile_release_test.py
                   scripts/tag-mobile-release-test.sh
                   scripts/app-store-credentials-test.sh

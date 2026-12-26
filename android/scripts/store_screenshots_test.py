@@ -20,13 +20,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
 from mobile.store_screenshots_fixture import Backend, City, copy_layout, png  # noqa: E402
+from store_screenshots_ui import node_center  # noqa: E402
 
 TOOL = cli_harness.tool_path("android/scripts/store_screenshots.py", "android/scripts/store-screenshots.sh")
 LISTINGS = "android/app/src/main/play/listings"
-# The fake app. Its labels are the app's: Country.displayName, the gate's header, R.string.all, the picker's confirm.
+# The fake app. Its labels are the app's, in the language it was given: a country's name in its own, English elsewhere, the gate's header, R.string.all, the picker's confirm.
 ADB = r'''
 import fcntl, re, time, unicodedata
 NAMES = {"pl": "Polska", "uk": "United Kingdom", "de": "Deutschland", "us": "United States", "es": "España"}
+ENGLISH = {"pl": "Poland", "uk": "United Kingdom", "de": "Germany", "us": "United States", "es": "Spain"}
+LANGUAGES = {"pl-PL": "pl", "en-GB": "uk", "de-DE": "de", "en-US": "us", "es-ES": "es"}
+FILTERS = {"pl": "Filtry", "uk": "Filters", "de": "Filter", "us": "Filters", "es": "Filtros"}
+CINEMAS = {"pl": "Kina", "uk": "Cinemas", "de": "Kinos", "us": "Cinemas", "es": "Cines"}
 HEADERS = {"pl": "Kraj", "uk": "Country", "de": "Land", "us": "Country", "es": "País"}
 MARKERS = {"pl": "Wszystkie", "uk": "All", "de": "Alle", "us": "All", "es": "Todo"}
 CONFIRM = {"pl": "Pokaż repertuar", "uk": "Show listings", "de": "Programm anzeigen", "us": "Show listings",
@@ -43,24 +48,35 @@ state = json.load(open(path)) if os.path.exists(path) else {"booted": serial in 
 def save():
     json.dump(state, open(path, "w"))
 def node(text, x1, y1, x2, y2, cls="android.widget.TextView"):
-    return '<node class="%s" text="%s" bounds="[%d,%d][%d,%d]"/>' % (cls, text, x1, y1, x2, y2)
+    icon = text in FILTERS.values() and state["screen"] == "listing"
+    labels = ("", text) if icon else (text, "")
+    return '<node class="%s" text="%s" content-desc="%s" bounds="[%d,%d][%d,%d]"/>' % ((cls,) + labels + (x1, y1, x2, y2))
+def language():
+    return LANGUAGES.get(state.get("locale"), "uk")
+def country_name(c):
+    return NAMES[c] if c == language() else ENGLISH[c]
 def pills():
     row = [c for c in NAMES if c not in app.get("hidden", [])]
     if state.get("swipes", 0) >= app.get("late", 1):
         row += [c for c in NAMES if c in app.get("hidden", []) and c not in app.get("absent", [])]
-    return [(NAMES[c], 100 + i * 250, 204, 300 + i * 250, 264) for i, c in enumerate(row)]
+    return [(country_name(c), 100 + i * 250, 204, 300 + i * 250, 264) for i, c in enumerate(row)]
 def rows():
     typed = state.get("field", "").lower()
     names = app.get("cities", {}).get(state.get("country", "pl"), [])
     hits = [n for n in names if typed and typed in "".join(POLISH.get(ch, ch) for ch in n.lower())]
     return [(n, 100, 600 + i * 100, 1200, 680 + i * 100) for i, n in enumerate(hits)]
 def screen_nodes():
-    country = state.get("country", "pl")
+    words = language()
     if state["screen"] == "gate":
-        return ([(HEADERS[country], 100, 100, 400, 160)] + pills() + rows(), (100, 400, 1200, 500))
-    shown = [(MARKERS[country], 1000, 140, 1280, 190), ("Dune", 100, 1200, 400, 1350)]
+        return ([(HEADERS[words], 100, 100, 400, 160)] + pills() + rows(), (100, 400, 1200, 500))
+    if state["screen"] == "filters":
+        place = "%s, %s" % (state["city"], country_name(app.get("lands_in", state.get("country", "pl"))))
+        return [(FILTERS[words], 48, 339, 1103, 411), (CINEMAS[words], 48, 741, 1224, 813), (place, 48, 2253, 388, 2325)], None
+    if state["screen"] == "detail":
+        return [("Dune", 100, 200, 400, 260)], None
+    shown = [(MARKERS[words], 1000, 140, 1180, 190), (FILTERS[words], 1224, 219, 1296, 291), ("Dune", 100, 1200, 400, 1350)]
     if state["screen"] == "picker":
-        shown.append((CONFIRM[country], 400, 880, 600, 920))
+        shown.append((CONFIRM[words], 400, 880, 600, 920))
     return shown, None
 def xml():
     state["since_switch"] = state.get("since_switch", -1000) + 1
@@ -77,16 +93,18 @@ def hit(x, y):
 def tap(x, y):
     label = hit(x, y)
     country = state.get("country", "pl")
-    if state["screen"] == "gate" and label in NAMES.values():
-        state["country"] = next(c for c, n in NAMES.items() if n == label)
+    if state["screen"] == "gate" and label in map(country_name, NAMES):
+        state["country"] = next(c for c in NAMES if country_name(c) == label)
         state["field"] = ""
         state["since_switch"] = 0
     elif state["screen"] == "gate" and label in app.get("cities", {}).get(country, []):
         state["city"] = label
         split = label in app.get("split", []) and label not in app.get("no_picker", [])
         state["screen"] = "browser" if label in app.get("browser", []) else ("picker" if split else "listing")
-    elif state["screen"] == "picker" and label == CONFIRM[country] and label and state["city"] not in app.get("stuck", []):
+    elif state["screen"] == "picker" and label == CONFIRM[language()] and state["city"] not in app.get("stuck", []):
         state["screen"] = "listing"
+    elif state["screen"] == "listing" and label in (FILTERS[language()], "Dune"):
+        state["screen"] = "detail" if label == "Dune" else "filters"
 def shell(words):
     text = " ".join(words)
     if text == "getprop sys.boot_completed":
@@ -97,6 +115,8 @@ def shell(words):
         out("package:net.pawel.kinowo")
     elif text.startswith("pm clear"):
         state.update(cleared=state.get("cleared", 0) + 1, country="pl", field="", screen="home")
+    elif text.startswith("cmd locale set-app-locales net.pawel.kinowo --locales "):
+        state["locale"] = words[-1]
     elif text.startswith("am start"):
         block = app.get("block_launch")
         if block:
@@ -113,6 +133,8 @@ def shell(words):
         state["field"] = state.get("field", "") + words[2].replace("%s", " ")
     elif words[:3] == ["input", "keyevent", "67"]:
         state["field"] = state.get("field", "")[:-1]
+    elif words[:3] == ["input", "keyevent", "KEYCODE_BACK"] or words[:3] == ["input", "keyevent", "4"]:
+        state["screen"] = "listing" if state["screen"] in ("detail", "filters") else state["screen"]
     elif words[:2] == ["input", "swipe"]:
         state["swipes"] = state.get("swipes", 0) + 1
     elif text.startswith("dumpsys activity activities"):
@@ -310,9 +332,10 @@ class CaptureTest(AndroidCase):
         self.city("uk", "Leeds")
         done = self.shoot("en-GB", "Leeds", self.path("out"))
         self.assertEqual(0, done.code, done.output)
-        self.assertIn(["-avd", "kinowo_xl", "-no-snapshot-load", "-no-boot-anim", "-netdelay", "none", "-netspeed",
+        self.assertIn(["-avd", "kinowo_xl", "-memory", "6144", "-gpu", "host", "-no-snapshot-load", "-no-boot-anim", "-netdelay", "none", "-netspeed",
                        "full"], self.fakes.calls("emulator"))
         self.assertIn(["shell", "settings", "put", "global", "private_dns_mode", "off"], self.adb())
+        self.assertIn(["shell", "settings", "put", "global", "hide_error_dialogs", "1"], self.adb())
         self.assertIn(["-s", "emulator-5554", "emu", "kill"], self.adb())
 
     def test_an_emulator_already_running_is_reused_and_left_running(self) -> None:
@@ -390,6 +413,26 @@ class ScreensTest(AndroidCase):
         done = self.shoot("en-GB", "Leeds", self.path("out"))
         self.assertEqual(0, done.code, done.output)
         self.assertEqual(4, len(self.shots(self.path("out"))))
+
+    def test_the_listing_the_film_the_filters_and_its_cinemas_are_each_reached_by_label(self) -> None:
+        self.city("es", "Madrid")
+        done = self.shoot("es-ES", "Madrid", self.path("out"))
+        self.assertEqual(0, done.code, done.output)
+        self.assertIn(["shell", "cmd", "locale", "set-app-locales", "net.pawel.kinowo", "--locales", "es-ES"], self.adb())
+        taps = [c[-2:] for c in self.adb() if c[-4:-2] == ["input", "tap"]]
+        self.assertEqual([["1090", "165"], ["250", "1275"], ["1260", "255"], ["636", "777"]], taps[-4:])
+
+    def test_another_countrys_city_of_the_same_name_is_never_shot_for_this_one(self) -> None:
+        self.city("us", "Birmingham")
+        self.app["lands_in"] = "uk"
+        done = self.shoot("en-US", "Birmingham", self.path("out"))
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("the filters do not say 'Birmingham, United States'", done.stderr)
+        self.assertEqual([], self.shots(self.path("out")))
+
+    def test_a_region_named_as_its_city_does_not_take_the_citys_tap(self) -> None:
+        xml = ('<node text="Valencia" bounds="[0,100][10,120]"/><node text="Valencia" bounds="[0,200][10,220]"/>')
+        self.assertEqual((5, 210), node_center(xml, "valencia"))
 
     def scrolled(self, late: int) -> cli_harness.Done:
         self.app.update(hidden=["us", "es"], late=late)
@@ -472,6 +515,8 @@ class PoolTest(AndroidCase):
         apk = self.path("layout/android/app/build/outputs/apk/debug/app-debug.apk")
         self.assertEqual(2, self.adb().count(["-s", "emulator-5554", "install", "-r", apk]))
         self.assertIn("en-GB: 2/2 cities from rank 1", done.stdout)
+        hidden = ["shell", "settings", "put", "global", "hide_error_dialogs", "1"]
+        self.assertEqual(2, len([call for call in self.adb() if call[2:] == hidden]))  # at its boot, and at its return
 
     def test_a_live_emulator_is_not_rebooted_between_cities(self) -> None:
         self.city("uk", "Leeds", films=9)
@@ -492,6 +537,20 @@ class PoolTest(AndroidCase):
         self.assertIn("en-GB: 2/3 cities from rank 1", done.stdout)
         self.assertIn("en-GB: failed on BadCity", done.output)
         self.assertEqual([f"{n:03d}.png" for n in range(1, 9)], self.shots(self.candidates("en-GB")))
+
+    def test_store_sets_makes_one_finished_set_a_city_a_failed_one_replaced_by_the_next(self) -> None:
+        self.city("uk", "CityOne", films=9)
+        self.city("uk", "BadCity", films=8, browser=True)
+        self.city("uk", "CityThree", films=7)
+        sets = self.path("sets")
+        done = self.top("--country-top", "uk", "2", STORE_SETS=sets)
+        self.assertEqual(0, done.code, done.output)
+        folder = os.path.join(sets, "en-GB", "phone-screenshots")
+        for slug in ("cityone", "citythree"):
+            self.assertEqual(["001.png", "002.png", "003.png", "004.png", "set.json"],
+                             sorted(os.listdir(os.path.join(folder, slug))))
+        self.assertFalse(os.path.exists(os.path.join(folder, "badcity", "set.json")))
+        self.assertEqual([], self.shots(self.candidates("en-GB")))
 
     def test_every_city_failing_is_said_out_loud_after_trying_each(self) -> None:
         for films, name in enumerate(("One", "Two", "Three")):

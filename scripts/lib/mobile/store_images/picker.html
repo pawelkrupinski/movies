@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store images</title>
+<style>
+  :root { --bg:#f6f6f8; --card:#fff; --text:#17171c; --quiet:#5f6070; --line:#d9d9e0; --accent:#1f6fd0; --shot:260px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0b0b12; --card:#1a1a26; --text:#f1f1f5; --quiet:#a3a4b5; --line:#33334a; --accent:#6babde; }
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, "Helvetica Neue", sans-serif; padding-bottom:96px; }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:16px 24px 0; }
+  h1 { font-size:20px; }
+  header p { color:var(--quiet); margin:2px 0 12px; }
+  nav { display:flex; gap:4px; overflow-x:auto; }
+  nav button { border:0; background:none; color:var(--quiet); font:inherit; padding:8px 12px; border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
+  nav button[aria-selected=true] { color:var(--text); border-color:var(--accent); font-weight:600; }
+  main { padding:20px 24px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  .set { background:var(--card); border:2px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .set.chosen { border-color:var(--accent); }
+  .head { display:flex; gap:10px; align-items:center; min-height:32px; }
+  h2 { font-size:16px; }
+  .plain { margin-left:auto; border:1px solid var(--line); border-radius:8px; background:none; color:inherit; font:inherit; padding:4px 12px; cursor:pointer; }
+  .set small { color:var(--quiet); font-weight:400; }
+  .shots { display:flex; gap:12px; overflow-x:auto; padding:12px 2px 4px; }
+  .shot { position:relative; flex:none; border:0; padding:0; background:none; cursor:pointer; border-radius:10px; }
+  .shot img { display:block; height:calc(var(--shot) * 1.6); width:auto; min-width:80px; border-radius:10px; background:var(--line); }
+  .shot .place { position:absolute; top:8px; left:8px; min-width:28px; padding:3px 8px; border-radius:14px; background:var(--accent); color:#fff; font-weight:700; text-align:center; }
+  .shot[aria-pressed=true] img { outline:4px solid var(--accent); outline-offset:-4px; }
+  div.shot { cursor:default; }
+  .small img { height:var(--shot); }
+  footer { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line); padding:14px 24px; display:flex; gap:16px; align-items:center; }
+  footer span { flex:1; }
+  .go { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  .go:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:6px 0 16px; white-space:pre-wrap; word-break:break-all; }
+</style>
+<header>
+  <h1>Pick the new store images</h1>
+  <p id="about"></p>
+  <nav id="tabs" role="tablist"></nav>
+</header>
+<main id="board"></main>
+<footer><span id="status" role="status"></span><button class="go" id="apply" disabled>Use these images</button></footer>
+<script>
+const byId = id => document.getElementById(id);
+const node = (tag, properties = {}, ...children) => {
+  const made = Object.assign(document.createElement(tag), properties);
+  made.append(...children);
+  return made;
+};
+const nameOf = board => `${board.shop} · ${board.locale} · ${board.device}`;
+
+// The page's one state: the boards, the one shown, and each board's picked shots [{set, name, url}] in click order
+function init({ run, boards }) {
+  const picks = new Map();
+  let shown = boards[0];
+  let notice = '';
+
+  const picked = () => picks.get(shown.key) || [];
+  const place = (set, shot) => picked().findIndex(one => one.set === set && one.name === shot) + 1;
+  const pick = shots => {
+    notice = shots.length > shown.most ? `${shown.shop} takes at most ${shown.most} images for one listing.` : '';
+    const kept = shots.slice(0, shown.most);
+    if (kept.length) picks.set(shown.key, kept); else picks.delete(shown.key);
+    render();
+  };
+  const shotOf = (set, shot) => ({ set: set.slug, name: shot.name, url: shot.url, city: set.city });
+  const toggle = one => pick(place(one.set, one.name)
+    ? picked().filter(other => other.set !== one.set || other.name !== one.name)
+    : [...picked(), one]);
+
+  const shotButton = (one, label) => {
+    const number = place(one.set, one.name);
+    const button = node('button', { className: 'shot', type: 'button', title: label, onclick: () => toggle(one) },
+      node('img', { src: one.url, loading: 'lazy', alt: label }));
+    button.setAttribute('aria-pressed', String(number > 0));
+    if (number) button.append(node('span', { className: 'place', textContent: number }));
+    return button;
+  };
+  const card = (name, title, note, action, shots) => node('section', { className: name },
+    node('div', { className: 'head' }, node('h2', { textContent: title }), node('small', { textContent: note }), action),
+    node('div', { className: 'shots' }, ...shots));
+  const setCard = set => card('set', set.city, `${set.films} films`,
+    node('button', { type: 'button', className: 'plain', textContent: 'Use this whole set',
+      onclick: () => pick(set.shots.map(shot => shotOf(set, shot))) }),
+    set.shots.map(shot => shotButton(shotOf(set, shot), `${set.city}, screen ${parseInt(shot.name, 10)}`)));
+  const publishedCard = () => card('set small', 'Published now', 'These stay until you pick new ones.', '',
+    shown.current.map((url, index) =>
+      node('div', { className: 'shot' }, node('img', { src: url, alt: `Published now, image ${index + 1}` }))));
+  const pickedCard = () => picked().length
+    ? card('set small chosen', 'New images, in this order', 'Click one to take it out.',
+      node('button', { type: 'button', className: 'plain', textContent: 'Clear all', onclick: () => pick([]) }),
+      picked().map(one => shotButton(one, `${one.city}, screen ${parseInt(one.name, 10)}`)))
+    : card('set small', 'New images', 'None picked yet.', '', []);
+
+  const render = () => {
+    const scrolled = [...document.querySelectorAll('.shots')].map(row => row.scrollLeft);
+    byId('tabs').replaceChildren(...boards.map(board => {
+      const tab = node('button', { type: 'button', textContent: (picks.has(board.key) ? '✓ ' : '') + nameOf(board),
+        onclick: () => { shown = board; render(); window.scrollTo(0, 0); } });
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(board === shown));
+      return tab;
+    }));
+    byId('board').replaceChildren(publishedCard(), pickedCard(), ...shown.sets.map(setCard),
+      ...(shown.sets.length ? [] : [node('p', { textContent: 'No sets were shot for this listing.' })]));
+    document.querySelectorAll('.shots').forEach((row, index) => { row.scrollLeft = scrolled[index] || 0; });
+    byId('status').textContent = notice || (picks.size
+      ? `${picks.size} of ${boards.length} listings change; the rest keep their images.`
+      : 'Click images in the order the listing should show them, from any city.');
+    byId('apply').disabled = picks.size === 0;
+  };
+
+  const done = steps => {
+    byId('tabs').replaceChildren();
+    byId('about').textContent = 'The images are committed. Nothing is published yet; run these when you are ready.';
+    byId('board').replaceChildren(...steps.flatMap(step =>
+      [node('h2', { textContent: step.title }), node('pre', { textContent: step.command })]));
+    byId('status').textContent = 'Done. You can close this page once you have the commands.';
+    byId('apply').remove();
+  };
+  byId('apply').onclick = async () => {
+    byId('apply').disabled = true;
+    byId('status').textContent = 'Replacing the images and drawing the feature graphics…';
+    try {
+      const answer = await fetch('/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([...picks].map(([board, shots]) =>
+          ({ board, shots: shots.map(({ set, name }) => ({ set, name })) }))) });
+      const shownAnswer = await answer.json();
+      if (answer.ok) return done(shownAnswer.steps);
+      byId('status').textContent = `Not applied: ${shownAnswer.error}`;
+    } catch {
+      byId('status').textContent = 'Not applied: the picker has stopped. Run scripts/store-images.sh pick again.';
+    }
+    byId('apply').disabled = false;
+  };
+
+  byId('about').textContent = `Shot on ${run}. Each set is one city.`;
+  render();
+}
+fetch('/boards.json').then(answer => answer.json()).then(init);
+</script>
+</html>

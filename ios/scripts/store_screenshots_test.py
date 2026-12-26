@@ -6,6 +6,7 @@ shell test case for case, with the shared engine's numbering cases (the Android 
 cases hold the shell tool and its Python rewrite (cli_harness.tool_path)."""
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import shutil
@@ -38,6 +39,11 @@ elif sub == "boot":
 elif sub == "shutdown":
     device(argv[2])["state"] = "Shutdown"
     save()
+elif sub == "create" and argv[2].endswith("Pro Max"):
+    devices.append({"name": argv[2], "udid": "MADE-UDID", "state": "Shutdown"})
+    next(iter(sims["devices"].values())).append(devices[-1])
+    save()
+    out("MADE-UDID")
 elif sub == "launch":
     hooks = {k[len("SIMCTL_CHILD_"):]: v for k, v in env.items() if k.startswith("SIMCTL_CHILD_")}
     with open(env["FAKE_LAUNCHES"], "a") as f:
@@ -178,6 +184,13 @@ class ClassesTest(IosCase):
         self.assertEqual(0, done.code, done.output)
         self.assertEqual(["SE-UDID"], self.launched_on())
 
+    def test_a_simulator_xcode_dropped_is_made_again_from_its_device_type(self) -> None:
+        self.sims = [sim for sim in self.sims if sim["name"] != PHONE]
+        self.city("uk", "leeds", "Leeds")
+        done = self.shoot("--iphone", "en-GB", "Leeds")
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual(["MADE-UDID"], self.launched_on())
+
     def test_a_missing_simulator_is_named(self) -> None:
         done = self.shoot("--iphone", "de-DE", "Berlin", env={"IOS_PHONE": "iPhone 1"})
         self.assertEqual(1, done.code, done.output)
@@ -208,15 +221,16 @@ class ClassesTest(IosCase):
 
 
 class ScreensTest(IosCase):
-    def test_five_deep_links_in_store_order_the_filtry_sheet_over_the_last(self) -> None:
+    def test_a_warm_up_then_five_deep_links_in_store_order_the_filtry_sheet_over_the_last(self) -> None:
         self.city("uk", "london", "London", films=["Toy Story 5", "Dune"])
         done = self.shoot("--iphone", "en-GB", "London")
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual(["kinowo://london", "kinowo://london?sort=rating", "kinowo://london/film?title=Toy%20Story%205",
+        self.assertEqual(["kinowo://london", "kinowo://london", "kinowo://london?sort=rating", "kinowo://london/film?title=Toy%20Story%205",
                           "kinowo://london?date=tomorrow", "kinowo://london"], self.links())
-        self.assertEqual([False, False, False, False, True],
+        self.assertEqual([False, False, False, False, False, True],
                          ["KINOWO_UITEST_OPEN_FILTERS" in x["hooks"] for x in self.launches()])  # type: ignore[operator]
-        self.assertEqual(["-areaPickerSeenCities", '("london")', "-selectedCountryCode", "uk", "-AppleLanguages",
+        self.assertEqual(["-areaPickerSeenCities", '("london")', "-swipeHintShownDate",
+                          datetime.date.today().isoformat(), "-selectedCountryCode", "uk", "-AppleLanguages",
                           "(en)", "-AppleLocale", "en"], self.launches()[0]["args"])
         self.assertEqual({"dev.kinowo.Kinowo"}, {x["bundle"] for x in self.launches()})
 
@@ -227,13 +241,13 @@ class ScreensTest(IosCase):
             done = self.shoot("--iphone", locale, slug.title(), self.path("out", country))
             self.assertEqual(0, done.code, done.output)
             self.assertEqual({f"-selectedCountryCode {country} -AppleLanguages ({language}) -AppleLocale {language}"},
-                             {" ".join(x["args"][2:]) for x in self.launches()})  # type: ignore[arg-type]
+                             {" ".join(x["args"][4:]) for x in self.launches()})  # type: ignore[arg-type]
 
     def test_a_missing_film_still_shoots_five_screens_repeating_the_listing(self) -> None:
         self.city("uk", "london", "London", films=[])
         done = self.shoot("--iphone", "en-GB", "London", self.path("out"))
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual("kinowo://london", self.links()[2])
+        self.assertEqual("kinowo://london", self.links()[3])
         self.assertEqual(FIVE, self.shots(self.path("out")))
         self.assertIn("London: no film from the API — repeating the listing for shot 3", done.stderr)
 
@@ -366,7 +380,7 @@ class ManyCitiesTest(IosCase):
         self.assertEqual(0, done.code, done.output)
         self.assertIn("2 cities from rank 3 × 1 countries", done.stdout)
         self.assertEqual(["kinowo://c", "kinowo://d"], [x for x in self.links() if "?" not in x and "/film" not in x
-                                                        ][::2])
+                                                        ][::3])
         self.assertIn("de-DE: 2/2 cities from rank 3", done.stdout)
         self.assertEqual([], self.shots(self.candidates("en-GB")))
 
@@ -385,6 +399,23 @@ class ManyCitiesTest(IosCase):
         self.assertIn("en-GB: 2/3 cities from rank 1", done.stdout)
         self.assertIn("en-GB: failed on BadCity", done.stderr)
         self.assertEqual([f"{n:03d}.png" for n in range(1, 11)], self.shots(self.candidates("en-GB")))
+
+    def test_store_sets_makes_one_finished_set_a_city_a_failed_one_replaced_by_the_next(self) -> None:
+        for films, name in enumerate(("CityOne", "BadCity", "CityThree", "CityFour")):
+            self.city("uk", name.lower(), name, films=[f"F{n}" for n in range(9 - films)])
+        sets = self.path("sets")
+        done = self.shoot("--iphone", "--country-top", "uk", "2", env={"STORE_SETS": sets})
+        self.assertEqual(0, done.code, done.output)
+        folder = os.path.join(sets, "en-GB", "phone-screenshots")
+        self.assertEqual([*FIVE, "set.json"], self.shots(os.path.join(folder, "cityone")))
+        with open(os.path.join(folder, "citythree", "set.json")) as f:
+            self.assertEqual({"city": "CityThree", "slug": "citythree", "films": 7, "rank": 3}, json.load(f))
+        self.assertNotIn("set.json", self.shots(os.path.join(folder, "badcity")))
+        self.assertFalse(os.path.exists(os.path.join(folder, "cityfour")))
+        self.assertEqual([], self.shots(self.candidates("en-GB")))
+        again = self.shoot("--iphone", "--country-top", "uk", "2", env={"STORE_SETS": sets})
+        self.assertNotIn("en-GB · CityOne", again.stdout)
+        self.assertIn("en-GB: 2/3 sets", again.stdout)
 
     def test_every_city_failing_is_said_out_loud_after_trying_each(self) -> None:
         for n in range(3):

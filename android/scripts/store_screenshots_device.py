@@ -15,6 +15,10 @@ from tool_process import Command, Runner
 
 PKG = "net.pawel.kinowo"
 ACT = "pl.kinowo.MainActivity"
+# what the AVD is made of, on the Pixel 9 Pro XL whose screen the taps are measured on
+# what every emulator runs with, whatever its AVD says: a new AVD has 2 GB and no GPU, and its System UI stops responding
+RESOURCES = ("-memory", "6144", "-gpu", "host")
+AVD_IMAGE = "system-images;android-36;google_apis;arm64-v8a"
 
 
 @dataclass
@@ -91,11 +95,13 @@ class Rig:
 
     def require_avd(self) -> None:
         if not self.avd_exists():
-            raise self.output.die(f"AVD '{self.avd}' not found. Create it (Android Studio) or pass AVD=<name>.")
+            raise self.output.die(f"AVD '{self.avd}' not found. Create it, or pass AVD=<name>:\n"
+                                  f"   sdkmanager emulator '{AVD_IMAGE}'\n"
+                                  f"   avdmanager create avd -n {self.avd} -k '{AVD_IMAGE}' -d pixel_9_pro_xl")
 
     def launch(self, *extra: str) -> None:
         """The emulator started in the background, detached, its chatter to the noise file."""
-        command = Command([self.emulator_path, "-avd", self.avd, *extra], self.env, log=self.noise, append=True,
+        command = Command([self.emulator_path, "-avd", self.avd, *RESOURCES, *extra], self.env, log=self.noise, append=True,
                           closed_stdin=True, detached=True)
         if self.runner.run(command) != 0:
             raise self.output.die(f"could not start {self.emulator_path}")
@@ -185,9 +191,11 @@ class Device:
     def booted(self) -> bool:
         return self.state() == "device" and self.boot_completed()
 
-    def disable_private_dns(self) -> None:
-        """Android 14's opportunistic Private DNS hangs behind a host VPN, so every lookup fails and the capture
+    def prepare(self) -> None:
+        """A booted system made fit to shoot. No "isn't responding" dialog: on a busy Mac one covers the screens and
+        takes the taps. No Private DNS: Android 14's opportunistic Private DNS hangs behind a host VPN, so every lookup fails and the capture
         shoots the app's error state. The emulators boot -read-only, so it is reapplied on every boot."""
+        self.adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
         self.adb("shell", "settings", "put", "global", "private_dns_mode", "off")
 
     def screen_size(self) -> str:
@@ -214,7 +222,7 @@ class Device:
             rig.output.step(f"booting {rig.avd}")
             rig.launch("-no-snapshot-load", "-no-boot-anim", "-netdelay", "none", "-netspeed", "full")
             self.wait_booted(240, 3, "emulator didn't finish booting")
-            self.disable_private_dns()
+            self.prepare()
             rig.booted[:] = [self.read("get-serialno").replace("\r", "").strip()]
             rig.output.done()
         self.adb("shell", "wm", "size", "reset")
@@ -241,6 +249,7 @@ class Device:
         rig.output.step(f"re-booting {rig.avd} :{port} (read-only)")
         rig.boot_readonly(port)
         self.wait_booted(420, 5, f"{self.serial} never came back after being closed")
+        self.prepare()
         self.adb("shell", "wm", "size", "reset")
         rig.output.done()
         if rig.pool_apk:
@@ -289,7 +298,7 @@ def boot_pool(rig: Rig, k: int) -> None:
             waited += 5
             if waited > 420:
                 raise rig.output.die(f"{device.serial} didn't finish booting")
-        device.disable_private_dns()
+        device.prepare()
         device.adb("shell", "wm", "size", "reset")
         rig.output.done()
 

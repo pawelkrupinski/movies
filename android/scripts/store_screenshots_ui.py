@@ -6,14 +6,15 @@ a node with the expected text makes each step assert the state it thinks it is i
 from __future__ import annotations
 
 import re
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
-from mobile.store_screenshots_common import ALL_COUNTRIES, COUNTRY, Edge, city_area_count, fold, naps
+from mobile.store_screenshots_common import COUNTRY, Edge, city_area_count, fold, naps
 from store_screenshots_device import Device
 
 Point = Tuple[int, int]
 NODE = re.compile(r"<node[^>]*>")
 TEXT = re.compile(r" text=\"([^\"]*)\"")
+DESCRIPTION = re.compile(r" content-desc=\"([^\"]*)\"")
 BOUNDS = re.compile(r" bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"")
 POLISH = {"ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z"}
 
@@ -26,16 +27,30 @@ def centre(node: str) -> Optional[Point]:
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-def node_center(xml: str, text: str) -> Optional[Point]:
-    """The centre of the first node reading `text` (case and diacritics folded, as the app's city search does), its
-    text fields skipped: typing "Liverpool" makes the search box itself read "Liverpool"."""
-    want = fold(text)
+def labelled(xml: str) -> List[Tuple[str, Point]]:
+    """Every node with a label -- its text, else its content description (an icon's) -- and its centre, in the tree's
+    order, text fields skipped: typing "Liverpool" makes the search box itself read "Liverpool"."""
+    found: List[Tuple[str, Point]] = []
     for match in NODE.finditer(xml):
         node = match.group(0)
-        label = TEXT.search(node)
-        if "EditText" not in node and label and BOUNDS.search(node) and fold(label.group(1)) == want:
-            return centre(node)
-    return None
+        label = next((m.group(1) for m in (TEXT.search(node), DESCRIPTION.search(node)) if m and m.group(1)), "")
+        point = centre(node)
+        if label and point and "EditText" not in node:
+            found.append((label, point))
+    return found
+
+
+def node_center(xml: str, text: str) -> Optional[Point]:
+    """The centre of the LAST node labelled `text` (case and diacritics folded, as the app's city search does): the
+    gate lists a region above the city of the same name ("Valencia" twice), and it is the city that is wanted."""
+    want = fold(text)
+    return next((point for label, point in reversed(labelled(xml)) if fold(label) == want), None)
+
+
+def below(xml: str, text: str) -> Optional[Point]:
+    """The centre of the first label under the one reading `text`."""
+    top = node_center(xml, text)
+    return next((point for _, point in labelled(xml) if point[1] > top[1] + 60), None) if top else None
 
 
 def field(xml: str) -> Optional[str]:
@@ -90,37 +105,25 @@ class Screen:
             raise self.rig.output.die(f"'{text}' never appeared on screen — the app is on an unexpected screen.")
         self.device.tap(point)
 
-    def wait_gate(self, limit: int = 150) -> bool:
-        """The gate is up once ANY country pill is drawn: the row opens wherever the persisted country left it."""
-        waited = 0
-        while waited < limit:
-            xml = self.ui_xml()
-            if any(node_center(xml, COUNTRY[c].name) for c in ALL_COUNTRIES):
-                return True
-            self.nap(3)
-            waited += 3
-        return False
-
     def screen_width(self) -> int:
         size = re.search(r".*: *([0-9]+)x[0-9]+", self.device.read("shell", "wm", "size").replace("\r", ""))
         return int(size.group(1)) if size else 1080
 
-    def scroll_to_country(self, name: str) -> Optional[Point]:
-        """The pill reading `name`, the row swiped leftwards (at a visible pill's height, within the screen's WIDTH)
-        until it shows: uiautomator reports only what is on screen. Bounded by time, not swipes -- the row fills
-        from /api/catalog a moment after the first pill renders."""
-        point = node_center(self.ui_xml(), name)
-        if point:
-            return point
+    def scroll_to_country(self, country: str) -> Optional[Point]:
+        """The country's pill, the row under the gate's header swiped leftwards (within the screen's WIDTH) until it
+        shows: uiautomator reports only what is on screen. Bounded by time, not swipes -- the row fills from
+        /api/catalog a moment after the first pill renders."""
+        name = COUNTRY[country].name
         xml = self.ui_xml()
-        rows = [p[1] for p in (node_center(xml, COUNTRY[c].name) for c in ALL_COUNTRIES) if p]
-        if not rows:
-            return None
+        point = node_center(xml, name)
+        row = below(xml, COUNTRY[country].header)
+        if point or not row:
+            return point
         width = self.screen_width()
         waited = 0
         while waited < 60:
-            self.device.adb("shell", "input", "swipe", str(width * 4 // 5), str(rows[0]), str(width // 5),
-                            str(rows[0]), "300")
+            self.device.adb("shell", "input", "swipe", str(width * 4 // 5), str(row[1]), str(width // 5),
+                            str(row[1]), "300")
             self.nap(2)
             waited += 2
             point = node_center(self.ui_xml(), name)
