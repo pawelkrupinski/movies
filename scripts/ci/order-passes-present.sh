@@ -11,7 +11,7 @@
 # THE CAUSE comes with it: the pass row posted its own as its commit status ("<row>-pass<N> (<country>) FAILED: <cause>",
 # leg-verdict.sh), read here for this run alone. A cause outside the code ("UNKNOWN: ...", suite_ceiling.py) is this row's
 # too: Identity model convergence #2258's comparison was a red of its own over a pass on throttled cores. No status, or an
-# API that does not answer (GH_TOKEN reads it): the row alone is named.
+# API that does not answer (GH_TOKEN reads it; gh's own error stays in the log): the row alone is named.
 # Tested by scripts/ci/order-passes-present-test.sh.
 set -uo pipefail
 dir=${1:?usage: order-passes-present.sh <dir> <passes> <row> <country>}
@@ -23,7 +23,7 @@ country=${4:?usage: order-passes-present.sh <dir> <passes> <row> <country>}
 cause_of() {
     CONTEXT="${GITHUB_WORKFLOW:-} / $1 ($country)" RUN="/runs/${GITHUB_RUN_ID:-}" \
         gh api "repos/${GITHUB_REPOSITORY:-}/commits/${GITHUB_SHA:-}/statuses?per_page=100" --paginate \
-        --jq '.[] | select(.context == env.CONTEXT and (.target_url | endswith(env.RUN))) | .description' 2>/dev/null \
+        --jq '.[] | select(.context == env.CONTEXT and (.target_url | endswith(env.RUN))) | .description' \
         | sed -n '1s/^.* FAILED: //p'
 }
 

@@ -13,7 +13,7 @@ import run_convergence_suite  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 LEG = "order-independence-p01-pass1 (united-states)"
-ENV = {"LEG": LEG, "LIMIT_MINUTES": "30", "RUNNER_TEMP": "/tmp/r", "GITHUB_STEP_SUMMARY": "/tmp/summary"}
+ENV = {"LEG": LEG, "LIMIT_MINUTES": "30", "RUNNER_TEMP": "/runner/temp", "GITHUB_STEP_SUMMARY": "/runner/summary"}
 # agentctl's lib/agentctl/classify.py UNKNOWN_LOG: a cause outside the code.
 OUTSIDE_THE_CODE = re.compile(r"::(error|warning)[^:]*::UNKNOWN: ")
 
@@ -29,12 +29,12 @@ class Ceiling:
         self.files = Files.in_memory()
         self.files.write_text("/proc/cpuinfo", cpuinfo(clock))
         self.files.write_text("/proc/loadavg", f"{load} 3/400 999\n")
-        self.files.write_text("/tmp/r/suite-started", "1000\n")
+        self.files.write_text("/runner/temp/suite-started", "1000\n")
         self.said: List[str] = []
         run_convergence_suite.report_ceiling(ENV, self.files, 1000.0 + ran, self.said.append)
 
     def why(self) -> str:
-        return self.files.read_text_or("/tmp/r/leg-verdict-why", "")
+        return self.files.read_text_or("/runner/temp/leg-verdict-why", "")
 
 
 class SuiteCeilingTest(unittest.TestCase):
