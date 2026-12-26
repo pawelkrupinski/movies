@@ -150,4 +150,41 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
       // byte-exact pin, bypassing only that one certificate's expiry.
       noException should be thrownBy TlsTrust.augmentedTrustManager.checkServerTrusted(Array(pinnedLeafFor(host)), "RSA")
     }
+
+  private val log = ClassLog.of(TlsTrust.getClass)
+
+  "loadCerts" should "log, and skip, a resource the classpath lacks" in {
+    val path = "/certs/no-such-cert-for-the-load-spec.pem"
+    val said = log.addedBy(path) { TlsTrust.loadCerts(Seq(path)) shouldBe empty }
+    said shouldBe List("error" -> s"TlsTrust: bundled cert resource not found: $path")
+  }
+
+  "contextOrDefault" should "log the failure and hand back the platform default" in {
+    val said = log.addedBy("the build broke") {
+      TlsTrust.contextOrDefault(scala.util.Failure(new IllegalStateException("the build broke"))) should be theSameInstanceAs javax.net.ssl.SSLContext.getDefault
+    }
+    said shouldBe List("error" -> "TlsTrust: falling back to default SSLContext (the build broke)")
+  }
+
+  it should "hand back what was built" in {
+    val built = javax.net.ssl.SSLContext.getInstance("TLS")
+    TlsTrust.contextOrDefault(scala.util.Success(built)) should be theSameInstanceAs built
+  }
+
+  "x509Of" should "refuse a factory that offers no X509TrustManager" in {
+    the[IllegalStateException] thrownBy TlsTrust.x509Of(Array.empty[javax.net.ssl.TrustManager]) should
+      have message "no X509TrustManager from default factory"
+  }
+
+  "the augmented trust manager" should "hold every bundled root as an anchor, each under an alias of its own" in {
+    val issuers = TlsTrust.augmentedTrustManager.getAcceptedIssuers.map(c => sha256(c.getEncoded)).toSet
+    TlsTrust.bundledCerts.map(c => sha256(c.getEncoded)).foreach(fingerprint => issuers should contain (fingerprint))
+  }
+
+  "compositeTrustManager" should "build with no extra roots, no pinned leaves, or both, trusting what the platform does" in {
+    val platform = TlsTrust.compositeTrustManager(Nil, Nil).getAcceptedIssuers
+    platform should not be empty
+    TlsTrust.compositeTrustManager(Nil, TlsTrust.pinnedExpiredLeafs).getAcceptedIssuers.length shouldBe platform.length
+    TlsTrust.compositeTrustManager(TlsTrust.bundledCerts, Nil).getAcceptedIssuers.length shouldBe platform.length + TlsTrust.bundledCerts.length
+  }
 }

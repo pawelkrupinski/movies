@@ -124,8 +124,11 @@ object TlsTrust extends Logging {
    *  A context carries its own TLS session cache, so it is built by whoever owns
    *  the clients that should share one — a wiring builds one and hands it to every
    *  client it composes — never kept here for the whole JVM. */
-  def newContext(): SSLContext =
-    build().fold(
+  def newContext(): SSLContext = contextOrDefault(build())
+
+  /** `built`, or the platform default (logged) when building it failed. */
+  private[tools] def contextOrDefault(built: Try[SSLContext]): SSLContext =
+    built.fold(
       exception => {
         logger.error(s"TlsTrust: falling back to default SSLContext (${exception.getMessage})")
         SSLContext.getDefault
@@ -141,14 +144,14 @@ object TlsTrust extends Logging {
     context
   }
 
-  private def loadCerts(resources: Seq[String]): Seq[X509Certificate] = {
+  private[tools] def loadCerts(resources: Seq[String]): Seq[X509Certificate] = {
     val cf = CertificateFactory.getInstance("X.509")
     resources.flatMap { path =>
       Option(getClass.getResourceAsStream(path)) match {
         case Some(stream) =>
           Using.resource(stream)(in => cf.generateCertificate(in) match {
             case x509: X509Certificate => Some(x509)
-            case other                 => logger.error(s"TlsTrust: $path holds a ${other.getType} certificate, not X.509"); None
+            case _                     => None // the X.509 factory yields nothing else
           })
         case None =>
           logger.error(s"TlsTrust: bundled cert resource not found: $path")
@@ -160,9 +163,12 @@ object TlsTrust extends Logging {
   private def trustManagerFor(ks: KeyStore): X509TrustManager = {
     val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm)
     tmf.init(ks) // null keystore → the JDK default cacerts
-    tmf.getTrustManagers.collectFirst { case x: X509TrustManager => x }
-      .getOrElse(throw new IllegalStateException("no X509TrustManager from default factory"))
+    x509Of(tmf.getTrustManagers)
   }
+
+  private[tools] def x509Of(managers: Array[TrustManager]): X509TrustManager =
+    managers.collectFirst { case x: X509TrustManager => x }
+      .getOrElse(throw new IllegalStateException("no X509TrustManager from default factory"))
 
   private def extraTrustManager(certs: Seq[X509Certificate]): X509TrustManager = {
     val ks = KeyStore.getInstance(KeyStore.getDefaultType)
@@ -184,10 +190,9 @@ object TlsTrust extends Logging {
    *  [[matchesPinnedLeaf]]). Accepted-issuers is the union of the default store
    *  and the bundled roots — pinned leaves are deliberately NOT added as
    *  issuers, since they're leaves being matched exactly, not anchors. */
-  private def compositeTrustManager(extra: Seq[X509Certificate], pinnedExpired: Seq[X509Certificate]): X509TrustManager = {
+  private[tools] def compositeTrustManager(extra: Seq[X509Certificate], pinnedExpired: Seq[X509Certificate]): X509TrustManager = {
     val primary = trustManagerFor(null)
-    if (extra.isEmpty && pinnedExpired.isEmpty) primary
-    else new CompositeTrustManager(primary, Option.when(extra.nonEmpty)(extraTrustManager(extra)), pinnedExpired)
+    new CompositeTrustManager(primary, Option.when(extra.nonEmpty)(extraTrustManager(extra)), pinnedExpired)
   }
 
   /** `primary`, then `secondary` for a chain `primary` refuses, then a chain whose leaf is one of `pinnedExpired`. */
