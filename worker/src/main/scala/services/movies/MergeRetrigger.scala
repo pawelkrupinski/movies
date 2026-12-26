@@ -64,13 +64,35 @@ object EnrichmentRetrigger {
 object MergeRetrigger {
 
   /** One input an enrichment resolves from, named, with how to tell whether it moved between two (record, key)
-   *  pairs: what [[changedInputs]] compares. Each input reads its own type of value (a title, a set of years, an id). */
-  final case class Input(name: String, moved: (MovieRecord, CacheKey, MovieRecord, CacheKey) => LatestTitleYear ?=> Boolean)
+   *  pairs (what [[changedInputs]] compares) and how to word the move (what a diagnosis prints). Each input reads
+   *  its own type of value (a title, a set of years, an id). */
+  final case class Input(
+    name:     String,
+    moved:    (MovieRecord, CacheKey, MovieRecord, CacheKey) => LatestTitleYear ?=> Boolean,
+    describe: (MovieRecord, CacheKey, MovieRecord, CacheKey) => LatestTitleYear ?=> String
+  )
 
   object Input {
     /** An input read as an `A` off a (record, key) pair, moved when the two reads differ. */
     def reading[A](name: String)(read: (MovieRecord, CacheKey) => LatestTitleYear ?=> A): Input =
-      Input(name, (before, beforeKey, after, afterKey) => !java.util.Objects.equals(read(before, beforeKey), read(after, afterKey)))
+      Input(
+        name,
+        (before, beforeKey, after, afterKey) => !java.util.Objects.equals(read(before, beforeKey), read(after, afterKey)),
+        (before, beforeKey, after, afterKey) => describeMove(name, read(before, beforeKey), read(after, afterKey))
+      )
+
+    /** `name: before → after`, a collection (bare or in an Option) as what it gained and lost. */
+    private def describeMove[A](name: String, before: A, after: A): String = (itemsOf(before), itemsOf(after)) match {
+      case (Some(was), Some(now)) =>
+        s"$name: ${((now.diff(was)).map(v => s"+'$v'") ++ was.diff(now).map(v => s"-'$v'")).mkString(" ")}"
+      case _ => s"$name: $before → $after"
+    }
+
+    private def itemsOf[A](value: A): Option[Seq[String]] = value match {
+      case items: Iterable[?] => Some(items.toSeq.map(String.valueOf))
+      case option: Option[?]  => option.flatMap(itemsOf)
+      case _                  => None
+    }
 
     // Read each key's OWN normalised form rather than re-sanitizing its title: a
     // CacheKey carries the identity its builder computed, so this compares what the

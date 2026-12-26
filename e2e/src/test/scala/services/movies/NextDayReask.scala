@@ -65,15 +65,6 @@ object NextDayReask {
   private def slotsOf(change: InputChange) =
     if (change.slots.isEmpty) "" else s" (slot${if (change.slots.sizeIs == 1) "" else "s"} ${change.slots.mkString(", ")})"
 
-  /** `name: before → after`, a collection as what it gained and lost. */
-  private[movies] def describe(name: String, before: Any, after: Any): String = (before, after) match {
-    case (a: Iterable[?], b: Iterable[?]) =>
-      val (was, now) = (a.toSeq.map(String.valueOf), b.toSeq.map(String.valueOf))
-      s"$name: ${((now.diff(was)).map(v => s"+'$v'") ++ was.diff(now).map(v => s"-'$v'")).mkString(" ")}"
-    case (Some(a: Iterable[?]), Some(b: Iterable[?])) => describe(name, a, b)
-    case (a, b) => s"$name: $a → $b"
-  }
-
   /** The day-one recording the diagnosis reads: every film's input-changing writes (by `MovieCache.onResident`, which
    *  sees every writer's, the projection's included) and every enrichment's ask (its handler's freshness stamp), on
    *  one sequence. The harness's clock stands still through day one, so the order is the sequence, not the instant. */
@@ -91,7 +82,7 @@ object NextDayReask {
         val inputs = MergeRetrigger.changedInputs(before, beforeKey, stored.record, key)
         if (inputs.nonEmpty) {
           val rendered = inputs.valuesIterator.flatten.toSeq.distinct
-            .map(i => i -> describe(i.name, i.read(before, beforeKey), i.read(stored.record, key))).toMap
+            .map(i => i -> i.describe(before, beforeKey, stored.record, key)).toMap
           val slots = stored.record.data.collect { case (source, slot) if !before.data.get(source).contains(slot) =>
             models.Source.cinemaOf(source).fold(source.toString)(_.displayName) }.toSeq.distinct.sorted
           changes.computeIfAbsent(stored.id, _ => new java.util.concurrent.ConcurrentLinkedQueue[InputChange]())
