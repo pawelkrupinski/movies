@@ -144,4 +144,38 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     pooled.index.entries.map(_.digest) shouldBe base.index.entries.map(_.digest)
     pooled.index.entries.map(_.takes) shouldBe base.index.entries.map(_.takes)
   }
+
+  it should "answer every kind of read through a recording context as the corpus does, recording what it answered" in {
+    import FamilyIndex.ContextRead.*
+    val corpus    = IdentityResolver.contextOf(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned)
+    val recording = new FamilyIndex.RecordingContext(corpus)
+    val title     = base.index.entries.flatMap(_.context.keys).collectFirst { case TitleGroup(key) => key }
+    val query     = CandidateQuery.Title("dune")
+    recording.candidate(TmdbId(438631)) shouldBe corpus.candidate(TmdbId(438631))
+    recording.houseRanking shouldBe corpus.houseRanking
+    recording.titleGroup("dune") shouldBe corpus.titleGroup("dune")
+    recording.wholeTitle("dune") shouldBe corpus.wholeTitle("dune")
+    recording.segmentSpread("dune") shouldBe corpus.segmentSpread("dune")
+    recording.reachedBy("dune") shouldBe corpus.reachedBy("dune")
+    recording.ranked(query) shouldBe corpus.ranked(query)
+    recording.houses.of.get("Helios") shouldBe corpus.houses.of.get("Helios")
+    recording.houses.of.toSeq shouldBe corpus.houses.of.toSeq
+    recording.houses.of.removed("Helios") shouldBe corpus.houses.of.removed("Helios")
+    recording.houses.of.updated("Helios", "x") shouldBe corpus.houses.of.updated("Helios", "x")
+    recording.values.keySet shouldBe Set[FamilyIndex.ContextRead[?]](Record(TmdbId(438631)), HouseRanking, TitleGroup("dune"), WholeTitle("dune"),
+      SegmentSpread("dune"), ReachedBy("dune"), Ranked(query), House("Helios"), Houses)
+    recording.values.keys.foreach(read => read.digestIn(corpus) shouldBe recording.reads(read))
+    title should not be empty
+  }
+
+  it should "find the families holding a block key, a rule, a context read, and none for a key nobody holds" in {
+    val dunes = familyOf("Dune")
+    val key   = dunes.blockKeys.head
+    base.index.holdersOf(key) should contain(dunes)
+    base.index.holdersOf("no such key") shouldBe Nil
+    base.index.readersOf(FamilyIndex.ContextRead.House("no such banner")) shouldBe Nil
+    base.index.rules shouldBe base.index.entries.flatMap(_.rules.values.flatten).toSet
+    FamilyIndex.blockKeyHolders(base.index)(key) should contain allElementsOf dunes.members.keySet
+    FamilyIndex.blockKeyHolders(base.index)("no such key") shouldBe Set.empty
+  }
 }

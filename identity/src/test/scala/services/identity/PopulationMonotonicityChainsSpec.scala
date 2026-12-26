@@ -69,4 +69,103 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
       Seq(2 -> Set(b1.key, b2.key), 9 -> Set(a1.key, a2.key))
     PopulationMonotonicity.multiListingFamilies(Seq(a1, a2, b1, b2), familyOf, _ == a1.key).map(_._1) shouldBe Seq(9)
   }
+
+  "A flip's path" should "list each decided take once with the prefix size it was first taken at, Pending steps left out" in {
+    val flip = PopulationMonotonicity.Flip(FilmTable.listing(models.KinoMuza, "T").key, 0,
+      Seq(1 -> Some("tmdb:1"), 2 -> None, 3 -> Some("tmdb:1"), 4 -> Some("none"), 5 -> Some("tmdb:1")))
+    flip.path shouldBe "tmdb:1@1 -> none@4 -> tmdb:1@5"
+    flip.copy(takes = Nil).path shouldBe ""
+  }
+
+  "A flip's shape" should "read the value it went back to, not the first value it ever held" in {
+    def shape(takes: String*) = PopulationMonotonicity.Flip(FilmTable.listing(models.KinoMuza, "T").key, 0, takes.zipWithIndex.map { case (t, i) => (i + 1) -> Some(t) }).shape
+    shape("none", "tmdb:1", "tmdb:2", "tmdb:1") shouldBe "film-none-film"
+    shape("none", "tmdb:1") shouldBe "film-none-film"
+  }
+
+  "The subsets of a population" should "be refused past twenty listings, naming the count" in {
+    the[IllegalArgumentException] thrownBy PopulationMonotonicity.subsets(21) should have message "requirement failed: 21 listings: too many to walk every subset"
+    PopulationMonotonicity.subsets(20) should have size (1 << 20)
+  }
+
+  "A report" should "read its figures off the families that flipped and the contested listings taking a film" in {
+    import PopulationMonotonicity.{Flip, FamilyFlips, Report}
+    val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t).key)
+    def flip(key: models.ListingKey, takes: String*) = Flip(key, 0, takes.zipWithIndex.map { case (t, i) => (i + 1) -> Some(t) })
+    val film   = flip(a, "tmdb:1", "tmdb:2", "tmdb:1")
+    val none   = flip(b, "none", "tmdb:1", "none")
+    val report = Report(5, 3, 1, 2, 12.4, Seq(FamilyFlips("A", 3, Seq(film, none, film.copy(chain = 1)), Set(b)), FamilyFlips("C", 2, Seq(flip(c, "tmdb:1", "none", "tmdb:1")), Set(c))), 1,
+      Seq((a, Some("tmdb:1"), Map.empty), (b, Some("none"), Map.empty), (c, Some("tmdb:2"), Map.empty), (c, None, Map.empty)))
+    report.flips should have size 4
+    report.listingsFlipped shouldBe 3
+    report.bareFlipped shouldBe 2
+    report.byShape shouldBe Map("film-film-film" -> 1, "none-film-none" -> 1, "film-none-film" -> 1)
+    report.contestedTaking shouldBe 2
+    report.line("pl") shouldBe "kind=identity.population_flips country=pl families=5 walked=3 too_large=1 out_of_time=2 families_flipped=2 listings_flipped=3 " +
+      "bare_flipped=2 shape_film-film-film=1 shape_film-none-film=1 shape_none-film-none=1 a3_apart=1 contested_bare=4 contested_bare_taking=2 seconds=12"
+  }
+
+  "The families a report walks" should "include one of three listings" in {
+    val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t))
+    PopulationMonotonicity.multiListingFamilies(Seq(a, b, c), Map(a.key -> 1, b.key -> 1, c.key -> 1), _ => true).map(_._2.size) shouldBe Seq(3)
+  }
+
+  "The corpus report" should "count no listing apart, and no family flipped, when the corpus took what the walk takes; walk none once its budget is spent" in {
+    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
+    val pair   = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)))
+    val table  = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
+    val corpus = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
+    val report = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L))
+    report.walked shouldBe 1
+    report.apart shouldBe 0
+    report.flipped shouldBe empty
+    val spent = PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L),
+      PopulationMonotonicity.WalkBounds(budgetSeconds = 0))
+    spent.walked shouldBe 0
+    spent.outOfTime shouldBe 1
+  }
+
+  "The corpus with listings absent" should "drop them from their title's group and reach, leave the other titles, and stay itself when none is absent" in {
+    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
+    val pair   = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)),
+      FilmTable.listing(models.KinoMuza, "Other", Some(2020)))
+    val table  = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
+    val generation = PopulationMonotonicity.Subsets.of(pair, table, normalizer, ResolveInputs.Unpinned).generation
+    val index  = new PopulationMonotonicity.Without.Index(generation)
+    val whole  = generation.context
+    index(whole, Set.empty) should be theSameInstanceAs whole
+    val klondike = generation.nodeOfListing(pair.head.key)
+    val other    = generation.nodeOfListing(pair(2).key)
+    val titleKlondike = CorpusContext.titleOf(klondike)
+    val titleOther    = CorpusContext.titleOf(other)
+    val absent = index(whole, Set(pair.head.key))
+    whole.titleGroup(titleKlondike).size shouldBe 2
+    absent.titleGroup(titleKlondike).size shouldBe 1
+    absent.titleGroup(titleOther) shouldBe whole.titleGroup(titleOther)
+    absent.reachedBy(titleOther) shouldBe whole.reachedBy(titleOther)
+    whole.reachedBy(titleKlondike).map(_._1) should contain(klondike.id)
+    absent.reachedBy(titleKlondike).map(_._1) should not contain klondike.id
+    absent.reachedBy(titleKlondike).map(_._1).toSet shouldBe Set(vocabulary.NodeId(pair(1).sortKey))
+    index(whole, pair.map(_.key).toSet - pair(2).key).reachedBy(titleKlondike) shouldBe empty
+  }
+
+  "The flips of a population" should "name each listing whose take went back along a chain, with its takes by prefix size" in {
+    val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t))
+    def resolve(prefix: Seq[services.identity.measures.Listing]) =
+      prefix.map(_.key -> Some(if (prefix.size == 2) "tmdb:2" else "tmdb:1")).toMap
+    val found = PopulationMonotonicity.flips(Seq(a, b, c), resolve, 1L, 10, 3)
+    found should not be empty
+    found.foreach { flip =>
+      flip.takes.map(_._1) shouldBe flip.takes.map(_._1).sorted
+      flip.takes.flatMap(_._2).distinct.size shouldBe 2
+    }
+    found.map(_.chain).toSet.subsetOf((0 until 10).toSet) shouldBe true
+  }
+
+  "A whole resolve's takes" should "name each listing's take, the film for a resolved pair" in {
+    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
+    val pair  = Seq(FilmTable.listing(models.KinoMuza, "Klondike", Some(2022)), FilmTable.listing(models.Multikino, "Klondike", Some(2022)))
+    val table = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
+    PopulationMonotonicity.wholeTakes(table, normalizer, ResolveInputs.Unpinned)(pair) shouldBe pair.map(_.key -> Some("tmdb:1")).toMap
+  }
 }
