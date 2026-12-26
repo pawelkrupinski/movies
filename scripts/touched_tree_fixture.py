@@ -13,6 +13,7 @@ import sys
 from typing import Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from code_tools.touched_tree import OVERLAY  # noqa: E402
 from harness import cli_harness  # noqa: E402
 
 ROOT = cli_harness.ROOT
@@ -36,9 +37,7 @@ def without_bytecode(_directory: str, names: List[str]) -> List[str]:
 
 COPIED = ("scripts/coverage-touched", "scripts/mutation-check", "scripts/coverage_touched.py",
           "scripts/mutation_check.py", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
-          "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", "project/refactor-tools.sbt",
-          "refactor-tools.sbt", "project/AnalysisUnits.scala", "project/TouchedSpecs.scala",
-          "project/UsedNamesAccess.scala")
+          "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", *OVERLAY)
 # The copy's sbt-warm: `--stop` logged, a command holding $HANG_ON hangs (its pid in $HANG_PID), the rest the stub's
 SBT_WARM = """#!/usr/bin/env bash
 echo "$PWD|$*" >> "$WARM_CALLS"
