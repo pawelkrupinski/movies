@@ -330,8 +330,8 @@ lazy val base = (project in file("base"))
       jsoup,                 // TextNormalization's HTML-to-text
       scalatestPlay % Test,
     ),
-    // testkit's sources for a spec's raw threads and its point marker (testkit builds on base, so base's specs compile them themselves).
-    Test / unmanagedSources ++= Seq("DedicatedThreads", "ThePoint").map(name => (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / s"$name.scala"),
+    // testkit's sources for a spec's raw threads, its polling and its point marker (testkit builds on base, so base's specs compile them themselves).
+    Test / unmanagedSources ++= Seq("DedicatedThreads", "ThePoint", "Eventually").map(name => (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / s"$name.scala"),
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
