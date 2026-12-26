@@ -355,7 +355,7 @@ web:services.review.ReviewDigestSpec	test/resources/fixtures/identity-judgements
 web:services.review.ReviewAnswersSpec	web/src/test/resources/review/all-answers.json
 web:services.review.TmdbPosterLookupSpec	web/src/test/resources/review/tmdb-movie-4935.json
 web:tools.CatalogSeedSpec	android/app/src/main/assets/catalog-seed.json ios/Kinowo/catalog-seed.json build.sbt
-web:tools.ShareCardTextSpec	web/src/main/resources/messages*
+web:tools.ShareCardTextDriftSpec	web/src/main/resources/messages*
 worker:clients.enrichment.FilmwebClientSpec	test/resources/fixtures/filmweb/*
 worker:clients.enrichment.TmdbClientSpec	test/resources/fixtures/08-06-2026/api.themoviedb.org/3/movie/365398/credits.0 test/resources/fixtures/tmdb/search_lalka_2026.json worker/src/test/resources/logback-test.xml
 worker:diagnostics.FilmwebDiffArgumentsSpec	.github/workflows/filmweb-diff.yml
