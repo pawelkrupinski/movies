@@ -37,6 +37,15 @@ final class ClassLog private (logger: LogbackLogger) {
   /** The `(level, message)` of every line so far that mentions `marker`, level lower-case, oldest first. */
   def about(marker: String): List[(String, String)] =
     events.asScala.toList.filter(_.getFormattedMessage.contains(marker)).map(e => e.getLevel.toString.toLowerCase(java.util.Locale.ROOT) -> e.getFormattedMessage)
+
+  /** The lines mentioning `marker` that `body` adds: the logger is shared by every spec of the JVM, and a mutation run
+   *  keeps one JVM across mutants, so a constant message an earlier test (or the unmutated run) logged would otherwise
+   *  satisfy an assertion on the message the mutant has changed. */
+  def addedBy(marker: String)(body: => Unit): List[(String, String)] = {
+    val before = about(marker).size
+    body
+    about(marker).drop(before)
+  }
 }
 
 object ClassLog {

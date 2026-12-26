@@ -136,8 +136,7 @@ class HostCircuitBreakerHttpFetch(
   /** Millis until this host's open breaker goes half-open, or 0 if it isn't open. */
   private[tools] def openRemainingMillis(host: String): Long =
     Option(breakers.get(host)).flatMap(_.openUntil)
-      .map(until => JDuration.between(clock.instant(), until).toMillis)
-      .filter(_ > 0L).getOrElse(0L)
+      .fold(0L)(until => math.max(0L, JDuration.between(clock.instant(), until).toMillis))
 
   /** Route one transition to the injected sink, or to `level` on this class's
    *  logger in production — the sink is level-blind, so the call site picks. */
@@ -167,7 +166,7 @@ class HostCircuitBreakerHttpFetch(
    *  which of the two it was. A server error from a page already counted since the host last answered is not
    *  counted again (see the class doc), unless it is an open host's probe failing. */
   private def onFailure(host: String, url: String, cause: Throwable): Unit = {
-    val why     = Some(HostFailure.describe(cause))
+    val why     = HostFailure.describe(cause)
     val page    = HostFailure.failingPage(url, cause)
     val opening = new AtomicReference[Option[Opening]](None)
     breakers.compute(host, (_, prev) => {
@@ -181,34 +180,32 @@ class HostCircuitBreakerHttpFetch(
   /** A host's breaker after one more trip-worthy failure (on `page`, when it is a page's), and the opening it made,
    *  if it made one: open (or re-open) at the threshold. A server error from a page already counted since the host
    *  last answered leaves it as it was (see the class doc), unless it is an open host's probe failing. */
-  private def afterFailure(prev: Option[Breaker], page: Option[String], why: Option[String],
+  private def afterFailure(prev: Option[Breaker], page: Option[String], why: String,
                            now: Instant): (Breaker, Option[Opening]) = {
     val wasOpen  = prev.exists(_.openUntil.isDefined)
     val known    = prev.fold(Set.empty[String])(_.failedPages)
     val failures = prev.fold(0)(_.failures) + 1
-    // at most `failureThreshold` pages: past it the host is open, and a probe's failure re-opens it whatever page
-    val pages    = if (known.size < failureThreshold) known ++ page else known
     prev match {
       case Some(counted) if !wasOpen && page.exists(known.contains) => (counted, None)
-      case _ if failures < failureThreshold                         => (Breaker(failures, None, why, failedPages = pages), None)
+      case _ if failures < failureThreshold                         => (Breaker(failures, None, Some(why), failedPages = known ++ page), None)
       case _ =>
         // a failed probe doubles the cooldown; the first opening starts at `openDuration`
         val window = prev.filter(_ => wasOpen).fold(openDuration.toMillis)(p => math.min(p.windowMs * 2, maxOpenDuration.toMillis))
-        (Breaker(failures, Some(now.plusMillis(window)), why, window, pages), Some(Opening(reopened = wasOpen, window)))
+        (Breaker(failures, Some(now.plusMillis(window)), Some(why), window), Some(Opening(reopened = wasOpen, window)))
     }
   }
 
   /** Keep, count, tell and log a host's opening: the first one is news to the meter and the listener; a re-opening
    *  (a failed probe) only says how much longer the host is skipped. */
-  private def announceOpening(host: String, why: Option[String], opening: Opening): Unit = {
-    keep(_.failed(UnrecoveredHosts.Host(host, why, clock.instant())))
+  private def announceOpening(host: String, why: String, opening: Opening): Unit = {
+    keep(_.failed(UnrecoveredHosts.Host(host, Some(why), clock.instant())))
     if (opening.reopened)
       announce(logger.warn(_), s"Circuit for $host STILL open — its half-open probe failed too " +
-        s"(last: ${why.getOrElse("unknown")}); skipping all calls to it for another ${opening.windowMs / 1000}s.")
+        s"(last: $why); skipping all calls to it for another ${opening.windowMs / 1000}s.")
     else {
       meter.opened(); tell(host, Transition.Opened)
       announce(logger.warn(_), s"Circuit OPEN for $host after $failureThreshold consecutive failures " +
-        s"(last: ${why.getOrElse("unknown")}) — skipping all calls to it for ${openDuration.toSeconds}s.")
+        s"(last: $why) — skipping all calls to it for ${openDuration.toSeconds}s.")
     }
   }
 
