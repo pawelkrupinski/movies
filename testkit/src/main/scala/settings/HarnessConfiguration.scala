@@ -35,6 +35,9 @@ final class HarnessConfiguration(val env: Env) {
   /** `KINOWO_ALLOW_REMOTE_IT` (`1` or `true`). */
   def remoteIntegrationAllowed: RemoteIntegrationAllowed = RemoteIntegrationAllowed(env.flag("KINOWO_ALLOW_REMOTE_IT"))
 
+  /** `TEST_DATABASE_PER_JVM` (`1` or `true`): the mutation shard's switch, set where several test-runner JVMs run at once. */
+  def databasePerJvm: DatabasePerJvm = DatabasePerJvm(env.flag("TEST_DATABASE_PER_JVM"))
+
   /** `KINOWO_SPEC_TIME_SCALE` — a whole-number multiplier on every test wait bound (`tools.SpecTimeouts`),
    *  for a runner slower than the defaults allow for; 1 when unset. */
   def specTimeScale: SpecTimeScale = SpecTimeScale(count("KINOWO_SPEC_TIME_SCALE", 1))

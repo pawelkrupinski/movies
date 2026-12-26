@@ -71,6 +71,7 @@ PRODUCTION_MODULES = ("base", "http", "common", "identity", "scrapers", "web", "
 # `integration-test` rows do.
 INTEGRATION_MODULES = ("web", "worker")
 GENERATED = ".*/target/.*"
+LIVE_SITES_TAG = "integration.LiveSites"  # build.sbt's LiveSitesTag: a canary of a third-party site, never run in a report
 CLEAR = "session clear"
 UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
 HEADER = "module\tstatements\tinvoked\tuncovered\tpercent"
@@ -111,9 +112,27 @@ def coverage_summary(files: Files, modules: Sequence[str]) -> List[str]:
 
 
 # ── mutation ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def integration_widening(module: str) -> List[str]:
+    """Session settings widening the module's Test run to its integration suites too (the stryker4s fork's runners take the
+    mutated module's Test fullClasspath, testGrouping, envVars and testOptions), so what only they reach is not NoCoverage.
+    `it` is a config of the same project that extends Test, so its envVars and testOptions delegate to Test's: reading
+    them back into Test is a cycle, and the two additions are written out (the live-sites tag the `it` config always
+    excludes, build.sbt; a database prefix a runner JVM). Its classpath is read without its unmanagedClasspath (which holds
+    Test's own fullClasspath, another cycle)."""
+    test, it = f"{module} / Test", f"{module} / IntegrationTest"
+    classpath = " ++ ".join(f"({it} / {k}).value" for k in ("managedClasspath", "internalDependencyClasspath", "exportedProducts"))
+    return [f"set {test} / fullClasspath := (({test} / fullClasspath).value ++ {classpath}).distinct",
+            f"set {test} / testGrouping := ({test} / testGrouping).value ++ ({it} / testGrouping).value",
+            f'set {test} / envVars += ("TEST_DATABASE_PER_JVM" -> "true")',
+            f'set {test} / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", "{LIVE_SITES_TAG}")']
+
+
 def mutation_commands(module: str, concurrency: str) -> List[str]:
-    """scripts/mutation-check's settings over every source of the module, every one of its specs."""
-    return settings(module, [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
+    """scripts/mutation-check's settings over every source of the module, every one of its specs (and, for a module with an
+    `it` config, its integration suites: they need Mongo, MONGODB_URI)."""
+    commands = settings(module, [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
+    widening = integration_widening(module) if module in INTEGRATION_MODULES else []
+    return commands[:-1] + widening + commands[-1:]
 
 
 def mutation_counts(report: str) -> List[str]:

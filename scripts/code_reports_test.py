@@ -124,6 +124,26 @@ class MutationReportTest(CodeReportsCase):
         self.assertEqual(argv[-1], "base/stryker")
         self.assert_cleared_unpublished(runner)
 
+    def test_a_module_with_integration_suites_runs_them_in_its_shard_with_a_database_a_jvm(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [])
+        self.run_tool(runner, "mutation", "worker")
+        argv = runner.report_runs()[0]
+        widened = [a for a in argv if a.startswith("set worker / Test / ")]
+        self.assertEqual([a.split(" ")[5] for a in widened], ["fullClasspath", "testGrouping", "envVars", "testOptions"])
+        self.assertIn("IntegrationTest / exportedProducts", widened[0])
+        self.assertIn("IntegrationTest / testGrouping", widened[1])
+        self.assertIn('"TEST_DATABASE_PER_JVM" -> "true"', widened[2])
+        self.assertIn('"-l", "integration.LiveSites"', widened[3])
+        self.assertEqual(argv[-1], "worker/stryker")
+        self.assertEqual(argv[-5:-1], widened)
+
+    def test_a_module_without_them_is_mutated_under_its_unit_specs_alone(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [])
+        self.run_tool(runner, "mutation", "base")
+        self.assertEqual([a for a in runner.report_runs()[0] if "/ Test / " in a], [])
+
     def test_the_newest_report_is_counted_by_status(self) -> None:
         self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
         self.files.write_text("target/stryker4s-report/2026-12-08/report.json", report("Killed", "Survived", "Killed"))
@@ -207,6 +227,13 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn(token, mutation_job)
         self.assertEqual(workflow_text().count("secrets.STRYKER4S_PACKAGES_TOKEN"), mutation_job.count(
             "secrets.STRYKER4S_PACKAGES_TOKEN"))
+
+    def test_web_and_worker_rows_alone_start_mongo_and_know_where_it_is(self) -> None:
+        job = workflow_text().split("\n    mutation:\n", 1)[1].split("\n    mutants-gate:\n", 1)[0]
+        self.assertEqual(job.count("scripts/ci/start-mongo-replset.sh"), 1)
+        self.assertEqual(job.count("if: matrix.module == 'web' || matrix.module == 'worker'"), 2)
+        self.assertIn("MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true", job)
+        self.assertIn("ubuntu-22.04", job)
 
     def test_the_overlay_names_the_fork_and_the_normal_build_keeps_upstream(self) -> None:
         self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.6"', tool_file(".github/stryker4s-fork/plugins.sbt"))

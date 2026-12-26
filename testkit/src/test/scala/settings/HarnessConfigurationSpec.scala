@@ -25,6 +25,11 @@ class HarnessConfigurationSpec extends AnyFlatSpec with Matchers {
     resolvedFrom("KINOWO_CONVERGENCE_FILL_ONLY" -> "no").gapFill shouldBe GapFill(false)
   }
 
+  it should "resolve the per-JVM database switch, off unless asked" in {
+    resolvedFrom().databasePerJvm shouldBe DatabasePerJvm(false)
+    resolvedFrom("TEST_DATABASE_PER_JVM" -> "true").databasePerJvm shouldBe DatabasePerJvm(true)
+  }
+
   it should "resolve which order-independence passes a split row replays, every pass when unset" in {
     resolvedFrom().orderPasses shouldBe None
     resolvedFrom("KINOWO_CONVERGENCE_ORDER_PASSES" -> "0,1").orderPasses shouldBe Some(OrderPasses(Seq(0, 1)))

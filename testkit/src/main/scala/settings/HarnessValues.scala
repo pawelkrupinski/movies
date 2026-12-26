@@ -11,6 +11,8 @@ object RecordingFixtureDirectory { def apply(value: String): RecordingFixtureDir
 /** `KINOWO_ALLOW_REMOTE_IT` — an integration run deliberately allowed onto a credentialed
  *  cluster. */
 final case class RemoteIntegrationAllowed(value: Boolean) extends AnyVal
+/** Each test JVM of the run takes a database prefix of its own (a mutation shard's several runner JVMs share one server). */
+final case class DatabasePerJvm(value: Boolean) extends AnyVal
 /** `KINOWO_RACE_SEED` — the seed round 1 of a concurrency spec is drawn from. */
 opaque type RaceSeed = Long
 object RaceSeed { def apply(value: Long): RaceSeed = value; extension (x: RaceSeed) def value: Long = x; given CanEqual[RaceSeed, RaceSeed] = CanEqual.derived }

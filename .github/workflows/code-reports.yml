@@ -11,7 +11,8 @@ name: Code reports
 #                       do; scoverage merges their measurements into the owning module's report) under scoverage; the artifact
 #                       `coverage-report` keeps each module's and the aggregate's scoverage.xml at scoverage's default
 #                       paths (<module>/target/scala-*/scoverage-report/, target/scala-*/scoverage-report/).
-#   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs; the artifact
+#   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs (web and worker: and their integration suites, against a Mongo
+#                       started as the coverage job's, a database prefix a runner JVM, TEST_DATABASE_PER_JVM); the artifact
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json. Under the
 #                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.6, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
@@ -172,7 +173,7 @@ jobs:
         name: mutation (${{ matrix.module }})
         needs: [plan]
         if: needs.plan.outputs.mutation == 'true'
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
         # Two test JVMs a row (--concurrency 2), at most two rows at once: ci-runner's measure lane serves measurements too.
         # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
         # four the fork first runs keep 360 until a run measures them.
@@ -194,12 +195,31 @@ jobs:
             # The deploy specs read the GitOps manifests at their old path (ci.yml's `test` job says why).
             - name: Check out the gitops manifests (movies-gitops main, anonymously)
               run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/pawelkrupinski/movies-gitops" infra/kubernetes
+            # web and worker mutate under their integration suites too (scripts/code_reports.py widens the Test run): the same
+            # throwaway Mongo as the coverage job's, one server for the row's runner JVMs, each with databases of its own.
+            - name: Start MongoDB (single-node replica set, for change streams)
+              if: matrix.module == 'web' || matrix.module == 'worker'
+              uses: ./.github/actions/pull-pinned-image
+              with:
+                  image: mongo
+                  then: scripts/ci/start-mongo-replset.sh
+                  background: mongo-start
+                  dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+              env:
+                  MONGO_MAJORITY_JOURNAL: 'false'
             - uses: ./.github/actions/setup-sbt-build
               with:
                   target-cache-restore-only: 'true'
+            - name: Wait for MongoDB, started in the background above
+              if: matrix.module == 'web' || matrix.module == 'worker'
+              run: scripts/ci/in-background.sh wait mongo-start 240
             - name: Mutation testing of ${{ matrix.module }}
               env:
                   MODULE: ${{ matrix.module }}
+                  TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+                  MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
+                  MONGODB_DB: kinowo
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
               run: |
                   cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt

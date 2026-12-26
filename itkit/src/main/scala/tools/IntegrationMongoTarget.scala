@@ -1,6 +1,6 @@
 package tools
 
-import settings.{HarnessConfiguration, MongoDatabaseName, MongoUri, ProcessConfiguration, RemoteIntegrationAllowed}
+import settings.{DatabasePerJvm, HarnessConfiguration, MongoDatabaseName, MongoUri, ProcessConfiguration, RemoteIntegrationAllowed}
 
 /**
  * The Mongo an integration run writes to: the throwaway cluster (`uri`), the database name
@@ -26,7 +26,13 @@ object IntegrationMongoTarget {
    *  named. */
   def from(configuration: ProcessConfiguration): Option[IntegrationMongoTarget] = {
     val address = configuration.mongoAddress
-    address.uri.map(uri => IntegrationMongoTarget(uri, address.database.getOrElse(MongoDatabaseName("kinowo")),
-      new HarnessConfiguration(configuration.env).remoteIntegrationAllowed))
+    val harness = new HarnessConfiguration(configuration.env)
+    address.uri.map(uri => IntegrationMongoTarget(uri,
+      prefixFor(address.database.getOrElse(MongoDatabaseName("kinowo")), harness.databasePerJvm), harness.remoteIntegrationAllowed))
   }
+
+  /** `base`, or (per JVM) `base_pid<pid>`: a mutation shard's runner JVMs are siblings, so none is another's ancestor and
+   *  one shared prefix would make them rivals in [[IntegrationRunClaim]] and share the light specs' sentinel rows. */
+  def prefixFor(base: MongoDatabaseName, perJvm: DatabasePerJvm): MongoDatabaseName =
+    if (perJvm.value) MongoDatabaseName(RunScopedDatabaseName.forThisRun(base.value)) else base
 }
