@@ -92,7 +92,7 @@ class FilmwebClient(http: HttpFetch) {
       val hits = search(query).take(MaxCandidates)
       // Step 1 (cheap): /info per candidate → title acceptance bar.
       val infoCandidates = hits.flatMap(h =>
-        info(h.id).map(i => Candidate(h.id, h.kind, i.title, i.originalTitle, i.year, Set.empty, Seq.empty))
+        filmInfo(h.id).map(i => Candidate(h.id, h.kind, i.title, i.originalTitle, i.year, Set.empty, Seq.empty))
       )
       // Step 2 (only when caller wants director verification): /preview per
       // candidate. We fetch for ALL candidates, not just the title-accepted
@@ -152,7 +152,7 @@ class FilmwebClient(http: HttpFetch) {
       else ReadOutcome.unexpectedBody(url, "no searchHits", found.toString)
     }.getOrElse(Seq.empty)
 
-  def info(id: FilmwebId): Option[FilmInfo] =
+  def filmInfo(id: FilmwebId): Option[FilmInfo] =
     api(s"$ApiBase/film/$id/info")((_, info: FilmwebWire.Info) => ReadOutcome.Answered(infoOf(info))).flatten
 
   def preview(id: FilmwebId): Option[FilmPreview] =
@@ -184,7 +184,7 @@ class FilmwebClient(http: HttpFetch) {
    *  so a cached hit still populates the same content slot a fresh `lookup` would. */
   def detailsFor(url: String): Option[FilmwebInfo] =
     idFromUrl(url).map { id =>
-      val i = info(id)
+      val i = filmInfo(id)
       val p = preview(id)
       FilmwebInfo(
         url           = url,

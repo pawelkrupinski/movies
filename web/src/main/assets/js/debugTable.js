@@ -1,10 +1,10 @@
 // ── Shared /debug admin-table filter + expand ────────────────────────────
 //
-// `debug.scala.html`'s live corpus dump and `debugReadModel.scala.html`'s
+// `debugCorpus.scala.html`'s live corpus dump and `debugReadModel.scala.html`'s
 // read-cache dump both render the same `#t > tbody > tr.data[data-haystack]`
 // shape and both offer a `#q` search box wired to `oninput="filterRows(...)"`
 // — but each page carries its own idea of what "expanding a row" actually
-// does: `debug.scala.html` parks details off-DOM in a JS `Map` and fetches
+// does: `debugCorpus.scala.html` parks details off-DOM in a JS `Map` and fetches
 // them lazily on first expand (an explicit fix for an OOM the full corpus
 // once caused there), while `debugReadModel.scala.html` keeps them as plain
 // DOM siblings found by a `[data-row-id]` attribute selector. This file owns
@@ -19,12 +19,12 @@ function wireExpandableTable(tableSelector, onExpand, onCollapse) {
   const rowSelector = tableSelector + ' tbody tr.data';
 
   // Wired per-row rather than via one delegated listener because
-  // `debug.scala.html` needs to re-wire a SINGLE row a change-stream frame
+  // `debugCorpus.scala.html` needs to re-wire a SINGLE row a change-stream frame
   // just replaced, without touching every other row's listener.
   function wireRow(tr) {
     tr.addEventListener('click', (e) => {
       // Bail when the click landed on an `<a>` or `<button>` inside the row
-      // (a rating/id/URL link, or debug.scala.html's re-enrich button) so it
+      // (a rating/id/URL link, or debugCorpus.scala.html's re-enrich button) so it
       // reaches its own action instead of also toggling the row open/closed.
       if (e.target.closest('a') || e.target.closest('button')) return;
       const expanded = tr.classList.toggle('expanded');

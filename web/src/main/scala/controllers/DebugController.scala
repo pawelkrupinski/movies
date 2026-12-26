@@ -56,7 +56,7 @@ class DebugController(cc: ControllerComponents,
       // `showtimes` server-side — the table renders only metadata + counts; the
       // showtimes are fetched per-row on expand via `/debug/details`.
       val listing = stack.listing()
-      Ok(views.html.debug(
+      Ok(views.html.debugCorpus(
         listing.value.table,
         // The SELECTED country's rules, not the deployment's: /debug can switch
         // countries, and a row's display title must read as its own corpus keyed it.

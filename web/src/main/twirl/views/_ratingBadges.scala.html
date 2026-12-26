@@ -4,7 +4,7 @@
 @(ratings: Option[ResolvedRatings], pendingLabel: String => String = RatingPendingLabel.english)
 @* No per-pill `onclick` — the /debug data-row's expand-on-click handler
    bails on clicks that originated inside an `<a>` or `<button>` (see
-   the row-click setup in debug.scala.html). That made the inline
+   the row-click setup in debugCorpus.scala.html). That made the inline
    `onclick="event.stopPropagation()"` we used to emit here pure noise
    on / and /movie (neither has click-to-expand
    parents) and equivalent-but-redundant on /debug. ~454 occurrences ×

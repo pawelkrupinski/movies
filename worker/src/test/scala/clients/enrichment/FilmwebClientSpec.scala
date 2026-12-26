@@ -28,7 +28,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
   "the API reads" should "read Filmweb's 204-empty answer for an unknown film id (recorded) as no film" in {
     // `curl https://www.filmweb.pl/api/v1/film/999999999/info` → HTTP 204, empty body.
     val c = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => ""))
-    c.info(FilmwebId(999999999)) shouldBe None
+    c.filmInfo(FilmwebId(999999999)) shouldBe None
     c.rating(FilmwebId(999999999)) shouldBe None
     c.preview(FilmwebId(999999999)) shouldBe None
   }
@@ -38,7 +38,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // own front page, trimmed) read as "no such film" / "no rating".
     val page = clients.tools.FixtureFile.read("test/resources/fixtures/filmweb/homepage-head.html")
     val c = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => page))
-    a[tools.UnexpectedBodyException] should be thrownBy c.info(FilmwebId(1))
+    a[tools.UnexpectedBodyException] should be thrownBy c.filmInfo(FilmwebId(1))
     a[tools.UnexpectedBodyException] should be thrownBy c.rating(FilmwebId(1))
     a[tools.UnexpectedBodyException] should be thrownBy c.search("Aftersun")
   }
@@ -224,7 +224,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // A block or error page served with HTTP 200 is no answer: as None it booked Filmweb as "no rating".
     val blocked = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => "<html>Access denied</html>"))
     a [tools.UnexpectedBodyException] should be thrownBy blocked.rating(FilmwebId(30940))
-    a [tools.UnexpectedBodyException] should be thrownBy blocked.info(FilmwebId(30940))
+    a [tools.UnexpectedBodyException] should be thrownBy blocked.filmInfo(FilmwebId(30940))
     a [tools.UnexpectedBodyException] should be thrownBy blocked.preview(FilmwebId(30940))
   }
 

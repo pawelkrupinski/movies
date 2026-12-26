@@ -5,7 +5,7 @@
 @*
  * One /debug table row (the data row + its collapsed details row), keyed by the
  * Mongo `_id` so the live change-stream view can find, replace, or remove it.
- * Extracted from debug.scala.html and ALSO rendered server-side by
+ * Extracted from debugCorpus.scala.html and ALSO rendered server-side by
  * DebugStreamController on each change event, so the live-inserted row is
  * byte-identical to the initial server render — no markup duplicated in JS.
  *

@@ -79,10 +79,10 @@ object SherborneCinemaParser {
 
   private def infoByTitle(doc: org.jsoup.nodes.Document): Map[String, Info] =
     doc.select("div.film-info").asScala.toSeq.flatMap { block =>
-      Option(block.selectFirst("h2")).flatMap(h => Heading.findFirstMatchIn(h.text.plain)).map(_.group(1)).map(title => key(title) -> info(block))
+      Option(block.selectFirst("h2")).flatMap(h => Heading.findFirstMatchIn(h.text.plain)).map(_.group(1)).map(title => key(title) -> blockInfo(block))
     }.reverse.toMap
 
-  private def info(block: Element): Info = {
+  private def blockInfo(block: Element): Info = {
     val lines = Option(block.selectFirst("p")).toSeq.flatMap(ScraperParse.linesOf).map(_.plain).filter(_.nonEmpty)
     def credit(label: String) = lines.find(_.startsWith(label)).toSeq.flatMap(_.stripPrefix(label).split(",").toSeq).map(_.trim).filter(_.nonEmpty)
     Info(

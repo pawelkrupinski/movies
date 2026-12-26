@@ -49,12 +49,12 @@ final class ChangeEventDecoder[T](
         catch {
           case NonFatal(exception) =>
             failures.recordDecodeFailure(collection)
-            warn(ChangeEventDecoder.idOf(raw), exception)
+            skipUndecodable(ChangeEventDecoder.idOf(raw), exception)
             PostImage.Undecodable
         }
     }
 
-  private def warn(id: String, exception: Throwable): Unit =
+  private def skipUndecodable(id: String, exception: Throwable): Unit =
     throttle.admit().foreach { since =>
       logger.error(s"$collection change stream: skipping undecodable document _id=$id " +
         s"(${exception.getClass.getSimpleName}: ${exception.getMessage}) — the stream stays open, the event is " +

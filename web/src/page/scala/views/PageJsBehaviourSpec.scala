@@ -229,7 +229,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     StoredMovieRecord.synthesised("Unresolved Film", Some(2023), MovieRecord(), services.movies.SingleCountryNormalizer.titleNormalizer),
     StoredMovieRecord.synthesised("Done Film",       Some(2022), MovieRecord(tmdbId = Some(TmdbId(7)), metascore = Some(90), rottenTomatoes = Some(90)), services.movies.SingleCountryNormalizer.titleNormalizer),
   )
-  private lazy val debugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(debugRows, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+  private lazy val debugHtml: String = views.html.debugCorpus(controllers.DebugCorpusTable.of(debugRows, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
   // A purpose-built corpus row for the Cinemas-cell layout test: ONE venue
   // (CinemaCityWroclavia) listing the film under TWO titles → `cinemaData` =
   // 1 distinct cinema, `cinemaSlots` = 2 per-title slots, so `_debugRow`
@@ -241,7 +241,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     data = Map(
       CinemaShowing(CinemaCityWroclavia, "slots-film")     -> SourceData(title = Some("Slots Film")),
       CinemaShowing(CinemaCityWroclavia, "slots-film-org") -> SourceData(title = Some("Slots Film Org")))), services.movies.SingleCountryNormalizer.titleNormalizer)
-  private lazy val slotsDebugHtml: String = views.html.debug(controllers.DebugCorpusTable.of(Seq(slotsRow), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+  private lazy val slotsDebugHtml: String = views.html.debugCorpus(controllers.DebugCorpusTable.of(Seq(slotsRow), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
   private lazy val slotsRowId: String = slotsRow.id.value
   // The /debug/readmodel page: one film with one showtime, whose booking URL is
   // the marker the lazy-screenings test looks for — in the fetched fragment,

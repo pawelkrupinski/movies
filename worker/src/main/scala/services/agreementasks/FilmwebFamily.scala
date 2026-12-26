@@ -14,7 +14,7 @@ final class FilmwebFamily(filmweb: FilmwebClient, programmes: String => Seq[Show
     filmweb.search(text).filter(_.kind == "film").take(FamilySources.SearchedFilms).map(hit => SourceHit(hit.id.value.toString, "", None, None))
   def directedBy(name: String): Seq[SourceHit] = Nil
   def record(id: String): Option[SourceRecord] = id.toIntOption.map(models.FilmwebId(_)).flatMap { film =>
-    filmweb.info(film).map { info =>
+    filmweb.filmInfo(film).map { info =>
       val preview = filmweb.preview(film)
       SourceRecord(Film(
         title             = info.title,

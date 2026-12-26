@@ -24,14 +24,14 @@ class DebugViewCinemaCountSpec extends AnyFlatSpec with Matchers {
     StoredMovieRecord.synthesised(title = "Belle", year = Some(2021), record = MovieRecord(data = data), services.movies.SingleCountryNormalizer.titleNormalizer)
 
   "debug view" should "render a header for the cinema-count column" in {
-    val html = views.html.debug(controllers.DebugCorpusTable.of(Seq.empty, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+    val html = views.html.debugCorpus(controllers.DebugCorpusTable.of(Seq.empty, titleNormalizer), titleNormalizer, current = models.Country.Poland).body
     html should include ("""data-key="cinemas"""")
     html should include ("Cinemas")
   }
 
   it should "show the number of distinct cinemas screening a title" in {
     val slot = SourceData(title = Some("Belle"))
-    val html = views.html.debug(
+    val html = views.html.debugCorpus(
       controllers.DebugCorpusTable.of(Seq(rowWith(Map(CinemaCityWroclavia -> slot, Multikino -> slot))), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
 
     html should include ("""data-cinemas="2"""")
@@ -40,7 +40,7 @@ class DebugViewCinemaCountSpec extends AnyFlatSpec with Matchers {
 
   it should "count only cinemas, not TMDB/IMDb slots" in {
     val slot = SourceData(title = Some("Belle"))
-    val html = views.html.debug(
+    val html = views.html.debugCorpus(
       controllers.DebugCorpusTable.of(Seq(rowWith(Map(
         CinemaCityWroclavia -> slot,
         models.Tmdb -> SourceData(title = Some("Belle")),
@@ -67,13 +67,13 @@ class DebugViewCinemaCountSpec extends AnyFlatSpec with Matchers {
   , services.movies.SingleCountryNormalizer.titleNormalizer)
 
   "debug view" should "link a Wrocław-only film into /wroclaw/movie, not the page's own city" in {
-    val html = views.html.debug(controllers.DebugCorpusTable.of(Seq(wroclawOnly), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+    val html = views.html.debugCorpus(controllers.DebugCorpusTable.of(Seq(wroclawOnly), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
     html should include ("""href="/wroclaw/movie/belle"""")
     html should not include """href="/poznan/movie/belle""""
   }
 
   it should "key each row by its Mongo _id so the live change stream can patch it" in {
-    val html = views.html.debug(controllers.DebugCorpusTable.of(Seq(wroclawOnly), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
+    val html = views.html.debugCorpus(controllers.DebugCorpusTable.of(Seq(wroclawOnly), titleNormalizer), titleNormalizer, current = models.Country.Poland).body
     html should include ("""data-id="belle|2021"""")
   }
 }
