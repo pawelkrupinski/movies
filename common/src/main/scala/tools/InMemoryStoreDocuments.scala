@@ -46,11 +46,11 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
 
   def editAbsent(field: String, selection: IdSelection, edit: DocumentEdit): Int = {
     swept()
-    val chosen: BsonValue => Boolean = selection match {
-      case IdSelection.Only(ids)   => ids.toSet
-      case IdSelection.AllBut(ids) => id => !ids.contains(id)
+    val chosen: Seq[BsonValue] = selection match {
+      case IdSelection.Only(ids)   => ids.distinct
+      case IdSelection.AllBut(ids) => held.keySet.asScala.toSeq.filterNot(ids.toSet)
     }
-    held.keySet.asScala.toSeq.filter(chosen).count(id => swapped(id) { bytes =>
+    chosen.count(id => swapped(id) { bytes =>
       val document = read(bytes)
       Option.when(InMemoryStoreDocuments.absent(document, field))(tools.BsonRoundTrip.bytes(InMemoryStoreDocuments.edited(document, edit)))
     })

@@ -13,8 +13,11 @@ object SiteDefaultImage {
   private val Words =
     Seq("logo", "opengraph", "favicon", "placeholder", "zaslepka", "share", "og-image", "no-photo", "nophoto", "page-thumbnail", "not-found")
 
-  def apply(url: String): Boolean = {
-    val file  = url.takeWhile(c => c != '?' && c != '#').split('/').lastOption.getOrElse("").toLowerCase(Locale.ROOT)
+  def apply(url: String): Boolean =
+    url.takeWhile(c => c != '?' && c != '#').split('/').lastOption.exists(isDefaultFile)
+
+  private def isDefaultFile(name: String): Boolean = {
+    val file  = name.toLowerCase(Locale.ROOT)
     val words = "-" + file.replaceAll("[^a-z]+", "-") + "-"
     file.endsWith(".svg") || file.startsWith(".") || Words.exists(word => words.contains(s"-$word-"))
   }

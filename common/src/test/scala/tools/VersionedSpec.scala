@@ -22,4 +22,9 @@ class VersionedSpec extends AnyFlatSpec with Matchers {
     Versioned.putIf(rows, "a", 2L) { built = true; "y" } shouldBe (rows, VersionedWrite.Moved)
     built shouldBe false
   }
+
+  "VersionedWrite.of" should "say Landed when the guard matched and Moved when it did not" in {
+    VersionedWrite.of(matched = true) shouldBe VersionedWrite.Landed
+    VersionedWrite.of(matched = false) shouldBe VersionedWrite.Moved
+  }
 }

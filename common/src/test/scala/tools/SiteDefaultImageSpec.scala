@@ -26,7 +26,7 @@ class SiteDefaultImageSpec extends AnyFlatSpec with Matchers {
   "a film's poster" should "stay one, whatever words its path or its longer words hold" in {
     Seq(
       "https://x.pl/plakat-bez-logotypow.jpg", "https://x.pl/dealer-default/poster.jpg", "https://x.pl/a/sharepoint.jpg",
-      "https://x.pl/a/the-logos.jpg", "https://x.pl/logo/film-123.jpg", "https://x.pl/posters/the_godfather.jpg", "https://x.pl/", ""
+      "https://x.pl/a/the-logos.jpg", "https://x.pl/logo/film-123.jpg", "https://x.pl/posters/the_godfather.jpg", "https://x.pl/", "", "/", "///"
     ).foreach(url => withClue(s"[$url] ")(SiteDefaultImage(url) shouldBe false))
   }
 }

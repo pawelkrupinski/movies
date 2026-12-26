@@ -235,4 +235,132 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     finally System.setErr(original)
     captured.toString
   }
+
+  // ── the edges the mutation run asked for ───────────────────────────────────────────────────────────────────────────
+
+  "cancelUnrun" should "fail a promise with a cancellation naming why, and cancel a future without interrupting it" in {
+    val promise = Promise[Int]()
+    DaemonExecutors.cancelUnrun(new Runnable { def run(): Unit = () })   // a bare runnable has no waiter
+    DaemonExecutors.cancelUnrun(promiseRunnable(promise))
+    promise.future.failed.value.flatMap(_.toOption).map(_.getMessage) shouldBe Some("never run: its executor was shut down")
+    val interrupts = new java.util.concurrent.atomic.AtomicReference[Option[Boolean]](None)
+    val future = new java.util.concurrent.FutureTask[Int](() => 1) {
+      override def cancel(mayInterruptIfRunning: Boolean): Boolean = { interrupts.set(Some(mayInterruptIfRunning)); super.cancel(mayInterruptIfRunning) }
+    }
+    DaemonExecutors.cancelUnrun(future)
+    interrupts.get shouldBe Some(false)
+  }
+
+  /** A promise as the Runnable a Scala `Future { }` schedules. */
+  private def promiseRunnable(promise: Promise[Int]): Runnable =
+    new Runnable with scala.concurrent.Promise[Int] {
+      def run(): Unit = ()
+      export promise.{future, isCompleted, tryComplete}
+    }
+
+  "a permit-gated executor" should "never run a task interrupted while it waited for its permit, and cancel it" in {
+    val underlying = DaemonExecutors.virtualThreadExecutor("gated-interrupt")
+    val gated      = DaemonExecutors.semaphoreGated(underlying, new java.util.concurrent.Semaphore(0))
+    val ran        = new java.util.concurrent.atomic.AtomicBoolean(false)
+    val task       = gated.submit(() => { ran.set(true); 1 })
+    gated.shutdownNow()
+    intercept[java.util.concurrent.CancellationException](task.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
+    gated.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    ran.get shouldBe false
+  }
+
+  it should "run a task once its permit is free, and release the permit" in {
+    val permits = new java.util.concurrent.Semaphore(1)
+    val gated   = DaemonExecutors.semaphoreGated(DaemonExecutors.virtualThreadExecutor("gated-run"), permits)
+    gated.submit(() => 1).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe 1
+    permits.availablePermits shouldBe 1
+    gated.shutdown()
+  }
+
+  "the direct executor" should "run a task inline, and report its own shutdown" in {
+    val direct = DaemonExecutors.directExecutor()
+    var ran    = false
+    direct.execute(() => ran = true)
+    ran shouldBe true
+    direct.isShutdown shouldBe false
+    direct.isTerminated shouldBe false
+    direct.shutdown()
+    direct.isShutdown shouldBe true
+    direct.isTerminated shouldBe true
+    direct.awaitTermination(1, TimeUnit.MILLISECONDS) shouldBe true
+    val other = DaemonExecutors.directExecutor()
+    other.shutdownNow() shouldBe empty
+    other.isShutdown shouldBe true
+  }
+
+  "a bounded pool" should "refuse a size or a capacity that is not positive, naming both" in {
+    Seq((0, 1), (1, 0), (-1, 1), (1, -1)).foreach { case (threads, capacity) =>
+      the[IllegalArgumentException] thrownBy DaemonExecutors.boundedPool("bad", threads, capacity, WhenFull.RunOnCaller) should
+        have message s"requirement failed: bad: threads ($threads) and queue capacity ($capacity) must be positive"
+    }
+    DaemonExecutors.boundedPool("minimal", 1, 1, WhenFull.RunOnCaller).shutdown()
+    DaemonExecutors.boundedVirtualPool("minimal-virtual", 1, 1, WhenFull.RunOnCaller).shutdown()
+  }
+
+  it should "run its tasks on daemon platform threads named for it, or on virtual threads named for it and a number" in {
+    val platform = DaemonExecutors.boundedPool("named-platform", 1, 1, WhenFull.RunOnCaller)
+    val virtual  = DaemonExecutors.boundedVirtualPool("named-virtual", 1, 1, WhenFull.RunOnCaller)
+    val seen     = (e: java.util.concurrent.ExecutorService) => e.submit(() => { val t = Thread.currentThread(); (t.getName, t.isDaemon, t.isVirtual) }).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    seen(platform) shouldBe (("named-platform", true, false))
+    val (virtualName, _, isVirtual) = seen(virtual)
+    virtualName shouldBe "named-virtual-0"
+    isVirtual shouldBe true
+    Seq(platform, virtual).foreach(_.shutdown())
+  }
+
+  "a full-queue policy" should "refuse, saying why, once the pool is shut down, and otherwise run or queue the task" in {
+    val stopped = new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new java.util.concurrent.LinkedBlockingQueue[Runnable](1))
+    stopped.shutdown()
+    WhenFull.values.foreach { whenFull =>
+      the[java.util.concurrent.RejectedExecutionException] thrownBy whenFull.handler.rejectedExecution(() => (), stopped) should have message "shut down"
+    }
+    val live = new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new java.util.concurrent.LinkedBlockingQueue[Runnable](1))
+    var ran = false
+    WhenFull.RunOnCaller.handler.rejectedExecution(() => ran = true, live)
+    ran shouldBe true
+    val queued = new Runnable { def run(): Unit = () }
+    WhenFull.WaitForRoom.handler.rejectedExecution(queued, live)
+    live.getQueue.contains(queued) shouldBe true
+    live.shutdownNow()
+  }
+
+  it should "take back a task queued by a producer that waited for room in a pool shut down meanwhile" in {
+    val pool   = new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new java.util.concurrent.LinkedBlockingQueue[Runnable](1))
+    val filler = new Runnable { def run(): Unit = () }
+    pool.getQueue.put(filler)                                          // full: the next put waits
+    val late    = new Runnable { def run(): Unit = () }
+    val outcome = new java.util.concurrent.CompletableFuture[Throwable]()
+    val waiting = new java.util.concurrent.CountDownLatch(1)
+    DedicatedThreads.execute { () =>
+      waiting.countDown()
+      try { WhenFull.WaitForRoom.handler.rejectedExecution(late, pool); outcome.complete(null) }
+      catch { case e: java.util.concurrent.RejectedExecutionException => outcome.complete(e) }
+    }
+    waiting.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    while (pool.getQueue.remainingCapacity() == 1 && !outcome.isDone) Thread.onSpinWait()
+    pool.shutdown()
+    pool.getQueue.remove(filler)                                       // room: the producer's put lands in a pool already shut down
+    val refused = outcome.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    refused.getMessage shouldBe "shut down"
+    pool.getQueue.contains(late) shouldBe false
+  }
+
+  "a shared budget" should "gate nothing at zero or less, and give a sub-limit of nothing one slot" in {
+    Seq(0, -1).foreach { limit =>
+      val context = new SharedExecutionBudget(limit).executionContext("unbounded")
+      scala.concurrent.Await.result(scala.concurrent.Future(1)(using context), SpecTimeouts.Io) shouldBe 1
+      context.shutdown()
+    }
+    val sub = new SharedExecutionBudget(2).executionContext("sub", 0)
+    scala.concurrent.Await.result(scala.concurrent.Future(2)(using sub), SpecTimeouts.Io) shouldBe 2
+    sub.shutdown()
+    val ungated = new SharedExecutionBudget(0).executionContext("sub-ungated", 0)
+    scala.concurrent.Await.result(scala.concurrent.Future(3)(using ungated), SpecTimeouts.Io) shouldBe 3
+    ungated.shutdown()
+  }
 }
