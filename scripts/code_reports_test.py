@@ -186,6 +186,13 @@ def tool_file(path: str) -> str:
         return f.read()
 
 
+class MutatedSourcesTest(unittest.TestCase):
+    def test_a_failed_mutation_job_uploads_the_mutated_sources(self) -> None:
+        text = workflow_text()
+        self.assertIn("name: mutated-sources-${{ matrix.module }}", text)
+        self.assertIn("path: target/stryker4s-*/**/src/main/scala/", text)
+
+
 class StrykerForkTest(unittest.TestCase):
     """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.5 from bitcashier's GitHub
     Packages, and nothing else needs its token: the normal build keeps upstream."""

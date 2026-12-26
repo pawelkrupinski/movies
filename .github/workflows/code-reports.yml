@@ -218,6 +218,16 @@ jobs:
                       target/mutation-report.log
                   if-no-files-found: ignore
                   retention-days: 90
+            # A failed mutation run keeps stryker4s' mutated copy of the module's sources, which it leaves in
+            # target/stryker4s-* after an error: a compile error's line numbers are the mutated file's, not the source's.
+            - uses: actions/upload-artifact@v6
+              if: ${{ failure() }}
+              with:
+                  name: mutated-sources-${{ matrix.module }}
+                  overwrite: true
+                  path: target/stryker4s-*/**/src/main/scala/
+                  if-no-files-found: ignore
+                  retention-days: 14
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
