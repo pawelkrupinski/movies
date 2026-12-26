@@ -15,12 +15,12 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
   scripts/mutation-report <module> [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
-      compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. A source whose mutated form cannot
-      be emitted (a literal table past the JVM's method size: base's TextLanguage), or whose mutated compile errors
-      Stryker cannot remove (a macro's splice, a Mongo BsonMagnets conversion), is left out and the run tried again;
-      a failed initial test run is made once more with the test runners' output logged, to name the failing specs.
-      Prints the report's path, the sources left out and its mutants by status (a failed run: the sources left out,
-      on stderr). --concurrency: test runners (default 2).
+      compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
+      mutants by status. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.2, from GitHub Packages), which mutates every source
+      upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
+      the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
+      keeps upstream (project/stryker4s.sbt).
 
   scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
       the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>`,
@@ -48,7 +48,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import xml.etree.ElementTree as ElementTree
 from collections import Counter
@@ -69,17 +68,6 @@ CLEAR = "session clear"
 UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
 HEADER = "module\tstatements\tinvoked\tuncovered\tpercent"
 REPORTS = os.path.join("target", "stryker4s-report")
-UNEMITTABLE = re.compile(r"Error while emitting \S*/target/stryker4s-\d+/(\S+\.scala)")
-# Stryker4s' UnableToFixCompilerErrorsException lists each source whose mutated compile errors it could not trace back
-# to a mutant, `<module>/src/main/scala/<path>.scala: '<error>` (a quoted macro's splice; a Mongo BsonMagnets implicit
-# conversion the mutant switch's `match` hides from its expected type), then fails the whole run (Code reports #5:
-# common, identity, web and worker). sbt colours the line, so the path starts after whitespace or a colour escape --
-# never inside a word (a debug run's `Removing ... from /abs/common/src/...` would give `mon/src/...`).
-UNFIXABLE = re.compile(r"(?:^|\s|\x1b\[[0-9;]*m)([A-Za-z0-9_-]+/src/main/scala/[^\s:']+\.scala): '", re.MULTILINE)
-# Each try must leave out a source the run before did not, so the runs end with the module's sources; the bound only
-# caps the cost (a round's failed compile takes ~1.5 min). 8 was too few: worker's Mongo stores failed one a round and
-# the ninth came after the tries were spent (Code reports #6, run 51783892010).
-MOST_TRIES = 40
 
 
 # ── coverage ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -113,49 +101,9 @@ def coverage_summary(files: Files, modules: Sequence[str]) -> List[str]:
 
 
 # ── mutation ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-def mutation_commands(module: str, concurrency: str, excluded: Sequence[str]) -> List[str]:
-    """scripts/mutation-check's settings over every source of the module but `excluded`, every one of its specs."""
-    return settings(module, [f"{module}/src/main/scala/**/*.scala", *(f"!{path}" for path in excluded)], [], concurrency)
-
-
-# Stryker's "Initial test run failed" names no test: its runners' own output (each failing spec) is logged only at debug
-# level (Code reports #6: common, identity and web), so such a run is made once more to say it, and still fails.
-INITIAL_RUN_FAILED = "InitialTestRunFailedException"
-
-
-def diagnosis_commands(module: str, concurrency: str, excluded: Sequence[str]) -> List[str]:
-    """[[mutation_commands]] with the test runners' output logged."""
-    *sets, stryker = mutation_commands(module, concurrency, excluded)
-    return [*sets, f"set {module}/strykerDebugLogTestRunnerStdout := true",
-            f"set {module}/stryker/logLevel := Level.Debug", stryker]
-
-
-def unemittable(log: str) -> List[str]:
-    """The sources (root-relative) a run's log says the compiler could not emit once mutated, or Stryker could not
-    compile once mutated."""
-    return sorted(set(UNEMITTABLE.findall(log)) | set(UNFIXABLE.findall(log)))
-
-
-def excluded_next(status: int, log: str, excluded: Sequence[str], tries_left: int) -> Optional[List[str]]:
-    """The sources to leave out of the next run; None when there is none to make (the run passed, named no new source
-    it could not emit, or the tries are spent)."""
-    more = [p for p in unemittable(log) if p not in excluded]
-    return [*excluded, *more] if status != 0 and more and tries_left > 0 else None
-
-
-def mutated(run: Callable[[Sequence[str]], int], read_log: Callable[[], str], module: str, concurrency: str,
-            excluded: Sequence[str] = (), tries_left: int = MOST_TRIES - 1) -> Tuple[int, List[str]]:
-    """Stryker over the module (`run` the sbt commands, `read_log` what they said), tried again without each source it
-    could not emit (a failed initial test run made once more, its runners' output logged): the last run's status and
-    the sources left out."""
-    status = run(mutation_commands(module, concurrency, excluded))
-    log = read_log()
-    retry = excluded_next(status, log, excluded, tries_left)
-    if retry is not None:
-        return mutated(run, read_log, module, concurrency, retry, tries_left - 1)
-    if status != 0 and INITIAL_RUN_FAILED in log:
-        run(diagnosis_commands(module, concurrency, excluded))  # its log says which specs failed; the run still failed
-    return status, list(excluded)
+def mutation_commands(module: str, concurrency: str) -> List[str]:
+    """scripts/mutation-check's settings over every source of the module, every one of its specs."""
+    return settings(module, [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
 
 
 def mutation_counts(report: str) -> List[str]:
@@ -236,13 +184,11 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     if report == "coverage":
         modules = [m for m in args.modules.split(",") if m]
         return (1, []) if run(coverage_commands(modules)) != 0 else (0, coverage_summary(files, modules))
-    status, excluded = mutated(run, lambda: files.read_text_or(args.log, "", errors="replace"), args.module,
-                               str(args.concurrency))
+    status = run(mutation_commands(args.module, str(args.concurrency)))
     found = newest_report(files, REPORTS)
-    left_out = f"left out: {' '.join(excluded) or 'none'}"
     if status != 0 or found is None:
-        return 1, [left_out]
-    return 0, [f"report: {files.path(found)}", left_out, *mutation_counts(files.read_text(found))]
+        return 1, []
+    return 0, [f"report: {files.path(found)}", *mutation_counts(files.read_text(found))]
 
 
 def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:

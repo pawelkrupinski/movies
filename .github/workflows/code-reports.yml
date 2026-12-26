@@ -10,7 +10,11 @@ name: Code reports
 #                       `coverage-report` keeps each module's and the aggregate's scoverage.xml at scoverage's default
 #                       paths (<module>/target/scala-*/scoverage-report/, target/scala-*/scoverage-report/).
 #   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs; the artifact
-#                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json.
+#                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json. Under the
+#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.2, bitcashier's GitHub
+#                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
+#                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
+#                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone.
 #   uncovered gate      (the coverage job's last step, over its own reports, where scoverage's absolute paths are the
 #                       checkout's) python3 -m ratchets.uncovered_gate check: test/resources/uncovered-baseline.tsv.
 #   mutants gate        every module's mutation artifact into target/, then python3 -m ratchets.mutants_gate check:
@@ -149,7 +153,9 @@ jobs:
         if: needs.plan.outputs.mutation == 'true'
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
         # Two test JVMs a row (--concurrency 2), at most two rows at once: ci-runner's measure lane serves measurements too.
-        timeout-minutes: 360
+        # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
+        # four the fork first runs keep 360 until a run measures them.
+        timeout-minutes: ${{ matrix.module == 'base' && 15 || matrix.module == 'http' && 25 || matrix.module == 'scrapers' && 250 || 360 }}
         strategy:
             fail-fast: false
             max-parallel: 2
@@ -170,7 +176,10 @@ jobs:
             - name: Mutation testing of ${{ matrix.module }}
               env:
                   MODULE: ${{ matrix.module }}
+                  STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
               run: |
+                  cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt
+                  cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   scripts/mutation-report "$MODULE" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### $MODULE"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -196,8 +205,7 @@ jobs:
         name: mutants gate
         needs: [plan, mutation]
         # Over every module's run, whichever reports it left: a module whose mutation job failed wrote none, so its rows
-        # read as gone (refused unrecorded) and the floor holds the count. Common, identity, web and worker have no rows
-        # yet (Stryker could not run them, 2026-12-25): they join the baseline when their reports first exist.
+        # read as gone (refused unrecorded) and the floor holds the count.
         if: ${{ !cancelled() && needs.plan.outputs.mutation-gate == 'true' }}
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 10

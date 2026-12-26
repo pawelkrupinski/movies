@@ -2,9 +2,10 @@
 """scripts/coverage-report and scripts/mutation-report (code_reports.py) over a recording runner and in-memory files.
 Coverage: turned on in the asked modules only, generated sources left out, their specs run, each report and the
 aggregate written in ONE sbt call; the summary reads scoverage's default report paths. Mutation: Stryker over every
-source of the module under all its specs; a source the log says cannot be emitted once mutated, or whose mutated compile
-errors Stryker cannot remove, is left out and the run tried again, a bounded number of times; the newest report.json is counted by status. The workflow's plan: both
-reports over every module unless narrowed, and a report's gate only over every module. Both reports: `session clear` after every
+source of the module under all its specs, run once (the stryker4s fork the workflow lays in mutates every source, so none
+is left out and nothing retried); the newest report.json is counted by status. The workflow: the fork laid in, and its
+token passed, in the mutation job alone; its plan: both reports over every module unless narrowed, and a report's gate
+only over every module. Both reports: `session clear` after every
 run (a failed one too), the shared build cache's publishing off, a failed run exits 1.
 Run: python3 scripts/code_reports_test.py"""
 from __future__ import annotations
@@ -22,18 +23,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
-
-TOO_LARGE = ("[error] Error while emitting /w/target/stryker4s-123/base/src/main/scala/tools/TextLanguage.scala\n"
-             "[error] Method too large: tools/TextLanguage$.<clinit> ()V\n")
-# Stryker4s 1.1.2 giving up on a source whose compile errors fall outside any mutant (a macro's splice, an implicit
-# conversion the mutant switch hides), as sbt colours it (Code reports #5, common).
-UNFIXABLE = ("\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mstryker4s.exception.UnableToFixCompilerErrorsException: "
-             "Unable to remove non-compiling mutants in the mutated files.\x1b[0m\n"
-             "\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mcommon/src/main/scala/tools/ConstructByType.scala: "
-             "'Malformed macro.\x1b[0m\n"
-             "\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mcommon/src/main/scala/tools/KeyedStore.scala: "
-             "'Found:    (String, Int)\x1b[0m\n")
-
 
 def xml(statements: int, invoked: int) -> str:
     return f'<scoverage statement-count="{statements}" statements-invoked="{invoked}" statement-rate="0"></scoverage>'
@@ -120,75 +109,15 @@ class MutationReportTest(CodeReportsCase):
         code, lines = self.run_tool(Scripted(self.files, []), "mutation", "base")
         self.assertEqual(code, 0)
         self.assertEqual(lines[0], "report: /work/target/stryker4s-report/2026-12-08/report.json")
-        self.assertEqual(lines[2:5], ["Killed\t2", "Survived\t1", "total\t3"])
+        self.assertEqual(lines[1:4], ["Killed\t2", "Survived\t1", "total\t3"])
 
-    def test_a_source_that_cannot_be_emitted_is_left_out_and_the_run_tried_again(self) -> None:
-        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
-        runner = Scripted(self.files, [TOO_LARGE])
-        code, lines = self.run_tool(runner, "mutation", "base")
-        self.assertEqual(code, 0)
-        self.assertIn('set base/strykerMutate := Seq("base/src/main/scala/**/*.scala", '
-                      '"!base/src/main/scala/tools/TextLanguage.scala")', runner.report_runs()[1])
-        self.assertIn("left out: base/src/main/scala/tools/TextLanguage.scala", lines)
-
-    def test_a_source_whose_compile_errors_stryker_cannot_remove_is_left_out_and_the_run_tried_again(self) -> None:
-        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
-        runner = Scripted(self.files, [UNFIXABLE])
-        code, lines = self.run_tool(runner, "mutation", "common")
-        self.assertEqual(code, 0)
-        self.assertIn('set common/strykerMutate := Seq("common/src/main/scala/**/*.scala", '
-                      '"!common/src/main/scala/tools/ConstructByType.scala", '
-                      '"!common/src/main/scala/tools/KeyedStore.scala")', runner.report_runs()[1])
-        self.assertIn("left out: common/src/main/scala/tools/ConstructByType.scala "
-                      "common/src/main/scala/tools/KeyedStore.scala", lines)
-
-    def test_a_module_leaving_out_one_more_source_each_round_gets_past_eight_rounds(self) -> None:
-        # Code reports #6 (51783892010): worker's mutated Mongo stores failed one a round, and the ninth,
-        # VenuePageStore, came after the eight tries were spent.
-        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
-        stores = [f"worker/src/main/scala/services/Store{n}.scala" for n in range(12)]
-        runner = Scripted(self.files, [f"[error] {path}: 'Found:    (String, String)\n" for path in stores])
-        code, lines = self.run_tool(runner, "mutation", "worker")
-        self.assertEqual(code, 0)
-        self.assertEqual(len(runner.report_runs()), 13)
-        self.assertIn(f"left out: {' '.join(stores)}", lines)
-
-    def test_a_path_is_read_whole_even_after_a_debug_line_naming_it_absolute(self) -> None:
-        # A debug-level run (strykerDebugLogTestRunnerStdout) also logs `Removing N mutants ... from /abs/<path>: '`;
-        # the absolute path is no source to leave out, and no tail of it (`mon/src/...`) is either.
-        log = ("\x1b[0m[\x1b[0m\x1b[0mdebug\x1b[0m] \x1b[0m\x1b[0mRemoving 1 mutants with compile errors from "
-               "/home/runner/work/movies/movies/common/src/main/scala/tools/KeyedStore.scala: 'L186: no drop\x1b[0m\n"
-               "\x1b[0m[\x1b[0m\x1b[31merror\x1b[0m] \x1b[0m\x1b[0mcommon/src/main/scala/tools/ConstructByType.scala: "
-               "'Malformed macro.\x1b[0m\n")
-        self.assertEqual(code_reports.unemittable(log), ["common/src/main/scala/tools/ConstructByType.scala"])
-
-    def test_a_failed_initial_test_run_is_run_once_more_logging_the_runners_output_and_still_fails(self) -> None:
-        # Code reports #6: common, identity and web stopped at "Initial test run failed", which names no test;
-        # Stryker's runners print their tests' output only at debug level.
-        runner = Scripted(self.files, ["[error] stryker4s.exception.InitialTestRunFailedException: Initial test run "
-                                       "failed. Please make sure your tests pass before running Stryker4s.\n"])
-        code, _ = self.run_tool(runner, "mutation", "common")
-        self.assertEqual(code, 1)
-        diagnosis = runner.report_runs()[1]
-        self.assertEqual(len(runner.report_runs()), 2)
-        self.assertIn("set common/strykerDebugLogTestRunnerStdout := true", diagnosis)
-        self.assertIn("set common/stryker/logLevel := Level.Debug", diagnosis)
-        self.assertEqual(diagnosis[-1], "common/stryker")
-
-    def test_a_failed_run_still_names_the_sources_it_left_out(self) -> None:
-        runner = Scripted(self.files, [TOO_LARGE, "[error] Initial test run failed.\n"])
-        err = io.StringIO()
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-            code = code_reports.main(["mutation", "base", "--sbt", "sbt", "--log", "/log"], self.files, runner, {})
-        self.assertEqual(code, 1)
-        self.assertIn("left out: base/src/main/scala/tools/TextLanguage.scala", err.getvalue())
-
-    def test_a_failure_naming_no_new_source_fails_at_once_and_retries_are_bounded(self) -> None:
-        runner = Scripted(self.files, ["[error] some other failure\n"])
+    def test_a_failed_run_is_not_tried_again_and_exits_1(self) -> None:
+        # The stopgap gone: upstream 1.1.2's unemittable or unfixable sources were left out and the run tried again
+        # (Code reports #5, #6); the fork mutates them, so a failure is the run's verdict.
+        runner = Scripted(self.files, ["[error] Error while emitting /w/target/stryker4s-1/base/src/main/scala/A.scala\n",
+                                       "[error] Initial test run failed.\n"])
         self.assertEqual(self.run_tool(runner, "mutation", "base")[0], 1)
         self.assertEqual(len(runner.report_runs()), 1)
-        self.assertIsNone(code_reports.excluded_next(1, TOO_LARGE, [], 0))
-        self.assertIsNone(code_reports.excluded_next(0, TOO_LARGE, [], 5))
 
     def test_no_report_exits_1(self) -> None:
         self.assertEqual(self.run_tool(Scripted(self.files, []), "mutation", "base")[0], 1)
@@ -220,11 +149,42 @@ class CoresTest(CodeReportsCase):
         sys.path.insert(0, os.path.join(code_reports.TOOLS, "scripts", "ci"))
         from runner_scheduling.model import Config  # noqa: E402
         budget = int(Config().job_cpus["measure"])
-        with open(os.path.join(code_reports.TOOLS, ".github", "workflows", "code-reports.yml"), encoding="utf-8") as f:
-            workflow = f.read()
+        workflow = workflow_text()
         for tool in ("scripts/coverage-report", "scripts/mutation-report"):
             runs = [line for line in workflow.splitlines() if line.strip().startswith(tool)]
             self.assertTrue(runs and all(f"--cores {budget}" in line for line in runs), tool)
+
+
+def workflow_text() -> str:
+    with open(os.path.join(code_reports.TOOLS, ".github", "workflows", "code-reports.yml"), encoding="utf-8") as f:
+        return f.read()
+
+
+def tool_file(path: str) -> str:
+    with open(os.path.join(code_reports.TOOLS, path), encoding="utf-8") as f:
+        return f.read()
+
+
+class StrykerForkTest(unittest.TestCase):
+    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.2 from bitcashier's GitHub
+    Packages, and nothing else needs its token: the normal build keeps upstream."""
+
+    def test_the_mutation_job_alone_lays_the_fork_in_and_gets_the_token(self) -> None:
+        jobs = workflow_text().split("\n    mutation:\n", 1)
+        self.assertEqual(len(jobs), 2)
+        mutation_job = jobs[1].split("\n    mutants-gate:\n", 1)[0]
+        self.assertIn("cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt", mutation_job)
+        self.assertIn("cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt", mutation_job)
+        token = "STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}"
+        self.assertIn(token, mutation_job)
+        self.assertEqual(workflow_text().count("secrets.STRYKER4S_PACKAGES_TOKEN"), mutation_job.count(
+            "secrets.STRYKER4S_PACKAGES_TOKEN"))
+
+    def test_the_overlay_names_the_fork_and_the_normal_build_keeps_upstream(self) -> None:
+        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.2"', tool_file(".github/stryker4s-fork/plugins.sbt"))
+        self.assertIn("maven.pkg.github.com/bitcashier/stryker4s", tool_file(".github/stryker4s-fork/resolvers.sbt"))
+        self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))
+        self.assertNotIn("sbt-stryker4s\" %", tool_file("project/refactor-tools.sbt"))
 
 
 class PlanTest(unittest.TestCase):

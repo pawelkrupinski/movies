@@ -14,9 +14,10 @@ at the range's head, its kept sbt server, the methods the range touches and the 
        removed -- its sbt server stopped first -- by `close`. The caller's checkout is never touched: the instrumented
        or mutated compile goes to the worktree's own target/. Its first compile is seeded from the caller's build
        (KINOWO_SBT_WARM_SEED, as scripts/fail-before seeds). The caller's tooling measures it: its
-       project/refactor-tools.sbt (the plugins), refactor-tools.sbt (`touchedSpecs`) and the project/ sources that task
-       reads are laid over the worktree's build, and its scripts drive it -- so an older range is measured as the
-       current tools measure (a head whose project/TestImpact.scala predates `TestImpact.Unit` is out of reach).
+       project/refactor-tools.sbt and project/stryker4s.sbt (the plugins), refactor-tools.sbt (`touchedSpecs`) and the
+       project/ sources that task reads are laid over the worktree's build, and its scripts drive it -- so an older range
+       is measured as the current tools measure (a head whose project/TestImpact.scala predates `TestImpact.Unit` is out
+       of reach).
   tree.sbt(log, commands)
        the commands in the worktree's kept sbt server (the caller's scripts/sbt-warm, run there; $KINOWO_TOUCHED_SBT
        names another: the tests' seam), output to <log>; its exit status
@@ -54,8 +55,8 @@ from tool_process import Command, Runner, SubprocessRunner, capture_loudly  # no
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 # what the caller's tooling lays over the worktree's build: the plugins, the touchedSpecs task and what it reads
-OVERLAY = ("project/refactor-tools.sbt", "refactor-tools.sbt", "project/AnalysisUnits.scala",
-           "project/TouchedSpecs.scala", "project/UsedNamesAccess.scala")
+OVERLAY = ("project/refactor-tools.sbt", "project/stryker4s.sbt", "refactor-tools.sbt",
+           "project/AnalysisUnits.scala", "project/TouchedSpecs.scala", "project/UsedNamesAccess.scala")
 # an sbt step runs in a session of its own under this bound, so an INT or TERM to the tool ends it (tool_process)
 SBT_BOUND = 12 * 3600.0
 STOP_BOUND = 300.0
