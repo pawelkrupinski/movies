@@ -181,6 +181,12 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "adding rows to a card the memo has not seen" should "hold them as that card's" in {
+    val memo = new ScreeningMemo
+    memo.updateRows(CardId("new"), Seq(ScreeningId("new|a") -> written(1)))
+    memo.of(CardId("new")) shouldBe Map(ScreeningId("new|a") -> written(1))
+  }
+
   "the whole-id count" should "count a row whose id is not under its card, and no other" in {
     val memo = new ScreeningMemo
     memo.update(CardId("c"), Map(ScreeningId("c|v") -> written(1)))

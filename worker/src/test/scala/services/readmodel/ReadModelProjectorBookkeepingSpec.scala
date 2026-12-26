@@ -52,7 +52,7 @@ class ReadModelProjectorBookkeepingSpec extends AnyFlatSpec with Matchers with R
 
   it should "say on the removal audit which path removed it, for a row deleted from the source" in {
     val p = new Projected()
-    val lines = LogCapture.capture(RemovalAudit.LoggerName, Some(Level.INFO)) {
+    val lines = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.INFO)) {
       p.projector.onMovieDelete(p.row.id)
     }.map(_.getFormattedMessage)
     lines.filter(_.contains("card removed")) shouldBe Seq(
@@ -67,14 +67,14 @@ class ReadModelProjectorBookkeepingSpec extends AnyFlatSpec with Matchers with R
     repository.upsert("Foo", Some(2024), fooAtMultikinoAnd(Seq(at("2026-06-12T21:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     rm.findAllScreenings() should have size 2
-    val trimmed = LogCapture.capture(RemovalAudit.LoggerName, Some(Level.DEBUG)) {
+    val trimmed = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.DEBUG)) {
       repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))))))
       projector.onMovieUpsert(repository.findAll().head)
     }.map(_.getFormattedMessage)
     rm.findAllScreenings() should have size 1
     val card = rm.findAllMovies().head._id
-    val unchanged = LogCapture.capture(RemovalAudit.LoggerName, Some(Level.DEBUG)) {
+    val unchanged = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.DEBUG)) {
       projector.onMovieUpsert(repository.findAll().head)
     }.map(_.getFormattedMessage)
     thePoint {
@@ -220,6 +220,17 @@ class ReadModelProjectorBookkeepingSpec extends AnyFlatSpec with Matchers with R
     g.clock.setTo(T0.plusSeconds(121))
     g.repository.delete("Foo", Some(2024))
     g.projector.releaseExpiredHolds()
+    g.projector.heldCards shouldBe empty
+  }
+
+  "releasing a share-card hold" should "publish the held card now, marked pending, and leave a card not held alone" in {
+    val g = new Gated(Seq(at("2026-06-12T20:00")), shareCardExists = false)
+    g.written shouldBe empty
+    g.projector.releaseShareCardHold(CardId("someone|else"))
+    g.written shouldBe empty
+    g.projector.releaseShareCardHold(g.id)
+    g.written shouldBe Seq(g.id)
+    g.rm.findAllMovies().head.shareCardPending shouldBe true
     g.projector.heldCards shouldBe empty
   }
 
