@@ -263,10 +263,8 @@ private[agreement] object AgreementEvidence {
    *  read first. */
   private[agreement] def recording(answers: FamilyAnswers, asked: mutable.Set[Question], reads: mutable.Map[Dependency, Long],
                                    alsoOnRead: ReadEvent => Unit = _ => ()): FamilyAnswers =
-    new RecordingAnswers(answers, {
-      case event @ ReadEvent.FamilyAnswered(question, answer) =>
-        alsoOnRead(event)
-        FamilyVerdicts.noted(answers, question, Dependency.digest(answer), asked, reads)
-      case event => alsoOnRead(event)
+    new RecordingAnswers(answers, event => {
+      alsoOnRead(event)
+      FamilyVerdicts.noted(answers, event.question, Dependency.digest(event.answer), asked, reads)
     })
 }
