@@ -23,6 +23,10 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
   /** The documents each implementation keeps, with an expiry or without. */
   protected def implementations: Seq[(String, Option[DocumentExpiry] => StoreDocuments)]
 
+  /** The document held under the text `_id` `key`; the test fails when there is none. */
+  private def heldBy(docs: StoreDocuments, key: String): org.bson.BsonDocument =
+    docs.find(Seq(new org.bson.BsonString(key))).headOption.getOrElse(fail(s"no document is held under $key"))
+
   /** The clock the rows are stamped from and the in-memory expiry reads. */
   protected def clock: Clock
 
@@ -45,14 +49,14 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
     s"[$name]" should "answer a put value by its key, the last put winning, and nothing for another" in {
       val store = text()
       store.put("a", "first"); store.put("a", "second")
-      store.get("a") shouldBe Some("second")
+      val _ = store.get("a") shouldBe Some("second")
       store.get("b") shouldBe None
     }
 
     it should "answer only the written keys of a lookup" in {
       val store = number()
       store.put(1L, "one"); store.put(2L, "two")
-      store.getAll(Seq(1L, 2L, 3L, 1L)) shouldBe Map(1L -> "one", 2L -> "two")
+      val _ = store.getAll(Seq(1L, 2L, 3L, 1L)) shouldBe Map(1L -> "one", 2L -> "two")
       store.getAll(Nil) shouldBe empty
     }
 
@@ -61,7 +65,7 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       val keys  = (0L until 2100L).map(_ * 7 - 50)
       store.putAll(scala.util.Random(1).shuffle(keys).map(_ -> "x"))
       val seen = Seq.newBuilder[Long]
-      store.scan(page => seen ++= page.map(_._1)) shouldBe ScanOutcome.Complete
+      val _ = store.scan(page => seen ++= page.map(_._1)) shouldBe ScanOutcome.Complete
       seen.result() shouldBe keys
     }
 
@@ -71,27 +75,27 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       store.put("good", "kept")
       docs.replace(Seq(new org.bson.BsonDocument("_id", new org.bson.BsonString("bad")).append("note", new org.bson.BsonInt32(3))))
       docs.replace(Seq(new org.bson.BsonDocument("_id", new org.bson.BsonInt32(9)).append("note", new org.bson.BsonString("number key"))))
-      store.all() shouldBe Seq("good" -> "kept")
+      val _ = store.all() shouldBe Seq("good" -> "kept")
       store.get("bad") shouldBe None
     }
 
     it should "delete one key, and many, saying how many were held" in {
       val store = text()
       store.putAll(Seq("a" -> "a", "b" -> "b", "c" -> "c"))
-      store.delete("a") shouldBe true
-      store.delete("never") shouldBe false
-      store.deleteAll(Seq("b", "c", "never")) shouldBe 2
-      store.deleteAll(Nil) shouldBe 0
+      val _ = store.delete("a") shouldBe true
+      val _ = store.delete("never") shouldBe false
+      val _ = store.deleteAll(Seq("b", "c", "never")) shouldBe 2
+      val _ = store.deleteAll(Nil) shouldBe 0
       store.all() shouldBe empty
     }
 
     it should "insert a key once, refusing it while it is held, and take it once" in {
       val store = text()
-      store.insert("code", "first") shouldBe true
-      store.insert("code", "second") shouldBe false
-      store.get("code") shouldBe Some("first")
-      store.take("code") shouldBe Some("first")
-      store.take("code") shouldBe None
+      val _ = store.insert("code", "first") shouldBe true
+      val _ = store.insert("code", "second") shouldBe false
+      val _ = store.get("code") shouldBe Some("first")
+      val _ = store.take("code") shouldBe Some("first")
+      val _ = store.take("code") shouldBe None
       store.insert("code", "again") shouldBe true
     }
 
@@ -99,21 +103,21 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       val store = text()
       def race[A](body: => A) =
         Await.result(Future.sequence((1 to 8).map(_ => DedicatedThreads.future(body)))(using implicitly, DedicatedThreads), SpecTimeouts.Io)
-      race(store.insert("raced", "x")).count(identity) shouldBe 1
+      val _ = race(store.insert("raced", "x")).count(identity) shouldBe 1
       race(store.take("raced")).flatten shouldBe Seq("x")
     }
 
     it should "raise a counter from 0, keep the value beside it, and stop at a ceiling" in {
       val store = text()
       store.put("day", "note")
-      store.counted("day", "used") shouldBe 0
-      store.increment("day", "used") shouldBe Some(1)
-      store.increment("day", "used", by = 2) shouldBe Some(3)
-      store.increment("day", "used", below = Some(4)) shouldBe Some(4)
-      store.increment("day", "used", below = Some(4)) shouldBe None
-      store.counted("day", "used") shouldBe 4
-      store.get("day") shouldBe Some("note")
-      store.increment("fresh", "used", below = Some(1)) shouldBe Some(1)
+      val _ = store.counted("day", "used") shouldBe 0
+      val _ = store.increment("day", "used") shouldBe Some(1)
+      val _ = store.increment("day", "used", by = 2) shouldBe Some(3)
+      val _ = store.increment("day", "used", below = Some(4)) shouldBe Some(4)
+      val _ = store.increment("day", "used", below = Some(4)) shouldBe None
+      val _ = store.counted("day", "used") shouldBe 4
+      val _ = store.get("day") shouldBe Some("note")
+      val _ = store.increment("fresh", "used", below = Some(1)) shouldBe Some(1)
       store.increment("fresh", "used", below = Some(1)) shouldBe None
     }
 
@@ -131,10 +135,10 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       store.put("new", Stamped(Some(t0), "new"))
       store.put("unstamped", Stamped(None, "unstamped"))
       val stale = store.retention.stampedBefore(t0.minusSeconds(60))
-      stale.map(_._1).toSet shouldBe Set("old", "again")
+      val _ = stale.map(_._1).toSet shouldBe Set("old", "again")
       store.put("again", Stamped(Some(t0), "again"))
-      store.retention.deleteIfStill(stale) shouldBe 1
-      store.all().map(_._1).toSet shouldBe Set("again", "new", "unstamped")
+      val _ = store.retention.deleteIfStill(stale) shouldBe 1
+      val _ = store.all().map(_._1).toSet shouldBe Set("again", "new", "unstamped")
       text().retention.stampedBefore(t0) shouldBe empty   // a codec with no stamp field: unswept
     }
 
@@ -143,23 +147,23 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       val store = new KeyedStore(docs, KeyCodec.Text, codec)
       store.put("day", "note")
       store.raise("day", "used", 10)
-      store.counted("day", "used") shouldBe 10
+      val _ = store.counted("day", "used") shouldBe 10
       store.raise("day", "used", 4)
-      store.counted("day", "used") shouldBe 10
-      store.increment("day", "used") shouldBe Some(11)
+      val _ = store.counted("day", "used") shouldBe 10
+      val _ = store.increment("day", "used") shouldBe Some(11)
       store.raise("day", "used", 11)
-      store.counted("day", "used") shouldBe 11
-      store.get("day") shouldBe Some("note")
+      val _ = store.counted("day", "used") shouldBe 11
+      val _ = store.get("day") shouldBe Some("note")
       store.raise("fresh", "used", 3)
-      store.counted("fresh", "used") shouldBe 3
+      val _ = store.counted("fresh", "used") shouldBe 3
       docs.replace(Seq(new org.bson.BsonDocument("_id", new org.bson.BsonString("int32")).append("used", new org.bson.BsonInt32(20))))
       store.raise("int32", "used", 15)
-      docs.find(Seq(new org.bson.BsonString("int32"))).head.get("used") shouldBe new org.bson.BsonInt32(20)  // untouched, its type too
+      heldBy(docs, "int32").get("used") shouldBe new org.bson.BsonInt32(20)  // untouched, its type too
     }
 
     it should "leave the higher of many racing raises, never their sum" in {
       val store = text()
-      Await.result(Future.sequence((1 to 20).map(n => DedicatedThreads.future(store.raise("budget", "used", n.toLong))))(
+      val _ = Await.result(Future.sequence((1 to 20).map(n => DedicatedThreads.future(store.raise("budget", "used", n.toLong))))(
         using implicitly, DedicatedThreads), SpecTimeouts.Io)
       store.counted("budget", "used") shouldBe 20
     }
@@ -168,7 +172,7 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       val store = text()
       val raised = Await.result(Future.sequence((1 to 20).map(_ => DedicatedThreads.future(store.increment("budget", "used", below = Some(15)))))(
         using implicitly, DedicatedThreads), SpecTimeouts.Io)
-      raised.flatten.sorted shouldBe (1L to 15L)
+      val _ = raised.flatten.sorted shouldBe (1L to 15L)
       store.counted("budget", "used") shouldBe 15
     }
 
@@ -178,9 +182,9 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       store.put("log", "note")
       (1 to 5).foreach(n => store.append("log", "entries", new org.bson.BsonInt32(n), keep = 3))
       store.append("other", "entries", new org.bson.BsonInt32(9), keep = 3)
-      store.get("log") shouldBe Some("note")
-      def entries(key: String) = docs.find(Seq(new org.bson.BsonString(key))).head.getArray("entries").getValues.asScala.map(_.asInt32.getValue).toSeq
-      entries("log") shouldBe Seq(3, 4, 5)
+      val _ = store.get("log") shouldBe Some("note")
+      def entries(key: String) = heldBy(docs, key).getArray("entries").getValues.asScala.map(_.asInt32.getValue).toSeq
+      val _ = entries("log") shouldBe Seq(3, 4, 5)
       entries("other") shouldBe Seq(9)
     }
 
@@ -191,25 +195,25 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       docs.replace(Seq(new org.bson.BsonDocument("_id", new org.bson.BsonString("other")).append("note", new org.bson.BsonString("marker"))
         .append("sub", new org.bson.BsonDocument("days", new org.bson.BsonInt32(1)).append("name", new org.bson.BsonString("kept")))))
       val edit = tools.DocumentEdit(Seq("gone" -> new org.bson.BsonInt64(7)), Seq("sub.days"))
-      store.mark(Seq("a", "never"), "gone", edit) shouldBe 1
-      store.mark(Seq("a"), "gone", edit) shouldBe 0                       // already marked: not live
-      store.unmarked("gone").map(_._1) shouldBe Seq("b", "c", "other")
-      store.markAllBut(Seq("b"), "gone", edit, Seq(new org.bson.BsonString("other"))) shouldBe 1
-      store.unmarked("gone").map(_._1) shouldBe Seq("b", "other")
-      store.all().map(_._1) shouldBe Seq("a", "b", "c", "other")        // nothing was deleted
-      store.mark(Seq("other"), "gone", edit) shouldBe 1
-      val sub = docs.find(Seq(new org.bson.BsonString("other"))).head.getDocument("sub")
-      sub.containsKey("days") shouldBe false
-      sub.getString("name").getValue shouldBe "kept"
+      val _ = store.mark(Seq("a", "never"), "gone", edit) shouldBe 1
+      val _ = store.mark(Seq("a"), "gone", edit) shouldBe 0                       // already marked: not live
+      val _ = store.unmarked("gone").map(_._1) shouldBe Seq("b", "c", "other")
+      val _ = store.markAllBut(Seq("b"), "gone", edit, Seq(new org.bson.BsonString("other"))) shouldBe 1
+      val _ = store.unmarked("gone").map(_._1) shouldBe Seq("b", "other")
+      val _ = store.all().map(_._1) shouldBe Seq("a", "b", "c", "other")        // nothing was deleted
+      val _ = store.mark(Seq("other"), "gone", edit) shouldBe 1
+      val sub = heldBy(docs, "other").getDocument("sub")
+      val _ = sub.containsKey("days") shouldBe false
+      val _ = sub.getString("name").getValue shouldBe "kept"
       store.mark(Nil, "gone", edit) shouldBe 0
     }
 
     it should "land every one of many racing appends within the cap" in {
       val docs  = documents(None)
       val store = new KeyedStore(docs, KeyCodec.Text, codec)
-      Await.result(Future.sequence((1 to 20).map(n => DedicatedThreads.future(store.append("raced", "entries", new org.bson.BsonInt32(n), keep = 50))))(
+      val _ = Await.result(Future.sequence((1 to 20).map(n => DedicatedThreads.future(store.append("raced", "entries", new org.bson.BsonInt32(n), keep = 50))))(
         using implicitly, DedicatedThreads), SpecTimeouts.Io)
-      docs.find(Seq(new org.bson.BsonString("raced"))).head.getArray("entries").getValues.asScala.map(_.asInt32.getValue).sorted.toSeq shouldBe (1 to 20)
+      heldBy(docs, "raced").getArray("entries").getValues.asScala.map(_.asInt32.getValue).sorted.toSeq shouldBe (1 to 20)
     }
   }
 }

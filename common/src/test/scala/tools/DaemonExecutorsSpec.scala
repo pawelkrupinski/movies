@@ -287,7 +287,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     direct.shutdown()
     direct.isShutdown shouldBe true
     direct.isTerminated shouldBe true
-    direct.awaitTermination(1, TimeUnit.MILLISECONDS) shouldBe true
+    direct.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val other = DaemonExecutors.directExecutor()
     other.shutdownNow() shouldBe empty
     other.isShutdown shouldBe true
