@@ -1,6 +1,6 @@
 package tools
 
-import models.{CitySlug, Country}
+import models.{CitySlug, Country, HomeCard}
 import play.api.libs.json.Json
 import settings.{CdpBrowserBinary, HarnessConfiguration, ProcessConfiguration}
 
@@ -14,12 +14,12 @@ import javax.imageio.{IIOImage, ImageIO, ImageWriteParam}
 import scala.util.control.NonFatal
 
 /**
- * Regenerates a country's LANDING Open Graph card — `og-home.jpg` for Poland,
+ * Regenerates a country's COMMITTED home card — `og-home.jpg` for Poland,
  * `og-home-{code}.jpg` elsewhere, under `web/src/main/assets/img/` — the
- * 1200×630 preview Facebook / Messenger / X / Slack render when the `/` page is
- * shared, and what a city with no card of its own yet falls back to. Run by
- * hand when a country is added or the brand changes. (The CITY cards are the
- * worker's, rendered weekly from data: `services.sharecards.CityCardService`.)
+ * 1200×630 preview a home or city card the worker has not drawn yet falls back
+ * to. Run by hand when a country is added or the brand changes. (The cards the
+ * pages name are the worker's, city and home alike, rendered on a schedule from
+ * data: `services.sharecards.CityCardService`.)
  *
  * The card is the REAL repertoire page of the country's primary city (its first
  * [[Country.cities]], or `KINOWO_OG_HOME_CITY`; a live desktop screenshot, with
@@ -116,7 +116,7 @@ object OgCardGenerator {
       .getOrElse { System.err.println(s"Country ${country.code} has no cities to screenshot for the home card."); sys.exit(1) }
     val chrome = startChromeOrExit(harness.cdpBrowserBinary, proxyConfigFor(proxyPort(harness), configuration))
     val written =
-      try writeCard(chrome, country, s"$baseUrl/${city.slug}/", homeTagline(country), outDir.resolve(country.homeOgImage), "home")
+      try writeCard(chrome, country, s"$baseUrl/${city.slug}/", HomeCard.heading(country), outDir.resolve(country.homeOgImage), "home")
       finally chrome.close()
     if (!written) sys.exit(1)
   }
@@ -147,17 +147,6 @@ object OgCardGenerator {
       }
     }
     false
-  }
-
-  /** The `/` home-card tagline for a deployment's language — the line under the
-   *  wordmark on `og-home{-code}.jpg`. Mirrors each `messages` bundle's
-   *  `landing.title` suffix; kept here because this dev tool has no Play i18n
-   *  wired. */
-  private[tools] def homeTagline(country: Country): String = country.language.getLanguage match {
-    case "pl" => "Repertuar kin w Twoim mieście"
-    case "de" => "Kinoprogramm in deiner Stadt"
-    case "es" => "Cartelera de cine en tu ciudad"
-    case _    => "Cinema listings in your city"
   }
 
   /** JS predicate: the repertoire page's inline JS ran. `pickDay` is defined

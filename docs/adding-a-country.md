@@ -517,13 +517,14 @@ NodePort by number (the Caddy PATH UPSTREAM and the Prometheus target), and the
   locative slot ("in London", "en Madrid"); it read a hardcoded English "in" for
   every non-Polish language until Spain, which would have put "in Madrid" in
   every Spanish share card and every piece of Spanish structured data.
-  Generate `og-home-<cc>.jpg` (the landing share card). This IS a launch
-  blocker: `OgCardAssetsSpec` fails on a country whose landing card is missing,
+  Generate `og-home-<cc>.jpg` (the committed home card, the fallback of every card not drawn yet). This IS a launch
+  blocker: `OgCardAssetsSpec` fails on a country whose committed card is missing,
   because a named-but-absent card is not a graceful degrade — it points every
   share at a 404 and the link previews with no image at all. The per-city cards
   are NOT committed: the country's worker renders them (`CityCardService`), every
-  city with no card first, then each again weekly, and until a city's lands its
-  previews fall back to this home card. The recipe for the home card is in
+  city with no card first, then each again weekly, and beside them the home card the
+  `/` page names (`city-home.jpg`, every two weeks); until one lands its previews fall
+  back to this committed card. The recipe for the home card is in
   phase 8.
 - **iOS** (`ios/`): add a `<lang>` localization to every key in
   `Localizable.xcstrings` + `InfoPlist.xcstrings`; add `<lang>` to `knownRegions`
@@ -718,7 +719,9 @@ cannot follow the normal order.** `OgCardAssetsSpec` fails while a country's
 `tools.OgCardGenerator` screenshots a LIVE page, which does not exist yet. Break
 the cycle by generating a placeholder locally against an empty database: the
 generator renders a valid card with no films (wordmark + tagline over an empty
-grid); regenerate it by hand against prod once the country serves.
+grid). The placeholder can stay: once the country serves, its worker draws the real
+home card and redraws it every two weeks (`CityCardService`); the committed file is
+only the fallback until then.
 
 ```
 MONGODB_DB=<scratch> KINOWO_COUNTRY=<cc> sbt web/run          # local, empty corpus
@@ -834,9 +837,10 @@ convergence band. There is no second place to remember for any of them.
    Every other Grafana asset was left untouched — the `app=~` fleet rules are
    already `noDataState: OK` and the dashboard panels just render empty.
 
-7. **The city share cards need nothing.** The country's worker renders one card
-   per city into its share-card directory (`CityCardService`), cities with no card
-   first, then each again weekly; until a city's lands, Caddy sends its previews to
+7. **The city and home share cards need nothing.** The country's worker renders one
+   card per city and one for the home page into its share-card directory
+   (`CityCardService`), places with no card first, then each city again weekly and
+   the home card every two weeks; until a card lands, Caddy sends its previews to
    the country's committed `og-home-<cc>.jpg`.
 
 8. **Put the country back on sale.** Nothing about the store LISTINGS was touched:

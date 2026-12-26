@@ -608,6 +608,8 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // Germany previews off its own base, with a per-code montage name.
     Country.Germany.ogOrigin shouldBe "https://showtimes.cc/de"
     Country.Germany.homeOgImage shouldBe "og-home-de.jpg"
+    HomeCard.ShareImage shouldBe "city-home.jpg"
+    Country.all.filter(_.cities.exists(_.slug == HomeCard.Slug)) shouldBe empty // the home card's file is its own
   }
 
   "Country.shareHost" should "be the bare domain each country's share cards are stamped with" in {

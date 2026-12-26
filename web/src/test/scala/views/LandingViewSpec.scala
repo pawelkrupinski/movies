@@ -229,12 +229,12 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
   // Messenger / Slack / X. The page itself is a city picker, but its share
   // preview must sell the product (repertoire + ratings), not show "Wybierz
   // miasto". These pin the Open Graph / Twitter card it emits — in particular
-  // that og:image points at the national `og-home.jpg` repertoire card ("…w
-  // Twoim mieście"), as opposed to a city index's own `og-{slug}.jpg`.
+  // that og:image points at the national home card the worker redraws ("…w
+  // Twoim mieście"), as opposed to a city index's own `city-{slug}.jpg`.
 
   "the landing preview" should "point og:image + twitter:image at the dedicated home card" in {
-    html should include ("""<meta property="og:image"       content="https://kinowo.net/assets/img/og-home.jpg">""")
-    html should include ("""<meta name="twitter:image"       content="https://kinowo.net/assets/img/og-home.jpg">""")
+    html should include ("""<meta property="og:image"       content="https://kinowo.net/share-cards/pl/city-home.jpg">""")
+    html should include ("""<meta name="twitter:image"       content="https://kinowo.net/share-cards/pl/city-home.jpg">""")
   }
 
   it should "use the large-image twitter card declared as 1200×630" in {
@@ -257,16 +257,16 @@ class LandingViewSpec extends AnyFlatSpec with Matchers {
   // The `showtimes.cc` bare apex (the brand front door — see `LandingController`)
   // is pasted into Facebook/Slack/X like any other landing URL, but it lists every
   // country rather than belonging to one. Its share card must not default to
-  // Poland's Polish-language `og-home.jpg`: pin it at the US card instead, since
+  // Poland's Polish-language home card: pin it at the US card instead, since
   // English + US posters is the closest thing this brand-neutral page has to a
   // representative image.
   private val apexHtml =
     views.html.landing(models.Country.default, isApex = true, picker)(using testsupport.TestMessages.forLang("en")).body
 
   "the front-door preview" should "point og:image + twitter:image at the US home card, not Poland's" in {
-    apexHtml should include ("""<meta property="og:image"       content="https://showtimes.cc/assets/img/og-home-us.jpg">""")
-    apexHtml should include ("""<meta name="twitter:image"       content="https://showtimes.cc/assets/img/og-home-us.jpg">""")
-    apexHtml should not include "og-home.jpg\""
+    apexHtml should include ("""<meta property="og:image"       content="https://showtimes.cc/share-cards/us/city-home.jpg">""")
+    apexHtml should include ("""<meta name="twitter:image"       content="https://showtimes.cc/share-cards/us/city-home.jpg">""")
+    apexHtml should not include "/share-cards/pl/"
   }
 
   it should "advertise the brand in English, not Polish" in {

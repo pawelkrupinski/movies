@@ -61,7 +61,7 @@ object StructuredData {
       Json.obj(
         "@context" -> Ctx, "@type" -> "Organization",
         "name" -> country.brandName, "url" -> s"$origin/",
-        "logo" -> s"$origin/assets/img/${country.homeOgImage}",
+        "logo" -> ShareCardUrl.home(country),
       ),
     ))
   }

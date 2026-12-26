@@ -1,6 +1,6 @@
 package tools
 
-import models.Country
+import models.{Country, HomeCard}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,8 +14,8 @@ import org.scalatest.matchers.should.Matchers
 class OgCardOverlaySpec extends AnyFlatSpec with Matchers {
 
   "The home-card tagline" should "be localized per deployment language" in {
-    OgCardGenerator.homeTagline(Country.Poland)        shouldBe "Repertuar kin w Twoim mieście"
-    OgCardGenerator.homeTagline(Country.UnitedKingdom) shouldBe "Cinema listings in your city"
-    OgCardGenerator.homeTagline(Country.Germany)       shouldBe "Kinoprogramm in deiner Stadt"
+    HomeCard.heading(Country.Poland)        shouldBe "Repertuar kin w Twoim mieście"
+    HomeCard.heading(Country.UnitedKingdom) shouldBe "Cinema listings in your city"
+    HomeCard.heading(Country.Germany)       shouldBe "Kinoprogramm in deiner Stadt"
   }
 }

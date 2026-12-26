@@ -130,14 +130,14 @@ trait ShareCardWiring { self: WorkerWiring =>
 
   lazy val shareCardJanitor: ShareCardJanitor = new ShareCardJanitor(
     shareCardStore, new services.sharecards.LiveShareCards(readModelRepository), shareCardBudget, shareCardMetrics, clock,
-    refresh = readModelProjector.refreshShareCard, cities = country.cities.iterator.map(_.slug).toSet)
+    refresh = readModelProjector.refreshShareCard, cities = CardPlace.all(country).iterator.map(_.slug).toSet)
 
-  /** The country's city cards, each re-rendered weekly at its own phase. */
+  /** The country's city cards, each re-rendered weekly at its own phase, and its home card, every two weeks. */
   lazy val cityCardService: CityCardService =
-    new CityCardService(country.cities, shareCardStore, new CityCardWriter(shareCardStore,
+    new CityCardService(CardPlace.all(country), shareCardStore, new CityCardWriter(shareCardStore,
       new CityFilms(readModelRepository, country.cities.iterator.map(_.slug).toSet),
       tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), shareCardMetrics),
-      taskQueue, shareCardMetrics, clock, schedule = new services.tasks.DueWindow(CityCardService.Period))
+      taskQueue, shareCardMetrics, clock, schedule = CityCardService.schedule)
 
   lazy val shareCardBackfill: ShareCardBackfill =
     new ShareCardBackfill(shareCardService, readModelRepository, taskQueue, shareCardMetrics, clock,

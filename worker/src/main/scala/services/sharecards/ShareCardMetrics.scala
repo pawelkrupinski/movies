@@ -126,10 +126,10 @@ object ShareCardMetrics {
       .help("New share-card files refused by the directory's cap (over its budget, or the volume under its free-space floor), by kind.")
       .labelNames("country", "kind").register(registry)
     private[ShareCardMetrics] val cityCoverage = Gauge.builder().name("kinowo_worker_share_cards_city_coverage_ratio")
-      .help("The country's cities whose share card was rendered within the last two weeks, over its cities.")
+      .help("The country's city cards rendered within the last two weeks (its home card: four), over all of them.")
       .labelNames("country").register(registry)
     private[ShareCardMetrics] val cityRenders = Counter.builder().name("kinowo_worker_share_cards_city_render")
-      .help("City share-card renders by outcome: rendered, unchanged (the same picture: only its date moved), refused (no room for a new card), failed.")
+      .help("City and home share-card renders by outcome: rendered, unchanged (the same picture: only its date moved), refused (no room for a new card), failed.")
       .labelNames("country", "outcome").register(registry)
 
     for (c <- countryCodes) {

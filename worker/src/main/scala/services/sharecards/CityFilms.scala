@@ -1,6 +1,6 @@
 package services.sharecards
 
-import models.{CardId, CitySlug}
+import models.{CardId, CitySlug, HomeCard}
 
 import java.time.Instant
 
@@ -11,10 +11,13 @@ import services.readmodel.{ReadModelReader, ScreeningRef}
 
 /** Each of `cities`' (slugs') films, the most widely shown first, for its city card ([[CityCardWriter]]).
  *
+ *  And the whole country's, under [[HomeCard.Slug]], for its home card: the films with the most screenings'
+ *  venues over all those cities.
+ *
  *  From one read of the screenings' ids, kept for an hour: a render needs a city's films, and one `_id` scan an hour
  *  (the janitor's daily prune reads the same) is cheaper than a query per city on a collection with no city index.
- *  Held: each city's first [[CityFilms.Candidates]] film ids -- strings the ids already are -- so at most
- *  cities × 24 references. */
+ *  Held: each place's first [[CityFilms.Candidates]] film ids -- strings the ids already are -- so at most
+ *  (cities + 1) × 24 references. */
 final class CityFilms(reader: ReadModelReader, cities: Set[CitySlug]) extends Logging {
   import CityFilms.{Candidates, FilmsMaxAge}
 
@@ -34,10 +37,14 @@ final class CityFilms(reader: ReadModelReader, cities: Set[CitySlug]) extends Lo
 
   private def rank(refs: Seq[ScreeningRef]): Map[CitySlug, Vector[CardId]] = {
     val venues = scala.collection.mutable.HashMap.empty[CitySlug, scala.collection.mutable.HashMap[CardId, Int]]
-    refs.foreach(ref => ref.citySlug.filter(cities.contains).foreach { slug =>
-      val counts = venues.getOrElseUpdate(slug, scala.collection.mutable.HashMap.empty)
+    for {
+      ref   <- refs
+      city  <- ref.citySlug if cities(city)
+      place <- Seq(city, HomeCard.Slug)
+    } {
+      val counts = venues.getOrElseUpdate(place, scala.collection.mutable.HashMap.empty)
       counts.update(ref.filmId, counts.getOrElse(ref.filmId, 0) + 1)
-    })
+    }
     venues.iterator.map { case (slug, counts) =>
       slug -> counts.toVector.sortBy { case (film, n) => (-n, film) }.iterator.take(Candidates).map(_._1).toVector
     }.toMap

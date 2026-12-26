@@ -11,7 +11,7 @@ import play.api.i18n.Messages
  * The `/` landing is the URL people paste into Facebook / Messenger / Slack, so
  * a non-Polish deployment's share preview must sell the RIGHT product: an
  * English card, the country's own host, and its English-poster home montage —
- * not Poland's `kinowo.net` / `og-home.jpg`. This pins the UK variant; the
+ * not Poland's `kinowo.net` / home card. This pins the UK variant; the
  * default (Poland) variant is covered by `LandingViewSpec` ("the landing preview").
  *
  * The template and every partial it renders (`_ogTagsApp` included) take the
@@ -36,8 +36,8 @@ class LandingCountryPreviewSpec extends AnyFlatSpec with Matchers {
 
   "the UK landing preview" should "point og:image + twitter:image at the English home card on the UK host" in {
     val html = renderUk()
-    html should include ("""<meta property="og:image"       content="https://showtimes.cc/uk/assets/img/og-home-uk.jpg">""")
-    html should include ("""<meta name="twitter:image"       content="https://showtimes.cc/uk/assets/img/og-home-uk.jpg">""")
+    html should include ("""<meta property="og:image"       content="https://showtimes.cc/share-cards/uk/city-home.jpg">""")
+    html should include ("""<meta name="twitter:image"       content="https://showtimes.cc/share-cards/uk/city-home.jpg">""")
   }
 
   it should "carry the UK host as og:url and the Showtimes brand, in English" in {

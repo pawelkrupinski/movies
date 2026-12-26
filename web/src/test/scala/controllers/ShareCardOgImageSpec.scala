@@ -73,6 +73,10 @@ class ShareCardOgImageSpec extends AnyFlatSpec with Matchers {
     models.Country.all.flatMap(_.cities).map(_.shareImage).filterNot(_.matches("city-[a-z0-9-]+\\.jpg")) shouldBe empty
   }
 
+  "A country's home card" should "be the worker's file too, named so Caddy redirects it until it is drawn" in {
+    ShareCardUrl.home(models.Country.UnitedKingdom) shouldBe "https://showtimes.cc/share-cards/uk/city-home.jpg"
+  }
+
   "The committed-asset city card URL" should "redirect permanently to the worker's card" in {
     val result = controller().legacy.legacyCityCard("og-poznan.jpg").apply(request)
     status(result) shouldBe MOVED_PERMANENTLY
@@ -94,7 +98,7 @@ class ShareCardOgImageSpec extends AnyFlatSpec with Matchers {
   it should "send a slug no city answers to any more to the home card" in {
     val result = controller().legacy.legacyCityCard("og-atlantis.jpg").apply(request)
     status(result) shouldBe FOUND
-    redirectLocation(result) shouldBe Some("https://kinowo.net/assets/img/og-home.jpg")
+    redirectLocation(result) shouldBe Some("https://kinowo.net/share-cards/pl/city-home.jpg")
   }
 
   "A city card the worker has not drawn yet" should "fall back to its country's home card, never a 404" in {

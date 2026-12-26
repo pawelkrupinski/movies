@@ -78,10 +78,10 @@ class LegacyRedirectController(cc: ControllerComponents,
     servingCountry.resolve(slug).fold(Found(ShareCardUrl.home(servingCountry)))(city => MovedPermanently(ShareCardUrl.city(city)))
   }
 
-  /** `/share-card-fallback/<cc>` — where Caddy sends a request for a city card the worker has not
-   *  drawn yet (a city new to the catalog): the country's home card, never a 404. A 302: the card
+  /** `/share-card-fallback/<cc>` — where Caddy sends a request for a city or home card the worker has not
+   *  drawn yet (a city new to the catalog): the country's committed home card, never a 404. A 302: the card
    *  will exist soon. */
   def cityCardFallback(country: String): Action[AnyContent] = Action {
-    Found(ShareCardUrl.home(models.Country.byCode(country).getOrElse(servingCountry)))
+    Found(ShareCardUrl.undrawn(models.Country.byCode(country).getOrElse(servingCountry)))
   }
 }

@@ -101,7 +101,7 @@ sealed abstract class City(
    *  `/share-cards/<cc>/<this>` and every `/{slug}/` page names as its `og:image`. One spelling
    *  for the writer and the reader. The `city-` prefix keeps it apart from the film cards beside
    *  it, whose names never hold a `-`. */
-  def shareImage: String = s"${City.ShareImagePrefix}$slug.jpg"
+  def shareImage: String = City.shareImageOf(slug)
   /** The city label used in the "…skich kin" ("<city>'s cinemas") genitive-plural
    *  slot: the declined Polish adjective ("poznańskich"), or — for a language
    *  that doesn't decline — the plain nominative ("London"). */
@@ -290,6 +290,9 @@ object City {
 
   /** What starts every city's [[City.shareImage]]. */
   val ShareImagePrefix: String = "city-"
+
+  /** The share-card file of the place at `slug`: a city, or a country's home card ([[HomeCard.Slug]]). */
+  def shareImageOf(slug: CitySlug): String = s"$ShareImagePrefix$slug.jpg"
 
   /** Reverse lookup: which city a cinema belongs to. Each cinema appears in
    *  exactly one city's `cinemas` list, so the map is unambiguous. Used by

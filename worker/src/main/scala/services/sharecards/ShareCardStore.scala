@@ -26,7 +26,8 @@ import scala.util.{Try, Using}
  *
  * And each of the country's cities has ONE: its card, `city-<slug>.jpg` ([[cityCardPath]]), served
  * beside the film cards at `/share-cards/<cc>/city-<slug>.jpg` and re-rendered weekly
- * ([[CityCardService]]). All of it sits under one budget and one free-space floor
+ * ([[CityCardService]]); the country's home card, `city-home.jpg`, is one more of them, every two
+ * weeks. All of it sits under one budget and one free-space floor
  * ([[ShareCardRoom]]).
  *
  * WHAT A FILE WAS DRAWN FROM TRAVELS INSIDE IT: every file carries a JPEG comment
@@ -71,8 +72,8 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   def cardPath(filmId: CardId): Path   = root.resolve(ShareCardFile.name(filmId))
   def basePath(filmId: CardId): Path   = bases.resolve(ShareCardFile.name(filmId))
   def posterPath(filmId: CardId): Path = posters.resolve(ShareCardFile.name(filmId))
-  /** A city's card, `city-<slug>.jpg` beside the film cards ([[models.City.shareImage]]). */
-  def cityCardPath(city: models.City): Path = root.resolve(city.shareImage)
+  /** A place's card ([[CardPlace]]), `city-<slug>.jpg` beside the film cards. */
+  def cityCardPath(slug: CitySlug): Path = root.resolve(models.City.shareImageOf(slug))
 
   /** When the file at `path` was last written, or None when it is absent. */
   def written(path: Path): Option[Instant] = tools.FileRead.of(Files.getLastModifiedTime(path).toInstant)

@@ -5,18 +5,17 @@ import java.time.Instant
 
 import scala.util.Try
 
-import models.City
 import play.api.Logging
 import tools.{CityCardRenderer, Digest}
 
-/** Draws a city's card from its current films ([[CityFilms]]) and writes it to the share-card directory — or, when it
+/** Draws a place's card (a city's, or the country's home card) from its current films ([[CityFilms]]) and writes it to the share-card directory — or, when it
  *  would be the picture already on disk, only marks it rendered now. When a city is due is [[CityCardService]]'s. */
 final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityCardRenderer.Brand, metrics: ShareCardMetrics) extends Logging {
   import ShareCardMetrics.CityOutcome
 
   /** Draw and write `city`'s card, stamped `now` (the instant its unit of work began). A city with no card the directory has no room for is refused first, before its
    *  films are read or a poster decoded. */
-  def render(city: City, now: Instant): String = {
+  def render(city: CardPlace, now: Instant): String = {
     val (outcome, posters) = Try(draw(city, now)).recover { case e: Exception =>
       CityCardWriter.complaint(city, e).foreach(line => logger.warn(line))
       (CityCardWriter.failure(e), 0)
@@ -28,8 +27,8 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
 
   /** The card drawn and written — unless the one on disk is that picture already — and stamped `now`: what it came to
    *  and how many posters it holds. */
-  private def draw(city: City, now: Instant): (String, Int) = {
-    val path    = store.cityCardPath(city)
+  private def draw(city: CardPlace, now: Instant): (String, Int) = {
+    val path    = store.cityCardPath(city.slug)
     store.admitNew(path)
     val posters = films.of(city.slug, now).iterator.map(store.posterPath).filter(Files.isRegularFile(_)).take(CityCardRenderer.PosterCount).toVector
     val version = versionOf(city, posters)
@@ -42,7 +41,7 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
 
   /** The card's version: everything it draws — the template, the heading, the brand and, of each
    *  poster, its film and the poster's own version. */
-  private def versionOf(city: City, posters: Seq[Path]): String =
+  private def versionOf(city: CardPlace, posters: Seq[Path]): String =
     // the brand as the stamp was always made of it (its case class rendering): a changed form would re-draw every card
     Digest.sha256Hex((Seq(CityCardWriter.TemplateVersion.toString, city.heading, s"Brand(${brand.name},${brand.host},${brand.filmweb})") ++
       posters.map(poster => s"${poster.getFileName}:${store.version(poster).getOrElse("")}")).mkString("\u0000")).take(16)
@@ -60,7 +59,7 @@ object CityCardWriter {
   }
 
   /** The warning a draw that threw is logged with: none for a refusal, which the room's own counter reports. */
-  private[sharecards] def complaint(city: City, e: Exception): Option[String] =
+  private[sharecards] def complaint(city: CardPlace, e: Exception): Option[String] =
     e match {
       case _: NoRoomForShareCard => None
       case _                     => Some(s"city card: ${city.slug} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}")

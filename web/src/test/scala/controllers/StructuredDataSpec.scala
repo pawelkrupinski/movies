@@ -73,7 +73,7 @@ class StructuredDataSpec extends AnyFlatSpec with Matchers {
     (site \ "description").as[String] shouldBe TestMessages.forLang("pl")("landing.ogDescription")
     (site \ "description").as[String] should not include "polskich miastach"
     val org = byType(arr, "Organization").head
-    (org \ "logo").as[String] should include("og-home.jpg")
+    (org \ "logo").as[String] shouldBe "https://kinowo.net/share-cards/pl/city-home.jpg"
   }
 
   // ── city page ────────────────────────────────────────────────────────────────

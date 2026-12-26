@@ -283,7 +283,7 @@ GET     /sitemap-root.xml           controllers.CrawlerController.sitemapRoot
 # new one. Above the assets route, and never a home card (`og-home.jpg`, `og-home-<cc>.jpg`),
 # which are still assets.
 GET     /assets/img/$file<og-(?!home(-[a-z]{2})?\.jpg$)[a-z0-9-]+\.jpg>   controllers.LegacyRedirectController.legacyCityCard(file: String)
-# Where Caddy sends a request for a city card the worker has not drawn yet: the country's home card.
+# Where Caddy sends a request for a city or home card the worker has not drawn yet: the country's committed home card.
 GET     /share-card-fallback/:country controllers.LegacyRedirectController.cityCardFallback(country: String)
 
 # ── Static assets ─────────────────────────────────────────────────────────────

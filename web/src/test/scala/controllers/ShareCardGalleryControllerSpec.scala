@@ -47,8 +47,7 @@ class ShareCardGalleryControllerSpec extends AnyFlatSpec with Matchers with tool
   "GET /debug/share-cards/cities" should "show the home card and every city card of the country's roster" in {
     val html = contentAsString(controller(Mode.Dev).cities().apply(get("/debug/share-cards/cities")))
 
-    html should include("/assets/img/og-home.jpg")
-    html should include("https://kinowo.net/assets/img/og-home.jpg")
+    html should include("https://kinowo.net/share-cards/pl/city-home.jpg")
     Country.Poland.cities.foreach(city => html should include(ShareCardUrl.city(city)))
     // Drawn: served by the dev file route. Not drawn: a placeholder.
     html should include("""<img src="/debug/share-cards/pl/city-poznan.jpg"""")

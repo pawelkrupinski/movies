@@ -353,6 +353,7 @@ models.HeliosTczew	data
 models.HeliosTomaszow	data
 models.HeliosWolomin	data
 models.HeliosZory	data
+models.HomeCard	data
 models.Imdb	data
 models.ImdbId$package	data
 models.ImdbIdMissing	data
@@ -2555,6 +2556,7 @@ services.scrapes.VenueClosure	data
 services.scrapes.VenueWebsites	data
 services.scrapes.VersionedScrapeArchive	collaborator
 services.sharecards.BackfilledShareCardLedger	collaborator
+services.sharecards.CardPlace	data
 services.sharecards.CardSuperseded	data
 services.sharecards.CityCardBackoff	collaborator
 services.sharecards.CityCardDrawing	data

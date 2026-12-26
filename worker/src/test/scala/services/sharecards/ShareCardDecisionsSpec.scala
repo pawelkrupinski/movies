@@ -51,8 +51,8 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
     val city = models.City.all.head
     CityCardWriter.failure(new NoRoomForShareCard("city", "full")) shouldBe CityOutcome.Refused
     CityCardWriter.failure(new java.io.IOException("disk")) shouldBe CityOutcome.Failed
-    CityCardWriter.complaint(city, new NoRoomForShareCard("city", "full")) shouldBe None
-    CityCardWriter.complaint(city, new java.io.IOException("disk")).value should include("could not be drawn: IOException: disk")
+    CityCardWriter.complaint(CardPlace.of(city), new NoRoomForShareCard("city", "full")) shouldBe None
+    CityCardWriter.complaint(CardPlace.of(city), new java.io.IOException("disk")).value should include("could not be drawn: IOException: disk")
   }
 
   "A city card drawn" should "be unchanged when the stored card is its version, rendered otherwise" in {

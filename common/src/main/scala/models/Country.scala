@@ -218,8 +218,8 @@ sealed abstract class Country(
    *  replaced did not — every UK share card said `kinowo.fly.dev`. */
   def shareHost: String = DeploymentOrigins.withoutScheme(ogOrigin)
 
-  /** Filename (under `assets/img/`) of the `/` landing's share-preview montage
-   *  for this country. The default country keeps the original, unsuffixed
+  /** Filename (under `assets/img/`) of the COMMITTED home card: what a preview shows until the worker has drawn
+   *  [[HomeCard.ShareImage]], or a city's card. The default country keeps the original, unsuffixed
    *  `og-home.jpg`; every other country gets a per-code card so a UK deployment's
    *  preview shows English posters, a German one German — the same asset path is
    *  served by every deployment (one build), so all these files are checked in. */

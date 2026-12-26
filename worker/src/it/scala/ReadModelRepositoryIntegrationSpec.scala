@@ -71,9 +71,9 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
       new services.sharecards.CityFilms(reading, country.cities.iterator.map(_.slug).toSet),
       tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), services.sharecards.ShareCardMetrics.noop)
     try {
-      writer.render(poznan, clock.instant()) shouldBe services.sharecards.ShareCardMetrics.CityOutcome.Rendered
+      writer.render(services.sharecards.CardPlace.of(poznan), clock.instant()) shouldBe services.sharecards.ShareCardMetrics.CityOutcome.Rendered
       read.toSet shouldBe Set("poznan", "krakow")
-      val card   = javax.imageio.ImageIO.read(store.cityCardPath(poznan).toFile)
+      val card   = javax.imageio.ImageIO.read(store.cityCardPath(poznan.slug).toFile)
       val (x, y) = tools.CityCardRenderer.tileAt(0)
       val first  = new java.awt.Color(card.getRGB(x + 180, y + 150))
       (first.getRed > 200 && first.getGreen < 60 && first.getBlue < 60) shouldBe true

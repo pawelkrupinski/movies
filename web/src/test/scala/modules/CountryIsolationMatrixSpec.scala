@@ -205,7 +205,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
         .findAllMatchIn(landing).map(m => m.group(1) -> m.group(2)).toMap
       og("site_name") shouldBe country.brandName
       og("locale") shouldBe country.language.toLanguageTag.replace("-", "_")
-      og("image") shouldBe s"${country.ogOrigin}/assets/img/${country.homeOgImage}"
+      og("image") shouldBe controllers.ShareCardUrl.home(country)
       val jsonLd = """(?s)<script type="application/ld\+json">(.*?)</script>""".r.findFirstMatchIn(landing)
         .map(m => Json.parse(m.group(1))).getOrElse(fail(s"$code landing carries no JSON-LD"))
       val website = jsonLd.as[Seq[JsValue]].find(j => (j \ "@type").asOpt[String].contains("WebSite")).get
