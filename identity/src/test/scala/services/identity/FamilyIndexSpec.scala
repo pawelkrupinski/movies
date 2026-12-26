@@ -4,7 +4,7 @@ import models.{Helios, KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import services.identity.vocabulary.{Dependency, Question}
+import services.identity.vocabulary.{CandidateQuery, Dependency, Question}
 import tools.ThePoint.thePoint
 
 /** The family index's query side ([[FamilyIndex]]): which family holds a listing, which families read a lookup or a
@@ -89,5 +89,59 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     val digest = FamilyIndex.modelDigest(dune)
     FamilyIndex.modelDigest(dune.copy(poster = Some("https://example.org/p.jpg"))) shouldBe digest
     FamilyIndex.modelDigest(dune.copy(year = Some(2022))) should not be digest
+  }
+
+  it should "name every kind of context read by its readable id, and parse each id back" in {
+    import FamilyIndex.ContextRead.*
+    val named = Seq[(FamilyIndex.ContextRead[?], String)](
+      Record(TmdbId(7))                   -> "record|7",
+      House("Helios")                     -> "house|Helios",
+      Houses                              -> "houses",
+      HouseRanking                        -> "house-ranking",
+      TitleGroup("dune")                  -> "group|dune",
+      WholeTitle("dune")                  -> "whole|dune",
+      SegmentSpread("dune")               -> "spread|dune",
+      ReachedBy("dune")                   -> "reached|dune",
+      Ranked(CandidateQuery.Title("dune")) -> "ranked|t:dune")
+    named.foreach { case (read, id) => read.id shouldBe id }
+    named.foreach { case (read, id) => FamilyIndex.ContextRead.parse(id) shouldBe Some(read) }
+    FamilyIndex.ContextRead.parse("record|x") shouldBe None
+    FamilyIndex.ContextRead.parse("nothing") shouldBe None
+  }
+
+  it should "name an entry by its smallest member" in {
+    val entry = familyOf("Dune")
+    entry.name shouldBe entry.members.keys.map(_.toString).min
+    entry.copy(members = Map.empty).name shouldBe ""
+  }
+
+  it should "name each moved input by its kind: member, pins, block key" in {
+    val now   = FamilyIndex.now(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, base)
+    val entry = familyOf("Dune")
+    val keys  = entry.members.keySet
+    entry.movedAgainst(now.copy(listingOf = _ => None), entry.answersIn(now)).toSet shouldBe keys.map(key => s"member|$key")
+    entry.copy(pins = Set("pin-1")).movedAgainst(now, entry.answersIn(now)) shouldBe Seq("pins")
+    val outsider = familyOf("Alien").members.keySet
+    val shared   = entry.blockKeys.head
+    entry.movedAgainst(now.copy(blockKeyHolders = _ => outsider), entry.answersIn(now)).toSet shouldBe entry.blockKeys.map("block|" + _)
+    entry.movedAgainst(now.copy(blockKeyHolders = key => if (key == shared) outsider else keys), entry.answersIn(now)) shouldBe Seq("block|" + shared)
+  }
+
+  it should "name the read a replay did not hold, by its id" in {
+    val kept  = FamilyIndex.build(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, kept = FamilyIndex.Kept.Values)
+    val dunes = kept.recorded.find(_.members.exists(_.title == "Dune")).get
+    val noContext = the[FamilyIndex.Unindexed] thrownBy FamilyIndex.replayAlone(dunes.copy(context = Map.empty), normalizer, ResolveInputs.Unpinned)
+    dunes.context.keys.map(_.id) should contain(noContext.read)
+    noContext.getMessage shouldBe s"a read the family index does not hold: ${noContext.read}"
+    val noAnswers = the[FamilyIndex.Unindexed] thrownBy FamilyIndex.replayAlone(dunes.copy(answers = Map.empty), normalizer, ResolveInputs.Unpinned)
+    dunes.answers.keys.map(Dependency.encode) should contain(noAnswers.read)
+    val noDetail = the[FamilyIndex.Unindexed] thrownBy FamilyIndex.replayAlone(dunes.copy(detailed = Map.empty), normalizer, ResolveInputs.Unpinned)
+    dunes.members.map(l => s"has-detail|${l.key}") should contain(noDetail.read)
+  }
+
+  it should "build the same index over a thread pool as serially" in {
+    val pooled = FamilyIndex.build(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, threads = 2)
+    pooled.index.entries.map(_.digest) shouldBe base.index.entries.map(_.digest)
+    pooled.index.entries.map(_.takes) shouldBe base.index.entries.map(_.takes)
   }
 }
