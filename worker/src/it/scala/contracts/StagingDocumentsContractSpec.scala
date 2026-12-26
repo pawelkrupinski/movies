@@ -65,4 +65,20 @@ class StagingDocumentsContractSpec extends AnyFlatSpec with Matchers with Before
       doc("pl|r|a", kind = "resolved", expireAt = Some(expiry))
     shouldHaveIndex(isolatedDatabase.database, IdentityStaging.Collection)(_.get("expireAfterSeconds").isDefined)
   }
+
+  "IdentityStaging over a country's database" should "publish a country's staging clusters, resolutions and beat to its collection, and read them back" in {
+    val staging = IdentityStaging.in(Some(isolatedDatabase.database))
+    isolatedDatabase.freshCollection(IdentityStaging.Collection)
+    def cluster(key: String, resolvedAt: Option[Long] = None) =
+      StagedCluster(key, Nil, 0, StagedTake(None, None, "NoCandidate", 0.0), modelGaps = 0, onTmdb = false, Nil, 0, 0, since = 1L, resolvedAt = resolvedAt)
+    val beat = StagingBeat(at = at.toEpochMilli, staging = 1, shown = 1, resolved = 1, openByKind = Map.empty, modelGaps = 0)
+    staging.publish("pl", Seq(cluster("a")), Nil, beat, resolved = Seq(cluster("b", Some(at.toEpochMilli))), keptFor = java.time.Duration.ofHours(1))
+    staging.ofCountry("pl").map(_.key) shouldBe Seq("a")
+    val read = staging.read(Map.empty)
+    read.map(_.country) shouldBe Seq("pl")
+    read.flatMap(_.changed.map(_.key)).sorted shouldBe Seq("a", "b")
+    read.flatMap(_.beat) shouldBe Seq(beat)
+    staging.publish("pl", Nil, Seq("a"), beat)
+    staging.ofCountry("pl") shouldBe Nil
+  }
 }

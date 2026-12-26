@@ -115,4 +115,39 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
         .get("rules").get.asArray.getValues.toString should include ("accept:exact-top-hit")
     } finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
   }
+
+  it should "keep the listing whose own evidence vetoed the family's film" in withDatabase("traces-vetoed") { (store, c) =>
+    store.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", Seq("veto:wrong-director")).copy(vetoedBy = Some("Venue 9")))))
+    store.flush()
+    val stored = Await.result(c.find(Filters.equal("_id", ListingKey.serialised(key(1)))).head(), SpecTimeouts.Io).toBsonDocument
+    MongoIdentityTraceStore.decode(stored).vetoedBy shouldBe Some("Venue 9")
+  }
+
+  // A trace is diagnostics: a family whose traces cannot be built is reported at ERROR and never stops the writer.
+  it should "report a family it cannot build at ERROR, and write what is handed over after it" in withDatabase("traces-unbuildable") { (store, c) =>
+    val unbuildable = FamilyTraces(StoredFamilyId("bad"), () => throw new IllegalStateException("cannot build"))
+    val events = tools.LogCapture.capture(classOf[MongoIdentityTraceStore].getName, Some(ch.qos.logback.classic.Level.ERROR)) {
+      store.replace(Set(StoredFamilyId("gone-1"), StoredFamilyId("gone-2")), Seq(unbuildable))
+      store.flush()
+    }
+    events.map(_.getFormattedMessage).filter(_.contains("not written")) should have size 1
+    events.map(_.getFormattedMessage).head should (include ("2 family drop(s)") and include ("cannot build"))
+    store.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:sole-result")))))
+    store.flush()
+    Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io) shouldBe 1L
+  }
+
+  it should "keep nothing handed over after it is closed" in withDatabase("traces-closed") { (store, c) =>
+    store.close()
+    store.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:sole-result")))))
+    store.flush()
+    Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io) shouldBe 0L
+  }
+
+  private def withDatabase(label: String)(body: (MongoIdentityTraceStore, org.mongodb.scala.MongoCollection[Document]) => Unit): Unit = {
+    val client = MongoClient(mongoTarget.uri.value)
+    val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
+    try body(new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged), db.getCollection[Document](MongoIdentityTraceStore.Collection))
+    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
+  }
 }

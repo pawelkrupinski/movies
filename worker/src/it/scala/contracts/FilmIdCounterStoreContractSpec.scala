@@ -76,4 +76,32 @@ class FilmIdCounterStoreContractSpec extends AnyFlatSpec with Matchers with Befo
     mapping.append(Seq(film("dune|2021", 1), film("arrival|2016", 1))) shouldBe Right(1)
     mapping.load().map(_.counterOf(FilmId("arrival|2016"))) shouldBe Right(Some(2))
   }
+
+  // An `_id` that is no text is no film id, but its counter stays reserved: the next film is numbered past it.
+  it should "reserve the counter of an entry whose _id is no text" in {
+    val store = fresh(classOf[MongoFilmIdCounterStore])
+    Await.result(isolatedDatabase.database.getCollection(MongoFilmIdCounterStore.Collection)
+      .insertOne(org.mongodb.scala.Document("_id" -> 12, "counter" -> 5L)).toFuture(), SpecTimeouts.Io)
+    val read = store.allChecked().required
+    read.map(_.counter) shouldBe Seq(5L)
+    read.map(_.filmId.value.startsWith("\u0000undecoded:")) shouldBe Seq(true)
+    new FilmIdMapping(store).append(Seq(film("arrival|2016", 1))) shouldBe Right(1)
+    store.allChecked().required.find(_.filmId == FilmId("arrival|2016")).map(_.counter) shouldBe Some(6L)
+  }
+
+  it should "report a read that failed, not an empty map" in {
+    val client = org.mongodb.scala.MongoClient(mongoTarget.uri.value)
+    val store  = new MongoFilmIdCounterStore(client.getDatabase("film-id-counters-unreachable"))
+    client.close()
+    store.allChecked().isFailed shouldBe true
+  }
+
+  // A store without its unique counter index would not refuse a counter held twice: it refuses to write at all.
+  it should "refuse to insert when a counter index of other options is in the way of its unique one" in {
+    val store = fresh(classOf[MongoFilmIdCounterStore])
+    Await.result(isolatedDatabase.database.getCollection(MongoFilmIdCounterStore.Collection)
+      .createIndex(org.mongodb.scala.model.Indexes.ascending("counter"), org.mongodb.scala.model.IndexOptions().sparse(true)).toFuture(), SpecTimeouts.Io)
+    val failure = intercept[Exception](store.insert(Seq(FilmIdCounter(FilmId("belle|2013"), 1))))
+    (Iterator.iterate[Throwable](failure)(_.getCause).takeWhile(_ != null).map(_.getMessage).mkString(" | ")) should include ("no unique counter index")
+  }
 }

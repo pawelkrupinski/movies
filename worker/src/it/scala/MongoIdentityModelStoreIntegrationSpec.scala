@@ -48,6 +48,18 @@ class MongoIdentityModelStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     store.families() should have size 200
   }
 
+  it should "remember the rules version and the title rules it was told, and know none before" in withStore("model-store-rules") { (store, _) =>
+    store.rulesVersion shouldBe None
+    store.titleRules shouldBe None
+    store.recordRulesVersion("rules-1")
+    store.recordTitleRules("title-rules-1")
+    store.rulesVersion shouldBe Some("rules-1")
+    store.titleRules shouldBe Some("title-rules-1")
+    store.recordRulesVersion("rules-2")
+    store.recordTitleRules("title-rules-2")
+    (store.rulesVersion, store.titleRules) shouldBe ((Some("rules-2"), Some("title-rules-2")))
+  }
+
   // A rules change re-resolves every family and nearly all decide what they did before: written
   // whole, a take-up rewrote every family document (~101 MB of oplog per rollout) for no change.
   it should "rewrite only the families whose content moved" in withStore("model-store-moved") { (store, commands) =>
