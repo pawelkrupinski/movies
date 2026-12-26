@@ -38,6 +38,22 @@ object OlderRefs {
     tap.getConstructors.maxBy(_.getParameterCount).newInstance(fetch, normalizer).asInstanceOf[tools.HttpFetch]
   }
 
+  /** The ref's `FamilyAnswerStore` (`S`, in whichever package it keeps it) over `docs`: beside its clock it takes the
+   *  feed its filings are announced on since 2026-10-24 (0d8bbb076d), which has had no default since 2026-12-25; an older
+   *  ref's takes the two alone. A feed of its own here, in whichever package the ref keeps `FiledAnswerFeed`. */
+  def familyAnswerStore[S](docs: AnyRef, clock: java.time.Clock)(using store: scala.reflect.ClassTag[S]): S = {
+    val constructor = store.runtimeClass.getConstructors.maxBy(_.getParameterCount)
+    val feed        = Option.when(constructor.getParameterCount == 3)(filedAnswerFeed())
+    constructor.newInstance((Seq(docs, clock) ++ feed)*).asInstanceOf[S]
+  }
+
+  private def filedAnswerFeed(): AnyRef = {
+    val feed = Seq("services.tmdb.FiledAnswerFeed", "services.identityadapters.FiledAnswerFeed", "services.identity.adapters.FiledAnswerFeed")
+      .flatMap(name => scala.util.Try(Class.forName(name)).toOption).head
+    val kept = feed.getMethod("$lessinit$greater$default$1").invoke(null) // how many filings it keeps, at its own default
+    feed.getConstructors.maxBy(_.getParameterCount).newInstance(kept).asInstanceOf[AnyRef]
+  }
+
   /** The value of `record`'s case-class field `name`, where its class has one. */
   def field(record: Product, name: String): Option[Any] =
     record.productElementNames.zip(record.productIterator).collectFirst { case (`name`, value) => value }

@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Pin, PinClaim, ProseWords, Question}
 import services.identity.measures.Listing
+import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments}
 import tools.ThePoint.thePoint
 
 /** A member read by name is its value where the ref's code has it and None where it does not — never a compile error
@@ -72,6 +73,22 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
     OlderRefs.call(OlderRefs.projectionWiring, "listedOn", "de") shouldBe Some(None)
   }
 
+  // The family answers' store takes its feed since 2026-10-24, with no default since 2026-12-25 (Main #4120): the slice
+  // builds it by name, in this ref with a feed that announces what is filed, in one from before it with none.
+  "the family answers' store, built by name" should "be this ref's own, its filings announced on a feed" in {
+    val store = OlderRefs.familyAnswerStore[FamilyAnswerStore](new InMemoryTmdbDocuments, tools.SpecClock.Pinned)
+    val query = CandidateQuery.Title("Lalka")
+    store.fileSearch(query)
+    store.follow(FamilyAnswerStore.Followed(_ => false, _ == Dependency.searchId(query), _ => Set.empty))
+    store.fileSearch(query)
+    store.version shouldBe 1
+  }
+
+  it should "take the documents and the clock alone where the ref's store has no feed" in {
+    val store = OlderRefs.familyAnswerStore[OlderRefsSpec.FeedlessStore]("documents", tools.SpecClock.Pinned)
+    (store.docs, store.clock) shouldBe (("documents", tools.SpecClock.Pinned))
+  }
+
   "the resolve's inputs, read by name" should "be the ones the worker's builder makes, its pins among them" in {
     val pin = Pin(Seq(models.ListingKey.Published("Kino Muza", "Lalka", None, Nil)), PinClaim.IsFilm(TmdbId(1081010)), "pawel", "a spec",
       java.time.Instant.EPOCH)
@@ -84,3 +101,7 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
   }
 }
 
+object OlderRefsSpec {
+  /** The family answers' store as a ref from before 2026-10-24 has it. */
+  final class FeedlessStore(val docs: String, val clock: java.time.Clock)
+}
