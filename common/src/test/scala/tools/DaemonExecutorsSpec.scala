@@ -173,8 +173,23 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
   }
 
   "boundedEC" should "cap concurrency for a single EC" in {
-    val peak = ExecutorProbes.peakConcurrency(10, IndexedSeq(DaemonExecutors.boundedEC("bounded", 3)))
-    peak should be <= 3
+    val executionContext = DaemonExecutors.boundedEC("bounded", 3)
+    val active           = new java.util.concurrent.atomic.AtomicInteger(0)
+    val peak             = new java.util.concurrent.atomic.AtomicInteger(0)
+    val started          = new CountDownLatch(3)
+    val release          = new CountDownLatch(1)
+    val done             = new CountDownLatch(10)
+    (0 until 10).foreach(_ => executionContext.execute { () =>
+      peak.accumulateAndGet(active.incrementAndGet(), math.max)
+      started.countDown()
+      release.await()
+      active.decrementAndGet()
+      done.countDown()
+    })
+    started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    release.countDown()
+    done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    peak.get shouldBe 3
   }
 
   // The shutdown race in `Wiring.stop`: a `Future` stage is mid-run on the pool

@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 /** The worker draws the share card's director label from [[ShareCardText]], having no Play
  *  `Messages`; the web's own word for it is `detail.director`. The two must not drift apart. */
-class ShareCardTextSpec extends AnyFlatSpec with Matchers {
+class ShareCardTextDriftSpec extends AnyFlatSpec with Matchers {
 
   private def message(file: String, key: String): Option[String] =
     scala.io.Source.fromInputStream(getClass.getResourceAsStream(s"/$file"), "UTF-8").getLines().toSeq

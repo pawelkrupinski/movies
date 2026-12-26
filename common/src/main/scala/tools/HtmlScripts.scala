@@ -68,7 +68,7 @@ object HtmlScripts {
     private def scriptOpenedAt(at: Int): Option[(Script, Int)] = {
       val name = at + 1 + Open.length
       val end  = html.indexOf('>', name)
-      if (end < 0) None
+      if (end == -1) None
       else closing(html, end + 1).map { case (bodyEnd, matchEnd) =>
         (new Script(html.substring(name, end), html, end + 1, bodyEnd), matchEnd)
       }
@@ -79,7 +79,7 @@ object HtmlScripts {
   @scala.annotation.tailrec
   private def closing(html: String, from: Int): Option[(Int, Int)] = {
     val at = html.indexOf('<', from)
-    if (at < 0) None
+    if (at == -1) None
     else closingTagEnd(html, at) match {
       case Some(end) => Some((at, end))
       case None      => closing(html, at + 1)
@@ -97,12 +97,11 @@ object HtmlScripts {
 
   /** `html` holds `lower` at `at`, ASCII letters compared without case — the regex's `(?i)`, which
    *  folds ASCII only. */
-  private def asciiIgnoringCase(html: String, at: Int, lower: String): Boolean =
-    at + lower.length <= html.length && {
-      var i = 0
-      while (i < lower.length && { val c = html.charAt(at + i); (if (c >= 'A' && c <= 'Z') (c + 32).toChar else c) == lower.charAt(i) }) i += 1
-      i == lower.length
-    }
+  private def asciiIgnoringCase(html: String, at: Int, lower: String): Boolean = {
+    var i = 0
+    while (i < lower.length && at + i < html.length && { val c = html.charAt(at + i); c == lower.charAt(i) || c == lower.charAt(i).toUpper }) i += 1
+    i == lower.length
+  }
 
   /** A word character at `at` — the regex's `\b` after `script` fails on one. */
   private def wordAt(html: String, at: Int): Boolean =

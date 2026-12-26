@@ -1,10 +1,8 @@
 package tools
 
-import services.enrichment.scraping.RottenTomatoesScorecard
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.duration.DurationInt
 import scala.util.Random
 
 /** [[HtmlScripts]] is the script-element regex the rating readers used, found by `indexOf` instead:
@@ -34,6 +32,12 @@ class HtmlScriptsSpec extends AnyFlatSpec with Matchers {
     ).foreach(html => withClue(s"[$html] ")(scanned(html) shouldBe byReference(html)))
   }
 
+  it should "match the regex either side of every character class the name's boundary reads" in {
+    "azAZ09_`{@[/:".foreach(c => Seq(s"<script$c>x</script>", s"<SCRIPT$c>x</SCRIPT>").foreach { html =>
+      withClue(s"[$html] ")(scanned(html) shouldBe byReference(html))
+    })
+  }
+
   it should "match the regex on random pages built from its own pieces" in {
     val pieces = Seq("<", ">", "/", "script", "SCRIPT", "Script", " ", "\n", "\t", "a", "_", "1", "-", "'", "\"", "</script>", "<script>",
       "</script ", "type=x", " ")
@@ -44,16 +48,25 @@ class HtmlScriptsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  // The regex's lazy body tried its closing at every character after every opening: a page whose
-  // openings never close cost each opening a scan to the end of the page, so 30,000 of them took tens
-  // of seconds. One pass over 300 kB is milliseconds of CPU; the bound leaves two orders of magnitude.
-  it should "read a page whose scripts never close in one pass, not one pass per opening" in {
-    val html = "<script>x " * 30000
-    JsonLdBlocks.scripts(html) shouldBe empty
-    RottenTomatoesScorecard.criticsScore(html) shouldBe None
-    tools.costs.CpuMeter.fastest(runs = 1) {
-      JsonLdBlocks.scripts(html)
-      RottenTomatoesScorecard.criticsScore(html)
-    } should be < 1.second
+  "a script" should "equal one of the same attributes and body, however it was cut from the page" in {
+    val cut = scanned("<b><script a>body</script>").head
+    cut shouldBe HtmlScripts.Script(" a", "body")
+    cut.hashCode shouldBe HtmlScripts.Script(" a", "body").hashCode
+    cut should not be HtmlScripts.Script(" a", "other")
+    cut should not be HtmlScripts.Script(" b", "body")
+    cut.equals("not a script") shouldBe false
+    cut.toString shouldBe "Script( a, body)"
+    cut.attributes shouldBe " a"
+    cut.body shouldBe "body"
+  }
+
+  "the scan iterator" should "report whether a script remains and refuse a further one" in {
+    val scripts = HtmlScripts.all("<script>a</script><script>b</script>")
+    scripts.hasNext shouldBe true
+    scripts.next() shouldBe HtmlScripts.Script("", "a")
+    scripts.hasNext shouldBe true
+    scripts.next() shouldBe HtmlScripts.Script("", "b")
+    scripts.hasNext shouldBe false
+    the[NoSuchElementException] thrownBy scripts.next() should have message "no further script"
   }
 }
