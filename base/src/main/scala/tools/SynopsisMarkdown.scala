@@ -41,12 +41,7 @@ object SynopsisMarkdown {
    *  has period == length and is returned untouched. Only EXACT whole-string
    *  repetition is collapsed (the observed shape) — a blurb followed by a partial
    *  copy or different trailing text is left alone. */
-  def collapseRepeats(s: String): String =
-    if (s.length < 2) s
-    else {
-      val period = (s + s).indexOf(s, 1)
-      if (period > 0 && period < s.length) s.substring(0, period) else s
-    }
+  def collapseRepeats(s: String): String = s.substring(0, (s + s).indexOf(s, 1))
 
   /** One raw synopsis candidate made comparable: its CMS repeats collapsed ([[collapseRepeats]]), FIRST, on the raw
    *  value (stripping URLs trims, breaking the exact periodicity the collapse needs), then its URL tokens stripped

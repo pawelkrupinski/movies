@@ -132,4 +132,16 @@ class PersonNameSpec extends AnyFlatSpec with Matchers {
     val twice = PersonName.capitalizedAll(once)
     twice shouldBe once
   }
+
+  it should "case a one-letter or two-letter prefix before an apostrophe, and the Mc rule only on Mc words" in {
+    PersonName.capitalized("mo'nique")    shouldBe "Mo'Nique"
+    PersonName.capitalized("scott glenn") shouldBe "Scott Glenn"   // a second letter c and two letters after it are no Mc
+    PersonName.capitalized("mcoy")        shouldBe "McOy"           // the shortest Mc word the rule takes
+    PersonName.capitalized("mcx")         shouldBe "Mcx"
+  }
+
+  it should "see a particle through the punctuation wrapped around it" in {
+    PersonName.capitalized("ludwig (van) beethoven") shouldBe "Ludwig (van) Beethoven"
+    PersonName.capitalized("ludwig van, beethoven")  shouldBe "Ludwig van, Beethoven"
+  }
 }

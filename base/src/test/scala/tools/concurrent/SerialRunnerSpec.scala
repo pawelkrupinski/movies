@@ -17,6 +17,13 @@ class SerialRunnerSpec extends AnyFlatSpec with Matchers {
     runner.run(runner.run(1) + 1) shouldBe 2
   }
 
+  it should "run a task SUBMITTED from inside a running task at once, before the running one goes on" in {
+    val runner = new SerialRunner
+    val order  = new java.util.concurrent.ConcurrentLinkedQueue[String]
+    runner.submit { runner.submit(order.add("nested")); order.add("after"); () }
+    order.toArray.toSeq shouldBe Seq("nested", "after")
+  }
+
   it should "rethrow a task's failure to the caller that waited for it, and keep draining" in {
     val runner = new SerialRunner
     an[IllegalStateException] should be thrownBy runner.run(throw new IllegalStateException("boom"))
