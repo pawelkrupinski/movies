@@ -40,15 +40,10 @@ class HotSpotPerfDataSpec extends AnyFlatSpec with Matchers {
   }
 }
 
-/** Defines a copy of this spec's own class in a new loader, which loads it again whenever it is asked. */
+/** A class generated anew for a loader of its own (a proxy), which counts as loaded however often it is asked for. */
 private object FreshClass {
-  private final class Loader(parent: ClassLoader, name: String, bytes: Array[Byte]) extends ClassLoader(parent) {
-    def load(): Class[?] = defineClass(name, bytes, 0, bytes.length)
-  }
-
   def define(): Class[?] = {
-    val parent = classOf[HotSpotPerfDataSpec].getClassLoader
-    val name   = classOf[HotSpotPerfDataSpec].getName
-    new Loader(parent, name, parent.getResourceAsStream(name.replace('.', '/') + ".class").readAllBytes()).load()
+    val loader = new ClassLoader(classOf[HotSpotPerfDataSpec].getClassLoader) {}
+    java.lang.reflect.Proxy.newProxyInstance(loader, Array[Class[?]](classOf[Runnable]), (_, _, _) => null).getClass
   }
 }
