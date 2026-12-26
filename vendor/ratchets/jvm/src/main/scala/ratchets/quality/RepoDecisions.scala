@@ -19,7 +19,7 @@ import java.nio.file.{FileSystems, PathMatcher, Paths}
 object RepoDecisions {
 
   /** The effect rules table's repository layer and its limit. */
-  final case class Rules(repositories: Seq[String], threshold: Int) {
+  final case class Rules(repositories: Seq[String], threshold: Int) derives CanEqual {
     private lazy val repositoryMatchers: Seq[PathMatcher] =
       repositories.map(g => FileSystems.getDefault.getPathMatcher("glob:" + g))
 

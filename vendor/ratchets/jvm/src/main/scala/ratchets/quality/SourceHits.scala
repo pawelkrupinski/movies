@@ -9,7 +9,7 @@ import scala.meta.Tree
 object SourceHits {
 
   /** One written construct: where it is, and how it was written. */
-  final case class Hit(path: String, line: Int, written: String)
+  final case class Hit(path: String, line: Int, written: String) derives CanEqual
 
   /** The hits `find` reads from each of `sources` (path -> text), in path and line order; a source scalameta cannot
     * parse fails, naming it and the `measure`.

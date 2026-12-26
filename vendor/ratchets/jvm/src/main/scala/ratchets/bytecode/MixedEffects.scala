@@ -41,10 +41,10 @@ object MixedEffects {
   final case class Source(path: String, classes: Seq[ClassReferences.Compiled])
 
   /** What the entry of a site is: `Stamping` when it is an adapter's method that also performs other IO. */
-  enum EntryRole { case Plain, Stamping }
+  enum EntryRole derives CanEqual { case Plain, Stamping }
 
   /** A site call's production implementations ([[EffectIndex.implementations]]): `Polymorphic` two or more, else `Single`. */
-  enum Dispatch { case Single, Polymorphic }
+  enum Dispatch derives CanEqual { case Single, Polymorphic }
 
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
     * call itself, or `<production method> -> ... -> <IO call>`. `entry`: the source it reads or writes ([[entryOf]]).
@@ -151,7 +151,7 @@ object MixedEffects {
       routeBuilderPrefixes: Seq[String] = Nil,
       knowledge: Knowledge = Knowledge.Base,
       adapterShapes: Set[AdapterShape] = Set.empty,
-      siteRules: Set[SiteRule] = Set.empty) {
+      siteRules: Set[SiteRule] = Set.empty) derives CanEqual {
 
     /** What counts as IO here: the JDK's and the enabled profiles' calls. */
     lazy val judge: Judge = new Judge(knowledge)
@@ -175,7 +175,7 @@ object MixedEffects {
     * default): `PortWithIo` (`port-with-io`), a top-level type implementing a production PORT -- an abstract type
     * declaring, itself or by inheritance, an operation beyond the [[LifecycleMethods]] -- and making an IO call itself.
     */
-  enum AdapterShape(val name: String) {
+  enum AdapterShape(val name: String) derives CanEqual {
     case PortWithIo extends AdapterShape("port-with-io")
   }
 
@@ -189,7 +189,7 @@ object MixedEffects {
     *   - `BuiltLambdas` (`built-lambdas`): a bare lambda a method builds is that method's code, never a constructor's whose
     *     lines span it.
     */
-  enum SiteRule(val name: String) {
+  enum SiteRule(val name: String) derives CanEqual {
     case TypedThunks extends SiteRule("typed-thunks")
     case BridgedTaskBodies extends SiteRule("bridged-task-bodies")
     case BuiltLambdas extends SiteRule("built-lambdas")

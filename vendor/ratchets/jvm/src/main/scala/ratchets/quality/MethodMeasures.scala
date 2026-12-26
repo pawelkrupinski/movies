@@ -65,7 +65,7 @@ object MethodMeasures {
     * the sql predicates and the last four included, so the complexity ratchet's rows are as before; the `mixed` measure
     * leaves those out too (MixedMethods.counted).
     */
-  final case class Decision(line: Int, what: String)
+  final case class Decision(line: Int, what: String) derives CanEqual
 
   /** A partial function of `{ case _: T => true; case _ => false }` and its mirror: a type test, no branch of the
     * program's (MixedDecisions.TypeTestCase).

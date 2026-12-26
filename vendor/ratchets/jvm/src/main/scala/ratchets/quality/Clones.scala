@@ -26,7 +26,7 @@ object Clones {
   /** One place a clone occurs: its first and last line, and the column its first token starts at and the column after
     * its last token ends (1-based, as CPD reports them; the end exclusive).
     */
-  final case class Copy(path: String, startLine: Int, endLine: Int, startColumn: Int, endColumn: Int)
+  final case class Copy(path: String, startLine: Int, endLine: Int, startColumn: Int, endColumn: Int) derives CanEqual
 
   /** A clone group: its token and line length, and its copies. */
   final case class Group(tokens: Int, lines: Int, copies: Seq[Copy]) {

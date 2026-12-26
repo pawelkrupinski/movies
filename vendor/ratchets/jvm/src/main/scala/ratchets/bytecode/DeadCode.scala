@@ -29,7 +29,7 @@ package ratchets.bytecode
 object DeadCode {
 
   /** One candidate: `class` or `method`, `unreferenced` or `test-only`, its full name, module and source. */
-  final case class Candidate(kind: String, verdict: String, name: String, module: String, source: String) {
+  final case class Candidate(kind: String, verdict: String, name: String, module: String, source: String) derives CanEqual {
     def row: String = s"$kind\t$verdict\t$name\t$module\t$source"
   }
 
@@ -51,7 +51,7 @@ object DeadCode {
   }
 
   /** Which side of the build a source is on: the production code, or the tests that use it. */
-  enum SourceSide { case Main, Test }
+  enum SourceSide derives CanEqual { case Main, Test }
 
   /** Every analysis read: its sources, its class -> class dependencies (source names; another module's class mapped
     * back to its source name) and each class's used names.
@@ -67,7 +67,7 @@ object DeadCode {
       classes: Int,
       methods: Int,
       entryClasses: Int,
-      implicitMethods: Int) {
+      implicitMethods: Int) derives CanEqual {
     def line: String =
       s"# coverage: $classes production classes and $methods public methods scanned in $modules modules " +
         s"($sources production sources); $entryClasses entry-point classes and $implicitMethods given/implicit " +

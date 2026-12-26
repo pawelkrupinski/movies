@@ -32,7 +32,7 @@ package ratchets.config
   * default), or `Collaborators`, the collaborator types only, like fan-out -- a data type (a case class, an enum, an
   * object of constants) then neither dilutes A nor counts in it, and a package with no collaborator has A 0.
   */
-enum AbstractnessBase {
+enum AbstractnessBase derives CanEqual {
   case Types, Collaborators
 }
 
@@ -41,7 +41,7 @@ enum AbstractnessBase {
   * `Collaborators`, every parameter is a collaborator, a type that is no standard value, no data type the
   * `--collaborators` table records and no opaque alias of one, nor a container of such.
   */
-enum ParametersRule {
+enum ParametersRule derives CanEqual {
   case Dependencies, Collaborators
 }
 

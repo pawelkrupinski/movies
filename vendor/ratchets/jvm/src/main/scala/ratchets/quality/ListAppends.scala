@@ -27,12 +27,12 @@ import scala.tasty.inspector.{Inspector, Tasty, TastyInspector}
 object ListAppends {
 
   /** One append: where it is, and which call. */
-  final case class Hit(path: String, line: Int, call: String)
+  final case class Hit(path: String, line: Int, call: String) derives CanEqual
 
   /** One module's compiled code to read: its class directories (`.tasty` files under them) and the classpath that types
     * them.
     */
-  final case class Module(name: String, classDirectories: Seq[Path], classpath: Seq[Path])
+  final case class Module(name: String, classDirectories: Seq[Path], classpath: Seq[Path]) derives CanEqual
 
   /** The hits, in path and line order, and how many `.tasty` files were read (the vacuity floor's input). */
   final case class Result(hits: Seq[Hit], tastyFiles: Int)

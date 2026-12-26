@@ -28,18 +28,18 @@ final case class MixedSite(
     operands: String = "",
     dispatch: MixedSite.Dispatch = MixedSite.Dispatch.Single,
     callee: String = "",
-    branches: Seq[MixedSite.Branch] = Nil)
+    branches: Seq[MixedSite.Branch] = Nil) derives CanEqual
 
 object MixedSite {
 
   /** How many production implementations a site's call may run: `Polymorphic` two or more, else `Single`. */
-  enum Dispatch { case Single, Polymorphic }
+  enum Dispatch derives CanEqual { case Single, Polymorphic }
 
   /** `line` of the class file method `method`, its lines whose calls and lambdas no run of it executes together with
     * that line's, and -- where it builds a lambda one call of a combinator runs at most one of (an `Either.fold`'s side)
     * -- that lambda's `arm` (the effect sites file's `method@line=l1 l2 a<call>.<index>`, `;`-joined).
     */
-  final case class Branch(method: String, line: Int, exclusive: Set[Int], arm: Option[Arm] = None) {
+  final case class Branch(method: String, line: Int, exclusive: Set[Int], arm: Option[Arm] = None) derives CanEqual {
 
     /** Whether no run of `method` executes this place and `other` (a place of the same method) both. */
     def excludes(other: Branch): Boolean =

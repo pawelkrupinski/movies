@@ -38,6 +38,9 @@ val consumerStrictness = Seq(
   "-deprecation", "-feature", "-unchecked", "-Ycheck-all-patmat", "-Wunused:explicits", "-Wunused:imports", "-Wunused:locals",
   "-Wunused:params", "-Wunused:patvars", "-Wunused:privates", "-Wconf:msg=unused implicit parameter:s", "-Werror")
 Compile / scalacOptions ++= consumerStrictness
+// The sources and the specs compile under -language:strictEquality, as a consumer that holds its own modules to it compiles them: a type the
+// measures compare derives CanEqual; a spec compares empty collections typed and gives the JDK types it compares a local CanEqual.
+Compile / scalacOptions += "-language:strictEquality"
 
 // THE LIBRARY HOLDS ITSELF TO ITS OWN JVM MEASURES (bin/ratchets, ci.yaml job `ratchets`): `sbt measureSelf` runs the quality and
 // coupling measures a consumer runs (QualityReport, EffectSites, CouplingReport) over this build's own production code and writes

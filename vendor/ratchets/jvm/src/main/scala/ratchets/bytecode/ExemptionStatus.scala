@@ -25,7 +25,7 @@ import ratchets.bytecode.CouplingBaseline.Limits
   */
 object ExemptionStatus {
 
-  enum Verdict {
+  enum Verdict derives CanEqual {
     case Live, Stale, Gone, Unmeasured, NotJudged
   }
 

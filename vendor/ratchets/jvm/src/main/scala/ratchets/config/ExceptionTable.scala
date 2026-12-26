@@ -14,14 +14,14 @@ package ratchets.config
 object ExceptionTable {
 
   /** The columns a table's rows have: a limited table's rows end in their limit, a presence table's in their why. */
-  enum Layout {
+  enum Layout derives CanEqual {
     case Limited, Presence
   }
 
   /** One row: its kind, the key it admits, the day it was added, why, its limit (None in a presence table) and the
     * 1-based line it is on (for the reader's own messages).
     */
-  final case class Row(kind: String, key: String, added: String, why: String, limit: Option[String], line: Int)
+  final case class Row(kind: String, key: String, added: String, why: String, limit: Option[String], line: Int) derives CanEqual
 
   /** Whether `text` is a date, YYYY-MM-DD. */
   def isDate(text: String): Boolean = text.matches("""\d{4}-\d{2}-\d{2}""")

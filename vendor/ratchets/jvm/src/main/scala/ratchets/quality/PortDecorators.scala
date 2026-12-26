@@ -37,7 +37,7 @@ object PortDecorators {
 
   /** A registered port: its trait first, then its variants; its forwarding base; the types performing its IO; its pure fakes;
    *  the calls building a transport (`HttpClient.newBuilder`: a qualifier's simple name, then the method). */
-  final case class Port(traits: Seq[String], base: String, transports: Set[String], fakes: Set[String], constructors: Seq[(String, String)]) {
+  final case class Port(traits: Seq[String], base: String, transports: Set[String], fakes: Set[String], constructors: Seq[(String, String)]) derives CanEqual {
     def name: String = traits.headOption.getOrElse(base)
     /** The names a source must mention to be measured for this port. */
     def words: Seq[String] = traits ++ constructors.map(_._1) :+ base

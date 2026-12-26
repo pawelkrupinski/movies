@@ -21,7 +21,7 @@ object CouplingLimits {
 
   private val Default = Limits()
 
-  private def source[A](value: A, default: A): String = if (value == default) "default" else "setting"
+  private def source[A](value: A, default: A)(using CanEqual[A, A]): String = if (value == default) "default" else "setting"
 
   def rows(limits: Limits = Default): Seq[String] = {
     def row(section: String, name: String, value: Int, default: Int) =

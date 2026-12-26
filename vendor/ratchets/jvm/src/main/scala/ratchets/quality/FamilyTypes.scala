@@ -20,7 +20,7 @@ object FamilyTypes {
   final case class Source(path: String, text: String, production: Boolean)
 
   /** What a type definition is. */
-  enum Shape {
+  enum Shape derives CanEqual {
     case Trait, AbstractClass, ConcreteClass, ObjectDef, Anonymous
 
     def isAbstract: Boolean = this == Trait || this == AbstractClass
@@ -33,12 +33,12 @@ object FamilyTypes {
   final case class OverLimit(name: String, line: Int, what: String)
 
   /** Whether a type is open to implementations: a sealed hierarchy or a case class is a closed data shape. */
-  enum Openness {
+  enum Openness derives CanEqual {
     case Open, Closed
   }
 
   /** Which tree a type is read from: the production code, or a test source (a spec, a test kit). */
-  enum Origin {
+  enum Origin derives CanEqual {
     case Production, Test
   }
 
@@ -67,7 +67,7 @@ object FamilyTypes {
       defs: Int,
       logic: Seq[Place],
       pointBlocks: Seq[Seq[Int]]
-  ) {
+  ) derives CanEqual {
     def where: String = s"$path:$startLine"
 
     def production: Boolean = origin == Origin.Production

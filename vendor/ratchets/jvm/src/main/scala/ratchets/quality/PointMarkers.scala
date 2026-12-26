@@ -22,7 +22,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
 object PointMarkers {
 
   /** A rule a marker breaks, and what it says to whoever broke it. */
-  enum Rule(val says: String) {
+  enum Rule(val says: String) derives CanEqual {
     case OnePerTest
         extends Rule(
           "a second `thePoint { }` in one test case: a test makes ONE point; keep the main assertions in one marker and" +

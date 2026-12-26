@@ -24,7 +24,7 @@ object DataTables {
   val DeclaredPath: String = "quality/baselines/quality-data-tables.tsv"
 
   /** Whether the source holds a member val by a declared key. */
-  enum Presence {
+  enum Presence derives CanEqual {
     case Found, Missing
   }
 

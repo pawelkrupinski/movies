@@ -95,7 +95,7 @@ object ExemptionSlack {
   /** Why a class is past the fan-out limit and read: a fan-out exemption row of its own (`kind`: root, registry,
     * config, class), or a frozen `fanout` row of the baseline.
     */
-  sealed trait Source { def label: String }
+  sealed trait Source derives CanEqual { def label: String }
   final case class Exempted(kind: String) extends Source { def label: String = s"exemption ($kind)" }
   case object Frozen extends Source { def label: String = "frozen fan-out row" }
 

@@ -105,7 +105,7 @@ object DataCoupling {
     }
 
   /** One thing measured: its row kind, its class or package, its value, and what makes the value. */
-  final case class Row(kind: String, key: String, value: Int, behind: String)
+  final case class Row(kind: String, key: String, value: Int, behind: String) derives CanEqual
 
   /** Every class's and package's value of each kind, under its limit or past it. */
   def all(m: Measured, exemptions: Exemptions): Seq[Row] = {

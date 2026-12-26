@@ -11,7 +11,7 @@ object MixedChains {
     * read's entry). The site it was read at rides in a second parameter list: which operands it read tells two reads of
     * one entry apart ([[repeatWeight]]), and is no part of a read's identity.
     */
-  final private[quality] case class Leaf(id: String, source: String)(val site: MixedSite)
+  final private[quality] case class Leaf(id: String, source: String)(val site: MixedSite) derives CanEqual
 
   /** A node's own reads and its callees: the reads a method makes itself (a leaf per site line) or through a callee
     * with no site of its own (a by-name body a constructor keeps: a leaf per callee and IO call), and the methods whose
