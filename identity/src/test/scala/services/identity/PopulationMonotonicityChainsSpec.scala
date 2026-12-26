@@ -12,6 +12,8 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   private val pair  = klondikeVenues.map(FilmTable.listing(_, "Klondike", Some(2022)))
   private def walk(corpus: services.identity.measures.Resolution, bounds: PopulationMonotonicity.WalkBounds) =
     PopulationMonotonicity.report(pair, table, normalizer, ResolveInputs.Unpinned, corpus, new tools.Stopwatch(() => 0L), bounds)
+  private def flipOf(key: models.ListingKey, takes: String*) = PopulationMonotonicity.Flip(key, 0, takes.zipWithIndex.map { case (t, i) => (i + 1) -> Some(t) })
+  private def shape(takes: String*) = flipOf(FilmTable.listing(models.KinoMuza, "T").key, takes*).shape
   private val table = new FilmTable(Seq(FilmTable.F(1, "Klondike", 2022, "Maryna Er Gorbach", 100)), normalizer)
 
   "A take sequence" should "go back to a value it left only as A -> B -> A, Pending steps skipped and repeats collapsed" in {
@@ -24,8 +26,6 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A flip" should "name its shape by the value it went back to" in {
-    def shape(takes: String*) = PopulationMonotonicity.Flip(FilmTable.listing(models.KinoMuza, "T").key, 0,
-      takes.zipWithIndex.map { case (t, i) => (i + 1) -> Some(t) }).shape
     shape("tmdb:1", "tmdb:2", "tmdb:1") shouldBe "film-film-film"
     shape("tmdb:1", "none", "tmdb:1") shouldBe "film-none-film"
     shape("none", "tmdb:1", "none") shouldBe "none-film-none"
@@ -81,7 +81,6 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A flip's shape" should "read the value it went back to, not the first value it ever held" in {
-    def shape(takes: String*) = PopulationMonotonicity.Flip(FilmTable.listing(models.KinoMuza, "T").key, 0, takes.zipWithIndex.map { case (t, i) => (i + 1) -> Some(t) }).shape
     shape("none", "tmdb:1", "tmdb:2", "tmdb:1") shouldBe "film-none-film"
     shape("none", "tmdb:1") shouldBe "film-none-film"
   }
@@ -94,7 +93,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   "A report" should "read its figures off the families that flipped and the contested listings taking a film" in {
     import PopulationMonotonicity.{Flip, FamilyFlips, Report}
     val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t).key)
-    def flip(key: models.ListingKey, takes: String*) = Flip(key, 0, takes.zipWithIndex.map { case (t, i) => (i + 1) -> Some(t) })
+    def flip(key: models.ListingKey, takes: String*) = flipOf(key, takes*)
     val film   = flip(a, "tmdb:1", "tmdb:2", "tmdb:1")
     val none   = flip(b, "none", "tmdb:1", "none")
     val report = Report(5, 3, 1, 2, 12.4, Seq(FamilyFlips("A", 3, Seq(film, none, film.copy(chain = 1)), Set(b)), FamilyFlips("C", 2, Seq(flip(c, "tmdb:1", "none", "tmdb:1")), Set(c))), 1,
