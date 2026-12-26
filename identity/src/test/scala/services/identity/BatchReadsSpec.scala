@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, TitleDecorations}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question, TitleDecorations}
 import services.movies.SingleCountryNormalizer
 import tools.ThePoint.thePoint
 
@@ -98,5 +98,55 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
       tracked.film(TmdbId(2))
     }
     tracked.lastBatchReads.asks shouldBe 1L
+  }
+
+  // Each way two reads of one question can differ, counted once by what the two reads were.
+  private def search(text: String) = Question.Candidate(CandidateQuery.Title(text))
+  private def counted(reads: BatchReads)(body: BatchReads.Reading => Unit): BatchReads.Counts = { reads.inBatch(body); reads.lastFinished }
+
+  "answers of one question that differ between reads" should "count as the versions the two reads were, and the repeats of a resolve" in {
+    val counts = counted(new BatchReads) { reading =>
+      def read(q: Question, answer: String, served: BatchReads.Served, in: BatchReads.Reading = reading) = in.read(q, Answer.Known(answer), served)
+      read(search("outside"), "a", BatchReads.Served.Singly); read(search("outside"), "b", BatchReads.Served.Singly)
+      read(search("served"), "a", BatchReads.Served.Singly);  read(search("served"), "b", BatchReads.Served.Prefetched)
+      read(search("region"), "a", BatchReads.Served.Singly);  read(search("region"), "b", BatchReads.Served.Singly, reading.inResolve)
+      val first = reading.inResolve
+      read(search("resolve"), "a", BatchReads.Served.Singly, first); read(search("resolve"), "b", BatchReads.Served.Singly, reading.inResolve)
+      read(search("same"), "a", BatchReads.Served.Singly, first); read(search("same"), "a", BatchReads.Served.Singly, first)
+    }
+    counts shouldBe BatchReads.Counts(asks = 10, repeats = 1, contextRegion = 1, prefetchSingle = 1, inResolve = 1, outside = 1, untracked = 0)
+    counts.versions shouldBe 4L
+  }
+
+  "a batch of no room" should "hand its body the uncounted reading, and one of little room count the asks it cannot remember" in {
+    val off = new BatchReads(trackedQuestions = 0)
+    off.inBatch { reading => reading.read(search("a"), Answer.Known("a"), BatchReads.Served.Singly); reading.inResolve shouldBe theSameInstanceAs (BatchReads.Reading.Uncounted) }
+    off.lastFinished shouldBe BatchReads.Counts.None
+    val small = counted(new BatchReads(trackedQuestions = 1)) { reading =>
+      Seq("a", "b", "b").foreach(text => reading.read(search(text), Answer.Known(text), BatchReads.Served.Singly))
+      reading.read(search("a"), Answer.Known("changed"), BatchReads.Served.Singly)
+    }
+    small shouldBe BatchReads.Counts(asks = 4, repeats = 0, contextRegion = 0, prefetchSingle = 0, inResolve = 0, outside = 1, untracked = 2)
+  }
+
+  "a round's served answers" should "count each search and record as one prefetched ask" in {
+    val snapshot = AnswerSnapshot(Map(CandidateQuery.Title("a") -> Answer.Known(Nil), CandidateQuery.Title("b") -> Answer.Unknown),
+      Map(TmdbId(7) -> Answer.Failed), Map.empty, Map.empty)
+    val counts = counted(new BatchReads)(_.served(AnswerSource.Questions(searches = Seq(CandidateQuery.Title("a"), CandidateQuery.Title("b")),
+      records = Seq(TmdbId(7))), snapshot))
+    counts shouldBe BatchReads.Counts(asks = 3, repeats = 0, contextRegion = 0, prefetchSingle = 0, inResolve = 0, outside = 0, untracked = 0)
+  }
+
+  "threads reading changing answers of one question at once" should "count every ask, and never a version more than the answers changed" in {
+    val threads = 8; val each = 2000
+    val reads   = new BatchReads
+    val pool    = java.util.concurrent.Executors.newFixedThreadPool(threads)
+    try reads.inBatch { reading =>
+      val done = (0 until threads).map(t => pool.submit(() => { (0 until each).foreach(i => reading.read(search("q"), Answer.Known(s"${i % 3}-$t"), BatchReads.Served.Singly)); 0 }))
+      done.foreach(_.get())
+    } finally pool.shutdown()
+    val counts = reads.lastFinished
+    counts.asks shouldBe (threads * each).toLong
+    counts.versions should (be > 0L and be < counts.asks)
   }
 }

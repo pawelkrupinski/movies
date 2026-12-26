@@ -2,7 +2,8 @@ package services.identity.agreement
 
 import services.identity.NoFilmLookups
 import models.{ImdbId, TmdbId}
-import services.identity.measures.Film
+import models.ListingKey
+import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{Dependency, PosterQuestion, Question, VoterFamily}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -187,5 +188,28 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
       "tmdb|candidates|t:x"
     Dependency.Asked(Question.Find(ImdbId("tt1"))).filing shouldBe Question.Find(ImdbId("tt1")).id.get
+  }
+
+  it should "read an agreed film stored before its facts were kept: the title and the year alone" in {
+    val agreed = StoredVerdict("old", 5L, Map.empty, Some(AgreedFilm(Set(VoterFamily.Imdb), SourceRecord(Film("Klondike", year = Some(2022)), Map("imdb" -> "tt16315948")),
+      Map(VoterFamily.Imdb -> "tt16315948"))))
+    val stored = AgreementVerdicts.encode(agreed)
+    stored.getDocument("agreed").remove("film")
+    AgreementVerdicts.decode(stored) shouldBe agreed
+  }
+
+  "a receipt of no stored reads" should "be none, whatever stands in its place" in {
+    AgreementVerdicts.receipt(org.bson.BsonNull.VALUE) shouldBe Map.empty
+  }
+
+  "what a take's stored correction stands on" should "move with a listing's poster and days, and read a listing nobody holds as having none" in {
+    val (held, absent) = (ListingKey.Published("Kino A", "Klondike", None, Nil), ListingKey.Published("Kino B", "Klondike", None, Nil))
+    val decision = ResolverDecision(Seq(held, absent), Some(TmdbId(1)), 1.0, ResolverDecision.Basis.OwnMatch, Nil)()
+    val cinema   = models.Cinema.all.head
+    def listing(poster: Option[String]) = services.identity.measures.Listing(cinema, held, "Klondike", "Klondike", "Klondike", None, Nil, None, None, None, poster = poster)
+    def digest(poster: Option[String]) = StoredCorrection.digestOf(decision, key => Some(listing(poster)).filter(_.key == key))
+    digest(Some("https://p/1.jpg")) should not be digest(Some("https://p/2.jpg"))
+    digest(None) shouldBe digest(None)
+    StoredCorrection.digestOf(decision, _ => None) should not be digest(None)
   }
 }

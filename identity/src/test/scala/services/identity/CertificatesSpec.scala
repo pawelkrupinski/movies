@@ -31,6 +31,16 @@ class CertificatesSpec extends AnyFlatSpec with Matchers {
     certificate("The Tiger Who Came for Tea and We're Going on a Bear Hunt") shouldBe Measure.Missing("piece")
   }
 
+  it should "name how far the film's certificate stands from the venue's: a match, near, below or above it" in {
+    def certificate(own: String, rated: String) =
+      IdentityMeasures.listingFilm(MeasuredListing("Obsession", certificate = Some(own)), Film("Obsession", year = Some(2026), certificates = Some(s"GB=$rated")),
+        Some(1), 0, 0, country = Some("GB"))("certificate")
+    certificate("15", "15") shouldBe Measure.Category("match")
+    certificate("PG", "12A") shouldBe Measure.Category("near")
+    certificate("U", "18") shouldBe Measure.Category("below")
+    certificate("18", "U") shouldBe Measure.Category("above")
+  }
+
   it should "re-resolve a listing whose certificate moved: the model reads it" in {
     listing(Country.UnitedKingdom, Some("PG")) should not equal listing(Country.UnitedKingdom, Some("18"))
     listing(Country.UnitedKingdom, Some("PG")).## should not equal listing(Country.UnitedKingdom, Some("18")).##

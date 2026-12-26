@@ -30,6 +30,11 @@ class FilmIdCountersSpec extends AnyFlatSpec with Matchers {
     stored.covering(Seq(film("small|2020", 40), film("new", 1))).counterOf(FilmId("small|2020")) shouldBe Some(1)
   }
 
+  "a map" should "say how many entries it holds and the counter it hands out next" in {
+    FilmIdCounters.of(Seq(FilmIdCounter(FilmId("a"), 4), FilmIdCounter(FilmId("b"), 9))).map(_.toString) shouldBe Right("FilmIdCounters(2 entries, next 10)")
+    FilmIdCounters.empty.toString shouldBe "FilmIdCounters(0 entries, next 1)"
+  }
+
   "of" should "refuse a map that is not injective both ways" in {
     FilmIdCounters.of(Seq(FilmIdCounter(FilmId("a"), 1), FilmIdCounter(FilmId("a"), 2))).isLeft shouldBe true
     FilmIdCounters.of(Seq(FilmIdCounter(FilmId("a"), 1), FilmIdCounter(FilmId("b"), 1))).isLeft shouldBe true
