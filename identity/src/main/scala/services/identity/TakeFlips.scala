@@ -104,7 +104,7 @@ final class TakeFlips {
       val seen   = changes.getOrElse(key, Vector(only))
       val starts = seen.indices.filter(i => i == 0 || (seen(i - 1).step + 1 to seen(i).step).exists(moving))
       starts.zip(starts.drop(1) :+ seen.size).flatMap { case (from, until) =>
-        val before = if (from == 0) Taken("start", Served(NoFilm, "nothing served yet", pending = false, standing = false), moved = true) else taken(seen(from - 1))
+        val before = if (from == 0) Taken("start", Served(NoFilm, "nothing served yet"), moved = true) else taken(seen(from - 1))
         val takes  = before +: seen.slice(from, until).map(taken)
         Option.when(Unsteady.films(takes).size > 2)(Unsteady(key, takes))
       }
@@ -136,7 +136,7 @@ object TakeFlips {
    *  `standing`, whether it is Pending on its cluster's last settled film, kept while the cluster waits for every listing
    *  in it, one that joined included (`agreement.StageWaits.standing`; the owner, 2026-12-05: "keep current take for
    *  everyone including new one until it changes"). */
-  final case class Served(film: String, path: String, pending: Boolean, standing: Boolean) {
+  final case class Served(film: String, path: String, pending: Boolean = false, standing: Boolean = false) {
     /** R1's wait with no film: Pending, serving none. */
     def waiting: Boolean = pending && film == NoFilm
   }
