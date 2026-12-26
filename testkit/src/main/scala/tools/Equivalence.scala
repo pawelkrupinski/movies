@@ -60,7 +60,7 @@ object Equivalence {
     corpus.headOption.foreach { first =>
       Seq("new" -> compare(Seq(first), frozen, broken(current, first)), "frozen" -> compare(Seq(first), broken(frozen, first), current))
         .collect { case (side, v) if v.mismatched != 1 => side }
-        .foreach(side => Assertions.fail(s"the comparison missed the $side side's deliberately broken reading of ${show(first)}: it asserts nothing"))
+        .foreach[Unit](side => Assertions.fail(s"the comparison missed the $side side's deliberately broken reading of ${show(first)}: it asserts nothing"))
     }
     val verdict = compare(corpus, frozen, current)
     if (corpus.size > 1 && verdict.distinct < 2) Assertions.fail(s"every one of the ${corpus.size} inputs reads the same: the reading says nothing")

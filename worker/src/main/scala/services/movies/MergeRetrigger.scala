@@ -63,11 +63,15 @@ object EnrichmentRetrigger {
  */
 object MergeRetrigger {
 
-  /** One input an enrichment resolves from, named, and read off a (record, key) pair: what
-   *  [[changedInputs]] compares, and what a diagnosis prints the before / after of. */
-  final case class Input(name: String, read: (MovieRecord, CacheKey) => LatestTitleYear ?=> Any)
+  /** One input an enrichment resolves from, named, with how to tell whether it moved between two (record, key)
+   *  pairs: what [[changedInputs]] compares. Each input reads its own type of value (a title, a set of years, an id). */
+  final case class Input(name: String, moved: (MovieRecord, CacheKey, MovieRecord, CacheKey) => LatestTitleYear ?=> Boolean)
 
   object Input {
+    /** An input read as an `A` off a (record, key) pair, moved when the two reads differ. */
+    def reading[A](name: String)(read: (MovieRecord, CacheKey) => LatestTitleYear ?=> A): Input =
+      Input(name, (before, beforeKey, after, afterKey) => !java.util.Objects.equals(read(before, beforeKey), read(after, afterKey)))
+
     // Read each key's OWN normalised form rather than re-sanitizing its title: a
     // CacheKey carries the identity its builder computed, so this compares what the
     // corpus actually keyed the rows under. The SANITIZED title, not the raw spelling:
@@ -77,23 +81,23 @@ object MergeRetrigger {
     // title-ratings on EVERY boot for any row whose hydrate key differed only in
     // case/punctuation from the settle's `minSpelling` canonical — e.g. "Federico
     // Fellini: Słodkie życie" vs "…SŁODKIE ŻYCIE", the ~83-retrigger/boot spike.
-    val TitleOrYear = Input("title/year", (_, k) => (k.normalized, k.year))
+    val TitleOrYear = Input.reading("title/year")((_, k) => (k.normalized, k.year))
     // The RESOLVER original-title set (TMDB + IMDb + Filmweb), not the TMDB-only
     // display `originalTitle`: a Filmweb-supplied original title is a new search term
     // the TMDB/IMDb lookups mine. See MovieRecord.resolverOriginalTitles.
-    val ResolverOriginalTitles = Input("resolver original titles", (r, _) => r.resolverOriginalTitles)
-    val Director     = Input("director", (r, _) => r.director)
-    val TmdbId       = Input("tmdbId", (r, _) => r.tmdbId)
-    val TmdbNoMatch  = Input("tmdbNoMatch", (r, _) => r.tmdbNoMatch)
-    val ImdbId       = Input("imdbId", (r, _) => r.imdbId)
-    val SearchTitle  = Input("searchTitle", (r, _) => r.searchTitle)
-    val ReportedYears = Input("cinema-reported years", (r, _) => r.cinemaData.values.flatMap(_.releaseYear).toSet)
-    val OriginalTitle = Input("originalTitle", (r, _) => r.originalTitle)
-    val CinemaDirectors      = Input("cinema directors", (r, _) => r.evidence.directors)
-    val CinemaOriginalTitles = Input("cinema original titles", (r, _) => r.evidence.originalTitles)
-    val CinemaYears          = Input("cinema years", (r, _) => r.evidence.years)
+    val ResolverOriginalTitles = Input.reading("resolver original titles")((r, _) => r.resolverOriginalTitles)
+    val Director     = Input.reading("director")((r, _) => r.director)
+    val TmdbId       = Input.reading("tmdbId")((r, _) => r.tmdbId)
+    val TmdbNoMatch  = Input.reading("tmdbNoMatch")((r, _) => r.tmdbNoMatch)
+    val ImdbId       = Input.reading("imdbId")((r, _) => r.imdbId)
+    val SearchTitle  = Input.reading("searchTitle")((r, _) => r.searchTitle)
+    val ReportedYears = Input.reading("cinema-reported years")((r, _) => r.cinemaData.values.flatMap(_.releaseYear).toSet)
+    val OriginalTitle = Input.reading("originalTitle")((r, _) => r.originalTitle)
+    val CinemaDirectors      = Input.reading("cinema directors")((r, _) => r.evidence.directors)
+    val CinemaOriginalTitles = Input.reading("cinema original titles")((r, _) => r.evidence.originalTitles)
+    val CinemaYears          = Input.reading("cinema years")((r, _) => r.evidence.years)
     // The titles the venues list the film under: the IMDb-id lookup asks again under each (`ImdbIdQuery.venueTitles`).
-    val VenueTitles          = Input("venue titles", (r, _) => r.evidence.titles)
+    val VenueTitles          = Input.reading("venue titles")((r, _) => r.evidence.titles)
   }
   import Input._
 
@@ -110,7 +114,7 @@ object MergeRetrigger {
     after:     MovieRecord, afterKey:  CacheKey
   )(using LatestTitleYear): Map[RetriggerKind, Set[Input]] = {
     val changed: Input => Boolean = { val memo = scala.collection.mutable.HashMap.empty[Input, Boolean]
-      input => memo.getOrElseUpdate(input, !java.util.Objects.equals(input.read(before, beforeKey), input.read(after, afterKey))) }
+      input => memo.getOrElseUpdate(input, input.moved(before, beforeKey, after, afterKey)) }
     val builder = scala.collection.mutable.HashMap.empty[RetriggerKind, Set[Input]]
     // A case that does not apply reads none of its inputs: the cinema evidence ones build the film's evidence from every
     // venue slot -- on a US wide release (3,000+ slots) tens of milliseconds and MB a side, which every projection and

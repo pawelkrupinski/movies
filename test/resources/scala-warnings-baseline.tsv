@@ -93,6 +93,3 @@ limit	value-discard	0
 limit	nonunit-statement	0
 limit	safe-init	0
 limit	scalac-other	0
-wart-any	testkit/src/main/scala/services/identity/LargeIdentityFamily.scala	1
-wart-any	testkit/src/main/scala/tools/Equivalence.scala	2
-wart-any	worker/src/main/scala/services/movies/MergeRetrigger.scala	13

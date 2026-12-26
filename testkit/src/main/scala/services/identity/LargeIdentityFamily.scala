@@ -12,7 +12,7 @@ object LargeIdentityFamily {
   private val Chains = Seq("AMC", "Regal", "Cinemark", "Marcus", "Harkins")
 
   /** `count` venues' names, in no particular order. */
-  def venues(count: Int): Seq[String] = (1 to count).map(i => f"${Chains(i % Chains.size)} Theatre $i%04d")
+  def venues(count: Int): Seq[String] = (1 to count).map(i => s"${Chains(i % Chains.size)} Theatre ${i.toString.reverse.padTo(4, '0').reverse}")
 
   def of(venues: Seq[String], digest: Long): StoredFamily = {
     val keys = venues.map(venue => ListingKey.Native(venue, Page, "Verity")).sorted(using ListingKey.ordering)
