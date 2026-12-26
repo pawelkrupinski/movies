@@ -39,7 +39,7 @@ private[identity] final class TitleLinks(normalizer: TitleForms, pins: PinConstr
 
   /** Do two nodes' titles must-link them ([[tier]]: same sanitised title, same search form unless either bills another
    *  listing's title beside it, an original title naming the other, or one a whole segment of the other)? The relation
-   *  the constraint edges join by, read for a sibling's denial ([[Families.siblingDenying]]) -- all but the edges' shared
+   *  the constraint edges join by, read for a sibling's denial ([[Families.deniedBySibling]]) -- all but the edges' shared
    *  original title, which they cancel where it is a feed's copy: DE "Der Zorn der Engel" (the copied original "Fallen
    *  Angels") withdrew seven "Fallen Angels by Noël Coward" billings' own match when its denial read it. */
   def titleLinked(node: EvidenceNode, other: EvidenceNode): Boolean =

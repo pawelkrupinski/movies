@@ -32,7 +32,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
         ranked.filterNot(rival => rival.denied || (rival eq winner)).forall(rival => rival.probability < winner.probability && weights.own(rival) <= weights.own(winner)))
     }
 
-  /** Is `film` one EVERY member's own match was WITHDRAWN from ([[Families.deniedBySibling]]) by a sibling's denial that
+  /** Is `film` one EVERY member's own match was WITHDRAWN from ([[Families.withdrawals]]) by a sibling's denial that
    *  it is not the WORK billed ([[Denial.Kind.NotTheWork]]: a short beside the sibling's feed link to a feature of the
    *  title; a screen namesake of the work the sibling's stage house bills, unless the member credits the film's director,
    *  as that rule spares its own listing — UK "These Violent Delights" {Christopher Hampson} ×10 keeps Scottish Ballet's
@@ -54,7 +54,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
     // so it neither keeps the vote nor withdraws it (DE Filmwelt Grünstadt's "TITANS AWAKENING" re-took 1690206 whenever
     // the bare "Titans" joined it, and lost it again as the family grew: drift slice dammtor-titans-0bd19a4c)
     val stating   = cluster.filter(_.evidence.measured.publishesAFact)
-    lazy val withdrawn = stating.filter(withdrawnFrom(_, film))
+    lazy val withdrawn = stating.filter(withdrawnFrom(_, film, scope))
     // the members withdrawn from it bring it no vote: the rest vote it back only on their own pooled evidence (UK Plough
     // Torrington's and Quad Derby's "Notre-Dame de Paris", stating runtimes against the 1956 Hunchback and taking nothing
     // alone, re-voted it with Magic Lantern's and Riverside's withdrawn takes in their pool)
@@ -63,17 +63,13 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   }
 
   /** Was `node`'s own match of `film` WITHDRAWN by a sibling's denial that it is not the work billed ([[onlyWithdrawn]])? */
-  private def withdrawnFrom(node: EvidenceNode, film: TmdbId): Boolean = {
-    val scope = families.scopeOf(node)
-    !families.bestOf.contains(node.id) && !scope.feedLinked(node).exists(_._2 == film) && scope.takenAlone(node).exists { case ((best, _), _) =>
-      best.candidate.tmdbId == film && families.siblingDenying(node, scope.members, scope, best,
-        id => scope.takenAlone(scoring.generation.nodeById(id)).map(_._1._1)).exists { case (_, denial) =>
-        denial.denial.exists(_.kind match {
-          case kind @ Denial.Kind.NotTheWork(_) => Authority.spares(best, kind).isEmpty
-          case _                                       => false
-        }) }
+  private def withdrawnFrom(node: EvidenceNode, film: TmdbId, scope: FamilyScope): Boolean =
+    families.withdrawals.get(node.id).exists { withdrawn =>
+      withdrawn.best.candidate.tmdbId == film && !scope.feedLinked(node).exists(_._2 == film) && (withdrawn.denial.kind match {
+        case kind @ Denial.Kind.NotTheWork(_) => Authority.spares(withdrawn.best, kind).isEmpty
+        case _                                => false
+      })
     }
-  }
 
   /** Does a member of the cluster's family keep `film` by its own match ([[Families.bestOf]])? Its own evidence then says
    *  the family's work is screened as that film, which a sibling's denial does not withdraw from the rest: UK recording

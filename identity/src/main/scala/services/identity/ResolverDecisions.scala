@@ -97,7 +97,7 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
     val withheld: (Option[DecisionTrace.Refusal], Seq[DecisionTrace.Refusal], Seq[String]) =
       if (accepted.isDefined) (None, Nil, Nil)
       else {
-        val withdrawn = withdrawnOf(node, scope)
+        val withdrawn = withdrawnOf(node)
         (withdrawn, withdrawn.toSeq ++ acceptance.refusals(own), searchedBy(node))
       }
     val (withdrawn, refusals, searched) = withheld
@@ -113,12 +113,9 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
   }
 
   /** A match the node's own rules took, withdrawn because a title-linked sibling's evidence denies that film. */
-  private def withdrawnOf(node: EvidenceNode, scope: FamilyScope): Option[DecisionTrace.Refusal] =
-    scope.takenAlone(node).flatMap { case ((best, _), _) =>
-      families.deniedBySibling(node, scope.members, scope, best, id => scope.takenAlone(nodeById(id)).map(_._1._1))
-        .map { case (sibling, denial) => DecisionTrace.Refusal("withdrawn", "a title-linked sibling's own evidence denies its film",
-          Some(best.candidate.tmdbId), s"${sibling.label}: $denial") }
-    }
+  private def withdrawnOf(node: EvidenceNode): Option[DecisionTrace.Refusal] =
+    families.withdrawals.get(node.id).map { withdrawn => DecisionTrace.Refusal("withdrawn", "a title-linked sibling's own evidence denies its film",
+      Some(withdrawn.best.candidate.tmdbId), s"${withdrawn.sibling.label}: ${withdrawn.denial.why}") }
 
   /** What a node no rule took searched: each query with what it found — enough to tell a search that found nothing from
    *  a veto from a rule that would not take it. Strings, like the refusals, so nothing scored is kept. */

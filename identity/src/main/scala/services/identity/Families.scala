@@ -6,7 +6,7 @@ import scala.annotation.tailrec
 import services.identity.measures.IdentityMeasures.ListingFilm
 import services.identity.measures.Scored.Accepted
 import services.identity.measures.{Evidence, EvidenceNode, IdentityMeasures, Scored}
-import services.identity.vocabulary.{FamilyClosure, NodeId}
+import services.identity.vocabulary.{Denial, FamilyClosure, NodeId}
 import services.titles.TitleForms
 
 /** The FAMILIES: the closure over title keys and the films members accept, grown until stable —
@@ -32,11 +32,15 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
   /** A node's ALONE acceptance, withdrawn when a title-linked sibling that accepted nothing itself
    *  DENIES the film: a bare "Samson i Dalila" beside the same venue family's "…: live in hd
    *  2026/27" has no evidence of its own against DeMille's 1949 film, but its sibling's season
-   *  is — or a sibling that took the film the node's title names more closely ([[siblingDenying]]).
-   *  The node then goes to the group vote with its siblings, where every member's denial holds. */
-  private def withoutSiblingDenials(members: Seq[EvidenceNode], scope: FamilyScope,
-                                    alone: Map[NodeId, Accepted]): Map[NodeId, Accepted] =
-    alone.filter { case (id, (best, _)) => deniedBySibling(nodeById(id), members, scope, best, alone.get(_).map(_._1)).isEmpty }
+   *  is — or a sibling that took the film the node's title names more closely ([[deniedBySibling]]).
+   *  The node then goes to the group vote with its siblings, where every member's denial holds. Each node so withdrawn,
+   *  with its take, the sibling and the denial ([[withdrawals]]). */
+  private def withdrawnBySiblings(scope: FamilyScope, alone: Map[NodeId, Accepted]): Map[NodeId, Families.Withdrawn] =
+    alone.flatMap { case (id, (best, _)) =>
+      deniedBySibling(nodeById(id), scope.members, scope, best, alone.get(_).map(_._1)).map { case (sibling, denial) =>
+        id -> Families.Withdrawn(best, sibling, denial)
+      }
+    }
 
   /** The title-linked sibling, itself taken by no rule alone, whose own evidence denies `best`'s film — and its denial:
    *  why a node's own match is withdrawn ([[withoutSiblingDenials]]), which the node's trace says. A denial by the
@@ -86,12 +90,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
    *  the pair then voted together, Vetoed, its pooled runtime off the record's — and took it back once a third billing's
    *  facts carried the pair: a take hanging on the arrival order. */
   def deniedBySibling(node: EvidenceNode, members: Seq[EvidenceNode], scope: FamilyScope, best: Scored,
-                      takenAlone: NodeId => Option[Scored]): Option[(EvidenceNode, String)] =
-    siblingDenying(node, members, scope, best, takenAlone).map { case (sibling, other) => sibling -> other.denial.fold("denied")(_.why) }
-
-  /** [[deniedBySibling]]'s sibling and its own scoring of the film, which holds the denial. */
-  def siblingDenying(node: EvidenceNode, members: Seq[EvidenceNode], scope: FamilyScope, best: Scored,
-                     takenAlone: NodeId => Option[Scored]): Option[(EvidenceNode, Scored)] =
+                      takenAlone: NodeId => Option[Scored]): Option[(EvidenceNode, Denial)] =
     if (Authority.sparesEvery(best)) None
     else {
       val withdrawal = new Withdrawal(node, scope, best)
@@ -101,12 +100,12 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
           // the title link last: a sibling taken alone almost never may withdraw, and a family can hold thousands of them
           if (!taken.forall(withdrawal.namedCloser) || !links.titleLinked(node, sibling) || readsAsReusedIn(scope, sibling)) None
           else scope.of(sibling).find(other => other.candidate.tmdbId == best.candidate.tmdbId && other.denied &&
-            withdrawal.withdraws(sibling, other, Families.Taking.of(taken))).map(other => sibling -> other)
+            withdrawal.withdraws(sibling, other, Families.Taking.of(taken))).flatMap(_.denial).map(sibling -> _)
         }
         .nextOption()
     }
 
-  /** Whether a sibling's denial withdraws `node`'s own take `best` ([[siblingDenying]]). */
+  /** Whether a sibling's denial withdraws `node`'s own take `best` ([[deniedBySibling]]). */
   private final class Withdrawal(node: EvidenceNode, scope: FamilyScope, best: Scored) {
     private lazy val ownFacts = IdentityMeasures.comparedFacts(ListingFilm, best.measures).keySet
     private def comparedUnpublished(denial: Scored) =
@@ -133,7 +132,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
   def titleRelations: Int = relationsRead
 
   private final case class Round(matchedIds: Map[NodeId, Set[TmdbId]], familyOf: Map[NodeId, Int],
-                                 scopes: Map[Int, FamilyScope], bestOf: Map[NodeId, Accepted])
+                                 scopes: Map[Int, FamilyScope], bestOf: Map[NodeId, Accepted], withdrawals: Map[NodeId, Families.Withdrawn])
 
   /** Each round scores every family, but a family the last round left as it was scores as it did:
    *  its scope (and the node scores it memoises) is kept, keyed by its members. Only the families a
@@ -145,18 +144,22 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
       val sorted = members.sortBy(_.id)
       family -> scored.getOrElse(sorted.map(_.id), new FamilyScope(sorted, scoring, acceptance, () => listingsScored += 1, () => relationsRead += 1))
     }
-    val bestOf = grouped.toSeq.flatMap { case (family, members) =>
+    val judged = grouped.toSeq.map { case (family, members) =>
       val scope = scopes(family)
-      withoutSiblingDenials(members, scope, members.flatMap(node => scope.takenAlone(node).map(taken => node.id -> taken._1)).toMap)
-    }.toMap
+      val alone = members.flatMap(node => scope.takenAlone(node).map(taken => node.id -> taken._1)).toMap
+      val withdrawn = withdrawnBySiblings(scope, alone)
+      (alone -- withdrawn.keys, withdrawn)
+    }
+    val bestOf      = judged.flatMap(_._1).toMap
+    val withdrawals = judged.flatMap(_._2).toMap
     val grown = nodes.map(node => node.id -> (matchedIds.getOrElse(node.id, Set.empty[TmdbId]) ++ bestOf.get(node.id).map(_._1.candidate.tmdbId) ++
       pinnedFilm.get(node.id))).toMap
-    if (grown == matchedIds || blocking == Families.Blocking.TitleOnly) Round(grown, familyOf, scopes, bestOf)
+    if (grown == matchedIds || blocking == Families.Blocking.TitleOnly) Round(grown, familyOf, scopes, bestOf, withdrawals)
     else {
       // the films taken merged no families: the next round would score the very same scopes (kept by their members)
       // to the very same takes, so this one is already stable (6,004 of the five captures' 6,005 resolves end here)
       val regrouped = familiesOf(grown)
-      if (regrouped == familyOf) Round(grown, familyOf, scopes, bestOf)
+      if (regrouped == familyOf) Round(grown, familyOf, scopes, bestOf, withdrawals)
       else grow(grown, regrouped, scopes.values.map(scope => scope.members.map(_.id) -> scope).toMap)
     }
   }
@@ -168,6 +171,8 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
   val scopes: Map[Int, FamilyScope] = round.scopes
   /** What each node accepted alone, in the final round. */
   val bestOf: Map[NodeId, Accepted] = round.bestOf
+  /** Each node whose alone acceptance a sibling's denial withdrew in the final round ([[withdrawnBySiblings]]). */
+  val withdrawals: Map[NodeId, Families.Withdrawn] = round.withdrawals
   /** Each node's block keys: its title keys and the films its family's round matched. */
   val blockKeysOf: Map[NodeId, Set[String]] =
     nodes.map(node => node.id -> keysOf(node, round.matchedIds)).toMap
@@ -200,6 +205,8 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
 private[identity] object Families {
   /** What blocks nodes into families: their links and matched films, or (a mutation of the teeth tests) the sanitised title alone. */
   enum Blocking derives CanEqual { case ByLinks, TitleOnly }
+  /** A node's alone acceptance `best`, withdrawn by `sibling`'s `denial` ([[Families.deniedBySibling]]). */
+  final case class Withdrawn(best: Scored, sibling: EvidenceNode, denial: Denial)
   /** Whether a sibling was taken alone by a film. */
   enum Taking derives CanEqual { case Taken, Untaken }
   object Taking {
