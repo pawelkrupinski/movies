@@ -531,13 +531,34 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map.empty
     taken = Some(resolution(decision(Seq(dune, dune2, belle), Some(438631), ResolverDecision.Basis.OwnMatch)))
     small.offer(Seq(dune, dune2, belle).map(l => StagingEvent.Changed(decidedOn(l, Some(438631)), 1, clock.millis())))
-    live.publish()
+    val logged = _root_.tools.LogCapture.capture(classOf[IdentityStagingPublisher].getName)(live.publish())
+    logged.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe
+      Seq(("ERROR", "identity staging (pl): 1 staging events let go before a publish wrote them"))
     counted shouldBe 1
     new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe Some(1L)
     live.publish()
     thePoint {
       new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe None   // counted once
     }
+  }
+
+  it should "key each resolution by its cluster, the projection and what changed, and a wait that settled alone by when" in {
+    val docs   = new InMemoryStagingDocuments
+    val live   = publisher(docs)
+    val gone   = key("Kino Amok", "Gone")
+    waits = Map(Set(dune) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
+    taken = Some(resolution(decision(Seq(dune)), decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
+    live.publish()
+    clock.advanceSeconds(20)
+    waits = Map.empty
+    taken = Some(resolution(decision(Seq(dune)), decision(Seq(belle), Some(2), ResolverDecision.Basis.OwnMatch)))
+    projected(moved(belle, Some(1), Some(2)), decidedOn(gone, Some(3)))
+    live.publish()
+    val suffixes = shown(docs).map(c => c.key.dropWhile(_ != '@') -> c).toMap
+    suffixes.keySet shouldBe Set(s"@$projections/changed/1", s"@$projections/decided", s"@${clock.millis()}")
+    val listingOutsideTheResolution = suffixes(s"@$projections/decided")
+    (listingOutsideTheResolution.take.basis, listingOutsideTheResolution.take.film, listingOutsideTheResolution.onTmdb) shouldBe (("none", Some(3), false))
+    suffixes(s"@$projections/changed/1").onTmdb shouldBe false
   }
 
   // Exactly once, proved over random runs: every listing's take transition a projection tells the feed is in exactly one

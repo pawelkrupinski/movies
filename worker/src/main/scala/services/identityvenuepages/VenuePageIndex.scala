@@ -42,12 +42,11 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     next() match {
       case Settlement.Rescan => rescan()
       case Settlement.Reread => rereadPending()
-      case Settlement.Nothing => ()
     }
   }
 
   /** What the next settle does, by what the index holds now. */
-  private def next(): Settlement = settlement(state.get().complete, noted = !pending.isEmpty)
+  private def next(): Settlement = settlement(state.get().complete)
 
   private val settling = new tools.concurrent.SerialRunner
 
@@ -92,11 +91,10 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 }
 
 object VenuePageIndex {
-  /** What a settle does: the whole store again until a scan reached every page, then the pages announced since. */
-  private enum Settlement { case Rescan, Reread, Nothing }
+  /** What a settle does: the whole store again until a scan reached every page, then the pages announced since (none: nothing read). */
+  private enum Settlement { case Rescan, Reread }
 
-  private def settlement(scanComplete: Boolean, noted: Boolean): Settlement =
-    if (!scanComplete) Settlement.Rescan else if (noted) Settlement.Reread else Settlement.Nothing
+  private def settlement(scanComplete: Boolean): Settlement = if (scanComplete) Settlement.Reread else Settlement.Rescan
 
   /** Whether a scan of the store has been read yet: the first is the baseline. */
   private[identityvenuepages] enum Scan derives CanEqual { case Unscanned, Scanned }

@@ -212,6 +212,51 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     facts.takeMoved() shouldBe Some(Nil)
   }
 
+  "An index asked before any settle" should "settle itself first, answering what the store holds" in {
+    val world = new World
+    world.store(Group, Page, VenuePage.Read(Full))
+    world.index.answer(new FakeDetailEnricher(KinoApollo, Group), Page) shouldBe Some(Some(Full))
+  }
+
+  "A complete scan" should "leave an unannounced change of the store unread, settling nothing" in {
+    val world = new World
+    world.index.settle()
+    world.pages.put(VenuePage(VenuePageKey(Group, Page), VenuePage.Read(Full), clock.instant()))   // not announced
+    world.index.settle()
+    world.index.answer(new FakeDetailEnricher(KinoApollo, Group), Page) shouldBe None
+    world.reported shouldBe empty
+  }
+
+  "A venue page's key" should "name a page only when the page is not empty" in {
+    VenuePageIndex.pageOf(VenuePageIndex.keyOf(Group, Page), Group) shouldBe Some(Page)
+    VenuePageIndex.pageOf(VenuePageIndex.keyOf(Group, ""), Group) shouldBe None
+  }
+
+  private val Elsewhere = "flicks|UK"
+  private def marketWide(group: String) = new services.cinemas.common.PageReader {
+    def ownVenue = None
+    def detailGroup = group
+    def fetchFilmDetail(ref: String) = None
+  }
+
+  "The venues a moved page may be linked at" should "be its venue's own, or every named venue for a market-wide group" in {
+    val world = new World
+    val flicks = new services.cinemas.common.FlicksFilmPages(services.cinemas.common.FlicksMarket.UnitedKingdom, _root_.tools.StoredOnlyFetch,
+      java.time.LocalDate.of(2026, 10, 1))
+    val readers = Seq(new FakeDetailEnricher(KinoApollo, Group), new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city"), flicks, marketWide(Group))
+    val facts = new IndexedVenuePageFacts(readers, world.index, java.util.Locale.forLanguageTag("pl"), world.feed)
+    def moved(group: String): Option[Seq[(models.Cinema, String)]] = {
+      facts.takeMoved()
+      world.feed.publish(VenuePageIndex.keyOf(group, "p"))
+      facts.takeMoved()
+    }
+    moved("cinema-city") shouldBe Some(Seq(CinemaCityPoznanPlaza -> "p"))
+    moved(Elsewhere) shouldBe Some(Seq(KinoApollo -> "p", CinemaCityPoznanPlaza -> "p"))
+    thePoint {
+      moved(Group) shouldBe Some(Seq(KinoApollo -> "p", CinemaCityPoznanPlaza -> "p"))
+    }
+  }
+
   // Cinema City lists "Lalka" and "Ladies Night - Lalka" on one film row; their facts once shared one slot,
   // so neither could be told. By page, each answers its own.
   "Two pages of one chain" should "each answer their own page's facts" in {

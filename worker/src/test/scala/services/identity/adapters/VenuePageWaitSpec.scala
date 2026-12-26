@@ -67,4 +67,22 @@ class VenuePageWaitSpec extends AnyFlatSpec with Matchers {
     pages.put(VenuePage(VenuePageKey("flicks|UK", flicksPage), VenuePage.Read(FilmDetail()), now)); index.pageRead("flicks|UK", flicksPage); index.settle()
     pageWait.awaiting(kept) shouldBe false
   }
+
+  "A listing that links no page" should "wait for nothing and have nothing unattempted" in {
+    val world = new World(defers = true)
+    val unlinked = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = None,
+      synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
+    world.pageWait.awaiting(unlinked) shouldBe false
+    world.pageWait.unattempted(unlinked) shouldBe false
+  }
+
+  "A listing's page" should "be unattempted only while it is both unanswered and never tried" in {
+    val world = new World(defers = true)
+    world.pageWait.unattempted(listing) shouldBe true
+    world.attempted()
+    world.pageWait.unattempted(listing) shouldBe false
+    val answered = new World(defers = true)
+    answered.read()
+    answered.pageWait.unattempted(listing) shouldBe false
+  }
 }

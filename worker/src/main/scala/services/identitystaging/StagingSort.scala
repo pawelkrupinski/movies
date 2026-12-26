@@ -39,7 +39,7 @@ private[services] final class StagingSort(waitingOn: ResolverDecision => Waiting
   private def clustersOfChanged(clusters: Seq[ResolverDecision], digest: StagingSort.EventDigest): collection.Map[ListingKey, ResolverDecision] = {
     val changed   = digest.changed.iterator.map(_.change.listing).toSet
     val clusterOf = scala.collection.mutable.HashMap.empty[ListingKey, ResolverDecision]
-    if (changed.nonEmpty) clusters.foreach(decision => decision.members.foreach(m => if (changed(m)) clusterOf(m) = decision))
+    clusters.foreach(decision => decision.members.foreach(m => if (changed(m)) clusterOf(m) = decision))
     clusterOf
   }
 }
