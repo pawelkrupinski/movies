@@ -91,31 +91,32 @@ object Broadcast {
       IdentityMeasures.titleYearOf(Seq(listing.title, listing.rawTitle).distinct).exists(taken.year.contains) ||
         ListingShape.venueStated(listing) && (listing.year.exists(taken.year.contains) || FactRelations.samePerson(listing.directors, taken.directors.getOrElse(Nil)))
     for {
-      first <- days.first.filter(_ => listings.nonEmpty && !days.isUnknown)
+      first <- days.first
       last  <- days.lastDay
       aired <- taken.released.filter(_.isBefore(run(first)))
       if listings.forall(listing => ListingShape.billsAHouse(listing) && StageRelays.billing(measured(listing), taken).isDefined &&
         !tiedToTaken(listing))
-      newer <- newerOf(others, taken, aired, run(first), last)
-      newerOn <- newer.released
+      (newerOn, newer) <- newerOf(others, taken, aired, run(first), last)
     } yield s"it screens from $first, over a year after its record was broadcast ($aired), and ${newer.titled} was broadcast $newerOn"
   }
 
   /** The latest of `others` carrying `taken`'s very title, broadcast after it (`aired`) within the relay's run (`from`,
-   *  `to`). */
+   *  `to`), with its broadcast day. */
   private def newerOf(others: Seq[(TmdbId, Film)], taken: Film, aired: java.time.LocalDate, from: java.time.LocalDate,
-                      to: java.time.LocalDate): Option[Film] =
-    others.filter { case (_, film) =>
-      IdentityMeasures.key(film.title) == IdentityMeasures.key(taken.title) &&
-        film.released.exists(day => day.isAfter(aired) && !day.isBefore(from) && !day.isAfter(to))
-    }.sortBy { case (id, film) => (film.released.map(_.toEpochDay).getOrElse(0L), id) }.lastOption.map(_._2)
+                      to: java.time.LocalDate): Option[(java.time.LocalDate, Film)] =
+    others.filter { case (_, film) => IdentityMeasures.key(film.title) == IdentityMeasures.key(taken.title) }
+      .flatMap { case (id, film) =>
+        film.released.filter(day => day.isAfter(aired) && !day.isBefore(from) && !day.isAfter(to)).map(day => (day, id, film))
+      }.sortBy { case (day, id, _) => (day.toEpochDay, id) }.lastOption.map { case (day, _, film) => (day, film) }
 
-  /** The `records` dated and fitting every listing's `billing` (with the `productions` credited), one broadcast its film
-   *  database holds twice counted once: the one every listing of it takes (UK Flicks' "Royal Opera House: Carmen",
-   *  1151422 and 1702759). */
-  private def fittingOf(billing: Seq[Billing], records: Seq[(TmdbId, Film)], productions: Seq[Film]): Seq[(TmdbId, Film)] = {
-    val fits = records.filter { case (_, film) => film.released.isDefined && billing.forall(_.fits(film, productions)) }.distinctBy(_._1)
-    fits.filterNot { case (id, film) => fits.exists { case (other, record) => other != id &&
+  /** The `records` dated and fitting every listing's `billing` (with the `productions` credited), each with its broadcast day,
+   *  one broadcast its film database holds twice counted once: the one every listing of it takes (UK Flicks' "Royal
+   *  Opera House: Carmen", 1151422 and 1702759). */
+  private def fittingOf(billing: Seq[Billing], records: Seq[(TmdbId, Film)], productions: Seq[Film]): Seq[(TmdbId, Film, java.time.LocalDate)] = {
+    val fits = records.flatMap { case (id, film) =>
+      film.released.filter(_ => billing.forall(_.fits(film, productions))).map((id, film, _))
+    }.distinctBy(_._1)
+    fits.filterNot { case (id, film, _) => fits.exists { case (other, record, _) => other != id &&
       StageRelays.sameBroadcast(film, record) && Ordering[(Int, Int, TmdbId)].lt(StageRelays.broadcastRecordOrder(other, record),
         StageRelays.broadcastRecordOrder(id, film)) } }
   }
@@ -124,33 +125,29 @@ object Broadcast {
     // one broadcast its film database holds twice is one record, the one every listing of it takes: the cluster's listings
     // may each reach one of them (UK Flicks' "Royal Opera House: Carmen", 1151422 and 1702759)
     val fitting = fittingOf(billing, records, productions)
-    val onDay   = fitting.filter { case (_, film) => film.released.exists(days.contains) }
-    def encore(film: Film) = film.released.exists(aired => days.days.exists(day => !day.isBefore(aired) && !day.isAfter(aired.plusDays(EncoreDays))))
+    val onDay   = fitting.filter { case (_, _, aired) => days.contains(aired) }
+    def encore(aired: java.time.LocalDate) = days.days.exists(day => !day.isBefore(aired) && !day.isAfter(aired.plusDays(EncoreDays)))
     val chosen = onDay match {
       case Seq(one) => Some(one -> "on the day")
-      case Seq()    => Option.when(billing.exists(_.marked))(fitting.filter { case (_, film) => encore(film) }).collect { case Seq(one) => one -> "after the day" }
+      case Seq()    => Option.when(billing.exists(_.marked))(fitting.filter { case (_, _, aired) => encore(aired) }).collect { case Seq(one) => one -> "after the day" }
       case _        => None
     }
-    chosen.flatMap { case ((id, film), when) =>
-      film.released.map(aired => Taken(id, s"screens $when ${film.titled} was broadcast, $aired"))
-    }
+    chosen.map { case ((id, film, aired), when) => Taken(id, s"screens $when ${film.titled} was broadcast, $aired") }
   }
 
   /** Does a title bill a house's production: a stage work, and a banner beside it ("The Metropolitan Opera: Macbeth")? */
   def billsAProduction(title: String): Boolean =
     StageRelays.stageWorksBilled(Seq(title)).nonEmpty && Billing.bannerOf(Seq(title), StageRelays.billedIn(_, seasonNamed = false, housed = true).nonEmpty).nonEmpty
 
-  /** The days the cluster screens on and what each of its listings bills — `None` when it screens on none, or a listing
-   *  bills no stage work. */
+  /** The days the cluster screens on and what each of its listings bills — `None` when it screens on none. A listing billing
+   *  no stage work fits no record ([[Billing.fitsButTheHouse]]), so such a cluster takes none and waits on none. */
   private def billed(listings: Seq[Listing], measured: Listing => MeasuredListing): Option[(ScreeningDays, Seq[Billing])] = {
     val days = listings.map(_.screenings).foldLeft(ScreeningDays.None)(_ ++ _)
-    if (days.isEmpty || listings.isEmpty) None
-    else {
+    Option.when(!days.isEmpty) {
       val own      = listings.map(listing => Billing.of(listing, measured(listing)))
       // a listing crediting nobody is credited as its cluster's listings credit the production: the model joined it to them
       val credited = own.flatMap(_.listing.directors).distinct
-      val billing  = own.map(b => if (b.listing.directors.isEmpty) b.copy(credited = credited) else b)
-      Option.when(!billing.exists(_.works.isEmpty))(days -> billing)
+      days -> own.map(b => if (b.listing.directors.isEmpty) b.copy(credited = credited) else b)
     }
   }
 
