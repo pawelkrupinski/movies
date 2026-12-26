@@ -54,7 +54,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     val listings  = (if (balleted) ballet else Nil) ++ Seq(lantern, riverside, plough, quad) ++ (if (creditedMembers) Seq(credited) else Nil)
     val family = new Family(listings, records, tmdbNumbered)
     import family.{node, stages}
-    import stages.{acceptance, families, scoring}
+    import stages.{acceptance, families}
     val withdrawn = node(lantern)
     val scope     = families.scopeOf(withdrawn)
     // the premise: Magic Lantern took the Hunchback alone and a sibling withdrew it; Plough and Quad took nothing alone
@@ -110,7 +110,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
    *  the cluster to each of `linked`. */
   private def majorityOf(bare: Seq[Listing], linked: Seq[Seq[Listing]], taken: (Seq[Listing], Int)*)(implicit family: Family) = {
     val cluster = bare.map(family.node).distinct
-    family.voting.familyMajority(cluster, family.stages.generation.nodes, accepting(taken: _*),
+    family.voting.familyMajority(cluster, family.stages.generation.nodes, accepting(taken*),
       linked.flatMap(l => titleEdges(cluster.head, family.node(l.head))))
   }
 
@@ -190,7 +190,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   private def unanimousOf(bare: Seq[Listing], taken: Seq[(Seq[Listing], Int)], linked: Seq[Seq[Listing]] = Nil, records: Seq[F] = nonna,
                           extra: Seq[Listing] = Nil): Option[(TmdbId, Double, String)] = {
     implicit val family: Family = new Family(bare ++ taken.flatMap(_._1) ++ linked.flatten ++ extra, records)
-    majorityOf(bare, linked, taken: _*)
+    majorityOf(bare, linked, taken*)
   }
 
   private def unanimousMessage(film: Int, carried: Int, total: Int) =
