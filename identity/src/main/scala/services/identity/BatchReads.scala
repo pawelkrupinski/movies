@@ -105,11 +105,9 @@ object BatchReads {
     @scala.annotation.tailrec
     private def moved(asked: Question, seen: java.lang.Long, now: java.lang.Long): Unit =
       if (hashOf(seen) != hashOf(now)) {
+        // a question once held is never removed (`latest` only takes puts and replaces): a lost swap re-reads its value
         if (latest.replace(asked, seen, now)) { versionOf(seen, now).incrementAndGet(); () }
-        else Option(latest.get(asked)) match {
-          case Some(current) => moved(asked, current, now)
-          case None          => ()
-        }
+        else moved(asked, latest.get(asked), now)
       }
 
     /** A question read for the first time: kept while there is room, else counted as not compared. */
