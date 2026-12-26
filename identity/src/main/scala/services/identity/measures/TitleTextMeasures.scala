@@ -32,8 +32,9 @@ private[identity] object TitleTextMeasures {
    *  Over spans as [[spansIn]] finds them: `own` the film's, `others` every candidate's, this one's among them. */
   def namedWithinAnother(own: Seq[Seq[String]], others: Seq[Seq[Seq[String]]]): Boolean =
     own.nonEmpty && others.exists { other =>
+      // a title not one of `own`'s that holds a span is strictly longer than it: of the span's length it would be the span
       val longer = other.filter(words => !own.contains(words))
-      own.forall(span => longer.exists(words => words.sizeIs > span.size && words.containsSlice(span)))
+      own.forall(span => longer.exists(_.containsSlice(span)))
     }
   /** The words two titles share that are a number, or longer than an article — no year, which dates rather than names. */
   private[identity] def sharedWords(a: String, b: String): Int = (countedWords(a).toSet intersect countedWords(b).toSet).size
@@ -177,17 +178,13 @@ private[identity] object TitleTextMeasures {
    *  apostrophe, straight or curly: "Schindlers" stays another spelling. */
   private[identity] def withoutPossessives(s: String): String =
     // Most titles carry no apostrophe, and the pattern needs one: they skip the regex (every key and word split asks).
-    if (s.indexOf('\'') < 0 && s.indexOf('\u2019') < 0) s else Possessive.matcher(s).replaceAll("")
+    if (s.contains('\'') || s.contains('\u2019')) Possessive.matcher(s).replaceAll("") else s
   private val Possessive = java.util.regex.Pattern.compile("(?<=\\p{L})['\u2019][sS]\\b")
 
   /** [[key]] of the title spelt in Latin letters: Cyrillic transliterated letter by letter, as
    *  Polish venues list Ukrainian films ("Potyag Chervona ruta" for "Потяг «Червона Рута»"). Only an
    *  EQUAL transliteration names a title: one letter-by-letter scheme, no fuzzing. */
-  def latinKey(s: String): String = {
-    val lower = s.toLowerCase(Locale.ROOT)
-    if (!lower.exists(Cyrillic.contains)) key(s)
-    else key(lower.flatMap(c => Cyrillic.getOrElse(c, c.toString)))
-  }
+  def latinKey(s: String): String = key(s.flatMap(c => Cyrillic.getOrElse(c.toLower, c.toString)))
   /** [[key]] with the two spellings a venue swaps for a record's own folded: a billing's "&" read as the "and" the
    *  record spells out, in the record's language ("Sinn & Sinnlichkeit" is TMDB's "Sinn und Sinnlichkeit", "Music &
    *  Lyrics" its "Music and Lyrics"), and a record's "ß" as the "ss" an upper-case billing writes for it ("DER RHEIN
@@ -221,8 +218,8 @@ private[identity] object TitleTextMeasures {
     lazy val latinKey: String       = IdentityMeasures.latinKey(text)
     /** Does it write an "&" (a billing's for the record's "and") or an "ß" (a record's for the billing's "ss"): its
      *  [[spellingKey]] asked then. */
-    lazy val ampersand: Boolean     = text.indexOf('&') >= 0
-    lazy val sharpS: Boolean        = text.indexOf('ß') >= 0
+    lazy val ampersand: Boolean     = text.contains('&')
+    lazy val sharpS: Boolean        = text.contains('ß')
     lazy val spellingKey: String    = TitleTextMeasures.spellingKey(text)
     lazy val sharpSKey: String      = TitleTextMeasures.sharpSKey(text)
     /** Its words with the numbers a part word spells out in digits, run together — "diunaczesc3" of "Diuna: Część

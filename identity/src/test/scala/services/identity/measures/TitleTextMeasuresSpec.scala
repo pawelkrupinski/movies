@@ -75,6 +75,14 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     assert(!editionOf(Film("Nosferatu (4K Restoration)", year = Some(2023)), work))
   }
 
+  test("editionOf: a record carrying the work's title as a delimited piece (segment) is an edition, as one carrying it undelimited (decorated)") {
+    val work = Film("Nosferatu", year = Some(1922))
+    assert(IdentityMeasures.titleRelation(MeasuredListing("Nosferatu - Live"), work).value == "segment")
+    assert(editionOf(Film("Nosferatu - Live", year = Some(2023)), work))
+    assert(IdentityMeasures.titleRelation(MeasuredListing("Nosferatu Live"), work).value == "decorated")
+    assert(editionOf(Film("Nosferatu Live", year = Some(2023)), work))
+  }
+
   test("withoutPossessives drops a possessive after a letter, straight or curly, and no other 's") {
     assert(withoutPossessives("Andre Rieu's Concert") == "Andre Rieu Concert")
     assert(withoutPossessives("Andre Rieu\u2019s Concert") == "Andre Rieu Concert")
@@ -82,12 +90,19 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     assert(withoutPossessives("Schindlers List") == "Schindlers List")
     assert(withoutPossessives("Plain") == "Plain")
     assert(withoutPossessives("1's") == "1's")
+    assert(withoutPossessives("Rieu's") == "Rieu")
+    assert(withoutPossessives("Rieu’s") == "Rieu")
   }
 
   test("keys fold accents, possessives and spellings") {
     assert(key("Andre Rieu's Café!") == "andrerieucafe")
     assert(latinKey("Потяг «Червона Рута»") == "potyagchervonaruta")
     assert(latinKey("Gżegżółka") == key("Gżegżółka"))
+    // upper-case Cyrillic transliterated as its lower case, the Latin beside it keyed as `key` keys it
+    assert(latinKey("ПОТЯГ Червона Рута") == "potyagchervonaruta")
+    assert(latinKey("Andre Rieu's Потяг") == "andrerieupotyag")
+    assert(latinKey("ÉTÉ Ёлка") == "eteyolka")
+    assert(latinKey("Andre Rieu's Café!") == key("Andre Rieu's Café!"))
     assert(spellingKey("Sinn & Sinnlichkeit") == spellingKey("Sinn und Sinnlichkeit"))
     assert(spellingKey("Music & Lyrics") == "musicandlyrics")
     assert(spellingKey("Der Rhein fließt") == spellingKey("DER RHEIN FLIESST"))
@@ -101,6 +116,8 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     assert(TitleForm("&x").ampersand)
     assert(!TitleForm("x").ampersand)
     assert(TitleForm("ßx").sharpS)
+    assert(TitleForm("Sinn & Sinnlichkeit").ampersand)
+    assert(TitleForm("Straße").sharpS)
     assert(!TitleForm("x").sharpS)
     assert(TitleForm("Diuna: Część trzecia").partKey == "diunaczesc3")
     assert(TitleForm("Diuna").partKey.isEmpty)
