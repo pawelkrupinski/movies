@@ -176,10 +176,22 @@ private[identity] object TitleTextMeasures {
   /** A possessive "'s" dropped: venues write "Andre Rieu 2026 Christmas Concert" for TMDB's "Andre
    *  Rieu's …" (UK Odeon ×76 read it as a different title and vetoed the concert). Only after an
    *  apostrophe, straight or curly: "Schindlers" stays another spelling. */
-  private[identity] def withoutPossessives(s: String): String =
-    // Most titles carry no apostrophe, and the pattern needs one: they skip the regex (every key and word split asks).
-    if (s.contains('\'') || s.contains('\u2019')) Possessive.matcher(s).replaceAll("") else s
+  private[identity] def withoutPossessives(s: String): String = firstApostrophe(s) match {
+    // Most titles carry no apostrophe, and the pattern needs one: they skip the regex (every key and word split asks),
+    // and the rest are searched from their first, the letter before it read through the region's transparent bound.
+    case -1    => s
+    case first =>
+      val possessives = Possessive.matcher(s).region(first, s.length).useTransparentBounds(true)
+      val kept        = new java.lang.StringBuilder(s.length)
+      while (possessives.find()) possessives.appendReplacement(kept, ""): Unit
+      possessives.appendTail(kept).toString
+  }
   private val Possessive = java.util.regex.Pattern.compile("(?<=\\p{L})['\u2019][sS]\\b")
+  /** Where `s`'s first apostrophe, straight or curly, stands; -1 when it has none. */
+  private def firstApostrophe(s: String): Int = {
+    val (straight, curly) = (s.indexOf('\''), s.indexOf('\u2019'))
+    if (straight < 0) curly else if (curly < 0) straight else math.min(straight, curly)
+  }
 
   /** [[key]] of the title spelt in Latin letters: Cyrillic transliterated letter by letter, as
    *  Polish venues list Ukrainian films ("Potyag Chervona ruta" for "Потяг «Червона Рута»"). Only an

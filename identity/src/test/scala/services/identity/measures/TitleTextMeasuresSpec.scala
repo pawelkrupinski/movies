@@ -94,6 +94,25 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     assert(withoutPossessives("Rieu’s") == "Rieu")
   }
 
+  test("withoutPossessives reads every apostrophe from the first after a letter on, whichever comes first") {
+    assert(withoutPossessives("A's") == "A")
+    assert(withoutPossessives("'s") == "'s")
+    assert(withoutPossessives("Bob'sy") == "Bob'sy")
+    // an apostrophe opening the title, or one that is no possessive, leaves the later ones read
+    assert(withoutPossessives("’Twas Santa’s Night") == "’Twas Santa Night")
+    assert(withoutPossessives("'Twas Santa's Night") == "'Twas Santa Night")
+    assert(withoutPossessives("Rock'n'Roll's Best") == "Rock'n'Roll Best")
+    // the curly and the straight, either first
+    assert(withoutPossessives("Ma’ Rainey's Black Bottom") == "Ma’ Rainey Black Bottom")
+    assert(withoutPossessives("Ma' Rainey’s Black Bottom") == "Ma' Rainey Black Bottom")
+    assert(withoutPossessives("Rieu's Rieu’s") == "Rieu Rieu")
+    assert(withoutPossessives("’Twas Santa’s Night's") == "’Twas Santa Night")
+    assert(withoutPossessives("'Twas Santa's Night’s") == "'Twas Santa Night")
+    // from the FIRST of each kind
+    assert(withoutPossessives("Bob's Mum's Kitchen") == "Bob Mum Kitchen")
+    assert(withoutPossessives("Bob’s Mum’s Kitchen") == "Bob Mum Kitchen")
+  }
+
   test("keys fold accents, possessives and spellings") {
     assert(key("Andre Rieu's Café!") == "andrerieucafe")
     assert(latinKey("Потяг «Червона Рута»") == "potyagchervonaruta")
