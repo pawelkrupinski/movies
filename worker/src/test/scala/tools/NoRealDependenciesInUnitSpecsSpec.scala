@@ -149,8 +149,12 @@ object NoRealDependenciesInUnitSpecsSpec {
       "http/src/test/scala/tools/RealHttpFetchSpec.scala" ->
         "RealHttpFetch IS the code under test; every exchange is with a server the spec starts in-process",
       "common/src/test/scala/tools/HostPoliciesSpec.scala" -> "builds a request with RealHttpFetch and reads it; sends nothing",
-      "worker/src/test/scala/tools/AddressFailoverSpec.scala" ->
+      "http/src/test/scala/tools/AddressFailoverSpec.scala" ->
+        "builds an address from its bytes (InetAddress.getByAddress): no lookup, no connection",
+      "http/src/fixtures/scala/tools/AddressFailoverCases.scala" ->
         "builds two addresses from their bytes (InetAddress.getByAddress): no lookup, no connection",
+      "http/src/test/scala/tools/RealHttpFetchWireSpec.scala" ->
+        "RealHttpFetch IS the code under test; it asks a server the spec starts in-process, or a dead port on 127.0.0.1 that refuses",
       "scrapers/src/test/scala/services/cinemas/AdaptiveTimeoutScraperSpec.scala" ->
         "cuts a scrape stalled in a real RealHttpFetch read against a loopback listener the spec opens and never answers",
       "web/src/test/scala/controllers/RequestHeaderSizeSpec.scala" ->

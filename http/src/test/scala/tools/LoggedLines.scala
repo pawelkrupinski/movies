@@ -24,6 +24,6 @@ final class LoggedLines {
   val logger: Logger = Logger(name)
 
   /** Every line so far, oldest first. */
-  def lines: List[(String, String)] = appender.list.asScala.toList.map(e => e.getLevel.toString.toLowerCase -> e.getFormattedMessage)
+  def lines: List[(String, String)] = appender.list.asScala.toList.map(e => e.getLevel.toString.toLowerCase(java.util.Locale.ROOT) -> e.getFormattedMessage)
   def at(level: String): List[String] = lines.collect { case (`level`, text) => text }
 }

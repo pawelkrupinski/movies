@@ -4,8 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.InetAddress
-import java.net.spi.InetAddressResolver.LookupPolicy
-import java.time.Instant
+import tools.AddressFailoverCases.{both, dead, live, policy, t0}
 import tools.ThePoint.thePoint
 
 /** ES "Ocine Gavarres" (tickets.ocinegavarres.es, 2026-11-10..15): two addresses, one dropping every connection, and the
@@ -13,13 +12,6 @@ import tools.ThePoint.thePoint
  *  handed out reachable first, and a request whose connect fails goes again to the next (end to end, in a JVM of its
  *  own: AddressFailoverIntegrationSpec). */
 class AddressFailoverSpec extends AnyFlatSpec with Matchers {
-  private val t0      = Instant.parse("2026-11-15T10:00:00Z")
-  private val policy  = LookupPolicy.of(LookupPolicy.IPV4)
-  // built from their bytes: no lookup, no connection
-  private val dead    = InetAddress.getByAddress(Array[Byte](91, 126, 240.toByte, 89))
-  private val live    = InetAddress.getByAddress(Array[Byte](213.toByte, 97, 37, 173.toByte))
-  private val both    = (_: String) => Seq(dead, live)
-
   "lookup" should "hand a host's addresses out in the resolver's order until one fails to connect, then behind the others" in {
     val clock    = new MutableClock(t0)
     val failover = new AddressFailover(clock, FailoverMode.Active)

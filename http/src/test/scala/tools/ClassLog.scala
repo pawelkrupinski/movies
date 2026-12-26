@@ -36,7 +36,7 @@ final class ClassLog private (logger: LogbackLogger) {
 
   /** The `(level, message)` of every line so far that mentions `marker`, level lower-case, oldest first. */
   def about(marker: String): List[(String, String)] =
-    events.asScala.toList.filter(_.getFormattedMessage.contains(marker)).map(e => e.getLevel.toString.toLowerCase -> e.getFormattedMessage)
+    events.asScala.toList.filter(_.getFormattedMessage.contains(marker)).map(e => e.getLevel.toString.toLowerCase(java.util.Locale.ROOT) -> e.getFormattedMessage)
 }
 
 object ClassLog {
