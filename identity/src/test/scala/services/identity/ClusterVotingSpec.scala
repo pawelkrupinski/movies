@@ -247,6 +247,15 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     unanimousOf(listed("Musik", 0 until 1), Seq(listed("Gioia - Musik", 1 until 12) -> 99), records = music) shouldBe None
   }
 
+  it should "vote a title of two words for the film its siblings carry it for, whether or not it is the film's own title" in {
+    unanimousOf(listed("Sommer Nonna", 0 until 1), Seq(listed("Gioia mia - Sommer Nonna", 1 until 12) -> 1)).map(_._3) shouldBe
+      Some(unanimousMessage(1, 11, 12))
+  }
+
+  it should "not read a one-word title as the very title of a film no record answers for" in {
+    unanimousOf(listed("Musik", 0 until 1), Seq(listed("Gioia - Musik", 1 until 12) -> 99), records = Nil) shouldBe None
+  }
+
   it should "read a one-word title of EVERY member of the cluster" in {
     val music = Seq(F(1, "Musik", 2025, "Maria Rossi", 100))
     unanimousOf(listed("Musik", 0 until 1) ++ listed("Musikk", 12 until 13), Seq(listed("Gioia - Musik", 1 until 12) -> 1), records = music) shouldBe None

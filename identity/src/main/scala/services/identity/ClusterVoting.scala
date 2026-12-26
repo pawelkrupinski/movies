@@ -26,9 +26,9 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  and the calibration rates it strictly lower. A walk is a path to candidates; it cannot pick
    *  among a director's films the listing's facts favour another of (a lecture on "Trzy kolory:
    *  Niebieski" is not "Czerwony"), or that the calibration cannot tell apart. */
-  private def votedFor(cluster: Seq[EvidenceNode], ranked: Seq[Scored]): Option[Accepted] =
+  private def votedFor(cluster: Seq[EvidenceNode], ranked: Seq[Scored], scope: FamilyScope): Option[Accepted] =
     acceptance.pooled(ranked).filter { case (winner, _) =>
-      !onlyWithdrawn(cluster, winner.candidate.tmdbId) && (cluster.exists(titleNames(_, winner.candidate)) ||
+      !onlyWithdrawn(cluster, winner.candidate.tmdbId, scope) && (cluster.exists(titleNames(_, winner.candidate)) ||
         ranked.filterNot(rival => rival.denied || (rival eq winner)).forall(rival => rival.probability < winner.probability && weights.own(rival) <= weights.own(winner)))
     }
 
@@ -49,7 +49,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  and DE Mal seh'n Kino's "THE THING WITH FEATHERS" re-took Oelofse's 24-minute short (kinoheld's copied credit) beside
    *  the Cineamo link of "Das Ding mit den Federn" to Southern's feature. A cluster holding members that took nothing alone
    *  votes the film only on THEIR pooled evidence, the withdrawn members left out. */
-  private def onlyWithdrawn(cluster: Seq[EvidenceNode], film: TmdbId): Boolean = {
+  private def onlyWithdrawn(cluster: Seq[EvidenceNode], film: TmdbId, scope: FamilyScope): Boolean = {
     // a member publishing no fact brings no evidence of its own to answer the denial: its title is the others' already,
     // so it neither keeps the vote nor withdraws it (DE Filmwelt Grünstadt's "TITANS AWAKENING" re-took 1690206 whenever
     // the bare "Titans" joined it, and lost it again as the family grew: drift slice dammtor-titans-0bd19a4c)
@@ -58,10 +58,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
     // the members withdrawn from it bring it no vote: the rest vote it back only on their own pooled evidence (UK Plough
     // Torrington's and Quad Derby's "Notre-Dame de Paris", stating runtimes against the 1956 Hunchback and taking nothing
     // alone, re-voted it with Magic Lantern's and Riverside's withdrawn takes in their pool)
-    !keptByASibling(cluster, film) && stating.nonEmpty && withdrawn.nonEmpty && (withdrawn.size == stating.size || {
-      val rest = cluster.filterNot(withdrawn.contains)
-      rest.headOption.exists(lead => !acceptance.pooled(families.scopeOf(lead).pooled(rest)).exists(_._1.candidate.tmdbId == film))
-    })
+    !keptByASibling(scope, film) && stating.nonEmpty && withdrawn.nonEmpty && (withdrawn.size == stating.size ||
+      !acceptance.pooled(scope.pooled(cluster.filterNot(withdrawn.contains))).exists(_._1.candidate.tmdbId == film))
   }
 
   /** Was `node`'s own match of `film` WITHDRAWN by a sibling's denial that it is not the work billed ([[onlyWithdrawn]])? */
@@ -80,8 +78,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   /** Does a member of the cluster's family keep `film` by its own match ([[Families.bestOf]])? Its own evidence then says
    *  the family's work is screened as that film, which a sibling's denial does not withdraw from the rest: UK recording
    *  573's uncredited Savoy "These Violent Delights" billings beside the credited ones that take Scottish Ballet's record. */
-  private def keptByASibling(cluster: Seq[EvidenceNode], film: TmdbId): Boolean =
-    cluster.headOption.exists(node => families.scopeOf(node).members.exists(member => families.bestOf.get(member.id).exists(_._1.candidate.tmdbId == film)))
+  private def keptByASibling(scope: FamilyScope, film: TmdbId): Boolean =
+    scope.members.exists(member => families.bestOf.get(member.id).exists(_._1.candidate.tmdbId == film))
 
   /** The GROUP VOTE of a cluster no member matched alone: each voting member → the film and its
    *  confidence. The pooled scoring marks a film denied when ANY member's own evidence denies it
@@ -95,9 +93,10 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   def vote(cluster: Seq[EvidenceNode], scope: FamilyScope): Seq[(NodeId, (TmdbId, Double))] = {
     def to(voters: Seq[EvidenceNode], accepted: Accepted) = voters.map(node => node.id -> (accepted._1.candidate.tmdbId, accepted._2))
     val ranked = scope.pooled(cluster)
-    votedFor(cluster, ranked).map(to(cluster, _)).getOrElse(ranked.headOption.filter(winner => winner.denied && weights.carriedByOwnFacts(winner)).toSeq.flatMap { vetoed =>
+    votedFor(cluster, ranked, scope).map(to(cluster, _)).getOrElse(ranked.headOption.filter(winner => winner.denied && weights.carriedByOwnFacts(winner)).toSeq.flatMap { vetoed =>
+      // no member denying it, the rest is the cluster, and votes as it did: nothing
       val rest = cluster.filterNot(node => scope.of(node).exists(other => other.candidate.tmdbId == vetoed.candidate.tmdbId && other.denied))
-      Option.when(rest.nonEmpty && rest.size < cluster.size)(rest).flatMap(rest => votedFor(rest, scope.pooled(rest))
+      Option.when(rest.nonEmpty)(rest).flatMap(rest => votedFor(rest, scope.pooled(rest), scope)
         .filter { case (winner, _) => winner.candidate.tmdbId == vetoed.candidate.tmdbId && weights.carriedByOwnFacts(winner) }
         .map(to(rest, _))).getOrElse(Nil)
     })
@@ -108,12 +107,11 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  majority ([[familyMajority]]), every other cluster its pooled evidence ([[vote]]). */
   def votes(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId], titleEdges: Seq[ResolverEdge],
             scope: FamilyScope): Map[NodeId, ResolverDecisions.Vote] = {
-    val familyTaken = unaccepted.flatMap(cluster =>
-      familyMajority(cluster, members, accepted, titleEdges).toSeq.flatMap(taken => cluster.map(_.id -> taken))).toMap
     unaccepted.flatMap { cluster =>
-      if (cluster.exists(node => familyTaken.contains(node.id)))
-        cluster.map(node => node.id -> { val (film, probability, why) = familyTaken(node.id); ResolverDecisions.Vote(film, probability, Some(why)) })
-      else vote(cluster, scope).map { case (id, (film, probability)) => id -> ResolverDecisions.Vote(film, probability, None) }
+      familyMajority(cluster, members, accepted, titleEdges) match {
+        case Some((film, probability, why)) => cluster.map(node => node.id -> ResolverDecisions.Vote(film, probability, Some(why)))
+        case None => vote(cluster, scope).map { case (id, (film, probability)) => id -> ResolverDecisions.Vote(film, probability, None) }
+      }
     }.toMap
   }
 
@@ -217,7 +215,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
         val total  = (taking.flatMap(_.venues).toSet ++ own).size
         val bound  = RateBounds.lower95(venues.size, total)
         Option.when(venues.sizeIs >= 2 && calibration.showsRatings(bound) && !(cluster ++ siblings).exists(families.denies(_, film)) &&
-          (!cluster.forall(_.titleWords.sizeIs <= 1) || isItsTitle(cluster, film)) && !namesAnother(cluster, film))(
+          (!cluster.forall(_.titleWords.sizeIs < 2) || isItsTitle(cluster, film)) && !namesAnother(cluster, film))(
           (film, bound, s"title family's unanimous film $film: carried by ${venues.size} of $total venue(s), at least ${ResolverDecision.percent(bound)}"))
       case _ => None
     }
