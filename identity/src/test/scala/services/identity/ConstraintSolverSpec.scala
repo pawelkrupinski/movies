@@ -91,15 +91,16 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   it should "join the ambiguous nodes of one title to each other, never to either side they reach (K ~ M, K ~ C, M ≁ C)" in {
     val bare = Seq("K1", "K2", "K3")
     val sameTitle = for { a <- bare ++ Seq("C", "M"); b <- bare if a != b && !(bare.contains(a) && a > b) } yield Constraint(a, b, must = true, 2, "same-title")
-    val cs = sameTitle ++ Seq(Constraint("C", "M", must = true, 2, "same-title"), Constraint("C", "M", must = false, 0, "denies-film")) ++
+    // C is also cannot-linked to a Z it reaches by no must-link: a side of its ambiguity still
+    val cs = sameTitle ++ Seq(Constraint("C", "M", must = true, 2, "same-title"), Constraint("C", "M", must = false, 0, "denies-film"), Constraint("C", "Z", must = false, 0, "denies-film")) ++
       Seq("K1", "C", "M").map(Constraint("D", _, must = true, 4, "title-segment"))
     val films = Map("M" -> TmdbId(1707785))
-    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ConstraintSolver.Ambiguous.Together) shouldBe
-      Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
-    ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ConstraintSolver.Ambiguous.Together) shouldBe
-      Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
+    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M", "Z"), cs, films, ConstraintSolver.Ambiguous.Together) shouldBe
+      Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"), Seq("Z"))
+    ConstraintSolver.solve(Seq("Z", "M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ConstraintSolver.Ambiguous.Together) shouldBe
+      Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"), Seq("Z"))
     // The partition a family votes over leaves each alone: each votes on its own evidence.
-    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films) shouldBe Seq("C", "D", "K1", "K2", "K3", "M").map(Seq(_))
+    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M", "Z"), cs, films) shouldBe Seq("C", "D", "K1", "K2", "K3", "M", "Z").map(Seq(_))
   }
 
   it should "join no ambiguous node to a component a stronger tier gave a node that is not ambiguous (A ~2 E, B ~3 A, B ~3 X, B ~3 Y)" in {
@@ -149,26 +150,44 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // counted by sets that tell their probes (the map's own class is deprecated to subclass), each kind apart: a pairwise test
+  // would `contains` a root's cannot-links once per pair, the linear one `contains`es the roots' side or `exists` the cannot-links'
+  private final class ProbeCountingSet(member: Int, reportedSize: Int = 1) extends scala.collection.mutable.AbstractSet[Int] {
+    var contained, scanned, asked = 0
+    private val members = scala.collection.mutable.HashSet(member)
+    override def contains(elem: Int): Boolean = { contained += 1; members.contains(elem) }
+    override def isEmpty: Boolean = { asked += 1; members.isEmpty }
+    override def exists(p: Int => Boolean): Boolean = { scanned += 1; members.exists(p) }
+    override def iterator: Iterator[Int] = members.iterator
+    override def size: Int = reportedSize
+    override def addOne(elem: Int): this.type = { members.addOne(elem); this }
+    override def clear(): Unit = members.clear()
+    override def subtractOne(elem: Int): this.type = { members.subtractOne(elem); this }
+  }
+
   it should "read each root's cannot-links once, not once per pair of roots" in {
     import scala.collection.mutable
     // a hub reaching 2,000 roots, none of them apart: the pairwise test read the cannot-links 4,000,000 times
-    var reads = 0
-    // counted by sets that tell their probes (the map's own class is deprecated to subclass): a root's cannot-links are
-    // probed by `isEmpty` and `exists` once each, a pairwise test would `contains` them once per pair
-    final class ProbeCountingSet(member: Int) extends mutable.AbstractSet[Int] {
-      private val members = mutable.HashSet(member)
-      override def contains(elem: Int): Boolean = { reads += 1; members.contains(elem) }
-      override def isEmpty: Boolean = { reads += 1; members.isEmpty }
-      override def exists(p: Int => Boolean): Boolean = { reads += 1; members.exists(p) }
-      override def iterator: Iterator[Int] = members.iterator
-      override def size: Int = members.size
-      override def addOne(elem: Int): this.type = { members.addOne(elem); this }
-      override def clear(): Unit = members.clear()
-      override def subtractOne(elem: Int): this.type = { members.subtractOne(elem); this }
-    }
-    val cannot = mutable.HashMap.empty[Int, mutable.Set[Int]]
-    (0 until 2000).foreach(i => cannot(i) = new ProbeCountingSet(i + 5000))
+    val sets   = (0 until 2000).map(i => new ProbeCountingSet(i + 5000))
+    val cannot = mutable.HashMap.from(sets.indices.map(i => i -> (sets(i): mutable.Set[Int])))
     ConstraintSolver.anyForbidden((0 until 2000).toSet, cannot, mutable.HashMap.empty) shouldBe false
-    reads should be <= 2 * 2000
+    sets.map(set => set.asked + set.scanned + set.contained).sum should be <= 2 * 2000
+  }
+
+  it should "scan the smaller side: the cannot-links when fewer than the roots, the roots' membership otherwise" in {
+    import scala.collection.mutable
+    val roots = Set(1, 2, 3)
+    def probed(size: Int, member: Int) = {
+      val set = new ProbeCountingSet(member, size)
+      ConstraintSolver.anyForbidden(roots, mutable.HashMap(1 -> (set: mutable.Set[Int])), mutable.HashMap.empty) -> (set.scanned, set.contained)
+    }
+    probed(size = 2, member = 3) shouldBe (true -> (1, 0))
+    probed(size = 3, member = 9) shouldBe (false -> (0, 3))
+    probed(size = 4, member = 3) shouldBe (true -> (0, 3))
+  }
+
+  "A cannot-link of a node to itself" should "bind nothing: the node still joins its must-links" in {
+    val cs = Seq(Constraint("A", "A", must = false, 0, "self"), Constraint("A", "X", must = true, 2, "same-title"))
+    ConstraintSolver.solve(Seq("A", "X"), cs) shouldBe Seq(Seq("A", "X"))
   }
 }
