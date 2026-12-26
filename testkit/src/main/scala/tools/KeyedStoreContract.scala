@@ -10,6 +10,8 @@ import org.mongodb.scala.documentToUntypedDocument
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import tools.DriverEquality.given
+
 /**
  * ONE behaviour suite for [[KeyedStore]], run over every [[StoreDocuments]] a subclass names: the in-memory documents in
  * common's own spec, and those with Mongo's in the worker's integration spec -- so what the migrated stores' specs say of
