@@ -5,8 +5,8 @@ import org.scalatest.matchers.should.Matchers
 
 import services.identity.FilmTable.F
 import services.movies.SingleCountryNormalizer
-import services.identity.vocabulary.{PinConstraints, TitleDecorations}
-import services.identity.measures.{EvidenceNode, Listing}
+import services.identity.vocabulary.{Pin, PinClaim, PinConstraints, TitleDecorations}
+import services.identity.measures.{EvidenceNode, IdentityMeasures, Listing}
 import services.identity.vocabulary.{NodeId, RateBounds, ResolverEdge}
 import models.TmdbId
 
@@ -23,9 +23,10 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
 
 
   /** The stages over `listings` and a film table of `records`, and the voting over them. */
-  private final class Family(listings: Seq[Listing], records: Seq[F], tmdbNumbered: Boolean = true) {
+  private final class Family(listings: Seq[Listing], records: Seq[F], tmdbNumbered: Boolean = true,
+                             calibration: IdentityCalibration = IdentityCalibration.resolver, pins: Seq[Pin] = Nil) {
     val stages = new ResolveStages(listings, new FilmTable(records, normalizer, tmdbNumbered), normalizer,
-      ResolveInputs(PinConstraints(Nil), IdentityCalibration.resolver, TitleDecorations.None))
+      ResolveInputs(PinConstraints(pins), calibration, TitleDecorations.None))
     val voting = new ClusterVoting(stages.scoring, stages.families, stages.acceptance)
     def node(l: Listing): EvidenceNode = stages.generation.nodes.find(_.listings.exists(_.key == l.key)).get
   }
@@ -51,7 +52,11 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     val plough    = scraped(uk(6), "Notre-Dame de Paris", runtime = Some(90))
     val quad      = scraped(uk(7), "Notre-Dame De Paris (Cert. TBC)", runtime = Some(125))
     val credited  = FilmTable.listing(uk(8), "Notre-Dame de Paris", None, Some("Jean Delannoy"), Some(115))
-    val listings  = (if (balleted) ballet else Nil) ++ Seq(lantern, riverside, plough, quad) ++ (if (creditedMembers) Seq(credited) else Nil)
+    val hunchback = scraped(uk(9), "Notre-Dame de Paris - The Hunchback of Notre Dame")
+    // the same billing stating where the film is from: a fact, though no record states one to compare
+    val french    = FilmTable.listing(uk(10), "Notre-Dame de Paris - The Hunchback of Notre Dame").copy(countries = Seq("FR"))
+    val listings  = (if (balleted) ballet else Nil) ++ Seq(lantern, riverside, plough, quad) ++ (if (creditedMembers) Seq(credited) else Nil) ++
+      (if (members.contains("hunchback")) Seq(hunchback) else Nil) ++ (if (members.contains("french")) Seq(french) else Nil)
     val family = new Family(listings, records, tmdbNumbered)
     import family.{node, stages}
     import stages.{acceptance, families}
@@ -61,7 +66,8 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     if (balleted) withClue((scope.of(withdrawn).take(3).map(NodeCandidates.CandidateScore.of(_, IdentityCalibration.resolver).render) ++ acceptance.refusals(scope.of(withdrawn)).map(_.toString)).mkString("\n"))(scope.takenAlone(withdrawn).map(_._1._1.candidate.tmdbId) shouldBe Some(11594))
     if (balleted) families.bestOf.get(withdrawn.id) shouldBe empty
     if (balleted) Seq(plough, quad).map(node).flatMap(n => scope.takenAlone(n).map(taken => n.id -> (taken._1._1.candidate.tmdbId, taken._2))) shouldBe empty
-    val cluster = members.map(Map("credited" -> credited, "lantern" -> lantern, "riverside" -> riverside, "plough" -> plough, "quad" -> quad)).map(node).distinct
+    val cluster = members.map(Map("credited" -> credited, "lantern" -> lantern, "riverside" -> riverside, "plough" -> plough, "quad" -> quad,
+      "hunchback" -> hunchback, "french" -> french)).map(node).distinct
     (family.voting.vote(cluster, scope).map(_._2._1).distinct).map(_.value)
   }
 
@@ -75,6 +81,12 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     notreDameVotes(tmdbNumbered = false, lanternIds = Map("cineamo" -> "11594m")) should not contain 11594
   }
 
+  it should "vote it when the withdrawn member's own feed links the film, whatever the denial" in {
+    // DE Bali-Kino's "Nosferatu", Cineamo-linked to Eggers' film beside the ballet billing denying it: the link stands
+    notreDameVotes(lanternIds = Map("cineamo" -> "11594m")) shouldBe Seq(11594)
+    notreDameVotes(lanternIds = Map("cineamo" -> "11594m"), members = Seq("lantern")) shouldBe Seq(11594)
+  }
+
   it should "vote it for the members that were not withdrawn from it, and for none of the members when the ballet withdrew it" in {
     // the control: without the ballet billings nothing is withdrawn, and Magic Lantern's billing [107′] votes the Hunchback
     notreDameVotes(members = Seq("lantern"), balleted = false) shouldBe Seq(11594)
@@ -82,15 +94,35 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     // every member stating a fact was withdrawn from it, a bare one beside them stating none
     notreDameVotes(members = Seq("lantern")) shouldBe empty
     notreDameVotes(members = Seq("lantern", "riverside")) shouldBe empty
+    // a bare member whose title alone would take the film on its own pool does not answer the denial either
+    notreDameVotes(members = Seq("hunchback")) shouldBe Seq(11594)
+    notreDameVotes(members = Seq("lantern", "hunchback")) shouldBe empty
     // one withdrawn beside one that is not: the rest votes the film back only on its own evidence, which (90′) does not carry it
     notreDameVotes(members = Seq("lantern", "plough")) shouldBe empty
     notreDameVotes(members = Seq("riverside", "plough", "quad")) shouldBe empty
+  }
+
+  it should "vote it back when the members not withdrawn carry it on their own pooled evidence" in {
+    // a billing stating its country, taking nothing alone, beside Magic Lantern's withdrawn one
+    notreDameVotes(members = Seq("french")) shouldBe Seq(11594)
+    notreDameVotes(members = Seq("lantern", "french")) shouldBe Seq(11594)
   }
 
   it should "vote it when a sibling of the family keeps it by its own match, which a denial of the ballet billings does not withdraw" in {
     // UK recording 573: Savoy's uncredited billings beside the credited ones that take the film
     notreDameVotes(members = Seq("lantern", "riverside"), creditedMembers = true) shouldBe Seq(11594)
     notreDameVotes(members = Seq("lantern", "riverside", "plough", "credited"), creditedMembers = true) shouldBe Seq(11594)
+  }
+
+  "A cluster whose member a sibling's own facts withdrew from a film" should "still vote it: the sibling says only that it is another film" in {
+    // DE "Glaube" [2025], withdrawn from the 2025 film by a sibling's "Glaube" [1998] taking nothing alone
+    val (node, sibling) = (FilmTable.listing(uk(0), "Glaube", Some(2025)), FilmTable.listing(uk(1), "Glaube", Some(1998)))
+    val family = new Family(Seq(node, sibling), Seq(F(1, "Glaube", 2025, "Anna Regisseurin", 100)))
+    val (withdrawn, scope) = (family.node(node), family.stages.families.scopeOf(family.node(node)))
+    // the premise: it took the film alone, and the sibling's denial withdrew it
+    scope.takenAlone(withdrawn).map(_._1._1.candidate.tmdbId) shouldBe Some(TmdbId(1))
+    family.stages.families.bestOf.get(withdrawn.id) shouldBe empty
+    family.voting.vote(Seq(withdrawn), scope).map(_._2._1.value) shouldBe Seq(1)
   }
 
   // ── the title family of a facts-free cluster ([[ClusterVoting.familyMajority]], [[ClusterVoting.unanimous]]) ──────────
@@ -108,6 +140,13 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   private def percent(bound: Double) = measures.ResolverDecision.percent(bound)
   private def accepting(taken: (Seq[Listing], Int)*)(implicit family: Family): Map[NodeId, TmdbId] =
     taken.map { case (listings, film) => family.node(listings.head).id -> TmdbId(film) }.toMap
+
+  /** The shipped calibration with its show-ratings cut at `probability`. */
+  private def cutAt(probability: Double): IdentityCalibration = {
+    val shipped = IdentityCalibration.resolver
+    shipped.copy(scopes = shipped.scopes.updatedWith(IdentityMeasures.ListingFilm)(_.map(scope =>
+      scope.copy(thresholds = scope.thresholds.updated("showRatings", IdentityCalibration.Threshold(probability))))))
+  }
 
   private val sense = Seq(F(1, "Sense and Sensibility", 2026, "Oakley", 120), F(2, "Sense and Sensibility", 1995, "Ang Lee", 135))
 
@@ -169,6 +208,20 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     majority(accepted - family.node(old.head).id - family.node(modern.head).id) shouldBe None
   }
 
+  it should "take no majority film one member of the cluster denies, the others not" in {
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
+    val spelt = listed("Sense & Sensibility", 15 until 16)
+    def majority(pins: Seq[Pin]) = {
+      implicit val family: Family = new Family(bare ++ spelt ++ modern ++ old, sense, pins = pins)
+      val cluster = (bare ++ spelt).map(family.node).distinct
+      cluster should have size 2
+      family.voting.familyMajority(cluster, family.stages.generation.nodes, accepting(modern -> 1, old -> 2),
+        Seq(modern, old).flatMap(l => titleEdges(cluster.head, family.node(l.head)))).map(_._1)
+    }
+    majority(Nil) shouldBe Some(TmdbId(1))
+    majority(Seq(Pin(spelt.map(_.key), PinClaim.NeverFilm(TmdbId(1)), "spec", "another film", java.time.Instant.EPOCH))) shouldBe None
+  }
+
   it should "take no film by a majority when the cluster publishes a fact, whether one member or every member does" in {
     val (bare, facts) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 15 until 16, Some(2026)))
     val (modern, old) = (listed("Sense and Sensibility", 1 until 13, Some(2026), Some("Oakley")), listed("Sense and Sensibility", 13 until 15, Some(1995), Some("Ang Lee")))
@@ -188,8 +241,8 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
 
   /** `familyMajority` of the bare `title`, its title-linked siblings none: whoever carries its title speaks for it. */
   private def unanimousOf(bare: Seq[Listing], taken: Seq[(Seq[Listing], Int)], linked: Seq[Seq[Listing]] = Nil, records: Seq[F] = nonna,
-                          extra: Seq[Listing] = Nil): Option[(TmdbId, Double, String)] = {
-    implicit val family: Family = new Family(bare ++ taken.flatMap(_._1) ++ linked.flatten ++ extra, records)
+                          extra: Seq[Listing] = Nil, calibration: IdentityCalibration = IdentityCalibration.resolver): Option[(TmdbId, Double, String)] = {
+    implicit val family: Family = new Family(bare ++ taken.flatMap(_._1) ++ linked.flatten ++ extra, records, calibration = calibration)
     majorityOf(bare, linked, taken*)
   }
 
@@ -204,6 +257,15 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
 
   it should "take no film of one carrying venue" in {
     unanimousOf(listed(bareNonna, 0 until 1), Seq(listed(carrier, 1 until 2) -> 1)) shouldBe None
+  }
+
+  it should "need two carrying venues, whatever the rating cut" in {
+    // under the shipped cut no share of two venues clears it; a calibration cutting lower lets two carry it, and one not
+    val lowCut = cutAt(0.2)
+    RateBounds.lower95(2, 3) should be > 0.2
+    unanimousOf(listed(bareNonna, 0 until 1), Seq(listed(carrier, 1 until 3) -> 1), calibration = lowCut).map(_._3) shouldBe Some(unanimousMessage(1, 2, 3))
+    unanimousOf(listed(bareNonna, 0 until 1), Seq(listed(carrier, 1 until 2) -> 1), calibration = lowCut) shouldBe None
+    unanimousOf(listed(bareNonna, 0 until 1), Seq(listed(carrier, 1 until 3) -> 1)) shouldBe None
   }
 
   it should "need a share of its venues whose lower bound clears the rating cut" in {
@@ -357,6 +419,29 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     votes(denying, other).map(_._2) shouldBe Seq(2, 2)
   }
 
+  it should "let the rest vote the film only when their own pooled facts carry it" in {
+    // a bare billing beside one pinned as never the 2026 film though its facts are that film's: the rest is the bare
+    // billing, which takes the film on its title and the ranking alone, carrying no fact of its own
+    val (bare, pinned) = (listed("Sense and Sensibility", 0 until 1), listed("Sense and Sensibility", 1 until 2, Some(2026), Some("Oakley")))
+    val family  = new Family(bare ++ pinned, Seq(F(1, "Sense and Sensibility", 2026, "Oakley", 120, 50.0), F(2, "Sense and Sensibility", 1995, "Ang Lee", 135, 5.0)),
+      pins = Seq(Pin(pinned.map(_.key), PinClaim.NeverFilm(TmdbId(1)), "spec", "another film", java.time.Instant.EPOCH)))
+    val cluster = Seq(family.node(bare.head), family.node(pinned.head))
+    val scope   = family.stages.families.scopeOf(cluster.head)
+    family.voting.vote(cluster.take(1), scope).map(_._2._1) shouldBe Seq(TmdbId(1))
+    family.voting.vote(cluster, scope) shouldBe empty
+  }
+
+  it should "not be split when the cluster's pooled facts do not carry the film" in {
+    // one carrying billing beside one stating a year no record has: the pool's facts are half the denier's
+    val (carrying, denying) = (listed("Sense and Sensibility", 0 until 1, Some(2026), Some("Oakley")), listed("Sense and Sensibility", 1 until 2, Some(1990)))
+    val family  = new Family(carrying ++ denying, sense)
+    val cluster = Seq(family.node(carrying.head), family.node(denying.head))
+    val scope   = family.stages.families.scopeOf(cluster.head)
+    scope.pooled(cluster).headOption.map(best => (best.candidate.tmdbId, best.denied)) shouldBe Some((TmdbId(1), true))
+    family.voting.vote(cluster, scope) shouldBe empty
+    family.voting.vote(cluster.take(1), scope).map(_._2._1) shouldBe Seq(TmdbId(1))
+  }
+
   // "Trzy kolory": a lecture credited to the director, its title naming none of his films
   private val colours = Seq(F(10, "Niebieski", 1993, "Krzysztof Kieslowski", 98, 5.0, searched = false),
     F(11, "Czerwony", 1994, "Krzysztof Kieslowski", 99, 4.0, searched = false), F(12, "Bialy", 1994, "Krzysztof Kieslowski", 91, 3.0, searched = false))
@@ -366,6 +451,17 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     val family  = new Family(lecture, records)
     val cluster = Seq(family.node(lecture.head))
     family.voting.vote(cluster, family.stages.families.scopeOf(cluster.head)).map { case (_, (film, probability)) => film.value -> probability }
+  }
+
+  "A cluster of members that took nothing alone" should "vote the film their pooled facts carry" in {
+    // a year beside a runtime, each too little alone, both the director's 1994 film
+    val (year, runtime) = (FilmTable.listing(uk(0), "Wyklad o kolorach", Some(1994), Some("Krzysztof Kieslowski")),
+      FilmTable.listing(uk(1), "Wyklad o kolorach", None, Some("Krzysztof Kieslowski"), Some(101)))
+    val family  = new Family(Seq(year, runtime), colours)
+    val cluster = Seq(family.node(year), family.node(runtime))
+    val scope   = family.stages.families.scopeOf(cluster.head)
+    cluster.flatMap(scope.takenAlone) shouldBe empty
+    family.voting.vote(cluster, scope).map(_._2._1.value) shouldBe Seq(11, 11)
   }
 
   "A film only a credited director's filmography reached" should "be voted only when every rival's facts fit worse and its calibration rates lower" in {
