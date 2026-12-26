@@ -32,8 +32,8 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
 
   private def capture[A](body: => A): (A, Seq[ILoggingEvent]) = {
     var result = Option.empty[A]
-    // TRACE so a DEBUG line is observable if one is emitted.
-    val events = LogCapture.capture(classOf[FallbackHttpFetch].getName, Some(Level.TRACE)) {
+    // TRACE (ClassLog's level) so a DEBUG line is observable if one is emitted.
+    val events = ClassLog.of(classOf[FallbackHttpFetch]).during {
       result = Some(body)
     }
     (result.get, events)
@@ -206,7 +206,7 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
 
   /** What `log` writes as every one of `urls` fails, then every one again. */
   private def failingTwiceRound(log: RepeatedFailureLog, urls: Seq[String]) =
-    LogCapture.capture(classOf[FallbackHttpFetch].getName, Some(Level.TRACE)) {
+    ClassLog.of(classOf[FallbackHttpFetch]).during {
       (1 to 2).foreach(_ => urls.foreach(u => log.failed(u, s"failed $u")))
     }
 

@@ -358,6 +358,7 @@ lazy val http = (project in file("http"))
       playJson,              // HttpRead
       Dependencies.caffeine, // CachingDetailFetch
       scalatestPlay % Test,
+      Dependencies.logbackClassic % Test, // LoggedLines: the logs of http's own classes, read back
     ),
     // The HTTP test doubles every module's specs share (ConstantHttpFetch, FailingHttpFetch, FakeHttpFetch,
     // RecordingHttpFetch, ScriptedByUrlHttpFetch, RoutingHttpFetch, AnsweringHttpServer, ...), in src/fixtures/scala:
