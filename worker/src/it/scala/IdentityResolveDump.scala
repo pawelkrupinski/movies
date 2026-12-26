@@ -244,7 +244,6 @@ object IdentityResolveDump {
       Catalogue.named(ls, catalogue.answers, mutable.Set.empty).answered.flatten.map(Some(_)).map { named =>
         val mapped = named.flatMap(n => n.imdb.fold(n.tmdb)(find))
         val verdict = (d.film, named, mapped) match {
-          case (_, None, _)                          => "unmapped"
           case (Some(film), _, Some(id)) if film == id => "agrees"
           case (Some(_), _, Some(_))                 => "contradicts"
           case (None, _, Some(_)) if d.basis == ResolverDecision.Basis.Catalogue => "taken"
