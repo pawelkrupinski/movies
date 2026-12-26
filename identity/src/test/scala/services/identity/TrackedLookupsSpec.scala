@@ -86,6 +86,18 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     lookups.releaseDay(TmdbId(8)) shouldBe Answer.Unknown
     lookups.numbersFilmsByTmdbId shouldBe false
   }
+
+  "a batch" should "count each page, search and record read through it, as an ask, and time them one by one" in {
+    val reads   = new ObservationReads
+    val lookups = new TrackedLookups(new Store(reads), reads, new BatchReads())
+    lookups.inBatch { counted =>
+      counted.detail(FilmTable.listing(models.KinoMuza, "Lalka")) shouldBe Answer.Known(None)
+      counted.candidates(queries.head) shouldBe Answer.Known(Nil)
+      counted.film(TmdbId(1)) shouldBe Answer.Known(None)
+    }
+    lookups.lastBatchReads.asks shouldBe 3L
+    lookups.render should include("3 one by one")
+  }
 }
 
 object TrackedLookupsSpec {

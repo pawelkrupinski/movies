@@ -99,4 +99,40 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     reads.changedBy(Seq("early:" + query.sortKey)).queries shouldBe Set(query)
     reads.changedBy(Seq("q:" + query.sortKey)).queries shouldBe Set(query)
   }
+
+  it should "hold nothing of a failed round, and tell a reader waiting on one of its questions why" in {
+    val entered = new java.util.concurrent.CountDownLatch(1)
+    val release = new java.util.concurrent.CountDownLatch(1)
+    val store   = new Filing {
+      override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
+        entered.countDown(); release.await()
+        throw new IllegalStateException("round failed")
+      }
+    }
+    val batch = new BatchAnswers(store)
+    val pool  = Executors.newFixedThreadPool(2)
+    try {
+      val round  = pool.submit(() => batch.fetch(AnswerSource.Questions(searches = Seq(queries.head))))
+      entered.await()
+      val asker  = new java.util.concurrent.atomic.AtomicReference[Thread]()
+      val reader = pool.submit(() => { asker.set(Thread.currentThread); batch.candidates(queries.head) })
+      TrackedLookupsSpec.until(Option(asker.get).exists(_.getState == Thread.State.WAITING) || reader.isDone) // waiting on the round's claim
+      release.countDown()
+      the[java.util.concurrent.ExecutionException] thrownBy round.get() should have message "java.lang.IllegalStateException: round failed"
+      the[java.util.concurrent.ExecutionException] thrownBy reader.get() should have message "java.lang.IllegalStateException: round failed"
+    } finally { release.countDown(); val _ = pool.shutdownNow() }
+    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1)))
+  }
+
+  it should "answer a question its own thread is already asking by asking it, not waiting on itself" in {
+    val batch = new java.util.concurrent.atomic.AtomicReference[BatchAnswers]()
+    val depth = new AtomicInteger()
+    val store = new Filing {
+      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
+        if (depth.incrementAndGet() == 1) batch.get.candidates(query) else super.candidates(query)
+    }
+    batch.set(new BatchAnswers(store))
+    batch.get.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1)))
+    depth.get shouldBe 2
+  }
 }

@@ -20,6 +20,20 @@ class IdAssignerSpec extends AnyFlatSpec with Matchers with NumberedListings {
     assigned.idOfListing shouldBe Map(l(1) -> 8L, l(2) -> 7L, l(3) -> 7L, l(4) -> 9L)
     assigned.nextFresh shouldBe 10L
   }
+
+  it should "read the film of a cluster's listings, and each listing's film, as the map it was built as" in {
+    val assigned = IdAssigner.assign(Nil, Seq(set(1, 2), set(3)), 1L)
+    assigned.idOf shouldBe Map(set(1, 2) -> 1L, set(3) -> 2L)
+    val ids = assigned.idOfListing
+    (ids.contains(l(1)), ids.contains(l(9)), ids.size, ids.knownSize, ids.get(l(3)), ids.get(l(9))) shouldBe (true, false, 3, 3, Some(2L), None)
+  }
+
+  it should "change a listing's ids into an ordinary map, the assignment's own left as it was" in {
+    val ids = IdAssigner.assign(Nil, Seq(set(1, 2), set(3)), 1L).idOfListing
+    ids.removed(l(1)) shouldBe Map(l(2) -> 1L, l(3) -> 2L)
+    ids.updated(l(3), 7L) shouldBe Map(l(1) -> 1L, l(2) -> 1L, l(3) -> 7L)
+    ids shouldBe Map(l(1) -> 1L, l(2) -> 1L, l(3) -> 2L)
+  }
 }
 
 /** A projection assigns ids to every cluster of the country at once (US: ~2,250 clusters over
