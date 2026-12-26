@@ -138,7 +138,7 @@ object Broadcast {
 
   /** Does a title bill a house's production: a stage work, and a banner beside it ("The Metropolitan Opera: Macbeth")? */
   def billsAProduction(title: String): Boolean =
-    StageRelays.stageWorksBilled(Seq(title)).nonEmpty && Billing.bannerOf(Seq(title), StageRelays.billedIn(_, false).nonEmpty).nonEmpty
+    StageRelays.stageWorksBilled(Seq(title)).nonEmpty && Billing.bannerOf(Seq(title), StageRelays.billedIn(_, seasonNamed = false, housed = true).nonEmpty).nonEmpty
 
   /** The days the cluster screens on and what each of its listings bills — `None` when it screens on none, or a listing
    *  bills no stage work. */
@@ -204,7 +204,7 @@ object Broadcast {
       val titles = Seq(listing.title, listing.rawTitle).distinct.map(tagApart)
       val named  = measured.seasonYear.isDefined
       val stated = if (ListingShape.venueStated(listing)) measured else services.identity.measures.Evidence.of(listing, None).measured
-      Billing(if (named) StageRelays.stageWorksBilledInSeason(titles) else StageRelays.stageWorksBilled(titles), measured.seasonYear, bannerOf(titles, StageRelays.billedIn(_, named).nonEmpty), measured,
+      Billing(if (named) StageRelays.stageWorksBilledInSeason(titles) else StageRelays.stageWorksBilled(titles), measured.seasonYear, bannerOf(titles, StageRelays.billedIn(_, named, housed = true).nonEmpty), measured,
         stated, measured.directors)
     }
 

@@ -199,8 +199,8 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       catalogueIds = Seq(services.identity.vocabulary.CatalogueId("flicks", "21959")))
     thePoint {
       flicks.factsFromCatalogue shouldBe false
-      flicks.copy(pageFacts = true).factsFromCatalogue shouldBe true
-      stated.copy(page = Some("https://www.bilety24.pl/kino/776-crash-pokaz-w-dkf-megaron--164901?id=991024"), pageFacts = true)
+      flicks.copy(facts = Listing.Facts.WithPage).factsFromCatalogue shouldBe true
+      stated.copy(page = Some("https://www.bilety24.pl/kino/776-crash-pokaz-w-dkf-megaron--164901?id=991024"), facts = Listing.Facts.WithPage)
         .factsFromCatalogue shouldBe false
     }
   }

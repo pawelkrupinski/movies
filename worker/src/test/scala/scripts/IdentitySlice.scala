@@ -280,7 +280,7 @@ object IdentitySlice {
    *  the worker's model — and its decisions on the core: what P1 says equals [[IdentitySlicing.resolve]]'s. */
   def incrementally(core: Seq[Listing], context: Seq[Listing], reads: Reads, seed: Long): Seq[ResolverDecision] = {
     val (calibration, pins, decorations) = OlderRefs.resolveInputs(reads.prod.pins)
-    val model = new IncrementalResolver(reads.settled, reads.normalizer, calibration, pins, decorations)
+    val model = new IncrementalResolver(reads.settled, reads.normalizer, calibration, pins, decorations, store = new services.identity.InMemoryIdentityModelStore)
     // the one replay world's order: each listing placed by the seed and its own key, so one more or fewer moves none other
     val all   = tools.ReplayOrder.of(core ++ context, seed)(l => models.ListingKey.serialised(l.key))
     all.grouped(math.max(1, all.size / 3 + 1)).foreach(model.batch(_, Nil, AnswersChanged.Empty))

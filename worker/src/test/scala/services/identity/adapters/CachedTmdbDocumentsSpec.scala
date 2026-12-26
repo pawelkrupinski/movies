@@ -203,6 +203,6 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a layer without a database" should "have no document cache to publish" in {
-    new IdentityTmdbLayer(None, Clock.fixed(Instant.parse("2026-10-18T00:00:00Z"), ZoneOffset.UTC)).cacheOccupancies shouldBe empty
+    new IdentityTmdbLayer(None, Clock.fixed(Instant.parse("2026-10-18T00:00:00Z"), ZoneOffset.UTC), memory = new InMemoryTmdbDocuments).cacheOccupancies shouldBe empty
   }
 }

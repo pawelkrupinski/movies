@@ -586,7 +586,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
     w.projection.tick()
-    def provisional = w.repository.findAll().map(f => f.title -> f.record.tmdbProvisional).toMap
+    def provisional = w.repository.findAll().map(f => f.title -> (f.record.tmdbTake == models.TmdbTake.Provisional)).toMap
     provisional shouldBe Map("Lalka" -> true, "Obcy" -> false, "Diuna" -> false)
     w.repository.findAll().find(_.title == "Lalka").flatMap(_.record.tmdbId) should not be empty   // served all the same
 
@@ -601,8 +601,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   // it read on only as scrapes and answers came, or at the hourly reconcile
   "A projection whose agreement left a backlog" should "not be settled, so it is tried again" in {
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock)
-    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None)) shouldBe true
-    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, agreement = ProjectionTick.Agreement.Backlog)) shouldBe false
+    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, scoped = false)) shouldBe true
+    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, agreement = ProjectionTick.Agreement.Backlog, scoped = false)) shouldBe false
   }
 
   /** The live alarm's input: a listing still published whose TMDB film a projection moved — lost, changed or gained — is

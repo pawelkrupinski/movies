@@ -29,7 +29,7 @@ private[movies] object MovieUpdates {
     scalar("rottenTomatoes",    p.rottenTomatoes,    (i: Int)    => new org.mongodb.scala.bson.BsonInt32(i))
     scalar("tmdbId",            p.tmdbId,            (id: TmdbId) => new org.mongodb.scala.bson.BsonInt32(id.value))
     scalar("tmdbBasis",         p.tmdbBasis,         (s: String) => new org.mongodb.scala.bson.BsonString(s))
-    scalar("tmdbProvisional",   p.tmdbProvisional,   (b: Boolean) => org.mongodb.scala.bson.BsonBoolean(b))
+    scalar("tmdbProvisional",   p.tmdbTake,          (t: models.TmdbTake) => org.mongodb.scala.bson.BsonBoolean(t == models.TmdbTake.Provisional))
     scalar("wikidataId",        p.wikidataId,        (id: WikidataId) => new org.mongodb.scala.bson.BsonString(id.value))
     scalar("metacriticUrl",     p.metacriticUrl,     (s: String) => new org.mongodb.scala.bson.BsonString(s))
     scalar("rottenTomatoesUrl", p.rottenTomatoesUrl, (s: String) => new org.mongodb.scala.bson.BsonString(s))

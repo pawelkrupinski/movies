@@ -118,7 +118,7 @@ object AsyncIdentityHistory {
   /** `earlier` and `later`, changes of one document queued in that order, as one: from what `earlier` replaced to what
    *  `later` left, at `later`'s moment. */
   def coalesced(earlier: HistoryEntry, later: HistoryEntry): HistoryEntry =
-    later.copy(before = earlier.before, beforeUnknown = earlier.beforeUnknown)
+    later.copy(before = earlier.before, beforeKnown = earlier.beforeKnown)
 
   /** The writer's queue: at most `capacity` entries, oldest first, one per document of a value kind (a later change
    *  [[coalesced]] into the one waiting, in its place) and each event in a slot of its own. [[offer]] never waits.

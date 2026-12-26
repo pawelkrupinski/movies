@@ -174,14 +174,14 @@ object ListingRetainer {
   /** What the kept listings are set up with besides the title pipeline, clock and gauges: where every departed listing
    *  is persisted (`store`), the listings the history last saw the model hold (`heldBefore`, [[RetainedListingStore.fromHistory]]:
    *  what a take-up reads the departed listings from when the store was never written), and how long a departed listing
-   *  stays an input (`window`, [[ListingRetention.live]]: the worker's typed config `settings.IdentityRetentionWindow`). In
-   *  memory, nothing held before, [[ListingRetention.DefaultMaxAge]], by default. */
-  final case class Settings(store: RetainedListingStore = RetainedListingStore.InMemory(),
+   *  stays an input (`window`, [[ListingRetention.live]]: the worker's typed config `settings.IdentityRetentionWindow`). The
+   *  store is always handed in ([[Settings.inMemory]] for none); nothing held before and [[ListingRetention.DefaultMaxAge]] by default. */
+  final case class Settings(store: RetainedListingStore,
                             heldBefore: () => Seq[Listing] = () => Nil,
                             window: java.time.Duration = ListingRetention.DefaultMaxAge)
   object Settings {
     /** The departed listings kept in memory, none held before, the default window: a fresh store each call. */
-    def inMemory: Settings = Settings()
+    def inMemory: Settings = Settings(RetainedListingStore.InMemory())
   }
 
   /** What a take-up read of the departed-listings store: its rows, or nothing (never written). */

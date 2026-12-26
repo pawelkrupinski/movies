@@ -14,7 +14,7 @@ private[agreement] object CorrectionRounds {
 
   /** The correction the take is taken by, if any; whether deciding it spent the budget of fresh reads, and the one read
    *  afresh to store. */
-  final case class Outcome(correction: Option[StoredCorrection], spendsFresh: Boolean = false, afresh: Option[CorrectionFiling] = None)
+  final case class Outcome(correction: Option[StoredCorrection], spendsFresh: Boolean, afresh: Option[CorrectionFiling] = None)
 
   /** The model's take, withdrawn or switched where the evidence against it says so ([[Correction.decide]]): the stored
    *  correction while its listings and rules stand and none of the answers it read was filed again since it was checked
@@ -28,7 +28,7 @@ private[agreement] object CorrectionRounds {
     // none — never read at this shape, or read waiting on an answer — would be served as the model took it until a
     // later apply's budget reached it, then corrected at an apply where none of its inputs moved: an interim take
     val standing = take.found.flatMap(_.correction).filterNot(_.waiting)
-    kept(held, take).map(kept => Outcome(Some(kept))).getOrElse {
+    kept(held, take).map(kept => Outcome(Some(kept), spendsFresh = false)).getOrElse {
       if (standing.isEmpty || take.freshLeft) afresh(held, take, read).copy(spendsFresh = standing.isDefined)
       // not read afresh this apply — its budget spent, a deploy's new rules having made every stored verdict stale — it
       // stands as last decided over the same listings, never as the model took it: else the boot's whole projection put
@@ -57,6 +57,6 @@ private[agreement] object CorrectionRounds {
       if (asking.isEmpty || !held(CorrectionKeys.NewShape)) first
       else InlineAsker.decided(held, InlineAsker.Rounds(first, asking))(read, CorrectionKeys.unasked)._1
     val filing = CorrectionFiling.of(now, take.digest)
-    Outcome(Some(filing.correction), afresh = Some(filing))
+    Outcome(Some(filing.correction), spendsFresh = false, afresh = Some(filing))
   }
 }

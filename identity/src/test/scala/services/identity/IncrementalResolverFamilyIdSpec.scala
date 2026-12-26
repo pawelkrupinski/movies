@@ -27,7 +27,7 @@ class IncrementalResolverFamilyIdSpec extends AnyFlatSpec with Matchers {
     Some(s"https://example.org/${cinema.displayName}/$n"), None, Nil, Nil, Seq(show)), normalizer)
 
   "the model" should "keep its family ids below the number of families it holds, however often they are re-resolved" in {
-    val model  = new IncrementalResolver(NoLookups, normalizer, IdentityCalibration.resolver)
+    val model  = new IncrementalResolver(NoLookups, normalizer, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)
     val helios = (0 until 50).map(listing(Helios, _))
     val muza   = (0 until 50).map(listing(KinoMuza, _))
     model.batch(seen = helios ++ muza)

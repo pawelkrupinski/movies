@@ -147,7 +147,7 @@ object WhatIfResolve {
 
   /** Each listing's served film in `resolution`, as the drift harness records it ([[scripts.IdentitySlice.filmOf]]). */
   def served(resolution: Resolution): Iterator[(ListingKey, TakeFlips.Served)] =
-    resolution.decisions.iterator.flatMap(d => d.members.iterator.map(_ -> TakeFlips.Served(scripts.IdentitySlice.filmOf(d), d.basis.toString)))
+    resolution.decisions.iterator.flatMap(d => d.members.iterator.map(_ -> TakeFlips.Served(scripts.IdentitySlice.filmOf(d), d.basis.toString, pending = false, standing = false)))
 
   /** THE TRANSIENT's files (scripts/identity_what_if_transient.py judges them): `transient.tsv`, each apply's listings
    *  served no film where the settled take has one ([[TakeFlips.servedNone]]); `unsteady.tsv`, each listing whose served

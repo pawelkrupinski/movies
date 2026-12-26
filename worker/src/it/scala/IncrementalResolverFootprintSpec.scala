@@ -16,7 +16,7 @@ class IncrementalResolverFootprintSpec extends AnyFlatSpec with Matchers {
 
   "the model" should "keep one entry per listing for what it holds and which family it is in" in {
     val listings = FilmsAtHelios.listings(Listings)
-    val model = new IncrementalResolver(NoFilmLookups, normalizer, IdentityCalibration.resolver)
+    val model = new IncrementalResolver(NoFilmLookups, normalizer, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)
     model.batch(seen = listings)
     model.familyOf.size shouldBe Listings
     val kept  = Reachable.count(model, outside = Seq(NoFilmLookups, normalizer))

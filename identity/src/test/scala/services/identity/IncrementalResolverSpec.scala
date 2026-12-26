@@ -35,7 +35,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val lookups = FilmTable.withCredits(new FilmTable(Seq(F(1, "Lalka", 1968, "Wojciech Has", 159), F(2, "Lalka", 2025, "Maciej Kawalski", 112)), normalizer), credits)
     val bare  = listing(Helios, "Lalka")
     val dated = listing(Multikino, "Lalka", Some(1968), Some("Wojciech Has"))
-    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = Seq(bare, dated))
   }
 
@@ -44,7 +44,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
                          regionBatch: Int = IncrementalResolver.RegionBatch): Option[String] = {
     val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None,
-      regionBatch = regionBatch, mutation = mutation)
+      regionBatch = regionBatch, mutation = mutation, store = new InMemoryIdentityModelStore)
     new RandomIdentityEvents(corpus.listings, lookups, seed).firstDivergence(model)(
       IdentityResolver.resolveWith(_, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
   }
@@ -110,7 +110,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val byKey  = listings.map(l => l.key -> l).toMap
     val groups = whole.familyOf.groupMap(_._2)(_._1).values.map(_.toSeq.sorted(using ListingKey.ordering).map(byKey)).toSeq
     groups.indices.permutations.iterator.flatMap { order =>
-      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, mutation = mutation)
+      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, mutation = mutation, store = new InMemoryIdentityModelStore)
       val held  = mutable.LinkedHashMap.empty[ListingKey, Listing]
       def check(label: String) = {
         val expected = IdentityResolver.resolveWith(held.values, lookups, normalizer, calibration, IdentityResolver.Mutation.None)
@@ -141,14 +141,14 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   /** The generated corpus of `seed`, a model that has taken it whole, and the whole resolve of it. */
   private def takenWhole(seed: Long) = {
     val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
-    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = corpus.listings)
     (corpus, model, IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
   }
 
   private def batchedDivergence(seed: Long): Option[String] = {
     val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
-    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     val events  = random.events.map(event => event -> random.held.toMap).toSeq
     val batches = events.foldLeft(Vector.empty[Vector[(IdentityEvent, Map[ListingKey, Listing])]]) { case (acc, next) =>
@@ -179,7 +179,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   it should "equal a resolve when it takes a corpus whole, component by component, and after events that follow" in {
     val cases = generatedAndCrossFamilyCases
     IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
-      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
       def differs(expected: Iterable[Listing]) =
         ResolutionSignature.of(model) != ResolutionSignature.of(IdentityResolver.resolveWith(expected, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
       val (half, rest) = listings.splitAt(listings.size / 2)
@@ -197,7 +197,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val cases = generatedAndCrossFamilyCases
     IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
       Seq(1, 3, 7).flatMap { batch =>
-        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = batch)
+        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = batch, store = new InMemoryIdentityModelStore)
         model.batch(seen = listings)
         Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(
           IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None)))(s"$label, batch $batch")
@@ -211,9 +211,9 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   it should "decide the same when an update's regions are resolved side by side, event after event" in {
     val cases = generatedAndCrossFamilyCases
     IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
-      val alone  = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3)
+      val alone  = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3, store = new InMemoryIdentityModelStore)
       val beside = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3,
-        regionThreads = 4)
+        regionThreads = 4, store = new InMemoryIdentityModelStore)
       val rnd    = new Random(listings.size.toLong)
       val halves = rnd.shuffle(listings).splitAt(listings.size / 2)
       val events = Seq[IncrementalResolver => Unit](_.batch(seen = halves._1), _.batch(seen = halves._2),
@@ -252,7 +252,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
 
   it should "count as large the families over its own region, as the model bounds one" in {
     val corpus = GeneratedIdentityCorpus.standard(7L, normalizer)
-    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 1)
+    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 1, store = new InMemoryIdentityModelStore)
     model.batch(corpus.listings, Nil, AnswersChanged.Empty)
     val sizes  = model.sizes
     sizes.largestListings should be > 1
@@ -277,7 +277,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   "the incremental resolver's gaps" should "name what the lookups cannot answer yet, and only what the source never answers once the fill ran dry" in {
     val corpus  = GeneratedIdentityCorpus.standard(4L, normalizer)
     val lookups = new FillingLookups(corpus.lookups, new Random(4L))
-    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = corpus.listings)
     model.gaps.isEmpty shouldBe false
     Iterator.continually(lookups.answer()).takeWhile(!_.isEmpty).foreach(changed => model.batch(answered = changed))
@@ -327,7 +327,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val table      = new FilmTable(films, germany)
     var unanswered = films.map(_.id).toSet
     val lookups = WithheldLookups.withholding(table) { case vocabulary.Question.FilmRecord(id) => unanswered(id.value); case _ => false }
-    val model = new IncrementalResolver(lookups, germany, IdentityCalibration.resolver, decorations = TitleDecorations.None)
+    val model = new IncrementalResolver(lookups, germany, IdentityCalibration.resolver, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     def filmOf(l: Listing) = model.decisions.find(_.listings(l.key)).flatMap(_.film)
     def takes = Map("schleinzer" -> schleinzer.map(filmOf).distinct, "bare" -> bare.map(filmOf).distinct,
       "babayan" -> Seq(filmOf(babayan)), "saada" -> Seq(filmOf(saada)))
@@ -369,7 +369,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     // or not (the owner, 2026-11-13: only a cinema's season banner may), so Carmen takes none from the start.
     import MetSeasonHouseCase.*
     val seasonLookups = lookups(normalizer)
-    val model = new IncrementalResolver(seasonLookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model = new IncrementalResolver(seasonLookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = Seq(cosi, carmen))
     model.decisions.find(_.listings(carmen.key)).flatMap(_.film) shouldBe None
     model.batch(seen = Seq(other))
@@ -386,7 +386,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     import FilmTable.{F, listing}
     import models.Multikino
     val model = new IncrementalResolver(new FilmTable(Seq(F(1, "W.", 2008, "Oliver Stone", 129)), normalizer), normalizer, calibration,
-      decorations = TitleDecorations.None)
+      decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     val festival = Seq("Japonia - dwie dekady później", "Kilimandżaro - góra marzeń", "Nowa zelandia - w poszukiwaniu kiwi",
       "Wiślada").map(rest => listing(Multikino, s"24. Festiwal TERRA - $rest"))
     model.batch(seen = festival)
@@ -421,7 +421,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     }, films = table.film)
     val dated = listing(Multikino, "Lalka", Some(1968), Some("Wojciech Has"))
     val bare  = listing(Helios, "Lalka")
-    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = Seq(dated))
     walked = true                                                          // filed; its event not yet drained
     noException should be thrownBy model.batch(seen = Seq(bare))
@@ -437,7 +437,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     import models.{Helios, Multikino}
     val films = Seq(F(1, "Lalka", 1968, "Wojciech Has", 159), F(2, "Matilda", 1996, "Danny DeVito", 98),
       F(3, "Faust", 1926, "F.W. Murnau", 116))
-    val model = new IncrementalResolver(new FilmTable(films, normalizer), normalizer, calibration, decorations = TitleDecorations.None)
+    val model = new IncrementalResolver(new FilmTable(films, normalizer), normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = Seq(listing(Multikino, "Lalka", Some(1968)), listing(Helios, "Lalka"), listing(Multikino, "Matilda", Some(1996))))
     val afterTwo = model.familiesResolved
     afterTwo shouldBe 2
@@ -455,7 +455,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     import FilmTable.{F, listing}
     import models.Multikino
     val model = new IncrementalResolver(new FilmTable(Seq(F(1, "Lalka", 1968, "Wojciech Has", 159)), normalizer), normalizer, calibration,
-      decorations = TitleDecorations.None)
+      decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     val first = listing(Multikino, "Lalka", Some(1968)).copy(poster = Some("https://kino.example/lalka-a.jpg"))
     model.batch(seen = Seq(first))
     val (resolved, decided) = (model.familiesResolved, model.decisions)
@@ -476,7 +476,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     import FilmTable.listing
     def decided(searches: Answer[Seq[Hit]]) = {
       val lookups = new TmdbOnlyLookups(searches = _ => searches, films = _ => Answer.Known(None))
-      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
       model.batch(seen = Seq(listing(models.Multikino, "Zapomniany film")))
       model.decisions.loneElement
     }

@@ -179,7 +179,7 @@ object IdentityListingIntake {
   private[identity] final class Held {
     // `adopted`: every listing is the identity model's own object ([[adopt]]) — a venue [[adopt]] need not look at again.
     private final case class Entry(cinema: Cinema, stamp: Option[java.time.Instant], listings: Option[Seq[ProjectedListing]],
-                                   adopted: Boolean = false)
+                                   adopted: Boolean)
     private var entries = Map.empty[String, Entry]
 
     /** The listings of `wanted`'s venues in `repository` now, re-read for those whose stamp moved, whose venue is
@@ -198,7 +198,7 @@ object IdentityListingIntake {
         if (!wanted.valuesIterator.exists(reread)) tools.ScanOutcome.complete
         else repository.scanLean(reread, LeanStageWorks.billsStageWork)(_.foreach { row =>
           val name = row.cinema.displayName
-          fresh += name -> heldAgain(entries.get(name), Entry(row.cinema, Some(row.at), Option.when(row.films.nonEmpty)(project(row.cinema, row.films))))
+          fresh += name -> heldAgain(entries.get(name), Entry(row.cinema, Some(row.at), Option.when(row.films.nonEmpty)(project(row.cinema, row.films)), adopted = false))
         })
       entries = if (complete.isComplete) keep ++ fresh.result() else Map.empty
       entries.map { case (name, entry) => name -> entry.listings }
@@ -257,7 +257,7 @@ object IdentityListingIntake {
     /** Hold `rows` — each venue read whole, with its row's stamp and its listings — as a whole read would have. */
     def seed(rows: Seq[(Cinema, (java.time.Instant, Seq[ProjectedListing]))]): Unit =
       entries = rows.iterator.map { case (cinema, (at, listings)) =>
-        cinema.displayName -> Entry(cinema, Some(at), Option.when(listings.nonEmpty)(listings)) }.toMap
+        cinema.displayName -> Entry(cinema, Some(at), Option.when(listings.nonEmpty)(listings), adopted = false) }.toMap
 
     /** Each held venue with the model's object for a listing it holds the same; a venue with none to take is kept as is. */
     def adopt(modelled: Map[ListingKey, Listing]): Unit =

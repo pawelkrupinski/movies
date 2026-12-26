@@ -45,7 +45,7 @@ class MovieRecordFieldWiringSpec extends AnyFlatSpec with Matchers {
   /** Every field carrying a value that is NOT its default, so a field left unwired
    *  anywhere downstream shows up as a difference rather than as two Nones agreeing. */
   private val everyFieldSet = EnrichedFilm.record.copy(
-    tmdbProvisional   = true,
+    tmdbTake          = models.TmdbTake.Provisional,
     wikidataId        = Some(WikidataId("Q42")),
     searchTitle       = Some("Test"),
     tmdbAttempt       = Some(models.TmdbAttempt("evidence-fingerprint", Instant.parse("2026-05-17T09:00:00Z"))),

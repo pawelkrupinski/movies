@@ -287,7 +287,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
 
   "a model" should "name a listing re-published with other fields by its new key object, everywhere" in {
     val corpus = GeneratedIdentityCorpus.standard(11L, normalizer)
-    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = corpus.listings)
     val moved  = ownKey(corpus.listings.head).copy(runtime = Some(321))
     model.batch(seen = Seq(moved))

@@ -197,7 +197,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val reads   = new ObservationReads
     import OneShowing.of as row
     val service = new IdentityModelService(
-      () => new IncrementalResolver(new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, reads), titles, IdentityCalibration.resolver),
+      () => new IncrementalResolver(new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, reads), titles, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore),
       reads, () => Listing.distinct(Listing.all(Seq(Multikino -> Seq(row(Multikino, "Lalka"))), titles)), titles, 1.second,
       // The spec drains on its own thread, so nothing else may: the model is single-threaded. With a real scheduler, every
       // minute the clock moved put the event's settle deadline in the past, its drain ran at once on the scheduler's

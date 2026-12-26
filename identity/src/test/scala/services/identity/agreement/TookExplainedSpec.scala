@@ -12,14 +12,14 @@ class TookExplainedSpec extends AnyFlatSpec with Matchers {
   private val other = model.copy(film = Some(TmdbId(7)))(model.trace)
 
   "A take still the model's decision" should "gain the line, once, as its last explanation" in {
-    Took(model).explainedIfUnchanged(model, Some("why")).decision.explanation shouldBe Seq("model", "why")
+    Took(model, vetoed = false).explainedIfUnchanged(model, Some("why")).decision.explanation shouldBe Seq("model", "why")
   }
 
   it should "stay as it is with no line" in {
-    Took(model).explainedIfUnchanged(model, None).decision should be theSameInstanceAs model
+    Took(model, vetoed = false).explainedIfUnchanged(model, None).decision should be theSameInstanceAs model
   }
 
   "A take another rule decided" should "keep its decision untouched" in {
-    Took(other).explainedIfUnchanged(model, Some("why")).decision should be theSameInstanceAs other
+    Took(other, vetoed = false).explainedIfUnchanged(model, Some("why")).decision should be theSameInstanceAs other
   }
 }

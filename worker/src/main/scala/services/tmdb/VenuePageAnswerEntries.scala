@@ -15,5 +15,10 @@ object VenuePageAnswerEntries {
    *  none is): a re-read stating the same is no entry. */
   def appendMoved(history: IdentityHistory, before: Option[VenuePage], page: VenuePage, at: Long, build: String): Unit =
     if (!before.map(_.outcome).contains(page.outcome))
-      history.append(Seq(HistoryEntry(Kind, page.key.id, at, before.map(docOf), Some(docOf(page)), build, beforeUnknown = before.isEmpty)))
+      history.append(Seq(HistoryEntry(Kind, page.key.id, at, before.map(docOf), Some(docOf(page)), build,
+        beforeKnown = knownOf(before))))
+
+  /** What the outcome last kept of a page says of its entry's `before`: none kept is an unknown one, never an absent one. */
+  private def knownOf(before: Option[VenuePage]): HistoryEntry.Before =
+    if (before.isEmpty) HistoryEntry.Before.Unknown else HistoryEntry.Before.Known
 }

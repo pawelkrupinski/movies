@@ -22,7 +22,7 @@ import tools.CacheOccupancy
  * answers (a replay's of the store its recording captured).
  */
 final class IdentityTmdbLayer(database: Option[MongoDatabase], clock: Clock, history: IdentityHistory = IdentityHistory.Discard,
-                              build: String = "", memory: => TmdbDocuments & TmdbDocumentRetention = new InMemoryTmdbDocuments,
+                              build: String = "", memory: => TmdbDocuments & TmdbDocumentRetention,
                               threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged) {
   /** Where the documents are kept, under the coalescing: what the retention sweep scans and deletes through — every
    *  answer a write or a delete moves kept in `history` ([[HistoryTmdbDocuments]]). */

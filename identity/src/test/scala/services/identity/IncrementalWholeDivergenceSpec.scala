@@ -30,7 +30,7 @@ class IncrementalWholeDivergenceSpec extends AnyFlatSpec with Matchers {
     // another film's billing under `a`'s key: the same venue's row, read otherwise
     val twin   = b.copy(cinema = a.cinema, key = a.key)
     Seq(Seq(a, twin), Seq(twin, a)).zipWithIndex.flatMap { case (pair, order) =>
-      val model = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
+      val model = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
       model.batch(seen = corpus.listings.filterNot(_.key == a.key) ++ pair)
       val all      = corpus.listings.filterNot(_.key == a.key) ++ pair
       val expected = IdentityResolver.resolveWith(all, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None)
@@ -49,7 +49,7 @@ class IncrementalWholeDivergenceSpec extends AnyFlatSpec with Matchers {
    *  decorations: the reference specs run both with none. */
   private def decoratedDivergence(seed: Long): Option[String] = {
     val (corpus, lookups)  = GeneratedIdentityCorpus.filled(seed, normalizer)
-    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.resolver)
+    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.resolver, store = new InMemoryIdentityModelStore)
     new RandomIdentityEvents(corpus.listings, lookups, seed).firstDivergence(model)(
       IdentityResolver.resolveWith(_, lookups, normalizer, calibration, IdentityResolver.Mutation.None, decorations = TitleDecorations.resolver))
   }

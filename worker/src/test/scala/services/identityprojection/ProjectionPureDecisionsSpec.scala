@@ -16,17 +16,17 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ProjectedFilm(FilmId(id), 1L, id, Some(2020), s"$id|2020", record, Nil, touched)
 
   "the guard's verdict" should "hold a shrink back as the next in a row until the grace is spent, then write it" in {
-    ProjectionProgress(consecutiveShrinks = 0).held(Some("empties"), grace = 2) shouldBe Some(("empties", 1))
-    ProjectionProgress(consecutiveShrinks = 1).held(Some("empties"), grace = 2) shouldBe Some(("empties", 2))
-    ProjectionProgress(consecutiveShrinks = 2).held(Some("empties"), grace = 2) shouldBe None
-    ProjectionProgress(consecutiveShrinks = 1).held(None, grace = 2) shouldBe None
+    ProjectionProgress.Initial.copy(consecutiveShrinks = 0).held(Some("empties"), grace = 2) shouldBe Some(("empties", 1))
+    ProjectionProgress.Initial.copy(consecutiveShrinks = 1).held(Some("empties"), grace = 2) shouldBe Some(("empties", 2))
+    ProjectionProgress.Initial.copy(consecutiveShrinks = 2).held(Some("empties"), grace = 2) shouldBe None
+    ProjectionProgress.Initial.copy(consecutiveShrinks = 1).held(None, grace = 2) shouldBe None
   }
 
   private val scopeOf = ProjectionScope(whole = false, Set(FilmId("a")), Set.empty, Set.empty)
 
   "a projection's progress" should "build on nothing after a begin, keep what a refusal asks to, and count scoped periodic ones" in {
-    val written = ProjectionProgress().committed(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, counters = 7)
-    written shouldBe ProjectionProgress(ownTakes = ProjectionProgress.StoredTakes.Own, lastWrite = Some(ProjectionProgress.Last(7)))
+    val written = ProjectionProgress.Initial.committed(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, counters = 7)
+    written shouldBe ProjectionProgress.Initial.copy(ownTakes = ProjectionProgress.StoredTakes.Own, lastWrite = Some(ProjectionProgress.Last(7)))
     written.begun.lastWrite shouldBe None
     written.begun.refused(stored = ProjectionProgress.StoredFilms.AsLastLeft, previous = written).lastWrite shouldBe written.lastWrite
     written.begun.refused(stored = ProjectionProgress.StoredFilms.Unknown, previous = written).lastWrite shouldBe None
@@ -36,9 +36,9 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
       scoped.scopedSinceWhole shouldBe 1
       scoped.committed(scopeOf, IdentityProjection.Mode.Changed, counters = 8).scopedSinceWhole shouldBe 1
       scoped.committed(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, counters = 8).scopedSinceWhole shouldBe 0
-      ProjectionProgress().shrunk.shrunk.consecutiveShrinks shouldBe 2
-      ProjectionProgress().shrunk.unshrunk.consecutiveShrinks shouldBe 0
-      ProjectionProgress().asked.periodAsked shouldBe true
+      ProjectionProgress.Initial.shrunk.shrunk.consecutiveShrinks shouldBe 2
+      ProjectionProgress.Initial.shrunk.unshrunk.consecutiveShrinks shouldBe 0
+      ProjectionProgress.Initial.asked.periodAsked shouldBe true
     }
   }
 

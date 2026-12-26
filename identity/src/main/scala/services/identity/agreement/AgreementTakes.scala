@@ -53,7 +53,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   def verdictTake(decision: ResolverDecision, cluster: AgreementEvidence.Cluster, showing: Seq[Listing], verdict: Option[StoredVerdict],
                   pieceOf: StoredVerdict => Option[String]): AgreementTakes.Took =
     // the posters vote once the families reached a verdict that takes no film: none agreed, or a poster vetoed it
-    verdict.fold(AgreementTakes.Took(decision)) { v =>
+    verdict.fold(AgreementTakes.Took(decision, vetoed = false)) { v =>
       val piece = pieceOf(v)
       candidates.takeRounds(cluster, showing) { (held, distancesNoting) =>
         val asking = mutable.Set.empty[Question]
@@ -82,14 +82,14 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) =>
-        Took(if (this.agreed.yieldsToBroadcast(listings)) ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed) else agreed)
-      case Take.Pending       => Took(decision, waiting = Some(ClusterWait(digest, asking.toSet)))
+        Took(if (this.agreed.yieldsToBroadcast(listings)) ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed) else agreed, vetoed = false)
+      case Take.Pending       => Took(decision, waiting = Some(ClusterWait(digest, asking.toSet)), vetoed = false)
       case Take.Vetoed        => fellWaiting(cluster).copy(vetoed = true)
       // the venue's synopsis naming a namesake's description says why, where nothing else takes one
       case Take.Refused(why)  => fellWaiting(cluster).explainedIfUnchanged(decision, Some(why))
       // the guard that refused the film the families would agree on says why, where nothing else takes one
       case Take.Untaken       => fellWaiting(cluster).explainedIfUnchanged(decision, v.refused)
-    })(line => Took(taking(decision)(decision.basis, line)))
+    })(line => Took(taking(decision)(decision.basis, line), vetoed = false))
   }
 
   /** The first of the fall-through takes to take a film for `cluster` ([[fellThrough]]) — and where none did while one of
@@ -98,7 +98,8 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
    *  property "refine each take as answers are only filed"). */
   private def fellWaiting(cluster: AgreementTakes.Unagreed): AgreementTakes.Took = {
     val fell = fellThrough(cluster)
-    AgreementTakes.Took(fell, waiting = Option.when((fell eq cluster.decision) && cluster.asking.nonEmpty)(ClusterWait(cluster.digest, cluster.asking.toSet)))
+    AgreementTakes.Took(fell, waiting = Option.when((fell eq cluster.decision) && cluster.asking.nonEmpty)(ClusterWait(cluster.digest, cluster.asking.toSet)),
+      vetoed = false)
   }
 
   /** The takes a cluster the families' agreement took no film for is read by, by name — in [[AgreementTakes.FallThrough]]'s
@@ -141,7 +142,7 @@ private[identity] object AgreementTakes {
                                    distances: Distances, held: HeldAnswers, asking: mutable.Set[Question] = mutable.Set.empty)
   /** A cluster's take, decided, with what taking it changes ([[AgreementTakes.applied]]): the questions it asks, the wait
    *  it keeps (`None`: none) and whether a venue poster vetoed the film the families agree on. */
-  private[agreement] final case class Took(decision: ResolverDecision, waiting: Option[ClusterWait] = None, vetoed: Boolean = false,
+  private[agreement] final case class Took(decision: ResolverDecision, waiting: Option[ClusterWait] = None, vetoed: Boolean,
                                            asked: Set[Question] = Set.empty) {
     /** This take with `why` (when there is one) added to `model`'s explanation, where the fall-through left the cluster as `model`
      *  had it: no later take said anything else about it. */

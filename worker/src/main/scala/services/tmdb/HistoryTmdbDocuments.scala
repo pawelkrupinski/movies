@@ -30,7 +30,7 @@ final class HistoryTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, h
           val was  = lastFamily.asMap.put(id, hash)
           Option(was).exists(_.intValue == hash)
         }
-        Option.unless(alike)(HistoryEntry(HistoryEntry.answer(kind), id, at, None, Some(after), build, beforeUnknown = true))
+        Option.unless(alike)(HistoryEntry(HistoryEntry.answer(kind), id, at, None, Some(after), build, beforeKnown = HistoryEntry.Before.Unknown))
       })
     }
   }

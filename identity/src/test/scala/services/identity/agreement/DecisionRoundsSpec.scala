@@ -35,7 +35,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val found = StoredVerdict("7", 42L, Map.empty, None, rules = "rules-then")
     val (outcome, read) = rounds[VerdictKey[?], ClusterVerdicts.Outcome] { case ReceiptKeys.Unreached => Set(gap) }(
       ClusterVerdicts.decided(_, cluster(Some(found), backfillLeft = false), weighing))
-    outcome shouldBe ClusterVerdicts.Outcome(Some(found), ClusterVerdicts.Changes(asked = Set(gap), backfill = true))
+    outcome shouldBe ClusterVerdicts.Outcome(Some(found), ClusterVerdicts.Changes(asked = Set(gap), backfill = true, cleanMet = false))
     read shouldBe Seq(ReceiptKeys.Unreached)
   }
 
@@ -51,7 +51,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     read shouldBe Seq(ResolveKeys.Verdict(VoterFamily.Filmweb), ResolveKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
       HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1), HeldAnswers.AfterRound(HeldAnswers.AllTried(Set(gap)), 1))
     outcome shouldBe ClusterVerdicts.Outcome(None, ClusterVerdicts.Changes(asked = Set(gap), resolves = 1,
-      waiting = Some(Some(ClusterWait(42L, Set(gap))))))
+      waiting = Some(Some(ClusterWait(42L, Set(gap)))), cleanMet = false, backfill = false))
   }
 
   private def take(found: Option[StoredVerdict], freshLeft: Boolean) =
@@ -87,7 +87,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case CorrectionKeys.Clean         => true
     }(CorrectionRounds.decided(_, take(Some(found), freshLeft = true).copy(waiting = Some(ClusterWait(42L, gaps))), _ => fail("not read afresh")))
     thePoint {
-      outcome shouldBe CorrectionRounds.Outcome(Some(waiting))
+      outcome shouldBe CorrectionRounds.Outcome(Some(waiting), spendsFresh = false)
       // a key for the set, not one a question: every quiet tick asks it of each waiting take
       read shouldBe Seq(HeldAnswers.AllTried(gaps), CorrectionKeys.Clean)
     }
@@ -161,7 +161,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       HeldAnswers.AfterRound(verdict, 1), HeldAnswers.AfterRound(HeldAnswers.Tried(gap), 1))
     val waiting = StoredCorrection(None, None, waiting = true)
     thePoint {
-      outcome shouldBe CorrectionRounds.Outcome(Some(waiting), afresh = Some(CorrectionFiling(waiting, Map.empty, Some(ClusterWait(42L, Set(gap))))))
+      outcome shouldBe CorrectionRounds.Outcome(Some(waiting), afresh = Some(CorrectionFiling(waiting, Map.empty, Some(ClusterWait(42L, Set(gap))))), spendsFresh = false)
     }
   }
 

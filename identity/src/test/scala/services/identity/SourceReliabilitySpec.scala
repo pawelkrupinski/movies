@@ -52,7 +52,7 @@ class SourceReliabilitySpec extends AnyFlatSpec with Matchers {
     val flicks = own.copy(page = Some("https://www.flicks.us/movie/to-the-bone/"))
     thePoint {
       SourceReliability.factsOf(flicks) shouldBe SourceReliability.Venue
-      SourceReliability.factsOf(flicks.copy(pageFacts = true)) shouldBe SourceReliability.Flicks
+      SourceReliability.factsOf(flicks.copy(facts = services.identity.measures.Listing.Facts.WithPage)) shouldBe SourceReliability.Flicks
       SourceReliability.venueOnly(flicks) shouldBe false
       SourceReliability.venueOnly(own) shouldBe true
     }

@@ -2,7 +2,7 @@ package services.scrapes
 
 import java.time.Instant
 
-import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, Movie, ScrapeOutcome, Showtime, SuccessfulScrape}
+import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, EmptyListing, Movie, ScrapeOutcome, Showtime, SuccessfulScrape}
 import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
@@ -65,7 +65,7 @@ case class BarrenAttemptDto(
   sourceKey: Option[String] = None
 ) {
   def toDomain: Option[BarrenAttempt] =
-    ScrapeOutcome.byLabel(outcome).map(o => BarrenAttempt(at, o, error, since, failedRuns, noScheduleListed.contains(true), sourceKey))
+    ScrapeOutcome.byLabel(outcome).map(o => BarrenAttempt(at, o, error, since, failedRuns, NoScheduleFlagDto.emptyListingOf(noScheduleListed), sourceKey))
 }
 
 object BarrenAttemptDto {
@@ -95,11 +95,17 @@ case class StoredScrapeDto(
  *  `StoredScrapeDto` would pull every archived film along with the one timestamp
  *  wanted. */
 case class ContentStampDto(_id: String, scrapedAt: Option[Instant], lastBarren: Option[NoScheduleFlagDto]) {
-  def toDomain: ContentStamp = ContentStamp(scrapedAt, lastBarren.exists(_.noScheduleListed.contains(true)))
+  def toDomain: ContentStamp = ContentStamp(scrapedAt, lastBarren.fold(EmptyListing.Unvouched)(flag => NoScheduleFlagDto.emptyListingOf(flag.noScheduleListed)))
 }
 
 /** `lastBarren` projected down to its one flag. */
 case class NoScheduleFlagDto(noScheduleListed: Option[Boolean])
+
+object NoScheduleFlagDto {
+  /** The stored flag as the domain reads it: written only when true, so an absent one is an unvouched empty. */
+  def emptyListingOf(flag: Option[Boolean]): EmptyListing =
+    if (flag.contains(true)) EmptyListing.NoScheduleListed else EmptyListing.Unvouched
+}
 
 object StoredScrapeDto {
 

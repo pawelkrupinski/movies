@@ -56,7 +56,7 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
   it should "be decided by the incremental model, told in any order, as a whole resolve decides it" in {
     val apart = (1L to 16L).flatMap { seed =>
       val c     = caseOf(seed)
-      val model = new IncrementalResolver(new FilmTable(films, normalizer), normalizer, IdentityCalibration.resolver, decorations = TitleDecorations.None)
+      val model = new IncrementalResolver(new FilmTable(films, normalizer), normalizer, IdentityCalibration.resolver, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
       new Random(seed).shuffle(c.all).grouped(2).foreach(batch => model.batch(seen = batch))
       val incremental = model.decisions.flatMap(d => d.members.map(_ -> d.film)).toMap
       val r = IdentityResolver.resolve(c.all, new FilmTable(films, normalizer), normalizer,

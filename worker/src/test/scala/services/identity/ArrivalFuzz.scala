@@ -116,7 +116,7 @@ object ArrivalFuzz {
       Sibling(template, m.key, m.copy(cinema = venue, key = ListingKey.Published(venue.displayName, title, year, directors.sorted),
         rawTitle = title, title = normalizer.factFree(title), cleanTitle = ScrapeListing.cleanTitle(venue, title, normalizer)._1,
         year = year, directors = directors.sorted, runtime = None, page = None, originalTitle = original, countries = Nil,
-        catalogueIds = Nil, searchTitle = search, poster = None, names = VenueNames.None, words = ProseWords.None, pageFacts = false,
+        catalogueIds = Nil, searchTitle = search, poster = None, names = VenueNames.None, words = ProseWords.None,
         properTitle = proper, certificate = None, listedCast = ListedCast.None, yearUpperBound = None, performanceYear = None, standing = Listing.Standing.Billed))
     }
     val segments = t.split(" - |: | – ").map(_.trim).filter(_.length >= 3).toSeq

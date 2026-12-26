@@ -233,13 +233,14 @@ final class ModelInputGate(
 
 object ModelInputGate {
   /** What a gate is set up with besides its gauges: whether a listing's questions are answered (`readiness`),
-   *  where the held listings are persisted (`store`), and the backstop (`maxHold`). Always ready, in memory, by default. */
+   *  where the held listings are persisted (`store`), and the backstop (`maxHold`). The store is
+   *  always handed in ([[Settings.inMemory]] for one in memory); always ready and the default backstop by default. */
   final case class Settings(readiness: ListingReadiness = ListingReadiness.Always,
-                            store: PendingListingStore = new PendingListingStore.InMemory(),
+                            store: PendingListingStore,
                             maxHold: java.time.Duration = MaxHold)
   object Settings {
     /** Every listing ready at once, the held ones kept in memory, the backstop the default one: a fresh store each call. */
-    def inMemory: Settings = Settings()
+    def inMemory: Settings = Settings(store = new PendingListingStore.InMemory())
   }
 
   /** The gate `settings` set up, reporting to `metrics`. */

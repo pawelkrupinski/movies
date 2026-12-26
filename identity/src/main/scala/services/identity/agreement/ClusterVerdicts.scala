@@ -119,7 +119,7 @@ private[agreement] object ClusterVerdicts {
    *  a clean verdict was met ([[AgreementPass.cleanMet]]), whether it spends the backfill budget and how many resolves it
    *  cost, its wait (`Some(None)`: none kept) and the index's change. */
   final case class Changes(asked: Set[Question] = Set.empty, validated: Memo.Validation = Memo.Validation.None,
-                           cleanMet: Boolean = false, backfill: Boolean = false, resolves: Int = 0,
+                           cleanMet: Boolean, backfill: Boolean, resolves: Int = 0,
                            waiting: Option[Option[ClusterWait]] = None, index: Option[IndexChange] = None) {
     def asking(more: Set[Question]): Changes = copy(asked = asked ++ more)
   }
@@ -143,7 +143,7 @@ private[agreement] object ClusterVerdicts {
       // again nor spends a later apply's budget again while its cluster waits
       .getOrElse {
         val other   = found.filter(_.rules != decidedUnder)
-        val changes = kept.fold(Changes())(_._2).asking(unreached).copy(backfill = other.isDefined)
+        val changes = kept.fold(Changes(cleanMet = false, backfill = false))(_._2).asking(unreached).copy(backfill = other.isDefined)
         if (other.isDefined && !cluster.backfillLeft) Outcome(other, changes)
         else waitedOrResolved(held, cluster, weighing, changes)
       }
@@ -171,11 +171,11 @@ private[agreement] object ClusterVerdicts {
     if (cleaned.clean && cluster.validates) {
       // the full validation's: read again whole, though the index calls it standing — a drift is decided again
       val checked = held(ReceiptKeys.Verified)
-      (checked.drifted == 0, Changes(stale, checked, cleanMet = true))
+      (checked.drifted == 0, Changes(stale, checked, cleanMet = true, backfill = false))
     }
-    else if (cleaned.clean) (true, Changes(stale, cleanMet = true))
-    else if (held(ReceiptKeys.Stands)) (true, Changes(held(ReceiptKeys.Stale), index = Some(IndexChange.Checked)))
-    else (false, Changes())
+    else if (cleaned.clean) (true, Changes(stale, cleanMet = true, backfill = false))
+    else if (held(ReceiptKeys.Stands)) (true, Changes(held(ReceiptKeys.Stale), cleanMet = false, backfill = false, index = Some(IndexChange.Checked)))
+    else (false, Changes(cleanMet = false, backfill = false))
   }
 
   /** The cluster's verdict, the resolver asked again over every family's answers now — `None`, and the cluster kept

@@ -74,7 +74,7 @@ object TmdbResolution {
       // in prod on rows that had since acquired the hints to correct them.
       tmdbBasis         = existing.tmdbBasis,
       // whether the identity take it resolved is provisional is the projection's, which hands it the record to complete
-      tmdbProvisional   = existing.tmdbProvisional,
+      tmdbTake          = existing.tmdbTake,
       wikidataId        = externalIds.wikidataId.orElse(if (sameFilm) existing.wikidataId else None),
       metacriticUrl     = ifSameFilm(existing.metacriticUrl),
       rottenTomatoesUrl = ifSameFilm(existing.rottenTomatoesUrl),

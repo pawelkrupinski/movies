@@ -62,7 +62,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
     val byNode = acceptance.ablation.live(deniedByNode(candidate.tmdbId))
     Scored(candidate, probability, measures, byNode.orElse(acceptance.ablation.live(evidenceDenial(listing, candidate.film, measures, country))), listing, ranks.get(candidate.tmdbId),
       namesItsSeasonProduction(listing, candidate.film), byNode.fold(Scored.DeniedBy.Evidence)(_ => Scored.DeniedBy.Pin), StageRelays.billsUnderItsHouse(listing, candidate.film, houses),
-      suggestedOnly = onlySuggested(candidate.tmdbId), ownReach = ownReach(candidate.tmdbId))
+      suggestedOnly = onlySuggested(candidate.tmdbId), soleResult = false, ownReach = ownReach(candidate.tmdbId))
   }
 
   // A namesake the venue's country never saw released, beside one it did, that nothing backs is denied, and no

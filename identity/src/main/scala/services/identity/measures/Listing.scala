@@ -57,10 +57,10 @@ final case class Listing(
    *  TMDB descriptions of the films the agreement takes ([[agreement.SynopsisEvidence]]) — none for a listing whose facts a
    *  feed catalogue states, as for [[names]]. OUTSIDE the listing's equality and hash, as the poster is. */
   words:         ProseWords = ProseWords.None,
-  /** Do its facts include what its page states — the listing as the agreement reads it, its page's facts merged in where
-   *  it states none (`AgreementStage.asStated`)? OUTSIDE equality and hash: only the agreement builds such a listing, and
-   *  only to tell whose claim the merged facts are ([[factsFromCatalogue]]). */
-  pageFacts:     Boolean = false,
+  /** Whose facts it holds ([[Listing.Facts]]): its own, or with what its page states merged in where it states none — the
+   *  listing as the agreement reads it (`AgreementStage.asStated`). OUTSIDE equality and hash: only the agreement builds
+   *  such a listing, and only to tell whose claim the merged facts are ([[factsFromCatalogue]]). */
+  facts:         Listing.Facts = Listing.Facts.Own,
   /** The title its broadcaster's banner spelled by its proper name, searched beside [[searchTitle]] where the venue's
    *  rules ask that ([[Listing.searchTitlesOf]]): US "NT Live: Hamlet + Q&A" searches "NT Live: Hamlet" and "National
    *  Theatre Live: Hamlet". */
@@ -89,6 +89,8 @@ final case class Listing(
 ) derives CanEqual {
   def venue: String = key.venue
 
+  /** Do its facts include what its page states ([[Listing.Facts.WithPage]])? */
+  def pageFacts: Boolean = facts == Listing.Facts.WithPage
   /** Is it kept for its facts alone ([[standing]])? */
   def isKept: Boolean = standing == Listing.Standing.Kept
 
@@ -100,7 +102,7 @@ final case class Listing(
   def withPage(page: DetailFacts): Listing = {
     val stated = Evidence.of(this, Some(page))
     copy(year = stated.year, directors = stated.directors, runtime = stated.runtime, originalTitle = stated.originalTitle,
-      countries = stated.countries, pageFacts = true)
+      countries = stated.countries, facts = Listing.Facts.WithPage)
   }
 
   /** Are its facts another source's claim than its venue's — a feed's, a listings site's entry's ([[SourceReliability]],
@@ -213,6 +215,9 @@ object Listing {
   /** Whether a venue bills the listing now ([[Billed]]) or it is a departed one held for its facts alone ([[Kept]],
    *  [[ListingRetention]]). Stored as `kept: true` on a kept listing and absent on a billed one ([[ListingBson]]). */
   enum Standing derives CanEqual { case Billed, Kept }
+  /** Whose facts a listing holds: its venue's listing's `Own`, or `WithPage`, its detail page's merged in where the
+   *  listing states none ([[Listing.withPage]]). */
+  enum Facts derives CanEqual { case Own, WithPage }
 
   /** How many seasons before the one it screens in a relay's stated year dates its staging with no further test
    *  ([[Listing.airDays]]): UK Aldeburgh's "The Royal Ballet: Romeo & Juliet" [2025] screening in the 2026/27 season. */
@@ -238,7 +243,7 @@ object Listing {
   /** `l` as the MODEL reads it: every field inside its equality ([[Listing.equals]]), none of the stage's alone (its
    *  poster, days, names, words, page facts): what a family's model entry digests ([[FamilyIndex.modelDigest]]). */
   def asTheModelReads(l: Listing): Listing =
-    l.copy(poster = None, screenings = ScreeningDays.None, names = VenueNames.None, words = ProseWords.None, pageFacts = false)
+    l.copy(poster = None, screenings = ScreeningDays.None, names = VenueNames.None, words = ProseWords.None, facts = Listing.Facts.Own)
 
   /** `l`'s facts alone: its screenings, names and words (what re-publishes it daily, and most of its weight) off. */
   def factsAlone(l: Listing): Listing = l.copy(screenings = ScreeningDays.None, names = VenueNames.None, words = ProseWords.None)

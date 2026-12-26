@@ -305,7 +305,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   // then fail on all flips"): a baselined listing's flip passes, counted; any other fails; a row whose seed ran without
   // its listing flipping is fixed; an empty baseline fails every flip, the strict gate.
   private def flip(venue: String, title: String) = {
-    def taken(step: String, film: String) = TakeFlips.Taken(step, TakeFlips.Served(film, "OwnMatch"), moved = true)
+    def taken(step: String, film: String) = TakeFlips.Taken(step, TakeFlips.Served(film, "OwnMatch", pending = false, standing = false), moved = true)
     TakeFlips.Flip(models.ListingKey.Published(venue, title, None, Nil),
       Vector(taken("1 boot", "tmdb:1"), taken("6 gone", "tmdb:2"), taken("10 scrape", "tmdb:1")))
   }
@@ -370,7 +370,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val known = IdentityDrift.knownWrong(file)
     known.map(k => (k.slice, k.venue, k.rawTitle)) shouldBe Seq(("drift-slices/de/a", "Lichtburg Dinslaken", "Spies among us"))
     def wrong(venue: String, title: String) = TakeFlips.Wrong(models.ListingKey.Published(venue, title, None, Nil), None,
-      TakeFlips.Taken("1 boot", TakeFlips.Served("tmdb:1", "OwnMatch"), moved = true), "none")
+      TakeFlips.Taken("1 boot", TakeFlips.Served("tmdb:1", "OwnMatch", pending = false, standing = false), moved = true), "none")
     thePoint {
       known.head.covers("de", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe true
       known.head.covers("de", "drift-slices/de/b", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
@@ -430,7 +430,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       val now     = takesOf(model.decisions)
       val pending = IdentityDrift.pendingOf(model.decisions)
       now shouldBe takesOf(IdentityResolver.resolve(seen, lookups, reads.normalizer, inputs).decisions)
-      flips.record(step, now.map { case (key, film) => key -> TakeFlips.Served(film, "", pending(key)) }, _ => true)
+      flips.record(step, now.map { case (key, film) => key -> TakeFlips.Served(film, "", pending(key), standing = false) }, _ => true)
     }
   }
 
@@ -721,7 +721,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     Cause.of(faithful = true, answered = false, listings = false) shouldBe "lag"     // nothing moved, yet the take did
     Cause.of(faithful = false, answered = true, listings = true) shouldBe "lag"      // the model took otherwise than a whole resolve
     val key  = models.ListingKey.Published("Kino", "Titans", None, Nil)
-    def at(step: String, film: String) = services.identity.TakeFlips.Taken(step, services.identity.TakeFlips.Served(film, ""), moved = true)
+    def at(step: String, film: String) = services.identity.TakeFlips.Taken(step, services.identity.TakeFlips.Served(film, "", pending = false, standing = false), moved = true)
     val flip = services.identity.TakeFlips.Flip(key, Vector(at("1 boot", "tmdb:1"), at("4 scrape", "none"), at("9 fill", "tmdb:1")))
     thePoint {
       Cause.ofFlip(flip, Map((key, "4 scrape") -> "population", (key, "9 fill") -> "answer")) shouldBe "population,answer"

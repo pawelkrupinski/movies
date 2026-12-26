@@ -32,7 +32,7 @@ final case class MovieRecordPatch(
   rottenTomatoes:    FieldUpdate[Int]                       = FieldUpdate.NoChange,
   tmdbId:            FieldUpdate[TmdbId]                    = FieldUpdate.NoChange,
   tmdbBasis:         FieldUpdate[String]                    = FieldUpdate.NoChange,
-  tmdbProvisional:   FieldUpdate[Boolean]                   = FieldUpdate.NoChange,
+  tmdbTake:          FieldUpdate[models.TmdbTake]           = FieldUpdate.NoChange,
   wikidataId:        FieldUpdate[WikidataId]                = FieldUpdate.NoChange,
   metacriticUrl:     FieldUpdate[String]                    = FieldUpdate.NoChange,
   rottenTomatoesUrl: FieldUpdate[String]                    = FieldUpdate.NoChange,
@@ -50,7 +50,7 @@ final case class MovieRecordPatch(
   /** No effective change — caller can skip the write entirely. */
   def isEmpty: Boolean =
     Seq[FieldUpdate[?]](imdbId, imdbRating, metascore, filmwebUrl, filmwebRating, rottenTomatoes, tmdbId, tmdbBasis,
-        tmdbProvisional, wikidataId, metacriticUrl, rottenTomatoesUrl, searchTitle, tmdbAttempt, metacriticShellSeenAt,
+        tmdbTake, wikidataId, metacriticUrl, rottenTomatoesUrl, searchTitle, tmdbAttempt, metacriticShellSeenAt,
         retainedSynopses)
       .forall(_ == FieldUpdate.NoChange) && data.isEmpty
 
@@ -85,7 +85,7 @@ final case class MovieRecordPatch(
       rottenTomatoes    = merge(rottenTomatoes,    current.rottenTomatoes),
       tmdbId            = merge(tmdbId,            current.tmdbId),
       tmdbBasis         = merge(tmdbBasis,         current.tmdbBasis),
-      tmdbProvisional   = replaced(tmdbProvisional, current.tmdbProvisional, absent = false),
+      tmdbTake          = replaced(tmdbTake,        current.tmdbTake,        absent = models.TmdbTake.Decided),
       wikidataId        = merge(wikidataId,        current.wikidataId),
       metacriticUrl     = merge(metacriticUrl,     current.metacriticUrl),
       rottenTomatoesUrl = merge(rottenTomatoesUrl, current.rottenTomatoesUrl),
@@ -111,7 +111,7 @@ object MovieRecordPatch {
       rottenTomatoes    = diffOpt(before.rottenTomatoes,    after.rottenTomatoes),
       tmdbId            = diffOpt(before.tmdbId,            after.tmdbId),
       tmdbBasis         = diffOpt(before.tmdbBasis,         after.tmdbBasis),
-      tmdbProvisional   = diffFlag(before.tmdbProvisional,   after.tmdbProvisional),
+      tmdbTake          = diffTake(before.tmdbTake,          after.tmdbTake),
       wikidataId        = diffOpt(before.wikidataId,        after.wikidataId),
       metacriticUrl     = diffOpt(before.metacriticUrl,     after.metacriticUrl),
       rottenTomatoesUrl = diffOpt(before.rottenTomatoesUrl, after.rottenTomatoesUrl),
@@ -129,10 +129,10 @@ object MovieRecordPatch {
     else if (after.isEmpty) FieldUpdate.Unset
     else FieldUpdate.SetTo(after)
 
-  /** A flag's absence is false (`fromDomain` omits it), so clearing it is an `$unset`, like [[diffMap]]'s empty map. */
-  private def diffFlag(before: Boolean, after: Boolean): FieldUpdate[Boolean] =
+  /** A decided take's absence is its flag's (`fromDomain` omits it), so deciding it is an `$unset`, like [[diffMap]]'s empty map. */
+  private def diffTake(before: models.TmdbTake, after: models.TmdbTake): FieldUpdate[models.TmdbTake] =
     if (before == after) FieldUpdate.NoChange
-    else if (after) FieldUpdate.SetTo(true)
+    else if (after == models.TmdbTake.Provisional) FieldUpdate.SetTo(after)
     else FieldUpdate.Unset
 
   private def diffOpt[A](before: Option[A], after: Option[A])(using CanEqual[A, A]): FieldUpdate[A] =

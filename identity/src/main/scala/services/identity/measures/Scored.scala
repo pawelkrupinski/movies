@@ -9,11 +9,11 @@ import services.identity.vocabulary.Denial
  *  `deniedBy`: whether a pin, not the listing's evidence, is (part of) why it is `denied`. */
 private[identity] final case class Scored(candidate: Candidate, probability: Double, measures: Map[String, Measure], denial: Option[Denial],
                                           listing: MeasuredListing, rank: Option[Int],
-                                          seasonProduction: Boolean = false, deniedBy: Scored.DeniedBy = Scored.DeniedBy.Evidence,
-                                          houseProduction: Boolean = false, imdb: Option[Scored.ImdbPlace] = None,
-                                          suggestedOnly: Boolean = false, soleResult: Boolean = false, imdbTitled: Set[String] = Set.empty,
+                                          seasonProduction: Boolean, deniedBy: Scored.DeniedBy = Scored.DeniedBy.Evidence,
+                                          houseProduction: Boolean, imdb: Option[Scored.ImdbPlace] = None,
+                                          suggestedOnly: Boolean, soleResult: Boolean, imdbTitled: Set[String] = Set.empty,
                                           vetoedRivals: Int = 0, untaken: Option[String] = None,
-                                          ownReach: Boolean = true) {
+                                          ownReach: Boolean) {
   /** `measures` with the namesakes the release veto ([[ReleaseVeto]]) took away from this film's rivals taken out of its
    *  `rivals` count -- never below none: the veto counts every namesake it took away, which can be more than `rivals`
    *  ranked against the film. */

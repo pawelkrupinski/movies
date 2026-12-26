@@ -51,7 +51,7 @@ class RelayOwnFactsSpec extends AnyFlatSpec with Matchers {
     IndependentCases.flatMap(subsets) { subset =>
       val whole = Option.when(takeOf(subset, chichester).contains(Recording))(s"whole {${subset.map(_.title).mkString(" / ")}}")
       whole.orElse(subset.permutations.flatMap { order =>
-        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
         order.iterator.zipWithIndex.flatMap { case (l, step) =>
           model.batch(seen = Seq(l))
           Option.when(model.decisions.find(_.listings(chichester.key)).flatMap(_.film).contains(Recording))(

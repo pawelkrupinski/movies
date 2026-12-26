@@ -24,7 +24,7 @@ import services.identity.measures.ResolverDecision
 object CorpusDiff {
 
   /** Each take a pass ended Pending with, its listings and what it awaits, sorted so two passes' lines compare, capped.
-   *  What the film diff cannot say: `tmdbProvisional` differing names no question, and PL #798 and #824 ("Tajemnica
+   *  What the film diff cannot say: `tmdbTake` differing names no question, and PL #798 and #824 ("Tajemnica
    *  śpiewających ptaków", provisional in one pass of two, at rest) left nothing else to go on. */
   def awaiting(pending: Seq[(Seq[String], Set[String])], limit: Int = 500): Seq[String] = {
     val lines = pending.filter(_._2.nonEmpty).map { case (listings, questions) =>
@@ -101,7 +101,7 @@ object CorpusDiff {
   private def filmDifference(ra: StoredMovieRecord, rb: StoredMovieRecord, labelA: String, labelB: String): Option[(Seq[String], Seq[String])] = {
     val ea = ra.record; val eb = rb.record
     // every field of the record but its per-source `data` (diffed below), by its name: a fixed list of them hid PL
-    // #798's `tmdbProvisional` (a pass ending with the take Pending), and the FILMS axis printed its header alone
+    // #798's `tmdbTake` (a pass ending with the take Pending), and the FILMS axis printed its header alone
     val scalars = ea.productElementNames.zip(ea.productIterator.zip(eb.productIterator)).collect {
       case (n, (x, y)) if x != y && n != "data" => n -> s"  scalar $n: $labelA=${short(x)} $labelB=${short(y)}"
     }.toSeq

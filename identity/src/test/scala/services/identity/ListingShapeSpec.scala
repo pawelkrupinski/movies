@@ -21,7 +21,7 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
     ListingShape.venueStated(own) shouldBe true
     // Flicks' film page linked as its page: the entry's claim, read onto it or not
     ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"))) shouldBe false
-    ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"), pageFacts = true)) shouldBe false
+    ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"), facts = services.identity.measures.Listing.Facts.WithPage)) shouldBe false
     // a showtimes feed's catalogue id
     ListingShape.venueStated(own.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Webedia.source, "227420")))) shouldBe false
     // the venue's own page

@@ -26,7 +26,7 @@ import services.titles.TitleNormalizer
 final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNormalizer, calibration: IdentityCalibration,
                                 pins: PinConstraints = PinConstraints.None,
                                 decorations: TitleDecorations = TitleDecorations.resolver,
-                                store: IdentityModelStore = new InMemoryIdentityModelStore,
+                                store: IdentityModelStore,
                                 rules: String = "",
                                 regionBatch: Int = IncrementalResolver.RegionBatch,
                                 mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None,

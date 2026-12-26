@@ -75,7 +75,7 @@ trait AgreementWiring { self: WorkerWiring =>
                         metrics: services.identity.agreement.AgreementStage.Metrics = services.identity.agreement.AgreementStage.Metrics.Silent,
                         askNow: services.identity.agreement.AgreementStage.AskNow = services.identity.agreement.AgreementStage.AskNow.Never,
                         staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
-                        keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
+                        keys: services.identity.agreement.AgreementKeys,
                         searchFilings: Option[services.identity.agreement.SearchFilings] = None)
       : services.identity.agreement.AgreementStage =
     services.identity.agreement.AgreementStageComposition(

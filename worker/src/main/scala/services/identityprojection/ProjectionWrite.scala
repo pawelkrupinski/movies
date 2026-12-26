@@ -53,7 +53,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     ProjectionWrite.identified(changed, before).foreach(announced)
     lastUnwritten.set((unwritten, parked))
     val tick = ProjectionTick(Some(resolution), Some(plan), run.listed, changed.size - declined, plan.retired.size, declined, None, phases.all,
-      changed = changed,
+      scoped = false, changed = changed,
       agreement = if (agreementBacklog()) ProjectionTick.Agreement.Backlog else ProjectionTick.Agreement.Read)
     logWritten(tick, drafted, films, phases, unwritten)
     tick

@@ -87,16 +87,16 @@ class CorpusDiffSpec extends AnyFlatSpec with Matchers {
     diff should include ("scalar tmdbId: pass0=Some(1) pass1=Some(2)")
   }
 
-  // PL convergence #798: two orders' films differed only in `tmdbProvisional` (one pass ended with the take Pending), and
+  // PL convergence #798: two orders' films differed only in `tmdbTake` (one pass ended with the take Pending), and
   // the FILMS axis printed its header and nothing else -- the diff named a fixed list of fields that left it out.
   it should "name every field two films differ in, not only the ones it lists" in {
     import models.Kinoteka
     val a = film("Tajemnica", Kinoteka, "Tajemnica", tmdb = Some(1))
-    val b = a.copy(record = a.record.copy(tmdbProvisional = true))
+    val b = a.copy(record = a.record.copy(tmdbTake = models.TmdbTake.Provisional))
 
     val diff = CorpusDiff.records(Seq(a), Seq(b), "pass1", "pass2")
-    diff should include ("tmdbProvisional: pass1=false pass2=true")
-    diff.linesIterator.next() shouldBe "1 film(s) differ — tmdbProvisional ×1"
+    diff should include ("tmdbTake: pass1=Decided pass2=Provisional")
+    diff.linesIterator.next() shouldBe "1 film(s) differ — tmdbTake ×1"
   }
 
   "the pending takes a pass ended with" should "name each take's listings and what it awaits, capped, and nothing decided" in {

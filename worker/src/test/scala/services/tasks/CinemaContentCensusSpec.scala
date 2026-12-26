@@ -1,7 +1,7 @@
 package services.tasks
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.{ArchivedScrape, Cinema, CinemaCityArkadia, CinemaCityKinepolis, CinemaCityWroclavia, ContentStamp, Country}
+import models.{ArchivedScrape, Cinema, CinemaCityArkadia, CinemaCityKinepolis, CinemaCityWroclavia, ContentStamp, Country, EmptyListing}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.StubCinemaScraper
@@ -161,7 +161,7 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
   it should "leave out a venue whose source last said it has no schedule, but keep one nothing vouches for" in {
     val (c, oldestAge, _, stale) = censusWithStale(new StubArchive(Map(
       producing.displayName -> ContentStamp(Some(now.minusSeconds(3600))),
-      quiet.displayName     -> ContentStamp(Some(now.minusSeconds(40 * 86400)), noScheduleListed = true),
+      quiet.displayName     -> ContentStamp(Some(now.minusSeconds(40 * 86400)), emptyListing = EmptyListing.NoScheduleListed),
       never.displayName     -> ContentStamp(Some(now.minusSeconds(30 * 86400))))))
     c.sample()
     valueOf(stale) shouldBe 1.0                                      // the unvouched 30-day one only

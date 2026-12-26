@@ -44,7 +44,7 @@ object CorrectionFlipReplaySpec {
       val now = listings.map(_.key).toSet
       flips.record(s"$steps ${if (events.isEmpty) "re-apply" else events.mkString("+")}",
         resolution.decisions.iterator.flatMap(d => d.members.map(_ -> TakeFlips.Served(d.film.fold("none")(id => s"tmdb:$id"), s"${d.basis}",
-          pending = stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]))),
+          pending = stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending], standing = false))),
         _ => events.contains("answer") || now != cluster)
       cluster = now
       last = resolution.decisions.flatMap(d => d.members.map(_ -> d.film)).toMap

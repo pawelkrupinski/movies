@@ -23,8 +23,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val close = films.count { case (_, film, _) => rivalling(film) }
     films.map { case (tmdbId, film, rank) =>
       val measures = IdentityMeasures.listingFilm(listing, film, rank, close - (if (rivalling(film)) 1 else 0), 0, houses)
-      Scored(Candidate(TmdbId(tmdbId), film), calibration.probability(ListingFilm, measures), measures, denial = None, listing, rank,
-        houseProduction = StageRelays.billsUnderItsHouse(listing, film, houses))
+      PlainScored(Candidate(TmdbId(tmdbId), film), calibration.probability(ListingFilm, measures), measures, denial = None, listing, rank)
+        .copy(houseProduction = StageRelays.billsUnderItsHouse(listing, film, houses))
     }.sortBy(scored => (-scored.probability, scored.candidate.tmdbId))
   }
   private def alone(candidates: Seq[Scored]): Option[Scored.Accepted] = acceptance.aloneNamed(candidates).map(_._1)
@@ -681,8 +681,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val film = Film("Terminator 2: Judgment Day", year = Some(1991), runtime = Some(137))
     def scored(tmdbId: Int, candidate: Film, rank: Int) = {
       val measures = IdentityMeasures.listingFilm(listing, candidate, Some(rank), 0, 0, learned.get)
-      Scored(Candidate(TmdbId(tmdbId), candidate), calibration.probability(ListingFilm, measures), measures, denial = None, listing, Some(rank),
-        houseProduction = StageRelays.billsUnderItsHouse(listing, candidate, learned.get))
+      PlainScored(Candidate(TmdbId(tmdbId), candidate), calibration.probability(ListingFilm, measures), measures, denial = None, listing, Some(rank))
+        .copy(houseProduction = StageRelays.billsUnderItsHouse(listing, candidate, learned.get))
     }
     val candidates = Seq(scored(280, film, 1), scored(473793, makingOf, 2)).sortBy(candidate => -candidate.probability)
     thePoint {
@@ -852,7 +852,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   "a no-match's lean" should "name its best film at 1.25 times the runner-up's probability, and none nearer than that" in {
     // the search sweep (measure/identity-film-search): a lean at 1.25× completes agreements 2× left without one
     val listing = MeasuredListing("Bohater")
-    def scored(id: Int, p: Double) = Scored(Candidate(TmdbId(id), Film("Bohater", year = Some(2000 + id % 100))), p, Map.empty, denial = None, listing, Some(1))
+    def scored(id: Int, p: Double) = PlainScored(Candidate(TmdbId(id), Film("Bohater", year = Some(2000 + id % 100))), p, Map.empty, denial = None, listing, Some(1))
     acceptance.leaning(Seq(scored(672208, 0.30), scored(425751, 0.20))).map(_.candidate.tmdbId) shouldBe Some(672208)
     acceptance.leaning(Seq(scored(672208, 0.30), scored(425751, 0.25))) shouldBe None
   }
@@ -860,8 +860,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   "the release veto's rivals" should "count no fewer than none, however many namesakes it took away" in {
     // the `rivals` measure counts the namesakes ranked against the film; the veto may take away more than it counts
     val listing = MeasuredListing("Diabły")
-    val scored  = Scored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.5, Map("rivals" -> Measure.Number(1)), denial = None,
-      listing, Some(1), vetoedRivals = 3)
+    val scored  = PlainScored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.5, Map("rivals" -> Measure.Number(1)), denial = None,
+      listing, Some(1)).copy(vetoedRivals = 3)
     scored.unvetoed(scored.measures)("rivals") shouldBe Measure.Number(0)
     scored.copy(vetoedRivals = 1).unvetoed(scored.measures)("rivals") shouldBe Measure.Number(0)
     scored.copy(measures = Map("rivals" -> Measure.Number(4))).unvetoed(Map("rivals" -> Measure.Number(4)))("rivals") shouldBe
@@ -869,7 +869,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   }
 
   "a probability cut" should "be the weakest denial only when no pin is behind it" in {
-    val cut    = Scored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.1, Map.empty, denial = Some(Denial("cut", Denial.Kind.ProbabilityCut)),
+    val cut    = PlainScored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.1, Map.empty, denial = Some(Denial("cut", Denial.Kind.ProbabilityCut)),
       MeasuredListing("Diabły"), Some(1))
     cut.deniedByCutOnly shouldBe true
     cut.copy(deniedBy = Scored.DeniedBy.Pin).deniedByCutOnly shouldBe false
@@ -878,7 +878,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
   "a denial" should "be told apart by its kind, never by its text" in {
     // denials were compared by text (`startsWith`, `contains`): a reason worded like the veto or the cut was read as one
     val listing = MeasuredListing("Diabły")
-    def scored(denial: Denial) = Scored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.5, Map.empty, Some(denial), listing, Some(1))
+    def scored(denial: Denial) = PlainScored(Candidate(TmdbId(1), Film("Diabły", year = Some(1971))), 0.5, Map.empty, Some(denial), listing, Some(1))
     val veto = ReleaseVeto.why("PL", TmdbId(12))
     veto.releasedBeside shouldBe Some(12)
     Denial(veto.why).isReleaseVeto shouldBe false
@@ -894,9 +894,9 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val listing  = MeasuredListing("Ktoś całkiem obcy")
     val stranger = Film("Ktoś całkiem obcy", year = Some(2007), runtime = Some(109))
     val measures = IdentityMeasures.listingFilm(listing, stranger, Some(1), 0, 0, BannerHouses.Unknown)
-    val foley    = Scored(Candidate(TmdbId(7183), stranger), 0.463, measures, denial = None, listing, Some(1))
-    val andersen = Scored(Candidate(TmdbId(1193128), Film("قضية الغرباء", year = Some(2025), runtime = Some(103))), 0.478,
-      measures + ("venues.corroborating" -> Measure.Number(1)), denial = None, listing, None, suggestedOnly = true)
+    val foley    = PlainScored(Candidate(TmdbId(7183), stranger), 0.463, measures, denial = None, listing, Some(1))
+    val andersen = PlainScored(Candidate(TmdbId(1193128), Film("قضية الغرباء", year = Some(2025), runtime = Some(103))), 0.478,
+      measures + ("venues.corroborating" -> Measure.Number(1)), denial = None, listing, None).copy(suggestedOnly = true)
     alone(Seq(andersen, foley)) shouldBe None
     // one it outscores, or one no other venue's listing corroborates, is no reason to decline
     alone(Seq(foley, andersen.copy(probability = 0.2))).map(_._1.candidate.tmdbId) shouldBe Some(7183)

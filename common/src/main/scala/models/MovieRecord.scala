@@ -88,11 +88,9 @@ case class MovieRecord(
   // for the same reason. None on a row that has never resolved.
   tmdbBasis:         Option[String] = None,
 
-  // Whether `tmdbId` is PROVISIONAL: the identity model's take is Pending (`TakeOutcome.Pending`), decided on the
-  // inputs as they stand while an answer it reads -- a search, a venue page, a record -- is not filed yet. A flag on
-  // the take served, never an earlier take held in its place (identity-flips-structural step 6, the owner 2026-10-31).
-  // False (the stored field absent) when decided; defaulted and last, like `tmdbBasis`, so every older row decodes as decided.
-  tmdbProvisional:   Boolean = false,
+  // Whether `tmdbId` is the identity model's settled take or a PROVISIONAL one ([[TmdbTake]]). Stored as the
+  // `tmdbProvisional` flag (`StoredMovieDto`), absent when decided, so every older row decodes as decided.
+  tmdbTake:          TmdbTake = TmdbTake.Decided,
 
   // When Metacritic's stored page for this row FIRST read as its shell (HTTP 200, no `Movie` block), kept until a
   // later read shows a real page (cleared) or the shell again 24 h after (the link is dropped). Metacritic serves the
@@ -435,6 +433,12 @@ case class MovieRecord(
     Source.ResolvedMetadata.flatMap(s => data.get(s).flatMap(_.originalTitle)).toSet
 
 }
+
+/** Whether a film's `tmdbId` is the identity model's settled take (`Decided`) or a PROVISIONAL one: the take Pending
+ *  (`TakeOutcome.Pending`), decided on the inputs as they stand while an answer it reads -- a search, a venue page, a
+ *  record -- is not filed yet. A mark on the take served, never an earlier take held in its place
+ *  (identity-flips-structural step 6, the owner 2026-10-31). */
+enum TmdbTake derives CanEqual { case Decided, Provisional }
 
 object MovieRecord {
   /** How many other venues' posters a card's fallback chain offers before the catalogues' (TMDB, IMDb). */

@@ -5,7 +5,7 @@ package services.identityprojection
  *  process's own takes, what the last projection wrote to build on (none: the next reads and projects the whole corpus) and
  *  whether the period has asked for its first projection. Held by the projection's one writer in an atomic cell. */
 private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 0, scopedSinceWhole: Int = 0, ownTakes: ProjectionProgress.StoredTakes = ProjectionProgress.StoredTakes.Foreign,
-                                                      lastWrite: Option[ProjectionProgress.Last] = None, periodAsked: Boolean = false) {
+                                                      lastWrite: Option[ProjectionProgress.Last] = None, periodAsked: Boolean) {
   /** A projection begins: until it has written everything it planned, there is nothing to build on. */
   def begun: ProjectionProgress = copy(lastWrite = None)
 
@@ -41,6 +41,9 @@ private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 
 }
 
 private[services] object ProjectionProgress {
+  /** A process's first projection's: nothing shrunk or scoped yet, foreign takes stored, nothing written, nothing asked. */
+  val Initial: ProjectionProgress = ProjectionProgress(periodAsked = false)
+
   /** That the last projection wrote everything it planned, and the FilmId map's size once it had. */
   final case class Last(counters: Int)
 

@@ -69,7 +69,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
   /** What the identity model over the store's answers finds unanswered — what a round asks. */
   private def modelGaps(s: TmdbStore): AnswersChanged = {
     val model = new IncrementalResolver(new StoredTmdbLookups(s, "pl-PL", UnansweredTmdbLookups, new ObservationReads), normalizer,
-      IdentityCalibration.resolver)
+      IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)
     model.batch(seen = listings)
     model.gaps
   }

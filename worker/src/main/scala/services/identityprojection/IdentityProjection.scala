@@ -21,7 +21,7 @@ import services.movies.MovieCache
 final case class ProjectionTick(resolution: Option[Resolution], plan: Option[ProjectionPlan], listings: Int, written: Int,
                                 retired: Int, declined: Int, refused: Option[String], phases: Seq[ProjectionPhase] = Nil,
                                 slotsReused: Int = 0, slotsBuilt: Int = 0, slotMisses: (Int, Int, Int) = (0, 0, 0),
-                                scoped: Boolean = false, changed: Seq[ProjectedFilm] = Nil, agreement: ProjectionTick.Agreement = ProjectionTick.Agreement.Read,
+                                scoped: Boolean, changed: Seq[ProjectedFilm] = Nil, agreement: ProjectionTick.Agreement = ProjectionTick.Agreement.Read,
                                 allocatedBytes: Long = 0) {
   def wroteNothing: Boolean = written == 0 && retired == 0
   /** Whether a film it wrote names a TMDB film whose details are still to come. */
@@ -193,7 +193,7 @@ final class IdentityProjection(
     try runner.submit((() => body): java.util.concurrent.Callable[A]).get()
     catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
   /** What the last projection left for the next ([[ProjectionProgress]]): the writer thread's alone, moved by pure transitions. */
-  private val progress = new java.util.concurrent.atomic.AtomicReference(ProjectionProgress())
+  private val progress = new java.util.concurrent.atomic.AtomicReference(ProjectionProgress.Initial)
 
   /** The model's resolution the last projection read, and what the agreement made of it: the live takes the staging
    *  publisher reads. Both are shared with the model and the stage, nothing copied. */
@@ -266,7 +266,7 @@ final class IdentityProjection(
     // A refusal writes nothing, so what the last projection left is still what the stored films are of.
     progress.updateAndGet(_.refused(stored, run.previous))
     logger.warn(s"identity projection refused (${reason.label}): $why; the stored films keep serving (${phases.render})")
-    ProjectionTick(resolution, None, run.listed, 0, 0, 0, Some(why), phases.all)
+    ProjectionTick(resolution, None, run.listed, 0, 0, 0, Some(why), phases.all, scoped = false)
   }
 
   private def resolveAndProject(run: ProjectionRun, phases: ProjectionPhases, counters: FilmIdCounters): ProjectionTick = {

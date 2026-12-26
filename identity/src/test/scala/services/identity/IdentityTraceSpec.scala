@@ -189,7 +189,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
         added.iterator.flatMap(_.build()).foreach(trace => filed(trace.listing) = trace)
       }
     }
-    val model = new IncrementalResolver(new FilmTable(lynch, normalizer), normalizer, IdentityCalibration.resolver, traces = sink)
+    val model = new IncrementalResolver(new FilmTable(lynch, normalizer), normalizer, IdentityCalibration.resolver, traces = sink, store = new InMemoryIdentityModelStore)
     model.batch(seen = Seq(credited, bare))
     filed.keySet shouldBe Set(credited.key, bare.key)
     filed(credited.key).film shouldBe Some(1018)

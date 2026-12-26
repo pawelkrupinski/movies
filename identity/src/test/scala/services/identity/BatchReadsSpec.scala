@@ -33,7 +33,7 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
   /** A model over `lookups` tracked and counted: the model, and the lookups holding its last batch's counts. */
   private def modelOver(lookups: IdentityLookups, reads: BatchReads) = {
     val tracked = new TrackedLookups(lookups, new ObservationReads, reads)
-    tracked -> new IncrementalResolver(tracked, normalizer, calibration, decorations = TitleDecorations.None)
+    tracked -> new IncrementalResolver(tracked, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
   }
 
   "a batch whose lookups answer one version" should "count its asks, and no answer read in two versions" in {
@@ -62,7 +62,7 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
   "the counts" should "belong to the last batch only, and stay unchanged by what the lookups answer" in {
     val reads   = new BatchReads
     val (tracked, counted) = modelOver(corpus.lookups, reads)
-    val plain   = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val plain   = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     counted.batch(seen = corpus.listings); plain.batch(seen = corpus.listings)
     ResolutionSignature.of(counted) shouldBe ResolutionSignature.of(plain)
     val first = tracked.lastBatchReads

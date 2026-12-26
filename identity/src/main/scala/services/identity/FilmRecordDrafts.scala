@@ -2,7 +2,7 @@ package services.identity
 
 import java.time.Instant
 
-import models.{Cinema, FilmId, Filmweb, FilmwebId, FilmwebPages, Imdb, ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, WikidataId}
+import models.{Cinema, FilmId, Filmweb, FilmwebId, FilmwebPages, Imdb, ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, TmdbTake, WikidataId}
 import services.identity.measures.ResolverDecision
 import services.titles.TitleNormalizer
 
@@ -18,7 +18,7 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
   import index.storedById
 
   private val filmOf        = within.clusters.iterator.map(c => c.members -> c.film).toMap
-  private val provisionalOf = within.clusters.iterator.map(c => c.members -> c.provisional).toMap
+  private val takeOf        = within.clusters.iterator.map(c => c.members -> c.take).toMap
   private val unmatchedOf   = within.clusters.filter(_.film.isEmpty).map(c => c.members -> c).toMap
 
   /** One planned film's draft: its venues' shapes kept for the next draft, and its record. */
@@ -42,7 +42,7 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
       tmdbAttempt   = Option.when(film.isEmpty)(ResolverAttempt),
       // its take Pending -- the decision on the inputs as they stand, an answer it reads not filed yet: served marked
       // provisional, never held to an earlier take (step 6, the owner 2026-10-31)
-      tmdbProvisional = provisionalOf.getOrElse(members, false),
+      tmdbTake      = takeOf.getOrElse(members, TmdbTake.Decided),
       // The one exception, still carried: the title its first draft read, while it is the same film. It decides no
       // take, only what the IMDb id resolver searches for a film TMDB links no IMDb id for — and that id, kept with the
       // film, would move with it ("Samson i Dalila" (2026) is found as its first listing's "Opera-samson i dalila", not

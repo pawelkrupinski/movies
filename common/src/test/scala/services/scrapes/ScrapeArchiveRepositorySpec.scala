@@ -161,11 +161,11 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(blank(Multikino, Noon).copy(emptyListing = EmptyListing.NoScheduleListed))
 
     repository.find(Multikino).value.lastBarren.value.noScheduleListed shouldBe true
-    repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = true))
+    repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), emptyListing = EmptyListing.NoScheduleListed))
 
     repository.record(threw(Multikino, Evening, "parse error"))
     thePoint {
-      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = false))
+      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), emptyListing = EmptyListing.Unvouched))
     }
   }
 
@@ -181,7 +181,7 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     val underlying = new InMemoryScrapeArchiveRepository
     val forwarding = new ForwardingScrapeArchive(underlying) {}
     forwarding.record(blank(Multikino, Noon).copy(emptyListing = EmptyListing.NoScheduleListed))
-    forwarding.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None, noScheduleListed = true))
+    forwarding.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None, emptyListing = EmptyListing.NoScheduleListed))
   }
 
   it should "start a new run after a success, not resume the old one" in {

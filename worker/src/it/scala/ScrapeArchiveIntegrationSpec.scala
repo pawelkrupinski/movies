@@ -2,7 +2,7 @@ package integration
 
 import tools.{SpecTimeouts, VersionedWrite}
 
-import models.{Cinema, CinemaMovie, ContentStamp, Movie, Multikino, ScrapeAttempt, ScrapeOutcome, Showtime}
+import models.{Cinema, CinemaMovie, ContentStamp, EmptyListing, Movie, Multikino, ScrapeAttempt, ScrapeOutcome, Showtime}
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
@@ -240,12 +240,12 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     purging {
       repository.record(scraped(Morning, Seq(minimal)))
       repository.record(blank(Noon).copy(emptyListing = models.EmptyListing.NoScheduleListed))
-      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = true))
+      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), emptyListing = EmptyListing.NoScheduleListed))
       repository.find(Multikino).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
 
       repository.record(blank(Evening))
       thePoint {
-        repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = false))
+        repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), emptyListing = EmptyListing.Unvouched))
       }
     }
   }

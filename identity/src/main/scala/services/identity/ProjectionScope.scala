@@ -18,23 +18,24 @@ object ClusterId {
 }
 
 /** A cluster: its listings published now, the TMDB film the resolver matched them to, and — for none — the fallback source's
- *  film it took instead ([[ResolverDecision.fallback]]). `provisional`: one of its decisions awaits an answer
+ *  film it took instead ([[ResolverDecision.fallback]]). `take` [[models.TmdbTake.Provisional]]: one of its decisions awaits an answer
  *  ([[ResolverDecision.awaits]]: a search, a venue page, a pool record): its take is the model's decision on the inputs as
  *  they stand, served marked so (step 6). The model's awaits alone -- a pure function of the inputs, read off decisions the
  *  projection holds anyway -- not the agreement stage's own waits, which depend on what an apply read and cost a pass
  *  over every decision each tick. */
 final case class Cluster(members: Set[ListingKey], film: Option[TmdbId], fallback: Option[ResolverDecision.Fallback] = None,
-                         provisional: Boolean = false) derives CanEqual
+                         take: models.TmdbTake = models.TmdbTake.Decided) derives CanEqual
 
 object Cluster {
   /** Cluster `id` of `decisions`, over the listings `published`: none when it publishes none. */
   def of(id: ClusterId, decisions: Seq[ResolverDecision], published: ListingKey => Boolean): Option[Cluster] = {
     val members     = decisions.iterator.flatMap(_.members).filter(published).toSet
     // a decision of its published listings Pending: the take served provisionally (step 6)
-    val provisional = decisions.exists(d => d.awaits.nonEmpty && d.members.exists(published))
+    val take =
+      if (decisions.exists(d => d.awaits.nonEmpty && d.members.exists(published))) models.TmdbTake.Provisional else models.TmdbTake.Decided
     Option.when(members.nonEmpty)(id match {
-      case ClusterId.Matched(film) => Cluster(members, Some(film), provisional = provisional)
-      case _                       => Cluster(members, None, decisions.iterator.flatMap(_.fallback).nextOption(), provisional)
+      case ClusterId.Matched(film) => Cluster(members, Some(film), take = take)
+      case _                       => Cluster(members, None, decisions.iterator.flatMap(_.fallback).nextOption(), take)
     })
   }
 }

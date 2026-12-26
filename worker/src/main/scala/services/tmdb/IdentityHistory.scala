@@ -28,11 +28,17 @@ import play.api.Logging
  */
 final case class HistoryEntry(kind: String, id: String, at: Long, before: Option[BsonDocument], after: Option[BsonDocument],
                               build: String, failure: Option[String] = None,
-                              /** `before` not known — a writer that keeps no read of what it replaced (a family answer, a
-                               *  marker, a venue page this process had not seen): `None` then says nothing, not "absent". */
-                              beforeUnknown: Boolean = false)
+                              /** Whether `before` is known ([[HistoryEntry.Before]]): `Unknown` for a writer that keeps no read of
+                               *  what it replaced (a family answer, a marker, a venue page this process had not seen) — `None`
+                               *  then says nothing, not "absent". */
+                              beforeKnown: HistoryEntry.Before = HistoryEntry.Before.Known) {
+  /** Is `before` not known ([[HistoryEntry.Before.Unknown]])? */
+  def beforeUnknown: Boolean = beforeKnown == HistoryEntry.Before.Unknown
+}
 
 object HistoryEntry {
+  /** Whether an entry's `before` is what it replaced (`Known`), or says nothing (`Unknown`): its writer kept no read of it. */
+  enum Before derives CanEqual { case Known, Unknown }
   val Listing = "listing"
   val Take    = "take"
   val Failure = "failure"
@@ -141,5 +147,5 @@ object MongoIdentityHistory {
     HistoryEntry(d.getString("kind").getValue, d.getString("id").getValue, d.getDateTime("at").getValue,
       Option(d.get("before")).filter(_.isDocument).map(_.asDocument), Option(d.get("after")).filter(_.isDocument).map(_.asDocument),
       Option(d.get("build")).filter(_.isString).fold("")(_.asString.getValue), Option(d.get("failure")).filter(_.isString).map(_.asString.getValue),
-      Option(d.get("beforeUnknown")).exists(v => v.isBoolean && v.asBoolean.getValue))
+      if (Option(d.get("beforeUnknown")).exists(v => v.isBoolean && v.asBoolean.getValue)) HistoryEntry.Before.Unknown else HistoryEntry.Before.Known)
 }

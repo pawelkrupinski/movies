@@ -182,7 +182,7 @@ object StageRelays {
       val all             = titles.flatMap(fragments).distinct
       val (houses, works) = all.partition(namesAHouse)
       Relay(works.flatMap(wordsOf).filter(word => word.length >= 4 && !HouseCommonWords(word) && !ScreeningWords(word)).toSet,
-        works.flatMap(billedIn(_, seasonNamed = true)).toSet, all.filterNot(namesOnlyTheArt).map(wholeKey).filter(_.nonEmpty).toSet,
+        works.flatMap(billedIn(_, seasonNamed = true, housed = true)).toSet, all.filterNot(namesOnlyTheArt).map(wholeKey).filter(_.nonEmpty).toSet,
         houses.map(houseWords).filter(_.nonEmpty).distinct)
     }
   }
@@ -405,7 +405,7 @@ object StageRelays {
    *  or the house's word before it ("Opera-makbet", "MET Manon", "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET
    *  DALILA"). Elsewhere the words before it make another title: "I Play Rocky" (the musical "Rocky"), "Wild Horse
    *  Nine" ("Nine"), "All About My Mother" ("Mother"), "Dune (1984)" ("1984"), never a relay of the work. */
-  private[identity] def billedIn(piece: String, seasonNamed: Boolean, housed: Boolean = true): Set[StageWorkId] = {
+  private[identity] def billedIn(piece: String, seasonNamed: Boolean, housed: Boolean): Set[StageWorkId] = {
     val tokens = IdentityMeasures.words(piece).toIndexedSeq
       .reverse.dropWhile(token => token.length == 2 && token.forall(_.isDigit)).reverse
     val ends   = if (housed) tokens.indices.map(tokens.drop) else Seq(tokens)

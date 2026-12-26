@@ -63,7 +63,7 @@ case class StoredMovieDto(
   // `Source.displayName` like `sourceData`. Optional so legacy documents decode
   // to None → empty map; omitted when empty to keep documents lean.
   retainedSynopses:  Option[Map[String, String]],
-  // `MovieRecord.tmdbProvisional`: Some(true) while the take is Pending, absent otherwise (legacy rows decode as None).
+  // `MovieRecord.tmdbTake`: Some(true) while the take is Provisional, absent otherwise (legacy rows decode as None).
   tmdbProvisional:   Option[Boolean],
   // `MovieRecord.metacriticShellSeenAt`; absent on every document written before it existed.
   metacriticShellSeenAt: Option[Instant],
@@ -110,7 +110,7 @@ object StoredMovieDto {
       sourceData        = Some(r.data.map { case (s, sd) => s.displayName -> sd }),
       retainedSynopses  = Option.when(r.retainedSynopses.nonEmpty)(
                             r.retainedSynopses.map { case (s, v) => s.displayName -> v }),
-      tmdbProvisional   = Option.when(r.tmdbProvisional)(true),
+      tmdbProvisional   = Option.when(r.tmdbTake == models.TmdbTake.Provisional)(true),
       metacriticShellSeenAt = r.metacriticShellSeenAt,
       updatedAt         = updatedAt
     )
@@ -125,7 +125,7 @@ object StoredMovieDto {
       rottenTomatoes    = dto.rottenTomatoes,
       tmdbId            = dto.tmdbId,
       tmdbBasis         = dto.tmdbBasis,
-      tmdbProvisional   = dto.tmdbProvisional.contains(true),
+      tmdbTake          = if (dto.tmdbProvisional.contains(true)) models.TmdbTake.Provisional else models.TmdbTake.Decided,
       metacriticShellSeenAt = dto.metacriticShellSeenAt,
       wikidataId        = dto.wikidataId,
       metacriticUrl     = dto.metacriticUrl,

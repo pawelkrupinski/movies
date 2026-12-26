@@ -112,12 +112,12 @@ case class BarrenAttempt(
   // for an empty. Retries of one run are one run ([[SeparateRuns]]). `None` for a run that began before the count existed, which stays
   // uncounted until it ends (see [[BarrenAttempt.continuing]]).
   failedRuns: Option[Int] = None,
-  // The source itself affirmatively listed NO schedule — the venue's page parsed and said it has
-  // nothing on (a drive-in closed for the season), rather than an empty result nothing vouches
-  // for. Only ever true on an [[ScrapeOutcome.Empty]]: a throw vouches for nothing. Not carried
+  // NoScheduleListed when the source itself affirmatively listed NO schedule — the venue's page parsed and said it
+  // has nothing on (a drive-in closed for the season), rather than an empty result nothing vouches for
+  // (Unvouched). Only ever NoScheduleListed on an [[ScrapeOutcome.Empty]]: a throw vouches for nothing. Not carried
   // forward by [[BarrenAttempt.continuing]] — each attempt answers for itself, so a later failure
-  // or an unvouched empty clears it. See [[ScrapeAttempt.noScheduleListed]].
-  noScheduleListed: Boolean = false,
+  // or an unvouched empty clears it. See [[ScrapeAttempt.emptyListing]].
+  emptyListing: EmptyListing = EmptyListing.Unvouched,
   // The upstream listing that produced this attempt (`CinemaScraper.sourceKey`) — what a 404 is a
   // verdict ON. A venue re-wired to another source has not been heard from at its new one, so the
   // gone-page back-off ([[GoneUpstream.skipScrape]]) holds only while the venue's scraper still
@@ -128,6 +128,8 @@ case class BarrenAttempt(
   /** When this barren run started — `since` once one has been carried, else this
    *  attempt itself. */
   def runStartedAt: Instant = since.getOrElse(at)
+  /** Did the source affirmatively list no schedule ([[EmptyListing.NoScheduleListed]])? */
+  def noScheduleListed: Boolean = emptyListing == EmptyListing.NoScheduleListed
 }
 
 object BarrenAttempt {
@@ -198,11 +200,14 @@ case class ArchivedScrape(
  *  (`None`: never), and whether the newest attempt since then was its source
  *  affirmatively listing no schedule — a venue closed for the season, as opposed to
  *  one whose parser may have stopped matching. */
-final case class ContentStamp(lastContentAt: Option[Instant], noScheduleListed: Boolean = false)
+final case class ContentStamp(lastContentAt: Option[Instant], emptyListing: EmptyListing = EmptyListing.Unvouched) {
+  /** Did the newest attempt since its content affirmatively list no schedule ([[EmptyListing.NoScheduleListed]])? */
+  def noScheduleListed: Boolean = emptyListing == EmptyListing.NoScheduleListed
+}
 
 object ContentStamp {
   def of(row: ArchivedScrape): ContentStamp =
-    ContentStamp(row.contentAt, row.lastBarren.exists(_.noScheduleListed))
+    ContentStamp(row.contentAt, row.lastBarren.fold(EmptyListing.Unvouched)(_.emptyListing))
 }
 
 /** One scrape attempt as the runner observed it — the archive's input. Its
@@ -230,7 +235,7 @@ case class ScrapeAttempt(
   def filing: Either[SuccessfulScrape, BarrenAttempt] = outcome match {
     case ScrapeOutcome.Ok => Left(SuccessfulScrape(at, listingComplete, films))
     case barren           => Right(BarrenAttempt(at, barren, error,
-      noScheduleListed = barren == ScrapeOutcome.Empty && emptyListing == EmptyListing.NoScheduleListed, sourceKey = sourceKey))
+      emptyListing = if (barren == ScrapeOutcome.Empty) emptyListing else EmptyListing.Unvouched, sourceKey = sourceKey))
   }
 }
 

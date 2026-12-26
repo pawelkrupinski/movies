@@ -51,7 +51,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
   private def batched(seed: Long): (GeneratedIdentityCorpus, FiledMidBatch, IncrementalResolver) = {
     val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
     val lookups = new FiledMidBatch(corpus.lookups)
-    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
     model.batch(seen = corpus.listings)
     (corpus, lookups, model)
   }

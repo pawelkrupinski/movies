@@ -329,7 +329,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     var model = Option.empty[IncrementalResolver]
     val titles = services.movies.SingleCountryNormalizer.titleNormalizer
     val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(lookups, reads), titles, IdentityCalibration.resolver); model = Some(m); m },
+      () => { val m = new IncrementalResolver(new TrackedLookups(lookups, reads), titles, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore); model = Some(m); m },
       reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(),
       clock = _root_.tools.SpecClock.Pinned)
     w.store.onChanged(service.observed)

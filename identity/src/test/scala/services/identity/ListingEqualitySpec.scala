@@ -41,7 +41,7 @@ class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPrope
   it should "read no field outside the model's: the poster, the synopsis' names and words, the page's facts merged" in {
     forAll(listings, minSuccessful(300)) { a =>
       val b = a.copy(poster = Some("https://example.com/p.jpg"), names = VenueNames.of(Seq("Wojciech Has")),
-        words = ProseWords.ofWords(Seq("Lalka")), pageFacts = !a.pageFacts)
+        words = ProseWords.ofWords(Seq("Lalka")), facts = if (a.pageFacts) Listing.Facts.Own else Listing.Facts.WithPage)
       a shouldBe b
       a.## shouldBe b.##
     }
@@ -91,7 +91,7 @@ object ListingEqualitySpec {
     years.map(y => (l: Listing) => l.copy(performanceYear = y)),
     Gen.oneOf(Listing.Standing.values.toSeq).map(s => (l: Listing) => l.copy(standing = s)),
     Gen.option(Gen.const("https://kino/p.jpg")).map(p => (l: Listing) => l.copy(poster = p)),
-    Gen.oneOf(true, false).map(p => (l: Listing) => l.copy(pageFacts = p)))
+    Gen.oneOf(Listing.Facts.values.toSeq).map(f => (l: Listing) => l.copy(facts = f)))
 
   private def changed(from: Listing, most: Int): Gen[Listing] =
     Gen.choose(0, most).flatMap(n => Gen.listOfN(n, Gen.oneOf(changes).flatMap(identity))).map(_.foldLeft(from)((l, f) => f(l)))

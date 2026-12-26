@@ -18,7 +18,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
                                                  rules: services.identity.agreement.UnifiedRules, listedOn: Option[VoterFamily],
                                                  askNow: AgreementStage.AskNow,
                                                  private[agreement] val clock: java.time.Clock,
-                                                 private[agreement] val tmdbReads: TmdbReadTracking = new TmdbReadTracking) {
+                                                 private[agreement] val tmdbReads: TmdbReadTracking) {
 
   /** What every stage of the pipeline reads, through the receipt being made ([[AgreementEvidence]]). */
   private[agreement] val evidence = new AgreementEvidence(sources, tmdbReads)
