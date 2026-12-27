@@ -97,6 +97,7 @@ SETTINGS: Dict[str, str] = {
     "uncovered-baseline": "quality/uncovered-baseline.tsv",  # the uncovered gate's frozen rows (uncovered_gate)
     "uncovered-exceptions": "",                  # the uncovered gate's exception table (dated rows keep a file on purpose): none by default
     "uncovered-trailer": "Coverage",             # the trailer that admits a new or raised uncovered row (register it with a `trailer` row)
+    "uncovered-ignored-calls": "",               # method names (comma or space separated): an uncovered scoverage statement inside a call `<receiver>.<name>(...)` of one is not counted (`trace,debug,info,warn,error`): none by default
     "uncovered-skip": "",                        # a regex over a file's path: a match (generated sources) is neither measured nor held
     "mutants-reports": "",                       # space-separated paths or globs of the mutation-testing-elements JSON reports (stryker4s report.json) the surviving-mutants gate reads: none = exit 2
     "mutants-baseline": "quality/mutants-baseline.tsv",  # the surviving-mutants gate's frozen rows (mutants_gate)

@@ -151,6 +151,8 @@ table-language	test/resources/concept-exceptions.tsv	Python,JavaScript,Scala
 # kept only as a dated row of the exception table.
 setting	uncovered-reports	*/target/scala-*/scoverage-report/scoverage.xml
 setting	uncovered-baseline	test/resources/uncovered-baseline.tsv
+# a log call at ANY level is exempt from coverage as from mutation (the owner, 2026-12-27; library v0.61.0): statements inside `<receiver>.<level>(...)` are not counted
+setting	uncovered-ignored-calls	trace,debug,info,warn,error
 setting	mutants-reports	target/stryker4s-report/*/report.json
 setting	mutants-baseline	test/resources/mutants-baseline.tsv
 setting	mutants-exceptions	test/resources/mutants-exceptions.tsv
