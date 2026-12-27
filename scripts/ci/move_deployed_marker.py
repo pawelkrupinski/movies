@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Purpose: Moves a `deployed-*` marker tag to a commit through the REST API, retrying a 403 or 5xx a bounded number of times
-"""Point the lightweight tag `deployed-<tier>` at a commit: PATCH the ref, else create it; retry a transient refusal.
+"""Point the lightweight tag ref `refs/tags/deployed-<tier>` at a commit: PATCH the ref, else create it; retry a transient refusal.
 
-  move_deployed_marker.py <repository> <tag> <sha>
+  move_deployed_marker.py <repository> <ref> <sha>
   env: MARKER_ATTEMPTS (default 4), MARKER_BACKOFF_SECONDS (default 15; the wait before attempt n+1 is n times it)
 
 main.yml's publish-web / publish-worker record "an image exists for this commit" through it, which the tier gate reads.
@@ -56,9 +56,10 @@ def move_once(github: Github, repository: str, tag: str, sha: str) -> Tuple[int,
 
 def main(argv: List[str], github: Github) -> int:
     if len(argv) != 3:
-        print("usage: move_deployed_marker.py <repository> <tag> <sha>", file=sys.stderr)
+        print("usage: move_deployed_marker.py <repository> <ref> <sha>", file=sys.stderr)
         return 2
-    repository, tag, sha = argv
+    repository, ref, sha = argv
+    tag = ref.removeprefix("refs/tags/")
     env = ci_machine.environment()
     attempts = int(env.get("MARKER_ATTEMPTS", "4"))
     backoff = float(env.get("MARKER_BACKOFF_SECONDS", "15"))

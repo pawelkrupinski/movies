@@ -30,7 +30,7 @@ class MoveDeployedMarkerTest(cli_harness.ToolCase):
 
     def move(self, answers: str):
         self.fakes.program("gh", GH)
-        return self.run_tool("o/r", "deployed-web", "abcdef1234567", env={**ENV, "FAKE_ANSWERS": answers})
+        return self.run_tool("o/r", "refs/tags/deployed-web", "abcdef1234567", env={**ENV, "FAKE_ANSWERS": answers})
 
     def test_a_patch_that_works_is_the_only_call(self) -> None:
         done = self.move("ok")

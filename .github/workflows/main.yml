@@ -728,7 +728,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  python3 scripts/ci/move_deployed_marker.py '${{ github.repository }}' deployed-web '${{ github.sha }}'
+                  python3 scripts/ci/move_deployed_marker.py '${{ github.repository }}' refs/tags/deployed-web '${{ github.sha }}'
 
             # An image existing for this commit is the closest thing CI has to a "web tier shipped"
             # event now that Flux, not CI, does the rolling. Marking it here, rather than waiting for
@@ -843,7 +843,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  python3 scripts/ci/move_deployed_marker.py '${{ github.repository }}' deployed-worker '${{ github.sha }}'
+                  python3 scripts/ci/move_deployed_marker.py '${{ github.repository }}' refs/tags/deployed-worker '${{ github.sha }}'
 
             # An image existing for this commit is the closest thing CI has to a "worker tier shipped"
             # event now that Flux, not CI, does the rolling. Marking it here, rather than waiting for
