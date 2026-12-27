@@ -3,7 +3,7 @@ package services.identity.agreement
 import services.identity.{Acceptance, FilmTable, IdentityCalibration, IdentityResolver}
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
 import services.identity.measures.{Film, Measure}
-import services.identity.vocabulary.{CatalogueId, CatalogueSources, VoterFamily}
+import services.identity.vocabulary.{CatalogueId, CatalogueSources, VenueNames, VoterFamily}
 import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -232,6 +232,18 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "a film database's take the venue's feed links" should "not stand beside a denied current first hit when no record dates the linked film" in {
+    // DE Astor's "ATMOS: Michael" with Dreyer's film undated: no newer than the 2026 biopic the copied year denied
+    val undated  = film("Michael", 1924, "Carl Theodor Dreyer", 93, imdb = 15136).copy(year = None)
+    val biopic   = film("Michael", 2026, "Antoine Fuqua", 127, imdb = 11378946)
+    val listings = Seq(listing(KinoMuza, "ATMOS: Michael", year = Some(1924)).copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "55587m"))))
+    val first    = candidate(936075, biopic, 0.06, denied = true).copy(measures = Map("year.delta" -> Measure.Number(-102)))
+    contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.Vetoed, Nil)(),
+      Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(first, candidate(55587, undated, 0.06).copy(rank = Some(10))))),
+      Seq(took(VoterFamily.Filmweb, recordOf(undated))), Nil, _ => None, thisYear = 2026))
+      .find(_.film == "tmdb:55587").map(_.signals.contains("family.feedLink")) shouldBe Some(false)
+  }
+
   "a film database's take of the namesake the release veto kept" should "fill it, unless the veto took out the search's first hit" in {
     // PL Kino Kultura Gołdap's "NADZIEJA" (capture 2026-10-13): Filmweb takes Mucha's 2007 documentary (277730), which TMDB
     // dates a Polish release of; the veto took out the 2019 namesake (616561, 15th in the search) for having none
@@ -345,6 +357,83 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       alone.find(_.film == "tmdb:1434460").map(c => (c.signals.contains("title.anothersOwn"), c.signals.contains("bill.piece"))) shouldBe Some((false, true))
       UnifiedRules.resolver.filled(alone) shouldBe None
     }
+  }
+
+  // PL Kino CK Lublin's "Lalka": its own text names three of Kawalski's 2026 cast, none of Has's 1968 one
+  private val doll2026 = film("Lalka", 2026, "Maciej Kawalski", 150)
+  private val doll1968 = film("Lalka", 1968, "Wojciech Has", 159)
+  private val doll1987 = film("Lalka", 1987, "Ryszard Ber", 600)
+  private val dollCasts = Map(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"),
+    81315 -> Seq("Mariusz Dmochowski", "Beata Tyszkiewicz"), 100 -> Seq("Małgorzata Braunek", "Jerzy Kamas"))
+  private def billing(venue: String, title: String, director: Option[String] = None) =
+    listing(KinoMuza, title, director = director).copy(key = models.ListingKey.Published(venue, title, None, director.toSeq))
+  /** The cast each "Lalka" contender's tie-break names, over the cluster's `listings` and the venue's own `text`. */
+  private def castNamed(listings: Seq[Listing], text: String, ranked: IdentityResolver.CandidateEvidence*): Map[String, Double] = {
+    val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
+    contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key), ranked)), Nil, Nil, _ => None,
+      thisYear = 2026, venueNames = VenueNames.of(Seq(text)), cast = id => dollCasts.get(id.value)))
+      .flatMap(c => c.signals.get("cast.venue").map(c.film -> _)).toMap
+  }
+  private val ckLublin = "Marcin Dorociński, Kamila Urzędowska i Marek Kondrat spotykają się na wielkim ekranie."
+  private val twoDolls = Seq(candidate(1321666, doll2026, 0.1), candidate(81315, doll1968, 0.1))
+
+  "the cast's tie-break" should "name the namesake the venue's own text names the cast of, for every billing alike" in {
+    castNamed(Seq(billing("CK Lublin", "Lalka")), ckLublin, twoDolls*) shouldBe Map("tmdb:1321666" -> 3.0)
+    // another venue of the cluster billing another title: the billing does not name the namesakes alike
+    castNamed(Seq(billing("CK Lublin", "Lalka"), billing("Kino B", "Potop")), ckLublin, twoDolls*) shouldBe empty
+  }
+
+  it should "break no tie where any billing credits a director, or bills several works" in {
+    castNamed(Seq(billing("CK Lublin", "Lalka"), billing("Kino B", "Lalka", director = Some("Maciej Kawalski"))), ckLublin, twoDolls*) shouldBe empty
+    castNamed(Seq(billing("CK Lublin", "Lalka"), billing("Kino B", "Double bill: Lalka + Potop")), ckLublin, twoDolls*) shouldBe empty
+  }
+
+  it should "weigh a denied namesake whose cast the text names too: then no contender is the one" in {
+    val both = ckLublin + " Jak niegdyś Mariusz Dmochowski i Beata Tyszkiewicz."
+    val ranked = twoDolls :+ candidate(100, doll1987, 0.1)
+    castNamed(Seq(billing("CK Lublin", "Lalka")), both, ranked.updated(1, candidate(81315, doll1968, 0.1, denied = true))*) shouldBe empty
+    // the namesake open, the text naming two: no tie broken either
+    castNamed(Seq(billing("CK Lublin", "Lalka")), both, ranked*) shouldBe empty
+  }
+
+  "a pooled take" should "credit the pooled vote though a node took another film alone" in {
+    val trace = DecisionTrace(None, None, Map(bare.head.key -> DecisionTrace.Node(Some("directors-title"), Nil, Nil, candidate = Some(TmdbId(52000)))))
+    val pooled = ResolverDecision(bare.map(_.key), Some(TmdbId(913760)), 0.9, ResolverDecision.Basis.PooledMatch, Nil)(trace)
+    val found  = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.9), candidate(52000, klondike1932, 0.2))), decision = pooled))
+      .map(c => c.film -> c.signals.keySet.filter(_.startsWith("rule."))).toMap
+    found shouldBe Map("tmdb:913760" -> Set("rule.pooled"), "tmdb:52000" -> Set("rule.director"))
+  }
+
+  "venues.current" should "leave a film the more venues bill no likelier for a current rival denied at most of them" in {
+    // UK "MET: Silent Night" ×4: the Met's 2026/27 relay is denied at three of the four venues, the 2026 film open at all
+    val relay = Film("MET: Silent Night", Some("Silent Night"), Nil, Some(2026), Some(150))
+    val night = film("Silent Night", 2026, "Camille Griffin", 92)
+    val listings = Seq("Kino A", "Kino B", "Kino C", "Kino D").map(billing(_, "Silent Night"))
+    def found(relayDeniedAt: Int) = {
+      val nodes = listings.zipWithIndex.map { case (l, i) => IdentityResolver.NodeEvidence(Seq(l.key),
+        Seq(candidate(1, night, 0.05), candidate(2, relay, 0.05, denied = i < relayDeniedAt))) }
+      contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.05, ResolverDecision.Basis.BelowThreshold, Nil)(),
+        nodes, Nil, Nil, _ => None, thisYear = 2026)).find(_.film == "tmdb:1").flatMap(_.signals.get("venues.current"))
+    }
+    found(relayDeniedAt = 0) shouldBe Some(1.0)
+    found(relayDeniedAt = 3) shouldBe None
+  }
+
+  "title.anothersOwn" should "read a billing naming a namesake's director, or titled as another film's original, each alone" in {
+    def anothersOwn(title: String, contender: Film, weighed: Film) = {
+      val listings = Seq(listing(KinoMuza, title))
+      contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)(),
+        Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(1, contender, 0.1)))),
+        Seq(FamilyVerdict(VoterFamily.Imdb, None, weighed = Seq(SourceRecord(weighed)))), Nil, _ => None, thisYear = 2026))
+        .find(_.film == "tmdb:1").map(_.signals.contains("title.anothersOwn"))
+    }
+    // DE Babylon (Mitte)'s "Hitchcock & Chabrol: Blood Relatives": Chabrol's 1978 film, not Noah Segan's 2022 one
+    anothersOwn("Hitchcock & Chabrol: Blood Relatives", film("Blood Relatives", 2022, "Noah Segan", 89),
+      film("Blood Relatives", 1978, "Claude Chabrol", 100)) shouldBe Some(true)
+    // PL "Obcy w domu": "Hider in the House" (1989) in Polish, and the 1986 Polish film's own title
+    anothersOwn("Obcy w domu", Film("Obcy w domu", Some("Hider in the House"), Nil, Some(1989), Some(108), Some(Seq("Matthew Patrick"))),
+      Film("Obcy w domu", Some("Obcy w domu"), Nil, Some(1986), Some(90), Some(Seq("Andrzej Kondratiuk")))) shouldBe Some(true)
+    anothersOwn("Blood Relatives", film("Blood Relatives", 2022, "Noah Segan", 89), film("Blood Relatives", 1978, "Claude Chabrol", 100)) shouldBe Some(false)
   }
 
   "a pinned rule" should "fire on a conjunction of signals and absences" in {
