@@ -46,7 +46,7 @@ class IntegrationDatabaseIsolationSpec extends AnyFlatSpec with Matchers {
     "worker/src/it/scala/IntegrationCorpusDatabaseIntegrationSpec.scala" ->
       ("reads the base MONGODB_DB only to assert the per-suite names derive from it, and to name a dead run's orphan the " +
         "sweep must reclaim; opens no database by it"),
-    "worker/src/it/scala/IntegrationMongoTargetIntegrationSpec.scala" ->
+    "common/src/it/scala/IntegrationMongoTargetIntegrationSpec.scala" ->
       ("reads `databasePrefix` and the `kinowo_pid<pid>` name only to assert what the per-JVM switch resolves; it opens " +
         "no database and builds no client"),
     "worker/src/it/scala/IntegrationRunClaimIntegrationSpec.scala" ->
@@ -55,9 +55,9 @@ class IntegrationDatabaseIsolationSpec extends AnyFlatSpec with Matchers {
 
   /** file → why it may open a database by a literal name. */
   private val LiteralDatabaseAllowlist: Map[String, String] = Map(
-    "worker/src/it/scala/ChangeStreamResumeTokenIntegrationSpec.scala" ->
+    "common/src/it/scala/ChangeStreamResumeTokenIntegrationSpec.scala" ->
       "the literal is on a client pointed at an unreachable address: no server ever sees the name",
-    "worker/src/it/scala/FallbackStoreHydrateIntegrationSpec.scala" ->
+    "common/src/it/scala/FallbackStoreHydrateIntegrationSpec.scala" ->
       "the literal is on a client pointed at an unreachable address: no server ever sees the name",
     "worker/src/it/scala/ResolutionStoreClearIntegrationSpec.scala" ->
       "the literal is on a client pointed at an unreachable address: no server ever sees the name",

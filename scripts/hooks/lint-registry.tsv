@@ -41,14 +41,14 @@ base:tools.DigestSpec	@code	its one classpath read is its own compiled class fil
 common:models.OgCardAssetsSpec	web/src/main/assets/img/*
 common:models.UkPagesSpec	data/uk/* geodata/src/main/resources/generated/uk-*
 common:models.CinemaDeclarationsSpec	test/resources/fixtures/models/cinema-declarations.tsv common/src/main/scala/models/* data/*	pins every hand-declared venue; a venue or roster change re-pins it
-common:services.PersistedCodecsLintSpec	*/src/main/scala/* e2e/src/* repochecks/src/* web/src/it/scala/* worker/src/it/scala/*
+common:services.PersistedCodecsLintSpec	*/src/main/scala/* e2e/src/* repochecks/src/* common/src/it/scala/* web/src/it/scala/* worker/src/it/scala/*
 common:services.movies.ListingKeyWritePathLintSpec	*/src/main/scala/* e2e/src/* repochecks/src/*
 common:services.movies.SideCollectionDeleteOwnershipSpec	*/src/main/scala/* e2e/src/* repochecks/src/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each production source alone: deletes and names a side collection
 common:testsupport.ModuleSourcesSpec	*/src/main/scala/* e2e/src/* repochecks/src/*
 common:testsupport.ListAppendInputsSpec	coupling.sbt */src/*/scala/*	coupling.sbt's list-append inputs against every source tree the walk finds
 common:tools.SameFileEdgesSpec	common/src/test/scala/tools/impactfixture/* project/SameFileEdges.scala project/ClassReferences.scala project/Coupling.scala	the test-impact selection's same-file edges over its fixture's compiled classes (read from the test classpath)
 common:tools.DeepExpressionLintSpec	*/src/*/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: its longest operator chain
-common:tools.JvmDefaultsLintSpec	*/src/fixtures/scala/* */src/test/scala/* geodata/src/* itkit/src/* web/src/it/scala/* web/src/page/scala/* worker/src/it/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each spec alone: a default locale, zone or property set
+common:tools.JvmDefaultsLintSpec	*/src/fixtures/scala/* */src/test/scala/* geodata/src/* itkit/src/* common/src/it/scala/* web/src/it/scala/* web/src/page/scala/* worker/src/it/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each spec alone: a default locale, zone or property set
 common:tools.NoEnvLocalReadersSpec	*	walks the whole tree, every code file of 13 kinds, and judges each file alone: a standing lint (it reads nearly every push; no two changes' files meet in one verdict)
 common:tools.ProcessAccessLintSpec	*/src/*/*
 common:tools.ProcessConfigurationSpec	common/src/main/scala/settings/ProcessConfiguration.scala testkit/src/main/scala/settings/HarnessConfiguration.scala
@@ -194,7 +194,7 @@ repochecks:deploy.SharedJdkSetupSpec	.github/actions/*.yaml .github/actions/*.ym
 repochecks:deploy.SharedMachineStateLintSpec	*	walks every test file of four languages across the tree and judges each file alone: a standing lint (it reads nearly every push; no two changes' files meet in one verdict)
 repochecks:deploy.SharedSbtBuildSetupSpec	.github/actions/sbt-target-cache/action.yml .github/actions/setup-sbt-build/action.yml .github/workflows/ci.yml .github/workflows/country-fixture-artifact.yml .github/workflows/decoration-discovery.yml .github/workflows/discover-cinemas.yml .github/workflows/identity-capture.yml .github/workflows/identity-decorations.yml .github/workflows/identity-refit.yml .github/workflows/nightly-stress.yml scripts/ci/sbt-sources-key.sh scripts/identity-refit scripts/identity_refit.py
 repochecks:deploy.SharedUsersDatabaseConfigSpec	@gitops @code
-repochecks:deploy.StressAndEmulatorScheduleSpec	*/src/test/* web/src/it/* worker/src/it/* .github/workflows/android.yml .github/workflows/nightly-stress.yml .github/workflows/order-independence.yml scripts/ci/stress-races.sh scripts/ci/stress_races.py
+repochecks:deploy.StressAndEmulatorScheduleSpec	*/src/test/* common/src/it/* web/src/it/* worker/src/it/* .github/workflows/android.yml .github/workflows/nightly-stress.yml .github/workflows/order-independence.yml scripts/ci/stress-races.sh scripts/ci/stress_races.py
 repochecks:deploy.ToolSelfTestsOffGateSpec	.github/workflows/ci.yml .github/workflows/tool-self-tests.yml scripts/ci/landing_check_for_tree.py scripts/hooks/pre-push scripts/lib/pre_push_hook/checks/pre_push_scripttests.py scripts/run-script-tests test/resources/fixtures/identity-judgements.tsv test/resources/fixtures/identity-unmatched/expected-matches.tsv scripts/lib/pre_push_hook/checks/pre_push_registry.py scripts/lib/pre_push_hook/plan/pre_push_plan.py
 repochecks:deploy.ForkDeathSpec	project/ForkedTests.scala project/ForkDeathWatchdog.scala project/build.properties
 repochecks:deploy.StaleDefinitionsSpec	project/stale-definitions.sbt project/build.properties
@@ -222,12 +222,12 @@ worker:tools.DetailPageReadLintSpec	scrapers/src/main/scala/* worker/src/main/sc
 worker:tools.DocCommentPlacementSpec	*/src/main/*.java */src/main/*.scala
 worker:tools.IdentityRuntimeInputsSpec	*/src/main/*.java */src/main/*.scala worker/src/fixtures/*.java worker/src/fixtures/*.scala
 worker:tools.InMemoryStoresRoundTripSpec	*/src/*/*
-worker:tools.IntegrationDatabaseIsolationSpec	web/src/it/* worker/src/it/*
+worker:tools.IntegrationDatabaseIsolationSpec	common/src/it/* web/src/it/* worker/src/it/*
 worker:tools.ListingCompletenessSpec	scrapers/src/main/scala/services/cinemas/*
-worker:tools.LiveSitesTaggedSpec	web/src/it/* worker/src/it/*
+worker:tools.LiveSitesTaggedSpec	common/src/it/* web/src/it/* worker/src/it/*
 worker:tools.LoadIndependentTestsSpec	*/src/test/*.scala */src/fixtures/*.scala */src/it/*.scala web/src/page/*.scala testkit/src/*.scala itkit/src/*.scala *-test.sh *_test.py
 worker:tools.MetricRegistrationsUniqueSpec	*/src/main/*
-worker:tools.ModelReadOnlySpec	*/src/main/* */src/test/* http/src/fixtures/* web/src/it/* web/src/page/* worker/src/fixtures/* worker/src/it/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: a whole-corpus listing read
+worker:tools.ModelReadOnlySpec	*/src/main/* */src/test/* http/src/fixtures/* common/src/it/* web/src/it/* web/src/page/* worker/src/fixtures/* worker/src/it/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: a whole-corpus listing read
 worker:tools.NoCheckedTupleReadSpec	*/src/main/*
 worker:tools.NoDecisionKeyedByMutableIdSpec	identity/src/main/scala/services/identity/* worker/src/main/scala/services/tmdb/* worker/src/main/scala/services/agreementasks/* worker/src/main/scala/services/identitystaging/* worker/src/main/scala/services/lookupfill/* worker/src/main/scala/services/identityvenuepages/* worker/src/main/scala/services/identityprojection/* worker/src/main/scala/services/identitymodel/*
 worker:tools.NoDefaultLocaleCaseMappingSpec	*/src/*/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source or template alone: a default-locale case mapping
@@ -245,7 +245,7 @@ worker:tools.NoRealDependenciesInUnitSpecsSpec	*/src/test/* http/src/fixtures/* 
 worker:tools.NoRuntimeLookupsInIdentitySpec	identity/src/main/*.java identity/src/main/*.scala worker/src/main/scala/services/tmdb/*.java worker/src/main/scala/services/tmdb/*.scala worker/src/main/scala/services/agreementasks/*.java worker/src/main/scala/services/agreementasks/*.scala worker/src/main/scala/services/identitystaging/*.java worker/src/main/scala/services/identitystaging/*.scala worker/src/main/scala/services/lookupfill/*.java worker/src/main/scala/services/lookupfill/*.scala worker/src/main/scala/services/identityvenuepages/*.java worker/src/main/scala/services/identityvenuepages/*.scala worker/src/main/scala/services/identityprojection/*.java worker/src/main/scala/services/identityprojection/*.scala worker/src/main/scala/services/identitymodel/*.java worker/src/main/scala/services/identitymodel/*.scala
 worker:tools.NoSleepInTestsSpec	*/src/*/*.java */src/*/*.scala
 worker:tools.NoSwallowedFailureSpec	*/src/main/*.java */src/main/*.scala
-worker:tools.NoTtlExpiredRowsInSpecsSpec	*/src/main/* web/src/it/* worker/src/it/*
+worker:tools.NoTtlExpiredRowsInSpecsSpec	*/src/main/* common/src/it/* web/src/it/* worker/src/it/*
 worker:tools.NoUnboundedConcurrencyPrimitiveSpec	*/src/main/*
 worker:tools.NoUnboundedMongoReadSpec	*/src/main/*
 worker:tools.NoUnguardedReadModifyWriteSpec	*/src/main/*

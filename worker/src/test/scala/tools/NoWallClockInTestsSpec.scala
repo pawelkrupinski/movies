@@ -75,13 +75,14 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
     "worker/src/test/scala/tools/EnrichmentFreshnessSpec.scala"         -> FileAges,
     "worker/src/test/scala/tools/ExpiredFixtureFallbackSpec.scala"      -> FileAges
   ) ++ Seq(
-    "MongoTaskQueueIntegrationSpec",
     "MovieRepositoryIntegrationSpec",
-    "MoviesWriteSkippedWhenUnchangedIntegrationSpec", "ProdCoverageIntegrationSpec", "StrandedSideRowsIntegrationSpec",
+    "ProdCoverageIntegrationSpec",
     "VenueRosterIntegrationSpec",
     "RepositoryWriteFailureIntegrationSpec", "RetiredVenueRowsIntegrationSpec", "ScanStitchedPagingSpec",
-    "ScreeningsRewriteOnUpsertIntegrationSpec", "SideRowIdScanPagingSpec"
-  ).map(spec => SourceTrees("worker/src/it/scala").file(s"$spec.scala").toString -> MongoPath)
+    "ScreeningsRewriteOnUpsertIntegrationSpec"
+  ).map(spec => SourceTrees("worker/src/it/scala").file(s"$spec.scala").toString -> MongoPath) ++ Seq(
+    "MongoTaskQueueIntegrationSpec", "MoviesWriteSkippedWhenUnchangedIntegrationSpec", "StrandedSideRowsIntegrationSpec", "SideRowIdScanPagingSpec"
+  ).map(spec => SourceTrees("common/src/it/scala").file(s"$spec.scala").toString -> MongoPath)
 
   import ScalaSourceScan.{TestRoots, argumentsAt, code, isProgram, read, scalaFiles}
 

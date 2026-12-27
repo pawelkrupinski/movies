@@ -27,7 +27,7 @@ class NoEnvLocalReadersSpec extends AnyFlatSpec with Matchers {
   /** file → why it may name the file in code. */
   private val Allowed: Map[String, String] = Map(
     "common/src/test/scala/tools/NoEnvLocalReadersSpec.scala" -> "this lint",
-    "worker/src/it/scala/tools/EnvIntegrationSpec.scala" ->
+    "common/src/it/scala/tools/EnvIntegrationSpec.scala" ->
       "writes a .env.local to prove the process-bound Env never reads it",
     "repochecks/src/test/scala/deploy/ReleaseLanePublishSpec.scala" ->
       "asserts ios_release.py does not mention it",

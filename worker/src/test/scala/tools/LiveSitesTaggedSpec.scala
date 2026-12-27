@@ -37,7 +37,7 @@ class LiveSitesTaggedSpec extends AnyFlatSpec with Matchers {
 
 object LiveSitesTaggedSpec {
   /** Every integration tree: what `itAll` selects its specs from. */
-  val ItTrees: SourceTrees = SourceTrees("web/src/it", "worker/src/it")
+  val ItTrees: SourceTrees = SourceTrees("common/src/it", "web/src/it", "worker/src/it")
 
   private val LiveProbe = """\bLiveUpstream\.Probes\b""".r
   private val Tagged    = """@LiveSites\b(?s:.*?)\bclass\b""".r

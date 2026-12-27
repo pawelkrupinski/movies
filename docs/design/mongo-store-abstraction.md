@@ -88,7 +88,7 @@ lesson). Racing callers each count; none passes the ceiling (contract-tested wit
 
 ## Tests
 
-- `worker/src/it/scala/contracts/KeyedStoreContractSpec.scala`: ONE suite over `MongoStoreDocuments` (a real Mongo, an
+- `common/src/it/scala/contracts/KeyedStoreContractSpec.scala`: ONE suite over `MongoStoreDocuments` (a real Mongo, an
   isolated database dropped after) and `InMemoryStoreDocuments` -- get, last put wins, lookups, multi-page `_id`-order
   scan with number keys, undecodable rows skipped, delete and bulk delete counts, insert-once and take-once (and 8
   racers each), counters with and without a ceiling (20 racers), the TTL index.

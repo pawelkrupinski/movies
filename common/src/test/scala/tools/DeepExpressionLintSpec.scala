@@ -47,7 +47,7 @@ class DeepExpressionLintSpec extends AnyFlatSpec with Matchers {
   "Every compiled source root" should "chain no more concatenations in a row than the compiler can walk" in {
     val roots = sourceRoots
     roots.map(ModuleSources.named) should contain allElementsOf SourceTrees(
-      "common/src/main/scala", "common/src/test/scala", "web/src/main/scala", "web/src/test/scala", "web/src/it/scala",
+      "common/src/main/scala", "common/src/test/scala", "common/src/it/scala", "web/src/main/scala", "web/src/test/scala", "web/src/it/scala",
       "web/src/page/scala", "identity/src/main/scala", "identity/src/test/scala", "scrapers/src/main/scala", "scrapers/src/test/scala", "scrapers/src/fixtures/scala", "worker/src/main/scala", "worker/src/test/scala", "worker/src/it/scala",
       "worker/src/fixtures/scala").declared
     val sources = roots.flatMap(root => Files.walk(root).iterator.asScala.filter(_.toString.endsWith(".scala")).toSeq)

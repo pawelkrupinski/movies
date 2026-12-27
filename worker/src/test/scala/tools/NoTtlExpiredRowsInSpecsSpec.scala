@@ -23,7 +23,7 @@ class NoTtlExpiredRowsInSpecsSpec extends AnyFlatSpec with Matchers {
 
   import ScalaSourceScan.{MainRoots, codeOf, quoted, scalaFiles}
 
-  private val ItRoots      = SourceTrees("web/src/it", "worker/src/it")
+  private val ItRoots      = SourceTrees("common/src/it", "web/src/it", "worker/src/it")
   private val TtlIndexCall = """MongoTtlIndex\.(?:ensure|reconcile)\(|IndexOptions\(\)\s*\.expireAfter\(|tools\.DocumentExpiry\(""".r
   private val Declaration  = """\b(?:class|object)\s+([\w$]+)""".r
   private val PastPinned   = """\bSpecClock\.Pinned\b""".r
