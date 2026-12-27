@@ -76,4 +76,21 @@ class HeldLookupsReadsSpec extends AnyFlatSpec with Matchers {
       vote.map(_.crossIds) shouldBe Some(Map("tmdb" -> "5", "imdb" -> "tt0111161"))
     }
   }
+
+  "a read over held lookups" should "come to nothing while a record it read is not known yet, that record the question it waits on" in {
+    def read(answer: Answer[Option[Film]], day: Answer[Option[java.time.LocalDate]] = Answer.Known(None)) = {
+      val tmdb = new ForwardingIdentityLookups(new FilmTable(Nil, SingleCountryNormalizer.titleNormalizer)) {
+        override def film(id: TmdbId): Answer[Option[Film]]                         = answer
+        override def releaseDay(id: TmdbId): Answer[Option[java.time.LocalDate]] = day
+      }
+      val noted = HeldLookups.knownRead(sourceOver(new Recording(), Some(tmdb)))(lookups => (lookups.film(TmdbId(5)), lookups.releaseDay(TmdbId(5))))
+      (noted.value.map(_._1), noted.asked)
+    }
+    val lalka = Film("Lalka", year = Some(2025))
+    read(Answer.Known(Some(lalka))) shouldBe ((Some(Answer.Known(Some(lalka))), Set.empty))
+    read(Answer.Unknown) shouldBe ((None, Set(Question.FilmRecord(TmdbId(5)))))
+    // a failed record is answered for good, and a release day not known yet leaves only what reads it unread
+    read(Answer.Failed) shouldBe ((Some(Answer.Failed), Set.empty))
+    read(Answer.Known(Some(lalka)), day = Answer.Unknown) shouldBe ((Some(Answer.Known(Some(lalka))), Set.empty))
+  }
 }
