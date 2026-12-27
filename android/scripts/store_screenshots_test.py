@@ -125,8 +125,16 @@ def shell(words):
             while not os.path.exists(block) and time.time() < deadline:
                 time.sleep(0.05)
         state["screen"] = "gate"
+    elif text == "uiautomator dump /sdcard/kinowo-ui.xml":
+        if state["screen"] != "gate" and state.get("null_dumps", 0) < app.get("null_dumps", 0):
+            state["null_dumps"] = state.get("null_dumps", 0) + 1
+            err("ERROR: null root node returned by UiTestAutomationBridge.")
+        else:
+            state["dump"] = xml()
+    elif text == "rm -f /sdcard/kinowo-ui.xml":
+        state["dump"] = ""
     elif text == "cat /sdcard/kinowo-ui.xml":
-        out(xml(), end="")
+        out(state.get("dump", ""), end="")
     elif words[:2] == ["input", "tap"]:
         tap(int(words[2]), int(words[3]))
     elif words[:2] == ["input", "text"]:
@@ -405,6 +413,14 @@ class ScreensTest(AndroidCase):
         done = self.shoot("en-GB", "Leeds", self.path("out"))
         self.assertEqual(1, done.code, done.output)
         self.assertIn("app fell out of foreground", done.stderr)
+
+    def test_a_failed_dump_is_retried_never_answered_with_the_screen_before(self) -> None:
+        # uiautomator writes no file when it fails: the gate's dump, still on the device, once read as "still on the gate"
+        self.app["null_dumps"] = 6
+        self.city("uk", "Leeds")
+        done = self.shoot("en-GB", "Leeds", self.path("out"))
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual(4, len(self.shots(self.path("out"))))
 
     def test_an_empty_semantics_dump_is_retried_rather_than_read_as_a_blank_screen(self) -> None:
         # the second dump after the switch is the search field's, read once: an empty one would strand the run

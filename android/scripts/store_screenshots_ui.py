@@ -16,6 +16,9 @@ NODE = re.compile(r"<node[^>]*>")
 TEXT = re.compile(r" text=\"([^\"]*)\"")
 DESCRIPTION = re.compile(r" content-desc=\"([^\"]*)\"")
 BOUNDS = re.compile(r" bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"")
+# Where uiautomator writes the tree, and how often one is asked for before the screen counts as blank
+DUMP = "/sdcard/kinowo-ui.xml"
+DUMPS = 10
 POLISH = {"ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z"}
 
 
@@ -78,12 +81,14 @@ class Screen:
         naps(self.rig.env, seconds)
 
     def ui_xml(self) -> str:
-        """The accessibility tree. uiautomator now and then returns the window frame with an EMPTY semantics tree,
-        indistinguishable from a blank screen except that it carries no text: such a dump is retried."""
+        """The accessibility tree. uiautomator now and then fails ("null root node") and writes nothing, or returns the
+        window frame with an EMPTY semantics tree, indistinguishable from a blank screen except that it carries no text:
+        such a dump is retried. The file is removed first, or a failed dump would be answered with the screen before."""
         xml = ""
-        for _ in range(4):
-            self.device.adb("shell", "uiautomator", "dump", "/sdcard/kinowo-ui.xml")
-            xml = self.device.read("shell", "cat", "/sdcard/kinowo-ui.xml")
+        for _ in range(DUMPS):
+            self.device.adb("shell", "rm", "-f", DUMP)
+            self.device.adb("shell", "uiautomator", "dump", DUMP)
+            xml = self.device.read("shell", "cat", DUMP)
             if re.search(r'text="[^"]+"', xml):
                 return xml
             self.nap(1)
