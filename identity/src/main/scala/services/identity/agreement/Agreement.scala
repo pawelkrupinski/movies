@@ -105,7 +105,7 @@ object Agreement {
 
   private def supported(listings: Seq[Listing], stated: Seq[Listing], group: Seq[FamilyPick], verdicts: Seq[FamilyVerdict], modelVote: Option[SourceRecord],
                         thisYear: Option[Int]): Supported = {
-    val lead    = group.minBy(_.family.ordinal) // the picks of one film are filed in family order: its first taker
+    val lead    = group.headOption.getOrElse(throw new IllegalStateException("each group is the picks of one film, so every film weighed has a taker"))
     val records = group.map(_.record)
     // the model's film is theirs only when none of their own records holds it apart: an undated record sharing its title
     // is no link where a dated one is years off (DE "Archiv Negativ: Turksib": RT's undated page of Turin's 1929 film matched
