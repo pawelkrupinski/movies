@@ -19,8 +19,8 @@ class LiveSitesWorkflowSpec extends AnyFlatSpec with Matchers {
     build should include("""get("LIVE_SITES").exists(_.nonEmpty)) Seq(""")
     build should include("""Tests.Argument(TestFrameworks.ScalaTest, "-n", LiveSitesTag)""")
     build should include("""Tests.Argument(TestFrameworks.ScalaTest, "-l", LiveSitesTag)""")
-    build.linesIterator.count(_.contains(".settings(itReportSettings, itRowSettings, liveSitesSettings)")) shouldBe 2
-    build should include("""addCommandAlias("itAll", "all web/IntegrationTest/test worker/IntegrationTest/test")""")
+    build.linesIterator.count(_.contains(".settings(itReportSettings, itRowSettings, liveSitesSettings)")) shouldBe 3
+    build should include("""addCommandAlias("itAll", "all identity/IntegrationTest/test web/IntegrationTest/test worker/IntegrationTest/test")""")
   }
 
   "live-sites.yml" should "run the tagged specs nightly through itLive, bounded, and report a failure" in {
