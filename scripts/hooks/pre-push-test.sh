@@ -261,9 +261,10 @@ check "a web spec compiles web's Test and the It and Page configs extending it; 
   "$(compiles web/src/test/scala/ASpec.scala)|$(compiles web/src/page/scala/ASpec.scala)"
 check "...and a common spec beside a common source adds nothing to the source's plan" "$(compiles common/src/main/scala/A.scala)" \
   "$(compiles common/src/main/scala/A.scala common/src/test/scala/ASpec.scala)"
+# (worker's and web's It also build on common's It: a common it/ spec compiles both, TEST_TREES says so)
 check "the build has no module depending on another's tests but the worker's It on repochecks' (the narrowing's premise)" \
   'repochecks % "test->fixtures;it->test;it->fixtures")' \
-  "$(grep -E '%[^%]*"[^"]*->(test|it|page)\b' "$REPO_ROOT/build.sbt" | grep -v '^ *//' | sed 's/^ *//; s/.*\(repochecks %\)/\1/')"
+  "$(sed 's/common % "compile->compile;it->it", //' "$REPO_ROOT/build.sbt" | grep -E '%[^%]*"[^"]*->(test|it|page)\b' | grep -v '^ *//' | sed 's/^ *//; s/.*\(repochecks %\)/\1/')"
 check "a web source compiles web's Test, It and Page configs, and e2e's tests" \
   "web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" "$(compiles web/app/A.scala)"
 check "worker's fixtures config also compiles web's, whose Page config builds on it" \
