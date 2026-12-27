@@ -25,6 +25,7 @@ from mobile.store_images.schedule import LABEL, Schedule  # noqa: E402
 from mobile.store_images.page_server import Site, serve  # noqa: E402
 from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from seams.tool_locks import InMemoryLockTable, Locks  # noqa: E402
 from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 ROOT = "/shots"
@@ -68,6 +69,7 @@ class PickerCase(unittest.TestCase):
         self.runner = Runner()
         self.clock = ManualClock(wall=NOW)
         self.said: List[str] = []
+        self.captures = InMemoryLockTable()
         for shop in runs.SHOPS.values():
             for n in (1, 2, 3):
                 self.image(f"{tool.REPOSITORY}/{shop.listings}/en-GB/graphics/phone-screenshots/{n:03d}.png", f"old {n}")
@@ -84,7 +86,8 @@ class PickerCase(unittest.TestCase):
                 {"city": slug.title(), "slug": slug, "films": 90 - rank, "rank": rank}))
 
     def picker(self, only: str = "", countries: str = "") -> tool.Picker:
-        host = tool.Machine({"STORE_IMAGES": ROOT, "HOME": "/home"}, self.files, self.runner, self.clock)
+        host = tool.Machine({"STORE_IMAGES": ROOT, "HOME": "/home"}, self.files, self.runner, self.clock,
+                            Locks(self.captures))
         return tool.Picker(host, tool.Options(10, only, countries, 0, False), self.said.append)
 
     def shown(self, run: str) -> List[runs.Board]:
@@ -112,6 +115,15 @@ class ShootTest(PickerCase):
         self.assertEqual(0, self.picker().shoot())
         self.assertEqual((["2027-01-02"], NOW), self.picker().newest())
 
+    def test_one_capture_at_a_time_and_the_next_may_start_once_it_ended(self) -> None:
+        release = self.captures.hold(tool.CAPTURE)
+        self.assertEqual(1, self.picker().shoot())
+        self.assertEqual([], self.runner.commands)
+        assert release is not None
+        release()
+        self.assertEqual(0, self.picker().shoot())
+        self.assertFalse(self.captures.busy(tool.CAPTURE))
+
     def test_only_one_store_does_not_finish_the_run(self) -> None:
         self.assertEqual(0, self.picker(only="play", countries="de").shoot())
         self.assertEqual(["de"], [c.env["COUNTRIES"] for c in self.runner.commands])
@@ -135,6 +147,13 @@ class DueTest(PickerCase):
         self.picker().finish(f"{ROOT}/2027-01-01")
         self.assertEqual(0, self.picker().due())
         self.assertEqual([], self.runner.commands)
+
+    def test_a_night_during_a_capture_shoots_nothing_and_opens_no_page(self) -> None:
+        self.add_set("2027-01-02", PLAY, "leeds", 1)
+        self.captures.hold(tool.CAPTURE)
+        self.assertEqual(0, self.picker().due())
+        self.assertEqual([], self.runner.commands)
+        self.assertEqual(["another capture is still running: nothing to do tonight"], self.said)
 
     def test_the_schedule_is_a_nightly_launchd_agent_with_the_shells_path(self) -> None:
         schedule = Schedule(self.files, lambda argv: self.runner.run(Command(argv, {})), {"HOME": "/home", "PATH": "/p"}, "/r/t.sh")

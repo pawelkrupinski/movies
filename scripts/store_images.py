@@ -5,7 +5,8 @@
   scripts/store-images.sh shoot            # only shoot (a rerun keeps the finished sets and fills the gaps)
   scripts/store-images.sh pick             # only the page, over the newest run
   scripts/store-images.sh schedule         # every two weeks at night, on this Mac (a launchd agent); unschedule ends it
-  scripts/store-images.sh due              # what the schedule runs nightly: nothing unless two weeks have passed
+  scripts/store-images.sh due              # what the schedule runs nightly: nothing unless two weeks have passed and
+                                           # no capture is running
 
 A SET is one city: the screens ios/scripts/store_screenshots.py (iPhone and iPad) or
 android/scripts/store_screenshots.py (phone) shoots of it. Each listing gets the ten cities showing the most films in
@@ -34,6 +35,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
+from seams.tool_locks import KernelLockFiles, Locks  # noqa: E402
 from processes import machine  # noqa: E402
 from mobile.store_images import runs  # noqa: E402
 from mobile.store_images.page_server import Site, serve  # noqa: E402
@@ -44,6 +46,8 @@ from mobile.store_sets import SETS_ENV  # noqa: E402
 REPOSITORY = os.path.dirname(HERE)
 PAGE = os.path.join(HERE, "lib/mobile/store_images/picker.html")
 EVERY_DAYS = 14
+# The lock a capture holds: two at once would fight over the devices and write into one run
+CAPTURE = "capture"
 KEPT_RUNS = 2
 # How long the page waits for a pick before the process ends (`pick` opens it again)
 PAGE_HOURS = 72
@@ -69,6 +73,7 @@ class Machine:
     files: Files
     runner: Runner
     clock: Clock
+    locks: Locks
 
     def run(self, argv: Sequence[str], cwd: str = REPOSITORY, **more: str) -> int:
         return self.runner.run(Command(list(argv), {**self.env, **more}, cwd=cwd, closed_stdin=True))
@@ -87,14 +92,27 @@ class Machine:
         self.run(["open", address])
 
 
+def root_of(env: Mapping[str, str]) -> str:
+    """Where the runs live."""
+    return env.get("STORE_IMAGES") or os.path.join(env.get("HOME", ""), "Library/Application Support/kinowo-store-images")
+
+
 class Picker:
     def __init__(self, host: Machine, options: Options, say: Callable[[str], None]) -> None:
         self.host, self.options, self.say = host, options, say
-        self.root = host.env.get("STORE_IMAGES") or os.path.join(
-            host.env.get("HOME", ""), "Library/Application Support/kinowo-store-images")
+        self.root = root_of(host.env)
 
     # ── shooting ──────────────────────────────────────────────────────────────
     def shoot(self) -> int:
+        if not self.host.locks.take(CAPTURE):
+            self.say("another capture is still running: wait for it, or stop it first")
+            return 1
+        try:
+            return self.shoot_all()
+        finally:
+            self.host.locks.give(CAPTURE)
+
+    def shoot_all(self) -> int:
         names, finished = self.newest()
         name = runs.run_to_shoot(names, finished, self.host.date("%Y-%m-%d"))
         run = os.path.join(self.root, name)
@@ -183,6 +201,9 @@ class Picker:
         return self.pick() or shot
 
     def due(self) -> int:
+        if self.host.locks.busy(CAPTURE):
+            self.say("another capture is still running: nothing to do tonight")
+            return 0
         names, finished = self.newest()
         if not runs.is_due(names, finished, self.host.clock.wall(), EVERY_DAYS):
             self.say(f"the newest run, {names[0]}, is less than {EVERY_DAYS} days old")
@@ -217,7 +238,8 @@ def parsed(argv: Sequence[str]) -> argparse.Namespace:
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     asked = parsed(argv)
-    host = Machine(env, Files.here(), SubprocessRunner(), SystemClock())
+    host = Machine(env, Files.here(), SubprocessRunner(), SystemClock(),
+                   Locks(KernelLockFiles.at(root_of(env))))
     options = Options(asked.sets, asked.only, asked.countries, asked.port, not asked.no_open)
     picker = Picker(host, options, lambda text: print(f"store-images: {text}", flush=True))
     schedule = Schedule(host.files, host.run, env, os.path.join(HERE, "store-images.sh"))
