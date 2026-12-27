@@ -1,7 +1,5 @@
 package services.cinemas.uk
 
-import tools.Spaces.trimmed
-import tools.Spaces.withPlainSpaces
 import java.time.LocalDate
 import java.util.Locale
 import java.util.regex.Pattern
@@ -293,9 +291,9 @@ object SpektrixClient {
   private def synopsisOf(description: String): Option[String] = {
     val lines = description.linesIterator.toSeq
     val heading = lines.indexWhere(_.matches(SynopsisHeading))
-    val sheet   = lines.takeWhile(line => line.trimmed.isEmpty || line.matches(FactLine))
+    val sheet   = lines.takeWhile(line => line.replace(' ', ' ').trim.isEmpty || line.matches(FactLine))
     if (heading < 0 && !sheet.exists(_.matches(FactLine))) Some(description)
-    else Some(lines.drop(if (heading >= 0) heading + 1 else sheet.size).mkString("\n").withPlainSpaces.trimmed)
+    else Some(lines.drop(if (heading >= 0) heading + 1 else sheet.size).mkString("\n").replace(' ', ' ').trim)
       .filter(_.nonEmpty)
   }
 
