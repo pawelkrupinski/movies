@@ -195,9 +195,8 @@ private[identity] object TitleShapeMeasures {
    *  banner, and searched only "THE RESTORED CUT" (prod 2026-11-01). */
   private def editionHead(title: String): Seq[String] = {
     // the stops, read by index: a pattern anchored at both ends backtracks over a long billing (the scan spec below)
-    val stops = Iterator.iterate(title.indexOf(": "))(i => if (i < 0) i else title.indexOf(": ", i + 1)).takeWhile(_ >= 0).map(i => (i, i + 2)) ++
-      Seq(" - ", " – ", " — ").iterator.flatMap(stop =>
-        Iterator.iterate(title.indexOf(stop))(i => if (i < 0) i else title.indexOf(stop, i + 1)).takeWhile(_ >= 0).map(i => (i, i + stop.length)))
+    def stopsAt(stop: String) = Iterator.iterate(title.indexOf(stop))(i => title.indexOf(stop, i + 1)).takeWhile(_ >= 0).map(i => (i, i + stop.length))
+    val stops = stopsAt(": ") ++ Seq(" - ", " – ", " — ").iterator.flatMap(stopsAt)
     stops.collectFirst { case (at, after) if {
       val tail = TitleContainment.tokens(title.substring(after))
       tail.exists(EditionTail) && tail.forall(word => EditionTail(word) || LeadingArticles(word)) &&
@@ -223,9 +222,9 @@ private[identity] object TitleShapeMeasures {
     // a closing run of capitals, then an opening one
     val closing = inRun.reverseIterator.takeWhile(identity).size
     val opening = inRun.iterator.takeWhile(identity).size
-    val tailRun = Option.when(runSplits(closing, words.takeRight(closing), words.dropRight(closing), words.size))(words.size - closing)
+    val tailRun = Option.when(runSplits(words.takeRight(closing), words.dropRight(closing)))(words.size - closing)
       .flatMap(caseSplitAt(title, words, _, capitalsHead = false))
-    val headRun = Option.when(runSplits(opening, words.take(opening), words.drop(opening), words.size))(opening)
+    val headRun = Option.when(runSplits(words.take(opening), words.drop(opening)))(opening)
       .flatMap(caseSplitAt(title, words, _, capitalsHead = true))
     (tailRun.toSeq ++ headRun.toSeq).flatten.filter(_.nonEmpty)
   }
@@ -243,13 +242,13 @@ private[identity] object TitleShapeMeasures {
    *  own — a numeral ("Rocky V"), a name's ("Malcolm X", "Plan B"), a one-letter title ("Langa M") — and stays outside. */
   private def headsCapitals(title: String, words: Vector[scala.util.matching.Regex.Match], at: Int): Boolean = {
     val word = words(at).matched
-    word.length == 1 && word.headOption.exists(_.isUpper) && words.lift(at + 1).exists(next => inCapitals(next.matched)) &&
+    word.length == 1 && word(0).isUpper && words.lift(at + 1).exists(next => inCapitals(next.matched)) &&
       (at == 0 || inCapitalsRun(words(at - 1)) || title.substring(words(at - 1).end, words(at).start).exists(!_.isWhitespace))
   }
-  /** Does a run of `run` words (`inRun`) split the billing: two words or more, not all of them, two in capitals, and a word in
-   *  lower case among the `rest`? */
-  private def runSplits(run: Int, inRun: => Vector[scala.util.matching.Regex.Match], rest: => Vector[scala.util.matching.Regex.Match], words: Int): Boolean =
-    run >= 2 && run < words && inRun.count(m => inCapitals(m.matched)) >= 2 && rest.exists(_.matched.exists(_.isLower))
+  /** Does a run of words (`inRun`) split the billing: two of them in capitals, and a word in lower case among the `rest`
+   *  (so never the whole billing)? */
+  private def runSplits(inRun: => Vector[scala.util.matching.Regex.Match], rest: => Vector[scala.util.matching.Regex.Match]): Boolean =
+    inRun.count(m => inCapitals(m.matched)) >= 2 && rest.exists(_.matched.exists(_.isLower))
   /** The two halves at the word `at`, when the stop before it allows a split and neither half is barred: the half in capitals
    *  is the head (a programme heading the film) or the tail (a strand closing it, or the film billed in capitals after its
    *  programme). */
@@ -262,11 +261,11 @@ private[identity] object TitleShapeMeasures {
   /** Does the stop before a case change allow a split: none, a sentence's stop, or an unspaced dash? */
   private def caseStopAllowed(stop: String): Boolean =
     stop.trim.isEmpty || stop.trim.forall(".!?…".contains(_)) || (stop.trim.forall("-–—".contains(_)) && !stop.exists(_.isWhitespace))
-  /** May a billing split into `head` and `tail`: letters on both sides, every bracket the head opens closed, the tail
-   *  starting with a capital or a digit, and no stops inside the half in capitals ([[partsInCapitals]])? */
+  /** May a billing split into `head` and `tail` (each holds a word of letters, as the case change they part at is a word of
+   *  the run in capitals and a word of the rest): every bracket the head opens closed, the tail starting with a capital or
+   *  a digit, and no stops inside the half in capitals ([[partsInCapitals]])? */
   private def halvesSplit(head: String, tail: String, capitalsHead: Boolean): Boolean =
-    head.exists(_.isLetter) && tail.exists(_.isLetter) && bracketsClosed(head) &&
-      tail.trim.headOption.exists(c => c.isUpper || c.isDigit) && !partsInCapitals(if (capitalsHead) head else tail)
+    bracketsClosed(head) && (tail.charAt(0).isUpper || tail.charAt(0).isDigit) && !partsInCapitals(if (capitalsHead) head else tail)
   /** Does the half in capitals hold stops of its own — a programme of parts, PL "24. Festiwal TERRA - BANGLADESZ -
    *  NIEZNOŚNY CIĘŻAR ŻYCIA", whose pieces the searches would read alone ("TERRA" took Terra, 2007)? No case change
    *  splits such a billing. */
@@ -289,8 +288,7 @@ private[identity] object TitleShapeMeasures {
    *  Directors Cut", "Wicker (15) 105 mins 05.01.27" (UK, prod 2026-11-01): the ingest's peel takes a closing note only
    *  (FormatTags.uncertified). */
   private def beforeCertificate(title: String): Seq[String] =
-    CertificateWithin.findFirstMatchIn(title).filter(m => m.end < title.length && title.substring(m.end).trim.nonEmpty &&
-      title.substring(0, m.start).exists(_.isLetter)).map(m => title.substring(0, m.start)).toSeq
+    CertificateWithin.findFirstMatchIn(title).map(m => title.substring(0, m.start)).toSeq
   private val CertificateWithin = (s"""(?i)(?<=\\S)\\s*${services.titles.rules.TitleRulePlaceholders.all("CERT_NOTE")}(?=\\s)""").r
 
   /** The one title a long billing quotes within its prose — PL DKF's "DKF ZAPRASZA 13 LISTOPADA O GODZ. 18:00 NA FILM
@@ -347,10 +345,10 @@ private[identity] object TitleShapeMeasures {
   /** The one index two titles' words of one count differ at, or -1 for none or more than one: counted in place, not as a
    *  vector of them per pair. */
   private def onlyDifferingWord(a: Seq[String], b: Seq[String]): Int = differingFrom(a, b, 0, -1, 0)
-  /** [[onlyDifferingWord]] from word `i` on: `at` the last index found differing, `n` how many so far (a third stops the walk). */
+  /** [[onlyDifferingWord]] from word `i` on: `at` the last index found differing, `n` how many so far. */
   @scala.annotation.tailrec
   private def differingFrom(a: Seq[String], b: Seq[String], i: Int, at: Int, n: Int): Int = {
-    if (i < a.size && n < 2) { if (a(i) != b(i)) differingFrom(a, b, i + 1, i, n + 1) else differingFrom(a, b, i + 1, at, n) }
+    if (i < a.size) { if (a(i) != b(i)) differingFrom(a, b, i + 1, i, n + 1) else differingFrom(a, b, i + 1, at, n) }
     else if (n == 1) at else -1
   }
   /** Are two words a typo apart: five letters or more each, neither a number nor a Roman numeral, one edit between them? */

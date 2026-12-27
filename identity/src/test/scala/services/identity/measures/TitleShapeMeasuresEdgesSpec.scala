@@ -111,7 +111,7 @@ class TitleShapeMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
   }
 
   "the capitalised tags" should "hold a piece with no letter that the other title bills" in {
-    capitalisedTags(MeasuredListing("2026 Cert 15")) shouldBe Nil
+    capitalisedTags(MeasuredListing("2026 - Cert 15")) shouldBe Nil
   }
 
   "a film named by an event" should "need every naming piece to be one of the joined events, and any one event to be enough" in {
@@ -137,6 +137,8 @@ class TitleShapeMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     shapes(Seq("Dune - Restored - Cut")) should contain ("Dune")
     shapes(Seq("Dune – Restored – Cut")) should contain ("Dune")
     shapes(Seq("Dune — Restored — Cut")) should contain ("Dune")
+    shapes(Seq("Dune: Cut: Restored: Cut")) should not contain "Dune: Cut: Restored"
+    shapes(Seq(": Foo: Restored Cut")) should contain (": Foo")
   }
 
   "a case change" should "split a run of capitals a word with no letter carries on" in {
@@ -150,6 +152,7 @@ class TitleShapeMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
   it should "split only a run of two words in capitals that a word in lower case follows" in {
     caseSplit("Lalka. DZIEŃ 2") shouldBe Nil
     caseSplit("II DZIEŃ KINA") shouldBe Nil
+    caseSplit("Lalka. DZIEŃ KINA 4K") shouldBe Nil
   }
 
   it should "split only at a stop that is a sentence's, an unspaced dash, or none" in {
@@ -179,6 +182,7 @@ class TitleShapeMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     shapes(Seq(s"$nine jj „Alfa”")) should contain ("Alfa")
     shapes(Seq("aa bb cc dd ee„Alfa”ff gg hh ii jj")) should contain ("Alfa")
     shapes(Seq(s"$nine „Alfa” „Beta”")) shouldBe Seq(s"$nine „Alfa” „Beta”")
+    shapes(Seq(s"$nine jj „Alfa”", "„Gamma” „Delta”")) shouldBe Seq(s"$nine jj „Alfa”", "„Gamma” „Delta”")
     shapes(Seq(s"$nine jj „Alfa” „Beta”", "„Gamma” „Delta”")) shouldBe Seq(s"$nine jj „Alfa” „Beta”", "„Gamma” „Delta”")
   }
 
