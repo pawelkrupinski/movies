@@ -29,6 +29,9 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
                        decision: ResolverDecision = noMatch) =
     ClusterEvidence(bare, decision, nodes, verdicts, posters, _ => None, thisYear = 2026)
   private def took(family: VoterFamily, record: SourceRecord) = FamilyTook(FamilyPick(family, "x", record))
+  /** `title` as `venue` bills it, crediting `director`. */
+  private def billing(venue: String, title: String, director: Option[String] = None) =
+    listing(KinoMuza, title, director = director).copy(key = models.ListingKey.Published(venue, title, None, director.toSeq))
 
   "a cluster's contenders" should "be the TMDB candidates some node did not deny, each with the model's signals" in {
     val found = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30), candidate(52000, klondike1932, 0.02, denied = true)))))
@@ -297,8 +300,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     // DE Acud Kino's "BARWY OCHRONNE / CAMOUFLAGE", Zanussi's 1977 film ("Camouflage" in English), joined to venues'
     // bare "CAMOUFLAGE": Gibalenko's 2026 "Камуфляж", billed widely, is named only by its English title there
     val billed = Seq("Acud Kino" -> "BARWY OCHRONNE / CAMOUFLAGE", "Harsefelder Lichtspiele" -> "CAMOUFLAGE", "IL KINO" -> "Camouflage",
-      "Kino A" -> "Camouflage", "Kino B" -> "Camouflage").map { case (venue, title) =>
-      listing(KinoMuza, title).copy(key = models.ListingKey.Published(venue, title, None, Nil)) }
+      "Kino A" -> "Camouflage", "Kino B" -> "Camouflage").map(billing(_, _))
     val gibalenko = Film("Камуфляж", Some("Камуфляж"), Seq("Camouflage"), Some(2026), Some(102), Some(Seq("Mykyta Gibalenko")))
     val zanussi   = Film("Barwy ochronne", Some("Barwy ochronne"), Seq("Camouflage"), Some(1977), Some(96), Some(Seq("Krzysztof Zanussi")))
     def found(listings: Seq[Listing]) = {
@@ -318,7 +320,6 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     // 5-minute short kinoheld's copy at Lichtblick names. Three venues filled it there, two nothing; a venue denying the
     // film is no venue of its release.
     val short = Film("Buddies", Some("Buddies"), Nil, Some(2026), Some(5), Some(Seq("Rahul Hansraj")))
-    def billing(venue: String) = listing(KinoMuza, "Buddies").copy(key = models.ListingKey.Published(venue, "Buddies", None, Nil))
     def found(billings: Seq[(Listing, Boolean)]) = {
       val listings = billings.map(_._1)
       val decision = ResolverDecision(listings.map(_.key), None, 0.03, ResolverDecision.Basis.Vetoed, Nil)()
@@ -326,10 +327,10 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       contenders(ClusterEvidence(listings, decision, nodes, Nil, Nil, _ => None, thisYear = 2026))
         .find(_.film == "tmdb:1629957").flatMap(_.signals.get("venues.current"))
     }
-    val lichtblick = billing("Programmkino Lichtblick e.V.") -> false
-    val denying    = Seq("Pollux by Cineplex Paderborn", "Lichtwerk im Ravensberger Park").map(billing(_) -> true)
+    val lichtblick = billing("Programmkino Lichtblick e.V.", "Buddies") -> false
+    val denying    = Seq("Pollux by Cineplex Paderborn", "Lichtwerk im Ravensberger Park").map(billing(_, "Buddies") -> true)
     found(lichtblick +: denying) shouldBe None
-    found(lichtblick +: Seq("Kino A", "Kino B").map(billing(_) -> false)) shouldBe Some(1.0)
+    found(lichtblick +: Seq("Kino A", "Kino B").map(billing(_, "Buddies") -> false)) shouldBe Some(1.0)
   }
 
   "a current release billed widely" should "fill no film the title names only within another candidate's title, articles aside" in {
@@ -338,8 +339,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     // filled it — the billing names it only as the head of "Der Herr der Ringe - Die Rückkehr des Königs", the
     // venue dropping the articles
     val title    = "Herr der Ringe - Rückkehr des Königs (ext.)"
-    val listings = Seq("CineStar Augsburg", "CineStar Berlin", "CineStar Kiel", "CineStar Erfurt").map(venue =>
-      listing(KinoMuza, title).copy(key = models.ListingKey.Published(venue, title, None, Nil)))
+    val listings = Seq("CineStar Augsburg", "CineStar Berlin", "CineStar Kiel", "CineStar Erfurt").map(billing(_, title))
     val short    = Film("Herr der Ringe", Some("Herr der Ringe"), Nil, Some(2025), Some(14))
     val king     = Film("Der Herr der Ringe - Die Rückkehr des Königs", Some("The Lord of the Rings: The Return of the King"), Nil,
       Some(2003), Some(201), Some(Seq("Peter Jackson")), imdbNumber = 167260)
@@ -365,8 +365,6 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
   private val doll1987 = film("Lalka", 1987, "Ryszard Ber", 600)
   private val dollCasts = Map(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"),
     81315 -> Seq("Mariusz Dmochowski", "Beata Tyszkiewicz"), 100 -> Seq("Małgorzata Braunek", "Jerzy Kamas"))
-  private def billing(venue: String, title: String, director: Option[String] = None) =
-    listing(KinoMuza, title, director = director).copy(key = models.ListingKey.Published(venue, title, None, director.toSeq))
   /** The cast each "Lalka" contender's tie-break names, over the cluster's `listings` and the venue's own `text`. */
   private def castNamed(listings: Seq[Listing], text: String, ranked: IdentityResolver.CandidateEvidence*): Map[String, Double] = {
     val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
