@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
 from mobile.store_screenshots_fixture import Backend, City, copy_layout, png  # noqa: E402
-from store_screenshots_ui import node_center  # noqa: E402
+from store_screenshots_ui import node_center, search_term  # noqa: E402
 
 TOOL = cli_harness.tool_path("android/scripts/store_screenshots.py", "android/scripts/store-screenshots.sh")
 LISTINGS = "android/app/src/main/play/listings"
@@ -317,6 +317,13 @@ class CaptureTest(AndroidCase):
             self.assertEqual(0, done.code, done.output)
             self.assertEqual(list(names.values()), self.typed(), done.output)
             self.assertIn(f"{len(names)}/{len(names)} cities from rank 1", done.stdout)
+
+    def test_a_city_and_its_surroundings_is_searched_by_the_city(self) -> None:
+        """Paterna's "Paterna y alrededores" was typed "alrededores", which 86 Spanish rows match (2026-12-27)."""
+        self.assertEqual(
+            ["paterna", "gizycko", "jena", "rye", "area"],
+            [search_term(name) for name in ("Paterna y alrededores", "Giżycko i okolice", "Jena und Umgebung",
+                                            "Rye area", "Area")])
 
     def test_the_help_is_the_whole_header_and_stops_at_the_code(self) -> None:
         for args in (["--help"], ["-h"], []):

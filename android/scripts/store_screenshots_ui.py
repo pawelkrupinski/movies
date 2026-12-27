@@ -19,6 +19,8 @@ BOUNDS = re.compile(r" bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"")
 # Where uiautomator writes the tree, and how often one is asked for before the screen counts as blank
 DUMP = "/sdcard/kinowo-ui.xml"
 DUMPS = 10
+# What a city page drawing on the towns around it adds to the city's name, in each language
+SURROUNDINGS = re.compile(r" (i okolice|und umgebung|y alrededores|area)$")
 POLISH = {"ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z"}
 
 
@@ -65,8 +67,8 @@ def search_term(city: str) -> str:
     """The ASCII to type so the app filters to `city`: `adb shell input text` cannot send ł/ó/ü and mangles spaces,
     & and commas, and the app folds ONLY the nine Polish diacritics and matches by SUBSTRING -- so the longest
     [a-z0-9] token of the Polish-folded name ("Kraków" → krakow, "München" → nchen, "Newcastle upon Tyne" →
-    newcastle)."""
-    folded = "".join(POLISH.get(c, c) for c in city.lower())
+    newcastle), without the "and surroundings" ending that dozens of rows share ("Paterna y alrededores" → paterna)."""
+    folded = "".join(POLISH.get(c, c) for c in SURROUNDINGS.sub("", city.lower()))
     tokens = re.findall(r"[a-z0-9]+", folded)
     return max(tokens, key=len) if tokens else ""
 
