@@ -1,4 +1,4 @@
-# THE SCALA WARNINGS INTRODUCTIONS (ratchets.scala_warnings, "THE INTRODUCTION"): each warning kind the lint compile first reported, and how many
+# THE SCALA WARNINGS INTRODUCTIONS (ratchets.scala_warnings, "THE INTRODUCTION", 2026-12-27): each warning kind the lint compile first reported, and how many
 # file rows of it the push introducing it froze in scala-warnings-baseline.tsv (which only fall after).
 # kind<TAB><kind><TAB><added YYYY-MM-DD><TAB><role>: <what the lint compile now reports, and why its findings are frozen><TAB><limit: file rows frozen>
 kind	infer-union	2026-12-27	scalac -Winfer-union: the lint compile now warns where a type argument is inferred as a union (E225); the 43 files holding one today are frozen and only fall	43
