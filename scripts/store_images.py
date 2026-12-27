@@ -32,12 +32,9 @@ from typing import Callable, Dict, List, Mapping, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
-from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
-from seams.tool_files import Files  # noqa: E402
-from seams.tool_clock import Clock, SystemClock  # noqa: E402
-from seams.tool_locks import KernelLockFiles, Locks  # noqa: E402
 from processes import machine  # noqa: E402
 from mobile.store_images import runs  # noqa: E402
+from mobile.store_images.capture_machine import Machine  # noqa: E402
 from mobile.store_images.page_server import Site, serve  # noqa: E402
 from mobile.store_images.schedule import Schedule  # noqa: E402
 from mobile.store_screenshots_common import LOCALE_COUNTRY  # noqa: E402
@@ -64,32 +61,6 @@ class Options:
     countries: str
     port: int
     open: bool
-
-
-@dataclass(frozen=True)
-class Machine:
-    """What the picker does to the machine, one effect a call."""
-    env: Mapping[str, str]
-    files: Files
-    runner: Runner
-    clock: Clock
-    locks: Locks
-
-    def run(self, argv: Sequence[str], cwd: str = REPOSITORY, **more: str) -> int:
-        return self.runner.run(Command(list(argv), {**self.env, **more}, cwd=cwd, closed_stdin=True))
-
-    def answer(self, argv: Sequence[str]) -> Tuple[int, str]:
-        done = self.runner.capture(Command(list(argv), self.env, cwd=REPOSITORY))
-        return done.code, done.stdout.strip() or done.stderr.strip()
-
-    def date(self, form: str) -> str:
-        return machine.local_text(form, self.clock.wall())
-
-    def show(self, address: str) -> None:
-        """The page opened, and a notification: a scheduled run ends at night."""
-        self.run(["osascript", "-e", 'display notification "Pick the new App Store and Google Play images" '
-                                     'with title "Store images are ready"'])
-        self.run(["open", address])
 
 
 def root_of(env: Mapping[str, str]) -> str:
@@ -238,8 +209,7 @@ def parsed(argv: Sequence[str]) -> argparse.Namespace:
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     asked = parsed(argv)
-    host = Machine(env, Files.here(), SubprocessRunner(), SystemClock(),
-                   Locks(KernelLockFiles.at(root_of(env))))
+    host = Machine.here(env, REPOSITORY, root_of(env))
     options = Options(asked.sets, asked.only, asked.countries, asked.port, not asked.no_open)
     picker = Picker(host, options, lambda text: print(f"store-images: {text}", flush=True))
     schedule = Schedule(host.files, host.run, env, os.path.join(HERE, "store-images.sh"))

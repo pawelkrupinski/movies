@@ -86,7 +86,7 @@ class PickerCase(unittest.TestCase):
                 {"city": slug.title(), "slug": slug, "films": 90 - rank, "rank": rank}))
 
     def picker(self, only: str = "", countries: str = "") -> tool.Picker:
-        host = tool.Machine({"STORE_IMAGES": ROOT, "HOME": "/home"}, self.files, self.runner, self.clock,
+        host = tool.Machine({"STORE_IMAGES": ROOT, "HOME": "/home"}, tool.REPOSITORY, self.files, self.runner, self.clock,
                             Locks(self.captures))
         return tool.Picker(host, tool.Options(10, only, countries, 0, False), self.said.append)
 
