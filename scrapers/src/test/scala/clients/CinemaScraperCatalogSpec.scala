@@ -394,7 +394,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     the [services.cinemas.common.SourceRetired] thrownBy arc.fetch() should have message
       "flicks.co.uk retired: it has answered 403 to every route since 2026-12-02 (the owner retired it, 2026-12-03); awaiting this venue's own-site scraper"
     asked.get shouldBe 0
-    arc shouldBe a [services.cinemas.common.DetailEnricher]
+    arc.filmPageReader shouldBe defined
     val retired = c.all.filter(_.awaitingSource)
     retired should have size 56
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
