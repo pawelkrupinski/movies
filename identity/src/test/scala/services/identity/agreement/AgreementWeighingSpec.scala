@@ -28,7 +28,7 @@ class AgreementWeighingSpec extends AnyFlatSpec with Matchers {
   private def atVenues(count: Int): Seq[Listing] = Seq[Cinema](KinoMuza, Multikino, Rialto, Helios).take(count).map(billed("Klondike", _))
 
   "Every listing of the cluster" should "name the film for it to be weighed" in {
-    agreed(Seq(billed("Klondike"), billed("Zorro")), took(klondike)) shouldBe None
+    agreed(Seq(billed("Klondike"), billed("Gold Rush")), took(klondike)) shouldBe None
     agreed(Seq(billed("Klondike"), billed("Klondike: the film")), took(klondike)).map(_.record) shouldBe Some(klondike)
   }
 
@@ -74,6 +74,13 @@ class AgreementWeighingSpec extends AnyFlatSpec with Matchers {
     val feed = billed("Klondike").copy(year = Some(2020), catalogueIds = Seq(CatalogueId(CatalogueSources.Webedia.source, "51988")))
     agreed(Seq(feed), takers) shouldBe None
     agreed(Seq(feed.copy(year = Some(2021))), takers).isDefined shouldBe true
+  }
+
+  "The agreed film's record" should "be its first taker's in family order, the others' ids joining it" in {
+    val records = Seq(2021, 2022, 2022).map(year => SourceRecord(film("Klondike", Some(year), Nil), Map("imdb" -> s"tt$year")))
+    val takers  = Takers.zip(records).map { case (family, record) => FamilyTook(FamilyPick(family, "1", record)) }
+    agreed(Seq(billed("Klondike")), takers.reverse).map(_.record.film.year) shouldBe Some(Some(2021))
+    agreed(Seq(billed("Klondike")), takers.reverse).flatMap(_.crossId("imdb")) shouldBe Some("tt2021")
   }
 
   "A listing billing several works" should "refuse the film wherever it is billed among the listings" in {

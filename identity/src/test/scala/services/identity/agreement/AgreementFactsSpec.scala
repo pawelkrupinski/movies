@@ -32,6 +32,12 @@ class AgreementFactsSpec extends AnyFlatSpec with Matchers {
     Agreement.listingVotes(Seq(billed(Some(2001), Some(Jackson), Some(183)), billed(Some(2001), Some(Jackson), Some(100))), Seq(fellowship)) shouldBe Set(ListingFacts)
   }
 
+  it should "credit every listing by one of the records, not by all of them" in {
+    val other = record("Other", Some(1990), Seq(Spielberg), None)
+    Agreement.listingVotes(Seq(billed(Some(2001), Some(Jackson), None)), Seq(fellowship, other)) shouldBe Set(ListingFacts)
+    Agreement.listingVotes(Seq(billed(Some(2001), Some(Jackson), None)), Seq(other, fellowship)) shouldBe Set(ListingFacts)
+  }
+
   it should "not vote for a record where one of two listings is not credited by it" in {
     val credited = billed(Some(2001), Some(Jackson), None)
     Agreement.listingVotes(Seq(credited, billed(Some(1990), Some(Spielberg), None)), Seq(fellowship)) shouldBe Set.empty
