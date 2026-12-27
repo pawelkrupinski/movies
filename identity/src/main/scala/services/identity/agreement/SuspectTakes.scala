@@ -150,19 +150,14 @@ object SuspectTakes {
       // each distinct billing once, by work: a chain's hundred venues billing one title read it once
       val works  = mutable.HashMap.empty[String, (Boolean, mutable.HashSet[String], mutable.HashSet[String])]
       val venues = mutable.HashMap.empty[String, mutable.HashSet[String]]
-      val read   = mutable.HashSet.empty[(String, String)]
-      listings.foreach { l =>
-        val title = titleKey(l)
-        venues.getOrElseUpdate(title, mutable.HashSet.empty) += l.venue
+      listings.foreach(l => venues.getOrElseUpdate(titleKey(l), mutable.HashSet.empty) += l.venue)
+      listings.iterator.distinctBy(l => (l.rawTitle, filmOf.getOrElse(l.key, titleKey(l)))).foreach { l =>
         val film = filmOf.get(l.key)
-        val work = film.getOrElse(title)
-        if (read.add((l.rawTitle, work))) {
-          val pieces = Piece.of(l.rawTitle)
-          val (_, words, keys) = works.getOrElseUpdate(work, (film.isDefined, mutable.HashSet.empty, mutable.HashSet.empty))
-          pieces.foreach(p => words ++= p.words)
-          // a banner is billed beside FILMS: a show no film was taken for, billed with and without "AUSVERKAUFT", is one work
-          if (film.isDefined && pieces.sizeIs >= 2) keys ++= pieces.map(_.key)
-        }
+        val pieces = Piece.of(l.rawTitle)
+        val (_, words, keys) = works.getOrElseUpdate(film.getOrElse(titleKey(l)), (film.isDefined, mutable.HashSet.empty, mutable.HashSet.empty))
+        pieces.foreach(p => words ++= p.words)
+        // a banner is billed beside FILMS: a show no film was taken for, billed with and without "AUSVERKAUFT", is one work
+        if (film.isDefined && pieces.sizeIs >= 2) keys ++= pieces.map(_.key)
       }
       def counted(of: ((Boolean, mutable.HashSet[String], mutable.HashSet[String])) => Iterable[String]) = {
         val n = mutable.HashMap.empty[String, Int]
@@ -232,14 +227,14 @@ object SuspectTakes {
 
   /** The words billed around the film's title, which runs `length` words from the billing's `start`th: those of the
    *  pieces beside the film's — a work's title unless it is a banner the corpus bills beside other titles, or holds a
-   *  decoration word — and those its own piece holds beside its title. */
+   *  decoration word — and those its own piece holds, its title's own words among them. */
   private def wordsAround(pieces: Seq[Piece], start: Int, length: Int, billings: Billings): (Seq[String], Seq[String]) = {
     val ends   = pieces.scanLeft(0)(_ + _.words.size)
     val placed = pieces.zip(ends.zip(ends.drop(1)))
     val (beside, within) = placed.partition { case (_, (from, to)) => to <= start || from >= start + length }
     val rest    = beside.map(_._1).filterNot(p => billings.banner(p) || p.words.exists(DecorationWords.billedAround) || DecorationWords.namesAnEvent(p.words)).flatMap(_.words)
-    val inPiece = within.flatMap { case (p, (from, _)) =>
-      p.words.indices.filter(i => from + i < start || from + i >= start + length).map(p.words) }
+    // the film's own run is among them, its words the film's titles' (never another work's: [[billsAnotherWork]]'s `own`)
+    val inPiece = within.flatMap(_._1.words)
     (rest, inPiece)
   }
 
@@ -258,7 +253,7 @@ object SuspectTakes {
     words.exists(word => OldFilmWords(word) && !own(word)) || DecorationWords.billsAnEdition(titles, film.titles) || ListingShape.billsASilentFilm(listing) ||
       measured.anniversary.isDefined ||
       film.directors.getOrElse(Nil).exists(name => TitleContainment.tokens(name).lastOption.exists(words)) ||
-      (listing.directors.nonEmpty && FactRelations.samePerson(listing.directors, film.directors.getOrElse(Nil)))
+      FactRelations.samePerson(listing.directors, film.directors.getOrElse(Nil))
   }
 
   private[identity] def era(listing: Listing, measured: MeasuredListing, film: Film, screens: Int,
@@ -269,7 +264,9 @@ object SuspectTakes {
       Option.when(SourceReliability.decides(listing, SourceReliability.Fact.Year))(measured.statedYear).flatten match {
         // a year the venue states: the film's, or the year it shows a classic (an old film it bills as one)
         case Some(stated) =>
-          Option.when(film.closestYear(stated, None).exists(y => math.abs(y - stated) > StatedYearSlack) && (year > stated || !old))(
+          // the film's year is never the stated one where a release year is that far from it, so `notOlder` is no tie
+          val notOlder = math.max(year, stated) == year
+          Option.when(film.closestYear(stated, None).filter(y => math.abs(y - stated) > StatedYearSlack).isDefined && (notOlder || !old))(
             Suspicion(Signal.Era, s"the listing states $stated, the film is from $year"))
         case None =>
           // a release TMDB dates within a year of the screening is a re-release: the venue screens it as current
@@ -310,7 +307,7 @@ object SuspectTakes {
   private[identity] def sequel(pieces: Seq[Piece], measured: MeasuredListing, film: Film): Option[Suspicion] =
     // a billing numbering nothing — no digit, no closing Roman numeral — numbers no other instalment, read without its
     // title shapes (a season's relay, "RBO: Cosi fan Tutte 27", numbers its season: `numeralRelation` compares nothing)
-    Option.when(pieces.exists(p => p.words.exists(_.exists(_.isDigit)) || p.words.lastOption.exists(Roman.matches)) &&
+    Option.when(pieces.exists(p => p.words.exists(_.exists(_.isDigit)) || p.words.lastOption.filter(Roman.matches).isDefined) &&
       IdentityMeasures.numbersAnotherInstalment(measured, film))(
       Suspicion(Signal.Sequel, s"the billing numbers another instalment than '${film.title}'"))
   private val Roman = "[ivxl]+".r
