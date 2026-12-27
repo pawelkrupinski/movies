@@ -88,7 +88,7 @@ object DomKulturyLapyClient {
       synopsis     <- paragraphs.lift(1).map(_.text.trim)
     } yield {
       val parts      = metaText.split(";").map(_.trim)
-      val runtime    = parts.headOption.flatMap(RuntimePat.findFirstMatchIn).map(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
+      val runtime    = parts.headOption.flatMap(RuntimePat.findFirstMatchIn).flatMap(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
       val (countries, year) = parts.lift(1).map(ScraperParse.productionMeta).getOrElse((Nil, None))
       val genres     = parts.lift(2).map(ScraperParse.commaItems).getOrElse(Seq.empty)
       val filmUrl    = Option(columns.closest("div.post")).flatMap(post => Option(post.selectFirst("h4 a[href]")))

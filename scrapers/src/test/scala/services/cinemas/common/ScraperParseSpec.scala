@@ -335,9 +335,9 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
   }
 
   "minutesOf" should "add the hours and minutes a pattern captured, an unmatched group as none" in {
-    ScrapeRuntime.minutesOf("1", "30") shouldBe 90
-    ScrapeRuntime.minutesOf(null, "95") shouldBe 95
-    ScrapeRuntime.minutesOf("2", null)  shouldBe 120
+    ScrapeRuntime.minutesOf("1", "30") shouldBe Some(90)
+    ScrapeRuntime.minutesOf(null, "95") shouldBe Some(95)
+    ScrapeRuntime.minutesOf("2", null)  shouldBe Some(120)
   }
 
   "extractFormatTags" should "split a parenthesised format tag into clean title + display tokens" in {

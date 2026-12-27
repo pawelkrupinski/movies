@@ -143,11 +143,12 @@ class ScrapeParsePropertySpec extends AnyFlatSpec with Matchers with SeededPrope
 
   // FOUND BY THE PROPERTY ABOVE (2026-12-27): a digit run past Int's range reaches `String.toInt` in `minutesOf`, so a venue's
   // runtime field holding a long number throws and takes the page's other screenings with it, where `runtimeMinutesIn` and
-  // `firstNumberIn` answer None. Pending until `minutesOf` reads with `toIntOption`.
+  // `firstNumberIn` answer None. Fixed: `minutesOf` reads with `toIntOption`.
   "a runtime digit run past Int's range" should "read as no runtime, not throw" in {
-    pendingUntilFixed {
-      noException should be thrownBy ScrapeRuntime.hoursMinutesRuntime("99999999999 min")
-      noException should be thrownBy ScrapeRuntime.isoDurationMinutes("PT99999999999M")
-    }
+    ScrapeRuntime.hoursMinutesRuntime("99999999999 min") shouldBe None
+    ScrapeRuntime.hoursMinutesRuntime("99999999 h") shouldBe None
+    ScrapeRuntime.isoDurationMinutes("PT99999999999M") shouldBe None
+    ScrapeRuntime.isoDurationMinutes("PT99999999H") shouldBe None
+    ScrapeRuntime.positiveMinutesOf("99999999999", "1") shouldBe None
   }
 }

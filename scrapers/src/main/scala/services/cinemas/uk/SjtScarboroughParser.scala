@@ -74,8 +74,8 @@ object SjtScarboroughParser {
   }
 
   private def runtime(text: String): Option[Int] = text match {
-    case HoursMinutes(hours, minutes) => Some(ScrapeRuntime.minutesOf(hours, minutes))
-    case OnlyMinutes(minutes)         => Some(minutes.toInt).filter(_ > 0)
+    case HoursMinutes(hours, minutes) => ScrapeRuntime.minutesOf(hours, minutes)
+    case OnlyMinutes(minutes)         => minutes.toIntOption.filter(_ > 0)
     case _                            => None
   }
 }

@@ -7,19 +7,22 @@ private[cinemas] object ScrapeRuntime {
   private val RuntimeMinutes = """(?i)(\d+)\s*m(?:in|\b)""".r
 
   /** A runtime's minutes from the hour and minute counts a pattern captured, either group possibly unmatched (`null`):
-   *  "PT1H30M"'s `1` and `30` → 90, "95min"'s `null` and `95` → 95. */
-  def minutesOf(hours: String, minutes: String): Int =
-    Option(hours).map(_.toInt * 60).getOrElse(0) + Option(minutes).map(_.toInt).getOrElse(0)
+   *  "PT1H30M"'s `1` and `30` → 90, "95min"'s `null` and `95` → 95; none past `Int`'s range. */
+  def minutesOf(hours: String, minutes: String): Option[Int] = {
+    val hourCount   = Option(hours).fold(Option(0))(_.toIntOption)
+    val minuteCount = Option(minutes).fold(Option(0))(_.toIntOption)
+    for (h <- hourCount; m <- minuteCount; total = h.toLong * 60 + m if total <= Int.MaxValue) yield total.toInt
+  }
 
   /** [[minutesOf]] as a running time: none when both counts are absent or zero ("0h 0m", an empty match). */
-  def positiveMinutesOf(hours: String, minutes: String): Option[Int] = Some(minutesOf(hours, minutes)).filter(_ > 0)
+  def positiveMinutesOf(hours: String, minutes: String): Option[Int] = minutesOf(hours, minutes).filter(_ > 0)
 
   /** A runtime spelled in hours and minutes — "1 godz. 53 min", "3 godz 03 min",
    *  "95 min", "ok. 85 MIN", "1h 50m" — in minutes; `None` when neither part is present. */
   def hoursMinutesRuntime(s: String): Option[Int] = {
-    val hours   = RuntimeHours.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
-    val minutes = RuntimeMinutes.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
-    Some(hours * 60 + minutes).filter(_ > 0)
+    val hours   = RuntimeHours.findFirstMatchIn(s).flatMap(_.group(1).toIntOption).getOrElse(0)
+    val minutes = RuntimeMinutes.findFirstMatchIn(s).flatMap(_.group(1).toIntOption).getOrElse(0)
+    Some(hours.toLong * 60 + minutes).filter(t => t > 0 && t <= Int.MaxValue).map(_.toInt)
   }
 
   private val IsoDuration = """PT(?:(\d+)H)?(?:(\d+)M)?""".r
@@ -29,7 +32,7 @@ private[cinemas] object ScrapeRuntime {
    *  "PT…" in `s` is read, a trailing seconds part ignored. A venue that also distrusts a particular value
    *  (a ticketing default) filters that itself. */
   def isoDurationMinutes(s: String, atLeast: Int = 1, atMost: Int = Int.MaxValue): Option[Int] =
-    IsoDuration.findFirstMatchIn(s).map(m => minutesOf(m.group(1), m.group(2))).filter(m => m >= atLeast && m <= atMost)
+    IsoDuration.findFirstMatchIn(s).flatMap(m => minutesOf(m.group(1), m.group(2))).filter(m => m >= atLeast && m <= atMost)
 
   private val MinutesCount = """(\d+)\s*min""".r
 

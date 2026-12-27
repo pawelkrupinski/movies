@@ -102,5 +102,5 @@ object KinoEvaClient {
   /** "1h 30min" → 90; "95min" → 95; anything without a number → None. */
   private def runtimeOf(text: String): Option[Int] =
     Runtime.findAllMatchIn(text).find(m => Option(m.group(1)).orElse(Option(m.group(2))).nonEmpty)
-      .map(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
+      .flatMap(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
 }

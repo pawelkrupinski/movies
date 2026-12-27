@@ -321,8 +321,8 @@ object SpektrixClient {
    *  class doc). */
   def runtimeIn(text: String): Option[Int] = text match {
     case RunningTimeText(hours, minutes, bare, note) if !Option(note).exists(NotTheFilmAlone.findFirstIn(_).isDefined) =>
-      Option(bare).map(_.toInt)
-        .orElse(Option(hours).map(ScrapeRuntime.minutesOf(_, minutes)))
+      Option(bare).flatMap(_.toIntOption)
+        .orElse(Option(hours).flatMap(ScrapeRuntime.minutesOf(_, minutes)))
         .filter(m => m > 0 && m <= 600)
     case _ => None
   }
