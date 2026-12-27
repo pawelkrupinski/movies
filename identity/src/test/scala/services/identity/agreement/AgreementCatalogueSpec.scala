@@ -284,17 +284,22 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
 
   "a catalogue take" should "take none for a listing billing several works beside one that bills one" in {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
-    val none = new FilmTable(Nil, normalizer)
-    val s = PinnedStage(families(), none, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(none), catalogue = held)
-    val several = listing().copy(title = "Fantasy + Wicked", rawTitle = "Fantasy + Wicked", cleanTitle = "Fantasy + Wicked")
-    val both = Seq(listing(), several)
-    val resolution = ModelResolution.of(ResolverDecision(both.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
-    s.apply(resolution, both.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film shouldBe None
+    val s = stage(held)
+    val several = FilmTable.listing(Multikino, "Fantasy DOUBLE BILL", Some(2025)).copy(catalogueIds = Seq(fantasy))
+    def taken(listings: Seq[Listing]) = {
+      val resolution = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
+      s.apply(resolution, listings.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film
+    }
+    taken(Seq(listing())) shouldBe Some(1318829)
+    taken(Seq(listing(), several)) shouldBe None
   }
 
   it should "take a film on a venue's id though a feed's beside it is corroborated by nothing" in {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit), letterboxd -> Seq(fantasyHit)))
-    decided(stage(held, venues = noFilms), listing(year = None, ids = Seq(fantasy, letterboxd))).film shouldBe Some(1318829)
+    def taken(ids: Seq[CatalogueId]) = decided(PinnedStage(families(), noFilms, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(noFilms), catalogue = held),
+      listing(year = None, ids = ids)).film
+    taken(Seq(fantasy, letterboxd)) shouldBe Some(1318829)
+    taken(Seq(fantasy)) shouldBe None   // the feed's alone, no title search to pick the film, no venue stating a year
   }
 
   it should "take a feed's film with no TMDB record only where something corroborates it, a title's other pick not being that" in {
@@ -313,17 +318,25 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       "catalogue id letterboxd:mein-neues-altes-ich → wikidata Q138644118 via Wikidata P8531 (Q138644118) 'Mein neues altes Ich' (2025)"
   }
 
-  "the record a catalogue take stands on" should "be asked for where it is not read yet or is stale, and not where it is fresh" in {
+  /** A Wikidata holding the one record and no title search finding it: only the catalogue take reads it. */
+  private final class RecordOnly(record: Answer[Option[SourceRecord]], stale: Boolean) extends FamilyAnswers {
+    def family: VoterFamily = VoterFamily.Wiki
+    def titled(text: String): Answer[Seq[SourceHit]]     = Answer.Known(Nil)
+    def directedBy(name: String): Answer[Seq[SourceHit]] = Answer.Known(Nil)
+    def record(id: String): Answer[Option[SourceRecord]] = record
+    override def fresh(question: String): Boolean        = !(stale && question == "record|Q135441923")
+  }
+
+  it should "ask for the record the catalogue's item names where it is not answered yet, or stale, and only then" in {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
-    val question = Question.Family(VoterFamily.Wiki, "record|Q135441923")
-    val inner = new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q135441923" -> fantasyItem))
-    def wanted(records: FamilyAnswers) = {
-      val s = stage(held, families().updated(VoterFamily.Wiki, records))
+    def wanted(record: Answer[Option[SourceRecord]], stale: Boolean) = {
+      val s = stage(held, families().updated(VoterFamily.Wiki, new RecordOnly(record, stale)))
       decided(s, listing())
-      s.wanted
+      s.wanted.collect { case q: Question.Family => q }
     }
-    wanted(inner) should not contain question
-    wanted(new ForwardingFamilyAnswers(inner) { override def fresh(asked: String) = !asked.startsWith("record|") }) should contain(question)
-    wanted(new RecordsPendingFamilyAnswers(inner)) should contain(question)
+    val asked = Question.Family(VoterFamily.Wiki, "record|Q135441923")
+    wanted(Answer.Known(Some(fantasyItem)), stale = false) shouldBe Set.empty
+    wanted(Answer.Unknown, stale = false) shouldBe Set(asked)
+    wanted(Answer.Known(Some(fantasyItem)), stale = true) shouldBe Set(asked)
   }
 }

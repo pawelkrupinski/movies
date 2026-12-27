@@ -27,4 +27,16 @@ class FamilyIdentificationGapSpec extends AnyFlatSpec with Matchers {
   it should "be none yet while the record of a film its search found has no answer" in {
     verdictOver(new RecordsPendingFamilyAnswers(new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> record)))) shouldBe Answer.Unknown
   }
+
+  it should "be none yet while the record of one of two films its search found has no answer" in {
+    val other = SourceRecord(Film("Klondike", None, Nil, Some(1990), Some(100), Some(Seq("Maryna Er Gorbach")), None, None), Map("imdb" -> "tt0000001"))
+    val held  = new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> record, "tt0000001" -> other))
+    val pending = new ForwardingFamilyAnswers(held) {
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+        case read: FamilyKeys.Record if read.id == "tt0000001" => Answer.Unknown
+        case _                                                  => super.around(key)
+      }
+    }
+    verdictOver(pending) shouldBe Answer.Unknown
+  }
 }

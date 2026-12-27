@@ -1,8 +1,8 @@
 package services.identity.agreement
 
-import services.identity.{FilmTable, NoFilmLookups, PagedLookups}
+import services.identity.{FilmTable, ForwardingIdentityLookups, NoFilmLookups, PagedLookups}
 import services.identity.measures.Resolution
-import services.identity.vocabulary.DetailFacts
+import services.identity.vocabulary.{Answer, DetailFacts}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
@@ -109,6 +109,9 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
 
   "a sequel mismatch" should "be a billing numbering another instalment, never a relay numbering its season" in {
     signals(take(listing(KinoMuza, "Begegnungen der Seele 2"), film("Begegnungen der Seele", 2024))) should contain(Signal.Sequel)
+    // a closing Roman numeral numbers it alone, and so does a digit inside a word
+    signals(take(listing(KinoMuza, "Begegnungen der Seele II"), film("Begegnungen der Seele", 2024))) should contain(Signal.Sequel)
+    signals(take(listing(KinoMuza, "Begegnungen der Seele2"), film("Begegnungen der Seele", 2024))) should contain(Signal.Sequel)
     signals(take(listing(KinoMuza, "Zwierzogród 2"), film("Zwierzogród 2", 2025))) shouldNot contain(Signal.Sequel)
     signals(take(listing(KinoMuza, "RBO: Cosi fan Tutte 27"), film("Royal Ballet & Opera 2026/27: Così fan tutte", 2027))) shouldNot contain(Signal.Sequel)
   }
@@ -166,6 +169,12 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
     val paged = PagedLookups.stating(NoFilmLookups)(_ => Some(DetailFacts(Some(1968), Seq("Has"), None, None)))
     SuspectTakes.corpus(resolution, Seq(l), paged, _ => None).takes.map(_.listing.year) shouldBe Seq(Some(1968))
     SuspectTakes.corpus(resolution, Seq(l), NoFilmLookups, _ => None).takes.map(_.listing.year) shouldBe Seq(None)
+    // …and no page is read for a venue that has none, whatever its lookups would answer
+    val pageless = new ForwardingIdentityLookups(NoFilmLookups) {
+      override def hasDetail(l: services.identity.measures.Listing): Boolean = false
+      override def detail(l: services.identity.measures.Listing): Answer[Option[DetailFacts]] = Answer.Known(Some(DetailFacts(Some(1968), Seq("Has"), None, None)))
+    }
+    SuspectTakes.corpus(resolution, Seq(l), pageless, _ => None).takes.map(_.listing.year) shouldBe Seq(None)
   }
 
   "a piece" should "key its words with a space between" in {
@@ -333,5 +342,23 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
   "the route" should "say a fill rule alone took it where the decision explains nothing" in {
     SuspectTakes.route(ResolverDecision(Seq(listing(KinoMuza, "Lalka").key), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.Filled, Nil)()).map(_.why) shouldBe
       Some("a fill rule alone took it")
+  }
+
+  "a fragment's other words" should "be counted beside the film's title, wherever the billing puts them" in {
+    val office = film("Office", 1990)
+    val alpha  = film("Alpha Beta Gamma", 1990)
+    // three own words ahead of the title in its piece: more than the two a lone piece needs
+    fragmentOf("Wisniewski Kowalczyk Zielinski Office", office) should not be empty
+    // a piece right after the title's run, and one further on
+    fragmentOf("Alpha Beta Gamma - Wisniewski Kowalczyk", alpha) should not be empty
+    fragmentOf("Alpha Beta Gamma - Wisniewski - Kowalczyk Zielinski", alpha) should not be empty
+    // pieces before the title's run, the last of them ending where it starts
+    thePoint {
+      fragmentOf("Wisniewski Kowalczyk - Zielinski - Alpha Beta Gamma", alpha) should not be empty
+    }
+  }
+
+  it should "be none for a current release, whose title shares a word with the billing" in {
+    fragmentOf("Johnny Depp Live", film("Johnny English", Year - 1)) shouldBe None
   }
 }
