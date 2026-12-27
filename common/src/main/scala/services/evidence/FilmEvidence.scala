@@ -1,5 +1,6 @@
 package services.evidence
 
+import tools.Spaces.trimmed
 import models.MovieRecord
 import services.titles.SearchTitles
 import services.titles.TitleNormalizer
@@ -50,7 +51,7 @@ final case class FilmEvidence(
   /** This evidence plus director names an EVENT carried (the cinema whose detail
    *  just landed), folded in the same way so the result is still order-free. */
   def withDirectors(extra: Iterable[String]): FilmEvidence =
-    copy(directors = (directors ++ extra.map(_.trim).filter(_.nonEmpty)).distinct.sorted)
+    copy(directors = (directors ++ extra.map(_.trimmed).filter(_.nonEmpty)).distinct.sorted)
 
   /** How many cinema SLOTS published each search form of the title. A venue that
    *  lists the film under two names votes once per slot, and the two query forms
@@ -70,7 +71,7 @@ final case class FilmEvidence(
   /** This evidence plus an original title an EVENT carried, ahead of the row's own
    *  so it is the search hint, unless the row already holds it. */
   def withOriginalTitle(hint: Option[String]): FilmEvidence =
-    hint.map(_.trim).filter(_.nonEmpty).filterNot(originalTitles.contains)
+    hint.map(_.trimmed).filter(_.nonEmpty).filterNot(originalTitles.contains)
       .fold(this)(t => copy(originalTitles = t +: originalTitles))
 
   /** One string that is equal for equal evidence — the input to an attempt's
@@ -110,8 +111,8 @@ object FilmEvidence {
       .map(_._2)
     FilmEvidence(
       slotTitles     = record.cinemaShowings.flatMap(_._2.title).sorted,
-      originalTitles = perVenue.flatMap(_.originalTitle).map(_.trim).filter(_.nonEmpty).distinct,
-      directors      = perVenue.flatMap(_.director).map(_.trim).filter(_.nonEmpty).distinct.sorted,
+      originalTitles = perVenue.flatMap(_.originalTitle).map(_.trimmed).filter(_.nonEmpty).distinct,
+      directors      = perVenue.flatMap(_.director).map(_.trimmed).filter(_.nonEmpty).distinct.sorted,
       cast           = models.SourceData.castSet(perVenue.flatMap(_.cast)).toSeq.sorted,
       runtimes       = perVenue.flatMap(_.runtimeMinutes).distinct.sorted,
       years          = perVenue.flatMap(_.releaseYear).distinct.sorted)

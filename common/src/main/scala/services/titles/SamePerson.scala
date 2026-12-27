@@ -1,5 +1,6 @@
 package services.titles
 
+import tools.Spaces.trimmed
 import java.util.Locale
 
 import tools.{EditDistance, TextNormalization}
@@ -40,7 +41,7 @@ object SamePerson {
     // Two credits the fold cannot read at all ("王家衛" twice) are still the same
     // credit when they are the same string; only a COMPARISON of unreadable
     // credits has to abstain.
-    a.trim.equalsIgnoreCase(b.trim) && a.trim.nonEmpty ||
+    a.trimmed.equalsIgnoreCase(b.trimmed) && a.trimmed.nonEmpty ||
       ta.nonEmpty && tb.nonEmpty && sameTokens(ta, tb)
   }
 

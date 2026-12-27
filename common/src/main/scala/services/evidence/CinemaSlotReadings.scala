@@ -1,5 +1,6 @@
 package services.evidence
 
+import tools.Spaces.trimmed
 import models.{Cinema, MovieRecord, RecordFacts, SourceData}
 import services.titles.{RepresentativeSlots, TitleNormalizer}
 
@@ -85,8 +86,8 @@ trait CinemaSlotReadings {
      *  Centralising the "is it redundant?" test here lets every frontend render
      *  the result unconditionally. */
     def distinctOriginalTitle(displayed: String)(using LatestTitleYear): Option[String] =
-      anyOriginalTitle.map(_.trim).filter(_.nonEmpty)
-        .filterNot(_.equalsIgnoreCase(displayed.trim))
+      anyOriginalTitle.map(_.trimmed).filter(_.nonEmpty)
+        .filterNot(_.equalsIgnoreCase(displayed.trimmed))
   }
 }
 

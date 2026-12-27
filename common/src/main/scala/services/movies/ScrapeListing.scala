@@ -1,5 +1,6 @@
 package services.movies
 
+import tools.Spaces.trimmed
 import models.MovieRecordMerge
 import models.{Cinema, CinemaMovie, SourceData, EmbeddedYear}
 import services.evidence.{LatestTitleYear, ListingConstraints}
@@ -150,7 +151,7 @@ object ScrapeListing {
   }
 
   private def byDirector(group: Seq[CinemaMovie], normalizer: TitleNormalizer): Seq[Seq[CinemaMovie]] = {
-    val (credited, uncredited) = group.partition(_.director.exists(_.trim.nonEmpty))
+    val (credited, uncredited) = group.partition(_.director.exists(_.trimmed.nonEmpty))
     // Connected components of "credits the same person": whatever order they are joined in.
     val people = credited.foldLeft[List[List[CinemaMovie]]](Nil) { (parts, cm) =>
       val (same, other) = parts.partition(_.exists(p => ListingConstraints.venueCreditsApart(p.director, cm.director, normalizer).isEmpty))

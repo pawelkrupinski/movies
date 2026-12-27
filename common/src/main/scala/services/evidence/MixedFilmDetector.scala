@@ -1,5 +1,6 @@
 package services.evidence
 
+import tools.Spaces.trimmed
 import models.{MovieRecord, Source, SourceData, EmbeddedYear}
 import services.titles.SamePerson
 import services.titles.SequelMarker
@@ -208,7 +209,7 @@ object MixedFilmDetector {
    *  lost five cinemas' preview screenings when it did). */
   private def identityGroups(record: MovieRecord, normalizer: TitleNormalizer): Seq[Group] =
     record.cinemaSlots
-      .filter { case (_, sd) => sd.originalTitle.exists(_.trim.nonEmpty) }
+      .filter { case (_, sd) => sd.originalTitle.exists(_.trimmed.nonEmpty) }
       .groupBy { case (_, sd) => (titleWords(sd.originalTitle, normalizer), sequelNumbers(sd.originalTitle, normalizer)) }
       .toSeq
       .map { case ((title, numbers), slots) =>

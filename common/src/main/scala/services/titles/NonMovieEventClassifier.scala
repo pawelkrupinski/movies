@@ -1,5 +1,6 @@
 package services.titles
 
+import tools.Spaces.trimmed
 import java.util.Locale
 
 import scala.util.matching.Regex
@@ -390,5 +391,5 @@ object NonMovieEventClassifier {
   def isLiveEvent(listing: CinemaMovie): Boolean = isLiveEvent(listing, Nil)
 
   private def carriesFilmRecord(listing: CinemaMovie): Boolean =
-    listing.director.exists(_.trim.nonEmpty) && listing.movie.releaseYear.isDefined
+    listing.director.exists(_.trimmed.nonEmpty) && listing.movie.releaseYear.isDefined
 }

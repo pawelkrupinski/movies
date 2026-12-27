@@ -1,5 +1,6 @@
 package services.evidence
 
+import tools.Spaces.trimmed
 import models.{MovieRecord, SourceData}
 import services.titles.TitleNormalizer
 
@@ -91,7 +92,7 @@ object ListingConstraints {
    *  runtime); across venues a director difference is no evidence (a venue prints the writer),
    *  so this is for the same-venue fold only. */
   def venueCreditsApart(a: Seq[String], b: Seq[String], normalizer: TitleNormalizer): Option[CannotLink] = {
-    def credited(ds: Seq[String]) = ds.exists(_.trim.nonEmpty)
+    def credited(ds: Seq[String]) = ds.exists(_.trimmed.nonEmpty)
     Option.when(credited(a) && credited(b) && !MixedFilmDetector.creditSamePerson(a, b, normalizer))(CannotLink.VenueCreditsApart)
   }
 

@@ -1,5 +1,6 @@
 package models
 
+import tools.Spaces.trimmed
 import java.util.Locale
 
 /**
@@ -23,7 +24,7 @@ object SlotFields {
   /** Production countries in the deployment's language — each folded to the spelling
    *  [[CountryNames]] canonicalises it to, once. */
   def countries(raw: Seq[String], language: Locale): Seq[String] =
-    raw.map(_.trim).filter(_.nonEmpty).map(CountryNames.canonical(_, language)).distinct
+    raw.map(_.trimmed).filter(_.nonEmpty).map(CountryNames.canonical(_, language)).distinct
 
   private val GenreSeparator = """\s*[/,|;]\s*""".r
 
@@ -32,7 +33,7 @@ object SlotFields {
    *  ([[GenreNames]]: "przygoda" -> "Przygodowy"), kept in order, each once. */
   def genres(raw: Seq[String], language: Locale): Seq[String] = {
     val seen = scala.collection.mutable.HashSet.empty[String]
-    raw.flatMap(GenreSeparator.split).map(_.trim).filter(g => g.nonEmpty && !GenreNames.isPlaceholder(g)).map(GenreNames.canonical(_, language)).filter(seen.add)
+    raw.flatMap(GenreSeparator.split).map(_.trimmed).filter(g => g.nonEmpty && !GenreNames.isPlaceholder(g)).map(GenreNames.canonical(_, language)).filter(seen.add)
   }
 
   /** Characters RFC 3986 allows nowhere in a URL, which a browser escapes and `java.net.URI`,

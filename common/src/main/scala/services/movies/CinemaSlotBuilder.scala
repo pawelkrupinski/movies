@@ -1,5 +1,6 @@
 package services.movies
 
+import tools.Spaces.trimmed
 import models.MovieRecordMerge
 import models.{CinemaMovie, SourceData}
 import models.{FilmRuntime, SlotFields, StringPool}
@@ -100,7 +101,7 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
     Carried(
       prior = builtOver.filterNot(prior => otherPage(prior.filmUrl, cm.filmUrl)),
       page  = page,
-      keyed = cm.filmUrl.exists(_.trim.nonEmpty))
+      keyed = cm.filmUrl.exists(_.trimmed.nonEmpty))
 
   private def orCarried[A](fresh: Seq[A], carried: => Seq[A]): Seq[A] = if fresh.nonEmpty then fresh else carried
 
@@ -142,7 +143,7 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
 
   /** Whether a slot of page `prior` is another listing's than one of page `page`: both pages published, and not one. */
   private def otherPage(prior: Option[String], page: Option[String]): Boolean = {
-    def published(url: Option[String]) = url.map(_.trim).filter(_.nonEmpty)
+    def published(url: Option[String]) = url.map(_.trimmed).filter(_.nonEmpty)
     (published(prior), published(page)) match {
       case (Some(a), Some(b)) => a != b
       case _                  => false

@@ -1,6 +1,7 @@
 package models
 
 import scala.compiletime.asMatchable
+import tools.Spaces.trimmed
 
 /**
  * One source's contribution to a film record — every field this source
@@ -171,7 +172,7 @@ object SourceData {
   /** A cast as the names it holds, billing order aside: what "did this cast change" compares.
    *  Trimmed only — a respelled name is a change the page should show. */
   def castSet(cast: Iterable[String]): Set[String] =
-    if cast.isEmpty then Set.empty else cast.iterator.map(_.trim).filter(_.nonEmpty).toSet
+    if cast.isEmpty then Set.empty else cast.iterator.map(_.trimmed).filter(_.nonEmpty).toSet
 }
 
 /** What one listing title's own yearless TMDB title searches said about the film it resolved to:
