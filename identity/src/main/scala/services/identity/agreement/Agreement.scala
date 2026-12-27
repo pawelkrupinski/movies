@@ -81,7 +81,7 @@ object Agreement {
     val named = filmsOf(picks).filter(group => asStated.nonEmpty &&
       asStated.forall(listing => namesIt(namingAs(listing, group.map(_.record)), group.map(_.record.film))))
     // each group is the picks of one film, so every film weighed has a taker: a lean or a corroboration alone makes none
-    named.map(group => supported(listings, asStated, group, verdicts, modelVote, thisYear)).sortBy(film => -film.support).headOption.flatMap { film =>
+    named.flatMap(group => supported(listings, asStated, group, verdicts, modelVote, thisYear)).sortBy(film => -film.support).headOption.flatMap { film =>
       val dissent = named.flatten.count(pick => !film.agreed.families(pick.family))
       val taken = film.records.take(film.agreed.families.size)
       Option.when(stands(listings, film, taken, dissent, verdicts)) {
@@ -104,30 +104,30 @@ object Agreement {
   }
 
   private def supported(listings: Seq[Listing], stated: Seq[Listing], group: Seq[FamilyPick], verdicts: Seq[FamilyVerdict], modelVote: Option[SourceRecord],
-                        thisYear: Option[Int]): Supported = {
-    val lead    = group.headOption.getOrElse(throw new IllegalStateException("each group is the picks of one film, so every film weighed has a taker"))
-    val records = group.map(_.record)
-    // the model's film is theirs only when none of their own records holds it apart: an undated record sharing its title
-    // is no link where a dated one is years off (DE "Archiv Negativ: Turksib": RT's undated page of Turin's 1929 film matched
-    // TMDB's 1986 "На перевале", alternatively "Turksib", whose ids then named the 1929 film IMDb and Filmweb took)
-    // takers whose records all date and credit nothing join any namesake by its title; their own ids are all that say
-    // which entry they took, so the vote naming another IMDb or TMDB id is another film ([[votesAnotherEntry]])
-    val voted   = modelVote.filter(vote => SameFilm.joins(records, vote) && !SameFilm.votesAnotherEntry(records, vote))
-    // the takers' ids first, then those of the TMDB film the model votes for, which is the film they took
-    val merged  = lead.record.copy(crossIds = (voted.toSeq ++ records).flatMap(_.crossIds).toMap ++ lead.record.crossIds)
-    // the film through any record of it — the model's vote's too, which links a lean the takers' records name only in
-    // another language (PL "Demony": IMDb's "Demons", by the IMDb id TMDB's "Демони" carries beside Filmweb's title)
-    def isIt(record: SourceRecord) = (records ++ voted).exists(SameFilm.sameFilm(_, record))
-    val leaning = verdicts.filter(verdict => verdict.pick.isEmpty && verdict.leaning.exists(isIt)).map(_.family).toSet
-    val catalogued = listings.exists(_.catalogueIds.exists(id => group.exists(pick => pick.family.database == id.source && pick.id == id.id)))
-    val corroborated = factVotes(stated, records) ++ Set(ModelVote).filter(_ => voted.nonEmpty) ++ Set(Catalogue).filter(_ => catalogued) ++
-      Set(Venues).filter(_ => listings.map(_.venue).distinct.size >= WidelyBilled &&
-        thisYear.exists(year => records.flatMap(_.film.year).maxOption.exists(_ >= year - 1)))
-    val turnedDown = verdicts.count(turnsDown(_, listings, records, isIt))
-    val leant = verdicts.flatMap(_.leaning).filter(isIt)   // only a verdict that took none leans ([[FamilyIdentification]])
-    Supported(AgreedFilm(group.map(_.family).toSet, merged, group.map(pick => pick.family -> pick.id).toMap, leaning, corroborated), records ++ leant,
-      turnedDown)
-  }
+                        thisYear: Option[Int]): Option[Supported] =
+    group.headOption.map { lead =>
+      val records = group.map(_.record)
+      // the model's film is theirs only when none of their own records holds it apart: an undated record sharing its title
+      // is no link where a dated one is years off (DE "Archiv Negativ: Turksib": RT's undated page of Turin's 1929 film matched
+      // TMDB's 1986 "На перевале", alternatively "Turksib", whose ids then named the 1929 film IMDb and Filmweb took)
+      // takers whose records all date and credit nothing join any namesake by its title; their own ids are all that say
+      // which entry they took, so the vote naming another IMDb or TMDB id is another film ([[votesAnotherEntry]])
+      val voted   = modelVote.filter(vote => SameFilm.joins(records, vote) && !SameFilm.votesAnotherEntry(records, vote))
+      // the takers' ids first, then those of the TMDB film the model votes for, which is the film they took
+      val merged  = lead.record.copy(crossIds = (voted.toSeq ++ records).flatMap(_.crossIds).toMap ++ lead.record.crossIds)
+      // the film through any record of it — the model's vote's too, which links a lean the takers' records name only in
+      // another language (PL "Demony": IMDb's "Demons", by the IMDb id TMDB's "Демони" carries beside Filmweb's title)
+      def isIt(record: SourceRecord) = (records ++ voted).exists(SameFilm.sameFilm(_, record))
+      val leaning = verdicts.filter(verdict => verdict.pick.isEmpty && verdict.leaning.exists(isIt)).map(_.family).toSet
+      val catalogued = listings.exists(_.catalogueIds.exists(id => group.exists(pick => pick.family.database == id.source && pick.id == id.id)))
+      val corroborated = factVotes(stated, records) ++ Set(ModelVote).filter(_ => voted.nonEmpty) ++ Set(Catalogue).filter(_ => catalogued) ++
+        Set(Venues).filter(_ => listings.map(_.venue).distinct.size >= WidelyBilled &&
+          thisYear.exists(year => records.flatMap(_.film.year).maxOption.exists(_ >= year - 1)))
+      val turnedDown = verdicts.count(turnsDown(_, listings, records, isIt))
+      val leant = verdicts.flatMap(_.leaning).filter(isIt)   // only a verdict that took none leans ([[FamilyIdentification]])
+      Supported(AgreedFilm(group.map(_.family).toSet, merged, group.map(pick => pick.family -> pick.id).toMap, leaning, corroborated), records ++ leant,
+        turnedDown)
+    }
 
   /** `answer` to `question`, or -- not answered though `attempted` (it failed, or came to nothing durable) -- `Failed`:
    *  read as no evidence where it is decided on ([[Answer.failedAs]]), the take decided without it (the settle rule,
