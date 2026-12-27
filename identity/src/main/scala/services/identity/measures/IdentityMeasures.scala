@@ -73,7 +73,7 @@ object IdentityMeasures {
 
   /** A film rated `gap` steps above the venue's certificate, as [[certificateRelation]] names it. */
   private def certificateGap(gap: Int): Category =
-    Category(if (gap == 0) "match" else if (math.abs(gap) < Certificates.StepsBelow) "near" else if (gap > 0) "below" else "above")
+    Category(if (gap == 0) "match" else if (gap >= Certificates.StepsBelow) "below" else if (gap <= -Certificates.StepsBelow) "above" else "near")
 
   /** The listing-film measures that read the TITLE itself — how it names the film, and the
    *  instalment numbers it carries: a title alone never vetoes, so none of them is a fact. */
@@ -239,8 +239,7 @@ object IdentityMeasures {
    *  left out ([[namesItsHouse]]): the listing-film `director` measure. */
   private def directorCreditRelation(l: MeasuredListing, f: Film): Measure = {
     // Each name's and title's tokens read once per listing and film, not per pair ([[MeasuredListing.directorTokens]]).
-    val persons = if (l.directors.isEmpty) l.directors else
-      l.directors.iterator.zip(l.directorTokens).collect { case (name, words) if !namesItsHouse(name, words, f) => name }.toSeq
+    val persons = l.directors.iterator.zip(l.directorTokens).collect { case (name, words) if !namesItsHouse(name, words, f) => name }.toSeq
     f.directorCredits.fold[Measure](if (persons.exists(_.trim.nonEmpty)) MissingFilm else MissingListing)(
       CreditRelation.of(if (persons.size == l.directors.size) l.directorCredits else new CreditRelation.Credits(persons), _))
   }

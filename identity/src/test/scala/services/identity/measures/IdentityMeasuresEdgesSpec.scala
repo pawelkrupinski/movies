@@ -103,6 +103,9 @@ class IdentityMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     title(MeasuredListing("Lalka"), MeasuredListing("Astra Seniora - Lalka")) shouldBe Category("segment")
     title(MeasuredListing("Astra Seniora - Lalka"), MeasuredListing("Lalka")) shouldBe Category("segment")
     title(MeasuredListing("Lalka"), MeasuredListing("Zzzz Yyyy", originalTitle = Some("Lalka"))) shouldBe Category("exact")
+    title(MeasuredListing("Lalka"), MeasuredListing("Zzzz Yyyy", rawTitle = Some("Lalka"))) shouldBe Category("exact")
+    title(MeasuredListing("Lalka Qqqq"), MeasuredListing("Lalka")) shouldBe Category("decorated")
+    title(MeasuredListing("Lalka Qqqq"), MeasuredListing("Dolly Qqqq")) shouldBe Category("overlap")
   }
 
   "the director measure" should "be missing from the listing when it credits none, and from the film when it has no credits" in {

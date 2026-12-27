@@ -217,7 +217,7 @@ private[identity] object TitleRelationMeasures {
   def venueTitles(listings: Iterable[MeasuredListing], films: Iterable[(TmdbId, Film)]): Map[TmdbId, Seq[String]] = {
     val translated = translatedTitles(listings)
     val unanimous = translated.groupMap(_._1)(_._2).view.mapValues(_.distinct).collect { case (t, Seq(only)) => t -> only }.toMap
-    val spelling  = translated.groupMapReduce(_._1)(_._3)((a, b) => if (a <= b) a else b)
+    val spelling  = translated.groupMapReduce(_._1)(_._3)(Ordering.String.min)
     val filmsByKey = films.toSeq.flatMap { case (id, f) => f.ownTitleKeys.map(_ -> (id, f)) }
       .groupMap(_._1)(_._2)
     val byOriginal = unanimous.toSeq.flatMap { case (t, o) =>
@@ -284,8 +284,7 @@ private[identity] object TitleRelationMeasures {
     def relation(f: Film) = titleRelation(MeasuredListing(spelling), f).value
     // A title that is a piece of the record's own ("BTS World Tour 'ARIRANG'" of its São Paulo concert
     // film) names the tour, not the record: only a title sharing no part of it, a translation, is learned.
-    pool.collectFirst { case (`id`, f) => !ContainingRelations(relation(f)) && !StageRelays.namesAnotherStageWork(MeasuredListing(spelling), f) }
-        .getOrElse(false) &&
+    pool.exists { case (`id`, f) => !ContainingRelations(relation(f)) && !StageRelays.namesAnotherStageWork(MeasuredListing(spelling), f); case _ => false } &&
       !pool.exists { case (_, f) => Rivalling(relation(f)) && !ruledOutByYears(f, years) } &&
       !pool.exists { case (other, f) => other != id && ContainingRelations(relation(f)) && !ruledOutByYears(f, years) }
   }

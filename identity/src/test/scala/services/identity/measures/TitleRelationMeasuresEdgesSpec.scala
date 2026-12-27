@@ -86,4 +86,61 @@ class TitleRelationMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     venueTitles(Seq(MeasuredListing("Pressure", originalTitle = Some("Pressure"))), films) shouldBe empty
     venueTitles(Seq(MeasuredListing("!!!", originalTitle = Some("Pressure")), MeasuredListing("Niebo", originalTitle = Some("!!!"))), films) shouldBe empty
   }
+
+  "a title with a shared short word" should "share a word, though no long one nor a glued one" in {
+    sharesNoWord(MeasuredListing("Abc Zzzz"), Film("Abc Qqqq")) shouldBe false
+  }
+
+  "a relay billing another work" should "need every title of the film, not one, to name a long word the listing lacks" in {
+    namesAnotherWork(MeasuredListing("Exhibition on Screen: Renoir"), Film("Exhibition on Screen", alternativeTitles = Seq("Goya Paintings")),
+      _ == "Exhibition on Screen") shouldBe false
+  }
+
+  "the original title relation" should "be missing from the listing without one, and from the film without a title" in {
+    originalTitleRelation(None, Seq("Lalka")) shouldBe IdentityMeasures.MissingListing
+    originalTitleRelation(Some("  "), Seq("Lalka")) shouldBe IdentityMeasures.MissingListing
+    originalTitleRelation(Some("Lalka"), Nil) shouldBe IdentityMeasures.MissingFilm
+    originalTitleRelation(Some("Lalka"), Seq("  ")) shouldBe IdentityMeasures.MissingFilm
+  }
+
+  it should "match any of the other titles by key, by one typo, in Latin letters or without its year" in {
+    originalTitleRelation(Some("Lalka"), Seq("Zzzz Yyyy", "Lalka")) shouldBe Category("match")
+    originalTitleRelation(Some("Mossy Beast"), Seq("Zzzz Yyyy", "Mosse Beast")) shouldBe Category("match")
+    originalTitleRelation(Some("Лалка"), Seq("Zzzz Yyyy", "Lalka")) shouldBe Category("match")
+    originalTitleRelation(Some("Metropolis (1927)"), Seq("Zzzz Yyyy", "Metropolis"), Some(1927)) shouldBe Category("match")
+    originalTitleRelation(Some("Metropolis (1927) (2001)"), Seq("Zzzz Yyyy", "Metropolis"), Some(2001)) shouldBe Category("match")
+    originalTitleRelation(Some("Metropolis (1927)"), Seq("Zzzz Yyyy", "Metropolis"), Some(1999)) should not be Category("match")
+    originalTitleRelation(Some("Metropolis (1927)"), Seq("Zzzz Yyyy", "Metropolis"), None) should not be Category("match")
+    originalTitleRelation(Some("Metropolis"), Seq("Zzzz Yyyy", "Metropolis"), None) shouldBe Category("match")
+  }
+
+  it should "read a decorated or a delimited spelling, and a shared long word as an overlap, a short one as none" in {
+    originalTitleRelation(Some("Michael Mann's Manhunter: The Final Cut"), Seq("Manhunter")) shouldBe Category("decorated")
+    originalTitleRelation(Some("Beta Xxxxxxxx"), Seq("Beta Yyyyyyyy")) shouldBe Category("overlap")
+    originalTitleRelation(Some("Betaaaaa Xxxx"), Seq("Betaaaaa Yyyy")) shouldBe Category("overlap")
+    originalTitleRelation(Some("Abc Xxxxxxxx"), Seq("Abc Yyyyyyyy")) shouldBe Category("disjoint")
+    originalTitleRelation(Some("Beta Xxxxxxxx"), Seq("Qqqqqqqq Yyyyyyyy", "Beta Wwwwwwww")) shouldBe Category("overlap")
+  }
+
+  "the film with the venue's titles" should "be the very film where the venue published none" in {
+    val film = Film("Lalka")
+    withVenueTitles(film, Nil) should be theSameInstanceAs film
+    withVenueTitles(film, Seq("Doll")).alternativeTitles shouldBe Seq("Doll")
+  }
+
+  "the titles learned by facts" should "name the one record a listing's director and year single out, a title no namesake carries" in {
+    def listing(title: String, year: Int = 2000) = MeasuredListing(title, directors = Seq("Jan Kowalski"), year = Some(year))
+    def film(title: String, year: Option[Int], directors: Seq[String] = Seq("Jan Kowalski")) = Film(title, year = year, directors = Some(directors))
+    val target = TmdbId(1) -> film("Qqqq Wwww", Some(2000))
+    titlesByFacts(Seq(listing("Zzzz Yyyy")), Seq(target)) shouldBe Seq(TmdbId(1) -> "Zzzz Yyyy")
+    // an undated record is none its facts single out
+    titlesByFacts(Seq(listing("Zzzz Yyyy")), Seq(TmdbId(1) -> film("Qqqq Wwww", None))) shouldBe empty
+    // a namesake carrying the title whole, whatever its year, or dated nowhere, is its own
+    titlesByFacts(Seq(listing("Zzzz Yyyy")), Seq(target, TmdbId(2) -> film("Zzzz Yyyy", Some(2000), Seq("Ann Nowak")))) shouldBe empty
+    titlesByFacts(Seq(listing("Zzzz Yyyy")), Seq(target, TmdbId(2) -> film("Zzzz Yyyy", None, Seq("Ann Nowak")))) shouldBe empty
+    // one the years rule out is none
+    titlesByFacts(Seq(listing("Zzzz Yyyy")), Seq(target, TmdbId(2) -> film("Zzzz Yyyy", Some(1950), Seq("Ann Nowak")))) shouldBe Seq(TmdbId(1) -> "Zzzz Yyyy")
+    // years of several listings: one near the namesake's keeps it
+    titlesByFacts(Seq(listing("Zzzz Yyyy"), listing("Zzzz Yyyy", 1951)), Seq(target, TmdbId(2) -> film("Zzzz Yyyy", Some(1950), Seq("Ann Nowak")))) shouldBe empty
+  }
 }
