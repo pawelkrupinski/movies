@@ -54,8 +54,6 @@ final case class PinConstraints(pins: Seq[Pin]) {
   private val groups: Map[ListingKey, Seq[ListingKey]] =
     groupOf.toSeq.groupMap(_._2)(_._1).view.mapValues(_.sorted).toMap
 
-  private def members(k: ListingKey): Seq[ListingKey] = groupOf.get(k).fold(Seq(k))(groups)
-
   private val pinnedFilms: Map[ListingKey, Set[TmdbId]] =
     pins.flatMap(p => p.claim match {
       case PinClaim.IsFilm(id) => p.listings.map(groupOf(_) -> id)
@@ -111,9 +109,9 @@ final case class PinConstraints(pins: Seq[Pin]) {
     groups.keys.toSeq.sorted.flatMap { head =>
       val films  = pinnedFilms.getOrElse(head, Set.empty)
       val denied = deniedFilms(head)
-      Option.when(films.sizeIs > 1)(s"${members(head).mkString(", ")} pinned to films ${films.toSeq.sorted.mkString(" and ")}") ++
+      Option.when(films.sizeIs > 1)(s"${groups(head).mkString(", ")} pinned to films ${films.toSeq.sorted.mkString(" and ")}") ++
         Option.when((films & denied).nonEmpty)(
-          s"${members(head).mkString(", ")} pinned both to and never to film ${(films & denied).toSeq.sorted.mkString(", ")}")
+          s"${groups(head).mkString(", ")} pinned both to and never to film ${(films & denied).toSeq.sorted.mkString(", ")}")
     }
 }
 

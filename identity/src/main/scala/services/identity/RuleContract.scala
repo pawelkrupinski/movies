@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.Resolution
+import services.identity.measures.{Resolution, ResolverDecision}
 import services.identity.vocabulary.{RuleId, RuleKind}
 
 /**
@@ -237,9 +237,11 @@ object RuleContract {
   def namesakeAmbiguous(@scala.annotation.unused resolution: Resolution): Set[models.ListingKey] = Set.empty
 
   /** The namesake-ambiguous listings of `resolution` a rule outside kinds (i) and (ii) decided: (listing, its rule). */
-  def namesakeBreaches(resolution: Resolution): Seq[(models.ListingKey, RuleId)] = {
-    val ambiguous = namesakeAmbiguous(resolution)
-    resolution.decisions.flatMap(d => d.members.filter(ambiguous).map(key => key -> RuleId(DecidedBy.of(d, key))))
+  def namesakeBreaches(resolution: Resolution): Seq[(models.ListingKey, RuleId)] =
+    breachesAmong(namesakeAmbiguous(resolution), resolution.decisions)
+
+  /** The `ambiguous` listings among `decisions`' members that a rule outside kinds (i) and (ii) decided: (listing, its rule). */
+  def breachesAmong(ambiguous: Set[models.ListingKey], decisions: Seq[ResolverDecision]): Seq[(models.ListingKey, RuleId)] =
+    decisions.flatMap(d => d.members.filter(ambiguous).map(key => key -> RuleId(DecidedBy.of(d, key))))
       .filterNot { case (_, rule) => mayDecideNamesakeAmbiguous(rule) }
-  }
 }

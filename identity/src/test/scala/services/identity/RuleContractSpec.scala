@@ -72,4 +72,25 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
     RuleContract.mayDecideNamesakeAmbiguous(RuleId("accept:exact-top-hit")) shouldBe false   // (iii)
     RuleContract.mayDecideNamesakeAmbiguous(RuleId("fill:family.facts")) shouldBe false      // (iii)
   }
+
+  "A declaration" should "match its own id alone when exact, and its filled-in ids when a pattern" in {
+    val exact = RuleContract.Declared("accept:one", "why")
+    exact.matches(RuleId("accept:one")) shouldBe true
+    exact.matches(RuleId("accept:two")) shouldBe false
+    val pattern = RuleContract.Declared("accept:*", "why")
+    pattern.matches(RuleId("accept:two")) shouldBe true
+    pattern.matches(RuleId("veto:two")) shouldBe false
+  }
+
+  "The breaches among namesake-ambiguous listings" should "be those a rule outside kinds (i) and (ii) decided" in {
+    val other   = ListingKey.Published("Kino Muza", "Ojciec chrzestny", Some(1972), Nil)
+    val third   = ListingKey.Published("Kino Muza", "Ojciec chrzestny 2", Some(1974), Nil)
+    def decision(basis: ResolverDecision.Basis, members: ListingKey*) =
+      ResolverDecision(members, Some(TmdbId(1)), 0.5, basis, Nil)(DecisionTrace.Empty)
+    val pinned = decision(ResolverDecision.Basis.Pinned, muza)
+    val filled = decision(ResolverDecision.Basis.Filled, other, third)
+
+    RuleContract.breachesAmong(Set(muza, other), Seq(pinned, filled)) shouldBe Seq(other -> RuleId("fill:unnamed"))
+    RuleContract.breachesAmong(Set.empty, Seq(pinned, filled)) shouldBe empty
+  }
 }
