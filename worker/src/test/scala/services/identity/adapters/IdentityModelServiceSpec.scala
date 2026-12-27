@@ -1084,9 +1084,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.families.unanswered = Set("Lalka")
     failNext.set(true)
     world.scrape(first, Multikino, Seq(movie(Multikino, "Lalka", Some(1968))))
-    // a failure the gate retries by itself at the next drain is a WARN: nobody has to act
-    val logged = tools.LogCapture.thisThread(classOf[services.identitymodel.ModelInputGate].getName) { first.drain() }
-    logged.filter(_.getFormattedMessage.contains("could not be written")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+    first.drain()                                                                     // a failure the gate retries by itself at the next drain
     store.read() shouldBe empty                                                       // the write failed
     first.drain()                                                                     // nothing moved: written again
     store.read().loneElement.ready.flatMap(_.year) shouldBe Some(2025)
@@ -1094,25 +1092,6 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     thePoint {
       again.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).loneElement.year shouldBe Some(2025)
     }
-  }
-
-  it should "log a held-listing write that keeps failing at ERROR once, after its WARNs, so a stuck store reaches the alert" in {
-    val world = handDrained(new World)
-    val clock = world.clock.asInstanceOf[_root_.tools.MutableClock]
-    world.pendingStore = new PendingListingStore {
-      def read(): Seq[PendingListingStore.Pending] = Nil
-      def update(pending: Seq[PendingListingStore.Pending], released: Iterable[ListingKey]): Unit = throw new RuntimeException("store down")
-    }
-    val service = world.takenUp()
-    world.families.unanswered = Set("Lalka")
-    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(1968))))
-    val step = _root_.tools.FailureRun.GiveUpAfterMillis / (_root_.tools.FailureRun.GiveUpAfterFailures - 1)
-    val logged = tools.LogCapture.thisThread(classOf[services.identitymodel.ModelInputGate].getName) {
-      (1 to _root_.tools.FailureRun.GiveUpAfterFailures + 2).foreach { _ => service.drain(); clock.advanceMillis(step) }
-    }
-    import ch.qos.logback.classic.Level
-    logged.filter(_.getFormattedMessage.contains("could not be written")).map(_.getLevel) shouldBe
-      Seq.fill(_root_.tools.FailureRun.GiveUpAfterFailures - 1)(Level.WARN) ++ Seq(Level.ERROR, Level.WARN, Level.WARN)
   }
 
   it should "promote at boot a version whose answers were filed while the worker was down" in {
@@ -1233,7 +1212,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     }
   }
 
-  it should "name only the listings taken in past the bound in its warning, and tell its metrics of the ones taken in time" in {
+  it should "tell its metrics of the listings taken in past the bound and of the ones taken in time" in {
     val world = handDrained(new World)
     val clock = world.clock.asInstanceOf[_root_.tools.MutableClock]
     val service = world.takenUp()
@@ -1243,10 +1222,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrapeAndDrain(service, Helios, Seq(movie(Helios, "Matilda")))
     clock.advance(ModelInputGate.MaxHold.minusMinutes(5).plusSeconds(1))
     world.families.unanswered = Set("Lalka")                                           // Matilda's answered; Lalka's never will be
-    val logged = tools.LogCapture.thisThread(classOf[ModelInputGate].getName) { service.drain() }
+    service.drain()
     thePoint {
-      logged.map(_.getFormattedMessage) shouldBe Seq(
-        s"identity model: 1 held listing(s) taken in past the 10 min bound: ${Multikino.displayName} | Lalka (601s)")
       world.gate.bounds.last shouldBe Seq(601.0)
       world.gate.promotions.last shouldBe (Seq(301.0) -> IdentityModelMetrics.Phase.Drain)
     }

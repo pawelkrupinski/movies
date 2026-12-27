@@ -1,12 +1,11 @@
 package services.identityprojection
 
-import ch.qos.logback.classic.Level
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{VenueSlotFingerprints, VenueSlotMemo}
 
 /** The venue slot fingerprints the store holds are read once, to seed the memo after a boot; a store that cannot be read
- *  seeds nothing, said once. */
+ *  seeds nothing. */
 class RecordedSlotFingerprintsSpec extends AnyFlatSpec with Matchers {
   private val loggerName = "test.recorded-slot-fingerprints"
 
@@ -25,11 +24,10 @@ class RecordedSlotFingerprintsSpec extends AnyFlatSpec with Matchers {
     store.reads shouldBe 1
   }
 
-  it should "say the store could not be read, and build every slot" in {
+  it should "seed nothing when the store cannot be read, and read it once" in {
     val store    = new Store(failing = true)
     val recorded = new RecordedSlotFingerprints(store, play.api.Logger(loggerName))
-    val warned   = tools.LogCapture.capture(loggerName, Some(Level.INFO))(recorded.seed(new VenueSlotMemo)).map(e => (e.getLevel.toString, e.getFormattedMessage))
-    warned shouldBe Seq(("WARN", "identity projection: reading the venue slot fingerprints failed; the first projection builds every slot"))
+    recorded.seed(new VenueSlotMemo)
     recorded.seed(new VenueSlotMemo)
     store.reads shouldBe 1
   }

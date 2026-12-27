@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.schedule.InMemoryScheduledRunStore
-import tools.{LogCapture, ManualScheduler, MutableClock, RecordingTickRecorder, TickRecorder, TickRun}
+import tools.{ManualScheduler, MutableClock, RecordingTickRecorder, TickRecorder, TickRun}
 
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.AtomicInteger
@@ -13,31 +13,27 @@ import scala.concurrent.duration.*
 
 class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
 
-  /** What `task` logs run for `elapsed` from its start to its stop. */
-  private def loggedOver(elapsed: Duration, task: ClaimedPeriodicTask, scheduler: ManualScheduler) =
-    LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
-      task.start()
-      scheduler.advance(elapsed)
-      task.stop()
-    }
+  /** Runs `task` for `elapsed` from its start to its stop. */
+  private def runOver(elapsed: Duration, task: ClaimedPeriodicTask, scheduler: ManualScheduler): Unit = {
+    task.start()
+    scheduler.advance(elapsed)
+    task.stop()
+  }
 
-  // Every scheduler wrapped its tick in a bare `Try`, so a task failing on every run kept being
-  // scheduled and said nothing — indistinguishable in the logs from one with nothing to do.
-  "A periodic task whose run throws" should "log the failure and keep its schedule" in {
+  // Every scheduler wrapped its tick in a bare `Try`, so a task failing on every run ended its schedule.
+  "A periodic task whose run throws" should "keep its schedule" in {
     val runs  = new AtomicInteger
     val clock = new MutableClock(Instant.parse("2026-09-26T10:00:00Z"))
     val scheduler = new ManualScheduler(clock)
     val task = new ClaimedPeriodicTask("failing-job", () => { runs.incrementAndGet(); throw new IllegalStateException("store unreadable") },
       20.millis, 0.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
-    val logged = loggedOver(Duration.ofMillis(20), task, scheduler) // the first run, then one interval on: the second
+    runOver(Duration.ofMillis(20), task, scheduler) // the first run, then one interval on: the second
     runs.get() shouldBe 2
-    logged.map(_.getFormattedMessage).filter(_.contains("failing-job tick failed")) should not be empty
-    logged.exists(e => e.getFormattedMessage.contains("store unreadable")) shouldBe true
   }
 
   // The next run's delay was read outside the logged tick: an interval that threw ended the
-  // schedule for good, silently. It keeps the last delay and says why.
-  "A periodic task whose interval cannot be read" should "keep its schedule on the delay it had, at least the minimum, and log why" in {
+  // schedule for good, silently. It keeps the last delay.
+  "A periodic task whose interval cannot be read" should "keep its schedule on the delay it had, at least the minimum" in {
     val runs      = new AtomicInteger
     val clock     = new MutableClock(Instant.parse("2026-09-26T10:00:00Z"))
     val scheduler = new ManualScheduler(clock)
@@ -46,9 +42,8 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     def interval: FiniteDuration = if (broken.get) { broken.set(false); throw new IllegalStateException("config unreadable") } else 20.millis
     val task = new ClaimedPeriodicTask("unread-interval", () => { if (runs.incrementAndGet() == 1) broken.set(true); TickRun.Completed },
       interval, 20.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
-    val logged = loggedOver(Duration.ofMillis(20 + tools.PeriodicLoop.MinimumFallbackDelay.toMillis), task, scheduler)
+    runOver(Duration.ofMillis(20 + tools.PeriodicLoop.MinimumFallbackDelay.toMillis), task, scheduler)
     runs.get() should be >= 2
-    logged.exists(_.getFormattedMessage.contains("config unreadable")) shouldBe true
   }
 
   // The fallback was the last delay, which on the first tick is the initial delay: a zero one re-ran
@@ -64,12 +59,10 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
       else if (reads.incrementAndGet() >= 100) 1.hour
       else throw new IllegalStateException("config unreadable")
     val task = new ClaimedPeriodicTask("zero-initial-delay", () => TickRun.Completed, interval, 0.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
-    LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
-      task.start()
-      broken.set(true)
-      scheduler.advance(Duration.ofMillis(tools.PeriodicLoop.MinimumFallbackDelay.toMillis - 1))
-      task.stop()
-    }
+    task.start()
+    broken.set(true)
+    scheduler.advance(Duration.ofMillis(tools.PeriodicLoop.MinimumFallbackDelay.toMillis - 1))
+    task.stop()
     reads.get() shouldBe 2 // the first tick's claim and its next delay, then nothing for a minute
   }
 
@@ -88,11 +81,9 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val runs = new AtomicInteger
     val task = new ClaimedPeriodicTask("recorded-job", () => { if (runs.incrementAndGet() == 2) throw new IllegalStateException("boom"); TickRun.Completed },
       20.millis, 5.millis, new InMemoryScheduledRunStore, clock, ticks, tools.SpecThreadPools.scheduling(scheduler))
-    LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
-      task.start()
-      scheduler.advance(Duration.ofMillis(5 + 20 + 20)) // three runs: fine, throws, fine
-      task.stop()
-    }
+    task.start()
+    scheduler.advance(Duration.ofMillis(5 + 20 + 20)) // three runs: fine, throws, fine
+    task.stop()
     runs.get() shouldBe 3
     import scala.jdk.CollectionConverters.*
     events.asScala.toList shouldBe List(

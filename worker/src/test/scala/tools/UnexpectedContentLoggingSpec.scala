@@ -18,6 +18,7 @@ class UnexpectedContentLoggingSpec extends AnyFlatSpec with Matchers {
       val _ = HttpRead.json(new HttpTelemetry(answering(body), new OutcomeCounting((_: String) => ())), Url)((o: JsObject) => ReadOutcome.Answered(o))
     }.map(event => (event.getLevel, event.getFormattedMessage))
 
+  // Kept log assertions: the ERROR line is what infra's WorkerErrorLogRate / WebErrorLogRate alerts count (CLAUDE.md, "Log levels").
   "a JSON read answered with an HTML page" should "log one ERROR line naming the URL" in {
     val lines = logged("<!doctype html><html><body>Ocine</body></html>")
     lines.map(_._1) shouldBe Seq(Level.ERROR)

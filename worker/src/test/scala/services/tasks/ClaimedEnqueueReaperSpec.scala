@@ -5,7 +5,7 @@ import models.TaskType
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.schedule.InMemoryScheduledRunStore
-import tools.{LogCapture, ManualScheduler, MutableClock, RecordingTickRecorder, SpecThreadPools, TickRun}
+import tools.{ManualScheduler, MutableClock, RecordingTickRecorder, SpecThreadPools, TickRun}
 
 import java.time.Instant
 import scala.concurrent.duration.*
@@ -52,7 +52,7 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
     rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe 24.hours
   }
 
-  // MongoTaskQueue answers a write it could not make with EnqueueResult.Failed and logs it; the reaper dropped the
+  // MongoTaskQueue answers a write it could not make with EnqueueResult.Failed; the reaper dropped the
   // answer, so a queue failing every enqueue still completed every run and its stale alert could never fire.
   "A reaper whose enqueue the queue could not answer" should "not complete its tick, and complete it once the enqueue lands" in {
     val queue     = new FailingEnqueueTaskQueue
@@ -61,15 +61,13 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
     val ticks     = new RecordingTickRecorder
     val reaper    = new ClaimedEnqueueReaper("job", () => queue.enqueued(TaskType.AuditReadModelContent, "job",
       submittedAt = clock.instant()), 1.hour, 0.minutes, new InMemoryScheduledRunStore, clock, ticks = ticks, threadPools = SpecThreadPools.scheduling(scheduler))
-    LogCapture.capture(classOf[ClaimedEnqueueReaper].getName) {
-      reaper.start()
-      scheduler.advance(java.time.Duration.ZERO)
-      ticks.completedRuns shouldBe empty   // the enqueue failed: not a completed run
-      queue.failing.set(false)
-      scheduler.advance(java.time.Duration.ofHours(1))
-      ticks.completedRuns should have size 1
-      reaper.stop()
-    }
+    reaper.start()
+    scheduler.advance(java.time.Duration.ZERO)
+    ticks.completedRuns shouldBe empty   // the enqueue failed: not a completed run
+    queue.failing.set(false)
+    scheduler.advance(java.time.Duration.ofHours(1))
+    ticks.completedRuns should have size 1
+    reaper.stop()
     thePoint {
       reaper.tickIfClaimed(clock.millis()) shouldBe None   // the window already claimed: a no-op, which completes
     }

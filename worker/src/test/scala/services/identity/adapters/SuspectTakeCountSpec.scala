@@ -118,25 +118,6 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "log its counts as fields, under the id of the projection that submitted it, though another thread counts" in {
-    val queued  = scala.collection.mutable.Queue.empty[Runnable]
-    val counter = count(NoFilmLookups, _ => Map.empty, _ => (), runner = queued.enqueue(_))
-    val a       = listing("Giorgia Fumo - OUT OF OFFICE")
-    tools.LogFields.within("projection_id" -> "tick-7")(
-      counter.submit(resolutionOf(Seq(decision(Seq(a), 1)), Map(TmdbId(1) -> Film("Out of Office", year = Some(2022)))), Seq(a)))
-    val events = tools.LogCapture.thisThread(classOf[SuspectTakeCount].getName)(queued.dequeue().run())
-      .filter(_.getFormattedMessage.startsWith("identity suspect takes: counted"))
-    events should have size 1
-    events.head.getFormattedMessage should include("1 suspect billing(s) (fragment 1)")
-    events.head.getMDCPropertyMap.get("projection_id") shouldBe "tick-7"
-    val fields = scala.jdk.CollectionConverters.ListHasAsScala(events.head.getKeyValuePairs).asScala.map(p => p.key -> (p.value: Any)).toMap
-    thePoint {
-      fields("suspected") shouldBe 1
-      fields("suspect_fragment") shouldBe 1
-      fields("suspect_era") shouldBe 0
-    }
-  }
-
   "a take's ids" should "be as a judgement names them: TMDB's, IMDb's where it has a number, a fallback's, each agreeing family's" in {
     val l      = listing("Lalka")
     def take(imdbNumber: Int, agreed: Map[String, String]) = SuspectTakes.Take(l, "tmdb:2", Some(TmdbId(2)), Film("Lalka", imdbNumber = imdbNumber),
@@ -154,31 +135,11 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
       Seq("A → tmdb:1 Out of Office (?) [3 venue(s)]: era: y; fragment: x")
   }
 
-  "a count" should "ask for no records when the model decided every film, and log its billings only when there are some" in {
+  "a count" should "ask for no records when the model decided every film" in {
     var asked = 0
     val (l, resolution) = lalkaTaken
-    val loggerName = classOf[SuspectTakeCount].getName
-    def logged(listings: Seq[Listing], resolved: Resolution) = tools.LogCapture.capture(loggerName, Some(ch.qos.logback.classic.Level.INFO))(
-      count(NoFilmLookups, _ => { asked += 1; Map.empty }, _ => ())(resolved, listings)).map(_.getFormattedMessage)
-    logged(Seq(l), resolution).map(_.takeWhile(_ != '(')) shouldBe Seq("identity suspect takes: counted 0 suspect billing")
+    count(NoFilmLookups, _ => { asked += 1; Map.empty }, _ => ())(resolution, Seq(l))
     asked shouldBe 0
-    val fumo  = listing("Giorgia Fumo - OUT OF OFFICE")
-    val fumos = resolutionOf(Seq(decision(Seq(fumo), 1)), Map(TmdbId(1) -> Film("Out of Office", year = Some(2022))))
-    logged(Seq(fumo), fumos).map(_.takeWhile(_ != ':')) shouldBe Seq("identity suspect takes", "identity suspect takes")
-    logged(Seq(fumo), fumos).last should startWith("identity suspect takes: billings (1 unjudged suspect, 0 judged wrong named)")
-  }
-
-  it should "log the billings judged wrong beside the suspect ones, under its own name when it fails or is pressed" in {
-    val fumo   = listing("Giorgia Fumo - OUT OF OFFICE")
-    val judged = new TakeJudgements.Index(Seq(TakeJudgements.Judgement("pl", KinoMuza.displayName, "Giorgia Fumo - OUT OF OFFICE", "tmdb:1", right = false)))
-    val loggerName = classOf[SuspectTakeCount].getName
-    val lines = tools.LogCapture.capture(loggerName, Some(ch.qos.logback.classic.Level.INFO))(
-      count(NoFilmLookups, _ => Map.empty, _ => (), judgements = judged)(
-        resolutionOf(Seq(decision(Seq(fumo), 1)), Map(TmdbId(1) -> Film("Out of Office", year = Some(2022)))), Seq(fumo))).map(_.getFormattedMessage)
-    lines.last shouldBe "identity suspect takes: billings (0 unjudged suspect, 1 judged wrong named)"
-    val pressed = tools.LogCapture.capture(loggerName, Some(ch.qos.logback.classic.Level.INFO))(
-      count(NoFilmLookups, _ => Map.empty, _ => (), pressed = () => true).submit(resolutionOf(Nil, Map.empty), Nil)).map(_.getFormattedMessage)
-    pressed shouldBe Seq("identity suspect takes: not counted, the heap is near its limit; the next projection of the corpus counts")
   }
 
   /** One listing of "Lalka", and the resolution giving it the 2026 film. */

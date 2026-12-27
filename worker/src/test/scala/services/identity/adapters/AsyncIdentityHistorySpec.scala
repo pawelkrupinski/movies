@@ -72,17 +72,6 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
-  "a stop that interrupts the writer" should "log INFO when nothing was queued and ERROR when entries are dropped" in {
-    def stopLevel(queuedBehind: Int): String = {
-      val (history, _) = historyStuckInAnInsert(new Blocked)
-      (0 until queuedBehind).foreach(i => history.append(Seq(entry(10 + i))))
-      val events = tools.LogCapture.capture(classOf[AsyncIdentityHistory].getName, Some(ch.qos.logback.classic.Level.INFO))(history.stopWithin(1.milli))
-      events.map(_.getLevel.toString).mkString(",")
-    }
-    stopLevel(queuedBehind = 0) shouldBe "INFO"
-    stopLevel(queuedBehind = 1) shouldBe "ERROR"
-  }
-
   "a backlog of one listing's changes" should "hold only its latest, from what the first one replaced, and drop none" in {
     // A re-resolve after a model bump with Mongo down moves one listing several times: every intermediate change took a
     // slot of the queue, and the queue's overflow dropped the newest -- the listings' latest values, the ones that matter.

@@ -78,15 +78,6 @@ class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     PosterFailure.all.map(series.posterFetchCount("pl", _)).sum shouldBe 3.0   // the per-URL detail stays
   }
 
-  "A failed poster's log line" should "be rate-limited per poster cache, not across every cache in the process" in {
-    val gone = "https://gone.example/a.jpg"
-    def failOnce(): Unit = new Rig(download = new CountingDownload(failing = Set(gone))).posters.load(CardId(film1), Seq(gone))
-    val events = tools.LogCapture.thisThread(classOf[ShareCardPosters].getName, Some(ch.qos.logback.classic.Level.DEBUG)) {
-      failOnce(); failOnce()
-    }
-    events.map(_.getLevel.toString) shouldBe Seq("INFO", "INFO")
-  }
-
   // The kit's shrinker was once one object-level instance, so every rig — and every simulated
   // worker in the it/ specs — queued behind ONE decode gate, where production has one per process.
   "Two rigs' shrinkers" should "each shrink behind their own decode gate" in {

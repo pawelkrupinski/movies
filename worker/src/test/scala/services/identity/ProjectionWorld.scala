@@ -103,7 +103,7 @@ private[identity] final class ProjectionWorld(
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,
     suspects = (resolution, listings) => { suspected += ((resolution.decisions.size, listings.size)); () },
-    // on the caller's thread: the specs read what a projection logs on their own thread (LogCapture.thisThread)
+    // on the caller's thread, so a spec reads the projection's effects at once
     runner = tools.DaemonExecutors.directExecutor())
 
   def scrape(listings: Map[Cinema, Seq[CinemaMovie]]): Unit = listings.foreach { case (c, fs) =>

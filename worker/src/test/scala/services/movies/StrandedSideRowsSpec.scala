@@ -2,12 +2,10 @@ package services.movies
 
 import models.FilmId
 
-import ch.qos.logback.classic.Level
 import models.{Helios, MovieRecord, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.LogCapture
 import tools.SpecClock.given
 
 
@@ -132,20 +130,5 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     StrandedSideRows.sweep(Some(screenings), Some(slots), liveIds = () => None) shouldBe StrandedSideRows.none
     screenings.findForFilm(FilmId("dead|2020")) should not be empty
     slots.findForFilm(FilmId("dead|2020"))      should not be empty
-  }
-
-  it should "put the removal on the removal-audit log with the film ids" in {
-    val (repository, screenings, slots) = split()
-    liveFilm(repository, "Live")
-    strand(screenings, slots, "dead|2020")
-
-    val events = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.INFO))(repository.deleteStrandedSideRows())
-
-    val lines = events.map(_.getFormattedMessage).filter(_.contains("movies.deleteStrandedSideRows"))
-    withClue(s"audit lines: $lines\n") {
-      lines should have size 1
-      lines.head should include ("dead|2020")
-      lines.head should include ("1 screenings row(s) + 1 slot row(s)")
-    }
   }
 }

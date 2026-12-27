@@ -1,13 +1,11 @@
 package services.readmodel
 
-import ch.qos.logback.classic.Level
 import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{InMemoryMovieRepository, RemovalAudit, VenueSlots, VenueVerdict}
+import services.movies.{InMemoryMovieRepository, VenueSlots, VenueVerdict}
 import services.movies.ChangeStreamMetrics.VenueDecline
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.LogCapture
 import tools.SpecClock.given
 import tools.ThePoint.thePoint
 
@@ -15,7 +13,7 @@ import java.time.Instant
 import scala.concurrent.duration.*
 
 /** What the projector, its card store and its memo keep in step with the read model: the metering of each write, the
- *  removal audit's lines, the first-publish gate told of each card written, the memo's notes of a row. */
+ *  first-publish gate told of each card written, the memo's notes of a row. */
 class ReadModelProjectorBookkeepingSpec extends AnyFlatSpec with Matchers with ReadModelProjectorFixtures {
   import ReadModelProjectionMetrics.{Op, Target}
 
@@ -50,37 +48,23 @@ class ReadModelProjectorBookkeepingSpec extends AnyFlatSpec with Matchers with R
     p.metrics.writes.toMap shouldBe Map((Target.Movie, Op.Delete) -> 1)
   }
 
-  it should "say on the removal audit which path removed it, for a row deleted from the source" in {
+  it should "count a row deleted from the source as retired for that reason" in {
     val p = new Projected()
-    val lines = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.INFO)) {
-      p.projector.onMovieDelete(p.row.id)
-    }.map(_.getFormattedMessage)
-    lines.filter(_.contains("card removed")) shouldBe Seq(
-      s"[read-model] card removed: filmId=${p.card} screenings=1 reason=stream-${ReadModelProjectionMetrics.RetireReason.RowDeleted}")
+    p.projector.onMovieDelete(p.row.id)
     p.metrics.retired.toSeq shouldBe Seq(ReadModelProjectionMetrics.RetireReason.RowDeleted)
   }
 
-  "a card whose screenings were trimmed" should "be said so on the removal audit, and a card rewritten as it was should say nothing" in {
+  "a card whose screenings were trimmed" should "be rewritten with the fewer screenings" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
     val projector  = projectorOver(repository, rm)
     repository.upsert("Foo", Some(2024), fooAtMultikinoAnd(Seq(at("2026-06-12T21:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     rm.findAllScreenings() should have size 2
-    val trimmed = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.DEBUG)) {
-      repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
-        Multikino -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))))))
-      projector.onMovieUpsert(repository.findAll().head)
-    }.map(_.getFormattedMessage)
+    repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
+      Multikino -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))))))
+    projector.onMovieUpsert(repository.findAll().head)
     rm.findAllScreenings() should have size 1
-    val card = rm.findAllMovies().head._id
-    val unchanged = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.DEBUG)) {
-      projector.onMovieUpsert(repository.findAll().head)
-    }.map(_.getFormattedMessage)
-    thePoint {
-      trimmed.filter(_.contains("screenings")) shouldBe Seq(s"[read-model.diff] screenings trimmed: filmId=$card slots=1 reason=reproject-trim")
-      unchanged shouldBe empty
-    }
   }
 
   // The first-publish gate is told of each card written: whether it screens decides which of its two calls.

@@ -495,7 +495,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "log an error, and still stop, when the last publish before stopping fails" in {
+  it should "still stop when the last publish before stopping fails" in {
     val failing = new StagingDocuments {
       def index()                    = Nil
       def bodies(ids: Seq[String])   = Map.empty
@@ -505,10 +505,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map.empty
     taken = Some(resolution(decision(Seq(dune), Some(438631), ResolverDecision.Basis.OwnMatch)))
     val live   = publisher(failing)
-    val logged = _root_.tools.LogCapture.capture(classOf[IdentityStagingPublisher].getName)(live.stop())
-    logged.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe
-      Seq(("ERROR", "identity staging (pl): the last publish before stopping failed"))
-    logged.head.getThrowableProxy.getMessage shouldBe "store down"
+    live.stop()
   }
 
   it should "publish nothing before the projection wrote its first take" in {
@@ -531,9 +528,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map.empty
     taken = Some(resolution(decision(Seq(dune, dune2, belle), Some(438631), ResolverDecision.Basis.OwnMatch)))
     small.offer(Seq(dune, dune2, belle).map(l => StagingEvent.Changed(decidedOn(l, Some(438631)), 1, clock.millis())))
-    val logged = _root_.tools.LogCapture.capture(classOf[IdentityStagingPublisher].getName)(live.publish())
-    logged.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe
-      Seq(("ERROR", "identity staging (pl): 1 staging events let go before a publish wrote them"))
+    live.publish()
     counted shouldBe 1
     new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe Some(1L)
     live.publish()

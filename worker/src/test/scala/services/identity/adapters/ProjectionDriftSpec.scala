@@ -41,22 +41,18 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
     val scope    = ProjectionScope(whole = false, Set(FilmId("f-scoped"), FilmId("f-scoped-gone")), Set.empty, Set(inScope))
     val metrics  = new Counted
     val drift    = new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))
-    val logged   = tools.LogCapture.capture(loggerName)(drift(scope, Set.empty, index, tick, stored ++ Seq(collider, gone)))
+    drift(scope, Set.empty, index, tick, stored ++ Seq(collider, gone))
     metrics.drifts.toSeq shouldBe Seq(4)
-    logged.map(_.getFormattedMessage) shouldBe Seq("identity projection drift: the whole projection changed 4 film(s) the " +
-      "scoped one would have left: f-gone (retired), f-key (key oldkey|2019 -> new key|2020, titled 'Old Key' -> 'New Key'), " +
-      "f-moved (imdbId), f-new (new)")
   }
 
-  it should "count none and log nothing when every change was inside its scope" in {
+  it should "count none when every change was inside its scope" in {
     val changed = Seq(film("f-scoped", "Scoped", MovieRecord()))
     val plan    = ProjectionPlan(changed, Nil, Nil, Regroupings(0, 0, 0, 0, 0))
     val index   = ProjectionIndex(Map.empty, Map.empty, Map.empty, Map.empty, FilmIdCounters.empty, Nil, Map.empty, Map.empty)(normalizer)
     val metrics = new Counted
-    val logged  = tools.LogCapture.capture(loggerName)(new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))(
+    new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))(
       ProjectionScope(whole = false, Set(FilmId("f-scoped")), Set.empty, Set.empty), Set.empty, index,
-      ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed, scoped = false), Nil))
+      ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed, scoped = false), Nil)
     metrics.drifts.toSeq shouldBe Seq(0)
-    logged shouldBe empty
   }
 }

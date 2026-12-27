@@ -224,23 +224,6 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
                          new tools.HttpStatusException(403, "GET", s"https://${FakeChunkedScraper.Host}/a", None)) shouldBe a [Reschedule]
   }
 
-  // Ocine Gavarres 2026-10-29..11-12: 6,243 INFO "chunk ... deferred: circuit open" lines, one per chunk per
-  // minute while its breaker kept re-opening. The breaker already announces the outage; the deferrals are
-  // said once per host per block, the rest at DEBUG.
-  it should "say a host's deferrals once per block, not once per chunk" in {
-    val h = new Harness(new FakeChunkedScraper((1 to 30).map(i => s"c$i" -> Seq(film("X", 25))).toMap, circuitOpen = (1 to 30).map(i => s"c$i").toSet))
-    val runId = h.plannedRun()
-
-    val infos = tools.LogCapture.thisThread(classOf[HostDownDeferrals].getName) {
-      (1 to 30).foreach(i => h.chunkH.handle(Task(s"t$i", TaskType.ScrapeChunk, s"d$i", ChunkScrapeKeys.chunkPayload(cinemaName, runId, s"c$i"), 1)) shouldBe a [Deferred])
-    }.filter(_.getLevel.isGreaterOrEqual(ch.qos.logback.classic.Level.INFO)).map(_.getFormattedMessage)
-
-    thePoint {
-      infos should have size 1
-      infos.head should include ("circuit open for fake.pl")
-    }
-  }
-
   it should "not burn a chunk's retry budget while its host is circuit-broken" in {
     // The regression the whole change exists for: on 2026-07-28 fast-fails walked
     // the UK Odeon chunks to attempts 5-6 inside nine minutes — pushing them up a
@@ -413,11 +396,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   it should "let a shutdown's interrupt through a plan's fetch, publishing no failed scrape" in {
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25))), planThrows = true,
       planFailure = () => new InterruptedException()))
-    val warned = tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName, Some(ch.qos.logback.classic.Level.WARN)) {
-      an[InterruptedException] should be thrownBy h.planner.plan(cinemaName)
-    }
+    an[InterruptedException] should be thrownBy h.planner.plan(cinemaName)
     thePoint {
-      warned shouldBe empty
       h.noSchedule shouldBe empty // the venue's scrape was never published
     }
   }

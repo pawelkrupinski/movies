@@ -19,6 +19,7 @@ class StoreWriteFailureLoggingSpec extends AnyFlatSpec with Matchers with Before
   private def errors(logger: String)(body: => Unit): Seq[String] =
     _root_.tools.LogCapture.capture(logger)(body).filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(_.getFormattedMessage)
 
+  // Kept log assertions: the ERROR line is what infra's WorkerErrorLogRate alert counts (CLAUDE.md, "Log levels").
   "MongoFallbackStore.put" should "log at ERROR when the fallback state could not be written" in {
     val store = new MongoFallbackStore(database, new _root_.tools.Stopwatch(() => 0L))
     val state = FallbackState("kino-x", active = true, fallbackSource = "Filmweb", fallbackRef = None, since = None,

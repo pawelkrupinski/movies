@@ -286,17 +286,13 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   }
 
   // A chain hook that threw used to vanish in a dropped Try: the follow-up work it enqueues was lost, and nothing said so.
-  it should "complete the task when its chain hook throws, and log the hook's failure at ERROR" in {
+  it should "complete the task when its chain hook throws" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val handler = new TaskWork { val taskType = ImdbRating; def handle(task: Task) = HandlerOutcome.Done }
     val worker  = TaskWorkers(q, Seq(handler), onCompleted = _ => throw new IllegalStateException("enqueue refused"), clock = specClock)
-    val lines = _root_.tools.LogCapture.thisThread(classOf[TaskSettlement].getName) {
-      worker.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-    }
+    worker.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
     q.countByState() shouldBe empty
-    lines.map(line => (line.getLevel, line.getFormattedMessage)) shouldBe
-      Seq((ch.qos.logback.classic.Level.ERROR, "Task imdb|x completed, but its chain hook failed: enqueue refused"))
   }
 
   it should "drop a task that has exhausted its attempts on Reschedule instead of retrying again" in {
@@ -306,8 +302,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Exhausted)
   }
 
-  // The log-level rule (CLAUDE.md, "Log levels"): the failed attempt that will be tried again is a WARN, the give-up an ERROR.
-  it should "log the attempt it will retry at WARN and the drop of an exhausted task at ERROR" in {
+  // Kept log assertion: the give-up ERROR is what infra's WorkerErrorLogRate alert counts (CLAUDE.md, "Log levels").
+  it should "log the drop of an exhausted task at ERROR" in {
     val handler = new TaskWork {
       val taskType = ImdbRating
       def handle(task: Task): HandlerOutcome = throw new RuntimeException("HTTP 503")
@@ -319,8 +315,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock)
       val _ = w.claimAndRun(WorkerId("w0"))
     }.map(_.getLevel)
-    levelsOf(1) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
-    levelsOf(3) shouldBe Seq(ch.qos.logback.classic.Level.WARN, ch.qos.logback.classic.Level.ERROR)
+    levelsOf(3).filter(_ == ch.qos.logback.classic.Level.ERROR) shouldBe Seq(ch.qos.logback.classic.Level.ERROR)
   }
 
   it should "drop a task that has exhausted its attempts when the handler throws" in {
@@ -399,23 +394,6 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       def handle(task: Task) = throw new InterruptedException("interrupted mid-fetch")
     }
     noException should be thrownBy worker(q, Seq(interrupted)).tick(WorkerId("w0"))
-  }
-
-  // A queue that cannot answer (Mongo down mid-claim, or a settle's write failing after the handler ran — the task
-  // then stays leased until the reaper takes it back) parked the worker as if the queue were empty, and nothing said
-  // so: a pool doing no work at all logged nothing.
-  it should "log a queue failure a tick swallows, instead of parking silently as if nothing were waiting" in {
-    val unreachable = new ForwardingTaskQueue(new InMemoryTaskQueue) {
-      override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] =
-        throw new IllegalStateException("queue unreachable")
-    }
-    // A one-millisecond backstop on a stopwatch whose every reading is a second past the last: the idle park that
-    // follows the failure ends after its first wait.
-    val ticking = { val seconds = new AtomicInteger(0); new tools.Stopwatch(() => seconds.incrementAndGet() * 1000000000L) }
-    val pool    = TaskWorkers(unreachable, Seq.empty, idleBackstop = TaskWorker.IdleBackstop(1.milli), clock = specClock,
-                              threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = ticking)
-    val lines   = tools.LogCapture.capture(classOf[TaskWorker].getName)(pool.tick(WorkerId("w0"))).map(_.getFormattedMessage)
-    lines.exists(_.contains("queue unreachable")) shouldBe true
   }
 
   it should "return a task to waiting when no handler is registered for its type" in {

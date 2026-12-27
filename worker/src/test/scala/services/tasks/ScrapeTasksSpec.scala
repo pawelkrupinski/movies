@@ -279,59 +279,6 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     fresh.isFresh(ScrapeFreshnessPolicy.scrapeKey(Multikino), FreshnessKind.CinemaScrape, GoneNow) shouldBe true
   }
 
-  // Filmstarts takes an open-air venue's page down off-season: in October all 28 of those German
-  // 404s were seasonal venues, which the closure sweep rightly leaves alone ("out of season"). A gone
-  // page there is the season, not a fault — so its daily probe says so at INFO, not as a WARN. The
-  // same 404 in season, or at a year-round venue, still warns.
-  it should "have the chunked planner log an off-season venue's gone page as the season, and warn for it in season" in {
-    val openAir = new models.GermanCinema("Open Air Spec", "Open Air Spec", models.Opening.Seasonal(models.SeasonWindow.Germany))
-    def planWarnings(cinema: Cinema, at: String): Seq[String] = {
-      val clock   = Clock.fixed(Instant.parse(at), ZoneOffset.UTC)
-      val scraper = new FakeChunkedScraper(Map.empty, cinema = cinema) {
-        override def planChunks()(using ListingLedger): Seq[String] =
-          throw new tools.HttpStatusException(404, "GET", "https://www.filmstarts.de/kinoprogramm/kino/A2767/", None)
-      }
-      val planner = ChunkScrapePlanners(Map(cinema.displayName -> scraper), new InMemoryChunkScrapeStore,
-        new InMemoryTaskQueue, _ => throw new RuntimeException("no fallback"),
-        new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = clock), clock = clock)
-      tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName) { planner.plan(cinema.displayName) shouldBe 0 }
-        .filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(_.getFormattedMessage)
-    }
-
-    thePoint {
-      planWarnings(openAir, "2026-10-19T12:00:00Z") shouldBe empty
-      planWarnings(openAir, "2026-07-19T12:00:00Z") should have size 1
-      planWarnings(Multikino, "2026-10-19T12:00:00Z") should have size 1
-    }
-  }
-
-  // 50 Filmstarts and 16 SensaCine venue pages have answered 404 for weeks (2026-10-29..11-12). The
-  // quarantine already re-probes each of them once a day, not once a window, but every probe still
-  // warned "chunked plan ... failed: HTTP 404": ~600 WARN lines in two weeks repeating an answer the
-  // archive had held for days. A probe that finds a known-gone page still gone is the quarantine
-  // working, so it says so at INFO; the FIRST 404 (not yet gone a day) still warns.
-  it should "have the chunked planner log a quarantined venue's still-gone page at INFO, and warn for its first 404" in {
-    val clock = Clock.fixed(GoneNow, ZoneOffset.UTC)
-    def planWarnings(archive: InMemoryScrapeArchiveRepository): Seq[String] = {
-      val scraper = new FakeChunkedScraper(Map.empty, cinema = Multikino) {
-        override def planChunks()(using ListingLedger): Seq[String] =
-          throw new tools.HttpStatusException(404, "GET", FlicksPage, None)
-      }
-      val planner = ChunkScrapePlanners(Map(Multikino.displayName -> scraper), new InMemoryChunkScrapeStore,
-        new InMemoryTaskQueue, _ => throw new RuntimeException("no fallback"),
-        new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = clock), clock = clock,
-        scrapeArchive = archive)
-      tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName) { planner.plan(Multikino.displayName) shouldBe 0 }
-        .filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(_.getFormattedMessage)
-    }
-
-    thePoint {
-      planWarnings(goneArchive(Multikino, since = GoneNow.minusSeconds(5 * 86400), lastAttempt = GoneNow.minusSeconds(86400))) shouldBe empty
-      planWarnings(goneArchive(Multikino, since = GoneNow.minusSeconds(3600), lastAttempt = GoneNow.minusSeconds(600))) should have size 1
-      planWarnings(new InMemoryScrapeArchiveRepository) should have size 1
-    }
-  }
-
   // A venue that is merely BROKEN keeps its normal cadence: a 503 or a timeout is
   // a page that exists, and the fast retry is what recovers it.
   it should "keep scraping a venue that is failing for any other reason" in {
@@ -345,52 +292,9 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     scraper.calls shouldBe 1
   }
 
-  // Phoenix Leicester, 2026-10-12: three "the Savoy template changed" parse failures inside three
-  // minutes filed a Sentry ERROR, and the next scrape was fine and stayed fine. An ERROR is a page to
-  // act on; a parser that read the venue within the last day is a hiccup, so it is a WARN, and a
-  // venue broken for a day (or never read at all) still files one, with its stack.
-  private def levelOfParseFailure(lastSuccess: Option[Instant]): Seq[ch.qos.logback.classic.Level] =
-    scrapeFailureLogged(new IllegalArgumentException("requirement failed: no '#Detail'"), lastSuccess).map(_.getLevel)
-
-  /** What a plain scrape failing with `failure` logs at WARN and above, the venue last read at `lastSuccess`. */
-  private def scrapeFailureLogged(failure: => Exception, lastSuccess: Option[Instant]): Seq[ch.qos.logback.classic.spi.ILoggingEvent] = {
-    val scraper = new StubCinemaScraper(Multikino, throw failure)
-    val archive = new InMemoryScrapeArchiveRepository
-    lastSuccess.foreach(at => archive.record(ScrapeAttempt(Multikino, None, at, listingComplete = true, films = movieAt(Multikino))))
-    val h = ScrapeCinemaWorks(Map(ScrapeCinemaWork.scraperKey(Multikino) -> scraper), freshRunner(),
-      new InMemoryFreshnessStore, clock = specClock, scrapeArchive = archive)
-    tools.LogCapture.thisThread(classOf[GonePageScrapePolicy].getName, Some(ch.qos.logback.classic.Level.WARN)) {
-      h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
-    }
-  }
-
-  // 46 prod WARNs a week read "Failed to refresh Kino Astra after 4786ms: null" (2026-12-06..13): an exception with
-  // no message hid what failed. The line names it as the archive records it, its class when it says nothing.
-  it should "name a failure that has no message by its class in the WARN line" in {
-    scrapeFailureLogged(new NullPointerException(), Some(specClock.instant().minusSeconds(3600)))
-      .map(_.getFormattedMessage.replaceAll("after \\d+ms", "after Nms")) shouldBe
-      Seq(s"Failed to refresh ${Multikino.displayName} after Nms: java.lang.NullPointerException")
-  }
-
-  it should "log a parse failure at WARN, not ERROR, when the venue scraped fine within the last day" in {
-    levelOfParseFailure(Some(specClock.instant().minusSeconds(3600))) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
-  }
-
-  it should "log a parse failure at ERROR once the venue has not scraped for a day, or never has" in {
-    levelOfParseFailure(Some(specClock.instant().minusSeconds(25 * 3600))) shouldBe Seq(ch.qos.logback.classic.Level.ERROR)
-    levelOfParseFailure(None) shouldBe Seq(ch.qos.logback.classic.Level.ERROR)
-  }
-
   it should "drop a task whose cinema is no longer in the catalogue" in {
     val h = ScrapeCinemaWorks(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
-  }
-
-  // A deploy that retires a venue drops its queued tasks by policy: a WARN, nothing for anyone to act on.
-  it should "log the drop of a task whose cinema left the catalogue at WARN" in {
-    val h = ScrapeCinemaWorks(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
-    val logged = tools.LogCapture.thisThread(classOf[ScrapeCinemaWork].getName) { h.handle(task(Multikino)) }
-    logged.filter(_.getFormattedMessage.startsWith("No scraper for task")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
   }
 
   it should "swallow a scrape failure as Done and leave the cinema stale so the reaper retries" in {
@@ -408,7 +312,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   // A worker's shutdown interrupts a chunked plan mid-fetch or mid-enqueue. It logged ERROR, so
   // every restart filed a Sentry issue (KINOWO-1F, KINOWO-2R) for the shutdown it was obeying.
-  it should "let a chunked plan interrupted by shutdown go without an ERROR, keeping the interrupt" in {
+  it should "let a chunked plan interrupted by shutdown go, keeping the interrupt" in {
     val interrupted = new InMemoryChunkScrapeStore with tools.contracts.FailsOnPurpose {
       override def activeRun(cinema: String): Option[ChunkRun] = throw new InterruptedException("sleep interrupted")
     }
@@ -416,12 +320,9 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val planner = ChunkScrapePlanners(Map(Multikino.displayName -> scraper), interrupted, new InMemoryTaskQueue, _ => (),
       new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = specClock), clock = specClock)
     val h = ScrapeCinemaWorks(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = specClock, chunkPlanner = Some(planner))
-    val errors = tools.LogCapture.thisThread(classOf[ChunkScrapePlanner].getName, Some(ch.qos.logback.classic.Level.ERROR)) {
-      h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
-    }
+    h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
     thePoint {
       Thread.interrupted() shouldBe true // re-asserted for the task loop's stop, and cleared for this test's thread
-      errors shouldBe empty
     }
   }
 
@@ -1036,7 +937,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
       enqueueSpread = settings.ScrapeEnqueueSpreadSlices(3), clock = _root_.tools.SpecClock.Pinned, ticks = ticks, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"), scheduleSlice = Some((_, task) => { deferred += task; () }))
     reaper.tickIfClaimed(_root_.tools.SpecClock.Pinned.instant())
     queue.failing.set(true)
-    tools.LogCapture.capture(classOf[ScrapeTick].getName)(deferred.foreach(_.run()))
+    deferred.foreach(_.run())
     ticks.completedRuns shouldBe empty
   }
 

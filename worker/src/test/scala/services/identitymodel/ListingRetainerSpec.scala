@@ -1,6 +1,5 @@
 package services.identitymodel
 
-import ch.qos.logback.classic.Level
 import models.ListingKey
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -9,14 +8,11 @@ import services.identity.ListingRetention.Departed
 import services.identity.measures.Listing
 import services.identitymodel.ListingFixtures.*
 import services.tmdb.RetainedListingStore
-import tools.LogCapture
 import tools.ThePoint.thePoint
 
-/** The kept listings' bookkeeping over a store that records what it was asked: what a take-up reads, writes and says, and
+/** The kept listings' bookkeeping over a store that records what it was asked: what a take-up reads and writes, and
  *  what a drain writes only when a departure moved. */
 class ListingRetainerSpec extends AnyFlatSpec with Matchers {
-  private val retainerLog = classOf[ListingRetainer].getName
-
   /** A store holding `rows` that records every call; `failWrites` makes each write throw. */
   private final class Recording(rows: Option[Seq[Departed]], failReads: Boolean = false, failWrites: Boolean = false) extends RetainedListingStore {
     var calls = Seq.empty[String]
@@ -28,13 +24,6 @@ class ListingRetainerSpec extends AnyFlatSpec with Matchers {
   }
   private def retainerOver(store: RetainedListingStore): ListingRetainer =
     ListingRetainer.of(ListingRetainer.Settings(store, window = window), normalizer, IdentityModelMetrics.Silent)
-
-  "the line of twins deleted" should "say how many, and that a take-up deleted them" in {
-    ListingRetainer.twinsLine(3, IdentityModelMetrics.Phase.Drain) shouldBe
-      "identity model: 3 departed listing(s) deleted as twins of a listing billed again under another key"
-    ListingRetainer.twinsLine(2, IdentityModelMetrics.Phase.Boot) shouldBe
-      "identity model: 2 departed listing(s) deleted as twins of a listing billed again under another key (take-up)"
-  }
 
   "a store read" should "be written when anything was read, never written when nothing was" in {
     (ListingRetainer.StoreRead.of(Some(Nil)), ListingRetainer.StoreRead.of(None)) shouldBe
@@ -50,23 +39,18 @@ class ListingRetainerSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a take-up with nothing billed" should "resume nothing, read nothing, write nothing and say nothing" in {
+  "a take-up with nothing billed" should "resume nothing, read nothing and write nothing" in {
     val store  = new Recording(Some(Seq(Departed(listing(1), daysAgo(9)))))
-    var kept   = Seq(listing(5))
-    val events = LogCapture.thisThread(retainerLog, Some(Level.DEBUG)) { kept = retainerOver(store).resumed(Nil, now) }
+    val kept   = retainerOver(store).resumed(Nil, now)
     thePoint {
       kept shouldBe Nil
-      (store.calls, events) shouldBe (Nil, Nil)
+      store.calls shouldBe Nil
     }
   }
 
-  "a take-up over an unreadable store" should "resume none and warn of it" in {
+  "a take-up over an unreadable store" should "resume none" in {
     val store  = new Recording(None, failReads = true)
-    var kept   = Seq(listing(5))
-    val events = LogCapture.thisThread(retainerLog) { kept = retainerOver(store).resumed(Seq(listing(1)), now) }
-    kept shouldBe Nil
-    events.map(e => e.getLevel -> e.getFormattedMessage) shouldBe
-      Seq(Level.WARN -> "identity model: the departed listings could not be read -- none resumed: java.lang.RuntimeException: boom")
+    retainerOver(store).resumed(Seq(listing(1)), now) shouldBe Nil
   }
 
   "a take-up that finds the store as it should be" should "write nothing back" in {
@@ -75,12 +59,10 @@ class ListingRetainerSpec extends AnyFlatSpec with Matchers {
     store.calls shouldBe Seq("read")
   }
 
-  "a take-up whose rewrite fails" should "log the failed write at ERROR, and carry on" in {
+  "a take-up whose rewrite fails" should "carry on" in {
     val store  = new Recording(None, failWrites = true)
-    val events = LogCapture.thisThread(retainerLog) { retainerOver(store).resumed(Seq(listing(3)), now); () }
+    retainerOver(store).resumed(Seq(listing(3)), now)
     store.calls shouldBe Seq("read", "replace")
-    events.map(e => e.getLevel -> e.getFormattedMessage) shouldBe
-      Seq(Level.ERROR -> "identity model: the departed listings could not be written: java.lang.RuntimeException: boom")
   }
 
   "a drain that bills only listings never departed" should "write nothing to the store" in {

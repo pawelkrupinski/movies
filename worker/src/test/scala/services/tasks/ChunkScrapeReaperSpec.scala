@@ -217,15 +217,13 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     val rig   = new Rig(queue = queue)
     rig.store.startRun(cinema, Seq("a", "b"), t0, timeout.value)
     val reaper = rig.reaper()
-    tools.LogCapture.capture(classOf[ChunkScrapeReaper].getName) {
-      reaper.start()
-      rig.advanceTo(t0.plusSeconds(45 + 60 * 60))   // the boot sweep, the deadline, then the hourly sweep: all failing
-      rig.ticks.completedRuns shouldBe empty
-      queue.failing.set(false)
-      rig.advanceTo(t0.plusSeconds(45 + 2 * 60 * 60)) // the next hourly sweep reduces the abandoned run
-      rig.ticks.completedRuns.map(_._1) shouldBe Seq("chunk-scrape-reaper")
-      reaper.stop()
-    }
+    reaper.start()
+    rig.advanceTo(t0.plusSeconds(45 + 60 * 60))   // the boot sweep, the deadline, then the hourly sweep: all failing
+    rig.ticks.completedRuns shouldBe empty
+    queue.failing.set(false)
+    rig.advanceTo(t0.plusSeconds(45 + 2 * 60 * 60)) // the next hourly sweep reduces the abandoned run
+    rig.ticks.completedRuns.map(_._1) shouldBe Seq("chunk-scrape-reaper")
+    reaper.stop()
     thePoint {
       rig.reduces shouldBe 1
     }

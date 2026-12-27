@@ -3,13 +3,11 @@ package services.alerts
 import clients.tools.{ConstantHttpFetch, ScriptedByUrlHttpFetch}
 import settings.{TelegramBotToken, TelegramChatId, TelegramRoute, TelegramTopicId}
 
-import ch.qos.logback.classic.Level
-import ch.qos.logback.classic.spi.ILoggingEvent
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.PrometheusExposition
-import tools.{HttpFetch, LogCapture, RequestJournal}
+import tools.{HttpFetch, RequestJournal}
 
 class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
 
@@ -20,15 +18,12 @@ class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
 
   private def route(chat: Long = 1L) = TelegramRoute(TelegramBotToken("T"), TelegramChatId(chat), None)
 
-  /** Sends one `kind` page through `http` for `country`, returning the rendered
-   *  metrics and the notifier's log events from this thread. */
-  private def sendOnce(http: HttpFetch, country: String, kind: TelegramAlertKind): (String, Seq[ILoggingEvent]) = {
+  /** Sends one `kind` page through `http` for `country`, returning the rendered metrics. */
+  private def sendOnce(http: HttpFetch, country: String, kind: TelegramAlertKind): String = {
     val registry = new PrometheusRegistry()
     val metrics  = new TelegramNotificationMetrics(Seq("pl", "us"), registry)
-    val events   = LogCapture.thisThread(classOf[TelegramNotifier].getName, Some(Level.INFO)) {
-      new TelegramNotifier(http, route(), country, metrics.recorderFor(country)).send(kind)("Kino Praha\n  down → Filmweb")
-    }
-    (PrometheusExposition.render(registry), events)
+    new TelegramNotifier(http, route(), country, metrics.recorderFor(country)).send(kind)("Kino Praha\n  down → Filmweb")
+    PrometheusExposition.render(registry)
   }
 
   "TelegramNotifier" should "build a sendMessage URL with chat id, topic and URL-encoded text" in {
@@ -53,22 +48,17 @@ class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
     noException should be thrownBy new TelegramNotifier(failing, route(), "pl", (_, _) => ()).send(TelegramAlertKind.GoneVenue)("x")
   }
 
-  // A delivered page used to leave no trace at all, so nobody could count what was sent; and
-  // without its text on one line, nobody could say which venue a burst of pages was about.
-  it should "log a delivered page at INFO and count it as sent, under its kind and country" in {
-    val (metrics, events) = sendOnce(capturingFetch, "us", TelegramAlertKind.fallback("ENTER"))
+  // A delivered page used to leave no trace at all, so nobody could count what was sent.
+  it should "count a delivered page as sent, under its kind and country" in {
+    val metrics = sendOnce(capturingFetch, "us", TelegramAlertKind.fallback("ENTER"))
 
-    events.map(e => (e.getLevel, e.getFormattedMessage)) shouldBe
-      Seq((Level.INFO, """Telegram notify sent: kind=fallback_enter country=us text="Kino Praha down → Filmweb""""))
     metrics should include ("""kinowo_worker_telegram_notifications_total{country="us",kind="fallback_enter",outcome="sent"} 1""")
     metrics should include ("""kinowo_worker_telegram_notifications_total{country="us",kind="fallback_enter",outcome="failed"} 0""")
   }
 
-  it should "log a failed page at WARN and count it as failed, under its kind and country" in {
-    val (metrics, events) = sendOnce(failing, "pl", TelegramAlertKind.GoneVenue)
+  it should "count a failed page as failed, under its kind and country" in {
+    val metrics = sendOnce(failing, "pl", TelegramAlertKind.GoneVenue)
 
-    events.map(e => (e.getLevel, e.getFormattedMessage)) shouldBe
-      Seq((Level.WARN, """Telegram notify failed: kind=gone_venue country=pl text="Kino Praha down → Filmweb": network down"""))
     metrics should include ("""kinowo_worker_telegram_notifications_total{country="pl",kind="gone_venue",outcome="failed"} 1""")
     metrics should include ("""kinowo_worker_telegram_notifications_total{country="pl",kind="gone_venue",outcome="sent"} 0""")
   }

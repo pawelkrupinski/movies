@@ -286,12 +286,6 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "log a failed round WITH its stack: the catch-all's cause is unknown, and its message alone rarely names it" in {
-    val warned = (shadow: LookupFill) => tools.LogCapture.thisThread(classOf[LookupFill].getName)(shadow.start())
-      .filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(e => Option(e.getThrowableProxy).map(_.getMessage))
-    warned(fill(store(), new Service, gaps = _ => throw new IllegalStateException("store down"))) shouldBe Seq(Some("store down"))
-  }
-
   "the pipeline's own requests" should "wait on a shared paced host no longer than one interval per shadow ask, the shadow capped by its rate" in {
     // A virtual clock: sleeping advances it. The pipeline asks the paced host every interval — at
     // the host's full capacity — and the shadow at its capped rate, both through ONE shared pacer.

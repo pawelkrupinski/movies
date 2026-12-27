@@ -628,25 +628,6 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
   }
 
-  "the prune" should "name the rows it healed, capped per line" in {
-    // "projected 3 ready row(s) missing a card or a venue" was all prod ever said, so a
-    // heal could not be tied to the retirement that caused it (2026-09-23: 31 US heals in a
-    // day, none attributable). The ids make each heal a lookup; the cap keeps a mass heal
-    // (the 509-card id-scheme rollout) one readable line.
-    val (projector, repository, _) = fixture()
-    val sweeper = sweeperOf(projector)
-    (1 to 25).foreach(i => repository.upsert(s"Film$i", Some(2024), record(Some(7.0), Seq(at("2026-06-12T20:00")), tmdbId = 100 + i)))
-    val ids = repository.findAll().map(_.id.value)
-    val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
-      .map(_.getFormattedMessage).filter(_.contains("missing a card"))
-    lines should have size 1
-    val named = ids.filter(id => lines.head.contains(id))
-    thePoint {
-      withClue(s"the heal line named ${named.size} of ${ids.size} rows: ${lines.head}") { named should have size 20 }
-      lines.head should include ("(+5 more)")
-    }
-  }
-
   // THE BOOT'S BLIND SPOT. The worker's change stream is opened by the cache, and the projector
   // used to attach to it only once its boot reads (state seed, missing-card heal) had finished —
   // up to 100 s later. Every change the stream applied in between went to the cache alone, and
@@ -1435,17 +1416,13 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     queued ++= repository.findAll().filter(_.id.value == fid)
     rm.deleteMovie(CardId("bar|2024"))                           // and a card the stream really did lose
 
-    val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
-      .map(_.getFormattedMessage).filter(_.contains("missing a card"))
+    sweeper.pruneOrphans()
 
     rm.findAllScreenings().map(_._id) should contain allElementsOf ReadModelProjection.screeningIds(queued.head, titleNormalizer)
     rm.findAllMovies().map(_._id) should contain ("bar|2024")
     withClue("only the row the stream never applied is a heal: ") {
       m.heals.toSeq shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Sweep -> 1)
     }
-    lines should have size 1
-    lines.head should include ("bar|2024")
-    lines.head should not include (queued.head.id.value)
   }
 
   // DRIFT IS A WRITE THE STREAM DID NOT MAKE ITSELF — the same verdict as a heal's. The stream
@@ -1465,8 +1442,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // Bar's showtime moves and no event ever comes: real drift.
     repository.putEmbeddedOutOfBand("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-15T20:00")), tmdbId = 2))
 
-    val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)((1 to 48).foreach(_ => sweeper.pruneOrphans()))
-      .map(_.getFormattedMessage).filter(_.contains("had drifted from its source"))
+    (1 to 48).foreach(_ => sweeper.pruneOrphans())
 
     rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString).sorted shouldBe
       Seq("2026-06-12T20:00", "2026-06-14T18:00")
@@ -1474,8 +1450,6 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     withClue("only the row the stream never applied drifted: ") {
       m.drift.toMap shouldBe Map(ReadModelProjectionMetrics.DriftCause.ScreeningUpsert -> 1)
     }
-    lines should have size 1
-    lines.head should include ("bar|2024")
   }
 
   it should "ask again once the row itself changes" in {

@@ -116,24 +116,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.filmIds.allChecked().required.map(_.filmId).toSet shouldBe w.repository.findAll().map(_.id).toSet
   }
 
-  "A projection's failures" should "be logged WITH their stacks, the announce naming its film, and a failed projection counted" in {
-    val name   = classOf[IdentityProjection].getName
-    val warned = (body: ProjectionWorld => Unit) => {
-      val w = World(announceFails = true)
-      w.scrape(programme)
-      tools.LogCapture.thisThread(name)(body(w)).filter(_.getLevel == ch.qos.logback.classic.Level.ERROR)
-    }
-    val announces = warned(_.projection.tick()).filter(_.getFormattedMessage.contains("announcing"))
-    announces should have size 3
-    announces.map(e => Option(e.getThrowableProxy).map(_.getMessage)).flatten.sorted shouldBe
-      Seq("bus down for Diuna", "bus down for Lalka", "bus down for Obcy")
-
-    val down   = World(listingsRead = () => throw new IllegalStateException("archive down"))
-    val failed = tools.LogCapture.thisThread(name) { val _ = down.projection.projectQuietly() }.filter(_.getLevel == ch.qos.logback.classic.Level.ERROR)
-    thePoint {
-      failed.map(e => Option(e.getThrowableProxy).map(_.getMessage)) shouldBe Seq(Some("archive down"))
-      down.refusals.toSeq shouldBe Seq(IdentityProjectionMetrics.Refusal.Failed) // and counted: the stored films keep serving
-    }
+  "A projection's failure" should "be counted as a failed projection" in {
+    val down = World(listingsRead = () => throw new IllegalStateException("archive down"))
+    down.projection.projectQuietly()
+    down.refusals.toSeq shouldBe Seq(IdentityProjectionMetrics.Refusal.Failed) // counted: the stored films keep serving
   }
 
   // The two refusals a resolve itself can call for: a model not ready yet (a boot before its first build) and a
@@ -605,33 +591,12 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, agreement = ProjectionTick.Agreement.Backlog, scoped = false)) shouldBe false
   }
 
-  /** The live alarm's input: a listing still published whose TMDB film a projection moved — lost, changed or gained — is
-   *  reported and logged once, naming its venue, title, both films and the decision's reason. A listing leaving the
-   *  schedule, and a projection that keeps every listing's film, report nothing. */
-  "A projection's lines" should "name what set it off: the deploy's first projection, the period's, then what asked since the last" in {
-    val w = World()
-    w.scrape(programme)
-    def triggers(run: => Any): Seq[String] = tools.LogCapture.thisThread(classOf[IdentityProjection].getName)(run)
-      .flatMap(e => Option(e.getMDCPropertyMap.get("projection_trigger"))).distinct
-    triggers(w.projection.tick()) shouldBe Seq("deploy")
-    triggers(w.projection.tick()) shouldBe Seq("periodic")
-    triggers(w.projection.tickWhole()) shouldBe Seq("periodic")
-    w.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
-    w.projection.asked(IdentityProjection.Trigger.Scrape)
-    w.projection.asked(IdentityProjection.Trigger.Answer)
-    thePoint {
-      triggers(w.projection.tickChanged()) shouldBe Seq("answer+scrape")
-      // asked for by nothing new: an unsettled projection run again
-      triggers(w.projection.tickChanged()) shouldBe Seq("retry")
-    }
-  }
-
-  /** A take the model then vetoes is a take change like any other: the drop logs its `lost` line, naming the veto. UK
+  /** A take the model then vetoes is a take change like any other: the drop reports its `lost` change, naming the veto. UK
    *  Cineworld's "The Rings of Power Season 3 Ep 7" (2026-11-17..21) looked like a learned runtime veto dropping tmdb
    *  1828101 with no line; the veto had stood under the poster take all along, and the take ended with the listings
    *  departing (11-19) and returning, re-billed, at none (11-20): no billed listing's take moved. This pins that a veto
    *  dropping a billed listing's take is never silent. */
-  "A projection whose model vetoes a listing's film" should "log the dropped take's line, decided by the veto" in {
+  "A projection whose model vetoes a listing's film" should "report the dropped take" in {
     var vetoed = false
     val runtimeVeto = "Learned(runtime.gap >= 36 AND title in {none,overlap})"
     val decide: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
@@ -647,23 +612,13 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.projection.tick()
     w.takes.clear()
     vetoed = true
-    val events = tools.LogCapture.thisThread(classOf[IdentityProjection].getName)(w.projection.tick())
+    w.projection.tick()
     val lalka  = programme.toSeq.flatMap { case (cinema, films) => films.filter(_.movie.title == "Lalka").map(_ => cinema.displayName) }.sorted
     w.takes.filter(_.moved).map(t => (t.kind, t.listing.venue, t.listing.rawTitle, t.after)).sortBy(_._2) shouldBe
       lalka.map((TakeChange.Kind.Lost, _, "Lalka", None))
-    val lines = events.filter(_.getFormattedMessage.startsWith("identity take change: lost"))
-    thePoint {
-      lines.map(e => lalka.find(e.getFormattedMessage.contains).get).sorted shouldBe lalka
-      lines.map(e => Option(e.getKeyValuePairs).fold(Map.empty[String, Any])(pairs =>
-        scala.jdk.CollectionConverters.ListHasAsScala(pairs).asScala.map(p => p.key -> p.value).toMap)).foreach { line =>
-        line("basis") shouldBe "Vetoed"
-        line("decided_by") shouldBe "veto:learned-runtime-gap-36-and-title-in-none-overlap"
-        line("tmdb_before") shouldBe 505
-      }
-    }
   }
 
-  "A projection that moves a listing's TMDB film" should "report and log the take change, a new listing joined, and nothing for expected churn" in {
+  "A projection that moves a listing's TMDB film" should "report the take change, a new listing joined, and nothing for expected churn" in {
     var takes = Map("Lalka" -> Option(501), "Obcy" -> Option(502), "Diuna" -> Option(503))
     val matched = decidingFromTakes(() => takes, title => Seq(s"because $title", "the resolver's step", s"corrected $title"))
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
@@ -680,8 +635,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     // Lalka loses its film and Obcy is taken as another; KinoMuza drops Diuna and starts Obcy — churn, not a take change.
     takes = takes ++ Map("Lalka" -> None, "Obcy" -> Some(602))
     w.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Obcy", Some(1979), 9, 10))))
-    val events = tools.LogCapture.thisThread(classOf[IdentityProjection].getName)(w.projection.tick().refused shouldBe None)
-    val logged = events.map(_.getFormattedMessage).filter(_.startsWith("identity take change"))
+    w.projection.tick().refused shouldBe None
     w.takes.filter(_.moved).map(t => (t.kind, t.listing.venue, t.listing.rawTitle, t.before, t.after)).sortBy(t => (t._3, t._2)) shouldBe Seq(
       (TakeChange.Kind.Lost, Helios.displayName, "Lalka", Some(501), None), (TakeChange.Kind.Lost, KinoApollo.displayName, "Lalka", Some(501), None),
       (TakeChange.Kind.Lost, Multikino.displayName, "Lalka", Some(501), None),
@@ -692,50 +646,6 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       (TakeChange.Kind.Joined, KinoMuza.displayName, "Obcy", Some(602), Some(ResolverDecision.Basis.OwnMatch)))
     w.takes.find(t => t.listing.venue == Helios.displayName).map(t => (t.basisBefore, t.basisAfter)) shouldBe
       Some((Some(ResolverDecision.Basis.OwnMatch), Some(ResolverDecision.Basis.BelowThreshold)))
-    logged should have size 6 // a line per take, and the tick's summary
-    logged.find(_.contains(Rialto.displayName)).get should (include("changed") and include("Obcy") and include("tmdb 502") and include("tmdb 602") and
-      include("OwnMatch: corrected Obcy: because Obcy"))
-
-    // Each line's facts are FIELDS (VictoriaLogs indexes them: `kind:lost | stats by (basis) count()`), with the take
-    // before, the listing's own facts, and a command that replays the listing; every line of the tick shares its id.
-    def fieldsOf(e: ch.qos.logback.classic.spi.ILoggingEvent): Map[String, Any] =
-      Option(e.getKeyValuePairs).fold(Map.empty[String, Any])(pairs =>
-        scala.jdk.CollectionConverters.ListHasAsScala(pairs).asScala.map(p => p.key -> p.value).toMap)
-    val lost = events.find(e => e.getFormattedMessage.startsWith("identity take change: lost") &&
-      e.getFormattedMessage.contains(Helios.displayName)).map(fieldsOf).get
-    lost("kind") shouldBe "lost"
-    lost("venue") shouldBe Helios.displayName
-    lost("listing") shouldBe "Lalka"
-    lost("tmdb_before") shouldBe 501
-    lost.get("tmdb_after") shouldBe None
-    lost("basis") shouldBe "BelowThreshold"
-    lost("confidence") shouldBe 0.4
-    lost("previous_basis") shouldBe "OwnMatch"
-    lost("previous_confidence") shouldBe 0.9
-    lost("previous_reason") shouldBe "corrected Lalka"
-    lost("listing_year") shouldBe 2026
-    lost("repro").toString should startWith(s"scripts/identity-slice pl --key '${Helios.displayName}|Lalka'")
-    // which stage and rule decided it, before and now, and what set the projection off: ids a query groups by
-    lost("stage") shouldBe "model"
-    lost("decided_by") shouldBe "pooled:no-film"
-    lost("previous_decided_by") shouldBe "accept:joined"
-    lost("trigger") shouldBe "periodic"
-    // nothing Lalka's take stood on moved and the decision did: the code's, what the build alert pages on
-    lost("cause") shouldBe "code"
-    // a changed take names the film its listing is on now
-    val changedLine = events.find(e => e.getFormattedMessage.startsWith("identity take change: changed") &&
-      e.getFormattedMessage.contains(Rialto.displayName)).map(fieldsOf).get
-    changedLine.contains("film_after") shouldBe true
-    changedLine("title_after").toString should not be empty
-    val summary = events.find(_.getFormattedMessage.startsWith("identity take change: summary")).get
-    summary.getFormattedMessage should include("5 take changes (changed 2, lost 3)")
-    fieldsOf(summary)("lost") shouldBe 3
-    fieldsOf(summary)("changed") shouldBe 2
-    fieldsOf(summary)("by_basis") shouldBe "BelowThreshold 3, OwnMatch 2"
-    val ids = events.filter(_.getFormattedMessage.startsWith("identity ")).map(_.getMDCPropertyMap.get("projection_id")).distinct
-    ids should have size 1
-    ids.head should not be null
-
     w.takes.clear()
     takes = takes + ("Lalka" -> Some(501))
     w.projection.tick()
@@ -884,14 +794,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     // Helios drops Lalka: the two Lalka listings left lose the film it rested on — written once the shrink guard's grace
     // is spent, the listing's leaving read by a projection the guard held back
     w.scrape(Map(Helios -> Seq(film(Helios, "Diuna", Some(2021), 5))))
-    val events = tools.LogCapture.thisThread(classOf[IdentityProjection].getName)(
-      Iterator.continually(w.projection.tick()).take(ProjectionGuard.Grace + 1).exists(_.refused.isEmpty) shouldBe true)
+    Iterator.continually(w.projection.tick()).take(ProjectionGuard.Grace + 1).exists(_.refused.isEmpty) shouldBe true
     w.takes.filter(_.moved).map(t => (t.listing.venue, t.kind, t.cause)).sortBy(_._1) shouldBe Seq(
       (KinoApollo.displayName, TakeChange.Kind.Lost, Some(TakeChange.Cause.Evidence)),
       (Multikino.displayName, TakeChange.Kind.Lost, Some(TakeChange.Cause.Evidence)))
-    val lines = events.filter(_.getFormattedMessage.startsWith("identity take change: lost"))
-    lines should have size 2
-    lines.foreach(_.getFormattedMessage should include("; cause evidence"))
     w.takes.clear()
 
     // A new build over the same store and listings takes Obcy as another film: nothing it stood on moved

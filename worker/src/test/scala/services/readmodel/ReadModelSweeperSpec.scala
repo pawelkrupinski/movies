@@ -34,11 +34,6 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     sweeping
   }
 
-  /** What one prune sweep logs of the venues a film no longer lists, level first. */
-  private def droppedVenueLinesOf(sweeper: ReadModelSweeper): Seq[String] =
-    tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
-      .filter(_.getFormattedMessage.contains("no longer lists the venue")).map(e => s"${e.getLevel} ${e.getFormattedMessage}")
-
   /** The movies cursor is open and never delivers: Foo is written out of band, past it, a minute after and a minute before the sweep. */
   private def stalledCursorMissesFoo(repository: services.movies.InMemoryMovieRepository, clock: _root_.tools.MutableClock): Unit = {
     repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)
@@ -191,16 +186,13 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     // Bar's drop of Kino Muranow never reaches the stream: the real miss.
     repository.upsert("Bar", Some(2024), film("Bar", 2, Multikino))
 
-    val lines = droppedVenueLinesOf(sweeper)
+    sweeper.pruneOrphans()
 
     thePoint {
       rm.findAllScreenings() should have size 2
       withClue("only the removal the stream never applied is a miss: ") {
         m.unlistedVenues.toSeq shouldBe Seq(1 -> false)
       }
-      lines.filter(_.startsWith("WARN")) should have size 1
-      lines.filter(_.startsWith("WARN")).head should include ("bar|2024")
-      lines.filter(_.startsWith("WARN")).head should not include (fid)
     }
   }
 
@@ -208,7 +200,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // likelier a disagreement between the slots-only view and the projection, and pruning on it
   // would blank the served venues of a country. Up to the cap (20 here: 1% of 22 rows is less)
   // every one is pruned; one more, and none is, loudly and metered.
-  private def sweepAfterSilentlyDropping(dropped: Int): (InMemoryReadModelRepository, RecordingReadModelProjectionMetrics, Seq[String], Seq[String]) = {
+  private def sweepAfterSilentlyDropping(dropped: Int): (InMemoryReadModelRepository, RecordingReadModelProjectionMetrics, Seq[String]) = {
     val Swept(repository, rm, m, projector, sweeper) = sweptOver()
     val cinemas = Cinema.all.distinct.filter(City.forCinema(_).nonEmpty).take(22)
     cinemas should have size 22
@@ -218,24 +210,20 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val before = rm.findAllScreenings().map(_._id)
     before should have size 22
     repository.upsert("Foo", Some(2024), foo(cinemas.drop(dropped)))     // removals the stream never delivered
-    val lines = droppedVenueLinesOf(sweeper)
-    (rm, m, before.map(_.value), lines)
+    sweeper.pruneOrphans()
+    (rm, m, before.map(_.value))
   }
 
   it should "prune every unlisted venue row up to its cap" in {
-    val (rm, m, _, lines) = sweepAfterSilentlyDropping(20)
+    val (rm, m, _) = sweepAfterSilentlyDropping(20)
     rm.findAllScreenings() should have size 2
     m.unlistedVenues.toSeq shouldBe Seq(20 -> false)
-    lines.map(_.takeWhile(_ != ' ')) shouldBe Seq("WARN")
   }
 
-  it should "prune none of them past its cap, and say so as an error" in {
-    val (rm, m, before, lines) = sweepAfterSilentlyDropping(21)
+  it should "prune none of them past its cap" in {
+    val (rm, m, before) = sweepAfterSilentlyDropping(21)
     rm.findAllScreenings().map(_._id) should contain theSameElementsAs before
     m.unlistedVenues.toSeq shouldBe Seq(21 -> true)
-    lines should have size 1
-    lines.head should startWith ("ERROR")
-    lines.head should include ("pruning NONE")
   }
 
   "the unlisted-venue cap" should "be 20, or 1% of the venue rows when that is more" in {

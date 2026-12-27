@@ -2,11 +2,9 @@ package services.movies
 
 import models.FilmId
 
-import ch.qos.logback.classic.Level
 import models.{Cinema, CinemaCityChain, CinemaShowing, Country, KinoEtiuda, KinoMiescisko, KinoOOK, KinoStarowka, KinoWawrzyn, Showtime, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.LogCapture
 
 import java.time.{Instant, LocalDateTime}
 import tools.SpecCleanup.afterwards
@@ -132,18 +130,6 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     sweep(Some(new UnreadableScreeningsRepository(screeningsStore)), Some(slots), roster) shouldBe RetiredVenueRows.none
     venuesOf(screeningsStore) should contain (Retired)
     venuesOf(slots)           should contain (Retired)
-  }
-
-  it should "put the removal on the removal-audit log with the venue" in {
-    val (screenings, slots) = corpus()
-    val events = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.INFO))(
-      sweep(Some(screenings), Some(slots), roster))
-    val lines = events.map(_.getFormattedMessage).filter(_.contains("reason=retired-venue"))
-    withClue(s"audit lines: $lines\n") {
-      lines should have size 1
-      lines.head should include (s"$Retired=5")
-      lines.head should include ("2 screenings row(s) + 3 slot row(s)")
-    }
   }
 
   "VenueRoster.venuesOf" should "be the country's own venues plus the sources that are not venues" in {
