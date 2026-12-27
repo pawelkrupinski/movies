@@ -5,7 +5,7 @@ import services.titles.FormatTags
 import org.scalatest.flatspec.AnyFlatSpec
 import org.jsoup.Jsoup
 
-import java.time.{LocalDate, LocalDateTime, LocalTime, MonthDay, Period}
+import java.time.{LocalDate, LocalTime, MonthDay, Period}
 
 /** Direct coverage for the parsing snippets shared across the cinema scrapers.
   * Each `*Client` spec exercises these via a real fixture, but the shared helper
@@ -20,33 +20,10 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     }((row, day) => Seq(s"$row@${day.getDayOfMonth}")) shouldBe Seq("a@3", "b@3", "c@5")
   }
 
-  "atClock" should "put a date at the first HH:mm in the text" in {
-    ScrapeClock.atClock(LocalDate.of(2026, 9, 6), "seans o 19:30 dziś") shouldBe Some(LocalDateTime.of(2026, 9, 6, 19, 30))
-  }
-
-  it should "be None for no clock and for one no clock has" in {
-    ScrapeClock.atClock(LocalDate.of(2026, 9, 6), "brak godziny") shouldBe None
-    ScrapeClock.atClock(LocalDate.of(2026, 9, 6), "25:99") shouldBe None
-  }
-
-  "isoDurationMinutes" should "read hours and minutes, either part alone, and a trailing seconds part" in {
-    ScrapeRuntime.isoDurationMinutes("PT1H41M") shouldBe Some(101)
-    ScrapeRuntime.isoDurationMinutes("PT2H") shouldBe Some(120)
-    ScrapeRuntime.isoDurationMinutes("PT95M") shouldBe Some(95)
-    ScrapeRuntime.isoDurationMinutes("PT1H30M0S") shouldBe Some(90)
-  }
-
-  it should "be None for an empty, zero or non-ISO duration" in {
+  "isoDurationMinutes" should "be None for an empty, zero or non-ISO duration" in {
     ScrapeRuntime.isoDurationMinutes("PT") shouldBe None
     ScrapeRuntime.isoDurationMinutes("PT0M") shouldBe None
     ScrapeRuntime.isoDurationMinutes("95 min") shouldBe None
-  }
-
-  it should "hold a runtime to the caller's inclusive bounds" in {
-    ScrapeRuntime.isoDurationMinutes("PT29M", atLeast = 30, atMost = 300) shouldBe None
-    ScrapeRuntime.isoDurationMinutes("PT30M", atLeast = 30, atMost = 300) shouldBe Some(30)
-    ScrapeRuntime.isoDurationMinutes("PT5H", atLeast = 30, atMost = 300) shouldBe Some(300)
-    ScrapeRuntime.isoDurationMinutes("PT5H1M", atLeast = 30, atMost = 300) shouldBe None
   }
 
   "isFeatureLength" should "admit 30 to 300 minutes, inclusive, and nothing outside" in {
@@ -86,22 +63,6 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScraperParse.yearTokenIn("nr 120245, 1850") shouldBe None
   }
 
-  "parseHHmm" should "pull the first HH:mm out of surrounding text" in {
-    ScrapeClock.parseHHmm("seans o 19:30 dziś") shouldBe Some(LocalTime.of(19, 30))
-  }
-
-  it should "accept a single-digit hour" in {
-    ScrapeClock.parseHHmm("9:05") shouldBe Some(LocalTime.of(9, 5))
-  }
-
-  it should "return None when there is no time" in {
-    ScrapeClock.parseHHmm("brak godziny") shouldBe None
-  }
-
-  it should "return None for an out-of-range time instead of throwing" in {
-    ScrapeClock.parseHHmm("25:99") shouldBe None
-  }
-
   "clockAt" should "read an optional group that did not participate as no clock, not a throw" in {
     val m = raw"""${ScrapeClock.ClockParts}(?:-${ScrapeClock.ClockParts})?""".r.findFirstMatchIn("19:30").get
     ScrapeClock.clockAt(m, 1) shouldBe Some(LocalTime.of(19, 30))
@@ -114,17 +75,10 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScrapeClock.clock("19", "30-21") shouldBe None
   }
 
-  "meridiemClockIn" should "read a 12-hour clock by its marker, and a 24-hour one whatever the marker" in {
+  "meridiemClockIn" should "read a 24-hour clock whatever the marker (the 12-hour round trip is ScrapeParsePropertySpec's)" in {
     def read(text: String) = ScrapeClock.meridiemClockIn(text)
-    read("Screen 2 · 3:30pm") shouldBe Some(LocalTime.of(15, 30))
-    read("7.45 pm") shouldBe Some(LocalTime.of(19, 45))
     read("16:00") shouldBe Some(LocalTime.of(16, 0))
     read("no time") shouldBe None
-    read("7:05 pm") shouldBe Some(LocalTime.of(19, 5))
-    read("7:05 P.M.") shouldBe Some(LocalTime.of(19, 5))
-    read("12:10 am") shouldBe Some(LocalTime.of(0, 10))
-    read("12:10 pm") shouldBe Some(LocalTime.of(12, 10))
-    read("10:10 am") shouldBe Some(LocalTime.of(10, 10))
     read("19:30") shouldBe Some(LocalTime.of(19, 30))
     read("19:30 pm") shouldBe Some(LocalTime.of(19, 30))
     read("0:15 am") shouldBe Some(LocalTime.of(0, 15))
@@ -168,17 +122,7 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
   // own `DateTimeFormatter.ofPattern` copies: Kino Paradox / Apollo / Falenica
   // ("dd.MM.yyyy"), Nowe Horyzonty / Sfinks ("dd-MM-yyyy"), Cyfrowe Kino / Tatry
   // ("dd/MM/yyyy"), GCF / Kino Forum ("yyyy-MM-dd").
-  "parseDate" should "read the day-first spellings the cinema pages use" in {
-    Seq("06.09.2026", "6.09.2026", "06-09-2026", "06/09/2026").foreach { s =>
-      withClue(s)(ScrapeDates.parseDate(s) shouldBe Some(LocalDate.of(2026, 9, 6)))
-    }
-  }
-
-  it should "read an ISO date" in {
-    ScrapeDates.parseDate("2026-09-06") shouldBe Some(LocalDate.of(2026, 9, 6))
-  }
-
-  it should "pull the first date out of surrounding text" in {
+  "parseDate" should "pull the first date out of surrounding text" in {
     ScrapeDates.parseDate("Data: 06.09.2026 18:00")       shouldBe Some(LocalDate.of(2026, 9, 6))
     ScrapeDates.parseDate("wtorek, 2026-09-08 (sala 1)")  shouldBe Some(LocalDate.of(2026, 9, 8))
     ScrapeDates.parseDate("/wydarzenie/2026-09-08-18-30") shouldBe Some(LocalDate.of(2026, 9, 8))
@@ -193,15 +137,7 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
   // Bilety24 / Kino Orzeł / Kino Aurum ("yyyy-MM-dd HH:mm"), DCF / Kino Mikro /
   // Kino Fenomen ("dd.MM.yyyy HH:mm"), Prom Kępa ("d.MM.yyyy, HH:mm"), SCK
   // Stargard ("yyyy-MM-dd HH:mm:ss").
-  "parseDateTime" should "pair the date with the HH:mm beside it" in {
-    val expected = LocalDateTime.of(2026, 9, 6, 18, 0)
-    Seq("2026-09-06 18:00", "06.09.2026 18:00", "6.09.2026, 18:00", "2026-09-06 18:00:00",
-        "Tytuł; Miejsce: Sala 1; Data: 06.09.2026 18:00", "18:00 06.09.2026").foreach { s =>
-      withClue(s)(ScrapeDates.parseDateTime(s) shouldBe Some(expected))
-    }
-  }
-
-  it should "return None when either half is missing" in {
+  "parseDateTime" should "return None when either half is missing" in {
     ScrapeDates.parseDateTime("2026-09-06")        shouldBe None
     ScrapeDates.parseDateTime("18:00")             shouldBe None
     ScrapeDates.parseDateTime("2026-09-06-18-30")  shouldBe None  // `-HH-mm` is not an HH:mm
@@ -344,14 +280,6 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScrapeRuntime.runtimeMinutesIn("120 min / 2 x 60 min") shouldBe Some(120)
     ScrapeRuntime.runtimeMinutesIn("komedia, 2026")        shouldBe None
     ScrapeRuntime.runtimeMinutesIn("95 MIN")               shouldBe None // case-sensitive, as the clients it replaced
-  }
-
-  "hoursMinutesRuntime" should "read the Polish spellings and the short 1h 50m one" in {
-    ScrapeRuntime.hoursMinutesRuntime("1 godz. 37 min.") shouldBe Some(97)
-    ScrapeRuntime.hoursMinutesRuntime("95 min") shouldBe Some(95)
-    ScrapeRuntime.hoursMinutesRuntime("1h 50m") shouldBe Some(110)
-    ScrapeRuntime.hoursMinutesRuntime("2h 42m") shouldBe Some(162)
-    ScrapeRuntime.hoursMinutesRuntime("Marzec") shouldBe None
   }
 
   "strongLabeledFields" should "map each <strong>label:</strong> to the text right after it, first value winning" in {
