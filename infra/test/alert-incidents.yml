@@ -1232,11 +1232,13 @@ incidents:
       Storyhouse Chester's "Jekyll & Hyde + Live Score", Kinema in the Woods' "Virginia Woolf" and the two "An Eye for an Eye"
       rows are in every check of 12-20 and 12-21 (00:30Z, 02:10Z, 01:34Z, 02:28Z), and to 12-23 04:07Z bar the Eye rows.
       Jekyll & Hyde (gained, Agreed) and Virginia Woolf (lost tmdb:1838831, BelowThreshold) are still in all four checks of
-      12-24 and 12-25 (00:27Z, 03:37Z, 00:40Z, 03:18Z). The alert reads that last check for 26 h or until the next night's
-      (~00:30Z), this end; set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50559620838 (12-20 00:30Z), 50568874835 (12-20 02:10Z), 50708375285 (12-21 01:34Z), 50714529767 (12-21 02:28Z), 50951285267 (12-22 02:09Z) and 50968780871 (12-22 04:04Z), the same rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129); live-drift-uk.tsv of runs 51212689326 (12-23 00:52Z) and 51243939467 (12-23 04:07Z), Jekyll & Hyde and Virginia Woolf; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-21T18:11Z..12-22T12:00Z (Alert backtest #134); live-drift-uk.tsv of runs 51473191494 (12-24 00:27Z), 51501951454 (12-24 03:37Z), 51695679607 (12-25 00:40Z) and 51715933734 (12-25 03:18Z), both rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-24T00:41Z..20:00Z (Alert backtest #141)
+      12-24 and 12-25 (00:27Z, 03:37Z, 00:40Z, 03:18Z), and in all four checks of 12-26 and 12-27 (03:14Z, 03:16Z, 02:44Z,
+      11:51Z, 18 rows each beside 16 lost rows of the Gruffalo's Child & Stick Man double bill,
+      identity-uk-gruffalo-double-bill-pooled-to-none-2026-12-24). The alert reads that last check for 26 h or until the
+      next night's (~00:30Z), this end; set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50559620838 (12-20 00:30Z), 50568874835 (12-20 02:10Z), 50708375285 (12-21 01:34Z), 50714529767 (12-21 02:28Z), 50951285267 (12-22 02:09Z) and 50968780871 (12-22 04:04Z), the same rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129); live-drift-uk.tsv of runs 51212689326 (12-23 00:52Z) and 51243939467 (12-23 04:07Z), Jekyll & Hyde and Virginia Woolf; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-21T18:11Z..12-22T12:00Z (Alert backtest #134); live-drift-uk.tsv of runs 51473191494 (12-24 00:27Z), 51501951454 (12-24 03:37Z), 51695679607 (12-25 00:40Z) and 51715933734 (12-25 03:18Z), both rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-24T00:41Z..20:00Z (Alert backtest #141); live-drift-uk.tsv of Identity live drift runs 51888933163 (12-26 03:14Z, 18 rows), 51889210146 (12-26 03:16Z), 52046163917 (12-27 02:44Z) and 52104296172 (12-27 11:51Z), the same 18; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-26T00:41Z..20:00Z (Alert backtest #147)
     start: 2026-12-15T20:00:00Z
-    end: 2026-12-26T00:30:00Z
+    end: 2026-12-28T00:30:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1515,3 +1517,123 @@ incidents:
     end: 2026-12-24T22:40:00Z
     grace: 10m
     expect_firing: [CinemaContentStaleVenuesGrowing]
+
+  - id: uk-imc-ie-520-2026-12-17-0437
+    description: >-
+      IMC Enniskillen and Ballymena answered the uk worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the uk worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on imc.ie 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=uk` over the 90 min before the episode to its end, 24 lines, imc.ie HTTP 520 give-ups 9+9+3+3 (tools.RetryWithBackoff); ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-17T04:27Z..04:37Z (Alert backtest #147)
+    start: 2026-12-17T02:57:00Z
+    end: 2026-12-17T04:37:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-imc-ie-520-2026-12-24-0658
+    description: >-
+      IMC Enniskillen and Ballymena answered the uk worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the uk worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on imc.ie 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=uk` over the 90 min before the episode to its end, 22 lines, imc.ie Newtownards 520 give-ups 9+3, Saffron Screen 3, Pavilion Hailsham 3; ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-24T06:48Z..06:58Z (Alert backtest #147)
+    start: 2026-12-24T05:18:00Z
+    end: 2026-12-24T06:58:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-imc-ie-520-2026-12-25-0137
+    description: >-
+      IMC Enniskillen and Ballymena answered the uk worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the uk worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on imc.ie 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=uk` over the 90 min before the episode to its end, 24 lines, imc.ie Enniskillen 9+3 and Ballymena 9+3, all HTTP 520; ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-25T01:26Z..01:37Z (Alert backtest #147)
+    start: 2026-12-24T23:56:00Z
+    end: 2026-12-25T01:37:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-imc-ie-520-2026-12-25-0836
+    description: >-
+      IMC Enniskillen and Ballymena answered the uk worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the uk worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on imc.ie 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=uk` over the 90 min before the episode to its end, 24 lines, imc.ie Enniskillen and Ballymena HTTP 520 again; ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-25T08:26Z..08:36Z (Alert backtest #147)
+    start: 2026-12-25T06:56:00Z
+    end: 2026-12-25T08:36:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-kinosfinks-5xx-2026-12-17-0654
+    description: >-
+      Kino Sfinks (kinosfinks.okn.edu.pl) answered the pl worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the pl worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on kinosfinks.okn.edu.pl 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=pl` over the 90 min before the episode to its end, 32 lines, sdk.waw.pl HTTP 500 give-ups 12+4, kinosfinks.okn.edu.pl 500 9+3; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-17T06:37Z..06:54Z (Alert backtest #147)
+    start: 2026-12-17T05:07:00Z
+    end: 2026-12-17T06:54:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-kinosfinks-5xx-2026-12-17-0905
+    description: >-
+      Kino Sfinks (kinosfinks.okn.edu.pl) answered the pl worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the pl worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on kinosfinks.okn.edu.pl 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=pl` over the 90 min before the episode to its end, 31 lines, kinosfinks.okn.edu.pl 500 give-ups 9+4+3, sdk.waw.pl 500 3; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-17T08:38Z..09:05Z (Alert backtest #147)
+    start: 2026-12-17T07:08:00Z
+    end: 2026-12-17T09:05:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-kinosfinks-5xx-2026-12-23-0424
+    description: >-
+      Kino Sfinks (kinosfinks.okn.edu.pl) answered the pl worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the pl worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on kinosfinks.okn.edu.pl 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=pl` over the 90 min before the episode to its end, 31 lines, kinosfinks.okn.edu.pl 503 4+, kinomikro 2, planetcinema oswiecim 2, cinema-city.pl ConnectException 2; es fired at 03:56Z too (tickets.ocinepremiumlleida.es 12 of 24 lines, taquilla.com 3); ALERTS{alertname="WorkerErrorLogRate",country="pl"} pl 12-23T03:56Z..04:24Z, es 03:56Z (Alert backtest #147)
+    start: 2026-12-23T02:26:00Z
+    end: 2026-12-23T04:24:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-kinosfinks-5xx-2026-12-25-1409
+    description: >-
+      Kino Sfinks (kinosfinks.okn.edu.pl) answered the pl worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the pl worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on kinosfinks.okn.edu.pl 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=pl` over the 90 min before the episode to its end, 38 lines, kinosfinks.okn.edu.pl 503 give-ups 9+3+3, kinogornik.eurobilet.pl No route to host 6; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-25T13:40Z..14:09Z (Alert backtest #147)
+    start: 2026-12-25T12:10:00Z
+    end: 2026-12-25T14:09:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: us-flicks-timeouts-2026-12-24-1040
+    description: >-
+      Flicks (www.flicks.us) answered the us worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the us worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on www.flicks.us 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=us` over the 90 min before the episode to its end, 36 lines, www.flicks.us timeout and circuit-open give-ups, 2 ChunkRunDeadlines; ALERTS{alertname="WorkerErrorLogRate",country="us"} 12-24T10:13Z..10:40Z (Alert backtest #147)
+    start: 2026-12-24T08:43:00Z
+    end: 2026-12-24T10:40:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: us-flicks-timeouts-2026-12-25-0756
+    description: >-
+      Flicks (www.flicks.us) answered the us worker with failures again; its fetch give-ups (RetryWithBackoff, ERROR by the log-level
+      rule) put the us worker over WorkerErrorLogRate's floor for one episode. A recurring source failure, one of
+      several on www.flicks.us 12-14..12-25 (Alert backtest #147); a source down for 24 h on every route is retired per
+      docs/scrape-source-policy.md.
+    source: VictoriaLogs `tier:=worker level:=ERROR country:=us` over the 90 min before the episode to its end, 29 lines, www.flicks.us HTTP 521 and circuit-open give-ups (cinemark-college-station, cinergy charlotte, amc evansville); ALERTS{alertname="WorkerErrorLogRate",country="us"} 12-25T07:29Z..07:56Z (Alert backtest #147)
+    start: 2026-12-25T05:59:00Z
+    end: 2026-12-25T07:56:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
