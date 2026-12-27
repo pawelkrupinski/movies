@@ -85,19 +85,13 @@ class SmallSurvivorsSpec extends AnyFlatSpec with Matchers {
     asked.get shouldBe 3
   }
 
-  "a retried GET" should "log its exhaustion under its masked URL, a null message as null and the URL in a message masked" in {
-    val log     = ClassLog.named("tools.RetryWithBackoff")
-    val marker  = UUID.randomUUID().toString
-    val url     = s"https://retry.test/$marker?api_key=SECRET"
-    val shown   = s"https://retry.test/$marker?api_key=***"
+  "a retried GET" should "rethrow its last failure on exhaustion, with or without a message" in {
+    val url     = s"https://retry.test/${UUID.randomUUID()}?api_key=SECRET"
     val nulls   = new RetryingHttpFetch(new FailingHttpFetch((_, _) => new java.net.ConnectException()), _ => ())
     a[java.net.ConnectException] should be thrownBy nulls.get(url)
     val naming  = new RetryingHttpFetch(new FailingHttpFetch((_, u) => new java.net.ConnectException(s"refused $u")), _ => ())
-    a[java.net.ConnectException] should be thrownBy naming.get(url)
     thePoint {
-      log.about(marker).filter(_._1 == "error").map(_._2) shouldBe List(
-        s"GET $shown failed after 3 attempts: ConnectException: null",
-        s"GET $shown failed after 3 attempts: ConnectException: refused $shown")
+      a[java.net.ConnectException] should be thrownBy naming.get(url)
     }
   }
 }

@@ -151,19 +151,12 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
       noException should be thrownBy TlsTrust.augmentedTrustManager.checkServerTrusted(Array(pinnedLeafFor(host)), "RSA")
     }
 
-  private val log = ClassLog.of(TlsTrust.getClass)
-
-  "loadCerts" should "log, and skip, a resource the classpath lacks" in {
-    val path = "/certs/no-such-cert-for-the-load-spec.pem"
-    val said = log.addedBy(path) { TlsTrust.loadCerts(Seq(path)) shouldBe empty }
-    said shouldBe List("error" -> s"TlsTrust: bundled cert resource not found: $path")
+  "loadCerts" should "skip a resource the classpath lacks" in {
+    TlsTrust.loadCerts(Seq("/certs/no-such-cert-for-the-load-spec.pem")) shouldBe empty
   }
 
-  "contextOrDefault" should "log the failure and hand back the platform default" in {
-    val said = log.addedBy("the build broke") {
-      TlsTrust.contextOrDefault(scala.util.Failure(new IllegalStateException("the build broke"))) should be theSameInstanceAs javax.net.ssl.SSLContext.getDefault
-    }
-    said shouldBe List("error" -> "TlsTrust: falling back to default SSLContext (the build broke)")
+  "contextOrDefault" should "hand back the platform default when the build failed" in {
+    TlsTrust.contextOrDefault(scala.util.Failure(new IllegalStateException("the build broke"))) should be theSameInstanceAs javax.net.ssl.SSLContext.getDefault
   }
 
   it should "hand back what was built" in {

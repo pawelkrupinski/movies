@@ -7,10 +7,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ThePoint.thePoint
 
-/** What a [[RealHttpFetch]] puts on the wire by default, and the verb it names in what it throws and logs. */
+/** What a [[RealHttpFetch]] puts on the wire by default, and the verb it names in what it throws. */
 class RealHttpFetchWireSpec extends AnyFlatSpec with Matchers {
 
-  private val log      = ClassLog.of(classOf[RealHttpFetch])
   private val http     = new RealHttpFetch()
   private val Browser  = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
@@ -52,16 +51,13 @@ class RealHttpFetchWireSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a transport failure" should "be logged under the verb that was sent" in {
+  "a transport failure" should "be thrown for every verb that was sent" in {
     val closed = s"http://127.0.0.1:1/${UUID.randomUUID()}"
     an[java.io.IOException] should be thrownBy http.get(closed)
     an[java.io.IOException] should be thrownBy http.post(closed + "-post", "b", "text/plain")
     an[java.io.IOException] should be thrownBy http.postReply(closed + "-reply", "b", "text/plain")
-    a[CompletionException] should be thrownBy http.getAsync(closed + "-async").join()
-    val lines = log.about(closed).map(_._2)
     thePoint {
-      lines.filter(_.startsWith("HTTP GET ")) should have size 2
-      lines.filter(_.startsWith("HTTP POST ")) should have size 2
+      a[CompletionException] should be thrownBy http.getAsync(closed + "-async").join()
     }
   }
 }

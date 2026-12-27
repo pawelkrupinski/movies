@@ -21,6 +21,7 @@ class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {
     (result, log.about(named))
   }
 
+  // Kept log assertions: the give-up ERROR line is what infra's WorkerErrorLogRate / WebErrorLogRate alerts count (CLAUDE.md, "Log levels").
   "a retried call" should "refuse no attempt at all" in {
     the[IllegalArgumentException] thrownBy RetryWithBackoff("x", maxAttempts = 0, sleep = _ => ())("ok") should have message
       "requirement failed: maxAttempts must be ≥ 1 (got 0)"
