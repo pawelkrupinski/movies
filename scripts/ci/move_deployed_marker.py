@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# Purpose: Moves a `deployed-*` marker tag to a commit through the REST API, retrying a 403 or 5xx a bounded number of times
+"""Point the lightweight tag `deployed-<tier>` at a commit: PATCH the ref, else create it; retry a transient refusal.
+
+  move_deployed_marker.py <repository> <tag> <sha>
+  env: MARKER_ATTEMPTS (default 4), MARKER_BACKOFF_SECONDS (default 15; the wait before attempt n+1 is n times it)
+
+main.yml's publish-web / publish-worker record "an image exists for this commit" through it, which the tier gate reads.
+
+WHY A RETRY. Main #4166 (2026-12-27 11:55Z): both publish jobs' PATCH and POST fallback got `HTTP 403 Resource not
+accessible by integration` for a token whose job holds `contents: write`; every run before and after, workflow-file
+changes inside the tag's interval or not, moved the same tag. A 403 with nothing changed is GitHub failing the call,
+not a policy, so one call chain is tried again after a growing wait -- and each retry says what it lost, never silent.
+The LAST failure is the step's failure (exit 1, an ::error::): the tier gate depends on the marker, so a persistent
+403 (a real permission loss) still fails the job, after about a minute.
+
+Stdlib only: the publish jobs check out .github and scripts/ci, nothing else. Tested by move_deployed_marker_test.py."""
+from __future__ import annotations
+
+import re
+import sys
+from typing import List, Protocol, Tuple
+
+import ci_machine  # noqa: E402
+
+TRANSIENT = re.compile(r"HTTP (403|5\d\d)\b")
+
+
+class Github(Protocol):
+    """What the move asks of the machine: `gh api`, and waiting."""
+
+    def api(self, args: List[str]) -> Tuple[int, str]: ...
+
+    def sleep(self, seconds: float) -> None: ...
+
+
+class LiveGithub:
+    def api(self, args: List[str]) -> Tuple[int, str]:
+        done = ci_machine.run(["gh", "api", *args], stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT)
+        return done.returncode, done.stdout or ""
+
+    def sleep(self, seconds: float) -> None:
+        ci_machine.sleep(seconds)
+
+
+def move_once(github: Github, repository: str, tag: str, sha: str) -> Tuple[int, str]:
+    """PATCH the tag; when that fails create it. The verdict of the last call and what both said."""
+    patched, said = github.api(["--method", "PATCH", f"/repos/{repository}/git/refs/tags/{tag}",
+                                "-f", f"sha={sha}", "-F", "force=true"])
+    if patched == 0:
+        return 0, said
+    created, also = github.api(["--method", "POST", f"/repos/{repository}/git/refs",
+                                "-f", f"ref=refs/tags/{tag}", "-f", f"sha={sha}"])
+    return created, said + also
+
+
+def main(argv: List[str], github: Github) -> int:
+    if len(argv) != 3:
+        print("usage: move_deployed_marker.py <repository> <tag> <sha>", file=sys.stderr)
+        return 2
+    repository, tag, sha = argv
+    env = ci_machine.environment()
+    attempts = int(env.get("MARKER_ATTEMPTS", "4"))
+    backoff = float(env.get("MARKER_BACKOFF_SECONDS", "15"))
+    for attempt in range(1, attempts + 1):
+        status, said = move_once(github, repository, tag, sha)
+        sys.stdout.write(said)
+        if status == 0:
+            return 0
+        if attempt == attempts or not TRANSIENT.search(said):
+            break
+        print(f"::warning::moving {tag} to {sha[:10]} failed (attempt {attempt} of {attempts}, {TRANSIENT.search(said).group(0)}); "
+              f"trying again in {attempt * backoff:.0f} s", flush=True)
+        github.sleep(attempt * backoff)
+    print(f"::error::could not move {tag} to {sha[:10]}: the tier gate reads it")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], LiveGithub()))

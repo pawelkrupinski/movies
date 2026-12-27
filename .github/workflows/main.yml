@@ -728,13 +728,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  set -euo pipefail
-                  gh api --method PATCH \
-                      "/repos/${{ github.repository }}/git/refs/tags/deployed-web" \
-                      -f sha='${{ github.sha }}' -F force=true \
-                    || gh api --method POST \
-                      "/repos/${{ github.repository }}/git/refs" \
-                      -f ref=refs/tags/deployed-web -f sha='${{ github.sha }}'
+                  python3 scripts/ci/move_deployed_marker.py '${{ github.repository }}' deployed-web '${{ github.sha }}'
 
             # An image existing for this commit is the closest thing CI has to a "web tier shipped"
             # event now that Flux, not CI, does the rolling. Marking it here, rather than waiting for
@@ -849,13 +843,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  set -euo pipefail
-                  gh api --method PATCH \
-                      "/repos/${{ github.repository }}/git/refs/tags/deployed-worker" \
-                      -f sha='${{ github.sha }}' -F force=true \
-                    || gh api --method POST \
-                      "/repos/${{ github.repository }}/git/refs" \
-                      -f ref=refs/tags/deployed-worker -f sha='${{ github.sha }}'
+                  python3 scripts/ci/move_deployed_marker.py '${{ github.repository }}' deployed-worker '${{ github.sha }}'
 
             # An image existing for this commit is the closest thing CI has to a "worker tier shipped"
             # event now that Flux, not CI, does the rolling. Marking it here, rather than waiting for
