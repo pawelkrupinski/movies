@@ -159,6 +159,8 @@ object UnifiedEvidence {
     /** Each scored film's TMDB film, as its first candidate carries it: a group of candidates is never empty. */
     private val filmOf: Map[TmdbId, Film] = scored.collect { case (id, first +: _) => id -> first.film }
     private val eligibleFilms: Seq[(TmdbId, Film)] = eligible.flatMap { case (id, _) => filmOf.get(id).map(id -> _) }
+    /** The scored films every node denied: no contenders, but rivals the cast's tie-break and the billing's runs still weigh. */
+    private val deniedFilms: Seq[(TmdbId, Film)] = filmOf.toSeq.filterNot { case (id, _) => eligible.exists(_._1 == id) }.sortBy(_._1)
     private val built = scala.collection.mutable.ArrayBuffer.from(eligibleFilms.map { case (id, film) =>
       new Building(Some(id), IdentityMeasures.imdbId(film.imdbNumber), SourceRecord.ofTmdb(id, film))
     })
@@ -183,7 +185,8 @@ object UnifiedEvidence {
       built.find(b => records.exists(b.is)).orElse(tmdb.flatMap(id => built.find(_.tmdb.contains(id)))).orElse(
         records.headOption.filter(_ => tmdb.isDefined || imdb.isDefined).map(first => new Building(tmdb, imdb, first)).map { fresh => built += fresh; fresh }
       ).foreach { film =>
-        records.filterNot(record => film.records.exists(_ eq record)).foreach(film.records += _)
+        // a contender of its own was made of the first record: it holds that one already
+        records.filterNot(_ eq film.record).foreach(film.records += _)
         members.flatMap(_._2).foreach(pick => film.ids(pick.family.label) = pick.id)
       }
     }
@@ -234,16 +237,14 @@ object UnifiedEvidence {
       if (c.venueNames.isEmpty || c.listings.exists(_.directors.nonEmpty) || c.listings.exists(ListingShape.billsSeveral)) None
       else {
         def billed(films: Seq[Film]) = c.listings.forall(Agreement.namesIt(_, films))
-        val denied = scored.toSeq.filterNot { case (id, _) => eligible.exists(_._1 == id) }.sortBy(_._1)
-          .collect { case (id, _) if filmOf.get(id).exists(film => billed(Seq(film))) => Option.empty[Building] -> c.cast(id) }
+        val denied = deniedFilms.collect { case (id, film) if billed(Seq(film)) => Option.empty[Building] -> c.cast(id) }
         val sameTitled = built.toSeq.filter(b => billed(b.records.toSeq.map(_.film))).map(b => Option(b) -> b.tmdb.flatMap(c.cast))
         CastEvidence.tieBreak(c.venueNames, sameTitled ++ denied).collect { case (Some(b), named) => b -> named }
       }
     // each candidate's titles as runs of the billing, found once for every contender's `title.anothersOwn` — a denied
     // candidate's too: the billing naming it more fully names another film than one it names only in part, whatever
     // ruled that one out (DE CineStar's "Herr der Ringe - Rückkehr des Königs (ext.)")
-    private lazy val candidateFilms = built.toSeq.map(_.records.toSeq.map(_.film)) ++
-      scored.keys.flatMap(id => filmOf.get(id).filter(_ => !eligible.exists(_._1 == id)).map(Seq(_)))
+    private lazy val candidateFilms = built.toSeq.map(_.records.toSeq.map(_.film)) ++ deniedFilms.map { case (_, film) => Seq(film) }
     private lazy val candidateSpans = candidateFilms.map(Agreement.billedSpans(c.listings, _))
     // and as each listing bills it alone: a cluster can join a billing under two names to its neighbours billing one
     private lazy val listingSpans = c.listings.distinctBy(_.rawTitle).map(listing => listing -> candidateFilms.map(Agreement.billedSpans(Seq(listing), _)))
