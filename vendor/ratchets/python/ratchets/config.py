@@ -104,6 +104,11 @@ SETTINGS: Dict[str, str] = {
     "mutants-exceptions": "",                    # the surviving-mutants gate's exception table: none by default
     "mutants-trailer": "Mutation",               # the trailer that admits a new or raised surviving-mutants row (register it with a `trailer` row)
     "mutants-skip": "",                          # a regex over a file's path: a match is neither measured nor held
+    "redundant-tests-reports": "",               # space-separated paths or globs of the mutation-testing-elements JSON reports the opt-in redundant-tests gate reads (every killing test listed per mutant): none = exit 2
+    "redundant-tests-baseline": "quality/redundant-tests-baseline.tsv",  # the redundant-tests gate's frozen rows (redundant_tests_gate)
+    "redundant-tests-exceptions": "",            # the redundant-tests gate's exception table: none by default
+    "redundant-tests-trailer": "Redundant",      # the trailer that admits a new or raised redundant-tests row (register it with a `trailer` row)
+    "redundant-tests-skip": "",                  # a regex over a test file's path: a match is neither measured nor held
     "shell-baseline": "quality/shell-baseline.tsv",  # the shell gate's frozen rows (shell_gate)
     "shell-exceptions": "",                      # the shell gate's exception table (dated rows keep a script past a limit on purpose): none by default
     "shell-roots": ".",                          # space-separated path prefixes of the tracked shell the shell gate measures (`.`: every one)
