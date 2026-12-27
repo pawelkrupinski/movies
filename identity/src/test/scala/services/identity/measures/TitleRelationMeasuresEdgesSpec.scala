@@ -143,4 +143,21 @@ class TitleRelationMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     // years of several listings: one near the namesake's keeps it
     titlesByFacts(Seq(listing("Zzzz Yyyy"), listing("Zzzz Yyyy", 1951)), Seq(target, TmdbId(2) -> film("Zzzz Yyyy", Some(1950), Seq("Ann Nowak")))) shouldBe empty
   }
+
+  "two films named apart" should "need every piece of one apart from every piece of the other, or some placing of them in a title" in {
+    def apart(title: String, a: Film, b: Film, raw: Option[String] = None) = namedApart(MeasuredListing(title, rawTitle = raw), a, b)
+    apart("Alpha / Beta Gamma", Film("Alpha", alternativeTitles = Seq("Beta Gamma")), Film("Beta Gamma")) shouldBe false
+    apart("Beta Gamma / Delta", Film("Beta Gamma"), Film("Beta Gamma", alternativeTitles = Seq("Delta"))) shouldBe false
+    apart("Ab Cd + Ab Cd", Film("Ab Cd"), Film("Ab Cd")) shouldBe true
+    apart("The Gruffalo + The Gruffalo's Child", Film("The Gruffalo"), Film("The Gruffalo's Child"), raw = Some("Zzzz")) shouldBe true
+  }
+
+  "the titles learned by facts" should "be kept off by a namesake a title relation rivals, whose year is no ground for it" in {
+    def listing = MeasuredListing("Zzzz Yyyy", directors = Seq("Jan Kowalski"), year = Some(2000))
+    val target = TmdbId(1) -> Film("Qqqq Wwww", year = Some(2000), directors = Some(Seq("Jan Kowalski")))
+    def rival(year: Option[Int]) = TmdbId(2) -> Film("Hhhh Jjjj", year = year, alternativeTitles = Seq("Zzzz Yyyy"), directors = Some(Seq("Ann Nowak")))
+    titlesByFacts(Seq(listing), Seq(target, rival(Some(2000)))) shouldBe empty
+    titlesByFacts(Seq(listing), Seq(target, rival(None))) shouldBe empty
+    titlesByFacts(Seq(listing), Seq(target, rival(Some(1950)))) shouldBe Seq(TmdbId(1) -> "Zzzz Yyyy")
+  }
 }

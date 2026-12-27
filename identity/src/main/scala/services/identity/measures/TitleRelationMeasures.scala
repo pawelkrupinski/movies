@@ -326,7 +326,7 @@ private[identity] object TitleRelationMeasures {
     /** Its delimited segments as words, read for a decoration: "Michael Mann's Manhunter: The Final
      *  Cut"'s "Michael Mann's Manhunter" ends in the film's title. */
     lazy val segmentWords: Seq[Seq[String]] =
-      (ownShapes ++ ColonBreak.split(text).headOption.filter(_ != text)).filterNot(_ == text).map(words).filter(_.nonEmpty).distinct
+      (ownShapes ++ ColonBreak.split(text).headOption).filterNot(_ == text).map(words).filter(_.nonEmpty).distinct
     lazy val longWords: Set[String] = form.words.filter(_.length >= 4).toSet
     /** Its key without the closing version tag it bills ([[BillingParse.versionless]]): "The Lord of the Rings: The Two
      *  Towers – Extended" is the film's own original title, as a cut of it. */
