@@ -150,6 +150,20 @@ class MutationReportTest(CodeReportsCase):
         self.run_tool(runner, "mutation", "base")
         self.assertEqual([a for a in runner.report_runs()[0] if "/ Test / " in a], [])
 
+    def test_identity_s_whole_resolve_harnesses_are_left_out_of_its_mutation_run_alone(self) -> None:
+        # Code reports run 52017996763: identity's shards passed the 6 h limit, each mutant paying every covering test, and
+        # the three harnesses replaying whole resolves cover every resolver mutant (a probe of AcceptanceRule.scala: 59 of
+        # each mutant's covering tests, none of its kills).
+        line = next(c for c in code_reports.mutation_commands("identity", "2") if "strykerTestFilter" in c)
+        self.assertEqual(line, 'set identity/strykerTestFilter := Seq("!services.identity.agreement.IncrementalWholeEquivalenceSpec", '
+                               '"!services.identity.agreement.LateInputEquivalenceSpec", "!services.identity.agreement.RoundAllocationBudgetsSpec")')
+        self.assertIn("set common/strykerTestFilter := Seq()", code_reports.mutation_commands("common", "2"))
+        self.assertNotIn("Spec", " ".join(c for c in code_reports.coverage_commands(["identity"])))
+        for module, specs in code_reports.MUTATION_EXCLUDED_SPECS.items():
+            for spec in specs:  # a renamed or deleted harness would leave the filter excluding nothing
+                self.assertTrue(os.path.isfile(os.path.join(code_reports.TOOLS, module, "src", "test", "scala",
+                                                            *spec.split(".")[:-1], spec.split(".")[-1] + ".scala")), spec)
+
     def test_the_newest_report_is_counted_by_status(self) -> None:
         self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
         self.files.write_text("target/stryker4s-report/2026-12-08/report.json", report("Killed", "Survived", "Killed"))
@@ -356,8 +370,8 @@ class PlanTest(unittest.TestCase):
 
     def test_identity_is_a_row_a_shard_and_every_other_module_one_row(self) -> None:
         rows = code_reports.mutation_rows(["base", "identity"])
-        self.assertEqual([r["name"] for r in rows], ["base"] + [f"identity-{i}of6" for i in range(1, 7)])
-        self.assertEqual([r["shard"] for r in rows], [""] + [f"{i}/6" for i in range(1, 7)])
+        self.assertEqual([r["name"] for r in rows], ["base"] + [f"identity-{i}of12" for i in range(1, 13)])
+        self.assertEqual([r["shard"] for r in rows], [""] + [f"{i}/12" for i in range(1, 13)])
         self.assertEqual({r["module"] for r in rows[1:]}, {"identity"})
 
     def test_a_gate_runs_only_over_its_report_of_every_module(self) -> None:

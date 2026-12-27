@@ -19,8 +19,9 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
       mutants by status. --shard I/N: only the I-th of N size-balanced groups of the module's sources (SHARDED_MODULES: the
-      identity module outgrew one 6 h job), every spec still run; the shards' reports name disjoint files, which the
-      surviving-mutants gate merges. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
+      identity module outgrew one 6 h job), every spec still run but MUTATION_EXCLUDED_SPECS' (identity's three
+      whole-resolve harnesses, paid once a mutant); the shards' reports name disjoint files, which the surviving-mutants gate
+      merges. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
       (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.7, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
@@ -73,8 +74,21 @@ PRODUCTION_MODULES = ("base", "http", "common", "identity", "scrapers", "web", "
 # `integration-test` rows do.
 INTEGRATION_MODULES = ("common", "identity", "web", "worker")
 # The modules whose mutation run is cut into this many jobs, each mutating its size-balanced share of the sources: identity's
-# one job hit the 6 h limit (Code reports #13, 51959643455) and a killed job writes no report at all.
-SHARDED_MODULES = {"identity": 6}
+# one job hit the 6 h limit (Code reports #13, 51959643455) and a killed job writes no report at all; its six shards did too
+# (run 52017996763: 1of6 and 2of6 cut at 6 h, so the module is 36 h or more of one runner). Twelve, with the harnesses below
+# left out (1.6x fewer seconds a mutant), puts a shard at 36 h x 6/12 / 1.6 = 113 min or more: probe: a code-reports
+# dispatch of identity alone, base: not yet measured. The rows run one at a time, so a shard more costs only its setup.
+SHARDED_MODULES = {"identity": 12}
+# THE SPECS A MUTATION RUN LEAVES OUT (2026-12-27; Stryker's testFilter, `!<suite>`): Stryker4s runs, for each mutant, every
+# test covering its line, so a slow harness that covers the whole resolver is paid once a mutant. identity's three
+# equivalence and budget harnesses replay whole resolves (Main run 52091751868, a `test` row: 243, 107 and 98 s, its three
+# slowest suites) and cover every resolver mutant. probe: Stryker over AcceptanceRule.scala alone, unit specs, concurrency 2,
+# 4 cores (scripts/gov-run, the laptop at load ~15-30), base: 2026-12-27 at 3b196ce94c, 345 s for its 12 mutants, initial
+# run 135 s; after: 214 s, initial run 73 s (each mutant's timeout 4m36 -> 2m31), every mutant's status the same (8 killed,
+# none by these three; 4 survived). The module's behaviour specs, which kill, still run. Coverage keeps them: one run.
+MUTATION_EXCLUDED_SPECS = {"identity": ("services.identity.agreement.IncrementalWholeEquivalenceSpec",
+                                        "services.identity.agreement.LateInputEquivalenceSpec",
+                                        "services.identity.agreement.RoundAllocationBudgetsSpec")}
 GENERATED = ".*/target/.*"
 LIVE_SITES_TAG = "integration.LiveSites"  # build.sbt's LiveSitesTag: a canary of a third-party site, never run in a report
 CLEAR = "session clear"
@@ -157,7 +171,8 @@ def parsed_shard(text: str) -> Tuple[int, int]:
 def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = ()) -> List[str]:
     """scripts/mutation-check's settings over every source of the module (`sources`: only these, a shard's), every one of its
     specs (and, for a module with an `it` config, its integration suites: they need Mongo, MONGODB_URI)."""
-    commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], [], concurrency)
+    excluded = [f"!{spec}" for spec in MUTATION_EXCLUDED_SPECS.get(module, ())]
+    commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], excluded, concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
     # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
     keep = [f"set {module}/strykerCleanTmpDir := false"]
