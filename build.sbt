@@ -448,7 +448,7 @@ lazy val common = (project in file("common"))
 // never meet.
 lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
   "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/ThePoint", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
-  "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "tools/KeyedStoreContract", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec", "services/SeededProperties",
+  "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "tools/KeyedStoreContract", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec", "services/SerializableFailures", "services/SeededProperties",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
   "testsupport/SourceTrees", "testsupport/RepoRoot", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"

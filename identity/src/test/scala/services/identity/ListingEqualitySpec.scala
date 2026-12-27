@@ -5,6 +5,7 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
+import services.SerializableFailures
 import services.movies.SingleCountryNormalizer
 
 import java.time.LocalDate
@@ -19,7 +20,7 @@ import services.identity.measures.Listing
  * readings of its days ([[Listing.screenedSeason]], [[Listing.airDays]], [[Listing.anniversaryScreeningYear]], [[Listing.relayScreeningYear]]) count,
  * the days themselves not.
  */
-class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks {
+class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks with SerializableFailures {
   import ListingEqualitySpec.*
 
   "Listing equality" should "be exactly the fields the model reads, whichever differ" in {

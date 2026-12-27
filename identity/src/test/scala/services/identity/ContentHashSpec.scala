@@ -6,13 +6,14 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
+import services.SerializableFailures
 
 import scala.util.hashing.MurmurHash3
 import services.identity.vocabulary.{CandidateQuery, ContentHash, TitleDecorations}
 
 /** The slice digest a stored family keeps: equal content hashes equally however it was built, in
  *  every JVM, and any change to it — however deep — moves the hash. */
-class ContentHashSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks {
+class ContentHashSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks with SerializableFailures {
 
   private def film(title: String, directors: Seq[String]) =
     Candidate(TmdbId(7), Film(title, year = Some(1968), directors = Some(directors), popularity = Some(3.5)))

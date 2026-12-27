@@ -21,7 +21,7 @@ import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
  * itself, and the two are generated together; shrinking either side alone
  * would report a "counterexample" that is not a permutation at all.
  */
-trait IdentityPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks {
+trait IdentityPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks with SerializableFailures {
 
   implicit override val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = PosInt.ensuringValid(200))
