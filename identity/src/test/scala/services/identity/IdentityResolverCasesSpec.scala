@@ -3000,6 +3000,17 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "print a connector's title key that is no listing's whole title with its spread alone" in {
+    val films   = Seq(F(1321666, "Lalka", 2026, "Maciej Kawalski", 162))
+    val premier = listing(Multikino, "Oficjalna premiera: Lalka")
+    val hit     = listing(Helios, "Kinowy hit: Lalka")
+    val stages  = ResolveStages.over(Seq(premier, hit), new FilmTable(films, normalizer), normalizer, weights, PinConstraints.None, TitleDecorations.resolver)
+
+    val shared = LargestFamilies.largest(stages)(1).head.connectors.flatMap(_._2).distinct
+
+    shared should contain ("t:lalka(spread 2)")
+  }
+
   /** The resolve of Leona's listings, each taking her film. */
   private def leonasTaken(): Resolution = {
     val r = shipped(leonasListings, Seq(leonasInstinto))
