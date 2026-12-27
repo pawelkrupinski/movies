@@ -34,6 +34,7 @@ class SearchMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     joinsAnotherWork(MeasuredListing("Aaa Bbb / Ccc Ddd", searchTitles = Seq("Ccc Ddd", "Zzz Yyy")), Film("Ccc Ddd")) shouldBe false
     joinsAnotherWork(MeasuredListing("Ccc Ddd / Aaa Bbb", searchTitles = Seq("Ccc Ddd")), Film("Aaa Bbb")) shouldBe true
     joinsAnotherWork(MeasuredListing("!! / Ccc Ddd", searchTitles = Seq("Ccc Ddd")), Film("Ccc Ddd")) shouldBe false
+    joinsAnotherWork(MeasuredListing("!! / Ccc Ddd", searchTitles = Seq("Ccc Ddd")), Film("Zzz Yyy")) shouldBe false
   }
 
   "a piece standing for the whole title" should "run to the words asked, and carry no numbered set nor a year of another edition" in {
