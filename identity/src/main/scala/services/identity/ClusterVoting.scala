@@ -230,10 +230,12 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   /** Is `film`'s title every member's own, whole? */
   private def isItsTitle(cluster: Seq[EvidenceNode], film: TmdbId): Boolean = cluster.forall(node => relation(node, film).exists(UnanimousTitles))
 
-  /** Does a member's title name another film its own searches reached? */
+  /** Does a member's title name another film its own searches reached? Each such film has its record: every film a
+   *  search answer names is (`CandidateGeneration.candidateById`). */
   private def namesAnother(cluster: Seq[EvidenceNode], film: TmdbId): Boolean = cluster.exists { node =>
     val reach = families.scopeOf(node).reach(node)
-    (reach.search.keySet ++ reach.imdbSuggested ++ reach.imdbTitled.keySet - film).exists(id => relation(node, id).exists(IdentityMeasures.NamingRelations))
+    (reach.search.keySet ++ reach.imdbSuggested ++ reach.imdbTitled.keySet - film).exists(id =>
+      IdentityMeasures.NamingRelations(IdentityMeasures.titleRelation(node.evidence.measured, scoring.generation.candidateById(id).film).value))
   }
 
   /** The title relations under which a one-word title IS the film's title, whole ([[unanimous]]). */
