@@ -101,7 +101,8 @@ final class AgreementStage private[agreement] (
                            private[agreement] val staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
                            private[agreement] val clusterKeys: ClusterKeys,
                            private[agreement] val pressed: () => Boolean = () => false,
-                           private[agreement] val fullValidationEvery: Int = AgreementStage.FullValidationEvery) {
+                           private[agreement] val fullValidationEvery: Int = AgreementStage.FullValidationEvery,
+                           private[agreement] val fullValidationBudget: Int = AgreementStage.FullValidationBudget) {
 
   /** The clock the pipeline reads: the year, the takes' holds, the staging screen's times. */
   private def clock: java.time.Clock = pipeline.clock
@@ -263,12 +264,12 @@ final class AgreementStage private[agreement] (
     if (appliesSinceValidation >= fullValidationEvery && !pressed()) {
       appliesSinceValidation = 0
       if (validatedFrom >= pipeline.heldCount) validatedFrom = 0
-      pass.validateFrom(validatedFrom, AgreementStage.FullValidationBudget)
-      validatedFrom += AgreementStage.FullValidationBudget
+      pass.validateFrom(validatedFrom, fullValidationBudget)
+      validatedFrom += fullValidationBudget
     }
   }
   private var appliesSinceValidation = 0
-  private var validatedFrom          = 0
+  private[agreement] var validatedFrom = 0   // where the next full validation resumes: its next window of the kept verdicts
 
   /** Tell `staging` the waits this apply started and ended ([[AgreementStage.waitEvents]]), against those it began with
    *  (`before`). */
