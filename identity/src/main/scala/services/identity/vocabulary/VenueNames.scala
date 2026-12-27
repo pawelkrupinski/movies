@@ -77,7 +77,6 @@ object VenueNames {
   private final class Runs(words: Words, into: scala.collection.mutable.ArrayBuilder[Int]) {
     private var previous = 0          // the previous word's hash, while it stands beside the next in one run
     private var inRun    = false
-    private var hyphened = false      // the run's last word ended at a hyphen: a name's lower-case part follows it ("Bong Joon-ho")
 
     def read(text: String): Unit = {
       @scala.annotation.tailrec def from(i: Int): Unit =
@@ -92,6 +91,8 @@ object VenueNames {
     /** Reads the word starting at `from`, returning its end. */
     private def word(text: String, from: Int): Int = {
       val end = wordEnd(text, from)
+      // the run's last word ended at a hyphen: a name's lower-case part follows it ("Bong Joon-ho")
+      val hyphened = from > 0 && text.charAt(from - 1) == '-'
       // prose: skipped unread, and it ends the run
       if (words == Words.Capitalised && !Character.isUpperCase(text.charAt(from)) && !(inRun && hyphened)) inRun = false
       else {
@@ -102,9 +103,6 @@ object VenueNames {
       end
     }
 
-    private def between(c: Char): Unit = {
-      if (!joins(c)) inRun = false
-      hyphened = c == '-'
-    }
+    private def between(c: Char): Unit = if (!joins(c)) inRun = false
   }
 }
