@@ -176,7 +176,7 @@ private[identity] object YearRuntimeMeasures {
       .map(m => s"(${m.group(2)})")
   private[identity] def datesAScreening(word: String): Boolean =
     DecorationWords.EditionWords(word) || DecorationWords.EventWords(word) || services.titles.FormatTags.FormatToken.contains(word) ||
-      MonthNames(word) || DecorationWords.EventWords.exists(event => event.length >= 5 && word.length > event.length && word.contains(event))
+      MonthNames(word) || DecorationWords.EventWords.exists(event => event.length >= 5 && word.contains(event))
   /** Every locale's month names, as title words. */
   private lazy val MonthNames: Set[String] =
     (for { locale <- java.util.Locale.getAvailableLocales.iterator; month <- java.time.Month.values.iterator
