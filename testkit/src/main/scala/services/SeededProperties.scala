@@ -15,7 +15,7 @@ trait SeededProperties { self: Matchers =>
   protected val MaxSize: Int    = 12
   protected val BaseSeed: Long  = 20261227L
 
-  protected def forSeeded[A](gen: Gen[A])(property: A => Any): Unit =
+  protected def forSeeded[A, B](gen: Gen[A])(property: A => B): Unit =
     (0 until Cases).foreach { i =>
       val seed  = Seed(BaseSeed + i)
       val input = gen.pureApply(Gen.Parameters.default.withSize(MaxSize), seed)
