@@ -27,8 +27,8 @@ family	services.attempts.EnrichmentAttemptReader	0
 family	services.auth.OauthProvider	0
 family	services.cadence.RatingCadenceReader	0
 family	services.cinemas.common.BookedScreening	0
-family	services.cinemas.common.CinemaScraper	0
 family	services.cinemas.common.PageReader	0
+family	services.cinemas.common.VenueFilmPages	0
 family	services.enrichment.CacheRefresher	0
 family	services.enrichment.OmdbAttemptStore	0
 family	services.facebook.FacebookSlots	0
