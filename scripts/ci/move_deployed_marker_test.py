@@ -19,6 +19,9 @@ a = answers[min(n, len(answers) - 1)]
 if a == "ok":
     out("{}")
     exit(0)
+if "-i" in argv:
+    out("HTTP/2.0 %s\\nX-Github-Request-Id: C0DE:1234\\nX-Accepted-Github-Permissions: contents=write\\n"
+        "X-Ratelimit-Remaining: 4999\\nX-Ratelimit-Resource: core\\n\\n" % a)
 err("gh: failed (HTTP %s)" % a)
 exit(1)
 """
@@ -45,10 +48,11 @@ class MoveDeployedMarkerTest(cli_harness.ToolCase):
         self.assertNotIn("::warning::", done.stdout)
 
     def test_a_403_on_both_calls_is_tried_again_and_the_retry_is_said(self) -> None:
-        done = self.move("403 403 ok")  # Main #4166: PATCH and POST both refused, the next chain moved it
+        done = self.move("403 403 ok")  # Main #4166 / #4172: refused twice, the third PATCH moved it
         self.assertEqual(0, done.code, done.output)
         self.assertEqual(3, len(self.fakes.calls("gh")))
-        self.assertIn("::warning::moving deployed-web to abcdef1234 failed (attempt 1 of 4, HTTP 403)", done.stdout)
+        self.assertTrue(all("PATCH" in call for call in self.fakes.calls("gh")))
+        self.assertIn("::warning::moving deployed-web to abcdef1234 failed (attempt 1 of 4, HTTP 403 x-github-request-id=C0DE:1234", done.stdout)
 
     def test_a_5xx_is_tried_again(self) -> None:
         self.assertEqual(0, self.move("502 502 ok").code)
@@ -56,8 +60,16 @@ class MoveDeployedMarkerTest(cli_harness.ToolCase):
     def test_a_refusal_that_persists_fails_the_step_after_the_attempts(self) -> None:
         done = self.move("403")
         self.assertEqual(1, done.code, done.output)
-        self.assertEqual(8, len(self.fakes.calls("gh")))  # 4 attempts x (PATCH, POST)
+        self.assertEqual(4, len(self.fakes.calls("gh")))  # 4 PATCHes: a refused PATCH is no missing ref, so no POST
         self.assertIn("::error::could not move deployed-web to abcdef1234", done.stdout)
+
+    def test_a_refusal_names_what_github_said_about_it(self) -> None:
+        done = self.move("403")  # Main #4172: the 403's request id and the permissions it wanted were never logged
+        self.assertIn("-i", self.fakes.calls("gh")[0])
+        error = [line for line in done.stdout.splitlines() if line.startswith("::error::")][0]
+        for said in ("HTTP 403", "x-github-request-id=C0DE:1234", "x-accepted-github-permissions=contents=write",
+                     "x-ratelimit-remaining=4999", "x-ratelimit-resource=core"):
+            self.assertIn(said, error)
 
     def test_a_failure_that_is_no_transient_one_is_not_retried(self) -> None:
         done = self.move("422")

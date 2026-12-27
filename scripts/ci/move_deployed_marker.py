@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Purpose: Moves a `deployed-*` marker tag to a commit through the REST API, retrying a 403 or 5xx a bounded number of times
-"""Point the lightweight tag ref `refs/tags/deployed-<tier>` at a commit: PATCH the ref, else create it; retry a transient refusal.
+"""Point the lightweight tag ref `refs/tags/deployed-<tier>` at a commit: PATCH the ref, create it when missing; retry a refusal.
 
   move_deployed_marker.py <repository> <ref> <sha>
   env: MARKER_ATTEMPTS (default 4), MARKER_BACKOFF_SECONDS (default 15; the wait before attempt n+1 is n times it)
@@ -14,6 +14,12 @@ not a policy, so one call chain is tried again after a growing wait -- and each 
 The LAST failure is the step's failure (exit 1, an ::error::): the tier gate depends on the marker, so a persistent
 403 (a real permission loss) still fails the job, after about a minute.
 
+WHY THE HEADERS. Main #4172 (15:03Z) was refused the same way; neither 403 said why. The PATCH runs as `gh api -i`, and
+each warning and the error name the refused answer's status, request id (what GitHub support traces), the permissions
+GitHub says the endpoint accepts, and the rate-limit state, so the next refusal names its cause. Only a missing ref (404,
+or 422 "Reference does not exist") is created by POST: a refused PATCH is not retried as a POST, whose own 403 used to
+replace the PATCH's answer in the log.
+
 Stdlib only: the publish jobs check out .github and scripts/ci, nothing else. Tested by move_deployed_marker_test.py."""
 from __future__ import annotations
 
@@ -24,6 +30,8 @@ from typing import List, Protocol, Tuple
 import ci_machine  # noqa: E402
 
 TRANSIENT = re.compile(r"HTTP (403|5\d\d)\b")
+MISSING = re.compile(r"HTTP (404|422)\b")
+NAMED_HEADERS = ("x-github-request-id", "x-accepted-github-permissions", "x-ratelimit-remaining", "x-ratelimit-resource")
 
 
 class Github(Protocol):
@@ -43,12 +51,23 @@ class LiveGithub:
         ci_machine.sleep(seconds)
 
 
+def what_github_said(said: str) -> str:
+    """The refusal's status and the NAMED_HEADERS of `gh api -i`'s answer, as `name=value` words."""
+    status = TRANSIENT.search(said) or MISSING.search(said)
+    words = [status.group(0)] if status else []
+    for line in said.splitlines():
+        name, colon, value = line.partition(":")
+        if colon and name.strip().lower() in NAMED_HEADERS:
+            words.append(f"{name.strip().lower()}={value.strip()}")
+    return " ".join(words)
+
+
 def move_once(github: Github, repository: str, tag: str, sha: str) -> Tuple[int, str]:
-    """PATCH the tag; when that fails create it. The verdict of the last call and what both said."""
-    patched, said = github.api(["--method", "PATCH", f"/repos/{repository}/git/refs/tags/{tag}",
+    """PATCH the tag; create it only when the PATCH found no ref. The verdict of the last call and what each said."""
+    patched, said = github.api(["--method", "PATCH", "-i", f"/repos/{repository}/git/refs/tags/{tag}",
                                 "-f", f"sha={sha}", "-F", "force=true"])
-    if patched == 0:
-        return 0, said
+    if patched == 0 or MISSING.search(said) is None:
+        return patched, said
     created, also = github.api(["--method", "POST", f"/repos/{repository}/git/refs",
                                 "-f", f"ref=refs/tags/{tag}", "-f", f"sha={sha}"])
     return created, said + also
@@ -63,6 +82,7 @@ def main(argv: List[str], github: Github) -> int:
     env = ci_machine.environment()
     attempts = int(env.get("MARKER_ATTEMPTS", "4"))
     backoff = float(env.get("MARKER_BACKOFF_SECONDS", "15"))
+    said = ""  # MARKER_ATTEMPTS=0 makes no call: the error then names no answer
     for attempt in range(1, attempts + 1):
         status, said = move_once(github, repository, tag, sha)
         sys.stdout.write(said)
@@ -71,10 +91,10 @@ def main(argv: List[str], github: Github) -> int:
         refusal = TRANSIENT.search(said)
         if attempt == attempts or refusal is None:
             break
-        print(f"::warning::moving {tag} to {sha[:10]} failed (attempt {attempt} of {attempts}, {refusal.group(0)}); "
+        print(f"::warning::moving {tag} to {sha[:10]} failed (attempt {attempt} of {attempts}, {what_github_said(said)}); "
               f"trying again in {attempt * backoff:.0f} s", flush=True)
         github.sleep(attempt * backoff)
-    print(f"::error::could not move {tag} to {sha[:10]}: the tier gate reads it")
+    print(f"::error::could not move {tag} to {sha[:10]} ({what_github_said(said)}): the tier gate reads it")
     return 1
 
 
