@@ -108,6 +108,7 @@ class BillingPiecesSpec extends AnyFlatSpec with Matchers {
     BillingPieces.billsAFilmFestival("Festival de Cine de Sitges") shouldBe true
     BillingPieces.billsAFilmFestival("Alpen Film Festival") shouldBe true
     BillingPieces.billsAFilmFestival("Alpen Film Festival 2026 - Cinema Edition - Tour") shouldBe true
+    BillingPieces.billsAFilmFestival("Alpen Film Festival 2026 - 2026 Extra") shouldBe false
   }
 
   it should "say no for a work billed under or beside the festival, an article in its name, or no festival" in {
@@ -141,6 +142,7 @@ class BillingPiecesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name nothing without a banner, with a lone slot, a piece that is no banner, or a longer piece" in {
+    BillingPieces.programmeSlot("Festival | Season | Opening Night") shouldBe Some("Opening Night")
     BillingPieces.programmeSlot("Opening Night") shouldBe None
     BillingPieces.programmeSlot("Opening Night: Alien") shouldBe None
     BillingPieces.programmeSlot("Festival: Opening Night: Alien") shouldBe None
@@ -170,6 +172,7 @@ class BillingPiecesSpec extends AnyFlatSpec with Matchers {
     BillingPieces.quotesSeveral("„Bestia” i „Cud nad Wisłą”") shouldBe true
     BillingPieces.quotesSeveral("\"Bestia\" \"Cud\"") shouldBe true
     BillingPieces.quotesSeveral("“Bestia” “Cud”") shouldBe true
+    BillingPieces.quotesSeveral("„Bestia” „Cud” „Zew”") shouldBe true
     BillingPieces.quotesSeveral("„Bestia”") shouldBe false
     BillingPieces.quotesSeveral("Bestia") shouldBe false
   }
@@ -180,6 +183,7 @@ class BillingPiecesSpec extends AnyFlatSpec with Matchers {
     BillingPieces.quotesSeveralDated("„Bestia” (1917), „Cud nad Wisłą”") shouldBe false
     BillingPieces.quotesSeveralDated("„Bestia” (1717), „Cud nad Wisłą” (1721)") shouldBe false
     BillingPieces.quotesSeveralDated("„Bestia” (2117), „Cud nad Wisłą” (2121)") shouldBe false
+    BillingPieces.quotesSeveralDated("„Bestia” (1917), „Cud” (1921), „Zew” (1930)") shouldBe true
     BillingPieces.quotesSeveralDated("„Bestia” (1917)") shouldBe false
   }
 

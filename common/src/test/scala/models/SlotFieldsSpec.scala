@@ -79,4 +79,105 @@ class SlotFieldsSpec extends AnyFlatSpec with Matchers {
     assert(served.head eq booked)
     assert(served(1) eq lone)
   }
+
+  "SlotFields.plain" should "take http(s) and a plain host, then only characters a URL may hold" in {
+    SlotFields.plain("https://kino.pl") shouldBe true
+    SlotFields.plain("http://kino.pl") shouldBe true
+    SlotFields.plain("https://kino.pl/") shouldBe true
+    SlotFields.plain("https://kino.pl?x=1") shouldBe true
+    SlotFields.plain("https://kino.pl#top") shouldBe true
+    SlotFields.plain("https://k") shouldBe true
+    SlotFields.plain("https://a-b.c.d/p") shouldBe true
+    SlotFields.plain("https://A1.b9/p") shouldBe true
+    SlotFields.plain("HTTPS://kino.pl") shouldBe false
+    SlotFields.plain("ftp://kino.pl") shouldBe false
+    SlotFields.plain("https:/kino.pl") shouldBe false
+    SlotFields.plain("https://") shouldBe false
+    SlotFields.plain("http://") shouldBe false
+    SlotFields.plain("") shouldBe false
+    SlotFields.plain("https://-kino.pl") shouldBe false
+    SlotFields.plain("https://.kino.pl") shouldBe false
+    SlotFields.plain("https://kino.pl:8080/x") shouldBe false
+    SlotFields.plain("https://kino_pl/x") shouldBe false
+    SlotFields.plain("https://user@kino.pl") shouldBe false
+    SlotFields.plain("https://kino.pl\\x") shouldBe false
+  }
+
+  it should "judge each character of a host: letters, digits, dot and hyphen only" in {
+    ('\u0000' to '\u007f').foreach { c =>
+      // a character that ends the host ("/", "?", "#") leaves a path of plain characters behind: plain too
+      val host = c.isLetterOrDigit && c < '\u0080' || ".-/?#".contains(c)
+      withClue(s"host char ${c.toInt}: ") {
+        // a host's first character is never a hyphen or a dot, so the character stands second
+        SlotFields.plain(s"https://a${c}b/p") shouldBe host
+      }
+    }
+  }
+
+  it should "judge each character of a path: printable ASCII but a quote, an angle bracket or one a URL escapes" in {
+    ('\u0000' to '\u0100').foreach { c =>
+      val allowed = c > ' ' && c < '\u007f' && !"\"<>".contains(c) && !" \\|^`{}".contains(c)
+      withClue(s"path char ${c.toInt}: ") {
+        SlotFields.plain(s"https://kino.pl/a${c}b") shouldBe allowed
+      }
+    }
+    SlotFields.plain("https://kino.pl/a\u007fb") shouldBe false
+    SlotFields.plain("https://kino.pl/a~b") shouldBe true
+  }
+
+  "SlotFields.url" should "repair what plain refuses, and answer what is plain as it is" in {
+    SlotFields.url("https://kino.pl/film") shouldBe Some("https://kino.pl/film")
+    SlotFields.url("HTTPS:\\\\kino.pl\\film") shouldBe Some("HTTPS://kino.pl/film")
+    SlotFields.url("http:\\\\kino.pl\\film") shouldBe Some("http://kino.pl/film")
+    SlotFields.url("HTTP://kino.pl/a b") shouldBe Some("HTTP://kino.pl/a%20b")
+    SlotFields.url("http://kino.pl/a|b^c`d{e}f") shouldBe Some("http://kino.pl/a%7Cb%5Ec%60d%7Be%7Df")
+    SlotFields.url("https:/kino.pl/film") shouldBe None
+    SlotFields.url("https://kino.pl:8080/x") shouldBe Some("https://kino.pl:8080/x")
+  }
+
+  it should "resolve a path or a query against the venue's page, and refuse a base that is no link" in {
+    SlotFields.url("?id=5", Some("https://kino.pl/film/lalka")) shouldBe Some("https://kino.pl/film/?id=5")
+    SlotFields.url("/kup/5", Some("https://kino.pl/film/lalka")) shouldBe Some("https://kino.pl/kup/5")
+    SlotFields.url("kup/5", Some("https://kino.pl/film/lalka")) shouldBe None
+    SlotFields.url("/kup/5", Some("kino.pl")) shouldBe None
+    SlotFields.url("/kup/5", Some("https://-/x")) shouldBe None
+    SlotFields.url(Some("/kup/5"), Some("https://kino.pl/film")) shouldBe Some("https://kino.pl/kup/5")
+    SlotFields.url(None, Some("https://kino.pl/film")) shouldBe None
+  }
+
+  "SlotFields.followable" should "need http(s), nothing a URL may not hold and a host" in {
+    SlotFields.followable("https://kino.pl/x") shouldBe true
+    SlotFields.followable("HTTP://kino.pl/x") shouldBe true
+    SlotFields.followable("https:\\\\kino.pl") shouldBe false
+    SlotFields.followable("ftp://kino.pl") shouldBe false
+    SlotFields.followable("https://kino.pl/a b") shouldBe false
+    SlotFields.followable("https://kino.pl/a\tb") shouldBe false
+    SlotFields.followable("https://kino.pl/a\"b") shouldBe false
+    SlotFields.followable("https://kino.pl/a<b") shouldBe false
+    SlotFields.followable("https://kino.pl/a>b") shouldBe false
+    " \\|^`{}".foreach(c => SlotFields.followable(s"https://kino.pl/a${c}b") shouldBe false)
+    SlotFields.followable("https://-/x") shouldBe false
+    SlotFields.followable("https:///x") shouldBe false
+    SlotFields.followable("") shouldBe false
+  }
+
+  "SlotFields.specific" should "name one page: a path beyond the root, or a query" in {
+    SlotFields.specific("https://kino.pl/film") shouldBe true
+    SlotFields.specific("https://kino.pl/?id=1") shouldBe true
+    SlotFields.specific("https://kino.pl?id=1") shouldBe true
+    SlotFields.specific("https://kino.pl/") shouldBe false
+    SlotFields.specific("https://kino.pl") shouldBe false
+    SlotFields.specific("https://kino.pl#") shouldBe false
+    SlotFields.specific("https://kino.pl/?") shouldBe false
+    SlotFields.specific("not a url") shouldBe false
+  }
+
+  "SlotFields.showtimes" should "stand a slot's copies for the lowest-ranked link when none is specific, and the defined link before none" in {
+    val none  = at(None)
+    val home1 = at(Some("https://b.kino.pl"))
+    val home2 = at(Some("https://a.kino.pl"))
+    SlotFields.showtimes(Seq(none, home1, home2), None) shouldBe Seq(home2)
+    SlotFields.showtimes(Seq(home1, home2), None) shouldBe Seq(home2)
+    SlotFields.showtimes(Seq(home2, none), None) shouldBe Seq(home2)
+  }
 }

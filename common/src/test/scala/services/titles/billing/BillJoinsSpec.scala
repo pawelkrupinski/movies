@@ -56,6 +56,7 @@ class BillJoinsSpec extends AnyFlatSpec with Matchers {
     BillJoins.foldedMarker("A Marathon") shouldBe None
     BillJoins.foldedMarker("1 Marathon 22") shouldBe None
     BillJoins.foldedMarker("Marathon Ab") shouldBe Some("marathon")
+    BillJoins.foldedMarker("Marathon 2x") shouldBe Some("marathon")
     BillJoins.foldedMarker("Ab Marathon") shouldBe Some("marathon")
     BillJoins.foldedMarker("") shouldBe None
   }
@@ -107,6 +108,9 @@ class BillJoinsSpec extends AnyFlatSpec with Matchers {
     BillJoins.billPieces("Big Bear+Big Tiger+Big Cat") shouldBe Seq("Big Bear+Big Tiger+Big Cat")
     BillJoins.billPieces("Big Bear+Big Tiger + Big Cat") shouldBe Seq("Big Bear", "Big Tiger", "Big Cat")
     BillJoins.billPieces("Big Bear + Big Bear+Big Tiger") shouldBe Seq("Big Bear", "Big Bear", "Big Tiger")
+    BillJoins.billPieces("a Bear+Big Tiger") shouldBe Seq("a Bear+Big Tiger")
+    BillJoins.billPieces("22 Bear+Big Tiger") shouldBe Seq("22 Bear+Big Tiger")
+    BillJoins.billPieces("b2 Bear+Big Tiger") shouldBe Seq("b2 Bear", "Big Tiger")
     BillJoins.billPieces("Ab Bear+Cd Tiger") shouldBe Seq("Ab Bear", "Cd Tiger")
   }
 

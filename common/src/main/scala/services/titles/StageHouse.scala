@@ -33,7 +33,7 @@ object StageHouse {
   def parseSeasonBanners(lines: Iterator[String]): Seq[SeasonBanner] =
     lines.filterNot(line => line.trim.isEmpty || line.startsWith("#") || line.startsWith("banner\t")).map { line =>
       val cells     = line.split('\t')
-      val banner    = cells.headOption.getOrElse("")
+      val banner    = line.takeWhile(_ != '\t')
       val codes     = cells.lift(1).toSeq.flatMap(_.split("[\\s,]+")).map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       val countries = codes.map(code => models.Country.all.find(_.code == code).map(_.language.getCountry)
         .getOrElse(throw new IllegalArgumentException(s"$SeasonBannersResource: banner '$banner' names '$code', no country's code")))
@@ -99,15 +99,15 @@ object StageHouse {
 
   /** A house's initials as a word of its own: no letter or digit beside them, nor a hyphened word ("Tosca (ROH)", never
    *  "Jin-Roh"). */
-  private lazy val StandaloneInitials = Option.when(initials.nonEmpty)(
-    initials.toSeq.sorted.map(java.util.regex.Pattern.quote).mkString("""(?iu)(?<![\p{L}\d]-?)(?:""", "|", """)(?!-?[\p{L}\d])""").r)
+  private lazy val StandaloneInitials =
+    initials.toSeq.sorted.map(java.util.regex.Pattern.quote).mkString("""(?iu)(?<![\p{L}\d]-?)(?:""", "|", """)(?!-?[\p{L}\d])""").r
 
   /** Does one of `titles` name an opera or ballet house ([[Words]])? A house's initials only standing alone, or split by
    *  punctuation ([[splitInitials]]: UK Penrith's "RB&O 26/27: Carmen", DE "Carmen (RB+O 2026/27)"): DE "Jin-Roh - Die
    *  Wolfsbrigade" is Okiura's anime, no Royal Opera House relay, whatever its hyphen splits off. */
   def billed(titles: Seq[String]): Boolean = titles.exists { title =>
     val words = TitleContainment.tokens(title)
-    words.exists(word => Words(word) && !initials(word)) || StandaloneInitials.exists(_.findFirstIn(title).isDefined) || splitInitials(words)
+    words.exists(word => Words(word) && !initials(word)) || StandaloneInitials.findFirstIn(title).isDefined || splitInitials(words)
   }
 
   // ── a house's NAME, however a banner spells it ──
@@ -155,7 +155,7 @@ object StageHouse {
   /** Are `a` and `b` — particular words — exactly two names of one house: a banner spelling one of its names, nothing
    *  more ("Royal Shakespeare" spells none of the Royal Opera House's)? */
   private def oneHouseRenamed(a: Set[String], b: Set[String]): Boolean =
-    a.nonEmpty && b.nonEmpty && housesByName.exists(names => names(a) && names(b))
+    housesByName.exists(names => names(a) && names(b))
 
   /** Is one house name the other's ABBREVIATION — one short word, its relay's words aside, the initials of the other's
    *  several ("NT Live" of "National Theatre Live", "RBO" of "Royal Ballet & Opera")? A name, whatever house its banner

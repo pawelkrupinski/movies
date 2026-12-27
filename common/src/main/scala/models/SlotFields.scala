@@ -51,7 +51,7 @@ object SlotFields {
   /** The shape nearly every link has — `http(s)://` and a plain host, then only characters a URL
    *  may hold — answered without a parse: this runs on every booking link of every build (the US
    *  corpus holds ~1.5M). */
-  private def plain(url: String): Boolean = {
+  private[models] def plain(url: String): Boolean = {
     val start = if (url.startsWith("https://")) 8 else if (url.startsWith("http://")) 7 else -1
     start > 0 && {
       val hostEnd = scan(url, start, hostChar)
@@ -148,5 +148,5 @@ object SlotFields {
 
   private def namesItsScreening(st: Showtime): Boolean = st.bookingUrl.exists(specific)
 
-  private def rank(st: Showtime): (Boolean, String) = (st.bookingUrl.isEmpty, st.bookingUrl.getOrElse(""))
+  private def rank(st: Showtime): (Boolean, Option[String]) = (st.bookingUrl.isEmpty, st.bookingUrl)
 }

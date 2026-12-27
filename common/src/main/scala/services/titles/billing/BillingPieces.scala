@@ -211,8 +211,10 @@ object BillingPieces {
 
   /** Is the billing two segments a dash joins, and nothing else ("LÍDA BAAROVÁ – DOOMED BEAUTY")? */
   def dashedPair(raw: String): Boolean = {
-    val breaks = SegmentBreak.findAllIn(raw).toSeq.map(_.trim)
-    breaks.sizeIs == 1 && breaks.headOption.exists(Dash.matches(_)) && SegmentBreak.split(raw).count(_.trim.nonEmpty) == 2
+    SegmentBreak.findAllIn(raw).toSeq.map(_.trim) match {
+      case Seq(only) => Dash.matches(only) && SegmentBreak.split(raw).count(_.trim.nonEmpty) == 2
+      case _         => false
+    }
   }
   private val Dash = "[-–—]".r
 
@@ -220,7 +222,7 @@ object BillingPieces {
    *  ("Retro - An Undiscovered World, Running High, Carrying Dreams: The Weight Between", a programme of shorts)? */
   def listsWorks(raw: String): Boolean = SegmentBreak.split(raw).exists { piece =>
     val works = piece.split(",").map(_.trim).toSeq
-    works.sizeIs >= ListedWorks && works.forall(work => work.headOption.exists(_.isUpper) && TitleContainment.tokens(work).sizeIs >= 2)
+    works.sizeIs >= ListedWorks && works.forall(work => TitleContainment.tokens(work).sizeIs >= 2 && work.charAt(0).isUpper)
   }
   private val ListedWorks = 3
 }

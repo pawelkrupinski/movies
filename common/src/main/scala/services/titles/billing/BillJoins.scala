@@ -56,7 +56,7 @@ object BillJoins {
   def foldedMarker(title: String): Option[String] = {
     val words = folded(title)
     Markers.iterator.flatMap(_.findFirstMatchIn(words)).find { m =>
-      val rest = (words.substring(0, m.start) + " " + words.substring(m.end)).split(' ')
+      val rest = words.substring(0, m.start).split(' ') ++ words.substring(m.end).split(' ')
       rest.exists(word => word.length > 1 && word.exists(_.isLetter))
     }.map(_.matched)
   }

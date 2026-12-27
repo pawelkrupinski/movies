@@ -8,7 +8,7 @@ class StageHouseSpec extends AnyFlatSpec with Matchers {
   private def words(text: String): Seq[String] = TitleContainment.tokens(text).toSeq
 
   "parse" should "read one house a line, names split on a pipe, comments and blank lines aside, a house of two names or more" in {
-    val lines = Iterator("# a comment", "", "   ", "Royal Ballet and Opera|Royal Opera House", "Lonely Name", "A B|C D|E F", "  Paris Opera|Pariser Oper  ", "x|", "|y")
+    val lines = Iterator("# a comment", "# a|b", "", "   ", "Royal Ballet and Opera|Royal Opera House", "Lonely Name", "A B|C D|E F", "  Paris Opera|Pariser Oper  ", "x|", "|y")
     StageHouse.parse(lines) shouldBe Seq(
       Seq(Seq("royal", "ballet", "and", "opera"), Seq("royal", "opera", "house")),
       Seq(Seq("a", "b"), Seq("c", "d"), Seq("e", "f")),
@@ -47,6 +47,15 @@ class StageHouseSpec extends AnyFlatSpec with Matchers {
 
   it should "drop a banner with no words left" in {
     StageHouse.parseSeasonBanners(Iterator("2026\tuk\twhy", "The\tuk\twhy", "RBO\tuk\twhy")).map(_.words) shouldBe Seq(Seq("rbo"))
+  }
+
+  it should "keep a banner word holding a digit and a letter" in {
+    StageHouse.parseSeasonBanners(Iterator("Banner 2x 26\tuk\twhy")).head.words shouldBe Seq("banner", "2x")
+  }
+
+  it should "read the banner as the text before the first tab" in {
+    StageHouse.parseSeasonBanners(Iterator("Banner\tuk")).head.words shouldBe Seq("banner")
+    StageHouse.parseSeasonBanners(Iterator("\tuk\twhy")) shouldBe Nil
   }
 
   it should "join split initials in a banner, as isSeasonBanner reads them" in {
@@ -176,6 +185,14 @@ class StageHouseSpec extends AnyFlatSpec with Matchers {
     StageHouse.namesOneHouse(words("Opera Paryska"), words("Opery Paryskiej")) shouldBe true
     StageHouse.namesOneHouse(words("RBO 26/27"), words("Royal Ballet and Opera")) shouldBe true
     StageHouse.namesOneHouse(words("RB&O"), words("Royal Ballet and Opera")) shouldBe true
+    StageHouse.namesOneHouse(words("Metr Opera"), words("Metropolitan Opera")) shouldBe true
+    StageHouse.namesOneHouse(words("Metropolitan Opera"), words("Metr Opera")) shouldBe true
+    StageHouse.namesOneHouse(words("Met Opera"), words("Met Garden")) shouldBe true
+    StageHouse.namesOneHouse(words("ABG"), words("Alpha Beta Gamma")) shouldBe true
+    StageHouse.namesOneHouse(words("Alpha Beta Gamma"), words("ABG")) shouldBe true
+    StageHouse.namesOneHouse(words("AB"), words("Alpha Beta")) shouldBe true
+    StageHouse.namesOneHouse(words("Alpha Beta"), words("AB")) shouldBe true
+    StageHouse.namesOneHouse(words("ABC"), words("Alpha Beta")) shouldBe false
     StageHouse.namesOneHouse(Nil, Nil) shouldBe false
   }
 
@@ -200,6 +217,8 @@ class StageHouseSpec extends AnyFlatSpec with Matchers {
     StageHouse.abbreviates(words("ABCD"), words("A B C D")) shouldBe true
     StageHouse.abbreviates(words("AB"), words("A B")) shouldBe true
     StageHouse.abbreviates(words("NT"), words("NT")) shouldBe false
+    StageHouse.abbreviates(Seq("a1b"), Seq("alpha", "1x", "beta")) shouldBe true
+    StageHouse.abbreviates(Seq("alpha", "1x", "beta"), Seq("a1b")) shouldBe true
     StageHouse.abbreviates(Nil, Nil) shouldBe false
   }
 }

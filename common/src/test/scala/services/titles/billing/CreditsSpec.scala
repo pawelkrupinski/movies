@@ -118,6 +118,12 @@ class CreditsSpec extends AnyFlatSpec with Matchers {
     Credits.authorCredited("x" * 40 + " by Anna Berg") shouldBe Some(AuthorCredit("x" * 40, "Anna Berg"))
   }
 
+  it should "read an authorship word only as a spaced one, not another blank around it" in {
+    Credits.authorCredited("Play\tby Anna Berg") shouldBe None
+    Credits.authorCredited("Play by\tAnna Berg") shouldBe None
+    Credits.authorCredited("Play by  Anna Berg") shouldBe Some(AuthorCredit("Play", "Anna Berg"))
+  }
+
   it should "not read an authorship word the title's end cuts short" in {
     Credits.authorCredited("Anna Berg by") shouldBe None
     Credits.authorCredited("Anna Berg by ") shouldBe None
