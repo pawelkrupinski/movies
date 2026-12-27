@@ -4,7 +4,7 @@ import java.util.Locale
 
 import models.EmbeddedYear
 import services.titles.billing.DecorationWords
-import services.titles.{TitleContainment, TitleSeason}
+import services.titles.TitleContainment
 
 import IdentityMeasures.*
 import Measure.{Category, Missing, Number}
@@ -101,15 +101,13 @@ private[identity] object YearRuntimeMeasures {
     (f.runtime.toSeq ++ f.alternativeRuntimes ++ FilmCuts.of(f.imdbNumber).map(_.runtime)).filter(_ > 0)
   /** The longest of the record's runtimes ([[runtimes]]), 0 when it states none. */
   private def longestRuntime(f: Film): Int = runtimes(f).foldLeft(0)(math.max)
-  /** The stated runtime less the record's runtime closest to it ([[runtimes]], [[closerRuntime]]). */
-  private def closestOff(stated: Int, f: Film): Int =
-    runtimes(f).foldLeft(Int.MaxValue) { (off, runtime) =>
-      val d = stated - runtime
-      if (closerRuntime(d, off)) d else off
-    }
-  /** Is a runtime `d` minutes off the stated one closer to it than the closest yet (`off`): fewer minutes off, or as many
-   *  and the venue's longer? */
-  private def closerRuntime(d: Int, off: Int): Boolean = math.abs(d) < math.abs(off) || (math.abs(d) == math.abs(off) && d > off)
+  /** The stated runtime less the record's runtime closest to it ([[runtimes]]): fewer minutes off, and on a tie the shorter
+   *  runtime, the venue's longer. Each runtime is keyed by its distance in the high bits and itself in the low ones, so the
+   *  smallest key is that one, whatever order the record lists them in. */
+  private def closestOff(stated: Int, f: Film): Int = {
+    val key = runtimes(f).foldLeft(Long.MaxValue)((best, runtime) => math.min(best, (math.abs(stated - runtime).toLong << 32) | runtime))
+    stated - (key & 0xFFFFFFFFL).toInt
+  }
   /** Of a listing billing longer than every runtime of the record, `off` minutes past the closest: is that no fact about
    *  the record — an edition it bills, or, past the band, an event it runs or the record's own relay? */
   private def runsPastTheRecord(l: MeasuredListing, f: Film, country: Option[String], title: Category, off: Int): Boolean =
@@ -174,8 +172,7 @@ private[identity] object YearRuntimeMeasures {
    *  or a word an edition, an event or a print is billed by — a compound of an event's word too — dates the screening, not
    *  the film: DE "Der Physiopath (März 2027)", "Krimizeit (Krimifestival 2026)", "(Re-release 2025)". */
   private def labelledYears(title: String): Iterator[String] =
-    if (!TitleSeason.hasAsciiDigit(title)) Iterator.empty
-    else LabelledYear.findAllMatchIn(title).filterNot(m => TitleContainment.tokens(m.group(1)).exists(datesAScreening))
+    LabelledYear.findAllMatchIn(title).filterNot(m => TitleContainment.tokens(m.group(1)).exists(datesAScreening))
       .map(m => s"(${m.group(2)})")
   private[identity] def datesAScreening(word: String): Boolean =
     DecorationWords.EditionWords(word) || DecorationWords.EventWords(word) || services.titles.FormatTags.FormatToken.contains(word) ||
