@@ -15,9 +15,22 @@ import java.nio.file.Path
  * random share of the held answers, the stage's questions answered, re-scrapes, a leaver gone and back, deploys under
  * the same rules and new ones, with projections between some steps and not others (several events read by one
  * projection) -- and played through the same [[IdentityDrift.Worker]] (the model, the input gate, retention, the stage,
- * BSON stores across deploys) over committed drift slices. At every SETTLED point (every answer filed, the stage asked
- * to its fixpoint, the whole population present) its takes must equal a whole resolve of the same facts, as the gate's
- * checkpoints are compared ([[IdentityDrift.replay]]): no tolerance beyond the drift allow-list.
+ * BSON stores across deploys) over committed drift slices. Two oracles. After EVERY step, whatever share of the population
+ * is present and of the answers filed, the model's decisions must equal a whole resolve of the listings it then holds over
+ * the answers then filed ([[IdentityDrift.Worker.modelLag]]): the model's own contract, so a partial population needs no
+ * oracle of its own. At every SETTLED point (every answer filed, the stage asked to its fixpoint, the whole population
+ * present) the served takes must equal a whole resolve of the same facts, as the gate's checkpoints are compared
+ * ([[IdentityDrift.replay]]): no tolerance beyond the drift allow-list. The first alone was blind to a model family left
+ * stale: the stage after the model re-decides each cluster's film from its own answers.
+ *
+ * What the draws reach, measured 2026-12-27 by mutating IncrementalResolver.batch (never committed): the model-level
+ * oracle kills "no asker woken AND context changes ignored" (`Mutation.IgnoreContext`) together, which the served takes
+ * alone did not; each of the three alone survives, each covered by another wake on every slice: an answered question
+ * re-builds its askers' corpus nodes, moving their title keys, which the asking family reads (its slice holds the
+ * question's ranking), so `IgnoreContext` or no askers alone is woken by the other; and a re-detailed listing left out of
+ * its family's touch is resolved as a loose listing whose title key its family holds, so block-key expansion pulls the
+ * family in. The context's own reach -- a family reading another title's facts with no block key shared -- is
+ * IncrementalResolverSpec's (generated cross-family corpora): a drift slice is cut around one title.
  *
  * What it adds to IncrementalWholeEquivalenceSpec and LateInputEquivalenceSpec (the identity module's model and stage
  * over generated corpora and per-kind late inputs): the WORKER's incremental path over recorded slices, its event order
@@ -31,7 +44,7 @@ class IdentityDriftModelSpec extends AnyFlatSpec with Matchers with SeededProper
 
   private val allowed = IdentityDrift.allowList(IdentityDriftSlicesSpec.Fixtures.resolve("identity-drift-allow.tsv"))
 
-  "the worker's incremental identity" should "take, at every settled point of a random life, what a whole resolve of the same facts takes" in {
+  "the worker's incremental identity" should "hold, after every step of a random life, what a whole resolve of what it holds decides, and take at every settled point what a whole resolve of the same facts takes" in {
     forSeeded(Draw) { drawn =>
       val found = divergences(drawn, allowed)
       if (found.nonEmpty) {
@@ -56,11 +69,13 @@ class IdentityDriftModelSpec extends AnyFlatSpec with Matchers with SeededProper
 object IdentityDriftModelSpec {
 
   /** The slices a life is played over: every committed drift slice whose fixed replay costs at most [[CostCap]] seconds
-   *  (drift-slice-costs.tsv, an unmeasured one its median, as [[IdentityDriftSlicesSpec.shards]] reads it), a case drawing
-   *  one: a case is then a second or so. Measured 2026-12-27 with the model not seeing a re-answered venue page again
+   *  (drift-slice-costs.tsv, every slice measured on Main run 52146789432; an unmeasured one its median, as
+   *  [[IdentityDriftSlicesSpec.shards]] reads it), a case drawing one: a case is then a quarter second or so (32 of 44
+   *  slices, 96 cases in 27-37 s on a shared laptop, 2026-12-27; 11 slices in ~20 s at a 10 s cap before every slice was
+   *  measured, the unmeasured counting the median, 13 s). Measured 2026-12-27 with the model not seeing a re-answered venue page again
    *  (`answered.details` dropped in IncrementalResolver): drawn lives found it on US "Parkway Drive: Home" (2 of 3) and UK
    *  Torrington "Dracula" (1 of 3), the fixed life on seeds 1-3 on no slice at all. */
-  val CostCap: Double = 10.0
+  val CostCap: Double = 20.0
   val Slices: Seq[Path] = {
     val of = IdentityDriftSlicesSpec.costOf(IdentityDriftSlicesSpec.AllSlices, IdentityDriftSlicesSpec.costs(IdentityDriftSlicesSpec.CostsFile))
     IdentityDriftSlicesSpec.AllSlices.filter(of(_) <= CostCap)
@@ -125,12 +140,25 @@ object IdentityDriftModelSpec {
     end.kept ++ missing ++ Option.when(end.away)(Step.Return) ++ Seq(Step.Project(""), Step.Settle("settled"))
   }
 
-  /** The divergences of `drawn`'s life from the whole resolve that `allowed` does not name, a line each. */
+  /** The divergences of `drawn`'s life, a line each: at every settle, the served takes from the whole resolve's that
+   *  `allowed` does not name; and after EVERY step, the model's decisions from a whole resolve of what it then holds
+   *  over the answers then filed ([[IdentityDrift.Worker.modelLag]]) -- the model's own contract, which needs no settle
+   *  nor the whole population: the stage after the model re-decides a cluster's film from its own answers, and so hid
+   *  a model family left stale (no asker woken, an arrival not touching its family, a context change ignored) at every
+   *  settle the stage was compared at. */
   def divergences(drawn: Drawn, allowed: Seq[IdentityDrift.Allowed]): Seq[String] = {
-    val run      = new IdentityDrift.SliceRun(drawn.slice)
-    val findings = IdentityDriftSlicesSpec.quietly(run.run(Seq(drawn.seed), IdentityDriftSlicesSpec.Gate, drawn.schedule, classify = false))
+    val run  = new IdentityDrift.SliceRun(drawn.slice)
+    val lags = Seq.newBuilder[String]
+    var at   = 0 // single-threaded: the replay calls the observer from its one driver thread
+    def observe(step: Step, w: IdentityDrift.Worker): Unit = {
+      at += 1
+      lags ++= w.modelLag.map(lag => s"model after step $at ($step): $lag")
+    }
+    val findings = IdentityDriftSlicesSpec.quietly(run.run(Seq(drawn.seed), IdentityDriftSlicesSpec.Gate, drawn.schedule, classify = false,
+      observe = observe))
     findings.open(run.slice.country.code, allowed, Nil).divergences.map(d =>
-      s"${d.key.venue} | ${d.key.rawTitle} at ${d.checkpoint}: whole ${d.whole.film}, incremental ${d.incremental.film}").distinct
+      s"${d.key.venue} | ${d.key.rawTitle} at ${d.checkpoint}: whole ${d.whole.film}, incremental ${d.incremental.film}").distinct ++
+      lags.result().take(5)
   }
 
   /** The smallest `drawn` still failing: one raw step dropped at a time while it does, until no single drop does. */

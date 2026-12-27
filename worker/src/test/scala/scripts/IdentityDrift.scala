@@ -810,6 +810,17 @@ object IdentityDrift {
       model.restore(inputGate.resume(held.values.toSeq.sorted, clock.millis()).sorted)
       fresh = true
     }
+    /** How the model's decisions differ from a whole resolve of the listings it holds over the answers as they stand
+     *  (each decision's members, film, leaning, candidate and unanswered count): none while incremental = whole holds at
+     *  this moment, whatever the population present or the answers filed. A model test's observer reads it after each step. */
+    def modelLag: Seq[String] = {
+      def handed(decisions: Seq[ResolverDecision]) =
+        decisions.map(d => (d.members.toSet, d.film, d.leaning, d.candidate, d.unanswered)).toSet
+      val (got, want) = (handed(model.decisions), handed(IdentityResolver.resolve(model.listings, gate, reads.normalizer, inputs).decisions))
+      def line(side: String)(d: (Set[ListingKey], Option[TmdbId], Option[ResolverDecision.Leaning], Option[ResolverDecision.Leaning], Int)) =
+        s"$side ${d._1.map(_.rawTitle).toSeq.sorted.distinct.mkString("/")}: film ${d._2}, leaning ${d._3}, candidate ${d._4}, unanswered ${d._5}"
+      (got -- want).toSeq.map(line("model")) ++ (want -- got).toSeq.map(line("whole"))
+    }
     /** Every answer filed, and the stage asked until it settles. */
     def settled(): Resolution = {
       gate.open.set(true); docs.openAll(answers.store.noteFiled)
@@ -911,7 +922,9 @@ object IdentityDrift {
                /** The listings whose served-take moves are classified ([[Cause]]): a second pass over a seed that flipped. */
                probe: Set[ListingKey] = Set.empty,
                /** The worker's life the sequence plays: the gate's [[Schedule.Fixed]], or a model test's drawn one. */
-               schedule: Schedule = Schedule.Fixed): Replay = {
+               schedule: Schedule = Schedule.Fixed,
+               /** Called after each step with the worker as the step left it: a model test's look at the model. */
+               observe: (Step, Worker) => Unit = (_, _) => ()): Replay = {
     // the arrangement's draws (venues, who leaves, each re-scrape's half) alone: a fill draws by question ([[Share.filed]]),
     // so the arrangement is the seed's whatever the code asks
     val rng     = new scala.util.Random(seed)
@@ -920,7 +933,7 @@ object IdentityDrift {
     scenario.arrange("inputs", listings.map(l => ListingKey.serialised(l.key)).sorted)
     val plan = arrangement(listings, rng, leaveOne, scenario, schedule)
     w.probed = probe
-    val checkpoints = play(w, plan, new Rescraper(rng, plan.venues, listings, w, scenario), schedule.steps)
+    val checkpoints = play(w, plan, new Rescraper(rng, plan.venues, listings, w, scenario), schedule.steps, observe)
     Replay(checkpoints, w.flips, w.pendingServed.toSeq, w.pendingSpans.summary, w.causes.toMap, scenario)
   }
 
@@ -990,22 +1003,26 @@ object IdentityDrift {
   }
 
   /** The worker's life under the arrangement: booted, then each step in turn, every named checkpoint's resolution kept. */
-  private def play(w: Worker, plan: Arrangement, rescrape: Rescraper, steps: Seq[Step]): Seq[(String, Resolution, Set[ListingKey])] = {
+  private def play(w: Worker, plan: Arrangement, rescrape: Rescraper, steps: Seq[Step],
+                   observe: (Step, Worker) => Unit): Seq[(String, Resolution, Set[ListingKey])] = {
     val checkpoints = Seq.newBuilder[(String, Resolution, Set[ListingKey])]
     // the re-scraped keys since the last projection: what it reads again
     var republished = Vector.empty[ListingKey] // single-threaded: the sequence driver alone plays
     def checkpoint(name: String, r: Resolution): Unit = if (name.nonEmpty) checkpoints += ((name, r, w.lastPending))
     w.boot(plan.initial)
-    steps.foreach {
-      case Step.Arrive(wave)       => w.scraped(plan.arrivals(wave))
-      case Step.Fill(fraction)     => w.filled(fraction)
-      case Step.Answer             => w.answered()
-      case Step.Rescrape           => republished ++= rescrape()
-      case Step.Leave              => w.gone(plan.leaving.map(_.key))
-      case Step.Return             => w.scraped(plan.leaving)
-      case Step.Deploy(outrule)    => w.deploy(outrule)
-      case Step.Project(name)      => val r = w.project(republished, name); republished = Vector.empty; checkpoint(name, r)
-      case Step.Settle(name)       => checkpoint(name, w.settled())
+    steps.foreach { s =>
+      s match {
+        case Step.Arrive(wave)       => w.scraped(plan.arrivals(wave))
+        case Step.Fill(fraction)     => w.filled(fraction)
+        case Step.Answer             => w.answered()
+        case Step.Rescrape           => republished ++= rescrape()
+        case Step.Leave              => w.gone(plan.leaving.map(_.key))
+        case Step.Return             => w.scraped(plan.leaving)
+        case Step.Deploy(outrule)    => w.deploy(outrule)
+        case Step.Project(name)      => val r = w.project(republished, name); republished = Vector.empty; checkpoint(name, r)
+        case Step.Settle(name)       => checkpoint(name, w.settled())
+      }
+      observe(s, w)
     }
     checkpoints.result()
   }
@@ -1036,7 +1053,7 @@ object IdentityDrift {
   def replay(country: Country, listings: Seq[Listing], recordedAt: java.time.Instant, seeds: Seq[Int], gate: Int,
              readsAt: java.time.Clock => Reads, filedDocs: FiledDocs = Noted, leaveOne: Boolean = false,
              wholeTakes: (Int, Map[ListingKey, Take]) => Unit = (_, _) => (), classify: Boolean = true,
-             schedule: Schedule = Schedule.Fixed): Findings = {
+             schedule: Schedule = Schedule.Fixed, observe: (Step, Worker) => Unit = (_, _) => ()): Findings = {
     val flips = Seq.newBuilder[(Int, TakeFlips.Flip)]
     val causes = Map.newBuilder[(Int, ListingKey), String]
     var tally = PendingTally.Empty
@@ -1046,7 +1063,7 @@ object IdentityDrift {
     val unsteady = Seq.newBuilder[(Int, TakeFlips.Unsteady)]
     val divergences = seeds.flatMap { seed =>
       val clock  = new MutableClock(recordedAt)
-      val replay = sequence(readsAt(clock), listings, seed.toLong, gate, clock, filedDocs, leaveOne, schedule = schedule)
+      val replay = sequence(readsAt(clock), listings, seed.toLong, gate, clock, filedDocs, leaveOne, schedule = schedule, observe = observe)
       val flipped = replay.flips.flips
       flips ++= flipped.map(seed -> _)
       scenarios += seed -> replay.scenario
@@ -1099,8 +1116,10 @@ object IdentityDrift {
       made
     }
     val filedDocs: FiledDocs = f => { val n = new tools.FiledAnswers.Noting(f); notings.add(n.read); n }
-    def run(seeds: Seq[Int], gate: Int, schedule: Schedule = Schedule.Fixed, classify: Boolean = true): Findings =
-      replay(slice.country, listings, slice.recordedAt, seeds, gate, readsAt, filedDocs, leaveOne = true, classify = classify, schedule = schedule)
+    def run(seeds: Seq[Int], gate: Int, schedule: Schedule = Schedule.Fixed, classify: Boolean = true,
+            observe: (Step, Worker) => Unit = (_, _) => ()): Findings =
+      replay(slice.country, listings, slice.recordedAt, seeds, gate, readsAt, filedDocs, leaveOne = true, classify = classify,
+        schedule = schedule, observe = observe)
     /** The requests the slice lacked (none read from a recording): a replay of it is not the cut's. */
     def lacking: Seq[String] = replaying.lacking.asScala.map(_.render).toSeq.sorted
     /** The slice with what this run read beside it — the recording's answers it lacked, the filed answers read — written back. */
