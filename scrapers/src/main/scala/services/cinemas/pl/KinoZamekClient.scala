@@ -291,5 +291,5 @@ object KinoZamekClient {
 
   /** Collapse the runs of whitespace and non-breaking spaces the CMS leaves in
     * titles ("AMADEUSZ  (Amadeus)"). */
-  private def collapse(text: String): String = text.replace(' ', ' ').collapsedSpaces
+  private def collapse(text: String): String = text.collapsedSpaces
 }

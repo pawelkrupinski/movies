@@ -1,5 +1,6 @@
 package services.cinemas.pl
 
+import tools.Spaces.withPlainSpaces
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
@@ -84,7 +85,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
       val lines = description.clone()
       // a <div> is a line of its own here (the credits line, the "--" rule), as a <p> or <br> is to blockText
       lines.select("div").asScala.foreach(_.after("<br>"))
-      SynopsisProse.blockText(lines).replace('\u00a0', ' ').split("\n", -1).toSeq
+      SynopsisProse.blockText(lines).withPlainSpaces.split("\n", -1).toSeq
         .takeWhile(line => !endsProse(plain(line)))
         .filterNot(line => isNote(plain(line)))
         .map(_.trim)
@@ -120,7 +121,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     //   "re\u017c. <span>Carla Sim\u00f3n, </span><span>Hiszpania 2025, 114'</span>"
     // which makes `[^<]+?` in MetaPat fail to cross the tag boundary. Also
     // normalise U+00A0 (non-breaking space) which Java's `\s` doesn't match.
-    MetaPat.findFirstMatchIn(Jsoup.parse(html).text().replace("\u00a0", " ")).map { m =>
+    MetaPat.findFirstMatchIn(Jsoup.parse(html).text()).map { m =>
       val parts = m.group(1).trim.stripSuffix(",").trim
         .split(",").map(_.trim).filter(_.nonEmpty).toList
       val (countries, others) = parts.partition(CountryNames.isPolish)

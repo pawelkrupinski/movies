@@ -1,5 +1,6 @@
 package services.cinemas.pl
 
+import tools.Spaces.withPlainSpaces
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
@@ -197,7 +198,7 @@ object PionierClient {
     total.filter(ScrapeRuntime.isFeatureLength)
   }
 
-  private def denbsp(s: String): String = s.replace(' ', ' ')
+  private def denbsp(s: String): String = s.withPlainSpaces
 
   private def splitList(s: Option[String]): Seq[String] =
     s.toSeq.flatMap(_.split(",")).map(t => denbsp(t).trim).filter(_.nonEmpty)

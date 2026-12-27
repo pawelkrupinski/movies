@@ -1,5 +1,6 @@
 package services.cinemas.pl
 
+import tools.Spaces.trimmed
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
@@ -92,7 +93,7 @@ object KinoSpojniaClient {
     val slots = document.select("table:has(span.godzina):has(a.tytul)").asScala.toSeq.flatMap { t =>
       for {
         titleElement <- Option(t.selectFirst("a.tytul"))
-        title    = titleElement.text.replace(' ', ' ').trim if title.nonEmpty
+        title    = titleElement.text.trimmed if title.nonEmpty
         timeStr <- Option(t.selectFirst("span.godzina")).map(_.text.trim)
         time    <- ScrapeClock.parseHHmm(timeStr)
         bookElement   = Option(t.selectFirst("a.kupbilet"))

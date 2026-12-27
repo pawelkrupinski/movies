@@ -1,5 +1,6 @@
 package services.cinemas.pl
 
+import tools.Spaces.trimmed
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
@@ -163,7 +164,7 @@ object NoweHoryzontyClient {
   private def synopsisProse(container: org.jsoup.nodes.Element): String = {
     val el = container.clone()
     el.children.asScala
-      .find(c => c.tagName == "h4" && ForeignLangLabel.matches(c.text.replace('\u00a0', ' ').trim))
+      .find(c => c.tagName == "h4" && ForeignLangLabel.matches(c.text.trimmed))
       .foreach { marker =>
         marker.nextElementSiblings().asScala.toList.foreach(_.remove())
         marker.remove()

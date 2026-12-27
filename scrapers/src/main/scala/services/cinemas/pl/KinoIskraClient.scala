@@ -1,5 +1,6 @@
 package services.cinemas.pl
 
+import tools.Spaces.trimmed
 import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
@@ -188,8 +189,8 @@ object KinoIskraClient {
 
   /** The text after a `<b>Label:</b>` on a record line. */
   private def labelled(lines: Seq[Element], label: String): Option[String] =
-    lines.find(p => Option(p.selectFirst("b")).exists(_.text.replace(' ', ' ').trim.startsWith(label)))
-      .map(_.ownText.replace(' ', ' ').trim).filter(_.nonEmpty)
+    lines.find(p => Option(p.selectFirst("b")).exists(_.text.trimmed.startsWith(label)))
+      .map(_.ownText.trimmed).filter(_.nonEmpty)
 
   private def names(list: String): Seq[String] = ScraperParse.commaItems(list)
 

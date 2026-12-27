@@ -26,4 +26,17 @@ class ScalarPaddingPropertySpec extends AnyFlatSpec with Matchers with SeededPro
       Json.toJson(s"$before$n$after").validate(using WireReads.numberOrText).asOpt shouldBe Some(n)
     }
   }
+
+  "Whitespace.collapsedSpaces" should "fold a run of any spaces, no-break ones included, to one space" in {
+    import Whitespace.collapsedSpaces
+    forSeeded(Gen.zip(genPadding, genCore, genPadding, genCore, genPadding)) { case (before, left, between, right, after) =>
+      val gap = if between.isEmpty then " " else between
+      (before + left + gap + right + after).collapsedSpaces shouldBe s"$left $right"
+    }
+  }
+
+  "Spaces.withPlainSpaces" should "make each space separator a plain space and keep every other character" in {
+    import Spaces.withPlainSpaces
+    "a\u00a0b\u2007c\u202fd e".withPlainSpaces shouldBe "a b c d e"
+  }
 }

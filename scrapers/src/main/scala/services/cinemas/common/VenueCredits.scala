@@ -122,7 +122,7 @@ object VenueCredits {
   }
 
   private def clean(line: String): String =
-    TrailingStars.replaceFirstIn(line.replace(' ', ' ').collapsedSpaces, "")
+    TrailingStars.replaceFirstIn(line.collapsedSpaces, "")
 
   private def factsOf(line: String): Seq[Fact] = {
     val segments = Separator.split(line).iterator.map(_.trim).filter(_.nonEmpty).toSeq

@@ -86,7 +86,7 @@ object TivoliWimborneParser {
 
   /** The text lines of a description element: its text split at each `<br>`, an element's own lines. */
   private def linesOf(element: Element): Seq[String] =
-    element.html.split("(?i)<br\\s*/?>").toSeq.map(line => Jsoup.parse(line).text.replace(' ', ' ').collapsedSpaces).filter(_.nonEmpty)
+    element.html.split("(?i)<br\\s*/?>").toSeq.map(line => Jsoup.parse(line).text.collapsedSpaces).filter(_.nonEmpty)
 
   /** The screenings a line types: each weekday and day it names, at the line's clock, placed in the event's days. */
   private def typedScreenings(line: String, event: Event): Seq[LocalDateTime] = {

@@ -1,5 +1,6 @@
 package services.cinemas.pl
 
+import tools.Spaces.trimmed
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
@@ -101,7 +102,7 @@ object KinoAmokClient {
 
   /** The `div.rep-details` line `<genres> <director(s)> <countries year> <N min.>` and the "zobacz zwiastun" link. */
   private def facts(post: org.jsoup.nodes.Element): ListingFacts = {
-    val spans                    = post.select("div.rep-details > span").asScala.map(_.text.replace('\u00a0', ' ').trim).filter(_.nonEmpty).toSeq
+    val spans                    = post.select("div.rep-details > span").asScala.map(_.text.trimmed).filter(_.nonEmpty).toSeq
     val (production, withoutYear) = spans.partition(ScraperParse.yearIn(_).isDefined)
     val (runtime, credits)       = withoutYear.partition(_.endsWith("min."))
     val (countries, year)        = production.headOption.map(ScraperParse.productionMeta).getOrElse((Nil, None))

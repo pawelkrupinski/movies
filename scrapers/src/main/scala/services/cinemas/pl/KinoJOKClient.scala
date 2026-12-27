@@ -92,7 +92,7 @@ object KinoJOKClient {
 
   /** The tribe-events `description` as text: HTML tags dropped, whitespace collapsed. */
   private def descriptionText(ev: KinoJOKWire.Event): String =
-    ev.description.map(html => org.jsoup.Jsoup.parse(html).text.replace('\u00a0', ' ')).getOrElse("")
+    ev.description.map(html => org.jsoup.Jsoup.parse(html).text).getOrElse("")
 
   /** The `(dubbing)` / `(napisy)` note the description prints after the ticket line ("(org.)" is no format). */
   private def versionOf(text: String): List[String] =

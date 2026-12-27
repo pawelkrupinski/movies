@@ -53,7 +53,7 @@ object NorthamptonFilmhouseParser {
       val facts   = Option(page.selectFirst("div.film-meta-inner"))
       CinemaMovie(
         movie     = Movie(title = title, releaseYear = facts.flatMap(year), genres = page.select("div.film-meta-inner span.film-cats a").asScala.map(_.text.trim).filter(Genres.contains).toSeq,
-                          runtimeMinutes = facts.flatMap(meta => Runtime.findFirstMatchIn(meta.text.replace('\u00a0', ' '))).map(_.group(1).toInt).filter(_ > 0)),
+                          runtimeMinutes = facts.flatMap(meta => Runtime.findFirstMatchIn(meta.text)).map(_.group(1).toInt).filter(_ > 0)),
         cinema    = cinema,
         posterUrl = ScrapeImages.printedOgImage(page),
         filmUrl   = Some(url),

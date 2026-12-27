@@ -197,7 +197,7 @@ object TicketsolveClient {
       val doc     = Jsoup.parse(html)
       val heading = (text: String) => text.equalsIgnoreCase(name.collapsedSpaces)
       val credits = doc.select("p, h1, h2, h3, h4, h5, h6").asScala.toSeq
-        .map(block => block -> block.text.replace('\u00a0', ' ').collapsedSpaces)
+        .map(block => block -> block.text.collapsedSpaces)
         .filter(_._2.nonEmpty)
         .takeWhile { case (_, text) => heading(text) || CreditsParagraph.findFirstIn(text).isDefined }
       credits.foreach(_._1.remove())
