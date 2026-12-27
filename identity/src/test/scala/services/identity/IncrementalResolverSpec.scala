@@ -485,6 +485,18 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     }
   }
 
+  "a listing that leaves and arrives again in one batch" should "be held afterwards, as the one that arrived" in {
+    import FilmTable.{F, listing}
+    val model = new IncrementalResolver(new FilmTable(Seq(F(1, "Lalka", 1968, "Wojciech Has", 159)), normalizer), normalizer, calibration,
+      decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
+    val held = listing(models.Multikino, "Lalka", Some(1968))
+    model.batch(seen = Seq(held))
+    model.batch(seen = Seq(held), gone = Seq(held.key))
+    thePoint {
+      model.listings should contain only held
+    }
+  }
+
   "a settled family's title rules" should "be the rules its listings' titles fired, read off the model's own titles by key" in {
     import FilmTable.{F, listing}
     val settled = mutable.ListBuffer.empty[SettledFamily]
