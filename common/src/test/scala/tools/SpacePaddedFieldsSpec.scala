@@ -12,7 +12,7 @@ import java.util.Locale
 
 /** A scraped field padded with no-break spaces (U+00A0, U+2007, U+202F) reads as the bare value, and one of only padding as absent:
  *  Java's `trim` keeps them, so each reader here trims with [[Spaces]]. */
-class NoBreakSpaceFieldsSpec extends AnyFlatSpec with Matchers with SeededProperties {
+class SpacePaddedFieldsSpec extends AnyFlatSpec with Matchers with SeededProperties {
 
   private val genPadding: Gen[String] =
     Gen.choose(0, 5).flatMap(Gen.listOfN(_, Gen.oneOf(" ", "\t", "\u00a0", "\u2007", "\u202f"))).map(_.mkString)
