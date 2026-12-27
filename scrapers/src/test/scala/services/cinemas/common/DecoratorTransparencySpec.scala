@@ -67,6 +67,18 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
 
   private val executor = Executors.newSingleThreadExecutor()
 
+  /** What reads the film pages of `d`'s venue, answering unlike every default of [[DetailEnricher]]. */
+  private def pagesOf(d: CinemaScraper): DetailEnricher = new DetailEnricher {
+    def cinema = d.cinema
+    def detailGroup = "pages"
+    override def detailTarget = KinoMuranow
+    override def enrichmentServiceOverride = Some("pages|enrichment")
+    override def defersTmdbResolution = false
+    override def pagesSharedAcrossVenues = true
+    override def sharesPage(ref: String) = ref == "shared"
+    def fetchFilmDetail(ref: String) = Option.when(ref == "page")(FilmDetail(releaseYear = Some(1999)))
+  }
+
   /** How to build each decorator around a delegate, and the members that are its own. */
   private val decorators: Map[Class[?], (CinemaScraper => CinemaScraper, Set[String])] = Map(
     classOf[RetryingCinemaScraper]  -> ((d: CinemaScraper) => new RetryingCinemaScraper(d, sleep = _ => ()), Set.empty[String]),
@@ -84,6 +96,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     classOf[MultiListingScraper] -> ((d: CinemaScraper) => new MultiListingScraper(d.cinema, Seq(d)), Set("chunkedScraper")),
     // A German venue's fallback chain; a chain of one is that one source.
     classOf[FirstAnsweringScraper] -> ((d: CinemaScraper) => new FirstAnsweringScraper(d, Nil), Set.empty[String]),
+    classOf[FirstAnsweringDetailScraper] -> ((d: CinemaScraper) => new FirstAnsweringDetailScraper(d, pagesOf(d), Nil), Set.empty[String]),
     // A listing with its second feed's facts lent: it reaches both feeds' hosts, and is its primary otherwise.
     classOf[SecondFeedFacts] -> ((d: CinemaScraper) => new SecondFeedFacts(d, PreScrapedCinemaScraper.of(d, () => Seq.empty), _ => scala.util.Success(Nil)), Set.empty[String]),
     // A client composing its listing scrape (handed in by the catalog): the venue, its hosts and its public page are
@@ -93,8 +106,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
         "clientName", "sourceUrlResolving", "awaitingSource")),
     // A venue whose only source was retired: never scheduled, so whether it awaits one, its single attempt and its
     // lack of a chunk fan-out are its own; everything else is the retired client's.
-    classOf[RetiredSourceScraper] -> ((d: CinemaScraper) => new RetiredSourceScraper(d, new DetailEnricher {
-      def cinema = d.cinema; def detailGroup = "retired"; def fetchFilmDetail(ref: String) = None }, new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3))),
+    classOf[RetiredSourceScraper] -> ((d: CinemaScraper) => new RetiredSourceScraper(d, pagesOf(d), new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3))),
       Set("awaitingSource", "maxFetchAttempts", "chunkedScraper"))
   )
 
@@ -120,6 +132,15 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
         dropped shouldBe empty
       }
     }
+  }
+
+  "A scraper wrapped around a client that reads film pages" should "read them as that client does" in {
+    def answers(pages: DetailEnricher) = (pages.cinema, pages.detailGroup, pages.detailTarget, pages.enrichmentServiceOverride,
+      pages.defersTmdbResolution, pages.pagesSharedAcrossVenues, Seq("shared", "other").map(pages.sharesPage),
+      Seq("page", "other").map(pages.fetchFilmDetail))
+    val pages = pagesOf(delegate)
+    answers(new FirstAnsweringDetailScraper(delegate, pages, Nil)) shouldBe answers(pages)
+    answers(new RetiredSourceScraper(delegate, pages, new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3)))) shouldBe answers(pages)
   }
 
   "PreScrapedCinemaScraper" should "answer for its own listing's completeness" in {

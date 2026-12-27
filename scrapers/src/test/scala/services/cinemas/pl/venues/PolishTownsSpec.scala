@@ -61,7 +61,9 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
 
 /** The registry's own wiring of `venues` over the portal recorded as fixture `fixture`, `cinema` scraped through it. */
 private object RecordedPortal {
-  def scrape(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = {
+  def scrape(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = scraperOf(fixture, venues, cinema).fetch()
+
+  def scraperOf(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = {
     val portal = new FakeHttpFetch(fixture)
     val catalog = new PolishScraperCatalog(
       CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
@@ -69,7 +71,7 @@ private object RecordedPortal {
       VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()),
       titleNormalizer, venues,
       services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
-    catalog.scrapers.find(_.cinema == cinema).getOrElse(throw new IllegalStateException(s"no scraper for $cinema")).fetch()
+    catalog.scrapers.find(_.cinema == cinema).getOrElse(throw new IllegalStateException(s"no scraper for $cinema"))
   }
 }
 
@@ -142,5 +144,14 @@ class KinoSfinksWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.
     val hamlet = sfinks.find(_.movie.title == "Ostatni Hamlet").value.showtimes.minBy(_.dateTime)
     hamlet.dateTime shouldBe java.time.LocalDateTime.of(2027, 1, 29, 17, 0)
     hamlet.bookingUrl.value should startWith("https://ksk.systembiletowy.pl/kup-bilet/ostatni-hamlet-2027-01-29-17-00")
+  }
+
+  // Identity takes #1269: the worker reads film pages through the scrapers that are DetailEnrichers, and the chain in
+  // front of the venue's own client was none, so no listing of the venue had its director, year or running time.
+  it should "still read the film pages of the venue's own site, which alone state the films' facts" in {
+    val scraper = RecordedPortal.scraperOf("kino-sfinks", MalopolskieVenues.KrakowVenues.venues, models.KinoSfinks)
+    val page    = scraper.fetch().find(_.movie.title == "PODZIEMNY KRĄG").value.filmUrl.value
+    val detail  = clients.tools.FilmPages.detailOf(scraper, page)
+    (detail.director, detail.releaseYear, detail.runtimeMinutes) shouldBe (Seq("David Fincher"), Some(1999), Some(139))
   }
 }

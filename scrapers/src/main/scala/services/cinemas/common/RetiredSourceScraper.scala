@@ -2,7 +2,7 @@ package services.cinemas.common
 
 import java.time.LocalDate
 
-import models.{CinemaMovie, Source}
+import models.CinemaMovie
 
 /** Why a venue's only source is not scraped: the source, and since when and why it was retired. */
 final class SourceRetired(val source: String, val why: String, val since: LocalDate)
@@ -19,20 +19,14 @@ final class SourceRetired(val source: String, val why: String, val since: LocalD
  *  - Its films' detail pages are still read as the retired client read them (`details`, the retired client's [[DetailEnricher]]): the
  *    facts already gathered for its listings, which identity decides on, stay as they were.
  */
-final class RetiredSourceScraper(retired: CinemaScraper, details: DetailEnricher, reason: => SourceRetired)
-  extends DelegatingCinemaScraper(retired) with DetailEnricher {
+final class RetiredSourceScraper(retired: CinemaScraper, protected val details: DetailEnricher, reason: => SourceRetired)
+  extends DelegatingCinemaScraper(retired) with DelegatingDetails {
   def fetch()(using ListingLedger): Seq[CinemaMovie]              = throw reason
   /** Why this venue is not scraped: the retired source, since when and why (`models.UnscrapedVenues`' row). */
   def retirement: SourceRetired              = reason
   override def awaitingSource: Boolean       = true
   override def maxFetchAttempts: Int         = 1
   override def chunkedScraper: Option[ChunkedCinemaScraper] = None // never scraped, so never fanned out in chunks
-  def detailGroup: String                    = details.detailGroup
-  override def detailTarget: Source          = details.detailTarget
-  override def enrichmentServiceOverride: Option[String] = details.enrichmentServiceOverride
-  override def defersTmdbResolution: Boolean = details.defersTmdbResolution
-  override def pagesSharedAcrossVenues: Boolean = details.pagesSharedAcrossVenues
-  def fetchFilmDetail(ref: String): Option[FilmDetail] = details.fetchFilmDetail(ref)
 }
 
 object RetiredSourceScraper {

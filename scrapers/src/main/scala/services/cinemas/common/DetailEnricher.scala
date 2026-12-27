@@ -143,7 +143,7 @@ case class FilmDetail(
  */
 trait DetailEnricher extends PageReader {
   def cinema: Cinema
-  final def ownVenue: Option[Cinema] = Some(cinema)
+  final override def ownVenue: Option[Cinema] = Some(cinema)
   /** The `SourceData` slot the fetched detail is merged into. Defaults to this
    *  cinema's own slot (1:1 case); a chain overrides it to a shared network
    *  source so all its venues read one detail fetch. */
