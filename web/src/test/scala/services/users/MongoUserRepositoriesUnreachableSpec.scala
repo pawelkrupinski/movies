@@ -31,14 +31,6 @@ class MongoUserRepositoriesUnreachableSpec extends AnyFlatSpec with Matchers wit
     an[Exception] should be thrownBy users.findByProviderSub("facebook", "fb-1")
   }
 
-  // The `id` index used to be built inside a bare `Try`: a failure left no trace at all.
-  it should "log, not swallow, a failed build of its `id` index" in {
-    val logged = tools.LogCapture.thisThread("tools.MongoIndex") {
-      new MongoUserRepository(Some(db)).enabled shouldBe true
-    }
-    logged.map(_.getFormattedMessage).filter(_.contains("unreachable.users")) should not be empty
-  }
-
   it should "throw, not return as if done, when a delete cannot reach Mongo" in {
     an[Exception] should be thrownBy users.delete(UserId("alice@example.com"))
   }

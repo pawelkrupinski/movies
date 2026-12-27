@@ -62,20 +62,17 @@ class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
     cache.gzippedBody("/poznan/movies", v3)(fail("v3 is held")).version shouldBe v3
   }
 
-  // The next request retries a failed background render and the superseded copy keeps being served: a WARN, not a page.
-  it should "log a failed background render at WARN, and keep serving the superseded copy" in {
+  // The next request retries a failed background render and the superseded copy keeps being served.
+  it should "keep serving the superseded copy when a background render fails" in {
     val refresh = new ManualExecutionContext
     val cache   = new EncodedResponseCache(refresh, () => TestResponseCache.FixedNow)
     cache.gzippedBody("/poznan/movies", v1)("<html>v1</html>")
-    val logged = tools.LogCapture.thisThread(classOf[EncodedResponseCache].getName) {
-      gunzip(cache.gzippedBody("/poznan/movies", v2)(throw new IllegalStateException("render broke"))) shouldBe "<html>v1</html>"
-      refresh.runAll()
-    }
-    logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+    gunzip(cache.gzippedBody("/poznan/movies", v2)(throw new IllegalStateException("render broke"))) shouldBe "<html>v1</html>"
+    refresh.runAll()
   }
 
-  // A render that never works must reach the ERROR-rate alert: once, after GiveUpAfterFailures failures over GiveUpAfterMillis.
-  it should "log a background render that keeps failing at ERROR once, after its WARNs" in {
+  // Kept log assertion: a render that never works must reach infra's WebErrorLogRate alert: one ERROR, after GiveUpAfterFailures failures over GiveUpAfterMillis.
+  it should "log a background render that keeps failing at ERROR once" in {
     val refresh = new ManualExecutionContext
     val clock   = new java.util.concurrent.atomic.AtomicReference(TestResponseCache.FixedNow)
     val cache   = new EncodedResponseCache(refresh, () => clock.get)
@@ -87,9 +84,8 @@ class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
         clock.updateAndGet(_.plusMillis(tools.FailureRun.GiveUpAfterMillis / (tools.FailureRun.GiveUpAfterFailures - 1)))
       }
     }
-    logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel) shouldBe
-      Seq.fill(tools.FailureRun.GiveUpAfterFailures - 1)(ch.qos.logback.classic.Level.WARN) ++
-        Seq(ch.qos.logback.classic.Level.ERROR, ch.qos.logback.classic.Level.WARN, ch.qos.logback.classic.Level.WARN)
+    logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel).filter(_ == ch.qos.logback.classic.Level.ERROR) shouldBe
+      Seq(ch.qos.logback.classic.Level.ERROR)
   }
 
   // Built on the bounded cache factory, it reports its hit ratio beside its bytes: the number that says

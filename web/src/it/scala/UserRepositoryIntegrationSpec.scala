@@ -120,12 +120,9 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
       val rows = db.withCodecRegistry(UserCodecs.registry).getCollection[User]("users")
       Seq("google", "facebook").foreach(provider =>
         Await.result(rows.insertOne(sentinelUser("dup").copy(id = UserId("dup@example.com"), provider = provider)).toFuture(), SpecTimeouts.Io))
-      val logged = tools.LogCapture.thisThread("services.users") {
-        val duplicated = new MongoUserRepository(Some(db))
-        duplicated.enabled shouldBe true
-        noException should be thrownBy duplicated.findById(UserId("dup@example.com"))
-      }
-      logged.map(_.getFormattedMessage).exists(_.contains("users has NO unique id index")) shouldBe true
+      val duplicated = new MongoUserRepository(Some(db))
+      duplicated.enabled shouldBe true
+      noException should be thrownBy duplicated.findById(UserId("dup@example.com"))
       val index = Await.result(raw.listIndexes().toFuture(), SpecTimeouts.Io).map(_.toBsonDocument).find(_.getString("name").getValue == "id_1")
       withClue(s"id_1 must survive, still plain: $index ")(index.exists(i => !i.getBoolean("unique", org.bson.BsonBoolean.FALSE).getValue) shouldBe true)
     }

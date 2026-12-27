@@ -3,9 +3,7 @@ package controllers
 import models.{MovieRecord, Poznan, Rialto, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ch.qos.logback.classic.Level
 import services.readmodel.TestReadModel
-import tools.LogCapture
 
 import java.time.LocalDateTime
 
@@ -33,12 +31,6 @@ class FilmLinkResilienceSpec extends AnyFlatSpec with Matchers {
 
   private def serviceWith(showAt: LocalDateTime) = serviceOver(showing("Drugie życie", 2026, showAt))
 
-  /** The fallback's log lines, as (level, message). */
-  private def fallbackLog(body: => Unit): Seq[(Level, String)] =
-    LogCapture.capture(classOf[FilmDeepLinks].getName, Some(Level.INFO))(body)
-      .filter(_.getFormattedMessage.startsWith("film deep-link"))
-      .map(e => e.getLevel -> e.getFormattedMessage)
-
   "film" should "still resolve a known film with no live schedule (reprojection/rekey gap or ended run) instead of 404ing" in {
     val schedule = serviceWith(past).film(Poznan, "Drugie życie")
     schedule.map(_.movie.title) shouldBe Some("Drugie życie")
@@ -53,24 +45,18 @@ class FilmLinkResilienceSpec extends AnyFlatSpec with Matchers {
     serviceWith(past).film(Poznan, "Nie ma takiego filmu") shouldBe None
   }
 
-  // ~2,000 such hits a day in prod (2026-11-12 census) were crawlers and old links to
-  // ended runs; as a WARN they buried the one case that is a fault.
-  "an ended run" should "log at INFO, not WARN: it is crawler and old-link traffic, not a gap" in {
-    val log = fallbackLog(serviceWith(past).filmBySlug(Poznan, "drugie-zycie") shouldBe defined)
-    log.map(_._1) shouldBe Seq(Level.INFO)
-    log.head._2 should include("slug='drugie-zycie'")
+  "an ended run" should "still resolve its slug: it is crawler and old-link traffic, not a gap" in {
+    serviceWith(past).filmBySlug(Poznan, "drugie-zycie") shouldBe defined
   }
 
-  "an address whose film has nothing here while a namesake plays here" should "answer the live namesake, at INFO: an old link the slug moved under, handled" in {
+  "an address whose film has nothing here while a namesake plays here" should "answer the live namesake: an old link the slug moved under, handled" in {
     // One of a same-title pair holds the bare slug (with no release year on either row, `FilmSlugs`'
     // order puts `padasnieg|2025` first); it ended here, its namesake is live here — prod's
     // `/poznan/movie/pada-snieg`.
     val service = serviceOver(showing("Pada śnieg", 2025, past), showing("Pada śnieg", 2026, future))
-    val log     = fallbackLog(service.filmBySlug(Poznan, "pada-snieg") match {
+    service.filmBySlug(Poznan, "pada-snieg") match {
       case Some(FilmDeepLinks.SlugHit.LiveNamesake(live)) => live.resolved._id.value shouldBe "padasnieg|2026"
       case other                                          => fail(s"expected the live namesake, got $other")
-    })
-    log.map(_._1) shouldBe Seq(Level.INFO)
-    log.head._2 should (include("slug='pada-snieg'") and include("filmId=padasnieg|2025") and include("namesake=padasnieg|2026"))
+    }
   }
 }

@@ -14,7 +14,7 @@ class WebJvmMetricsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the root's registered one" should "carry the JVM collectors" in {
-    tools.LogCapture.logbackLogger("WebJvmMetricsSpec") // the log-line counter attaches to logback: wait out its initialisation
+    org.slf4j.LoggerFactory.getLogger("WebJvmMetricsSpec") // the log-line counter attaches to logback: wait out its initialisation
     WebJvmMetrics.registered().render() should include("jvm_memory")
   }
 }

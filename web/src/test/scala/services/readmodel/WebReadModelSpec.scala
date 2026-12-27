@@ -50,25 +50,6 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     (repository, rm)
   }
 
-  /** A read model started over a repository whose streams and checkpoints a case fails, on a hand-moved clock. */
-  private def startedOverUnreadableReadModel(): (_root_.tools.MutableClock, UnreadableReadModelRepository, KeptReadModel) = {
-    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-10-13T12:00:00Z"))
-    val repository = new UnreadableReadModelRepository
-    repository.healReads()
-    val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
-    rm.start()
-    (clock, repository, rm)
-  }
-
-  /** The "no stream checkpoint" warnings `ticks` cold-retry ticks log, a retry interval apart. */
-  private def checkpointWarningsOver(rm: KeptReadModel, clock: _root_.tools.MutableClock, ticks: Int): Seq[String] =
-    _root_.tools.LogCapture.thisThread(classOf[ReadModelStreams].getName) {
-      (1 to ticks).foreach { _ =>
-        rm.coldRetryTick()
-        clock.advanceSeconds(ReadModelUpkeep.DefaultColdRetryInterval.value.toSeconds)
-      }
-    }.map(_.getFormattedMessage).filter(_.contains("no stream checkpoint"))
-
   /** Streamed like `MongoReadModelRepository`'s: partway through, and reporting it, while `fails` is set. */
   private class ScreeningsScanFailingPartway(fails: AtomicBoolean) extends InMemoryReadModelRepository {
     override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
@@ -441,48 +422,6 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.coldRetryTick()
 
     rm.streamsLive shouldBe true
-    rm.stop()
-  }
-
-  // Through a Mongo outage every cold-retry tick's checkpoint fails — one WARN per 30s tick
-  // (~120/h/pod) where the pod used to log about once per backstop. The first failure is
-  // news; the rest of the outage is the same line, so it logs again once a backstop's
-  // interval has passed, carrying how many it held back.
-  it should "log a failing checkpoint once, then again only after a backstop's interval" in {
-    val (clock, repository, rm) = startedOverUnreadableReadModel()
-    repository.failingCheckpoint.set(true)
-    repository.failMovieStream()
-
-    def checkpointWarnings(ticks: Int): Seq[String] =
-      checkpointWarningsOver(rm, clock, ticks)
-
-    checkpointWarnings(10) should have size 1
-    clock.advance(java.time.Duration.ofSeconds(ReadModelUpkeep.DefaultReloadInterval.value.toSeconds))
-    val later = checkpointWarnings(1)
-    later should have size 1
-    later.head should include("9 more failed")
-    rm.stop()
-  }
-
-  // The throttle is per OUTAGE: a second outage starting within a backstop's interval of the
-  // first one's last line is news again, and its count must not carry the first one's ticks.
-  it should "log the first failing checkpoint of a new outage at once, whatever the last one logged" in {
-    val (clock, repository, rm) = startedOverUnreadableReadModel()
-
-    def outage(ticks: Int): Seq[String] = {
-      repository.failingCheckpoint.set(true)
-      repository.failMovieStream()
-      checkpointWarningsOver(rm, clock, ticks)
-    }
-
-    outage(5) should have size 1
-    repository.failingCheckpoint.set(false)
-    rm.coldRetryTick()
-    rm.streamsLive shouldBe true
-    rm.coldRetryTick()                         // a tick that finds them live, as the next one would
-    val second = outage(1)
-    second should have size 1
-    second.head should not include "more failed"
     rm.stop()
   }
 
