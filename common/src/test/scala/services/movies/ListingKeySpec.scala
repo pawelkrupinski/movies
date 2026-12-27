@@ -11,31 +11,8 @@ import org.scalatest.matchers.should.Matchers
  */
 class ListingKeySpec extends AnyFlatSpec with Matchers {
 
-  private val native    = ListingKey.Native("Kino Muranów", "https://muranow.pl/film/belle", "Belle (2013)")
-  private val published = ListingKey.Published("Arc Cinema", "Belle", Some(2021), Seq("Mamoru Hosoda", "Someone Else"))
-  private val bare      = ListingKey.Published("Arc Cinema", "Belle", None, Seq.empty)
-
-  "serialised" should "round-trip through parse for both shapes, absent year and no directors included" in {
-    Seq(native, published, bare).foreach(k => ListingKey.parse(ListingKey.serialised(k)) shouldBe Some(k))
-  }
-
-  it should "tell apart keys that differ only in the field a naive join would lose" in {
-    val forms = Seq(
-      native,
-      native.copy(rawTitle = "Belle (2021)"),
-      published,
-      published.copy(year = None),
-      published.copy(directors = Seq("Mamoru Hosoda")),
-      bare,
-      ListingKey.Published("Arc Cinema", "Belle", None, Seq("")),
-    ).map(ListingKey.serialised)
-    forms.distinct should have size forms.size
-  }
-
-  "parse" should "refuse a string that is not a serialised key" in {
-    ListingKey.parse("") shouldBe None
-    ListingKey.parse("X\u0000a\u0000b") shouldBe None
-    ListingKey.parse("N\u0000only-venue") shouldBe None
+  "parse" should "refuse a year that is not a number" in {
+    // the rest of the stored form (round trip, no two keys alike, missing fields) is ListingKeyPropertySpec's
     ListingKey.parse("P\u0000v\u0000t\u0000not-a-year") shouldBe None
   }
 
