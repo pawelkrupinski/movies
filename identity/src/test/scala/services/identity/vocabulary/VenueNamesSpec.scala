@@ -18,4 +18,18 @@ class VenueNamesSpec extends AnyFlatSpec with Matchers {
     VenueNames.fold('ɐ') shouldBe 'ɐ'
     VenueNames.fold('Ά') shouldBe 'ά'
   }
+
+  "An empty set of venue names" should "be the one shared None however it is made: a corpus holds one per listing" in {
+    VenueNames.of(Nil) should be theSameInstanceAs VenueNames.None
+    VenueNames.of(Seq("una historia anti-bélica de amor")) should be theSameInstanceAs VenueNames.None
+    VenueNames.ofHashes(Nil) should be theSameInstanceAs VenueNames.None
+    val named = VenueNames.of(Seq("Gong Li and He Saifei"))
+    (named -- named) should be theSameInstanceAs VenueNames.None
+  }
+
+  "Venue names" should "be made again from the hashes a stored record keeps of them" in {
+    val named = VenueNames.of(Seq("Gong Li and He Saifei"))
+    VenueNames.ofHashes(named.hashes) shouldBe named
+    VenueNames.ofHashes(named.hashes.reverse ++ named.hashes) shouldBe named
+  }
 }
