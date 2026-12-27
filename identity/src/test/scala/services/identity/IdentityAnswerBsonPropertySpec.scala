@@ -6,6 +6,7 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.SeededProperties
+import services.identity.CodecGenerators.{genText, genTexts}
 import services.identity.measures.Film
 import services.identity.vocabulary.FilmCast
 
@@ -16,9 +17,6 @@ import services.identity.vocabulary.FilmCast
  *  to four names of pairs. */
 class IdentityAnswerBsonPropertySpec extends AnyFlatSpec with Matchers with SeededProperties {
 
-  private val genText: Gen[String] =
-    Gen.choose(0, 8).flatMap(Gen.listOfN(_, Gen.oneOf("a", "Z", "0", " ", "\u00a0", "\"", "é", "ł", "日", "🎬"))).map(_.mkString)
-  private val genTexts: Gen[Seq[String]]  = Gen.choose(0, 3).flatMap(Gen.listOfN(_, genText))
   private val genCode: Gen[String]        = Gen.oneOf("PL", "DE", "GB", "US", "FR", "ZZ", "XX")
   private val genDay: Gen[java.time.LocalDate] = Gen.choose(-20000L, 25000L).map(java.time.LocalDate.ofEpochDay)
 

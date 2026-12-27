@@ -7,6 +7,7 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.SeededProperties
+import services.identity.CodecGenerators.{genText, genTexts}
 import services.identity.measures.Listing
 import services.identity.vocabulary.{CatalogueId, ListedCast, ProseWords, ScreeningDays, VenueNames}
 
@@ -19,9 +20,6 @@ class ListingBsonPropertySpec extends AnyFlatSpec with Matchers with SeededPrope
 
   private val placeable: Seq[Cinema] = Cinema.all.filter(c => ListingBson.placeable(new org.bson.BsonDocument("cinema", new org.bson.BsonString(c.displayName))))
 
-  private val genText: Gen[String] =
-    Gen.choose(0, 8).flatMap(Gen.listOfN(_, Gen.oneOf("a", "Z", "0", " ", "\u00a0", "\"", "é", "ł", "日", "🎬"))).map(_.mkString)
-  private val genTexts: Gen[Seq[String]] = Gen.choose(0, 3).flatMap(Gen.listOfN(_, genText))
   private val genHashes: Gen[Seq[Int]]   = Gen.choose(0, 4).flatMap(Gen.listOfN(_, Gen.choose(Int.MinValue, Int.MaxValue)))
   private val genDay: Gen[LocalDate]     = Gen.choose(LocalDate.of(2020, 1, 1).toEpochDay, LocalDate.of(2032, 12, 31).toEpochDay).map(LocalDate.ofEpochDay)
 

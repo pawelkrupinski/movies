@@ -6,6 +6,7 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.SeededProperties
+import services.identity.CodecGenerators.genText
 import services.identity.vocabulary.ListingKeyBson
 
 import scala.jdk.CollectionConverters.*
@@ -16,8 +17,6 @@ import scala.jdk.CollectionConverters.*
  *  backslash; the year over none, negative, zero and the Int range; the directors over none to three. */
 class ListingKeyBsonPropertySpec extends AnyFlatSpec with Matchers with SeededProperties {
 
-  private val genText: Gen[String] =
-    Gen.choose(0, 8).flatMap(Gen.listOfN(_, Gen.oneOf("a", "Z", "0", " ", "\u00a0", "|", "\"", "\\", "é", "ł", "日", "🎬", "$"))).map(_.mkString)
 
   private val genNative: Gen[ListingKey] = for { v <- genText; p <- genText; r <- genText } yield ListingKey.Native(v, p, r)
 
