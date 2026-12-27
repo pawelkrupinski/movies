@@ -84,17 +84,15 @@ class SourceDataCodecPropertySpec extends AnyFlatSpec with Matchers with SeededP
   }
   private def intOf(slot: SourceData, field: String): Option[Int] = if (field == "runtimeMinutes") slot.runtimeMinutes else slot.releaseYear
 
-  private val genNotAString: Gen[BsonValue] = Gen.oneOf(
-    genInt.map(new BsonInt32(_)), Gen.choose(-1e6, 1e6).map(new BsonDouble(_)), Gen.oneOf(true, false).map(new BsonBoolean(_)),
-    Gen.const[BsonValue](BsonNull.VALUE), Gen.const[BsonValue](new BsonArray()), Gen.const[BsonValue](new BsonDocument("x", new BsonInt32(1))))
+  private val genDouble: Gen[BsonValue]  = Gen.choose(-1e6, 1e6).map(new BsonDouble(_))
+  private val genBoolean: Gen[BsonValue] = Gen.oneOf(true, false).map(new BsonBoolean(_))
+  /** The values of a type no scalar reader takes: null, an array, a sub-document. */
+  private val genStructure: Gen[BsonValue] =
+    Gen.oneOf(BsonNull.VALUE, new BsonArray(), new BsonDocument("x", new BsonInt32(1)))
 
-  private val genNotAnInt32: Gen[BsonValue] = Gen.oneOf(
-    genInt.map(i => new BsonInt64(i.toLong)), genText.map(new BsonString(_)), Gen.choose(-1e6, 1e6).map(new BsonDouble(_)),
-    Gen.const[BsonValue](BsonNull.VALUE), Gen.const[BsonValue](new BsonArray()), Gen.const[BsonValue](new BsonDocument("x", new BsonInt32(1))))
-
-  private val genNotAList: Gen[BsonValue] = Gen.oneOf(
-    genInt.map(new BsonInt32(_)), Gen.const[BsonValue](BsonNull.VALUE), Gen.const[BsonValue](new BsonDocument("x", new BsonInt32(1))),
-    Gen.oneOf(true, false).map(new BsonBoolean(_)))
+  private val genNotAString: Gen[BsonValue]  = Gen.oneOf(genInt.map(new BsonInt32(_)), genDouble, genBoolean, genStructure)
+  private val genNotAnInt32: Gen[BsonValue]  = Gen.oneOf(genInt.map(i => new BsonInt64(i.toLong)), genText.map(new BsonString(_)), genDouble, genStructure)
+  private val genNotAList: Gen[BsonValue]    = Gen.oneOf(genInt.map(new BsonInt32(_)), Gen.const[BsonValue](BsonNull.VALUE), Gen.const[BsonValue](new BsonDocument("x", new BsonInt32(1))), genBoolean)
 
   "a slot" should "read back as written, every persisted field itself" in {
     forSeeded(genSlot) { slot =>

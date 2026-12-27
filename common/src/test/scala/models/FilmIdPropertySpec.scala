@@ -6,6 +6,8 @@ import org.scalatest.matchers.should.Matchers
 import services.SeededProperties
 import tools.Digest
 
+import java.util.Locale
+
 /** What a film's id is, as rules over drawn keys: a new row's id is the same for the same key whenever it is made, is
  *  `f` and fifteen hex digits, differs between keys and between the nonces of one key, and steps past every id taken
  *  and no other; a legacy id is its key verbatim. The bytes of one id are pinned as an example (`FilmKeysSpec` holds
@@ -15,7 +17,7 @@ class FilmIdPropertySpec extends AnyFlatSpec with Matchers with SeededProperties
   private val genTitle: Gen[String] =
     Gen.choose(0, 10).flatMap(Gen.listOfN(_, Gen.oneOf("a", "b", "Z", " ", "ł", "日", "|", "#", "🎬"))).map(_.mkString)
   private val genYear: Gen[Option[Int]] = Gen.option(Gen.oneOf(1931, 1995, 2026))
-  private val genKey: Gen[CacheKey]     = for { title <- genTitle; year <- genYear } yield CacheKey(title, year, _.toLowerCase.trim)
+  private val genKey: Gen[CacheKey]     = for { title <- genTitle; year <- genYear } yield CacheKey(title, year, _.toLowerCase(Locale.ROOT).trim)
 
   private val CandidateBudget = 50
 
@@ -68,7 +70,7 @@ class FilmIdPropertySpec extends AnyFlatSpec with Matchers with SeededProperties
   }
 
   it should "name a nonced candidate from the key and `#` and the nonce" in {
-    val key = CacheKey("Persepolis", Some(2007), _.toLowerCase)
+    val key = CacheKey("Persepolis", Some(2007), _.toLowerCase(Locale.ROOT))
     FilmId.fresh(key, bounded(_ => false)).value shouldBe "f" + Digest.sha1Hex("persepolis|2007").take(15)
     chain(key, 3).map(_.value) shouldBe List("persepolis|2007", "persepolis|2007#1", "persepolis|2007#2").map(k => "f" + Digest.sha1Hex(k).take(15))
   }
@@ -76,7 +78,7 @@ class FilmIdPropertySpec extends AnyFlatSpec with Matchers with SeededProperties
   "a legacy id" should "be the stored key, whichever way the key is given" in {
     forSeeded(genKey) { key =>
       FilmId.legacy(key).value shouldBe StoredMovieRecord.keyFor(key)
-      FilmId.legacy(key.cleanTitle, key.year, _.toLowerCase.trim) shouldBe FilmId.legacy(key)
+      FilmId.legacy(key.cleanTitle, key.year, _.toLowerCase(Locale.ROOT).trim) shouldBe FilmId.legacy(key)
       FilmId.legacy(key).value shouldBe key.normalized + "|" + key.year.fold("")(_.toString)
     }
   }
