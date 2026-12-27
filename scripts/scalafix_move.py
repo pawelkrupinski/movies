@@ -36,7 +36,7 @@ from seams.tool_files import Files  # noqa: E402
 TOOL = "scalafix-move"
 FULL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+")
 DEFINITION = r"^(final |sealed |abstract |case |private\[[a-z]+\] )*(class|trait|object|enum) "
-COMPILES = ("Test/compile", "identity/IntegrationTest/compile", "worker/IntegrationTest/compile", "web/IntegrationTest/compile", "web/PageTest/compile")
+COMPILES = ("Test/compile", "worker/IntegrationTest/compile", "web/IntegrationTest/compile", "web/PageTest/compile")
 
 
 def names(argv: List[str]) -> Tuple[str, str]:

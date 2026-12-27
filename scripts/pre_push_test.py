@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import pre_push  # noqa: E402
 from pre_push_fixture import FILES, HOOK, PlanCase, lines  # noqa: E402
 
-ALL_COMPILES = ["common/Test/compile", "identity/Test/compile", "testkit/Test/compile", "scrapers/Test/compile",
+ALL_COMPILES = ["common/Test/compile", "identity/Test/compile", "identity/It/compile", "testkit/Test/compile", "scrapers/Test/compile",
                 "repochecks/Test/compile", "worker/Test/compile", "worker/It/compile", "web/Test/compile",
                 "web/It/compile", "web/Page/compile", "e2e/Test/compile"]
 WORKER_REST = "worker/testOnly * -services.identity.* -scripts.* -tools.* -services.movies.HeavyRestSpec"
@@ -228,7 +228,7 @@ class CompilePlanTest(PlanCase):
         self.assertEqual(ALL_COMPILES, self.plan("--compile-plan", ["common/src/main/scala/A.scala"]))
 
     def test_down_the_chain(self):
-        self.assertEqual(ALL_COMPILES[2:], self.plan("--compile-plan", ["testkit/src/main/scala/A.scala"]))
+        self.assertEqual(ALL_COMPILES[3:], self.plan("--compile-plan", ["testkit/src/main/scala/A.scala"]))
         self.assertEqual(["scrapers/Test/compile", "worker/Test/compile", "worker/It/compile", "e2e/Test/compile"],
                          self.plan("--compile-plan", ["scrapers/src/main/scala/A.scala"]))
         self.assertEqual(["worker/Test/compile", "worker/It/compile", "e2e/Test/compile"],
@@ -252,7 +252,7 @@ class CompilePlanTest(PlanCase):
         self.assertEqual(["repochecks/Test/compile", "worker/It/compile"],
                          self.plan("--compile-plan", ["repochecks/src/test/scala/ASpec.scala"]))
         self.assertEqual(["http/Test/compile"], self.plan("--compile-plan", ["http/src/test/scala/ASpec.scala"]))
-        self.assertEqual(["identity/Test/compile"], self.plan("--compile-plan", ["identity/src/test/scala/ASpec.scala"]))
+        self.assertEqual(["identity/Test/compile", "identity/It/compile"], self.plan("--compile-plan", ["identity/src/test/scala/ASpec.scala"]))
 
     def test_a_module_already_compiled_is_not_named_twice(self):
         self.assertEqual(ALL_COMPILES, self.plan("--compile-plan", ["build.sbt", "web/src/test/scala/ASpec.scala",
