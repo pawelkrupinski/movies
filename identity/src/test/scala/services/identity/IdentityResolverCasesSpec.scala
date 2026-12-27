@@ -2985,6 +2985,21 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "rank the largest family first, and print each connector's shared title keys with their spread" in {
+    val films   = Seq(F(1321666, "Lalka", 2026, "Maciej Kawalski", 162), F(2, "Diuna", 2021, "Denis Villeneuve", 155))
+    val plain   = listing(Helios, "Lalka", Some(2026), Some("Maciej Kawalski"))
+    val premier = listing(Multikino, "Oficjalna premiera: Lalka")
+    val lone    = listing(KinoMuza, "Diuna", Some(2021), Some("Denis Villeneuve"))
+    val stages  = ResolveStages.over(Seq(lone, plain, premier), new FilmTable(films, normalizer), normalizer, weights, PinConstraints.None, TitleDecorations.resolver)
+
+    val anatomies = LargestFamilies.largest(stages)(2)
+
+    anatomies.map(_.listings) shouldBe Seq(2, 1)
+    thePoint {
+      anatomies.head.connectors.flatMap(_._2).distinct shouldBe Seq("id:1321666", "q:Lalka", "t:lalka(spread 1, whole)")
+    }
+  }
+
   /** The resolve of Leona's listings, each taking her film. */
   private def leonasTaken(): Resolution = {
     val r = shipped(leonasListings, Seq(leonasInstinto))

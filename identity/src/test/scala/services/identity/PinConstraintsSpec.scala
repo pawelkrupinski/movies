@@ -81,4 +81,23 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
     Pin(lalka.reverse, PinClaim.SameFilm, "someone else", "other words", At.plusSeconds(60)).id shouldBe lalkaPin.id
     Pin(lalka, PinClaim.IsFilm(TmdbId(1)), "fixture", "x", At).id should not be lalkaPin.id
   }
+
+  "the pins touching listings" should "be named by their ids, whichever of their listings is asked" in {
+    val one = Pin(Seq(stranger, lalka.head), PinClaim.SameFilm, "fixture", "one film", At)
+    val two = Pin(Seq(opetanie), PinClaim.NeverFilm(TmdbId(1)), "fixture", "never", At)
+    val set = PinConstraints(Seq(one, two))
+    set.idsTouching(Set(lalka.head)) shouldBe Set(one.id)
+    set.idsTouching(Set(opetanie, stranger)) shouldBe Set(one.id, two.id)
+    set.idsTouching(Set(lalka.last)) shouldBe empty
+  }
+
+  "a group pinned to two films" should "name no film, and the same film asserted twice names it once" in {
+    val two   = PinConstraints(Seq(
+      Pin(Seq(stranger), PinClaim.IsFilm(TmdbId(1)), "fixture", "a", At), Pin(Seq(stranger), PinClaim.IsFilm(TmdbId(2)), "fixture", "b", At)))
+    val twice = PinConstraints(Seq(
+      Pin(Seq(stranger), PinClaim.IsFilm(TmdbId(1)), "fixture", "a", At), Pin(Seq(stranger), PinClaim.IsFilm(TmdbId(1)), "fixture", "again", At)))
+    two.filmOf(stranger) shouldBe None
+    twice.filmOf(stranger) shouldBe Some(TmdbId(1))
+    twice.mustLinks shouldBe empty
+  }
 }

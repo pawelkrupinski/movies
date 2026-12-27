@@ -1,12 +1,11 @@
 package services.identity
 
-import models.{CinemaMovie, Helios, KinoMuza, Movie, Showtime, TmdbId}
+import models.{CinemaMovie, Helios, KinoMuza, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import java.time.LocalDateTime
-import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.identity.measures.Listing
 
 /** Family ids number the live families, reused as families go: a counter that only grew put every
@@ -17,12 +16,6 @@ class IncrementalResolverFamilyIdSpec extends AnyFlatSpec with Matchers {
 
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   private val show       = Showtime(LocalDateTime.of(2099, 3, 1, 18, 0), None)
-  private object NoLookups extends IdentityLookups {
-    def hasDetail(l: Listing) = false
-    def detail(l: Listing)    = Answer.Known(None)
-    def candidates(q: CandidateQuery) = Answer.Known(Nil)
-    def film(id: TmdbId)                 = Answer.Known(None)
-  }
   private def listing(cinema: models.Cinema, n: Int) = Listing.of(cinema, CinemaMovie(Movie(s"Film $n"), cinema, None,
     Some(s"https://example.org/${cinema.displayName}/$n"), None, Nil, Nil, Seq(show)), normalizer)
 
