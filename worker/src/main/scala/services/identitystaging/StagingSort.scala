@@ -28,8 +28,8 @@ private[services] final class StagingSort(waitingOn: ResolverDecision => Waiting
     clusters.foreach { decision =>
       val key   = keyOf(decision)
       val waits = waitingOn(decision)
-      if (!waits.settled) waiting += ((key, decision, waits))
-      else if (wasStaging.contains(key)) settled += key -> decision
+      if (!waits.settled) { waiting += ((key, decision, waits)); () }
+      else if (wasStaging.contains(key)) { settled += key -> decision; () }
       else digest.startedOf.get(key).foreach(w => between += ((key, decision, w)))
     }
     (waiting.result(), settled.result(), between.result())

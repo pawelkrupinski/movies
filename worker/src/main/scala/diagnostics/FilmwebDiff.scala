@@ -360,7 +360,7 @@ object FilmwebDiff {
     val rows = diffs.map { d =>
       val city = City.forCinema(d.cinema).map(_.slug.value).getOrElse("")
       List(today.toString, city, csvField(d.cinema.displayName),
-        d.oursCount, d.fwCount, d.shared, d.oursOnly, d.fwOnly, verdictLabel(d.verdict))
+        d.oursCount.toString, d.fwCount.toString, d.shared.toString, d.oursOnly.toString, d.fwOnly.toString, verdictLabel(d.verdict))
         .mkString(",")
     }
     (header +: rows).mkString("\n") + "\n"

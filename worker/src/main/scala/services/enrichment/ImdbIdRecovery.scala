@@ -22,7 +22,7 @@ final class ImdbIdRecovery(cache: MovieCache, ladder: ImdbIdLadder, clock: java.
     given LatestTitleYear = LatestTitleYear.at(now)
     val key = cache.keyOf(title, year)
     cache.get(key).filter(ImdbIdRecovery.recoverable).foreach { record =>
-      logger.info(s"IMDb-id: looking up '${key.cleanTitle}' (${key.year.getOrElse("?")}) [search='$searchTitle']")
+      logger.info(s"IMDb-id: looking up '${key.cleanTitle}' (${key.year.fold("?")(_.toString)}) [search='$searchTitle']")
       val found   = ladder.lookupId(ImdbIdQuery.of(searchTitle, year, record), now)
       val outcome = ImdbIdRecovery.decide(found, key, record, found.fold(Nil)(_ => cache.entries), searchTitle)
       outcome.write.foreach(cache.putIfPresent(key, _))
@@ -43,7 +43,7 @@ object ImdbIdRecovery {
   /** The outcome of `found` for `record` at `key`, `rows` being the cache's entries (read when the search found an id). */
   def decide(found: Option[ImdbId], key: CacheKey, record: MovieRecord,
              rows: Iterable[(CacheKey, MovieRecord)], searchTitle: String): Outcome = {
-    val label = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
+    val label = s"'${key.cleanTitle}' (${key.year.fold("?")(_.toString)})"
     found match {
       case Some(id) if heldByAnotherFilm(id, key, record, rows) =>
         Outcome(s"IMDb-id: $label → $id refused: another film already holds it [search='$searchTitle']", refused = true, None)

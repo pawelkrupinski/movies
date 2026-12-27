@@ -43,6 +43,6 @@ object QueueEnrichmentRetrigger {
   private[tasks] def notes(key: CacheKey, applicable: Set[RetriggerKind], dropped: Set[RetriggerKind]): Seq[String] = {
     def listed(kinds: Set[RetriggerKind]) = kinds.map(_.toString).toSeq.sorted.mkString(", ")
     Option.when(dropped.nonEmpty)(s"Dropping ${listed(dropped)} retrigger for '${key.cleanTitle}' — source not enabled in this country").toSeq ++
-      Option.when(applicable.nonEmpty)(s"Merge retrigger for '${key.cleanTitle}' (${key.year.getOrElse("—")}): ${listed(applicable)}")
+      Option.when(applicable.nonEmpty)(s"Merge retrigger for '${key.cleanTitle}' (${key.year.fold("—")(_.toString)}): ${listed(applicable)}")
   }
 }

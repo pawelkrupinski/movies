@@ -105,9 +105,10 @@ class HostCircuitBreakerHttpFetch(
   locally {
     val at = clock.instant()
     try remembered.load().foreach { h =>
-      if (h.failedAt.isAfter(at.minusMillis(HostCircuitBreakerHttpFetch.RememberFor.toMillis)))
+      if (h.failedAt.isAfter(at.minusMillis(HostCircuitBreakerHttpFetch.RememberFor.toMillis))) {
         breakers.put(h.host, Breaker(failureThreshold, Some(at), h.lastFailure, openDuration.toMillis))
-      else keep(_.recovered(h.host))
+        ()
+      } else keep(_.recovered(h.host))
     }
     catch { case scala.util.control.NonFatal(e) => logger.error("breaker: could not read the hosts left unrecovered; starting with none", e) }
   }

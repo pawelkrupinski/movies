@@ -124,7 +124,7 @@ class UptimeMonitor(
       Await.result(c.createIndex(
         Indexes.compoundIndex(Indexes.ascending("service"), Indexes.ascending("bucket"))
       ).toFuture(), IndexTimeout)
-    }.recover { case NonFatal(exception) => logger.error(s"Uptime compound index creation failed: ${exception.getMessage}") }
+    }.map(_ => ()).recover { case NonFatal(exception) => logger.error(s"Uptime compound index creation failed: ${exception.getMessage}") }
   }
 
   /** The recurring background work this monitor runs once hydrate lands, as data

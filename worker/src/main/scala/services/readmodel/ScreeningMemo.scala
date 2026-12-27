@@ -119,7 +119,7 @@ private[readmodel] final class ScreeningMemo {
     byCard.get(card).filter(_.contains(key)).foreach { rows =>
       if (isWhole(key)) wholeKeys -= 1
       val rest = rows - key
-      if (rest.isEmpty) byCard.remove(card) else byCard.update(card, rest)
+      if (rest.isEmpty) { val _ = byCard.remove(card) } else byCard.update(card, rest)
     }
   }
 

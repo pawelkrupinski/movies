@@ -144,8 +144,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val heldUnindexed = mutable.HashSet.empty[ListingKey]
     held.foreach { k =>
       entries.get(k) match {
-        case Some(e) => e.heldAt = heldMark; if (e.listing == null) keys += k
-        case None    => heldUnindexed += k; keys += k
+        case Some(e) => e.heldAt = heldMark; if (e.listing == null) { keys += k; () }
+        case None    => heldUnindexed += k; keys += k; ()
       }
     }
     entries.valuesIterator.foreach(e => if (e.listing != null && e.heldAt != heldMark) keys += e.key)

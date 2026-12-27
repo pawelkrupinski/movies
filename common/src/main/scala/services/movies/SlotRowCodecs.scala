@@ -38,7 +38,7 @@ private[movies] abstract class SlotKeyedRowFields {
   protected def readOwn(name: String, r: BsonReader, c: DecoderContext): Unit
 
   /** Whether the row carried every key field it requires. */
-  protected def keyed: Boolean = Seq(id, filmId, slotKey, updatedAt).forall(java.util.Objects.nonNull)
+  protected def keyed: Boolean = Seq[AnyRef](id, filmId, slotKey, updatedAt).forall(java.util.Objects.nonNull)
 }
 
 /** A `screenings` row read field by field — its showtimes through [[ShowtimeCodec]].

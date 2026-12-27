@@ -86,7 +86,7 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
     held.remove(question)
     held.remove(AgreementSnapshot.Fresh(question))
     question match {
-      case Question.Poster(poster) => held.remove(AgreementSnapshot.Unread(poster))
+      case Question.Poster(poster) => held.remove(AgreementSnapshot.Unread(poster)); ()
       case _                       => ()
     }
   }

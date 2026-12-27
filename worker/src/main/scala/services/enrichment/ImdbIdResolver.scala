@@ -67,7 +67,7 @@ class ImdbIdResolver(
 
   /** What a failed lookup came to: logged, and asked again on a growing backoff unless [[ImdbIdResolver.verdict]] says not. */
   private def afterFailure(title: String, year: Option[Int], searchTitle: String, attempt: Int, failure: Throwable): Unit = {
-    val lookup = s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed"
+    val lookup = s"IMDb-id: lookup for '$title' (${year.fold("?")(_.toString)}) [search='$searchTitle'] failed"
     ImdbIdResolver.verdict(failure, failedLookups) match {
       case ImdbIdResolver.Verdict.GaveUp     => logger.info(s"$lookup for good: ${failure.getMessage}")
       case ImdbIdResolver.Verdict.NotRetried =>

@@ -66,7 +66,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
     if (changes.cleanMet) pass.cleanMet()
     if (changes.backfill && pass.backfill()) pass.backfilled += id
     pass.resolves += changes.resolves
-    changes.waiting.foreach(_.fold(waiting -= id)(waiting(id) = _))
+    changes.waiting.foreach(_.fold { waiting -= id; () }(waiting(id) = _))
     indexed(id, digest, changes.index, pass)
     outcome.verdict
   }

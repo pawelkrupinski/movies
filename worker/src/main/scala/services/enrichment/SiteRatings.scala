@@ -39,7 +39,7 @@ class SiteRatings[A](
 
   override protected def refreshConcurrency: Int = site.walkConcurrency
 
-  private def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
+  private def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.fold("?")(_.toString)})"
 
   // ── Per row ────────────────────────────────────────────────────────────────
 
@@ -66,7 +66,7 @@ class SiteRatings[A](
         case None        => cache.get(key).flatMap(scoreFrom(key, _, url, now))
       }
     case Found.Whole(url, page) =>
-      logger.info(s"${site.name}: ${label(key)} → URL discovered $url ${columns.noun}=${page.score.getOrElse("—")}")
+      logger.info(s"${site.name}: ${label(key)} → URL discovered $url ${columns.noun}=${page.score.fold("—")(v => s"$v")}")
       val moved = storeWhole(key, row, page, Some(url), now)
       site.pageTaken(key, row)
       moved
@@ -77,7 +77,7 @@ class SiteRatings[A](
     verdict(key, row, url, site.read(key, row, url)).flatMap { read =>
       val moved = read match {
         case PageRead.Read(page) =>
-          logger.info(s"${site.name}: ${label(key)} $url → page read whole ${columns.noun}=${page.score.getOrElse("—")}")
+          logger.info(s"${site.name}: ${label(key)} $url → page read whole ${columns.noun}=${page.score.fold("—")(v => s"$v")}")
           storeWhole(key, row, page, None, now)
         case PageRead.Scored(Some(score)) =>
           persistIfMoved(key, url, columns.score(row), score)
@@ -112,7 +112,7 @@ class SiteRatings[A](
   private[enrichment] def persistIfMoved(key: CacheKey, url: String, stored: Option[A], fresh: A): Option[String] = {
     val commit = !stored.contains(fresh)
     logger.info(s"${site.name}: ${label(key)} $url → ${columns.noun} $fresh" +
-      (if (commit) s" (was ${stored.getOrElse("—")})" else " (unchanged)"))
+      (if (commit) s" (was ${stored.fold("—")(v => s"$v")})" else " (unchanged)"))
     if (commit) { val _ = cache.putIfPresent(key, columns.withScore(_, Some(fresh))); Some(columns.badge(fresh)) }
     else None
   }
@@ -200,7 +200,7 @@ class SiteRatings[A](
   private def rescored(key: CacheKey, tmdbId: Option[TmdbId], url: String, stored: Option[A], fresh: Option[A],
                        counts: SiteRatings.WalkCounts): Unit =
     if (fresh != stored) {
-      logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.getOrElse("—")} → ${fresh.getOrElse("—")}")
+      logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.fold("—")(v => s"$v")} → ${fresh.fold("—")(v => s"$v")}")
       val _ = cache.putIfPresent(key, columns.withScore(_, fresh))
       fresh.foreach(score => recordCadenceChange(key, tmdbId, Some(columns.badge(score))))
       val _ = counts.changed.incrementAndGet()

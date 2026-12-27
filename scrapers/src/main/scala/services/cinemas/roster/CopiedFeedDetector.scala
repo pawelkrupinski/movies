@@ -121,7 +121,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   /** `cinema`'s listings indexed by `fingerprints` in place of the ones it held before. */
   private def hold(cinema: Cinema, fingerprints: Array[Long]): Unit = {
     held.remove(cinema).foreach(_.foreach { fp =>
-      owners.get(fp).map(_.filterNot(_ == cinema)).foreach(rest => if (rest.isEmpty) owners.remove(fp) else owners.update(fp, rest))
+      owners.get(fp).map(_.filterNot(_ == cinema)).foreach(rest => if (rest.isEmpty) { val _ = owners.remove(fp) } else owners.update(fp, rest))
     })
     fingerprints.foreach(fp => owners.update(fp, cinema :: owners.getOrElse(fp, Nil)))
     held.update(cinema, fingerprints)

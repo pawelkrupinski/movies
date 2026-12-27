@@ -37,7 +37,7 @@ object ElectricCinemaParser {
     require(catalogue.nonEmpty, "no films in Electric Cinema's data file — the site changed")
     val slots = for {
       screening <- wire.screenings
-      if screening.cinema.contains(cinemaId) && !closed(screening)
+      if screening.cinema.contains(cinemaId.value) && !closed(screening)
       film      <- screening.film.toSeq if catalogue.contains(film)
       day       <- screening.day.flatMap(ScrapeClock.isoDate).toSeq if ScrapeHorizon.includes(today)(day)
       time      <- screening.time.flatMap(ScrapeClock.isoTime).toSeq

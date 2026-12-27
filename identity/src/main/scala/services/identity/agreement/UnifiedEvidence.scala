@@ -220,7 +220,7 @@ object UnifiedEvidence {
     // family.feedLink). DE Astor's "ATMOS: Michael": Cineamo links Dreyer's 1924 film and copies its year, which denied the
     // 2026 biopic sixteen venues bill; Filmweb's family took the 1924 film by that year. Not a link to the current film
     // over an older namesake (DE Gröben-Lichtspiele's "Camouflage OmU": Cineamo and Filmweb on the 2026 Ukrainian film).
-    private val copiedYearDenied = if (c.listings.isEmpty || c.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year))) Map.empty[Int, Int]
+    private val copiedYearDenied = if (c.listings.isEmpty || c.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year))) Map.empty[TmdbId, Int]
       else c.nodes.flatMap(_.candidates).filter(first => first.rank.contains(1) && first.denied && first.titleNamesIt &&
         first.measures.get("year.delta").exists(!_.isMissing))
         .flatMap(first => first.film.year.filter(_ >= c.thisYear - 1).map(first.tmdbId -> _)).toMap

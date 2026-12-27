@@ -144,7 +144,7 @@ object MovieService {
    *  shipped no originalTitle, so accessibility-decorated rows ("Kino bez barier: Freak Show (AD)") query IMDb as just
    *  "Freak Show"; TMDB's originalTitle, when present, is already canonical and needs no stripping. */
   private[corpus] def publicationOf(finalKey: CacheKey, record: MovieRecord, normalizer: services.titles.TitleNormalizer): Publication = {
-    val matched = s"TMDB: '${finalKey.cleanTitle}' (${finalKey.year.getOrElse("?")}) → matched tmdbId=${record.tmdbId.getOrElse("—")}"
+    val matched = s"TMDB: '${finalKey.cleanTitle}' (${finalKey.year.fold("?")(v => s"$v")}) → matched tmdbId=${record.tmdbId.fold("—")(v => s"$v")}"
     record.imdbId match {
       case Some(id) => Publication(s"$matched imdbId=$id", None)
       case None =>

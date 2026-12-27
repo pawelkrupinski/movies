@@ -178,7 +178,7 @@ class UnscreenedCleanup(
   private def alive(slot: SourceData): Boolean =
     slot.title.exists(_.trim.nonEmpty) || slot.showtimes.nonEmpty || slot.showtimeStartMinutes.exists(_.nonEmpty)
 
-  private def label(key: CacheKey): String = s"${key.cleanTitle} (${key.year.getOrElse("—")})"
+  private def label(key: CacheKey): String = s"${key.cleanTitle} (${key.year.fold("—")(_.toString)})"
 
   def start(): Unit = {
     cache.onResident((key, film) => film.foreach(f => if (unscreened(f.record)(using LatestTitleYear.of(clock))) nominate(key)))

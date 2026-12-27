@@ -40,7 +40,7 @@ object ImdbRowUpdates {
 
     /** The log line: the rating read, what it moved from (`previous`) and whether the details slot moves too. */
     def describe(previous: Option[Double]): String =
-      s"rating ${fresh.getOrElse("none")}" + rating.fold("")(_ => s" (changed from ${previous.getOrElse("—")})") +
+      s"rating ${fresh.fold("none")(_.toString)}" + rating.fold("")(_ => s" (changed from ${previous.fold("—")(_.toString)})") +
         (if (slotMoves) " + details slot" else "")
 
     /** The cadence signal: the DISPLAYED rating moving (its badge text); a details-slot-only refresh isn't one. */

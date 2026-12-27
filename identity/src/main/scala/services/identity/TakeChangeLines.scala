@@ -52,7 +52,7 @@ final class TakeChangeLines(country: Country, build: CommitSha, titleRules: List
     val repro  = reproOf(key)
     val pinned = decision.exists(_.basis == ResolverDecision.Basis.Pinned) || prior.exists(_.basis == ResolverDecision.Basis.Pinned)
     val message = s"identity take change: ${take.kind.label} ${key.venue} | ${key.rawTitle}: " +
-      s"${film(take.before, was)} -> ${film(take.after, now.map(_._2))} (${take.previousFilm.getOrElse("new")}); reason $reason" +
+      s"${film(take.before, was)} -> ${film(take.after, now.map(_._2))} (${take.previousFilm.fold("new")(v => s"$v")}); reason $reason" +
       prior.fold("")(p => s"; before ${p.basis} (${ResolverDecision.percent(p.confidence)})${p.reason.fold("")(r => s": $r")}") +
       take.cause.fold("")(c => s"; cause ${c.label}") + s"; explain: $repro"
     Line(message, moveFields(take, was, now) ++ decisionFields(key, decision, published) ++

@@ -54,7 +54,7 @@ abstract class CacheRefresher(
    *  (the badge text it became), else `None` — the signal the adaptive
    *  [[services.cadence.RatingCadence]] backs off on. */
   private[services] def refreshOneSync(key: CacheKey): Option[String] = {
-    logger.info(s"$sourceName: resolving '${key.cleanTitle}' (${key.year.getOrElse("?")})")
+    logger.info(s"$sourceName: resolving '${key.cleanTitle}' (${key.year.fold("?")(_.toString)})")
     refreshOne(key)
   }
 
@@ -81,7 +81,7 @@ abstract class CacheRefresher(
   private def recheckRow(key: CacheKey, record: MovieRecord): CacheRefresher.RowOutcome =
     Try(refreshOneSync(key)).fold(
       exception => {
-        logger.warn(s"$sourceName: re-check of '${key.cleanTitle}' (${key.year.getOrElse("?")}) failed: ${exception.getMessage}")
+        logger.warn(s"$sourceName: re-check of '${key.cleanTitle}' (${key.year.fold("?")(_.toString)}) failed: ${exception.getMessage}")
         CacheRefresher.RowOutcome.Failed
       },
       moved => {

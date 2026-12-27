@@ -60,7 +60,7 @@ final class RottenTomatoesRatings(
     yearDenial(film, page).orElse(creditDenial(film, page))
 
   private def yearDenial(film: RatingSiteFilms.Film, page: RottenTomatoesClient.Page): Option[String] =
-    Option.when(film.otherFilmsYear(page.year, page.directors))(s"page names ${page.year.getOrElse("?")}")
+    Option.when(film.otherFilmsYear(page.year, page.directors))(s"page names ${page.year.fold("?")(_.toString)}")
 
   // An UNDATED page is no evidence on year, and RT leaves many undated — so the year guard waved through
   // /m/sacrifice (Umberto Lenzi's 1972 "Sacrifice!") for Romain Gavras's 2026 "Sacrifice" ("Bogaci i martwi").

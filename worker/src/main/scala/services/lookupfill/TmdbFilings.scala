@@ -66,7 +66,7 @@ object TmdbFilings {
   /** The failure-history key of a POST to IMDb's endpoint (its query's id), none for any other POST. */
   def postFailureKey(url: String, body: String): Option[String] =
     Option.when(url == ImdbClient.Endpoint)(
-      s"$url ${ImdbClient.titlesQueryId(body).orElse(ImdbClient.identityRecordId(body)).getOrElse("")}")
+      s"$url ${ImdbClient.titlesQueryId(body).orElse(ImdbClient.identityRecordId(body)).fold("")(_.value)}")
 
   /** A POST's answer: IMDb's titles of one title (`ImdbClient.titlesOf`), or its identity record
    *  (`ImdbClient.identityRecord`). A 404 is IMDb having no such title -- no titles, no record -- as the client reads

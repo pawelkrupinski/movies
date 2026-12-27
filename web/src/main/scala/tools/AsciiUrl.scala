@@ -28,7 +28,7 @@ object AsciiUrl {
     else {
       val out = new StringBuilder(url.length + 16)
       url.foreach { c =>
-        if (Allowed(c)) out.append(c)
+        if (Allowed(c)) { out.append(c); () }
         else c.toString.getBytes(UTF_8).foreach(b => out.append(f"%%${b & 0xff}%02X"))
       }
       out.toString

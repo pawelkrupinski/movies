@@ -87,7 +87,7 @@ class AlternatywyClient(
     val headings = mutable.ArrayBuffer.empty[String]
     val out      = mutable.ArrayBuffer.empty[Screening]
     nodes.foreach { element =>
-      if (element.tagName == "span") headings += element.text().trim
+      if (element.tagName == "span") { headings += element.text().trim; () }
       else {
         if (headings.length >= 4)
           screeningFrom(headings.takeRight(4).toSeq, element).foreach(out += _)

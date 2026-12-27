@@ -63,7 +63,7 @@ class OmdbBackfill(
         case Some(imdbId) =>
           // `orElse` against the LIVE row: a canonical writer that won the race keeps its id.
           val _ = cache.putIfPresent(key, _.withImdbIdIfMissing(imdbId)) // false: the row is gone
-          logger.info(s"OMDb: '${search.label(key, e)}' (${key.year.getOrElse("?")}) recovered imdbId $imdbId")
+          logger.info(s"OMDb: '${search.label(key, e)}' (${key.year.fold("?")(_.toString)}) recovered imdbId $imdbId")
           Some(s"imdbId $imdbId")
       }
     }
@@ -88,7 +88,7 @@ class OmdbBackfill(
             spent.compareAndSet(None, Some(budget))
             val _ = deferred.incrementAndGet()
           case NonFatal(t) =>
-            logger.warn(s"OMDb backfill: '${key.cleanTitle}' (${key.year.getOrElse("?")}) not looked up — ${t.getClass.getSimpleName}: ${t.getMessage}")
+            logger.warn(s"OMDb backfill: '${key.cleanTitle}' (${key.year.fold("?")(_.toString)}) not looked up — ${t.getClass.getSimpleName}: ${t.getMessage}")
             val _ = failed.incrementAndGet()
         }
       }

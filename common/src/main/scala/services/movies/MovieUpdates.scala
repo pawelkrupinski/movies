@@ -44,8 +44,8 @@ private[movies] object MovieUpdates {
       doc
     })
     p.data.foreach {
-      case (source, FieldUpdate.SetTo(sd)) => atoms += Updates.set(s"sourceData.${source.displayName}", sd)
-      case (source, FieldUpdate.Unset)     => atoms += Updates.unset(s"sourceData.${source.displayName}")
+      case (source, FieldUpdate.SetTo(sd)) => atoms += Updates.set(s"sourceData.${source.displayName}", sd); ()
+      case (source, FieldUpdate.Unset)     => atoms += Updates.unset(s"sourceData.${source.displayName}"); ()
       case (_, FieldUpdate.NoChange)       => ()
     }
     atoms += Updates.set("updatedAt", BsonDateTime(updatedAt.toEpochMilli))

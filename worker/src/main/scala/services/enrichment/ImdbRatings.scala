@@ -74,7 +74,7 @@ class ImdbRatings(
       val detailsResult = Try(imdb.details(id))
       ratingResult.failed.foreach(exception => logger.debug(s"IMDb refresh: $id lookup failed: ${exception.getMessage}"))
       val update = updates.of(enrichment, ratingResult.toOption.flatten, detailsResult.toOption.flatten)
-      update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.getOrElse("—")} → $r"))
+      update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.fold("—")(_.toString)} → $r"))
       update.writes.foreach(cache.putIfPresent(key, _))
       update.badge.foreach(badge => recordCadenceChange(key, enrichment.tmdbId, Some(badge)))
       ImdbRatings.outcome(ratingResult, update)
@@ -93,7 +93,7 @@ object ImdbRatings {
     else if (update.moves) CacheRefresher.RowOutcome.Changed
     else CacheRefresher.RowOutcome.Unchanged
 
-  private[enrichment] def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
+  private[enrichment] def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.fold("?")(_.toString)})"
 
   def startMessage(cached: Int, withImdb: Int): String =
     s"IMDb refresh: starting tick over $withImdb cached row(s) with imdbId" +

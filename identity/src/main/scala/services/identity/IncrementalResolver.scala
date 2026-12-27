@@ -420,7 +420,7 @@ object IncrementalResolver {
    *  are re-resolved on restore. The country's own title rules are not in it: the store records them apart
    *  ([[TitleRuleRecord]]), and a change to them re-resolves only the families that read what moved. */
   def rulesVersion(code: String, calibration: IdentityCalibration, decorations: TitleDecorations, pins: PinConstraints): String =
-    Seq(code, calibration.hashCode, decorations.hashCode, pins.hashCode, TitleRuleRecord.relayVersion).mkString(":")
+    Seq(code, calibration.hashCode.toString, decorations.hashCode.toString, pins.hashCode.toString, TitleRuleRecord.relayVersion).mkString(":")
 
   /** How many of the largest families, and of each one's busiest nodes, the model reports. */
   val Largest = 3

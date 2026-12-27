@@ -193,7 +193,7 @@ class ImdbClient(http: HttpFetch) {
     // shares the year.
     val topAnswer = answer.d.getOrElse(Nil).flatMap(_.id).find(_.startsWith("tt"))
     exact.orElse(year.flatMap(request => movies.headOption.collect {
-      case s if s.year.contains(request) && topAnswer.contains(s.id) => s.id
+      case s if s.year.contains(request) && topAnswer.contains(s.id.value) => s.id
     }))
   }
 }

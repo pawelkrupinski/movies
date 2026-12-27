@@ -91,7 +91,7 @@ final class CorpusCensus(
   }
 
   private def publishQuietly(): Unit = {
-    val _ = Try(publish()).recover { case NonFatal(e) => logger.warn(s"corpus-census publish failed: ${e.getMessage}") }
+    val _ = Try(publish()).map(_ => ()).recover { case NonFatal(e) => logger.warn(s"corpus-census publish failed: ${e.getMessage}") }
     ()
   }
 

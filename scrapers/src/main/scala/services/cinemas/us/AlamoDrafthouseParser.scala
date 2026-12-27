@@ -190,7 +190,7 @@ object AlamoDrafthouseParser {
    *  into a silently empty venue. */
   private def cinemaIdFor(data: AlamoDrafthouseWire.Venue, venueSlug: AlamoVenueSlug): Option[AlamoCinemaId] =
     data.market.flatMap(_.cinemas)
-      .find(c => c.slug.contains(venueSlug))
+      .find(c => c.slug.contains(venueSlug.value))
       .flatMap(_.id)
 
   /** A session the public can't book: the payload's own `isHidden` flag, or the

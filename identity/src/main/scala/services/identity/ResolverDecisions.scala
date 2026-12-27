@@ -67,7 +67,7 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
 
   private def bestRejected(read: ClusterDecisionFacts): Option[String] =
     read.scored.headOption.filter(scored => !read.film.contains(scored.candidate.tmdbId)).map { scored =>
-      val why = scored.denial.orElse(scored.untaken).fold("")(reason => s", ${if (scored.denied) "denied" else "untaken"}: $reason,")
+      val why = scored.denial.map(_.toString).orElse(scored.untaken).fold("")(reason => s", ${if (scored.denied) "denied" else "untaken"}: $reason,")
       s"best ${if (scored.denied) "vetoed" else "rejected"} candidate ${scored.candidate.tmdbId} at ${ResolverDecision.percent(scored.probability)}$why (${calibration.explain(ListingFilm, scored.measures)})"
     }
 

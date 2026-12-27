@@ -163,7 +163,7 @@ object MongoFilmIdCounterStore extends Logging {
     (id.filter(_.isString).map(_.asString.getValue), counter) match {
       case (Some(filmId), Some(c)) => Some(FilmIdCounter(FilmId(filmId), c))
       case (_, reserved) =>
-        logger.error(s"$Collection: entry ${id.getOrElse("(no _id)")} does not decode (${doc.toJson.take(200)}) — skipped" +
+        logger.error(s"$Collection: entry ${id.fold("(no _id)")(v => s"$v")} does not decode (${doc.toJson.take(200)}) — skipped" +
           reserved.fold("")(c => s", its counter $c kept reserved"))
         reserved.map(c => FilmIdCounter(FilmId(s"$UndecodedPrefix${id.fold("")(_.toString)}"), c))
     }

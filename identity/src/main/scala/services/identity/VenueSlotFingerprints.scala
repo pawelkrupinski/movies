@@ -47,9 +47,10 @@ final class MongoVenueSlotFingerprints(db: MongoDatabase) extends VenueSlotFinge
   def update(added: Set[Long], removed: Set[Long]): Unit = {
     removed.toSeq.grouped(Batch).foreach(ids => Await.result(collection.deleteMany(Filters.in("_id", ids*)).toFuture(), Timeout))
     added.toSeq.grouped(Batch).foreach { ids =>
-      try Await.result(collection.insertMany(ids.map(id => Document(encode(id))), InsertManyOptions().ordered(false)).toFuture(),
-        Timeout)
-      catch {
+      try {
+        val _ = Await.result(collection.insertMany(ids.map(id => Document(encode(id))), InsertManyOptions().ordered(false)).toFuture(),
+          Timeout)
+      } catch {
         // Already there (a write retried, or a worker beside this one wrote it): the fact stands either way.
         case bulk: com.mongodb.MongoBulkWriteException if bulk.getWriteErrors.stream().allMatch(_.getCode == DuplicateKey) => ()
       }

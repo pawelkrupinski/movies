@@ -109,7 +109,7 @@ object PerformanceBudget {
    *  so they never reach the shared one. */
   final case class Report(file: Path) {
     def record(budget: PerformanceBudget, actual: Long): Unit = {
-      val line = Seq(budget.name, actual, budget.measured, budget.floor, budget.limit).mkString("", "\t", "\n")
+      val line = Seq(budget.name, actual.toString, budget.measured.toString, budget.floor.toString, budget.limit.toString).mkString("", "\t", "\n")
       Try {
         Files.createDirectories(file.toAbsolutePath.getParent)
         Files.write(file, line.getBytes(UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND)

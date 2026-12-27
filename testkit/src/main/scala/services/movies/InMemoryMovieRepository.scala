@@ -251,8 +251,8 @@ class InMemoryMovieRepository(
     val held = MoviesUpsert.identityChanging(previous.map(identity), storedKey, e.tmdbId) &&
       store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
     // Mongo's upsert says so too; without it a refused write here was silent.
-    if (held) InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
-      s"document already holds its key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document")
+    if (held) InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.fold("—")(_.toString)}) refused: another " +
+      s"document already holds its key or its tmdbId=${e.tmdbId.fold("?")(v => s"$v")} — the film keeps its previous document")
     held
   }
 

@@ -109,7 +109,7 @@ class MongoFallbackStore(
           c.updateOne(Filters.eq("_id", state.cinema), tools.MongoUpdates.setEach(toDocument(state)), new UpdateOptions().upsert(true)).toFuture(),
           WriteTimeout
         )
-      }.recover { case NonFatal(exception) => logger.error(s"Filmweb-fallback write failed for ${state.cinema}: ${exception.getMessage}") }
+      }.map(_ => ()).recover { case NonFatal(exception) => logger.error(s"Filmweb-fallback write failed for ${state.cinema}: ${exception.getMessage}") }
     }
   }
 
