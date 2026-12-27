@@ -142,7 +142,7 @@ object Agreement {
   /** The TMDB film TMDB finds by the IMDb id `tt`, the find noted in `finding` while it is not answered yet — `Unknown`
    *  until it was `attempted` (the settle rule, docs/design/identity-questions.md step 4), then none. */
   private[identity] def tmdbFound(tmdbOf: ImdbId => Answer[Option[TmdbId]], tt: ImdbId, finding: mutable.Set[Question],
-                                  attempted: Question => Boolean = _ => false): Answer[Option[TmdbId]] = {
+                                  attempted: Question => Boolean): Answer[Option[TmdbId]] = {
     val answer = tmdbOf(tt)
     // asked every pass; once attempted and not answered, Failed: read as TMDB holding none where it is decided on
     // (Answer.failedAs), the take decided without it
