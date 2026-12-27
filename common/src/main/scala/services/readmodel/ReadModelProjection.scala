@@ -1,6 +1,5 @@
 package services.readmodel
 
-import tools.Spaces.trimmed
 import models.*
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
@@ -97,7 +96,7 @@ object ReadModelProjection {
    *  once (by case), none the shown `title` again. */
   private def searchTitlesOf(r: MovieRecord, title: String): Seq[String] = {
     val spellings = SearchTitleSources.flatMap(r.data.get).flatMap(_.originalTitle) ++ r.tmdbSlot.flatMap(_.englishTitle)
-    spellings.map(_.trimmed).filter(_.nonEmpty).filterNot(_.equalsIgnoreCase(title.trimmed)).distinctBy(_.toLowerCase(java.util.Locale.ROOT))
+    spellings.map(_.trim).filter(_.nonEmpty).filterNot(_.equalsIgnoreCase(title.trim)).distinctBy(_.toLowerCase(java.util.Locale.ROOT))
   }
 
   /** Per-city synopsis overrides for the read model, keyed by `City.slug`. For
