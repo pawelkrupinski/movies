@@ -47,7 +47,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
   private[agreement] def verdictOf(decision: ResolverDecision, id: String, listings: Seq[Listing], digest: Long,
                         pass: AgreementPass): Option[StoredVerdict] = {
     // a wait is decided for one shape of the cluster: one kept for another is no wait of this one, whatever decides it now
-    if (waiting.get(id).exists(_.listings != digest)) waiting -= id
+    waiting.get(id).filter(_.listings != digest).foreach(_ => waiting -= id)
     val found   = heldFor(id, digest, pass)
     val source  = new VerdictSource(evidence, verdicts, inline, this, id, listings, digest, found, pass)
     val cluster = ClusterVerdicts.Cluster(id, listings, digest, found, waiting.get(id), decidedUnder, pass.version, evidence.version,
@@ -71,13 +71,13 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
     outcome.verdict
   }
 
-  /** The index's change `change` of cluster `id`'s verdict made: a verdict decided stored (moved, when it is not the one
-   *  held) and checked at the apply's version. */
+  /** The index's change `change` of cluster `id`'s verdict made: a verdict decided stored (moved) and checked at the apply's
+   *  version. */
   private def indexed(id: String, digest: Long, change: Option[ClusterVerdicts.IndexChange], pass: AgreementPass): Unit = change.foreach {
     case ClusterVerdicts.IndexChange.Checked         => verdicts.check(id, digest, pass.version)
     case ClusterVerdicts.IndexChange.Unchecked       => verdicts.uncheck(id)
     case ClusterVerdicts.IndexChange.Decided(verdict) =>
-      if (!verdicts.get(id).contains(verdict)) pass.moved += verdict
+      pass.moved += verdict
       verdicts.check(id, digest, pass.version)
   }
 
@@ -143,7 +143,7 @@ private[agreement] object ClusterVerdicts {
       // again nor spends a later apply's budget again while its cluster waits
       .getOrElse {
         val other   = found.filter(_.rules != decidedUnder)
-        val changes = kept.fold(Changes(cleanMet = false, backfill = false))(_._2).asking(unreached).copy(backfill = other.isDefined)
+        val changes = kept.fold(Changes(cleanMet = false, backfill = other.isDefined))(_._2).asking(unreached)
         if (other.isDefined && !cluster.backfillLeft) Outcome(other, changes)
         else waitedOrResolved(held, cluster, weighing, changes)
       }
@@ -166,14 +166,16 @@ private[agreement] object ClusterVerdicts {
     // standing — when every TMDB search was filed under one id, any search filed anywhere read every verdict that read
     // one whole (DE 2026-10-27: ~4 s, 1.5 GB an apply); each search has its own since (docs/design/search-filing-ids.md)
     val cleaned = held(ReceiptKeys.Clean)
-    // read again because an answer was filed: a stale one among its reads is asked again too — a quiet tick reads none
-    val stale   = if (cleaned.clean && cleaned.reread) held(ReceiptKeys.Stale) else Set.empty[Question]
-    if (cleaned.clean && cluster.validates) {
-      // the full validation's: read again whole, though the index calls it standing — a drift is decided again
-      val checked = held(ReceiptKeys.Verified)
-      (checked.drifted == 0, Changes(stale, checked, cleanMet = true, backfill = false))
+    if (cleaned.clean) {
+      // read again because an answer was filed: a stale one among its reads is asked again too — a quiet tick reads none
+      val stale = if (cleaned.reread) held(ReceiptKeys.Stale) else Set.empty[Question]
+      if (cluster.validates) {
+        // the full validation's: read again whole, though the index calls it standing — a drift is decided again
+        val checked = held(ReceiptKeys.Verified)
+        (checked.drifted == 0, Changes(stale, checked, cleanMet = true, backfill = false))
+      }
+      else (true, Changes(stale, cleanMet = true, backfill = false))
     }
-    else if (cleaned.clean) (true, Changes(stale, cleanMet = true, backfill = false))
     else if (held(ReceiptKeys.Stands)) (true, Changes(held(ReceiptKeys.Stale), cleanMet = false, backfill = false, index = Some(IndexChange.Checked)))
     else (false, Changes(cleanMet = false, backfill = false))
   }

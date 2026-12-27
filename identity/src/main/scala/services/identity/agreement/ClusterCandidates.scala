@@ -27,7 +27,7 @@ private[agreement] final class ClusterCandidates(evidence: AgreementEvidence, ch
    *  notes in its receipt ([[CorrectionRecords.candidatesOf]]). */
   def read(id: String, digest: Long, listings: Seq[Listing]): CandidateFilms = {
     val applying = evidence.version
-    val kept = candidateFilms.get(id).filter(kept => kept.digest == digest && kept.blindAt.forall(_ == applying) &&
+    val kept = candidateFilms.get(id).filter(kept => kept.blindAt.forall(_ == applying) &&
       candidateFilms.clean(id, digest, applying, changes.changedSince, again = (read, recorded) => evidence.digestNow(read, AgreementEvidence.listingIn(listings)).contains(recorded)))
     kept.foreach(now => evidence.tracked(now.reads))
     kept.getOrElse {

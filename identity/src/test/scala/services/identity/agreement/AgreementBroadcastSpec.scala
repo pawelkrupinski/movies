@@ -414,4 +414,23 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
       stage.wanted.collect { case Question.Record(id) => id } shouldBe empty
     }
   }
+
+  /** What the stage takes for `listing` once its families' verdict agrees on DeMille's 1949 film, read of a verdict held. */
+  private def agreedTake(listing: Listing): AgreementTakes.Took = {
+    val record  = SourceRecord(Film("Samson and Delilah", None, Seq("Samson i Dalila"), Some(1949), Some(131), Some(Seq("Cecil B. DeMille")), None, None), Map("tmdb" -> film1949.id.toString))
+    val agreed  = AgreedFilm(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb), record, Map.empty)
+    val model   = undecided(listing).decisions.head
+    val cluster = AgreementEvidence.Cluster("c", Seq(listing), 7L)
+    PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table)).pipeline.takes
+      .verdictTake(model, cluster, Seq(listing), Some(StoredVerdict("c", 7L, Map.empty, Some(agreed))), _ => None)
+  }
+
+  "a screen adaptation the families agree on" should "yield to the relay a stage work's screening day names, and be taken for a title billing none" in {
+    val relay = agreedTake(screening("Samson i Dalila", "2026-12-05"))
+    (relay.decision.film, relay.decision.basis, relay.vetoed) shouldBe ((Some(metSamson.id), ResolverDecision.Basis.Broadcast, false))
+    val film = agreedTake(screening("Lalka", "2026-12-05"))
+    thePoint {
+      (film.decision.film, film.decision.basis, film.vetoed) shouldBe ((Some(film1949.id), ResolverDecision.Basis.Agreed, false))
+    }
+  }
 }

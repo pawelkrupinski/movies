@@ -45,7 +45,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
   def corrected(decision: ResolverDecision, listingOf: ListingKey => Option[Listing], key: String, pass: AgreementPass): ResolverDecision = {
     val digest = StoredCorrection.digestOf(decision, listingOf)
     // what the correction waited on was read at one shape of the take: another's is no wait of this one
-    if (correctionWaits.get(key).exists(_.listings != digest)) correctionWaits -= key
+    correctionWaits.get(key).filter(_.listings != digest).foreach(_ => correctionWaits -= key)
     val take   = CorrectionRounds.ModelTake(key, digest, heldFor(key, digest, pass), correctionWaits.get(key), decidedUnder, pass.freshLeft)
     val source = new CorrectionSource(evidence, candidates, verdicts, inline, decision, listingOf, key, digest, pass)
     // the families read once a take's correction is read afresh, never for a take its stored correction stands for

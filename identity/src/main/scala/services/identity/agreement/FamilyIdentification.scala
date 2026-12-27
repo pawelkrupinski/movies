@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.vocabulary.toAnswer
 import services.identity.vocabulary.Answer
 import services.identity.measures.Listing
@@ -49,11 +50,19 @@ final class FamilyIdentification(normalizer: TitleNormalizer, calibration: Ident
    *  a lean to another film is what makes a family's having weighed the film turning it down (PL "Sukienka": RT weighed
    *  "The Dress" at 6.0%, its runner-up at 2.7%; Tempo's IMDb weighed "Tempo" at 2.9% under "Old" at 33.0%). */
   private def leaningOf(nodes: Seq[IdentityResolver.NodeEvidence], lookups: FamilyLookups, held: FamilyResolveKeys.Held): Option[SourceRecord] =
+    FamilyIdentification.leaningFilm(nodes).flatMap(number => lookups.idOf(number).flatMap(id => held.record(id).answered.flatten))
+}
+
+private[agreement] object FamilyIdentification {
+  /** The one film every node's evidence leans to ([[leaningOf]]): its best undenied candidate, at
+   *  [[services.identity.Acceptance.LeanMargin]] times the runner-up's probability; none where the nodes lean to
+   *  different films or any leans to none. */
+  def leaningFilm(nodes: Seq[IdentityResolver.NodeEvidence]): Option[TmdbId] =
     nodes.map { node =>
       val eligible = node.candidates.filterNot(_.denied).sortBy(-_.probability)
       eligible.headOption.filter(best => eligible.lift(1).forall(runnerUp => best.probability >= Acceptance.LeanMargin * runnerUp.probability)).map(_.tmdbId)
     }.distinct match {
-      case Seq(Some(number)) => lookups.idOf(number).flatMap(id => held.record(id).answered.flatten)
+      case Seq(Some(number)) => Some(number)
       case _                 => None
     }
 }
