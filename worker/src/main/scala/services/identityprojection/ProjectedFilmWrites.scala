@@ -62,13 +62,13 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
   /** Retire `id`, a refusal logged. */
   private def retire(id: FilmId, at: java.time.Instant): Unit = {
     val outcome = cache.retireProjected(id, at)
-    if (outcome != WriteOutcome.Written) tools.LogFields.warn(logger.underlyingLogger, s"identity projection: retiring $id: $outcome",
+    if (outcome != WriteOutcome.Written) tools.LogFields.logWarn(logger.underlyingLogger, s"identity projection: retiring $id: $outcome",
       Seq("film" -> id.value, "outcome" -> outcome.toString))
   }
 
   /** The films `last` the projection could not write, said out loud (the next projection retries them). */
   private def warnLeft(last: Seq[ProjectedFilm], parked: Seq[ProjectedFilm]): Unit =
-    last.headOption.foreach(first => tools.LogFields.warn(logger.underlyingLogger, s"identity projection: ${last.size} film(s) not written " +
+    last.headOption.foreach(first => tools.LogFields.logWarn(logger.underlyingLogger, s"identity projection: ${last.size} film(s) not written " +
       s"(e.g. ${first.id} under ${first.key}); ${parked.size} parked; the next projection retries",
       Seq("declined" -> last.size, "parked" -> parked.size,
         "declined_films" -> last.take(ProjectionWrite.FilmsNamed).map(f => s"${f.id.value}=${f.key}").mkString(" "))))

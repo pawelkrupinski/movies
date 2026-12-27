@@ -79,7 +79,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
                          unwritten: Set[FilmId]): Unit = {
     import drafted.{plan, scope}
     val seconds = phases.seconds
-    tools.LogFields.info(logger.underlyingLogger, f"identity projection: ${tick.listings} listings → $films films; wrote ${tick.written}, retired ${tick.retired}, " +
+    tools.LogFields.logInfo(logger.underlyingLogger, f"identity projection: ${tick.listings} listings → $films films; wrote ${tick.written}, retired ${tick.retired}, " +
         s"declined ${tick.declined}; ${plan.regroupings}" +
         f" in $seconds%.1fs (${phases.render})",
       Seq("listings" -> tick.listings, "films" -> films, "written" -> tick.written, "retired" -> tick.retired, "declined" -> tick.declined,

@@ -29,7 +29,7 @@ class DebugControllerSpec extends AnyFlatSpec with Matchers {
     TestDebugController.build(records, mode)._1
 
   "GET /debug" should "render the whole corpus in dev mode" in {
-    val result = buildController(Mode.Dev).debug().apply(FakeRequest(GET, "/debug"))
+    val result = buildController(Mode.Dev).corpusPage().apply(FakeRequest(GET, "/debug"))
 
     status(result) shouldBe OK
     val html = contentAsString(result)
@@ -53,7 +53,7 @@ class DebugControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "404 in production" in {
-    val result = buildController(Mode.Prod).debug().apply(FakeRequest(GET, "/debug"))
+    val result = buildController(Mode.Prod).corpusPage().apply(FakeRequest(GET, "/debug"))
     status(result) shouldBe NOT_FOUND
   }
 

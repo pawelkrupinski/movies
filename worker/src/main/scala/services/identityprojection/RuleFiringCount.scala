@@ -50,7 +50,7 @@ final class RuleFiringCount(normalizer: TitleNormalizer, report: (Map[RuleId, In
     titleRules.set(now.toMap)
     report(counts, listings.size)
     val byKind = counts.toSeq.groupMapReduce { case (rule, _) => RuleFiringCount.kindOf(rule) }(_ => 1)(_ + _)
-    tools.LogFields.info(logger.underlyingLogger, s"identity rule firings: counted ${listings.size} listing(s), ${counts.size} rule(s) fired " +
+    tools.LogFields.logInfo(logger.underlyingLogger, s"identity rule firings: counted ${listings.size} listing(s), ${counts.size} rule(s) fired " +
       s"(${byKind.toSeq.sorted.map { case (kind, n) => s"$kind $n" }.mkString(", ")})",
       Seq("listings_counted" -> listings.size, "rules_fired" -> counts.size) ++ byKind.toSeq.sorted.map { case (kind, n) => s"rules_$kind" -> n })
   }

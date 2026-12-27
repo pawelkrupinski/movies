@@ -66,13 +66,13 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[TmdbId] => Ma
     import counted.{counts, unjudged, wrong, wrongBillings}
     val bySignal = SuspectTakes.Signal.values.toSeq.map(signal => signal -> counts.getOrElse(signal, 0))
     val total    = bySignal.map(_._2).sum
-    tools.LogFields.info(logger.underlyingLogger, s"identity suspect takes: counted $total suspect billing(s) " +
+    tools.LogFields.logInfo(logger.underlyingLogger, s"identity suspect takes: counted $total suspect billing(s) " +
       s"(${bySignal.filter(_._2 > 0).map { case (signal, n) => s"${signal.label} $n" }.mkString(", ")}), $wrongBillings judged wrong",
       ("suspected" -> total) +: ("judged_wrong" -> wrongBillings) +: bySignal.map { case (signal, n) => s"suspect_${signal.label}" -> n })
     val suspects = SuspectTakeCount.named(unjudged.flatMap { case (take, found) => found.map(take -> _.render) })
     val wrongs   = SuspectTakeCount.named(wrong.map(_ -> "judged wrong"))
     if (suspects.nonEmpty || wrongs.nonEmpty)
-      tools.LogFields.info(logger.underlyingLogger, s"identity suspect takes: billings (${suspects.size} unjudged suspect, ${wrongs.size} judged wrong named)",
+      tools.LogFields.logInfo(logger.underlyingLogger, s"identity suspect takes: billings (${suspects.size} unjudged suspect, ${wrongs.size} judged wrong named)",
         Seq("suspect_billings" -> suspects.mkString("\n"), "wrong_billings" -> wrongs.mkString("\n")))
   }
 }

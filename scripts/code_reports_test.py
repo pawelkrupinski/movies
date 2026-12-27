@@ -322,7 +322,7 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn('ThisBuild / strykerMacroCalls := Seq("trace", "debug", "info", "warn", "error")',
                       tool_file(".github/stryker4s-fork/resolvers.sbt"))
         clashes = production_defs_named(("trace", "debug", "info", "warn", "error"))
-        self.assertEqual(clashes, ["web/src/main/scala/controllers/DebugController.scala: debug", "worker/src/main/scala/tools/LogFields.scala: info", "worker/src/main/scala/tools/LogFields.scala: warn"])
+        self.assertEqual(clashes, [])
 
     def test_movies_keeps_no_surviving_mutant_exception_rows(self) -> None:
         rows = [line for line in tool_file("test/resources/mutants-exceptions.tsv").splitlines()
@@ -331,10 +331,10 @@ class StrykerForkTest(unittest.TestCase):
 
 
 def production_defs_named(names: Tuple[str, ...]) -> List[str]:
-    """`<file>: <name>` of every `def <name>(` in a production Scala source (LogFields' two are log calls themselves; DebugController.debug is an action only the generated routes call)."""
+    """`<file>: <name>` of every `def <name>(` in a production Scala source ."""
     found: List[str] = []
     pattern = re.compile(r"\bdef (" + "|".join(names) + r")\b")
-    for module in code_reports.PRODUCTION_MODULES:
+    for module in code_reports.PRODUCTION_MODULES + ("geodata", "testkit", "itkit"):
         top = os.path.join(code_reports.TOOLS, module, "src", "main", "scala")
         for root, _, files in os.walk(top):
             for name in sorted(files):

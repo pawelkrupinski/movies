@@ -58,7 +58,7 @@ GET     /api/picker/:country        controllers.PickerController.fragment(countr
 # Top-level, not city-scoped: the debug table is the *global* corpus (every
 # enriched row across all cities), so there's nothing per-city about it. Each
 # /movie deep-link picks a city the film actually plays in.
-GET     /debug                      controllers.DebugController.debug()
+GET     /debug                      controllers.DebugController.corpusPage()
 # Dev-only: one corpus row's per-source breakdown, fetched lazily when the /debug
 # table row is expanded. Rendering every row's breakdown inline OOM'd the view on
 # the full corpus, so it's served per-row on demand. 404 in prod like the rest.

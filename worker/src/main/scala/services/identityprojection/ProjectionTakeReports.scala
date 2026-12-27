@@ -64,7 +64,7 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
     takeHistory.kept(report.lines, live.listing, at)
   }
 
-  private def log(line: TakeChangeLines.Line): Unit = tools.LogFields.info(logger.underlyingLogger, line.message, line.fields)
+  private def log(line: TakeChangeLines.Line): Unit = tools.LogFields.logInfo(logger.underlyingLogger, line.message, line.fields)
 }
 
 object ProjectionTakeReports {

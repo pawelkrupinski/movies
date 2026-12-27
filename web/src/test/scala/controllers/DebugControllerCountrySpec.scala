@@ -35,7 +35,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
       DebugCountries.of(plStack, Map(Country.UnitedKingdom -> ukStack), play.api.Mode.Dev)))._1
 
   "GET /debug?country=uk" should "read the UK corpus and stamp the sticky cookie" in {
-    val result = switchingController.debug().apply(FakeRequest(GET, "/debug?country=uk"))
+    val result = switchingController.corpusPage().apply(FakeRequest(GET, "/debug?country=uk"))
 
     status(result) shouldBe OK
     val html = contentAsString(result)
@@ -45,7 +45,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "render a SAME-ORIGIN ?country= switcher, not a link to the UK production host" in {
-    val html = contentAsString(switchingController.debug().apply(FakeRequest(GET, "/debug?country=uk")))
+    val html = contentAsString(switchingController.corpusPage().apply(FakeRequest(GET, "/debug?country=uk")))
     // The switcher stays on this origin…
     html should include("?country=uk")
     html should include("?country=pl")
@@ -56,14 +56,14 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
   }
 
   "GET /debug (cookie only)" should "keep the UK selection across the plain tab links" in {
-    val html = contentAsString(switchingController.debug().apply(
+    val html = contentAsString(switchingController.corpusPage().apply(
       FakeRequest(GET, "/debug").withCookies(play.api.mvc.Cookie(DebugCountries.CookieName, "uk"))))
     html should include("Uk Only Film")
     html should not include ("Pl Only Film")
   }
 
   "GET /debug (no selection)" should "read the boot country's corpus" in {
-    val html = contentAsString(switchingController.debug().apply(FakeRequest(GET, "/debug")))
+    val html = contentAsString(switchingController.corpusPage().apply(FakeRequest(GET, "/debug")))
     html should include("Pl Only Film")
     html should not include ("Uk Only Film")
   }
@@ -71,7 +71,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
   "GET /debug?country=uk with the switch off (single country)" should "ignore the param and read the boot corpus" in {
     val ctrl = TestDebugController.build(Seq.empty, Mode.Dev,
       debugCountries = Some(DebugCountries.single(plStack)))._1
-    val result = ctrl.debug().apply(FakeRequest(GET, "/debug?country=uk"))
+    val result = ctrl.corpusPage().apply(FakeRequest(GET, "/debug?country=uk"))
     val html   = contentAsString(result)
     html should include("Pl Only Film")
     html should not include ("Uk Only Film")
@@ -90,7 +90,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
       clock = tools.SpecClock.Pinned)
     val html = contentAsString(TestDebugController.build(Seq.empty, Mode.Dev,
       debugCountries = Some(DebugCountries.single(stack)),
-      clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))._1.debug().apply(FakeRequest(GET, "/debug")))
+      clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))._1.corpusPage().apply(FakeRequest(GET, "/debug")))
 
     html should include ("Pl Only Film")
     html should include ("mirror 10s behind")

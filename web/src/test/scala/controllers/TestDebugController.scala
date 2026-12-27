@@ -45,7 +45,7 @@ object TestDebugController {
   /** The /debug corpus pages' controllers over one set of stacks, each route answered by the controller the routes
    *  file names. */
   final class DebugPages(corpus: DebugController, cadencePage: CadenceController) {
-    def debug()                  = corpus.debug()
+    def corpusPage()                  = corpus.corpusPage()
     def debugDetails(id: String) = corpus.debugDetails(id)
     def cadence()                = cadencePage.cadence()
   }

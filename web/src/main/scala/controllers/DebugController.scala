@@ -39,7 +39,7 @@ class DebugController(cc: ControllerComponents,
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
-  def debug(): Action[AnyContent] = Action { request =>
+  def corpusPage(): Action[AnyContent] = Action { request =>
     devOnly {
       // The debug table is the global corpus; the only thing the view needs a
       // city for is the /movie fallback link on a row with no live showtimes
