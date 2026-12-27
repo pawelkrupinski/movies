@@ -45,6 +45,9 @@ final class HarnessConfiguration(val env: Env) {
   /** `KINOWO_RACE_SEED`, else `default`. */
   def raceSeed(default: RaceSeed): RaceSeed = text("KINOWO_RACE_SEED").flatMap(_.toLongOption).map(RaceSeed(_)).getOrElse(default)
 
+  /** `PROPERTY_SEED` (a number), else `default`. */
+  def propertySeed(default: PropertySeed): PropertySeed = text("PROPERTY_SEED").flatMap(_.toLongOption).map(PropertySeed(_)).getOrElse(default)
+
   // ── Convergence legs ────────────────────────────────────────────────────────
   /** `KINOWO_CONVERGENCE_ENRICHMENT_FIXTURES`, when a run points at a particular tree. */
   def enrichmentFixtureTree: Option[EnrichmentFixtureTree] = text("KINOWO_CONVERGENCE_ENRICHMENT_FIXTURES").map(EnrichmentFixtureTree(_))

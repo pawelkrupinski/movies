@@ -1,5 +1,7 @@
 package services
 
+import settings.{HarnessConfiguration, PropertySeed}
+
 import org.scalacheck.Gen
 import org.scalacheck.rng.Seed
 import org.scalatest.matchers.should.Matchers
@@ -28,8 +30,8 @@ object SeededProperties {
   val DefaultSeed: Long = 20261227L
 
   /** The base seed `PROPERTY_SEED` names, else [[DefaultSeed]]. */
-  def baseSeed(fromEnvironment: Option[String]): Long = fromEnvironment.flatMap(_.trim.toLongOption).getOrElse(DefaultSeed)
+  def baseSeed(configuration: HarnessConfiguration): Long = configuration.propertySeed(PropertySeed(DefaultSeed)).value
 
   /** Read once, when the first spec loads. */
-  val FromEnvironment: Long = baseSeed(Option(System.getenv("PROPERTY_SEED")))
+  val FromEnvironment: Long = baseSeed(HarnessConfiguration.resolve())
 }

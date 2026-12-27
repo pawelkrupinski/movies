@@ -16,6 +16,9 @@ final case class DatabasePerJvm(value: Boolean) extends AnyVal
 /** `KINOWO_RACE_SEED` — the seed round 1 of a concurrency spec is drawn from. */
 opaque type RaceSeed = Long
 object RaceSeed { def apply(value: Long): RaceSeed = value; extension (x: RaceSeed) def value: Long = x; given CanEqual[RaceSeed, RaceSeed] = CanEqual.derived }
+/** `PROPERTY_SEED` — the base seed a property spec draws its cases from (`services.SeededProperties`). */
+opaque type PropertySeed = Long
+object PropertySeed { def apply(value: Long): PropertySeed = value; extension (x: PropertySeed) def value: Long = x; given CanEqual[PropertySeed, PropertySeed] = CanEqual.derived }
 /** `KINOWO_CONVERGENCE_ENRICHMENT_FIXTURES` — the fixture tree a convergence replay uses. */
 opaque type EnrichmentFixtureTree = String
 object EnrichmentFixtureTree { def apply(value: String): EnrichmentFixtureTree = value; extension (x: EnrichmentFixtureTree) def value: String = x; given CanEqual[EnrichmentFixtureTree, EnrichmentFixtureTree] = CanEqual.derived }
