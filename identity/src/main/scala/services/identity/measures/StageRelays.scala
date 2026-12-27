@@ -6,6 +6,7 @@ import services.titles.SearchTitles
 import services.titles.StageHouse.{HouseCommonWords, abbreviates, initialsOf, namesAHouseInParticular, namesOneHouse, particularWords}
 import services.titles.billing.DecorationWords
 import services.titles.{TitleContainment, TitleSeason, TitleWords}
+import scala.math.Ordering.Implicits.seqOrdering
 
 /**
  * How a STAGE HOUSE's relay is billed — a season production, a house's banner on a work, the stage works a title names
@@ -97,7 +98,7 @@ object StageRelays {
   def billings(listing: MeasuredListing, film: Film): Seq[Billing] =
     if (listing.banneredWorks.isEmpty) Nil   // no work of its own under a banner: it bills none, against any film
     else {
-      val works = listing.banneredWorks.filter(film.billedWorks).filterNot(broadcastLabel).toSeq.sortBy(work => (-work.length, work.mkString(" ")))
+      val works = listing.banneredWorks.filter(film.billedWorks).filterNot(broadcastLabel).toSeq.sortBy(work => (-work.length, work))
       works.iterator.map(work => billedUnder(listing, work, film, work, work.mkString)).find(_.nonEmpty).getOrElse(Nil)
     }
 
@@ -128,18 +129,18 @@ object StageRelays {
       listingHouse <- listing.billedTitles.flatMap(bannerOf(_, listingWork))
       filmHouse    <- film.billedTitles.flatMap(bannerOf(_, filmWork))
     } yield Billing(listingHouse, filmHouse, work))
-      .sortBy(billed => (billed.listingHouse, billed.filmHouse, billed.listingWords.mkString(" "), billed.filmWords.mkString(" ")))
+      .sortBy(billed => (billed.listingHouse, billed.filmHouse, billed.listingWords, billed.filmWords))
 
   /** How the listing and the film bill one STAGE WORK under banners, each in its own language ([[StageWorks]]), when no
    *  work of theirs is the same words: PL "Makbet | metropolitan opera: live in hd 2026/27" and the Met's "The
    *  Metropolitan Opera 2026/27: Macbeth". What a season's banner is learned from ([[Houses.evidence]]): billed by its
    *  literal works alone, Kino 1410's Met banner met only Royal Ballet & Opera's records of "Carmen" and "Così fan
    *  tutte", and was learned as RBO's — whose season productions it then took. */
-  def stageBilling(listing: MeasuredListing, film: Film): Option[Billing] = if (listing.banneredWorks.isEmpty) None else {
-    def staged(works: Set[Seq[String]]) = works.toSeq.flatMap(work => StageWorks.resolver.named(key(work.mkString(" "))).map(_ -> work))
-    val filmWorks = staged(film.billedWorks).groupMap(_._1)(_._2)
-    staged(listing.banneredWorks).sortBy { case (id, work) => (-work.length, id, work.mkString(" ")) }.iterator
-      .map { case (id, listingWork) => filmWorks.getOrElse(id, Nil).sortBy(_.mkString(" ")).flatMap(billedUnder(listing, listingWork, film, _, s"work:$id")) }
+  def stageBilling(listing: MeasuredListing, film: Film): Option[Billing] = {
+    def staged(works: Set[Seq[String]]) = works.toSeq.flatMap(work => StageWorks.resolver.named(key(work.mkString)).map(_ -> work))
+    lazy val filmWorks = staged(film.billedWorks).groupMap(_._1)(_._2)   // read only for a listing that bills a work under a banner
+    staged(listing.banneredWorks).sortBy { case (id, work) => (-work.length, id, work) }.iterator
+      .map { case (id, listingWork) => filmWorks.getOrElse(id, Nil).sortBy(identity).flatMap(billedUnder(listing, listingWork, film, _, s"work:$id")) }
       .find(_.nonEmpty).flatMap(_.headOption)
   }
 
@@ -344,7 +345,7 @@ object StageRelays {
    *  run into a house's word ("OPERA-COSI FAN TUTTE"), after its composer? */
   def billsStageWork(titles: Seq[String], rawTitle: String): Boolean =
     worksBilled(titles, TitleSeason.of(titles).isDefined).nonEmpty ||
-      titles.map(title => MeasuredListing(title, Some(rawTitle).filter(_ != title))).exists(stageWorks(_).nonEmpty)
+      stageWorksNamed((titles :+ rawTitle).flatMap(t => pieces(t) :+ t)).nonEmpty
 
   /** The stage works ([[StageWorks]]) the titles BILL: a piece naming one whole, or ending in one's name — after its
    *  composer (DE "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET DALILA") or a house's word run on ("OPERA-MAKBET") —
@@ -447,10 +448,10 @@ object StageRelays {
     }).filter(_.nonEmpty).distinct
     val banners = opening(l.ownTitles)
     banners.nonEmpty && opening(f.titles).exists(theirs => banners.exists { ours =>
-      val billed = Billing(ours, theirs, "")
-      (billed.listingHouse == billed.filmHouse || abbreviates(ours, theirs) ||
+      val (ourHouse, theirHouse) = (ours.mkString, theirs.mkString)
+      (ourHouse == theirHouse || abbreviates(ours, theirs) ||
         ours.exists(word => word.lengthIs >= 2 && initialsOf(theirs).startsWith(word) && !HouseCommonWords(word))) &&
-        numbersIn(billed.listingHouse) == numbersIn(billed.filmHouse) && !namesAnEdition(ours) && !namesAnEdition(theirs)
+        numbersIn(ourHouse) == numbersIn(theirHouse) && !namesAnEdition(ours) && !namesAnEdition(theirs)
     })
   }
 

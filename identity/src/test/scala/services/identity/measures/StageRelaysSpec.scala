@@ -3,6 +3,7 @@ package services.identity.measures
 import java.time.LocalDate
 
 import models.TmdbId
+import services.identity.vocabulary.ListingDating
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -170,5 +171,57 @@ class StageRelaysSpec extends AnyFlatSpec with Matchers {
     under("Royal Ballet and Opera: Carmen", "Royal Ballet & Opera 2026/27: Carmen", "royalballetandopera" -> "royalballetopera") shouldBe true
     under("Paris Opera: Carmen", "The Metropolitan Opera 2026/27: Carmen", "parisopera" -> "themetropolitanopera") shouldBe false
     under("Royal Opera: Carmen", "Royal Ballet & Opera 2026/27: Carmen", "royalopera" -> "royalballetopera") shouldBe true
+  }
+
+  "a season production met only through a work named in two languages" should "need the banners to share a word of four letters or more that is no number" in {
+    def meets(listing: String, film: String) = StageRelays.namesSeasonProduction(MeasuredListing(listing), Film(film))
+    meets("Gala 2026-2027: Jezioro łabędzie", "Gala 2026/27: Swan Lake") shouldBe true
+    meets("Mp3x 2026-2027: Jezioro łabędzie", "Mp3x 2026/27: Swan Lake") shouldBe true
+    meets("Zz 2026-2027: Jezioro łabędzie", "Zz 2026/27: Swan Lake") shouldBe false
+    meets("The 2026-2027: Jezioro łabędzie", "The 2026/27: Swan Lake") shouldBe false
+    meets("Zzqq 2026-2027: Jezioro łabędzie", "Yyxx 2026/27: Swan Lake") shouldBe false
+  }
+
+  "a relay's fragments" should "keep a bracket's neighbours apart and a word of letters and digits" in {
+    StageRelays.Relay.of(Seq("Abcdef(Metropolitan Opera)Ghijkl")).workWords shouldBe Set("abcdef", "ghijkl")
+    StageRelays.Relay.of(Seq("Metropolitan Opera: Abc1def 2026")).workWords shouldBe Set("abc1def")
+  }
+
+  "a record of another production than the stage house's relay the listing screens" should "be another house's, or one dated away from the season" in {
+    val screening = ListingDating(screenedSeason = Some(2026))
+    def another(listing: String, film: Film, country: Option[String] = None) =
+      StageRelays.anotherProduction(MeasuredListing(listing, dating = screening), film, country)
+    val met = (year: Int) => Film("The Metropolitan Opera: Macbeth", year = Some(year))
+    val scala = (year: Option[Int]) => Film("La Scala Ballet: Notre-Dame de Paris", year = year)
+    // a cinema season's banner bills other houses' records of its own season only, in the country that bills it so
+    another("RBO Cinema Season 2026-27: Macbeth", met(2025), Some("GB")) shouldBe true
+    another("RBO Cinema Season 2026-27: Macbeth", met(2026), Some("GB")) shouldBe false
+    another("RBO Cinema Season 2026-27: Macbeth", met(2026), None) shouldBe true
+    // one banner of a season and one naming another house: the season's banner holds
+    another("RBO Cinema Season 2026-27: Macbeth | Paris Opera: Macbeth", met(2026), Some("GB")) shouldBe false
+    // a banner naming a house in particular beside one naming none is a house in particular
+    another("Paris Opera Ballet: Ballet - Notre-Dame de Paris", scala(Some(2025))) shouldBe true
+    // a banner naming no house in particular: only a record dated away from the season is another production
+    another("Ballet - Notre-Dame de Paris", scala(None)) shouldBe false
+    another("Ballet - Notre-Dame de Paris", scala(Some(2025))) shouldBe false
+    another("Ballet - Notre-Dame de Paris", scala(Some(2013))) shouldBe true
+  }
+
+  "a banner billing the record's house" should "be the house by its words alone, by a long word it holds or a short one it is held by" in {
+    def under(listing: String, film: String, houses: (String, String)*) =
+      StageRelays.billsUnderItsHouse(MeasuredListing(listing), Film(film), BannerHouses(houses.toMap))
+    under("NT: Hamlet", "NT: Hamlet") shouldBe true
+    under("Met: Hamlet", "Metropolitan Opera: Hamlet", "met" -> "metropolitanopera") shouldBe true
+    under("Metropolitan: Hamlet", "Met: Hamlet", "metropolitan" -> "met") shouldBe true
+    under("Director's Cut: Das Boot", "Director's Cut: Das Boot") shouldBe false
+  }
+
+  "a listing's banner" should "open under the record's when either of the listing's titles does" in {
+    StageRelays.opensUnderItsBanner(MeasuredListing("Zzzz Live: Hamlet", rawTitle = Some("Other: Hamlet")), Film("Zzzz Live: Othello")) shouldBe true
+  }
+
+  "the stage works a title bills, read with the venue's own title" should "find one among several titles by the venue's own" in {
+    StageRelays.billsStageWork(Seq("Zzzz", "Yyyy"), "Carmen") shouldBe true
+    StageRelays.billsStageWork(Seq("Carmen", "Zzzz"), "Yyyy") shouldBe true
   }
 }
