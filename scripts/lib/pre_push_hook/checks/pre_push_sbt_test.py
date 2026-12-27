@@ -40,13 +40,14 @@ class FoldedTest(unittest.TestCase):
                          folded(["repochecks/Test/testOnly deploy.ASpec tools.XSpec"],
                                 ["repochecks/testOnly deploy.* -deploy.GitopsSpec"]))
 
-    def test_the_real_basic_set_leaves_fork_death_to_the_lint_registry(self) -> None:
-        """ForkDeathSpec boots a whole `sbt -batch test` (44 s): the basic deploy line excludes it, the lint line stays apart."""
+    def test_the_real_basic_set_leaves_the_specs_booting_an_sbt_to_the_lint_registry(self) -> None:
+        """Each boots a whole `sbt -batch` (44 s for ForkDeathSpec): the basic deploy line excludes it, the lint line stays apart."""
         basic = [line.split(" sbt ", 1)[1] for line in open(LOCAL_TESTS).read().splitlines()
                  if line.startswith("basic sbt ")]
-        lint = "repochecks/Test/testOnly deploy.ForkDeathSpec"
-        ran = [line for line in folded([lint], basic) if "deploy.ForkDeathSpec" in line.replace("-deploy.ForkDeathSpec", "")]
-        self.assertEqual([lint], ran)
+        for spec in ("deploy.ForkDeathSpec", "deploy.StaleDefinitionsSpec"):
+            lint = f"repochecks/Test/testOnly {spec}"
+            ran = [line for line in folded([lint], basic) if spec in line.replace(f"-{spec}", "")]
+            self.assertEqual([lint], ran)
 
 
 class SbtRunTest(unittest.TestCase):

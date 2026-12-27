@@ -173,6 +173,7 @@ jobs:
                       !project/Warmup.scala
                       !project/WriteFailureTripwire.scala
                       !project/ratchets.sbt
+                      !project/stale-definitions.sbt
                       Dockerfile
                       infra/nix/files/heap-dumps.sh
                       infra/jvm/web.options
@@ -238,6 +239,7 @@ jobs:
                       !project/Warmup.scala
                       !project/WriteFailureTripwire.scala
                       !project/ratchets.sbt
+                      !project/stale-definitions.sbt
                       Dockerfile
                       infra/nix/files/heap-dumps.sh
                       infra/jvm/worker.options

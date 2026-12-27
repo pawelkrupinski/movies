@@ -19,7 +19,7 @@ object ImageInputs {
 
   /**
    * THE BUILD DEFINITION NO IMAGE IS BUILT FROM: the files of `project/` that only measure or test the code (the coupling
-   * and test-impact reports, the refactoring tools' dead-code and touched-spec tasks, the test-fork and classpath guards, a batch's stale-TASTy retry, `sbt run`'s hooks, this
+   * and test-impact reports, the refactoring tools' dead-code and touched-spec tasks, the test-fork and classpath guards, a batch's stale-TASTy retry, the stale `.sbt` definitions' drop, `sbt run`'s hooks, this
    * file). A change to one ships an image of the same bytes, and publishing it restarted every worker into a full
    * identity re-resolve for nothing (d7a733703, `project/Coupling.scala`, 2026-11-20). Both tiers' publish filters in
    * main.yml exclude exactly these, and `ImagePathGateSpec` holds each to it: no setting the dist is staged from is
@@ -30,7 +30,7 @@ object ImageInputs {
     "AnalysisUnits.scala", "ClassReferences.scala", "Coupling.scala", "DeadCode.scala", "ForkedTests.scala",
     "HeadlessSafeInteractionMode.scala", "ImageInputs.scala", "ReaderNames.scala", "SameFileEdges.scala", "StaleTastyRetry.scala",
     "TestImpact.scala", "TouchedSpecs.scala", "UnitClasspathGuard.scala", "UsedNamesAccess.scala", "Warmup.scala",
-    "WriteFailureTripwire.scala", "ratchets.sbt",
+    "WriteFailureTripwire.scala", "ratchets.sbt", "stale-definitions.sbt",
   ).map("project/" + _)
 
   val stageDefinitions = taskKey[Seq[String]](

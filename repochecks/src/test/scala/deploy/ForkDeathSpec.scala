@@ -8,8 +8,6 @@ import org.scalatest.matchers.should.Matchers
 
 import tools.ScratchDirectories
 
-import scala.jdk.CollectionConverters.*
-
 /**
  * A forked test JVM that dies of OOM must fail the sbt command in about a minute, not hang it. ci-runner run 47674000217
  * sat 1 h 38 min after an OOM (2026-12-07): ScalaTest's listener for the fork's events waits for a reconnect from a JVM
@@ -27,9 +25,6 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   /** At most [[ForkDeathWatchdog]]'s grace and one poll after the fork's death, plus sbt's exit. */
   private val SecondsFromDeath = 60L
 
-  /** sbt's cold boot up to the fork's start, on a CI runner busy with the build around it (114+ s in Main #3905). */
-  private val BootSeconds = 240L
-
   /** The ScalaTest jars this spec runs on, handed to the tiny project as unmanaged jars: a managed `scalatest` would be
    *  fetched from Maven Central on every CI run, as the build resolves `scalatest_3` only at scalatestplus-play's
    *  3.2.17 and CI's dependency cache holds no other (Main #3442: a 429 on `scalatest_3-3.2.20.pom`). */
@@ -40,10 +35,8 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
       .distinct
 
   private def writeTinyProject(dir: Path, deathStamp: Path): Unit = {
-    Files.createDirectories(dir.resolve("project"))
+    TinySbtBuild.withRepoFiles(dir, "project/ForkedTests.scala", "project/ForkDeathWatchdog.scala")
     Files.createDirectories(dir.resolve("specs"))
-    Files.writeString(dir.resolve("project/build.properties"), RepoFile.read("project/build.properties"))
-    Seq("ForkedTests", "ForkDeathWatchdog").foreach(name => Files.writeString(dir.resolve(s"project/$name.scala"), RepoFile.read(s"project/$name.scala")))
     Files.writeString(dir.resolve("build.sbt"),
       s"""name := "tiny"
         |scalaVersion := "3.10.1"
@@ -67,20 +60,13 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
     val dir = tempDirectory("fork-death")
     val deathStamp = dir.resolve("fork-filling-since")
     writeTinyProject(dir, deathStamp)
-    val log     = dir.resolve("sbt.log")
-    val started = System.nanoTime
-    val sbt     = new ProcessBuilder("sbt", "-batch", "test").directory(dir.toFile).redirectErrorStream(true).redirectOutput(log.toFile).start()
-    val ended   = sbt.waitFor(BootSeconds + SecondsFromDeath, TimeUnit.SECONDS)
-    val exitedAt = System.currentTimeMillis
-    val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime - started)
-    if (!ended) { sbt.descendants.iterator.asScala.foreach(_.destroyForcibly); sbt.destroyForcibly }
-    val output = Files.readString(log)
-    val sinceDeath = Option.when(Files.exists(deathStamp))(TimeUnit.MILLISECONDS.toSeconds(exitedAt - Files.readString(deathStamp).trim.toLong))
+    val run = TinySbtBuild.run(dir, SecondsFromDeath, "test")
+    val sinceDeath = Option.when(Files.exists(deathStamp))(TimeUnit.MILLISECONDS.toSeconds(run.endedAtMillis - Files.readString(deathStamp).trim.toLong))
     val death      = sinceDeath.fold("its fork never started")(s => s"its fork died $s s before")
-    withClue(s"hung for $seconds s ($death); sbt's output:\n$output\n")(ended shouldBe true)
-    withClue(s"output:\n$output\n") {
-      sbt.exitValue should not be 0
-      output should include regex "forked test JVM of \\S+/test exited without finishing its run"
+    withClue(s"hung for ${run.seconds} s ($death); sbt's output:\n${run.output}\n")(run.ended shouldBe true)
+    withClue(s"output:\n${run.output}\n") {
+      run.exitValue should not be 0
+      run.output should include regex "forked test JVM of \\S+/test exited without finishing its run"
       sinceDeath.getOrElse(Long.MaxValue) should be < SecondsFromDeath
     }
   }

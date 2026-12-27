@@ -29,7 +29,7 @@ basic sbt Test/compile
 basic sbt all identity/IntegrationTest/compile web/IntegrationTest/compile worker/IntegrationTest/compile
 basic sbt e2e/testOnly services.movies.FilmScheduleEndToEndSpec tools.ReadModelSnapshotSpec
 basic sbt worker/testOnly tools.DocCommentPlacementSpec tools.RegisteredCollectionListsSpec deploy.*
-basic sbt repochecks/testOnly deploy.* -deploy.ForkDeathSpec
+basic sbt repochecks/testOnly deploy.* -deploy.ForkDeathSpec -deploy.StaleDefinitionsSpec
 fast sbt Test/compile
 fast sbt all identity/IntegrationTest/compile web/IntegrationTest/compile worker/IntegrationTest/compile
 fast sbt worker/testOnly tools.DocCommentPlacementSpec tools.RegisteredCollectionListsSpec deploy.OverdueIsNotRedSpec
