@@ -566,6 +566,7 @@ class PoolTest(AndroidCase):
             self.assertEqual(["001.png", "002.png", "003.png", "004.png", "set.json"],
                              sorted(os.listdir(os.path.join(folder, slug))))
         self.assertFalse(os.path.exists(os.path.join(folder, "badcity", "set.json")))
+        self.assertEqual(["en-GB-badcity.png"], os.listdir(os.path.join(sets, "failed")))
         self.assertEqual([], self.shots(self.candidates("en-GB")))
 
     def test_every_city_failing_is_said_out_loud_after_trying_each(self) -> None:

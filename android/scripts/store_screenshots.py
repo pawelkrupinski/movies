@@ -54,7 +54,8 @@ on with the next city instead of losing the rest of that country.
 When done it shuts down every emulator IT booted (a reused, already-running one
 is left alone) and opens the shots in Preview (macOS). Env: EMULATORS=<k>
 parallel emulator count · CLEAN_FILM="…" for a clean German detail (showtimes-de
-lags) · STORE_SETS=<dir> one set per city for the picker (scripts/store-images.sh) · BUILD=1 force rebuild+install · AVD=<name> · NO_OPEN=1 skip the Preview."""
+lags) · STORE_SETS=<dir> one set per city for the picker (scripts/store-images.sh),
+a failed city's last screen in <dir>/failed/ · BUILD=1 force rebuild+install · AVD=<name> · NO_OPEN=1 skip the Preview."""
 from __future__ import annotations
 
 import os
@@ -68,10 +69,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, LogStream, Output, Store, all_top_counts,  # noqa: E402
+from mobile.store_screenshots_common import (COUNTRY, Died, Edge, Lock, LogStream, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, cmd_top, countries_of, country_top, effective_k, exit_code, naps,
                                       noise_file, open_preview, preview_all, usage_of, worker_slice)
-from mobile.store_sets import run_cities  # noqa: E402
+from mobile.store_sets import SETS_ENV, run_cities  # noqa: E402
 from tool_process import SubprocessRunner  # noqa: E402
 from store_screenshots_device import ACT, PKG, Device, Rig, boot_pool, build_apk, pool_serial  # noqa: E402
 from store_screenshots_ui import Screen, search_term  # noqa: E402
@@ -108,17 +109,29 @@ class Driver:
         else:
             self.device.ensure_emulator()
             self.device.ensure_app()
-        self.open_app(country)
-        self.pick_country(country)
-        self.load_city(country, term, wait)
         with self.rig.stage() as stage:
-            self.shoot_screens(country, term, wait, stage)
+            try:
+                self.open_app(country)
+                self.pick_country(country)
+                self.load_city(country, term, wait)
+                self.shoot_screens(country, term, wait, stage)
+            except Died:
+                self.keep_screen(f"{locale}-{os.path.basename(dest)}.png")
+                raise
             shots = self.store.shot_paths(dest, first)
             for n, out in enumerate(shots, start=1):
                 self.device.pad_playsafe(os.path.join(stage, f"{n}.png"), out)
         self.out.ok(f"wrote {dest}/{{{first:03d}..{first + 3:03d}}}.png")
         if not self.rig.env.get("NO_OPEN"):
             self.open_preview(shots)
+
+    def keep_screen(self, name: str) -> None:
+        """What a failed city's emulator showed, in the run's failed/ (no locale of it, so no set the picker shows)."""
+        root = self.rig.env.get(SETS_ENV)
+        if root:
+            shown = os.path.join(self.store.edge.make_directory(os.path.join(root, "failed")), name)
+            self.device.snap(shown)
+            self.out.warn(f"what it showed: {shown}")
 
     def open_app(self, country: str) -> None:
         """The app started afresh in the listing's own language: it reads the device's, whatever country it shows."""
