@@ -17,16 +17,20 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     block.take(block.indexOf("ThisBuild / javacOptions"))
   }
 
-  "the shared compiler options" should "refuse a pattern that can never match, and a recursive call that silently takes a default" in {
+  "the shared compiler options" should "refuse a pattern that can never match and a recursive call that silently takes a default" in {
     Seq("-Wimplausible-patterns", "-Wrecurse-with-default").foreach { flag =>
       withClue(s"$flag: ") { sharedOptions should include("\"" + flag + "\"") }
     }
   }
 
-  "the lint compile's options" should "warn on a union inferred for a type argument and on a catch of Throwable, for the warnings gate to freeze" in {
+  "the lint compile's options" should "warn on a catch of Throwable or everything, for the warnings gate to freeze" in {
     val lintCompile = RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala"))
-    Seq("-Winfer-union", "-Wunreasonable-catch").foreach { flag =>
-      withClue(s"$flag: ") { lintCompile should include("\"" + flag + "\"") }
-    }
+    lintCompile should include("\"-Wunreasonable-catch\"")
+  }
+
+  "the main-only compiler options" should "refuse a union inferred for a type argument in main sources" in {
+    val mainOnly = RepoFile.withoutComments(RepoFile.read("project/MainSourceInitChecks.scala"))
+    mainOnly should include("val inferUnion = \"-Winfer-union\"")
+    mainOnly should include("MainOnlyFlags.inferUnion")
   }
 }

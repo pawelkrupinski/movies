@@ -109,7 +109,7 @@ private[movies] final class ResidentCorpus(
    *  indexes the id, so a resident row without one is a broken funnel — say so, rather
    *  than mint an id for a row that has a document. */
   def residentIdOf(key: CacheKey): FilmId =
-    index.idOf(key).getOrElse(throw new IllegalStateException(s"resident row '${key.cleanTitle}' (${key.year.getOrElse("—")}) has no film id"))
+    index.idOf(key).getOrElse(throw new IllegalStateException(s"resident row '${key.cleanTitle}' (${key.year.fold("—")(_.toString)}) has no film id"))
 
   /** The resident corpus, for `kinowo_worker_cache_*`. UNBOUNDED by design — it is
    *  the hydrated corpus, not a working set — so it reports entries and no maximum:

@@ -20,12 +20,23 @@ import sbt.Keys._
  * The checker reads other files' compiled TASTy, which an incremental compile can still hold from before a change:
  * project/StaleTastyRetry.scala recovers a batch run from that.
  */
+/**
+ * `-Winfer-union` (a union inferred for a type argument, E225: `getOrElse("—")` over an `Option[Int]`, `shouldBe Some(1)` of a
+ * `Option[Long]`) rides the same main-only wiring: 0 on every module's main sources since 858700887b (2026-12-27) and so an
+ * error under -Werror, while the test sources hold hundreds (ScalaTest matchers over literals) and stay unflagged.
+ */
+object MainOnlyFlags {
+  val safeInit   = "-Wsafe-init"
+  val inferUnion = "-Winfer-union"
+}
+
 object MainSourceInitChecks extends AutoPlugin {
   // worker's and scrapers' `Fixtures` (build.sbt) by its name: a setting scoped to it is inert in a module without one.
   private val Fixtures = config("fixtures")
   override def trigger = allRequirements
   override def projectSettings: Seq[Setting[?]] = {
-    val flag = "-Wsafe-init"
-    Seq(Compile / scalacOptions += flag, Test / scalacOptions -= flag, Fixtures / scalacOptions -= flag)
+    Seq(MainOnlyFlags.safeInit, MainOnlyFlags.inferUnion).flatMap { flag =>
+      Seq(Compile / scalacOptions += flag, Test / scalacOptions -= flag, Fixtures / scalacOptions -= flag)
+    }
   }
 }

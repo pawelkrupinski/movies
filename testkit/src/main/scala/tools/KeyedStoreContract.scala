@@ -111,13 +111,13 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       val store = text()
       store.put("day", "note")
       val _ = store.counted("day", "used") shouldBe 0
-      val _ = store.increment("day", "used") shouldBe Some(1)
-      val _ = store.increment("day", "used", by = 2) shouldBe Some(3)
-      val _ = store.increment("day", "used", below = Some(4)) shouldBe Some(4)
+      val _ = store.increment("day", "used") shouldBe Some(1L)
+      val _ = store.increment("day", "used", by = 2) shouldBe Some(3L)
+      val _ = store.increment("day", "used", below = Some(4)) shouldBe Some(4L)
       val _ = store.increment("day", "used", below = Some(4)) shouldBe None
       val _ = store.counted("day", "used") shouldBe 4
       val _ = store.get("day") shouldBe Some("note")
-      val _ = store.increment("fresh", "used", below = Some(1)) shouldBe Some(1)
+      val _ = store.increment("fresh", "used", below = Some(1)) shouldBe Some(1L)
       store.increment("fresh", "used", below = Some(1)) shouldBe None
     }
 
@@ -150,7 +150,7 @@ abstract class KeyedStoreContract extends AnyFlatSpec with Matchers {
       val _ = store.counted("day", "used") shouldBe 10
       store.raise("day", "used", 4)
       val _ = store.counted("day", "used") shouldBe 10
-      val _ = store.increment("day", "used") shouldBe Some(11)
+      val _ = store.increment("day", "used") shouldBe Some(11L)
       store.raise("day", "used", 11)
       val _ = store.counted("day", "used") shouldBe 11
       val _ = store.get("day") shouldBe Some("note")

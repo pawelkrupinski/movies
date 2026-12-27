@@ -52,7 +52,7 @@ object LintCompile extends AutoPlugin {
     if (compileOptions.contains(StrictEquality)) warts.filterNot(_ == Wart.Equals) else warts
 
   private val lints = Seq("-Wunused:all", "-Wvalue-discard", "-Wnonunit-statement", "-Wsafe-init",
-    "-Winfer-union", "-Wunreasonable-catch")
+    "-Wunreasonable-catch")
 
   // the build.sbt rule silencing every unused / discarded value but ScanOutcome, ReadOutcome and GuardedWrite
   private def silencesValueWarnings(option: String): Boolean =
