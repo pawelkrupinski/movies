@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from harness import cli_harness  # noqa: E402
 
 # every module's configurations, dependents first (as the shell tool spelled them)
-CONFIGURATIONS = """quality/Test quality/Compile e2e/Test web/PageTest web/IntegrationTest web/Test web/Compile
+CONFIGURATIONS = """quality/Test quality/Compile e2e/Test web/PageTest identity/IntegrationTest web/IntegrationTest web/Test web/Compile
 worker/IntegrationTest worker/Test worker/Fixtures worker/Compile repochecks/Test repochecks/Fixtures scrapers/Test
 scrapers/Fixtures scrapers/Compile itkit/Compile testkit/Test testkit/Compile identity/Test identity/Compile common/Test
 common/Compile http/Test http/Fixtures http/Compile base/Test base/Compile geodata/Test geodata/Compile""".split()

@@ -18,7 +18,8 @@ TEST_TREES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...]
     (("web/src/page/*.scala", "web/src/page/*.java"), ("web/Page/compile",), ()),
     (("web/src/test/*.scala", "web/src/test/*.java"), ("web/Test/compile", "web/It/compile", "web/Page/compile"), ()),
     (("worker/src/test/*.scala", "worker/src/test/*.java"), ("worker/Test/compile",), ("worker_it",)),
-    (("identity/src/test/*.scala", "identity/src/test/*.java"), ("identity/Test/compile",), ()),
+    (("identity/src/it/*.scala", "identity/src/it/*.java"), ("identity/It/compile",), ()),
+    (("identity/src/test/*.scala", "identity/src/test/*.java"), ("identity/Test/compile", "identity/It/compile"), ()),
     (("scrapers/src/test/*.scala", "scrapers/src/test/*.java"), ("scrapers/Test/compile",), ()),
     (("testkit/src/test/*.scala",), ("testkit/Test/compile",), ()),
 )
@@ -41,7 +42,7 @@ MAIN_TREES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...]], ...] = (
 # what a module's tests being compiled brings: (module, implied)
 IMPLIED = (("common", "identity"), ("identity", "testkit"), ("testkit", "scrapers"), ("scrapers", "worker"),
            ("worker", "e2e"), ("web", "e2e"), ("testkit", "web"), ("testkit", "repochecks"))
-COMPILES = (("common", ("common/Test/compile",)), ("identity", ("identity/Test/compile",)),
+COMPILES = (("common", ("common/Test/compile",)), ("identity", ("identity/Test/compile", "identity/It/compile")),
             ("testkit", ("testkit/Test/compile",)), ("scrapers", ("scrapers/Test/compile",)),
             ("repochecks", ("repochecks/Test/compile",)), ("worker", ("worker/Test/compile", "worker/It/compile")))
 WEB = ("web/Test/compile", "web/It/compile", "web/Page/compile")

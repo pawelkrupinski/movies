@@ -26,12 +26,12 @@
 # `page-tests-*` rows (0 failures in 14 landing checks, ~23 min each); scripts/page-tests-local runs them by hand.
 # An area line costs its measured warm time on the laptop (2026-10-26); an area's whole set stays under 15 min.
 basic sbt Test/compile
-basic sbt all web/IntegrationTest/compile worker/IntegrationTest/compile
+basic sbt all identity/IntegrationTest/compile web/IntegrationTest/compile worker/IntegrationTest/compile
 basic sbt e2e/testOnly services.movies.FilmScheduleEndToEndSpec tools.ReadModelSnapshotSpec
 basic sbt worker/testOnly tools.DocCommentPlacementSpec tools.RegisteredCollectionListsSpec deploy.*
 basic sbt repochecks/testOnly deploy.* -deploy.ForkDeathSpec
 fast sbt Test/compile
-fast sbt all web/IntegrationTest/compile worker/IntegrationTest/compile
+fast sbt all identity/IntegrationTest/compile web/IntegrationTest/compile worker/IntegrationTest/compile
 fast sbt worker/testOnly tools.DocCommentPlacementSpec tools.RegisteredCollectionListsSpec deploy.OverdueIsNotRedSpec
 fast sbt repochecks/testOnly deploy.WorkflowScriptsRunnableSpec deploy.SharedFileLayoutSpec deploy.WorkflowPlanSpec
 

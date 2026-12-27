@@ -441,6 +441,14 @@ lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/Manual
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"
 })
 
+// What identity's `it` config compiles in because it cannot depend on itkit or testkit (both depend on identity): every itkit source
+// (the isolated Mongo databases, the integration suite bases) and testkit's contract-suite registry.
+lazy val identityIntegrationKit = Def.setting {
+  val root = (LocalRootProject / baseDirectory).value
+  ((root / "itkit" / "src" / "main" / "scala") ** "*.scala").get ++
+    Seq("tools/contracts/Implementations", "tools/MongoTtlSpecClock", "tools/SuiteConfiguration", "tools/CorpusWrites", "tools/WriteFailureTripwire", "tools/contracts/FailsOnPurpose", "tools/RunScopedDatabaseName", "services/identity/LargeIdentityFamily").map(name => root / "testkit" / "src" / "main" / "scala" / s"$name.scala")
+}
+
 // The identity stores' in-memory fakes and the specs' agreement-stage builder, in testkit beside the rest, compiled into identity's own test config as the
 // time doubles are.
 lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "InMemoryPinStore", "StubIdentityLookups", "ModelResolution", "KeptListings", "measures/RootsFilm", "agreement/AgreementStageFixture").map { name =>
@@ -454,6 +462,7 @@ lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "In
 // worker runs it, the web app reads its traces and pins.
 lazy val identity = (project in file("identity"))
   .dependsOn(common)
+  .configs(IntegrationTest)
   .settings(
     name := "identity",
     // The identity model's rules version (`services.identity.IdentityRules`): a digest of what the resolver is built
@@ -508,6 +517,16 @@ lazy val identity = (project in file("identity"))
       play,
       scalatestPlay % Test, scalatestScalaCheck % Test, Dependencies.jol % Test) ++ mongoApi ++ playJsonApi,
     Test / unmanagedSources ++= sharedTestDoubles.value ++ identityTestDoubles.value,
+    // The identity stores' Mongo-backed suites (src/it/scala) run under the same `it` config the worker and web have, so
+    // stryker4s' mutation run of this module reaches them too (scripts/code_reports.py INTEGRATION_MODULES). itkit and
+    // testkit depend on identity, so identity cannot depend on them: the `it` config compiles the sources it needs in, as
+    // the Test config does with `sharedTestDoubles`. The `it` classpath carries Test's own (the doubles above).
+    inConfig(IntegrationTest)(Defaults.testSettings),
+    IntegrationTest / scalaSource       := baseDirectory.value / "src" / "it" / "scala",
+    IntegrationTest / resourceDirectory := baseDirectory.value / "src" / "it" / "resources",
+    IntegrationTest / parallelExecution := true,
+    IntegrationTest / unmanagedSources ++= identityIntegrationKit.value,
+    IntegrationTest / unmanagedClasspath ++= (Test / fullClasspath).value,
     // The build's source digest and stamp carry (the identity rules and venue slot versions) and the test-impact selection's reader
     // names, compiled here too so their specs check the very code the build runs.
     Test / unmanagedSources ++= Seq("SourceDigest.scala", "StampCarry.scala", "ReaderNames.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
@@ -519,6 +538,8 @@ lazy val identity = (project in file("identity"))
   // which a corpus's normalizer holds (services.identity.Footprint).
   .settings(Test / javaOptions += "-Djol.magicFieldOffset=true")
   .settings(UnitClasspathGuard.settings)
+  .settings(itReportSettings, itRowSettings, liveSitesSettings)
+  .settings(WriteFailureTripwire.settings(IntegrationTest), TreeGuard.settings(IntegrationTest))
   .settings(noApiDocs)
   .settings(strictEquality)
 
@@ -948,7 +969,7 @@ addCommandAlias("testUnit", "; all base/Test/test http/Test/test common/Test/tes
 // Polish whole-corpus specs (or with each other) silently normalises the wrong
 // corpus — see CountryScoped.java. They run one-per-JVM via the convergence* aliases.
 addCommandAlias("e2eShared", "e2e/Test/testOnly * -- -l services.movies.CountryScoped")
-addCommandAlias("itAll", "all web/IntegrationTest/test worker/IntegrationTest/test")
+addCommandAlias("itAll", "all identity/IntegrationTest/test web/IntegrationTest/test worker/IntegrationTest/test")
 // The live-site canaries `itAll` leaves out (see liveSitesSettings): run with LIVE_SITES=1, as live-sites.yml does.
 addCommandAlias("itLive", "worker/IntegrationTest/test")
 // `testUnit` is the full local alias. In CI the modules are spread across

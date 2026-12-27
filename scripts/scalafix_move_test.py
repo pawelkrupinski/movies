@@ -22,7 +22,7 @@ USES = "base/src/main/scala/tools/Uses.scala"
 MOVED = "base/src/main/scala/tools/genres/Genres.scala"
 RULE = ("--rules=file:scripts/scalafix-rules/MoveSymbol.scala --settings.MoveSymbol.from=tools.Genres"
         " --settings.MoveSymbol.to=tools.genres.Genres")
-COMPILES = ["Test/compile", "worker/IntegrationTest/compile", "web/IntegrationTest/compile", "web/PageTest/compile"]
+COMPILES = ["Test/compile", "identity/IntegrationTest/compile", "worker/IntegrationTest/compile", "web/IntegrationTest/compile", "web/PageTest/compile"]
 # the fake sbt: the MoveSymbol command does to these two sources what the rule would; a compile, or the rewrite, fails
 # when asked
 SBT = '''
