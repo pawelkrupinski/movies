@@ -118,9 +118,7 @@ class TitleTextSpec extends AnyFlatSpec with Matchers {
     TitleText.caseSegment("Film SHOUT (II)") shouldBe "Film Shout (II)"
   }
 
-  "stripPunct" should "keep a-z and 0-9 of the deburred, lower-cased title" in {
-    TitleText.stripPunct("Top Gun: Maverick") shouldBe "topgunmaverick"
-    TitleText.stripPunct("Łódź 1990!") shouldBe "lodz1990"
+  "stripPunct" should "drop what deburr leaves outside ASCII (the a-z0-9 shape is TitleKeyPropertySpec's)" in {
     TitleText.stripPunct("Дом") shouldBe ""
     TitleText.stripPunct("") shouldBe ""
   }
@@ -128,7 +126,6 @@ class TitleTextSpec extends AnyFlatSpec with Matchers {
   "strippedKey" should "fold the numerals first, and keep any alphanumeric character of any alphabet" in {
     TitleText.strippedKey("Mortal Kombat II") shouldBe "mortalkombat2"
     TitleText.strippedKey("Mortal kombat ii") shouldBe "mortalkombat2"
-    TitleText.strippedKey("Łódź: 1990!") shouldBe "lodz1990"
     TitleText.strippedKey("Дом") shouldBe "дом"
     TitleText.strippedKey("") shouldBe ""
   }

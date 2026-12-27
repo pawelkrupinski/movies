@@ -6,15 +6,9 @@ import org.scalatest.matchers.should.Matchers
 /** The case that runs a Turkish-locale child JVM is in [[TextNormalizationIntegrationSpec]]. */
 class TextNormalizationSpec extends AnyFlatSpec with Matchers {
 
-  "alphanumericFold" should "fold case, diacritics and punctuation away, so a query and a candidate's name compare alike" in {
-    TextNormalization.alphanumericFold("Vaiana ") shouldBe "vaiana"
-    TextNormalization.alphanumericFold("Amélie") shouldBe TextNormalization.alphanumericFold("AMELIE")
+  "alphanumericFold" should "fold case, diacritics and punctuation away, and drop what deburr leaves outside ASCII" in {
+    // ł and the ASCII fold's shape are TitleKeyPropertySpec's; this is the alphabet decision
     TextNormalization.alphanumericFold("Top Gun: Maverick") shouldBe "topgunmaverick"
-    TextNormalization.alphanumericFold("Blade Runner 2049") shouldBe "bladerunner2049"
-  }
-
-  it should "fold Polish ł as deburr does, and drop what deburr leaves outside ASCII" in {
-    TextNormalization.alphanumericFold("Łódź") shouldBe "lodz"
     TextNormalization.alphanumericFold("Ваяна 2") shouldBe "2"
   }
 
