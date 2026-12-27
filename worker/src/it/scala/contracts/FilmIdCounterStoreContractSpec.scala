@@ -91,7 +91,7 @@ class FilmIdCounterStoreContractSpec extends AnyFlatSpec with Matchers with Befo
 
   it should "report a read that failed, not an empty map" in {
     val client = org.mongodb.scala.MongoClient(mongoTarget.uri.value)
-    val store  = new MongoFilmIdCounterStore(client.getDatabase("film-id-counters-unreachable"))
+    val store  = new MongoFilmIdCounterStore(client.getDatabase(isolatedDatabase.database.name))
     client.close()
     store.allChecked().isFailed shouldBe true
   }
