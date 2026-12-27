@@ -27,6 +27,12 @@ final case class ExportedModule(
   }
   lazy val productsBySource: Map[String, Seq[String]] = ExportedModule.grouped(products)
   lazy val binariesOf: Map[String, Seq[String]] = ExportedModule.grouped(binaries)
+
+  /** Every class -> class dependency, an external one's target mapped from its binary name to its source name
+    * (`sourceNameOf`) when the export knows the class, else left as it is.
+    */
+  private[bytecode] def dependencies(sourceNameOf: Map[String, String]): Seq[(String, String)] =
+    internalDependencies ++ externalDependencies.map { case (from, to) => from -> sourceNameOf.getOrElse(to, to) }
 }
 
 object ExportedModule {

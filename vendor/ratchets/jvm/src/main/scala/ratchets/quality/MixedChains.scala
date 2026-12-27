@@ -227,7 +227,7 @@ object MixedChains {
       direct: Map[String, Set[Leaf]],
       byLine: Boolean): Option[Set[Leaf]] =
     if (byLine) None
-    else path.init.reverseIterator.map(lambdaless).find(holders.contains).map(holders(_).flatMap(direct.getOrElse(_, Set.empty)))
+    else path.init.reverseIterator.map(lambdaless).find(holders.contains).map(holders(_).flatMap(direct))
 
   /** The methods a method's chain reaches (itself included) and the reads on them. */
   private def reached(chains: Map[String, Chain], root: String): (Set[String], Set[Leaf]) = {

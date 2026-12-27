@@ -40,10 +40,7 @@ object DeadCodeAnalysis {
   private def dependenciesOf(units: Seq[Analysed]): Seq[(String, String)] = {
     val sourceNameOf: Map[String, String] =
       units.flatMap(_.analysis.binaries.map { case (sourceName, binaryName) => binaryName -> sourceName }).toMap
-    units.flatMap { u =>
-      u.analysis.internalDependencies ++
-        u.analysis.externalDependencies.map { case (from, to) => from -> sourceNameOf.getOrElse(to, to) }
-    }
+    units.flatMap(_.analysis.dependencies(sourceNameOf))
   }
 
   private def usedNamesOf(units: Seq[Analysed]): Map[String, Set[String]] =

@@ -102,8 +102,7 @@ private[bytecode] object Instructions {
     op match {
       case 0xc4 => if (u1(code, pc + 1) == 0x84) 6 else 4
       case 0xaa => 12 + (s4(code, at + 8) - s4(code, at + 4) + 1) * 4 + (at - pc)
-      case 0xab => 8 + s4(code, at + 4) * 8 + (at - pc)
-      case _    => 1
+      case _    => 8 + s4(code, at + 4) * 8 + (at - pc)  // 0xab: only these three opcodes have no fixed length (Lengths)
     }
   }
 }

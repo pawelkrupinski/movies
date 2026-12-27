@@ -233,9 +233,9 @@ object CouplingBaseline {
         .groupBy(p => place(p.name))
         .toSeq
         .sortBy { case (n, _) =>
-          n.split('.').map(x => if (x == "?") Int.MaxValue else x.toInt).toSeq match {
-            case Seq(a) => (a, -1); case Seq(a, b) => (a, b); case _ => (Int.MaxValue, 0)
-          }
+          // `place`'s names: "?", "<layer>" or "<layer>.<rank>", the layer and rank Ints (no dot of their own)
+          val parts = n.split('.').map(x => if (x == "?") Int.MaxValue else x.toInt).toSeq.padTo(2, -1)
+          (parts(0), parts(1))
         }
         .map { case (n, ps) => Seq(n, ps.map(p => s"`${p.name}`").sorted.mkString(" ")) }
     )

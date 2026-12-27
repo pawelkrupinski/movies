@@ -207,7 +207,8 @@ object TestCloneText {
 
     private def label(separator: Int): Option[(Int, Int)] =
       nextCodeChar(separator + 1).filter(i => Code.isWordStart(masked(i))).flatMap { start =>
-        val end = (start until masked.length).find(i => !Code.isWordChar(masked(i))).getOrElse(masked.length)
+        // the word ends at the argument's own `)` or `,` at the latest, so a non-word character always follows it
+        val end = masked.indexWhere(c => !Code.isWordChar(c), start)
         nextCodeChar(end)
           .filter { equals =>
             masked(equals) == '=' && equals + 1 < masked.length && masked(equals + 1) != '=' && masked(

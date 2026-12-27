@@ -84,13 +84,17 @@ object ValueClassLambdas {
     val fields = valueClasses.flatMap(_.ctor.paramClauses.flatMap(_.values).map(_.name.value)).toSet
     val aliases = trees.flatMap(_.collect { case t: Defn.Type if isFunctionType(t.body, Set.empty) => t.name.value })
     // an alias of an alias is a function type too: close over the one-step names until nothing is added
-    val closed = Iterator
-      .iterate(aliases.toSet)(known =>
-        known ++ trees.flatMap(_.collect { case t: Defn.Type if isFunctionType(t.body, known) => t.name.value }))
-      .sliding(2)
-      .collectFirst { case Seq(a, b) if a == b => a }
-      .getOrElse(aliases.toSet)
+    val closed = closeOver(trees, aliases.toSet)
     Declarations(fields, closed, valueClasses.size)
+  }
+
+  /** `known` plus every alias of a function type or of a known alias; each round adds names and the names are finitely
+    * many, so the rounds end.
+    */
+  @scala.annotation.tailrec
+  private def closeOver(trees: Seq[Source], known: Set[String]): Set[String] = {
+    val next = known ++ trees.flatMap(_.collect { case t: Defn.Type if isFunctionType(t.body, known) => t.name.value })
+    if (next == known) known else closeOver(trees, next)
   }
 
   private def isAnyVal(init: Init): Boolean = init.tpe match {

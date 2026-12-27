@@ -58,11 +58,11 @@ object SafetyRows {
   def perSourceExplained(kind: String, found: Map[String, Seq[Safety.Finding]]): Seq[String] =
     found.toSeq.sortBy(_._1).flatMap((path, each) => each.map(f => s"$kind\t$path\tfinding\t$path:${f.line}\t${f.what}"))
 
-  /** Several per-source kinds' rows, each kind's limit 0 and a source's count (PortDecorators, SourceRules). */
+  /** Several per-source kinds' rows (`found` holds every kind), each kind's limit 0 and a source's count (PortDecorators, SourceRules). */
   def perKind(kinds: Seq[String], found: Map[String, Map[String, Seq[Safety.Finding]]]): Seq[String] =
-    kinds.flatMap(kind => perSource(kind, found.getOrElse(kind, Map.empty)))
+    kinds.flatMap(kind => perSource(kind, found(kind)))
 
   /** Several per-source kinds' instances, one line each (bin/ratchet-explain). */
   def perKindExplained(kinds: Seq[String], found: Map[String, Map[String, Seq[Safety.Finding]]]): Seq[String] =
-    kinds.flatMap(kind => perSourceExplained(kind, found.getOrElse(kind, Map.empty)))
+    kinds.flatMap(kind => perSourceExplained(kind, found(kind)))
 }

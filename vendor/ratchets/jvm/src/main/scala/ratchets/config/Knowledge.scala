@@ -161,7 +161,7 @@ object Knowledge {
 
   /** The knowledge of the profiles `names` and the always-on one; an unknown name is an error. */
   def of(names: Seq[String]): Knowledge =
-    (AlwaysOn +: names.filterNot(_ == AlwaysOn)).distinct.map(profile).reduceOption(_ ++ _).getOrElse(profile(AlwaysOn))
+    names.filterNot(_ == AlwaysOn).distinct.map(profile).foldLeft(profile(AlwaysOn))(_ ++ _)
 
   /** What no profile adds: the JDK's alone. */
   lazy val Base: Knowledge = of(Nil)

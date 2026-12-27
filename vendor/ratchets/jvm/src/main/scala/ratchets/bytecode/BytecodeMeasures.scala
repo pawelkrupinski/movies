@@ -106,6 +106,13 @@ import BytecodeMeasures.*
   */
 object CouplingReport {
   def main(args: Array[String]): Unit = {
+    val code = run(args)
+    // only a refusal exits: an in-process sbt run (measureSelf) would end its whole task chain on an exit 0
+    if (code != 0) sys.exit(code)
+  }
+
+  /** The report's work, and the exit code `main` ends with (what the exemption statuses say), so a spec reads it without ending its JVM. */
+  private[bytecode] def run(args: Array[String]): Int = {
     val a = arguments(args.toSeq)
     require(
       a.positional.size >= 1 && a.positional.size <= 6,
@@ -136,8 +143,7 @@ object CouplingReport {
         s"(${graph.coupled.size} on collaborators), ${milliseconds(started)} ms after the compiles, " +
         s"to ${a.positional.mkString(" and ")}; ${exemptions.rows.size} exemption rows, ${statuses.count(_.refusal.isDefined)} refused")
     ExemptionStatus.refusals(statuses).foreach(System.err.println)
-    val code = ExemptionStatus.exitCode(statuses)
-    if (code != 0) sys.exit(code)
+    ExemptionStatus.exitCode(statuses)
   }
 }
 
@@ -230,7 +236,7 @@ object ExemptionSlackReport {
     // the classes' class files, their collaborators' (what each hands out) and the route interpreter's (the seams)
     val (files, topOfBinary) = CouplingAnalysis.classFiles(
       in.units,
-      subjects.map(_._1).toSet ++ subjects.flatMap(s => held.getOrElse(s._1, Set.empty[String])) ++ interpreter)
+      subjects.map(_._1).toSet ++ subjects.flatMap(s => held(s._1)) ++ interpreter)
     val topOf: String => Option[String] = b => Coupling.foldBinary(b, topOfBinary)
     def own(cls: String) = files.getOrElse(cls, Nil).filter(c => c.name == cls || c.name == cls + "$")
     val side = ControllerSeams.controllerSide(
@@ -238,9 +244,9 @@ object ExemptionSlackReport {
       own,
       cls => graph.supertypes.getOrElse(cls, Set.empty[String]),
       graph.types.map(_.name),
-      (controller, seam) => held.getOrElse(controller, Set.empty[String])(topOf(seam).getOrElse(seam)))
+      (controller, seam) => held(controller)(topOf(seam).getOrElse(seam)))
     val subjectsRead = subjects.map { case (cls, source) =>
-      val targets = held.getOrElse(cls, Set.empty[String])
+      val targets = held(cls)
       ExemptionSlack.gather(
         cls,
         source,
@@ -287,9 +293,8 @@ object DeadCodeReport {
         DeadCodeAnalysis.Analysed(module, side, ExportedModule.read(exports.resolve(s"$module.tsv"))),
         DeadCodeAnalysis.Analysed(module, DeadCode.SourceSide.Test, ExportedModule.read(exports.resolve(s"$module.test.tsv"))))
     }
-    // a guard on the unit list itself: every module is read, production and test-side
-    val missing = modules.map(_._1).diff(units.map(_.module).distinct)
-    if (missing.nonEmpty || units.isEmpty) throw new IllegalStateException(s"deadCode: no analysis for ${missing.mkString(", ")}")
+    // a vacuity floor: every listed module yields both its units above, so only an empty list leaves none
+    if (units.isEmpty) throw new IllegalStateException("deadCode: no analysis: dead-code-modules.tsv lists no module")
     val jars = readLines(exports.resolve("library-jars.txt")).filter(_.nonEmpty).map(p => new java.io.File(p))
     val (libraryMethods, close) = DeadCodeAnalysis.libraryMethods(jars)
     val found =

@@ -139,10 +139,7 @@ object CouplingAnalysis {
       sourceNameOf: Map[String, String],
       topOf: Map[String, String]): Seq[(String, String)] =
     all
-      .flatMap { a =>
-        a.internalDependencies ++
-          a.externalDependencies.map { case (from, to) => from -> sourceNameOf.getOrElse(to, to) }
-      }
+      .flatMap(_.dependencies(sourceNameOf))
       .filter { case (from, to) => topOf.contains(from) && topOf.contains(to) && topOf(from) != topOf(to) }
 
   /** `zinc` with a file's import charge taken off the classes it was wrongly charged to. */

@@ -271,7 +271,7 @@ private[bytecode] final class EffectIndex(sources: Seq[MixedEffects.Source], rul
       .map { case (k, v) => k -> v.map(_._2).toSet }
 
   /** The methods that build `lambda`, through the lambdas that build it (`seen`: those already followed). */
-  private def builderRoots(direct: Map[String, Set[String]], lambda: String, seen: Set[String]): Set[String] =
+  private[bytecode] def builderRoots(direct: Map[String, Set[String]], lambda: String, seen: Set[String]): Set[String] =
     direct.getOrElse(lambda, Set.empty).flatMap { builder =>
       if (!builder.startsWith("$anonfun$")) Set(methodOfLifted(builder))
       else if (seen(builder)) Set.empty[String]

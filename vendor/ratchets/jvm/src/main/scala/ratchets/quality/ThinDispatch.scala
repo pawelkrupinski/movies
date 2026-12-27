@@ -256,10 +256,7 @@ object ThinDispatch {
     * lambda) is no swap.
     */
   private def swapped(a: Term.Apply): Option[(String, Term.Apply)] = {
-    def carried(fun: Term): Boolean = fun match {
-      case s: Term.Select => s.qual.is[Term.Placeholder] || stable(s.qual)
-      case _              => false
-    }
+    def carried(s: Term.Select): Boolean = s.qual.is[Term.Placeholder] || stable(s.qual)
     val function = a.fun match {
       case s: Term.Select if Swaps(s.name.value) && stable(s.qual) =>
         a.argClause.values.headOption.filter(_ => a.argClause.values.size == 1)
@@ -270,8 +267,7 @@ object ThinDispatch {
         case Term.AnonymousFunction(call: Term.Apply)                                 => call;
         case Term.Function.After_4_6_0(Term.ParamClause(Seq(_), _), call: Term.Apply) => call
       }
-      .filter(call => carried(call.fun))
-      .flatMap(call => call.fun match { case s: Term.Select => Some(s.name.value -> call); case _ => None })
+      .flatMap(call => call.fun match { case s: Term.Select if carried(s) => Some(s.name.value -> call); case _ => None })
   }
 
   /** A decided value's call name and the tree whose lines hold the call (a bound val's right-hand side). */

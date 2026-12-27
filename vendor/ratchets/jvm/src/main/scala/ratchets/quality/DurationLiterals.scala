@@ -33,7 +33,6 @@ object DurationLiterals {
 
   private def isLiteral(tree: Tree): Boolean = tree match {
     case Term.Select(number, Term.Name(unit)) => isNumber(number) && Units(unit)
-    case Term.ApplyInfix.After_4_6_0(number, Term.Name(unit), _, args) => isNumber(number) && Units(unit) && args.values.isEmpty
     case Term.Apply.After_4_6_0(fun, arguments) =>
       arguments.values.headOption.exists(isNumber) && SourceRules.lastName(fun).exists(name => Constructors(name) || JavaFactories(name))
     case _ => false

@@ -265,7 +265,7 @@ object ExemptionSlack {
     val uses = read.uses
     val used = uses.filter(_.methods.nonEmpty)
     val coUsed = coUsedGroups(used)
-    val groupCuts = coUsed.map(g => groupCut(s, g, read.usedBy.getOrElse(g.min, Set.empty)))
+    val groupCuts = coUsed.map(g => groupCut(s, g, read.usedBy(g.min)))
     val grouped = groupCuts.filter(_.falls).flatMap(_.removed).toSet
     // each cuttable collaborator whose methods another's strictly cover: that one hands it out (reached through), or
     // does not
@@ -352,7 +352,7 @@ object ExemptionSlack {
   private def passThroughCut(s: Subject, uses: Seq[Use]): Seq[Cut] = {
     val passThroughs = uses.filter(u => u.cuttable && u.passThrough).map(_.target)
     val products = uses.filter(_.builtHere).map(_.target).toSet
-    def build(holder: String): Int = (products -- s.fanOuts.getOrElse(holder, Set.empty[String])).size
+    def build(holder: String): Int = (products -- s.fanOuts(holder)).size
     if (passThroughs.isEmpty) Nil
     else
       Seq(
@@ -379,7 +379,7 @@ object ExemptionSlack {
           (if (products.isEmpty) "" else s"; its holders build ${quoted(products.toSeq.sorted)} themselves"),
         s.targets,
         s.holders.map { h =>
-          val before = s.fanOuts.getOrElse(h, Set.empty[String])
+          val before = s.fanOuts(h)
           h -> ((before - s.cls ++ products).size - before.size)
         }
       ))
