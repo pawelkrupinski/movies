@@ -45,7 +45,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       case _                => Map.empty
     })).toMap[VoterFamily, FamilyAnswers]
 
-  private def resolutionOf(listing: Listing) = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
+  private def resolutionOf(cluster: Listing*) = ModelResolution.of(ResolverDecision(cluster.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
 
   /** TMDB's find of the IMDb ids these specs name. */
   private val finds: ImdbId => Answer[Option[TmdbId]] =
@@ -55,7 +55,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
                     ask: Set[Question] => Unit = _ => (), venues: IdentityLookups = table) =
     PinnedStage(fams, venues, new InMemoryAgreementVerdicts, tmdbOf = tmdbOf, ask = ask, tmdb = Some(table), catalogue = catalogue)
 
-  private def decided(stage: AgreementStage, l: Listing) = stage.apply(resolutionOf(l), Map(l.key -> l).get, version = 1).decisions.head
+  private def decided(stage: AgreementStage, cluster: Listing*) = stage.apply(resolutionOf(cluster*), cluster.map(l => l.key -> l).toMap.get, version = 1).decisions.head
 
   "an unmatched cluster's catalogue id" should "take the TMDB film it maps to, saying which id and which property" in {
     val l = listing()
@@ -286,18 +286,14 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
     val s = stage(held)
     val several = FilmTable.listing(Multikino, "Fantasy DOUBLE BILL", Some(2025)).copy(catalogueIds = Seq(fantasy))
-    def taken(listings: Seq[Listing]) = {
-      val resolution = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
-      s.apply(resolution, listings.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film
-    }
-    taken(Seq(listing())) shouldBe Some(1318829)
-    taken(Seq(listing(), several)) shouldBe None
+    decided(s, listing()).film shouldBe Some(1318829)
+    decided(s, listing(), several).film shouldBe None
   }
 
   it should "take a film on a venue's id though a feed's beside it is corroborated by nothing" in {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit), letterboxd -> Seq(fantasyHit)))
-    def taken(ids: Seq[CatalogueId]) = decided(PinnedStage(families(), noFilms, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(noFilms), catalogue = held),
-      listing(year = None, ids = ids)).film
+    val s = PinnedStage(families(), noFilms, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(noFilms), catalogue = held)
+    def taken(ids: Seq[CatalogueId]) = decided(s, listing(year = None, ids = ids)).film
     taken(Seq(fantasy, letterboxd)) shouldBe Some(1318829)
     taken(Seq(fantasy)) shouldBe None   // the feed's alone, no title search to pick the film, no venue stating a year
   }
