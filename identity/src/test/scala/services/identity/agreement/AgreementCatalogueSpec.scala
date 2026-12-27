@@ -229,4 +229,106 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       unread.keys shouldBe Seq(CatalogueKeys.Linked(page))
     }
   }
+
+  // ── what a take asks for, and what it leaves alone ──────────────────────────────────────────
+
+  private val unmapped = new HeldCatalogue(Map.empty, Map.empty)
+  private val noFilms = new FilmTable(Nil, normalizer)
+  /** The catalogue questions a stage asks over `listings` on nothing held, and the film it takes. */
+  private def asking(listings: Seq[Listing], tmdb: FilmTable = noFilms): Set[CatalogueQuestion] = {
+    val s = PinnedStage(families(), table, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(tmdb), catalogue = unmapped)
+    s.apply(ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)()), listings.map(l => l.key -> l).toMap.get, version = 1)
+    s.wanted.collect { case Question.Catalogue(q) => q }
+  }
+  private def idQuestion(ids: CatalogueId*): Set[CatalogueQuestion] = ids.map(CatalogueQuestion.Id(_)).toSet
+  private val letterboxd = CatalogueId("letterboxd", "fantasy-2025")
+
+  "the film a cluster's ids name" should "be open while an id is not mapped, whatever the default says was attempted" in {
+    val asked = scala.collection.mutable.Set.empty[Question]
+    Catalogue.named(Seq(listing()), unmapped, asked) shouldBe Answer.Unknown
+    asked shouldBe Set[Question](Question.Catalogue(CatalogueQuestion.Id(fantasy)))
+  }
+
+  it should "be named by the id whose hit names the item, where several ids map to one film" in {
+    val feed = CatalogueId("webedia", "1")
+    val held = new HeldCatalogue(Map.empty, Map(feed -> Seq(CatalogueHit(None, Some(TmdbId(5)), None, "Letterboxd")),
+      letterboxd -> Seq(CatalogueHit(Some("Q1"), Some(TmdbId(5)), None, "Wikidata P1265"))))
+    Catalogue.named(Seq(listing(ids = Seq(feed, letterboxd))), held, scala.collection.mutable.Set.empty).answered.flatten.map(_.id) shouldBe Some(letterboxd)
+  }
+
+  it should "be none where the hits name two items, though they name one TMDB film" in {
+    val other = CatalogueId("webedia", "1")
+    val held  = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(CatalogueHit(Some("Q1"), Some(TmdbId(5)), None, "Wikidata P1265")),
+      other -> Seq(CatalogueHit(Some("Q2"), Some(TmdbId(5)), None, "Wikidata P1265"))))
+    Catalogue.named(Seq(listing(ids = Seq(fantasy, other))), held, scala.collection.mutable.Set.empty) shouldBe Answer.Known(None)
+  }
+
+  "a feed's ids that nothing could corroborate" should "ask no question: nothing to name a film by" in {
+    asking(Seq(listing(year = None))) shouldBe Set.empty
+    // a venue's id decides alone, as does one beside a feed's
+    asking(Seq(listing(year = None, ids = Seq(letterboxd)))) shouldBe idQuestion(letterboxd)
+    asking(Seq(listing(year = None, ids = Seq(fantasy, letterboxd)))) shouldBe idQuestion(fantasy, letterboxd)
+  }
+
+  it should "be asked about once a venue page, a venue's stated year or a title's pick could corroborate them" in {
+    val page = "https://kinoteka.pl/film/fantasy/"
+    asking(Seq(listing(year = None, page = Some(page)))) shouldBe Set(CatalogueQuestion.Page(page), CatalogueQuestion.Id(fantasy))
+    asking(Seq(listing(year = None, page = Some(page)), FilmTable.listing(Kinoteka, "Fantasy").copy(catalogueIds = Seq(fantasy)))) shouldBe Set(CatalogueQuestion.Page(page), CatalogueQuestion.Id(fantasy))
+    asking(Seq(listing(year = None), FilmTable.listing(Kinoteka, "Fantasy", Some(2025)))) shouldBe idQuestion(fantasy)
+    asking(Seq(listing(year = None)), tmdb = table) shouldBe idQuestion(fantasy)
+  }
+
+  it should "leave an id no database maps out of the count" in {
+    asking(Seq(listing(year = None, ids = Seq(fantasy, CatalogueId("imdb", "nm0000001"))))) shouldBe Set.empty
+  }
+
+  "a catalogue take" should "take none for a listing billing several works beside one that bills one" in {
+    val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
+    val none = new FilmTable(Nil, normalizer)
+    val s = PinnedStage(families(), none, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(none), catalogue = held)
+    val several = listing().copy(title = "Fantasy + Wicked", rawTitle = "Fantasy + Wicked", cleanTitle = "Fantasy + Wicked")
+    val both = Seq(listing(), several)
+    val resolution = ModelResolution.of(ResolverDecision(both.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
+    s.apply(resolution, both.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film shouldBe None
+  }
+
+  it should "take a film on a venue's id though a feed's beside it is corroborated by nothing" in {
+    val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit), letterboxd -> Seq(fantasyHit)))
+    decided(stage(held, venues = noFilms), listing(year = None, ids = Seq(fantasy, letterboxd))).film shouldBe Some(1318829)
+  }
+
+  it should "take a feed's film with no TMDB record only where something corroborates it, a title's other pick not being that" in {
+    val item = SourceRecord(Film("Fantasy", None, Nil, None, None, None, None), Map("wikidata" -> "Q9"))
+    val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(CatalogueHit(Some("Q9"), None, None, "Wikidata P8531"))))
+    val s    = stage(held, families(wiki = Map("Q9" -> item)))
+    decided(s, listing(year = None)).fallback shouldBe None
+  }
+
+  it should "name the record it stands on where TMDB holds none, in its explanation" in {
+    val item = SourceRecord(Film("Mein neues altes Ich", None, Nil, Some(2025), None, None, None), Map("wikidata" -> "Q138644118"))
+    val linked = CatalogueId("letterboxd", "mein-neues-altes-ich")
+    val held = new HeldCatalogue(Map.empty, Map(linked -> Seq(CatalogueHit(Some("Q138644118"), None, None, "Wikidata P8531"))))
+    decided(stage(held, families(wiki = Map("Q138644118" -> item))),
+      FilmTable.listing(Multikino, "Mein neues altes Ich", Some(2025)).copy(catalogueIds = Seq(linked))).explanation.last shouldBe
+      "catalogue id letterboxd:mein-neues-altes-ich → wikidata Q138644118 via Wikidata P8531 (Q138644118) 'Mein neues altes Ich' (2025)"
+  }
+
+  "the record a catalogue take stands on" should "be asked for where it is not read yet or is stale, and not where it is fresh" in {
+    val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
+    val question = Question.Family(VoterFamily.Wiki, "record|Q135441923")
+    val inner = new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q135441923" -> fantasyItem))
+    def wanted(records: FamilyAnswers) = {
+      val s = stage(held, families().updated(VoterFamily.Wiki, records))
+      decided(s, listing())
+      s.wanted
+    }
+    wanted(inner) should not contain question
+    wanted(new ForwardingFamilyAnswers(inner) { override def fresh(asked: String) = !asked.startsWith("record|") }) should contain(question)
+    wanted(new ForwardingFamilyAnswers(inner) {
+      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
+        case FamilyKeys.Record(_, _) => Answer.Unknown
+        case _                       => super.around(key)
+      }
+    }) should contain(question)
+  }
 }

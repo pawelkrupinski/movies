@@ -1,6 +1,8 @@
 package services.identity.agreement
 
-import services.identity.FilmTable
+import services.identity.{FilmTable, NoFilmLookups, PagedLookups}
+import services.identity.measures.Resolution
+import services.identity.vocabulary.DetailFacts
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
@@ -136,5 +138,200 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
     val takes = SuspectTakes.takes(Seq(took, fell, none), byKey.get, id => Option.when(id == TmdbId(7))(film("Lalka", 2026)))
     takes.map(t => (t.listing.rawTitle, t.film, t.record.year)) shouldBe Seq(("Lalka", "tmdb:7", Some(2026)), ("Lalka 2D", "tmdb:7", Some(2026)),
       ("Inna", "imdb:tt0064570", Some(1968)))
+  }
+
+  // ── what each suspicion says, and where each signal's thresholds stand ─────────────────────
+
+  private def whys(t: Take, billings: Billings = Billings.None): Seq[String] = SuspectTakes.of(t, Year, billings).map(_.why)
+  private def fragmentOf(billing: String, f: Film, billings: Billings = Billings.None) = {
+    val l = listing(KinoMuza, billing)
+    SuspectTakes.fragment(l, SuspectTakes.Piece.of(billing), f, Year, billings)
+  }
+
+  "a suspicion" should "render its signal's label before its why" in {
+    SuspectTakes.Suspicion(Signal.Era, "x").render shouldBe "era: x"
+  }
+
+  "a fallback take" should "hold an empty title when its source names none" in {
+    val l = listing(KinoMuza, "Inna")
+    val fell = ResolverDecision(Seq(l.key), None, 0.9, ResolverDecision.Basis.BelowThreshold, Nil,
+      fallback = Some(ResolverDecision.Fallback("imdb", "tt1", 0.9, None, None)))()
+    SuspectTakes.takes(Seq(fell), Map(l.key -> l).get, _ => None).map(t => (t.record.title, t.record.year)) shouldBe Seq(("", None))
+  }
+
+  "a corpus" should "read each listing as its venue's page states it, where the venue has one" in {
+    val l = listing(KinoMuza, "Lalka")
+    val decision = ResolverDecision(Seq(l.key), Some(TmdbId(7)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
+    val resolution = Resolution(Seq(decision), 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map(TmdbId(7) -> film("Lalka", 1968)))
+    val paged = PagedLookups.stating(NoFilmLookups)(_ => Some(DetailFacts(Some(1968), Seq("Has"), None, None)))
+    SuspectTakes.corpus(resolution, Seq(l), paged, _ => None).takes.map(_.listing.year) shouldBe Seq(Some(1968))
+    SuspectTakes.corpus(resolution, Seq(l), NoFilmLookups, _ => None).takes.map(_.listing.year) shouldBe Seq(None)
+  }
+
+  "a piece" should "key its words with a space between" in {
+    SuspectTakes.Piece.of("Zork Quux").map(_.key) shouldBe Seq("zork quux")
+  }
+
+  private def banner(billing: String, billings: Billings) = billings.banner(SuspectTakes.Piece.of(billing).head)
+  private def billedAs(films: Seq[(String, Int)]): Billings = {
+    val takes = films.zipWithIndex.map { case ((title, year), i) => take(listing(Helios, title), film("F", year), tmdb = i + 1) }
+    Billings.of(takes.map(_.listing), takes)
+  }
+
+  "a banner" should "be a piece billed beside films in two works, unless every word of it is a decoration" in {
+    val mixed = billedAs(Seq("Zork Festival: Alpha" -> 2000, "Zork Festival: Beta" -> 2001))
+    banner("Zork Festival", mixed) shouldBe true
+    banner("Festival", billedAs(Seq("Festival: Alpha" -> 2000, "Festival: Beta" -> 2001))) shouldBe false
+    banner("Ab12", billedAs(Seq("Ab12: Alpha" -> 2000, "Ab12: Beta" -> 2001))) shouldBe false
+  }
+
+  it should "need a billing of several pieces, beside a film" in {
+    banner("Gamma", billedAs(Seq("Gamma" -> 2000, "Gamma" -> 2001))) shouldBe false
+    val unfilmed = Billings.of(Seq(listing(Helios, "Delta: Epsilon"), listing(Rialto, "Eta: Epsilon")))
+    banner("Epsilon", unfilmed) shouldBe false
+    banner("Iota", billedAs(Seq("Theta: Iota: Kappa" -> 2000, "Lambda: Iota: Mu" -> 2001))) shouldBe true
+    banner("Iota", billedAs(Seq("Theta: Iota: Kappa" -> 2000, "Lambda: Iota: Mu" -> 2001, "Nu: Iota: Xi" -> 2002))) shouldBe true
+  }
+
+  "the words billed widely" should "be those of at least three works" in {
+    def widely(n: Int) = billedAs((1 to n).map(i => s"Zork Title$i" -> (2000 + i))).widely("zork")
+    Seq(widely(2), widely(3), widely(4)) shouldBe Seq(false, true, true)
+  }
+
+  "the venues billing a title" should "tell apart titles whose words only join alike" in {
+    val a = listing(Helios, "ab cde"); val b = listing(Rialto, "abc de")
+    val billings = Billings.of(Seq(a, b))
+    Seq(billings.venuesBilling(a), billings.venuesBilling(b)) shouldBe Seq(1, 1)
+  }
+
+  "the newest film taken for a title" should "be the newest of those the title was taken as" in {
+    val takes = Seq(take(listing(Helios, "Nova"), film("Nova", 2000), tmdb = 1), take(listing(Rialto, "Nova"), film("Nova", 2020), tmdb = 2),
+      take(listing(KinoMuza, "Nova"), film("Nova", 2010), tmdb = 3))
+    Billings.of(takes.map(_.listing), takes).newestTaken(takes.head.listing) shouldBe Some(2020)
+  }
+
+  "a fragment" should "say why: the several works billed, or the title found nowhere in the billing" in {
+    whys(take(listing(KinoMuza, "The Gruffalo + The Gruffalo's Child"), film("The Gruffalo", 2009))) should contain(
+      "the billing bills several works beside 'The Gruffalo'")
+    whys(take(listing(KinoMuza, "AKW: Powoli"), film("The Proposal", 2009))) should contain("no title of 'The Proposal' is in the billing")
+  }
+
+  it should "weigh the words of three letters, and not those shorter, of a billing no title of the film names" in {
+    // "johnny" is a word of the film's title, though no three-letter one
+    fragmentOf("Abc Johnny", film("Johnny English", 2025)) shouldBe None
+    fragmentOf("Ab", film("Cdefg", 2025)) shouldBe None
+    fragmentOf("Abc", film("Cdefg", 2025)).map(_.why) shouldBe Some("no title of 'Cdefg' is in the billing")
+  }
+
+  it should "need one title of the film in a Latin script" in {
+    val mixed = film("Cdefg", 2025).copy(alternativeTitles = Seq("東京物語"))
+    fragmentOf("Hijkl", mixed).map(_.why) shouldBe Some("no title of 'Cdefg' is in the billing")
+  }
+
+  it should "leave a film of an unknown year, or of next year, to the title relation" in {
+    val noYear = Film("Out of Office", directors = Some(Nil))
+    fragmentOf("Giorgia Fumo - OUT OF OFFICE", noYear) shouldBe None
+    fragmentOf("Giorgia Fumo - OUT OF OFFICE", film("Out of Office", Year + 1)) shouldBe None
+  }
+
+  it should "name the words billed around an older film's title, beside it and within its piece" in {
+    val old = film("Gamma", 1950)
+    fragmentOf("Alpha Beta : Gamma : Delta Eps", old).map(_.why) shouldBe
+      Some("'Gamma' is 1 of the billing's words; 'alpha beta delta eps' is no banner or decoration")
+    fragmentOf("Alpha Gamma Beta", old).map(_.why) shouldBe Some("'Gamma' is 1 of the billing's words; 'alpha beta' is no banner or decoration")
+    fragmentOf("Alpha Gamma", old) shouldBe None
+    fragmentOf("Alpha : Gamma", old) shouldBe None
+    fragmentOf("Alpha Beta Gamma Delta", film("Gamma Delta", 1950)) shouldBe None
+    fragmentOf("Alpha Beta Gamma", old).map(_.why) shouldBe Some("'Gamma' is 1 of the billing's words; 'alpha beta' is no banner or decoration")
+    fragmentOf("Zork Quux Remastered : Gamma", old) shouldBe None
+  }
+
+  "an era" should "say why, and weigh the slack of a stated year" in {
+    val stated = take(listing(KinoMuza, "Nosferatu", year = Some(1922)), film("Nosferatu", 2024))
+    whys(stated) should contain("the listing states 1922, the film is from 2024")
+    signals(take(listing(KinoMuza, "Nosferatu", year = Some(2003)), film("Nosferatu", 2000))) shouldNot contain(Signal.Era)
+    signals(take(listing(KinoMuza, "Nosferatu", year = Some(2004)), film("Nosferatu", 2000))) should contain(Signal.Era)
+  }
+
+  it should "excuse an older film billed as a classic only where the film is no newer than the stated year" in {
+    signals(take(listing(KinoMuza, "Podglądacz KLASYKA", year = Some(1950)), film("Podglądacz", 1960))) should contain(Signal.Era)
+  }
+
+  it should "name an old film's namesake: the screening's gap and the newest film its title was taken as" in {
+    val newest = corpus(billed(Helios, "Rewind", 2, 2026))
+    whys(take(listing(KinoMuza, "Rewind"), film("Rewind", 1971)), newest) should contain(
+      "the film is from 1971, 55 years before the screening, nothing bills an old film, and the title's other billings take a film from 2026")
+  }
+
+  it should "weigh the thirty years, and a re-release the year before the screening" in {
+    def era(filmYear: Int, newestYear: Int, releases: Option[String] = None) =
+      signals(take(listing(KinoMuza, "Rewind"), film("Rewind", filmYear).copy(releases = releases)), corpus(billed(Helios, "Rewind", 2, newestYear)))
+    era(1990, 2020) should contain(Signal.Era)
+    era(1990, 2019) shouldNot contain(Signal.Era)
+    era(1996, 2026) shouldNot contain(Signal.Era)
+    era(1995, 2026) should contain(Signal.Era)
+    era(1971, 2026, Some("PL2025-")) shouldNot contain(Signal.Era)
+    era(1971, 2026, Some("PL2024-")) should contain(Signal.Era)
+    era(1971, 2026, Some("PL2024-PL2026-")) shouldNot contain(Signal.Era)
+  }
+
+  it should "not read a film's director, nor a listing's own, as no billing of an old film unless they are named" in {
+    val newest = corpus(billed(Helios, "Psycho", 2, 2026))
+    signals(take(listing(KinoMuza, "Psycho", director = Some("Alfred Hitchcock")), film("Psycho", 1960, directors = Seq("Alfred Hitchcock"))), newest) shouldNot
+      contain(Signal.Era)
+    signals(take(listing(KinoMuza, "Psycho"), film("Psycho", 1960, directors = Seq("!"))), newest) should contain(Signal.Era)
+    signals(take(listing(KinoMuza, "Psycho"), film("Psycho", 1960, directors = Seq("Alfred Hitchcock"))), newest) should contain(Signal.Era)
+  }
+
+  "a runtime mismatch" should "say why" in {
+    val dune = take(listing(KinoMuza, "Dune", runtime = Some(90)), film("Dune", 2021, runtime = Some(155)))
+    whys(dune) should contain("the listing runs 90 minutes, the film 155")
+    val cuts = film("Dune", 2021, runtime = Some(155)).copy(alternativeRuntimes = Seq(190))
+    whys(take(listing(KinoMuza, "Dune", runtime = Some(90)), cuts)) should contain("the listing runs 90 minutes, the film 155/190")
+    whys(take(listing(KinoMuza, "Herr der Ringe", runtime = Some(263)), film("Herr der Ringe", 2025, runtime = Some(14)))) should contain(
+      "a 14-minute short taken for a listing running 263 minutes")
+  }
+
+  it should "weigh a listing as long as the venue's slot, the forty minutes of a short, and the thirty minutes or share it is short by" in {
+    def runtime(stated: Int, filmRuntime: Int) = SuspectTakes.of(take(listing(KinoMuza, "Dune", runtime = Some(stated)), film("Dune", 2021, runtime = Some(filmRuntime))),
+      Year, Billings.None).map(_.signal)
+    runtime(40, 200) shouldBe Nil
+    runtime(100, 130) shouldBe Seq(Signal.Runtime)
+    runtime(100, 129) shouldBe Nil
+    runtime(150, 190) shouldBe Nil
+    runtime(150, 195) shouldBe Seq(Signal.Runtime)
+  }
+
+  it should "need every cut of the film to run that much longer than the listing" in {
+    val cuts = film("Dune", 2021, runtime = Some(160)).copy(alternativeRuntimes = Seq(100))
+    signals(take(listing(KinoMuza, "Dune", runtime = Some(100)), cuts)) shouldNot contain(Signal.Runtime)
+  }
+
+  it should "suspect a short with no stated running time that three venues bill, no feature, and fewer" in {
+    def venuesBilling(n: Int, runtime: Int) = {
+      val takes = Seq(Helios, Rialto, KinoMuza, KinoApollo, Multikino).take(n).map(v =>
+        take(listing(v, "Kurz"), film("Kurz", 2025, runtime = Some(runtime)), tmdb = 1))
+      SuspectTakes.of(takes.head, Year, Billings.of(takes.map(_.listing), takes))
+    }
+    venuesBilling(3, 14).map(_.why) shouldBe Seq("a 14-minute short taken for a title 3 venues bill")
+    venuesBilling(2, 14) shouldBe Nil
+    venuesBilling(3, 120) shouldBe Nil
+  }
+
+  "a sequel mismatch" should "say why, and read a billing of several pieces by the one that numbers" in {
+    whys(take(listing(KinoMuza, "Begegnungen der Seele 2"), film("Begegnungen der Seele", 2024))) should contain(
+      "the billing numbers another instalment than 'Begegnungen der Seele'")
+    signals(take(listing(KinoMuza, "Begegnungen der Seele 2 : Zork"), film("Begegnungen der Seele", 2024))) should contain(Signal.Sequel)
+  }
+
+  "the feed's own id" should "say which feed links the listing to which film" in {
+    val linked = listing(KinoMuza, "Michael").copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "9695m")))
+    whys(take(linked, film("Michael", 2026), ResolverDecision.Basis.Agreed, tmdb = 1)).filter(_.contains("links")) shouldBe
+      Seq(s"${CatalogueSources.Cineamo} links the listing to tmdb:9695")
+  }
+
+  "the route" should "say a fill rule alone took it where the decision explains nothing" in {
+    SuspectTakes.route(ResolverDecision(Seq(listing(KinoMuza, "Lalka").key), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.Filled, Nil)()).map(_.why) shouldBe
+      Some("a fill rule alone took it")
   }
 }
