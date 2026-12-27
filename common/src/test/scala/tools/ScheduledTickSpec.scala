@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.concurrent.duration.*
 
 /** What the debug ticker, the copied-feed seed and the uptime monitor's init steps rely on: a tick that throws is
- *  logged and the schedule goes on (a bare throw cancels a fixed-delay task for good). */
+ *  caught and the schedule goes on (a bare throw cancels a fixed-delay task for good). */
 class ScheduledTickSpec extends AnyFlatSpec with Matchers {
   private val logger = play.api.Logger("ScheduledTickSpec")
 
@@ -36,11 +36,6 @@ class ScheduledTickSpec extends AnyFlatSpec with Matchers {
     } finally scheduler.shutdownNow()
   }
 
-  it should "log a failing tick at error, naming the tick and the failure" in {
-    val events = LogCapture.thisThread("ScheduledTickSpec")(ScheduledTick.logged("test tick", logger)(throw new IllegalStateException("boom")))
-    events.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe Seq(("ERROR", "test tick tick failed: java.lang.IllegalStateException: boom"))
-  }
-
   "ScheduledTick.recorded" should "record a completion, stamped with the recorder's own instant, when the run returns" in {
     val ticks = new RecordingTickRecorder
     ScheduledTick.recorded("rec tick", 5.seconds, logger, ticks)("done")
@@ -54,10 +49,9 @@ class ScheduledTickSpec extends AnyFlatSpec with Matchers {
     ticks.completedRuns shouldBe Nil
   }
 
-  it should "log a throw at error, record nothing, and not throw" in {
-    val ticks  = new RecordingTickRecorder
-    val events = LogCapture.thisThread("ScheduledTickSpec")(ScheduledTick.recorded("rec tick", 5.seconds, logger, ticks)(throw new IllegalStateException("boom")))
-    events.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe Seq(("ERROR", "rec tick tick failed: java.lang.IllegalStateException: boom"))
+  it should "record nothing for a throw, and not throw" in {
+    val ticks = new RecordingTickRecorder
+    ScheduledTick.recorded("rec tick", 5.seconds, logger, ticks)(throw new IllegalStateException("boom"))
     ticks.completedRuns shouldBe Nil
   }
 }

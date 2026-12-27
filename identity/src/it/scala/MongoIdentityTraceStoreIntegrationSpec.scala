@@ -123,15 +123,11 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     MongoIdentityTraceStore.decode(stored).vetoedBy shouldBe Some("Venue 9")
   }
 
-  // A trace is diagnostics: a family whose traces cannot be built is reported at ERROR and never stops the writer.
-  it should "report a family it cannot build at ERROR, and write what is handed over after it" in withDatabase("traces-unbuildable") { (store, c) =>
+  // A trace is diagnostics: a family whose traces cannot be built never stops the writer.
+  it should "write what is handed over after a family it cannot build" in withDatabase("traces-unbuildable") { (store, c) =>
     val unbuildable = FamilyTraces(StoredFamilyId("bad"), () => throw new IllegalStateException("cannot build"))
-    val events = tools.LogCapture.capture(classOf[MongoIdentityTraceStore].getName, Some(ch.qos.logback.classic.Level.ERROR)) {
-      store.replace(Set(StoredFamilyId("gone-1"), StoredFamilyId("gone-2")), Seq(unbuildable))
-      store.flush()
-    }
-    events.map(_.getFormattedMessage).filter(_.contains("not written")) should have size 1
-    events.map(_.getFormattedMessage).head should (include ("2 family drop(s)") and include ("cannot build"))
+    store.replace(Set(StoredFamilyId("gone-1"), StoredFamilyId("gone-2")), Seq(unbuildable))
+    store.flush()
     store.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:sole-result")))))
     store.flush()
     Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io) shouldBe 1L

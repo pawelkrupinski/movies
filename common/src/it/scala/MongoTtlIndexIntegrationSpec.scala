@@ -228,6 +228,7 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
   /** A create the server refuses (a plain index on the field, which a TTL one cannot sit beside) is the owner's to fix on its
    *  own construction -- its failure there is `reconcile`'s ERROR and the mismatch gauge -- so the read tier's `ensure`
    *  says it at WARN, and never raises the gauge. `ensure` runs once per process, so there is no retry run to give up on. */
+  // Kept log assertion: an ERROR here would be counted by infra's WorkerErrorLogRate / WebErrorLogRate alerts, so it must stay WARN.
   it should "log a create `ensure` could not make at WARN, never ERROR" in {
     val collection = sentinel("ensure-conflict")
     Await.result(collection.createIndex(Indexes.ascending("at")).toFuture(), SpecTimeouts.Io)

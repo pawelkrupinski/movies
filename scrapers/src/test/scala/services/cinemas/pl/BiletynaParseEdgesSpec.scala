@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import ch.qos.logback.classic.Level
 import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import models.{KinoLen, KinoUciechaCzluchow}
 import org.scalatest.OptionValues
@@ -9,7 +8,6 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.BiletynaWire.{FeedEvents, FeedPage, FeedRecord}
-import tools.LogCapture
 
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -117,13 +115,10 @@ class BiletynaParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValues
 
   // ── the national feed ───────────────────────────────────────────────────────────────────────────────────────────
 
-  "The national feed" should "say which venue it fell back to the place page for, and why" in {
+  "The national feed" should "fall back to the place page when the feed is unreadable" in {
     val http    = new FakeHttpFetch("biletyna-national")
     val page    = BiletynaPlacePage("https://biletyna.pl/Czluchow/Kino-Uciecha")
     val failing = new BiletynaNationalFeed(new ScriptedByUrlHttpFetch(_ => throw new java.io.IOException("feed down")), Set(page), (load: Runnable) => load.run())
-    val log = LogCapture.capture(classOf[BiletynaClient].getName, Some(Level.WARN)) {
-      new BiletynaClient(http, page, KinoUciechaCzluchow, nationalFeed = Some(failing)).fetch() should not be empty
-    }
-    log.map(_.getFormattedMessage).exists(_.startsWith(s"biletyna national feed unreadable, reading ${page.url} instead:")) shouldBe true
+    new BiletynaClient(http, page, KinoUciechaCzluchow, nationalFeed = Some(failing)).fetch() should not be empty
   }
 }

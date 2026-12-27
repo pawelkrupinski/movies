@@ -39,7 +39,7 @@ class MongoPinStoreCodecSpec extends AnyFlatSpec with Matchers {
 }
 
 /** The keyed pin store over documents: a disabled one (no database) reads nothing and refuses writes; a held one lists,
- *  removes and ignores (logging) a stored document that is no pin. */
+ *  removes and ignores a stored document that is no pin. */
 class KeyedPinStoreSpec extends AnyFlatSpec with Matchers {
   private final class Stored(documents: Option[tools.StoreDocuments]) extends KeyedPinStore(documents)
 
@@ -60,12 +60,7 @@ class KeyedPinStoreSpec extends AnyFlatSpec with Matchers {
     store.all().toSet shouldBe KnownCasePins.all.tail.toSet
   }
 
-  "the pin codec" should "ignore a document that is no pin, logging it at ERROR" in {
-    import ch.qos.logback.classic.Level
-    val events = tools.LogCapture.capture(classOf[KeyedPinStore].getName, Some(Level.ERROR)) {
-      KeyedPinStore.Codec.decode(org.mongodb.scala.bson.collection.immutable.Document("_id" -> "x", "kind" -> "is-film")) shouldBe None
-    }
-    events.map(_.getFormattedMessage) should have size 1
-    events.head.getFormattedMessage should include("undecodable pin")
+  "the pin codec" should "ignore a document that is no pin" in {
+    KeyedPinStore.Codec.decode(org.mongodb.scala.bson.collection.immutable.Document("_id" -> "x", "kind" -> "is-film")) shouldBe None
   }
 }

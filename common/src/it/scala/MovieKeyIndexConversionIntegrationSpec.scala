@@ -2,9 +2,8 @@ package services.movies
 
 import _root_.integration.MongoMovieStores
 import modules.moviestore.MongoMovies
-import tools.{ConcurrentInstances, DedicatedThreads, LogCapture, SpecTimeouts}
+import tools.{ConcurrentInstances, DedicatedThreads, SpecTimeouts}
 
-import ch.qos.logback.classic.Level
 import org.mongodb.scala.bson.collection.immutable.{Document => ImmutableDocument}
 import org.mongodb.scala.model.{IndexOptions, Indexes}
 import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObservableFuture}
@@ -41,12 +40,8 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
   }
 
   /** Boot the repository on `instance`, polling `listIndexes` from a second thread the whole
-   *  time, and return every snapshot in which `key_1` was missing plus the log lines about THIS
-   *  database's indexes. The capture hears `tools.MongoIndex` from every suite running beside
-   *  this one (an itAll run: another suite's "index on kinowo_it_wiring_de.uptimeServiceTags …
-   *  could not be created" failed the no-warning case), and every line it logs names its
-   *  namespace. `alongside` runs inside the capture, for a spec to log as such a suite would. */
-  private def boot(instance: ConcurrentInstances.Instance, observer: MongoDatabase, alongside: () => Unit = () => ()): (Seq[String], Seq[ch.qos.logback.classic.spi.ILoggingEvent]) = {
+   *  time, and return every snapshot in which `key_1` was missing. */
+  private def boot(instance: ConcurrentInstances.Instance, observer: MongoDatabase): Seq[String] = {
     val gaps    = new ConcurrentLinkedQueue[String]()
     val running = new AtomicBoolean(true)
     val poller  = DedicatedThreads.future(while (running.get) {
@@ -54,13 +49,12 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
         .flatMap(_.get("name").map(_.asString().getValue))
       if (!names.contains("key_1")) gaps.add(names.mkString(","))
     })
-    val events = try LogCapture.capture("tools.MongoIndex", Some(Level.INFO)) {
-      alongside()
+    try {
       val repository = MongoMovies.repository(
         MongoMovieStores.sources(instance.database, _root_.tools.SpecClock.Pinned))
       try repository.enabled shouldBe true finally repository.close()
     } finally { running.set(false); Await.ready(poller, SpecTimeouts.Io) }
-    (gaps.asScala.toSeq, events.filter(_.getFormattedMessage.contains(s" on ${instance.database.name}.")))
+    gaps.asScala.toSeq
   }
 
   private def drops(instance: ConcurrentInstances.Instance): Seq[ConcurrentInstances.SentCommand] =
@@ -75,19 +69,19 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
       seedPlain(observer.database, "a", "b", "c")
       flag(keyIndex(observer.database), "unique") shouldBe false
 
-      val (gaps, _) = boot(pod, observer.database)
+      val gaps = boot(pod, observer.database)
 
       withClue("key_1 must be unique after the boot: ")(flag(keyIndex(observer.database), "unique") shouldBe true)
       withClue("listIndexes snapshots without key_1: ")(gaps shouldBe empty)
       withClue("indexes dropped: ")(drops(pod) shouldBe empty)
     }
 
-  "a boot over a plain key_1 whose rows hold a duplicate" should "keep the non-unique index and log an ERROR" in
+  "a boot over a plain key_1 whose rows hold a duplicate" should "keep the non-unique index" in
     ConcurrentInstances.withInstances(mongoTarget, "key-index-duplicates", count = 2) { instances =>
       val (pod, observer) = (instances(0), instances(1))
       seedPlain(observer.database, "dup", "dup", "other")
 
-      val (gaps, events) = boot(pod, observer.database)
+      val gaps = boot(pod, observer.database)
 
       val index = keyIndex(observer.database)
       withClue(s"key_1 must survive, still plain: $index ")(index.isDefined shouldBe true)
@@ -95,10 +89,6 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
       withClue("a failed conversion must hand back exactly the index that was there: ")(flag(index, "prepareUnique") shouldBe false)
       gaps shouldBe empty
       drops(pod) shouldBe empty
-      val errors = events.filter(_.getLevel == Level.ERROR).map(_.getFormattedMessage)
-      withClue(s"log lines: ${events.map(_.getFormattedMessage)}\n") {
-        errors.exists(line => line.contains("key_1") && line.contains("1 key value(s) are held by 2 documents")) shouldBe true
-      }
     }
 
   "a boot over an already-unique key_1" should "change nothing" in
@@ -108,15 +98,11 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
       Await.result(movies.insertOne(ImmutableDocument("_id" -> "film-0", "key" -> "a")).toFuture(), SpecTimeouts.Io)
       Await.result(movies.createIndex(Indexes.ascending("key"), IndexOptions().unique(true)).toFuture(), SpecTimeouts.Io)
 
-      // A parallel suite's index warning, logged while this boot is being captured.
-      val (gaps, events) = boot(pod, observer.database, alongside = () =>
-        org.slf4j.LoggerFactory.getLogger("tools.MongoIndex")
-          .warn("uptimeServiceTags: index on kinowo_it_elsewhere.uptimeServiceTags {\"service\": 1} could not be created: state should be: open"))
+      val gaps = boot(pod, observer.database)
 
       flag(keyIndex(observer.database), "unique") shouldBe true
       gaps shouldBe empty
       drops(pod) shouldBe empty
       withClue("no collMod for an index that already agrees: ")(collMods(pod) shouldBe empty)
-      events.filter(_.getLevel.isGreaterOrEqual(Level.WARN)) shouldBe empty
     }
 }

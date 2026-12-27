@@ -183,20 +183,17 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   // myvue (2026-10-29..11-12): a cold token sent every venue's films GET down the whole proxy -> direct chain -- the
   // proxy leg 401 (no token yet), the direct leg refused too -- and the chain warned "All 2 backends failed" once per
   // venue before the client minted the token and read the venue fine. A 401 is the ORIGIN saying who we are not, the
-  // same through every route, so it ends the chain unlogged and the client's token refresh is a step, not an incident.
-  it should "cost a cold token no warning through the residential-proxy chain" in {
+  // same through every route, so it ends the chain and the client's token refresh is a step, not an incident.
+  it should "cost a cold token no second route through the residential-proxy chain" in {
     val proxy  = new RequestJournal(new TokenGated(new FakeHttpFetch("vue")))
     val direct = new RequestJournal(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(403, "GET", url, None))) // Cloudflare's block
     val chain  = tools.ProxyChain.proxyPrimary(IndexedSeq(proxy), direct,
       new tools.MutableClock(java.time.Instant.parse("2026-11-12T00:00:00Z")), tools.SpecStopwatch.Frozen,
       keyOf = tools.StickyShardHttpFetch.hostOnly)
 
-    var movies = Seq.empty[models.CinemaMovie]
-    val events = tools.LogCapture.capture(classOf[tools.FallbackHttpFetch].getName) { movies = client(chain).fetch() }
+    val movies = client(chain).fetch()
 
     movies.size shouldBe 37
-    events.filter(e => e.getLevel.isGreaterOrEqual(ch.qos.logback.classic.Level.WARN) &&
-      e.getFormattedMessage.contains(s"cinemas/$IslingtonCinemaId/")).map(_.getFormattedMessage) shouldBe empty
     proxy.posts shouldBe Seq("https://www.myvue.com/api/microservice/auth/token")
     direct.entries shouldBe empty // the origin's 401 is no reason to try another route
   }

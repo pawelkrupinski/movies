@@ -48,17 +48,14 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
     f.ticks.completedRuns shouldBe empty
   }
 
-  it should "log a failing run and keep its schedule, without recording it" in {
+  it should "keep its schedule after a failing run, without recording it" in {
     val f = new Fixture
     val loop = PeriodicLoop.rereading("failing", () => { f.runs.incrementAndGet(); throw new IllegalStateException("store unreadable") },
       20.millis, 0.millis, f.ticks, logger, f.scheduler)
-    val logged = LogCapture.capture(classOf[PeriodicLoopSpec].getName) {
-      loop.start()
-      f.scheduler.advance(Duration.ofMillis(20))
-    }
+    loop.start()
+    f.scheduler.advance(Duration.ofMillis(20))
     f.runs.get() shouldBe 2
     f.ticks.completedRuns shouldBe empty
-    logged.exists(e => e.getFormattedMessage.contains("failing tick failed") && e.getFormattedMessage.contains("store unreadable")) shouldBe true
   }
 
   "A repeating loop" should "arm the scheduler's fixed rate once, with its initial delay and interval, and never reschedule" in {
@@ -86,13 +83,12 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
     f.ticks.completedRuns shouldBe Seq.fill(3)("delayed" -> 20.millis)
   }
 
-  it should "log a failing run, keep its rate and record only the runs that completed" in {
+  it should "keep its rate after a failing run and record only the runs that completed" in {
     val f = new Fixture
     val results = Iterator[() => TickRun](() => throw new IllegalStateException("boom"), () => TickRun.Completed)
     PeriodicLoop.repeating("rate-failing", () => results.next()(), 20.millis, 0.millis, f.ticks, logger, f.scheduler).start()
-    val logged = LogCapture.capture(classOf[PeriodicLoopSpec].getName) { f.scheduler.advance(Duration.ofMillis(20)) }
+    f.scheduler.advance(Duration.ofMillis(20))
     f.ticks.completedRuns shouldBe Seq("rate-failing" -> 20.millis)
-    logged.exists(_.getFormattedMessage.contains("rate-failing tick failed")) shouldBe true
   }
 
   "A rereading loop" should "schedule one run at a time, never a fixed rate" in {

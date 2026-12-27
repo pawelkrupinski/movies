@@ -44,9 +44,7 @@ import org.slf4j.LoggerFactory
  * read side of [[contextLock]] for their whole run; such a spec wraps itself in [[exclusively]] and so waits for
  * the captures in flight, and holds new ones back until it has put the configuration back.
  *
- * Lives in testkit so worker, web and e2e share one copy. `common`'s own tests cannot
- * reach it — testkit depends on `common`, and the reverse would be a project cycle — so
- * `RemovalAuditSpec` carries the same appender inline; keep the two in step.
+ * Lives in testkit so worker, web and e2e share one copy.
  */
 object LogCapture {
 

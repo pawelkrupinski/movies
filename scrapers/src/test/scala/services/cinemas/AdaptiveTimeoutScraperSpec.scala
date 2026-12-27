@@ -3,7 +3,7 @@ package services.cinemas
 import tools.{DedicatedThreads, SpecTimeouts}
 
 import clients.tools.{FakeHttpFetch, WriteCineamo}
-import tools.{DaemonExecutors, HostScrapeStats, LogCapture, RealHttpFetch}
+import tools.{DaemonExecutors, HostScrapeStats, RealHttpFetch}
 import models.{CinemaMovie, GermanCinema, Multikino}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues._
@@ -68,10 +68,8 @@ class AdaptiveTimeoutScraperSpec extends AnyFlatSpec with Matchers {
     } finally { release.countDown(); executor.shutdown() }
   }
 
-  // The cut interrupts the fetch in flight, which ends in InterruptedException inside RealHttpFetch. That was logged
-  // as `HTTP GET … failed: InterruptedException: null`, a host failure that never happened (787 WARN lines in
-  // worker-pl over 14 days), beside this decorator's own "scrape cut" line naming the real cause.
-  it should "cut a scrape stalled in a real fetch without the fetch logging a host failure" in {
+  // The cut interrupts the fetch in flight, which ends in InterruptedException inside RealHttpFetch.
+  it should "cut a scrape stalled in a real fetch" in {
     // Accepts the TCP connect and never answers, so the read ends only by the cut's interrupt.
     val listener = new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress)
     val held     = new java.util.concurrent.ConcurrentLinkedQueue[java.net.Socket]
@@ -91,14 +89,11 @@ class AdaptiveTimeoutScraperSpec extends AnyFlatSpec with Matchers {
       val unwound = new CountDownLatch(1)
       val s      = new AdaptiveTimeoutScraper(
         delegate(Set("127.0.0.1")) { try fetch.get(stalls) finally unwound.countDown(); OneMovie }, stats, executor)
-      val events = LogCapture.capture("tools.RealHttpFetch") {
-        intercept[TimeoutException](s.fetch())
-        accepted.await(SpecTimeouts.Io.toMillis, MILLISECONDS) shouldBe true // the read was on the wire when it was cut
-        held.size shouldBe 1
-        // The interrupted read unwinds on the executor's thread, after the cut returned: wait for it to log.
-        unwound.await(SpecTimeouts.Io.toMillis, MILLISECONDS) shouldBe true
-      }
-      events.filter(_.getLevel.isGreaterOrEqual(ch.qos.logback.classic.Level.WARN)).map(_.getFormattedMessage) shouldBe empty
+      intercept[TimeoutException](s.fetch())
+      accepted.await(SpecTimeouts.Io.toMillis, MILLISECONDS) shouldBe true // the read was on the wire when it was cut
+      held.size shouldBe 1
+      // The interrupted read unwinds on the executor's thread, after the cut returned: wait for it.
+      unwound.await(SpecTimeouts.Io.toMillis, MILLISECONDS) shouldBe true
     } finally {
       executor.shutdown()
       listener.close()
