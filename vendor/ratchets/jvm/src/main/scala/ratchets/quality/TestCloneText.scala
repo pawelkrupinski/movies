@@ -285,7 +285,7 @@ object TestCloneText {
     private def closeBracket(i: Int, c: Char): Unit = {
       if (c == '}') {
         close(i)
-        starts.pop()
+        val _ = starts.pop()
       }
       closes(opens.pop()) = i
     }

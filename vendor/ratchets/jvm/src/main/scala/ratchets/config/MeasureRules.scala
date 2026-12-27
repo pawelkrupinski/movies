@@ -137,7 +137,7 @@ object MeasureRules {
     if (Seq(rules.controllerType, rules.routeInterpreter, rules.noAuthRouteInterpreter).count(_.nonEmpty) % 3 != 0)
       throw new IllegalArgumentException(
         "measure-rules.tsv: `controller-type`, `route-interpreter` and `no-auth-route-interpreter` come together")
-    rules.knowledge // an unknown profile is refused here, at the read, not at the first measure
+    val _ = rules.knowledge // an unknown profile is refused here, at the read, not at the first measure
     rules
   }
 

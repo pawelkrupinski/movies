@@ -37,7 +37,15 @@ Test / baseDirectory := { val directory = (ThisProject / baseDirectory).value / 
 val consumerStrictness = Seq(
   "-deprecation", "-feature", "-unchecked", "-Ycheck-all-patmat", "-Wunused:explicits", "-Wunused:imports", "-Wunused:locals",
   "-Wunused:params", "-Wunused:patvars", "-Wunused:privates", "-Wconf:msg=unused implicit parameter:s", "-Werror")
-Compile / scalacOptions ++= consumerStrictness
+// A discarded value is a consumer's -Werror failure too (8 warnings measured in a consumer build 2026-12-27): a value that matters is used,
+// a deliberate discard is `val _ = expr`.
+val discardWarnings = Seq("-Wvalue-discard", "-Wnonunit-statement")
+// A union type inferred for a type argument is a consumer's lint finding and, once it holds the flag as an error, its failed compile (2026-12-27):
+// the intended type is written down. A shadowed name is read as the outer one by the next reader.
+val inferenceWarnings = Seq("-Winfer-union", "-Wshadow:all")
+Compile / scalacOptions ++= consumerStrictness ++ discardWarnings ++ inferenceWarnings
+// the specs assert and delete without using the result (scalatest assertions, Files.deleteIfExists): only the main sources carry these two
+Test / scalacOptions --= discardWarnings
 // The sources and the specs compile under -language:strictEquality, as a consumer that holds its own modules to it compiles them: a type the
 // measures compare derives CanEqual; a spec compares empty collections typed and gives the JDK types it compares a local CanEqual.
 Compile / scalacOptions += "-language:strictEquality"

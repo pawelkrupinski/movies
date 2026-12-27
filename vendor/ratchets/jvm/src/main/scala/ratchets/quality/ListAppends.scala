@@ -1,11 +1,8 @@
 package ratchets.quality
 
-import java.nio.file.{Files, Path, Paths}
+import java.nio.file.{Path, Paths}
 
-import scala.collection.immutable.VectorBuilder
 import scala.quoted.Quotes
-import scala.tasty.inspector.{Inspector, Tasty, TastyInspector}
-import scala.util.Try
 
 /** The appends to an immutable `List` (Paweł, 2026-12-13: "don't append to List, prepend then reverse"): appending
   * copies the whole list, O(n), so a loop that appends is O(n²), and `x :: xs` then one `.reverse` (or a `Vector`) says
@@ -48,76 +45,25 @@ object ListAppends {
     * fixture holding the shapes on purpose). A module whose TASTy the inspector cannot read fails, naming it: a module
     * left out would be a hole in the ratchet.
     */
-  def of(root: Path, modules: Seq[Module], excluded: Set[String]): Result = {
-    val read = modules.map(inspectModule(root, _))
-    val hits = read.flatMap(_._1).filterNot(hit => excluded.contains(hit.path))
-    Result(hits.distinct.sortBy(hit => (hit.path, hit.line, hit.call)), read.map(_._2).sum)
-  }
+  def of(root: Path, modules: Seq[Module], excluded: Set[String]): Result =
+    TastyRules.read(root, modules, excluded).listAppends
 
-  /** One module's hits and the count of its TASTy files; a module whose TASTy cannot be read fails, naming it. */
-  private def inspectModule(root: Path, module: Module): (Vector[Hit], Int) = {
-    val tastyFiles = module.classDirectories.filter(Files.isDirectory(_)).flatMap(tastyUnder)
-    val collector = new Collector(root)
-    inspectAll(tastyFiles, module, collector)
-    (collector.result, tastyFiles.size)
+  /** The appends in one compilation unit's TASTy; [[TastyRules]] reads it beside the other rules in one pass. */
+  private[quality] def hits(using quotes: Quotes)(root: Path, unit: quotes.reflect.Tree): Vector[Hit] = {
+    import quotes.reflect.*
+    unitHits(root, unit, Symbol.requiredClass("scala.collection.immutable.List"), Symbol.requiredClass("scala.collection.IterableOnce"))
   }
-
-  /** The inspector throws on a TASTy it cannot unpickle (a newer compiler's, a truncated file) and answers false when
-    * the compile it runs reports errors; either way the module fails, named, with that as the cause.
-    */
-  private def inspectAll(tastyFiles: Seq[Path], module: Module, collector: Collector): Unit =
-    if (tastyFiles.nonEmpty)
-      Try(
-        TastyInspector.inspectAllTastyFiles(
-          tastyFiles.map(_.toString).toList,
-          Nil,
-          module.classpath.map(_.toString).toList
-        )(collector)
-      )
-        .filter(identity)
-        .failed
-        .foreach(cause =>
-          throw new IllegalStateException(s"list-append: the TASTy of module ${module.name} could not be read", cause))
 
   /** The rows bin/quality_ratchet.py holds: the vacuity floor's count, the limit, then a row per source holding an
     * append (its count).
     */
-  def rows(result: Result): Seq[String] =
-    Seq(s"scanned\tlist-append-tasty-files\t${result.tastyFiles}", "limit\tlist-append\t0") ++
-      result.hits.groupBy(_.path).toSeq.sortBy(_._1).map((path, hits) => s"list-append\t$path\t${hits.size}")
+  def rows(result: Result): Seq[String] = TastyRules.rows("list-append", result)
 
   /** One line an append for bin/ratchet-explain: `list-append<TAB><path><TAB>finding<TAB><path>:<line><TAB><call>`. */
-  def explained(result: Result): Seq[String] =
-    result.hits.map(hit => s"list-append\t${hit.path}\tfinding\t${hit.path}:${hit.line}\t${hit.call}")
+  def explained(result: Result): Seq[String] = TastyRules.explained("list-append", result)(_.call)
 
   /** The module inputs `sbt qualityTastyInputs` writes: `<module><TAB><class dirs, ':'-joined><TAB><classpath>`. */
-  def parseModules(lines: Seq[String]): Seq[Module] =
-    lines.filter(_.trim.nonEmpty).map { line =>
-      line.split('\t') match {
-        case Array(name, directories, classpath) =>
-          Module(name, split(directories), split(classpath))
-        case _ => throw new IllegalArgumentException(s"list-append: not a module input line: $line")
-      }
-    }
-
-  private def split(paths: String): Seq[Path] =
-    paths.split(java.io.File.pathSeparatorChar).toSeq.filter(_.nonEmpty).map(Paths.get(_))
-
-  private def tastyUnder(directory: Path): Seq[Path] = QualityReport.filesEnding(directory, ".tasty").sorted
-
-  /** Reads one module's TASTy; `result` is complete once the inspector returns. Used by one thread. */
-  final private class Collector(root: Path) extends Inspector {
-    private val found = new VectorBuilder[Hit]
-
-    def result: Vector[Hit] = found.result()
-
-    def inspect(using quotes: Quotes)(tastys: List[Tasty[quotes.type]]): Unit = {
-      import quotes.reflect.*
-      val listClass = Symbol.requiredClass("scala.collection.immutable.List")
-      val iterableOnceClass = Symbol.requiredClass("scala.collection.IterableOnce")
-      tastys.foreach(tasty => found ++= unitHits(root, tasty.ast, listClass, iterableOnceClass))
-    }
-  }
+  def parseModules(lines: Seq[String]): Seq[Module] = TastyRules.parseModules(lines)
 
   /** The appends at a position in the unit's own source: a library's inline expansion never counts, while a caller's
     * own code inside one does.

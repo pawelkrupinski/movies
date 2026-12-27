@@ -1,7 +1,7 @@
 # THE SCALA WARNINGS BASELINE (python3 -m ratchets.scala_warnings update writes it from the files `ratchetsWarnings` wrote; the
 # `ratchets` CI job holds every push to it). Every source file with warnings, per kind, frozen at today's count:
 #   limit <kind> 0          a file without a row holds none of the kind (a limit is never raised)
-#   <kind> <file> <count>   wart-<name> (WartRemover), unused-<choice>, value-discard, nonunit-statement, safe-init, scalac-other
+#   <kind> <file> <count>   wart-<name> (WartRemover), unused-<choice>, value-discard, nonunit-statement, infer-union, unreasonable-catch, safe-init, scalac-other
 # A row may only fall (update records it, no trailer); a row added or raised is refused whatever a commit says.
 limit	wart-any	0
 limit	wart-any-val	0
@@ -91,5 +91,7 @@ limit	unused-implicits	0
 limit	unused-patvars	0
 limit	value-discard	0
 limit	nonunit-statement	0
+limit	infer-union	0
+limit	unreasonable-catch	0
 limit	safe-init	0
 limit	scalac-other	0

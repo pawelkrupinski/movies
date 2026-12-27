@@ -75,10 +75,10 @@ object Safety {
       t match {
         case tr: Term.Try => tr.catchClause.foreach(block => found ++= silentArms(block.cases, "catch"))
         case Term.Apply.After_4_6_0(Term.Select(_, Term.Name(name @ ("recover" | "recoverWith"))), args) =>
-          args.values.foreach {
-            case pf: Term.PartialFunction                   => found ++= silentArms(pf.cases, s".$name")
-            case Term.Block(List(pf: Term.PartialFunction)) => found ++= silentArms(pf.cases, s".$name")
-            case _                                          => ()
+          found ++= args.values.flatMap[Finding] {
+            case pf: Term.PartialFunction                   => silentArms(pf.cases, s".$name")
+            case Term.Block(List(pf: Term.PartialFunction)) => silentArms(pf.cases, s".$name")
+            case _                                          => Nil
           }
         case Term.Select(tried, Term.Name("toOption")) if isTry(tried) => found += Finding(line(t), "Try(...).toOption")
         case Term.Apply.After_4_6_0(Term.Select(tried, Term.Name("getOrElse")), _) if isTry(tried) =>

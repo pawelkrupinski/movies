@@ -26,7 +26,7 @@ private[bytecode] final class SignatureReader(s: String) {
   private def formalParameters(): Unit = {
     i += 1
     while (i < s.length && !at('>')) {
-      until(":")
+      val _ = until(":")
       while (at(':')) { i += 1; if (at('L') || at('T') || at('[')) reference() }
     }
     i += 1
@@ -40,7 +40,7 @@ private[bytecode] final class SignatureReader(s: String) {
 
   private def reference(): Unit =
     if (at('L')) classType()
-    else if (at('T')) { until(";"); i += 1 }
+    else if (at('T')) { val _ = until(";"); i += 1 }
     else if (at('[')) { i += 1; reference() }
     else i += 1
 

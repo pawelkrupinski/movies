@@ -27,7 +27,7 @@ private[quality] final class TypeReader(source: Source, methods: Seq[MethodMeasu
   }
 
   private def visitStats(stats: Seq[Stat], context: Context): Unit =
-    stats.foldLeft(context.imports) { (seen, stat) =>
+    val _ = stats.foldLeft(context.imports) { (seen, stat) =>
       val now = seen ++ importsOf(stat)
       visit(stat, context.copy(imports = now))
       now

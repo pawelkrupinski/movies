@@ -960,6 +960,9 @@ lazy val quality = (project in file("quality"))
     // the library's sources are compiled under the strictest consumer's flags (vendor/ratchets/jvm/build.sbt); the build's
     // own -Wshadow:all and -Wunused:all are movies' code rules, not the library's
     scalacOptions --= Seq("-Wshadow:all", "-Wunused:all"),
+    // the library's sources compile under -Wvalue-discard and -Wnonunit-statement (v0.58.1): the build's filter that lets
+    // a discard of any type but ScanOutcome / ReadOutcome / GuardedWrite pass is movies' own rule, not the library's
+    scalacOptions ~= (_.filterNot(_.startsWith("-Wconf:msg=(?s)^(?!.*\\b(ScanOutcome|ReadOutcome|GuardedWrite)"))),
     scalacOptions ++= Seq("-Wunused:explicits", "-Wunused:imports", "-Wunused:locals", "-Wunused:params", "-Wunused:patvars", "-Wunused:privates"),
     // the measures run forked in the repository root (`--root .`), and hold the whole production class graph
     Compile / run / fork := true,

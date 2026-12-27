@@ -53,5 +53,5 @@ object MethodSpans {
   }
 
   private def write(out: Path, lines: Seq[String]): Unit =
-    Files.write(out, lines.mkString("", "\n", if (lines.isEmpty) "" else "\n").getBytes(StandardCharsets.UTF_8))
+    val _ = Files.write(out, lines.mkString("", "\n", if (lines.isEmpty) "" else "\n").getBytes(StandardCharsets.UTF_8))
 }

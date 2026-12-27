@@ -37,7 +37,7 @@ object BytecodeMeasures {
 
   def write(path: Path, text: String): Unit = {
     Option(path.getParent).foreach(Files.createDirectories(_))
-    Files.write(path, text.getBytes(StandardCharsets.UTF_8))
+    val _ = Files.write(path, text.getBytes(StandardCharsets.UTF_8))
   }
 
   def measureRules(arguments: Arguments): MeasureRules =
