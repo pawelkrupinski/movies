@@ -1,6 +1,7 @@
 package tools
 
 import play.api.libs.json.*
+import tools.Spaces.trimmed
 
 /** Building blocks for the `Reads` of wire DTOs (the case classes mirroring a scraped JSON response).
  *  A scraped site's JSON is loosely typed, so the wire fields the old hand lookups read with `asOpt` decode
@@ -56,7 +57,7 @@ object WireReads {
    *  error for anything else. The schema.org `aggregateRating.ratingValue` and RT's `criticsScore.score` publish their
    *  percentage either way. */
   val numberOrText: Reads[Int] = Reads {
-    case JsString(text)  => text.trim.toIntOption.fold[JsResult[Int]](JsError("error.expected.numerictext"))(JsSuccess(_))
+    case JsString(text)  => text.trimmed.toIntOption.fold[JsResult[Int]](JsError("error.expected.numerictext"))(JsSuccess(_))
     case JsNumber(value) => JsSuccess(value.toInt)
     case _               => JsError("error.expected.jsnumber")
   }
@@ -66,7 +67,7 @@ object WireReads {
 
   /** The string field, trimmed; `None` when absent, not a string, or blank (the `JsonScalars.text` reading). */
   def trimmedText(field: String): Reads[Option[String]] =
-    lenient[String](field).map(_.map(_.trim).filter(_.nonEmpty))
+    lenient[String](field).map(_.map(_.trimmed).filter(_.nonEmpty))
 
   // Name-based reads for the shared platform feeds (Vue, Cineamo): every one succeeds on any JSON; a value that is no
   // object has no fields.
@@ -87,7 +88,7 @@ object WireReads {
   def objectNames(name: String): Reads[Seq[String]] =
     inArray(name)(_.flatMap(item => (JsPath \ "name").asSingleJson(item).asOpt[String]).filter(_.nonEmpty)).map(_.getOrElse(Nil))
 
-  private def commaSeparated(text: String): Seq[String] = text.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
+  private def commaSeparated(text: String): Seq[String] = text.split(",").iterator.map(_.trimmed).filter(_.nonEmpty).toSeq
 
   /** The field's one comma-separated string ("Joel Coen, Ethan Coen") as its trimmed items; empty when it is missing or no string. */
   def commaItems(name: String): Reads[Seq[String]] =
@@ -109,11 +110,11 @@ object WireReads {
    *  empty when the field is absent or any other type. */
   def trimmedStrings(field: String): Reads[Seq[String]] =
     (__ \ field).readNullable(using lenientSeq[String].orElse(Reads.StringReads.map(Seq(_)))).orElse(Reads.pure(None))
-      .map(_.getOrElse(Nil).map(_.trim).filter(_.nonEmpty))
+      .map(_.getOrElse(Nil).map(_.trimmed).filter(_.nonEmpty))
 
   /** The string at a nested `path`, trimmed; `None` when absent, not a string, or blank. */
   def trimmedTextAt(path: JsPath): Reads[Option[String]] =
-    lenientAt[String](path).map(_.map(_.trim).filter(_.nonEmpty))
+    lenientAt[String](path).map(_.map(_.trimmed).filter(_.nonEmpty))
 
   /** The value at the top-level key `name` exactly as the body holds it (a JSON null kept), `None` when the key is absent
    *  or the body is no object: for a block handed whole to a reader of its own. */
