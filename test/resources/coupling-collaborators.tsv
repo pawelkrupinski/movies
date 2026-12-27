@@ -3099,6 +3099,7 @@ tools.SiteDefaultImage	data
 tools.Sleep	collaborator
 tools.Slugify	data
 tools.SortedIntSet	data
+tools.Spaces	data
 tools.StampedRows	collaborator
 tools.StickyShardHttpFetch	collaborator
 tools.Stoppable	collaborator
