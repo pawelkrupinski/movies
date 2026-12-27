@@ -331,6 +331,16 @@ def production_defs_named(names: Tuple[str, ...]) -> List[str]:
     return sorted(found)
 
 
+class PlacementTest(unittest.TestCase):
+    """Code reports run 52017996763 (2026-12-26): three mutation rows at once held both movies-measure runners for ~9 h, and
+    library parity queued 5 h behind them. One row at a time (above), and none beside the coverage job: one runner at most."""
+
+    def test_the_mutation_rows_start_after_coverage_whatever_it_answered(self) -> None:
+        mutation = job_block(workflow_text(), "mutation")
+        self.assertIn("needs: [plan, coverage]\n", mutation)
+        self.assertIn("if: ${{ !cancelled() && needs.plan.outputs.mutation == 'true' }}", mutation)
+
+
 class PlanTest(unittest.TestCase):
     def test_a_scheduled_run_writes_both_reports_over_every_module(self) -> None:
         every = list(code_reports.PRODUCTION_MODULES)

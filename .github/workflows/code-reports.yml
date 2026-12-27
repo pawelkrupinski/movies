@@ -3,7 +3,8 @@ name: Code reports
 
 # THE COVERAGE AND MUTATION REPORTS AND THEIR GATES (the owner, 2026-12-25: the shared ratchets library's uncovered and
 # surviving-mutants gates, per file, read them; COVERAGE only falls, money-path code first; SURVIVING MUTANTS go to zero).
-# Weekly on ci-runner's measure lane, never on a push, and never THE GATE (no row of .github/gating-checks.tsv): a red
+# Weekly on ci-runner's explorer lane (movies-explore, one runner at most: the mutation rows run one at a time after the
+# coverage job), never on a push, and never THE GATE (no row of .github/gating-checks.tsv): a red
 # here is the weekly report's issue, not a hold on landing.
 #
 #   coverage            scripts/coverage-report: every production module's unit specs AND the integration suites of common, identity,
@@ -178,8 +179,10 @@ jobs:
 
     mutation:
         name: mutation (${{ matrix.name }})
-        needs: [plan]
-        if: needs.plan.outputs.mutation == 'true'
+        # ONE RUNNER AT MOST: the rows start after the coverage job, whatever it answered, so the reports never hold two
+        # explorer-lane runners (run 52017996763's three rows beside each other held both movies-measure runners for ~9 h).
+        needs: [plan, coverage]
+        if: ${{ !cancelled() && needs.plan.outputs.mutation == 'true' }}
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
         # Two test JVMs a row (--concurrency 2), one row at a time: a row runs for hours, and the explorer lane's slots are
         # ci-runner's measurement slots too (Library parity #70 waited 5 h behind three rows).
