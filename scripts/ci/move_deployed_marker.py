@@ -67,9 +67,10 @@ def main(argv: List[str], github: Github) -> int:
         sys.stdout.write(said)
         if status == 0:
             return 0
-        if attempt == attempts or not TRANSIENT.search(said):
+        refusal = TRANSIENT.search(said)
+        if attempt == attempts or refusal is None:
             break
-        print(f"::warning::moving {tag} to {sha[:10]} failed (attempt {attempt} of {attempts}, {TRANSIENT.search(said).group(0)}); "
+        print(f"::warning::moving {tag} to {sha[:10]} failed (attempt {attempt} of {attempts}, {refusal.group(0)}); "
               f"trying again in {attempt * backoff:.0f} s", flush=True)
         github.sleep(attempt * backoff)
     print(f"::error::could not move {tag} to {sha[:10]}: the tier gate reads it")
