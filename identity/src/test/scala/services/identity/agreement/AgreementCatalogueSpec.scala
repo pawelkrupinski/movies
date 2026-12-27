@@ -324,11 +324,6 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     }
     wanted(inner) should not contain question
     wanted(new ForwardingFamilyAnswers(inner) { override def fresh(asked: String) = !asked.startsWith("record|") }) should contain(question)
-    wanted(new ForwardingFamilyAnswers(inner) {
-      override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key match {
-        case FamilyKeys.Record(_, _) => Answer.Unknown
-        case _                       => super.around(key)
-      }
-    }) should contain(question)
+    wanted(new RecordsPendingFamilyAnswers(inner)) should contain(question)
   }
 }
