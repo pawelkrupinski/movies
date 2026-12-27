@@ -101,6 +101,7 @@ table	quality/baselines/quality-data-tables.tsv	trailers=Length:table;limited=no
 table	test/resources/quality-exceptions.tsv	trailers=Complexity:cognitive,cyclomatic,inner-defs|Length:method-lines,file-lines,test-method-lines|Duplication:copies|Coupling:cycle,ce,module-edge,databag,datafanout|Typing:pyright;limited=yes;standing=Functions, files, clone groups and cycles kept past a quality limit
 table	test/resources/design-exemptions.tsv	trailers=Naming:suffix,abbreviation|Design:effect,state,import-io,mixed,optional-boolean,thread-local|Coupling:fanout,distance,layer,unplaced,dircycle,databag,datafanout;limited=yes
 table	test/resources/design-introductions.tsv	trailers=Design:scope;limited=yes
+table	test/resources/scala-warnings-introductions.tsv	trailers=Warnings:kind;limited=yes
 table	test/resources/family-exceptions.tsv	trailers=Design:family;limited=yes;standing=Python and JS/TS families kept on purpose
 table	scripts/design-rules/fanout-allow.tsv	kinds=allow;limited=no
 table	test/resources/scala-mixed-exceptions.tsv	trailers=Design:mixed,clock-reads,repeat-reads,construction-io,copies,test-clone-lines,swallowed-error,partial-call,boolean-parameter,parameters,string-id,hand-json,value-class-lambda,port-bare-impl,private-transport,port-subclass-client,catch-all,impl-suffix,magic-duration,println,await-unsafe,raw-sql,pool-creation,loop-query,default-boolean,default-collaborator,family;limited=yes;standing=Mixed methods, read call chains and clone groups kept as exceptions
@@ -135,11 +136,13 @@ floor	test/resources/scala-source-rules-baseline.tsv:source-rule-sources	1500
 setting	scala-warnings-files	target/ratchets/*.lint.warnings.tsv
 setting	scala-warnings-baseline	test/resources/scala-warnings-baseline.tsv
 setting	scala-warnings-exceptions	test/resources/scala-warnings-exceptions.tsv
+setting	scala-warnings-introductions	test/resources/scala-warnings-introductions.tsv
 setting	suppress-warnings-exceptions	test/resources/suppress-warnings-exceptions.tsv
 table	test/resources/suppress-warnings-exceptions.tsv	trailers=Design:suppress-warnings;limited=yes;distinct=yes;key.suppress-warnings=source;standing=Sources whose warning suppression a fatal-warnings compile needs
 table-language	test/resources/suppress-warnings-exceptions.tsv	JVM
 table-language	test/resources/scala-warnings-baseline.tsv	Scala
 table-language	test/resources/scala-warnings-exceptions.tsv	Scala
+table-language	test/resources/scala-warnings-introductions.tsv	Scala
 # the lint compile read 2145 sources when frozen (2026-12-25, 101 of them generated): fewer than 1800 is a module not linted
 floor	test/resources/scala-warnings-baseline.tsv:scala-sources	1800
 table	test/resources/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes;standing=Files whose concept duplicates are kept on purpose

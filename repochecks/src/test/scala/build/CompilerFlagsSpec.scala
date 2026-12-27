@@ -22,4 +22,11 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
       withClue(s"$flag: ") { sharedOptions should include("\"" + flag + "\"") }
     }
   }
+
+  "the lint compile's options" should "warn on a union inferred for a type argument and on a catch of Throwable, for the warnings gate to freeze" in {
+    val lintCompile = RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala"))
+    Seq("-Winfer-union", "-Wunreasonable-catch").foreach { flag =>
+      withClue(s"$flag: ") { lintCompile should include("\"" + flag + "\"") }
+    }
+  }
 }

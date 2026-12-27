@@ -12,7 +12,7 @@ warnings", from v0.45.0):
   check: NonUnitStatements (-Wnonunit-statement), Null and AsInstanceOf (the `partial-call` rule) and, since the
   library's v0.50.0, DefaultArguments (the `default-boolean` / `default-collaborator` source rules, which count only a
   Boolean or a collaborator default; the owner's 2026-12-25 decisions 3a and 2a);
-- the Scala 3 flags `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` -- with no `-Werror`, no
+- the Scala 3 flags `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init`, `-Winfer-union`, `-Wunreasonable-catch` (frozen by `test/resources/scala-warnings-introductions.tsv`, 2026-12-27) -- with no `-Werror`, no
   `-Wconf` silence of the unused / discarded values (the normal build keeps those two on only for ScanOutcome,
   ReadOutcome and GuardedWrite), and no cap on the warnings reported (`-Xmaxwarns`). The other `-Wconf` rules (Twirl
   views, Play's router, the play-json ArrowAssoc deprecation) still apply.
