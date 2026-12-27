@@ -471,6 +471,16 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     lectureVotes(twins, Some(1993), Some(98)) shouldBe empty
   }
 
+  it should "be voted beside a rival its facts fit equally that the calibration rates lower" in {
+    // "Niebieskim" inflects the film's title without naming it (no veto of the director's other 1993 film beside it), and
+    // the little-known "Kolor" fits the lecture's facts exactly as well: only the ranking prior rates it lower
+    val lecture = FilmTable.listing(uk(0), "Wyklad o Niebieskim", Some(1993), Some("Krzysztof Kieslowski"), Some(98))
+    val family  = new Family(Seq(lecture), Seq(F(10, "Niebieski", 1993, "Krzysztof Kieslowski", 98, 5.0, searched = false),
+      F(13, "Kolor", 1993, "Krzysztof Kieslowski", 98, 0.3, searched = false)))
+    val cluster = Seq(family.node(lecture))
+    family.voting.vote(cluster, family.stages.families.scopeOf(cluster.head)).map(_._2._1.value) shouldBe Seq(10)
+  }
+
   // the director's 1994 film rated highest, though his little-known 1993 one fits the lecture's facts better
   private val fitsBetter = Seq(F(10, "Niebieski", 1993, "Krzysztof Kieslowski", 110, 5.0, searched = false),
     F(13, "Kolor", 1993, "Krzysztof Kieslowski", 98, 0.3, searched = false), F(11, "Czerwony", 1994, "Krzysztof Kieslowski", 99, 4.0, searched = false))
