@@ -97,6 +97,9 @@ class CoverageReportTest(CodeReportsCase):
         self.assertFalse([a for a in self.coverage_argv("--modules", "base,http") if "IntegrationTest" in a])
         self.assertEqual(self.coverage_argv("--modules", "base,worker")[-4], "all worker/IntegrationTest/test")
 
+    def test_identity_integration_suites_join_the_coverage_run(self) -> None:
+        self.assertIn("all identity/IntegrationTest/test", self.coverage_argv("--modules", "identity"))
+
     def test_no_integration_flag_runs_unit_specs_only(self) -> None:
         self.assertFalse([a for a in self.coverage_argv("--modules", "web,worker", "--no-integration")
                           if "IntegrationTest" in a])
@@ -255,10 +258,18 @@ class StrykerForkTest(unittest.TestCase):
         self.assertEqual(workflow_text().count("secrets.STRYKER4S_PACKAGES_TOKEN"), mutation_job.count(
             "secrets.STRYKER4S_PACKAGES_TOKEN"))
 
-    def test_web_and_worker_rows_alone_start_mongo_and_know_where_it_is(self) -> None:
+    def test_the_identity_mutation_run_widens_to_its_integration_suites_in_every_shard(self) -> None:
+        sources = ["identity/src/main/scala/s/A.scala"]
+        for commands in (code_reports.mutation_commands("identity", "2"), code_reports.mutation_commands("identity", "2", sources)):
+            self.assertIn("set identity / Test / testGrouping := (identity / Test / testGrouping).value ++ (identity / IntegrationTest / testGrouping).value",
+                          commands)
+            self.assertIn('set identity / Test / envVars += ("TEST_DATABASE_PER_JVM" -> "true")', commands)
+            self.assertEqual("identity/stryker", commands[-1])
+
+    def test_the_integration_modules_alone_start_mongo_and_know_where_it_is(self) -> None:
         job = workflow_text().split("\n    mutation:\n", 1)[1].split("\n    mutants-gate:\n", 1)[0]
         self.assertEqual(job.count("scripts/ci/start-mongo-replset.sh"), 1)
-        self.assertEqual(job.count("if: matrix.module == 'web' || matrix.module == 'worker'"), 2)
+        self.assertEqual(job.count("if: matrix.module == 'identity' || matrix.module == 'web' || matrix.module == 'worker'"), 2)
         self.assertIn("MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true", job)
         self.assertIn("ubuntu-22.04", job)
 

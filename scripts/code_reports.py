@@ -71,7 +71,7 @@ PRODUCTION_MODULES = ("base", "http", "common", "identity", "scrapers", "web", "
 # the statements they alone reach count (scoverage writes each statement into its owning module's data whichever project's
 # tests ran it, so unit and integration measurements merge in one `coverageReport`). They need Mongo (MONGODB_URI), as CI's
 # `integration-test` rows do.
-INTEGRATION_MODULES = ("web", "worker")
+INTEGRATION_MODULES = ("identity", "web", "worker")
 # The modules whose mutation run is cut into this many jobs, each mutating its size-balanced share of the sources: identity's
 # one job hit the 6 h limit (Code reports #13, 51959643455) and a killed job writes no report at all.
 SHARDED_MODULES = {"identity": 6}
