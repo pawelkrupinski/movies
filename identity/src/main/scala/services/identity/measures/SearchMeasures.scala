@@ -133,8 +133,7 @@ private[identity] object SearchMeasures {
   private def withoutPeeledBanner(l: MeasuredListing, parts: Seq[String]): Seq[String] = {
     val searched = l.searchTitles.map(TitleContainment.tokens).filter(_.nonEmpty)
     def held(part: String) = { val p = TitleContainment.tokens(part); p.nonEmpty && searched.exists(s => s.containsSlice(p) || p.containsSlice(s)) }
-    val first = parts.indexWhere(held)
-    if (first > 0) parts.drop(first) else parts
+    parts.drop(parts.indexWhere(held)) // none held: -1, which drops nothing
   }
 
   /** May the piece of `l`'s title that names `f` stand for the whole, the rest a banner? Two words at least —
@@ -161,7 +160,7 @@ private[identity] object SearchMeasures {
   val Rivalling: Set[String] = Set("exact", "original", "alternative")
   /** An IMDb id's title number ("tt0064570" → 64570), 0 for anything else. */
   def imdbNumber(imdbId: ImdbId): Int =
-    Option.when(imdbId.value.startsWith("tt"))(imdbId.value.drop(2)).flatMap(_.toIntOption).filter(_ > 0).getOrElse(0)
+    Option.when(imdbId.value.startsWith("tt"))(imdbId.value.drop(2)).flatMap(_.toIntOption).fold(0)(math.max(0, _))
   /** The IMDb id of a title number (64570 → "tt0064570"); none for 0, no number. */
   def imdbId(imdbNumber: Int): Option[ImdbId] = Option.when(imdbNumber > 0)(ImdbId(f"tt$imdbNumber%07d"))
 
