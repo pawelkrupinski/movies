@@ -29,6 +29,15 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
                        decision: ResolverDecision = noMatch) =
     ClusterEvidence(bare, decision, nodes, verdicts, posters, _ => None, thisYear = 2026)
   private def took(family: VoterFamily, record: SourceRecord) = FamilyTook(FamilyPick(family, "x", record))
+  /** The contenders of a cluster of `listings` whose `nodes` the model took nothing for (by `basis`), the venues' own text
+   *  naming `venueNames` and TMDB's cast of each film `cast`. */
+  private def contendersOf(listings: Seq[Listing], nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[FamilyVerdict] = Nil,
+                           basis: ResolverDecision.Basis = ResolverDecision.Basis.BelowThreshold, venueNames: VenueNames = VenueNames.None,
+                           cast: TmdbId => Option[Seq[String]] = _ => None): Seq[Contender] =
+    contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.1, basis, Nil)(), nodes, verdicts, Nil, _ => None,
+      thisYear = 2026, venueNames = venueNames, cast = cast))
+  /** One node of every listing, `ranked` its candidates. */
+  private def oneNode(listings: Seq[Listing], ranked: IdentityResolver.CandidateEvidence*) = Seq(IdentityResolver.NodeEvidence(listings.map(_.key), ranked))
   /** `title` as `venue` bills it, crediting `director`. */
   private def billing(venue: String, title: String, director: Option[String] = None) =
     listing(KinoMuza, title, director = director).copy(key = models.ListingKey.Published(venue, title, None, director.toSeq))
@@ -74,9 +83,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       took(VoterFamily.Metacritic, SourceRecord(geyrhalter, Map("metacritic" -> "homo-sapiens"))),
       took(VoterFamily.RottenTomatoes, SourceRecord(geyrhalter, Map("rt" -> "homo_sapiens_2016"))),
       took(VoterFamily.Filmweb, SourceRecord(film("Homo sapiens?", 2025, "Mariano Cohn", 98), Map("filmweb" -> "10110656"))))
-    val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
-    val found = contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(1132522, undated, 0.02)))),
-      verdicts, Nil, _ => None, thisYear = 2026))
+    val found = contendersOf(listings, oneNode(listings, candidate(1132522, undated, 0.02)), verdicts)
     found.filter(_.signals.contains("families.current")).map(_.film) shouldBe empty
     found.filter(c => c.signals.contains("family.imdb.took") && c.signals.contains("family.filmweb.took")).map(_.film) shouldBe empty
   }
@@ -129,8 +136,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     // PL "Baczne oczka" filled with "Pucio kocha zwierzaki"; PL/UK "League of Legends Worlds 26" with the Worlds25 record
     def only(title: String, record: Film) = {
       val listings = Seq(listing(KinoMuza, title))
-      contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)(),
-        Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(1, record, 0.1)))), Nil, Nil, _ => None, 2026)).head
+      contendersOf(listings, oneNode(listings, candidate(1, record, 0.1))).head
     }
     val pucio  = only("Baczne oczka", Film("Pucio kocha zwierzaki", year = Some(2026)))
     vetoes(pucio.signals.getOrElse(_, 0.0)) shouldBe Seq("title.namesNone")
@@ -205,20 +211,22 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  private val dreyer = film("Michael", 1924, "Carl Theodor Dreyer", 93, imdb = 15136)
+  /** DE Astor's "ATMOS: Michael" (capture 2026-10-13), Cineamo linking `linked` (Dreyer's 1924 "Michael", 55587m) and
+   *  copying its year: the contenders beside TMDB's first hit, the 2026 biopic, denied by `firstDeniedBy`, Filmweb taking
+   *  the linked film. */
+  private def atmosMichael(firstDeniedBy: Map[String, Measure], linked: Film): Seq[Contender] = {
+    val biopic   = film("Michael", 2026, "Antoine Fuqua", 127, imdb = 11378946)
+    val listings = Seq(listing(KinoMuza, "ATMOS: Michael", year = Some(1924)).copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "55587m"))))
+    contendersOf(listings, oneNode(listings, candidate(936075, biopic, 0.06, denied = true).copy(measures = firstDeniedBy),
+      candidate(55587, linked, 0.06).copy(rank = Some(10))), Seq(took(VoterFamily.Filmweb, recordOf(linked))), ResolverDecision.Basis.Vetoed)
+  }
+
   it should "fill nothing where the year the feed copied denied the title's first hit" in {
     // DE Astor's "ATMOS: Michael" (capture 2026-10-13): Cineamo links Dreyer's 1924 "Michael" (55587m) and copies its year,
     // which denied TMDB's first hit, the 2026 biopic; Filmweb takes the 1924 film by that year — the feed's claim, restated
-    val dreyer = film("Michael", 1924, "Carl Theodor Dreyer", 93, imdb = 15136)
-    val biopic = film("Michael", 2026, "Antoine Fuqua", 127, imdb = 11378946)
-    val listings = Seq(listing(KinoMuza, "ATMOS: Michael", year = Some(1924)).copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "55587m"))))
-    def fill(firstDeniedBy: Map[String, Measure]) = {
-      val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.Vetoed, Nil)()
-      val first    = candidate(936075, biopic, 0.06, denied = true).copy(measures = firstDeniedBy)
-      val linkedTo = candidate(55587, dreyer, 0.06).copy(rank = Some(10))
-      UnifiedRules.resolver.filled(contenders(ClusterEvidence(listings, decision,
-        Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(first, linkedTo))), Seq(took(VoterFamily.Filmweb, recordOf(dreyer))), Nil,
-        _ => None, thisYear = 2026))).map { case (contender, rule) => contender.film -> rule }
-    }
+    def fill(firstDeniedBy: Map[String, Measure]) =
+      UnifiedRules.resolver.filled(atmosMichael(firstDeniedBy, dreyer)).map { case (contender, rule) => contender.film -> rule }
     fill(Map("year.delta" -> Measure.Number(-102))) shouldBe None
     // the first hit denied by no year: the link and the family's take stand as two sources
     fill(Map.empty) shouldBe Some("tmdb:55587" -> "family.feedLink&!family.dissent")
@@ -228,23 +236,15 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val older     = film("Camouflage", 2016, "Imge Özbilge", 80, imdb = 6000001)
     val camouflage = Seq(listing(KinoMuza, "Camouflage OmU", year = Some(2026)).copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "1735950m"))))
     thePoint {
-      UnifiedRules.resolver.filled(contenders(ClusterEvidence(camouflage, ResolverDecision(camouflage.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)(),
-        Seq(IdentityResolver.NodeEvidence(camouflage.map(_.key), Seq(candidate(1177883, older, 0.05, denied = true).copy(measures = Map("year.delta" -> Measure.Number(10))),
-          candidate(1735950, ukrainian, 0.6).copy(rank = Some(2))))), Seq(took(VoterFamily.Filmweb, recordOf(ukrainian))), Nil, _ => None, thisYear = 2026)))
+      UnifiedRules.resolver.filled(contendersOf(camouflage, oneNode(camouflage, candidate(1177883, older, 0.05, denied = true).copy(measures = Map("year.delta" -> Measure.Number(10))),
+          candidate(1735950, ukrainian, 0.6).copy(rank = Some(2))), Seq(took(VoterFamily.Filmweb, recordOf(ukrainian)))))
         .map { case (contender, rule) => contender.film -> rule } shouldBe Some("tmdb:1735950" -> "family.feedLink&!family.dissent")
     }
   }
 
   "a film database's take the venue's feed links" should "not stand beside a denied current first hit when no record dates the linked film" in {
     // DE Astor's "ATMOS: Michael" with Dreyer's film undated: no newer than the 2026 biopic the copied year denied
-    val undated  = film("Michael", 1924, "Carl Theodor Dreyer", 93, imdb = 15136).copy(year = None)
-    val biopic   = film("Michael", 2026, "Antoine Fuqua", 127, imdb = 11378946)
-    val listings = Seq(listing(KinoMuza, "ATMOS: Michael", year = Some(1924)).copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "55587m"))))
-    val first    = candidate(936075, biopic, 0.06, denied = true).copy(measures = Map("year.delta" -> Measure.Number(-102)))
-    contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.Vetoed, Nil)(),
-      Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(first, candidate(55587, undated, 0.06).copy(rank = Some(10))))),
-      Seq(took(VoterFamily.Filmweb, recordOf(undated))), Nil, _ => None, thisYear = 2026))
-      .find(_.film == "tmdb:55587").map(_.signals.contains("family.feedLink")) shouldBe Some(false)
+    atmosMichael(Map("year.delta" -> Measure.Number(-102)), dreyer.copy(year = None)).find(_.film == "tmdb:55587").map(_.signals.contains("family.feedLink")) shouldBe Some(false)
   }
 
   "a film database's take of the namesake the release veto kept" should "fill it, unless the veto took out the search's first hit" in {
@@ -254,12 +254,10 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val later    = film("Nadzieja", 2019, "Maria Sødahl", 126, imdb = 8228538)
     def fill(vetoedRank: Int) = {
       val listings = Seq(listing(KinoMuza, "NADZIEJA"))
-      val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
       val kept     = candidate(277730, nadzieja, 0.03).copy(rank = Some(2))
       val vetoed   = candidate(616561, later, 0.03, denied = true).copy(rank = Some(vetoedRank), releasedBeside = Some(TmdbId(277730)))
-      UnifiedRules.resolver.filled(contenders(ClusterEvidence(listings, decision,
-        Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(kept, vetoed))), Seq(took(VoterFamily.Filmweb, recordOf(nadzieja))), Nil,
-        _ => None, thisYear = 2026))).map { case (contender, rule) => contender.film -> rule }
+      UnifiedRules.resolver.filled(contendersOf(listings, oneNode(listings, kept, vetoed), Seq(took(VoterFamily.Filmweb, recordOf(nadzieja)))))
+        .map { case (contender, rule) => contender.film -> rule }
     }
     fill(vetoedRank = 15) shouldBe Some("tmdb:277730" -> "family.releaseKept&!model.vetoedAbove")
     // PL Kino za Rogiem Cafe's "Stan wyjątkowy": the veto took out TMDB's FIRST hit (Hřebejk's 2024 film, the venue's) and
@@ -303,11 +301,8 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       "Kino A" -> "Camouflage", "Kino B" -> "Camouflage").map(billing(_, _))
     val gibalenko = Film("Камуфляж", Some("Камуфляж"), Seq("Camouflage"), Some(2026), Some(102), Some(Seq("Mykyta Gibalenko")))
     val zanussi   = Film("Barwy ochronne", Some("Barwy ochronne"), Seq("Camouflage"), Some(1977), Some(96), Some(Seq("Krzysztof Zanussi")))
-    def found(listings: Seq[Listing]) = {
-      val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
-      contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key),
-        Seq(candidate(1735950, gibalenko, 0.08), candidate(139467, zanussi, 0.03, denied = true)))), Nil, Nil, _ => None, thisYear = 2026))
-    }
+    def found(listings: Seq[Listing]) =
+      contendersOf(listings, oneNode(listings, candidate(1735950, gibalenko, 0.08), candidate(139467, zanussi, 0.03, denied = true)))
     found(billed).find(_.film == "tmdb:1735950").map(_.signals.contains("title.anothersOwn")) shouldBe Some(true)
     UnifiedRules.resolver.filled(found(billed)) shouldBe None
     // the bare titles alone: the 2026 film, as before
@@ -322,9 +317,8 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val short = Film("Buddies", Some("Buddies"), Nil, Some(2026), Some(5), Some(Seq("Rahul Hansraj")))
     def found(billings: Seq[(Listing, Boolean)]) = {
       val listings = billings.map(_._1)
-      val decision = ResolverDecision(listings.map(_.key), None, 0.03, ResolverDecision.Basis.Vetoed, Nil)()
       val nodes    = billings.map { case (l, denies) => IdentityResolver.NodeEvidence(Seq(l.key), Seq(candidate(1629957, short, 0.03, denied = denies))) }
-      contenders(ClusterEvidence(listings, decision, nodes, Nil, Nil, _ => None, thisYear = 2026))
+      contendersOf(listings, nodes, basis = ResolverDecision.Basis.Vetoed)
         .find(_.film == "tmdb:1629957").flatMap(_.signals.get("venues.current"))
     }
     val lichtblick = billing("Programmkino Lichtblick e.V.", "Buddies") -> false
@@ -343,9 +337,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val short    = Film("Herr der Ringe", Some("Herr der Ringe"), Nil, Some(2025), Some(14))
     val king     = Film("Der Herr der Ringe - Die Rückkehr des Königs", Some("The Lord of the Rings: The Return of the King"), Nil,
       Some(2003), Some(201), Some(Seq("Peter Jackson")), imdbNumber = 167260)
-    val decision = ResolverDecision(listings.map(_.key), None, 0.17, ResolverDecision.Basis.BelowThreshold, Nil)()
-    def found(ranked: IdentityResolver.CandidateEvidence*) =
-      contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key), ranked)), Nil, Nil, _ => None, thisYear = 2026))
+    def found(ranked: IdentityResolver.CandidateEvidence*) = contendersOf(listings, oneNode(listings, ranked*))
     UnifiedRules.resolver.filled(found(candidate(1434460, short, 0.03), candidate(122, king, 0.02))) shouldBe None
     UnifiedRules.resolver.filled(found(candidate(1434460, short, 0.03), candidate(122, king, 0.02, denied = true))) shouldBe None
     found(candidate(1434460, short, 0.03), candidate(122, king, 0.02)).find(_.film == "tmdb:1434460").map(_.signals.contains("title.anothersOwn")) shouldBe
@@ -366,12 +358,9 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
   private val dollCasts = Map(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"),
     81315 -> Seq("Mariusz Dmochowski", "Beata Tyszkiewicz"), 100 -> Seq("Małgorzata Braunek", "Jerzy Kamas"))
   /** The cast each "Lalka" contender's tie-break names, over the cluster's `listings` and the venue's own `text`. */
-  private def castNamed(listings: Seq[Listing], text: String, ranked: IdentityResolver.CandidateEvidence*): Map[String, Double] = {
-    val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
-    contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key), ranked)), Nil, Nil, _ => None,
-      thisYear = 2026, venueNames = VenueNames.of(Seq(text)), cast = id => dollCasts.get(id.value)))
+  private def castNamed(listings: Seq[Listing], text: String, ranked: IdentityResolver.CandidateEvidence*): Map[String, Double] =
+    contendersOf(listings, oneNode(listings, ranked*), venueNames = VenueNames.of(Seq(text)), cast = id => dollCasts.get(id.value))
       .flatMap(c => c.signals.get("cast.venue").map(c.film -> _)).toMap
-  }
   private val ckLublin = "Marcin Dorociński, Kamila Urzędowska i Marek Kondrat spotykają się na wielkim ekranie."
   private val twoDolls = Seq(candidate(1321666, doll2026, 0.1), candidate(81315, doll1968, 0.1))
 
@@ -410,8 +399,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     def found(relayDeniedAt: Int) = {
       val nodes = listings.zipWithIndex.map { case (l, i) => IdentityResolver.NodeEvidence(Seq(l.key),
         Seq(candidate(1, night, 0.05), candidate(2, relay, 0.05, denied = i < relayDeniedAt))) }
-      contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.05, ResolverDecision.Basis.BelowThreshold, Nil)(),
-        nodes, Nil, Nil, _ => None, thisYear = 2026)).find(_.film == "tmdb:1").flatMap(_.signals.get("venues.current"))
+      contendersOf(listings, nodes).find(_.film == "tmdb:1").flatMap(_.signals.get("venues.current"))
     }
     found(relayDeniedAt = 0) shouldBe Some(1.0)
     found(relayDeniedAt = 3) shouldBe None
@@ -420,9 +408,7 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
   "title.anothersOwn" should "read a billing naming a namesake's director, or titled as another film's original, each alone" in {
     def anothersOwn(title: String, contender: Film, weighed: Film) = {
       val listings = Seq(listing(KinoMuza, title))
-      contenders(ClusterEvidence(listings, ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)(),
-        Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(1, contender, 0.1)))),
-        Seq(FamilyVerdict(VoterFamily.Imdb, None, weighed = Seq(SourceRecord(weighed)))), Nil, _ => None, thisYear = 2026))
+      contendersOf(listings, oneNode(listings, candidate(1, contender, 0.1)), Seq(FamilyVerdict(VoterFamily.Imdb, None, weighed = Seq(SourceRecord(weighed)))))
         .find(_.film == "tmdb:1").map(_.signals.contains("title.anothersOwn"))
     }
     // DE Babylon (Mitte)'s "Hitchcock & Chabrol: Blood Relatives": Chabrol's 1978 film, not Noah Segan's 2022 one
