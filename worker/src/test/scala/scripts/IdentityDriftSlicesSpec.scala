@@ -162,13 +162,18 @@ object IdentityDriftSlicesSpec {
       key -> seconds.trim.toDouble
     }.toMap
 
+  /** Each of `dirs`' cost: its measured one, else the median of the measured ones (1 when none are). */
+  def costOf(dirs: Seq[Path], cost: Map[String, Double]): Path => Double = {
+    val known  = dirs.flatMap(d => cost.get(sliceKey(d))).sorted
+    val median = if (known.isEmpty) 1.0 else known(known.size / 2)
+    d => cost.getOrElse(sliceKey(d), median)
+  }
+
   /** `dirs` split into `count` shards by cost, longest-processing-time first: heaviest part first (ties by path, seed),
    *  each onto the shard carrying the least so far (ties the lowest). A slice with no measured cost counts the median
    *  of the measured ones (1 when none are). Deterministic: every JVM computes the same split. Each shard sorted by path. */
   def shards(dirs: Seq[Path], cost: Map[String, Double], count: Int = ShardCount): Seq[Seq[Part]] = {
-    val known  = dirs.flatMap(d => cost.get(sliceKey(d))).sorted
-    val median = if (known.isEmpty) 1.0 else known(known.size / 2)
-    def of(d: Path) = cost.getOrElse(sliceKey(d), median)
+    val of = costOf(dirs, cost)
     // A slice over half a shard's even share is replayed in parts, its seeds dealt round: one slice (Torrington
     // "Dracula", 332 s of CPU) was otherwise a row's floor on its own. Its seeds are independent replays.
     val cap   = dirs.map(of).sum / (2 * count)
@@ -228,7 +233,7 @@ object IdentityDriftSlicesSpec {
   }
 
   /** The replay's progress lines, kept off the suite's output. */
-  private def quietly[A](body: => A): A = {
+  def quietly[A](body: => A): A = {
     val sink = new java.io.PrintStream(java.io.OutputStream.nullOutputStream())
     Console.withOut(sink)(Console.withErr(sink)(body))
   }

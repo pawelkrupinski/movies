@@ -186,6 +186,14 @@ later on average.
   outside red fixing. A `Fixes-Red:` commit touching rule code carries `Identity-Design: <doc>`, the design doc that
   measured it, a file of the commit's tree (`scripts/ci/commit_rules.py`, pre-push's `driftguards`). Mechanism files — AgreementStage's state
   handling, the incremental resolver, the stores and keys — need none.
+- **The drift harness's model test** (`scripts.IdentityDriftModelSpec`, 2026-12-27): the gate's sequence is one fixed
+  worker life (`IdentityDrift.Schedule.Fixed`); the model test draws the life itself -- the boot share, the arrival waves
+  and every step after the boot (`IdentityDrift.Step`: arrivals, fills, answers, re-scrapes, a leaver gone and back,
+  deploys, projections batching several of them) -- with `services.SeededProperties`, plays it through the same
+  `Worker` over the cheap drift slices, and holds every settled point to the whole resolve; a red prints its seed and
+  the smallest schedule still diverging. With `answered.details` dropped from `IncrementalResolver` it went red on US
+  "Parkway Drive: Home" while the fixed life on seeds 1-3 passed every slice (probe: the spec over the mutant, base:
+  2026-12-27 06c6636aac, 96 cases in ~20 s).
 - **Known flips wait on the shrink-only baseline** ("Known flips" above); new flips and every divergence fail.
   Neither allow-list is edited to get green.
 - **A drift or flip red is not closed until its slice is committed**: `scripts/identity-slice <cc> --venue V --title T
