@@ -43,11 +43,11 @@ private[identity] object TitleShapeMeasures {
     // the ORIGINAL title's subtitle alone: a billing's own ("HOBBIT 2: SMAUGS EINÖDE (EXTENDED)") is the venue's language,
     // which a record of the film in another ("The Hobbit: The Desolation of Smaug", IMDb's) need not hold
     lazy val original = l.originalTitle.filterNot(o => l.ownTitles.exists(t => key(t) == key(o)))
-    lazy val subtitles = original.flatMap(BillingParse(_).subtitle).filterNot(_.seriesSpellsNumber).map(_.words)
+    lazy val subtitle = original.flatMap(BillingParse(_).subtitle).filterNot(_.seriesSpellsNumber).map(_.words)
     // the film's OWN titles: an alternative one numbers whatever a catalogue did — Bakshi's 1978 film is also "El Señor De
     // Los Anillos (Animación) 2 - El Señor De Los Anillos"
-    numbers.nonEmpty && subtitles.nonEmpty && !f.ownTitles.exists(t => numbered(t).numbers.exists(numbers)) &&
-      subtitles.forall(words => !words.exists(f.titleWords))
+    numbers.nonEmpty && !f.ownTitles.exists(t => numbered(t).numbers.exists(numbers)) &&
+      subtitle.exists(words => !words.exists(f.titleWords))
   }
 
   /** A title closed by an EDITION's year ("Disney Jr Cinema Club 2026"): the series it names, as a key, and that year. */
@@ -75,8 +75,7 @@ private[identity] object TitleShapeMeasures {
    *  `filed` editions, and none of them its own? A year stated so dates a LATER edition only: a feed's year earlier than
    *  the edition's is its guess (US Lark Theater's "Women's Adventure Film Tour" [2025] screens TMDB's "… 2026" tour). */
   private def statesALaterEdition(series: Set[String], year: Int, filed: Seq[(String, Int)]): Boolean =
-    filed.exists { case (name, filedYear) => series(name) && filedYear < year } &&
-      !filed.exists { case (name, filedYear) => series(name) && filedYear == year }
+    filed.collect { case (name, filedYear) if series(name) && filedYear <= year => filedYear }.maxOption.exists(_ < year)
 
   /** Is a listing's credited "director" the film's HOUSE — a name two words or more long that runs inside the film's
    *  own title, and none of the people the film credits? UK venues credit "The Metropolitan Opera" for its 2026/27
@@ -108,11 +107,7 @@ private[identity] object TitleShapeMeasures {
    *  SPECIAL - …") are its programme's. Never one of the listing's own titles. A film such a piece alone names is no
    *  rule's take ([[eventNamed]]). */
   private[identity] def joinedEvents(l: MeasuredListing): Set[String] =
-    if (!l.ownTitles.exists(_.indexOf('+') >= 0)) Set.empty
-    else {
-      val own = l.ownTitles.map(_.trim).toSet
-      l.ownTitles.flatMap(t => services.titles.billing.BillJoins.billPieces(t).drop(1).map(_.trim)).filter(p => !own(p) && namesOnlyAnEvent(p)).toSet
-    }
+    l.ownTitles.flatMap(t => services.titles.billing.BillJoins.billPieces(t).drop(1).map(_.trim)).filterNot(l.ownTitles.map(_.trim).toSet).filter(namesOnlyAnEvent).toSet
 
   /** Does the listing name `f` ONLY by a piece its billing joins as an event ([[joinedEvents]]) — "Q & A" (1990) of UK
    *  "The Assassin + Q&A", which its "Q&A" searched? Such a film stays in the pool as a rival (the namesakes a bare
@@ -182,8 +177,7 @@ private[identity] object TitleShapeMeasures {
    *  head cut switched it and lost "Avengers: Koniec Gry. Dogrywka"). Here, not in `SearchTitles`, which the old
    *  pipeline also reads. */
   private def delimitedPieces(title: String, quotesOne: Boolean): Seq[String] = {
-    val slashed = Seq(SpacedSlash, HalfSpacedDash).flatMap(separator =>
-      if (separator.findFirstIn(title).isDefined) separator.split(title).toSeq.map(_.trim) else Nil)
+    val slashed = Seq(SpacedSlash, HalfSpacedDash).flatMap(_.split(title).toSeq.map(_.trim))
     val coded   = CodeBeforeColon.findFirstMatchIn(title).map(m => title.substring(m.end)).toSeq
     val undated = (if (endsInScreeningYear(title)) ScreeningYearSuffix.findFirstMatchIn(title).map(_.group(1)) else None).toSeq
     val format  = (if (endsIn(title, _ == ']')) TrailingSquareBracket.findFirstMatchIn(title).map(_.group(1)) else None).toSeq
@@ -223,20 +217,18 @@ private[identity] object TitleShapeMeasures {
    *  (PL "Lalka.  DZIEŃ KINA POLSKIEGO", "Chłopiec w różowych spodniach-DZIECIŃSTWO BEZ PRZEMOCY"), a programme heading
    *  it ("UK PREMIERE For The Plasma"), or the film billed in capitals after the programme ("Godard est mort, vive
    *  Godard! DIE PASSION DER JUNGFRAU VON ORLÉANS"). Both halves are shapes: which one is the film, the candidates tell. */
-  private[identity] def caseSplit(title: String): Seq[String] =
-    if (!title.exists(_.isLower) || !title.exists(_.isUpper)) Nil
-    else {
-      val words = CaseWord.findAllMatchIn(title).toVector
-      val inRun = words.indices.map(i => inCapitalsRun(words(i)) || headsCapitals(title, words, i))
-      // a closing run of capitals, then an opening one
-      val closing = inRun.reverseIterator.takeWhile(identity).size
-      val opening = inRun.iterator.takeWhile(identity).size
-      val tailRun = Option.when(runSplits(closing, words.takeRight(closing), words.dropRight(closing), words.size))(words.size - closing)
-        .flatMap(caseSplitAt(title, words, _, capitalsHead = false))
-      val headRun = Option.when(runSplits(opening, words.take(opening), words.drop(opening), words.size))(opening)
-        .flatMap(caseSplitAt(title, words, _, capitalsHead = true))
-      (tailRun.toSeq ++ headRun.toSeq).flatten.filter(_.nonEmpty)
-    }
+  private[identity] def caseSplit(title: String): Seq[String] = {
+    val words = CaseWord.findAllMatchIn(title).toVector
+    val inRun = words.indices.map(i => inCapitalsRun(words(i)) || headsCapitals(title, words, i))
+    // a closing run of capitals, then an opening one
+    val closing = inRun.reverseIterator.takeWhile(identity).size
+    val opening = inRun.iterator.takeWhile(identity).size
+    val tailRun = Option.when(runSplits(closing, words.takeRight(closing), words.dropRight(closing), words.size))(words.size - closing)
+      .flatMap(caseSplitAt(title, words, _, capitalsHead = false))
+    val headRun = Option.when(runSplits(opening, words.take(opening), words.drop(opening), words.size))(opening)
+      .flatMap(caseSplitAt(title, words, _, capitalsHead = true))
+    (tailRun.toSeq ++ headRun.toSeq).flatten.filter(_.nonEmpty)
+  }
   /** A word in capitals: two letters or more, none lower case, and no Roman numeral — a numeral is the film's number,
    *  never a word in capitals, and closes the run as a word in lower case does: DE Babylon's "Halloween II [OV]" split at
    *  "II" searched "Halloween" and lost Halloween II's family (measure 41438444822). */
@@ -297,8 +289,7 @@ private[identity] object TitleShapeMeasures {
    *  Directors Cut", "Wicker (15) 105 mins 05.01.27" (UK, prod 2026-11-01): the ingest's peel takes a closing note only
    *  (FormatTags.uncertified). */
   private def beforeCertificate(title: String): Seq[String] =
-    if (title.indexOf('(') < 0 && !title.toLowerCase(java.util.Locale.ROOT).contains("cert")) Nil
-    else CertificateWithin.findFirstMatchIn(title).filter(m => m.end < title.length && title.substring(m.end).trim.nonEmpty &&
+    CertificateWithin.findFirstMatchIn(title).filter(m => m.end < title.length && title.substring(m.end).trim.nonEmpty &&
       title.substring(0, m.start).exists(_.isLetter)).map(m => title.substring(0, m.start)).toSeq
   private val CertificateWithin = (s"""(?i)(?<=\\S)\\s*${services.titles.rules.TitleRulePlaceholders.all("CERT_NOTE")}(?=\\s)""").r
 
@@ -319,13 +310,9 @@ private[identity] object TitleShapeMeasures {
    *  convergence leg's single-threaded take-up, JFR run 38553692147). A `$` also matches before a final line break, so a
    *  title ending in one is always scanned. */
   private def endsIn(title: String, last: Char => Boolean): Boolean =
-    title.lastOption.exists(end => last(end) || LineBreaks(end))
-  private def endsInScreeningYear(title: String): Boolean = {
-    def digit(c: Char) = c >= '0' && c <= '9'
-    val n = title.length
-    (n >= 5 && title(n - 4) == '2' && title(n - 3) == '0' && (title(n - 2) == '2' || title(n - 2) == '3') &&
-      digit(title(n - 1))) || endsIn(title, _ => false)
-  }
+    title.nonEmpty && { val end = title(title.length - 1); last(end) || LineBreaks(end) }
+  private def endsInScreeningYear(title: String): Boolean = ScreeningYearEnd.matches(title.takeRight(4)) || endsIn(title, _ => false)
+  private val ScreeningYearEnd = """20[23]\d""".r
   private val LineBreaks = Set('\n', '\r', '\u0085', '\u2028', '\u2029')
   /** A format or version tag in square brackets after the title ("Vivaldi i ja [2D LEKTOR]"); a round bracket is
    *  `SearchTitles`'s. */
