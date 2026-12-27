@@ -226,7 +226,7 @@ final class AgreementStage private[agreement] (
   private def decidedAll(resolution: Resolution, listingOf: ListingKey => Option[Listing], pass: AgreementPass): Seq[ResolverDecision] = {
     val decisions = AgreementStage.inContentOrder(resolution.decisions)(pipeline.decide(_, listingOf, pass))
     resolution.decisions.iterator.zip(decisions).foreach { case (model, took) =>
-      if (!(took eq model)) { Option(pass.keys.get(model)).foreach(key => pass.keys.put(took, key)) }
+      Option(pass.keys.get(model)).foreach(key => pass.keys.put(took, key))
     }
     decisions
   }
@@ -379,18 +379,14 @@ object AgreementStage {
 
   /** `decisions` each decided by `decide` in their content's order — by the least of their listings' keys, which no two
    *  clusters share — and handed back in theirs: the budgets ([[AgreementStage.BackfillPerApply]], [[AgreementStage.CorrectionsPerApply]]) reach the
-   *  same clusters first however the resolution was read, never by an iteration or arrival order. The model hands them
-   *  over in that order already ([[services.identity.IncrementalResolver.decisions]]), so it is only checked. */
+   *  same clusters first however the resolution was read, never by an iteration or arrival order. */
   private[agreement] def inContentOrder(decisions: Seq[ResolverDecision])(decide: ResolverDecision => ResolverDecision): Seq[ResolverDecision] = {
     val byFirst = Ordering.Option(using ListingKey.ordering)
-    val firsts  = decisions.iterator.map(_.members.minOption(using ListingKey.ordering)).toIndexedSeq
-    if (firsts.indices.drop(1).forall(i => byFirst.lteq(firsts(i - 1), firsts(i)))) decisions.map(decide)
-    else {
-      val all     = decisions.toIndexedSeq
-      val decided = new Array[ResolverDecision](all.size)
-      all.indices.sortBy(firsts)(using byFirst).foreach(i => decided(i) = decide(all(i)))
-      scala.collection.immutable.ArraySeq.unsafeWrapArray(decided)
-    }
+    val all     = decisions.toIndexedSeq
+    val firsts  = all.map(_.members.minOption(using ListingKey.ordering))
+    val decided = new Array[ResolverDecision](all.size)
+    all.indices.sortBy(firsts)(using byFirst).foreach(i => decided(i) = decide(all(i)))
+    scala.collection.immutable.ArraySeq.unsafeWrapArray(decided)
   }
 
   /** 64 bits of `parts`' text ([[tools.Digest.murmur64]]): stable across runs, as a stored digest must be. */
