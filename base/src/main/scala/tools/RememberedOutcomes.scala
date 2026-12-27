@@ -26,7 +26,7 @@ final class RememberedOutcomes[K, V] {
       val outcome = Try(ask)
       mine.complete(Some(outcome))
       replayed(outcome)
-    } finally if (!mine.isDone) {
+    } finally if !mine.isDone then {
       outcomes.remove(key, mine)   // before its waiters wake: they ask afresh
       mine.complete(None)
       ()

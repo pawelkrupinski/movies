@@ -48,7 +48,7 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
   /** A 2xx reply's body, decoded; any other status thrown as an [[HttpStatusException]], logged as its kind is. */
   def body(method: String, url: String, response: HttpResponse[Array[Byte]]): String = {
     val code = response.statusCode()
-    if (code >= 200 && code < 300) decodeBody(response.body())
+    if code >= 200 && code < 300 then decodeBody(response.body())
     else {
       // Logged REDACTED: TMDB/OMDb authenticate in the query string, so the bare
       // url would write their key into the 14-day persistent log (see RedactedUrl).
@@ -57,8 +57,8 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
       // Message shape is unchanged, so UptimeSampling's 5xx classifier and
       // any message-matching caller keep working.
       val failure = new HttpStatusException(code, method, url, retryAfterOf(response), headersOf(response))
-      if (code >= 500)                     warnUnlessLoggedAbove(method, failure, s"HTTP $code from $method $safeUrl (server-side)")
-      else if (code == 403 || code == 429) logger.warn(s"HTTP $code from $method $safeUrl (blocked/throttled)")
+      if code >= 500 then                     warnUnlessLoggedAbove(method, failure, s"HTTP $code from $method $safeUrl (server-side)")
+      else if code == 403 || code == 429 then logger.warn(s"HTTP $code from $method $safeUrl (blocked/throttled)")
       else                                 logger.debug(s"HTTP $code from $method $safeUrl")
       throw failure
     }
@@ -91,13 +91,13 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
   /** WARN for a transport failure. A read its caller abandoned ([[CallerCancelled]]) is not one: the caller logs why
    *  it cut the call (AdaptiveTimeoutScraper's "scrape cut" line), and a WARN here blamed the host for it. */
   def failed(method: String, url: String, exception: Throwable): Unit =
-    if (CallerCancelled(exception)) logger.debug(s"HTTP $method ${RedactedUrl(url)} cancelled by its caller")
+    if CallerCancelled(exception) then logger.debug(s"HTTP $method ${RedactedUrl(url)} cancelled by its caller")
     else warnUnlessLoggedAbove(method, exception, failureLine(method, url, exception))
 
   /** WARN, unless a layer above logs this failure as its call's outcome ([[GetFailures.WarnedByRetryAbove]]: the retry,
    *  which asks a recoverable GET again and warns once if the call still fails) -- then DEBUG, one attempt's detail. */
   private def warnUnlessLoggedAbove(method: String, failure: Throwable, line: => String): Unit =
-    if (method == "GET" && getFailures == GetFailures.WarnedByRetryAbove && RetryingHttpFetch.recoverable(failure))
+    if method == "GET" && getFailures == GetFailures.WarnedByRetryAbove && RetryingHttpFetch.recoverable(failure) then
       logger.debug(line)
     else logger.warn(line)
 
@@ -118,12 +118,12 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
   }
 
   private def shown(budget: Duration): String =
-    if (budget.toMillis % 1000 == 0) s"${budget.toSeconds}s" else s"${budget.toMillis}ms"
+    if budget.toMillis % 1000 == 0 then s"${budget.toSeconds}s" else s"${budget.toMillis}ms"
 
   /** A reply's raw wire bytes (gunzipped, NOT charset-decoded), or its status thrown as for [[body]] -- unlogged. */
   def bytes(url: String, response: HttpResponse[Array[Byte]]): Array[Byte] = {
     val code = response.statusCode()
-    if (code >= 200 && code < 300) Gunzip.decode(response.body())
+    if code >= 200 && code < 300 then Gunzip.decode(response.body())
     else throw new HttpStatusException(code, "GET", url, retryAfterOf(response))
   }
 }

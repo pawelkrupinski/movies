@@ -98,7 +98,7 @@ object PersonName {
    * no uppercase letter at all. See the class comment for the full rule set.
    */
   def capitalized(name: String): String = {
-    if (name.isEmpty || name.exists(Character.isUpperCase)) name else capitalizedWords(name)
+    if name.isEmpty || name.exists(Character.isUpperCase) then name else capitalizedWords(name)
   }
 
   /** `name`, which has no uppercase letter, with each of its words cased by [[capitalizeWord]]. */
@@ -106,11 +106,11 @@ object PersonName {
     val chars = name.toCharArray
     var index = 0
     var wordOrdinal = 0
-    while (index < chars.length) {
-      if (Character.isWhitespace(chars(index))) index += 1
+    while index < chars.length do {
+      if Character.isWhitespace(chars(index)) then index += 1
       else {
         var end = index
-        while (end < chars.length && !Character.isWhitespace(chars(end))) end += 1
+        while end < chars.length && !Character.isWhitespace(chars(end)) do end += 1
         capitalizeWord(chars, index, end, leading = wordOrdinal == 0)
         wordOrdinal += 1
         index = end
@@ -125,7 +125,7 @@ object PersonName {
   /** Case one whitespace-delimited word of an all-lowercase name, in place: a particle in the middle of the name
    *  stays as it is; any other word has its sub-words capitalised, then the Mc rule applied. */
   private def capitalizeWord(chars: Array[Char], start: Int, end: Int, leading: Boolean): Unit =
-    if (leading || !Particles.contains(letterCore(chars, start, end))) {
+    if leading || !Particles.contains(letterCore(chars, start, end)) then {
       capitalizeSubWords(chars, start, end)
       applyMcPrefix(chars, start, end)
     }
@@ -138,10 +138,10 @@ object PersonName {
     // Letters seen since the last sub-word break — the apostrophe rule's "how
     // long is the prefix" measure.
     var lettersInSegment = 0
-    while (index < end) {
+    while index < end do {
       chars(index) match {
         case letter if Character.isLetter(letter) =>
-          if (atSubWordStart) chars(index) = Character.toUpperCase(letter)
+          if atSubWordStart then chars(index) = Character.toUpperCase(letter)
           atSubWordStart = false
           lettersInSegment += 1
         case break if isSubWordBreak(break) =>
@@ -164,8 +164,8 @@ object PersonName {
   /** `mcconaughey` → `McConaughey`. Runs after the word has been title-cased, so
    *  the word already reads `Mcconaughey` and only the third letter moves. */
   private def applyMcPrefix(chars: Array[Char], start: Int, end: Int): Unit =
-    if (end - start >= 4 && chars(start) == 'M' && chars(start + 1) == 'c' &&
-        Character.isLetter(chars(start + 2)) && Character.isLetter(chars(start + 3)))
+    if end - start >= 4 && chars(start) == 'M' && chars(start + 1) == 'c' &&
+        Character.isLetter(chars(start + 2)) && Character.isLetter(chars(start + 3)) then
       chars(start + 2) = Character.toUpperCase(chars(start + 2))
 
   /** The word's letters only, for the particle lookup — so a trailing comma or a
@@ -173,8 +173,8 @@ object PersonName {
   private def letterCore(chars: Array[Char], start: Int, end: Int): String = {
     val builder = new StringBuilder(end - start)
     var index = start
-    while (index < end) {
-      if (Character.isLetter(chars(index))) builder.append(chars(index))
+    while index < end do {
+      if Character.isLetter(chars(index)) then builder.append(chars(index))
       index += 1
     }
     builder.toString

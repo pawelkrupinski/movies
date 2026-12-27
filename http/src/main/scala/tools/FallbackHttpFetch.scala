@@ -122,7 +122,7 @@ class FallbackHttpFetch(
     /** The key the "all failed" warning is told apart by: the URL's, unless a leg found its host's breaker open
      *  (`hostKey`). */
     private def incidentKey(failed: Seq[FallbackHttpFetch.LegFailure]): String =
-      if (LegFailures.hostWide(failed.map(_.failure))) hostKey(verb, url) else key
+      if LegFailures.hostWide(failed.map(_.failure)) then hostKey(verb, url) else key
 
     /** One leg's answer, or its failure -- unless the failure is the origin's own answer (`endsChain`), thrown as
      *  it is, the rest of the chain untried. */
@@ -138,7 +138,7 @@ class FallbackHttpFetch(
         case NonFatal(t) =>
           val message = s"$name: ${t.getClass.getSimpleName}: ${masked(t.getMessage)}"
           safeOutcome(name, Some(message))
-          if (endsChain(t)) {
+          if endsChain(t) then {
             logger.debug(s"FallbackHttpFetch $verb $shown — $message; the origin answered, not trying later backends")
             failureLog.cleared(key, s"the origin answered (${masked(t.getMessage)})")
             throw t
@@ -232,7 +232,7 @@ object AllBackendsFailedException {
    *  than count the failure against the work: it is the composite form of a bare [[CircuitOpenException]]. */
   def hostDown(error: Throwable): Option[CircuitOpenException] = composite(error).flatMap { all =>
     val open = all.legFailures.collect { case c: CircuitOpenException => c }
-    if (all.legFailures.forall { case _: CircuitOpenException => true; case f => RetryingHttpFetch.recoverable(f) })
+    if all.legFailures.forall { case _: CircuitOpenException => true; case f => RetryingHttpFetch.recoverable(f) } then
       open.minByOption(_.openForMs)
     else None
   }

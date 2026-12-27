@@ -13,8 +13,8 @@ final class SortedIntSet private (members: Array[Int]) extends AbstractSet[Int] 
   def iterator: Iterator[Int]      = members.iterator
   override def size: Int           = members.length
   override def knownSize: Int      = members.length
-  def incl(elem: Int): SortedIntSet = if (contains(elem)) this else SortedIntSet.from(members :+ elem)
-  def excl(elem: Int): SortedIntSet = if (contains(elem)) new SortedIntSet(members.filter(_ != elem)) else this
+  def incl(elem: Int): SortedIntSet = if contains(elem) then this else SortedIntSet.from(members :+ elem)
+  def excl(elem: Int): SortedIntSet = if contains(elem) then new SortedIntSet(members.filter(_ != elem)) else this
   /** Its members ascending, on its own array. */
   def ascending: Seq[Int] = new ArraySeq.ofInt(members)
 }
@@ -24,7 +24,7 @@ object SortedIntSet {
     val sorted = ints.iterator.toArray
     java.util.Arrays.sort(sorted)
     var kept = 0
-    sorted.indices.foreach { i => if (i == 0 || sorted(i) != sorted(i - 1)) { sorted(kept) = sorted(i); kept += 1 } }
+    sorted.indices.foreach { i => if i == 0 || sorted(i) != sorted(i - 1) then { sorted(kept) = sorted(i); kept += 1 } }
     new SortedIntSet(java.util.Arrays.copyOf(sorted, kept))
   }
 }

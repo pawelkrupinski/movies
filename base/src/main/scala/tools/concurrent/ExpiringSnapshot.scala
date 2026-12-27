@@ -31,10 +31,10 @@ final class ExpiringSnapshot[A] {
    *  refresh that throws propagates to its caller, rivals see no new value. */
   def get(isStale: Option[A] => Boolean)(refresh: => Option[A]): Option[A] = {
     val seen = held.get()
-    if (!isStale(seen)) seen
+    if !isStale(seen) then seen
     else {
       val mine = new CompletableFuture[Unit]
-      if (inFlight.compareAndSet(None, Some(mine))) {
+      if inFlight.compareAndSet(None, Some(mine)) then {
         try refreshUnlessFresh(isStale, refresh)
         finally { inFlight.set(None); val _ = mine.complete(()) }
       } else waitForRival(seen, isStale, refresh)
@@ -45,7 +45,7 @@ final class ExpiringSnapshot[A] {
    *  then that value is the answer (re-read here because a rival may have set it since `get` read it). */
   private def refreshUnlessFresh(isStale: Option[A] => Boolean, refresh: => Option[A]): Option[A] = {
     val now = held.get() // reread: a rival's refresh may have ended between get's read and our won turn
-    if (isStale(now)) refresh.foreach(fresh => held.set(Some(fresh)))
+    if isStale(now) then refresh.foreach(fresh => held.set(Some(fresh)))
     held.get()
   }
 

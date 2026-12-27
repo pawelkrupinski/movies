@@ -151,7 +151,7 @@ object CachingDetailFetch {
     (_: String, outcome: Outcome) =>
       outcome match {
         case Body(body, _) =>
-          val perChar = if (body.chars().anyMatch(_ > 0xFF)) 2 else 1
+          val perChar = if body.chars().anyMatch(_ > 0xFF) then 2 else 1
           math.max(1, math.min(Int.MaxValue.toLong, body.length.toLong * perChar).toInt)
         case Gone(_) => 1
       }

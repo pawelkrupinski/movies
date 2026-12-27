@@ -52,7 +52,7 @@ object HostFailure {
    *  uptime truncates. */
   def describe(cause: Throwable): String = {
     val message = Option(cause.getMessage).getOrElse("")
-    val line    = if (message.isEmpty) cause.getClass.getSimpleName else s"${cause.getClass.getSimpleName}: $message"
-    if (line.length <= 120) line else line.take(117) + "..."
+    val line    = if message.isEmpty then cause.getClass.getSimpleName else s"${cause.getClass.getSimpleName}: $message"
+    if line.length <= 120 then line else line.take(117) + "..."
   }
 }

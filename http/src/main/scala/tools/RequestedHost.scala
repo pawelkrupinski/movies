@@ -14,7 +14,7 @@ final class RequestedHost private (val host: String)
 
 object RequestedHost {
   /** `failure`, a request to `host`'s: marked once, by the innermost breaker it passed. */
-  def mark(failure: Throwable, host: String): Unit = if (of(failure).isEmpty) failure.addSuppressed(new RequestedHost(host))
+  def mark(failure: Throwable, host: String): Unit = if of(failure).isEmpty then failure.addSuppressed(new RequestedHost(host))
 
   /** The host `failure` was marked with, if a breaker saw it. */
   def of(failure: Throwable): Option[String] = failure.getSuppressed.collectFirst { case marked: RequestedHost => marked.host }

@@ -45,6 +45,7 @@ object LintCompile extends AutoPlugin {
   /** Scala 3's multiversal-equality switch: a module compiled with it refuses every `==` / `!=` / `match` between types
    * with no `CanEqual`, so its normal compile (-Werror) already holds what `Wart.Equals` only warns about. */
   val StrictEquality = "-language:strictEquality"
+  val SourceFuture   = "-source:future"
 
   /** The warts a module is linted with: `Wart.Equals` only while its normal compile is not strict (the owner's 1a,
    * 2026-12-25: strictEquality replaces the wart, module by module). */

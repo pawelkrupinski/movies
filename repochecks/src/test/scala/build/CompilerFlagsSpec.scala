@@ -33,4 +33,27 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     mainOnly should include("val inferUnion = \"-Winfer-union\"")
     mainOnly should include("MainOnlyFlags.inferUnion")
   }
+
+  /** The modules whose main sources compile under `-source:future` (the owner's stricter-scalac plan, step 3), smallest first. */
+  private val sourceFutureModules = Seq("geodata", "base", "http")
+
+  /** A module's `lazy val <module> = (project in file(...))` block of build.sbt, comments removed. */
+  private def moduleBlock(module: String): String = {
+    val code  = RepoFile.withoutComments(RepoFile.read("build.sbt"))
+    val start = code.indexOf(s"lazy val $module = (project in file(")
+    start should be >= 0
+    val rest = code.drop(start + 1)
+    val end  = rest.indexOf("\nlazy val ")
+    rest.take(if (end < 0) rest.length else end)
+  }
+
+  "the modules converted to -source:future" should "apply the sourceFuture settings, which add the flag to Compile only" in {
+    val settings = RepoFile.withoutComments(RepoFile.read("build.sbt"))
+    settings should include("Compile / scalacOptions += LintCompile.SourceFuture")
+    settings should include("Test / scalacOptions -= LintCompile.SourceFuture")
+    RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala")) should include("val SourceFuture   = \"-source:future\"")
+    sourceFutureModules.foreach { module =>
+      withClue(s"$module: ") { moduleBlock(module) should include(".settings(sourceFuture)") }
+    }
+  }
 }

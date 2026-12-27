@@ -313,6 +313,19 @@ lazy val strictEquality = Seq(
   Fixtures / scalacOptions -= LintCompile.StrictEquality,
 )
 
+// ── `-source:future`, module by module ───────────────────────────────────────
+//
+// Scala 3's `-source:future` on a module's MAIN compile: the syntax and checks the language is moving to (`if cond then`,
+// `?` wildcard types, `Matchable` pattern selectors, `open` classes for cross-file extension, `using` and `*` splices). The
+// owner's stricter-scalac plan, step 3: one module at a time, smallest first (docs/scala-lint-compile.md lists which are
+// on); the lint compile reads the Compile options, so it follows. Like `strictEquality`, the test configurations take it
+// off again: their sources are a lane of their own.
+lazy val sourceFuture = Seq(
+  Compile / scalacOptions += LintCompile.SourceFuture,
+  Test / scalacOptions -= LintCompile.SourceFuture,
+  Fixtures / scalacOptions -= LintCompile.SourceFuture,
+)
+
 // ── Generated roster and geography data ──────────────────────────────────────
 //
 // ~20k lines of generated tables (`data/**/scripts/generate_*.py` write them; never edited by hand) in plain tuples
@@ -320,6 +333,7 @@ lazy val strictEquality = Seq(
 // `City`, `Country`) read them. A module of their own so an edit to common does not recompile them, and a
 // regenerated roster recompiles only them and what reads them.
 lazy val geodata = (project in file("geodata"))
+  .settings(sourceFuture)
   .settings(name := "geodata")
   .settings(strictEquality)
   .settings(noApiDocs)
@@ -329,6 +343,7 @@ lazy val geodata = (project in file("geodata"))
 // The helpers that need nothing of the repository (package `tools`, as before): text folds, Stopwatch, BoundedCache,
 // Digest. The resolver reaches several, so a base/ edit runs the identity tests as a common/ one does.
 lazy val base = (project in file("base"))
+  .settings(sourceFuture)
   .settings(
     name := "base",
     libraryDependencies ++= Seq(
@@ -354,6 +369,7 @@ lazy val base = (project in file("base"))
 // that read the process configuration, Mongo or the uptime monitor (PacedHttpFetch, MonitoringHttpFetch, FleetHostPace,
 // ThrottledHttpFetch, ...) stay in common.
 lazy val http = (project in file("http"))
+  .settings(sourceFuture)
   .dependsOn(base)
   .settings(strictEquality)
   .configs(Fixtures)

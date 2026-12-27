@@ -77,6 +77,6 @@ object RedactedUrl {
     case -1 => parameter
     case at =>
       val name = parameter.substring(0, at)
-      if (SecretParameters.contains(name.toLowerCase(Locale.ROOT))) s"$name=$Mask" else parameter
+      if SecretParameters.contains(name.toLowerCase(Locale.ROOT)) then s"$name=$Mask" else parameter
   }
 }

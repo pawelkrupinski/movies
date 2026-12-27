@@ -99,14 +99,14 @@ object RetryWithBackoff extends Logging {
       try {
         val result = block
         onAttempt(AttemptOutcome.Success(attempt, started.millis))
-        if (attempt > 1) logger.debug(s"$label succeeded on attempt $attempt/$maxAttempts")
+        if attempt > 1 then logger.debug(s"$label succeeded on attempt $attempt/$maxAttempts")
         Right(result)
       } catch {
         case NonFatal(t) =>
           val ms      = started.millis
           val isFinal = attempt >= maxAttempts || !retryOn(t)
           onAttempt(AttemptOutcome.Failure(attempt, t, isFinal, ms))
-          if (isFinal) giveUp(attempt, t)
+          if isFinal then giveUp(attempt, t)
           Left(t)
       }
     }
@@ -114,9 +114,9 @@ object RetryWithBackoff extends Logging {
     /** Log the call's outcome once -- ERROR (retries exhausted) when it was retried, or could have been, and its caller still wanted it --
      *  and throw its last failure. */
     private def giveUp(attempt: Int, failure: Throwable): Nothing = {
-      val attempts = if (attempt == 1) "1 attempt" else s"$attempt attempts"
+      val attempts = if attempt == 1 then "1 attempt" else s"$attempt attempts"
       val line     = s"$label failed after $attempts: ${describe(failure)}"
-      if ((attempt > 1 || retryOn(failure)) && !CallerCancelled(failure)) logger.error(line) else logger.debug(line)
+      if (attempt > 1 || retryOn(failure)) && !CallerCancelled(failure) then logger.error(line) else logger.debug(line)
       throw failure
     }
   }

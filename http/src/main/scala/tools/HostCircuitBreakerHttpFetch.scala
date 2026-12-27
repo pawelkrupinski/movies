@@ -105,7 +105,7 @@ class HostCircuitBreakerHttpFetch(
   locally {
     val at = clock.instant()
     try remembered.load().foreach { h =>
-      if (h.failedAt.isAfter(at.minusMillis(HostCircuitBreakerHttpFetch.RememberFor.toMillis))) {
+      if h.failedAt.isAfter(at.minusMillis(HostCircuitBreakerHttpFetch.RememberFor.toMillis)) then {
         breakers.put(h.host, Breaker(failureThreshold, Some(at), h.lastFailure, openDuration.toMillis))
         ()
       } else keep(_.recovered(h.host))
@@ -151,7 +151,7 @@ class HostCircuitBreakerHttpFetch(
    *  after the failures it had accrued. */
   private def onSuccess(host: String): Unit =
     Option(breakers.remove(host)).foreach { was =>
-      if (was.openUntil.isDefined) {
+      if was.openUntil.isDefined then {
         announce(logger.info(_), s"Circuit CLOSED for $host — its half-open probe succeeded.")
         keep(_.recovered(host))
         tell(host, Transition.Closed)
@@ -200,7 +200,7 @@ class HostCircuitBreakerHttpFetch(
    *  (a failed probe) only says how much longer the host is skipped. */
   private def announceOpening(host: String, why: String, opening: Opening): Unit = {
     keep(_.failed(UnrecoveredHosts.Host(host, Some(why), clock.instant())))
-    if (opening.reopened)
+    if opening.reopened then
       announce(logger.warn(_), s"Circuit for $host STILL open — its half-open probe failed too " +
         s"(last: $why); skipping all calls to it for another ${opening.windowMs / 1000}s.")
     else {
@@ -221,7 +221,7 @@ class HostCircuitBreakerHttpFetch(
     // No breaker for this host: closed, nothing to claim.
     breakers.computeIfPresent(host, (_, breaker) => {
       val (admitted, left) = breaker.admitting(clock.instant())
-      if (left > 0L) refusal.set(Some(new CircuitOpenException(host, left, breaker.lastFailure)))
+      if left > 0L then refusal.set(Some(new CircuitOpenException(host, left, breaker.lastFailure)))
       admitted
     })
     refusal.get()
@@ -303,7 +303,7 @@ object HostCircuitBreakerHttpFetch {
       case None => (this, 0L)
       case Some(until) =>
         val left = JDuration.between(now, until).toMillis
-        if (left > 0L) (this, left) else (copy(openUntil = Some(now.plusMillis(windowMs))), 0L)
+        if left > 0L then (this, left) else (copy(openUntil = Some(now.plusMillis(windowMs))), 0L)
     }
   }
 

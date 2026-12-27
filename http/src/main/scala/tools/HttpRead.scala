@@ -101,7 +101,7 @@ object HttpRead {
   def html[A](fetch: HttpFetch, url: String, marker: PageMarker, headers: Map[String, String] = Map.empty)
              (parse: String => ReadOutcome[A]): ReadOutcome[A] =
     text(fetch, url, headers) { body =>
-      if (marker.foundIn(body)) parse(body)
+      if marker.foundIn(body) then parse(body)
       else unexpected(url, s"no '${marker.value}' in the page", body)
     }
 
@@ -130,7 +130,7 @@ object HttpRead {
   def jsonUnlessEmpty[W: Reads, A](fetch: HttpFetch, url: String, whenEmpty: String)
                                   (parse: W => ReadOutcome[A]): ReadOutcome[A] =
     readReply(fetch, url, Map.empty) { reply =>
-      if (reply.body.isEmpty) ReadOutcome.none(whenEmpty) else decodedReply(fetch, url, reply, objectRoot[W])(parse)
+      if reply.body.isEmpty then ReadOutcome.none(whenEmpty) else decodedReply(fetch, url, reply, objectRoot[W])(parse)
     }
 
   private def decodedReply[R, A](fetch: HttpFetch, url: String, reply: HttpReply, root: Reads[R])(parse: R => ReadOutcome[A]): ReadOutcome[A] = {

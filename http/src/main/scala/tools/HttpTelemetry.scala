@@ -28,7 +28,7 @@ final class HttpTelemetry(delegate: HttpFetch, sink: HttpTelemetry.Sink) extends
 
   /** A reply that was not the content asked for: the sink's to note, or passed on when the sink is not where it ends. */
   override def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit =
-    if (!sink.noteUnexpectedContent(url)) delegate.noteUnexpectedContent(url, answeredBy)
+    if !sink.noteUnexpectedContent(url) then delegate.noteUnexpectedContent(url, answeredBy)
 }
 
 object HttpTelemetry {

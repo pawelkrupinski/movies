@@ -20,7 +20,7 @@ object MonotonicStamp {
    *  clock reading the caller already took (its unit of work's one read). */
   def past(previous: Instant, now: Instant, unit: ChronoUnit): Instant = {
     val truncated = now.truncatedTo(unit)
-    if (truncated.isAfter(previous)) truncated else previous.plus(1, unit)
+    if truncated.isAfter(previous) then truncated else previous.plus(1, unit)
   }
 }
 

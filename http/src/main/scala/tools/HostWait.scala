@@ -19,8 +19,8 @@ final class HostWait private (val horizon: Duration, sleep: Long => Unit) {
   /** Wait `waitMs` for `host` when it is within the horizon; past it, throw the [[CircuitOpenException]] that says to
    *  come back in `waitMs`, `reason` naming what holds the host. */
   def await(host: String, waitMs: Long, reason: String): Unit =
-    if (waitMs <= 0L) ()
-    else if (waitMs.millis > horizon) throw new CircuitOpenException(host, waitMs, Some(reason))
+    if waitMs <= 0L then ()
+    else if waitMs.millis > horizon then throw new CircuitOpenException(host, waitMs, Some(reason))
     else sleep(waitMs)
 }
 

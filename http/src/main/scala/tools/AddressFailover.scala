@@ -53,7 +53,7 @@ final class AddressFailover(clock: Clock, val mode: FailoverMode, remember: Dura
 
   private def held[K, V]: com.github.benmanes.caffeine.cache.Cache[K, V] =
     BoundedCache.ofSize(AddressFailover.MostHostsHeld)
-      .expireAfterWrite(if (remember.compareTo(cacheFor) >= 0) remember else cacheFor)
+      .expireAfterWrite(if remember.compareTo(cacheFor) >= 0 then remember else cacheFor)
       .ticker(() => clock.millis() * 1000000L).build[K, V]()
 
   /** How many lookups are held, the expired let go first: what bounds the failover's memory. */
@@ -104,7 +104,7 @@ final class AddressFailover(clock: Clock, val mode: FailoverMode, remember: Dura
    *  otherwise both pass the check, and the second blames an address the first's move put at the head, never tried. */
   private def moveFirstBehind(name: String, addresses: Seq[InetAddress], startedAt: Instant, at: Instant): Unit =
     val _ = lastMoved.compute(name, (_, previous) =>
-      if (Option(previous).exists(_.isAfter(startedAt))) previous
+      if Option(previous).exists(_.isAfter(startedAt)) then previous
       else {
         ordered(addresses, at).headOption.foreach(tried => unreachable.put(tried, at))
         at
@@ -176,5 +176,5 @@ object FailoverAddressResolverProvider {
    *  `ServiceLoader`, no composition root to be handed anything), so the state it consults is the process's too, and
    *  this is its composition root: its one clock. [[RealHttpFetch]] reports to the same instance. */
   lazy val failover: AddressFailover =
-    new AddressFailover(java.time.Clock.systemUTC(), if (AddressFailover.jvmCachesLookups()) FailoverMode.OrderOnly else FailoverMode.Active)
+    new AddressFailover(java.time.Clock.systemUTC(), if AddressFailover.jvmCachesLookups() then FailoverMode.OrderOnly else FailoverMode.Active)
 }

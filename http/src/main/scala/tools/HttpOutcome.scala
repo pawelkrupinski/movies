@@ -64,8 +64,8 @@ object HttpOutcome {
   }
 
   private def byStatus(code: Int): String =
-    if (code >= 400 && code < 500) Named4xx.getOrElse(code, Http4xx)
-    else if (code >= 500 && code < 600) Http5xx
+    if code >= 400 && code < 500 then Named4xx.getOrElse(code, Http4xx)
+    else if code >= 500 && code < 600 then Http5xx
     else Other
 }
 

@@ -48,13 +48,13 @@ object TextNormalization {
     val runs  = Seq.newBuilder[String]
     var start = -1
     var i     = 0
-    while (i < s.length) {
+    while i < s.length do {
       val codePoint = s.codePointAt(i)
-      if (letterOrNumber(codePoint)) { if (start < 0) start = i }
-      else if (start >= 0) { runs += s.substring(start, i); start = -1 }
+      if letterOrNumber(codePoint) then { if start < 0 then start = i }
+      else if start >= 0 then { runs += s.substring(start, i); start = -1 }
       i += Character.charCount(codePoint)
     }
-    if (start >= 0) runs += s.substring(start)
+    if start >= 0 then runs += s.substring(start)
     runs.result()
   }
 
@@ -62,12 +62,12 @@ object TextNormalization {
   def lettersAndDigitsOnly(s: String): String = {
     val kept = new java.lang.StringBuilder(s.length)
     var i    = 0
-    while (i < s.length) {
+    while i < s.length do {
       val codePoint = s.codePointAt(i)
-      if (letterOrNumber(codePoint)) { kept.appendCodePoint(codePoint): Unit }
+      if letterOrNumber(codePoint) then { kept.appendCodePoint(codePoint): Unit }
       i += Character.charCount(codePoint)
     }
-    if (kept.length == s.length) s else kept.toString
+    if kept.length == s.length then s else kept.toString
   }
 
   /**
@@ -87,7 +87,7 @@ object TextNormalization {
     // ASCII has nothing to decompose, no combining mark and no `ł`: most titles skip the normalizer.
     // Read char by char: `chars().allMatch` built a stream, its spliterator and sink per call, and the resolver folds
     // titles per compared pair (worker-pl's identity model, JFR 2026-10-05).
-    if (isAscii(s)) s
+    if isAscii(s) then s
     else CombiningMarks.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("")
       .replace('ł', 'l').replace('Ł', 'l')
 
@@ -134,7 +134,7 @@ object TextNormalization {
    *  letter's case (so "Ваяна" → "Vaiana", "ваяна" → "vaiana"); downstream
    *  callers lowercase for search/keys anyway. See `CyrillicToLatin`. */
   def romanizeCyrillic(s: String): String = {
-    if (!s.exists(isCyrillic)) s
+    if !s.exists(isCyrillic) then s
     else {
       val sb = new StringBuilder(s.length + 4)
       s.foreach { ch =>
@@ -166,10 +166,10 @@ object TextNormalization {
    * table for one prefix family.
    */
   def titleCaseIfAllCaps(s: String): String =
-    if (s.exists(c => c.isLetter && c.isLower)) s
+    if s.exists(c => c.isLetter && c.isLower) then s
     else s.indices.map { i =>
       val character = s.charAt(i)
-      if (i > 0 && s.charAt(i - 1).isLetter) character.toLower
+      if i > 0 && s.charAt(i - 1).isLetter then character.toLower
       else character.toUpper
     }.mkString
 
@@ -178,7 +178,7 @@ object TextNormalization {
    *  "Sci-Fi" stays "Sci-Fi"). Used to normalise Helios' all-lowercase
    *  genre labels at the write boundary. */
   def titleCaseIfAllLower(s: String): String = {
-    if (s.isEmpty || s.exists(c => c.isLetter && c.isUpper)) s
+    if s.isEmpty || s.exists(c => c.isLetter && c.isUpper) then s
     else titleCaseIfAllCaps(s.toUpperCase(Locale.ROOT))
   }
 
@@ -191,13 +191,13 @@ object TextNormalization {
    *  (see `TitleNormalizer.recase`). Shared by the central scraper casing stage
    *  (was duplicated in RialtoClient / MultikinoParser / ScraperParse). */
   def sentenceCase(s: String): String = {
-    if (s.isEmpty) s
+    if s.isEmpty then s
     else {
       val chars = s.toLowerCase(Locale.ROOT).toCharArray
       chars(0) = chars(0).toUpper
       var i = 0
-      while (i + 2 < chars.length) {
-        if (chars(i) == '.' && chars(i + 1) == ' ' && precedingTokenEndsSentence(chars, i))
+      while i + 2 < chars.length do {
+        if chars(i) == '.' && chars(i + 1) == ' ' && precedingTokenEndsSentence(chars, i) then
           chars(i + 2) = chars(i + 2).toUpper
         i += 1
       }
@@ -213,7 +213,7 @@ object TextNormalization {
       prev.isDigit || (prev.isLetter && {
         var letters = 0
         var j = dotIdx - 1
-        while (j >= 0 && chars(j).isLetter) { letters += 1; j -= 1 }
+        while j >= 0 && chars(j).isLetter do { letters += 1; j -= 1 }
         letters >= 4
       })
     }
@@ -241,7 +241,7 @@ object TextNormalization {
     val paragraphs = Jsoup.parse(s).select("p").asScala
       .map(p => Whitespace.matcher(p.text()).replaceAll(" ").trim)
       .filter(_.nonEmpty)
-    if (paragraphs.isEmpty) stripHtml(s) else paragraphs.mkString("\n\n")
+    if paragraphs.isEmpty then stripHtml(s) else paragraphs.mkString("\n\n")
   }
 
   /**
@@ -266,7 +266,7 @@ object TextNormalization {
   }
 
   def dropTrailingPartialNameIfLong(s: String, threshold: Int = 230): String =
-    if (s.length < threshold) s
+    if s.length < threshold then s
     else s.lastIndexOf(',') match {
       case -1  => s
       case index => s.substring(0, index).trim

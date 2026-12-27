@@ -36,7 +36,7 @@ final class BackgroundRefreshed[A](awaitFirst: FiniteDuration, onRead: A => Unit
   def get(isStale: A => Boolean)(read: => A): A = {
     val seen = current.get()
     seen.fold(Await.result(refresh(seen)(read), awaitFirst)) { value =>
-      if (isStale(value)) { val _ = refresh(seen)(read) } // served stale meanwhile: its outcome reaches onRead / onFailure
+      if isStale(value) then { val _ = refresh(seen)(read) } // served stale meanwhile: its outcome reaches onRead / onFailure
       value
     }
   }
@@ -45,7 +45,7 @@ final class BackgroundRefreshed[A](awaitFirst: FiniteDuration, onRead: A => Unit
    *  needed, whatever its outcome), so a caller warming several can do them one at a time. */
   def refreshIf(isStale: A => Boolean)(read: => A): Future[Unit] = {
     val seen = current.get()
-    if (seen.forall(isStale)) refresh(seen)(read).map(_ => ()).recover { case NonFatal(_) => () }
+    if seen.forall(isStale) then refresh(seen)(read).map(_ => ()).recover { case NonFatal(_) => () }
     else Future.unit
   }
 

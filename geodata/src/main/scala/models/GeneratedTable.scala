@@ -26,7 +26,7 @@ object GeneratedTable {
 
   /** A list cell's items; an empty cell is no items. */
   def list(cell: String): Seq[String] =
-    if (cell.isEmpty) Seq.empty else cell.split(ListSeparator).toSeq
+    if cell.isEmpty then Seq.empty else cell.split(ListSeparator).toSeq
 
   /** An optional cell: empty is `None`. */
   def option(cell: String): Option[String] = Option(cell).filter(_.nonEmpty)

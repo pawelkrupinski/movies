@@ -35,7 +35,7 @@ import tools.Whitespace.collapsedSpaces
  * not let a `ReadOutcome` be dropped unread.
  */
 sealed trait ReadOutcome[+A] {
-  import ReadOutcome._
+  import ReadOutcome.*
 
   def map[B](f: A => B): ReadOutcome[B] = this match {
     case Answered(value)  => Answered(f(value))

@@ -52,7 +52,7 @@ trait HttpFetch {
    *  leg answered. The default has only the body, so a content type is simply unknown ([[HttpReply]]). [[RealHttpFetch]] reads
    *  the header off the wire; [[ForwardingHttpFetch]] forwards it. The JSON reads of [[HttpRead]] ask through this. */
   def getReply(url: String, headers: Map[String, String]): HttpReply =
-    HttpReply(if (headers.isEmpty) get(url) else get(url, headers))
+    HttpReply(if headers.isEmpty then get(url) else get(url, headers))
 
   /** [[getReply]] for a POST. */
   def postReply(url: String, body: String, contentType: String): HttpReply = HttpReply(post(url, body, contentType))
@@ -67,7 +67,7 @@ trait HttpFetch {
    *  wrong tenant or none, so an implementation that cannot send headers says so. [[ForwardingHttpFetch]] and
    *  [[FallbackHttpFetch]] pass them down; [[RealHttpFetch]] puts them on the wire. */
   def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    if (headers.isEmpty) post(url, body, contentType)
+    if headers.isEmpty then post(url, body, contentType)
     else throw new UnsupportedOperationException(s"${getClass.getSimpleName} does not send POST headers (url=$url)")
 }
 

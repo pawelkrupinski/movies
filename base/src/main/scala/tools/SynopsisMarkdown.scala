@@ -49,7 +49,7 @@ object SynopsisMarkdown {
    *  length comparison. `None` when nothing survives (a blurb that was nothing but a link). */
   def comparable(raw: String): Option[(String, String)] = {
     val processed = TextNormalization.stripUrls(collapseRepeats(raw))
-    if (processed.isEmpty) None else Some(processed -> strip(processed))
+    if processed.isEmpty then None else Some(processed -> strip(processed))
   }
 
   /** Normalise a synopsis to clean, well-formed markdown — applied once at the

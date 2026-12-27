@@ -18,7 +18,7 @@ final class LogThrottle(intervalNanos: Long, stopwatch: Stopwatch) {
   def admit(): Option[Int] = {
     val now  = stopwatch.nanoTime()
     val last = lastAdmitted.get()
-    if ((last == Long.MinValue || now - last >= intervalNanos) && lastAdmitted.compareAndSet(last, now))
+    if (last == Long.MinValue || now - last >= intervalNanos) && lastAdmitted.compareAndSet(last, now) then
       Some(suppressed.getAndSet(0))
     else { suppressed.incrementAndGet(); None }
   }

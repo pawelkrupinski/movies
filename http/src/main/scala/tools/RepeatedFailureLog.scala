@@ -41,7 +41,7 @@ final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Sett
   private val entries = new java.util.LinkedHashMap[String, Entry](16, 0.75f, true) {
     override def removeEldestEntry(eldest: java.util.Map.Entry[String, Entry]): Boolean = {
       val evict = size() > settings.maxEntries
-      if (evict && eldest.getValue.suppressed > 0)
+      if evict && eldest.getValue.suppressed > 0 then
         logger.info(s"${eldest.getKey} — ${eldest.getValue.suppressed} repeat(s) of its failure were not logged " +
                     "(no longer tracked)")
       evict
@@ -52,7 +52,7 @@ final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Sett
    *  failures must share to be the same failure — the detail itself unless the caller knows which parts of it
    *  vary from ask to ask without saying anything new (a URL, a countdown). */
   def failed(key: String, detail: String, sameness: String = ""): Unit = {
-    val hash = (if (sameness.isEmpty) detail else sameness).hashCode
+    val hash = (if sameness.isEmpty then detail else sameness).hashCode
     val at   = stopwatch.nanoTime()
     val line: Option[String] = writer.run {
       val (entry, warning) = RepeatedFailureLog.next(Option(entries.get(key)), hash, at, settings.relogEvery.toNanos, detail)

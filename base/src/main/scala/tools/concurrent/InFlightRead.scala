@@ -22,7 +22,7 @@ private[concurrent] final class InFlightRead[A] {
   def joinOrClaim(claimed: (() => Unit) => Future[A]): Future[A] = {
     val promise = Promise[A]()
     val marker  = Some(promise.future)
-    if (slot.compareAndSet(None, marker)) {
+    if slot.compareAndSet(None, marker) then {
       val release = () => { slot.compareAndSet(marker, None); () }
       promise.completeWith(Try(claimed(release)).fold(Future.failed, identity))
       promise.future.onComplete(_ => release())(using ExecutionContext.parasitic)

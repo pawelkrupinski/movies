@@ -121,7 +121,7 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
       .exceptionallyCompose { failure =>
         val cause   = unwrap(failure)
         val cure = HttpTransport.cureOf(cause, proxy, tried)   // decide
-        if (addresses.retryNext(cure, request.uri().getHost, started)) {
+        if addresses.retryNext(cure, request.uri().getHost, started) then {
           logger.info(s"${RedactedUrl(url)}: connect to one of its host's addresses failed (${cause.getClass.getSimpleName}), trying the next")
           toNextAddress(request, tried + 1)
         } else CompletableFuture.failedFuture[HttpResponse[Array[Byte]]](cause)
@@ -169,7 +169,7 @@ object HttpTransport {
   def cureOf(failure: Throwable, proxy: Option[ProxyConfig], tried: Int): ConnectCure = failure match {
     case CausedBy(_: java.nio.channels.UnresolvedAddressException) => ConnectCure.Incurable
     case _: java.net.ConnectException | _: HttpConnectTimeoutException =>
-      if (proxy.isEmpty && tried < AddressFailover.MostAddressesTried) ConnectCure.Curable else ConnectCure.Incurable
+      if proxy.isEmpty && tried < AddressFailover.MostAddressesTried then ConnectCure.Curable else ConnectCure.Incurable
     case _ => ConnectCure.Incurable
   }
 

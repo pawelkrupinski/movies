@@ -59,10 +59,10 @@ object HttpStatusException {
       value.toLongOption match {
         case Some(seconds) => Option.when(seconds >= 0)(seconds.seconds)
         case None =>
-          for {
+          for
             at  <- httpDate(value)
             now <- responseDate.flatMap(httpDate)
-          } yield java.time.Duration.between(now, at).toMillis.max(0L).millis
+          yield java.time.Duration.between(now, at).toMillis.max(0L).millis
       }
     }
 
