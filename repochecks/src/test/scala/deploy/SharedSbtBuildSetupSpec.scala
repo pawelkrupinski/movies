@@ -115,4 +115,16 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
     cache should include("run: scripts/ci/sbt-invalidate-exporters.sh")
     RepoFile.read(Action) should include("exact-hit-is-current: ${{ inputs.target-cache-exact-hit-is-current }}")
   }
+
+  /** sbt keys the compiled `build.sbt` (`project/target/config-classes`) by its definitions' text, not their lines: a
+   *  restored one keeps an older build.sbt's setting positions when only the lines above a definition moved, and
+   *  ImagePathGateSpec then read whole project definitions as one setting (Main #4155). */
+  "a build cache restored from another commit" should "drop the compiled build.sbt, whose setting positions go stale" in {
+    val steps = RepoFile.read(".github/actions/sbt-target-cache/action.yml").split("\n    - ").toVector
+    def running(command: String) = steps.filter(_.contains(s"run: $command"))
+    val drops = running("rm -rf project/target/config-classes")
+    drops should have size 1
+    def condition(step: String) = step.substring(step.indexOf("if:"), step.indexOf("shell:"))
+    drops.map(condition) shouldBe running("scripts/ci/sbt-invalidate-exporters.sh").map(condition)
+  }
 }

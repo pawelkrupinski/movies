@@ -88,6 +88,14 @@ runs:
         && (steps.cache.outputs.cache-hit == 'true' || steps.restore.outputs.cache-hit == 'true'))
       shell: bash
       run: scripts/ci/sbt-invalidate-exporters.sh
+    # sbt keys the compiled build.sbt by its definitions' text, not their lines: one restored from an older build.sbt
+    # keeps that file's setting positions when only the lines above a definition moved, and ImagePathGateSpec reads the
+    # wrong lines (Main #4155). Same condition as above: an entry of these very sources is current.
+    - if: >-
+        inputs.save-only != 'true' && !(inputs.exact-hit-is-current == 'true'
+        && (steps.cache.outputs.cache-hit == 'true' || steps.restore.outputs.cache-hit == 'true'))
+      shell: bash
+      run: rm -rf project/target/config-classes
     # The same path list as above, or the entry's version would differ and no restore could read it.
     - if: inputs.save-only == 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache/save@v5
