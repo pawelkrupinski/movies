@@ -18,13 +18,14 @@ TEST_TREES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...]
     (("web/src/page/*.scala", "web/src/page/*.java"), ("web/Page/compile",), ()),
     (("web/src/test/*.scala", "web/src/test/*.java"), ("web/Test/compile", "web/It/compile", "web/Page/compile"), ()),
     (("worker/src/test/*.scala", "worker/src/test/*.java"), ("worker/Test/compile",), ("worker_it",)),
+    (("common/src/it/*.scala", "common/src/it/*.java"), ("common/It/compile", "worker/It/compile", "web/It/compile"), ()),
+    (("common/src/test/*.scala", "common/src/test/*.java"), ("common/Test/compile", "common/It/compile"), ()),
     (("identity/src/it/*.scala", "identity/src/it/*.java"), ("identity/It/compile",), ()),
     (("identity/src/test/*.scala", "identity/src/test/*.java"), ("identity/Test/compile", "identity/It/compile"), ()),
     (("scrapers/src/test/*.scala", "scrapers/src/test/*.java"), ("scrapers/Test/compile",), ()),
     (("testkit/src/test/*.scala",), ("testkit/Test/compile",), ()),
 )
-OWN_TEST = ("base/src/test/*.scala", "http/src/test/*.scala", "geodata/src/test/*.scala", "common/src/test/*.scala",
-            "common/src/test/*.java")
+OWN_TEST = ("base/src/test/*.scala", "http/src/test/*.scala", "geodata/src/test/*.scala")
 # a main path: the modules it touches (first match wins)
 MAIN_TREES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...]], ...] = (
     (("build.sbt", "project/*"), ("common",)),
@@ -42,7 +43,7 @@ MAIN_TREES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...]], ...] = (
 # what a module's tests being compiled brings: (module, implied)
 IMPLIED = (("common", "identity"), ("identity", "testkit"), ("testkit", "scrapers"), ("scrapers", "worker"),
            ("worker", "e2e"), ("web", "e2e"), ("testkit", "web"), ("testkit", "repochecks"))
-COMPILES = (("common", ("common/Test/compile",)), ("identity", ("identity/Test/compile", "identity/It/compile")),
+COMPILES = (("common", ("common/Test/compile", "common/It/compile")), ("identity", ("identity/Test/compile", "identity/It/compile")),
             ("testkit", ("testkit/Test/compile",)), ("scrapers", ("scrapers/Test/compile",)),
             ("repochecks", ("repochecks/Test/compile",)), ("worker", ("worker/Test/compile", "worker/It/compile")))
 WEB = ("web/Test/compile", "web/It/compile", "web/Page/compile")

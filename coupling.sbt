@@ -127,6 +127,7 @@ qualityTastyInputs := {
     tastyLine("testkit", Seq((LocalProject("testkit") / Compile / classDirectory).value, (LocalProject("testkit") / Test / classDirectory).value), (LocalProject("testkit") / Test / fullClasspath).value),
     tastyLine("itkit", Seq((LocalProject("itkit") / Compile / classDirectory).value, (LocalProject("itkit") / Test / classDirectory).value), (LocalProject("itkit") / Test / fullClasspath).value),
     tastyLine("repochecks", Seq((LocalProject("repochecks") / Compile / classDirectory).value, (LocalProject("repochecks") / Test / classDirectory).value), (LocalProject("repochecks") / Test / fullClasspath).value),
+    tastyLine("common-it", Seq((LocalProject("common") / QualityIt / classDirectory).value), (LocalProject("common") / QualityIt / fullClasspath).value),
     tastyLine("identity-it", Seq((LocalProject("identity") / QualityIt / classDirectory).value), (LocalProject("identity") / QualityIt / fullClasspath).value),
     tastyLine("worker-it", Seq((LocalProject("worker") / QualityIt / classDirectory).value), (LocalProject("worker") / QualityIt / fullClasspath).value),
     tastyLine("web-it", Seq((LocalProject("web") / QualityIt / classDirectory).value), (LocalProject("web") / QualityIt / fullClasspath).value),

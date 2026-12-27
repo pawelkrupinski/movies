@@ -387,6 +387,7 @@ lazy val http = (project in file("http"))
 
 lazy val common = (project in file("common"))
   .dependsOn(geodata, base, http % "compile->compile;test->fixtures")
+  .configs(IntegrationTest)
   .settings(strictEquality)
   .settings(
     name := "common",
@@ -419,12 +420,24 @@ lazy val common = (project in file("common"))
     // The shared time doubles (`sharedTestDoubles`), the test-impact selection's reader names, which
     // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the same-file edges the
     // selection reads (SameFileEdgesSpec).
-    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
+    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala").map((LocalRootProject / baseDirectory).value / "project" / _),
+    // The Mongo-backed suites of common's own stores (src/it/scala) run under the same `it` config the worker and web have, so
+    // stryker4s' mutation run of this module reaches them too (scripts/code_reports.py INTEGRATION_MODULES). itkit and testkit
+    // depend on common, so common cannot depend on them: the `it` config compiles the sources it needs in, as identity's does.
+    // The `it` classpath carries Test's own (the shared doubles above).
+    inConfig(IntegrationTest)(Defaults.testSettings),
+    IntegrationTest / scalaSource       := baseDirectory.value / "src" / "it" / "scala",
+    IntegrationTest / resourceDirectory := baseDirectory.value / "src" / "it" / "resources",
+    IntegrationTest / parallelExecution := true,
+    IntegrationTest / unmanagedSources ++= commonIntegrationKit.value,
+    IntegrationTest / unmanagedClasspath ++= (Test / fullClasspath).value
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
   .settings(TreeGuard.settings(Test))
   .settings(UnitClasspathGuard.settings)
+  .settings(itReportSettings, itRowSettings, liveSitesSettings)
+  .settings(WriteFailureTripwire.settings(IntegrationTest), TreeGuard.settings(IntegrationTest))
   .settings(noApiDocs)
 
 // The hand-stepped time doubles, the polling helper, the recording tick recorder, the one-country title normalizer, the property specs' base,
@@ -447,6 +460,14 @@ lazy val identityIntegrationKit = Def.setting {
   val root = (LocalRootProject / baseDirectory).value
   ((root / "itkit" / "src" / "main" / "scala") ** "*.scala").get ++
     Seq("tools/contracts/Implementations", "tools/MongoTtlSpecClock", "tools/SuiteConfiguration", "tools/CorpusWrites", "tools/WriteFailureTripwire", "tools/contracts/FailsOnPurpose", "tools/RunScopedDatabaseName", "services/identity/LargeIdentityFamily").map(name => root / "testkit" / "src" / "main" / "scala" / s"$name.scala")
+}
+
+// What common's `it` config compiles in because it cannot depend on itkit or testkit (both depend on common): itkit's sources and the
+// testkit sources those and the suites need that name nothing above common.
+lazy val commonIntegrationKit = Def.setting {
+  val root = (LocalRootProject / baseDirectory).value
+  ((root / "itkit" / "src" / "main" / "scala") ** "*.scala").get ++
+    Seq("tools/contracts/Implementations", "tools/MongoTtlSpecClock", "tools/SuiteConfiguration", "tools/CorpusWrites", "tools/WriteFailureTripwire", "tools/contracts/FailsOnPurpose", "tools/RunScopedDatabaseName").map(name => root / "testkit" / "src" / "main" / "scala" / s"$name.scala")
 }
 
 // The identity stores' in-memory fakes and the specs' agreement-stage builder, in testkit beside the rest, compiled into identity's own test config as the
@@ -671,7 +692,7 @@ lazy val worker = (project in file("worker"))
   // scrapers' narrow `Fixtures` config, so the worker's Test does not compile the scraper specs.
   // `repochecks`: the worker's own deploy specs build on the repository checks' helpers, its integration deploy specs
   // -- WorkflowScriptsRunnableIntegrationSpec, K8sTierPathGatingIntegrationSpec -- on their companions too.
-  .dependsOn(common, identity, scrapers % "compile->compile;test->fixtures", testkit % "test,it,fixtures->compile", itkit % "it,fixtures->compile",
+  .dependsOn(common % "compile->compile;it->it", identity, scrapers % "compile->compile;test->fixtures", testkit % "test,it,fixtures->compile", itkit % "it,fixtures->compile",
     repochecks % "test->fixtures;it->test;it->fixtures")
   .enablePlugins(JavaAppPackaging)
   .configs(IntegrationTest, Fixtures)
@@ -777,7 +798,7 @@ lazy val web = (project in file("web"))
   // Compile/Test stay independent: the deployed `web/stage` is built from
   // Compile, which never sees worker, so the two apps remain decoupled in
   // production. (Same cross-app shape as e2e.)
-  .dependsOn(common, identity, testkit % Test, itkit % "it->compile", worker % "page->fixtures")
+  .dependsOn(common % "compile->compile;it->it", identity, testkit % Test, itkit % "it->compile", worker % "page->fixtures")
   .configs(IntegrationTest, PageTest)
   .settings(
     name := "web",
@@ -969,7 +990,7 @@ addCommandAlias("testUnit", "; all base/Test/test http/Test/test common/Test/tes
 // Polish whole-corpus specs (or with each other) silently normalises the wrong
 // corpus — see CountryScoped.java. They run one-per-JVM via the convergence* aliases.
 addCommandAlias("e2eShared", "e2e/Test/testOnly * -- -l services.movies.CountryScoped")
-addCommandAlias("itAll", "all identity/IntegrationTest/test web/IntegrationTest/test worker/IntegrationTest/test")
+addCommandAlias("itAll", "all common/IntegrationTest/test identity/IntegrationTest/test web/IntegrationTest/test worker/IntegrationTest/test")
 // The live-site canaries `itAll` leaves out (see liveSitesSettings): run with LIVE_SITES=1, as live-sites.yml does.
 addCommandAlias("itLive", "worker/IntegrationTest/test")
 // `testUnit` is the full local alias. In CI the modules are spread across

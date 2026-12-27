@@ -132,7 +132,7 @@ jobs:
               run: |
                   : > "$RUNNER_TEMP/no-changes"
                   sbt "identityImpact $RUNNER_TEMP/no-changes $RUNNER_TEMP/impact" \
-                      "identity/IntegrationTest/compile" "web/IntegrationTest/compile" "worker/IntegrationTest/compile"
+                      "common/IntegrationTest/compile" "identity/IntegrationTest/compile" "web/IntegrationTest/compile" "worker/IntegrationTest/compile"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

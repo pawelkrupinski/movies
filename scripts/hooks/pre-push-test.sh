@@ -253,8 +253,8 @@ check "a worker source compiles worker's Test and It configs, and e2e's tests ov
 check "a worker it/ spec compiles worker's It config alone" "worker/It/compile" "$(compiles worker/src/it/scala/ASpec.scala)"
 check "a worker spec compiles worker's Test and It (which extends it), not e2e" "worker/It/compile worker/Test/compile" \
   "$(compiles worker/src/test/scala/ASpec.scala)"
-check "a common spec compiles common's tests alone, an identity spec identity's (Test and It), a base spec base's" \
-  "common/Test/compile|identity/Test/compile identity/It/compile|base/Test/compile" \
+check "a common spec compiles common's tests and its It config, an identity spec identity's (Test and It), a base spec base's" \
+  "common/Test/compile common/It/compile|identity/Test/compile identity/It/compile|base/Test/compile" \
   "$(compiles common/src/test/scala/ASpec.scala)|$(compiles identity/src/test/scala/ASpec.scala)|$(compiles base/src/test/scala/ASpec.scala)"
 check "a web spec compiles web's Test and the It and Page configs extending it; a page spec Page alone" \
   "web/Test/compile web/It/compile web/Page/compile|web/Page/compile" \
@@ -277,13 +277,13 @@ check "repochecks' fixtures compile the worker's tests too, whose deploy specs u
   "repochecks/Test/compile worker/Test/compile worker/It/compile e2e/Test/compile" "$(compiles repochecks/src/fixtures/scala/deploy/RepoFile.scala)"
 check "an e2e spec compiles e2e alone" "e2e/Test/compile" "$(compiles e2e/src/test/scala/A.scala)"
 check "common compiles every module's test configs" \
-  "common/Test/compile identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
+  "common/Test/compile common/It/compile identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
   "$(compiles common/src/main/scala/A.scala)"
 check "a geodata table adapter compiles what common does, every module over it" \
-  "common/Test/compile identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
+  "common/Test/compile common/It/compile identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
   "$(compiles geodata/src/main/scala/models/UsRosterData.scala)"
 check "the build compiles every module's test configs" \
-  "common/Test/compile identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
+  "common/Test/compile common/It/compile identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
   "$(compiles build.sbt)"
 check "an identity source compiles identity and every module built on it" \
   "identity/Test/compile identity/It/compile testkit/Test/compile scrapers/Test/compile repochecks/Test/compile worker/Test/compile worker/It/compile web/Test/compile web/It/compile web/Page/compile e2e/Test/compile" \
