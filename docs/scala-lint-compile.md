@@ -12,7 +12,7 @@ warnings", from v0.45.0):
   check: NonUnitStatements (-Wnonunit-statement), Null and AsInstanceOf (the `partial-call` rule) and, since the
   library's v0.50.0, DefaultArguments (the `default-boolean` / `default-collaborator` source rules, which count only a
   Boolean or a collaborator default; the owner's 2026-12-25 decisions 3a and 2a);
-- the Scala 3 flags `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init`, `-Wunreasonable-catch` (frozen by `test/resources/scala-warnings-introductions.tsv`, 2026-12-27; `-Winfer-union` reached 0 the same day and moved to the main-only `-Werror` options of project/MainSourceInitChecks.scala, held by CompilerFlagsSpec) -- with no `-Werror`, no
+- the Scala 3 flags `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` (frozen by `test/resources/scala-warnings-introductions.tsv`, 2026-12-27; `-Winfer-union` reached 0 the same day and moved to the main-only `-Werror` options of project/MainSourceInitChecks.scala, held by CompilerFlagsSpec; `-Wunreasonable-catch` was dropped 2026-12-27: 181 of its 182 warnings were Scala 3.10.1 false positives on the last case of enums whose cases take no parameters, and it comes back after a compiler upgrade fixes that) -- with no `-Werror`, no
   `-Wconf` silence of the unused / discarded values (the normal build keeps those two on only for ScanOutcome,
   ReadOutcome and GuardedWrite), and no cap on the warnings reported (`-Xmaxwarns`). The other `-Wconf` rules (Twirl
   views, Play's router, the play-json ArrowAssoc deprecation) still apply.

@@ -23,9 +23,9 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "the lint compile's options" should "warn on a catch of Throwable or everything, for the warnings gate to freeze" in {
+  "the lint compile's options" should "leave -Wunreasonable-catch out: 181 of its 182 findings were false positives on enum definitions" in {
     val lintCompile = RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala"))
-    lintCompile should include("\"-Wunreasonable-catch\"")
+    lintCompile should not include "-Wunreasonable-catch"
   }
 
   "the main-only compiler options" should "refuse a union inferred for a type argument in main sources" in {
