@@ -1,5 +1,6 @@
 package services.enrichment
 
+import tools.Spaces.trimmed
 import models.{ImdbId, TmdbId}
 import scala.jdk.CollectionConverters.*
 
@@ -39,7 +40,7 @@ class LetterboxdClient(http: HttpFetch) {
     val body = Jsoup.parse(html).body()
     val tmdbId =
       if (body.attr("data-tmdb-type") == "movie")
-        body.attr("data-tmdb-id").trim.toIntOption.map(TmdbId(_))
+        body.attr("data-tmdb-id").trimmed.toIntOption.map(TmdbId(_))
       else None
     val imdbId = body.select("a[href*=/title/tt]").asScala.iterator
       .flatMap(a => ImdbIdPattern.findFirstIn(a.attr("href")).map(ImdbId(_)))

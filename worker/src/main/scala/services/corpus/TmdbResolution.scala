@@ -1,5 +1,6 @@
 package services.corpus
 
+import tools.Spaces.trimmed
 import scala.util.{Failure, Try}
 
 import clients.TmdbClient
@@ -156,7 +157,7 @@ object TmdbResolution {
    *  search differently, and the tie, left to the slots' map order, measured whichever one the JVM's identity-hash
    *  order put first: Germany's order passes in two JVMs disagreed on 6 films' TMDB title searches. */
   private[corpus] def titleSearchListings(slots: Seq[SourceData]): Seq[services.identity.measures.MeasuredListing] =
-    slots.map(StoredIdentityConfidence.listing).filter(_.title.trim.nonEmpty)
+    slots.map(StoredIdentityConfidence.listing).filter(_.title.trimmed.nonEmpty)
       .sortBy(l => (l.title, l.rawTitle.getOrElse(""), l.originalTitle.getOrElse(""), l.year.getOrElse(0), l.runtime.getOrElse(0),
                     l.directors.mkString("\u0000"), l.countries.mkString("\u0000")))
       .distinctBy(l => PinnedGateMeasures.key(l.title))

@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import tools.Spaces.trimmed
 import services.cinemas.common.{PageReader, PageReaders}
 import services.identity.VenuePages
 import services.identity.measures.Listing
@@ -22,7 +23,7 @@ final class VenueDetails(pageReaders: Seq[PageReader], gaps: TmdbIdentityLookups
     readerOf(listing).fold[Answer[Option[DetailFacts]]](Answer.Known(None)) { case (e, page) =>
       named(listing, e, page)
       gaps.answered(e.fetchFilmDetail(page).map(d =>
-        DetailFacts(d.releaseYear, d.director.map(_.trim).filter(_.nonEmpty), d.runtimeMinutes, d.originalTitle, d.countries, d.synopsis, d.cast)))
+        DetailFacts(d.releaseYear, d.director.map(_.trimmed).filter(_.nonEmpty), d.runtimeMinutes, d.originalTitle, d.countries, d.synopsis, d.cast)))
     }
 
   /** The page's venue-detail key named to `reads` as the listing's page question's -- where `reads` keeps pages: an

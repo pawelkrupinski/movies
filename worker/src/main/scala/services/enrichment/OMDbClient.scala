@@ -1,5 +1,6 @@
 package services.enrichment
 
+import tools.Spaces.trimmed
 import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -71,7 +72,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
                  ask: OmdbAsk = OmdbAsk.Routine): Option[ImdbId] =
     apiKey.map(_.value).flatMap { key =>
       given Lookup = Lookup(ask, at)
-      titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
+      titles.map(_.trimmed).filter(_.nonEmpty).distinct.iterator
         .flatMap(t => resolveTitle(t, year, directors, key).iterator)
         .nextOption()
     }

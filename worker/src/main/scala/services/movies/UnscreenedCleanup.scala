@@ -1,5 +1,6 @@
 package services.movies
 
+import tools.Spaces.trimmed
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{ConcurrentHashMap, ScheduledExecutorService}
 
@@ -176,7 +177,7 @@ class UnscreenedCleanup(
    *  HAD showtimes from one that never did, and asks the same question of its own store
    *  that the repository asks of the durable one. */
   private def alive(slot: SourceData): Boolean =
-    slot.title.exists(_.trim.nonEmpty) || slot.showtimes.nonEmpty || slot.showtimeStartMinutes.exists(_.nonEmpty)
+    slot.title.exists(_.trimmed.nonEmpty) || slot.showtimes.nonEmpty || slot.showtimeStartMinutes.exists(_.nonEmpty)
 
   private def label(key: CacheKey): String = s"${key.cleanTitle} (${key.year.fold("—")(_.toString)})"
 

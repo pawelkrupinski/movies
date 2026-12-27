@@ -1,5 +1,6 @@
 package services.enrichment
 
+import tools.Spaces.trimmed
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -158,9 +159,9 @@ class RottenTomatoesClient(http: HttpFetch) {
       val link = row.select("a[data-qa=info-name]").asScala.headOption
       val href = link.map(_.attr("href")).getOrElse("")
       val slug = MoviePathSlug.findFirstMatchIn(href).map(_.group(1))
-      val title = link.map(_.text().trim).getOrElse("")
-      val year = row.attr("release-year").trim.toIntOption
-      val score = row.attr("tomatometer-score").trim.toIntOption.filter(s => s >= 0 && s <= 100)
+      val title = link.map(_.text().trimmed).getOrElse("")
+      val year = row.attr("release-year").trimmed.toIntOption
+      val score = row.attr("tomatometer-score").trimmed.toIntOption.filter(s => s >= 0 && s <= 100)
       slug.filter(_.nonEmpty).filter(_ => title.nonEmpty).map(s => SearchHit(s, title, year, score))
     }
   }

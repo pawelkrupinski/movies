@@ -1,5 +1,6 @@
 package services.enrichment
 
+import tools.Spaces.trimmed
 import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -33,7 +34,7 @@ class CinemetaClient(http: HttpFetch) {
   /** IMDb id for the first title spelling Cinemeta corroborates, or None. Pass the
    *  original/English title first — Cinemeta indexes primarily on that. */
   def findImdbId(titles: Seq[String], year: Option[Int]): Option[ImdbId] =
-    titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
+    titles.map(_.trimmed).filter(_.nonEmpty).distinct.iterator
       .flatMap(t => resolveTitle(t, year).iterator)
       .nextOption()
 
@@ -66,8 +67,8 @@ object CinemetaClient {
   /** A catalogue entry as a candidate: it needs a `tt…` id and a name. */
   private[enrichment] def candidate(meta: CinemetaWire.Meta): Option[Candidate] =
     for {
-      id   <- meta.id.map(_.trim).filter(_.startsWith("tt"))
-      name <- meta.name.map(_.trim).filter(_.nonEmpty)
+      id   <- meta.id.map(_.trimmed).filter(_.startsWith("tt"))
+      name <- meta.name.map(_.trimmed).filter(_.nonEmpty)
     } yield Candidate(ImdbId(id), name, meta.releaseInfo.flatMap(firstYear))
 
   /** The catalogue's `metas`: an empty array is Cinemeta's "no such film"; a document

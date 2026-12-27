@@ -1,5 +1,6 @@
 package services.enrichment.scraping
 
+import tools.Spaces.trimmed
 import _root_.tools.WireReads.{lenient, lenientSeq, trimmedText}
 import play.api.libs.functional.syntax.*
 import play.api.libs.json.*
@@ -17,7 +18,7 @@ object JsonLdMovieWire {
     def directors: Seq[String] = named(director)
     /** The credited actors' names, trimmed, blank ones dropped, in the node's order. */
     def actors: Seq[String] = named(actor)
-    private def named(credits: Seq[Person]): Seq[String] = credits.flatMap(_.name).map(_.trim).filter(_.nonEmpty)
+    private def named(credits: Seq[Person]): Seq[String] = credits.flatMap(_.name).map(_.trimmed).filter(_.nonEmpty)
   }
 
   given Reads[Person] =

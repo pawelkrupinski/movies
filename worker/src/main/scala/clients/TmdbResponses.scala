@@ -1,5 +1,6 @@
 package clients
 
+import tools.Spaces.trimmed
 import models.{ImdbId, TmdbId, TmdbPersonId, WikidataId}
 import java.util.Locale
 
@@ -107,7 +108,7 @@ object TmdbResponses {
   private def certificationIn(block: ReleaseDates, country: String): Option[String] =
     block.results
       .find(_.country.contains(country))
-      .flatMap(_.releaseDates.flatMap(_.certification).map(_.trim).find(_.nonEmpty))
+      .flatMap(_.releaseDates.flatMap(_.certification).map(_.trimmed).find(_.nonEmpty))
 
   /** `/movie/{id}?language=en-US&append_to_response=alternative_titles` → the English title, year
    *  and US release title the ratings resolve their URLs by. */
