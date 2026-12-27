@@ -28,6 +28,8 @@ class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaS
   /** The client reading the listings (`BiletynaClient` for Końskie's two halls), not this combinator. */
   override def clientName: String = firstListing.clientName
   override def sourceUrlResolving: Option[SourceUrlResolving] = listings.flatMap(_.sourceUrlResolving).headOption
+  /** The first listing's reader of the venue's film pages, if one reads them. */
+  override def filmPageReader: Option[DetailEnricher] = listings.flatMap(_.filmPageReader).headOption
   override def sourceUrl: Option[String] = listings.flatMap(_.sourceUrl).headOption
   /** The listings' keys together. The roster audit reads [[listings]] to hold
    *  each one unique on its own. */

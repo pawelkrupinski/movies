@@ -33,17 +33,7 @@ class FirstAnsweringScraper(primary: CinemaScraper, fallbacks: Seq[CinemaScraper
   }
 }
 
-/** A [[FirstAnsweringScraper]] serving a venue whose primary reads its films' pages (`details`): it reads them still. */
-final class FirstAnsweringDetailScraper(primary: CinemaScraper, protected val details: DetailEnricher, fallbacks: Seq[CinemaScraper])
-  extends FirstAnsweringScraper(primary, fallbacks) with DelegatingDetails
-
 object FirstAnsweringScraper {
-
-  /** The chain as a VENUE's own scraper, which reads the films' pages when its primary does. */
-  def of(primary: CinemaScraper, fallbacks: Seq[CinemaScraper]): FirstAnsweringScraper = primary match {
-    case details: DetailEnricher => new FirstAnsweringDetailScraper(primary, details, fallbacks)
-    case _                       => new FirstAnsweringScraper(primary, fallbacks)
-  }
 
   /** The chain's answer from its sources' `attempts`, each one read only once every source before it was passed over:
    *  the first listing a showtime; else, when none does, the first that answered at all (the venue is dark

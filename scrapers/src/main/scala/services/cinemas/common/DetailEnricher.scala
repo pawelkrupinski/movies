@@ -141,8 +141,10 @@ case class FilmDetail(
  * single network-level source so the detail is stored once and shared across
  * every venue via `MovieRecord`'s film-level merged accessors.
  */
-trait DetailEnricher extends PageReader {
+trait DetailEnricher extends PageReader with VenueFilmPages {
   def cinema: Cinema
+  /** It reads its own venue's film pages. */
+  final override def filmPageReader: Option[DetailEnricher] = Some(this)
   final override def ownVenue: Option[Cinema] = Some(cinema)
   /** The `SourceData` slot the fetched detail is merged into. Defaults to this
    *  cinema's own slot (1:1 case); a chain overrides it to a shared network

@@ -67,18 +67,6 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
 
   private val executor = Executors.newSingleThreadExecutor()
 
-  /** What reads the film pages of `d`'s venue, answering unlike every default of [[DetailEnricher]]. */
-  private def pagesOf(d: CinemaScraper): DetailEnricher = new DetailEnricher {
-    def cinema = d.cinema
-    def detailGroup = "pages"
-    override def detailTarget = KinoMuranow
-    override def enrichmentServiceOverride = Some("pages|enrichment")
-    override def defersTmdbResolution = false
-    override def pagesSharedAcrossVenues = true
-    override def sharesPage(ref: String) = ref == "shared"
-    def fetchFilmDetail(ref: String) = Option.when(ref == "page")(FilmDetail(releaseYear = Some(1999)))
-  }
-
   /** How to build each decorator around a delegate, and the members that are its own. */
   private val decorators: Map[Class[?], (CinemaScraper => CinemaScraper, Set[String])] = Map(
     classOf[RetryingCinemaScraper]  -> ((d: CinemaScraper) => new RetryingCinemaScraper(d, sleep = _ => ()), Set.empty[String]),
@@ -96,24 +84,23 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     classOf[MultiListingScraper] -> ((d: CinemaScraper) => new MultiListingScraper(d.cinema, Seq(d)), Set("chunkedScraper")),
     // A German venue's fallback chain; a chain of one is that one source.
     classOf[FirstAnsweringScraper] -> ((d: CinemaScraper) => new FirstAnsweringScraper(d, Nil), Set.empty[String]),
-    classOf[FirstAnsweringDetailScraper] -> ((d: CinemaScraper) => new FirstAnsweringDetailScraper(d, pagesOf(d), Nil), Set.empty[String]),
     // A listing with its second feed's facts lent: it reaches both feeds' hosts, and is its primary otherwise.
     classOf[SecondFeedFacts] -> ((d: CinemaScraper) => new SecondFeedFacts(d, PreScrapedCinemaScraper.of(d, () => Seq.empty), _ => scala.util.Success(Nil)), Set.empty[String]),
     // A client composing its listing scrape (handed in by the catalog): the venue, its hosts and its public page are
     // the listing's (its source key derives from that page, as for any client); everything else is the client's own.
     classOf[services.cinemas.uk.CineworldClient] -> ((d: CinemaScraper) => new services.cinemas.uk.CineworldClient(d),
       Set("sourceKey", "listingFeed", "maxFetchAttempts", "chainVenueId", "chunkedScraper", "listingStructure", "emptyListing",
-        "clientName", "sourceUrlResolving", "awaitingSource")),
+        "clientName", "sourceUrlResolving", "awaitingSource", "filmPageReader")),
     // A venue whose only source was retired: never scheduled, so whether it awaits one, its single attempt and its
     // lack of a chunk fan-out are its own; everything else is the retired client's.
-    classOf[RetiredSourceScraper] -> ((d: CinemaScraper) => new RetiredSourceScraper(d, pagesOf(d), new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3))),
+    classOf[RetiredSourceScraper] -> ((d: CinemaScraper) => new RetiredSourceScraper(d, new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3))),
       Set("awaitingSource", "maxFetchAttempts", "chunkedScraper"))
   )
 
   "The CinemaScraper members under test" should "include every member a decorator has to carry" in {
     members.map(_.getName) should contain allOf ("cinema", "scrapeHosts", "listingFeed", "listingStructure",
       "emptyListing", "maxFetchAttempts", "sourceUrl", "sourceKey", "chainVenueId", "chunkedScraper", "clientName",
-      "sourceUrlResolving", "awaitingSource")
+      "sourceUrlResolving", "awaitingSource", "filmPageReader")
     members.foreach(m => withClue(s"${m.getName}: ")(m.invoke(delegate) should not equal m.invoke(bare)))
   }
 
@@ -134,13 +121,19 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "A scraper wrapped around a client that reads film pages" should "read them as that client does" in {
-    def answers(pages: DetailEnricher) = (pages.cinema, pages.detailGroup, pages.detailTarget, pages.enrichmentServiceOverride,
-      pages.defersTmdbResolution, pages.pagesSharedAcrossVenues, Seq("shared", "other").map(pages.sharesPage),
-      Seq("page", "other").map(pages.fetchFilmDetail))
-    val pages = pagesOf(delegate)
-    answers(new FirstAnsweringDetailScraper(delegate, pages, Nil)) shouldBe answers(pages)
-    answers(new RetiredSourceScraper(delegate, pages, new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3)))) shouldBe answers(pages)
+  // Identity takes #1269: a fallback chain put in front of KinoSfinksClient was no DetailEnricher, so the worker, which
+  // found its page readers by type, read none of the venue's film pages. The reader is now an answer every wrapper carries.
+  "A scraper wrapped around a client that reads its film pages" should "answer that client as their reader" in {
+    val reading = new CinemaScraper with DetailEnricher {
+      val cinema: Cinema           = KinoMuranow
+      def scrapeHosts: Set[String] = Set.empty
+      def fetch()(using ListingLedger): Seq[CinemaMovie] = Seq.empty
+      def detailGroup              = "pages"
+      def fetchFilmDetail(ref: String) = None
+    }
+    new FirstAnsweringScraper(reading, Seq(bare)).filmPageReader shouldBe Some(reading)
+    RetiredSourceScraper.of(reading, new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3))).filmPageReader shouldBe Some(reading)
+    new FirstAnsweringScraper(bare, Seq(reading)).filmPageReader shouldBe None
   }
 
   "PreScrapedCinemaScraper" should "answer for its own listing's completeness" in {

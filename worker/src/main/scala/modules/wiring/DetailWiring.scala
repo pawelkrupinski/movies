@@ -15,7 +15,7 @@ import settings.{DetailMaxEnqueuePerTick, DetailTickInterval}
 trait DetailWiring { self: WorkerWiring =>
   private val NoInitialDelay = 0.seconds
 
-  // Cinemas that defer their per-film detail (implement DetailEnricher) scrape
+  // Cinemas that defer their per-film detail (their `filmPageReader`, carried through every wrapper) scrape
   // BARE; their detail is filled via EnrichDetails queue tasks. Indexed by
   // detailGroup for the handler (task → fetch); the per-cinema enqueuers and
   // reaper iterate the list directly.
@@ -27,7 +27,7 @@ trait DetailWiring { self: WorkerWiring =>
   // happen to carry. Left unscoped, every country's worker built a chain-wide enricher for another country's chain
   // and recorded its fetch outcomes under that chain's /uptime service name (a UK chain's, on Poland's own page).
   lazy val detailEnrichers: Seq[DetailEnricher] =
-    countryScrapers.collect { case de: DetailEnricher => de }
+    countryScrapers.flatMap(_.filmPageReader)
 
   /** What the identity reads a listing's page through ([[services.cinemas.common.PageReaders]]): every market-wide reader,
    *  whatever venue reads what -- Flicks' over its STORED pages only, never a fetch -- and each venue's own enricher. */
@@ -41,7 +41,7 @@ trait DetailWiring { self: WorkerWiring =>
    *  longer requested (the owner, 2026-12-05, flicks.co.uk: 970 of 970 reads a Cloudflare challenge). A retired
    *  source's enricher stays in [[detailEnrichers]], which the identity reads its stored pages through. */
   lazy val pageFetchingEnrichers: Seq[DetailEnricher] =
-    countryScrapers.filterNot(_.awaitingSource).collect { case de: DetailEnricher => de }
+    countryScrapers.filterNot(_.awaitingSource).flatMap(_.filmPageReader)
 
   /** Each page-fetching enricher by the detail group a task names: a task of a retired source's group is dropped. */
   lazy val detailEnrichersByGroup: Map[String, DetailEnricher] = pageFetchingEnrichers.map(de => de.detailGroup -> de).toMap

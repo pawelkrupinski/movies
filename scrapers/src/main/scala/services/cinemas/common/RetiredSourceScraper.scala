@@ -16,11 +16,10 @@ final class SourceRetired(val source: String, val why: String, val since: LocalD
  *    scheduling it at all, so no scrape fails or pages. A venue nothing scrapes keeps its stored listing (a scrape
  *    that never runs records nothing) until its showtimes pass, and stays on its page; once they have all passed it drops from every list
  *    users see (`models.ListedVenues`, over `models.UnscrapedVenues`, the checked list of every such venue).
- *  - Its films' detail pages are still read as the retired client read them (`details`, the retired client's [[DetailEnricher]]): the
- *    facts already gathered for its listings, which identity decides on, stay as they were.
+ *  - Its films' detail pages are still read as the retired client read them (its `filmPageReader`, carried as every
+ *    decorator carries them): the facts already gathered for its listings, which identity decides on, stay as they were.
  */
-final class RetiredSourceScraper(retired: CinemaScraper, protected val details: DetailEnricher, reason: => SourceRetired)
-  extends DelegatingCinemaScraper(retired) with DelegatingDetails {
+final class RetiredSourceScraper(retired: CinemaScraper, reason: => SourceRetired) extends DelegatingCinemaScraper(retired) {
   def fetch()(using ListingLedger): Seq[CinemaMovie]              = throw reason
   /** Why this venue is not scraped: the retired source, since when and why (`models.UnscrapedVenues`' row). */
   def retirement: SourceRetired              = reason
@@ -32,5 +31,5 @@ final class RetiredSourceScraper(retired: CinemaScraper, protected val details: 
 object RetiredSourceScraper {
   /** `client`, its listing retired: its films' detail pages still read through it. */
   def of(client: CinemaScraper & DetailEnricher, reason: => SourceRetired): RetiredSourceScraper =
-    new RetiredSourceScraper(client, client, reason)
+    new RetiredSourceScraper(client, reason)
 }

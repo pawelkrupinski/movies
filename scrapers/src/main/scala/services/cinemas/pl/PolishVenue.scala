@@ -135,7 +135,7 @@ trait PolishVenueRegistry {
   /** A venue's own reader, then `next` when that one fails or lists nothing (`FirstAnsweringScraper`); the films' pages
    *  the own reader reads are still read. */
   private def ownThen(build: PolishScraperKit => CinemaScraper)(next: PolishScraperKit => CinemaScraper): PolishVenue =
-    PolishVenue.OwnClient(kit => services.cinemas.common.FirstAnsweringScraper.of(build(kit), Seq(next(kit))))
+    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(build(kit), Seq(next(kit))))
   protected final def biletyna(cinema: Cinema, page: String): PolishVenue = PolishVenue.Biletyna(cinema, BiletynaPlacePage(page))
   protected final def biletynaHalls(cinema: Cinema, halls: Seq[(String, String)]): PolishVenue =
     PolishVenue.BiletynaHalls(cinema, halls.map { case (page, hall) => BiletynaPlacePage(page) -> hall })

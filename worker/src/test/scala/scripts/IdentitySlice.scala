@@ -188,8 +188,15 @@ object IdentitySlice {
       val catalog = new services.cinemas.CinemaScraperCatalog(fetch, venueClock, clock, normalizer)
       // filed by City since 89fc69800, by the city's slug before it: this file is dropped into refs from either side
       def filedUnder(key: Any, city: models.City) = key match { case slug: String => slug == city.slug.toString; case other => other == city }
+      // a venue's reader of its film pages: its `filmPageReader`, carried through every wrapper (2026-12-27); found by type
+      // in an older ref, which has none
+      def readerOf(scraper: services.cinemas.common.CinemaScraper): Option[services.cinemas.common.DetailEnricher] =
+        OlderRefs.call(scraper, "filmPageReader") match {
+          case Some(reader: Option[?]) => reader.collect { case de: services.cinemas.common.DetailEnricher => de }
+          case _                       => Some(scraper).collect { case de: services.cinemas.common.DetailEnricher => de }
+        }
       val venues = country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
-        .collect { case de: services.cinemas.common.DetailEnricher => de }.distinct
+        .flatMap(readerOf).distinct
       // the market readers since PageReader (none in an older ref): page readers, not enrichers, carried in this one Seq
       // because an older ref's lookups take enrichers alone and this file is dropped into refs from either side; every
       // reader of it since takes them as PageReaders

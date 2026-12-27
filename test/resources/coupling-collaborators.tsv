@@ -1082,7 +1082,6 @@ services.cinemas.common.CreditedScreening	data
 services.cinemas.common.DayChunks	data
 services.cinemas.common.DayPickerProgramme	collaborator
 services.cinemas.common.DelegatingCinemaScraper	collaborator
-services.cinemas.common.DelegatingDetails	collaborator
 services.cinemas.common.DelegatingPageReader	collaborator
 services.cinemas.common.DetailEnricher	collaborator
 services.cinemas.common.DetailFetchOutcome	data
@@ -1091,7 +1090,6 @@ services.cinemas.common.FallbackAfter	data
 services.cinemas.common.FallbackEligibility	data
 services.cinemas.common.FilmDetail	data
 services.cinemas.common.FilmPageCard	data
-services.cinemas.common.FirstAnsweringDetailScraper	collaborator
 services.cinemas.common.FirstAnsweringScraper	collaborator
 services.cinemas.common.FlicksClient	collaborator
 services.cinemas.common.FlicksDayPage	collaborator
@@ -1156,6 +1154,7 @@ services.cinemas.common.TitleMergedChunks	collaborator
 services.cinemas.common.UptimeRecordingScraper	collaborator
 services.cinemas.common.VenueCategory	data
 services.cinemas.common.VenueCredits	data
+services.cinemas.common.VenueFilmPages	collaborator
 services.cinemas.common.VueCinemaId$package	data
 services.cinemas.common.VueCinemasPlatformClient	collaborator
 services.cinemas.common.VueCinemasPlatformParser	data

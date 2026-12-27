@@ -30,7 +30,7 @@ import models.EmptyListing
  * `CinemaScraper.hostsOf`) rather than re-spelling the host, so the two can't
  * drift.
  */
-trait CinemaScraper {
+trait CinemaScraper extends VenueFilmPages {
   def cinema: Cinema
   def fetch()(using ledger: ListingLedger): Seq[CinemaMovie]
   def scrapeHosts: Set[String]
@@ -88,6 +88,10 @@ trait CinemaScraper {
    *  multi-venue chain); a venue read off several listings ([[MultiListingScraper]]) names the client reading them,
    *  and a decorator its delegate's. */
   def clientName: String = getClass.getSimpleName
+
+  /** What reads this venue's film pages ([[VenueFilmPages]]): none for a scraper whose listing carries every detail it
+   *  has. The ONE answer the worker reads its venue page readers by (`DetailWiring.detailEnrichers`). */
+  def filmPageReader: Option[DetailEnricher] = None
 
   /** This scraper's [[SourceUrlResolving]] capability, if its canonical public page can only be resolved over the
    *  network (a Filmweb venue's `/showtimes/<City>/<Name>-<id>`). Read at boot by [[SourceUrlResolution]]. */

@@ -1547,12 +1547,25 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // is the exception the handler is built for: its read lands on every slot naming the
   // page, never on the held enricher's own venue (EnrichDetailsWorkSpec).
   it should "never let two detail enrichers that write to different targets share a detail group" in {
-    import services.cinemas.common.DetailEnricher
-    val clashes = catalog().all.collect { case de: DetailEnricher => de }
+    val clashes = catalog().all.flatMap(_.filmPageReader)
       .groupBy(_.detailGroup).toSeq.sortBy(_._1)
       .collect { case (group, enrichers) if enrichers.map(_.detailTarget).distinct.size > 1 && !enrichers.forall(_.pagesSharedAcrossVenues) =>
         s"$group -> ${enrichers.map(_.detailTarget.displayName).distinct.sorted.take(4).mkString(", ")}" }
     clashes shouldBe empty
+  }
+
+  // Identity takes #1269: 541ae392ef put a fallback chain in front of KinoSfinksClient, the worker found its page readers
+  // by type, and the chain was none, so every Sfinks listing lost the director, year and running time its pages state.
+  // Every venue of every roster: its scraper names the reader of its film pages exactly when a client it is built
+  // from reads them -- whatever wraps that client.
+  it should "name every venue's film-page reader exactly when a client it is built from reads that venue's pages" in {
+    val dropped = catalog().all.flatMap { scraper =>
+      val inside = clients.tools.WrappedScrapers.ownPageReaders(scraper)
+      Option.when(scraper.filmPageReader.forall(pages => !inside.exists(_ eq pages)) && (inside.nonEmpty || scraper.filmPageReader.nonEmpty))(
+        s"${scraper.cinema.displayName} (${scraper.getClass.getSimpleName}): reads ${inside.map(_.getClass.getSimpleName).mkString(", ")}, " +
+          s"names ${scraper.filmPageReader.map(_.getClass.getSimpleName)}")
+    }
+    dropped shouldBe empty
   }
 
   // Eight more, 2026-12-05: three Savoy venues whose WhatsOn page has no Events literal (`SavoyFilmBlocksSpec`), Storyhouse Chester and
