@@ -471,6 +471,35 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     }
   }
 
+  "a listing that left before its family was resolved" should "be released with its key, the resolve that failed leaving it held" in {
+    import FilmTable.listing
+    val lookups = new TmdbOnlyLookups(searches = _ => throw new IllegalStateException("lookup down"), films = _ => Answer.Known(None))
+    val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
+    val held = listing(models.Multikino, "Zapomniany film")
+    an [IllegalStateException] should be thrownBy model.batch(seen = Seq(held))
+    model.listings should contain only held
+    model.familyOf shouldBe empty
+    model.batch(gone = Seq(held.key))
+    thePoint {
+      model.listings shouldBe empty
+    }
+  }
+
+  "a settled family's title rules" should "be the rules its listings' titles fired, read off the model's own titles by key" in {
+    import FilmTable.{F, listing}
+    val settled = mutable.ListBuffer.empty[SettledFamily]
+    val sink: IdentityTraceSink = (_: Set[StoredFamilyId], families: Seq[SettledFamily]) => settled ++= families
+    val model = new IncrementalResolver(new FilmTable(Seq(F(1, "Lalka", 1968, "Wojciech Has", 159)), normalizer), normalizer, calibration,
+      decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore, traces = sink)
+    val held = listing(models.Multikino, "Lalka", Some(1968))
+    model.batch(seen = Seq(held))
+    val family = settled.loneElement
+    thePoint {
+      family.titleRules(held.key) shouldBe normalizer.firedRules(held.cinema, held.rawTitle, scala.collection.concurrent.TrieMap.empty[String, Seq[String]])
+      family.titleRules(listing(models.Helios, "Not held").key) shouldBe Nil
+    }
+  }
+
   "a search given up on" should "be decided on as finding nothing, never awaited, where one not answered yet is" in {
     // docs/design/identity-structural-fixes.md fix 4b; the owner, 2026-10-31: settled once answered or given up on
     import FilmTable.listing
