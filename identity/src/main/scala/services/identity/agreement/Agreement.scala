@@ -82,7 +82,7 @@ object Agreement {
       asStated.forall(listing => namesIt(namingAs(listing, group.map(_.record)), group.map(_.record.film))))
     // each group is the picks of one film, so every film weighed has a taker: a lean or a corroboration alone makes none
     named.map(group => supported(listings, asStated, group, verdicts, modelVote, thisYear)).sortBy(film => -film.support).headOption.flatMap { film =>
-      val dissent = named.filterNot(_.exists(pick => film.agreed.families(pick.family))).map(_.size).sum
+      val dissent = named.flatten.count(pick => !film.agreed.families(pick.family))
       val taken = film.records.take(film.agreed.families.size)
       Option.when(stands(listings, film, taken, dissent, verdicts)) {
         refusal(listings, taken, thisYear).fold(Weighed(Some(film.agreed), None))(why => Weighed(None, Some(why)))
@@ -105,7 +105,7 @@ object Agreement {
 
   private def supported(listings: Seq[Listing], stated: Seq[Listing], group: Seq[FamilyPick], verdicts: Seq[FamilyVerdict], modelVote: Option[SourceRecord],
                         thisYear: Option[Int]): Supported = {
-    val lead    = group.headOption.getOrElse(throw new IllegalStateException("each group is the picks of one film, so every film weighed has a taker"))
+    val lead    = group.minBy(_.family.ordinal) // the picks of one film are filed in family order: its first taker
     val records = group.map(_.record)
     // the model's film is theirs only when none of their own records holds it apart: an undated record sharing its title
     // is no link where a dated one is years off (DE "Archiv Negativ: Turksib": RT's undated page of Turin's 1929 film matched
@@ -124,7 +124,7 @@ object Agreement {
       Set(Venues).filter(_ => listings.map(_.venue).distinct.size >= WidelyBilled &&
         thisYear.exists(year => records.flatMap(_.film.year).maxOption.exists(_ >= year - 1)))
     val turnedDown = verdicts.count(turnsDown(_, listings, records, isIt))
-    val leant = verdicts.filter(verdict => verdict.pick.isEmpty).flatMap(_.leaning).filter(isIt)
+    val leant = verdicts.flatMap(_.leaning).filter(isIt)   // only a verdict that took none leans ([[FamilyIdentification]])
     Supported(AgreedFilm(group.map(_.family).toSet, merged, group.map(pick => pick.family -> pick.id).toMap, leaning, corroborated), records ++ leant,
       turnedDown)
   }
@@ -217,8 +217,8 @@ object Agreement {
   /** Does every listing stating a running time run within [[RuntimeSlack]] minutes of one of a record's ([[recordRuntimes]])
    *  — and one state it? */
   private def runsAsTheListing(listings: Seq[Listing], records: Seq[SourceRecord]): Boolean = {
-    val timed = listings.filter(_.runtime.isDefined)
-    timed.nonEmpty && timed.forall(listing => records.exists(record => recordRuntimes(record).exists(a => listing.runtime.exists(b => math.abs(a - b) <= RuntimeSlack))))
+    val timed = listings.flatMap(_.runtime)
+    timed.nonEmpty && timed.forall(stated => records.exists(record => recordRuntimes(record).exists(runs => math.abs(runs - stated) <= RuntimeSlack)))
   }
 
   /** Does a listing's own year (more than one apart) or director (another person, in either script, sharing no name's
@@ -293,7 +293,8 @@ object Agreement {
     // any family's record of the film itself counts: Filmweb files no original title for a Polish film (PL "Imago":
     // IMDb's record of Chajdas's film is "Imago" in the original, as is the 2025 short it weighed beside it)
     val itsOwn = records ++ weighed.filter(record => records.exists(SameFilm.sameFilm(_, record)))
-    itsOwn.forall(original(_).isEmpty) && weighed.exists(record => original(record).nonEmpty && !records.exists(SameFilm.sameFilm(_, record)))
+    // a weighed record of the film itself filed under a billed original title is in itsOwn, so what remains is another film's
+    itsOwn.forall(original(_).isEmpty) && weighed.exists(original(_).nonEmpty)
   }
 
   /** Does a listing's billing name — beside the film's title — the director of a namesake a family weighed (a film the
@@ -340,7 +341,7 @@ object Agreement {
    *  "Smother" (tmdb 16699), which the billing does not name (2026-12-06). */
   private def copiesAnothersTitle(listing: Listing, records: Seq[SourceRecord]): Boolean = {
     val tmdb = records.flatMap(_.crossIds.get("tmdb"))
-    listing.originalTitle.isDefined && SourceReliability.copiesOriginalTitle(listing) && tmdb.nonEmpty &&
+    SourceReliability.copiesOriginalTitle(listing) && tmdb.nonEmpty &&
       SourceReliability.tmdbLinked(listing).exists { case (_, linked) => !tmdb.contains(linked.value.toString) }
   }
 
@@ -370,7 +371,7 @@ object Agreement {
   /** Why an agreement that stands is refused after all: the venue running it far shorter than a record `taken` runs, or
    *  a listing billing another year than it dates by. */
   private def refusal(listings: Seq[Listing], taken: Seq[SourceRecord], thisYear: Option[Int]): Option[String] = {
-    def titled(record: SourceRecord) = s"'${record.film.title}'${record.film.year.fold("")(y => s" ($y)")}"
+    def titled(record: SourceRecord) = s"'${record.film.title}'${record.film.year.map(y => s" ($y)").mkString}"
     taken.iterator.flatMap(record => runsShort(listings, record, thisYear).map { case (stated, runs) =>
       s"no agreement on ${titled(record)}: the venue runs it ${stated}′, more than ${RuntimeShort}′ short of its ${runs}′" }).nextOption()
       .orElse(listings.iterator.flatMap(listing => taken.iterator.flatMap(record => PosterEvidence.datingApart(listing, record.film).map(year =>
