@@ -224,7 +224,8 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
       "correctionsPerApply"     -> Inert("a budget: delays a decision, never moves its result (no-drift item 21)"),
       "backfillPerApply"        -> Inert("a budget: delays a decision, never moves its result"),
       "pressed"             -> Inert("when the full validation is put off: it only reads a kept verdict again"),
-      "fullValidationEvery" -> Inert("how often a kept verdict is read again whole: a drift found is decided again"))
+      "fullValidationEvery" -> Inert("how often a kept verdict is read again whole: a drift found is decided again"),
+      "fullValidationBudget" -> Inert("how many kept verdicts one full validation reads again whole: a drift found is decided again"))
   }
 
   "The agreement stage's parameters" should "each say how they can move a verdict" in {
