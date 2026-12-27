@@ -23,13 +23,13 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   /** The group vote over a cluster's POOLED scoring: the accepted film — but a film no member's
    *  title names, which only a credited director's filmography reached, only when nothing else
    *  the walk reached fits the pooled facts as well: every rival's own facts fit worse or equally,
-   *  and the calibration rates it strictly lower. A walk is a path to candidates; it cannot pick
+   *  and the calibration rates it lower by more than a tie ([[Acceptance.scoresAbove]]). A walk is a path to candidates; it cannot pick
    *  among a director's films the listing's facts favour another of (a lecture on "Trzy kolory:
    *  Niebieski" is not "Czerwony"), or that the calibration cannot tell apart. */
   private def votedFor(cluster: Seq[EvidenceNode], ranked: Seq[Scored], scope: FamilyScope): Option[Accepted] =
     acceptance.pooled(ranked).filter { case (winner, _) =>
       !onlyWithdrawn(cluster, winner.candidate.tmdbId, scope) && (cluster.exists(titleNames(_, winner.candidate)) ||
-        ranked.filterNot(rival => rival.denied || (rival eq winner)).forall(rival => rival.probability < winner.probability && weights.own(rival) <= weights.own(winner)))
+        ranked.filterNot(rival => rival.denied || (rival eq winner)).forall(rival => Acceptance.scoresAbove(winner.probability, rival.probability) && weights.own(rival) <= weights.own(winner)))
     }
 
   /** Is `film` one EVERY member's own match was WITHDRAWN from ([[Families.withdrawals]]) by a sibling's denial that

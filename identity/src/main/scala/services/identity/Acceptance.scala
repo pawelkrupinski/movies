@@ -233,10 +233,14 @@ private[identity] object Acceptance {
   private[identity] def tiedAtTop(ranked: Seq[Scored]): Boolean =
   {
     val takeable = ranked.filter(_.takeable).map(_.probability)
-    takeable.maxOption.exists(top => takeable.count(probability => top - probability < TieTolerance) > 1)
+    takeable.maxOption.exists(top => takeable.count(probability => !scoresAbove(top, probability)) > 1)
   }
   /** Two pooled probabilities closer than this are one score: the pool sums in arrival order. */
   private[identity] val TieTolerance = 1e-9
+  /** Does `probability` score above `other` by more than a tie ([[TieTolerance]])? THE TIE RULE of the pooled scale, read
+   *  in one place: a tie at the top takes nothing ([[tiedAtTop]]), and a film only a director's walk reached is voted
+   *  only above every rival ([[ClusterVoting]]). */
+  private[identity] def scoresAbove(probability: Double, other: Double): Boolean = probability - other >= TieTolerance
 
 
   /** `film` under the own titles (its title, its original) the listing bills it by whole, when it bills it by one: what

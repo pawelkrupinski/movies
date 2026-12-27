@@ -957,4 +957,12 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       acceptance.byRule(_.DirectorsWork)(ranked(ntLive, national)).map(_._1.candidate.tmdbId) shouldBe Some(1438380)
     }
   }
+
+  "The pooled scale's tie rule" should "score one probability above another only by the tie tolerance or more" in {
+    Acceptance.scoresAbove(0.5, 0.25) shouldBe true
+    Acceptance.scoresAbove(Acceptance.TieTolerance, 0.0) shouldBe true
+    Acceptance.scoresAbove(Acceptance.TieTolerance / 2, 0.0) shouldBe false
+    Acceptance.scoresAbove(0.25, 0.25) shouldBe false
+    Acceptance.scoresAbove(0.25, 0.5) shouldBe false
+  }
 }
