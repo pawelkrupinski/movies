@@ -14,7 +14,8 @@
 #   deploy-feeding        work that feeds a deploy or a gate (the staging closures)
 #   optional-measurement  identity measurements and other optional runs
 #   consumer              a producer's consumer: JUST BELOW its producer's lane (`producer`), never above it
-#   exploration           the nightly explorers: last, and none starts while a landing check waits
+#   exploration           the nightly explorers and the weekly code reports (coverage, mutation): last, and none
+#                         starts while a landing check waits (2026-12-27: Code reports' rows held movies-measure 5 h)
 # NO PRIORITY INVERSION: a consumer never ranks in a lane that cannot start while its producer's priority class runs --
 # so a consumer's lane yields to landing checks (`yields_to_landing`) only where its producer's does too.
 #
@@ -27,4 +28,4 @@ measure	2	movies-landing	landing-check	-	no	2026-11-16: a landing check's rows a
 measure	3	movies-stage	deploy-feeding	-	no	the owner, 2026-11-19 (Stage NixOS closures #102): between movies-landing and movies-measure
 measure	4	movies-measure	optional-measurement	-	no	2026-11-16: everything optional
 measure	5	movies-consumer	consumer	movies-measure	no	the owner, 2026-11-19 (Record scrape fixtures #198): a new consumer lane just below movies-measure
-measure	6	movies-explore	exploration	-	yes	the owner, 2026-11-18 ("7"): the explorers, last
+measure	6	movies-explore	exploration	-	yes	the owner, 2026-11-18 ("7"): the explorers, last; 2026-12-27 (Library parity #70): the weekly code reports too

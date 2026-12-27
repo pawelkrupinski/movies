@@ -223,6 +223,22 @@ class CoresTest(CodeReportsCase):
             self.assertTrue(runs and all(f"--cores {budget}" in line for line in runs), tool)
 
 
+    def test_both_reports_queue_in_the_explorer_lane_one_mutation_row_at_a_time(self) -> None:
+        # Library parity #70: Code reports #18's mutation rows (up to 360 min, three at once) held movies-measure for 5 h.
+        workflow = workflow_text()
+        self.assertIn("run: scripts/ci/measure-lane.sh explore >> \"$GITHUB_OUTPUT\"", workflow)
+        for job in ("coverage", "mutation"):
+            block = job_block(workflow, job)
+            runs_on = [line for line in block.splitlines() if line.strip().startswith("runs-on:")]
+            self.assertEqual(1, len(runs_on), job)
+            self.assertIn("needs.plan.outputs.lane || 'movies-measure'", runs_on[0], job)
+        self.assertIn("max-parallel: 1\n", job_block(workflow, "mutation"))
+
+
+def job_block(workflow: str, job: str) -> str:
+    return workflow.split(f"\n    {job}:\n", 1)[1].split("\n            - uses: actions/checkout", 1)[0]
+
+
 def workflow_text() -> str:
     with open(os.path.join(code_reports.TOOLS, ".github", "workflows", "code-reports.yml"), encoding="utf-8") as f:
         return f.read()

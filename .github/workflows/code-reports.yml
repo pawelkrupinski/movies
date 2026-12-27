@@ -72,6 +72,9 @@ jobs:
             mutation-rows: ${{ steps.plan.outputs.mutation-rows }}
             coverage-gate: ${{ steps.plan.outputs.coverage-gate }}
             mutation-gate: ${{ steps.plan.outputs.mutation-gate }}
+            # The reports' label: ci-runner's explorer lane, below every optional measurement (lane-policy.tsv `exploration`):
+            # Code reports #18's mutation rows held movies-measure for 5 h and starved Library parity #70 of a runner.
+            lane: ${{ steps.lane.outputs.label }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -88,6 +91,9 @@ jobs:
                   REPORTS: ${{ inputs.reports }}
                   MODULES: ${{ inputs.modules }}
               run: python3 scripts/code_reports.py plan --reports "$REPORTS" --modules "$MODULES" >> "$GITHUB_OUTPUT"
+            - name: Which measure lane do the reports queue in?
+              id: lane
+              run: scripts/ci/measure-lane.sh explore >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -98,7 +104,7 @@ jobs:
     coverage:
         needs: [plan]
         if: needs.plan.outputs.coverage == 'true'
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
         # 240 for the unit specs alone; the integration suites (ci.yml's rows run them in 31 min at most, uninstrumented) add
         # to it until a run measures the total (CiRowTimeoutSpec-style: lower it to about twice the measured run).
         timeout-minutes: 300
@@ -174,14 +180,15 @@ jobs:
         name: mutation (${{ matrix.name }})
         needs: [plan]
         if: needs.plan.outputs.mutation == 'true'
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
-        # Two test JVMs a row (--concurrency 2), at most three rows at once: ci-runner's measure lane serves measurements too.
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
+        # Two test JVMs a row (--concurrency 2), one row at a time: a row runs for hours, and the explorer lane's slots are
+        # ci-runner's measurement slots too (Library parity #70 waited 5 h behind three rows).
         # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
         # four the fork first runs keep 360 until a run measures them.
         timeout-minutes: ${{ matrix.module == 'base' && 15 || matrix.module == 'http' && 25 || matrix.module == 'scrapers' && 250 || 360 }}
         strategy:
             fail-fast: false
-            max-parallel: 3
+            max-parallel: 1
             # A row a module, a row a shard of the module code_reports.py SHARDED_MODULES cuts: {module, shard, name}.
             matrix:
                 include: ${{ fromJson(needs.plan.outputs.mutation-rows) }}
