@@ -872,7 +872,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (213)
+## Dev (214)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -942,6 +942,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/code_tools/production_scala.py` | THE DEPLOYED SCALA SOURCES (scripts/lib): the modules whose `src/main` ships (ratchets.quality.QualityReport.ProductionModules) | `imported` | 2 tools | production_scala_test.py | Python |
 | `scripts/lib/code_tools/scalafix_tree.py` | THE SCALAFIX TREE: what scripts/scalafix-move and scripts/scalafix-organize share -- a worktree KEPT between runs | `imported` | skill test-layers; 2 tools | - | Python |
 | `scripts/lib/code_tools/touched_tree.py` | The touched-code tree: what scripts/mutation-check and scripts/coverage-touched share | `imported` | skill test-layers; 2 tools | touched_tree_test.py | Python |
+| `scripts/lib/data_records.py` | A DATA FILE'S LINES (scripts/lib): `records(text)` splits a JSONL or TSV file our tools write on "\n" alone. Pure, no IO: | `imported` | 5 tools | data_records_test.py | Python |
 | `scripts/lib/harness/cli_harness.py` | THE BLACK-BOX TEST HARNESS for the repository's command-line tools, in Python: a tool is driven through its command | `imported` | wf android, security-headers; skill CLAUDE.md; 14 tools | cli_harness_test.py | Python |
 | `scripts/lib/harness/json_stub_server.py` | A STUB JSON SERVER on a free local port, the boilerplate the end-to-end gh stub and the store-screenshot backend share: | `imported` | by hand | json_stub_server_test.py | Python |
 | `scripts/lib/harness/mutant_verdict.py` | THE VERDICT ON ONE MUTANT of a `*_mutation_test.py`: the mutant's test run (`python3 <test> -f`) has exactly two | `imported` | by hand | mutant_verdict_test.py | Python |
