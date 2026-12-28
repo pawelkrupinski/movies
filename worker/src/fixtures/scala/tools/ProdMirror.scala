@@ -1,6 +1,5 @@
 package tools
 
-import models.TmdbId
 import models.Country
 import org.bson.BsonDocument
 import org.mongodb.scala.bson.collection.immutable.Document
@@ -131,7 +130,7 @@ final class ProdMirror(client: MongoClient, val country: Country) extends AutoCl
     val stored = if (clusters.isEmpty) Map.empty[String, StoredVerdict]
       else find(services.identity.agreement.AgreementVerdicts.Collection, Filters.in("_id", (ids ++ ids.map(AgreementStage.correctionId))*))
         .map(services.identity.agreement.AgreementVerdicts.decode).map(underFirst(_, firsts)).map(v => v.id -> v).toMap
-    val named = (models.values.flatMap(_.film.map(TmdbId(_))) ++ stored.values.flatMap(v => v.filled.flatMap(_.tmdb) ++ v.correction.flatMap(_.film))).toSeq.distinct
+    val named = (models.values.flatMap(_.film.map(OlderRefTypes.FilmIds.tmdbId(_))) ++ stored.values.flatMap(v => v.filled.flatMap(_.tmdb) ++ v.correction.flatMap(_.film))).toSeq.distinct
     val titles = if (named.isEmpty) Map.empty[Int, String]
       else find(TmdbKind.Film.collection, Filters.in("_id", named.map(_.toString)*)).flatMap { d =>
         Option(d.get("record")).filter(_.isDocument).map(_.asDocument).flatMap(r => Option(r.get("title")).filter(_.isString))
