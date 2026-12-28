@@ -30,7 +30,7 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       surviving-mutants gate never reads, and its summary's first line says so. Beside it `worklist.tsv` (METHOD_WORKLIST): `file<TAB>line<TAB>status<TAB>method` of each method
       whose replacement Survived or had NoCoverage. The scheduled run does this pass first, then the operator run. --concurrency: test runners (default 2). The
       weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.9, from GitHub Packages), which mutates every source
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.10, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
       keeps upstream (project/stryker4s.sbt).
@@ -113,7 +113,7 @@ CLEAR = "session clear"
 UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
 HEADER = "module\tstatements\tinvoked\tuncovered\tpercent"
 REPORTS = os.path.join("target", "stryker4s-report")
-# THE METHOD LEVEL (the fork's `strykerMutationLevel`, since 1.1.2-bitcashier.9): one mutant a method, its body replaced by a
+# THE METHOD LEVEL (the fork's `strykerMutationLevel`, since 1.1.2-bitcashier.10): one mutant a method, its body replaced by a
 # default of its result type -- a cheap first pass for pseudo-tested methods, NOT the operator run. Its report moves out of
 # REPORTS (ratchets.tsv `mutants-reports` reads target/stryker4s-report/*/report.json) to here, so no gate ever reads it.
 LEVELS = ("operator", "method")
