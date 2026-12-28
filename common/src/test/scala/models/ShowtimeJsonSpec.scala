@@ -11,7 +11,7 @@ import play.api.libs.json.*
  *  snapshot all hold. */
 class ShowtimeJsonSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val dateTimes: Format[LocalDateTime] =
+  private given dateTimes: Format[LocalDateTime] =
     Format(Reads.DefaultLocalDateTimeReads, Writes.DefaultLocalDateTimeWrites)
   private val format = ShowtimeJson.format
   private val at     = LocalDateTime.of(2026, 12, 17, 13, 0)

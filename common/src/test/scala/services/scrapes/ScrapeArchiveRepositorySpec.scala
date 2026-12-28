@@ -261,7 +261,5 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     ScrapeArchiveRepository.empty.findAll()       shouldBe empty
   }
 
-  private implicit class OptionValue[A](option: Option[A]) {
-    def value: A = option.getOrElse(fail("expected a value, found none"))
-  }
+  extension [A](option: Option[A]) private def value: A = option.getOrElse(fail("expected a value, found none"))
 }

@@ -26,7 +26,7 @@ import play.api.Logging
  * blocks on a Mongo write per event; a clean shutdown forces one synchronous save so
  * a restart's resume is deterministic.
  */
-class ChangeStreamResumeToken(
+open class ChangeStreamResumeToken(
   streamId: ChangeStreamId,
   store:    ResumeTokenStore,
   // The owner's monotonic clock: what the save throttle times the gap since the last save on.

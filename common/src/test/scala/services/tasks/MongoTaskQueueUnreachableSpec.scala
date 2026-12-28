@@ -30,8 +30,9 @@ class MongoTaskQueueUnreachableSpec extends AnyFlatSpec with Matchers with Befor
   // A Mongo error used to come back as `Duplicate` — "already queued" — so the caller
   // dropped the task believing it was in hand, and nothing ever ran it.
   "MongoTaskQueue.enqueue" should "report a Mongo failure as Failed, not as a duplicate" in {
-    queue.enqueue(TaskType.ScrapeCinema, "scrape|kino-x", submittedAt = t0) should matchPattern {
-      case EnqueueResult.Failed(_) =>
+    queue.enqueue(TaskType.ScrapeCinema, "scrape|kino-x", submittedAt = t0) match {
+      case EnqueueResult.Failed(_) => succeed
+      case other                   => fail(s"expected Failed, got $other")
     }
   }
 

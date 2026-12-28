@@ -42,16 +42,28 @@ object GeneratedNewSyntax {
       .replaceAll("(?m)^(  def apply.*)\\(implicit ", "$1(using ")
       .replace("implicit lazy val _rrc = ", "given _rrc: play.core.routing.ReverseRouteContext = ")
 
-  /** `text` with every `if (cond)` (spaced or not) followed by `then`, the condition's parentheses matched around any literal, comment or nested `if(`. */
+  /**
+   * `text` with every `if (cond)` (spaced or not) followed by `then`, every `while (cond)` by `do`, and every `for (enumerators)` written without its
+   * parentheses (`for a <- b yield c`, or `for a <- b do c` where no `yield` follows); each condition's parentheses matched around any literal, comment or nested `if(`.
+   */
   def thenAdded(text: String): String = {
     val out = new StringBuilder
     var i   = 0
     while (i < text.length) {
-      val open = conditionOpen(text, i)
+      val keyword = keywordAt(text, i)
+      val open    = if (keyword.isEmpty) -1 else parenAfter(text, i + keyword.length)
       if (open >= 0) {
         val close = closing(text, open)
-        out ++= text.substring(i, open + 1) ++= thenAdded(text.substring(open + 1, close)) ++= ")"
-        if (!text.startsWith(" then", close + 1) && !guardsCase(text, close + 1)) out ++= " then"
+        val inner = thenAdded(text.substring(open + 1, close))
+        keyword match {
+          case "for" =>
+            out ++= text.substring(i, open).stripSuffix(" ") ++= " " ++= inner
+            if (!text.substring(close + 1).dropWhile(c => c == ' ' || c == '\n').startsWith("yield")) out ++= " do"
+          case _ =>
+            out ++= text.substring(i, open + 1) ++= inner ++= ")"
+            val introducer = if (keyword == "if") " then" else " do"
+            if (!text.startsWith(introducer, close + 1) && !guardsCase(text, close + 1)) out ++= introducer
+        }
         i = close + 1
       } else {
         val end = literalEnd(text, i)
@@ -65,15 +77,17 @@ object GeneratedNewSyntax {
   /** Whether the text from `at` goes on with `=>`: the parenthesised condition just closed is a `case` guard, which takes no `then`. */
   private def guardsCase(text: String, at: Int): Boolean = text.substring(at).dropWhile(_ == ' ').startsWith("=>")
 
-  /** The index of the `(` opening the condition of an `if` at `at` (spaces allowed before it), or -1 where `at` starts no such `if`. */
-  private def conditionOpen(text: String, at: Int): Int = {
+  /** The control keyword (`if`, `while`, `for`) starting a word at `at`, or "" where none does. */
+  private def keywordAt(text: String, at: Int): String = {
     val word = at == 0 || !(text.charAt(at - 1).isLetterOrDigit || text.charAt(at - 1) == '_')
-    if (!word || !text.startsWith("if", at)) -1
-    else {
-      var j = at + 2
-      while (j < text.length && text.charAt(j) == ' ') j += 1
-      if (j < text.length && text.charAt(j) == '(') j else -1
-    }
+    if (!word) "" else Seq("if", "while", "for").find(k => text.startsWith(k, at)).getOrElse("")
+  }
+
+  /** The index of the `(` that follows `from` after spaces, or -1 where something else does. */
+  private def parenAfter(text: String, from: Int): Int = {
+    var j = from
+    while (j < text.length && text.charAt(j) == ' ') j += 1
+    if (j < text.length && text.charAt(j) == '(') j else -1
   }
 
   /** The index just past the string, character literal or comment that starts at `at`; `at + 1` where it starts none (one plain character). */

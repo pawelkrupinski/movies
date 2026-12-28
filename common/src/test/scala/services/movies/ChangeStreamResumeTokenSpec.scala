@@ -144,9 +144,14 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     val saved  = new BsonDocument("_data", new BsonString("saved"))
     val failed = tools.ReadOutcome.fromFailure(new java.io.IOException("down"))
     ChangeStreamResumeToken.opening(tools.ReadOutcome.Answered(saved), 2, ChangeStreamId("movies")) shouldBe Opening(Position.At(Some(saved)), 0, None)
-    ChangeStreamResumeToken.opening(failed, 0, ChangeStreamId("movies")) should matchPattern { case Opening(Position.Deferred, 1, Some(_)) => }
-    ChangeStreamResumeToken.opening(failed, ChangeStreamResumeToken.MaxDeferredOpens, ChangeStreamId("movies")) should
-      matchPattern { case Opening(Position.At(None), 0, Some(_)) => }
+    ChangeStreamResumeToken.opening(failed, 0, ChangeStreamId("movies")) match {
+      case Opening(Position.Deferred, 1, Some(_)) => succeed
+      case other                                  => fail(s"expected a deferred opening, got $other")
+    }
+    ChangeStreamResumeToken.opening(failed, ChangeStreamResumeToken.MaxDeferredOpens, ChangeStreamId("movies")) match {
+      case Opening(Position.At(None), 0, Some(_)) => succeed
+      case other                                  => fail(s"expected an opening at no position, got $other")
+    }
   }
 
   "a save" should "be due when forced, before any save, or once the throttle has passed since the last" in {

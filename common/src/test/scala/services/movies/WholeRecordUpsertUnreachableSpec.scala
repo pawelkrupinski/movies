@@ -33,7 +33,10 @@ class WholeRecordUpsertUnreachableSpec extends AnyFlatSpec with Matchers with Be
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
 
     val outcome = repository.upsert(FilmId("diuna|2021"), CacheKey("Diuna", Some(2021), titleNormalizer), record)
-    outcome should matchPattern { case WriteOutcome.Failed(MovieRepository.Collection, "upsert", _) => }
+    outcome match {
+      case WriteOutcome.Failed(MovieRepository.Collection, "upsert", _) => succeed
+      case other                                                        => fail(s"expected a failed upsert, got $other")
+    }
     slots.findForFilm(FilmId("diuna|2021")) shouldBe empty
   }
 }

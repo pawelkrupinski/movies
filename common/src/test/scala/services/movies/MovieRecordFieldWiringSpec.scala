@@ -1,5 +1,6 @@
 package services.movies
 
+import scala.compiletime.asMatchable
 import tools.SpecClock.given
 
 import models.{Helios, MovieRecord, Source, SourceData, Tmdb, WikidataId}
@@ -64,11 +65,11 @@ class MovieRecordFieldWiringSpec extends AnyFlatSpec with Matchers {
     .productElementNames.toSeq.filterNot(Set("_id", "updatedAt", "tmdbNoMatch"))
 
   private def unsetFieldsOf(record: MovieRecord): Seq[String] =
-    record.productElementNames.zip(record.productIterator).collect {
+    record.productElementNames.zip(record.productIterator.map(_.asMatchable)).collect {
       case (name, None)                       => name
       case (name, false)                      => name
-      case (name, c: Iterable[_]) if c.isEmpty => name
-      case (name, m: Map[_, _]) if m.isEmpty   => name
+      case (name, c: Iterable[?]) if c.isEmpty => name
+      case (name, m: Map[?, ?]) if m.isEmpty   => name
     }.toSeq
 
   "the fixture" should "carry a non-default value for EVERY MovieRecord field" in {

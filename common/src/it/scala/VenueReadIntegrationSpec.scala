@@ -1,5 +1,6 @@
 package services.movies
 
+import scala.compiletime.asMatchable
 import _root_.integration.MongoMovieStores
 import models.{CinemaShowing, KinoApollo, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import modules.moviestore.MongoMovies
@@ -19,7 +20,7 @@ class VenueReadIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
 
   // `SourceData`'s equality is showtime-blind by design: every field, arrays by content.
   private def everyField(slots: Iterable[(Source, SourceData)]) = slots.toSeq.map { case (source, slot) =>
-    source.displayName -> slot.productIterator.map { case a: Array[?] => a.toSeq; case other => other }.toList }.sortBy(_._1)
+    source.displayName -> slot.productIterator.map(_.asMatchable).map { case a: Array[?] => a.toSeq; case other => other }.toList }.sortBy(_._1)
 
   "readVenues" should "read the venues' slots exactly as the whole-film read stitches them" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "venue-read") { db =>
