@@ -136,12 +136,12 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
     val clock  = new tools.MutableClock(now)
     val behind = new Behind
     val source = caching(underlying, clock, behind)
-    source.served() shouldBe Map(ListingKey.serialised(Held) -> Some(1))
+    source.served() shouldBe Map(ListingKey.serialised(Held) -> Some(TmdbId(1)))
     source.served()
     reads shouldBe 1
     held = Map(Held -> None)
     clock.advanceSeconds(31)
-    source.served() shouldBe Map(ListingKey.serialised(Held) -> Some(1))    // at once, as kept
+    source.served() shouldBe Map(ListingKey.serialised(Held) -> Some(TmdbId(1)))    // at once, as kept
     behind.runAll()
     reads shouldBe 2
     source.served() shouldBe Map(ListingKey.serialised(Held) -> None)

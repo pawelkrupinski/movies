@@ -24,7 +24,7 @@ class FilmCitiesSpec extends AnyFlatSpec with Matchers {
     index.rebuild(next("belle" -> Set("wroclaw")), (_, _) => { seenMidRebuild += index.of(CardId("belle")).map(_.value); false })
     seenMidRebuild should not be empty
     all(seenMidRebuild) shouldBe Seq("wroclaw")
-    index.of(CardId("belle")) shouldBe Seq("wroclaw")
+    index.of(CardId("belle")) shouldBe Seq(CitySlug("wroclaw"))
     index.of(CardId("dune")) shouldBe empty
   }
 

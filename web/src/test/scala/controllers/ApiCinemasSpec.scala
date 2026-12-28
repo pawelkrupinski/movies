@@ -77,7 +77,7 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
     (json \ "seasons").toOption shouldBe None
   }
 
-  private val kreuzberg = models.GermanRoster.theaterIdByCinema.map(_.swap)("A2198")    // Freiluftkino Kreuzberg
+  private val kreuzberg = models.GermanRoster.theaterIdByCinema.map(_.swap)(models.WebediaTheaterId("A2198"))    // Freiluftkino Kreuzberg
   private val berlin    = models.City.all.find(_.cinemas.contains(kreuzberg)).get
   private def at(instant: String) = java.time.Clock.fixed(java.time.Instant.parse(instant), java.time.ZoneOffset.UTC)
   private def germanController(clock: java.time.Clock): TestCityControllers =

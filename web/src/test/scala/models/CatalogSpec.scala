@@ -133,7 +133,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     // Every slug a country answers to besides its pages is on exactly one of its pages.
     Country.switchable.foreach { c =>
       val onWire = c.cities.flatMap(city => otherSlugs(c.code, city.slug.value))
-      onWire.sorted shouldBe (c.renamedSlugs.keySet ++ c.slugAliases.keySet).toSeq.sorted
+      onWire.sorted shouldBe (c.renamedSlugs.keySet ++ c.slugAliases.keySet).toSeq.map(_.value).sorted
     }
   }
 
@@ -229,7 +229,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     cities.map(_.slug).distinct.size shouldBe cities.size
     // Current builds key on (country, pageSlug), every city's own slug on its country.
     cities.map(c => c.country -> c.pageSlug) shouldBe
-      Country.switchable.flatMap(c => (if (c.cityGroups.nonEmpty) c.cityGroups.flatMap(_.allCities) else c.allSorted).map(c.code -> _.slug))
+      Country.switchable.flatMap(c => (if (c.cityGroups.nonEmpty) c.cityGroups.flatMap(_.allCities) else c.allSorted).map(city => c.code -> city.slug.value))
   }
 
   it should "keep a slug two countries share bare for its old owner, and qualify the other's" in {
@@ -250,10 +250,10 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     qualified.size shouldBe 45
     qualified.foreach { c =>
       val country = Country.byCode(c.country).getOrElse(fail(c.country))
-      withClue(s"${c.country}/${c.slug}")(country.resolve(CitySlug(c.slug)).map(_.slug) shouldBe Some(c.pageSlug))
+      withClue(s"${c.country}/${c.slug}")(country.resolve(CitySlug(c.slug)).map(_.slug.value) shouldBe Some(c.pageSlug))
     }
     qualified.map(c => c.country -> c.pageSlug).sorted shouldBe
-      InstalledBuildSlugs.displaced.map { case (country, city) => country.code -> city.slug }.sorted
+      InstalledBuildSlugs.displaced.map { case (country, city) => country.code -> city.slug.value }.sorted
   }
 
   it should "contain exactly the switchable countries' cities" in {

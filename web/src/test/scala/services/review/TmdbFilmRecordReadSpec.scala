@@ -13,10 +13,10 @@ class TmdbFilmRecordReadSpec extends AnyFlatSpec with Matchers {
       "originalTitle": "Ghost School", "alternativeTitles": [], "year": 2026, "runtime": 95, "directors": ["Seemab Gul"],
       "countries": ["PK"], "imdbNumber": 31234567}, "local": {"imdb_id": "tt31234567",
       "credits": {"cast": [{"name": "Rasti Farooq"}, {"name": " Nazar ul Hasan "}]}}}""")) shouldBe
-      Some(1599768 -> FilmCard(TmdbId(1599768), Some(ImdbId("tt31234567")), Some("Ghost School"), Some("Ghost School"), Some(2026),
+      Some(TmdbId(1599768) -> FilmCard(TmdbId(1599768), Some(ImdbId("tt31234567")), Some("Ghost School"), Some("Ghost School"), Some(2026),
         Seq("Seemab Gul"), Some(95), None, None, cast = Seq("Rasti Farooq", "Nazar ul Hasan")))
     MongoFilmRecordReads.filmRecord(BsonDocument.parse("""{"_id": "603", "hit": {"title": "The Matrix", "year": 1999, "popularity": 3}}""")) shouldBe
-      Some(603 -> FilmCard(TmdbId(603), None, Some("The Matrix"), None, Some(1999), Nil, None, None, None))
+      Some(TmdbId(603) -> FilmCard(TmdbId(603), None, Some("The Matrix"), None, Some(1999), Nil, None, None, None))
     MongoFilmRecordReads.filmRecord(BsonDocument.parse("""{"_id": "604", "record": null}""")) shouldBe None
   }
 

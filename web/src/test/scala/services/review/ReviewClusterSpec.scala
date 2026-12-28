@@ -17,7 +17,7 @@ class ReviewClusterSpec extends AnyFlatSpec with Matchers {
   "a decision" should "read its candidates from the resolver's explanation, best first" in {
     val held = ReviewCluster.of(Country.Poland, heldDecision)
     held.candidates.head shouldBe ReviewCandidate(TmdbId(1157322), Some(0.864))
-    held.candidates.map(_.film) shouldBe Seq(1157322)        // own match and stored candidate are the same film
+    held.candidates.map(_.film) shouldBe Seq(TmdbId(1157322))        // own match and stored candidate are the same film
     val vetoed = ReviewCluster.of(Country.Poland, vetoedDecision)
     vetoed.best shouldBe Some(ReviewCandidate(TmdbId(1703622), Some(0.625), CandidateStanding.Vetoed, Some("another house's season production")))
     ReviewCluster.of(Country.Poland, nothingDecision).best shouldBe None
@@ -26,14 +26,14 @@ class ReviewClusterSpec extends AnyFlatSpec with Matchers {
 
   it should "lead with the best candidate no veto denied, never the vetoed one, and keep the vetoed apart with their reasons" in {
     val odblask = ReviewCluster.of(Country.Poland, odblaskDecision)
-    odblask.lead.map(_.film) shouldBe Some(16878)
-    odblask.shown shouldBe Some(16878)
+    odblask.lead.map(_.film) shouldBe Some(TmdbId(16878))
+    odblask.shown shouldBe Some(TmdbId(16878))
     odblask.vetoedCandidates shouldBe Seq(ReviewCandidate(TmdbId(850957), Some(0.289), CandidateStanding.Vetoed,
       Some("its title names it only by a programme tag billed beside many titles")))
     val card = ReviewFixtures.cardsOf(odblaskSource, Seq(odblask -> None)).head
-    card.shown shouldBe Some(16878)
+    card.shown shouldBe Some(TmdbId(16878))
     card.otherCandidates.map(_.film) should not contain 850957
-    card.vetoedCandidates.map(_.film) shouldBe Seq(850957)
+    card.vetoedCandidates.map(_.film) shouldBe Seq(TmdbId(850957))
     (card.payload(ReviewPage.Queue) \ "shown" \ "ref").as[String] shouldBe "tmdb:16878"
   }
 
@@ -41,8 +41,8 @@ class ReviewClusterSpec extends AnyFlatSpec with Matchers {
     val macbeth = ReviewCluster.of(Country.Poland, vetoedDecision)
     macbeth.lead shouldBe None
     macbeth.shown shouldBe None
-    macbeth.vetoedCandidates.map(_.film) shouldBe Seq(1703622)
-    macbeth.best.map(_.film) shouldBe Some(1703622)   // still what the queue and the matchable page sort by
+    macbeth.vetoedCandidates.map(_.film) shouldBe Seq(TmdbId(1703622))
+    macbeth.best.map(_.film) shouldBe Some(TmdbId(1703622))   // still what the queue and the matchable page sort by
   }
 
   it should "keep a stable id however its members are ordered" in {

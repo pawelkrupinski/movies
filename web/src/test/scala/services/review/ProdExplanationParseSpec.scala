@@ -23,7 +23,7 @@ class ProdExplanationParseSpec extends AnyFlatSpec with Matchers {
     withBest.size should be >= 15
     withBest.foreach { case (c, kind, film, pct) =>
       withClue(c.title) {
-        c.best.map(_.film) shouldBe Some(film)
+        c.best.map(_.film) shouldBe Some(TmdbId(film))
         c.best.flatMap(_.probability).map(p => BigDecimal(p * 100).setScale(1, BigDecimal.RoundingMode.HALF_UP)) shouldBe Some(BigDecimal(pct))
         c.best.exists(_.vetoed) shouldBe (kind == "vetoed")
         c.best.exists(_.denial.isDefined) shouldBe (kind == "vetoed")
@@ -54,7 +54,7 @@ class ProdExplanationParseSpec extends AnyFlatSpec with Matchers {
 
   "the matchable page" should "list the real decisions the resolver rated at the threshold or more, and only those" in {
     val all = clusters.map(_._2)
-    ReviewSelection.matchable(all, 0.5, None).map(c => (c.basis, c.best.map(_.film))) shouldBe Seq((Basis.BelowThreshold, Some(1599768)))
-    ReviewSelection.matchable(all, 0.4, Some(Basis.Vetoed)).map(_.best.map(_.film)) shouldBe Seq(Some(167073))
+    ReviewSelection.matchable(all, 0.5, None).map(c => (c.basis, c.best.map(_.film))) shouldBe Seq((Basis.BelowThreshold, Some(TmdbId(1599768))))
+    ReviewSelection.matchable(all, 0.4, Some(Basis.Vetoed)).map(_.best.map(_.film)) shouldBe Seq(Some(TmdbId(167073)))
   }
 }

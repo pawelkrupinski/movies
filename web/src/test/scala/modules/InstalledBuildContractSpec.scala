@@ -199,7 +199,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
     // (`/uk/york/` → York, Pennsylvania) or, where that owner has no page any more
     // (`/us/kent/`, the UK's retired county), nothing; an alias that is another
     // country's catalog slug opens that city (`/uk/rochester/` → Rochester, New York).
-    wrong.map { case (c, s) => c.code -> s } shouldBe InstalledBuildSlugs.misopened.map { case (c, s) => c.code -> s }
+    wrong.map { case (c, s) => c.code -> s } shouldBe InstalledBuildSlugs.misopened.map { case (c, s) => c.code -> s.value }
     wrong.size shouldBe 81
     // …and nothing else is excluded: every other city link still opens the app.
     val fileExcludes = Json.parse(Source.fromResource("wellknown/apple-app-site-association").mkString)
@@ -210,7 +210,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
   it should "open every displaced page under the slug the catalog names it by" in {
     InstalledBuildSlugs.displaced.foreach { case (country, city) =>
       val slug = InstalledBuildSlugs.of(country, city)
-      Old.open(s"${country.webUrl.get}/$slug/movie/dune") shouldBe Some(country.code -> slug)
+      Old.open(s"${country.webUrl.get}/$slug/movie/dune") shouldBe Some(country.code -> slug.value)
       // …which the web 301s to the page, so a link shared from such a build works anywhere.
       fetch(s"${country.webUrl.get}/$slug/") shouldBe Right(s"${country.pathPrefix}/${city.slug}/")
     }
@@ -235,7 +235,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
     uk.landsOnOk(s"/uk/$qualified/film/$filmSlug", hops = 3) shouldBe Right(onPage)
     uk.landsOnOk(s"/uk/$qualified/movie?title=${java.net.URLEncoder.encode(title, "UTF-8")}", hops = 3) shouldBe Right(onPage)
     // …and the build that shared it opens it on the same city.
-    Old.open(s"https://showtimes.cc/uk/$qualified/movie/$filmSlug") shouldBe Some("uk" -> qualified)
+    Old.open(s"https://showtimes.cc/uk/$qualified/movie/$filmSlug") shouldBe Some("uk" -> qualified.value)
   }
 
   "A link naming no country" should "open the city of the slug's old owner" in {

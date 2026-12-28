@@ -36,8 +36,8 @@ class MovieRepositoryListingSpec extends AnyFlatSpec with Matchers with LoneElem
     row.cinemaData(CinemaCityWroclavia).showtimes shouldBe empty       // the heavy part is gone…
     row.cinemaData(CinemaCityWroclavia).title shouldBe Some("Belle")   // …but the per-cinema title stays
     row.cinemaData should have size 1                                  // the cinema count the table shows
-    row.imdbId shouldBe Some("tt0000001")
-    row.tmdbId shouldBe Some(42)
+    row.imdbId shouldBe Some(ImdbId("tt0000001"))
+    row.tmdbId shouldBe Some(TmdbId(42))
   }
 
   it should "leave findAll's showtimes intact — the strip is listing-only" in {

@@ -150,14 +150,14 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
     val card = ReviewDigest.clusterOf(models.Country.Germany, item, Seq(decision))
     card.members shouldBe Seq(hall)                       // that listing alone: an answer labels no sibling
     card.id shouldBe item.id
-    card.shown shouldBe Some(846864)
-    card.candidates.map(_.film) shouldBe Seq(846864, 1176962)  // the film judged, then the one the model took
+    card.shown shouldBe Some(TmdbId(846864))
+    card.candidates.map(_.film) shouldBe Seq(TmdbId(846864), TmdbId(1176962))  // the film judged, then the one the model took
     card.explanation shouldBe decision.explanation
     // the model's own take is the film judged: it stays the match
-    ReviewDigest.clusterOf(models.Country.Germany, item.copy(film = FilmRef.tmdb(TmdbId(1176962))), Seq(decision)).film shouldBe Some(1176962)
+    ReviewDigest.clusterOf(models.Country.Germany, item.copy(film = FilmRef.tmdb(TmdbId(1176962))), Seq(decision)).film shouldBe Some(TmdbId(1176962))
     // a listing the model holds no decision for still gets a card
     val bare = ReviewDigest.clusterOf(models.Country.Germany, item, Nil)
-    (bare.members.map(_.venue), bare.shown) shouldBe ((Seq("KiKuBi"), Some(846864)))
+    (bare.members.map(_.venue), bare.shown) shouldBe ((Seq("KiKuBi"), Some(TmdbId(846864))))
   }
 
   "the checked-in digest" should "read every candidate, and list the agent judgements and candidates awaiting the user" in {

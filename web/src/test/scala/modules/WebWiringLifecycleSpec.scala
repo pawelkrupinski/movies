@@ -23,7 +23,7 @@ class WebWiringLifecycleSpec extends AnyFlatSpec with Matchers {
     ThreadLeaks.of {
       val wiring = new TestWebWiring()
       wiring.boot()
-      Seq(wiring.movieController, wiring.pageRefreshExecutor)
+      Seq[AnyRef](wiring.movieController, wiring.pageRefreshExecutor)
       wiring.managedResources.open should be >= 1
       wiring.shutdown()
       wiring.managedResources.open shouldBe 0

@@ -257,7 +257,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     release.countDown()
     eventually(savedAt.size == 2)
     overlap.get shouldBe 0
-    savedAt.toArray.toSeq shouldBe Seq(1, 2)
+    scala.jdk.CollectionConverters.IterableHasAsScala(savedAt).asScala.toSeq shouldBe Seq(1, 2)
     first.value // keep the compiler honest about the unused future
   }
 }

@@ -63,7 +63,7 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     val cards   = new AgentJudgedCards(names)
     cards.nameFilms(Seq(unnamed, unnamed.copy(venue = "w"))).value.flatMap(_.toOption).map(_.map(_.filmTitle)) shouldBe
       Some(Seq(Some("Seven (1995)"), Some("Seven (1995)")))
-    asked.toSeq shouldBe Seq(Seq((7, cc)))
+    asked.toSeq shouldBe Seq(Seq((TmdbId(7), cc)))
     new AgentJudgedCards(new TmdbFilmNames(None)).nameFilms(Seq(unnamed)).value.flatMap(_.toOption) shouldBe Some(Seq(unnamed))
   }
 

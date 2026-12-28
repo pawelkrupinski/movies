@@ -54,9 +54,9 @@ class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
     ranked.map(_._1.title) shouldBe Seq("Klondike")
     val (c, p) = ranked.head
     p.uncertainty shouldBe 0.5
-    p.served shouldBe Seq(Some(77))
+    p.served shouldBe Seq(Some(TmdbId(77)))
     p.reasons should contain("served as tmdb:77, the model decided tmdb:913760")
-    c.candidates.map(_.film) shouldBe Seq(77)
+    c.candidates.map(_.film) shouldBe Seq(TmdbId(77))
     // served as it was decided: no disagreement, and an own take stays off the queue
     queue(Seq(sure), served = Map(Matched -> Some(TmdbId(913760)))) shouldBe empty
   }
@@ -65,7 +65,7 @@ class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
     val ranked = queue(Seq(nothingDecision), served = Map(Nothing -> Some(TmdbId(42))))
     val (c, p) = ranked.head
     p.uncertainty shouldBe 0.5
-    c.shown shouldBe Some(42)
+    c.shown shouldBe Some(TmdbId(42))
     // a listing served with no film, as the model decided: they agree
     queue(Seq(nothingDecision), served = Map(Nothing -> None)).head._2.stagesDisagree shouldBe false
   }

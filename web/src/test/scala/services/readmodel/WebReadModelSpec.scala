@@ -98,7 +98,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned, servingCountry = Some(models.Country.UnitedStates))
     rm.reload()
 
-    rm.screeningsForCity(CitySlug("san-francisco")).map(_._id) shouldBe Seq("s1")
+    rm.screeningsForCity(CitySlug("san-francisco")).map(_._id) shouldBe Seq(ScreeningId("s1"))
     // The former slug is the SERVING country's: on the UK's deployment it is nothing.
     val uk = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned, servingCountry = Some(models.Country.UnitedKingdom))
     uk.reload()
@@ -116,7 +116,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertScreening(CityScreening(ScreeningId("us"), CardId("dune|2021"), CitySlug("aberdeen"), usVenue, None, Nil))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned, servingCountry = Some(models.Country.UnitedStates))
     rm.reload()
-    rm.screeningsForCity(CitySlug("aberdeen")).map(_._id) shouldBe Seq("us")
+    rm.screeningsForCity(CitySlug("aberdeen")).map(_._id) shouldBe Seq(ScreeningId("us"))
   }
 
   it should "prefer the freshly projected row over the stale one for the same venue" in {
@@ -129,7 +129,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
 
-    rm.screeningsForCity(CitySlug("san-francisco")).map(_._id) shouldBe Seq("new")
+    rm.screeningsForCity(CitySlug("san-francisco")).map(_._id) shouldBe Seq(ScreeningId("new"))
   }
 
   // A re-cluster moves venues between pages without renaming any: Turek's
@@ -146,10 +146,10 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
 
-    rm.screeningsForCity(CitySlug("turek")).map(_._id) shouldBe Seq("tur")
+    rm.screeningsForCity(CitySlug("turek")).map(_._id) shouldBe Seq(ScreeningId("tur"))
     rm.screeningsForCity(CitySlug("konin")) shouldBe empty
-    rm.screeningsForCity(CitySlug("poznan")).map(_._id) shouldBe Seq("muza")
-    rm.screeningsForCity(City.forCinema(models.KinoHalszka).get.slug).map(_._id) shouldBe Seq("halszka")
+    rm.screeningsForCity(CitySlug("poznan")).map(_._id) shouldBe Seq(ScreeningId("muza"))
+    rm.screeningsForCity(City.forCinema(models.KinoHalszka).get.slug).map(_._id) shouldBe Seq(ScreeningId("halszka"))
   }
 
   it should "leave a city that never changed slug reading only its own bucket" in {
@@ -161,7 +161,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
     rm.screeningsForCity(CitySlug("los-angeles")) shouldBe empty
     // And the retired slug itself still resolves, for anything reaching it directly.
-    rm.screeningsForCity(CitySlug("san-francisco-bay-area")).map(_._id) shouldBe Seq("s1")
+    rm.screeningsForCity(CitySlug("san-francisco-bay-area")).map(_._id) shouldBe Seq(ScreeningId("s1"))
   }
 
   // ── Boot: a write landing between the hydrate and the watches ───────────────
@@ -588,9 +588,9 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.deleteScreening(ScreeningId("s3"))
     rm.reload()
 
-    rm.screeningsForCity(CitySlug("wroclaw")).map(_._id) shouldBe Seq("s1")
+    rm.screeningsForCity(CitySlug("wroclaw")).map(_._id) shouldBe Seq(ScreeningId("s1"))
     rm.screeningsForCity(CitySlug("krakow")) shouldBe empty
-    rm.allScreenings().map(_._id) shouldBe Seq("s1")
+    rm.allScreenings().map(_._id) shouldBe Seq(ScreeningId("s1"))
   }
 
   // A drift reload runs with the change streams live, and its scan takes tens of seconds on the US
@@ -684,8 +684,8 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.healReads()
     rm.coldRetryTick()
 
-    rm.allMovies().map(_._id) shouldBe Seq("belle|2021")
-    rm.screeningsForCity(CitySlug("wroclaw")).map(_._id) shouldBe Seq("s1")
+    rm.allMovies().map(_._id) shouldBe Seq(CardId("belle|2021"))
+    rm.screeningsForCity(CitySlug("wroclaw")).map(_._id) shouldBe Seq(ScreeningId("s1"))
   }
 
   it should "complete its tick only when the read it made completed" in {
@@ -715,13 +715,13 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     seedBelle(repository, "wroclaw")
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
-    rm.allMovies().map(_._id) shouldBe Seq("belle|2021")
+    rm.allMovies().map(_._id) shouldBe Seq(CardId("belle|2021"))
     rm.hydrated shouldBe false
 
     screeningsFail.set(false)
     rm.coldRetryTick()
 
-    rm.screeningsForCity(CitySlug("wroclaw")).map(_._id) shouldBe Seq("s1")
+    rm.screeningsForCity(CitySlug("wroclaw")).map(_._id) shouldBe Seq(ScreeningId("s1"))
     rm.hydrated shouldBe true
   }
 
@@ -1213,13 +1213,13 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertMovie(titled("lalka-b", "Lalka", Some(2026)))
     repository.upsertScreening(screening("s-waw", "lalka-a", "warszawa"))
     val rm = started(repository)
-    rm.filmSlugs.idFor("lalka") shouldBe Some("lalka-a")
+    rm.filmSlugs.idFor("lalka") shouldBe Some(CardId("lalka-a"))
     val warsawBefore = rm.lastModifiedFor(CitySlug("warszawa"))
 
     repository.upsertMovie(titled("lalka-b", "Lalka", Some(2026))
       .copy(ratings = ratings.copy(imdbUrl = Some("https://www.imdb.com/title/tt0000002/"))))
 
-    rm.filmSlugs.idFor("lalka") shouldBe Some("lalka-b")
+    rm.filmSlugs.idFor("lalka") shouldBe Some(CardId("lalka-b"))
     rm.lastModifiedFor(CitySlug("warszawa")) should be > warsawBefore   // lalka-a's card links elsewhere now
     rm.stop()
   }

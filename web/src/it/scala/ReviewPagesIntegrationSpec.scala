@@ -148,7 +148,7 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
       new BsonDocument("_id", BsonString("Kino Muza\u241fmacbeth")).append("filmId", BsonString("m4"))
         .append("listingKey", BsonString(ListingKey.serialised(Vetoed))))
     new MongoReviewSource(serving.database).served() shouldBe Map(
-      ListingKey.serialised(Held) -> Some(1157322), ListingKey.serialised(Vetoed) -> None)
+      ListingKey.serialised(Held) -> Some(TmdbId(1157322)), ListingKey.serialised(Vetoed) -> None)
   }
 
   "the stored history" should "run in the order of the answers' own times, not the wall clock's" in {
