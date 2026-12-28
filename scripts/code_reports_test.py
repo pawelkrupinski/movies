@@ -11,6 +11,7 @@ Run: python3 scripts/code_reports_test.py"""
 from __future__ import annotations
 
 import contextlib
+import fnmatch
 import io
 import json
 import os
@@ -221,6 +222,60 @@ class MutationReportTest(CodeReportsCase):
             self.assertFalse([a for a in runner.report_runs()[0] if "strykerPreviousReport" in a], missing)
 
 
+class MethodLevelTest(CodeReportsCase):
+    """The fork's method level (1.1.2-bitcashier.9, extreme mutation): an opt-in first pass, reported apart and never
+    gated: its report leaves the directory the surviving-mutants gate reads, and its summary says it is not the operator run."""
+
+    def test_the_method_level_sets_the_fork_s_level_hands_no_previous_report_and_moves_its_report_off_the_gate(self) -> None:
+        self.files.write_text("target/previous/stryker4s-report/2026-11-08/report.json", report("Killed"))
+        self.files.write_text("target/stryker4s-report/2026-12-28/report.json", report("Killed", "Survived", "Ignored"))
+        runner = Scripted(self.files, [])
+        code, lines = self.run_tool(runner, "mutation", "base", "--level", "method", "--previous-report", "target/previous")
+        self.assertEqual(code, 0)
+        argv = runner.report_runs()[0]
+        self.assertIn('set base/strykerMutationLevel := "method"', argv)
+        self.assertFalse([a for a in argv if "strykerPreviousReport" in a])
+        self.assertEqual(argv[-1], "base/stryker")
+        self.assertEqual(lines[0], code_reports.METHOD_LEVEL_NOTE)
+        self.assertIn("NOT the operator run", lines[0])
+        self.assertEqual(lines[1], "report: /work/target/method-level-report/2026-12-28/report.json")
+        self.assertEqual(lines[2:6], ["Ignored\t1", "Killed\t1", "Survived\t1", "total\t3"])
+        self.assertFalse(self.files.exists("target/stryker4s-report/2026-12-28/report.json"))
+        # the gate's glob (ratchets.tsv `mutants-reports`) holds nothing of the method level's
+        self.assertIn("setting\tmutants-reports\ttarget/stryker4s-report/*/report.json", tool_file("ratchets.tsv"))
+        self.assertFalse(code_reports.METHOD_REPORTS.startswith(code_reports.REPORTS))
+
+    def test_the_operator_level_is_the_default_and_sets_no_level(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-28/report.json", report("Killed"))
+        runner = Scripted(self.files, [])
+        code, lines = self.run_tool(runner, "mutation", "base")
+        self.assertEqual(code, 0)
+        self.assertFalse([a for a in runner.report_runs()[0] if "strykerMutationLevel" in a])
+        self.assertTrue(lines[0].startswith("report: /work/target/stryker4s-report/"))
+
+    def test_the_method_level_plan_is_a_mutation_report_alone_with_no_gate_and_no_previous_report(self) -> None:
+        every = list(code_reports.PRODUCTION_MODULES)
+        lines = code_reports.plan("", every, {"base": "8"}, "method")
+        self.assertIn("coverage=false", lines)
+        self.assertIn("mutation=true", lines)
+        self.assertIn("mutation-level=method", lines)
+        self.assertEqual(lines[-2:], ["coverage-gate=false", "mutation-gate=false"])
+        rows = json.loads(next(l for l in lines if l.startswith("mutation-rows="))[len("mutation-rows="):])
+        self.assertEqual({r["previous"] for r in rows}, {""})
+        for reports, level in (("both", "method"), ("coverage", "method"), ("mutation", "extreme")):
+            with self.assertRaises(ValueError):
+                code_reports.plan(reports, [], None, level)
+
+    def test_the_workflow_names_the_method_level_s_artifact_apart_from_the_gate_s_pattern(self) -> None:
+        workflow = workflow_text()
+        mutation = workflow.split("\n    mutation:\n", 1)[1].split("\n    mutants-gate:\n", 1)[0]
+        self.assertIn("name: ${{ needs.plan.outputs.mutation-level == 'method' && 'method-level-report' || 'mutation-report' }}-${{ matrix.name }}",
+                      mutation)
+        self.assertIn('--level "$LEVEL"', mutation)
+        self.assertIn("pattern: mutation-report-*", workflow)
+        self.assertFalse(fnmatch.fnmatch("method-level-report-identity-2of12", "mutation-report-*"))
+
+
 class CoresTest(CodeReportsCase):
     """Ratchets results #2 (2026-12-25): uncapped, the coverage job's sbt and its three test forks burnt 12-13 cores
     of the measure cpuset's 14 where the runner scheduler charges a measurement 4, and every measurement queued."""
@@ -303,7 +358,7 @@ class MutatedSourcesTest(unittest.TestCase):
 
 
 class StrykerForkTest(unittest.TestCase):
-    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.8 from bitcashier's GitHub
+    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.9 from bitcashier's GitHub
     Packages, and nothing else needs its token: the normal build keeps upstream."""
 
     def test_the_mutation_job_alone_lays_the_fork_in_and_gets_the_token(self) -> None:
@@ -339,7 +394,7 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn("ubuntu-22.04", job)
 
     def test_the_overlay_names_the_fork_and_the_normal_build_keeps_upstream(self) -> None:
-        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.8"', tool_file(".github/stryker4s-fork/plugins.sbt"))
+        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.9"', tool_file(".github/stryker4s-fork/plugins.sbt"))
         self.assertNotIn("strykerTimeoutScope", tool_file(".github/stryker4s-fork/resolvers.sbt"))  # per-mutant turned Killed into Timeout
         self.assertIn("maven.pkg.github.com/bitcashier/stryker4s", tool_file(".github/stryker4s-fork/resolvers.sbt"))
         self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))
@@ -399,13 +454,14 @@ class PlanTest(unittest.TestCase):
         every = list(code_reports.PRODUCTION_MODULES)
         self.assertEqual(code_reports.plan("", []), ["coverage=true", "mutation=true", f"coverage-modules={','.join(every)}",
                                                      f"mutation-rows={json.dumps(code_reports.mutation_rows(every))}",
-                                                     "coverage-gate=true", "mutation-gate=true"])
+                                                     "mutation-level=operator", "coverage-gate=true", "mutation-gate=true"])
 
     def test_a_dispatch_narrows_the_reports_and_the_modules_in_the_build_order(self) -> None:
         self.assertEqual(code_reports.plan("mutation", ["web", "base"]),
                          ["coverage=false", "mutation=true", "coverage-modules=base,web",
                           'mutation-rows=[{"module": "base", "shard": "", "name": "base", "previous": ""}, '
-                          '{"module": "web", "shard": "", "name": "web", "previous": ""}]', "coverage-gate=false",
+                          '{"module": "web", "shard": "", "name": "web", "previous": ""}]', "mutation-level=operator",
+                          "coverage-gate=false",
                           "mutation-gate=false"])
 
     def test_a_shard_named_alone_is_its_one_row_and_no_gate(self) -> None:

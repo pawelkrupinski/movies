@@ -3,8 +3,9 @@ name: Code reports
 
 # THE COVERAGE AND MUTATION REPORTS AND THEIR GATES (the owner, 2026-12-25: the shared ratchets library's uncovered and
 # surviving-mutants gates, per file, read them; COVERAGE only falls, money-path code first; SURVIVING MUTANTS go to zero).
-# Weekly on ci-runner's explorer lane (movies-explore, one runner at most: the mutation rows run one at a time after the
-# coverage job), never on a push, and never THE GATE (no row of .github/gating-checks.tsv): a red
+# Weekly on ci-runner's movies-measure lane (the owner, 2026-12-28, "Run on movies-measure": the scheduler admits the
+# explorer lane last, so its rows almost never got a runner; one runner at most: the mutation rows run one at a time after
+# the coverage job), never on a push, and never THE GATE (no row of .github/gating-checks.tsv): a red
 # here is the weekly report's issue, not a hold on landing.
 #
 #   coverage            scripts/coverage-report: every production module's unit specs AND the integration suites of common, identity,
@@ -17,12 +18,16 @@ name: Code reports
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json (identity, past one 6 h job, is cut
 #                       into twelve size-balanced shards, `mutation-report-identity-<i>of12`, whose disjoint files the gate merges; its three
 #                       whole-resolve harnesses left out, code_reports.py MUTATION_EXCLUDED_SPECS). Under the
-#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.8, bitcashier's GitHub
+#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.9, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
 #                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
 #                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone. Each row hands the fork
 #                       its previous report (the plan's `previous`: the newest other run keeping the row's artifact), so a
 #                       mutant's earlier killer runs first; none kept, the row runs without it.
+#                       mutation-level=method (dispatch only): the fork's method level, one mutant a method body (a default
+#                       of its result type), a cheap first pass, NOT the operator run: a mutation report alone, no previous
+#                       report, its artifact `method-level-report-<row>` (target/method-level-report/), which neither the
+#                       gate's `mutation-report-*` pattern nor the next row's previous-report lookup reads; never gated.
 #   uncovered gate      (the coverage job's last step, over its own reports, where scoverage's absolute paths are the
 #                       checkout's) python3 -m ratchets.uncovered_gate check: test/resources/uncovered-baseline.tsv.
 #   mutants gate        every module's mutation artifact into target/, then python3 -m ratchets.mutants_gate check:
@@ -32,7 +37,8 @@ name: Code reports
 # `Mutation:` and its row raised).
 #
 # By hand: `gh workflow run code-reports.yml -f reports=mutation -f modules=base` (empty: both reports, every module;
-# a sharded module's row alone by its name, `-f modules=identity-2of12`).
+# a sharded module's row alone by its name, `-f modules=identity-2of12`; the method level's first pass:
+# `-f reports=mutation -f modules=identity-2of12 -f mutation-level=method`).
 # Every path an artifact keeps lies in the checkout, so it holds them at their repository paths (upload-artifact roots
 # them at the paths' common ancestor), where the library's gates read them. Neither job saves the sbt build cache: an instrumented build is never one another job restores.
 on:
@@ -51,6 +57,11 @@ on:
                 default: ''
             modules:
                 description: The production modules, or a shard's row (identity-2of12), comma-separated (empty is every one)
+                required: false
+                type: string
+                default: ''
+            mutation-level:
+                description: operator (the gate's, empty) or method (the fork's method level, a first pass, never gated)
                 required: false
                 type: string
                 default: ''
@@ -81,8 +92,10 @@ jobs:
             mutation-rows: ${{ steps.plan.outputs.mutation-rows }}
             coverage-gate: ${{ steps.plan.outputs.coverage-gate }}
             mutation-gate: ${{ steps.plan.outputs.mutation-gate }}
-            # The reports' label: ci-runner's explorer lane, below every optional measurement (lane-policy.tsv `exploration`):
-            # Code reports #18's mutation rows held movies-measure for 5 h and starved Library parity #70 of a runner.
+            mutation-level: ${{ steps.plan.outputs.mutation-level }}
+            # The reports' label: movies-measure (the owner, 2026-12-28, "Run on movies-measure"): on the explorer lane, which
+            # the scheduler admits last, the rows almost never got a runner. One runner at most (the mutation rows one at a
+            # time, after coverage): Code reports #18's three rows at once held movies-measure for 5 h (Library parity #70).
             lane: ${{ steps.lane.outputs.label }}
         steps:
             - uses: actions/checkout@v5
@@ -99,9 +112,10 @@ jobs:
               env:
                   REPORTS: ${{ inputs.reports }}
                   MODULES: ${{ inputs.modules }}
+                  LEVEL: ${{ inputs.mutation-level }}
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  python3 scripts/code_reports.py plan --reports "$REPORTS" --modules "$MODULES" \
+                  python3 scripts/code_reports.py plan --reports "$REPORTS" --modules "$MODULES" --level "$LEVEL" \
                       --repository "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
             - name: Which measure lane do the reports queue in?
               id: lane
@@ -191,12 +205,12 @@ jobs:
     mutation:
         name: mutation (${{ matrix.name }})
         # ONE RUNNER AT MOST: the rows start after the coverage job, whatever it answered, so the reports never hold two
-        # explorer-lane runners (run 52017996763's three rows beside each other held both movies-measure runners for ~9 h).
+        # measure-lane runners (run 52017996763's three rows beside each other held both movies-measure runners for ~9 h).
         needs: [plan, coverage]
         if: ${{ !cancelled() && needs.plan.outputs.mutation == 'true' }}
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
-        # Two test JVMs a row (--concurrency 2), one row at a time: a row runs for hours, and the explorer lane's slots are
-        # ci-runner's measurement slots too (Library parity #70 waited 5 h behind three rows).
+        # Two test JVMs a row (--concurrency 2), one row at a time: a row runs for hours on ci-runner's measurement slots
+        # (Library parity #70 waited 5 h behind three rows).
         # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
         # four the fork first runs keep 360 until a run measures them.
         timeout-minutes: ${{ matrix.module == 'base' && 15 || matrix.module == 'http' && 25 || matrix.module == 'scrapers' && 250 || 360 }}
@@ -256,6 +270,7 @@ jobs:
               env:
                   MODULE: ${{ matrix.module }}
                   SHARD: ${{ matrix.shard }}
+                  LEVEL: ${{ needs.plan.outputs.mutation-level || 'operator' }}
                   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
                   MONGODB_DB: kinowo
@@ -265,15 +280,18 @@ jobs:
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
-                  { echo "### ${{ matrix.name }}"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
+                  { echo "### ${{ matrix.name }} ($LEVEL level)"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            # The method level's artifact is named apart: the gate's `mutation-report-*` and the plan's previous-report
+            # lookup never read it.
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:
-                  name: mutation-report-${{ matrix.name }}
+                  name: ${{ needs.plan.outputs.mutation-level == 'method' && 'method-level-report' || 'mutation-report' }}-${{ matrix.name }}
                   overwrite: true
                   path: |
                       target/stryker4s-report/
+                      target/method-level-report/
                       target/mutation-report.tsv
                       target/mutation-report.log
                   if-no-files-found: ignore

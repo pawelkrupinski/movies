@@ -14,8 +14,8 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       `target/scala-<version>/scoverage-report/scoverage.xml`. Prints a line a module and one for the aggregate (`all`):
       name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
 
-  scripts/mutation-report <module> [--shard I/N] [--previous-report DIR] [--concurrency N] [--sbt PROGRAM] [--cores N]
-                          [--log FILE]
+  scripts/mutation-report <module> [--shard I/N] [--previous-report DIR] [--level operator|method] [--concurrency N]
+                          [--sbt PROGRAM] [--cores N] [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror and -source:future dropped
       from the mutated compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
@@ -24,19 +24,24 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       whole-resolve harnesses, paid once a mutant); the shards' reports name disjoint files, which the surviving-mutants gate
       merges. --previous-report: the newest report.json under DIR, an earlier run's of the same row, handed to the fork
       (`strykerPreviousReport`: each mutant's covering test files run its earlier killer first; upstream has no such
-      setting, so only the workflow passes it; none found sets nothing). --concurrency: test runners (default 2). The
+      setting, so only the workflow passes it; none found sets nothing). --level method: the fork's method level (extreme
+      mutation: one mutant a method, its body replaced by a default of its result type), a cheap first pass, NOT the
+      operator run: no previous report, its report moved to `target/method-level-report/<timestamp>/report.json`, where the
+      surviving-mutants gate never reads, and its summary's first line says so. --concurrency: test runners (default 2). The
       weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.8, from GitHub Packages), which mutates every source
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.9, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
       keeps upstream (project/stryker4s.sbt).
 
-  scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...] [--repository O/R --run ID]
+  scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...] [--level operator|method]
+                               [--repository O/R --run ID]
       the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>`,
       `mutation-rows=<json list of {module, shard, name, previous}>` (a row a module, a SHARDED_MODULES module a row a
       shard; `previous` the newest other run of the repository still keeping the row's `mutation-report-<name>` artifact,
       empty for none or when gh cannot say), and `coverage-gate` / `mutation-gate` (true when that report runs over EVERY module:
-      only a whole report is judged by the library's uncovered and surviving-mutants gates) for $GITHUB_OUTPUT. Empty
+      only a whole report is judged by the library's uncovered and surviving-mutants gates), `mutation-level`
+      (--level, operator when empty; method: a mutation report alone, no previous report, never gated) for $GITHUB_OUTPUT. Empty
       flags (a scheduled run's) are both reports, every module. A module may be named by one of its rows
       (`identity-2of12`): that row alone.
 
@@ -103,6 +108,13 @@ CLEAR = "session clear"
 UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
 HEADER = "module\tstatements\tinvoked\tuncovered\tpercent"
 REPORTS = os.path.join("target", "stryker4s-report")
+# THE METHOD LEVEL (the fork's `strykerMutationLevel`, since 1.1.2-bitcashier.9): one mutant a method, its body replaced by a
+# default of its result type -- a cheap first pass for pseudo-tested methods, NOT the operator run. Its report moves out of
+# REPORTS (ratchets.tsv `mutants-reports` reads target/stryker4s-report/*/report.json) to here, so no gate ever reads it.
+LEVELS = ("operator", "method")
+METHOD_REPORTS = os.path.join("target", "method-level-report")
+METHOD_LEVEL_NOTE = ("level: method -- extreme mutation, one mutant a method body: NOT the operator run, never read by the "
+                     "surviving-mutants gate")
 
 
 # ── coverage ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -176,16 +188,18 @@ def parsed_shard(text: str) -> Tuple[int, int]:
     return int(index), int(count)
 
 
-def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = (), previous: Optional[str] = None
-                      ) -> List[str]:
+def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = (), previous: Optional[str] = None,
+                      level: str = "operator") -> List[str]:
     """scripts/mutation-check's settings over every source of the module (`sources`: only these, a shard's), every one of its
     specs (and, for a module with an `it` config, its integration suites: they need Mongo, MONGODB_URI); `previous`, an
-    earlier run's report.json, handed to the stryker4s fork, which runs a mutant's earlier killing test file first."""
+    earlier run's report.json, handed to the stryker4s fork, which runs a mutant's earlier killing test file first;
+    `level` method, the fork's method level (its mutant ids are not the operator run's, so no previous report)."""
     excluded = [f"!{spec}" for spec in MUTATION_EXCLUDED_SPECS.get(module, ())]
     commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], excluded, concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
     # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
     keep = [f"set {module}/strykerCleanTmpDir := false"] + (
+        [f'set {module}/strykerMutationLevel := "method"'] if level == "method" else
         [f'set {module}/strykerPreviousReport := file("{previous}")'] if previous else [])
     return commands[:-1] + keep + widening + commands[-1:]
 
@@ -229,17 +243,23 @@ def refuse_unknown(reports: str, modules: Sequence[str]) -> None:
                          f"identity-1of{SHARDED_MODULES['identity']})")
 
 
-def plan(reports: str, modules: Sequence[str], previous: Optional[Mapping[str, str]] = None) -> List[str]:
-    """The plan job's output lines; ValueError on an unknown report, module or row."""
+def plan(reports: str, modules: Sequence[str], previous: Optional[Mapping[str, str]] = None, level: str = "operator"
+         ) -> List[str]:
+    """The plan job's output lines; ValueError on an unknown report, module, row or level. The method level is a mutation
+    report alone (empty reports: mutation), never gated and handed no previous report."""
     refuse_unknown(reports, modules)
-    rows = [{**row, "previous": (previous or {}).get(row["name"], "")} for row in chosen_rows(modules)]
+    method = level == "method"
+    if level not in LEVELS or (method and reports not in ("", "mutation")):
+        raise ValueError(f"unknown level {level!r} or the method level asked with {reports!r} (levels: {' '.join(LEVELS)}; "
+                         f"the method level is a mutation report alone)")
+    rows = [{**row, "previous": "" if method else (previous or {}).get(row["name"], "")} for row in chosen_rows(modules)]
     chosen = [m for m in PRODUCTION_MODULES if m in {row["module"] for row in rows}]
     # a gate judges a whole report: a narrowed one (a module, or a row of one, left out) would read as files gone
     every = len(rows) == len(mutation_rows(PRODUCTION_MODULES))
-    coverage, mutation = "coverage" in PLANNED[reports], "mutation" in PLANNED[reports]
+    coverage, mutation = "coverage" in PLANNED[reports] and not method, "mutation" in PLANNED[reports]
     return [f"coverage={str(coverage).lower()}", f"mutation={str(mutation).lower()}",
-            f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(rows)}",
-            f"coverage-gate={str(coverage and every).lower()}", f"mutation-gate={str(mutation and every).lower()}"]
+            f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(rows)}", f"mutation-level={level}",
+            f"coverage-gate={str(coverage and every).lower()}", f"mutation-gate={str(mutation and every and not method).lower()}"]
 
 
 def newest_other_run(listed: object, run: str) -> str:
@@ -264,12 +284,15 @@ def planned(argv: List[str], gh: GitHub) -> int:
     parser.add_argument("--modules", default="")
     parser.add_argument("--repository", default="", help="O/R: look up each row's previous report there")
     parser.add_argument("--run", default="", help="this run's id, whose own artifacts are no previous report")
+    parser.add_argument("--level", default="", help="operator (empty: the weekly gate's) or method (a first pass, ungated)")
     args = parser.parse_args(argv)
     modules = [m for m in args.modules.replace(" ", ",").split(",") if m]
+    level = args.level.strip() or "operator"
     try:
         reports = args.reports.strip()
-        names = [row["name"] for row in chosen_rows(modules)] if args.repository and "mutation" in PLANNED.get(reports, ()) else []
-        print("\n".join(plan(reports, modules, previous_runs(gh, args.repository, args.run, names))))
+        looked_up = args.repository and level == "operator" and "mutation" in PLANNED.get(reports, ())
+        names = [row["name"] for row in chosen_rows(modules)] if looked_up else []
+        print("\n".join(plan(reports, modules, previous_runs(gh, args.repository, args.run, names), level)))
     except ValueError as e:
         print(f"code_reports.py plan: {e}", file=sys.stderr)
         return 2
@@ -317,6 +340,9 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
         parser.add_argument("--concurrency", type=int, default=2)
         parser.add_argument("--shard", default="", help="I/N: the I-th of N size-balanced groups of the module's sources")
         parser.add_argument("--previous-report", default="", help="DIR holding an earlier run's report.json (the fork's)")
+        parser.add_argument("--level", choices=LEVELS, default="operator",
+                            help="the fork's mutation level: operator (the gate's) or method (a first pass, its report "
+                                 f"moved to {METHOD_REPORTS}, never gated; no previous report)")
     sbt_flags(parser, os.path.join(TOOLS, "target", f"{report}-report.log"))
     args = parser.parse_args(argv)
     if getattr(args, "shard", ""):
@@ -343,13 +369,20 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     if report == "coverage":
         modules = [m for m in args.modules.split(",") if m]
         return (1, []) if run(coverage_commands(modules, not args.no_integration)) != 0 else (0, coverage_summary(files, modules))
-    previous = newest_report(files, args.previous_report) if args.previous_report else None
+    method = args.level == "method"
+    previous = newest_report(files, args.previous_report) if args.previous_report and not method else None
     status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard),
-                                   files.path(previous) if previous else None))
+                                   files.path(previous) if previous else None, args.level))
     found = newest_report(files, REPORTS)
     if status != 0 or found is None:
         return 1, []
-    return 0, [f"report: {files.path(found)}", *mutation_counts(files.read_text(found))]
+    if not method:
+        return 0, [f"report: {files.path(found)}", *mutation_counts(files.read_text(found))]
+    moved = os.path.join(METHOD_REPORTS, os.path.basename(os.path.dirname(found)))
+    files.make_directories(METHOD_REPORTS)
+    files.move(os.path.dirname(found), moved)
+    report = os.path.join(moved, "report.json")
+    return 0, [METHOD_LEVEL_NOTE, f"report: {files.path(report)}", *mutation_counts(files.read_text(report))]
 
 
 def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
