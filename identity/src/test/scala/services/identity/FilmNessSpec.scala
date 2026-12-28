@@ -13,6 +13,19 @@ class FilmNessSpec extends AnyFunSuite {
     assert(tanzwut.nonEventWords == Set("tanzwut", "special", "guest", "sagenbringer"))
   }
 
+  test("a compound carrying an event's stem is an event word, one naming film is not") {
+    assert(listing("Halloweenparty Kinokonzert").eventWords == Seq("halloweenparty", "kinokonzert"))
+    assert(listing("Filmkonzert Pornfilmfestival").eventWords.isEmpty)
+  }
+
+  test("a bracketed decoration parts the words either side of it, and bills none of its own") {
+    assert(listing("Gala(Pyjama Party)Show").eventWords == Seq("gala", "show"))
+  }
+
+  test("a number is no word of the billing's own, a word holding a digit is") {
+    assert(listing("Tanzwut Live 2026 Tour 12345 Radio1").nonEventWords == Set("tanzwut", "radio1"))
+  }
+
   test("a billing relaying a broadcast reads none") {
     assert(listing("NT Live: Hay Fever").eventWords.isEmpty)
   }
