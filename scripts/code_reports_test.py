@@ -23,7 +23,7 @@ from typing import List, Sequence, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
-from seams.tool_files import Files  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
 from vcs.tool_github import InMemoryGh  # noqa: E402
 
@@ -198,6 +198,28 @@ class MutationReportTest(CodeReportsCase):
             mutated.append(re.findall(r'"([^"]+)"', line))
         self.assertEqual(sorted(p for group in mutated for p in group), sorted(sources))
         self.assertTrue(all(len(group) >= 4 for group in mutated))
+
+    def test_a_pinned_source_stays_in_its_shard_a_new_one_joins_the_lightest_and_a_deleted_one_drops_out(self) -> None:
+        for name, size in (("A", 50), ("B", 10), ("C", 10), ("New", 5)):
+            self.files.write_text(f"identity/src/main/scala/s/{name}.scala", "x" * size)
+        pins = {"identity/src/main/scala/s/A.scala": 1, "identity/src/main/scala/s/B.scala": 2,
+                "identity/src/main/scala/s/C.scala": 2, "identity/src/main/scala/s/Gone.scala": 1}
+        self.files.write_text(code_reports.SHARD_FILE, "# header\n" + "".join(f"identity\t{i}\t{p}\n" for p, i in pins.items()) +
+                              "other\t1\tother/src/main/scala/X.scala\n")
+        self.assertEqual(code_reports.shard_sources(self.files, "identity", "1/2"), ["identity/src/main/scala/s/A.scala"])
+        # New (5 bytes) joins shard 2, which holds 20 bytes against shard 1's 50
+        self.assertEqual(code_reports.shard_sources(self.files, "identity", "2/2"),
+                         [f"identity/src/main/scala/s/{n}.scala" for n in ("B", "C", "New")])
+
+    def test_every_production_source_of_a_sharded_module_is_in_exactly_one_pinned_shard(self) -> None:
+        for module, count in code_reports.SHARDED_MODULES.items():
+            disk = Files(LocalDisk(), code_reports.TOOLS)
+            members = [p for i in range(1, count + 1) for p in code_reports.shard_sources(disk, module, f"{i}/{count}")]
+            sources = sorted(os.path.relpath(p, disk.path("")) for p in disk.under(f"{module}/src/main/scala")
+                             if p.endswith(".scala"))
+            self.assertEqual(sorted(members), sources)
+            pinned = code_reports.pinned_shards(tool_file(code_reports.SHARD_FILE), module)
+            self.assertTrue(all(1 <= shard <= count for shard in pinned.values()))
 
     def test_a_malformed_shard_is_a_usage_error(self) -> None:
         for shard in ("0/3", "4/3", "x", "1/"):

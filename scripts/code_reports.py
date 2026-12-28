@@ -19,7 +19,7 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror and -source:future dropped
       from the mutated compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
-      mutants by status. --shard I/N: only the I-th of N size-balanced groups of the module's sources (SHARDED_MODULES: the
+      mutants by status. --shard I/N: only the I-th of N groups of the module's sources, pinned by test/resources/mutation-shards.tsv (SHARDED_MODULES: the
       identity module outgrew one 6 h job), every spec still run but MUTATION_EXCLUDED_SPECS' (identity's three
       whole-resolve harnesses, paid once a mutant); the shards' reports name disjoint files, which the surviving-mutants gate
       merges. --previous-report: the newest report.json under DIR, an earlier run's of the same row, handed to the fork
@@ -92,6 +92,10 @@ INTEGRATION_MODULES = ("common", "identity", "web", "worker")
 # left out (1.6x fewer seconds a mutant), puts a shard at 36 h x 6/12 / 1.6 = 113 min or more: probe: a code-reports
 # dispatch of identity alone, base: not yet measured. The rows run one at a time, so a shard more costs only its setup.
 SHARDED_MODULES = {"identity": 12}
+# WHICH SHARD HOLDS WHICH SOURCE is pinned here (module, shard, path), generated once from the size balancing of 2026-12-28: size
+# balancing alone moved 21 of 24 files of identity's shard 2 between two weeks, so no shard's numbers compared across runs. A
+# source not listed (new) joins the lightest shard, a deleted one drops out; CodeReportsTest holds every source in exactly one.
+SHARD_FILE = os.path.join("test", "resources", "mutation-shards.tsv")
 # THE SPECS A MUTATION RUN LEAVES OUT (2026-12-27; Stryker's testFilter, `!<suite>`): Stryker4s runs, for each mutant, every
 # test covering its line, so a slow harness that covers the whole resolver is paid once a mutant. identity's three
 # equivalence and budget harnesses replay whole resolves (Main run 52091751868, a `test` row: 243, 107 and 98 s, its three
@@ -170,16 +174,31 @@ def integration_widening(module: str) -> List[str]:
             f'set {test} / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", "{LIVE_SITES_TAG}")']
 
 
-def shard_of(sources: Sequence[Tuple[str, int]], index: int, count: int) -> List[str]:
-    """The `index`-th (1-based) of `count` groups of `sources` (path, size): the largest first onto the lightest group
-    (ties by path), so the groups hold about the same bytes and every source is in exactly one."""
+def shard_of(sources: Sequence[Tuple[str, int]], index: int, count: int, pinned: Mapping[str, int]) -> List[str]:
+    """The `index`-th (1-based) of `count` groups of `sources` (path, size): a source PINNED (SHARD_FILE) to a shard of the
+    count stays there, so a shard's members move only when its own files do; each unpinned one (new since the pinning) joins
+    the lightest group by bytes, the largest first (ties by index, then path); a pinned path no longer a source is dropped."""
     groups: List[List[str]] = [[] for _ in range(count)]
     weights = [0] * count
-    for path, size in sorted(sources, key=lambda source: (-source[1], source[0])):
+    fresh: List[Tuple[str, int]] = []
+    for path, size in sources:
+        home = pinned.get(path, 0)
+        if 1 <= home <= count:
+            groups[home - 1].append(path)
+            weights[home - 1] += size
+        else:
+            fresh.append((path, size))
+    for path, size in sorted(fresh, key=lambda source: (-source[1], source[0])):
         lightest = weights.index(min(weights))
         groups[lightest].append(path)
         weights[lightest] += size
     return sorted(groups[index - 1])
+
+
+def pinned_shards(text: str, module: str) -> Mapping[str, int]:
+    """SHARD_FILE's rows (module, shard, path; `#` lines aside) of `module`: path -> shard."""
+    rows = [line.split("\t") for line in text.splitlines() if line and not line.startswith("#")]
+    return {path: int(shard) for m, shard, path in rows if m == module}
 
 
 def parsed_shard(text: str) -> Tuple[int, int]:
@@ -351,7 +370,7 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
     else:
         parser.add_argument("module", choices=PRODUCTION_MODULES)
         parser.add_argument("--concurrency", type=int, default=2)
-        parser.add_argument("--shard", default="", help="I/N: the I-th of N size-balanced groups of the module's sources")
+        parser.add_argument("--shard", default="", help="I/N: the I-th of N groups of the module's sources")
         parser.add_argument("--previous-report", default="", help="DIR holding an earlier run's report.json (the fork's)")
         parser.add_argument("--level", choices=LEVELS, default="operator",
                             help="the fork's mutation level: operator (the gate's) or method (a first pass, its report "
@@ -373,7 +392,8 @@ def shard_sources(files: Files, module: str, shard: str) -> List[str]:
     index, count = parsed_shard(shard)
     root = files.path("")
     found = [p for p in files.under(f"{module}/src/main/scala") if p.endswith(".scala")]
-    return shard_of([(os.path.relpath(p, root), files.size(p)) for p in found], index, count)
+    pinned = pinned_shards(files.read_text(SHARD_FILE), module) if files.is_file(SHARD_FILE) else {}
+    return shard_of([(os.path.relpath(p, root), files.size(p)) for p in found], index, count, pinned)
 
 
 def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[str]], int], files: Files
