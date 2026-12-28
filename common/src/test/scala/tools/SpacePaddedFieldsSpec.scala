@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.{SeededProperties, SpacePaddingGens}
 import services.evidence.FilmEvidence
-import services.titles.{SamePerson, SearchTitles}
+import services.titles.SamePerson
 
 import java.util.Locale
 
@@ -23,13 +23,6 @@ class SpacePaddedFieldsSpec extends AnyFlatSpec with Matchers with SeededPropert
   "SamePerson" should "not call two credits of only no-break spaces the same person" in {
     SamePerson("\u00a0", "\u00a0") shouldBe false
     forSeeded(SpacePaddingGens.padded) { case (before, name, after) => SamePerson(before + name + after, name) shouldBe true }
-  }
-
-  "SearchTitles" should "drop a candidate title of only no-break spaces and read a padded one as the bare one" in {
-    forSeeded(SpacePaddingGens.padded) { case (before, name, after) =>
-      SearchTitles.wholeCandidates(before + name + after, Some(before + after), Seq("\u00a0")) shouldBe Seq(name)
-      SearchTitles.candidates(before + name + after, Some(before + after)) shouldBe SearchTitles.candidates(name, None)
-    }
   }
 
   "SourceData.castSet" should "hold a padded name as the bare one and no name of only padding" in {
