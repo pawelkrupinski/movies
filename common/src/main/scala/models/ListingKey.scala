@@ -104,12 +104,14 @@ object ListingKey {
       case None    => Published(cinema.displayName, raw, year, directors.map(_.trim).filter(_.nonEmpty).distinct.sorted)
     }
 
+  given Ordering[ListingKey] = ordering
+
   /** By venue, a page's listing before a published one, then the page (native) or the title, year as text and the
    *  directors (published) — the order of the tuple `(venue, kind, page, raw, year as text, directors joined by NUL)`,
    *  compared field by field rather than built per comparison: sorting a US projection's ~100k keys made two tuples,
    *  a year string and a joined string at every one of its ~2M comparisons. So no `(a, b) match` and no iterator here
    *  either: each is an object a comparison, free only where the JIT's escape analysis happens to remove it. */
-  given ordering: Ordering[ListingKey] = new Ordering[ListingKey] {
+  object ordering extends Ordering[ListingKey] {
     def compare(a: ListingKey, b: ListingKey): Int = {
       val byVenue = a.venue.compareTo(b.venue)
       if byVenue != 0 then byVenue
