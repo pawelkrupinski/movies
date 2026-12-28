@@ -107,6 +107,8 @@ private[identity] object TitleTextMeasures {
     })
     // By the titles it reads, hashed once per listing: a listing's own hash walks its decorations' whole learned set.
     private val memo = scala.collection.concurrent.TrieMap.empty[MeasuredListing.TitleInputs, Set[String]]
+    /** How many listings' qualifiers it holds. */
+    private[measures] def remembered: Int = memo.size
   }
   object Qualifiers {
     val Unknown: Qualifiers = Qualifiers(Map.empty)
