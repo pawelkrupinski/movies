@@ -41,7 +41,7 @@ import tools.HttpFetch
  */
 class KinoTomiClient(protected val http: HttpFetch, override val cinema: Cinema = KinoTomi) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with PageDetails {
 
-  import KinoTomiClient._
+  import KinoTomiClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parse(html, cinema)
 
@@ -72,7 +72,7 @@ object KinoTomiClient {
       val format  = Option(link.selectFirst("span")).map(s => FormatTags.formatTokensIn(s.text)).getOrElse(Nil)
       val filmUrl = Option(link.attr("abs:href")).filter(_.nonEmpty)
       val poster  = Option(row.selectFirst(".movie-name img[src]")).flatMap(ScrapeImages.largestImageUrl)
-      if (title.isEmpty) Seq.empty
+      if title.isEmpty then Seq.empty
       else row.select(".movie-schedule a.item[href*='zamowienie/']").asScala.toSeq.flatMap { a =>
         ScrapeClock.parseHHmm(a.text).map { time =>
           ScrapedSlot(title, LocalDateTime.of(date, time), Option(a.attr("abs:href")).filter(_.nonEmpty), filmUrl, poster, format = format)

@@ -43,7 +43,7 @@ class KinoZaRogiemSiedlecClient(
   today:            => LocalDate
 ) extends SingleSiteScraper with PageDetails {
 
-  import KinoZaRogiemSiedlecClient._
+  import KinoZaRogiemSiedlecClient.*
 
   override val detailGroup: String = "kzr-siedlec"
 
@@ -91,7 +91,7 @@ object KinoZaRogiemSiedlecClient {
    *  entries (or [[MaxPages]] is hit). */
   private[cinemas] def fetchPages(http: HttpFetch): Seq[String] =
     Iterator.from(1).take(MaxPages)
-      .map(page => HttpRead.page(http, if (page == 1) RepertoireUrl else s"$RepertoireUrl?product-page=$page"))
+      .map(page => HttpRead.page(http, if page == 1 then RepertoireUrl else s"$RepertoireUrl?product-page=$page"))
       .takeWhile(html => !Jsoup.parse(html, BaseUrl).select("ul.products li.product").isEmpty)
       .toList
 
@@ -115,14 +115,14 @@ object KinoZaRogiemSiedlecClient {
 
   private def parseProduct(li: Element, today: LocalDate): Option[RawSlot] = {
     val rawTitle = Option(li.selectFirst("h2.woocommerce-loop-product__title")).map(_.text.trim).getOrElse("")
-    for {
+    for
       m        <- TitlePat.findFirstMatchIn(rawTitle)
       title     = m.group(1).trim
       remainder = rawTitle.substring(m.end)
       dayMonth <- ScrapeDates.parseDayMonth(remainder)
       time     <- ScrapeClock.parseHHmm(remainder)
       date     <- ScrapeDates.upcomingDate(dayMonth, today)
-    } yield RawSlot(
+    yield RawSlot(
       title      = title,
       dateTime   = date.atTime(time),
       bookingUrl = Option(li.selectFirst("a.ast-loop-product__link")).map(_.attr("abs:href")).filter(_.nonEmpty),

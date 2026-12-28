@@ -78,7 +78,7 @@ class AlamoDrafthouseClient(
   today:     => LocalDate
 ) extends SingleSiteScraper with DetailEnricher {
 
-  import AlamoDrafthouseClient._
+  import AlamoDrafthouseClient.*
 
   /** A national chain fed by one central schedule service, so the per-cinema
    *  aggregator fallback shouldn't shadow it (see `FallbackEligibility`). */

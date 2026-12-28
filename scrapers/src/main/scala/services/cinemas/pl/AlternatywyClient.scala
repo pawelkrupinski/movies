@@ -44,7 +44,7 @@ class AlternatywyClient(
   today: => LocalDate,
   titles: TitleNormalizer
 ) extends SingleSiteScraper with OnlyMovieEventsFilter with PageDetails {
-  import AlternatywyClient._
+  import AlternatywyClient.*
 
   val cinema: Cinema = KinoAlternatywy
 
@@ -87,9 +87,9 @@ class AlternatywyClient(
     val headings = mutable.ArrayBuffer.empty[String]
     val out      = mutable.ArrayBuffer.empty[Screening]
     nodes.foreach { element =>
-      if (element.tagName == "span") { headings += element.text().trim; () }
+      if element.tagName == "span" then { headings += element.text().trim; () }
       else {
-        if (headings.length >= 4)
+        if headings.length >= 4 then
           screeningFrom(headings.takeRight(4).toSeq, element).foreach(out += _)
         headings.clear()
       }
@@ -101,14 +101,14 @@ class AlternatywyClient(
     val Seq(dayStr, monthStr, timeStr, roomStr) = quad
     val rawTitle = img.attr("alt")
     val title    = cleanTitle(rawTitle, titles)
-    if (!roomStr.toLowerCase(Locale.ROOT).startsWith("sala:") || title.isEmpty) None
-    else for {
+    if !roomStr.toLowerCase(Locale.ROOT).startsWith("sala:") || title.isEmpty then None
+    else for
       day        <- dayStr.toIntOption
       month      <- ScrapeDates.PolishMonths.get(monthStr.trim.toLowerCase(Locale.ROOT))
       time       <- TimePat.findFirstMatchIn(timeStr.trim).flatMap(ScrapeClock.clockAt(_, 1))
       date       <- ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofWeeks(1)))
       dateTime    = date.atTime(time)
-    } yield {
+    yield {
       val room      = roomStr.split(":", 2).lastOption.map(_.trim).filter(_.nonEmpty)
       val posterUrl = Some(img.attr("data-src")).map(_.trim).filter(_.nonEmpty).map(ResizedPoster.fullSize)
       val filmUrl   = img.parents().asScala.find(_.tagName == "a").map(_.attr("href")).filter(_.nonEmpty)

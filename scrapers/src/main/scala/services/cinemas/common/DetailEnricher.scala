@@ -80,8 +80,8 @@ case class FilmDetail(
    *  canonical countries and its genres with the page's raw ones — undone by the next listing
    *  build, redone by the next re-read. */
   def changedSince(before: FilmDetail): FilmDetail = {
-    def opt[A](now: Option[A], was: Option[A])(using CanEqual[A, A]): Option[A] = if (now == was) None else now
-    def seq[A](now: Seq[A], was: Seq[A])(using CanEqual[A, A]): Seq[A]          = if (now == was) Seq.empty else now
+    def opt[A](now: Option[A], was: Option[A])(using CanEqual[A, A]): Option[A] = if now == was then None else now
+    def seq[A](now: Seq[A], was: Seq[A])(using CanEqual[A, A]): Seq[A]          = if now == was then Seq.empty else now
     FilmDetail(
       synopsis       = opt(synopsis, before.synopsis),
       cast           = seq(cast, before.cast),
@@ -97,7 +97,7 @@ case class FilmDetail(
   /** `authoritative` flips each detail-owned field from "fill the gap" to "the
    *  page just told us, believe it" — never overwriting with nothing either way. */
   private def merged(slot: SourceData, screeningTokens: ScreeningTokens, authoritative: Boolean): SourceData = {
-    val (first, second) = if (authoritative) (pageFields, slot) else (slot, pageFields)
+    val (first, second) = if authoritative then (pageFields, slot) else (slot, pageFields)
     def seq[A](field: SourceData => Seq[A]): Seq[A] = Some(field(first)).filter(_.nonEmpty).getOrElse(field(second))
     slot.copy(
       // Detail-owned: what the page's own metadata block states about the film.
@@ -123,8 +123,8 @@ case class FilmDetail(
    *  already set. Through `ScreeningTokens` like every other badge — this is the second way a source's own words
    *  reach a showtime, and a detail page words them as freely as a listing does. */
   private def badged(showtimes: Seq[Showtime], screeningTokens: ScreeningTokens): Seq[Showtime] =
-    if (format.isEmpty) showtimes
-    else showtimes.map(st => if (st.format.isEmpty) st.copy(format = screeningTokens.normalize(format)) else st)
+    if format.isEmpty then showtimes
+    else showtimes.map(st => if st.format.isEmpty then st.copy(format = screeningTokens.normalize(format)) else st)
 }
 
 /**

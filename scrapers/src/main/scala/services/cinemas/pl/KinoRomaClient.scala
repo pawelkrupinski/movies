@@ -34,7 +34,7 @@ class KinoRomaClient(
   today:            => LocalDate
 ) extends ListingPageScraper(http, KinoRomaClient.RepertoireUrl, KinoRomaClient.BaseUrl) {
 
-  import KinoRomaClient._
+  import KinoRomaClient.*
 
   protected def parsePage(html: String): Seq[CinemaMovie] =
     SlotsToMovies.byFilmPage(parseDocument(Jsoup.parse(html), today), cinema, slug => s"$BaseUrl/repertuar/$slug")
@@ -63,12 +63,12 @@ object KinoRomaClient {
       // "Dramat , Obyczajowy" / "gangsterski, dramat, komedia" in the poster box's category cell
       val genres = ScraperParse.genreNames(Option(box.selectFirst("div.category")).map(_.text).toSeq.flatMap(ScraperParse.commaItems))
 
-      for {
+      for
         t    <- title
         slug <- filmSlug
         date <- parseDate(dateText, today)
         time <- ScrapeClock.parseHHmm(hourText)
-      } yield FilmPageCard(t, slug, LocalDateTime.of(date, time), posterUrl, year, genres)
+      yield FilmPageCard(t, slug, LocalDateTime.of(date, time), posterUrl, year, genres)
     }
 
   /** "DD.MM" → LocalDate; if the date would be more than 60 days in the past,

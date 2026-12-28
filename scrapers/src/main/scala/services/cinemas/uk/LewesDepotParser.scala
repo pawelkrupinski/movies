@@ -35,7 +35,7 @@ object LewesDepotParser {
   def filmUrls(html: String, base: String): Seq[String] = {
     val page = Jsoup.parse(html, base)
     val links = page.select("a[href], [data-link]").asScala.toSeq.flatMap { element =>
-      Seq(element.attr("abs:href"), if (element.hasAttr("data-link")) base.stripSuffix("/") + element.attr("data-link") else "").filter(_.nonEmpty)
+      Seq(element.attr("abs:href"), if element.hasAttr("data-link") then base.stripSuffix("/") + element.attr("data-link") else "").filter(_.nonEmpty)
     }
     links.filter(url => FilmPath.matches(java.net.URI.create(url).getPath) && url.startsWith(base)).map(_.takeWhile(c => c != '?' && c != '#')).distinct
   }
@@ -44,12 +44,12 @@ object LewesDepotParser {
    *  (not a film) and for a page with no screening within the horizon. */
   def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page  = Jsoup.parse(html, url)
-    for {
+    for
       title <- Option(page.selectFirst("div.film-details-single h2")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       block <- Option(page.selectFirst("div.film-details-column h1.visible-sm")).flatMap(h1 => Option(h1.parent))
       line   = lineOf(block) if !line.fragments.contains("Depot event")
       shown  = showtimes(page, today, line.formats) if shown.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = line.runtime, releaseYear = line.year, countries = line.countries),
       cinema    = cinema,
       posterUrl = Option(page.selectFirst("div.btn-vid img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -72,7 +72,7 @@ object LewesDepotParser {
     val rest      = fragments.dropWhile(!_.matches("(?i)\\d+\\s*mins?"))
     val afterRuntime = rest.drop(1)
     val year      = afterRuntime.headOption.filter(Year.matches).map(_.toInt)
-    val afterYear = if (year.isDefined) afterRuntime.drop(1) else afterRuntime
+    val afterYear = if year.isDefined then afterRuntime.drop(1) else afterRuntime
     Line(
       fragments   = fragments,
       runtime     = rest.headOption.flatMap(ScraperParse.minutesIn),
@@ -88,13 +88,13 @@ object LewesDepotParser {
       .toSeq.flatMap(ScraperParse.commaItems)
 
   private def showtimes(page: Document, today: LocalDate, formats: List[String]): Seq[Showtime] =
-    for {
+    for
       batch  <- page.select("div.performance-batch").asScala.toSeq
       day    <- Option(batch.selectFirst("div.show_date p")).flatMap(label => AdmitOneScheduleParser.dayOf(label.text, today)).toSeq if ScrapeHorizon.includes(today)(day)
       slot   <- batch.select("div.date_time").asScala.toSeq
       button <- Option(slot.selectFirst("a.film-time")).toSeq
       time   <- ScrapeClock.meridiemClockIn(button.text).toSeq
-    } yield Showtime(
+    yield Showtime(
       dateTime   = day.atTime(time),
       bookingUrl = Option(slot.selectFirst("a[href*=booknow]")).map(_.attr("abs:href")).filter(_.nonEmpty),
       room       = Option(button.attr("title")).map(_.trim).filter(_.nonEmpty),

@@ -29,7 +29,7 @@ class SaffronScreenClient(
   @scala.annotation.tailrec
   private def collection[A](kind: String, fields: String, number: Int = 1, found: Seq[A] = Nil)(read: String => Seq[A]): Seq[A] = {
     val items = read(page(s"/wp-json/wp/v2/$kind?per_page=${SaffronScreenClient.PageSize}&page=$number&_fields=$fields"))
-    if (SaffronScreenClient.isLast(items.size, number)) found ++ items
+    if SaffronScreenClient.isLast(items.size, number) then found ++ items
     else collection(kind, fields, number + 1, found ++ items)(read)
   }
 }

@@ -53,9 +53,9 @@ object CinesyncParser {
       ageRating  = text(movie.contentRating).flatMap(AgeRating.normalize)))
   }
 
-  private def screening(event: ScreeningNode): Option[Showtime] = for {
+  private def screening(event: ScreeningNode): Option[Showtime] = for
     start <- text(event.startDate).flatMap(localStart)
-  } yield Showtime(
+  yield Showtime(
     dateTime   = start,
     bookingUrl = event.bookingUrl,
     room       = text(event.name).flatMap(Room.findFirstMatchIn(_)).map(_.group(1).trim).filter(_.nonEmpty))

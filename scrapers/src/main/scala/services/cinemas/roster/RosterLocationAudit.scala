@@ -94,8 +94,8 @@ object RosterFinding {
  * pages.
  */
 object RosterLocationAudit {
-  import RosterFinding._
-  import SourceReading._
+  import RosterFinding.*
+  import SourceReading.*
 
   /** How far from its city page's centre a venue may sit. Picked from the PL
    *  roster's real spread, measured 2026-09-23 over the 174 venues whose source
@@ -133,7 +133,7 @@ object RosterLocationAudit {
 
   private def farFromHub(located: Seq[(AuditedVenue, Located)]): Seq[RosterFinding] =
     located.flatMap { case (v, Located(p, _)) =>
-      for { hub <- v.hub; at <- p.location; km = hub.kmTo(at) if isFar(km) } yield FarFromHub(v, p, km)
+      for  hub <- v.hub; at <- p.location; km = hub.kmTo(at) if isFar(km)  yield FarFromHub(v, p, km)
     }
 
   private def staleUrls(located: Seq[(AuditedVenue, Located)]): Seq[RosterFinding] =
@@ -166,9 +166,9 @@ object RosterLocationAudit {
          |${readings.size} venue source pages fetched, $located named a town. $throughput
          |""".stripMargin
     def section(title: String, items: Seq[RosterFinding]): String =
-      if (items.isEmpty) "" else s"\n### $title (${items.size})\n\n" + items.map(f => s"- ${f.describe}").mkString("\n") + "\n"
+      if items.isEmpty then "" else s"\n### $title (${items.size})\n\n" + items.map(f => s"- ${f.describe}").mkString("\n") + "\n"
     header +
-      (if (failing.isEmpty) "\n**No roster mismatches.**\n" else section("Mismatches", failing)) +
+      (if failing.isEmpty then "\n**No roster mismatches.**\n" else section("Mismatches", failing)) +
       section("Not checked", notes)
   }
 }
@@ -176,7 +176,7 @@ object RosterLocationAudit {
 /** Reads one venue's source page into a [[SourceReading]]. */
 object RosterSourceReader {
   import RosterFinding.DirectoryNotRead
-  import SourceReading._
+  import SourceReading.*
 
   /** Statuses that mean "ask again more slowly" — rethrown so the caller's pool
    *  can back off, never recorded as the venue's answer. */
@@ -187,19 +187,19 @@ object RosterSourceReader {
 
   /** Every venue of these cities whose source page names its town. */
   def venuesOf(cities: Seq[models.City], scrapersOf: models.City => Seq[services.cinemas.common.CinemaScraper]): Seq[AuditedVenue] =
-    for {
+    for
       city    <- cities
       scraper <- scrapersOf(city)
       url     <- scraper.sourceUrl.toSeq if VenueSourcePage.forUrl(url).isDefined
-    } yield AuditedVenue(city.slug, scraper.cinema.displayName, url, city.townsOf(scraper.cinema), Some(city.centre))
+    yield AuditedVenue(city.slug, scraper.cinema.displayName, url, city.townsOf(scraper.cinema), Some(city.centre))
 
   /** Every venue of these cities a [[ChainDirectory]] lists, with its id there. */
   def chainVenuesOf(cities: Seq[models.City], scrapersOf: models.City => Seq[services.cinemas.common.CinemaScraper], today: LocalDate): Seq[(ChainDirectory, ChainVenueId, AuditedVenue)] =
-    for {
+    for
       city          <- cities
       scraper       <- scrapersOf(city)
       (directory, id) <- ChainDirectory.of(scraper).toSeq
-    } yield (directory, id, AuditedVenue(city.slug, scraper.cinema.displayName,
+    yield (directory, id, AuditedVenue(city.slug, scraper.cinema.displayName,
                                          scraper.sourceUrl.getOrElse(directory.listUrl(today)), city.townsOf(scraper.cinema),
                                          Some(city.centre)))
 
@@ -210,7 +210,7 @@ object RosterSourceReader {
     try {
       val url    = directory.listUrl(today)
       val listed = directory.parse(fetch(url).body)
-      if (listed.isEmpty) Left(DirectoryNotRead(directory.name, venues.size, "no venues in the answer", failing = false))
+      if listed.isEmpty then Left(DirectoryNotRead(directory.name, venues.size, "no venues in the answer", failing = false))
       else Right(venues.map { case (id, venue) =>
         venue -> listed.get(id).fold[SourceReading](Gone(s"id $id not in ${directory.name}'s venue list"))(Located(_, url))
       })
@@ -224,7 +224,7 @@ object RosterSourceReader {
       case Some(page) =>
         try {
           val fetched = fetch(page.pageUrl(venue.sourceUrl))
-          if (page.dropped(fetched)) Gone(s"answered from ${fetched.finalUrl} with no venue")
+          if page.dropped(fetched) then Gone(s"answered from ${fetched.finalUrl} with no venue")
           else page.read(fetched.body).fold[SourceReading](Unlocated(fetched.finalUrl))(Located(_, fetched.finalUrl))
         } catch {
           case e: tools.HttpStatusException if tools.HttpStatusException.isDurable(e.code) => Gone(s"HTTP ${e.code}")

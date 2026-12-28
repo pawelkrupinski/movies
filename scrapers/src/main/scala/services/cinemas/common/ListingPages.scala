@@ -22,7 +22,7 @@ object ListingPages extends play.api.Logging {
   /** Throw the first failure when `attempts` is non-empty and none of them
    *  succeeded; otherwise report each failed one as a page the listing lacks. */
   def requireAnyReached[A](attempts: Iterable[Try[A]])(using ListingLedger): Unit =
-    if (attempts.nonEmpty && attempts.forall(_.isFailure)) attempts.collectFirst { case Failure(error) => error }.foreach[Unit](throw _)
+    if attempts.nonEmpty && attempts.forall(_.isFailure) then attempts.collectFirst { case Failure(error) => error }.foreach[Unit](throw _)
     else reportFailed(attempts)
 
 
@@ -68,7 +68,7 @@ object ListingPages extends play.api.Logging {
       Try(read(number)) match {
         case Success(page) =>
           val all = pages :+ page
-          if (more(all)) from(number + 1, all) else all
+          if more(all) then from(number + 1, all) else all
         case Failure(failure) if number == 1 => throw failure
         case failed                          => reportFailed(Seq(failed)); pages
       }
@@ -82,8 +82,8 @@ object ListingPages extends play.api.Logging {
     @tailrec
     def from(number: Int, pages: Vector[P]): Vector[P] = {
       val all = pages :+ read(number)
-      if (!more(all)) all
-      else if (number >= maxPages) throw new IllegalStateException(runaway)
+      if !more(all) then all
+      else if number >= maxPages then throw new IllegalStateException(runaway)
       else from(number + 1, all)
     }
     from(1, Vector.empty)

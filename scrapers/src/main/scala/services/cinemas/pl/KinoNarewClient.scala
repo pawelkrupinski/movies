@@ -76,12 +76,12 @@ object KinoNarewClient {
     val ranges = paragraphs.drop(1).map(p => DateRange.findFirstMatchIn(p.text))
       .takeWhile(_.isDefined).flatten
       .flatMap { m =>
-        for {
+        for
           month <- ScrapeDates.polishMonth(m.group(3))
           year  <- m.group(4).toIntOption
           from  <- ScrapeDates.date(year, month, m.group(1).toInt)
           to     = Option(m.group(2)).flatMap(d => ScrapeDates.date(year, month, d.toInt)).getOrElse(from)
-        } yield (from, to)
+        yield (from, to)
       }
 
     val godzParagraph = paragraphs.find(p => p.text.trim.toLowerCase(Locale.ROOT).startsWith("godz"))
@@ -99,7 +99,7 @@ object KinoNarewClient {
         val runtime = fields.get("czas trwania").flatMap(v => """\d+""".r.findFirstIn(v)).flatMap(n => n.toIntOption)
 
         val synopsisIndex = paragraphs.indexWhere(_.text.trim.equalsIgnoreCase("O filmie:"))
-        val synopsis = if (synopsisIndex >= 0) paragraphs.lift(synopsisIndex + 1).map(_.text.trim).filter(_.nonEmpty) else None
+        val synopsis = if synopsisIndex >= 0 then paragraphs.lift(synopsisIndex + 1).map(_.text.trim).filter(_.nonEmpty) else None
 
         // the poster and the YouTube trailer sit in the column beside the info column
         val poster     = Option(block.selectFirst("figure.wp-block-image img[data-src]")).map(_.attr("abs:data-src")).filter(_.nonEmpty)
@@ -118,6 +118,6 @@ object KinoNarewClient {
   private def fieldsOf(p: Element): Map[String, String] =
     ScraperParse.linesOf(p).flatMap { line =>
       val idx = line.indexOf(':')
-      if (idx < 0) None else Some(line.take(idx).trim.toLowerCase(Locale.ROOT) -> line.drop(idx + 1).trim)
+      if idx < 0 then None else Some(line.take(idx).trim.toLowerCase(Locale.ROOT) -> line.drop(idx + 1).trim)
     }.toMap
 }

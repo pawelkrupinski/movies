@@ -53,7 +53,7 @@ object BroadwayLetchworthParser {
   def films(html: String, base: String, cinema: Cinema, day: LocalDate, today: LocalDate): Seq[CinemaMovie] = {
     require(shownDay(html, today) == day, s"the Broadway page asked for $day prints another day")
     val teasers = Jsoup.parse(html, base + "/").select("article.show-teaser").asScala.toSeq
-    if (day.isBefore(today) || !ScrapeHorizon.includes(today)(day)) Nil else teasers.flatMap(filmOf(_, cinema, day))
+    if day.isBefore(today) || !ScrapeHorizon.includes(today)(day) then Nil else teasers.flatMap(filmOf(_, cinema, day))
   }
 
   private def filmOf(teaser: Element, cinema: Cinema, day: LocalDate): Option[CinemaMovie] = {

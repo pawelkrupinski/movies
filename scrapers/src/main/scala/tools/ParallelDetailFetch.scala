@@ -69,7 +69,7 @@ object ParallelDetailFetch extends Logging {
   /** [[keyed]] on `batch`'s clock. */
   private[tools] def timed[K, T](batch: Batch, keys: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
     val distinct = keys.distinct
-    if (distinct.isEmpty) Map.empty else drain(batch, distinct)(urlOf)(fetch)
+    if distinct.isEmpty then Map.empty else drain(batch, distinct)(urlOf)(fetch)
   }
 
   private def drain[K, T](batch: Batch, distinct: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
@@ -98,13 +98,13 @@ object ParallelDetailFetch extends Logging {
     val deadline = clock.nowMillis() + batch.timeout.toMillis
     val attempt  = fetchThreads.submit((() => fetch(url)): Callable[T])
     val answered = clock.await(attempt, deadline).map(key -> _)
-    if (answered.isEmpty) { attempt.cancel(true); val _ = timedOut.add(url) }
+    if answered.isEmpty then { attempt.cancel(true); val _ = timedOut.add(url) }
     answered
   }
 
   private def report(label: String, fetched: Int, asked: Int, timeout: FiniteDuration, elapsedMillis: Long,
                      timedOut: Seq[String]): Unit =
-    if (timedOut.isEmpty) logger.debug(s"$label: fetched $fetched detail pages in ${elapsedMillis}ms")
+    if timedOut.isEmpty then logger.debug(s"$label: fetched $fetched detail pages in ${elapsedMillis}ms")
     else logger.warn(s"$label: ${timedOut.size}/$asked detail pages timed out after $timeout (${elapsedMillis}ms total): ${timedOut.mkString(", ")}")
 }
 

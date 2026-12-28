@@ -53,7 +53,7 @@ object KinoKarolinkaClient {
    *  and it has a concrete `godz. HH:MM` time — that excludes concerts,
    *  theatre and multi-day festivals. */
   private def parseEvent(card: Element): Option[ScrapedSlot] =
-    for {
+    for
       heading <- Option(card.selectFirst("h2[class*=--heading]")).map(_.text.trim)
       if heading.contains(FilmMarker)
       timeElement  <- Option(card.selectFirst("time[class*=--date]"))
@@ -62,7 +62,7 @@ object KinoKarolinkaClient {
       // Headings are "<Film Title> | Kino Karolinka [| <series>]" — the film
       // title is the first pipe-segment; the rest are venue/series tags.
       title    = heading.split("\\|").headOption.getOrElse("").trim if title.nonEmpty
-    } yield ScrapedSlot(
+    yield ScrapedSlot(
       title      = title,
       dateTime   = LocalDateTime.of(date, time),
       bookingUrl = Option(card.selectFirst("a[class*=--buy-ticket-button]")).map(_.attr("abs:href")).filter(_.nonEmpty),

@@ -59,7 +59,7 @@ object WixEventsClient {
   /** Every scheduled event the page's Wix Events widgets list. A page with no events data is a broken page, not an empty programme: it throws. */
   def scheduledEvents(html: String): Seq[WixEventsWire.Event] = {
     val lists = Json.parse(warmupData(html)).as[Seq[Seq[WixEventsWire.Event]]](using WixEventsWire.eventLists)
-    if (lists.isEmpty) throw new IllegalStateException("no Wix Events widget data on the page")
+    if lists.isEmpty then throw new IllegalStateException("no Wix Events widget data on the page")
     lists.flatten.filter(_.scheduled)
   }
 
@@ -90,16 +90,16 @@ object WixEventsClient {
   /** An event's start: its `scheduling.config.startDate`, a UTC instant, read in the venue's zone and cut to the minute (a hall's editor
    *  can leave seconds in it, 19:00:22). None for an event with no date yet (`scheduleTbd`) or no readable start. */
   def startOf(event: WixEventsWire.Event, zone: ZoneId): Option[LocalDateTime] =
-    for {
+    for
       start <- event.startDate.flatMap(s => TimeValue.of(Instant.parse(s)))
       if !event.scheduleTbd
-    } yield LocalDateTime.ofInstant(start, zone).truncatedTo(ChronoUnit.MINUTES)
+    yield LocalDateTime.ofInstant(start, zone).truncatedTo(ChronoUnit.MINUTES)
 
   private def slot(event: WixEventsWire.Event, zone: ZoneId): Option[Slot] =
-    for {
+    for
       raw   <- event.title
       title  = filmTitle(raw) if title.nonEmpty
       start <- startOf(event, zone)
-    } yield Slot(title, start, event.imageText,
+    yield Slot(title, start, event.imageText,
       event.description.flatMap(WixFilmLine.parse))
 }

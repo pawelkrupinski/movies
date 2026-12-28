@@ -69,7 +69,7 @@ class EkobiletClient(
   today:  => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper with DocumentDetails {
 
-  import EkobiletClient._
+  import EkobiletClient.*
 
 
   // The venue's public landing page — the same URL fetch() reads its listing from.
@@ -97,7 +97,7 @@ class EkobiletClient(
   def planChunks()(using ListingLedger): Seq[String] = {
     val landing = HttpRead.page(http, s"$BaseUrl/$slug")
     val chrono  = chronoKeys(landing, today)
-    if (chrono.nonEmpty) chrono else cardGridKeys(landing)
+    if chrono.nonEmpty then chrono else cardGridKeys(landing)
   }
 
   /** The card-grid skin's plan: the landing's films and each listed date's. Per-date discovery is best-effort -- a
@@ -169,7 +169,7 @@ object EkobiletClient {
 
   /** A chunk key read back: a chrono-row's title and showtime (Left), or a card-grid film's title and detail URL. */
   private[cinemas] def chunkOf(key: String): Either[(String, Showtime), (String, String)] =
-    if (key.startsWith(ChronoMarker)) {
+    if key.startsWith(ChronoMarker) then {
       val Array(rawTitle, dateTime, booking) = key.stripPrefix(ChronoMarker).split(KeySep.toString, 3)
       Left(rawTitle -> Showtime(LocalDateTime.parse(dateTime), Option(booking).filter(_.nonEmpty)))
     } else {
@@ -206,7 +206,7 @@ object EkobiletClient {
         case AgeTag(a) => peel(AgeTag.replaceFirstIn(stripped, ""), withFormat, age.orElse(Some(a)))
         case _ =>
           val unpremiered = stripped.replaceFirst(PremiereTag, "")
-          if (unpremiered != stripped) peel(unpremiered, withFormat, age)
+          if unpremiered != stripped then peel(unpremiered, withFormat, age)
           else ListingTitle(stripped, withFormat, age)
       }
     }
@@ -250,10 +250,10 @@ object EkobiletClient {
       // dropped: falling back to the page's first title lent it another film's name.
       val titleElement = Option(a.closest("div.event-card")).flatMap(c =>
         Option(c.parent).flatMap(p => Option(p.selectFirst("p.overme"))))
-      for {
+      for
         t <- titleElement.map(e => listingTitle(e.text)).filter(_.nonEmpty)
         if url.nonEmpty
-      } yield (t, url)
+      yield (t, url)
     }.distinctBy(_._2)
   }
 
@@ -266,12 +266,12 @@ object EkobiletClient {
    *  it lies past the grace before `today`: "5 sty" seen in December is next January, while a row left on the page
    *  the day after it screened stays in the past instead of becoming a phantom a year out. */
   private def rowShowtime(row: Element, today: LocalDate): Option[Showtime] =
-    for {
+    for
       dateText <- Option(row.selectFirst("strong.primary-color")).map(_.text.trim)
       dayMonth <- ScrapeDates.parseDayMonth(dateText)
       time     <- Option(row.selectFirst("span.fw-bold")).flatMap(s => ScrapeClock.parseHHmm(s.text))
       date     <- ScrapeDates.upcomingDate(dayMonth, today)
-    } yield Showtime(date.atTime(time), Option(row.attr("data-href")).filter(_.nonEmpty))
+    yield Showtime(date.atTime(time), Option(row.attr("data-href")).filter(_.nonEmpty))
 
   /** The chrono-row landing skin: every upcoming showtime as a flat
    *  `div.event-buy[data-href]` row carrying its OWN title
@@ -282,12 +282,12 @@ object EkobiletClient {
    *  Deduplicated for the desktop/mobile double-render. */
   private[cinemas] def parseChronoRows(html: String, today: LocalDate): Seq[(String, LocalDateTime, Option[String])] =
     Jsoup.parse(html, BaseUrl).select("div.event-buy[data-href]").asScala.toSeq.flatMap { row =>
-      for {
+      for
         titleElement <- Option(row.selectFirst("div.ps-2.primary-color.fw-bold"))
         title = listingTitle(titleElement.text)
         if title.nonEmpty
         showtime     <- rowShowtime(row, today)
-      } yield (title, showtime.dateTime, showtime.bookingUrl)
+      yield (title, showtime.dateTime, showtime.bookingUrl)
     }.distinctBy(identity)
 
   /** Parse a film detail page into its `FilmDetail`, off the off-canvas info

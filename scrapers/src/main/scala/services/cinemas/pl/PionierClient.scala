@@ -49,7 +49,7 @@ class PionierClient(protected val http: HttpFetch, override val cinema: Cinema =
 )
     extends SingleSiteScraper with DocumentDetails {
 
-  import PionierClient._
+  import PionierClient.*
 
   protected def siteUrl: String = PageUrl
 
@@ -86,15 +86,15 @@ object PionierClient {
       .getOrElse(Seq.empty)
 
     nodes.flatMap { element =>
-      if (element.hasClass("naglowek")) {
+      if element.hasClass("naglowek") then {
         carriedDate = headingDate(element)
         None
-      } else if (element.hasClass("event_box")) {
-        for {
+      } else if element.hasClass("event_box") then {
+        for
           date  <- carriedDate
           title <- Option(element.selectFirst("h3 a span")).map(_.text.trim).filter(_.nonEmpty)
           time  <- Option(element.selectFirst("h2")).flatMap(h => ScrapeClock.parseHHmm(h.text))
-        } yield {
+        yield {
           val room    = Option(element.selectFirst("small.sala")).map(_.text.trim).filter(_.nonEmpty)
           val booking = Option(element.selectFirst("a.bilet[href]")).map(_.attr("href"))
             .filter(h => h.nonEmpty && h != "#")
@@ -158,11 +158,11 @@ object PionierClient {
   private def labelledValues(content: Element): Map[String, String] =
     textLines(content).flatMap { line =>
       val idx = line.indexOf(':')
-      if (idx <= 0) None
+      if idx <= 0 then None
       else {
         val label = line.substring(0, idx).trim.toLowerCase(java.util.Locale.ROOT)
         val value = line.substring(idx + 1).trim
-        if (KnownLabels.contains(label) && value.nonEmpty) Some(label -> value) else None
+        if KnownLabels.contains(label) && value.nonEmpty then Some(label -> value) else None
       }
     }.reverse.toMap // reverse so the first occurrence wins on duplicate labels
 

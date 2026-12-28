@@ -44,7 +44,7 @@ import tools.{HttpFetch, HttpRead}
 class BiletynaNationalFeed(http: HttpFetch, halls: Set[BiletynaPlacePage], loadOn: Executor,
                            ttl: FiniteDuration = BiletynaNationalFeed.DefaultTtl,
                            ticker: Ticker = Ticker.systemTicker()) {
-  import BiletynaNationalFeed._
+  import BiletynaNationalFeed.*
 
   private val wanted: Set[HallPath] = halls.map(pathOf)
 
@@ -53,7 +53,7 @@ class BiletynaNationalFeed(http: HttpFetch, halls: Set[BiletynaPlacePage], loadO
     // One key (the feed is one document), so a bound of one says what it holds.
     tools.BoundedCache.ofSize(1)
       .expireAfter(Expiry.creating[Unit, Try[Map[HallPath, Vector[BiletynaWire.FeedRecord]]]]((_, read) =>
-        java.time.Duration.ofNanos((if (read.isSuccess) ttl else FailureHold.min(ttl)).toNanos)))
+        java.time.Duration.ofNanos((if read.isSuccess then ttl else FailureHold.min(ttl)).toNanos)))
       .executor(loadOn)
       .ticker(ticker)
       .buildAsync[Unit, Try[Map[HallPath, Vector[BiletynaWire.FeedRecord]]]]()
@@ -97,7 +97,7 @@ object BiletynaNationalFeed {
   def morePages(pages: Seq[Seq[BiletynaWire.FeedRecord]]): Boolean = pages match {
     case Seq(first) => first.nonEmpty
     case Seq(first, second, rest*) =>
-      val pageSize = if (first.size < PageSize && first.nonEmpty && second.nonEmpty) first.size else PageSize
+      val pageSize = if first.size < PageSize && first.nonEmpty && second.nonEmpty then first.size else PageSize
       rest.lastOption.getOrElse(second).size >= pageSize
     case _ => false
   }

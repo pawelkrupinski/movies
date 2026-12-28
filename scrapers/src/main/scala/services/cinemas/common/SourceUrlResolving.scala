@@ -24,7 +24,7 @@ final class SourceUrlResolution(executionContext: ExecutionContext, timeout: Fin
   /** `cinema displayName -> canonical URL` for the resolvable scrapers among `scrapers`. */
   def resolveAll(scrapers: Seq[CinemaScraper]): Map[String, String] = {
     val resolving = scrapers.flatMap(_.sourceUrlResolving)
-    if (resolving.isEmpty) Map.empty
+    if resolving.isEmpty then Map.empty
     else {
       val resolved = canonical(resolveEach(resolving))
       logger.debug(s"source URLs: resolved ${resolved.size}/${resolving.size} canonical links")

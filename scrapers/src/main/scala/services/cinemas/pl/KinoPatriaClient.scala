@@ -42,7 +42,7 @@ class KinoPatriaClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoPatriaClient._
+  import KinoPatriaClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -158,10 +158,10 @@ object KinoPatriaClient {
 
         val dates = movieId.map(id => idToDates.getOrElse(id, Nil)).getOrElse(Nil)
 
-        val showtimes = for {
+        val showtimes = for
           d <- dates
           t <- times
-        } yield Showtime(LocalDateTime.of(d, t), bookingUrl = None)
+        yield Showtime(LocalDateTime.of(d, t), bookingUrl = None)
 
         filmOf(item, "div.amy-movie-item-poster img[src]", cinema, showtimes)
       }
@@ -191,10 +191,10 @@ object KinoPatriaClient {
           val times = cell.select("div.amy-intro-times div").asScala
             .flatMap(d => parseTime(d.text))
 
-          for {
+          for
             d <- date.toSeq
             t <- times
-          } yield Showtime(LocalDateTime.of(d, t), bookingUrl = None)
+          yield Showtime(LocalDateTime.of(d, t), bookingUrl = None)
         }
 
         filmOf(item, "div.amy-movie-item-front img[src]", cinema, showtimes)

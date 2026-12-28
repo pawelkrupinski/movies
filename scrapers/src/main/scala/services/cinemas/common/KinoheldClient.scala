@@ -54,7 +54,7 @@ class KinoheldClient(
   /** The day the horizon is measured from, asked per scrape — today in Germany. */
   today: => LocalDate
 ) extends CinemaScraper with Logging {
-  import KinoheldClient._
+  import KinoheldClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl, SiteUrl)
 
@@ -169,17 +169,17 @@ object KinoheldClient {
   }
 
   private def parseShow(js: WireShow, latestYear: Int): Option[Show] =
-    for {
+    for
       name     <- js.name.map(_.trim)
       dateTime <- js.beginning.flatMap(s => TimeValue.of(OffsetDateTime.parse(s)))
                     .map(_.atZoneSameInstant(Zone).toLocalDateTime)
       (film, leftOut) <- filmOf(name, js.movie, latestYear)
-    } yield Show(
+    yield Show(
       film       = film,
       dateTime   = dateTime,
       bookingUrl = js.deeplink.orElse(showPage(js)),
       room       = js.room,
-      format     = formatTokens(js.flags.flatMap(f => for (c <- f.category; k <- f.code) yield c -> k), js.subtitleLanguage),
+      format     = formatTokens(js.flags.flatMap(f => for c <- f.category; k <- f.code yield c -> k), js.subtitleLanguage),
       renamedEntry = leftOut.collect { case (id, Renamed) => id },
       guessedEntry = leftOut.collect { case (id, Guessed) => id }
     )
@@ -187,11 +187,11 @@ object KinoheldClient {
   /** The show's own page on kinoheld, which books it: for a venue that sells through
    *  kinoheld itself, the API gives no `deeplink`. */
   private def showPage(js: WireShow): Option[String] =
-    for {
+    for
       city   <- js.cityUrlSlug
       cinema <- js.cinemaUrlSlug
       show   <- js.urlSlug
-    } yield s"$SiteUrl/kino/$city/$cinema/vorstellung/$show"
+    yield s"$SiteUrl/kino/$city/$cinema/vorstellung/$show"
 
   /** Why a linked entry's facts were left out. */
   private sealed trait LeftOut
@@ -202,11 +202,11 @@ object KinoheldClient {
    *  it ([[entryRenamed]]), or kinoheld guessed them for an event ([[entryGuessed]]). A show the venue named with
    *  nothing is no show. */
   private def filmOf(showName: String, movie: Option[WireMovie], latestYear: Int): Option[(Film, Option[(String, LeftOut)])] = {
-    val linked = for {
+    val linked = for
       m     <- movie
       id    <- m.id
       title <- m.title
-    } yield (m, id, title)
+    yield (m, id, title)
     lazy val venueOwn = Option(showName).filter(_.nonEmpty).map(name => Film(id = None, title = name))
     linked match {
       case Some((m, id, title)) if linkTrusted(showName, title, m.titleOriginal) &&
@@ -334,7 +334,7 @@ object KinoheldClient {
     def split(t: String) = t.split("[^\\p{L}\\p{N}]+").toSeq
     val plain = split(TextNormalization.deburr(lower))
     val translit = split(TextNormalization.deburr(lower.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")))
-    if (plain.size != translit.size) words(s).map(w => w -> Set(w)).toMap
+    if plain.size != translit.size then words(s).map(w => w -> Set(w)).toMap
     else plain.zip(translit).collect {
       case (w, t) if w.length >= 3 && !CommonWords(w) && !(w.length >= 10 && w.exists(_.isDigit) && w.forall(c => c.isDigit || c <= 'f')) => w -> Set(w, t)
     }.toMap
@@ -367,9 +367,9 @@ object KinoheldClient {
     val technology = flags.collect { case ("TECHNOLOGY", code) => code }.flatMap(TechnologyTokens.get).distinct.toList
     val language   = flags.collect { case ("LANGUAGE", code) => code }.toSet
     val version =
-      if (subtitleLanguage.contains("en") || language("omeu")) List("OmeU")
-      else if (subtitleLanguage.isDefined || language.exists(Set("omu", "omdu", "subtitled"))) List("OmU")
-      else if (language("original") || language("ov")) List("OV")
+      if subtitleLanguage.contains("en") || language("omeu") then List("OmeU")
+      else if subtitleLanguage.isDefined || language.exists(Set("omu", "omdu", "subtitled")) then List("OmU")
+      else if language("original") || language("ov") then List("OV")
       else Nil
     technology ++ version
   }

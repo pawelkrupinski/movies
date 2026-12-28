@@ -37,16 +37,16 @@ object UltimatePicturePalaceParser {
   def listed(whatsOn: String, base: String, today: LocalDate): Seq[Listed] = {
     val days = Jsoup.parse(whatsOn, base + "/").select("div.et_pb_tab_1 div.oneDay").asScala.toSeq
     require(days.nonEmpty, "the UPP's what's-on page has no 'By date' tab — the site changed")
-    val screenings = for {
+    val screenings = for
       day  <- days
       date <- UkPrintedDay.Pattern.findFirstMatchIn(day.select("div.dayName h5").text).flatMap(UkPrintedDay.date(_, today)).toSeq if ScrapeHorizon.includes(today)(date)
       show <- day.select("div.oneshow").asScala.toSeq
       page <- Option(show.selectFirst("div.oneshowdetails a[href*=/show/]")).map(_.attr("abs:href")).toSeq
       time <- ScrapeClock.parseHHmm(show.select("div.oneshowtime").text).toSeq
-    } yield (page, Option(show.selectFirst("span.certificate")).map(_.text.trim).flatMap(AgeRating.normalize), Showtime(
+    yield (page, Option(show.selectFirst("span.certificate")).map(_.text.trim).flatMap(AgeRating.normalize), Showtime(
       dateTime   = date.atTime(time),
       bookingUrl = Option(show.selectFirst("a[href*=savoysystems]")).map(_.attr("abs:href")),
-      format     = if (show.select("div.shownotes").text.toLowerCase(Locale.ROOT).contains("subtitles")) List("Subtitled") else Nil))
+      format     = if show.select("div.shownotes").text.toLowerCase(Locale.ROOT).contains("subtitles") then List("Subtitled") else Nil))
     screenings.map(_._1).distinct.map { page =>
       val own = screenings.filter(_._1 == page)
       Listed(page, own.flatMap(_._2).headOption, own.map(_._3))

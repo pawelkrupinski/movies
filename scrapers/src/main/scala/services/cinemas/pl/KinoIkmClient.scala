@@ -65,7 +65,7 @@ class KinoIkmClient(
     document.select("section.movielist div.singleposter").asScala.toSeq.flatMap { card =>
       val url    = Option(card.selectFirst("h4 a[href]")).map(_.attr("href")).filter(_.nonEmpty)
       val poster = Option(card.selectFirst("div.pthumb img[src]")).flatMap(ScrapeImages.largestImageSource)
-      for { u <- url; p <- poster } yield u -> p
+      for  u <- url; p <- poster  yield u -> p
     }.toMap
 
   private def parseRow(row: Element): Option[KinoIkmClient.RawSlot] = {
@@ -116,7 +116,7 @@ object KinoIkmClient {
   private val PolishSubtitles = """(?i)napisy:\s*polskie""".r
 
   /** The version the `.ttitle h4` note bills: NAP for "napisy: polskie". */
-  def versionOf(h4: String): List[String] = if (PolishSubtitles.findFirstIn(h4).isDefined) List("NAP") else Nil
+  def versionOf(h4: String): List[String] = if PolishSubtitles.findFirstIn(h4).isDefined then List("NAP") else Nil
 
   private[cinemas] case class RawSlot(
     title:     String,

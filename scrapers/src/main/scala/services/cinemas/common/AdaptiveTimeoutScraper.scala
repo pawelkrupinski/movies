@@ -37,7 +37,7 @@ class AdaptiveTimeoutScraper(
    *  pool together), or the cinema name as a fallback for the degenerate case
    *  of a scraper that declares no parseable host. */
   private[cinemas] val hostKey: String =
-    if (delegate.scrapeHosts.nonEmpty) delegate.scrapeHosts.toList.sorted.mkString(",")
+    if delegate.scrapeHosts.nonEmpty then delegate.scrapeHosts.toList.sorted.mkString(",")
     else cinema.displayName
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {

@@ -50,14 +50,14 @@ object KinoLotSwidnikClient {
 
   private def parseScreening(block: Element): Option[ScrapedSlot] = {
     val boldSpans = block.select("div.event-date span.B-font-weight--bold").asScala.toSeq
-    for {
+    for
       dateSpan    <- boldSpans.headOption
       timeSpan    <- boldSpans.drop(1).headOption
       date        <- ScrapeDates.parseDate(dateSpan.text)
       time        <- ScrapeClock.parseHHmm(timeSpan.text)
       titleAnchor <- Option(block.selectFirst("div.iframe_all_event_title p a[href^=\"/artist/view/id/\"]"))
       raw          = titleAnchor.text.trim if raw.nonEmpty
-    } yield {
+    yield {
       val (title, format) = FormatTags.extractFormatTags(raw)
       ScrapedSlot(
         title      = title,

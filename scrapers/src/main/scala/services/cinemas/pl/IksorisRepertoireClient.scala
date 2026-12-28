@@ -44,7 +44,7 @@ class IksorisRepertoireClient(
   today:  => LocalDate
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
-  import IksorisRepertoireClient._
+  import IksorisRepertoireClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(origin.value)
   override def sourceUrl: Option[String] = Some(dayUrl(origin, today))
@@ -85,7 +85,7 @@ object IksorisRepertoireClient {
         .flatMap(selector => Option(box.selectFirst(selector))).map(_.attr("abs:href")).find(_.nonEmpty)
       box.select(".termin-start, a[data-content]").asScala.toSeq.flatMap { timeNode =>
         ScrapeClock.parseHHmm(timeNode.text).map { time =>
-          val booking = if (timeNode.tagName == "a") Some(timeNode.attr("abs:href")).filter(_.nonEmpty) else buyLink
+          val booking = if timeNode.tagName == "a" then Some(timeNode.attr("abs:href")).filter(_.nonEmpty) else buyLink
           IksorisSlots.Slot(title, rawTitle, LocalDateTime.of(day, time), booking, format, runtime = runtime, poster = poster)
         }
       }

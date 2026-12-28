@@ -71,16 +71,16 @@ object KingsLynnCornExchangeParser {
 
   private def screening(row: org.jsoup.nodes.Element, room: Option[String], today: LocalDate): Option[Showtime] = {
     val cells = row.select("td").asScala.map(_.text.plain)
-    for {
+    for
       day  <- cells.headOption
       time <- cells.lift(1)
       at   <- UkPrintedDay.spokenSlot(s"$day $time", today)
-    } yield Showtime(at, Some(row.select("a[href]").attr("href")).filter(_.nonEmpty), room, Nil)
+    yield Showtime(at, Some(row.select("a[href]").attr("href")).filter(_.nonEmpty), room, Nil)
   }
 
   private def poster(doc: Document, origin: String): Option[String] =
     Some(doc.select("a.c-gallery__item[href]").attr("href")).filter(_.nonEmpty).orElse(Some(doc.select("meta[property=og:image]").attr("content")).filter(_.nonEmpty))
-      .map(src => if (src.startsWith("http")) src else origin + src)
+      .map(src => if src.startsWith("http") then src else origin + src)
 
   /** A path as a request line carries it: the characters beyond ASCII (an Italian accent in a title's slug) percent-encoded. */
   private def encoded(path: String): String = new URI(null, null, path, null).toASCIIString

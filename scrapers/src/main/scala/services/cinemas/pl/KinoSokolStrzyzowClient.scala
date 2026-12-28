@@ -63,7 +63,7 @@ object KinoSokolStrzyzowClient {
     val genres  = badges.filterNot(b => ScrapeRuntime.runtimeMinutesIn(b).isDefined || AgePat.findFirstIn(b).isDefined)
 
     val showtimes = article.select(".screening-terms li").asScala.toSeq.flatMap { li =>
-      for {
+      for
         dayText   <- Option(li.selectFirst(".screening-term-date b")).map(_.text.trim)
         day       <- dayText.toIntOption
         monthText <- Option(li.selectFirst(".screening-term-date em")).map(_.text.trim)
@@ -72,14 +72,14 @@ object KinoSokolStrzyzowClient {
         date      <- ScrapeDates.upcomingDate(monthDay, today)
         timeText  <- Option(li.selectFirst(".screening-term-time")).map(_.text.trim)
         time      <- ScrapeClock.parseHHmm(timeText)
-      } yield Showtime(LocalDateTime.of(date, time), None)
+      yield Showtime(LocalDateTime.of(date, time), None)
     }.distinctBy(_.dateTime).sortBy(_.dateTime)
 
-    for {
+    for
       titleAnchor <- titleElement
       title = titleAnchor.text.trim if title.nonEmpty
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title, runtimeMinutes = runtime, genres = genres),
       cinema    = cinema,
       posterUrl = Option(article.selectFirst(".screening-poster img[src]")).flatMap(ScrapeImages.largestImageUrl),

@@ -29,7 +29,7 @@ import tools.{HttpFetch, HttpRead}
 class KinoJednoscClient(http: HttpFetch, override val cinema: Cinema = KinoJednosc)
     extends SingleSiteScraper {
 
-  import KinoJednoscClient._
+  import KinoJednoscClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -61,10 +61,10 @@ object KinoJednoscClient {
   /** (title, detail-page URL) for each film tile on the listing. */
   private[cinemas] def parseListing(html: String): Seq[(String, String)] =
     Jsoup.parse(html, BaseUrl).select("div.item-repertoire").asScala.toSeq.flatMap { item =>
-      for {
+      for
         title <- Option(item.selectFirst("h2.title-repertoire")).map(_.text.trim).filter(_.nonEmpty)
         url   <- Option(item.selectFirst("a.wrap-entry-repertoire")).map(_.attr("abs:href")).filter(_.nonEmpty)
-      } yield (title, url)
+      yield (title, url)
     }
 
   /** One film page: its screenings and the facts its info rows ("Gatunek", "Produkcja", "Od lat", "Czas trwania"), its
@@ -96,10 +96,10 @@ object KinoJednoscClient {
    *  `span.date`/`span.time` (document order = the outer pair). */
   private def showtimesOf(page: Document): Seq[Showtime] =
     page.select("div.available-item").asScala.toSeq.flatMap { item =>
-      for {
+      for
         date <- Option(item.selectFirst("span.date")).map(_.text.trim).flatMap(ScrapeClock.isoDate)
         time <- Option(item.selectFirst("span.time")).map(_.text.trim).flatMap(ScrapeClock.parseHHmm)
-      } yield {
+      yield {
         val booking = Option(item.selectFirst("a.button-success")).map(_.attr("abs:href")).filter(_.nonEmpty)
         Showtime(LocalDateTime.of(date, time), booking)
       }

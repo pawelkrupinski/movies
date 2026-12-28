@@ -61,7 +61,7 @@ object KinoGrunwaldClient {
   }
 
   def parse(feed: KinoGrunwaldWire.Feed, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val films = feed.movies.flatMap(movie => for (id <- movie.id; title <- movie.title) yield id -> filmOf(movie, title)).toMap
+    val films = feed.movies.flatMap(movie => for id <- movie.id; title <- movie.title yield id -> filmOf(movie, title)).toMap
     val draftWeeks = feed.draftWeeks.flatMap(ScrapeClock.isoDate).toSet
     val slots = feed.screenings
       .filterNot(_.draft)
@@ -79,11 +79,11 @@ object KinoGrunwaldClient {
   }
 
   private def slotOf(screening: KinoGrunwaldWire.Screening, films: Map[SiteFilmId, Film]): Option[ScrapedSlot] =
-    for {
+    for
       film <- screening.movieId.flatMap(films.get)
       date <- screening.date.flatMap(ScrapeClock.isoDate)
       time <- screening.time.flatMap(ScrapeClock.isoTime)
-    } yield ScrapedSlot(film.title, LocalDateTime.of(date, time), posterUrl = film.poster, format = film.format)
+    yield ScrapedSlot(film.title, LocalDateTime.of(date, time), posterUrl = film.poster, format = film.format)
 
   /** The Friday that opens the cinema week holding `day`: the venue plays Friday to Tuesday and
     * files a Wednesday or Thursday under the coming Friday (the site's `getCinemaWeekFriday`). */

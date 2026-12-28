@@ -31,7 +31,7 @@ import tools.{HttpFetch, HttpRead}
 class QuadDerbyClient(protected val http: HttpFetch, today: => LocalDate)
   extends SpektrixClient(http, "derbyquad", UkRoster("QuadDerby"), today) with DocumentDetails with Logging {
 
-  import QuadDerbyClient._
+  import QuadDerbyClient.*
 
   override def scrapeHosts: Set[String] = super.scrapeHosts ++ CinemaScraper.hostsOf(SiteUrl)
 
@@ -80,10 +80,10 @@ object QuadDerbyClient {
 
   def parseDetail(document: Document): FilmDetail = {
     val facts = document.select("p.event__metadata-item").asScala.toSeq.flatMap { item =>
-      for {
+      for
         label <- Option(item.selectFirst(".event__metadata-label"))
         value <- Option(item.selectFirst(".event__metadata-value")).map(_.text.trim).filter(_.nonEmpty)
-      } yield label.text.trim.stripSuffix(":").toLowerCase(Locale.ROOT) -> value
+      yield label.text.trim.stripSuffix(":").toLowerCase(Locale.ROOT) -> value
     }.toMap
     FilmDetail(
       synopsis       = Option(document.selectFirst("div.event__description")).map(SynopsisProse.blockText(_).trim).filter(_.nonEmpty),

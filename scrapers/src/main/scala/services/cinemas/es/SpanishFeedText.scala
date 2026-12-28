@@ -28,8 +28,8 @@ private[es] object SpanishFeedText {
    *  "Pendiente de Calificacion") or a placeholder ("-"). Anything else upper-cased. */
   def certificate(raw: String): Option[String] = {
     val folded = fold(raw.trim)
-    if (folded == "pdc" || folded.contains("pendiente") || !folded.exists(_.isLetterOrDigit)) None
-    else if (folded == "tp" || folded.contains("todos los publicos")) Some("APTA")
+    if folded == "pdc" || folded.contains("pendiente") || !folded.exists(_.isLetterOrDigit) then None
+    else if folded == "tp" || folded.contains("todos los publicos") then Some("APTA")
     else Years.findFirstMatchIn(folded).map(m => s"+${Option(m.group(1)).getOrElse(m.group(2))}")
       .orElse(Some(raw.trim.toUpperCase(Locale.ROOT)))
   }

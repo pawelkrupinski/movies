@@ -57,7 +57,7 @@ final class VistaOcapi(chain: VistaChain, http: HttpFetch, bearer: VistaBearer) 
     HttpRead.page(http, url, Map("Authorization" -> s"Bearer $token", "Accept" -> "application/json"))
 
   private def retryUnderFresh(url: String, refused: String, refusal: HttpStatusException): String =
-    if (!VistaClient.bearerRefused(refusal)) throw refusal
+    if !VistaClient.bearerRefused(refusal) then throw refusal
     else {
       bearer.refused(refused)
       VistaClient.replacement(refused, currentToken()).fold(throw refusal)(page(url, _))

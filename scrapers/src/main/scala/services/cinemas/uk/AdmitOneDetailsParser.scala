@@ -33,15 +33,15 @@ object AdmitOneDetailsParser {
   def film(html: String, pageUrl: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page  = Jsoup.parse(html, pageUrl)
     val facts = page.select("p:has(> b)").asScala.flatMap(AdmitOneEventPage.fact).toMap
-    val showtimes = for {
+    val showtimes = for
       heading <- page.select("h3").asScala.toSeq
       day     <- UkPrintedDay.Pattern.findFirstMatchIn(heading.text).flatMap(UkPrintedDay.date(_, today)).toSeq if ScrapeHorizon.includes(today)(day)
       link    <- Option(heading.nextElementSibling).toSeq.flatMap(_.select("a[href]").asScala)
       time    <- ScrapeClock.meridiemClockIn(link.text).toSeq
-    } yield Showtime(dateTime = LocalDateTime.of(day, time), bookingUrl = Some(link.attr("abs:href")).filter(_.nonEmpty))
-    for {
+    yield Showtime(dateTime = LocalDateTime.of(day, time), bookingUrl = Some(link.attr("abs:href")).filter(_.nonEmpty))
+    for
       title <- Option(page.selectFirst("h1.text-black")).map(_.text.collapsedSpaces).filter(_.nonEmpty) if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie = Movie(
         title                = title,
         runtimeMinutes       = facts.get("Run Time").flatMap(_.takeWhile(_.isDigit).toIntOption).filter(_ > 0),

@@ -34,7 +34,7 @@ import tools.{HttpFetch, HttpRead, TimeValue}
 class KinoCentrum3DPrzemyslClient(http: HttpFetch, override val cinema: Cinema)
     extends SingleSiteScraper {
 
-  import KinoCentrum3DPrzemyslClient._
+  import KinoCentrum3DPrzemyslClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -70,13 +70,13 @@ object KinoCentrum3DPrzemyslClient {
    *  event href). None when the block has no title anchor or no parseable
    *  date-time (a stray non-screening entry). */
   private def parseEvent(event: Element): Option[RawSlot] =
-    for {
+    for
       anchor   <- Option(event.selectFirst("div.iceventlist-title a"))
       title    <- Option(anchor.text.trim).filter(_.nonEmpty)
       href      = anchor.attr("href")
       dateTime <- DateTimePat.findFirstIn(href).flatMap(s => TimeValue.of(LocalDateTime.parse(s, DateTimeFmt)))
-    } yield {
-      val url = if (href.startsWith("http")) href else BaseUrl + href
+    yield {
+      val url = if href.startsWith("http") then href else BaseUrl + href
       val synopsis = Option(event.selectFirst("span.iceventlist-desc")).map(_.text.trim).filter(_.length > 20)
       RawSlot(title, dateTime, url, synopsis)
     }

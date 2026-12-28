@@ -48,7 +48,7 @@ class KinoMoskwaClient(
   today:            => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper {
 
-  import KinoMoskwaClient._
+  import KinoMoskwaClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -97,14 +97,14 @@ object KinoMoskwaClient {
     }
 
   private def parseEvent(eventDiv: Element, date: LocalDate): Seq[ScrapedSlot] = {
-    val parsed = for {
+    val parsed = for
       rawTitle  <- Option(eventDiv.selectFirst("h3.event-title")).map(_.text.trim).filter(_.nonEmpty)
       shortdesc <- Option(eventDiv.selectFirst("div.shortdesc.description"))
-    } yield {
+    yield {
       val title = OrdinalPat.replaceFirstIn(rawTitle, "")
       TimeRoomPat.findAllMatchIn(shortdesc.text).flatMap { m =>
         ScrapeClock.parseHHmm(m.group(1)).map { time =>
-          val room = if (m.group(2) == "S") "Sala Studyjna" else "Sala Moskwa"
+          val room = if m.group(2) == "S" then "Sala Studyjna" else "Sala Moskwa"
           ScrapedSlot(title, LocalDateTime.of(date, time), room = Some(room))
         }
       }.toSeq

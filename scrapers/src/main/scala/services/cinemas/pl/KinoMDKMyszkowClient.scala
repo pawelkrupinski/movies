@@ -72,7 +72,7 @@ object KinoMDKMyszkowClient {
     val block = Option(doc.selectFirst(".em-event-single"))
     val text  = block.map(_.text).getOrElse("")
 
-    for {
+    for
       title  <- Option(doc.selectFirst("h1.entry-title")).map(_.text.trim).filter(_.nonEmpty)
       dateM  <- DateListPat.findFirstMatchIn(text)
       month  = dateM.group(2).toInt
@@ -81,7 +81,7 @@ object KinoMDKMyszkowClient {
       dates  = days.flatMap(d => ScrapeDates.date(year, month, d))
       if dates.nonEmpty
       time   <- TimePat.findFirstMatchIn(text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title, runtimeMinutes = RuntimePat.findFirstMatchIn(text).map(_.group(1).toInt)),
       cinema    = cinema,
       posterUrl = block.flatMap(b => Option(b.selectFirst("img[src]"))).flatMap(ScrapeImages.largestImageUrl),

@@ -49,7 +49,7 @@ object RexSchifferstadtClient {
     val document = Jsoup.parse(html)
     var title    = Option.empty[String]
     val slots = document.select("h2.sppb-image-layout-title, table").asScala.toSeq.flatMap { el =>
-      if (el.tagName == "h2") { title = Some(el.text.trim).filter(_.nonEmpty); Nil }
+      if el.tagName == "h2" then { title = Some(el.text.trim).filter(_.nonEmpty); Nil }
       else { val slots = title.toSeq.flatMap(t => week(el, t, today)); title = None; slots }
     }
     SlotsToMovies.basic(slots, cinema)
@@ -63,13 +63,13 @@ object RexSchifferstadtClient {
           Day.findFirstMatchIn(cell.text).flatMap(m => ScrapeDates.monthDay(m.group(1).toInt, m.group(2).toInt))
             .flatMap(ScrapeDates.upcomingDate(_, today))
         }
-        for {
+        for
           row          <- rows
           (cell, day)  <- row.select("td").asScala.toSeq.zip(days)
           date         <- day.toSeq
           clock        <- Clock.findAllIn(cell.text).toSeq
           time         <- ScrapeClock.parseHHmm(clock).toSeq
-        } yield ScrapedSlot(title, date.atTime(time))
+        yield ScrapedSlot(title, date.atTime(time))
       case _ => Nil
     }
 }

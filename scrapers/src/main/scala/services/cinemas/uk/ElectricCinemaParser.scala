@@ -35,13 +35,13 @@ object ElectricCinemaParser {
     val catalogue = wire.films.toMap
     val types     = wire.types.toMap
     require(catalogue.nonEmpty, "no films in Electric Cinema's data file — the site changed")
-    val slots = for {
+    val slots = for
       screening <- wire.screenings
       if screening.cinema.contains(cinemaId.value) && !closed(screening)
       film      <- screening.film.toSeq if catalogue.contains(film)
       day       <- screening.day.flatMap(ScrapeClock.isoDate).toSeq if ScrapeHorizon.includes(today)(day)
       time      <- screening.time.flatMap(ScrapeClock.isoTime).toSeq
-    } yield Slot(film, day.atTime(time), screening.link.map(base + _),
+    yield Slot(film, day.atTime(time), screening.link.map(base + _),
                  screening.specialCode.flatMap(types.get).flatMap(_.title).toList, screening.screen.map(screen => s"Screen $screen"))
     SlotsToMovies.fold(slots, _.film, _.showtime)((id, _, showtimes) => movie(catalogue(id), base, showtimes, cinema))
   }
@@ -54,7 +54,7 @@ object ElectricCinemaParser {
         title                 = film.title.getOrElse(""),
         releaseYearUpperBound = film.premiere.flatMap(date => TimeValue.of(LocalDate.parse(date).getYear))),
       cinema     = cinema,
-      posterUrl  = film.image.map(path => if (path.startsWith("http")) path else base + path),
+      posterUrl  = film.image.map(path => if path.startsWith("http") then path else base + path),
       filmUrl    = film.link.map(base + _),
       synopsis   = film.shortSynopsis,
       director   = film.director.toSeq.flatMap(_.split(",| and ").toSeq).map(_.trim).filter(_.nonEmpty),

@@ -36,7 +36,7 @@ class KinoFenomenClient(
   override val cinema: Cinema = KinoFenomen
 ) extends SingleSiteScraper with PageDetails {
 
-  import KinoFenomenClient._
+  import KinoFenomenClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -99,7 +99,7 @@ object KinoFenomenClient {
    *  for a year. None when neither is present. */
   def parseYear(rawTitle: String): Option[Int] = {
     val parts    = rawTitle.split('|')
-    val metaYear = if (parts.length > 1)
+    val metaYear = if parts.length > 1 then
       ScraperParse.yearTokenIn(parts.drop(1).mkString(" "))
     else None
     metaYear.orElse(ParenYearPat.findFirstMatchIn(rawTitle).map(_.matched.filter(_.isDigit).toInt))
@@ -124,11 +124,11 @@ object KinoFenomenClient {
     val timeBold = row.select("div.event-date .B-text--nowrap span.B-font-weight--bold")
       .asScala.headOption.map(_.text.trim)
 
-    val dt = for {
+    val dt = for
       d <- dateBold
       t <- timeBold
       ldt <- ScrapeDates.parseDateTime(s"$d $t")
-    } yield ldt
+    yield ldt
 
     // Raw title from the artist link — strip pipe-separated metadata + format tag.
     // The same link's href is the film's detail (artist) page.
@@ -156,10 +156,10 @@ object KinoFenomenClient {
     val directors = rawTitle.toSeq.flatMap(parseDirectors)
     val year      = rawTitle.flatMap(parseYear)
 
-    for {
+    for
       t  <- title
       ldt <- dt
-    } yield RawSlot(t, ldt, booking, poster, format, directors, year, artistUrl)
+    yield RawSlot(t, ldt, booking, poster, format, directors, year, artistUrl)
   }
 
 
@@ -175,8 +175,8 @@ object KinoFenomenClient {
   private[cinemas] def splitHead(line: String): Seq[String] =
     line.split("(?i)(?=występują:)").toSeq.flatMap { seg =>
       val trimmed = seg.trim
-      val metaAt  = if (HeadMarkerPat.findPrefixMatchOf(trimmed).isDefined) trimmed.indexOf(" / ") else -1
-      if (metaAt >= 0) Seq(trimmed.substring(0, metaAt).trim, trimmed.substring(metaAt + 1).trim)
+      val metaAt  = if HeadMarkerPat.findPrefixMatchOf(trimmed).isDefined then trimmed.indexOf(" / ") else -1
+      if metaAt >= 0 then Seq(trimmed.substring(0, metaAt).trim, trimmed.substring(metaAt + 1).trim)
       else Seq(trimmed)
     }.filter(_.nonEmpty)
 

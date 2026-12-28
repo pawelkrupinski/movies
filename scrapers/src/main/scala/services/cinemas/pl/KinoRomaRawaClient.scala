@@ -41,7 +41,7 @@ class KinoRomaRawaClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoRomaRawaClient._
+  import KinoRomaRawaClient.*
 
   protected def siteUrl: String = PlanUrl
 

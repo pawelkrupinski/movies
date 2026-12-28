@@ -78,7 +78,7 @@ object DetailFetchOutcome {
    *  Cinemas' sites, a film the asked venue does not show included) read it there, through a cache their venues share,
    *  so a film's page is fetched once for the platform, not once a venue. */
   def ownSitePage(http: HttpFetch, ref: String, hosts: Set[String], readingHost: Option[String] = None)(parse: String => FilmDetail): Option[FilmDetail] =
-    if (CinemaScraper.hostsOf(ref) != hosts) Some(FilmDetail()) else page(http, readingHost.fold(ref)(atHost(ref, _))).map(parse)
+    if CinemaScraper.hostsOf(ref) != hosts then Some(FilmDetail()) else page(http, readingHost.fold(ref)(atHost(ref, _))).map(parse)
 
   /** `url` with its host replaced by `host`: the same path and query. */
   private def atHost(url: String, host: String): String = {

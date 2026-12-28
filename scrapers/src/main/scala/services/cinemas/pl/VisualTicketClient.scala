@@ -60,7 +60,7 @@ object VisualTicketClient {
   private val SeansFimowyRe = """(?i)\s*-\s*seans filmowy.*$""".r
 
   private[cinemas] def parse(html: String, cinema: Cinema, locationId: VisualTicketLocationId, baseUrl: String = ""): Seq[CinemaMovie] = {
-    val doc = Jsoup.parse(html, if (baseUrl.nonEmpty) baseUrl else "https://bilety.palac.art.pl")
+    val doc = Jsoup.parse(html, if baseUrl.nonEmpty then baseUrl else "https://bilety.palac.art.pl")
 
     // Each screening is a self-contained `div.event-item` block whose
     // children carry all the information we need:
@@ -81,7 +81,7 @@ object VisualTicketClient {
   }
 
   private def slotOf(item: Element): Option[ScrapedSlot] =
-    for {
+    for
       rawDate  <- Option(item.attr("data-date")).filter(_.nonEmpty)
       rawTime  <- Option(item.attr("data-time")).filter(_.nonEmpty)
       date     <- ScrapeClock.isoDate(rawDate)
@@ -93,5 +93,5 @@ object VisualTicketClient {
       bookingUrl = Option(item.selectFirst("a.btn-buy")).map(_.attr("abs:href")).filter(_.nonEmpty)
       poster     = Option(item.selectFirst("img.event-poster[src]")).map(_.attr("abs:src")).filter(_.nonEmpty)
       runtime    = ScraperParse.minutesIn(item.select("div.event-info").attr("aria-label"))
-    } yield ScrapedSlot(rawTitle, LocalDateTime.of(date, time), bookingUrl, posterUrl = poster, facts = ListingFacts(runtime = runtime))
+    yield ScrapedSlot(rawTitle, LocalDateTime.of(date, time), bookingUrl, posterUrl = poster, facts = ListingFacts(runtime = runtime))
 }

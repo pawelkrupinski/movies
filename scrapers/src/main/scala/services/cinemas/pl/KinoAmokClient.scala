@@ -40,7 +40,7 @@ class KinoAmokClient(
   today:            => LocalDate
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import KinoAmokClient._
+  import KinoAmokClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -70,7 +70,7 @@ object KinoAmokClient {
           parsePolishDate(Option(ribbon.selectFirst("h3")).map(_.text.trim).getOrElse(""), today)
       } { (child, date) =>
         // Film list for the current date
-        if (!child.hasClass("post-list")) Nil
+        if !child.hasClass("post-list") then Nil
         else child.select("div.post").asScala.flatMap(parsePost(_, date, BaseUrl))
       }
     }
@@ -94,10 +94,10 @@ object KinoAmokClient {
       .map(_.attr("href")).filter(_.contains("kup-bilet"))
       .map(ScraperParse.onSite(baseUrl))
 
-    for {
+    for
       t    <- title
       lt   <- time
-    } yield ScrapedSlot(t, LocalDateTime.of(date, lt), booking, filmUrl = filmUrl, room = room, facts = facts(post))
+    yield ScrapedSlot(t, LocalDateTime.of(date, lt), booking, filmUrl = filmUrl, room = room, facts = facts(post))
   }
 
   /** The `div.rep-details` line `<genres> <director(s)> <countries year> <N min.>` and the "zobacz zwiastun" link. */

@@ -63,7 +63,7 @@ class AmondoClient(protected val http: HttpFetch
       block.select("div.time-wrap span.time").asScala.toSeq.flatMap { span =>
         val parts = span.text.split(",").map(_.trim).filter(_.nonEmpty)
         val time  = parts.lastOption.getOrElse("")
-        val room  = if (parts.length > 1) Some(parts.init.mkString(", ")) else None
+        val room  = if parts.length > 1 then Some(parts.init.mkString(", ")) else None
         AmondoClient.parseDateTime(date, time).map { dt =>
           val booking = Option(block.selectFirst("a.gooutButton[href]")).map(_.attr("href")).filter(_.nonEmpty)
           SluggedScreening(slug.getOrElse(t), t, genres, dt, booking, poster, room)
@@ -73,8 +73,8 @@ class AmondoClient(protected val http: HttpFetch
   }
 
   private def abs(u: String): String =
-    if (u.startsWith("http")) u
-    else if (u.startsWith("//")) s"https:$u"
+    if u.startsWith("http") then u
+    else if u.startsWith("//") then s"https:$u"
     else s"$BaseUrl/${u.stripPrefix("/")}"
 }
 
@@ -85,7 +85,7 @@ object AmondoClient {
   def parseDateTime(date: String, time: String): Option[LocalDateTime] =
     TimePat.findFirstMatchIn(time).flatMap(m => ScraperParse.isoDateTime(s"${date}T${pad(m.group(1))}:${m.group(2)}:00"))
 
-  private def pad(s: String): String = if (s.length == 1) s"0$s" else s
+  private def pad(s: String): String = if s.length == 1 then s"0$s" else s
 
   private def infoLi(document: org.jsoup.nodes.Document, label: String): Option[String] =
     document.select("ul.movie-info li").asScala.find(_.text.toLowerCase(Locale.ROOT).contains(label))
@@ -119,7 +119,7 @@ object AmondoClient {
 
   def parseDetail(html: String): FilmDetail = {
     val document  = Jsoup.parse(html)
-    if (detailsDescribeAnotherFilm(document)) FilmDetail()
+    if detailsDescribeAnotherFilm(document) then FilmDetail()
     else {
       val prod = infoLi(document, "produkcja")
       val year = prod.flatMap(ScraperParse.yearTokenIn)

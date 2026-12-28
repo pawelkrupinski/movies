@@ -42,12 +42,12 @@ object NorthamptonFilmhouseParser {
     val overview = Option(page.selectFirst("a.button[href*=/overview/]")).map(_.attr("abs:href"))
     val showtimes = screenings(page, today).map { start =>
       val link = own.get(start)
-      Showtime(dateTime = start, bookingUrl = link.map(_.url).orElse(overview), format = if (link.exists(_.captioned)) List("Subtitled") else Nil)
+      Showtime(dateTime = start, bookingUrl = link.map(_.url).orElse(overview), format = if link.exists(_.captioned) then List("Subtitled") else Nil)
     }
-    for {
+    for
       title <- Option(page.selectFirst("h1.entry-title")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       if showtimes.nonEmpty
-    } yield {
+    yield {
       val lines   = Option(page.selectFirst("div.production-section__content div.content, section.production-section__content div.content")).toSeq.flatMap(_.children.asScala)
       val credits = lines.flatMap(line => Credit.findFirstMatchIn(line.text.collapsedSpaces)).map(m => m.group(1).toLowerCase(Locale.ROOT) -> CreditList.split(m.group(2)).toSeq.map(_.trim).filter(_.nonEmpty))
       val facts   = Option(page.selectFirst("div.film-meta-inner"))

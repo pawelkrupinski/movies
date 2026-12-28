@@ -76,20 +76,20 @@ object KinoBielskClient {
   /** A club row's `115'`, or an own row's last segment ("…, 2 h 42 min."). */
   private def runtimeOf(info: String): Option[Int] =
     PrimeRuntime.findFirstMatchIn(info).map(_.group(1).toInt)
-      .orElse(if (KlubFilmowyTitle.findFirstIn(info).isEmpty) info.split(",").lastOption.flatMap(ScrapeRuntime.hoursMinutesRuntime) else None)
+      .orElse(if KlubFilmowyTitle.findFirstIn(info).isEmpty then info.split(",").lastOption.flatMap(ScrapeRuntime.hoursMinutesRuntime) else None)
 
   private def ageOf(info: String): Option[String] =
     ClubAge.findFirstMatchIn(info).flatMap(m => AgeRating.normalize(s"${m.group(1)}+"))
 
   private def parseScreening(block: Element): Option[RawSlot] = {
     val infoBold = block.select("b").asScala.toSeq.lift(1).map(_.text.trim)
-    for {
+    for
       info     <- infoBold if info.nonEmpty && !info.toLowerCase(Locale.ROOT).contains("zamknięty")
       calendar <- Option(block.selectFirst("a[href*=calendar.google.com/calendar/render]"))
       dateTime <- CalendarDate.findFirstMatchIn(calendar.attr("href")).flatMap { m =>
         TimeValue.of(LocalDateTime.parse(m.group(1), UtcStamp).atZone(ZoneOffset.UTC).withZoneSameInstant(Warsaw).toLocalDateTime)
       }
-    } yield {
+    yield {
       val (title, year) = KlubFilmowyTitle.findFirstMatchIn(info) match {
         case Some(m) => (m.group(1), ScraperParse.productionMeta(info)._2)
         case None    => (OwnTitle.findFirstMatchIn(info).map(_.group(1)).getOrElse(info), ScraperParse.productionMeta(info)._2)

@@ -40,14 +40,14 @@ object KinoTeatrParser {
   private def film(card: Element, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val lines = ScraperParse.blockLinesOf(card).map(blank).filter(_.nonEmpty)
     val at    = lines.indexWhere(line => factsOf(line).isDefined)
-    for {
+    for
       title     <- lines.lift(at - 1).filter(_ => at > 0)
       facts     <- factsOf(lines(at))
       schedule  <- lines.zipWithIndex.drop(at + 1).findLast { case (line, _) => UkPrintedDay.MonthFirstPattern.findFirstIn(line).isDefined }
       booking    = Option(card.selectFirst("a[href*=ticketsource.com]")).map(_.absUrl("href")).filter(_.nonEmpty)
       showtimes  = showings(schedule._1.takeWhile(_ != '£'), today).filter(day => ScrapeHorizon.includes(today)(day.toLocalDate)).map(Showtime(_, booking, None, Nil))
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = Some(facts.runtime), releaseYear = Some(facts.year), countries = facts.countries, genres = facts.genres),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img")).flatMap(ScrapeImages.largestImageUrl),
@@ -77,6 +77,6 @@ object KinoTeatrParser {
 
   private def time(clock: scala.util.matching.Regex.Match): Option[LocalTime] =
     ScrapeClock.clock(clock.group(1), Option(clock.group(2)).getOrElse("0")).map { time =>
-      if (time.getHour > 12) time else time.withHour(time.getHour % 12 + (if (clock.group(3).equalsIgnoreCase("p")) 12 else 0))
+      if time.getHour > 12 then time else time.withHour(time.getHour % 12 + (if clock.group(3).equalsIgnoreCase("p") then 12 else 0))
     }
 }

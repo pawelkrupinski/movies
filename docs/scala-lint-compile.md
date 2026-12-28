@@ -40,7 +40,7 @@ OptionPartial 6, StringPlusAny 5, IsInstanceOf 1, NonUnitStatements 0; -Wnonunit
 
 The owner's stricter-scalac plan, step 3: a module's MAIN compile (and so its lint compile, which reads the Compile
 options) runs under `-source:future`; Test and Fixtures take it off again, like `strictEquality`. On today: geodata,
-base, http, common, testkit, itkit, identity (`CompilerFlagsSpec` holds the list). Next, smallest first: scrapers, web, worker.
+base, http, common, testkit, itkit, identity, scrapers (`CompilerFlagsSpec` holds the list). Next, smallest first: web, worker.
 
 How a module is converted: `set ThisBuild / scalacOptions ++= Seq("-source:future-migration", "-rewrite")` then
 `<module>/compile` rewrites the syntax in place (`if (c)` -> `if c then`, ...), then the flag goes on and what remains is
@@ -50,7 +50,7 @@ a class extended from another file on purpose is `open` (the adhocExtensions fea
 an `override val` beside a `given` alias). Keep `vendor/` out of a rewrite (`git checkout vendor`). Measured 2026-12-28 (files / lines the rewrite changed, then
 what it left): geodata 1/1 clean; base 13/50 clean; http 28/71 clean; common 179/581, 7 E165 + 2 adhocExtensions + 1 implicit
 object; identity 189/879, ~20 E165 + 1 adhocExtensions, and 13 `implicit val` the rewrite leaves (-> `given name: T = ...`; done); testkit 36/110, ~10 adhocExtensions + 3 E165; itkit 12/35, ~10 warnings;
-scrapers 258/973, an indentation error (MsiScraper) + an `open`; web 120/354, CspFilter and AppLoader errors; worker 268/936.
+scrapers 258/973, an indentation error (MsiScraper: a nested `for ... yield` takes braces), 4 `implicit val` (CinemaMovieJson), and `open` on HttpStatusException, EgressProviderException, VistaParser, SpektrixClient (extended on purpose); web 120/354, CspFilter and AppLoader errors; worker 268/936.
 
 ## `undeclaredCompileDependencies` / `unusedCompileDependencies` (sbt-explicit-dependencies 0.3.1)
 

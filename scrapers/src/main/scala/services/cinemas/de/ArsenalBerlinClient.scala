@@ -44,7 +44,7 @@ class ArsenalBerlinClient(
   /** The day the yearless dates are placed from, asked per scrape: today in Germany. */
   today: => LocalDate
 ) extends SingleSiteScraper with DocumentDetails {
-  import ArsenalBerlinClient._
+  import ArsenalBerlinClient.*
 
   protected def siteUrl: String = CalendarPage
 
@@ -97,13 +97,13 @@ object ArsenalBerlinClient {
   }
 
   private def parseScreening(js: ArsenalBerlinWire.Result, today: LocalDate): Option[Screening] =
-    for {
+    for
       title    <- js.title
       if !js.location.exists(_.contains("Foyer"))
       dateTime <- js.dateText.flatMap(dateTimeOf(_, today))
-    } yield {
+    yield {
       val shared = js.movieTitles.size > 1
-      def fact[T](value: => T, none: T): T = if (shared) none else value
+      def fact[T](value: => T, none: T): T = if shared then none else value
       Screening(
         title          = title,
         shared         = shared,
@@ -122,11 +122,11 @@ object ArsenalBerlinClient {
   private def dateTimeOf(dateText: String, today: LocalDate): Option[LocalDateTime] =
     dateText match {
       case DayAndClock(day, month, hour, minute) =>
-        for {
+        for
           monthDay <- ScrapeDates.monthDay(day.toInt, month.toInt)
           date     <- ScrapeDates.upcomingDate(monthDay, today)
           time     <- ScrapeClock.clock(hour, minute)
-        } yield date.atTime(time)
+        yield date.atTime(time)
       case _ => None
     }
 
@@ -196,5 +196,5 @@ object ArsenalBerlinClient {
     case _          => None
   }
   private def list(s: Option[String]): Seq[String] = s.toSeq.flatMap(ScraperParse.commaItems)
-  private def absolute(path: String): String = if (path.startsWith("http")) path else BaseUrl + path
+  private def absolute(path: String): String = if path.startsWith("http") then path else BaseUrl + path
 }

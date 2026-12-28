@@ -75,18 +75,18 @@ object KinoJOKClient {
   private def parseEvent(ev: KinoJOKWire.Event): Seq[ScrapedSlot] = {
     val text  = descriptionText(ev)
     val url   = ev.url.filter(_.nonEmpty)
-    val range = for {
+    val range = for
       startStr <- ev.startDate
       endStr   <- ev.endDate
       start    <- TimeValue.of(LocalDateTime.parse(startStr, DateTimeFmt))
       end      <- TimeValue.of(LocalDateTime.parse(endStr, DateTimeFmt))
-    } yield ScrapeDates.dailyRange(start.toLocalDate, end.toLocalDate, start.toLocalTime)
+    yield ScrapeDates.dailyRange(start.toLocalDate, end.toLocalDate, start.toLocalTime)
 
-    for {
+    for
       t   <- ev.title.toSeq
       dts <- range.toSeq
       dt  <- dts
-    } yield ScrapedSlot(t, dt, filmUrl = url, posterUrl = ev.imageUrl.filter(_.nonEmpty),
+    yield ScrapedSlot(t, dt, filmUrl = url, posterUrl = ev.imageUrl.filter(_.nonEmpty),
                         format = versionOf(text), facts = factsOf(text))
   }
 

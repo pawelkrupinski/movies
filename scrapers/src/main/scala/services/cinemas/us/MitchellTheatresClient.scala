@@ -49,7 +49,7 @@ class MitchellTheatresClient(
   today:   => LocalDate
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
-  import MitchellTheatresClient._
+  import MitchellTheatresClient.*
 
   private val pageUrl = s"$siteUrl/index"
 

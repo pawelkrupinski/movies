@@ -17,7 +17,7 @@ private[uk] object UkPrintedTime {
 
   private def at(printed: Regex.Match): Option[LocalTime] = {
     val hour = printed.group(1).toInt
-    if (hour < 1 || hour > 12) None
-    else Some(LocalTime.of(hour % 12 + (if (printed.group(3).equalsIgnoreCase("p")) 12 else 0), Option(printed.group(2)).fold(0)(_.toInt)))
+    if hour < 1 || hour > 12 then None
+    else Some(LocalTime.of(hour % 12 + (if printed.group(3).equalsIgnoreCase("p") then 12 else 0), Option(printed.group(2)).fold(0)(_.toInt)))
   }
 }

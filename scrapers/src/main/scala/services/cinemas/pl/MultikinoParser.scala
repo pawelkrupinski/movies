@@ -109,13 +109,13 @@ object MultikinoParser {
   // screenings get no language tag (matches Cinema City's behaviour).
   private def parseFormat(attrs: Set[String]): List[String] = List(
     attrs.find(n => n == "2D" || n == "3D"),
-    if (attrs.contains("DUBBING"))     Some("DUB")
-    else if (attrs.contains("NAPISY")) Some("NAP")
+    if attrs.contains("DUBBING") then     Some("DUB")
+    else if attrs.contains("NAPISY") then Some("NAP")
     else None
     // "Projektor laserowy" is deliberately NOT a badge (owner, 2026-12-12): every one of the fixture's 667 sessions
     // carries it, and a badge on all screenings tells a visitor nothing (Cinema City's LASER, ~37% of its sessions, does).
   ).flatten
 
   private def absoluteUrl(url: Option[String]): Option[String] =
-    url.filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else BaseUrl + u)
+    url.filter(_.nonEmpty).map(u => if u.startsWith("http") then u else BaseUrl + u)
 }

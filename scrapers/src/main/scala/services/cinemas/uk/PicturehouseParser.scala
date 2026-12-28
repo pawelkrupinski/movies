@@ -45,7 +45,7 @@ object PicturehouseParser {
     films.flatMap { film =>
       val showtimes = film.sessions.filter(s => s.cinemaId == cinemaId && ScrapeHorizon.includes(today)(s.dateTime.toLocalDate))
         .sortBy(_.dateTime).map(showtime)
-      if (showtimes.isEmpty) None
+      if showtimes.isEmpty then None
       else Some(CinemaMovie(
         movie       = Movie(title = film.title),
         cinema      = cinema,
@@ -61,17 +61,17 @@ object PicturehouseParser {
     Showtime(dateTime = session.dateTime, bookingUrl = Some(bookingUrl(session)), room = session.room, format = session.format)
 
   private def film(wire: PicturehouseWire.Film): Option[ScheduledFilm] =
-    for {
+    for
       id    <- wire.filmId
       title <- wire.title
-    } yield ScheduledFilm(id = id, title = title, posterUrl = wire.posterUrl, trailerUrl = wire.trailerUrl, sessions = wire.sessions.flatMap(session))
+    yield ScheduledFilm(id = id, title = title, posterUrl = wire.posterUrl, trailerUrl = wire.trailerUrl, sessions = wire.sessions.flatMap(session))
 
   private def session(wire: PicturehouseWire.Session): Option[Session] =
-    for {
+    for
       cinemaId <- wire.cinemaId
       id       <- wire.sessionId
       when     <- wire.showtime.flatMap(ScraperParse.isoDateTime)
-    } yield Session(cinemaId, id, when, wire.screenName, formatOf(wire.attributes))
+    yield Session(cinemaId, id, when, wire.screenName, formatOf(wire.attributes))
 
   /** A session's attribute names (the site cuts them to ten characters: "Audio D", "Sub Cinema") as the format tags
    *  we show. Programme strands ("Kids' Club", "Discover") and promotions are not formats and are dropped. */

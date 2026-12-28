@@ -13,4 +13,4 @@ package tools
  * origin's. Only [[HttpOutcome.classify]] reads [[providerStatus]], for the
  * paid-egress counter that meters the provider itself.
  */
-class EgressProviderException(val providerStatus: Int, message: String) extends RuntimeException(message)
+open class EgressProviderException(val providerStatus: Int, message: String) extends RuntimeException(message)

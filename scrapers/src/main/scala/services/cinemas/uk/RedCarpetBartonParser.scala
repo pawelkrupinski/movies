@@ -34,10 +34,10 @@ object RedCarpetBartonParser {
     val format    = facts.get("Format").filter(printed => printed.nonEmpty && printed != "2D").toList
     val showtimes = page.select("table[id$=grdDates_0] tr").asScala.toSeq.flatMap(showing(_, today, format))
       .filter(showing => ScrapeHorizon.includes(today)(showing.dateTime.toLocalDate)).distinct.sortBy(_.dateTime)
-    for {
+    for
       printed <- Option(page.selectFirst("span.FilmTitle")).map(_.text.plain).filter(_.nonEmpty)
       runtime <- facts.get("Film Length").flatMap(_.hoursAndMinutes) if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie      = UkText.movieTitled(printed).copy(runtimeMinutes = Some(runtime)),
       cinema     = cinema,
       filmUrl    = Some(pageUrl),
@@ -56,11 +56,11 @@ object RedCarpetBartonParser {
   /** A screenings row "Monday Dec 07 | 12:05PM | BOOK": its day (month first), time and seat-plan link. */
   private def showing(row: Element, today: LocalDate, format: List[String]): Option[Showtime] = {
     val cells = row.select("td").asScala.toSeq.map(_.text.plain)
-    for {
+    for
       printed <- cells.lift(1)
       day     <- UkPrintedDay.MonthFirstPattern.findFirstMatchIn(printed)
       date    <- UkPrintedDay.monthFirstDate(day, today)
       time    <- cells.lift(2).flatMap(UkPrintedTime.first)
-    } yield Showtime(LocalDateTime.of(date, time), Option(row.selectFirst("a[href*=ViewSeats]")).map(_.attr("abs:href")).filter(_.nonEmpty), None, format)
+    yield Showtime(LocalDateTime.of(date, time), Option(row.selectFirst("a[href*=ViewSeats]")).map(_.attr("abs:href")).filter(_.nonEmpty), None, format)
   }
 }

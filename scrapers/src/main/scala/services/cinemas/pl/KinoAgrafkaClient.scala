@@ -63,7 +63,7 @@ object KinoAgrafkaClient {
 
   private[cinemas] def parseMeta(cellText: String): ListingFacts = {
     val index = cellText.indexOf(DirectoryMarker)
-    if (index < 0) ListingFacts()
+    if index < 0 then ListingFacts()
     else {
       val segments  = cellText.substring(index + DirectoryMarker.length).split(",").iterator.map(_.trim).toSeq
       val credited  = segments.takeWhile(seg => !seg.exists(_.isDigit) && !seg.contains("/") && !CountryNames.isPolish(seg))
@@ -91,9 +91,9 @@ object KinoAgrafkaClient {
     val titleElement = Option(row.selectFirst("td.title a"))
     // Titles are ALL-CAPS on the page; normalise to title-case.
     val title        = tools.TextNormalization.titleCaseIfAllLower(titleElement.map(_.text.trim).getOrElse(""))
-    for {
+    for
       time <- ScrapeClock.parseHHmm(Option(row.selectFirst("td.hour")).map(_.text.trim).getOrElse("")) if title.nonEmpty
-    } yield CreditedScreening(
+    yield CreditedScreening(
       title,
       filmUrl    = absolute(titleElement.map(_.attr("href").trim)),
       dateTime   = LocalDateTime.of(date, time),

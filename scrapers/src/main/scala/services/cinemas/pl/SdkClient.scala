@@ -78,7 +78,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
     pages.lastOption.exists(_.size >= PageSize) && pages.size * PageSize <= MaxStart
 
   private def parseListPage(html: String): Seq[Item] =
-    for {
+    for
       element <- Jsoup.parse(html).select("div.item-content").asScala.toSeq
       a       <- Option(element.selectFirst("a[href*=/wydarzenia/rodzaj-wydarzenia/kino/]"))
       title   <- Some(a.attr("title").trim.replaceFirst("(?i)\\s*/\\s*(kino|film|z cyklu).*$", "").replaceAll("[„”\"“]", "").trim)
@@ -86,7 +86,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
       m       <- DateTimePat.findFirstMatchIn(element.text)
       day     <- ScrapeDates.parseDate(m.group(1))
       time    <- ScrapeClock.clockAt(m, 2)
-    } yield {
+    yield {
       val poster = Option(element.selectFirst("figure.item-image img[src]")).flatMap(ScrapeImages.largestImageSource)
         .map(ScraperParse.onSite(BaseUrl))
       Item(title, day.atTime(time), ScraperParse.onSite(BaseUrl)(a.attr("href")), poster)

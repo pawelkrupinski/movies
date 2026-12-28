@@ -64,12 +64,12 @@ object PrahaClient {
     val document = Jsoup.parse(html, BaseUrl)
 
     val slots = document.select("div.post:has(div.box_tytul):has(div.label)").asScala.toSeq.flatMap { post =>
-      for {
+      for
         titleElement <- Option(post.selectFirst("div.box_tytul h2"))
         title    = titleElement.text.trim if title.nonEmpty
         stamp   <- Option(post.selectFirst("div.label:not(.special-1)")).map(_.text.trim)
         dateTime <- parseStamp(stamp, today)
-      } yield ScrapedSlot(
+      yield ScrapedSlot(
         title    = title,
         dateTime = dateTime,
         filmUrl  = Option(post.selectFirst("a[href]"))

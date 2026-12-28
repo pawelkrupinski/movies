@@ -38,7 +38,7 @@ object SquarespaceCinemaParser {
   /** The collection's screenings from `today` on, one film for each cleaned title. */
   def films(json: String, origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val upcoming = Json.parse(json).as[SquarespaceWire.Collection].upcoming.getOrElse(throw new IllegalArgumentException("no 'upcoming' events array — not a Squarespace events collection"))
-    val slots = for {
+    val slots = for
       event <- upcoming
       if !tags(event).contains("school screening")
       raw   <- event.title.map(_.plain).toSeq
@@ -46,7 +46,7 @@ object SquarespaceCinemaParser {
       if ScrapeHorizon.includes(today)(when.toLocalDate)
       title  = titleOf(Jsoup.parse(raw).text.plain)
       if title.nonEmpty
-    } yield Slot(title, event, ratingOf(raw), when, booking(event, origin))
+    yield Slot(title, event, ratingOf(raw), when, booking(event, origin))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => movie(title, group, origin, showtimes, cinema))
   }
 
@@ -62,7 +62,7 @@ object SquarespaceCinemaParser {
     Certificate.findFirstMatchIn(raw).map(_.group(1)).map(_.replaceFirst("""(?i)^N/C\s*""", "").stripSuffix("+")).flatMap(AgeRating.normalize).filterNot(_.startsWith("CERT"))
 
   private def booking(event: SquarespaceWire.Event, origin: String): Option[String] =
-    event.body.flatMap(Shop.findFirstIn).orElse(event.fullUrl.map(path => if (path.startsWith("http")) path else origin + path))
+    event.body.flatMap(Shop.findFirstIn).orElse(event.fullUrl.map(path => if path.startsWith("http") then path else origin + path))
 
   private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val event = group.first.event
@@ -70,7 +70,7 @@ object SquarespaceCinemaParser {
       movie     = Movie(title = title, genres = tags(event).flatMap(Genres.get).distinct, rawTitle = event.title.map(_.plain).filter(_ != title)),
       cinema    = cinema,
       posterUrl = event.assetUrl,
-      filmUrl   = event.fullUrl.map(path => if (path.startsWith("http")) path else origin + path),
+      filmUrl   = event.fullUrl.map(path => if path.startsWith("http") then path else origin + path),
       synopsis  = group.flatMap(slot => slot.event.excerpt).map(html => Jsoup.parse(html).text.plain).find(_.nonEmpty),
       showtimes = showtimes,
       ageRating = group.flatMap(_.rating).headOption)

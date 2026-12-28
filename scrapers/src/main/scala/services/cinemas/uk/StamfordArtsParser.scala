@@ -46,22 +46,22 @@ object StamfordArtsParser {
   /** The film's showings and details off its page; none when nothing is on sale within the horizon of `today`. */
   def film(page: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val doc   = Jsoup.parse(page, url)
-    val slots = for {
+    val slots = for
       row  <- doc.select("ul.list_ticket > li").asScala.toSeq
       date <- day(row, today).toSeq if ScrapeHorizon.includes(today)(date)
       time <- row.select("span.TimeSpan").asScala.flatMap(span => ScrapeClock.meridiemClockIn(span.text)).headOption.toSeq
-    } yield BookedSlot(date.atTime(time), Some(row.select("div.bookBtn_RT a[href]").attr("abs:href")).filter(_.nonEmpty))
+    yield BookedSlot(date.atTime(time), Some(row.select("div.bookBtn_RT a[href]").attr("abs:href")).filter(_.nonEmpty))
     val title = Option(doc.selectFirst("div.sliderTitle h2")).map(_.ownText.collapsedSpaces).filter(_.nonEmpty)
     title.flatMap(name => BookedSlot.oneFilm(slots, name)(movie(name, doc, url, _, cinema)))
   }
 
   private def day(row: Element, today: LocalDate): Option[LocalDate] =
     Day.findFirstMatchIn(row.select("span.DateSpan > span").asScala.lastOption.map(_.text).getOrElse("")).flatMap { m =>
-      for {
+      for
         month <- ScrapeDates.englishMonth(m.group(2))
         md    <- ScrapeDates.monthDay(m.group(1).toInt, month)
         date  <- ScrapeDates.upcomingDate(md, today, Period.ZERO)
-      } yield date
+      yield date
     }
 
   private def movie(title: String, doc: Document, url: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

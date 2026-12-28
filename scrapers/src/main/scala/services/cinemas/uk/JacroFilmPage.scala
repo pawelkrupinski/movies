@@ -36,11 +36,11 @@ object JacroFilmPage {
   def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page  = Jsoup.parse(html, url)
     val facts = factsOf(page)
-    for {
+    for
       title <- Option(page.selectFirst("h1, header h2")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       shown  = showtimes(page, today) if shown.nonEmpty
       info   = detail(page)
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = info.runtimeMinutes, genres = info.genres,
                          releaseYearUpperBound = facts.get("Released").flatMap(Released.findFirstMatchIn).map(_.group(1).toInt)),
       cinema     = cinema,
@@ -58,13 +58,13 @@ object JacroFilmPage {
    *  prints `a.show_time_in` (with a label beside it), a site's own `a.perfbtn`, whose performance popup (the row holds one
    *  a screening, each with the booking link its button has) names the screen. */
   def showtimes(page: Document, today: LocalDate): Seq[Showtime] =
-    for {
+    for
       row    <- page.select("div.date-row").asScala.toSeq
       day    <- Option(row.selectFirst("span")).flatMap(label => AdmitOneScheduleParser.dayOf(label.text.replace(",", ""), today)).toSeq if ScrapeHorizon.includes(today)(day)
       popups  = row.select("div.popup-details").asScala.flatMap(popup => Option(popup.selectFirst("div.book a[href]")).map(_.attr("abs:href") -> popup)).toMap
       button <- row.select("a.show_time_in[href], a.perfbtn[href]").asScala.toSeq
       shown  <- screening(button, day, popups.get(button.attr("abs:href")))
-    } yield shown
+    yield shown
 
   /** A time button as the day's screening: its booking link, and the room its popup names and the format its label does. */
   def screening(button: Element, day: LocalDate, popup: Option[Element] = None): Option[Showtime] =
@@ -99,11 +99,11 @@ object JacroFilmPage {
 
   /** A `<li><i>Label</i> value</li>` or `<li><strong>Label:</strong> value</li>`. */
   private def fact(item: Element): Option[(String, String)] =
-    for {
+    for
       label <- Option(item.selectFirst("i, strong")).map(_.text.trim.stripSuffix(":").trim).filter(_.nonEmpty)
       value  = item.ownText.collapsedSpaces
       if value.nonEmpty
-    } yield label -> value
+    yield label -> value
 
   /** The plot's text without the facts list a Reel page nests in it. */
   private def synopsis(page: Document): Option[String] =
@@ -115,7 +115,7 @@ object JacroFilmPage {
 
   private def trailer(page: Document): Option[String] =
     Option(page.selectFirst("iframe[src*=youtube.com/embed], a[href*=youtube.com/embed]"))
-      .map(link => if (link.tagName == "iframe") link.attr("src") else link.attr("href")).map(_.trim.replaceFirst("%20title=.*$", "")).filter(_.nonEmpty)   // the Stag's link runs its `title` attribute into the address
+      .map(link => if link.tagName == "iframe" then link.attr("src") else link.attr("href")).map(_.trim.replaceFirst("%20title=.*$", "")).filter(_.nonEmpty)   // the Stag's link runs its `title` attribute into the address
 
 
 }

@@ -111,7 +111,7 @@ object VueCinemasPlatformParser {
       a.attributeType.contains(LanguageAttributeType) &&
         a.name.exists(_.toLowerCase(Locale.ROOT).contains(SubtitleWord)))
     val tokens = FormatTokens.collect { case (value, token) if presentation.contains(value) => token }
-    (if (subtitled) (SubtitledToken :: tokens.reverse).reverse else tokens).distinct
+    (if subtitled then (SubtitledToken :: tokens.reverse).reverse else tokens).distinct
   }
 
   /** Attribute `value` → format token, in the order tokens are emitted. Data,
@@ -135,7 +135,7 @@ object VueCinemasPlatformParser {
   private val SubtitledToken         = "OmU"
 
   private def absoluteUrl(url: Option[String], root: String): Option[String] =
-    url.map(_.trim).filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else root + u)
+    url.map(_.trim).filter(_.nonEmpty).map(u => if u.startsWith("http") then u else root + u)
 
   private def parseLocalDateTime(raw: String): Option[LocalDateTime] =
     ScraperParse.isoDateTime(raw.trim)

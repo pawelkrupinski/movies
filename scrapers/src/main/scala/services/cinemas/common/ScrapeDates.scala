@@ -105,7 +105,7 @@ private[cinemas] object ScrapeDates {
     * 18:00", "2026-09-06 18:00:00", "6.09.2026, 18:00", in either order.
     * `None` when either half is missing. */
   def parseDateTime(s: String): Option[LocalDateTime] =
-    for { date <- parseDate(s); time <- ScrapeClock.parseHHmm(s) } yield date.atTime(time)
+    for  date <- parseDate(s); time <- ScrapeClock.parseHHmm(s)  yield date.atTime(time)
 
   /** The first "<day> <Polish month name>" in `s` ([[DayMonthPat]], the month
     * in any spelling [[polishMonth]] knows) as a `MonthDay` — the yearless day
@@ -122,7 +122,7 @@ private[cinemas] object ScrapeDates {
   /** The date a page prints as digits of the day, an English month name and digits of the year ("12 June 2026");
     * `None` for a month no English spelling names or a day no calendar has. */
   def englishDate(day: String, month: String, year: String): Option[LocalDate] =
-    for { m <- englishMonth(month); d <- day.toIntOption; y <- year.toIntOption; found <- date(y, m, d) } yield found
+    for  m <- englishMonth(month); d <- day.toIntOption; y <- year.toIntOption; found <- date(y, m, d)  yield found
 
   /** The numeric day header some pages use instead ("5.09") as a `MonthDay`. */
   def parseNumericDayMonth(s: String): Option[MonthDay] =
@@ -153,8 +153,8 @@ private[cinemas] object ScrapeDates {
     val leftoverFrom = Seq(today.minus(grace), today.minus(LeftoverRow)).maxBy(_.toEpochDay)
     val candidate    = dayMonth.atYear(today.getYear)
     val year =
-      if (candidate.isBefore(today.minus(grace))) today.getYear + 1
-      else if (candidate.isAfter(today) && candidate.minusYears(1).isBefore(today) && !candidate.minusYears(1).isBefore(leftoverFrom))
+      if candidate.isBefore(today.minus(grace)) then today.getYear + 1
+      else if candidate.isAfter(today) && candidate.minusYears(1).isBefore(today) && !candidate.minusYears(1).isBefore(leftoverFrom) then
         today.getYear - 1
       else today.getYear
     Option.when(dayMonth.isValidYear(year))(dayMonth.atYear(year))
@@ -184,7 +184,7 @@ private[cinemas] object ScrapeDates {
     * than throwing, so a malformed pair drops the run instead of looping
     * backwards. */
   def dailyRange(from: LocalDate, to: LocalDate, time: LocalTime): Seq[LocalDateTime] =
-    if (to.isBefore(from)) Seq.empty
+    if to.isBefore(from) then Seq.empty
     else Iterator.iterate(from)(_.plusDays(1)).takeWhile(!_.isAfter(to)).map(_.atTime(time)).toSeq
 
   /** A day-grouped listing read in document order -- a day header, the screenings under it, the next header: an item
@@ -196,7 +196,7 @@ private[cinemas] object ScrapeDates {
   ): Seq[A] = {
     val out = Seq.newBuilder[A]
     val _ = items.foldLeft(Option.empty[LocalDate]) { (day, item) => // the last day read: the rows are in out
-      if (dayHeader.isDefinedAt(item)) dayHeader(item)
+      if dayHeader.isDefinedAt(item) then dayHeader(item)
       else { day.foreach(d => out ++= row(item, d)); day }
     }
     out.result()

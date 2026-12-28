@@ -46,19 +46,19 @@ private[uk] object UkPrintedDay {
 
   /** [[slot]] for a time said in words ([[UkPrintedTime]]): "Thursday 10th December  8.00 pm", "Friday 8th January, 8pm" (the minutes optional). */
   def spokenSlot(text: String, today: LocalDate): Option[LocalDateTime] =
-    for {
+    for
       printed <- Pattern.findFirstMatchIn(text)
       date    <- date(printed, today)
       time    <- UkPrintedTime.first(text.substring(printed.end))
-    } yield date.atTime(time)
+    yield date.atTime(time)
 
   private def dated(weekdayText: String, dayText: String, monthText: String, yearText: Option[String], today: LocalDate): Option[LocalDate] = {
     val weekday = Weekdays(weekdayText.toLowerCase(Locale.ROOT))
-    for {
+    for
       month    <- ScrapeDates.englishMonth(monthText)
       dayMonth <- ScrapeDates.monthDay(dayText.toInt, month)
       day      <- yearText.map(year => dayMonth.atYear(year.toInt)).orElse(ScrapeDates.upcomingDate(dayMonth, today))
       if day.getDayOfWeek == weekday
-    } yield day
+    yield day
   }
 }

@@ -59,12 +59,12 @@ object MuranowClient {
         case None => Seq.empty[RawSlot]
         case Some(date) =>
           day.select("div.movie-calendar-info").asScala.toSeq.flatMap { info =>
-            for {
+            for
               _     <- Option(info.selectFirst("div.movie-calendar-info__inner"))  // only a slot with an inner block
               time  <- Option(info.selectFirst("span.movie-calendar-info__date")).map(_.text.trim)
               dt    <- parseTime(date, time)
               title <- Option(info.selectFirst("h5.movie-calendar-info__title")).map(_.text.trim).filter(_.nonEmpty)
-            } yield {
+            yield {
               val expand  = Option(info.selectFirst("div.movie-calendar-info-expand"))
               val thumb   = expand.flatMap(e => Option(e.selectFirst("a.movie-calendar-info-expand__thumb")))
               val slug    = thumb.map(_.attr("href")).flatMap(slugOf).getOrElse(title)
@@ -83,7 +83,7 @@ object MuranowClient {
         movie      = Movie(title = primary.title),
         cinema     = cinema,
         posterUrl  = group.flatMap(_.poster).headOption,
-        filmUrl    = if (slug.startsWith("/")) Some(BaseUrl + slug) else None,
+        filmUrl    = if slug.startsWith("/") then Some(BaseUrl + slug) else None,
         showtimes  = showtimes,
         trailerUrl = None
       )
@@ -107,12 +107,12 @@ object MuranowClient {
    *  year from the calendar header but rolling forward when the cell's month is
    *  earlier than the header's (a December→January calendar wrap). */
   def dayDate(day: Element, headerYear: Int): Option[java.time.LocalDate] =
-    for {
+    for
       dStr  <- Option(day.selectFirst("span.cell-date-header__day-num")).map(_.text.trim)
       mName <- Option(day.selectFirst("span.cell-date-header__day-month")).map(_.text.trim.toLowerCase(Locale.ROOT))
       d     <- dStr.toIntOption
       m     <- ScrapeDates.polishMonth(mName)
-    } yield java.time.LocalDate.of(headerYear, m, d)
+    yield java.time.LocalDate.of(headerYear, m, d)
 
   def parseTime(date: java.time.LocalDate, time: String): Option[LocalDateTime] =
     ScrapeClock.atClock(date, time)

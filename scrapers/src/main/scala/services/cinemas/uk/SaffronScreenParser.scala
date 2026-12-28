@@ -41,12 +41,12 @@ object SaffronScreenParser {
   def films(screenings: Seq[Screening], films: Seq[Film], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     require(screenings.nonEmpty && films.nonEmpty, "Saffron Screen's screening or film collection is empty — the site changed")
     val catalogue = films.flatMap(film => film.filmId.map(_ -> film)).toMap
-    val slots = for {
+    val slots = for
       screening <- screenings
       id        <- screening.filmId.toSeq if catalogue.contains(id)
       start     <- screening.time.flatMap(time => TimeValue.of(LocalDateTime.parse(time, TimeFormat))).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
-    } yield Slot(id, start, screening.bookingUrl)
+    yield Slot(id, start, screening.bookingUrl)
     SlotsToMovies.fold(slots, _.filmId, _.showtime)((id, _, showtimes) => movie(catalogue(id), showtimes, cinema))
   }
 

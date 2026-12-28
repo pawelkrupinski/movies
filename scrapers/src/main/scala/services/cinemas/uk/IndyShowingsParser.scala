@@ -55,13 +55,13 @@ object IndyShowingsParser {
   /** The venue's films, each with every published showing of the answer within the horizon of `today`.
    *  `origin` is the venue site's, without a trailing slash: it resolves the film pages and the checkout. */
   def films(answer: String, origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val slots = for {
+    val slots = for
       day     <- payload(answer).days.getOrElse(throw new IllegalArgumentException("the Indy API answered no day fields")).map(_._2)
       showing <- day.showings
       if showing.published
       start   <- showing.time.map(Instant.parse).map(LocalDateTime.ofInstant(_, TimeZones.UnitedKingdom)).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
-    } yield Slot(showing.film.getOrElse(throw new IllegalArgumentException("a showing holds no movie")), start, checkout(showing, origin), showing.screenName, formatsOf(showing))
+    yield Slot(showing.film.getOrElse(throw new IllegalArgumentException("a showing holds no movie")), start, checkout(showing, origin), showing.screenName, formatsOf(showing))
     SlotsToMovies.fold(slots, slot => slot.film.key.getOrElse(throw new IllegalArgumentException("a film holds no id")), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, origin, cinema))
   }
 
@@ -71,10 +71,10 @@ object IndyShowingsParser {
     body.payload.getOrElse(throw new IllegalArgumentException(s"the Indy API answered no data: ${answer.take(300)}"))
   }
 
-  private def checkout(showing: Showing, origin: String): Option[String] = for {
+  private def checkout(showing: Showing, origin: String): Option[String] = for
     id   <- showing.key
     slug <- showing.film.flatMap(_.urlSlug)
-  } yield s"$origin/checkout/showing/$slug/$id"
+  yield s"$origin/checkout/showing/$slug/$id"
 
   private def movie(film: Film, showtimes: Seq[Showtime], origin: String, cinema: Cinema): CinemaMovie = {
     val title = film.name.getOrElse("")

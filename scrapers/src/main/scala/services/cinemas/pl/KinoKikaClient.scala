@@ -32,7 +32,7 @@ import tools.RegexText.rx
  */
 class KinoKikaClient(http: HttpFetch, override val cinema: Cinema) extends SingleSiteScraper {
 
-  import KinoKikaClient._
+  import KinoKikaClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -94,12 +94,12 @@ object KinoKikaClient {
       val synopsis  = Option(row.selectFirst("div.description")).map(_.text.trim).filter(_.nonEmpty)
       val room    = dateDiv.flatMap(d => SalaPat.findFirstMatchIn(d.text)).map(_.group(1))
 
-      for {
+      for
         d  <- date
         t  <- time
         n  <- title
         bu <- bookingUrl
-      } yield RawSlot(n, LocalDateTime.of(d, t), bu, room, posterUrl, synopsis)
+      yield RawSlot(n, LocalDateTime.of(d, t), bu, room, posterUrl, synopsis)
     }
   }
 }

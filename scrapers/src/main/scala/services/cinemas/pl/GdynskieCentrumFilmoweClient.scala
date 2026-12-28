@@ -36,7 +36,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class GdynskieCentrumFilmoweClient(http: HttpFetch, override val cinema: Cinema) extends SingleSiteScraper {
 
-  import GdynskieCentrumFilmoweClient._
+  import GdynskieCentrumFilmoweClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -110,8 +110,8 @@ object GdynskieCentrumFilmoweClient {
   }
 
   private def parseDateTime(dateStr: String, hourStr: String): Option[LocalDateTime] =
-    for {
+    for
       date <- ScrapeDates.parseDate(dateStr)
       time <- ScrapeClock.parseHHmm(hourStr)
-    } yield LocalDateTime.of(date, time)
+    yield LocalDateTime.of(date, time)
 }

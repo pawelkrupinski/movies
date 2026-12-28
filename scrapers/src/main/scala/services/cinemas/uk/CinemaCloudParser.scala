@@ -47,7 +47,7 @@ object CinemaCloudParser {
     Option(section.selectFirst(".date-day")).flatMap(heading => UkPrintedDay.MonthFirstPattern.findFirstMatchIn(heading.text.plain)).flatMap(UkPrintedDay.monthFirstDate(_, today))
 
   private def slotsOf(row: Element, date: LocalDate): Seq[Slot] =
-    (for {
+    (for
       link  <- Option(row.selectFirst("h5 a[href^=/film/]")).toSeq
       slug   = link.attr("href").stripPrefix("/film/")
       title  = link.text.plain
@@ -55,7 +55,7 @@ object CinemaCloudParser {
       cert   = Option(row.selectFirst("img[alt^='BBFC Cert']")).map(_.attr("alt").plain).collect { case Certificate(rating) => rating }.flatMap(AgeRating.normalize)
       button <- row.select("a.btn").asScala.toSeq
       start  <- Option(button.selectFirst(".btn-times-fs")).flatMap(time => ScrapeClock.atClock(date, time.text.plain))
-    } yield Slot(slug, title, cert, start, Some(button.attr("abs:href")).filter(_.nonEmpty), formatOf(button)))
+    yield Slot(slug, title, cert, start, Some(button.attr("abs:href")).filter(_.nonEmpty), formatOf(button)))
 
   /** What the button says besides its time, but not whether seats are left. */
   private def formatOf(button: Element): List[String] =

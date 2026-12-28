@@ -47,7 +47,7 @@ class KinoKreskaClient(
   override val cinema: Cinema
 ) extends SingleSiteScraper with DetailEnricher {
 
-  import KinoKreskaClient._
+  import KinoKreskaClient.*
 
   override val detailGroup: String = "kino-kreska"
 
@@ -78,7 +78,7 @@ object KinoKreskaClient {
     def unexpected(why: String) = ReadOutcome.unexpectedBody(TermsUrl, why, raw)
     val total = envelope.allItemsAmount
     (envelope.status, envelope.items) match {
-      case (Some(0), Some(""))   => if (total.contains(0)) ReadOutcome.Answered(Seq.empty) else unexpected(s"no items for $total events")
+      case (Some(0), Some(""))   => if total.contains(0) then ReadOutcome.Answered(Seq.empty) else unexpected(s"no items for $total events")
       case (Some(0), Some(html)) => ReadOutcome.Answered(parse(html, cinema))
       case (status, items)       => unexpected(s"not the listing envelope (status $status, items ${items.isDefined})")
     }
@@ -95,14 +95,14 @@ object KinoKreskaClient {
     val document = Jsoup.parse(itemsHtml, BaseUrl)
     val slots = document.select("li.ajax-loading-items-manager__item").asScala.toSeq.flatMap { li =>
       val timeDivs = li.select("div.std-horizontal-tile__time div").asScala.toSeq
-      for {
+      for
         timeStr <- timeDivs.headOption.map(_.text.trim)
         dateStr <- timeDivs.drop(1).headOption.map(_.text.trim)
         time    <- ScrapeClock.parseHHmm(timeStr)
         date    <- ScrapeClock.isoDate(dateStr)
         titleEl <- Option(li.selectFirst("a.std-link.std-link--hudge"))
         title    = titleEl.text.trim if title.nonEmpty
-      } yield RawSlot(
+      yield RawSlot(
         title    = title,
         dateTime = LocalDateTime.of(date, time),
         booking  = Option(li.selectFirst("a.std-button")).map(_.attr("abs:href")).filter(_.nonEmpty),

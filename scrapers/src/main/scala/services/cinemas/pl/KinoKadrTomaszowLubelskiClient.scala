@@ -62,7 +62,7 @@ class KinoKadrTomaszowLubelskiClient(
   today:               => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper {
 
-  import KinoKadrTomaszowLubelskiClient._
+  import KinoKadrTomaszowLubelskiClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -128,10 +128,10 @@ object KinoKadrTomaszowLubelskiClient {
       .flatMap(s => ScrapeClock.parseHHmm(s.text))
       .map(t => Showtime(LocalDateTime.of(day, t), None, format = format))
 
-    for {
+    for
       title <- Option(article.selectFirst(".movie-title")).map(_.text.trim).filter(_.nonEmpty)
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(
         title,
         runtimeMinutes = Option(article.selectFirst(".movie-info span")).map(_.text)

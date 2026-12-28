@@ -43,7 +43,7 @@ class KinoBajkaBlonieClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoBajkaBlonieClient._
+  import KinoBajkaBlonieClient.*
 
   protected def siteUrl: String = HomeUrl
 
@@ -109,13 +109,13 @@ object KinoBajkaBlonieClient {
       val facts    = page.select("ul.film-meta-list .film-meta-list__text").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
       val runtimeAt = facts.indexWhere(f => ScrapeRuntime.hoursMinutesRuntime(f).isDefined)
       // The age slot follows the runtime: "Od lat: 12", or "Bez ograniczeń" (no rating).
-      val ageAt     = if (runtimeAt < 0) -1 else runtimeAt + 1
+      val ageAt     = if runtimeAt < 0 then -1 else runtimeAt + 1
       val format    = facts.headOption.map(FormatTags.formatTokensIn).getOrElse(Nil)
       // Before the runtime: the version badge, then the genres ("Dramat / Obyczajowy").
-      val genres    = (if (runtimeAt < 0) Seq.empty else facts.take(runtimeAt).drop(1))
+      val genres    = (if runtimeAt < 0 then Seq.empty else facts.take(runtimeAt).drop(1))
                         .flatMap(_.split("/")).map(_.trim).filter(_.nonEmpty)
       // After the age rating: the countries, then the ticket price.
-      val countries = (if (ageAt < 0) Seq.empty else facts.drop(ageAt + 1))
+      val countries = (if ageAt < 0 then Seq.empty else facts.drop(ageAt + 1))
                         .filterNot(_.startsWith("Bilety"))
                         .flatMap(_.split("[,/]")).map(_.trim).filter(_.nonEmpty)
       val title     = ScraperParse.sentenceCase(rawTitle)

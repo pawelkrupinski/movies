@@ -46,12 +46,12 @@ object WooCommerceCinemaParser {
 
   private def slot(product: WooCommerceWire.Product): Option[Slot] = {
     val page = body(product)
-    for {
+    for
       title <- Option(page.selectFirst("h2")).map(_.text.plain).filter(_.nonEmpty)
       m     <- Printed.findFirstMatchIn(page.text.plain)
       day   <- ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3))
       time  <- ScrapeClock.meridiemClockIn(m.group(4))
-    } yield Slot(title, product, day.atTime(time))
+    yield Slot(title, product, day.atTime(time))
   }
 
   private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

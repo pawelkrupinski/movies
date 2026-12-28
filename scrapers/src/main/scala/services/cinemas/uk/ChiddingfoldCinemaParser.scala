@@ -37,10 +37,10 @@ object ChiddingfoldCinemaParser {
 
   private def card(item: Element): Option[Card] = {
     val paragraphs = item.select("p").asScala.map(_.text.plain).filter(_.nonEmpty).toSeq
-    for {
+    for
       title <- Option(item.selectFirst("h2")).map(_.text.plain).filter(_.nonEmpty)
       link  <- Option(item.selectFirst("a[href*=/events/]")).map(_.absUrl("href")).filter(_.nonEmpty)
-    } yield Card(
+    yield Card(
       title          = title,
       eventUrl       = link,
       genres         = Option(item.selectFirst("h5")).toSeq.flatMap(h => ScraperParse.commaItems(h.text.plain)),
@@ -52,10 +52,10 @@ object ChiddingfoldCinemaParser {
   /** The film of a card, its screening read off its event page; none when the screening is not from `today` on or the page names no start. */
   def film(card: Card, eventPage: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val event = WixEventsClient.pageEvent(eventPage)
-    for {
+    for
       when <- WixEventsClient.startOf(event, TimeZones.UnitedKingdom)
       if ScrapeHorizon.includes(today)(when.toLocalDate)
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = card.title, runtimeMinutes = card.runtimeMinutes, genres = card.genres),
       cinema    = cinema,
       posterUrl = event.imageText,

@@ -86,7 +86,7 @@ class KinoZamekClient(
   today:               => LocalDate
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import KinoZamekClient._
+  import KinoZamekClient.*
 
   // The castle's own kino category — films by construction, unlike the retired
   // MSI portal that mixed in concerts and workshops.
@@ -147,7 +147,7 @@ object KinoZamekClient {
     * `KinoStudioClient` / `MsiClient`.) */
   private[cinemas] def eventUrls(html: String): Seq[String] = {
     val document = Jsoup.parse(html, BaseUrl)
-    if (Option(document.selectFirst("#events-list")).isEmpty)
+    if Option(document.selectFirst("#events-list")).isEmpty then
       throw new IllegalStateException(
         s"Kino Zamek listing at $ListingUrl rendered no #events-list container — the page shape drifted")
     document.select("a[href*='/wydarzenie/kino/']").asScala.toSeq
@@ -169,7 +169,7 @@ object KinoZamekClient {
     // not the film. So headings only name films when they actually vary.
     val isCycle = screenings.flatMap(_.heading).distinct.sizeIs > 1
 
-    SlotsToMovies.foldBlocks(screenings, screening => if (isCycle) screening.heading.orElse(pageTitle) else pageTitle,
+    SlotsToMovies.foldBlocks(screenings, screening => if isCycle then screening.heading.orElse(pageTitle) else pageTitle,
       s => Seq(Showtime(LocalDateTime.of(s.date, s.time), bookingUrl = None)), distinctBy = SlotsToMovies.byTime) {
       case (Some(rawTitle), group, showtimes) if rawTitle.nonEmpty => Some(
         CinemaMovie(
@@ -200,14 +200,14 @@ object KinoZamekClient {
     paragraphs.zipWithIndex.flatMap { case (paragraph, index) =>
       ScreeningLine.findFirstMatchIn(paragraph.text) match {
         case Some(matched) =>
-          for {
+          for
             month <- ScrapeDates.polishMonth(matched.group(2))
             time  <- ScrapeClock.clockAt(matched, 3)
             date  <- resolveDate(matched.group(1).toInt, month, dated, today)
             if !date.isBefore(today)
-          } yield Screening(date, time, heading, directorAfter(paragraphs, index), castAfter(paragraphs, index))
+          yield Screening(date, time, heading, directorAfter(paragraphs, index), castAfter(paragraphs, index))
         case None =>
-          if (paragraph.isHeading) heading = Some(paragraph.text)
+          if paragraph.isHeading then heading = Some(paragraph.text)
           None
       }
     }

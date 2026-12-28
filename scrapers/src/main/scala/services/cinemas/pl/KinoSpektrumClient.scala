@@ -37,7 +37,7 @@ import services.cinemas.common.ScrapeRuntime
  */
 class KinoSpektrumClient(http: HttpFetch, override val cinema: Cinema) extends ListingPageScraper(http, KinoSpektrumClient.PageUrl, KinoSpektrumClient.PageUrl) {
 
-  import KinoSpektrumClient._
+  import KinoSpektrumClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parseHtml(html)
 
@@ -137,5 +137,5 @@ object KinoSpektrumClient {
     }
 
   private def absolute(url: String): String =
-    if (url.startsWith("http")) url else BaseUrl + (if (url.startsWith("/")) url else "/" + url)
+    if url.startsWith("http") then url else BaseUrl + (if url.startsWith("/") then url else "/" + url)
 }

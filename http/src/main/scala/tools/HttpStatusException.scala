@@ -17,7 +17,7 @@ import scala.concurrent.duration.*
  * among them — and TMDB/OMDb authenticate in the query string. `url` itself
  * stays raw for callers that re-issue or inspect the request.
  */
-class HttpStatusException(
+open class HttpStatusException(
   val code:       Int,
   val method:     String,
   val url:        String,

@@ -74,7 +74,7 @@ class GatsbyBoxOfficeClient(
   market:     GatsbyBoxOfficeParser.Market = GatsbyBoxOfficeParser.Market.Uk
 ) extends CinemaScraper with play.api.Logging {
 
-  import GatsbyBoxOfficeClient._
+  import GatsbyBoxOfficeClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(baseUrl)
 
@@ -185,7 +185,7 @@ object GatsbyBoxOfficeClient {
 
   /** `answered` unless it names none of the `asked` films, which is a failed read. */
   def namedFilms(answered: Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails], asked: Int): Map[SiteFilmId, GatsbyBoxOfficeParser.FilmDetails] =
-    if (answered.isEmpty) throw new IllegalStateException(s"the response named none of the $asked film(s) asked") else answered
+    if answered.isEmpty then throw new IllegalStateException(s"the response named none of the $asked film(s) asked") else answered
 
   /** The films' credits and running times, as the film page loads them: one repeated `ids` per film. */
   def detailsUrl(baseUrl: String, ids: Seq[SiteFilmId]): String =

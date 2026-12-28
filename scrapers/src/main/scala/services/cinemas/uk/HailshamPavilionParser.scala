@@ -33,10 +33,10 @@ object HailshamPavilionParser {
   def cards(html: String): Seq[Card] =
     Jsoup.parse(html).select("article.et_pb_post").asScala.toSeq.flatMap { card =>
       val categories = card.select("p.post-meta a").asScala.map(_.text.plain).toSet
-      for {
+      for
         link <- Option(card.selectFirst("h2 a[href*=/events/]")).toSeq
         if categories.exists(Screenings.contains)
-      } yield Card(link.attr("href"), link.text.plain)
+      yield Card(link.attr("href"), link.text.plain)
     }
 
   def nextPage(html: String): Option[String] =
@@ -91,23 +91,23 @@ object HailshamPavilionParser {
       filmUrl    = Some(card.url))
     val booking = TicketPage.findFirstIn(html)
     EventPage(billing(Option(page.selectFirst("h1")).map(_.text).getOrElse(card.title)), detail, booking,
-      own = if (booking.isEmpty) ownShowing(subtitle) else None)
+      own = if booking.isEmpty then ownShowing(subtitle) else None)
   }
 
   /** The one day and time the page itself prints ("7th December 2026 | 7:00pm"). A run of days names no time. */
   private def ownShowing(subtitle: String): Option[LocalDateTime] =
     SingleDay.findFirstMatchIn(subtitle).flatMap(printed =>
-      for {
+      for
         parsed <- DayText.findFirstMatchIn(printed.group(1))
         date   <- dayOf(parsed)
         time   <- ScrapeClock.meridiemClockAt(printed, 2, 4)
-      } yield date.atTime(time))
+      yield date.atTime(time))
 
   private def dayOf(day: scala.util.matching.Regex.Match): Option[LocalDate] =
-    for {
+    for
       month    <- ScrapeDates.englishMonth(day.group(2))
       dayMonth <- ScrapeDates.monthDay(day.group(1).toInt, month)
-    } yield dayMonth.atYear(day.group(3).toInt)
+    yield dayMonth.atYear(day.group(3).toInt)
 
   /** The "Starring:", "Director(s):" ... facts, each a title element followed by its data. */
   private def creditsOf(page: org.jsoup.nodes.Document): Map[String, String] =

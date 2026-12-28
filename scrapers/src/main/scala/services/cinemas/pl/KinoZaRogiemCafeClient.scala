@@ -37,7 +37,7 @@ class KinoZaRogiemCafeClient(
   today:            => LocalDate
 ) extends ListingPageScraper(http, KinoZaRogiemCafeClient.RepertoireUrl, KinoZaRogiemCafeClient.BaseUrl) {
 
-  import KinoZaRogiemCafeClient._
+  import KinoZaRogiemCafeClient.*
 
   protected def parsePage(html: String): Seq[CinemaMovie] =
     SlotsToMovies.byFilmPage(parseDocument(Jsoup.parse(html), today), cinema, slug => s"$BaseUrl/film/$slug/")
@@ -80,11 +80,11 @@ object KinoZaRogiemCafeClient {
       val filmSlug    = titleAnchor
         .flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1)))
 
-      for {
+      for
         dt   <- dateTime
         t    <- title
         slug <- filmSlug
-      } yield FilmPageCard(t, slug, dt, posterUrl = posterOf(wrapper))
+      yield FilmPageCard(t, slug, dt, posterUrl = posterOf(wrapper))
     }
   }
 
@@ -99,14 +99,14 @@ object KinoZaRogiemCafeClient {
   private[cinemas] def parseLabel(label: String, today: LocalDate): Option[LocalDateTime] = {
     // "Dzisiaj, HH:MM" / "Jutro, HH:MM"
     RelativeDatePat.findFirstMatchIn(label).flatMap { m =>
-      val base = if (m.group(1) == "Dzisiaj") today else today.plusDays(1)
+      val base = if m.group(1) == "Dzisiaj" then today else today.plusDays(1)
       ScrapeClock.atClock(base, m.group(2))
     }.orElse {
       // "09 czerwca 2026, 17:00"
-      for {
+      for
         date <- ScrapeDates.parseDayMonthYear(label)
         time <- ScrapeClock.parseHHmm(label)
-      } yield date.atTime(time)
+      yield date.atTime(time)
     }
   }
 }

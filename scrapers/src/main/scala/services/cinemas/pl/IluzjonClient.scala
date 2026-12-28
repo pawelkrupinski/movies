@@ -81,11 +81,11 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
   private def rowSlot(row: Element, date: LocalDate): Option[RawSlot] =
     Option(row.selectFirst("span.hour a")).flatMap { link =>
       val href = link.attr("href")
-      for {
+      for
         filmId <- FilmIdPat.findFirstMatchIn(href).map(_.group(1))
         m      <- TimeTitlePat.findFirstMatchIn(link.text.trim)
         t      <- ScrapeClock.clockAt(m, 1)
-      } yield {
+      yield {
         val title   = m.group(3).trim
         val room    = Option(row.selectFirst("div.location")).map(_.text.trim.replaceAll("[()]", "").trim).filter(_.nonEmpty)
         val booking = Option(row.selectFirst("div.info-add a[href*=bilety.iluzjon]")).map(_.attr("href")).filter(_.nonEmpty)

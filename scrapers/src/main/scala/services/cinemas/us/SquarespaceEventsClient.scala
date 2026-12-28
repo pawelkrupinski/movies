@@ -55,7 +55,7 @@ class SquarespaceEventsClient(
   today:      => LocalDate
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
-  import SquarespaceEventsClient._
+  import SquarespaceEventsClient.*
 
   private val pageUrl = s"$siteUrl$eventsPath"
 
@@ -105,11 +105,11 @@ object SquarespaceEventsClient {
     val linksByEvent = upcoming.map(e => OvationTixLink.findAllIn(e.body.getOrElse("")).toSeq.distinct)
     val shared       = linksByEvent.flatten.groupBy(identity).collect { case (link, n) if n.size > 1 => link }.toSet
 
-    val slots = for {
+    val slots = for
       (event, links) <- upcoming.zip(linksByEvent)
       title          <- event.title.map(clean).filter(_.nonEmpty).filterNot(isNonScreening).toSeq
       when           <- startOf(event, zone).toSeq if !when.toLocalDate.isBefore(today)
-    } yield Slot(event, title, Showtime(
+    yield Slot(event, title, Showtime(
       dateTime   = when,
       bookingUrl = links.find(l => !shared.contains(l)).orElse(pageOf(event, siteUrl))
     ))
@@ -129,7 +129,7 @@ object SquarespaceEventsClient {
 
 
   private def pageOf(event: SquarespaceEventsWire.Event, siteUrl: String): Option[String] =
-    event.fullUrl.map(path => if (path.startsWith("http")) path else s"$siteUrl$path")
+    event.fullUrl.map(path => if path.startsWith("http") then path else s"$siteUrl$path")
 
   private def startOf(event: SquarespaceEventsWire.Event, zone: ZoneId): Option[LocalDateTime] =
     event.startDate.map(ms =>

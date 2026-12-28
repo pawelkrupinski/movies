@@ -118,7 +118,7 @@ class MsiClient(
   monthOrder: MsiClient.MonthOrder = MsiClient.MonthOrder.ByName
 ) extends SingleSiteScraper with OnlyMovieEventsFilter with Logging {
 
-  import MsiClient._
+  import MsiClient.*
 
   protected def siteUrl: String = baseUrl
   // Two venues can share one portal, split by the title prefix (see `titlePrefix`).
@@ -133,7 +133,7 @@ class MsiClient(
 
   protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = {
     val (found, namesLabelsFeed) = monthSlots()
-    val labels = if (labelsWanted(found, namesLabelsFeed, otherVenueLocations)) readLabels() else EventLabels.Empty
+    val labels = if labelsWanted(found, namesLabelsFeed, otherVenueLocations) then readLabels() else EventLabels.Empty
     MsiScraper.toMovies(ownFilmSlots(found, labels, otherVenueLocations).map(labels.describing), cinema)
   }
 

@@ -60,7 +60,7 @@ object HeliosNuxt {
   def cleanTitle(title: String, titles: TitleNormalizer): String = {
     val collapsed = InteriorWhitespace.replaceAllIn(title, " ")
     val cleaned   = titles.cinemaClean(TitleRuleKey("helios"), collapsed)
-    if (FormatTail.findFirstMatchIn(cleaned).isDefined) FormatTail.replaceFirstIn(cleaned, "").trim
+    if FormatTail.findFirstMatchIn(cleaned).isDefined then FormatTail.replaceFirstIn(cleaned, "").trim
     else cleaned
   }
 
@@ -144,10 +144,10 @@ object HeliosNuxt {
 
   private def parseNuxtPage(html: String, baseUrl: String): NuxtPage = {
     val empty = NuxtPage(Map.empty, Map.empty)
-    (for {
+    (for
       iife <- extractIifeBody(html)
       context  <- splitBody(iife._2, makeResolver(iife._1), baseUrl)
-    } yield NuxtPage(
+    yield NuxtPage(
       movies           = parseNuxtMovies(context),
       showtimesByMovie = parseNuxtShowtimes(context).groupMap(_._1)(_._2)
     )).getOrElse(empty)
@@ -169,7 +169,7 @@ object HeliosNuxt {
    *  (the page's format changed) leaves every parameter unresolved. */
   private def parameterValues(parameterNames: Seq[String], valuesRaw: String): Map[String, Option[String]] = {
     val valuesEnd = valuesRaw.lastIndexOf("))")
-    if (valuesEnd < 0) Map.empty[String, Option[String]]
+    if valuesEnd < 0 then Map.empty[String, Option[String]]
     else {
       val clean = valuesRaw.substring(0, valuesEnd)
         .replaceAll("""Array\(\d+\)""", "null")
@@ -184,7 +184,7 @@ object HeliosNuxt {
   private def makeResolver(parameterMap: Map[String, Option[String]]): String => Option[String] = { token =>
     val trimmedToken = token.trim
     val raw =
-      if (trimmedToken.startsWith("\"")) Some(trimmedToken.stripPrefix("\"").stripSuffix("\""))
+      if trimmedToken.startsWith("\"") then Some(trimmedToken.stripPrefix("\"").stripSuffix("\""))
       else parameterMap.get(trimmedToken).flatten
     raw.map(_.replace("\\u002F", "/"))
   }
@@ -228,10 +228,10 @@ object HeliosNuxt {
     }.toMap
 
   private def parseNuxtEmbeddedMovieBlock(block: String, resolve: String => Option[String], baseUrl: String): Option[NuxtMovie] =
-    for {
+    for
       title <- nuxtField(block, "title", resolve)
       slug  <- nuxtField(block, "slug", resolve)
-    } yield NuxtMovie(
+    yield NuxtMovie(
       title          = title,
       slug           = slug,
       posterUrl      = nuxtPoster(block, resolve),
@@ -244,16 +244,16 @@ object HeliosNuxt {
   private def parseNormalNuxtMovies(context: NuxtContext): Map[String, NuxtMovie] =
     TopLevelMovie.findAllMatchIn(context.movieBody).flatMap { m =>
       val numericId = Some(m.group(1)).flatMap(id =>
-        if (id.forall(_.isDigit)) Some(id) else context.resolve(id).filter(_.forall(_.isDigit)))
+        if id.forall(_.isDigit) then Some(id) else context.resolve(id).filter(_.forall(_.isDigit)))
       val title     = Option(m.group(2)).orElse(context.resolve(m.group(3)))
       // titleOriginal may be a "literal" (group 4) or a reference token (group 5).
       val original  = Option(m.group(4)).orElse(Option(m.group(5)).flatMap(context.resolve))
       val slug      = Option(m.group(6)).orElse(context.resolve(m.group(7)))
-      for {
+      for
         nid <- numericId
         t   <- title
         s   <- slug
-      } yield {
+      yield {
         val nearby = context.movieBody.substring(m.start, math.min(m.start + 1500, context.movieBody.length))
         s"m$nid" -> NuxtMovie(t, s, nuxtPoster(nearby, context.resolve), Some(s"${context.baseUrl}/filmy/$s-$nid"), nuxtRuntime(nearby, context.resolve), original)
       }
@@ -273,10 +273,10 @@ object HeliosNuxt {
     s"""_id:"$eventId"""".r.findFirstMatchIn(context.movieBody).flatMap { m =>
       val before = context.movieBody.substring(math.max(0, m.start - 1000), m.start)
       EventEntryAnchor.findAllMatchIn(before).toSeq.lastOption.flatMap { nm =>
-        for {
+        for
           title <- context.resolve(nm.group(1))
           slug  <- context.resolve(nm.group(2))
-        } yield {
+        yield {
           // The event entry continues from the name/slug anchor through to _id —
           // pull poster and runtime out of that slice the same way film entries do.
           val entryBlock = before.substring(nm.start)
@@ -298,10 +298,10 @@ object HeliosNuxt {
         val movieId = gm.group(1)
         val array     = bracketedArrayContent(dayBlock, gm.end)
         ScreeningEntry.findAllMatchIn(array).flatMap { sm =>
-          for {
+          for
             timeStr <- context.resolve(sm.group(1)) if timeStr.length == 19
             sid     <- resolveSourceId(sm.group(2), context.resolve)
-          } yield {
+          yield {
             // printRelease lives inside `moviePrint:{…}`. For regular film entries it's
             // a few fields after sourceId; for event entries it's deeper because of the
             // embedded `event:{…}` and `screeningMovies:[{…}]` blocks. Every Helios entry
@@ -326,7 +326,7 @@ object HeliosNuxt {
   }
 
   private def resolveSourceId(raw: String, resolve: String => Option[String]): Option[String] =
-    if (raw.startsWith("\"")) Some(raw.stripPrefix("\"").stripSuffix("\""))
+    if raw.startsWith("\"") then Some(raw.stripPrefix("\"").stripSuffix("\""))
     else resolve(raw)
 
   // ── NUXT field extraction helpers ─────────────────────────────────────────
@@ -341,7 +341,7 @@ object HeliosNuxt {
   private def nuxtDigits(block: String, field: String, resolve: String => Option[String]): Option[String] =
     s"""$field:(\\d{3,}|[\\w$$]+)""".r.findFirstMatchIn(block)
       .flatMap(m => Some(m.group(1)).flatMap(s =>
-        if (s.forall(_.isDigit)) Some(s) else resolve(s).filter(_.forall(_.isDigit))))
+        if s.forall(_.isDigit) then Some(s) else resolve(s).filter(_.forall(_.isDigit))))
 
   private def nuxtPoster(block: String, resolve: String => Option[String]): Option[String] =
     """posterPhoto:\{[^}]*?url:(?:"([^"]+)"|([\w$]+))""".r.findFirstMatchIn(block)
@@ -354,8 +354,8 @@ object HeliosNuxt {
 
   private def bracketedArrayContent(text: String, start: Int): String = {
     var depth = 1; var pos = start
-    while (pos < text.length && depth > 0) {
-      if (text(pos) == '[') depth += 1 else if (text(pos) == ']') depth -= 1
+    while pos < text.length && depth > 0 do {
+      if text(pos) == '[' then depth += 1 else if text(pos) == ']' then depth -= 1
       pos += 1
     }
     text.substring(start, math.max(start, pos - 1))

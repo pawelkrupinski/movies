@@ -70,11 +70,11 @@ object KinoZbyszekClient {
     val rawTitle = ev.attr("data-title").trim
     // "KINO NIECZYNNE" is the cinema-closed placeholder (always `data-hours=00:00`,
     // no ticket); it isn't a film, so drop it.
-    if (rawTitle.isEmpty || rawTitle.equalsIgnoreCase("KINO NIECZYNNE")) None
+    if rawTitle.isEmpty || rawTitle.equalsIgnoreCase("KINO NIECZYNNE") then None
     else
-      for {
+      for
         time <- ScrapeClock.parseHHmm(ev.attr("data-hours"))
-      } yield ScrapedSlot(
+      yield ScrapedSlot(
         title      = ScraperParse.sentenceCase(rawTitle),
         dateTime   = date.atTime(time),
         bookingUrl = Some(ev.attr("data-ticket").trim).filter(_.nonEmpty),

@@ -39,7 +39,7 @@ class CineamoClient(
   /** The day the horizon is measured from, asked per scrape — today in Germany. */
   today: => LocalDate
 ) extends CinemaScraper {
-  import CineamoClient._
+  import CineamoClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl)
 
@@ -114,11 +114,11 @@ object CineamoClient {
   }
 
   private[common] def toShowing(wire: WireShowing): Option[Showing] =
-    for {
+    for
       billed   <- wire.name
       if wire.state.forall(_ == "scheduled")
       instant  <- wire.startDatetime.flatMap(s => TimeValue.of(Instant.parse(s)))
-    } yield {
+    yield {
       val content = wire.content.getOrElse(WireContent(None, None, None, None, None, None))
       // A format the venue bills in the title ("ATMOS: Michael") is a tag, as the per-showing flags are.
       val (title, billedFormat) = FormatTags.extractFormatTags(billed)
@@ -156,9 +156,9 @@ object CineamoClient {
   private def formatTokens(wire: WireShowing): List[String] = {
     val screen = FormatFlags.collect { case (name, token) if wire.flags.contains(name) => token }
     val version =
-      if (wire.flags.contains("isSubtitled") || wire.subtitledLanguage.isDefined)
-        List(if (wire.subtitledLanguage.contains("eng")) "OmeU" else "OmU")
-      else if (wire.flags.contains("isOriginalLanguage") && !wire.originalLanguage.contains("deu")) List("OV")
+      if wire.flags.contains("isSubtitled") || wire.subtitledLanguage.isDefined then
+        List(if wire.subtitledLanguage.contains("eng") then "OmeU" else "OmU")
+      else if wire.flags.contains("isOriginalLanguage") && !wire.originalLanguage.contains("deu") then List("OV")
       else Nil
     screen ++ version
   }

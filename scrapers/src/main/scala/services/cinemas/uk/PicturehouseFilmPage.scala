@@ -31,10 +31,10 @@ object PicturehouseFilmPage {
   /** A `<ul><li class="directorInner">Label :</li><li>value</li></ul>`. */
   private def fact(row: Element): Option[(String, String)] = {
     val cells = row.select("> li").asScala.toSeq
-    for {
+    for
       label <- cells.headOption.map(_.text.stripSuffix(":").trim.stripSuffix(":").trim)
       value <- cells.lift(1).map(_.text.collapsedSpaces).filter(_.nonEmpty)
-    } yield label -> value
+    yield label -> value
   }
 
 }

@@ -44,14 +44,14 @@ object KinoDigitalParser {
   /** The venue's films with their open sessions within the horizon of `today`. */
   def films(filmsAnswer: String, sessionsAnswer: String, token: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val catalogue = Json.parse(filmsAnswer).as[Seq[Film]].flatMap(film => film.filmId.map(_ -> film)).toMap
-    val slots = for {
+    val slots = for
       session <- Json.parse(sessionsAnswer).as[Seq[Session]]
       if onSale(session)
       start   <- session.start.map(LocalDateTime.parse).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
       id      <- session.filmId.toSeq
       film    <- catalogue.get(id).toSeq
-    } yield Slot(id, film, start, session.number.map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), session.screenNumber.map(id => s"Screen $id"))
+    yield Slot(id, film, start, session.number.map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), session.screenNumber.map(id => s"Screen $id"))
     SlotsToMovies.fold(slots, _.id, _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
   }
 
@@ -60,7 +60,7 @@ object KinoDigitalParser {
 
   /** The session's 3D flag and, off English, its audio language. */
   private def formatOf(session: Session): List[String] =
-    (if (session.format.exists(_.contains("3D"))) List("3D") else Nil) ++ session.audioLanguage.filterNot(_ == "English")
+    (if session.format.exists(_.contains("3D")) then List("3D") else Nil) ++ session.audioLanguage.filterNot(_ == "English")
 
   private def movie(film: Film, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     def named(role: String): Seq[String] = film.people.filter(_.role.contains(role)).flatMap(person =>

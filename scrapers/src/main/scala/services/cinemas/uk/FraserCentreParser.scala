@@ -52,7 +52,7 @@ object FraserCentreParser {
       case billed +: later if lines.exists(Runtime.matches) =>
         val title   = billedTitle(billed)._1
         val booking = Option(row.selectFirst("a[href*=ticketsource.com]")).map(_.attr("abs:href")).filter(_.nonEmpty)
-        val format  = if (row.text.contains("Smart Glasses accessible")) List("WatchWord Smart Glasses") else Nil
+        val format  = if row.text.contains("Smart Glasses accessible") then List("WatchWord Smart Glasses") else Nil
         later.flatMap(UkPrintedDay.spokenSlot(_, today)).filter(dateTime => ScrapeHorizon.includes(today)(dateTime.toLocalDate)).map(Slot(title, _, booking, format, row))
       case _ => Nil
     }

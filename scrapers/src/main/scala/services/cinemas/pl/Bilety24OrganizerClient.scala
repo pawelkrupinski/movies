@@ -117,10 +117,10 @@ object Bilety24OrganizerClient {
     * (Kosmos's one "Wajda" card on every film of the cycle), no film's own poster, so it is left out. */
   private def bannerPosters(document: Document): Map[String, String] = {
     val banners = document.select("div.title > a.blur-bg[title]").asScala.toSeq.flatMap { a =>
-      for {
+      for
         title  <- BannerTitle.findFirstMatchIn(a.attr("title")).map(_.group(1))
         poster <- Option(a.selectFirst("img.b24-blur-img")).flatMap(ScrapeImages.largestImageUrl)
-      } yield title -> poster
+      yield title -> poster
     }.distinct
     val shared = banners.groupBy(_._2).filter(_._2.size > 1).keySet
     banners.filterNot { case (_, poster) => shared(poster) }.toMap

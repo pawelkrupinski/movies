@@ -32,14 +32,14 @@ object AdmitOneTimesParser {
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
     require(Option(page.selectFirst("div.OLCT_movieTimesContainer")).isDefined, s"no film times on the Admit One page $url — the template changed")
-    val slots = for {
+    val slots = for
       card  <- page.select("div.OLCT_movieTimesInnerWrapper").asScala.toSeq
       title <- Option(card.selectFirst("h3 a")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
       row   <- card.select("table tr").asScala.toSeq
       day   <- Option(row.selectFirst("th")).flatMap(th => AdmitOneScheduleParser.dayOf(th.text, today)).toSeq if ScrapeHorizon.includes(today)(day)
       cell  <- row.select("td:not(.noPerfHolder)").asScala.toSeq
       start <- ScrapeClock.atClock(day, cell.text).toSeq
-    } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Option(cell.selectFirst("a[href]")).map(_.attr("abs:href"))))
+    yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Option(cell.selectFirst("a[href]")).map(_.attr("abs:href"))))
     AdmitOneSlot.films(slots, cinema)(found)
   }
 

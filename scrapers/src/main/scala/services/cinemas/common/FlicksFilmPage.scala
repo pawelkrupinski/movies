@@ -71,11 +71,11 @@ object FlicksFilmPage extends SlimmedPage {
       ranges += 0; ranges += cut
       var keptTo = cut
       var at     = html.indexOf(SchemaType, cut)
-      while (at >= 0) {
+      while at >= 0 do {
         val open  = html.lastIndexOf("<script", at)
         val close = html.indexOf("</script>", at)
         val inOpeningTag = open >= keptTo && html.indexOf('>', open) > at
-        if (inOpeningTag && close >= 0) { ranges += open; ranges += close + "</script>".length; keptTo = close + "</script>".length }
+        if inOpeningTag && close >= 0 then { ranges += open; ranges += close + "</script>".length; keptTo = close + "</script>".length }
         at = html.indexOf(SchemaType, math.max(at + 1, keptTo))
       }
       ranges.result()

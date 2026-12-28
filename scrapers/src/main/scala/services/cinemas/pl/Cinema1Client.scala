@@ -44,7 +44,7 @@ class Cinema1Client(
   today:    => LocalDate
 ) extends CinemaScraper {
 
-  import Cinema1Client._
+  import Cinema1Client.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl, BookingBase)
   override def sourceUrl: Option[String] = Some(s"$BookingBase/pl/cinema?cinemaId=$cinemaId")
@@ -55,7 +55,7 @@ class Cinema1Client(
     // The per-film and room lookups below stay tolerant — they only enrich.
     val day        = today
     val screenings = parseScreenings(HttpRead.page(http, screeningsUrl(cinemaId, day.atStartOfDay, day.plusYears(1).atStartOfDay)))
-    if (screenings.isEmpty) Seq.empty
+    if screenings.isEmpty then Seq.empty
     else {
       val roomByScreen = ListingPages.readOptional("cinema1-rooms")(HttpRead.page(http, screenHeadUrl(cinemaId))).map(parseScreenHeads).getOrElse(Map.empty)
 
@@ -114,12 +114,12 @@ object Cinema1Client {
    *  JSON array at all THROWS — a failed read, not an empty listing (`[]`). */
   private[cinemas] def parseScreenings(raw: String): Seq[RawScreening] =
     Json.parse(raw).as[Seq[Cinema1Wire.Screening]](using Cinema1Wire.screeningsReads).flatMap { s =>
-      for {
+      for
         id       <- s.id
         movieId  <- s.movieId
         screenId <- s.screenId
         dt       <- s.screeningTimeFrom.flatMap(t => TimeValue.of(OffsetDateTime.parse(t).toLocalDateTime))
-      } yield RawScreening(SiteScreeningId(id), movieId, screenId, dt, formatOf(s))
+      yield RawScreening(SiteScreeningId(id), movieId, screenId, dt, formatOf(s))
     }
 
   // `printType` ("2D"/"3D"/…) is almost always the unremarkable "2D" default,
@@ -138,10 +138,10 @@ object Cinema1Client {
 
   private[cinemas] def parseScreenHeads(raw: String): Map[SiteScreenId, String] =
     JsonText.decoded[Seq[Cinema1Wire.ScreenHead]](raw)(using Cinema1Wire.screenHeadsReads).toSeq.flatten.flatMap { s =>
-      for {
+      for
         id   <- s.id
         name <- s.name.filter(_.nonEmpty)
-      } yield SiteScreenId(id) -> name
+      yield SiteScreenId(id) -> name
     }.toMap
 
   /** One `/movie/{id}` response → a `MovieInfo`, or `None` when it has no

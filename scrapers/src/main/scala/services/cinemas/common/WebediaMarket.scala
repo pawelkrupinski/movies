@@ -128,7 +128,7 @@ object WebediaMarket {
     /** "16" -> "+16", the way a Spanish listing prints it; "APTA" and "TP" (all
      *  ages) are already words and are left alone. */
     override def certificateLabel(code: String): String =
-      if (code.forall(_.isDigit) && code.nonEmpty) s"+$code" else code
+      if code.forall(_.isDigit) && code.nonEmpty then s"+$code" else code
   }
 
   val all: Seq[WebediaMarket] = Seq(Germany, Spain)

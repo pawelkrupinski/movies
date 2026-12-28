@@ -92,10 +92,10 @@ object KinoParczewClient {
 
   private def fieldsOf(document: Document): Map[String, Element] =
     document.select("table tr").asScala.toSeq.flatMap { tr =>
-      for {
+      for
         head  <- Option(tr.selectFirst("td.table-cell-head"))
         entry <- Option(tr.selectFirst("td.table-cell-entry"))
-      } yield head.text.trim.stripSuffix(":").toLowerCase(Locale.ROOT) -> entry
+      yield head.text.trim.stripSuffix(":").toLowerCase(Locale.ROOT) -> entry
     }.toMap
 
   private def liTextsOf(entry: Element): Seq[String] =
@@ -103,10 +103,10 @@ object KinoParczewClient {
 
   private def runsIn(entry: Element): Seq[(LocalDate, LocalDate, Seq[LocalTime])] =
     ScraperParse.linesOf(entry).flatMap(l => Run.findFirstMatchIn(l)).flatMap { m =>
-      for {
+      for
         from <- ScrapeDates.date(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)
         to   <- ScrapeDates.date(m.group(6).toInt, m.group(5).toInt, m.group(4).toInt)
-      } yield {
+      yield {
         val times = Seq(
           ScrapeClock.clockAt(m, 7),
           ScrapeClock.clockAt(m, 9)

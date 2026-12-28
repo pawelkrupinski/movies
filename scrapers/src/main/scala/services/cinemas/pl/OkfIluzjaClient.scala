@@ -43,7 +43,7 @@ class OkfIluzjaClient(
   override val cinema: Cinema = OkfIluzja
 ) extends SingleSiteScraper {
 
-  import OkfIluzjaClient._
+  import OkfIluzjaClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -113,7 +113,7 @@ object OkfIluzjaClient {
       val filmUrlOpt = box.select("a[href]").asScala
         .map(_.attr("href").trim)
         .find(h => h.contains(s"$BaseUrl/film/") || h.startsWith("/film/"))
-        .map(h => if (h.startsWith("/")) BaseUrl + h else h)
+        .map(h => if h.startsWith("/") then BaseUrl + h else h)
         .filter(_.nonEmpty)
       // Poster: img inside the box, from the film-page link
       val posterUrl = Option(box.selectFirst("div.right img[src]"))

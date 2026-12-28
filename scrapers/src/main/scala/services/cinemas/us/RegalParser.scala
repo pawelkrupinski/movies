@@ -74,10 +74,10 @@ object RegalParser {
     val mine = shows.filter(_.theatreCode.contains(theatreCode))
 
     val rows = mine.flatMap(_.films).flatMap { film =>
-      for {
+      for
         title <- film.title
         code  <- film.masterMovieCode
-      } yield {
+      yield {
         val showtimes = film.performances.flatMap(performance)
         (code, title, showtimes)
       }

@@ -56,7 +56,7 @@ class TheOldCourtClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import TheOldCourtClient._
+  import TheOldCourtClient.*
 
   protected def siteUrl: String = EventsUrl
 
@@ -112,7 +112,7 @@ object TheOldCourtClient {
         Option(span.selectFirst(s"a[href*=$CinemaBookingPath]"))
           .flatMap(link => parseWhen(span.text, today).map(_ -> link.attr("abs:href")))
       }
-    if (bookings.isEmpty) Seq.empty
+    if bookings.isEmpty then Seq.empty
     else {
       // The title is the first child div of the block's inner wrapper, reached by
       // walking children rather than by a CSS query: jsoup's `select` matches the
@@ -124,11 +124,11 @@ object TheOldCourtClient {
         .map(_.text.trim).map(cleanTitle).filter(_.nonEmpty)
       val eventUrl  = Option(block.selectFirst("a[href^=/event/]")).map(_.attr("abs:href"))
       val posterUrl = Option(block.selectFirst("img")).flatMap(ScrapeImages.largestImageUrl)
-      for {
+      for
         t <- title.toSeq
         u <- eventUrl.toSeq
         (when, booking) <- bookings
-      } yield RawSlot(t, when, Some(booking), u, posterUrl)
+      yield RawSlot(t, when, Some(booking), u, posterUrl)
     }
   }
 
@@ -138,12 +138,12 @@ object TheOldCourtClient {
    *  non-leap December, without a year on the page. */
   def parseWhen(text: String, today: LocalDate): Option[LocalDateTime] =
     WhenPat.findFirstMatchIn(text).flatMap { m =>
-      for {
+      for
         month    <- ScrapeDates.englishMonth(m.group(2))
         time     <- ScrapeClock.clockAt(m, 3)
         dayMonth <- TimeValue.of(MonthDay.of(month, m.group(1).toInt))
         date     <- ScrapeDates.upcomingDate(dayMonth, today, grace = NextDayGrace)
-      } yield LocalDateTime.of(date, time)
+      yield LocalDateTime.of(date, time)
     }
 
   private[uk] def cleanTitle(raw: String): String = StrandSuffixPat.replaceAllIn(raw, "").trim

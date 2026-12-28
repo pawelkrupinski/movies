@@ -51,7 +51,7 @@ class WebediaShowtimesClient(
   today:     => LocalDate
 ) extends ChunkedCinemaScraper {
 
-  import WebediaShowtimesClient._
+  import WebediaShowtimesClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(s"https://${market.host}")
 
@@ -164,7 +164,7 @@ object WebediaShowtimesClient {
   def schedulePlan(url: String, html: String, day: LocalDate, market: WebediaMarket): ChunkPlan = {
     val all = parseShowtimeDates(html).getOrElse(throw new IllegalStateException(
       s"$url carries no data-showtimes-dates attribute — ${market.host} markup changed?"))
-    if (all.isEmpty) ChunkPlan.NoScheduleListed
+    if all.isEmpty then ChunkPlan.NoScheduleListed
     else ChunkPlan.of(all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong))).map(_.toString))
   }
 

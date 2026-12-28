@@ -163,7 +163,7 @@ private[cinemas] object MsiScraper {
     val imageRoute = ImageRoutePat.findFirstMatchIn(html).map(_.group(1))
     JsObjectPat.findAllMatchIn(html).flatMap { obj =>
       val block = obj.matched
-      for {
+      for
         name <- JsNamePat.findFirstMatchIn(block).map(m => unescapeJs(m.group(1)))
         desc  = JsDescPat.findFirstMatchIn(block).map(m => unescapeJs(m.group(1))).getOrElse("")
         poster = for {
@@ -173,7 +173,7 @@ private[cinemas] object MsiScraper {
         meta  = parseDescriptionMeta(desc).copy(posterUrl = poster, synopsis = descriptionSynopsis(desc),
                                                 synopsisExcerpt = descriptionExcerpt(desc))
         if meta.nonEmpty
-      } yield name -> meta
+      yield name -> meta
     }.toMap
   }
 
@@ -332,10 +332,10 @@ private[cinemas] object MsiScraper {
       val rawTitle        = skin.rawTitleOf(movieDiv)
       val (title, format) = cleanTitle(rawTitle)
       val meta            = metaByName.getOrElse(rawTitle, FilmMeta())
-      if (title.isEmpty) Seq.empty
+      if title.isEmpty then Seq.empty
       else movieDiv.select(skin.showtimeAnchorSelector).asScala.toSeq.flatMap { a =>
         val href    = a.attr("abs:href")
-        val booking = if (href.nonEmpty) Some(href) else None
+        val booking = if href.nonEmpty then Some(href) else None
         parseEventTime(skin.eventTextOf(movieDiv, a).trim, yearMonth).map { dt =>
           RawSlot(title, rawTitle, dt, booking, format, meta,
             EventIdPat.findFirstMatchIn(href).map(id => SiteEventId(id.group(1).toLong.toString)))
@@ -347,11 +347,11 @@ private[cinemas] object MsiScraper {
     EventTimePat.findFirstMatchIn(text).flatMap { m =>
       // "07 cze 17:00": the event text supplies day + month but not the year.  Use the year
       // from the YearMonth the page was fetched for.
-      for {
+      for
         month <- ScrapeDates.polishMonthAbbrev(m.group(2))
         date  <- ScrapeDates.date(ym.getYear, month, m.group(1).toInt)
         time  <- ScrapeClock.clock(m.group(3), m.group(4))
-      } yield date.atTime(time)
+      yield date.atTime(time)
     }
 
   /**

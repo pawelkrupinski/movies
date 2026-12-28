@@ -18,7 +18,7 @@ import tools.{HttpFetch, HttpRead}
 class KinoDianaClient(http: HttpFetch, override val cinema: Cinema = KinoDiana)
     extends SingleSiteScraper {
 
-  import KinoDianaClient._
+  import KinoDianaClient.*
 
   protected def siteUrl: String = BaseUrl
 

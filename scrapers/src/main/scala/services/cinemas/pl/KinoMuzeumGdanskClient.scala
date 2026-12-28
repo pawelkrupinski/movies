@@ -34,7 +34,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoMuzeumGdanskClient(http: HttpFetch, override val cinema: Cinema) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import KinoMuzeumGdanskClient._
+  import KinoMuzeumGdanskClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -88,11 +88,11 @@ object KinoMuzeumGdanskClient {
    *  with no year, so we pair the page's already-known `date` with the
    *  `screening-meta-hour` instead of re-parsing the displayed date. */
   private[cinemas] def parseDay(html: String, date: java.time.LocalDate): Seq[RawSlot] =
-    for {
+    for
       li <- Jsoup.parse(html).select("li.screening-it-wrapper").asScala.toSeq
       t  <- text(li, "div.attr-value-title")
       h  <- text(li, "span.screening-meta-hour").flatMap(ScrapeClock.parseHHmm)
-    } yield RawSlot(
+    yield RawSlot(
       title     = t,
       dateTime  = h.atDate(date),
       booking   = attribute(li, "a.item-tickets[href]", "href"),

@@ -47,11 +47,11 @@ object KinoSlezaClient {
     Jsoup.parse(html, BaseUrl).select("div.movie").asScala.toSeq.flatMap(parseMovie(_, cinema))
 
   private def parseMovie(movie: Element, cinema: Cinema): Option[CinemaMovie] =
-    for {
+    for
       title    <- Option(movie.selectFirst("h5.movie-title")).map(_.ownText.trim).filter(_.nonEmpty)
       showtimes = parseShowtimes(movie).map(_.copy(format = versionOf(movie)))
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title, genres = genresOf(movie)),
       cinema    = cinema,
       posterUrl = Option(movie.selectFirst("figure.movie-img img")).flatMap(ScrapeImages.largestImageUrl),
@@ -66,13 +66,13 @@ object KinoSlezaClient {
   private def parseShowtimes(movie: Element): Seq[Showtime] =
     movie.select("ul li").asScala.toSeq.flatMap { li =>
       val text = li.text
-      for {
+      for
         d <- DatePat.findFirstMatchIn(text)
         t <- TimePat.findFirstMatchIn(text)
         dt <- TimeValue.of(LocalDateTime.of(
                 d.group(3).toInt, d.group(2).toInt, d.group(1).toInt,
                 t.group(1).toInt, t.group(2).toInt))
-      } yield Showtime(dt, None)
+      yield Showtime(dt, None)
     }.distinctBy(_.dateTime).sortBy(_.dateTime)
 
   /** The language version is what follows the first `//` in the same

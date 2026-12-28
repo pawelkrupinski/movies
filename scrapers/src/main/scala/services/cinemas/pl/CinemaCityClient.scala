@@ -112,10 +112,10 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   }
 
   private def filmInfo(film: CinemaCityWire.Film): Option[(SiteFilmId, FilmInfo)] =
-    for {
+    for
       id   <- film.id
       name <- film.name
-    } yield id -> FilmInfo(
+    yield id -> FilmInfo(
       name           = name,
       posterLink     = film.posterLink.filter(_.nonEmpty),
       // the listing's own `videoLink` (a YouTube watch URL on 4875 of 5248 recorded films): the trailer without the page fetch
@@ -125,10 +125,10 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
       releaseYear    = film.releaseYear)
 
   private def slotOf(event: CinemaCityWire.Event): Option[(SiteFilmId, Showtime)] =
-    for {
+    for
       filmId   <- event.filmId
       dateTime <- ScraperParse.isoDateTime(event.eventDateTime.getOrElse(throw new NoSuchElementException("event without eventDateTime")))
-    } yield filmId -> Showtime(
+    yield filmId -> Showtime(
       dateTime,
       event.bookingLink.filter(_.nonEmpty),
       event.auditorium.filter(_.nonEmpty).map(CinemaCityClient.normalizeAuditorium),
@@ -145,7 +145,7 @@ object CinemaCityClient {
     List(
       Option.when(attributes.contains("imax"))("IMAX"),
       Option.when(attributes.contains("3d"))("3D").orElse(Option.when(attributes.contains("2d"))("2D")),
-      Option.when(attributes.contains("dubbed"))(if (attributes.contains("dubbed-lang-uk")) "DUB-UA" else "DUB").orElse(Option.when(attributes.contains("subbed"))("NAP"))
+      Option.when(attributes.contains("dubbed"))(if attributes.contains("dubbed-lang-uk") then "DUB-UA" else "DUB").orElse(Option.when(attributes.contains("subbed"))("NAP"))
     ).flatten ++ RoomExtras.collect { case (attribute, token) if attributes.contains(attribute) => token }
 
   private val RoomExtras: List[(String, String)] =
@@ -176,7 +176,7 @@ object CinemaCityClient {
    *  leave a dangling "ukraiński", so that variant is left whole. */
   def cleanTitle(name: String, titles: TitleNormalizer): String = {
     val decorated = titles.cinemaClean(TitleRuleKey("cinema-city"), name)
-    if (LanguageDubSuffixRe.findFirstIn(decorated).isDefined) decorated
+    if LanguageDubSuffixRe.findFirstIn(decorated).isDefined then decorated
     else FormatTags.stripFormatTags(decorated)
   }
 

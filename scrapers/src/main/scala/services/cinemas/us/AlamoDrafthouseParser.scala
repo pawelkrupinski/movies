@@ -97,12 +97,12 @@ object AlamoDrafthouseParser {
     data.presentations
       .filterNot(_.isHidden)
       .flatMap { p =>
-        for {
+        for
           slug <- p.slug
           show <- p.show
           showSlug <- show.slug
           title    <- show.title
-        } yield slug -> Show(
+        yield slug -> Show(
           slug          = showSlug,
           title         = title,
           posterUrl     = show.firstPosterUri,
@@ -181,7 +181,7 @@ object AlamoDrafthouseParser {
    *  can be recognised even where this venue's payload is the only place the
    *  vendor spells it. */
   private def parseFormatTitles(data: AlamoDrafthouseWire.Venue): Map[String, String] =
-    data.formats.flatMap(f => for { slug <- f.slug; title <- f.title } yield slug -> title).toMap
+    data.formats.flatMap(f => for  slug <- f.slug; title <- f.title  yield slug -> title).toMap
 
   /** This venue's numeric Alamo cinema id, resolved from the slug we asked for
    *  against the market roster the response carries. `None` when the roster
@@ -221,10 +221,10 @@ object AlamoDrafthouseParser {
    *  so the link is derived rather than read from a field the payload doesn't
    *  carry. */
   private def bookingUrl(session: AlamoDrafthouseWire.Session): Option[String] =
-    for {
+    for
       cinemaId  <- session.cinemaId.map(_.value.trim).filter(_.nonEmpty)
       sessionId <- session.sessionId.map(_.value.trim).filter(_.nonEmpty)
-    } yield s"${AlamoDrafthouseClient.BaseUrl}/ticketing/$cinemaId/$sessionId"
+    yield s"${AlamoDrafthouseClient.BaseUrl}/ticketing/$cinemaId/$sessionId"
 
   /** Screening tokens for one session's format slug + attribute slugs.
    *
@@ -247,8 +247,8 @@ object AlamoDrafthouseParser {
     val lower = slugs.map(_.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).toSet
 
     val dimension =
-      if (lower.contains("3d-digital")) List("3D")
-      else if (lower.exists(Set("2d-digital", "digital", "open-caption")))
+      if lower.contains("3d-digital") then List("3D")
+      else if lower.exists(Set("2d-digital", "digital", "open-caption")) then
         // `open-caption` occupies the format slot but says nothing about the
         // dimension; every observed open-caption screening is a flat digital one.
         List("2D")
@@ -258,7 +258,7 @@ object AlamoDrafthouseParser {
 
     // Open caption puts the dialogue on the screen — the same thing the UK
     // brands' `Accessibility.OpenCaption` tag means, so it earns the same token.
-    val language = if (lower.contains("open-caption")) List("SUB") else Nil
+    val language = if lower.contains("open-caption") then List("SUB") else Nil
 
     // A format slug the response declares but this map doesn't know yet: keep
     // the vendor's own display title rather than dropping the screening's only

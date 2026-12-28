@@ -62,9 +62,9 @@ private[cinemas] object ScrapeClock {
   def meridiemClockAt(m: Regex.Match, hourGroup: Int, markerGroup: Int): Option[LocalTime] =
     clockAt(m, hourGroup).map { time =>
       val marker = Option(m.group(markerGroup)).map(_.trim.toLowerCase(Locale.ROOT))
-      if (time.getHour == 0 || time.getHour > 12) time
-      else if (marker.exists(_.startsWith("p"))) time.withHour(time.getHour % 12 + 12)
-      else if (marker.exists(_.startsWith("a"))) time.withHour(time.getHour % 12)
+      if time.getHour == 0 || time.getHour > 12 then time
+      else if marker.exists(_.startsWith("p")) then time.withHour(time.getHour % 12 + 12)
+      else if marker.exists(_.startsWith("a")) then time.withHour(time.getHour % 12)
       else time
     }
 

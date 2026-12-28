@@ -79,17 +79,17 @@ class KinoPortClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoPortClient._
+  import KinoPortClient.*
 
   protected def siteUrl: String = ProgrammePageUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[KinoPortWire.Post]](using KinoPortWire.postsReads).flatMap { post =>
-      for {
+      for
         rendered <- post.rendered.toSeq
         link     <- post.link.toSeq
         slot     <- parseProgramme(rendered, link, today)
-      } yield slot
+      yield slot
     }
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
@@ -184,7 +184,7 @@ object KinoPortClient {
     val body = Jsoup.parseBodyFragment(renderedHtml).body()
     dropArchive(body)
     val days = body.select("div.gcsw-day").asScala.toSeq
-    if (days.nonEmpty) days.flatMap(parseCardDay(_, postUrl, today))
+    if days.nonEmpty then days.flatMap(parseCardDay(_, postUrl, today))
     else parseHeadingRun(body, postUrl, today)
   }
 
@@ -193,14 +193,14 @@ object KinoPortClient {
     val date = Option(day.selectFirst(".gcsw-day__date")).map(_.text.trim).collect {
       case DayPat(d, m) => ScrapeDates.monthDay(d.toInt, m.toInt).flatMap(ScrapeDates.upcomingDate(_, today))
     }.flatten
-    for {
+    for
       date      <- date.toSeq
       screening <- day.select("div.gcsw-screening").asScala.toSeq
       time      <- Option(screening.selectFirst(".gcsw-screening__time")).map(_.text.trim).collect {
                      case CardTimePat(h, m) => ScrapeClock.clock(h, m)
                    }.flatten
       title     <- Option(screening.selectFirst(".gcsw-screening__title")).map(_.text.trim).filter(_.nonEmpty)
-    } yield {
+    yield {
       // "102’ · 2026 · Morgan Matthews · dramat": runtime and year are recognised by
       // shape, and the director is the part straight after the year.
       val meta  = Option(screening.selectFirst(".gcsw-screening__meta")).toSeq
@@ -212,7 +212,7 @@ object KinoPortClient {
         postUrl        = postUrl,
         runtimeMinutes = meta.collectFirst { case CardRuntimePat(n) => n.toInt },
         releaseYear    = meta.lift(yearAt).map(_.toInt),
-        director       = (if (yearAt >= 0) meta.lift(yearAt + 1) else None).toSeq
+        director       = (if yearAt >= 0 then meta.lift(yearAt + 1) else None).toSeq
           .flatMap(DirectorSeparator.split(_).toSeq).map(_.trim).filter(_.nonEmpty),
         genres         = cardGenres(meta, yearAt)
       )
@@ -238,7 +238,7 @@ object KinoPortClient {
           val month = m.toInt
           // Months only ever advance within one post; a month that goes
           // BACKWARDS is a December→January wrap, so roll the year.
-          if (previousMonth.exists(_ > month)) year += 1
+          if previousMonth.exists(_ > month) then year += 1
           previousMonth = Some(month)
           day = ScrapeDates.date(year, month, d.toInt)
         case _ if element.tagName == "h3" || element.tagName == "h4" =>
@@ -250,10 +250,10 @@ object KinoPortClient {
             previousMonth = None
           }
         case _ =>
-          for {
+          for
             date <- day
             slot <- parseScreening(element, date, postUrl)
-          } slots += slot
+          do slots += slot
       }
     }
     slots.result()
@@ -269,7 +269,7 @@ object KinoPortClient {
   /** One `<p>` → one screening, or None when the paragraph isn't one (a stray
    *  note between days). */
   private def parseScreening(paragraph: Element, date: LocalDate, postUrl: String): Option[RawSlot] =
-    for {
+    for
       strongs         <- Option(paragraph.select("strong")).filter(!_.isEmpty)
       // "17:00 – Tony" sometimes arrives as ONE <strong>, sometimes split
       // across three siblings ("17:00" / "– " / "Tony"); joining and
@@ -280,7 +280,7 @@ object KinoPortClient {
                              ScrapeClock.clock(h, m).map(_ -> t.trim).filter(_._2.nonEmpty)
                            case _ => None
                          }
-    } yield {
+    yield {
       val caption = captionOf(paragraph)
       RawSlot(
         title          = title,

@@ -41,14 +41,14 @@ object AdmitOneAllFilmsParser {
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
     require(Option(page.selectFirst("div.grid-cols-10 h1")).isDefined, s"no film cards on the Admit One page $url — the template changed")
-    val slots = for {
+    val slots = for
       card     <- page.select("div.grid-cols-10:has(h1)").asScala.toSeq
       title    <- Option(card.selectFirst("h1")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
       day      <- card.select("div:has(> div.grid > a.btn-primary)").asScala.toSeq
       date     <- AdmitOneScheduleParser.dayOf(headingOf(day), today).toSeq if ScrapeHorizon.includes(today)(date)
       button   <- day.select("> div.grid > a.btn-primary[href]").asScala.toSeq
       start    <- ScrapeClock.atClock(date, button.text).toSeq
-    } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(button.attr("abs:href")), format = formats(button)))
+    yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(button.attr("abs:href")), format = formats(button)))
     AdmitOneSlot.films(slots, cinema)(found)
   }
 
@@ -65,5 +65,5 @@ object AdmitOneAllFilmsParser {
   /** A screening's tags, from the icon beside its time ("Subtitled icon"); the venue's other strands (a studio screening, a bar event, parent and
    *  baby) are no format `ScreeningTokens` keeps. */
   private def formats(button: Element): List[String] =
-    if (button.select("img[alt]").asScala.exists(_.attr("alt").startsWith("Subtitled"))) List("Subtitled") else Nil
+    if button.select("img[alt]").asScala.exists(_.attr("alt").startsWith("Subtitled")) then List("Subtitled") else Nil
 }

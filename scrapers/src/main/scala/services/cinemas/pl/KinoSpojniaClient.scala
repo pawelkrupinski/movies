@@ -77,7 +77,7 @@ object KinoSpojniaClient {
     val tokens  = ScraperParse.commaItems(line)
     val runtime = tokens.iterator.flatMap(t => RuntimeTokenPat.findFirstMatchIn(t)).map(_.group(1).toInt).nextOption()
     val yearIdx = tokens.indexWhere(t => YearTokenPat.matches(t))
-    if (yearIdx < 0) GrayMeta(runtime = runtime)
+    if yearIdx < 0 then GrayMeta(runtime = runtime)
     else {
       val year      = tokens(yearIdx).toIntOption
       // Countries sit between the runtime prime and the year; genres after it.
@@ -91,7 +91,7 @@ object KinoSpojniaClient {
     val document = Jsoup.parse(html, BaseUrl)
 
     val slots = document.select("table:has(span.godzina):has(a.tytul)").asScala.toSeq.flatMap { t =>
-      for {
+      for
         titleElement <- Option(t.selectFirst("a.tytul"))
         title    = titleElement.text.trimmed if title.nonEmpty
         timeStr <- Option(t.selectFirst("span.godzina")).map(_.text.trim)
@@ -100,7 +100,7 @@ object KinoSpojniaClient {
         date    <- bookElement.flatMap(b => BookingDatePat.findFirstMatchIn(b.attr("href")))
                      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
         badges  = t.select("span.dopisek span.repertuarbox").asScala.toSeq.map(_.attr("title"))
-      } yield RawSlot(
+      yield RawSlot(
         title    = title,
         dateTime = LocalDateTime.of(date, time),
         booking  = bookElement.map(_.attr("abs:href")).filter(_.nonEmpty),

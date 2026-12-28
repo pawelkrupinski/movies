@@ -27,7 +27,7 @@ class KinoCentrumCswClient(
   override val cinema: Cinema
 ) extends CinemaScraper {
 
-  import KinoCentrumCswClient._
+  import KinoCentrumCswClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl, BaseUrl)
   override def sourceUrl: Option[String] = Some(s"$BaseUrl/kino/kino-w-centrum/")
@@ -69,11 +69,11 @@ object KinoCentrumCswClient {
    *  THROWS — that is a failed read, not an empty repertoire, which `[]` is. */
   private[cinemas] def parseRepertoire(raw: String): Seq[RawSlot] =
     Json.parse(raw).as[Seq[KinoCentrumCswWire.Entry]](using KinoCentrumCswWire.repertoireReads).flatMap { s =>
-      for {
+      for
         title <- s.title
         href  <- s.href
         date  <- s.date.flatMap(ScrapeClock.isoDate)
         time  <- s.time.flatMap(ScrapeClock.isoTime)
-      } yield RawSlot(title, href, s.ticketUrl, LocalDateTime.of(date, time))
+      yield RawSlot(title, href, s.ticketUrl, LocalDateTime.of(date, time))
     }
 }

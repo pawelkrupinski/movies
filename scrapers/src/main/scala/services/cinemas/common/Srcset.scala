@@ -15,7 +15,7 @@ object Srcset {
   def widest(srcset: String): Option[String] = {
     val candidates = Separator.split(srcset.trim).toSeq.map(_.trim).flatMap(candidate)
     val widths     = candidates.filter(_._2 == "w")
-    (if (widths.nonEmpty) widths else candidates).maxByOption(_._3).map(_._1)
+    (if widths.nonEmpty then widths else candidates).maxByOption(_._3).map(_._1)
   }
 
   /** One candidate's URL, descriptor unit (`w` or `x`, `x` when it names none) and size. */

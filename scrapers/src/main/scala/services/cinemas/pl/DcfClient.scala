@@ -53,7 +53,7 @@ class DcfClient(protected val http: HttpFetch
     val blocks = document.select("div.film__item").asScala.toSeq.flatMap { element =>
       val filmId = element.classNames().asScala.collectFirst { case FilmIdPat(id) => id }
       val title  = Option(element.selectFirst("h3.film__title")).map(_.text.trim).filter(_.nonEmpty)
-      for { id <- filmId; t <- title } yield
+      for  id <- filmId; t <- title  yield
         Block(SiteFilmId(id), t, posterOf(element), slotsOf(element))
     }
 
@@ -111,7 +111,7 @@ object DcfClient {
    *  the regular run. Public for direct unit tests. */
   def normalizeTitle(raw: String): String = {
     val i = raw.indexOf(" | ")
-    (if (i > 0) raw.substring(0, i) else raw).trim
+    (if i > 0 then raw.substring(0, i) else raw).trim
   }
 
 

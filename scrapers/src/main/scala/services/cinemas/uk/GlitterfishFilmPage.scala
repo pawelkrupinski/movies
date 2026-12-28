@@ -36,11 +36,11 @@ object GlitterfishFilmPage {
 
   /** A `<dl><dt>Label</dt><dd><span class="nowrap">value</span>, …</dd></dl>`: the label and each value. */
   private def fact(list: Element): Option[(String, Seq[String])] =
-    for {
+    for
       label  <- Option(list.selectFirst("dt")).map(_.text.trim).filter(_.nonEmpty)
       values  = list.select("dd span.nowrap").asScala.toSeq.map(_.text.collapsedSpaces).filter(_.nonEmpty)
       if values.nonEmpty
-    } yield label -> values
+    yield label -> values
 
   /** The paragraphs of the element before the facts: the film's own text. */
   private def synopsis(details: Element): Option[String] =

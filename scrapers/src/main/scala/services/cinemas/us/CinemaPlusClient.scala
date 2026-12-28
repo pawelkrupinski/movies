@@ -51,7 +51,7 @@ class CinemaPlusClient(
   today:     => LocalDate
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
-  import CinemaPlusClient._
+  import CinemaPlusClient.*
 
   private val pageUrl = s"$siteUrl$venuePath"
 
@@ -91,7 +91,7 @@ object CinemaPlusClient {
   /** Each of `days` with its page, in order: the `venue` page for the day it shows (`shown`), the day's own page
    *  (`others`) for the rest; a day whose page was not read left out. */
   def dayPages(days: Seq[LocalDate], shown: Option[LocalDate], venue: Document, others: Map[LocalDate, Document]): Seq[(Document, LocalDate)] =
-    days.flatMap(day => (if (shown.contains(day)) Some(venue) else others.get(day)).map(_ -> day))
+    days.flatMap(day => (if shown.contains(day) then Some(venue) else others.get(day)).map(_ -> day))
 
   private val DayId = """js-(\d{4}-\d{2}-\d{2})""".r
   private val ShowtimeButton = rx"""(?i)^${ScrapeClock.ClockParts}\s*([ap])\.?m?\.?$$"""
@@ -127,7 +127,7 @@ object CinemaPlusClient {
         val (_, found) = card.select("div.border-t > div").asScala.toSeq
           .foldLeft((Option.empty[String], Vector.empty[Slot])) { case ((label, acc), group) =>
             val buttons = group.select("a.cin-showtimes-button").asScala.toSeq
-            if (buttons.isEmpty) (Some(group.text.trim).filter(_.nonEmpty), acc)
+            if buttons.isEmpty then (Some(group.text.trim).filter(_.nonEmpty), acc)
             else (label, acc ++ buttons.flatMap { b =>
               timeOf(b.text).map { time =>
                 Slot(t, card, Showtime(

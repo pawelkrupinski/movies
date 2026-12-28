@@ -69,7 +69,7 @@ object DomKulturyLapyClient {
 
   private def parseBlock(columns: Element, today: LocalDate): Option[RawSlot] = {
     val cols = columns.select("> div.wp-block-column").asScala.toSeq
-    for {
+    for
       first        <- cols.headOption
       second       <- cols.lift(1)
       titleElement <- Option(first.selectFirst("h2.wp-block-heading"))
@@ -86,7 +86,7 @@ object DomKulturyLapyClient {
       paragraphs    = second.select("> p").asScala.toSeq
       metaText     <- paragraphs.headOption.map(_.text.trim)
       synopsis     <- paragraphs.lift(1).map(_.text.trim)
-    } yield {
+    yield {
       val parts      = metaText.split(";").map(_.trim)
       val runtime    = parts.headOption.flatMap(RuntimePat.findFirstMatchIn).flatMap(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
       val (countries, year) = parts.lift(1).map(ScraperParse.productionMeta).getOrElse((Nil, None))

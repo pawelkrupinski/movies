@@ -74,12 +74,12 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
    *  no title or no parseable showtime (so we never emit an empty row).
    *  Public for tests. */
   def parseDetail(html: String, url: String): Option[CinemaMovie] =
-    for {
+    for
       root      <- Option(Jsoup.parse(html).selectFirst("div.event-show"))
       title     <- Option(root.selectFirst(".section-title h1")).map(_.ownText().trim).filter(_.nonEmpty)
       showtimes  = parseShowtimes(root)
       if showtimes.nonEmpty
-    } yield {
+    yield {
       // Description blocks (everything but the "Terminy" date list). Each <p>
       // is split into its <br>-separated lines; meta lines open with a known
       // label, the synopsis is the first prose line that doesn't (and isn't a
@@ -116,7 +116,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
   // ── parsing helpers ─────────────────────────────────────────────────────
 
   private def absolute(href: String): String =
-    if (href.isEmpty || href.startsWith("http")) href else s"$BaseUrl$href"
+    if href.isEmpty || href.startsWith("http") then href else s"$BaseUrl$href"
 
   /** Split a `<p>`'s inner HTML on `<br>` into trimmed, non-empty text lines. */
   private def splitLines(p: Element): Seq[String] =
@@ -156,7 +156,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
     val hours   = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
     val minutes = """(\d+)\s*m""".r.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
     val total   = hours * 60 + minutes
-    if (total > 0) Some(total)
+    if total > 0 then Some(total)
     else ScrapeRuntime.firstNumberIn(s)
   }
 

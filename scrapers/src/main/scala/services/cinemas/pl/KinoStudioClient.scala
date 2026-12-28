@@ -117,7 +117,7 @@ object KinoStudioClient {
     trailer:  Option[String]  = None
   ) {
     def showtimes: Seq[LocalDateTime] =
-      (for { d <- dates; t <- times } yield LocalDateTime.of(d, t)).distinct.sorted
+      (for  d <- dates; t <- times  yield LocalDateTime.of(d, t)).distinct.sorted
   }
 
   /** The scan's state: the films committed so far and the block being read. */
@@ -127,7 +127,7 @@ object KinoStudioClient {
      *  untitled one keeps accumulating. */
     def flushed: Scan = block.title match {
       case Some(title) =>
-        Scan(if (block.showtimes.nonEmpty) films :+ (title -> block) else films, FilmBlock())
+        Scan(if block.showtimes.nonEmpty then films :+ (title -> block) else films, FilmBlock())
       case None => this
     }
     def edit(f: FilmBlock => FilmBlock): Scan = copy(block = f(block))
@@ -161,8 +161,8 @@ object KinoStudioClient {
    *  page) or a `<p>` holding nothing but an `<img>` (the older one). */
   private def posterOf(el: Element): Option[String] = {
     val img =
-      if (el.tagName == "img") Some(el)
-      else if (el.tagName == "p" && el.text.trim.isEmpty) Option(el.selectFirst("img"))
+      if el.tagName == "img" then Some(el)
+      else if el.tagName == "p" && el.text.trim.isEmpty then Option(el.selectFirst("img"))
       else None
     img.flatMap(ScrapeImages.largestImageUrl)
   }
@@ -219,12 +219,12 @@ object KinoStudioClient {
   private def paragraph(block: FilmBlock, el: Element): FilmBlock = {
     val text  = el.text
     val lower = text.toLowerCase(Locale.ROOT)
-    if (lower.contains("godziny") || lower.contains("seansów") || lower.contains("seansow")) {
+    if lower.contains("godziny") || lower.contains("seansów") || lower.contains("seansow") then {
       val strong = Option(el.selectFirst("strong")).map(_.text).getOrElse(text)
       block.copy(times = TimePat.findAllMatchIn(strong).flatMap(m => ScrapeClock.clockAt(m, 1)).toSeq)
     }
-    else if (MetaLabels.exists(lower.contains)) block.copy(meta = metadata(block.meta, el))
-    else if (block.synopsis.isEmpty)
+    else if MetaLabels.exists(lower.contains) then block.copy(meta = metadata(block.meta, el))
+    else if block.synopsis.isEmpty then
       block.copy(synopsis = Option(el.selectFirst("em")).map(_.text.trim).filter(_.length > 20))
     else block
   }

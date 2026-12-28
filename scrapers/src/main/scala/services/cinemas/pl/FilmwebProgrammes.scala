@@ -21,7 +21,7 @@ import services.cinemas.common.ScrapeClock
  * sits in (`City.townsOf`); Filmweb's town ids are read once, on the first venue a town answers.
  */
 final class FilmwebProgrammes(http: HttpFetch, cinemaOf: String => Option[FilmwebCinemaId], townsOf: String => Seq[String], today: () => LocalDate) {
-  import FilmwebProgrammes._
+  import FilmwebProgrammes.*
 
   private lazy val townIds: Map[String, Seq[FilmwebTownId]] =
     FilmwebCinemaIdResolver.parseTowns(HttpRead.page(http, FilmwebCinemaIdResolver.TownsUrl)).groupMap(_.name)(_.id)
@@ -30,7 +30,7 @@ final class FilmwebProgrammes(http: HttpFetch, cinemaOf: String => Option[Filmwe
   def of(venue: String): Seq[Showing] = {
     val yesterday = today().minusDays(1)
     val own = cinemaOf(venue).fold(Seq.empty[Showing])(id => parseProgramme(HttpRead.page(http, cinemaUrl(id, yesterday))))
-    if (own.nonEmpty) own
+    if own.nonEmpty then own
     else merged(townsOf(venue).flatMap(town => townIds.getOrElse(town, Nil)).distinct
       .flatMap(id => parseProgramme(HttpRead.page(http, townUrl(id, yesterday)))))
   }

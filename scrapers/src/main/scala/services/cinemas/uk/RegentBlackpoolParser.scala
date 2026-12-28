@@ -45,13 +45,13 @@ object RegentBlackpoolParser {
 
   private def slotOf(card: Element, today: LocalDate): Option[Slot] = {
     val lines = paragraphs(card)
-    for {
+    for
       title   <- Option(card.selectFirst(".image-title")).map(_.text.plain).filter(_.nonEmpty)
       booking <- Option(card.selectFirst("a[href*=ticketsource.com]")).map(_.attr("abs:href"))
       day     <- lines.headOption.flatMap(line => UkPrintedDay.Pattern.findFirstMatchIn(Dash.replaceFirstIn(line, "$1 ")))
       date    <- UkPrintedDay.date(day, today)
       time    <- lines.drop(1).headOption.flatMap(startOf)
-    } yield Slot(title, date.atTime(time), booking, card)
+    yield Slot(title, date.atTime(time), booking, card)
   }
 
   /** The film's start: the time before "film starts" when the line gives doors and film, else the line's first time. */

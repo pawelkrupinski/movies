@@ -33,7 +33,7 @@ import tools.RegexText.rx
  */
 class KinoOrzelClient(http: HttpFetch, override val cinema: Cinema) extends ListingPageScraper(http, KinoOrzelClient.ListingUrl, KinoOrzelClient.BaseUrl) {
 
-  import KinoOrzelClient._
+  import KinoOrzelClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parse(html, cinema)
 }

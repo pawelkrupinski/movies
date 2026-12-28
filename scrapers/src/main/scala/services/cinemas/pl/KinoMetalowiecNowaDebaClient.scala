@@ -124,7 +124,7 @@ object KinoMetalowiecNowaDebaClient {
   private def filmBlocks(document: Document): Seq[FilmBlock] =
     document.select("article .elementor-widget").asScala.toSeq
       .foldLeft(Vector(Vector.empty[Element])) { (groups, widget) =>
-        if (widget.hasClass("elementor-widget-divider")) groups :+ Vector.empty
+        if widget.hasClass("elementor-widget-divider") then groups :+ Vector.empty
         else groups match {
           case earlier :+ current => earlier :+ (current :+ widget)
           case _                  => Vector(Vector(widget)) // the fold starts with one group, so never reached
@@ -135,10 +135,10 @@ object KinoMetalowiecNowaDebaClient {
   /** One block, or None when it has no title (or no details widget). */
   private def blockOf(widgets: Seq[Element]): Option[FilmBlock] = {
     val (details, titles) = widgets.filter(_.hasClass("elementor-widget-text-editor")).partition(_.text.contains(DetailsMark))
-    for {
+    for
       title   <- titles.map(_.text.trim).find(_.nonEmpty)
       details <- details.headOption
-    } yield {
+    yield {
       // `<p><strong>LABEL:</strong> value</p>`; the label may be `<b>` and end in a `<br>`.
       val fields = details.select("p").asScala.toSeq.flatMap { p =>
         Option(p.selectFirst("strong, b")).map(_.text.trim.stripSuffix(":").trim.toUpperCase(Locale.ROOT) -> p.ownText.trim)

@@ -42,7 +42,7 @@ class KinoPodBaranamiClient(
   today:            => LocalDate
 ) extends SingleSiteScraper with DetailEnricher {
 
-  import KinoPodBaranamiClient._
+  import KinoPodBaranamiClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -143,7 +143,7 @@ object KinoPodBaranamiClient {
     val originalTitle = titleAnchor.map(_.attr("title").trim)
       .filter(_.nonEmpty).filterNot(_.equalsIgnoreCase(title))
     // One or more time links inside <span>
-    if (title.isEmpty) Seq.empty
+    if title.isEmpty then Seq.empty
     else li.select("span a[href^=\"/rezerwacja_start.php\"]").asScala.toSeq.flatMap { a =>
       val bookingUrl = Some(a.attr("href").trim).filter(_.nonEmpty)
         .map(ScraperParse.onSite(BaseUrl))

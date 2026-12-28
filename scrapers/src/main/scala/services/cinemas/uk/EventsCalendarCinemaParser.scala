@@ -75,7 +75,7 @@ object EventsCalendarCinemaParser {
                                trailer: Option[String], poster: Option[String], page: Option[String], id: Option[String], showtime: Showtime)
 
   private def screenings(event: EventsCalendarWire.Event, today: LocalDate): Seq[Screening] = {
-    val parsed = for {
+    val parsed = for
       raw   <- event.title.map(html => Jsoup.parse(html).text.collapsedSpaces)
       start <- event.startDate.flatMap(s => ScraperParse.isoDateTime(s.replace(' ', 'T')))
       description = Jsoup.parse(event.description.toSeq.mkString).body
@@ -83,8 +83,8 @@ object EventsCalendarCinemaParser {
       title <- titled(raw, labelled)
       page      = event.url
       listed    = printedShowtimes(description, today)
-      showtimes = if (listed.nonEmpty) listed else Seq(Showtime(dateTime = start, bookingUrl = page, format = if (Subtitled.findFirstIn(title.notes).isDefined) List("SUB") else Nil))
-    } yield showtimes.filter(showtime => ScrapeHorizon.includes(today)(showtime.dateTime.toLocalDate)).map(showtime => Screening(
+      showtimes = if listed.nonEmpty then listed else Seq(Showtime(dateTime = start, bookingUrl = page, format = if Subtitled.findFirstIn(title.notes).isDefined then List("SUB") else Nil))
+    yield showtimes.filter(showtime => ScrapeHorizon.includes(today)(showtime.dateTime.toLocalDate)).map(showtime => Screening(
       title       = title.name,
       certificate = title.certificate,
       runtime     = title.runtime.orElse(labelled.get("running time").flatMap(typedRuntime)),
@@ -126,7 +126,7 @@ object EventsCalendarCinemaParser {
       val following = ScraperParse.nodesAfter(label).takeWhile(n => !n.nodeName.matches("br|strong"))
         .map { case t: TextNode => t.text; case e: Element => e.text; case _ => "" }.mkString.withPlainSpaces.collapsedSpaces
       val typed = label.text.trimmed
-      val (name, value) = if (following.nonEmpty) (typed, following) else typed.span(_ != ':') match { case (before, after) => (before, after.stripPrefix(":").trim) }
+      val (name, value) = if following.nonEmpty then (typed, following) else typed.span(_ != ':') match { case (before, after) => (before, after.stripPrefix(":").trim) }
       Option.when(value.nonEmpty)(name.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)
     }.toList.reverse.toMap // the first value of a label wins
 

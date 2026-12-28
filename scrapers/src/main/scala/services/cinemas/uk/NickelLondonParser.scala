@@ -31,14 +31,14 @@ object NickelLondonParser {
     val page  = Jsoup.parse(html, base)
     val cards = page.select("section:has(p.font-bold)").asScala.toSeq
     require(cards.nonEmpty, s"no screening cards on The Nickel page $base — the template changed")
-    val slots = for {
+    val slots = for
       card  <- cards
       title <- Option(card.selectFirst("p.font-bold")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
       when  <- Option(card.selectFirst("div.md\\:col-span-2")).toSeq
       day   <- dayOf(when.text, today).toSeq if ScrapeHorizon.includes(today)(day)
       film  <- filmTime(when).toSeq
       start <- (film +: otherTimes(when)).distinct
-    } yield Slot(card, title, day.atTime(start), if (start == film) bookingOf(card) else None, formatOf(when))
+    yield Slot(card, title, day.atTime(start), if start == film then bookingOf(card) else None, formatOf(when))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => movie(title, group.first.card, showtimes, cinema))
   }
 
@@ -77,11 +77,11 @@ object NickelLondonParser {
   /** "Friday 4/12" as the first such date from `today` on whose weekday it is. */
   private def dayOf(text: String, today: LocalDate): Option[LocalDate] =
     Day.findFirstMatchIn(text).flatMap { m =>
-      for {
+      for
         weekday <- DayOfWeek.values.find(_.name.equalsIgnoreCase(m.group(1)))
         monthDay <- ScrapeDates.monthDay(m.group(2).toInt, m.group(3).toInt)
         date     <- ScrapeDates.upcomingDate(monthDay, today, Period.ZERO) if date.getDayOfWeek == weekday
-      } yield date
+      yield date
     }
 
   /** The print the screening is shown on (the line after the film's time: "Digital", "35mm"). */

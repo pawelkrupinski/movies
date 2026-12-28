@@ -138,7 +138,7 @@ object TaquillaParser {
    *  category, not part of any title. */
   def cleanTitle(raw: String): String = {
     val stripped = CinemaTag.replaceFirstIn(raw, "").trim
-    if (stripped.isEmpty) raw.trim else stripped
+    if stripped.isEmpty then raw.trim else stripped
   }
   private val CinemaTag = """(?i)\s*\(cine\)\s*$""".r
 

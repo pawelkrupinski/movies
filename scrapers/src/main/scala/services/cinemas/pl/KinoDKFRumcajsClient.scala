@@ -38,7 +38,7 @@ class KinoDKFRumcajsClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoDKFRumcajsClient._
+  import KinoDKFRumcajsClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -129,7 +129,7 @@ object KinoDKFRumcajsClient {
    *  emphasised and matches "D.MM …". The room tag "(Sala …)" is stripped. */
   private def headerOf(p: Element, year: Int): Option[(String, LocalDate)] = {
     val emphasised = Option(p.selectFirst("strong em, em strong")).isDefined
-    if (!emphasised) None
+    if !emphasised then None
     else HeaderPat.findFirstMatchIn(p.text.trim).flatMap { m =>
       val rawTitle = RoomPat.replaceFirstIn(m.group(3).trim, "").trim
       ScrapeDates.date(year, m.group(2).toInt, m.group(1).toInt)

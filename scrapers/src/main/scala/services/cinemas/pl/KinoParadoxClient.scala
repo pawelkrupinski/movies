@@ -33,7 +33,7 @@ import services.cinemas.common.ScrapeRuntime
 class KinoParadoxClient(protected val http: HttpFetch, override val cinema: Cinema)
     extends ListingPageScraper(http, KinoParadoxClient.RepertoireUrl, KinoParadoxClient.BaseUrl) with PageDetails {
 
-  import KinoParadoxClient._
+  import KinoParadoxClient.*
 
   protected def parsePage(html: String): Seq[CinemaMovie] = SlotsToMovies.byTitleAndFilmPage(parseDocument(html), cinema)
 
@@ -107,11 +107,11 @@ object KinoParadoxClient {
       val meta = Option(row.selectFirst("div.item-director"))
         .map(e => parseMeta(e.text.trim)).getOrElse(ListingFacts())
 
-      for {
+      for
         d <- date
         t <- time
         n <- title
-      } yield CreditedScreening(n, filmUrl, LocalDateTime.of(d, t), bookingUrl, meta)
+      yield CreditedScreening(n, filmUrl, LocalDateTime.of(d, t), bookingUrl, meta)
     }
   }
 
@@ -128,7 +128,7 @@ object KinoParadoxClient {
     val fields = doc.select("div.single-os-hero__item").asScala.iterator.flatMap { item =>
       val label = Option(item.selectFirst(".single-os-hero__label")).map(_.text.trim.toLowerCase(Locale.ROOT))
       val value = Option(item.selectFirst(".single-os-hero__value")).map(_.text.trim).filter(_.nonEmpty)
-      for { l <- label; v <- value } yield l -> v
+      for  l <- label; v <- value  yield l -> v
     }.toMap
     def people(label: String): Seq[String] =
       fields.get(label).toSeq.flatMap(ScraperParse.commaItems)

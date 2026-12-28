@@ -38,7 +38,7 @@ object AnLanntairStornowayParser {
       .map(Showtime(_, booking, None, notes.toList))
     val paragraphs   = page.select("div.main-content-column > p").asScala.toSeq.map(_.text.plain).filter(_.nonEmpty)
     val title        = Option(page.selectFirst("div.page-heading h1")).map(_.text.plain).filter(_.nonEmpty)
-    for (title <- title if showtimes.nonEmpty) yield CinemaMovie(
+    for title <- title if showtimes.nonEmpty yield CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = fact(page, "Duration").flatMap(_.hoursAndMinutes)),
       cinema     = cinema,
       posterUrl  = Option(page.selectFirst("div.main-content-column img.wp-post-image")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -56,10 +56,10 @@ object AnLanntairStornowayParser {
   /** A performance line's showing: its own day (or, with only a time, the date line's one day) and its time. */
   private def showing(line: String, dateLine: String, today: LocalDate): Option[LocalDateTime] =
     UkPrintedDay.spokenSlot(line, today)
-      .orElse(for {
+      .orElse(for
         date <- Option(dateLine).filter(isOneDay).flatMap(UkPrintedDay.Pattern.findFirstMatchIn).flatMap(UkPrintedDay.date(_, today))
         time <- UkPrintedTime.first(line)
-      } yield date.atTime(time))
+      yield date.atTime(time))
 
   /** A date line that is one printed day and nothing else ("Thur 17 Dec"). */
   private def isOneDay(dateLine: String): Boolean =

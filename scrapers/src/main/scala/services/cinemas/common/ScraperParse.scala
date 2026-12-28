@@ -64,7 +64,7 @@ private[cinemas] object ScraperParse {
 
   /** `href` as an absolute URL on `site` (a scheme and host, no trailing slash): an absolute one as it is, a path
    *  (with or without its leading `/`) under `site`. */
-  def onSite(site: String)(href: String): String = if (href.startsWith("http")) href else s"$site/${href.stripPrefix("/")}"
+  def onSite(site: String)(href: String): String = if href.startsWith("http") then href else s"$site/${href.stripPrefix("/")}"
 
   /**
    * Convert an ALL-CAPS title to sentence case for the MSI scrapers (Cinema1,
@@ -174,7 +174,7 @@ private[cinemas] object ScraperParse {
         case text: TextNode => text.text.collapsedSpaces
         case _              => ""
       }
-      if (label.nonEmpty && value.nonEmpty && !out.contains(label)) out(label) = value
+      if label.nonEmpty && value.nonEmpty && !out.contains(label) then out(label) = value
     }
     out.toMap
   }

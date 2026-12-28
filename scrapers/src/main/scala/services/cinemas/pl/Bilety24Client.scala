@@ -81,9 +81,9 @@ object Bilety24Client {
     // What the venue typed of the film into the same box ("Reżyseria: …", "Czas trwania: 45 minut").
     val credits  = description.map(d => VenueCredits.parseBlock(d)).getOrElse(FilmDetail())
 
-    for {
+    for
       t <- titled.map(_._1) if slots.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = t, runtimeMinutes = runtime.orElse(credits.runtimeMinutes), releaseYear = credits.releaseYear,
                         countries = credits.countries, genres = genres, originalTitle = credits.originalTitle),
       cinema    = cinema,
@@ -120,13 +120,13 @@ object Bilety24Client {
   // inactive/disabled buttons use href="#".
   private def showtimeOf(a: org.jsoup.nodes.Element, baseUrl: String, titleFormat: List[String]): Option[Showtime] = {
     val href = a.attr("href")
-    for {
+    for
       m  <- ButtonTitlePat.findFirstMatchIn(a.attr("title")) if href != "#"
       dt <- ScrapeDates.parseDateTime(s"${m.group(2)} ${m.group(3)}")
-    } yield {
+    yield {
       val buttonFormat = Option(a.selectFirst("span.b24-button__format")).toList.flatMap(_.text.split("\\s+")).filter(_.nonEmpty)
-      Showtime(dt, Some(if (href.startsWith("http")) href else baseUrl + href),
-        format = if (buttonFormat.nonEmpty) buttonFormat else titleFormat)
+      Showtime(dt, Some(if href.startsWith("http") then href else baseUrl + href),
+        format = if buttonFormat.nonEmpty then buttonFormat else titleFormat)
     }
   }
 

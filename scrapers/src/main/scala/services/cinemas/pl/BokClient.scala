@@ -140,11 +140,11 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
     document.select("div.movieshow-list.p-relative").asScala.toSeq.flatMap { block =>
       val date = Option(block.selectFirst("div.fs-24.fw-black")).map(_.text.trim)
       val time = Option(block.selectFirst("div.fs-16.fw-black")).map(_.text.trim)
-      for {
+      for
         d <- date.flatMap(BokClient.parseDate(_, today))
         t <- time.flatMap(ScrapeClock.parseHHmm)
         b <- Option(block.selectFirst("a[href*=biletyna]")).map(_.attr("href")).filter(_.nonEmpty)
-      } yield d.atTime(t) -> b
+      yield d.atTime(t) -> b
     }
 
   private def splitCsv(s: String): Seq[String] = ScraperParse.commaItems(s)

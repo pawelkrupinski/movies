@@ -53,11 +53,11 @@ object HeliosRest {
 
   def parseApiScreenings(body: String): Map[String, ApiScreening] =
     decoded(body)(using HeliosRestWire.screeningsReads).getOrElse(Nil).flatMap { s =>
-      for {
+      for
         id       <- s.id
         movieId  <- s.movieId
         screenId <- s.screenId
-      } yield id -> ApiScreening(id, Some(movieId), screenId, s.release.getOrElse(""), warsawTime(s.timeFrom), event = false)
+      yield id -> ApiScreening(id, Some(movieId), screenId, s.release.getOrElse(""), warsawTime(s.timeFrom), event = false)
     }.toMap
 
   // The `/event` endpoint returns one entry per event screening (a flat array),
@@ -68,10 +68,10 @@ object HeliosRest {
   // an event; a pack of several (a marathon) names none of them, no `movieId`.
   def parseEventScreenings(body: String): Map[String, ApiScreening] =
     decoded(body)(using HeliosRestWire.eventsReads).getOrElse(Nil).flatMap { e =>
-      for {
+      for
         id       <- e.screeningId
         screenId <- e.screenId
-      } yield {
+      yield {
         val films = e.items.getOrElse(Nil).flatMap(_.movieId).distinct
         id.value -> ApiScreening(id.value, movieId = films match { case Seq(only) => Some(only); case _ => None }, screenId,
           e.release.getOrElse(""), warsawTime(e.timeFrom), event = true)
@@ -135,6 +135,6 @@ object HeliosRest {
     val symbol        = rating.symbol.filter(_.nonEmpty).orElse(rating.value.filter(_.nonEmpty))
     val description   = rating.description.map(_.trim)
     val noRestriction = symbol.contains("0") || description.exists(_.equalsIgnoreCase("b.o."))
-    if (noRestriction) None else symbol.flatMap(services.cinemas.common.AgeRating.normalize)
+    if noRestriction then None else symbol.flatMap(services.cinemas.common.AgeRating.normalize)
   }
 }

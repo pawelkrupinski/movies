@@ -46,9 +46,9 @@ class KinoBulgarskaClient(http: HttpFetch, today: => LocalDate) extends SingleSi
   private def metaLine(text: String): (Seq[String], Seq[String], Option[Int], Option[Int]) = {
     val parts     = text.stripPrefix("reż. ").split(",\\s*").map(_.trim)
     val yearIndex = parts.indexWhere(_.matches("\\d{4} r\\."))
-    val director  = if (yearIndex >= 1) ScraperParse.commaItems(parts(0)) else Seq.empty
-    val countries = if (yearIndex > 1) parts.slice(1, yearIndex).filter(_.nonEmpty).toSeq else Seq.empty
-    val year      = if (yearIndex >= 0) parts(yearIndex).replaceAll("[^0-9]", "").toIntOption else None
+    val director  = if yearIndex >= 1 then ScraperParse.commaItems(parts(0)) else Seq.empty
+    val countries = if yearIndex > 1 then parts.slice(1, yearIndex).filter(_.nonEmpty).toSeq else Seq.empty
+    val year      = if yearIndex >= 0 then parts(yearIndex).replaceAll("[^0-9]", "").toIntOption else None
     val runtime   = ScrapeRuntime.runtimeMinutesIn(text)
     (director, countries, year, runtime)
   }
@@ -93,14 +93,14 @@ class KinoBulgarskaClient(http: HttpFetch, today: => LocalDate) extends SingleSi
     val filmByUrl      = collection.mutable.Map[String, FilmFacts]()
     val showtimesByUrl = collection.mutable.Map[String, collection.mutable.ListBuffer[Showtime]]()
 
-    for {
+    for
       article <- Jsoup.parse(html).select("article").asScala
       date    <- Option(article.selectFirst("h3")).flatMap(h3 => parsePolishDate(h3.text())).toSeq
       section <- article.select("section.clearfix").asScala
       link    <- Option(section.selectFirst("h4 a[href]"))
-    } {
+    do {
       val filmUrl = link.attr("href")
-      if (!filmByUrl.contains(filmUrl)) filmByUrl(filmUrl) = filmFacts(section, normalizeTitle(link.text()))
+      if !filmByUrl.contains(filmUrl) then filmByUrl(filmUrl) = filmFacts(section, normalizeTitle(link.text()))
       showtimeOf(section, date).foreach(showtimesByUrl.getOrElseUpdate(filmUrl, collection.mutable.ListBuffer()) += _)
     }
 

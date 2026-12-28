@@ -48,7 +48,7 @@ class KinoZorzaClient(
   today:            => LocalDate
 ) extends SingleSiteScraper with PageDetails {
 
-  import KinoZorzaClient._
+  import KinoZorzaClient.*
 
   override val detailGroup: String = "kino-zorza"
 
@@ -140,7 +140,7 @@ object KinoZorzaClient {
   private def rowSlots(row: Element, title: String, filmUrl: String, date: LocalDate): Seq[RawSlot] =
     row.select("div.repertoire-hall:not(.repertoire-mobile)").asScala.toSeq.flatMap { hallDiv =>
       hallDiv.children.asScala.toSeq.zipWithIndex.flatMap { case (col, index) =>
-        val hallName = if (index < Halls.length) Halls(index) else s"Sala ${index + 1}"
+        val hallName = if index < Halls.length then Halls(index) else s"Sala ${index + 1}"
         col.select("span.timeItem").asScala.toSeq.flatMap { span =>
           ScrapeClock.parseHHmm(span.text.trim).map(time => RawSlot(title, filmUrl, LocalDateTime.of(date, time), hallName))
         }

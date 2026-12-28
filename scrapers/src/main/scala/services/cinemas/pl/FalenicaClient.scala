@@ -62,7 +62,7 @@ class FalenicaClient(http: HttpFetch
       val detail    = pages.getOrElse(f.slug, None)
       val showtimes = detail.toSeq.flatMap(parseShowtimes).map(_.copy(format = f.format))
         .distinctBy(s => (s.dateTime, s.bookingUrl)).sortBy(_.dateTime)
-      if (showtimes.isEmpty) None
+      if showtimes.isEmpty then None
       else Some(CinemaMovie(
         movie     = Movie(title = f.title, runtimeMinutes = f.runtime, releaseYear = None),
         cinema    = cinema,

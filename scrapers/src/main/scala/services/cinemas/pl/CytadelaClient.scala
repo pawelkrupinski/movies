@@ -45,7 +45,7 @@ class CytadelaClient(http: HttpFetch
 
     var date: Option[LocalDate] = None
     val slots = document.select("time.repertoire-list__title, div.repertoire-item").asScala.toSeq.flatMap { element =>
-      if (element.hasClass("repertoire-list__title")) { date = ScrapeClock.isoDate(element.attr("datetime")); Seq.empty }
+      if element.hasClass("repertoire-list__title") then { date = ScrapeClock.isoDate(element.attr("datetime")); Seq.empty }
       else date.toSeq.flatMap(d => rowSlot(element, d))
     }
 
@@ -55,7 +55,7 @@ class CytadelaClient(http: HttpFetch
         movie     = Movie(title = primary.title, runtimeMinutes = primary.runtime, releaseYear = primary.year, genres = primary.genres),
         cinema    = cinema,
         posterUrl = primary.poster,
-        filmUrl   = if (slug.nonEmpty) Some(s"$BaseUrl/kino-film/$slug") else None,
+        filmUrl   = if slug.nonEmpty then Some(s"$BaseUrl/kino-film/$slug") else None,
         director  = primary.director,
         showtimes = showtimes
       )
@@ -88,7 +88,7 @@ class CytadelaClient(http: HttpFetch
     val title = link.map(_.text.trim).filter(_.nonEmpty)
     val time = Option(item.selectFirst("time.repertoire-item__time")).map(t => Option(t.attr("datetime")).filter(_.nonEmpty).getOrElse(t.text).trim)
                  .flatMap(ScrapeClock.parseHHmm)
-    for { s <- slug; t <- title; tm <- time } yield {
+    for  s <- slug; t <- title; tm <- time  yield {
       val genres = item.select("li.repertoire-item__categories__category").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
                      .map(tools.TextNormalization.titleCaseIfAllLower)
       val spans  = item.select("span.text-with-sections-movies__item__content-text").asScala.toSeq.map(_.text.trim)

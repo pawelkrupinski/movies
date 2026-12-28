@@ -15,7 +15,7 @@ object ListingFeed {
   /** The feed of a venue read off several listings: a chain's if any listing is a chain's, Filmweb's only when every
    *  listing is Filmweb's, its own source otherwise. */
   def of(listings: Seq[ListingFeed]): ListingFeed =
-    if (listings.contains(Chain)) Chain
-    else if (listings.nonEmpty && listings.forall(_ == Filmweb)) Filmweb
+    if listings.contains(Chain) then Chain
+    else if listings.nonEmpty && listings.forall(_ == Filmweb) then Filmweb
     else OwnSource
 }

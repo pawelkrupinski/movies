@@ -43,10 +43,10 @@ object WebediaShowtimesPage {
   }
 
   private def parseResult(result: Result, market: WebediaMarket): Option[RawWebediaFilm] =
-    result.movie.flatMap(movie => for {
+    result.movie.flatMap(movie => for
       id    <- movie.internalId
       title <- movie.title
-    } yield RawWebediaFilm(
+    yield RawWebediaFilm(
       internalId     = id,
       title          = title,
       originalTitle  = movie.originalTitle,
@@ -168,8 +168,8 @@ object WebediaShowtimesPage {
     val isDubbed   = key.startsWith("dubbed")
     val isOriginal = key.startsWith("original") ||
       (!isLocal && !isDubbed && tags.exists(_.contains("localization.version.original")))
-    if (isOriginal)    originalVersionTokens(tags.filter(_.contains("localization.subtitle.")), market)
-    else if (isDubbed) List(dubbedToken(tags, market))
+    if isOriginal then    originalVersionTokens(tags.filter(_.contains("localization.subtitle.")), market)
+    else if isDubbed then List(dubbedToken(tags, market))
     else               Nil
   }
 

@@ -34,7 +34,7 @@ class KingsLynnCornExchangeClient(
     require(offset < KingsLynnCornExchangeClient.MaxPages, s"the what's-on list is still going after ${KingsLynnCornExchangeClient.MaxPages} pages — the site changed")
     val answer = HttpRead.postPage(http, base + KingsLynnCornExchangeClient.ListCall, KingsLynnCornExchangeParser.listRequest(offset), KingsLynnCornExchangeClient.FormType)
     val paths  = found ++ KingsLynnCornExchangeParser.eventPaths(answer)
-    if (KingsLynnCornExchangeParser.endsList(answer)) paths.distinct else listed(offset + 1, paths)
+    if KingsLynnCornExchangeParser.endsList(answer) then paths.distinct else listed(offset + 1, paths)
   }
 }
 

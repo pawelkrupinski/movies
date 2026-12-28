@@ -92,7 +92,7 @@ class AmcClient(
   today:       => LocalDate
 ) extends ChunkedCinemaScraper {
 
-  import AmcClient._
+  import AmcClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(SiteUrl, GraphUrl)
   override def listingFeed: ListingFeed = ListingFeed.Chain
@@ -139,7 +139,7 @@ object AmcClient {
    *  picker either is not a venue page, and fails. */
   def chunksOf(html: String, day: LocalDate, theatreSlug: String): Seq[String] = {
     val dates = AmcParser.parseDates(html).filter(ScrapeHorizon.includes(day))
-    if (dates.isEmpty && !AmcParser.hasDatePicker(html))
+    if dates.isEmpty && !AmcParser.hasDatePicker(html) then
       throw new IllegalStateException(
         s"AMC venue page for '$theatreSlug' carried no date picker")
     dates.map(_.toString)

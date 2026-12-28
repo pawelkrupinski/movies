@@ -63,7 +63,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
       .map(p => SynopsisProse.stripUrls(p.text().trim))
       .filter(_.nonEmpty)
       .toSeq
-    if (paragraphs.isEmpty) None else Some(paragraphs.mkString("\n\n"))
+    if paragraphs.isEmpty then None else Some(paragraphs.mkString("\n\n"))
   }
 
   /** Higher-fidelity portrait poster from a Muza detail page (the listing
@@ -134,7 +134,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
 
   /** The "napisy" icon of the language symbols marks a subtitled print (NAP). */
   private def subtitles(preview: Element): List[String] =
-    if (preview.select(".preview-symbols img[alt~=(?i)napisy]").isEmpty) Nil else List("NAP")
+    if preview.select(".preview-symbols img[alt~=(?i)napisy]").isEmpty then Nil else List("NAP")
 
   private def movieOf(preview: Element): Option[CinemaMovie] = {
     val rawTitle = Option(preview.selectFirst(".preview-title")).map(_.text().trim).filter(_.nonEmpty)

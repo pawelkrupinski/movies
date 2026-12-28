@@ -123,7 +123,7 @@ class RialtoClient(http: HttpFetch
 
       Option(block.selectFirst("""a[title^="Film:"]""")).map { link =>
         val rawEventUrl = link.attr("href")
-        val eventUrl    = if (rawEventUrl.startsWith("http")) rawEventUrl else BaseUrl + rawEventUrl
+        val eventUrl    = if rawEventUrl.startsWith("http") then rawEventUrl else BaseUrl + rawEventUrl
 
         val rawTitle = Option(block.selectFirst("div.title")).map(_.text().trim).getOrElse("")
         val title    = RialtoClient.normalizeTitle(rawTitle)
@@ -159,7 +159,7 @@ class RialtoClient(http: HttpFetch
     document.select("a.b24-button.show[href][title]").asScala.flatMap { a =>
       val href  = a.attr("href")
       val title = a.attr("title")
-      val url   = if (href.startsWith("http")) href else BaseUrl + href
+      val url   = if href.startsWith("http") then href else BaseUrl + href
       DateTimePat.findFirstMatchIn(title).flatMap { dt =>
         ScraperParse.isoDateTime(s"${dt.group(1)}T${dt.group(2)}")
           .map(dateTime => Showtime(dateTime, Some(url)))
@@ -185,7 +185,7 @@ object RialtoClient {
    *  repeats the description in another language. */
   private def paragraphs(lines: Array[String]): Seq[Seq[String]] =
     lines.toSeq.takeWhile(_ != "***").foldLeft(Vector(Vector.empty[String])) { (acc, line) =>
-      if (line.isEmpty) acc :+ Vector.empty
+      if line.isEmpty then acc :+ Vector.empty
       else acc match {
         case earlier :+ current => earlier :+ (current :+ line)
         case _                  => Vector(Vector(line)) // the fold starts with one paragraph, so never reached
@@ -243,10 +243,10 @@ object RialtoClient {
   // still enriches off the clean base title (see TitleNormalizer.ProgrammePrefix).
   private def stripCyclePrefix(title: String): String = {
     val colonIndex = title.indexOf(": ")
-    if (colonIndex > 0 && colonIndex < 30) {
+    if colonIndex > 0 && colonIndex < 30 then {
       val prefix = title.substring(0, colonIndex)
-      if (prefix.equalsIgnoreCase("Filmowy Klub Seniora")) title
-      else if (prefix != prefix.toUpperCase(Locale.ROOT)) title.substring(colonIndex + 2) else title
+      if prefix.equalsIgnoreCase("Filmowy Klub Seniora") then title
+      else if prefix != prefix.toUpperCase(Locale.ROOT) then title.substring(colonIndex + 2) else title
     } else title
   }
 

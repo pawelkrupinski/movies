@@ -11,7 +11,7 @@ private[cinemas] object ScrapeRuntime {
   def minutesOf(hours: String, minutes: String): Option[Int] = {
     val hourCount   = Option(hours).fold(Option(0))(_.toIntOption)
     val minuteCount = Option(minutes).fold(Option(0))(_.toIntOption)
-    for (h <- hourCount; m <- minuteCount; total = h.toLong * 60 + m if total <= Int.MaxValue) yield total.toInt
+    for h <- hourCount; m <- minuteCount; total = h.toLong * 60 + m if total <= Int.MaxValue yield total.toInt
   }
 
   /** [[minutesOf]] as a running time: none when both counts are absent or zero ("0h 0m", an empty match). */

@@ -37,7 +37,7 @@ class TaquillaClient(
   today:    => LocalDate
 ) extends ChunkedCinemaScraper {
 
-  import TaquillaClient._
+  import TaquillaClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
 

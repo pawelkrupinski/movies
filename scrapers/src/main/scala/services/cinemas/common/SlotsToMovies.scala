@@ -111,8 +111,8 @@ private[cinemas] object ListingFacts {
 
     /** `film` with the facts' [[CinemaMovie]] fields; its own stay where the facts state none. */
     def onto(film: CinemaMovie): CinemaMovie = film.copy(
-      director   = if (facts.directors.nonEmpty) facts.directors else film.director,
-      cast       = if (facts.cast.nonEmpty) facts.cast else film.cast,
+      director   = if facts.directors.nonEmpty then facts.directors else film.director,
+      cast       = if facts.cast.nonEmpty then facts.cast else film.cast,
       synopsis   = facts.synopsis.orElse(film.synopsis),
       trailerUrl = facts.trailerUrl.orElse(film.trailerUrl),
       ageRating  = facts.ageRating.orElse(film.ageRating)
@@ -151,14 +151,14 @@ private[cinemas] object SlotsToMovies {
     * [[first]] (encounter order kept); every other use is the plain sequence. */
   final class SlotGroup[+S](val first: S, val rest: List[S]) extends immutable.AbstractSeq[S] {
     override def length: Int = rest.length + 1
-    override def apply(index: Int): S = if (index == 0) first else rest(index - 1)
+    override def apply(index: Int): S = if index == 0 then first else rest(index - 1)
     override def iterator: Iterator[S] = Iterator.single(first) ++ rest.iterator
     /** The slot with the least key, the earliest met on a tie: a group is never empty, so there is always one. */
-    def leastBy[B](key: S => B)(implicit ordering: Ordering[B]): S =
-      rest.foldLeft(first)((best, slot) => if (ordering.lt(key(slot), key(best))) slot else best)
+    def leastBy[B](key: S => B)(using ordering: Ordering[B]): S =
+      rest.foldLeft(first)((best, slot) => if ordering.lt(key(slot), key(best)) then slot else best)
     /** The slot with the greatest key, the earliest met on a tie. */
-    def greatestBy[B](key: S => B)(implicit ordering: Ordering[B]): S =
-      rest.foldLeft(first)((best, slot) => if (ordering.gt(key(slot), key(best))) slot else best)
+    def greatestBy[B](key: S => B)(using ordering: Ordering[B]): S =
+      rest.foldLeft(first)((best, slot) => if ordering.gt(key(slot), key(best)) then slot else best)
   }
 
   /** The dedup most scrapers use: a screening is the same showing iff it
@@ -248,7 +248,7 @@ private[cinemas] object SlotsToMovies {
           .flatMap(showtimesOf)
           .pipe(distinctBy.distinct)
           .sortBy(_.dateTime)
-        if (showtimes.isEmpty) None
+        if showtimes.isEmpty then None
         else buildMovie(key, group, showtimes).map(key -> _)
       case (_, _) => None // groupBy makes no empty group
     }).map(_._2)

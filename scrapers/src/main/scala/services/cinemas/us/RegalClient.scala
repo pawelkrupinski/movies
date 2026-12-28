@@ -65,7 +65,7 @@ class RegalClient(
   today:       => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper with PageDetails {
 
-  import RegalClient._
+  import RegalClient.*
 
   /** The batch this venue's requests name — see the class doc. Fixed at
    *  construction so every call builds the same URL. */

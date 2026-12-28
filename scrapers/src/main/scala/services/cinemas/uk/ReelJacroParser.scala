@@ -34,11 +34,11 @@ object ReelJacroParser {
   def whatsOn(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
     require(Option(page.selectFirst("div.reel_ticket_lists")).isDefined, s"no '.reel_ticket_lists' on the Reel page $base — the template changed")
-    val days = for {
+    val days = for
       box   <- page.select("div.nowshowing_film_box_outer").asScala.toSeq
       day   <- dayOf(box) if ScrapeHorizon.includes(today)(day)
       title <- titleOf(box)
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = Option(box.selectFirst(".run_time")).flatMap(runtime)),
       cinema    = cinema,
       posterUrl = Option(box.selectFirst(".reel_picture img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -52,13 +52,13 @@ object ReelJacroParser {
   def comingSoon(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
     require(Option(page.selectFirst("div.coming-soon-group")).isDefined, s"no '.coming-soon-group' on the Reel page $base — the template changed")
-    for {
+    for
       card      <- page.select("div.coming-soon-group > div.grid-column").asScala.toSeq
       title     <- titleOf(card)
       columns    = card.select("div.booking-show-column").asScala.toSeq
       showtimes  = columns.flatMap(listed(_, today))
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
         movie     = Movie(title = title),
         cinema    = cinema,
         posterUrl = Option(card.selectFirst(".booking-show-img img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -108,11 +108,11 @@ object ReelJacroParser {
   /** A coming-soon card's row ("Fri 04 Dec", "14:35", Book Now). */
   private def listed(column: Element, today: LocalDate): Option[Showtime] = {
     val cells = column.select("p").asScala.map(_.text.trim).toSeq
-    for {
+    for
       label    <- cells.headOption
       time     <- cells.lift(1)
       link     <- Option(column.selectFirst("a[href]"))
       showtime <- AdmitOneScheduleParser.printedShowtime(label, time, link, today)
-    } yield showtime
+    yield showtime
   }
 }

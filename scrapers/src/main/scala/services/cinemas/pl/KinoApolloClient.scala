@@ -279,13 +279,13 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
      *  "Kup bilet" button inside the same card. */
     def screening(url: String, occurrences: Seq[LinkOccurrence]): Option[ScreeningRow] = {
       val sorted = occurrences.sortBy(_.offset)
-      for {
+      for
         timeOcc <- sorted.find(o => TimeOnlyPat.matches(o.label))
         kupOcc  <- sorted.find(o => o.offset > timeOcc.offset && !TimeOnlyPat.matches(o.label))
         date    <- dates.takeWhile { case (o, _) => o <= timeOcc.offset }.lastOption.map(_._2)
         title   <- titles.find { case (o, _) => o > timeOcc.offset && o < kupOcc.offset }.map(_._2)
         dt      <- ScrapeDates.parseDateTime(s"$date ${timeOcc.label}")
-      } yield {
+      yield {
         val cardEnd = sorted.lastOption.map(_.offset + 200).getOrElse(kupOcc.offset)
         val poster  = pickPoster(PosterPat.findAllIn(html.substring(timeOcc.offset, cardEnd)).toSeq)
         val detail  = details.find { case (o, _) => o > kupOcc.offset }.map(_._2)
@@ -327,8 +327,8 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
 
   private def posterRank(url: String): Int =
     SizedVariant.findFirstMatchIn(url).map(_.group(2).toInt).getOrElse {
-      if (url.contains("-scaled.")) 99999  // "-scaled" is the original full-size
-      else if (FullVariant.findFirstMatchIn(url).isDefined) 99998  // unsuffixed original
+      if url.contains("-scaled.") then 99999  // "-scaled" is the original full-size
+      else if FullVariant.findFirstMatchIn(url).isDefined then 99998  // unsuffixed original
       else 0
     }
 

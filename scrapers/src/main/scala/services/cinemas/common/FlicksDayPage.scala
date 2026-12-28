@@ -35,7 +35,7 @@ object FlicksDayPage extends SlimmedPage {
    *  renders keeps the card's own spelling and the rest are capitalised; a card with no blob keeps
    *  its one name. */
   private[common] def directorsOf(card: Option[String], blob: Seq[String]): Seq[String] =
-    if (blob.isEmpty) card.toSeq
+    if blob.isEmpty then card.toSeq
     else blob.map(name => card.filter(_.equalsIgnoreCase(name)).getOrElse(PersonName.capitalized(name))).distinct
 
   /** Split one of the comma-separated `data-eventjson` list values into trimmed,
@@ -66,10 +66,10 @@ object FlicksDayPage extends SlimmedPage {
                             genres: Seq[String], trailerUrl: Option[String], ageRating: Option[String])
 
   private def filmCardOf(article: Element, market: FlicksMarket): Option[FilmCard] =
-    for {
+    for
       slug  <- firstMovieSlug(article)
       title <- Option(article.selectFirst("h3.cinema-times__movie-title")).map(_.text.trim).filter(_.nonEmpty)
-    } yield {
+    yield {
       // Every session button in a film's card carries the same `data-eventjson`
       // blob; read the first non-empty one once and lift id/cast/genre/director from it.
       val eventJson = article.select(".times-calendar-times__button").asScala.iterator
@@ -95,7 +95,7 @@ object FlicksDayPage extends SlimmedPage {
         genres    = blobList(ContentGenre),
         trailerUrl = Option(article.selectFirst(""".cinema__trailer-wrap a[href^="/trailer/"]"""))
           .map(_.attr("href")).filter(_.nonEmpty)
-          .map(h => if (h.startsWith("http")) h else s"${market.baseUrl}$h"),
+          .map(h => if h.startsWith("http") then h else s"${market.baseUrl}$h"),
         // The BBFC label ("U"/"PG"/"12A") the card renders in its own element.
         ageRating = Option(article.selectFirst(".cinema__movie-classification")).map(_.text).flatMap(AgeRating.normalize)
       )
@@ -132,18 +132,18 @@ object FlicksDayPage extends SlimmedPage {
     private var eventJson     = next(EventJsonAttr)
 
     def result(): Array[Int] = {
-      while (at < html.length) step(math.min(article, math.min(svg, eventJson)))
+      while at < html.length do step(math.min(article, math.min(svg, eventJson)))
       ranges.result()
     }
 
-    private def next(token: String): Int = { val i = html.indexOf(token, at); if (i < 0) Int.MaxValue else i }
+    private def next(token: String): Int = { val i = html.indexOf(token, at); if i < 0 then Int.MaxValue else i }
 
-    private def keep(from: Int, until: Int): Unit = if (until > from) { ranges += from; ranges += until }
+    private def keep(from: Int, until: Int): Unit = if until > from then { ranges += from; ranges += until }
 
     private def step(first: Int): Unit =
-      if (first == Int.MaxValue) { keep(at, html.length); at = html.length }
-      else if (first == article) passArticle()
-      else if (first == svg) dropSvg()
+      if first == Int.MaxValue then { keep(at, html.length); at = html.length }
+      else if first == article then passArticle()
+      else if first == svg then dropSvg()
       else passEventJson()
 
     // A film card opens: its first blob is kept again.
@@ -155,12 +155,12 @@ object FlicksDayPage extends SlimmedPage {
 
     private def dropSvg(): Unit = {
       val close = html.indexOf(SvgClose, svg)
-      keep(at, if (close < 0) html.length else svg)
-      at = if (close < 0) html.length else close + SvgClose.length
+      keep(at, if close < 0 then html.length else svg)
+      at = if close < 0 then html.length else close + SvgClose.length
       // Re-found only when the icon swallowed them: a scan from here to a far `<article` per
       // icon was most of this pass's cost.
-      if (article < at) article = next(ArticleOpen)
-      if (eventJson < at) eventJson = next(EventJsonAttr)
+      if article < at then article = next(ArticleOpen)
+      if eventJson < at then eventJson = next(EventJsonAttr)
       svg = next(SvgOpen)
     }
 
@@ -168,8 +168,8 @@ object FlicksDayPage extends SlimmedPage {
     private def passEventJson(): Unit = {
       val valueStart = eventJson + EventJsonAttr.length
       val valueEnd   = html.indexOf('"', valueStart)
-      val end        = if (valueEnd < 0) html.length else valueEnd + 1
-      if (keptEventJson) keep(at, eventJson)
+      val end        = if valueEnd < 0 then html.length else valueEnd + 1
+      if keptEventJson then keep(at, eventJson)
       else { keep(at, end); keptEventJson = valueEnd > valueStart }
       at = end
       eventJson = next(EventJsonAttr)

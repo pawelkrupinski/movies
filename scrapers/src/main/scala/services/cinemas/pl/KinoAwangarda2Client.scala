@@ -106,11 +106,11 @@ object KinoAwangarda2Client {
   /** A screening slot from a `<p>`, or `None` when the block isn't a screening
    *  (no film link, or no time — a nav/info link or a festival section header). */
   private def screeningSlot(p: Element, text: String, date: LocalDate): Option[RawSlot] =
-    for {
+    for
       link  <- Option(p.selectFirst("a"))
       title  = titleOf(link.text) if title.nonEmpty
       tm    <- ScreeningTime.findFirstMatchIn(text).flatMap(timeOf)
-    } yield RawSlot(title, LocalDateTime.of(date, tm), countriesOf(text), roomOf(text))
+    yield RawSlot(title, LocalDateTime.of(date, tm), countriesOf(text), roomOf(text))
 
   /** The hall a line names ("sala arte" as "Sala Arte"). */
   private def roomOf(text: String): Option[String] =

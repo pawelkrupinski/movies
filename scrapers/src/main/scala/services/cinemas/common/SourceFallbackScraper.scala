@@ -95,7 +95,7 @@ class SourceFallbackScraper(
   fallbackAfter:   FallbackAfter = FallbackAfter.FailingFor(SourceFallbackScraper.DefaultFallbackAfter),
   onEvent:         (FallbackState, FallbackEvent) => Unit = (_, _) => ()
 ) extends DelegatingCinemaScraper(primary) {
-  import SourceFallbackScraper._
+  import SourceFallbackScraper.*
 
   private val service = cinema.displayName
 
@@ -114,7 +114,7 @@ class SourceFallbackScraper(
     val nowI          = now()
     val withinBackoff = active && previous.flatMap(_.nextPrimaryProbeAt).exists(nowI.isBefore)
 
-    if (withinBackoff) fallbackOnly(previous, nowI)
+    if withinBackoff then fallbackOnly(previous, nowI)
     else runPrimary() match {
       case PrimaryOutcome.Healthy(movies, ms) =>
         endFailingSpell(previous, nowI)
@@ -154,11 +154,11 @@ class SourceFallbackScraper(
   private def afterEmptyPrimary(previous: Option[FallbackState], nowI: Instant, active: Boolean,
                                 movies: Seq[CinemaMovie], ms: Long): CinemaScraper.Scraped = {
     val (fwMovies, fwMs, fwAnswer) = tryFallback()
-    if (fwAnswer != FallbackAnswer.Served) {
-      if (active) markPrimaryDown(previous, nowI, EmptyReason, fwAnswer)  // already on fallback: still a failed re-probe
+    if fwAnswer != FallbackAnswer.Served then {
+      if active then markPrimaryDown(previous, nowI, EmptyReason, fwAnswer)  // already on fallback: still a failed re-probe
       monitor.recordEmpty(service, ms); primaryServed(movies)
-    } else if (active || graceElapsed(previous, nowI)) {
-      if (active) markPrimaryDown(previous, nowI, EmptyReason, fwAnswer) else enterFallback(previous, nowI, EmptyReason)
+    } else if active || graceElapsed(previous, nowI) then {
+      if active then markPrimaryDown(previous, nowI, EmptyReason, fwAnswer) else enterFallback(previous, nowI, EmptyReason)
       monitor.recordFallbackSuccess(service, fwMs, thin(fwMovies)); fallbackServed(fwMovies)
     } else {
       recordGraceFailure(previous, nowI, EmptyReason); monitor.recordEmpty(service, ms); primaryServed(movies)
@@ -173,13 +173,13 @@ class SourceFallbackScraper(
   private def onFailure(previous: Option[FallbackState], nowI: Instant, active: Boolean, reason: String)(
     keepPrimaryOutcome: => CinemaScraper.Scraped
   ): CinemaScraper.Scraped =
-    if (active) {
+    if active then {
       val (fwMovies, fwMs, fwAnswer) = tryFallback()
       markPrimaryDown(previous, nowI, reason, fwAnswer)
-      if (fwAnswer == FallbackAnswer.Served) { monitor.recordFallbackSuccess(service, fwMs, thin(fwMovies)); fallbackServed(fwMovies) } else keepPrimaryOutcome
-    } else if (graceElapsed(previous, nowI)) {
+      if fwAnswer == FallbackAnswer.Served then { monitor.recordFallbackSuccess(service, fwMs, thin(fwMovies)); fallbackServed(fwMovies) } else keepPrimaryOutcome
+    } else if graceElapsed(previous, nowI) then {
       val (fwMovies, fwMs, fwAnswer) = tryFallback()
-      if (fwAnswer == FallbackAnswer.Served) { enterFallback(previous, nowI, reason); monitor.recordFallbackSuccess(service, fwMs, thin(fwMovies)); fallbackServed(fwMovies) }
+      if fwAnswer == FallbackAnswer.Served then { enterFallback(previous, nowI, reason); monitor.recordFallbackSuccess(service, fwMs, thin(fwMovies)); fallbackServed(fwMovies) }
       else { recordUncovered(previous, nowI, reason, fwAnswer); keepPrimaryOutcome }
     } else {
       recordGraceFailure(previous, nowI, reason); keepPrimaryOutcome
@@ -202,7 +202,7 @@ class SourceFallbackScraper(
    *  and never page for a venue this feed cannot cover either. The spell starts
    *  afresh; the history stays, as the venue's record. */
   private def ownSpell(state: FallbackState): FallbackState =
-    if (state.fallbackSource == fallbackName) state
+    if state.fallbackSource == fallbackName then state
     else state.copy(
       active = false, failingSince = None, failedRuns = 0, since = None, emptyFallback = None, droppedFallback = None,
       consecutiveFailures = 0, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None)
@@ -220,8 +220,8 @@ class SourceFallbackScraper(
    *  spell is one run, and a failure within [[SeparateRuns.MinGap]] of the last
    *  probe is a retry of that run, not another. */
   private def failedRunsIncluding(base: FallbackState, nowI: Instant): Int =
-    if (base.failingSince.isEmpty) 1
-    else if (base.lastPrimaryProbeAt.forall(SeparateRuns.isNewRun(_, nowI))) base.failedRuns + 1
+    if base.failingSince.isEmpty then 1
+    else if base.lastPrimaryProbeAt.forall(SeparateRuns.isNewRun(_, nowI)) then base.failedRuns + 1
     else math.max(base.failedRuns, 1)
 
   private def runPrimary(): PrimaryOutcome = {
@@ -230,7 +230,7 @@ class SourceFallbackScraper(
       val (movies, reads) = ListingReads.during(primary.fetch())
       primaryComplete.set(reads.complete)
       val ms = t0.millis
-      if (showtimeCount(movies) > 0) PrimaryOutcome.Healthy(movies, ms) else PrimaryOutcome.Empty(movies, ms)
+      if showtimeCount(movies) > 0 then PrimaryOutcome.Healthy(movies, ms) else PrimaryOutcome.Empty(movies, ms)
     } catch {
       case NonFatal(t) => PrimaryOutcome.Threw(t)
     }
@@ -297,7 +297,7 @@ class SourceFallbackScraper(
    *  tick: the alert drops the off-season one (`FallbackAlert`), so it paged nothing. */
   private def recordUncovered(previous: Option[FallbackState], nowI: Instant, reason: String, answer: FallbackAnswer): Unit = {
     val base = previous.getOrElse(initialState)
-    if (alreadyPagedUncovered(base, nowI)) store.put(stillFailing(base, nowI, reason, answer))
+    if alreadyPagedUncovered(base, nowI) then store.put(stillFailing(base, nowI, reason, answer))
     else {
       val event = FallbackEvent(nowI, FallbackEvent.Uncovered, reason)
       val next  = stillFailing(base, nowI, reason, answer)
@@ -388,7 +388,7 @@ class SourceFallbackScraper(
    *  mark RECOVERED (paged by `FallbackAlert` when the spell was long enough to have
    *  paged); if we were merely in the grace window, clear the clock silently. */
   private def endFailingSpell(previous: Option[FallbackState], nowI: Instant): Unit = previous.foreach { p =>
-    if (p.active) {
+    if p.active then {
       val event = FallbackEvent(nowI, FallbackEvent.Recovered, "primary recovered")
       val next = p.copy(
         active = false, lastReason = Some("primary recovered"), consecutiveFailures = 0,
@@ -397,7 +397,7 @@ class SourceFallbackScraper(
       )
       store.put(next)
       onEvent(next, event)
-    } else if (p.failingSince.isDefined || p.emptyFallback.isDefined || p.droppedFallback.isDefined || p.fallbackSource != fallbackName) {
+    } else if p.failingSince.isDefined || p.emptyFallback.isDefined || p.droppedFallback.isDefined || p.fallbackSource != fallbackName then {
       // A row another fallback wrote reads inactive through `ownSpell` but may still be stored
       // `active`: claim it now, or the stale spell keeps counting as live until a failure.
       store.put(p.copy(failingSince = None, failedRuns = 0, emptyFallback = None, droppedFallback = None, lastPrimaryProbeAt = Some(nowI), updatedAt = nowI,
@@ -407,7 +407,7 @@ class SourceFallbackScraper(
 
   private def backoffFor(consecutive: Int): FiniteDuration = {
     val shifted = baseBackoff * (1L << math.min(consecutive - 1, 20))
-    if (shifted > maxBackoff) maxBackoff else shifted
+    if shifted > maxBackoff then maxBackoff else shifted
   }
 
   private def initialState = FallbackState(
@@ -443,7 +443,7 @@ object SourceFallbackScraper {
       case scala.util.Success(_)                                  => ListedEmpty
       case scala.util.Failure(t) =>
         val error = UptimeRecordingScraper.errorLabel(t)
-        if (models.GoneUpstream.saysPageIsGone(error)) Dropped(error) else Failed
+        if models.GoneUpstream.saysPageIsGone(error) then Dropped(error) else Failed
     }
   }
 

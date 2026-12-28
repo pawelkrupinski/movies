@@ -62,7 +62,7 @@ class HeliosClient(
     // scrape is degraded, so return nothing and let the empty-scrape guard retain
     // the prior repertoire until NUXT recovers (a retry can't help — the redirect
     // persists for the whole degraded window).
-    if (nuxt.isEmpty) Seq.empty
+    if nuxt.isEmpty then Seq.empty
     else {
       val enriched = enrichFromRest(nuxt, rest)
       mergeDuplicateFilms(removeLessSpecificOverlaps(enriched ++ restOnlyMovies(enriched, rest))).sortBy(_.movie.title)
@@ -183,7 +183,7 @@ class HeliosClient(
    *  siblings, and union their showtimes. */
   private[cinemas] def mergeDuplicateFilms(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
     movies.groupBy(m => titles.sanitize(m.movie.title)).values.toSeq.flatMap(_.reduceOption { (a, b) =>
-      if (HeliosClient.mergeRank(a) >= HeliosClient.mergeRank(b)) HeliosClient.mergeInto(a, b) else HeliosClient.mergeInto(b, a)
+      if HeliosClient.mergeRank(a) >= HeliosClient.mergeRank(b) then HeliosClient.mergeInto(a, b) else HeliosClient.mergeInto(b, a)
     })
 
   private[cinemas] def removeLessSpecificOverlaps(movies: Seq[CinemaMovie]): Seq[CinemaMovie] = {
@@ -235,5 +235,5 @@ object HeliosClient {
       showtimes  = (primary.showtimes ++ other.showtimes).distinct.sortBy(_.dateTime)
     )
 
-  private def orOther(values: Seq[String], other: Seq[String]): Seq[String] = if (values.nonEmpty) values else other
+  private def orOther(values: Seq[String], other: Seq[String]): Seq[String] = if values.nonEmpty then values else other
 }

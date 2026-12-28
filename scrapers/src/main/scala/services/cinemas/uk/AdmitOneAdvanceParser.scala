@@ -50,10 +50,10 @@ object AdmitOneAdvanceParser {
   /** A row's screening: its day label, its time and its booking link. */
   private def showtime(row: Element, today: LocalDate): Option[Showtime] = {
     val cells = row.select("> p").asScala.map(_.text.trim).toSeq
-    for {
+    for
       Seq(label, time) <- Some(cells.take(2)) if cells.size == 2
       link             <- Option(row.selectFirst("a[href*=/booking/]"))
       showtime         <- AdmitOneScheduleParser.printedShowtime(label, time, link, today)
-    } yield showtime
+    yield showtime
   }
 }

@@ -45,12 +45,12 @@ object KinoAurumClient {
   def parse(json: String, cinema: Cinema): Seq[CinemaMovie] = {
     // A body that is not JSON throws rather than reading as a venue with no documents.
     val slots = Json.parse(json).as[KinoAurumWire.Collection].documents.flatMap { document =>
-      for {
+      for
         title <- document.title
         date  <- document.date
         time  <- document.time
         dt    <- ScrapeDates.parseDateTime(s"$date $time")
-      } yield ScrapedSlot(title, dt, room = document.hall.map(hall), format = formatOf(document.types))
+      yield ScrapedSlot(title, dt, room = document.hall.map(hall), format = formatOf(document.types))
     }
 
     SlotsToMovies.basic(slots, cinema, distinctBy = SlotsToMovies.byTimeAndRoom)

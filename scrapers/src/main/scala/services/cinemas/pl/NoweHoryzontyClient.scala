@@ -90,7 +90,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
     slots.groupBy(_.filmId).toSeq.flatMap { case (filmId, group @ (primary +: _)) =>
       val showtimes  = group.distinctBy(_.eventId).sortBy(_.dateTime)
                          .map(s => Showtime(s.dateTime, Some(s.bookingUrl), None, s.format))
-      if (showtimes.isEmpty) None
+      if showtimes.isEmpty then None
       // No listing poster on purpose: the `span.ilustr` background-image is a
       // gallery still (`glw_…_mini.jpg`), not the film poster. We leave it None
       // so detail enrichment supplies the real `div.plakat` poster — the merge
@@ -119,7 +119,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
    *  `div.seanserep a.xseans` anchors are that day's slots. The date is the
    *  `date` we requested — the blob carries only the `HH:mm` time per slot. */
   private def parseDay(lista: String, date: LocalDate): Seq[RawSlot] =
-    for {
+    for
       card    <- Jsoup.parse(lista).select("div.boks").asScala.toSeq
       a       <- Option(card.selectFirst("a.tyt[href^=\"op.s?id=\"]")).orElse(Option(card.selectFirst("a[href^=\"op.s?id=\"]"))).toSeq
       filmId  <- FilmIdPat.findFirstMatchIn(a.attr("href")).map(_.group(1)).toSeq
@@ -130,7 +130,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
       href     = slot.attr("href")
       eventId <- NoweHoryzontyClient.EventIdPat.findFirstMatchIn(href).map(_.group(1))
       time    <- ScrapeClock.parseHHmm(slot.text.trim)
-    } yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if (href.startsWith("http")) href else s"$BaseUrl/$href", format)
+    yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if href.startsWith("http") then href else s"$BaseUrl/$href", format)
 }
 
 object NoweHoryzontyClient {
@@ -199,7 +199,7 @@ object NoweHoryzontyClient {
     val original = Option(document.selectFirst("h4.tytulorg")).map(_.text.trim).filter(_.nonEmpty)
     val synopsis = Option(document.selectFirst("div.txt.wciecia.opisf")).map(synopsisProse).filter(_.length > 20)
     val poster   = Option(document.selectFirst("div.plakat img[src]")).map(_.attr("src"))
-                    .filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else s"https://www.kinonh.pl/${u.stripPrefix("/")}")
+                    .filter(_.nonEmpty).map(u => if u.startsWith("http") then u else s"https://www.kinonh.pl/${u.stripPrefix("/")}")
     val cast      = crrow(document, "obsada").toSeq.flatMap(ScraperParse.commaItems)
     val ageRating = AgeRating.normalize(document.select("h4").asScala.map(_.text).flatMap(AgeInHeading.findFirstMatchIn).map(_.group(1) + "+").headOption)
     val trailer   = document.select("div[data-video-typ=youtube][data-video-link]").asScala.map(_.attr("data-video-link").trim)

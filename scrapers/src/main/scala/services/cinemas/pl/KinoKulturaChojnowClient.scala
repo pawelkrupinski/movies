@@ -21,7 +21,7 @@ import tools.{HttpFetch, HttpRead}
 class KinoKulturaChojnowClient(http: HttpFetch, override val cinema: Cinema = KinoKulturaChojnow)
     extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import KinoKulturaChojnowClient._
+  import KinoKulturaChojnowClient.*
 
   protected def siteUrl: String = BoxOfficeUrl
 

@@ -48,7 +48,7 @@ class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
   private def listing(document: Document, today: LocalDate): Seq[CinemaMovie] = {
     var date: Option[LocalDate] = None
     val slots = document.select("div.section_title_small, h3.h4").asScala.toSeq.flatMap { element =>
-      if (element.hasClass("section_title_small")) { date = KinomuzeumClient.parseDate(element.text, today); Seq.empty }
+      if element.hasClass("section_title_small") then { date = KinomuzeumClient.parseDate(element.text, today); Seq.empty }
       else date.toSeq.flatMap(d => cardSlot(element, d))
     }
 
@@ -80,14 +80,14 @@ class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
   private def cardSlot(titleElement: Element, date: LocalDate): Option[RawSlot] = {
     val link  = Option(titleElement.selectFirst("a[href]")).filterNot(_.attr("href").startsWith(PagePrefix))
     val card  = titleElement.parents().asScala.find(p => Option(p.selectFirst("p.allcaps")).isDefined)
-    for {
+    for
       a    <- link
       path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched)
       c    <- card
       spans = c.select("p.allcaps span").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
       time <- spans.find(KinomuzeumClient.ClockOnly.matches)
       dt   <- KinomuzeumClient.parseTime(date, time)
-    } yield {
+    yield {
       val title   = a.text.trim
       val runtime = spans.flatMap(ScrapeRuntime.runtimeMinutesIn).headOption
       val booking = Option(c.selectFirst("a[href*=nienumerowane]")).map(_.attr("href")).filter(_.nonEmpty)

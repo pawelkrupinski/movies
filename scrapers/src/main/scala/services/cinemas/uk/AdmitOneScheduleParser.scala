@@ -40,34 +40,34 @@ object AdmitOneScheduleParser {
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
     require(Option(page.selectFirst("div.films_on_day")).isDefined, s"no '.films_on_day' on the Admit One page $url — the template changed")
-    val slots = for {
+    val slots = for
       card  <- page.select("div[data-frame=full] div.filmCard").asScala.toSeq
       title <- Option(card.selectFirst("h2.overlay")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
       row   <- card.select("tr:has(h5)").asScala.toSeq
       day   <- dayOf(row.selectFirst("h5").text, today).toSeq if ScrapeHorizon.includes(today)(day)
       link  <- row.select("a[href]").asScala.toSeq
       start <- ScrapeClock.atClock(day, link.text).toSeq
-    } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")), format = formats(link)))
+    yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")), format = formats(link)))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
   /** A row printing its day ("Fri 04 Dec") and its time ("14:35") beside its booking `link`, as a screening within the horizon of `today`. */
   def printedShowtime(label: String, time: String, link: Element, today: LocalDate): Option[Showtime] =
-    for {
+    for
       day   <- dayOf(label, today) if ScrapeHorizon.includes(today)(day)
       start <- ScrapeClock.atClock(day, time)
-    } yield Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")))
+    yield Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")))
 
   /** A row's day from its heading, or `None` for one that is no date (or whose weekday and day disagree). */
   def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     words(heading).flatMap { (weekdayWord, dayDigits, monthWord, yearDigits) =>
-      for {
+      for
         weekday <- DayOfWeek.values.find(named(_, weekdayWord))
         month   <- Month.values.find(named(_, monthWord))
         day     <- dayDigits.toIntOption
         date    <- yearDigits.fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
                      ScrapeDates.date(year.toInt, month.getValue, day)) if date.getDayOfWeek == weekday
-      } yield date
+      yield date
     }
 
   /** A heading's weekday, day, month and year words, whichever of the day and the month it prints first. */
@@ -91,5 +91,5 @@ object AdmitOneScheduleParser {
   /** A screening's tags, from the icons in its link's tooltip: only "Subtitled" is a format `ScreeningTokens` keeps (the
    *  venue also marks wheelchair access, licensed seating, £5 saver and relaxed performances, which are not). */
   private def formats(link: Element): List[String] =
-    if (link.select("img[title]").asScala.exists(_.attr("title").toLowerCase(Locale.ROOT).contains("subtitled"))) List("Subtitled") else Nil
+    if link.select("img[title]").asScala.exists(_.attr("title").toLowerCase(Locale.ROOT).contains("subtitled")) then List("Subtitled") else Nil
 }

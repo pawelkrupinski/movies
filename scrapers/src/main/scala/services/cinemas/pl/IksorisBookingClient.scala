@@ -140,10 +140,10 @@ object IksorisBookingClient {
     }
 
   private def programmeShow(show: Element, date: LocalDate): Option[RawSlot] =
-    for {
+    for
       time  <- Option(show.selectFirst(".program__show-date")).map(_.text.trim).flatMap(ScrapeClock.parseHHmm)
       title <- Option(show.selectFirst("h3.program__show-header a")).map(_.text.trim).filter(_.nonEmpty)
-    } yield {
+    yield {
       val labels = show.select(".program__show-header-label").asScala.toSeq.map(_.text.trim)
       val (countries, runtime) = Option(show.selectFirst(".program__show-description")).map(_.text.trim) match {
         case Some(DescPat(countriesPart, minutes)) =>
@@ -168,10 +168,10 @@ object IksorisBookingClient {
    *  text that parses as one; the title is the row's `<b>`. */
   private def tableSlots(document: Document): Seq[RawSlot] =
     document.select("#termin div.row").asScala.toSeq.filter(element => Option(element.selectFirst(BookingLink)).isDefined).flatMap { row =>
-      for {
+      for
         dateTime <- row.children.asScala.iterator.map(_.ownText).flatMap(ScrapeDates.parseDateTime).nextOption()
         (title, format) <- Option(row.selectFirst("b")).map(b => FormatTags.extractFormatTags(b.text)).filter(_._1.nonEmpty)
-      } yield RawSlot(
+      yield RawSlot(
         title     = title,
         dateTime  = dateTime,
         booking   = bookingOf(row),
@@ -188,11 +188,11 @@ object IksorisBookingClient {
     daySlots(document, "div.terms-in-date", ".term-in-date-header", ".term-in-date-term")(termsListShow)
 
   private def termsListShow(show: Element, date: LocalDate): Option[RawSlot] =
-    for {
+    for
       time  <- Option(show.selectFirst(".hour-wrapper")).map(_.text.trim).flatMap(ScrapeClock.parseHHmm)
       block <- Option(show.selectFirst(".title-block"))
       title <- Some(block.text.trim).filter(_.nonEmpty)
-    } yield {
+    yield {
       val (countries, runtime, age, genres) = Option(show.selectFirst(".description-block")).map(_.text.trim) match {
         case Some(TermsDescPat(countriesPart, minutes, rest)) =>
           val (age, genres) = rest match {

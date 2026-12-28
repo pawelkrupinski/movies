@@ -44,7 +44,7 @@ class Bilety24SubdomainClient(
   protected def siteUrl: String = repertuarUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
-    val sep = if (repertuarUrl.contains("?")) "&" else "?"
+    val sep = if repertuarUrl.contains("?") then "&" else "?"
 
     // One `?b24_day=` page per date, read tolerantly: a failed or unparseable day
     // yields no films rather than killing the walk. Each day is fetched once —

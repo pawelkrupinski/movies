@@ -78,13 +78,13 @@ object ArtesieteParser {
    *  — offered only for a session on sale online, as the page does. */
   private def session(s: ArtesieteWire.Session, baseUrl: String): Option[Showtime] =
     s.horaReal.flatMap(t => TimeValue.of(LocalDateTime.parse(t, Stamp))).map { start =>
-      val booking = for {
+      val booking = for
         venue <- s.idCentro
         film  <- s.idEspectaculo
         name  <- s.nombreEspectaculo
         pase  <- s.idPase
         if s.ventaRemota.contains("1")
-      } yield s"$baseUrl/Session/$venue/$venue/$film/${segment(name)}/$pase"
+      yield s"$baseUrl/Session/$venue/$venue/$film/${segment(name)}/$pase"
       Showtime(start, booking, s.nombreSala, formatTokens(s.nombreFormato.getOrElse("")))
     }
 
@@ -103,9 +103,9 @@ object ArtesieteParser {
     val screen = words.flatMap(ScreenWords.get)
     val infinity = Option.when(words.containsSlice(List("infinity", "vision")))("INFINITY").toList
     val version =
-      if (words.contains("sub")) List("VOSE")
-      else if (words.contains("vose")) List("VOSE")
-      else if (words.contains("vo")) List("VO")
+      if words.contains("sub") then List("VOSE")
+      else if words.contains("vose") then List("VOSE")
+      else if words.contains("vo") then List("VO")
       else Nil
     (ScreenOrder.filter((screen ++ infinity).contains) ++ version).distinct
   }

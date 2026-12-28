@@ -27,17 +27,17 @@ import tools.TimeValue
  * screens and attributes by id, resolved against the `relatedData` blocks in the
  * same response — so one call yields fully-formed [[CinemaMovie]]s.
  */
-class VistaParser(val chain: VistaChain) {
+open class VistaParser(val chain: VistaChain) {
 
   /** The film's poster on the chain's Vista media CDN ([[VistaChain.posterUrl]]): the ocapi film carries no image field, and the id is in every showtimes payload. */
   def posterUrl(filmId: SiteFilmId): String = chain.posterUrl(filmId)
 
   def parseSites(json: String): Seq[VistaParser.VistaSite] =
     Json.parse(json).as[VistaWire.Sites].sites.flatMap { s =>
-      for {
+      for
         id   <- s.id
         name <- s.name
-      } yield VistaParser.VistaSite(id, name)
+      yield VistaParser.VistaSite(id, name)
     }
 
   /** The business dates venue `siteId` has a programme on — the client's horizon. Each `filmScreeningDates[]` entry
@@ -67,13 +67,13 @@ class VistaParser(val chain: VistaChain) {
   /** One `showtimes[]` entry, kept when it names a known film with a title and a
    *  parseable start. */
   private def showtimeRow(st: VistaWire.Showtime, related: RelatedData): Option[RawShowtime] =
-    for {
+    for
       filmId   <- st.filmId
       film     <- related.films.get(filmId.value)
       title    <- film.title.map(_.trim).filter(_.nonEmpty)
       startsAt <- st.startsAt
       when     <- TimeValue.of(OffsetDateTime.parse(startsAt).toLocalDateTime)
-    } yield {
+    yield {
       // Release year deliberately NOT taken from `film.releaseDate`: it is the chain's own release of the
       // film, a re-release's included, so trusting it would misfile classics. It bounds the film's year
       // instead (`releaseYearUpperBound`); the year is left to EmbeddedYear / TMDB enrichment downstream.
@@ -96,7 +96,7 @@ class VistaParser(val chain: VistaChain) {
    *  intentionally dropped by `formatToken` so they don't leak into the
    *  user-facing pills. */
   private def showtimeFormat(st: VistaWire.Showtime, related: RelatedData): List[String] = {
-    val threeD = if (st.requires3dGlasses) List("3D") else Nil
+    val threeD = if st.requires3dGlasses then List("3D") else Nil
     val attrs  = st.attributeIds.getOrElse(Nil)
       .flatMap(related.attributeName).flatMap(formatToken)
     (threeD ++ attrs).distinct

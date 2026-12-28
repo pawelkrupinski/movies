@@ -59,7 +59,7 @@ class FilmwebShowtimesClient(
   pageTimeout: FiniteDuration = DefaultPageTimeout
 ) extends CinemaScraper with SourceUrlResolving {
 
-  import FilmwebShowtimesClient._
+  import FilmwebShowtimesClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiBase)
 
@@ -89,7 +89,7 @@ class FilmwebShowtimesClient(
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val seances = readSeances()
-    if (seances.isEmpty) Seq.empty
+    if seances.isEmpty then Seq.empty
     else {
       val infos = readInfos(seances)
       SlotsToMovies.foldBlocks(seances, _.filmId, _.showtimes, order = SlotsToMovies.MovieOrder.asGrouped) { (filmId, group, showtimes) =>
@@ -145,10 +145,10 @@ class FilmwebShowtimesClient(
    *  programme. Pure + public so the spec can feed fixture bytes. */
   def parseSeances(json: String): Seq[RawSeance] =
     Json.parse(json).asOpt[Seq[FilmwebShowtimesWire.Seance]](using FilmwebShowtimesWire.seancesReads).getOrElse(Nil).flatMap { seance =>
-      for {
+      for
         filmId <- seance.film.map(FilmwebId(_))
         date   <- seance.date.flatMap(ScrapeClock.isoDate)
-      } yield {
+      yield {
         val format        = formatTokens(seance)
         val orderLinks    = seance.orderLinks.getOrElse(Map.empty)
         val showtimes = seance.hours.getOrElse("")
@@ -188,8 +188,8 @@ object FilmwebShowtimesClient {
   final case class CinemaInfo(name: String, city: String, street: Option[String], location: Option[GeoPoint])
   def parseCinemaInfo(body: String): Option[CinemaInfo] =
     JsonText.read[FilmwebShowtimesWire.CinemaInfo](body).map(JsonText.orThrow).flatMap { info =>
-      val location = for { lat <- info.lat; lon <- info.lon } yield GeoPoint(lat, lon)
-      for { name <- info.name; city <- info.city } yield CinemaInfo(name, city, info.street, location)
+      val location = for  lat <- info.lat; lon <- info.lon  yield GeoPoint(lat, lon)
+      for  name <- info.name; city <- info.city  yield CinemaInfo(name, city, info.street, location)
     }
 
   /** Filmweb's canonical public showtimes URL for a venue. The id is the stable

@@ -60,7 +60,7 @@ class KinoSfinksClient(protected val http: HttpFetch, override val cinema: Cinem
 )
     extends SingleSiteScraper with DocumentDetails {
 
-  import KinoSfinksClient._
+  import KinoSfinksClient.*
 
 
   protected def siteUrl: String = PageUrl
@@ -98,7 +98,7 @@ class KinoSfinksClient(protected val http: HttpFetch, override val cinema: Cinem
     // failure so it surfaces RED on /uptime rather than white, where it would be
     // indistinguishable from a genuinely film-dormant venue. Same guard as
     // KinoStudioClient / MsiClient / KinoAwangarda2Client / KinoPatriaClient.
-    if (slots.isEmpty && !documents.exists(accountsForEmptyListing))
+    if slots.isEmpty && !documents.exists(accountsForEmptyListing) then
       throw new IllegalStateException(
         s"No schedule at $PageUrl — the page rendered neither a `table.$ListingClass` " +
         s"nor a `div.$EmptyMarkerClass` empty marker (CMS migration? soft-404?)")
@@ -167,12 +167,12 @@ object KinoSfinksClient {
       val title = Option(row.selectFirst("td.title")).map(_.text.trim).filter(_.nonEmpty)
       val isFilm = row.select("td.kategorie span.label").asScala.exists(_.attr("title") == FilmCategory)
 
-      (if (isFilm) title else None, carriedDate, time) match {
+      (if isFilm then title else None, carriedDate, time) match {
         case (Some(t), Some(date), Some(lt)) =>
           val booking = Option(row.selectFirst("a.bilety")).map(_.attr("href")).filter(_.nonEmpty)
           val detail  = DetailHrefPat.findFirstMatchIn(row.attr("onclick")).map { m =>
             val href = m.group(1)
-            if (href.startsWith("http")) href else BaseUrl + href
+            if href.startsWith("http") then href else BaseUrl + href
           }
           Some(RawSlot(t, LocalDateTime.of(date, lt), booking, detail))
         case _ => None

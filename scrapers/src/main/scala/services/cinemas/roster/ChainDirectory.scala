@@ -39,17 +39,17 @@ object ChainDirectory {
   val all: Seq[ChainDirectory] = Seq(Helios, CinemaCity, Multikino)
 
   def of(scraper: CinemaScraper): Option[(ChainDirectory, ChainVenueId)] =
-    for {
+    for
       id        <- scraper.chainVenueId
       directory <- all.find(d => scraper.scrapeHosts.contains(d.host))
-    } yield directory -> id
+    yield directory -> id
 
   /** The host of a chain's own URL constant: one naming none is a bug at load. */
   private def hostOf(url: String): String =
     UrlHost.of(url).getOrElse(throw new IllegalStateException(s"$url names no host"))
 
   private def point(latitude: Option[Double], longitude: Option[Double]): Option[GeoPoint] =
-    for { la <- latitude; lo <- longitude } yield GeoPoint(la, lo)
+    for  la <- latitude; lo <- longitude  yield GeoPoint(la, lo)
 
   /** `restapi.helios.pl/api/cinema`: `[{"id":"34b2…","city":"Legnica",
    *  "street":"ul. Najświętszej Marii Panny 9 59-220","latitude":…,…}]` — the
@@ -64,7 +64,7 @@ object ChainDirectory {
     def listUrl(today: LocalDate): String = ListUrl
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       Json.parse(body).as[Seq[ChainDirectoryWire.HeliosCinema]](using ChainDirectoryWire.heliosReads).flatMap { cinema =>
-        for { id <- cinema.id; town <- cinema.city } yield
+        for  id <- cinema.id; town <- cinema.city  yield
           ChainVenueId(id) -> PublishedVenue(town, cinema.street.map(TrailingPostcode.replaceFirstIn(_, "")).filter(_.nonEmpty),
                                point(cinema.latitude, cinema.longitude))
       }.toMap
@@ -81,7 +81,7 @@ object ChainDirectory {
     def listUrl(today: LocalDate): String = s"${CinemaCityClient.BaseApiUrl}/cinemas/with-event/until/${today.plusYears(1)}"
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       Json.parse(body).as[Seq[ChainDirectoryWire.CinemaCityCinema]](using ChainDirectoryWire.cinemaCityReads).flatMap { cinema =>
-        for { id <- cinema.id; town <- cinema.address.flatMap(_.city) } yield
+        for  id <- cinema.id; town <- cinema.address.flatMap(_.city)  yield
           ChainVenueId(id) -> PublishedVenue(town, cinema.address.flatMap(_.address1), point(cinema.latitude, cinema.longitude))
       }.toMap
   }
@@ -100,7 +100,7 @@ object ChainDirectory {
     override def warmUpUrl: Option[String] = Some(MultikinoClient.HomeUrl)
     def parse(body: String): Map[ChainVenueId, PublishedVenue] =
       Json.parse(body).as[Seq[ChainDirectoryWire.MultikinoCinema]](using ChainDirectoryWire.multikinoReads)
-        .flatMap(cinema => for { id <- cinema.venue; town <- cinema.cinemaName } yield id -> PublishedVenue(town, None))
+        .flatMap(cinema => for  id <- cinema.venue; town <- cinema.cinemaName  yield id -> PublishedVenue(town, None))
         .toMap
   }
 }

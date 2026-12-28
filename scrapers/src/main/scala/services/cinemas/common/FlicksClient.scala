@@ -66,7 +66,7 @@ class FlicksClient(
   today:      => LocalDate
 ) extends PagedChunkScraper with SingleSiteScraper with DetailEnricher {
 
-  import FlicksClient._
+  import FlicksClient.*
 
   private val baseUrl = market.baseUrl
   private val programmeUrl = s"$baseUrl/cinema/$cinemaSlug/"
@@ -217,10 +217,10 @@ object FlicksClient {
   def schedulePlan(html: String, day: LocalDate, cinemaSlug: FlicksCinemaSlug): ChunkPlan = {
     val all   = parseProgrammeDates(html)
     val dates = all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong)))
-    if (dates.isEmpty && !hasTimetable(html))
+    if dates.isEmpty && !hasTimetable(html) then
       throw new IllegalStateException(
         s"Flicks programme page for '$cinemaSlug' carried no timetable block")
-    if (all.isEmpty && saysNoSessions(html)) ChunkPlan.NoScheduleListed
+    if all.isEmpty && saysNoSessions(html) then ChunkPlan.NoScheduleListed
     else ChunkPlan.of(dates.map(_.toString))
   }
 

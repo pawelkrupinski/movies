@@ -37,7 +37,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
                     today: => LocalDate)
     extends SingleSiteScraper {
 
-  import KinoZakClient._
+  import KinoZakClient.*
 
   /** What a detail page contributes: the authoritative Seans schedule plus the
    *  director(s) and production year read off the `reż. …` credits line. */
@@ -66,7 +66,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
     cards.flatMap { c =>
       val detail = detailByUrl.getOrElse(c.detailUrl, Detail.empty)
       val showtimes =
-        if (c.listingTimes.nonEmpty)
+        if c.listingTimes.nonEmpty then
           c.listingTimes.flatMap(t => slotsFor(Seq(c.day -> c.month), t, day))
         else
           detail.seans.flatMap(seg => slotsFor(seg.days.map(d => d -> seg.month), seg.time, day))
@@ -116,11 +116,11 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
         .flatMap(h => ScrapeClock.parseHHmm(h.text.trim))
       val poster = Option(box.selectFirst("div.img img[src]")).flatMap(ScrapeImages.largestImageSource)
         .map(absolute)
-      for {
+      for
         t <- title
         d <- days.headOption
         m <- months.headOption
-      } yield Card(absolute(href), t, poster, d, m, hours)
+      yield Card(absolute(href), t, poster, d, m, hours)
     }
 
   // ── Detail page (Seans block + credits) ────────────────────────────────────
@@ -153,7 +153,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
       val to    = Option(m.group(2)).map(_.toInt).getOrElse(from)
       val month = ScrapeDates.PolishMonths.get(m.group(3).toLowerCase(Locale.ROOT))
       val time  = ScrapeClock.parseHHmm(m.group(4))
-      for { mo <- month; t <- time if to >= from }
+      for  mo <- month; t <- time if to >= from 
         yield Segment((from to to).toSeq, mo, t)
     }
 }
@@ -176,8 +176,8 @@ object KinoZakClient {
   )
 
   private def absolute(url: String): String =
-    if (url.startsWith("http")) url
-    else "https://klubzak.com.pl" + (if (url.startsWith("/")) url else "/" + url)
+    if url.startsWith("http") then url
+    else "https://klubzak.com.pl" + (if url.startsWith("/") then url else "/" + url)
 
   /** Director(s) after the literal "reż.", up to the first en-dash, spaced hyphen, comma, or
    *  the literal "obsada" — so "reż. Carla Simón – obsada: …" yields just

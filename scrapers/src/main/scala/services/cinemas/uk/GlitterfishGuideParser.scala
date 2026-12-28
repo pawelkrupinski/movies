@@ -44,14 +44,14 @@ object GlitterfishGuideParser {
   /** Film objects of the miniguide's shape, from any of the site's pages: a screening listed by two of them (same film
    *  page, same BOID, same minute) is one. `origin` is the venue site's, without a trailing slash: it resolves the film pages. */
   def parse(films: Seq[Film], origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val slots = for {
+    val slots = for
       film    <- films
       date    <- film.dates
       day     <- date.key.flatMap(key => TimeValue.of(LocalDate.parse(key, java.time.format.DateTimeFormatter.BASIC_ISO_DATE))).toSeq
       if ScrapeHorizon.includes(today)(day)
       (group, session) <- sessionsOf(date)
       start   <- session.display.flatMap(time => ScrapeClock.atClock(day, time.replace('.', ':'))).toSeq
-    } yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session), text(session.boid))
+    yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session), text(session.boid))
     val once = slots.distinctBy(slot => (text(slot.film.url), slot.boid, slot.dateTime, slot.booking))
     SlotsToMovies.fold(once, slot => text(slot.film.title).getOrElse(""), _.showtime)((title, group, showtimes) =>
       movie(title, group.first.film, showtimes, origin, cinema)).filter(_.movie.title.nonEmpty)

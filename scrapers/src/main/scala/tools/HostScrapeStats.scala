@@ -58,7 +58,7 @@ class HostScrapeStats(
   /** Record a completed scrape of `venue` on `host`. Negative values (a clock
    *  going backwards) are ignored rather than poisoning the median. */
   def record(host: String, venue: String, durationMs: Long): Unit = {
-    if (durationMs >= 0) {
+    if durationMs >= 0 then {
       append(samplesByHost, host, durationMs, window)
       append(samplesByVenue, venue, durationMs, venueWindow)
     }
@@ -71,7 +71,7 @@ class HostScrapeStats(
   def deadlineFor(host: String, venue: String): FiniteDuration = {
     val hostSamples  = snapshot(samplesByHost, host)
     val venueSamples = snapshot(samplesByVenue, venue)
-    if (hostSamples.length < minSamples || venueSamples.isEmpty) ceiling
+    if hostSamples.length < minSamples || venueSamples.isEmpty then ceiling
     else {
       val usual   = math.max(HostScrapeStats.median(hostSamples), HostScrapeStats.median(venueSamples))
       val raw     = (usual * multiplier).round
@@ -121,8 +121,8 @@ object HostScrapeStats {
   private[tools] def median(xs: Array[Long]): Double = {
     val sorted = xs.sorted
     val n      = sorted.length
-    if (n == 0) 0.0
-    else if (n % 2 == 1) sorted(n / 2).toDouble
+    if n == 0 then 0.0
+    else if n % 2 == 1 then sorted(n / 2).toDouble
     else (sorted(n / 2 - 1) + sorted(n / 2)) / 2.0
   }
 }

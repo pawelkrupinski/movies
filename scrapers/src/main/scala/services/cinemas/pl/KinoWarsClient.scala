@@ -47,7 +47,7 @@ import tools.RegexText.rx
  */
 class KinoWarsClient(http: HttpFetch, override val cinema: Cinema = KinoWars) extends SingleSiteScraper with DetailEnricher {
 
-  import KinoWarsClient._
+  import KinoWarsClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -87,7 +87,7 @@ object KinoWarsClient {
    *  scrape: cut there, its later pages' films would be pruned. */
   private def followingPage(read: Seq[Document]): Option[String] =
     read.lastOption.flatMap(nextPageUrl).map { next =>
-      if (read.size >= MaxPages) throw new IllegalStateException(s"$RepertoireUrl did not end after $MaxPages pages")
+      if read.size >= MaxPages then throw new IllegalStateException(s"$RepertoireUrl did not end after $MaxPages pages")
       next
     }
 

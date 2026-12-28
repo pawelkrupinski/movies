@@ -45,7 +45,7 @@ class OcineClient(
   today:       => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper {
 
-  import OcineClient._
+  import OcineClient.*
 
   private val baseUrl      = OcineClient.baseUrl(ticketingServer)
 

@@ -69,15 +69,15 @@ object PromKepaClient {
    *  them ("Polska USA", "Wielka Brytania Irlandia") is split into those; anything else stays as written. */
   private def countriesIn(text: String): Seq[String] =
     text.split("[,/]").toSeq.map(_.trim).filter(_.nonEmpty).flatMap { piece =>
-      if (CountryNames.isCountry(piece)) Seq(piece) else countryRun(piece.split("\\s+").toList).getOrElse(Seq(piece))
+      if CountryNames.isCountry(piece) then Seq(piece) else countryRun(piece.split("\\s+").toList).getOrElse(Seq(piece))
     }
 
   /** `words` read as consecutive country names, the longest name first at each step; `None` when they are not. */
   private def countryRun(words: List[String]): Option[List[String]] =
-    if (words.isEmpty) Some(Nil)
+    if words.isEmpty then Some(Nil)
     else (words.length to 1 by -1).iterator.flatMap { length =>
       val name = words.take(length).mkString(" ")
-      if (CountryNames.isCountry(name)) countryRun(words.drop(length)).map(name :: _) else None
+      if CountryNames.isCountry(name) then countryRun(words.drop(length)).map(name :: _) else None
     }.nextOption()
 
   private def parseEvent(html: String, slug: String): Option[Event] = {

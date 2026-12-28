@@ -39,7 +39,7 @@ class NovaCinemaClient(
   today: => LocalDate
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import NovaCinemaClient._
+  import NovaCinemaClient.*
 
   protected def siteUrl: String = HomeUrl
 
@@ -74,7 +74,7 @@ object NovaCinemaClient {
     val page = Jsoup.parse(html, HomeUrl)
     require(Option(page.selectFirst(".films")).isDefined, "no '.films' list on the Nova home page — the template changed")
 
-    val slots = for {
+    val slots = for
       show  <- page.select("section.movie").asScala.toSeq
       link  <- Option(show.selectFirst("h4 a")).toSeq
       raw    = link.text.collapsedSpaces
@@ -82,12 +82,12 @@ object NovaCinemaClient {
       card  <- show.select(".screening-card[data-date]").asScala.toSeq
       day   <- ScrapeClock.isoDate(card.attr("data-date")).toSeq if !day.isBefore(today)
       time  <- Option(card.selectFirst("h5")).flatMap(h => ScrapeClock.meridiemClockIn(h.text)).toSeq
-    } yield Slot(show, raw, title, Showtime(
+    yield Slot(show, raw, title, Showtime(
       dateTime   = day.atTime(time),
       bookingUrl = Option(card.selectFirst("a.cta[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
       room       = Option(card.selectFirst("h5")).flatMap(h => Option(h.nextElementSibling)).map(_.text.trim)
         .filter(ScreenName.matches),
-      format     = if (Option(card.selectFirst(".tags")).exists(t => Subtitled.findFirstIn(t.text).isDefined)) List("SUB") else Nil))
+      format     = if Option(card.selectFirst(".tags")).exists(t => Subtitled.findFirstIn(t.text).isDefined) then List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
       val show = group.first.show

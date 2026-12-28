@@ -71,7 +71,7 @@ class KinoMarzenieClient(
   today:       => LocalDate
 ) extends ChunkedCinemaScraper with SingleSiteScraper with PageDetails {
 
-  import KinoMarzenieClient._
+  import KinoMarzenieClient.*
 
   override val detailGroup: String = "kino-marzenie"
 

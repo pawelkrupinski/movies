@@ -20,12 +20,12 @@ object WpTheatreEvents {
       cinema)
 
   private def slotOf(card: Element): Option[ScrapedSlot] =
-    for {
+    for
       titleElement <- Option(card.selectFirst(".wp_theatre_event_title a"))
       title    = titleElement.text.trim if title.nonEmpty
       date     <- Option(card.selectFirst(".wp_theatre_event_startdate")).flatMap(d => ScrapeDates.parseDayMonthYear(d.text))
       time     <- Option(card.selectFirst(".wp_theatre_event_starttime")).flatMap(t => ScrapeClock.parseHHmm(t.text))
-    } yield ScrapedSlot(
+    yield ScrapedSlot(
       title      = title,
       dateTime   = date.atTime(time),
       bookingUrl = Option(card.selectFirst("a.wp_theatre_event_tickets_url")).map(_.attr("abs:href")).filter(_.nonEmpty),

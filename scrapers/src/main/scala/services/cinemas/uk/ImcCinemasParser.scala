@@ -37,11 +37,11 @@ object ImcCinemasParser {
   }
 
   private def film(card: Element, cinema: Cinema, today: LocalDate): Option[CinemaMovie] =
-    for {
+    for
       title     <- Option(card.selectFirst("h2")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       showtimes  = screenings(card, today)
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(ScraperParse.minutesIn), releaseYearUpperBound = fact(card, "Release Date").flatMap(Year.findFirstIn).map(_.toInt)),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img.poster_image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),

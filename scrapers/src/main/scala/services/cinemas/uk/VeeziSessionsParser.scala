@@ -43,10 +43,10 @@ object VeeziSessionsParser {
   }
 
   private def film(block: Element, cinema: Cinema, today: LocalDate, room: Option[String]): Option[CinemaMovie] =
-    for {
+    for
       title <- Option(block.selectFirst("h3.title")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       shown  = showtimes(block, today, room) if shown.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title),
       cinema    = cinema,
       posterUrl = Option(block.selectFirst("img.poster[src]")).map(_.absUrl("src")).filter(poster => poster.nonEmpty && !poster.contains(NoPoster)),
@@ -55,12 +55,12 @@ object VeeziSessionsParser {
       showtimes = shown)
 
   private def showtimes(block: Element, today: LocalDate, room: Option[String]): Seq[Showtime] =
-    for {
+    for
       container <- block.select("div.date-container").asScala.toSeq
       day       <- Option(container.selectFirst("h4.date")).flatMap(heading => AdmitOneScheduleParser.dayOf(heading.text.replace(",", ""), today)).toSeq if ScrapeHorizon.includes(today)(day)
       session   <- container.select("ul.session-times > li").asScala.toSeq
       time      <- Option(session.selectFirst("time")).flatMap(time => ScrapeClock.meridiemClockIn(time.text)).toSeq
-    } yield Showtime(
+    yield Showtime(
       dateTime   = day.atTime(time),
       bookingUrl = Option(session.selectFirst("a[href]")).map(_.absUrl("href")).filter(_.nonEmpty),
       room       = room,

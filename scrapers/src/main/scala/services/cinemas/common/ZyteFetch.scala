@@ -19,5 +19,5 @@ class ZyteFetch(client: ZyteClient) extends GetOnlyHttpFetch {
    *  (`get(url, headers) = get(url)`) silently dropped them, so a header-
    *  authenticated origin went out without its `Authorization` and paid for a 401. */
   override def get(url: String, headers: Map[String, String]): String =
-    if (headers.isEmpty) get(url) else client.get(url, headers)
+    if headers.isEmpty then get(url) else client.get(url, headers)
 }

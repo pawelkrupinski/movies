@@ -33,7 +33,7 @@ import tools.{BoundedParallel, HttpFetch, HttpRead}
  * [[resolveAll]] touches the network (one GET for the towns, one per town).
  */
 class FilmwebCinemaIdResolver(http: HttpFetch) {
-  import FilmwebCinemaIdResolver._
+  import FilmwebCinemaIdResolver.*
 
   /** Resolve every modelled Polish cinema (optionally scoped to a set of city
    *  slugs). A town list or town listing that fails to fetch leaves its cinemas
@@ -133,7 +133,7 @@ object FilmwebCinemaIdResolver {
    *  the bare "Mikro", and "Mikro" picks "Mikro" over "Mikro Bronowice". */
   def bestMatch(displayName: String, candidates: Seq[FilmwebCinema]): Option[Match] = {
     val ourTokens = tokens(displayName)
-    if (ourTokens.isEmpty) None
+    if ourTokens.isEmpty then None
     else candidates
       .map(c => Match(c.name, c.id, similarity(ourTokens, tokens(c.name))))
       .filter(_.score >= AcceptThreshold)
@@ -172,7 +172,7 @@ object FilmwebCinemaIdResolver {
    *  An exact token match is 1.0; Filmweb's legitimately-shorter names (its
    *  "Helios" for our "Helios Posnania") still clear the 0.5 threshold. */
   private def similarity(a: Set[String], b: Set[String]): Double = {
-    if (a.isEmpty || b.isEmpty) 0.0
+    if a.isEmpty || b.isEmpty then 0.0
     else a.intersect(b).size.toDouble / math.max(a.size, b.size).toDouble
   }
 }

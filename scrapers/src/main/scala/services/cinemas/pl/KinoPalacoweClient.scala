@@ -126,7 +126,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
         .split(",").map(_.trim).filter(_.nonEmpty).toList
       val (countries, others) = parts.partition(CountryNames.isPolish)
       val (directorParts, countryParts) =
-        if (countries.nonEmpty) (others, countries)
+        if countries.nonEmpty then (others, countries)
         // No known country matched — fall back to the simple "last chunk is the
         // country" rule so we still produce something for an exotic origin.
         else (parts.dropRight(1), parts.takeRight(1))
@@ -144,7 +144,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     // meta block). Surface a meta carrying whichever of those parsed so they
     // reach the cache anyway.
     metaFromLine.orElse(
-      if (trailer.isDefined || genres.nonEmpty)
+      if trailer.isDefined || genres.nonEmpty then
         Some(EmptyMeta.copy(genres = genres, trailerUrl = trailer))
       else None
     )
@@ -217,7 +217,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     @scala.annotation.tailrec
     def from(page: Int, entries: Seq[ScreeningEntry]): Seq[ScreeningEntry] = {
       val (pageEntries, hasNext) = fetchPage(page)
-      if (hasNext) from(page + 1, entries ++ pageEntries) else entries ++ pageEntries
+      if hasNext then from(page + 1, entries ++ pageEntries) else entries ++ pageEntries
     }
     from(1, Seq.empty)
   }
@@ -249,17 +249,17 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     val filmUrl    = entry.url.filter(_.contains("/filmy/"))
     val ticketType = entry.ticketType.getOrElse(0)
 
-    if (filmUrl.isEmpty || ticketType != 2) None
+    if filmUrl.isEmpty || ticketType != 2 then None
     else {
       val rawTitle  = entry.title.getOrElse("").trim
       val baseTitle = KinoPalacoweClient.billedTitle(rawTitle)
       val title     = KinoPalacoweClient.cleanTitle(baseTitle, titles)
 
-      for {
+      for
         dateStr <- entry.startDate
         timeStr <- entry.startTime
         if title.nonEmpty
-      } yield {
+      yield {
         val dateTime  = LocalDateTime.parse(s"${dateStr}T${timeStr}")
         val photoPath = entry.photoLarge.filter(_.nonEmpty).orElse(entry.photoImage.filter(_.nonEmpty))
         val room = entry.category.filter(_.nonEmpty)
@@ -269,7 +269,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
           movieTitle     = title,
           rawTitle       = rawTitle,
           dateTime       = dateTime,
-          posterUrl      = photoPath.map(path => if (path.startsWith("http")) path else s"$BaseUrl$path"),
+          posterUrl      = photoPath.map(path => if path.startsWith("http") then path else s"$BaseUrl$path"),
           filmUrl        = filmUrl,
           bookingUrl     = entry.ticketUrl.filter(_.nonEmpty),
           room           = room,
@@ -292,7 +292,7 @@ object KinoPalacoweClient {
    *  Filmu: Gatunki międzywojnia: Melodramat | Znachor"), so the card keeps all of it. The raw title always keeps all of
    *  it, for the resolver to read. */
   def billedTitle(rawTitle: String): String =
-    if (rawTitle.startsWith(LectureSeriesBanner)) rawTitle
+    if rawTitle.startsWith(LectureSeriesBanner) then rawTitle
     else rawTitle.split(" \\| ").headOption.getOrElse("").trim
 
   /** Strip cycle decoration so a decorated screening collapses onto the same

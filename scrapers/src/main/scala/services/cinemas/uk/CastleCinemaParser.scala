@@ -33,11 +33,11 @@ object CastleCinemaParser {
   def films(calendar: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val tiles = Jsoup.parse(calendar, base).select("div.programme-tile[data-prog-id]").asScala.toSeq
     require(tiles.nonEmpty, s"no programme tiles on $base/calendar/ — the template changed")
-    val slots = for {
+    val slots = for
       tile   <- tiles
       button <- tile.select("a.performance-button").asScala.toSeq if !button.hasClass("inactive")
       start  <- ScraperParse.isoDateTime(button.attr("data-start-time")).toSeq if ScrapeHorizon.includes(today)(start.toLocalDate)
-    } yield Slot(tile.attr("data-prog-id"), tile, start, Some(button.attr("abs:href")).filter(_.nonEmpty), filters(button), Option(button.selectFirst("span.screen")).map(_.text.trim).filter(_.nonEmpty))
+    yield Slot(tile.attr("data-prog-id"), tile, start, Some(button.attr("abs:href")).filter(_.nonEmpty), filters(button), Option(button.selectFirst("span.screen")).map(_.text.trim).filter(_.nonEmpty))
     SlotsToMovies.fold(slots, _.programme, _.showtime)((_, group, showtimes) => movie(group.first.tile, showtimes, cinema))
   }
 

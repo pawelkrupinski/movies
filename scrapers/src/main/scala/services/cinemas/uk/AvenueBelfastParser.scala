@@ -36,10 +36,10 @@ object AvenueBelfastParser {
     val code      = listing.id.stripPrefix("list")
     val container = listing.parents.asScala.find(_.hasClass("OMP_splitContainer")).getOrElse(page)
     val showtimes = listing.select("div.OMP_listingDate").asScala.toSeq.flatMap(showingsOf(_, today)).distinct.sortBy(_.dateTime)
-    for {
+    for
       link  <- Option(container.selectFirst(s"a[a1-data-eventCode=$code]"))
       title <- Option(link.selectFirst("h3.eventFilmTitle")).map(_.text.plain).filter(_.nonEmpty) if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = Option(container.selectFirst(".OMP_ratingRunningSection p.OMP_colourD")).flatMap(_.text.hoursAndMinutes)),
       cinema     = cinema,
       posterUrl  = Option(container.selectFirst(s"img[src*=filmimages/small/$code.jpg]")).map(_.attr("abs:src")).filter(_.nonEmpty),

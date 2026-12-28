@@ -44,11 +44,11 @@ object GulbenkianParser {
         .map(start => Showtime(dateTime = start, bookingUrl = Option(performance.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)))
     }
     val facts = item.select("p.secondary-information").asScala.map(_.text.collapsedSpaces).toSeq
-    for {
+    for
       title <- Option(item.selectFirst("h4")).map(_.text.collapsedSpaces).map(FamilyFilmPrefix.replaceFirstIn(_, "")).filter(_.nonEmpty)
       page  <- Option(item.selectFirst("a[href*=/events/]")).map(_.attr("href")).filter(_.nonEmpty)
       if showtimes.nonEmpty
-    } yield Listed(
+    yield Listed(
       title          = title,
       page           = page,
       certificate    = facts.collectFirst { case Certificate(rating) => rating }.flatMap(AgeRating.normalize),

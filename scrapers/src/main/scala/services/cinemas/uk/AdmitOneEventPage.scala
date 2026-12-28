@@ -35,11 +35,11 @@ object AdmitOneEventPage {
 
   /** A `<p><b>Label:</b> value</p>`, the label without its colon. */
   private[uk] def fact(row: Element): Option[(String, String)] =
-    for {
+    for
       label <- Option(row.selectFirst("> b")).map(_.text.trim.stripSuffix(":").trim).filter(_.nonEmpty)
       value  = row.text.collapsedSpaces.stripPrefix(row.selectFirst("> b").text.collapsedSpaces).trim
       if value.nonEmpty
-    } yield label -> value
+    yield label -> value
 
   /** The first plain paragraph (no bold label, no image) of a sentence's length after the running time's. */
   private def synopsis(page: org.jsoup.nodes.Document): Option[String] = {

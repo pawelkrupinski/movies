@@ -86,13 +86,13 @@ object AmcParser {
     items(json).flatMap(movieFrom(_, cinema)).sortBy(_.filmUrl.getOrElse(""))
 
   private def movieFrom(item: AmcWire.Item, cinema: Cinema): Option[CinemaMovie] =
-    for {
+    for
       movie <- item.movie
       title <- movie.name
       slug  <- movie.slug.filter(_.nonEmpty)
       showtimes = showtimesOf(item)
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie = Movie(
         title          = title,
         runtimeMinutes = movie.runTime.filter(_ > 0),
@@ -129,12 +129,12 @@ object AmcParser {
    *  for that DATE, which sidesteps getting a DST boundary wrong on a venue
    *  whose zone we would otherwise have to carry and keep in step. */
   private def showtimesOf(item: AmcWire.Item): Seq[Showtime] =
-    (for {
+    (for
       theatre <- item.theatres
       format  <- theatre.formats
       node    <- format.showtimes
       start   <- localStart(node).toSeq
-    } yield Showtime(
+    yield Showtime(
       dateTime   = start,
       // AMC's own ticketing deep-link. Derived from the id rather than read from
       // a `shareShowtime` sub-selection so one field fewer has to survive a
@@ -147,11 +147,11 @@ object AmcParser {
 
   /** A screening's start in the THEATRE's local wall-clock time. */
   private def localStart(node: AmcWire.Showtime) =
-    for {
+    for
       utc    <- node.showDateTimeUtc
       offset <- node.utcOffset.flatMap(o => TimeValue.of(ZoneOffset.of(o)))
       instant <- TimeValue.of(OffsetDateTime.parse(utc))
-    } yield instant.withOffsetSameInstant(offset).toLocalDateTime
+    yield instant.withOffsetSameInstant(offset).toLocalDateTime
 
   /** AMC ships `directors`, `starringActors` and `genre` as ONE comma-separated
    *  string ("JOHN CENA, LANA CONDOR, Will Forte"), so each is split here rather

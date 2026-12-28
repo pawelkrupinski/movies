@@ -39,7 +39,7 @@ import tools.{HttpFetch, HttpRead}
 class KinoSokolSokolkaClient(http: HttpFetch, override val cinema: Cinema = KinoSokolSokolka)
     extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import KinoSokolSokolkaClient._
+  import KinoSokolSokolkaClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -91,10 +91,10 @@ object KinoSokolSokolkaClient {
         .flatMap(m => ScrapeDates.date(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt))
       date.toSeq.flatMap { d =>
         cell.select("a.event-single-link-novel").asScala.toSeq.flatMap { a =>
-          for {
+          for
             title <- Option(a.selectFirst("h4.mec-event-title")).map(_.text.trim).filter(_.nonEmpty)
             url   <- Option(a.attr("abs:href")).filter(_.nonEmpty)
-          } yield Cell(d, title, url, formatTokens(a), ageOf(a))
+          yield Cell(d, title, url, formatTokens(a), ageOf(a))
         }
       }
     }

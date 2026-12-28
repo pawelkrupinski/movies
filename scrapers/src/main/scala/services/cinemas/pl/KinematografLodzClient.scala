@@ -57,7 +57,7 @@ class KinematografLodzClient(
   titles:           TitleNormalizer
 ) extends ListingPageScraper(http, KinematografLodzClient.RepertoireUrl, KinematografLodzClient.RepertoireUrl) {
 
-  import KinematografLodzClient._
+  import KinematografLodzClient.*
   // The scraped page itself, so /uptime's link opens what the parser read.
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parseHtml(html, today, cinema, titles)
@@ -136,7 +136,7 @@ object KinematografLodzClient {
     // count cross-check the counter makes possible: a page advertising
     // screenings it no longer renders as `CardSelector` is a restyle, not an
     // empty venue, and must go RED rather than silently white.
-    if (cards.isEmpty) advertisedScreenings(document) match {
+    if cards.isEmpty then advertisedScreenings(document) match {
       case None =>
         throw new IllegalStateException(
           s"No schedule at $RepertoireUrl — the page rendered neither an `$CardSelector` " +
@@ -171,10 +171,10 @@ object KinematografLodzClient {
                    .orElse(Option(item.selectFirst("img.wp-post-image[src]"))
                      .map(_.attr("src")).filter(_.startsWith("http")))
 
-    for {
+    for
       t  <- title
       dt <- dtFiltered
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = t, rawTitle = rawTitle, releaseYear = rawTitle.flatMap(parseYear)),
       cinema    = cinema,
       posterUrl = poster,

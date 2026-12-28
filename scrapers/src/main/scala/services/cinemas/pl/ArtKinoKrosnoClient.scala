@@ -84,16 +84,16 @@ object ArtKinoKrosnoClient {
       def head(node: Node, depth: Int): Unit = node match {
         case text: TextNode =>
           ScrapeClock.parseHHmm(text.text).foreach(time => { pending = Some(time); versionOpen = false })
-          if (versionOpen) versionNote.findFirstMatchIn(text.text).foreach { note =>
+          if versionOpen then versionNote.findFirstMatchIn(text.text).foreach { note =>
             slots.lastOption.foreach(last => slots.update(slots.size - 1, last.copy(format = FormatTags.formatTokensIn(note.group(1)))))
             versionOpen = false
           }
         case link: Element if link.tagName == "a" && link.attr("href").contains("wydarzenie") =>
           val title = ScraperParse.sentenceCase(link.text.trim)
-          for {
+          for
             time <- pending if title.nonEmpty
             dt   <- TimeValue.of(LocalDateTime.of(date, time))
-          } {
+          do {
             val page = Option(link.attr("abs:href")).filter(_.nonEmpty)
             slots += ScrapedSlot(title, dt, bookingUrl = page, filmUrl = page)
             pending = None
@@ -110,12 +110,12 @@ object ArtKinoKrosnoClient {
    *  inferring the year from `today` (a month earlier than today's rolls to
    *  next year). */
   private def dateOf(p: Element, today: LocalDate): Option[LocalDate] =
-    for {
+    for
       header <- Option(p.selectFirst("span[style*=x-large]")).map(_.text)
       m      <- DatePat.findFirstMatchIn(header)
       month  <- monthOf(m.group(2))
       date   <- ScrapeDates.monthDay(m.group(1).toInt, month).flatMap(ScrapeDates.upcomingMonthDate(_, today))
-    } yield date
+    yield date
 
   /** The month number for a header's month word, falling back to its first
    *  three letters when the full word isn't a month — the headers are typed by

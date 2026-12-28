@@ -102,10 +102,10 @@ object KinoSwiatowidElblagClient {
       }
     }
 
-    for {
+    for
       title <- Option(card.selectFirst("h3.movie-card__title")).map(_.text.trim).filter(_.nonEmpty)
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title, runtimeMinutes = runtime, genres = genres),
       cinema    = cinema,
       ageRating = ageRating,

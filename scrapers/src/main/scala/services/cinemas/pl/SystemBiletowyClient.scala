@@ -71,7 +71,7 @@ class SystemBiletowyClient(http: HttpFetch, portal: VisualSoftPortal, override v
   /** The advanced feed, or -- on an instance that ships no advanced template -- the plain one ([[plainFeedWanted]]). */
   private def feed(): String = {
     val advanced = HttpRead.page(http, SystemBiletowyClient.advancedFeedUrl(portal))
-    if (SystemBiletowyClient.plainFeedWanted(advanced, scoped, portal, cinema))
+    if SystemBiletowyClient.plainFeedWanted(advanced, scoped, portal, cinema) then
       HttpRead.page(http, SystemBiletowyClient.basicFeedUrl(portal))
     else advanced
   }
@@ -95,7 +95,7 @@ object SystemBiletowyClient {
    *  category to scope by, so every record would be filtered out and the venue would read empty -- and fails. */
   private[pl] def plainFeedWanted(advanced: String, scoped: Boolean, portal: VisualSoftPortal, cinema: Cinema): Boolean = {
     val lacking = lacksAdvancedTemplate(advanced)
-    if (lacking && scoped)
+    if lacking && scoped then
       throw new IllegalStateException(s"${portal.url} has no advanced feed, which ${cinema.displayName}'s scope needs")
     lacking
   }
@@ -163,8 +163,8 @@ object SystemBiletowyClient {
   private def slotOf(r: SystemBiletowyWire.Record, cinema: Cinema, portal: VisualSoftPortal, titles: TitleNormalizer,
                      filmGroups: Set[EventCategory]): Option[RawSlot] = {
     val group = r.event.category.getOrElse("")
-    def absolute(path: String) = if (path.startsWith("http")) path else portal.url + path
-    for {
+    def absolute(path: String) = if path.startsWith("http") then path else portal.url + path
+    for
       rawTitle <- r.title
       if filmGroups.isEmpty || filmGroups.contains(EventCategory(group))
       // The trailing `dubbing`/`napisy`/… tag is peeled into the showtime's
@@ -173,7 +173,7 @@ object SystemBiletowyClient {
       title     = titles.cinemaClean(TitleRuleKey(cinema.slug), recase(FormatTags.stripFormatTags(peeled)))
       if title.nonEmpty
       dateTime <- r.date.flatMap(d => TimeValue.of(OffsetDateTime.parse(d).toLocalDateTime))
-    } yield RawSlot(
+    yield RawSlot(
       title    = title,
       dateTime = dateTime,
       booking  = r.url.filter(_.nonEmpty).map(absolute)
@@ -211,14 +211,14 @@ object SystemBiletowyClient {
       val letters = word.filter(_.isLetter)
       letters.length >= 4 && letters.forall(_.isUpper)
     }
-    if (shouts) ScraperParse.sentenceCase(title) else title
+    if shouts then ScraperParse.sentenceCase(title) else title
   }
 
   /** Peel a "<group> – "/"<group> - " prefix a mixed-category venue's own
    *  listing glues onto its title ("BCKino – Kandydaci śmierci" → "Kandydaci
    *  śmierci"), case-insensitively. A no-op when `group` is empty. */
   private def stripGroupPrefix(title: String, group: String): String =
-    if (group.isEmpty) title
+    if group.isEmpty then title
     else title.replaceFirst("(?i)^" + java.util.regex.Pattern.quote(group) + """\s*[-–—]\s*""", "")
 
   // `event.description` is an HTML blob whose director line reads either

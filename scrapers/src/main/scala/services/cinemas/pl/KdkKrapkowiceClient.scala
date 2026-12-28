@@ -37,7 +37,7 @@ import tools.HttpFetch
 class KdkKrapkowiceClient(http: HttpFetch, override val cinema: Cinema = KinoKrapkowice)
     extends ListingPageScraper(http, KdkKrapkowiceClient.KinoUrl, KdkKrapkowiceClient.KinoUrl) {
 
-  import KdkKrapkowiceClient._
+  import KdkKrapkowiceClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parse(html, cinema)
 }
@@ -51,7 +51,7 @@ object KdkKrapkowiceClient {
     val document = Jsoup.parse(html, BaseUrl)
 
     val slots = document.select("li.latest-kino-item").asScala.toSeq.flatMap { item =>
-      for {
+      for
         rawTitle <- Option(item.selectFirst("div.kino-title")).map(_.text)
         (title, tokens) = FormatTags.extractFormatTags(rawTitle) if title.nonEmpty
         date <- Option(item.selectFirst("div.kino-date time[datetime]"))
@@ -60,7 +60,7 @@ object KdkKrapkowiceClient {
         time <- Option(item.selectFirst("div.kino-godziny")).flatMap(g => ScrapeClock.parseHHmm(g.text))
         genres = Option(item.selectFirst("p.event-text")).map(_.text).toSeq.flatMap(ScraperParse.commaItems)
         filmUrl = Option(item.selectFirst("p.kino_op2 a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty)
-      } yield ScrapedSlot(title, LocalDateTime.of(date, time), filmUrl = filmUrl, format = tokens,
+      yield ScrapedSlot(title, LocalDateTime.of(date, time), filmUrl = filmUrl, format = tokens,
                           facts = ListingFacts(genres = ScraperParse.genreNames(genres)))
     }
 

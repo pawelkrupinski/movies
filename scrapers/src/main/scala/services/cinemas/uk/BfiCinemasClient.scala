@@ -61,7 +61,7 @@ class BfiCinemasClient(
   today: => LocalDate
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import BfiCinemasClient._
+  import BfiCinemasClient.*
 
   protected def siteUrl: String = s"$BaseUrl/whats-on"
 
@@ -130,11 +130,11 @@ object BfiCinemasClient {
   /** One list page's film cards. */
   def parseCards(html: String): Seq[Card] =
     Jsoup.parse(html, BaseUrl).select("article.showCard").asScala.toSeq.flatMap { card =>
-      for {
+      for
         link  <- Option(card.selectFirst("a.card-link[href]"))
         slug  <- Slug.findFirstMatchIn(link.attr("href")).map(_.group(1))
         title <- Some(link.text.collapsedSpaces).filter(_.nonEmpty)
-      } yield Card(
+      yield Card(
         slug     = slug,
         title    = title,
         synopsis = Option(card.selectFirst(".cardContent p")).map(_.text.trim).filter(_.nonEmpty),
@@ -170,11 +170,11 @@ object BfiCinemasClient {
     }
     dated.collect { case (Some(day), Some(block)) if !day.isBefore(today) && block.attr("data-ga-vanue").trim.equalsIgnoreCase(site.venue) => (day, block) }
       .flatMap { case (day, block) =>
-        for {
+        for
           sale   <- Option(block.selectFirst("a, button"))
           time   <- ScrapeClock.parseHHmm(sale.text)
           screen <- block.select("p").asScala.map(_.text.trim).collectFirst { case site.screen(name) => name }
-        } yield Showtime(
+        yield Showtime(
           dateTime   = day.atTime(time),
           bookingUrl = Some(sale.attr("abs:href")).filter(_.startsWith("http")),
           room       = Some(screen),
@@ -191,12 +191,12 @@ object BfiCinemasClient {
 
   /** The date a day heading ("Fri 23 Oct") names, placed in the year that keeps it upcoming. */
   private def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
-    for {
+    for
       m        <- DayHeading.findFirstMatchIn(heading)
       month    <- ScrapeDates.englishMonth(m.group(2))
       dayMonth <- ScrapeDates.monthDay(m.group(1).toInt, month)
       day      <- ScrapeDates.upcomingDate(dayMonth, today)
-    } yield day
+    yield day
 
   /** A film page read for a venue: its performances there, and what the page says of the film. */
   final case class FilmPage(showtimes: Seq[Showtime], facts: FilmFacts)
@@ -217,7 +217,7 @@ object BfiCinemasClient {
   def filmFacts(html: String): FilmFacts = {
     val page  = Jsoup.parse(html, BaseUrl)
     val facts = page.select(".show-details .meta-item").asScala.flatMap { item =>
-      for (label <- Option(item.selectFirst("h2")); value <- Option(item.selectFirst("span"))) yield label.text.trim.toLowerCase(java.util.Locale.ROOT) -> value.text.trim
+      for label <- Option(item.selectFirst("h2")); value <- Option(item.selectFirst("span")) yield label.text.trim.toLowerCase(java.util.Locale.ROOT) -> value.text.trim
     }.toMap
     FilmFacts(
       director    = ScraperParse.labelledItems(facts, "director"),
@@ -230,11 +230,11 @@ object BfiCinemasClient {
 
   /** The cards joined to their film pages (by slug): one [[CinemaMovie]] per film with any performance at the venue. */
   def films(cards: Seq[Card], pages: Map[String, FilmPage], cinema: Cinema): Seq[CinemaMovie] = {
-    val slots = for {
+    val slots = for
       card     <- cards
       page     <- pages.get(card.slug).toSeq
       showtime <- page.showtimes
-    } yield Slot(card, page.facts, showtime)
+    yield Slot(card, page.facts, showtime)
 
     SlotsToMovies.fold(slots, _.card.title, _.showtime) { (title, group, showtimes) =>
       val card  = group.first.card

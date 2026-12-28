@@ -36,22 +36,22 @@ object TaposProgrammeParser {
   def cards(html: String, base: String): Seq[Card] = {
     val page = Jsoup.parse(html, base)
     require(Option(page.selectFirst("div.programme-section, section.programme-section")).isDefined, s"no '.programme-section' on the Tapos page $base — the template changed")
-    for {
+    for
       card  <- page.select("div.programme-film").asScala.toSeq
       link  <- Option(card.selectFirst("h3.programme-film-title a[href]")).toSeq
       title  = link.text.collapsedSpaces if title.nonEmpty
-    } yield Card(title, link.attr("abs:href"), Option(card.selectFirst("a.programme-performance-time[href]")).isDefined)
+    yield Card(title, link.attr("abs:href"), Option(card.selectFirst("a.programme-performance-time[href]")).isDefined)
   }
 
   /** The film as the venue lists it, from its own page: every screening within the horizon of `today`, and every fact the page
    *  states. None when no screening is on sale within the horizon. */
   def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
-    for {
+    for
       title <- Option(page.selectFirst("div.film2-heading h2")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       facts  = factsOf(page)
       shown  = showtimes(page, today) if shown.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = facts.get("Running time").flatMap(ScraperParse.minutesIn), genres = facts.get("Genre").toSeq.flatMap(_.split("/").toSeq.flatMap(ScraperParse.creditItems))),
       cinema     = cinema,
       posterUrl  = Option(page.selectFirst("img.film2-poster[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -65,30 +65,30 @@ object TaposProgrammeParser {
   }
 
   private def showtimes(page: Document, today: LocalDate): Seq[Showtime] =
-    for {
+    for
       card   <- page.select("section.film2-date-card").asScala.toSeq
       day    <- Option(card.selectFirst("h4")).flatMap(heading => dayOf(heading.text, today)).toSeq if ScrapeHorizon.includes(today)(day)
       button <- card.select("a.perfbtn[href]").asScala.toSeq
       time   <- ScrapeClock.meridiemClockIn(button.text).toSeq
-    } yield Showtime(dateTime = day.atTime(time), bookingUrl = Some(button.attr("abs:href")))
+    yield Showtime(dateTime = day.atTime(time), bookingUrl = Some(button.attr("abs:href")))
 
   /** "Saturday, December 5th": the first date from `today` on that has the month, the day and the weekday. */
   private[uk] def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     Day.findFirstMatchIn(heading).flatMap { m =>
-      for {
+      for
         month <- Month.values.find(_.getDisplayName(TextStyle.FULL, Locale.ENGLISH).equalsIgnoreCase(m.group(2)))
         day   <- m.group(3).toIntOption
         date  <- ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today)) if date.getDayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH).equalsIgnoreCase(m.group(1))
-      } yield date
+      yield date
     }
 
   /** The film page's facts list (`<dt>Running time</dt><dd>103 mins</dd>`): the ones with a value. */
   private def factsOf(page: Document): Map[String, String] =
     page.select("dl.film2-facts > div").asScala.flatMap { row =>
-      for {
+      for
         label <- Option(row.selectFirst("dt")).map(_.text.trim)
         value <- Option(row.selectFirst("dd")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
-      } yield label -> value
+      yield label -> value
     }.toMap
 
 }

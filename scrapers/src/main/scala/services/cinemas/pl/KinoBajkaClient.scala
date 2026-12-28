@@ -42,7 +42,7 @@ import tools.HttpFetch
  */
 class KinoBajkaClient(http: HttpFetch, override val cinema: Cinema, titles: TitleNormalizer) extends ListingPageScraper(http, KinoBajkaClient.PageUrl, KinoBajkaClient.PageUrl) {
 
-  import KinoBajkaClient._
+  import KinoBajkaClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parseHtml(html)
 

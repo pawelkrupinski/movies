@@ -32,11 +32,11 @@ object HolyheadCinemaParser {
   def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page  = Jsoup.parse(html, url)
     val movie = JsonLdNodes.of(page).ofType("Movie").headOption.map(_.as[MovieNode])
-    for {
+    for
       node  <- movie
       title <- node.name.map(_.collapsedSpaces).filter(_.nonEmpty)
       shown  = showtimes(page, today) if shown.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = node.duration.flatMap(ScrapeRuntime.isoDurationMinutes(_))),
       cinema    = cinema,
       posterUrl = node.imageUrl.filter(_.nonEmpty),

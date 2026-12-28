@@ -51,16 +51,16 @@ object CyfroweKinoClient {
     Jsoup.parse(html, BaseUrl).select("div.amy-movie-item").asScala.toSeq.flatMap(parseMovie(_, cinema, titles))
 
   private def parseMovie(item: Element, cinema: Cinema, titles: TitleNormalizer): Option[CinemaMovie] =
-    for {
+    for
       rawTitle <- Option(item.selectFirst("h3.amy-movie-field-title a")).map(_.text)
       title     = titles.cinemaClean(TitleRuleKey("cyfrowe-kino"), cleanTitle(rawTitle)) if title.nonEmpty
       showtimes = parseShowtimes(item).map(_.copy(format = versionOf(rawTitle)))
       if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title, runtimeMinutes = Option(item.selectFirst(".amy-movie-field-duration")).flatMap(el => ScrapeRuntime.hoursMinutesRuntime(el.text))),
       cinema    = cinema,
       posterUrl = Option(item.selectFirst(".amy-movie-item-poster img"))
-                    .flatMap(img => if (img.hasAttr("data-src")) ScrapeImages.imageUrl(img, "data-src") else ScrapeImages.largestImageUrl(img)),
+                    .flatMap(img => if img.hasAttr("data-src") then ScrapeImages.imageUrl(img, "data-src") else ScrapeImages.largestImageUrl(img)),
       filmUrl   = Option(item.selectFirst("h3.amy-movie-field-title a")).map(_.absUrl("href")).filter(_.nonEmpty),
       showtimes = showtimes
     )

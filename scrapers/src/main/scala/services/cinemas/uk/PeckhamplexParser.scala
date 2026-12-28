@@ -48,13 +48,13 @@ object PeckhamplexParser {
   def films(answer: String, cards: Seq[Card], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val byTitle = cards.map(card => card.title.toLowerCase(Locale.ROOT) -> card).toMap
     val days    = Json.parse(answer).as[PeckhamplexWire.Answer].days
-    val slots = for {
+    val slots = for
       (heading, day) <- days
       date           <- dayOf(heading).toSeq if ScrapeHorizon.includes(today)(date)
       session        <- day.sessions.fold(errors => throw JsResultException(errors), identity)
       title          <- session.title.map(_.collapsedSpaces).toSeq
       start          <- session.time.flatMap(ScrapeClock.atClock(date, _)).toSeq
-    } yield Slot(title, start, session.url, formats(session))
+    yield Slot(title, start, session.url, formats(session))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, _, showtimes) => {
       val card = byTitle.get(title.toLowerCase(Locale.ROOT))
       CinemaMovie(Movie(title = title), cinema, card.flatMap(_.posterUrl), card.flatMap(_.filmUrl), showtimes = showtimes, ageRating = card.flatMap(_.certificate))

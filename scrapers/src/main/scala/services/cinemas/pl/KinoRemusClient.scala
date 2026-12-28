@@ -39,7 +39,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoRemusClient(protected val http: HttpFetch, override val cinema: Cinema) extends CinemaScraper with OnlyMovieEventsFilter with PageDetails {
 
-  import KinoRemusClient._
+  import KinoRemusClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(TicketManagerUrl, FilmListUrl)
   override def sourceUrl: Option[String] = Some(TicketManagerUrl)

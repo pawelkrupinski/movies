@@ -41,5 +41,5 @@ object NearTermProgramme {
 
   /** [[isThin]] as what the uptime recorder is told. */
   def thinness(movies: Seq[CinemaMovie], now: LocalDateTime): ListingThinness =
-    if (isThin(movies, now)) ListingThinness.Thin else ListingThinness.Ordinary
+    if isThin(movies, now) then ListingThinness.Thin else ListingThinness.Ordinary
 }

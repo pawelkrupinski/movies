@@ -53,7 +53,7 @@ class VistaAuthHarvester(
   now:           () => Long,
   refreshMargin: FiniteDuration = DefaultRefreshMargin
 ) extends VistaBearer with Logging {
-  import VistaAuthHarvester._
+  import VistaAuthHarvester.*
 
   // The harvested (token, exp epoch millis): one caller harvests at a time, the rest are answered from it -- no lock is held across the paid fetch.
   private val cached = new tools.concurrent.ExpiringSnapshot[(String, Long)]
@@ -74,17 +74,17 @@ class VistaAuthHarvester(
   }
 
   def refused(token: String): Unit =
-    if (cached.peek.exists(_._1 == token)) {
+    if cached.peek.exists(_._1 == token) then {
       cached.clearIf(_._1 == token); refusedToken.set(Some(token))
       logger.warn(s"${chain.name} refused the cached JWT before its expiry; the next token harvests a fresh one.")
     }
 
   private def harvest(at: Long): Option[(String, Long)] = {
-    val fresh = for {
+    val fresh = for
       html  <- fetchPage()
       token <- extractToken(html) if !refusedToken.get().contains(token)
       exp   <- jwtExpiryMillis(token)
-    } yield (token, exp)
+    yield (token, exp)
     fresh match {
       case Some((_, exp)) =>
         failedUntil.set(Long.MinValue); refusedToken.set(None)
@@ -150,7 +150,7 @@ object VistaAuthHarvester {
   def meteredBrowserHtml(meter: HttpOutcomeRecorder)(call: => (Int, String)): Option[String] =
     try {
       val (status, body) = call
-      if (status == 200) {
+      if status == 200 then {
         meter.record(HttpOutcome.Success)
         Json.parse(body).as[VistaAuthWire.BrowserHtml].browserHtml
       } else {

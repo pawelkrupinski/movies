@@ -93,7 +93,7 @@ object DistinctVenuePairs {
 
   /** Each named pair whose venues `lookup` finds, and every name it does not. */
   private[services] def resolve(named: Seq[(String, String)], lookup: String => Option[Cinema]): (Set[Set[Cinema]], Seq[String]) = {
-    val pairs   = named.flatMap { case (a, b) => for (x <- lookup(a); y <- lookup(b)) yield Set(x, y) }.toSet
+    val pairs   = named.flatMap { case (a, b) => for x <- lookup(a); y <- lookup(b) yield Set(x, y) }.toSet
     val missing = named.flatMap { case (a, b) => Seq(a, b) }.distinct.filter(lookup(_).isEmpty)
     (pairs, missing)
   }

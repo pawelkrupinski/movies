@@ -56,7 +56,7 @@ class KinoIskraClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoIskraClient._
+  import KinoIskraClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -130,12 +130,12 @@ object KinoIskraClient {
     /** This record, with each field it lacks taken from `other` — two versions
      *  of one film (dubbed / subtitled) are two records of the same film. */
     def orElse(other: Record): Record = Record(
-      genres    = if (genres.nonEmpty) genres else other.genres,
-      countries = if (countries.nonEmpty) countries else other.countries,
+      genres    = if genres.nonEmpty then genres else other.genres,
+      countries = if countries.nonEmpty then countries else other.countries,
       year      = year.orElse(other.year),
       runtime   = runtime.orElse(other.runtime),
-      director  = if (director.nonEmpty) director else other.director,
-      cast      = if (cast.nonEmpty) cast else other.cast,
+      director  = if director.nonEmpty then director else other.director,
+      cast      = if cast.nonEmpty then cast else other.cast,
       ageRating = ageRating.orElse(other.ageRating),
       poster    = poster.orElse(other.poster),
       synopsis  = synopsis.orElse(other.synopsis),
@@ -152,14 +152,14 @@ object KinoIskraClient {
       val title  = heading.ownText.trim
       val format = FormatTags.formatTokensIn(heading.select("sup").asScala.map(_.text).mkString(" ").toLowerCase(Locale.ROOT))
       val buttons = Option(heading.closest("div.bg-gray-light")).toSeq.flatMap(_.select("button.event-button").asScala)
-      if (title.isEmpty) Seq.empty
+      if title.isEmpty then Seq.empty
       else buttons.flatMap { button =>
         val spans = button.select("span").asScala.toSeq.map(_.text.trim)
-        for {
+        for
           dayMonth <- spans.headOption.flatMap(ScrapeDates.parseDayMonth)
           date     <- ScrapeDates.upcomingDate(dayMonth, today)
           time     <- spans.lift(1).flatMap(ScrapeClock.parseHHmm)
-        } yield Slot(SiteFilmId(heading.attr("data-movie")), title,
+        yield Slot(SiteFilmId(heading.attr("data-movie")), title,
           Showtime(LocalDateTime.of(date, time), Some(ticketingDayUrl(date)), format = format))
       }
     }

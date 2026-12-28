@@ -82,11 +82,11 @@ object KinoScenaKulturaClient {
   }
 
   private def parseBlock(block: Element): Option[RawSlot] =
-    for {
+    for
       link  <- Option(block.selectFirst("h3 a[href*=/repertuar/]"))
       title  = link.text.trim if title.nonEmpty
       dt    <- DateTimePat.findFirstMatchIn(link.attr("href")).flatMap(dateTimeOf)
-    } yield RawSlot(
+    yield RawSlot(
       title     = title,
       dateTime  = dt,
       posterUrl = Option(block.selectFirst("div.event-img img")).flatMap(ScrapeImages.largestImageUrl),
@@ -98,10 +98,10 @@ object KinoScenaKulturaClient {
 
   /** The local `LocalDateTime` from a `(yyyy, MM, dd, HH, mm)` match. */
   private def dateTimeOf(m: scala.util.matching.Regex.Match): Option[LocalDateTime] =
-    for {
+    for
       date <- ScrapeDates.date(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt)
       time <- ScrapeClock.clockAt(m, 4)
-    } yield LocalDateTime.of(date, time)
+    yield LocalDateTime.of(date, time)
 
   /** Genres are the comma-list before the first `|` in the
    *  "Thriller, Sci-Fi | 12+ | 124 min." attribute line. */

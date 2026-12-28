@@ -77,11 +77,11 @@ object KinoEvaClient {
 
   private def slotOf(titleCell: Element, date: LocalDate): Option[RawSlot] = {
     val cells = titleCell.parent.children.asScala.toSeq.dropWhile(_ ne titleCell).drop(1)
-    for {
+    for
       heading  <- Option(titleCell.selectFirst("h4.themecolor"))
       rawTitle  = heading.ownText.trim if rawTitle.nonEmpty
       time     <- cells.find(_.hasClass("c2")).flatMap(c => ScrapeClock.parseHHmm(c.text.trim))
-    } yield {
+    yield {
       val details = cells.filter(_.hasClass("c3")).map(_.text.trim)
       RawSlot(
         title    = titleOf(rawTitle),
@@ -97,7 +97,7 @@ object KinoEvaClient {
   /** A shouted title (`SPA WEEKEND`) is sentence-cased so it groups with the
    *  same film typed normally on another day; a mixed-case title is kept. */
   private def titleOf(raw: String): String =
-    if (raw.exists(_.isLower)) raw else ScraperParse.sentenceCase(raw)
+    if raw.exists(_.isLower) then raw else ScraperParse.sentenceCase(raw)
 
   /** "1h 30min" → 90; "95min" → 95; anything without a number → None. */
   private def runtimeOf(text: String): Option[Int] =

@@ -111,10 +111,10 @@ class UjazdowskiClient(
         originalTitle = UjazdowskiClient.originalTitleOf(document),
         director      = UjazdowskiClient.programmeOf(document).map(_.director).distinct,
         trailerUrl    = Option(document.selectFirst("div.video-youtube iframe[src]")).map(_.attr("src").trim)
-                          .map(src => if (src.startsWith("//")) s"https:$src" else src).flatMap(ScraperParse.canonicalTrailer),
+                          .map(src => if src.startsWith("//") then s"https:$src" else src).flatMap(ScraperParse.canonicalTrailer),
         // the "Język" list's "napisy polskie" entry bills the Polish subtitles
-        format        = if (document.select("div.attr-value-info.event-info li p").asScala
-                              .exists(_.text.trim.equalsIgnoreCase("napisy polskie"))) List("NAP") else Nil
+        format        = if document.select("div.attr-value-info.event-info li p").asScala
+                              .exists(_.text.trim.equalsIgnoreCase("napisy polskie")) then List("NAP") else Nil
       )
     }
 
@@ -124,7 +124,7 @@ class UjazdowskiClient(
       val title = Option(a.selectFirst(".title em")).orElse(Option(a.selectFirst(".title"))).map(_.text.trim).filter(_.nonEmpty)
       val time  = Option(a.selectFirst(".hours")).map(_.text.trim)
                     .flatMap(ScrapeClock.parseHHmm)
-      for { s <- slug; t <- title; tm <- time } yield {
+      for  s <- slug; t <- title; tm <- time  yield {
         val meta   = Option(a.selectFirst(".fs-20.max-w")).map(_.text.trim).filter(_.nonEmpty)
         val poster = Option(a.selectFirst("img[src]")).flatMap(ScrapeImages.largestImageSource)
                        .map(ScraperParse.onSite(BaseUrl))
@@ -162,7 +162,7 @@ object UjazdowskiClient {
     val films = document.select("div.event-info li p").asScala.toSeq.map(_.text.trim).collect {
       case ProgrammeEntryPat(title, director, year, runtime) => ProgrammeFilm(title.trim, director.trim, year.toInt, runtime.toInt)
     }
-    if (films.sizeIs >= 2) films else Nil
+    if films.sizeIs >= 2 then films else Nil
   }
 
   /** The card's whole heading — its name and the subtitle under it — when the subtitle bills a programme of films

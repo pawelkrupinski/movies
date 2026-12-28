@@ -43,7 +43,7 @@ class GlitterfishGuideClient(
 
   /** The films the site's listings add to the miniguide's, with every date they have. */
   private def listedBeyond(guide: Seq[GlitterfishWire.Film]): Seq[GlitterfishWire.Film] =
-    if (base.contains(ParkwayHost)) Seq("/film/", "/film/coming-soon/").flatMap(path => GlitterfishListingParser.parkwayFilms(page(path)))
+    if base.contains(ParkwayHost) then Seq("/film/", "/film/coming-soon/").flatMap(path => GlitterfishListingParser.parkwayFilms(page(path)))
     else {
       val listed = GlitterfishListingParser.lightFilms(page("/cinema/comingsoon"))
       val named  = listed.flatMap(film => urlOf(film)).toSet
@@ -71,5 +71,5 @@ object GlitterfishGuideClient {
 
   /** The one host a platform's film pages are read at: The Light's, Parkway's. */
   def readingHost(base: String): String =
-    if (base.contains("parkwaycinemas.co.uk")) "louth.parkwaycinemas.co.uk" else "walsall.thelight.co.uk"
+    if base.contains("parkwaycinemas.co.uk") then "louth.parkwaycinemas.co.uk" else "walsall.thelight.co.uk"
 }

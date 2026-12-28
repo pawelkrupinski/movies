@@ -43,7 +43,7 @@ class KinoStylowyClient(
   today: => LocalDate
 ) extends CinemaScraper with PageDetails {
 
-  import KinoStylowyClient._
+  import KinoStylowyClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl, BookingBaseUrl)
   override def sourceUrl: Option[String] = Some(dayUrl(today))
@@ -111,7 +111,7 @@ object KinoStylowyClient {
       val poster  = Option(card.selectFirst(".startRepertuarPoster img[src]")).flatMap(ScrapeImages.largestImageUrl)
       val trailer = Option(card.selectFirst("[data-ytlink]")).map(_.attr("data-ytlink").trim).filter(_.nonEmpty)
         .flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=$id"))
-      if (title.isEmpty) Seq.empty
+      if title.isEmpty then Seq.empty
       else card.select(".btnKupBilet25").asScala.toSeq.flatMap { button =>
         val hour = Option(button.selectFirst("a.bKB25hour"))
         hour.flatMap(h => ScrapeClock.parseHHmm(h.text)).map { time =>
@@ -142,7 +142,7 @@ object KinoStylowyClient {
     val parts = meta.toSeq.flatMap(m => ScraperParse.commaItems(m.ownText.stripPrefix("/").trim.stripPrefix("/")))
     val yearAt = parts.indexWhere(Year.matches)
     val (countries, year, genres) =
-      if (yearAt < 0) (Seq.empty, None, Seq.empty)
+      if yearAt < 0 then (Seq.empty, None, Seq.empty)
       else (parts.take(yearAt), Some(parts(yearAt).toInt), parts.drop(yearAt + 1))
     val runtime = meta.flatMap(m => Option(m.selectFirst("em.badge"))).flatMap(e => ScrapeRuntime.hoursMinutesRuntime(e.text))
 

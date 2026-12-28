@@ -112,10 +112,10 @@ object KinoZaciszeClient {
         synopsis = Option(block.selectFirst("span.description")).map(_.text.trim).filter(_.length > 20))
 
       block.select("ul.show-times span.time").asScala.toSeq.flatMap { span =>
-        for {
+        for
           time <- ScrapeClock.parseHHmm(span.text)
           dt   <- TimeValue.of(LocalDateTime.of(year, month, dom, time.getHour, time.getMinute))
-        } yield RawSlot(
+        yield RawSlot(
           title    = title,
           year     = parsedYear,
           dateTime = dt,

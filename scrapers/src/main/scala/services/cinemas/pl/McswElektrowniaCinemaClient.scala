@@ -55,7 +55,7 @@ class McswElektrowniaCinemaClient(
   today:             => LocalDate
 ) extends SingleSiteScraper {
 
-  import McswElektrowniaCinemaClient._
+  import McswElektrowniaCinemaClient.*
 
   protected def siteUrl: String = BaseUrl
 
@@ -135,8 +135,8 @@ object McswElektrowniaCinemaClient {
   private def piece(raw: String): Option[Seq[Piece]] = {
     val t = raw.trim
     val country = models.CountryNames.canonical(t)
-    if (t.isEmpty) Some(Nil)
-    else if (services.identity.measures.IdentityMeasures.countryCode(country).isDefined) Some(Seq(Piece.Country(country)))
+    if t.isEmpty then Some(Nil)
+    else if services.identity.measures.IdentityMeasures.countryCode(country).isDefined then Some(Seq(Piece.Country(country)))
     else Age.findFirstMatchIn(t).map(m => Seq(Piece.AgeOf(m.group(1))))
       .orElse(VersionWords.get(t.toLowerCase(Locale.ROOT)).map(v => Seq(Piece.Version(v))))
       .orElse(Option.when(t.toLowerCase(Locale.ROOT).split("\\s+").forall(Genres))(t.toLowerCase(Locale.ROOT).split("\\s+").toSeq.map(Piece.Genre(_))))
@@ -184,7 +184,7 @@ object McswElektrowniaCinemaClient {
       // match on the class alone rather than pinning the heading level.
       val rawTitle = Option(block.selectFirst(".movies-movie__single__title"))
         .map(_.text.trim).getOrElse("")
-      if (rawTitle.isEmpty) Seq.empty
+      if rawTitle.isEmpty then Seq.empty
       else {
         val parts        = parseTitle(rawTitle)
         val displayTitle = parts.title

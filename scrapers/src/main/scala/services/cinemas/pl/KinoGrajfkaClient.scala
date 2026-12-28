@@ -97,13 +97,13 @@ object KinoGrajfkaClient {
 
     val time = Option(article.selectFirst("span.ctc-time")).flatMap(e => ScrapeClock.parseHHmm(e.text))
 
-    for {
+    for
       t    <- title
       d    <- day
       m    <- month
       y    <- year
       tm   <- time
       date <- ScrapeDates.date(y, m, d)
-    } yield ScrapedSlot(t, date.atTime(tm), filmUrl = filmUrl)
+    yield ScrapedSlot(t, date.atTime(tm), filmUrl = filmUrl)
   }
 }

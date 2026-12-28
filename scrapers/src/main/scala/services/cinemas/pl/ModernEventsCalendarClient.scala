@@ -68,7 +68,7 @@ class ModernEventsCalendarClient(
   today: => LocalDate
 ) extends SingleSiteScraper with PageDetails with OnlyMovieEventsFilter {
 
-  import ModernEventsCalendarClient._
+  import ModernEventsCalendarClient.*
 
   protected def siteUrl: String = page.url
 
@@ -120,13 +120,13 @@ object ModernEventsCalendarClient {
   private def calendarOf(html: String): Option[Calendar] =
     InitScript.findFirstMatchIn(html).map(_.group(1)).flatMap { options =>
       def value(name: String) = option(name).findFirstMatchIn(options).map(_.group(1))
-      for {
+      for
         atts  <- value("atts")
         skin  <- """atts%5Bskin%5D=([a-z_]+)""".r.findFirstMatchIn(atts).map(_.group(1))
         ajax  <- value("ajax_url")
         year  <- value("year").flatMap(_.toIntOption)
         month <- value("month").flatMap(_.toIntOption)
-      } yield Calendar(skin, atts, ajax, YearMonth.of(year, month))
+      yield Calendar(skin, atts, ajax, YearMonth.of(year, month))
     }
 
   /** The HTML fragments of a `mec_<skin>_load_month` answer, joined — which
@@ -138,7 +138,7 @@ object ModernEventsCalendarClient {
     Jsoup.parse(html).select("article.mec-event-article").asScala.toSeq.flatMap(slotOf)
 
   private def slotOf(article: Element): Option[Slot] =
-    for {
+    for
       link     <- Option(article.selectFirst(".mec-event-title a[href]"))
       date     <- dayOf(article)
       rawTitle  = link.text.trim
@@ -146,7 +146,7 @@ object ModernEventsCalendarClient {
                     .orElse(clockTime(rawTitle))
       (title, format) = FormatTags.extractFormatTags(LeadingTime.replaceFirstIn(rawTitle, ""))
       if title.nonEmpty
-    } yield Slot(title, date.atTime(time), format, link.attr("abs:href"))
+    yield Slot(title, date.atTime(time), format, link.attr("abs:href"))
 
   /** The date of the day container an occurrence sits in. */
   private def dayOf(article: Element): Option[LocalDate] =

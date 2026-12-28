@@ -52,7 +52,7 @@ class VueCinemasPlatformClient(
   cinemaId:            VueCinemaId,
   override val cinema: Cinema
 ) extends CinemaScraper {
-  import VueCinemasPlatformClient._
+  import VueCinemasPlatformClient.*
 
   private val filmsUrl = filmsUrlFor(baseUrl, cinemaId)
   private val tokenUrl = tokenUrlFor(baseUrl)

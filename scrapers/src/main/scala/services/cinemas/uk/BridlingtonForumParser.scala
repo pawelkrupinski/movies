@@ -77,15 +77,15 @@ object BridlingtonForumParser {
   def screenings(html: String, bookUrl: String, today: LocalDate): Map[String, Seq[Showtime]] = {
     val page = Jsoup.parse(html)
     page.select("div.start-performance-box").asScala.toSeq.flatMap { box =>
-      for {
+      for
         id <- box.select("a.showtime-button").asScala.headOption.flatMap(button => Launch.findFirstMatchIn(button.className)).map(_.group(1))
-      } yield id -> (for {
+      yield id -> (for
         label  <- box.select("div.col-md-4.row").asScala.toSeq
         day    <- AdmitOneScheduleParser.dayOf(label.text, today).toSeq if ScrapeHorizon.includes(today)(day)
         buttons = Option(label.nextElementSibling).toSeq.flatMap(_.select("a.showtime-button[data-href]").asScala)
         button <- buttons
         time   <- ScrapeClock.parseHHmm(button.text).toSeq
-      } yield Showtime(dateTime = day.atTime(time), bookingUrl = Some(bookUrl + button.attr("data-href").stripPrefix("book"))))
+      yield Showtime(dateTime = day.atTime(time), bookingUrl = Some(bookUrl + button.attr("data-href").stripPrefix("book"))))
     }.toMap
   }
 
@@ -99,7 +99,7 @@ object BridlingtonForumParser {
   /** The films as the Forum lists them: each card's facts, its page's (`pages`, the page's HTML in `entries`' order, none for a card with no page link) and its screenings. */
   def films(entries: Seq[Listed], pages: Seq[Option[String]], cinema: Cinema): Seq[CinemaMovie] =
     entries.zip(pages).map { (listed, html) =>
-      val page = (for { url <- listed.card.pageUrl; body <- html } yield filmPage(body, url)).getOrElse(NoPage)
+      val page = (for  url <- listed.card.pageUrl; body <- html  yield filmPage(body, url)).getOrElse(NoPage)
       CinemaMovie(
         movie      = Movie(title = listed.card.title),
         cinema     = cinema,

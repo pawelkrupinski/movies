@@ -91,10 +91,10 @@ object KinoChatkaZakaClient {
         ListDatePat.findFirstMatchIn(h3.text)
           .flatMap(m => TimeValue.of(java.time.LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)))
     } { (el, date) =>
-      for {
+      for
         title <- Option(el.selectFirst("h4.header")).map(_.text.trim).filter(_.nonEmpty)
         link  <- Option(el.selectFirst("div.link a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty)
-      } yield ListEntry(date, title, link)
+      yield ListEntry(date, title, link)
     }
   }
 

@@ -52,14 +52,14 @@ private[uk] object SavoyFilmBlocks {
   def parse(html: String, dllBase: String, cinema: Cinema, today: LocalDate, fullSynopses: Map[String, String]): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, dllBase)
     require(Option(page.selectFirst("#whats-on")).isDefined, "no '#whats-on' block on the page — the Savoy template changed")
-    val slots = for {
+    val slots = for
       film  <- films(page)
       title <- titleOf(film).toSeq
       row   <- film.select("ul.film-times > li").asScala.toSeq
       day   <- UkPrintedDay.Pattern.findFirstMatchIn(row.select("span.date").text).flatMap(UkPrintedDay.date(_, today)).toSeq if !day.isBefore(today)
       link  <- row.select("a.button").asScala.toSeq
       time  <- ScrapeClock.meridiemClockIn(link.text).toSeq
-    } yield (film, title, Showtime(dateTime = day.atTime(time), bookingUrl = Some(link.attr("abs:href")).filter(_.nonEmpty)))
+    yield (film, title, Showtime(dateTime = day.atTime(time), bookingUrl = Some(link.attr("abs:href")).filter(_.nonEmpty)))
 
     SlotsToMovies.fold(slots, _._2, _._3) { (title, group, showtimes) =>
       val film = group.first._1

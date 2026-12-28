@@ -20,7 +20,7 @@ import tools.{EgressProviderException, HttpFetch, HttpStatusException}
  * `FallbackHttpFetch`) catch and fall through to the next backend.
  */
 class ZyteClient(zyteApi: HttpFetch, apiKey: settings.ZyteApiKey) extends Logging {
-  import ZyteClient._
+  import ZyteClient.*
 
   /** GET `targetUrl` via Zyte in a single extract call. One credit.
    *  Throws on non-2xx upstream status or a missing body.
@@ -73,7 +73,7 @@ object ZyteClient {
    *  `headers` ride as `customHttpRequestHeaders`, and only when there are any. */
   def requestBody(targetUrl: String, headers: Map[String, String] = Map.empty): String = {
     val base = Json.obj("url" -> targetUrl, "httpResponseBody" -> true)
-    if (headers.isEmpty) base.toString
+    if headers.isEmpty then base.toString
     else (base + ("customHttpRequestHeaders" ->
       Json.toJson(headers.toSeq.map { case (name, value) => Json.obj("name" -> name, "value" -> value) }))).toString
   }
@@ -81,7 +81,7 @@ object ZyteClient {
   /** Zyte's own answer to an `/extract` POST: its JSON body on 200, or a throw
    *  naming Zyte's status (401 a bad key, 429 its throttle, 520 a ban). */
   def apiBodyOrThrow(zyteStatus: Int, zyteBody: String, targetUrl: String): String =
-    if (zyteStatus == 200) zyteBody
+    if zyteStatus == 200 then zyteBody
     else throw new ZyteApiException(zyteStatus, s"Zyte http=$zyteStatus for $targetUrl: ${zyteBody.take(200)}")
 
   /** Pull the upstream HTTP status code from a Zyte extract response.
@@ -118,9 +118,9 @@ object ZyteClient {
     val status  = statusOf(extract)
     // The origin's own status, relayed: the origin's verdict, so an HttpStatusException.
     // No status at all (-1) is Zyte failing to say, which is Zyte's failure.
-    if (status < 0)
+    if status < 0 then
       throw new ZyteApiException(status, s"Zyte API call returned upstream status=$status for $targetUrl")
-    if (status < 200 || status >= 300)
+    if status < 200 || status >= 300 then
       throw new ZyteOriginStatusException(status, targetUrl, s"Zyte API call returned upstream status=$status for $targetUrl")
     bytesOf(extract).getOrElse(
       throw new RuntimeException(s"Zyte response missing httpResponseBody for $targetUrl")

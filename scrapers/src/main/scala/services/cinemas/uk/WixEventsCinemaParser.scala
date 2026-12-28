@@ -64,13 +64,13 @@ object WixEventsCinemaParser {
   }
 
   private def slot(event: WixEventsWire.Event, bookings: Map[(String, String), String], origin: String, programme: Programme): Option[Slot] = {
-    for {
+    for
       raw   <- event.titleText.map(_.plain)
       title  = Certified.replaceFirstIn(FilmClub.replaceFirstIn(TypedDay.replaceFirstIn(raw, ""), ""), "").trim if title.nonEmpty
       if isFilm(raw, event.descriptionText.getOrElse(""), programme)
       when  <- WixEventsClient.startOf(event, TimeZones.UnitedKingdom)
       booked = bookings.get((when.toLocalDate.toString, when.format(ClockKey)))
-    } yield Slot(title, raw, event, when, booked.orElse(eventPage(event, origin, programme).filter(_ => programme == Programme.Mixed)))
+    yield Slot(title, raw, event, when, booked.orElse(eventPage(event, origin, programme).filter(_ => programme == Programme.Mixed)))
   }
 
   private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema, programme: Programme): CinemaMovie = {

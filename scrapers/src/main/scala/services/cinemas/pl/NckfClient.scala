@@ -50,7 +50,7 @@ class NckfClient(
   today:            => LocalDate
 ) extends ListingPageScraper(http, NckfClient.RepertoireUrl, NckfClient.BaseUrl) {
 
-  import NckfClient._
+  import NckfClient.*
   protected def parsePage(html: String): Seq[CinemaMovie] =
     parseHtml(html, today, cinema)
 }
@@ -121,12 +121,12 @@ object NckfClient {
       textAfterAnchor.filter(r => r.nonEmpty && r != WkrotceSentinel)
     }
 
-    for {
+    for
       ds <- dateStr
       hs <- hourStr
       d  <- ScrapeClock.isoDate(ds)
       if d >= today
       lt <- ScrapeClock.parseHHmm(hs)
-    } yield ScrapedSlot(title, LocalDateTime.of(d, lt), booking, filmUrl, poster, room, facts = facts)
+    yield ScrapedSlot(title, LocalDateTime.of(d, lt), booking, filmUrl, poster, room, facts = facts)
   }
 }

@@ -71,7 +71,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * @param client the Spektrix client name, the first path segment of its API.
  * @param programme [[SpektrixClient.Programme.EveryEventAFilm]]: the client sells only this cinema, so every event is a film.
  */
-class SpektrixClient(
+open class SpektrixClient(
   http:   HttpFetch,
   client: String,
   override val cinema: Cinema,
@@ -80,7 +80,7 @@ class SpektrixClient(
   programme: SpektrixClient.Programme = SpektrixClient.Programme.FilmsAmongOthers
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
-  import SpektrixClient._
+  import SpektrixClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
   override def sourceKey: Option[String] =
@@ -192,7 +192,7 @@ object SpektrixClient {
             venue: Option[String] = None, programme: Programme = Programme.FilmsAmongOthers, planVenues: Map[SpektrixPlanId, String] = Map.empty): Seq[CinemaMovie] = {
     val byId = filmEventsById(events, programme)
 
-    val slots = for {
+    val slots = for
       instance <- instances
       if !instance.cancelled
       event    <- instance.event.id.flatMap(byId.get).toSeq
@@ -200,7 +200,7 @@ object SpektrixClient {
       title    <- event.name.map(titleOf(_, event)).filter(_.nonEmpty).toSeq
       start    <- instance.start.flatMap(ScraperParse.isoDateTime).toSeq
       if !start.toLocalDate.isBefore(today)
-    } yield Slot(event, title, Showtime(dateTime = start, bookingUrl = webUrl(event), room = roomOf(instance, venue)))
+    yield Slot(event, title, Showtime(dateTime = start, bookingUrl = webUrl(event), room = roomOf(instance, venue)))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
       val event = group.first.event
@@ -243,7 +243,7 @@ object SpektrixClient {
     } || event.attributes.flags.exists(key => key.startsWith("attribute_") && FilmKey.findFirstIn(key).isDefined)
 
   private def filmEventsById(events: Seq[Event], programme: Programme): Map[String, Event] =
-    (if (programme == Programme.EveryEventAFilm) events else filmsOf(events)).flatMap(e => e.id.map(_ -> e)).toMap
+    (if programme == Programme.EveryEventAFilm then events else filmsOf(events)).flatMap(e => e.id.map(_ -> e)).toMap
 
   /** Whether the performance is in `venue`: the building its own attribute names, else its event's, else (a client that files
    *  none, On Fife) the building of the plan it is booked in. */
@@ -254,12 +254,12 @@ object SpektrixClient {
   /** The plans of the film performances that name no building by an attribute: the ones whose building is read off the plan. */
   def planIdsToPlace(events: Seq[Event], instances: Seq[Instance], programme: Programme): Seq[SpektrixPlanId] = {
     val byId = filmEventsById(events, programme)
-    (for {
+    (for
       instance <- instances
       event    <- instance.event.id.flatMap(byId.get)
       if venuesNamed(instance.attributes).isEmpty && venuesNamed(event.attributes).isEmpty
       plan     <- instance.plan
-    } yield plan).distinct
+    yield plan).distinct
   }
 
   private def venuesNamed(attributes: Attributes): Seq[String] = valuesOf(attributes, VenueAttribute)
@@ -292,8 +292,8 @@ object SpektrixClient {
     val lines = description.linesIterator.toSeq
     val heading = lines.indexWhere(_.matches(SynopsisHeading))
     val sheet   = lines.takeWhile(line => line.replace(' ', ' ').trim.isEmpty || line.matches(FactLine))
-    if (heading < 0 && !sheet.exists(_.matches(FactLine))) Some(description)
-    else Some(lines.drop(if (heading >= 0) heading + 1 else sheet.size).mkString("\n").replace(' ', ' ').trim)
+    if heading < 0 && !sheet.exists(_.matches(FactLine)) then Some(description)
+    else Some(lines.drop(if heading >= 0 then heading + 1 else sheet.size).mkString("\n").replace(' ', ' ').trim)
       .filter(_.nonEmpty)
   }
 
@@ -308,7 +308,7 @@ object SpektrixClient {
    *  `attribute_Director: "2021"`, `attribute_YearOfRelease: "Denis Villeneuve"` (2026-11-16) — so a director that
    *  is a bare year beside a year that holds none is read the other way round, and a bare year names no director. */
   private def directorAndYear(director: Option[String], year: Option[String]): (Option[String], Option[String]) =
-    if (director.exists(BareYear.matches) && !year.exists(ScraperParse.yearIn(_).isDefined)) (year, director)
+    if director.exists(BareYear.matches) && !year.exists(ScraperParse.yearIn(_).isDefined) then (year, director)
     else (director.filterNot(BareYear.matches), year)
 
   /** The trimmed, non-blank string values whose key `key` matches whole, in the answer's order. */

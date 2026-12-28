@@ -43,7 +43,7 @@ class IksorisCalendarClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import IksorisCalendarClient._
+  import IksorisCalendarClient.*
 
   protected def siteUrl: String = page.url
 
@@ -107,12 +107,12 @@ object IksorisCalendarClient {
   }
 
   private def showing(js: IksorisWire.Showing): Option[IksorisSlots.Slot] =
-    for {
+    for
       rawTitle        <- js.title
       (title, format) <- Some(FormatTags.extractFormatTags(CycleSuffix.replaceFirstIn(rawTitle, ""))).filter(_._1.nonEmpty)
       dateTime        <- js.when.collect { case WhenPat(date, time) =>
                            ScrapeClock.parseHHmm(time).map(LocalDateTime.of(LocalDate.parse(date), _)) }.flatten
-    } yield IksorisSlots.Slot(
+    yield IksorisSlots.Slot(
       title    = title,
       rawTitle = rawTitle,
       dateTime = dateTime,

@@ -39,7 +39,7 @@ object CinemaClientMarkers {
       // reads it for the `href` and skips it in the chip row. Prefix shared
       // with the reader via `ServiceTags.UrlTagPrefix`.
       sourceUrl.map(u => ServiceTags.UrlTagPrefix + u) ++
-      (if (fallback.exists(_.active)) Set(FilmwebFallbackTag) else Set.empty[String])
+      (if fallback.exists(_.active) then Set(FilmwebFallbackTag) else Set.empty[String])
 
   /** `cinema displayName -> "<kind>:<ClientClass>"`, derived from the raw
    *  (unwrapped) scrapers. Reusability is counted over `scrapers`, so pass the
@@ -49,10 +49,10 @@ object CinemaClientMarkers {
     val counts = scrapers.groupBy(_.clientName).view.mapValues(_.size).toMap
     scrapers.foldLeft(Map.empty[String, String]) { (acc, s) =>
       val name = s.cinema.displayName
-      if (acc.contains(name)) acc
+      if acc.contains(name) then acc
       else {
         val client = s.clientName
-        val kind   = if (counts.getOrElse(client, 0) > 1) SharedKind else CustomKind
+        val kind   = if counts.getOrElse(client, 0) > 1 then SharedKind else CustomKind
         acc + (name -> s"$kind:$client")
       }
     }
@@ -65,7 +65,7 @@ object CinemaClientMarkers {
   def sourceUrls(scrapers: Seq[CinemaScraper]): Map[String, String] =
     scrapers.foldLeft(Map.empty[String, String]) { (acc, s) =>
       val name = s.cinema.displayName
-      if (acc.contains(name)) acc
+      if acc.contains(name) then acc
       else s.sourceUrl.fold(acc)(url => acc + (name -> url))
     }
 }

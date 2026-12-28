@@ -51,11 +51,11 @@ object OmniplexParser {
   def films(html: String, base: String, cinema: Cinema): Seq[CinemaMovie] = {
     val day  = shownDay(html)
     val page = Jsoup.parse(html, base)
-    val perDay = for {
+    val perDay = for
       link  <- page.select("p.font-medium > a[href*=/cinema/movie/]").asScala.toSeq
       block <- blockOf(link)
       title  = link.text.collapsedSpaces if title.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = runtimeOf(block), genres = genresOf(block)),
       cinema    = cinema,
       posterUrl = Option(block.selectFirst("img[data-eventcode]")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -93,11 +93,11 @@ object OmniplexParser {
     }
 
   /** A screening box as the day's showtime: its time, booking link, room and the label of a subtitled screening. */
-  private def screening(link: Element, day: LocalDate): Option[Showtime] = for {
+  private def screening(link: Element, day: LocalDate): Option[Showtime] = for
     box   <- Option(link.selectFirst("div.showTimeBox"))
     clock <- Option(box.selectFirst("h4.bigText")).map(_.text)
     start <- ScrapeClock.atClock(day, clock)
-  } yield Showtime(
+  yield Showtime(
     dateTime   = start,
     bookingUrl = Some(link.attr("abs:href")),
     room       = Option(box.selectFirst(".bottomSection .shrink-0 p")).map(_.text.collapsedSpaces).filter(_.nonEmpty),

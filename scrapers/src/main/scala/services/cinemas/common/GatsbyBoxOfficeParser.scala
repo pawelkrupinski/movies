@@ -123,10 +123,10 @@ object GatsbyBoxOfficeParser {
       .flatMap(catalogueFilm).toMap
 
   private def catalogueFilm(n: CatalogueNode): Option[(SiteFilmId, CatalogueFilm)] =
-    for {
+    for
       id    <- n.id
       title <- n.title.map(closeDanglingParenthesis)
-    } yield SiteFilmId(id) -> CatalogueFilm(
+    yield SiteFilmId(id) -> CatalogueFilm(
       title = title,
       // Both brands echo the same string here for English-language films;
       // carry it only when it genuinely differs, matching the Webedia
@@ -147,7 +147,7 @@ object GatsbyBoxOfficeParser {
    *  has it); a trailing group opened and never closed is closed, so the card and the enrichment
    *  query don't carry a dangling "(". Anything else unbalanced is left as billed. */
   private def closeDanglingParenthesis(title: String): String =
-    if (title.count(_ == '(') == title.count(_ == ')') + 1 && title.lastIndexOf('(') > title.lastIndexOf(')')) s"$title)"
+    if title.count(_ == '(') == title.count(_ == ')') + 1 && title.lastIndexOf('(') > title.lastIndexOf(')') then s"$title)"
     else title
 
   /** "ADVENTURE, SCIENCE_FICTION" → List("Adventure", "Science fiction"). The
@@ -173,7 +173,7 @@ object GatsbyBoxOfficeParser {
       .sortBy(_.dateTime)
 
   private def parseSession(session: Session): Option[Showtime] =
-    if (session.isExpired) None
+    if session.isExpired then None
     else
       // `startsAt` is the venue's wall-clock with no zone offset — the theatre's
       // own timeZone is what we passed into the query, so it parses straight to
@@ -207,8 +207,8 @@ object GatsbyBoxOfficeParser {
     // (`Format.Projection.3d`) and the auditorium system (RealD3D). Either
     // alone means 3D; `Format.Projection.Digital` is the flat default.
     val dimension =
-      if (has("format.projection.3d") || has("auditorium.experience.reald3d")) List("3D")
-      else if (has("format.projection.digital"))                               List("2D")
+      if has("format.projection.3d") || has("auditorium.experience.reald3d") then List("3D")
+      else if has("format.projection.digital") then                               List("2D")
       else                                                                     Nil
 
     // Subtitled and open caption both put the dialogue on the screen. Closed
@@ -217,8 +217,8 @@ object GatsbyBoxOfficeParser {
     // lends — so like those accessibility-only tags (audio description,
     // sensory-friendly) it is not a screening FORMAT and stays out of this list.
     val language =
-      if (has("accessibility.subtitled") || has("accessibility.opencaption")) List("SUB")
-      else if (has("accessibility.dubbed") || has("localization.dubbed")) List("DUB")
+      if has("accessibility.subtitled") || has("accessibility.opencaption") then List("SUB")
+      else if has("accessibility.dubbed") || has("localization.dubbed") then List("DUB")
       else Nil
 
     // Foreign-language screenings carry the film's spoken language as a dotted

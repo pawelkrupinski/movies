@@ -37,13 +37,13 @@ object GwynHallParser {
   }
 
   private def film(event: GwynHallWire.Event, cinema: Cinema, today: LocalDate): Option[CinemaMovie] =
-    for {
+    for
       raw      <- text(event.title)
       permalink = text(event.permalink)
       subtitled = Subtitled.findFirstIn(raw).isDefined
       title     = Subtitled.replaceFirstIn(raw, "").collapsedSpaces
       showtimes = screenings(event, permalink, subtitled, today) if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = event.date.flatMap(runtime)),
       cinema    = cinema,
       posterUrl = text(event.featuredImage),
@@ -60,23 +60,23 @@ object GwynHallParser {
   }
 
   private def showtime(source: GwynHallWire.Occurrence, when: GwynHallWire.Occurrence, permalink: Option[String], subtitled: Boolean, today: LocalDate): Option[Showtime] =
-    for {
+    for
       day   <- text(when.eventDate).orElse(text(when.date)).flatMap(ScrapeClock.isoDate) if ScrapeHorizon.includes(today)(day)
       start <- text(when.startTime).flatMap(clock)
       if !source.cancelled
-    } yield Showtime(
+    yield Showtime(
       dateTime   = LocalDateTime.of(day, start),
       bookingUrl = text(source.bookingUrl).orElse(permalink),
       room       = source.roomTitle.map(_.stripPrefix(RoomPrefix).trim).filter(_.nonEmpty),
-      format     = if (subtitled) List("Subtitled") else Nil)
+      format     = if subtitled then List("Subtitled") else Nil)
 
   /** The slot between the event's start and end, as the venue's running time. */
   private def runtime(date: GwynHallWire.Occurrence): Option[Int] =
-    for {
+    for
       start <- date.startTime.flatMap(clock)
       end   <- date.endTime.flatMap(clock)
       minutes = Duration.between(start, end).toMinutes.toInt if minutes > 0
-    } yield minutes
+    yield minutes
 
   private def clock(value: String): Option[LocalTime] = ScrapeClock.isoTime(value)
 

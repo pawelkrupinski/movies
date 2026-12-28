@@ -36,7 +36,7 @@ import services.scrapes.ScrapeArchiveRepository
  */
 final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cinema],
                                threadPools: tools.ThreadPools) extends tools.Stoppable with Logging {
-  import CopiedFeedDetector._
+  import CopiedFeedDetector.*
 
   private val countryCode = country.code
   // Every venue whose latest scrape holds a fingerprint — the original and its copy both, so a copy
@@ -51,7 +51,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   private var seeded   = false   // read and written only inside `landings`, like the maps
 
   /** A venue's scrape landed with `films`: its listings now. */
-  def venueScraped(cinema: Cinema, films: Seq[CinemaMovie]): Unit = if (watched(cinema)) {
+  def venueScraped(cinema: Cinema, films: Seq[CinemaMovie]): Unit = if watched(cinema) then {
     // Fingerprinted before the lock: it reads only `films`, and a scrape walk lands eight venues at
     // once — under the lock it was a quarter of each landing thread's time, one venue after another.
     val fingerprints = fingerprintsOf(films)
@@ -61,7 +61,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   /** Every venue's latest archived scrape, as it stands — each a landing, but never over a venue a
    *  fresher scrape already landed for since boot. Publishes the gauge from here on. */
   def seed(scrapes: Seq[ArchivedScrape]): Unit = landings.run {
-    scrapes.foreach(scrape => if (watched(scrape.cinema) && !held.contains(scrape.cinema))
+    scrapes.foreach(scrape => if watched(scrape.cinema) && !held.contains(scrape.cinema) then
       scrape.lastSuccess.foreach(s => land(scrape.cinema, fingerprintsOf(s.films))))
   }
 
@@ -71,7 +71,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   /** [[seed]] from every venue's latest archived scrape, a page at a time, [[seedComplete]] once the
    *  archive was read whole. A partial read publishes nothing: a copy it missed would read as none. */
   def seedFrom(archive: ScrapeArchiveRepository): Unit =
-    if (archive.scan(seed).isComplete) seedComplete()
+    if archive.scan(seed).isComplete then seedComplete()
     else logger.warn(s"copied feed ($countryCode): the scrape archive could not be read whole — the gauge stays " +
       "unpublished until the next boot's seed; landings are still checked.")
 
@@ -106,8 +106,8 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
     }.toSet
     hold(cinema, fingerprints)
     val before = copying.getOrElse(cinema, Set.empty)
-    if (copied != before) {
-      if (copied.isEmpty) copying -= cinema else copying(cinema) = copied
+    if copied != before then {
+      if copied.isEmpty then copying -= cinema else copying(cinema) = copied
       (copied -- before).foreach(other => logger.warn(s"copied feed ($countryCode): '${cinema.displayName}' lists " +
         s"${shared(other)} of its ${fingerprints.length} listings through '${other.displayName}'s own booking sessions — " +
         "one venue's feed under another's name? Check both in CinemaScraperCatalog; two venues genuinely sharing " +
@@ -121,7 +121,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   /** `cinema`'s listings indexed by `fingerprints` in place of the ones it held before. */
   private def hold(cinema: Cinema, fingerprints: Array[Long]): Unit = {
     held.remove(cinema).foreach(_.foreach { fp =>
-      owners.get(fp).map(_.filterNot(_ == cinema)).foreach(rest => if (rest.isEmpty) { val _ = owners.remove(fp) } else owners.update(fp, rest))
+      owners.get(fp).map(_.filterNot(_ == cinema)).foreach(rest => if rest.isEmpty then { val _ = owners.remove(fp) } else owners.update(fp, rest))
     })
     fingerprints.foreach(fp => owners.update(fp, cinema :: owners.getOrElse(fp, Nil)))
     held.update(cinema, fingerprints)
@@ -129,9 +129,9 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
 
   private def pairsNow: Set[(String, String)] =
     copying.iterator.flatMap { case (a, others) => others.iterator.map(b =>
-      if (a.displayName <= b.displayName) (a.displayName, b.displayName) else (b.displayName, a.displayName)) }.toSet
+      if a.displayName <= b.displayName then (a.displayName, b.displayName) else (b.displayName, a.displayName)) }.toSet
 
-  private def publish(): Unit = if (seeded) { pairs.labelValues(countryCode).set(pairsNow.size.toDouble); () }
+  private def publish(): Unit = if seeded then { pairs.labelValues(countryCode).set(pairsNow.size.toDouble); () }
 }
 
 object CopiedFeedDetector {
@@ -183,7 +183,7 @@ object CopiedFeedDetector {
   private[roster] def fingerprintsOf(films: Seq[CinemaMovie]): Array[Long] = {
     val fingerprints = Array.newBuilder[Long]
     val sessions     = new SessionHashes
-    films.foreach(film => if (sessions.read(film)) fingerprints += sessions.lowest)
+    films.foreach(film => if sessions.read(film) then fingerprints += sessions.lowest)
     fingerprints.result().distinct
   }
 
@@ -203,7 +203,7 @@ object CopiedFeedDetector {
     def lowest: Long = hashes(0)
 
     private def add(url: String): Unit = {
-      if (n == hashes.length) hashes = java.util.Arrays.copyOf(hashes, n * 2)
+      if n == hashes.length then hashes = java.util.Arrays.copyOf(hashes, n * 2)
       hashes(n) = sessionHash(url)
       n += 1
     }
@@ -211,7 +211,7 @@ object CopiedFeedDetector {
     private def distinctSorted: Int = {
       var distinct = 1
       var i = 1
-      while (i < n) { if (hashes(i) != hashes(i - 1)) distinct += 1; i += 1 }
+      while i < n do { if hashes(i) != hashes(i - 1) then distinct += 1; i += 1 }
       distinct
     }
   }
@@ -244,14 +244,14 @@ object CopiedFeedDetector {
       val host     = i + 3
       val path     = pathStart(url, host)
       val firstDot = url.indexOf('.', host)
-      val dot      = if (firstDot < 0 || firstDot >= path) -1 else domainDot(url, firstDot, path)
-      if (dot > firstDot && firstDot >= 0) (host, firstDot, dot) else (host, host, host)
+      val dot      = if firstDot < 0 || firstDot >= path then -1 else domainDot(url, firstDot, path)
+      if dot > firstDot && firstDot >= 0 then (host, firstDot, dot) else (host, host, host)
   }
 
   /** Where the host starting at `host` ends: its path or query, or the end of `url`. */
   private def pathStart(url: String, host: Int): Int = {
     var path = host
-    while (path < url.length && url.charAt(path) != '/' && url.charAt(path) != '?') path += 1
+    while path < url.length && url.charAt(path) != '/' && url.charAt(path) != '?' do path += 1
     path
   }
 
@@ -260,7 +260,7 @@ object CopiedFeedDetector {
   private def domainDot(url: String, firstDot: Int, path: Int): Int = {
     var labelEnd = path
     var dot      = url.lastIndexOf('.', labelEnd - 1)
-    while (dot > firstDot && labelEnd - dot - 1 <= 3) { labelEnd = dot; dot = url.lastIndexOf('.', labelEnd - 1) }
+    while dot > firstDot && labelEnd - dot - 1 <= 3 do { labelEnd = dot; dot = url.lastIndexOf('.', labelEnd - 1) }
     dot
   }
 
@@ -269,17 +269,17 @@ object CopiedFeedDetector {
     val (labelStart, labelEnd, restStart) = sessionParts(url)
     val labelLength = labelEnd - labelStart
     val length      = labelLength + url.length - restStart
-    def at(k: Int): Int = if (k < labelLength) url.charAt(labelStart + k) else url.charAt(restStart + k - labelLength)
+    def at(k: Int): Int = if k < labelLength then url.charAt(labelStart + k) else url.charAt(restStart + k - labelLength)
     var high   = HighSeed
     var low    = LowSeed
     var k      = 0
-    while (k + 1 < length) {
+    while k + 1 < length do {
       val data = (at(k) << 16) + at(k + 1)
       high = MurmurHash3.mix(high, data)
       low  = MurmurHash3.mix(low, data)
       k += 2
     }
-    if (k < length) { high = MurmurHash3.mixLast(high, at(k)); low = MurmurHash3.mixLast(low, at(k)) }
+    if k < length then { high = MurmurHash3.mixLast(high, at(k)); low = MurmurHash3.mixLast(low, at(k)) }
     (MurmurHash3.finalizeHash(high, length).toLong << 32) | (MurmurHash3.finalizeHash(low, length) & 0xffffffffL)
   }
 

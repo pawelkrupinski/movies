@@ -54,7 +54,7 @@ class CinemaScrapeRunner(
     try sink.recordCinemaScrape(cinema, movies, complete, scraper.sourceKey, viaFallback)
     finally archive(scraper, movies, complete, error = None)
     logger.info(s"Refreshed ${cinema.displayName}: ${movies.size} entries in ${t0.millis}ms" +
-      (if (complete) "" else " — listing INCOMPLETE (a page failed or a chunk is missing), so nothing is pruned"))
+      (if complete then "" else " — listing INCOMPLETE (a page failed or a chunk is missing), so nothing is pruned"))
     movies
   }
 

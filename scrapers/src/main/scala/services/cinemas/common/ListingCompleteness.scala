@@ -17,7 +17,7 @@ object ListingCompleteness {
   val Reasons: Seq[ListingCompleteness] = Seq(PageFailed, ChunkIncomplete)
 
   def of(structure: ListingStructure, readsComplete: Boolean): ListingCompleteness =
-    if (structure == ListingStructure.Partial) ChunkIncomplete else if (!readsComplete) PageFailed else Complete
+    if structure == ListingStructure.Partial then ChunkIncomplete else if !readsComplete then PageFailed else Complete
 }
 
 /** Whether a scraper's own structure vouches for the listing its `fetch()` returned being the venue's whole listing
@@ -30,7 +30,7 @@ enum ListingStructure derives CanEqual {
 
 object ListingStructure {
   /** [[Whole]] when `whole`, else [[Partial]]. */
-  def wholeWhen(whole: Boolean): ListingStructure = if (whole) Whole else Partial
+  def wholeWhen(whole: Boolean): ListingStructure = if whole then Whole else Partial
   /** Whole only when every listing composed is. */
   def of(listings: Seq[ListingStructure]): ListingStructure = wholeWhen(listings.forall(_ == Whole))
 }

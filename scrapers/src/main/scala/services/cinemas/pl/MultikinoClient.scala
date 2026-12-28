@@ -34,7 +34,7 @@ class MultikinoClient(
   // Last so the venue-identifying args a caller actually varies stay leading.
   titles:            TitleNormalizer,
 ) extends CinemaScraper {
-  import MultikinoClient._
+  import MultikinoClient.*
 
   private val apiUrl = MultikinoClient.apiUrl(cinemaId)
 

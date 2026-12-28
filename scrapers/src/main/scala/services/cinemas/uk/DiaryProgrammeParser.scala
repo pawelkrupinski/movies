@@ -46,11 +46,11 @@ object DiaryProgrammeParser {
     val booking = main.flatMap(m => Option(m.selectFirst("p.action a[href]"))).map(_.attr("abs:href"))
     val days    = main.toSeq.flatMap(showings(_, today))
     val slots   = days.map(day => BookedSlot(day, booking.filter(_ => days.size == 1)))
-    for {
+    for
       m     <- main
       name  <- heading
       found <- BookedSlot.oneFilm(slots, name)(movie(name, m, doc, page, _, cinema))
-    } yield found
+    yield found
   }
 
   /** The event's showings from `today` on, each cancelled one left out. */

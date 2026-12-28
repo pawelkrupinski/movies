@@ -39,7 +39,7 @@ class KinoForumClient(
   today: => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoForumClient._
+  import KinoForumClient.*
 
   override val cinema: Cinema = KinoForum
 
@@ -79,7 +79,7 @@ object KinoForumClient {
   /** A repertoire row → its film screening, or `None` when the row is a
     * non-film event (no runtime) or lacks a parseable date/time/title. */
   private def parseRow(row: Element): Option[RawSlot] =
-    for {
+    for
       date  <- ScrapeDates.parseDate(row.attr("data-date"))
       time  <- ScrapeClock.parseHHmm(row.attr("data-hour"))
       title <- Option(row.selectFirst(".repertoire-row__title h3 a")).map(_.text.trim).filter(_.nonEmpty)
@@ -87,7 +87,7 @@ object KinoForumClient {
       // list have an empty `__time` cell.
       runtime <- Option(row.selectFirst(".repertoire-row__time")).map(_.text.trim)
                    .flatMap(ScrapeRuntime.firstNumberIn)
-    } yield {
+    yield {
       val booking = Option(row.selectFirst("a.more")).map(_.attr("href")).filter(_.nonEmpty)
       val countries = Option(row.selectFirst(".repertoire-row__production")).map(_.text.trim).filter(_.nonEmpty)
         .map(ScraperParse.commaItems).getOrElse(Seq.empty)

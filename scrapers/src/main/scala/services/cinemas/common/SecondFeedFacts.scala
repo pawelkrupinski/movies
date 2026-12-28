@@ -43,13 +43,13 @@ import play.api.Logging
  */
 class SecondFeedFacts(primary: CinemaScraper, second: CinemaScraper, lastListing: models.Cinema => Try[Seq[CinemaMovie]])
     extends DelegatingCinemaScraper(primary) with Logging {
-  import SecondFeedFacts._
+  import SecondFeedFacts.*
 
   override def scrapeHosts: Set[String] = primary.scrapeHosts ++ second.scrapeHosts
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val listing = primary.fetch()
-    if (!listing.exists(bare)) listing
+    if !listing.exists(bare) then listing
     else {
       val read   = ListingReads.during(Try(second.fetch()))._1
       val stored = read.fold(_ => lastListing(cinema), _ => Success(Nil))
@@ -61,7 +61,7 @@ class SecondFeedFacts(primary: CinemaScraper, second: CinemaScraper, lastListing
 
   private def reportLent(read: Try[Seq[CinemaMovie]], stored: Try[Seq[CinemaMovie]], filled: Int): Unit = (read, stored) match {
     case (Success(_), _) =>
-      if (filled > 0) logger.info(s"${cinema.displayName}: ${second.getClass.getSimpleName} lent its facts to $filled bare row(s)")
+      if filled > 0 then logger.info(s"${cinema.displayName}: ${second.getClass.getSimpleName} lent its facts to $filled bare row(s)")
     case (Failure(t), stored) =>
       stored.failed.foreach(e => logger.warn(s"${cinema.displayName}: its last stored listing not read, no second-feed facts kept: $e"))
       logger.info(s"${cinema.displayName}: the second feed ${second.getClass.getSimpleName} failed, the facts it lent last time kept on " +
@@ -94,7 +94,7 @@ object SecondFeedFacts {
   /** `row` with the facts of the one second-feed row screening it ([[sameScreening]]), when it is bare and that row is a
    *  dated film's ([[states]]); else `row` itself. */
   def lend(row: CinemaMovie, secondRows: Seq[CinemaMovie]): CinemaMovie =
-    if (!bare(row)) row
+    if !bare(row) then row
     else secondRows.filter(sameScreening(row, _)) match {
       case Seq(only) if states(only) =>
         row.copy(

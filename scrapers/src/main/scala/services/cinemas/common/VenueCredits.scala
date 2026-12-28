@@ -98,7 +98,7 @@ object VenueCredits {
     val byField = lines.iterator.map(clean).filter(l => l.nonEmpty && l.length <= MaxCreditLine)
       .flatMap(factsOf).toSeq.distinct.groupBy(_.field)
     // One value per fact — or the page bills more than one film, and none of its facts is the listing's.
-    if (byField.values.exists(_.size > 1)) FilmDetail() else detailOf(byField.values.flatten.toSeq)
+    if byField.values.exists(_.size > 1) then FilmDetail() else detailOf(byField.values.flatten.toSeq)
   }
 
   /** The [[FilmDetail]] `facts` state, each field at most once. */
@@ -128,7 +128,7 @@ object VenueCredits {
   private def factsOf(line: String): Seq[Fact] = {
     val segments = Separator.split(line).iterator.map(_.trim).filter(_.nonEmpty).toSeq
     val labelled = segments.flatMap(labelledFacts)
-    if (labelled.exists(_.field == Director)) labelled
+    if labelled.exists(_.field == Director) then labelled
     else inlineCredit(line) match {
       case credit if credit.nonEmpty => labelled ++ credit
       case _                         => labelled ++ looseProduction(segments.filter(labelledFacts(_).isEmpty).flatMap(items), labelled.nonEmpty)
@@ -142,8 +142,8 @@ object VenueCredits {
     val year       = productionYear(loose)
     val runtime    = loose.flatMap(runtimeOf).headOption
     val production =
-      if (countries.isEmpty && year.isEmpty) Nil
-      else if (year.isEmpty && runtime.isEmpty && !besideLabelled) Nil
+      if countries.isEmpty && year.isEmpty then Nil
+      else if year.isEmpty && runtime.isEmpty && !besideLabelled then Nil
       else countries.map(stripYear).distinct match {
         case Nil => year.map(YearStated(_)).toSeq
         case cs  => Seq(CountriesStated(cs)) ++ year.map(YearStated(_))
@@ -185,7 +185,7 @@ object VenueCredits {
     InlineDirector.findFirstMatchIn(line).toSeq.flatMap { m =>
       val after = m.group(1)
       val (directors, rest) =
-        if (after.contains("|")) { val (d, r) = after.span(_ != '|'); (names(d), items(r.drop(1))) }
+        if after.contains("|") then { val (d, r) = after.span(_ != '|'); (names(d), items(r.drop(1))) }
         else {
           val (d, r) = ScraperParse.commaItems(after).span(!isProductionItem(_))
           (d.flatMap(names), r.flatMap(items))
@@ -194,7 +194,7 @@ object VenueCredits {
       val year      = productionYear(rest)
       val runtime   = rest.flatMap(runtimeOf).headOption
       val corroborated = countries.nonEmpty || year.isDefined || runtime.isDefined
-      if (directors.isEmpty || (m.start > 0 && !corroborated)) Nil
+      if directors.isEmpty || (m.start > 0 && !corroborated) then Nil
       else Seq(Credit(Director, directors)) ++ Option.when(countries.nonEmpty)(CountriesStated(countries)) ++
         year.map(YearStated(_)) ++ runtime.map(Minutes(_))
     }

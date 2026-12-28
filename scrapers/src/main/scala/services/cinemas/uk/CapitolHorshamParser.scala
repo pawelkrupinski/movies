@@ -42,12 +42,12 @@ object CapitolHorshamParser {
   /** The event's showings and details off its page; none when nothing is on sale within the horizon of `today`. */
   def film(page: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val doc   = Jsoup.parse(page, url)
-    val slots = for {
+    val slots = for
       row  <- doc.select("div#book-tickets div.row").asScala.toSeq
       day  <- row.select("p").asScala.headOption.flatMap(p => p.text.trim.split(' ').lastOption.flatMap(last => TimeValue.of(LocalDate.parse(last, DayFormat)))).toSeq if ScrapeHorizon.includes(today)(day)
       link <- row.select("a[href*=book-tickets]").asScala
       time <- ScrapeClock.meridiemClockIn(link.ownText).toSeq
-    } yield Slot(day.atTime(time), Some(link.attr("abs:href")), Option(link.selectFirst("small")).map(_.text.trim).filter(_.nonEmpty).toList)
+    yield Slot(day.atTime(time), Some(link.attr("abs:href")), Option(link.selectFirst("small")).map(_.text.trim).filter(_.nonEmpty).toList)
     val heading = Option(doc.selectFirst("h1")).map(_.ownText.collapsedSpaces).filter(_.nonEmpty)
     val title   = heading.map(Certified.replaceFirstIn(_, ""))
     // The certificate is the title's rating icon or, on an event without one, the "(12A)" its title ends with.

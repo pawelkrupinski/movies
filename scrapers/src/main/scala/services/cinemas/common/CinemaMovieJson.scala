@@ -15,16 +15,16 @@ import services.scrapes.ArchivedFilmDto
  */
 object CinemaMovieJson {
   private val Iso = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-  private implicit val ldtFormat: Format[LocalDateTime] =
+  private given ldtFormat: Format[LocalDateTime] =
     Format(Reads.localDateTimeReads(Iso), Writes(d => JsString(d.format(Iso))))
-  private implicit val showtimeFormat: Format[Showtime] = models.ShowtimeJson.format
-  private implicit val movieFormat: Format[Movie] = Json.format[Movie]
+  private given showtimeFormat: Format[Showtime] = models.ShowtimeJson.format
+  private given movieFormat: Format[Movie] = Json.format[Movie]
 
   /** A slice's films as the scrape archive stores them ([[ArchivedFilmDto]], `CinemaMovie` minus `cinema`): ONE mirror
    *  for both stores, so no field the archive keeps is lost in a chunk. A hand-kept copy here once missed `ageRating`,
    *  then `synopsisExcerpt`: each decoded as its default on the chunked half of the corpus only. The showtimes' digest
    *  is the archive's, never written here; a field a slice from the previous deploy lacks decodes as None. */
-  private implicit val filmFormat: Format[ArchivedFilmDto] = Json.format[ArchivedFilmDto]
+  private given filmFormat: Format[ArchivedFilmDto] = Json.format[ArchivedFilmDto]
 
   def encode(movies: Seq[CinemaMovie]): String = Json.stringify(Json.toJson(movies.map(ArchivedFilmDto.of(_))))
 

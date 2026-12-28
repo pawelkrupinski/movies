@@ -84,5 +84,5 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
     }
   }
 
-  private def pad(s: String): String = if (s.length == 1) s"0$s" else s
+  private def pad(s: String): String = if s.length == 1 then s"0$s" else s
 }

@@ -120,11 +120,11 @@ object ScrapeHorizon {
     val probes   = Seq.newBuilder[scala.util.Try[Boolean]]
     val live     = Seq.newBuilder[A]
     var emptyRun = 0
-    while (steps.hasNext && emptyRun < maxEmpty) {
+    while steps.hasNext && emptyRun < maxEmpty do {
       val step  = steps.next()
       val probe = scala.util.Try(hasProgramme(step))
       probes += probe
-      if (probe.getOrElse(false)) { live += step; emptyRun = 0 }
+      if probe.getOrElse(false) then { live += step; emptyRun = 0 }
       else emptyRun += 1
     }
     ListingPages.requireAnyReached(probes.result())

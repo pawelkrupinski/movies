@@ -667,6 +667,7 @@ lazy val repochecks = (project in file("repochecks"))
 // spec that reads no page outcome imports `services.cinemas.UnreadLedger.unreadLedger` (scrapers' fixtures) itself.
 
 lazy val scrapers = (project in file("scrapers"))
+  .settings(sourceFuture)
   .dependsOn(common, identity, testkit % "test;fixtures->compile")
   .configs(Fixtures)
   .settings(

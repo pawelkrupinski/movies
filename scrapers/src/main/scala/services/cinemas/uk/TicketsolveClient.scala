@@ -71,7 +71,7 @@ class TicketsolveClient(
   programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import TicketsolveClient._
+  import TicketsolveClient.*
 
   private val feedUrl = TicketsolveClient.feedUrl(client)
 
@@ -138,7 +138,7 @@ object TicketsolveClient {
     val feed = Jsoup.parse(xml, "", Parser.xmlParser())
     require(Option(feed.selectFirst("venues")).isDefined, "no <venues> root in the Ticketsolve feed")
 
-    val slots = for {
+    val slots = for
       show  <- feed.select("show").asScala.toSeq if isFilm(show, programme)
       category = child(show, "event_category").getOrElse("")
       name  <- child(show, "name").toSeq
@@ -148,11 +148,11 @@ object TicketsolveClient {
       start <- child(event, "date_time_iso").flatMap(s => TimeValue.of(OffsetDateTime.parse(s).toLocalDateTime)).toSeq
       if !start.toLocalDate.isBefore(today)
       title  = TitleCertificate.replaceFirstIn(name, "").collapsedSpaces if title.nonEmpty
-    } yield Slot(show, title, TitleCertificate.findFirstMatchIn(name).map(_.group(1)), Showtime(
+    yield Slot(show, title, TitleCertificate.findFirstMatchIn(name).map(_.group(1)), Showtime(
       dateTime   = start,
       bookingUrl = child(event, "url"),
       room       = child(event, "venue_layout"),
-      format     = if (isSubtitled(category, event)) List("SUB") else Nil))
+      format     = if isSubtitled(category, event) then List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
       val show        = group.first.show
@@ -226,10 +226,10 @@ object TicketsolveClient {
 
   /** The show's `<properties>`: each property's name and value. */
   private def properties(show: Element): Seq[(String, String)] =
-    show.select("> properties > property").asScala.toSeq.flatMap(p => for {
+    show.select("> properties > property").asScala.toSeq.flatMap(p => for
       name  <- child(p, "name")
       value <- child(p, "value")
-    } yield name -> value)
+    yield name -> value)
 
   private def propertyCertificate(show: Element): Option[String] =
     properties(show).collectFirst { case (name, value) if CertificateProperty.findFirstIn(name).isDefined => value }

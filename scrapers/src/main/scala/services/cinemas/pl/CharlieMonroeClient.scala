@@ -37,7 +37,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val movies = parseHtml(HttpRead.page(http, PageUrl))
     val urls   = movies.flatMap(_.filmUrl).distinct
-    if (urls.isEmpty) movies
+    if urls.isEmpty then movies
     else {
       val details = fetchDetails(urls)
       movies.map(m => withFacts(m, m.filmUrl.flatMap(details.get).getOrElse(DetailFacts.empty)))
@@ -47,8 +47,8 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
   /** The film page's countries over the listing's, its directors where the listing names none. */
   private def withFacts(movie: CinemaMovie, facts: DetailFacts): CinemaMovie =
     movie.copy(
-      movie    = if (facts.countries.isEmpty) movie.movie else movie.movie.copy(countries = facts.countries),
-      director = if (movie.director.isEmpty) facts.director else movie.director)
+      movie    = if facts.countries.isEmpty then movie.movie else movie.movie.copy(countries = facts.countries),
+      director = if movie.director.isEmpty then facts.director else movie.director)
 
   private def fetchDetails(urls: Seq[String]): Map[String, DetailFacts] =
     ListingPages.readEnrichment("charlie-monroe-detail", urls, identity, timeout = ListingPages.SlowPageTimeout)(fetchDetailFactsFor)
@@ -93,7 +93,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
             row.select("button.btn-showtime").asScala.foreach { btn =>
               val time = Option(btn.selectFirst("span.time")).map(_.text().trim)
               val date = Option(btn.selectFirst("span.price")).flatMap(element => normalizeDateKey(element.text()))
-              for (t <- time; d <- date)
+              for t <- time; d <- date do
                 roomMap((title.toLowerCase(Locale.ROOT), d, t)) = hallName
             }
           }
@@ -132,7 +132,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
    *  any day (or month) < 10 fails to match and the room is dropped. */
   private def normalizeDateKey(raw: String): Option[String] =
     raw.trim.split('.') match {
-      case Array(d, m, y) => for { year <- y.toIntOption; month <- m.toIntOption; day <- d.toIntOption } yield dateKey(year, month, day)
+      case Array(d, m, y) => for  year <- y.toIntOption; month <- m.toIntOption; day <- d.toIntOption  yield dateKey(year, month, day)
       case _              => None
     }
 
@@ -158,11 +158,11 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
   /** One `ScreeningEvent` node (the caller picks them by type) as a screening; None when it lacks a title or start. */
   private def parseScreeningEvent(json: JsValue): Option[ScreeningEntry] = {
     val event = json.as[CharlieMonroeWire.ScreeningEvent]
-    for {
+    for
       title     <- event.work.name
       startDate <- event.startDate
       dateTime  <- TimeValue.of(ZonedDateTime.parse(startDate).toLocalDateTime)
-    } yield {
+    yield {
       val runtimeMinutes = event.work.duration.flatMap(ScrapeRuntime.isoDurationMinutes(_))
       ScreeningEntry(
         movie      = Movie(title, runtimeMinutes, event.work.year),

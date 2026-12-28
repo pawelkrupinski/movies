@@ -44,7 +44,7 @@ class KinoPromienClient(
   today:       => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoPromienClient._
+  import KinoPromienClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -174,12 +174,12 @@ object KinoPromienClient {
       val endDay   = Option(m.group(2)).map(_.toInt).getOrElse(startDay)
       val month    = ScrapeDates.PolishMonths.get(m.group(3).toLowerCase(Locale.ROOT))
       val times    = m.group(4).split(",").iterator.flatMap(ScrapeClock.parseHHmm).toSeq
-      for {
+      for
         mth  <- month.toSeq
         day  <- startDay to endDay
         date <- inferredDate(day, mth, today).toSeq
         time <- times
-      } yield LocalDateTime.of(date, time)
+      yield LocalDateTime.of(date, time)
     }
 
   /** A `LocalDate` for `(day, month)` with the year inferred from `today`: this

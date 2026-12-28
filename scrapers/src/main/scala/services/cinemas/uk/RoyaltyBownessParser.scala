@@ -51,11 +51,11 @@ object RoyaltyBownessParser {
   /** A button's showing: its `data-film` ends with the printed day (a year included) and the 24-hour time. */
   private def showing(button: Element, today: LocalDate): Option[LocalDateTime] = {
     val printed = button.attr("data-film")
-    for {
+    for
       day  <- Day.findFirstMatchIn(printed)
       date <- UkPrintedDay.date(day, today)
       time <- ScrapeClock.meridiemClockIn(printed.substring(printed.lastIndexOf(' ') + 1))
-    } yield date.atTime(time)
+    yield date.atTime(time)
   }
 
   private def line(block: Element, label: String): Option[String] =

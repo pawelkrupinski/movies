@@ -222,12 +222,12 @@ object BiletynaClient {
     node.events.getOrElse(Nil).flatMap(parseEvent)
 
   private def parseEvent(ev: BiletynaWire.LdEvent): Option[RawSlot] =
-    for {
+    for
       title <- ev.name
       start <- ev.startDate
       dt    <- TimeValue.of(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime)
       url   <- ev.url.filter(_.nonEmpty)
-    } yield RawSlot(
+    yield RawSlot(
       eventTypes = ev.types,
       title     = title,
       dateTime  = dt,
@@ -275,7 +275,7 @@ object BiletynaClient {
 
   /** Event-feed page `feedPage`'s `records`, when any of them reads. */
   private def readable(page: BiletynaPlacePage, feedPage: Int, records: Seq[BiletynaWire.FeedRecord]): Seq[BiletynaWire.FeedRecord] = {
-    if (records.nonEmpty && records.flatMap(parseFeedEvent).isEmpty)
+    if records.nonEmpty && records.flatMap(parseFeedEvent).isEmpty then
       throw new IllegalStateException(s"${page.url}: none of the ${records.size} records on event-feed page $feedPage parse")
     records
   }
@@ -288,7 +288,7 @@ object BiletynaClient {
    *  with `status: false` or without `events` is a failed read, not an empty page. */
   private[pl] def feedRecords(source: String, json: String): Seq[BiletynaWire.FeedRecord] = {
     val page = Json.parse(json).as[BiletynaWire.FeedPage]
-    if (page.failed)
+    if page.failed then
       throw new IllegalStateException(s"$source: event feed answered status false: ${json.take(200)}")
     page.events match {
       case Some(BiletynaWire.FeedEvents.Records(records))  => records
@@ -314,13 +314,13 @@ object BiletynaClient {
   private val FeedDateTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
   private def parseFeedEvent(ev: BiletynaWire.FeedRecord): Option[RawSlot] =
-    for {
+    for
       eventId <- ev.eventId
       title   <- ev.artistName
       start   <- ev.eventDate
       dt      <- TimeValue.of(java.time.LocalDateTime.parse(start, FeedDateTime))
       film    <- ev.filmPath.filter(_.nonEmpty)
-    } yield RawSlot(
+    yield RawSlot(
       eventTypes = ev.category.flatMap(EventTypeByCategory.get).toSeq,
       title     = title,
       dateTime  = dt,

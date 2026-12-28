@@ -45,12 +45,12 @@ object TivoliWimborneParser {
     JsonLdNodes.of(category).ofType("Event").map(_.as[EventNode]).flatMap(event)
 
   private def event(node: EventNode): Option[Event] =
-    for {
+    for
       name  <- node.name.map(raw => Jsoup.parse(raw).text.collapsedSpaces).filter(_.nonEmpty)
       page  <- node.url.filter(_.nonEmpty)
       first <- node.startDate.filter(_.length >= 19).flatMap(start => ScraperParse.isoDateTime(start.take(19)))
       last  <- node.endDate.flatMap(end => ScrapeClock.isoDate(end.take(10))).orElse(Some(first.toLocalDate))
-    } yield Event(name, page, node.image.filter(_.nonEmpty), first, last)
+    yield Event(name, page, node.image.filter(_.nonEmpty), first, last)
 
   /** The event as a film on the page: None when no screening is on sale within the horizon of `today`. */
   def film(event: Event, pageHtml: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
@@ -58,7 +58,7 @@ object TivoliWimborneParser {
     val lines       = description.toSeq.flatMap(_.children.asScala).flatMap(linesOf)
     val booking     = description.flatMap(d => Option(d.selectFirst("a[href]:containsOwn(Book Now)"))).map(_.attr("abs:href")).filter(_.nonEmpty)
     val typed       = lines.flatMap(typedScreenings(_, event))
-    val starts      = if (typed.nonEmpty) typed else Seq(event.first)
+    val starts      = if typed.nonEmpty then typed else Seq(event.first)
     val showtimes   = starts.distinct.sorted.filter(start => ScrapeHorizon.includes(today)(start.toLocalDate)).map(start => Showtime(dateTime = start, bookingUrl = booking))
     val (title, bracketed) = Bracketed.findFirstMatchIn(event.name) match {
       case Some(m) => (event.name.patch(m.start, "", m.end - m.start).collapsedSpaces, Some(m))

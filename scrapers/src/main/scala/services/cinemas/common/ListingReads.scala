@@ -59,7 +59,7 @@ object ListingReads extends play.api.Logging {
    *  upstream answered is gone (404/410, `ReadOutcome.isAbsent`) is an answer — nothing is
    *  listed there — and leaves the listing complete. */
   def pageFailed(failure: Throwable)(using ledger: ListingLedger): Unit =
-    if (tools.ReadOutcome.isAbsent(failure)) logger.debug(s"a listing page is gone upstream: ${failure.getMessage}")
+    if tools.ReadOutcome.isAbsent(failure) then logger.debug(s"a listing page is gone upstream: ${failure.getMessage}")
     else {
       logger.info(s"a listing page failed, so the listing is incomplete: ${failure.getClass.getSimpleName}: ${failure.getMessage}")
       ledger.record(failure)

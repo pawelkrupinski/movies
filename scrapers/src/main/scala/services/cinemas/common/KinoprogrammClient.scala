@@ -46,7 +46,7 @@ class KinoprogrammClient(
   /** Where film catalogue pages are read — a cache shared across venues in production. */
   filmPages: HttpFetch
 ) extends CinemaScraper with Logging {
-  import KinoprogrammClient._
+  import KinoprogrammClient.*
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
 
@@ -78,7 +78,7 @@ class KinoprogrammClient(
   private def filmDetail(filmPath: String): FilmDetail =
     catalogueUrl(filmPath).fold(FilmDetail()) { url =>
       val read = HttpRead.html(filmPages, url, FilmPageMarker)(body => ReadOutcome.Answered(parseFilmPage(body)))
-      if (read.isFailed) logger.warn(s"kinoprogramm.com film page $url unreadable, serving the grid's fields alone: ${read.explain}")
+      if read.isFailed then logger.warn(s"kinoprogramm.com film page $url unreadable, serving the grid's fields alone: ${read.explain}")
       read.answered.getOrElse(FilmDetail())
     }
 
@@ -121,7 +121,7 @@ object KinoprogrammClient {
    *  no films is a genuinely empty week. */
   private[common] def parseWeek(html: String): Seq[Film] = {
     val doc: Document = Jsoup.parse(html, BaseUrl)
-    if (Option(doc.selectFirst("[data-kino-week-list]")).isEmpty)
+    if Option(doc.selectFirst("[data-kino-week-list]")).isEmpty then
       throw new IllegalStateException("kinoprogramm.com page has no [data-kino-week-list] — layout changed or blocked?")
     doc.select("article[data-kino-week-film]").asScala.toSeq.flatMap(parseFilm)
   }

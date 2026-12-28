@@ -35,11 +35,11 @@ object QftBelfastParser {
     val cards = Jsoup.parse(allFilms, base).select("div.filmCardContainer").asScala.toSeq
     require(cards.nonEmpty, s"no film cards on $base/whats-on/all-films — the template changed")
     cards.flatMap { card =>
-      for {
+      for
         title <- Option(card.selectFirst("h3")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
         path  <- Option(card.selectFirst("div.moreInfo a")).map(_.attr("href")).filter(_.nonEmpty)
         last  <- Option(card.selectFirst("div.nextshowing")).flatMap(runs => days(runs.text).maxOption) if !last.isBefore(today)
-      } yield Card(path, title, Option(card.selectFirst("div.cardImage")).flatMap(poster(base)), last)
+      yield Card(path, title, Option(card.selectFirst("div.cardImage")).flatMap(poster(base)), last)
     }
   }
 
@@ -47,18 +47,18 @@ object QftBelfastParser {
   def film(card: Card, page: String, base: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val doc   = Jsoup.parse(page, base + card.path)
     val rows  = Option(doc.selectFirst("div.showTimesDetailContainer")).toSeq.flatMap(_.select("div.row").asScala)
-    val slots = for {
+    val slots = for
       row  <- rows
       day  <- row.select("div.col-xs-6").asScala.headOption.flatMap(cell => days(cell.text).headOption).toSeq if ScrapeHorizon.includes(today)(day)
       link <- row.select("a.timeTag").asScala
       time <- ScrapeClock.meridiemClockIn(link.text).toSeq
-    } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
+    yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
     BookedSlot.oneFilm(slots, card.title)(movie(card, doc, _, cinema))
   }
 
   private def movie(card: Card, doc: Document, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val info = doc.select("div.otherInfoContainer").asScala.headOption.toSeq.flatMap(_.select("div").asScala).flatMap { row =>
-      for { label <- Option(row.selectFirst("span.title")); value <- Option(row.selectFirst("span.info")) } yield label.text.trim -> value.text.collapsedSpaces
+      for  label <- Option(row.selectFirst("span.title")); value <- Option(row.selectFirst("span.info"))  yield label.text.trim -> value.text.collapsedSpaces
     }.toMap
     CinemaMovie(
       movie     = Movie(
@@ -88,7 +88,7 @@ object QftBelfastParser {
   }
 
   private def poster(base: String)(image: Element): Option[String] =
-    Option(image.attr("data-original")).filter(_.nonEmpty).map(path => if (path.startsWith("http")) path else base + path)
+    Option(image.attr("data-original")).filter(_.nonEmpty).map(path => if path.startsWith("http") then path else base + path)
 
   private def days(text: String): Seq[LocalDate] =
     Day.findAllMatchIn(text).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3))).toSeq

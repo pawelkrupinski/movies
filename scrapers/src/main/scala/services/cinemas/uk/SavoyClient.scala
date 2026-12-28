@@ -103,7 +103,7 @@ object SavoyClient {
      *  pages of the films whose listed synopsis is cut short are read for the whole text. */
     override def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
       val html = HttpRead.page(http, s"$dllBase$page")
-      if (!SavoyFilmBlocks.hasBlocks(html)) parse(html, dllBase, cinema, today)
+      if !SavoyFilmBlocks.hasBlocks(html) then parse(html, dllBase, cinema, today)
       else {
         val pages = SavoyFilmBlocks.cutShort(html, dllBase).distinct
           .flatMap(url => ListingPages.readOptional("savoy-film")(HttpRead.page(http, url)).flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
@@ -134,7 +134,7 @@ object SavoyClient {
       .map(a => a.text.collapsedSpaces -> a.attr("abs:href"))
       .filter { case (name, url) => url.nonEmpty && !url.contains("TcsProgramme_") && (VenueCategory.namesLiveShow(name) || VenueCategory.namesScreen(name)) }
       .distinct
-    if (!tabs.exists { case (name, _) => VenueCategory.namesLiveShow(name) }) Map.empty
+    if !tabs.exists { case (name, _) => VenueCategory.namesLiveShow(name) } then Map.empty
     else tabs.flatMap { case (name, url) =>
       fetch(url).toSeq.flatMap(tab => Jsoup.parse(tab, dllBase).select(s"a[href*=TcsProgramme_], $LinklessTitle").asScala.flatMap(programmeOf))
         .map(_.title -> name)
@@ -154,16 +154,16 @@ object SavoyClient {
    *  empty programme. */
   def parse(html: String, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val events = Json.parse(eventsLiteral(html)).as[SavoyWire.Programme].events.getOrElse(throw new IllegalStateException("the 'var Events' literal holds no Events array of objects"))
-    val slots = for {
+    val slots = for
       event <- events
       title <- titleOf(event).toSeq
       perf  <- event.performances
       when  <- startOf(perf).toSeq if !when.toLocalDate.isBefore(today)
-    } yield Slot(event, title, Showtime(
+    yield Slot(event, title, Showtime(
       dateTime   = when,
-      bookingUrl = perf.url.filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else s"$dllBase$u"),
+      bookingUrl = perf.url.filter(_.nonEmpty).map(u => if u.startsWith("http") then u else s"$dllBase$u"),
       room       = perf.room,
-      format     = if (perf.subtitled.contains("Y")) List("SUB") else Nil
+      format     = if perf.subtitled.contains("Y") then List("SUB") else Nil
     ))
 
     // the venue's own filing of each event: "Live Music", "Theatre" mark the live shows a mixed venue sells beside its films
@@ -211,9 +211,9 @@ object SavoyClient {
       val shifted = (cast.nonEmpty && cast.forall(CountryNames.isCountry)) ||
         (cast.isEmpty && country.size >= 2 && !country.exists(CountryNames.isCountry))
       val byField =
-        if (!shifted) Credits(director, cast, country)
+        if !shifted then Credits(director, cast, country)
         else Credits(
-          director  = if (director.nonEmpty) director else year.filter(ScraperParse.yearIn(_).isEmpty),
+          director  = if director.nonEmpty then director else year.filter(ScraperParse.yearIn(_).isEmpty),
           cast      = country,
           countries = cast)
       val (directorYears, directors) = byField.director.partition(BareYear.matches)
@@ -304,16 +304,16 @@ object SavoyClient {
 
   /** One date row's performances: each `StartTimeAndStatus` span's time on the row's day. */
   private def rowShowtimes(programme: Programme, dateCell: Element, today: LocalDate): Seq[(Programme, Showtime)] =
-    for {
+    for
       day  <- rowDate(dateCell.text).toSeq if !day.isBefore(today)
       span <- Option(dateCell.parent).toSeq.flatMap(_.select("span.StartTimeAndStatus").asScala)
       time <- ScrapeClock.meridiemClockIn(span.text).toSeq
-    } yield programme -> Showtime(
+    yield programme -> Showtime(
       dateTime   = day.atTime(time),
       bookingUrl = Option(span.selectFirst("a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
       // A performance note such as "(Descriptive subtitles)": the box office's own subtitled
       // flag, which the `WhatsOn` literal carries as `"SU":"Y"`.
-      format     = if (ScraperParse.mentionsSubtitles(span.text)) List("SUB") else Nil)
+      format     = if ScraperParse.mentionsSubtitles(span.text) then List("SUB") else Nil)
 
   /** The film a `TcsProgramme_` link — or, where the template links none, the block's
    *  title heading ("Sense and Sensibility / SHOWTIMES") — names; `None` for an untitled
@@ -356,7 +356,7 @@ object SavoyClient {
   private def endOfObject(s: String, start: Int): Int = {
     @annotation.tailrec
     def scan(i: Int, depth: Int, inString: Boolean): Int =
-      if (i >= s.length) throw new IllegalArgumentException("the 'var Events' literal never closes")
+      if i >= s.length then throw new IllegalArgumentException("the 'var Events' literal never closes")
       else (s.charAt(i), inString) match {
         case ('\\', true)               => scan(i + 2, depth, inString)
         case ('"', _)                   => scan(i + 1, depth, !inString)
@@ -374,11 +374,11 @@ object SavoyClient {
 
   /** "2026-10-15" + "1830" → 2026-10-15T18:30. */
   private def startOf(perf: SavoyWire.Performance): Option[LocalDateTime] =
-    for {
+    for
       day  <- perf.startDate
       hhmm <- perf.startTime.filter(_.matches("\\d{4}"))
       at   <- ScraperParse.isoDateTime(s"${day}T${hhmm.take(2)}:${hhmm.drop(2)}")
-    } yield at
+    yield at
 
   /** Savoy HTML-escapes its text fields inside the JSON ("Royal Ballet &amp; Opera"). */
   private def unescape(s: String): String = Parser.unescapeEntities(s, false).trim

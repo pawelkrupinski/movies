@@ -38,12 +38,12 @@ object TicketManagerFeed {
       throw new IllegalStateException(s"$siteRoot feed is not an array: ${body.take(120)}"))
     records.flatMap { record =>
       val fragment = Jsoup.parseBodyFragment(record.title.getOrElse(""), siteRoot)
-      for {
+      for
         day   <- record.date.flatMap(stamp => ScrapeClock.isoDate(stamp.take(10)))
         title <- Option(fragment.selectFirst("p.event-title")).map(_.text.trim).filter(_.nonEmpty)
         hour  <- Option(fragment.selectFirst("p.event-hour")).flatMap(p => ScreeningHour.findFirstMatchIn(p.text))
         time  <- ScrapeClock.parseHHmm(hour.group(1).replace('.', ':'))
-      } yield Screening(
+      yield Screening(
         billedTitle = title,
         dateTime    = LocalDateTime.of(day, time),
         bookingUrl  = Option(fragment.selectFirst("a.bt[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),

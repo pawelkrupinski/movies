@@ -57,7 +57,7 @@ class UptimeRecordingScraper(
   /** The answered tick's `outcome` stamped on the monitor -- a success marked `thin` when it held nothing near -- and
    *  told the listener. */
   private def recorded(outcome: ScrapeOutcome, ms: Long, thin: ListingThinness): Unit = {
-    if (outcome == ScrapeOutcome.Empty) monitor.recordEmpty(cinema.displayName, ms)
+    if outcome == ScrapeOutcome.Empty then monitor.recordEmpty(cinema.displayName, ms)
     else monitor.recordSuccess(cinema.displayName, ms, thin = thin)
     notifyOutcome(outcome)
   }
@@ -66,7 +66,7 @@ class UptimeRecordingScraper(
 object UptimeRecordingScraper {
   /** An answered tick's outcome: empty when its films hold no screening, else a success. */
   def outcomeOf(result: Seq[CinemaMovie]): ScrapeOutcome =
-    if (result.iterator.map(_.showtimes.size).sum == 0) ScrapeOutcome.Empty else ScrapeOutcome.Success
+    if result.iterator.map(_.showtimes.size).sum == 0 then ScrapeOutcome.Empty else ScrapeOutcome.Success
 
   /** Compact `ClassName: message` label (capped at 1000 chars) for the uptime
    *  errors list. A `FallbackHttpFetch` message nests one line per backend

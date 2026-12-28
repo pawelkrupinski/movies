@@ -36,10 +36,10 @@ object SjtScarboroughParser {
     val articles = Jsoup.parse(events, base).select("article[datatype]").asScala.toSeq
     require(articles.nonEmpty, s"no events on $base/events — the template changed")
     articles.filter(_.attr("datatype") == "cinema").flatMap { article =>
-      for {
+      for
         link  <- Option(article.selectFirst("h3 a[href]"))
         name   = link.text.collapsedSpaces if name.nonEmpty
-      } yield Card(link.attr("href"), titleOf(name), Certified.findFirstMatchIn(name).map(_.group(2)),
+      yield Card(link.attr("href"), titleOf(name), Certified.findFirstMatchIn(name).map(_.group(2)),
                    Option(article.selectFirst("img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty))
     }
   }
@@ -51,11 +51,11 @@ object SjtScarboroughParser {
   /** The event's showings and details off its page; none with no showing on sale within the horizon of `today`. */
   def film(card: Card, page: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val doc   = Jsoup.parse(page, url)
-    val slots = for {
+    val slots = for
       link <- doc.select("a[data-analytics-showing-date]").asScala.toSeq
       day  <- ScrapeClock.isoDate(link.attr("data-analytics-showing-date")).toSeq if ScrapeHorizon.includes(today)(day)
       time <- ScrapeClock.isoTime(link.attr("data-analytics-showing-time")).toSeq
-    } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
+    yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
     BookedSlot.oneFilm(slots, card.title)(movie(card, doc, url, _, cinema))
   }
 

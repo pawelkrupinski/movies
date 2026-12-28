@@ -47,7 +47,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoGwiazdaKetrzynClient(http: HttpFetch, override val cinema: Cinema = KinoGwiazdaKetrzyn) extends SingleSiteScraper {
 
-  import KinoGwiazdaKetrzynClient._
+  import KinoGwiazdaKetrzynClient.*
 
   protected def siteUrl: String = RepertoireUrl
 
@@ -96,10 +96,10 @@ object KinoGwiazdaKetrzynClient {
     val meta     = Option(document.selectFirst("h1")).map(_.parent).toSeq
       .flatMap(_.select("h1 + div span > span").asScala).map(_.text.trim).filter(_.nonEmpty)
     val format   = FormatTags.formatTokensIn(meta.mkString(" ").toLowerCase(Locale.ROOT))
-    for {
+    for
       title <- Option(document.selectFirst("h1")).map(_.text.trim).filter(_.nonEmpty)
       showtimes = screenings(document, format) if showtimes.nonEmpty
-    } yield CinemaMovie(
+    yield CinemaMovie(
       movie = Movie(
         title          = title,
         runtimeMinutes = meta.collectFirst { case Runtime(minutes) => minutes.toInt },
@@ -137,10 +137,10 @@ object KinoGwiazdaKetrzynClient {
 
   private def screening(row: Element, format: List[String]): Option[Showtime] = {
     val times = row.select("time[datetime]").asScala.toSeq.map(_.attr("datetime").trim)
-    for {
+    for
       date <- times.headOption.flatMap(ScrapeClock.isoDate)
       time <- times.lift(1).flatMap(ScrapeClock.parseHHmm)
-    } yield Showtime(
+    yield Showtime(
       dateTime   = LocalDateTime.of(date, time),
       bookingUrl = Option(row.selectFirst("a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
       format     = format

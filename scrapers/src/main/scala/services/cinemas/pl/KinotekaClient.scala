@@ -107,13 +107,13 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
   private def parsePage(html: String): Seq[SluggedScreening] =
     Jsoup.parse(html).select("article.e-movie").asScala.toSeq.flatMap { art =>
       val genres = Option(art.selectFirst("p.e-movie__category")).toSeq.flatMap(c => ScraperParse.genreNames(ScraperParse.commaItems(c.text)))
-      for {
+      for
         link  <- Option(art.selectFirst("h3.e-movie__heading a[href]")).toSeq
         slug  <- SlugPat.findFirstMatchIn(link.attr("href")).map(_.group(1)).toSeq
         title <- Some(link.text.trim).filter(_.nonEmpty).toSeq
         a     <- art.select("a[data-hour][data-day]").asScala.toSeq
         dt    <- KinotekaClient.parseDateTime(a.attr("data-day"), a.attr("data-hour"))
-      } yield {
+      yield {
         val booking = Seq("data-buy-link", "href").map(a.attr).find(v => v.nonEmpty && v != "#")
         SluggedScreening(slug, title, genres, dt, booking, posterUrl = Option(a.attr("data-poster-link")).filter(_.nonEmpty))
       }
@@ -160,7 +160,7 @@ object KinotekaClient {
       // an agenda heading is present, keep only the prose paragraphs before it.
       synopsis      = Option(document.selectFirst("div.mce-content-body")).map { body =>
                         val ps = body.select("p").asScala.toSeq
-                        if (ps.exists(_.text.trim.toLowerCase(Locale.ROOT).startsWith("harmonogram")))
+                        if ps.exists(_.text.trim.toLowerCase(Locale.ROOT).startsWith("harmonogram")) then
                           ps.map(_.text.trim).takeWhile(!_.toLowerCase(Locale.ROOT).startsWith("harmonogram")).filter(_.nonEmpty).mkString("\n\n")
                         else SynopsisProse.blockText(body).trim
                       }.map(_.trim).filter(_.length > 20)

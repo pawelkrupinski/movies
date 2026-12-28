@@ -78,11 +78,11 @@ object MonadBoxOfficeParser {
 
   private def screening(performance: Folder, origin: String, today: LocalDate): Option[Showtime] = {
     val extra = performance.extra
-    for {
+    for
       day  <- extra.performanceDate
       time <- extra.performanceTime
       at   <- UkPrintedDay.spokenSlot(s"$day $time", today)
-    } yield Showtime(at, extra.performanceUrl.map(origin + _), extra.spaceData.map(_.plain).filter(_.nonEmpty), Nil)
+    yield Showtime(at, extra.performanceUrl.map(origin + _), extra.spaceData.map(_.plain).filter(_.nonEmpty), Nil)
   }
 
   /** The JSON a page assigns to a variable of its own (`var _Folder = {…};`), one line each. */

@@ -99,10 +99,10 @@ object OcineParser {
    *  time is picked: the ticketing app's root, told which screening (`plan`, the
    *  session's `planificacio`) it was entered for. */
   private def session(s: OcineWire.Session, baseUrl: String, format: List[String]): Option[Showtime] =
-    for {
+    for
       date <- s.data.flatMap(ScrapeClock.isoDate)
       time <- s.hora.flatMap(ScrapeClock.isoTime)
-    } yield Showtime(
+    yield Showtime(
       LocalDateTime.of(date, time),
       s.planificacio.map(plan => s"$baseUrl/?plan=$plan&extern=1&idioma=es"),
       s.nomSala,
@@ -162,7 +162,7 @@ object OcineParser {
    *  part of the real title is never one of them. */
   def cleanTitle(raw: String): String = {
     val stripped = TrailingMarker.replaceFirstIn(raw, "").trim
-    if (stripped.isEmpty) raw.trim else stripped
+    if stripped.isEmpty then raw.trim else stripped
   }
 
   private val TrailingMarker =

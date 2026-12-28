@@ -46,7 +46,7 @@ class KinoTatryClient(
   today:            => LocalDate
 ) extends SingleSiteScraper {
 
-  import KinoTatryClient._
+  import KinoTatryClient.*
 
   protected def siteUrl: String = HomepageUrl
 
@@ -102,7 +102,7 @@ object KinoTatryClient {
           .flatMap(slotTimes(_, today))
           .distinct
           .sortBy(_.dateTime)
-        if (showtimes.isEmpty) None
+        if showtimes.isEmpty then None
         else Some(CinemaMovie(
           movie       = Movie(title),
           cinema      = cinema,

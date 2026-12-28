@@ -44,10 +44,10 @@ object WhitbyPavilionParser {
 
   /** The card's film when it has a title and a screening on sale. */
   private def listing(card: Element, showtimes: Seq[Showtime]): Option[Listed] =
-    for {
+    for
       link <- card.select("h2 a[href]").asScala.find(_.text.trim.nonEmpty) // the card's own wrapping link, split off by the parser, is empty
       raw   = link.text.collapsedSpaces if showtimes.nonEmpty && raw.nonEmpty
-    } yield TitleWithCertificate.findFirstMatchIn(raw) match {
+    yield TitleWithCertificate.findFirstMatchIn(raw) match {
       case Some(m) => Listed(m.group(1), link.attr("href"), AgeRating.normalize(m.group(2)), showtimes)
       case None    => Listed(raw, link.attr("href"), None, showtimes)
     }
