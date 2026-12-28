@@ -19,6 +19,14 @@ class RunScopedDatabaseNameSpec extends AnyFlatSpec with Matchers {
     RunScopedDatabaseName.owner("kinowo_isolated_hc_pl_p0_76415_175368434956833") shouldBe Some(76415L)
   }
 
+  // TEST_DATABASE_PER_JVM's prefix (`kinowo_pid<pid>`) already carries a marker, and every name built on it appends its own.
+  it should "belong to the run whose marker it ends on, not to the one its per-JVM prefix names" in {
+    RunScopedDatabaseName.owner("kinowo_pid222_sweep-probe_pid111") shouldBe Some(111L)
+    RunScopedDatabaseName.owner("kinowo_pid222_isolated_cut_pl_pid111_998") shouldBe Some(111L)
+    RunScopedDatabaseName.orphans(Seq("kinowo_pid222_sweep-probe_pid111", "kinowo_pid222_sweep-probe_pid222"), alive = _ == 222L) shouldBe
+      Seq("kinowo_pid222_sweep-probe_pid111")
+  }
+
   "the orphan sweep" should "pick only run-scoped databases whose run has ended" in {
     val names = Seq(
       "kinowo_stamped-rows_pid111", "kinowo_isolated_cut_pl_pid111_998", "kinowo_isolated_hc_pl_p0_111_175368434956833",

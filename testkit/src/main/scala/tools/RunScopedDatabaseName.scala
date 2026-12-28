@@ -44,9 +44,10 @@ object RunScopedDatabaseName {
    *  `kinowo_isolated_<purpose>_<pid>_<nanos>`. */
   private val LegacyIsolated = """^kinowo_isolated_.+_(\d+)_\d+$""".r
 
-  /** The pid of the run that owns `name`, when it is a run-scoped name. */
+  /** The pid of the run that owns `name`, when it is a run-scoped name: its LAST marker's, the one this object appended --
+   *  a per-JVM prefix (`TEST_DATABASE_PER_JVM`, `kinowo_pid<pid>`) before it is a marker too. */
   def owner(name: String): Option[Long] =
-    Owned.findFirstMatchIn(name).orElse(LegacyIsolated.findFirstMatchIn(name)).map(_.group(1).toLong)
+    Owned.findAllMatchIn(name).toSeq.lastOption.orElse(LegacyIsolated.findFirstMatchIn(name)).map(_.group(1).toLong)
 
   /** Of `names`, those whose owning run is no longer `alive`. */
   def orphans(names: Seq[String], alive: Long => Boolean): Seq[String] =
