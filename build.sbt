@@ -68,6 +68,8 @@ ThisBuild / scalacOptions ++= Seq(
   // A type parameter shadowing an outer one, and a constructor parameter shadowing a field the class inherits (a
   // subclass passing `cache` to its parent's `cache` and then reading its own copy): rename the parameter.
   "-Wshadow:all",
+  // A union inferred for a type argument (`getOrElse("—")` over an `Option[Int]`, `shouldBe Some(1)` of an `Option[Long]`): ascribe the type.
+  "-Winfer-union",
   // Warnings are errors: a warning must be fixed (or explicitly silenced via a
   // `-Wconf` rule below), never merged. Keeps the build warning-clean over time.
   "-Werror",

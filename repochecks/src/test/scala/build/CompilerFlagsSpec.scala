@@ -28,10 +28,10 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     lintCompile should not include "-Wunreasonable-catch"
   }
 
-  "the main-only compiler options" should "refuse a union inferred for a type argument in main sources" in {
+  "the shared compiler options" should "refuse a union inferred for a type argument in every compile configuration, tests included" in {
+    sharedOptions should include("\"-Winfer-union\"")
     val mainOnly = RepoFile.withoutComments(RepoFile.read("project/MainSourceInitChecks.scala"))
-    mainOnly should include("val inferUnion = \"-Winfer-union\"")
-    mainOnly should include("MainOnlyFlags.inferUnion")
+    mainOnly should not include "-Winfer-union"
   }
 
   /** The modules whose main sources compile under `-source:future` (the owner's stricter-scalac plan, step 3), smallest first. */
