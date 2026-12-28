@@ -18,10 +18,12 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import code_reports  # noqa: E402
 import mutation_changed  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_git import InMemoryGitRepo  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
+from vcs.tool_github import InMemoryGh  # noqa: E402
 
 BASE_FILE = "base/src/main/scala/tools/Text.scala"
 IDENTITY_FILE = "identity/src/main/scala/services/identity/Rule.scala"
@@ -126,6 +128,52 @@ class PlanTest(unittest.TestCase):
         self.assertEqual((planned["run"], planned["why"]), ("false", "no base to diff against"))
 
 
+class PreviousReportTest(unittest.TestCase):
+    """The weekly run hands each row's newest earlier report to the fork (killer-first order); the changed-files run does the
+    same for the modules it mutates, through the weekly run's own lookup (code_reports.previous_runs)."""
+
+    def test_the_plan_names_each_selected_module_s_newest_other_run_a_sharded_one_by_the_shard_holding_its_files(self) -> None:
+        files = Files.in_memory()
+        files.write_text(code_reports.SHARD_FILE, f"identity\t7\t{IDENTITY_FILE}\nidentity\t3\tidentity/src/main/scala/Other.scala\n")
+        query = "repos/o/r/actions/artifacts?name=mutation-report-{}&per_page=20"
+
+        def listing(run: int) -> object:
+            return {"artifacts": [{"workflow_run": {"id": run}, "created_at": "2026-12-21T00:00:00Z", "expired": False}]}
+        git = InMemoryGitRepo()
+        root = git.commit({"README": "r"}, "root")
+        head = git.commit({BASE_FILE: "a", IDENTITY_FILE: "i", "web/src/main/scala/W.scala": "w"}, "change")
+        gh = InMemoryGh(api={query.format("base"): listing(41), query.format("identity-7of12"): listing(42),
+                             query.format("web"): {"artifacts": []}})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = mutation_changed.main(["plan", "--head", head, "--base", root, "--repository", "o/r", "--run", "9"],
+                                         files, gh, git, lambda: None, {})
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(outputs(out.getvalue().splitlines())["previous"]),
+                         {"base": {"name": "base", "run": "41"}, "identity": {"name": "identity-7of12", "run": "42"}})
+
+    def test_the_run_downloads_each_module_s_report_and_hands_it_to_the_fork_one_missing_loses_only_the_order(self) -> None:
+        files = Files.in_memory()
+
+        class Downloading(Stryker):
+            def ran(self, command: Command) -> int:
+                if command.argv[:3] == ["gh", "run", "download"] and "mutation-report-base" in command.argv:
+                    self.files.write_text(f"{command.argv[-1]}/stryker4s-report/2026-12-21/report.json", report({}))
+                return super().ran(command)
+        runner = Downloading(files, [report({}), report({})])
+        previous = json.dumps({"base": {"name": "base", "run": "41"}, "identity": {"name": "identity-7of12", "run": "42"}})
+        code, _ = run_tool(["run", "--selection", json.dumps({"base": [BASE_FILE], "identity": [IDENTITY_FILE]}), "--sbt", "sbt",
+                            "--log", "/log", "--out", "out", "--previous", previous, "--repository", "o/r"],
+                           files, runner, InMemoryGitRepo())
+        self.assertEqual(code, 0)
+        downloads = [c.argv for c in runner.commands if c.argv[:3] == ["gh", "run", "download"]]
+        self.assertEqual([d[3] for d in downloads], ["41", "42"])
+        base, identity = runner.stryker_runs()
+        self.assertIn('set base/strykerPreviousReport := file("/work/target/previous-mutation-report/base/stryker4s-report/'
+                      '2026-12-21/report.json")', base)
+        self.assertFalse([a for a in identity if "strykerPreviousReport" in a])
+
+
 class RunTest(unittest.TestCase):
     def setUp(self) -> None:
         self.files = Files.in_memory()
@@ -176,6 +224,15 @@ class WorkflowTest(unittest.TestCase):
             text = workflow.read()
         self.assertIn('run: scripts/ci/measure-lane.sh measure >> "$GITHUB_OUTPUT"', text)
         self.assertNotIn("measure-lane.sh explore", text)
+
+    def test_the_workflow_looks_up_and_downloads_the_previous_reports(self) -> None:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, ".github", "workflows", "mutation-changed.yml"), encoding="utf-8") as workflow:
+            text = workflow.read()
+        self.assertIn('--repository "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID"', text)
+        self.assertIn("test/resources/mutation-shards.tsv", text)
+        self.assertIn("previous: ${{ steps.plan.outputs.previous }}", text)
+        self.assertIn('--previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY"', text)
 
 
 if __name__ == "__main__":

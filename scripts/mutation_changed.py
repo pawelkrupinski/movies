@@ -14,11 +14,16 @@ the same excluded specs, the integration suites of common, identity, web and wor
       pushes queued behind a run collapse into one run over all of them), else --fallback (a push's `before`). Prints
       GITHUB_OUTPUT lines: `run=true|false`, `range=<base>..<head>`, `selection=<json>` ({module: [paths]}, at most
       --max-files files, default 12; the rest are left to the weekly run and named in `why`), `integration=true|false`
-      (a selected module mutates under its integration suites too: the job starts Mongo), `why=<one line>`.
-  scripts/mutation-changed run --selection JSON [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE] [--out DIR]
+      (a selected module mutates under its integration suites too: the job starts Mongo), `why=<one line>`,
+      `previous=<json>` ({module: {name, run}}: with --repository O/R and --run ID, the weekly run's lookup
+      (code_reports.previous_runs) of the newest other run keeping the `mutation-report-<name>` artifact of each selected
+      module -- a sharded module's name that of the shard holding most of the selected files; {} for none).
+  scripts/mutation-changed run --selection JSON [--previous JSON --repository O/R] [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE] [--out DIR]
       Stryker over each module's selected files, a module at a time; then the survivors (Survived and NoCoverage) per
       file: GitHub `::warning` annotations (one a surviving file) and a Markdown summary on stdout, and `survivors.tsv`
-      (path, line, status, mutator, replacement) in --out (default target/mutation-changed). Exit 1 when sbt failed or
+      (path, line, status, mutator, replacement) in --out (default target/mutation-changed). --previous: each module's
+      earlier report is downloaded (`gh run download`) and handed to the fork as the weekly run's is (killer-first order);
+      one that cannot be downloaded only loses the order. Exit 1 when sbt failed or
       wrote no report for a module: survivors alone never fail it.
 
 THE SELECTION is pure (`selected`): a changed, added or renamed `<module>/src/main/scala/**.scala` of a module the weekly
@@ -38,10 +43,11 @@ from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Seq
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import code_reports  # noqa: E402
+from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_git import Git, GitRepo, SubprocessGitRepo  # noqa: E402
-from tool_process import Runner, SubprocessRunner  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "mutation-changed.yml"
@@ -102,15 +108,41 @@ def why_line(chosen: Sequence[Target], left: Sequence[Target]) -> str:
     return f"{len(chosen)} changed production Scala file(s){rest}"
 
 
-def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int) -> List[str]:
-    """The plan's GITHUB_OUTPUT lines over the range's changed paths (`base` None: no range to read)."""
+def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int,
+               previous: Optional[Callable[[Mapping[str, List[str]]], Mapping[str, Mapping[str, str]]]] = None) -> List[str]:
+    """The plan's GITHUB_OUTPUT lines over the range's changed paths (`base` None: no range to read); `previous` answers
+    each selected module's earlier report ({module: {name, run}}) from the selection."""
     if not base:
-        return ["run=false", f"range=..{head}", "selection={}", "integration=false", "why=no base to diff against"]
+        return ["run=false", f"range=..{head}", "selection={}", "integration=false", "previous={}",
+                "why=no base to diff against"]
     chosen, left = selected(changed, most)
     integration = any(t.module in code_reports.INTEGRATION_MODULES for t in chosen)
+    grouped = by_module(chosen)
     return [f"run={str(bool(chosen)).lower()}", f"range={base}..{head}",
-            f"selection={json.dumps(by_module(chosen), separators=(',', ':'))}",
-            f"integration={str(integration).lower()}", f"why={why_line(chosen, left)}"]
+            f"selection={json.dumps(grouped, separators=(',', ':'))}",
+            f"integration={str(integration).lower()}",
+            f"previous={json.dumps(previous(grouped) if previous else {}, separators=(',', ':'))}",
+            f"why={why_line(chosen, left)}"]
+
+
+def previous_row(files: Files, module: str, paths: Sequence[str]) -> str:
+    """The weekly run's row whose report holds `module`'s selected `paths`: the module's own, or the pinned shard
+    (code_reports.SHARD_FILE) holding most of them (the lowest on a tie; a path not pinned counts for none)."""
+    count = code_reports.SHARDED_MODULES.get(module, 0)
+    if not count:
+        return module
+    pinned = code_reports.pinned_shards(files.read_text(code_reports.SHARD_FILE), module) if files.is_file(code_reports.SHARD_FILE) else {}
+    held = Counter(pinned[p] for p in paths if p in pinned)
+    return f"{module}-{min(range(1, count + 1), key=lambda i: (-held[i], i))}of{count}"
+
+
+def previous_of(files: Files, gh: tool_github.GitHub, repository: str, run: str, selection: Mapping[str, List[str]]
+                ) -> Mapping[str, Mapping[str, str]]:
+    """{module: {name, run}} of each selected module's row whose last report some other run still keeps (the weekly run's
+    own lookup, code_reports.previous_runs)."""
+    names = {module: previous_row(files, module, paths) for module, paths in selection.items()}
+    kept = code_reports.previous_runs(gh, repository, run, list(names.values()))
+    return {module: {"name": name, "run": kept[name]} for module, name in names.items() if kept.get(name)}
 
 
 # ── the report (pure) ────────────────────────────────────────────────────────────────────────────────────────────
@@ -172,17 +204,21 @@ def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[s
     return answer if isinstance(answer, list) else None
 
 
-def cmd_plan(argv: List[str], git: GitRepo, runs: Runs) -> int:
+def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Runner, env: Mapping[str, str]) -> int:
     parser = argparse.ArgumentParser(prog="mutation-changed plan")
     parser.add_argument("--head", required=True)
     parser.add_argument("--base", default="")
     parser.add_argument("--fallback", default="")
     parser.add_argument("--max-files", type=int, default=MAX_FILES)
+    parser.add_argument("--repository", default="", help="O/R: look up each module's previous report there")
+    parser.add_argument("--run", default="", help="this run's id, whose own artifacts are no previous report")
     args = parser.parse_args(argv)
+    gh = tool_github.GitHub(runner, env, files)
+    previous = (lambda selection: previous_of(files, gh, args.repository, args.run, selection)) if args.repository else None
     base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head)) or args.fallback
     valid = base if base and git.resolve(base) else None
     changed = git.changed(valid, args.head, "ACMR") if valid else []
-    print("\n".join(plan_lines(valid, args.head, changed, args.max_files)))
+    print("\n".join(plan_lines(valid, args.head, changed, args.max_files, previous)))
     return 0
 
 
@@ -196,15 +232,33 @@ def run_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--selection", required=True)
     parser.add_argument("--concurrency", type=int, default=2)
     parser.add_argument("--out", default=OUT)
+    parser.add_argument("--previous", default="{}", help="JSON {module: {name, run}} of earlier reports to download")
+    parser.add_argument("--repository", default="", help="O/R the earlier reports' runs are of")
     code_reports.sbt_flags(parser, os.path.join(code_reports.TOOLS, "target", "mutation-changed.log"))
     return parser.parse_args(argv)
 
 
-def module_runs(selection: str, concurrency: int) -> List[Tuple[str, List[str]]]:
-    """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings."""
+def module_runs(selection: str, concurrency: int, previous: Mapping[str, str]) -> List[Tuple[str, List[str]]]:
+    """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings;
+    `previous` each module's earlier report.json, handed to the fork."""
     chosen: Mapping[str, List[str]] = json.loads(selection)
-    return [(m, code_reports.mutation_commands(m, str(concurrency), chosen[m]))
+    return [(m, code_reports.mutation_commands(m, str(concurrency), chosen[m], previous.get(m)))
             for m in code_reports.PRODUCTION_MODULES if chosen.get(m)]
+
+
+def downloaded_reports(files: Files, runner: Runner, env: Mapping[str, str], repository: str, wanted: str
+                       ) -> Dict[str, str]:
+    """Each module's earlier report.json (path), its artifact downloaded from the run `wanted` ({module: {name, run}}) names;
+    a module whose download failed or held none is left out: it only loses the order."""
+    found: Dict[str, str] = {}
+    for module, entry in json.loads(wanted).items():
+        directory = os.path.join("target", "previous-mutation-report", module)
+        runner.run(Command(["gh", "run", "download", entry["run"], "--repo", repository, "-n",
+                            f"mutation-report-{entry['name']}", "-D", directory], env))
+        report = newest_report(files, directory)
+        if report:
+            found[module] = files.path(report)
+    return found
 
 
 def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequence[str]) -> Optional[List[str]]:
@@ -219,7 +273,8 @@ def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str
     args = run_args(argv)
     sbt, jvm_env = code_reports.sbt_program(args.sbt), code_reports.capped(env, args.cores)
     run: Callable[[Sequence[str]], int] = lambda commands: code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
-    results = [(m, mutated(files, run, commands)) for m, commands in module_runs(args.selection, args.concurrency)]
+    earlier = downloaded_reports(files, runner, env, args.repository, args.previous)
+    results = [(m, mutated(files, run, commands)) for m, commands in module_runs(args.selection, args.concurrency, earlier)]
     status, lines, table = outcome(results)
     files.write_text(os.path.join(args.out, "survivors.tsv"), table)
     print("\n".join(lines))
@@ -232,7 +287,7 @@ COMMANDS = ("plan", "run")
 def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs, env: Mapping[str, str]) -> int:
     command = argv[0] if argv[:1] and argv[0] in COMMANDS else ""
     if command == "plan":
-        return cmd_plan(argv[1:], git, runs)
+        return cmd_plan(argv[1:], git, runs, files, runner, env)
     if command == "run":
         return cmd_run(argv[1:], files, runner, env)
     print(f"usage: mutation-changed {' | '.join(COMMANDS)} (see {__file__})", file=sys.stderr)
