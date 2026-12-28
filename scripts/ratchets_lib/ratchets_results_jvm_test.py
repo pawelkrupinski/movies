@@ -18,7 +18,7 @@ from ratchets.seams.tool_files import Files  # noqa: E402
 class JvmGatesTest(unittest.TestCase):
     REGISTRY = "table-language\ttest/resources/length-baseline.tsv\tScala\ntable-language\ttest/resources/scala-family-baseline.tsv\tScala\n" \
                "table-language\ttest/resources/synchronized-baseline.tsv\tScala\ntable-language\ttest/resources/scala-mixed-exceptions.tsv\tScala\n" \
-               "table-language\ttest/resources/scala-warnings-baseline.tsv\tScala\n"
+               "table-language\ttest/resources/scala-warnings-baseline.tsv\tScala\ntable-language\ttest/resources/scala-safety-baseline.tsv\tScala\n"
 
     def test_only_scala_baselines_nobody_recorded_become_gates_over_the_one_rows_file(self) -> None:
         files = Files.in_memory()
@@ -28,6 +28,8 @@ class JvmGatesTest(unittest.TestCase):
         self.assertEqual(arguments, [
             "--gate", "name=scala length,baseline=test/resources/length-baseline.tsv,rows=/j/quality.rows,exceptions=test/resources/quality-exceptions.tsv",
             "--gate", "name=scala scala-family,baseline=test/resources/scala-family-baseline.tsv,rows=/j/quality.rows,exceptions=test/resources/scala-mixed-exceptions.tsv",
+            "--gate", "name=scala scala-safety,baseline=test/resources/scala-safety-baseline.tsv,rows=/j/quality.rows,"
+                      "exceptions=test/resources/scala-mixed-exceptions.tsv:test/resources/suppress-warnings-exceptions.tsv",
             "--gate", "name=scala coupling,baseline=test/resources/coupling-baseline.tsv,rows=/j/coupling.rows,exceptions=test/resources/coupling-exemptions.tsv:test/resources/quality-exceptions.tsv"])
 
 

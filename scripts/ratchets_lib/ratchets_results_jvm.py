@@ -24,6 +24,7 @@ COUPLING_BASELINE = "test/resources/coupling-baseline.tsv"
 COUPLING_EXCEPTIONS = ("test/resources/coupling-exemptions.tsv", "test/resources/quality-exceptions.tsv")
 QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
+SUPPRESS_EXCEPTIONS = "test/resources/suppress-warnings-exceptions.tsv"  # the `suppress-warnings` kind of scala-safety-baseline.tsv is kept here
 RECORDED_BY_PYTHON = ("test/resources/scala-warnings-baseline.tsv",)  # Scala baselines a python gate records itself, never over quality.rows
 IN_QUALITY_TABLE = ("complexity", "length", "test-length")  # the baselines whose kept keys are quality-exceptions rows (quality_ratchet.py's table_kept)
 UNITS = "target/self/concept-units.json"
@@ -52,6 +53,8 @@ def scala_baselines(registry: str) -> List[str]:
 
 def exceptions_for(baseline: str) -> str:
     name = os.path.basename(baseline).removesuffix("-baseline.tsv")
+    if name == "scala-safety":
+        return f"{MIXED_EXCEPTIONS}:{SUPPRESS_EXCEPTIONS}"
     return QUALITY_EXCEPTIONS if name in IN_QUALITY_TABLE else MIXED_EXCEPTIONS
 
 
