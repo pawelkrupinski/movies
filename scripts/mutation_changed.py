@@ -200,6 +200,13 @@ def run_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def module_runs(selection: str, concurrency: int) -> List[Tuple[str, List[str]]]:
+    """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings."""
+    chosen: Mapping[str, List[str]] = json.loads(selection)
+    return [(m, code_reports.mutation_commands(m, str(concurrency), chosen[m]))
+            for m in code_reports.PRODUCTION_MODULES if chosen.get(m)]
+
+
 def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequence[str]) -> Optional[List[str]]:
     """The report.json texts one module's Stryker run wrote; None when sbt failed or wrote none."""
     before = reports_in(files)
@@ -210,11 +217,9 @@ def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequenc
 
 def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
     args = run_args(argv)
-    chosen: Mapping[str, List[str]] = json.loads(args.selection)
     sbt, jvm_env = code_reports.sbt_program(args.sbt), code_reports.capped(env, args.cores)
     run: Callable[[Sequence[str]], int] = lambda commands: code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
-    modules = [m for m in code_reports.PRODUCTION_MODULES if chosen.get(m)]
-    results = [(m, mutated(files, run, code_reports.mutation_commands(m, str(args.concurrency), chosen[m]))) for m in modules]
+    results = [(m, mutated(files, run, commands)) for m, commands in module_runs(args.selection, args.concurrency)]
     status, lines, table = outcome(results)
     files.write_text(os.path.join(args.out, "survivors.tsv"), table)
     print("\n".join(lines))
