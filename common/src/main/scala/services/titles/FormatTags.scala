@@ -74,6 +74,9 @@ object FormatTags {
   // a film's own title ("Jaws 3-D").
   private val BracketedOriginalVersion  = """(?i)(?<=[(/])\s*original\s+(?:english\s+)?version\s*(?=\))""".r
   private val BracketedHyphenatedScreen = """(?i)\(\s*([234])-D\s*\)""".r
+  // Kino am Raschplatz abbreviates the Originalfassung "OF" behind the film ("Swan Song OF"): read as its synonym OV.
+  // Upper-case only and behind a lower-case letter, so a title's own "of" stays ("Making Of", a shouted "BEST OF").
+  private val OriginalfassungSuffix = """(?<=\p{Ll})\s+OF\s*$""".r
   // Corso Stuttgart bills the version as a phrase, "Forgotten Island in (Original English Version)": its "in" goes
   // with it. Lower-case only — a title's own last word is capitalised ("Let Me In").
   private val OriginalVersionPreposition = """(?<=\S)\s+in\s+(?=\((?i:\s*original\s+(?:english\s+)?version\s*)\))""".r
@@ -112,7 +115,7 @@ object FormatTags {
   // Cinema: Die Odyssee", "3D: Forgotten Island", "engl. OV: Der Herr der Ringe", "OMU - Searching for Sugar Man":
   // brackets, a colon, or a spaced dash closing a run of nothing but format and version words (a version's
   // language qualifier, "engl.", among them). Only those words, so "Dune: Part Two" keeps its colon.
-  private val LeadingWord = """(?:dolby\s+cinema|dolby|atmos|imax|4dx|[23]d|ov|omu|omeu|df|engl\.?)"""
+  private val LeadingWord = """(?:dolby\s+cinema|dolby|atmos|imax|4dx|4k|[23]d|ov|omu|omeu|df|engl\.?)"""
   private val LeadingWords = LeadingWord + """(?:(?:\s*[/,]\s*|\s+)""" + LeadingWord + """)*"""
   private val LeadingFormatTag =
     ("""(?i)^\s*(?:\(\s*""" + LeadingWords + """\s*\)\s*:?|""" + LeadingWords + """(?:\s*:|\s+[-–—]\s))\s*(?=\S)""").r
@@ -134,10 +137,11 @@ object FormatTags {
   private val GluedFormatPipe =
     ("(?i)(?<=(?<![\\p{L}\\p{N}])" + FormatVersionWord + ")\\|(?=" + FormatVersionWord + ")").r
 
-  // A dash glued to the version word after a space — "DIGGER -OmU" (a Cineamo venue). Spaced out so the word
-  // drops like "Digger - OmU"; the space before it keeps a hyphenated title ("Spider-Man") whole.
-  private val GluedFormatDash =
-    ("(?i)\\s[-–](?=" + FormatVersionWord + ")").r
+  // A dash or a pipe glued to the version word after a space — "DIGGER -OmU" (a Cineamo venue), "Club Kid |2D|Nap"
+  // (Centrum). Spaced out so the word drops like "Digger - OmU"; the space before it keeps a hyphenated title
+  // ("Spider-Man") whole.
+  private val GluedFormatSeparator =
+    ("(?i)\\s[-–|](?=" + FormatVersionWord + ")").r
   // …or by a bare hyphen, with no space at all — "Glaube-OmU" (Kino Utopia, DE recording 2026-10-12). Only a German
   // version word in its own casing and at the very end, so "Spider-Man" and "X-Men" stay whole.
   private val GluedVersionHyphen = """(?<=\p{L})-(?=(?:OmeU|OmU|OV)$)""".r
@@ -150,9 +154,9 @@ object FormatTags {
   private val UaGuardedTag  = """(?i)ukrai(?:[ńn]ski|nian)\W+(?:dubb?(?:ing)?|lektor|lek)\b""".r
 
   /** The bare lower-cased word of a title token (paren/bracket/punctuation
-   *  peeled), or `""` for an empty token. */
+   *  peeled, an exclamation mark behind it too: "ADAM OmeU!", never one standing alone, "KOSMOS !"), or `""` for an empty token. */
   private def bareWord(tok: String): String =
-    tok.toLowerCase(Locale.ROOT).replaceAll("""[\[\]().,]""", "")
+    tok.toLowerCase(Locale.ROOT).replaceAll("""[\[\]().,]|(?<=\w)!+$""", "")
 
   private def isDroppableTag(tok: String): Boolean = {
     val w = bareWord(tok)
@@ -164,8 +168,8 @@ object FormatTags {
   private def closesEarlierBracket(tok: String): Boolean =
     (tok.count(c => c == ')' || c == ']')) > (tok.count(c => c == '(' || c == '['))
 
-  /** "PL" and Kino Cinema N's "pol" ("Lalka 2d pol"). */
-  private val LanguageQualifiers = Set("pl", "pol", "english")
+  /** "PL", Kino Cinema N's "pol" ("Lalka 2d pol") and Kino Ostrovia's "Polski" ("Adam / 2D Polski"). */
+  private val LanguageQualifiers = Set("pl", "pol", "polski", "english")
 
   /** True when the trailing token is a bare "PL" qualifying the version word
    *  before it ("Lalka 2D PL", "… | DUBBING PL", "Lalka | 2D | PL" — ekobilet and
@@ -225,8 +229,9 @@ object FormatTags {
   /** [[extractFormatTags]], with the certificate and running time it peels ([[Peeled]]). */
   def peel(raw: String): Peeled = {
     val spelled = BracketedHyphenatedScreen.replaceAllIn(
-      BracketedOriginalVersion.replaceAllIn(OriginalVersionPreposition.replaceAllIn(raw, " "), "OV"), "($1D)")
-    val peeling = new Peeling(GluedFormatDash.replaceAllIn(GluedFormatPipe.replaceAllIn(GluedFormatSlash.replaceAllIn(
+      BracketedOriginalVersion.replaceAllIn(
+        OriginalfassungSuffix.replaceAllIn(OriginalVersionPreposition.replaceAllIn(raw, " "), " OV"), "OV"), "($1D)")
+    val peeling = new Peeling(GluedFormatSeparator.replaceAllIn(GluedFormatPipe.replaceAllIn(GluedFormatSlash.replaceAllIn(
       GluedFormatUnderscore.replaceAllIn(GluedVersionHyphen.replaceAllIn(spelled.collapsedSpaces, " - "), " "), " "), " | "), " - "))
     var previous = ""
     while peeling.title != previous do {
@@ -234,7 +239,7 @@ object FormatTags {
       peeling.pass()
     }
     val tokens = spelled.toLowerCase(Locale.ROOT)
-      .split("""[\s\[\]().,/|:_*-]+""")
+      .split("""[\s\[\]().,/|:_*!-]+""")
       .iterator
       .filter(peeling.dropped.contains)
       .flatMap(FormatToken.get)

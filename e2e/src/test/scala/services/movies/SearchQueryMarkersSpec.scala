@@ -90,7 +90,7 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
       s"a film club's surprise screening, its film undisclosed (as 'Sekretny pokaz'): $NoFilmToFind",
     AllowedListing("Na Starówce", "Pokaz rekonstrukcji ubiorów historycznych „Sekret pięknej pani”") ->
       s"a show of reconstructed historical costume, no screening of a film: $NoFilmToFind",
-  ) ++ Recorded20261220 ++ Recorded20261228 ++ DroppedByTheClients.keys.map(_ -> DroppedOnReRecord)
+  ) ++ Recorded20261220 ++ Recorded20261228 ++ RecordedBeforeFix ++ DroppedByTheClients.keys.map(_ -> DroppedOnReRecord)
 
   override protected val allowedShapes: Seq[(scala.util.matching.Regex, String)] = Seq(
     BlindScreening -> s"a blind screening whose film is undisclosed, billed anew each month (Forum, Kino Wisła): $NoFilmToFind",
@@ -98,7 +98,7 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
 
   /** Listings the German clients drop as no screening at all since the 2026-10-12 recording was made
    *  (`NonMovieEventClassifier.isNonScreening`: a sneak billed with no film, a day pass): a re-record stops carrying them. */
-  override protected def awaitingReRecord: Set[AllowedListing] = DroppedByTheClients.keySet
+  override protected def awaitingReRecord: Set[AllowedListing] = DroppedByTheClients.keySet ++ RecordedBeforeFix.keySet
 
   "every listing awaiting a re-record" should "be one the clients now drop as no screening" in {
     DroppedByTheClients.values.filterNot(services.titles.NonMovieEventClassifier.isNonScreening) shouldBe empty
@@ -170,12 +170,6 @@ object SearchQueryMarkersSpec {
     AllowedListing("Cineplex Hamm", "Neujahrs Sneak Hamm & Lippstadt 2027") ->
       s"Cineplex's New Year sneak for its Hamm and Lippstadt houses, its film undisclosed: $NoFilmToFind",
     AllowedListing("Filmwelt Lippe", "Kult Sneak - Die Kino Klassiker") -> s"a classics sneak, its film undisclosed: $NoFilmToFind",
-    AllowedListing("Electric Palace Hastings", "Silent Friend (Relaxed Screening + Interval)") ->
-      "TODO(rule): 'interval' is no screening-note word yet, so the note keeps its '(Relaxed Screening …)' — the strip lands outside red fixing",
-    AllowedListing.anywhere("Jumanji - DF, Open World") ->
-      "TODO(rule): the inner version word knows Luxor's 'OV,' but not its 'DF,' — the strip lands outside red fixing",
-    AllowedListing("Lichtwerk im Ravensberger Park", "ADAM OmeU!") ->
-      "TODO(rule): a version word with an exclamation mark behind it ('OmeU!'): FormatTags' trailing strip reads only a bare word — parked",
   )
 
   /** The listings of the 2026-12-28 recording (run 52190159775, the convergence pin since that day) the rule allows. */
@@ -187,23 +181,12 @@ object SearchQueryMarkersSpec {
     AllowedListing("Filmmuseum München", "Geschichte des 3-D-Films: 1953-2020 Vom Festival of Britain und Hollywoods erster 3-D-Filmwelle bis zu IMAX und dem digitalen 3-D-Film") ->
       s"the museum's programme on the history of 3-D, 'IMAX' its subject and no screen format: $NoFilmToFind",
     AllowedListing("Filmtheater Blaue Brücke", "Classic Sneak Tübingen") -> s"a classics sneak, its film undisclosed: $NoFilmToFind",
-    AllowedListing("Centrum", "Club Kid |2D|Nap") ->
-      "TODO(rule): FormatTags reads no version behind a pipe glued to it ('|2D|Nap') — the strip lands outside red fixing",
-    AllowedListing("Kino Górnik Łęczyca", "Jumanji: Wielka ucieczka 2D Napisy dys.UIP") ->
-      "TODO(rule): the distributor tail is read only behind a comma, not 'dys.UIP' behind the version — the strip lands outside red fixing",
-    AllowedListing("Kino Górnik Łęczyca", "Przedpremiera Adam 2D PL, dys Monolith Films") ->
-      "TODO(rule): the premiere prefix is read only with a separator behind it — the strip lands outside red fixing",
-    AllowedListing("Kino Ostrovia", "Ópi/ 2D Polski") ->
-      "TODO(rule): 'Polski' behind a version is no language qualifier yet, as 'PL' is — the strip lands outside red fixing",
-    AllowedListing("Kinoteka", "Polskie kino upioryczne: pokaz specjalny horroru „Òpi”") ->
-      "TODO(rule): the quoted film is read behind 'pokaz specjalny filmu', not '… horroru' — the strip lands outside red fixing",
-    AllowedListing("Olympia Schwarzenberg", "(4K) Avengers: Doomsday") ->
-      "TODO(rule): the leading version words do not hold '4K' — the strip lands outside red fixing",
-    AllowedListing("Universum-City Karlsruhe", "Avengers: Doomsday (3D) (Auch in D-BOX) 3.W.") ->
-      "TODO(rule): the week of the run ('3.W.') hides the versions before it — the strip lands outside red fixing",
-    AllowedListing("Universum-City Karlsruhe", "Wildwood (engl.OmU) Letzte Chance filmreihe") ->
-      "TODO(rule): the venue's 'Letzte Chance' strand hides the version before it — the strip lands outside red fixing",
   )
+
+  /** Listings a client fix has cured, whose recorded title still carries the marker until a re-record. */
+  private val RecordedBeforeFix: Map[AllowedListing, String] = Map(
+    AllowedListing("Kino Górnik Łęczyca", "Jumanji: Wielka ucieczka 2D Napisy dys.UIP") ->
+      "MsiClient drops the distributor's 'dys.' label behind the version without a comma since 2026-12-28 (recording of run 52190159775)")
 
   /** "Seans w ciemno_11.26", "Seans w ciemno: 29.10.2026": the blind screening Forum and Kino Wisła bill each month. */
   private val BlindScreening = """(?iu)Seans\s+w\s+ciemno(?![\p{L}\p{N}]).*""".r

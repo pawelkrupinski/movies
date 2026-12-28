@@ -7117,7 +7117,7 @@
 {"text":"Jak żyć, żeby nie zwariować - Kino Kobiet","subtitle":{"words":["kino","kobiet"],"spellsNumber":false},"pieces":["Jak żyć, żeby nie zwariować","Kino Kobiet"],"segments":{"parts":["Jak żyć, żeby nie zwariować","Kino Kobiet"],"breaks":["-"]},"shape":["dashedPair"]}
 {"text":"Jak żyć, żeby nie zwariować - Kino dla Kobiet","subtitle":{"words":["kino","kobiet"],"spellsNumber":false},"pieces":["Jak żyć, żeby nie zwariować","Kino dla Kobiet"],"segments":{"parts":["Jak żyć, żeby nie zwariować","Kino dla Kobiet"],"breaks":["-"]},"shape":["dashedPair"]}
 {"text":"Jak żyć, żeby nie zwariować - spotkanie","subtitle":{"words":["spotkanie"],"spellsNumber":false},"pieces":["Jak żyć, żeby nie zwariować","spotkanie"],"segments":{"parts":["Jak żyć, żeby nie zwariować","spotkanie"],"breaks":["-"]},"shape":["dashedPair"]}
-{"text":"Jak żyć, żeby nie zwariować / 2D polski","formatWords":["2D"],"pieces":["Jak żyć, żeby nie zwariować","2D polski"]}
+{"text":"Jak żyć, żeby nie zwariować / 2D polski","formatless":"Jak żyć, żeby nie zwariować","tokens":["2D"],"formatWords":["2D"],"pieces":["Jak żyć, żeby nie zwariować","2D polski"]}
 {"text":"Jak żyć, żeby nie zwariować / film polski","pieces":["Jak żyć, żeby nie zwariować","film polski"]}
 {"text":"Jak żyć, żeby nie zwariować pl"}
 {"text":"Jak żyć, żeby nie zwariować | 15+","pieces":["Jak żyć, żeby nie zwariować","15+"],"segments":{"parts":["Jak żyć, żeby nie zwariować","15"],"breaks":["|","+"]},"banner":"Jak żyć, żeby nie zwariować"}
@@ -8362,7 +8362,7 @@
 {"text":"Lalka - The Doll (poln.)","subtitle":{"words":["doll","poln"],"spellsNumber":false},"pieces":["Lalka","The Doll (poln.)"],"segments":{"parts":["Lalka","The Doll"],"breaks":["-","|"]},"shape":["dashedPair"]}
 {"text":"Lalka - premiera filmowa","subtitle":{"words":["premiera","filmowa"],"spellsNumber":false},"pieces":["Lalka","premiera filmowa"],"segments":{"parts":["Lalka","premiera filmowa"],"breaks":["-"]},"shape":["dashedPair"]}
 {"text":"Lalka - seans dla grupy zorg. (SDS)","subtitle":{"words":["seans","grupy","zorg"],"spellsNumber":false},"pieces":["Lalka","seans dla grupy zorg. (SDS)"],"segments":{"parts":["Lalka","seans dla grupy zorg."],"breaks":["-","|"]},"shape":["dashedPair"]}
-{"text":"Lalka / 2D polski","formatWords":["2D"],"pieces":["Lalka","2D polski"]}
+{"text":"Lalka / 2D polski","formatless":"Lalka","tokens":["2D"],"formatWords":["2D"],"pieces":["Lalka","2D polski"]}
 {"text":"Lalka / PL","pieces":["Lalka","PL"]}
 {"text":"Lalka / film polski","pieces":["Lalka","film polski"]}
 {"text":"Lalka 2D PL","formatless":"Lalka","tokens":["2D"],"formatWords":["2D"]}
@@ -9539,7 +9539,7 @@
 {"text":"Mistyczka (PL)"}
 {"text":"Mistyczka - Nasze Kino","subtitle":{"words":["nasze","kino"],"spellsNumber":false},"pieces":["Mistyczka","Nasze Kino"],"segments":{"parts":["Mistyczka","Nasze Kino"],"breaks":["-"]},"shape":["dashedPair"]}
 {"text":"Mistyczka - kino dla seniora","subtitle":{"words":["kino","seniora"],"spellsNumber":false},"pieces":["Mistyczka","kino dla seniora"],"segments":{"parts":["Mistyczka","kino dla seniora"],"breaks":["-"]},"shape":["dashedPair"]}
-{"text":"Mistyczka / 2D polski","formatWords":["2D"],"pieces":["Mistyczka","2D polski"]}
+{"text":"Mistyczka / 2D polski","formatless":"Mistyczka","tokens":["2D"],"formatWords":["2D"],"pieces":["Mistyczka","2D polski"]}
 {"text":"Mistyczka 2D","formatless":"Mistyczka","tokens":["2D"],"formatWords":["2D"]}
 {"text":"Mistyczka 2D PL, Dys. Rafael Film","formatWords":["2D"]}
 {"text":"Mistyczka Film PL"}
@@ -10413,7 +10413,7 @@
 {"text":"Odyseja - na specjalne życzenie widzów","subtitle":{"words":["specjalne","zyczenie","widzow"],"spellsNumber":false},"pieces":["Odyseja","na specjalne życzenie widzów"],"segments":{"parts":["Odyseja","na specjalne życzenie widzów"],"breaks":["-"]},"shape":["dashedPair"]}
 {"text":"Odyssee (2026)","yearless":"Odyssee  "}
 {"text":"Odzyskany"}
-{"text":"Odzyskany / 2D polski","formatWords":["2D"],"pieces":["Odzyskany","2D polski"]}
+{"text":"Odzyskany / 2D polski","formatless":"Odzyskany","tokens":["2D"],"formatWords":["2D"],"pieces":["Odzyskany","2D polski"]}
 {"text":"Odzyskany kino chrześcijańskie"}
 {"text":"Odzyskany | 2D | PL","formatless":"Odzyskany","tokens":["2D"],"formatWords":["2D"],"pieces":["Odzyskany","2D","PL"],"segments":{"parts":["Odzyskany","2D","PL"],"breaks":["|","|"]},"banner":"Odzyskany"}
 {"text":"Odzyskany | FKS","pieces":["Odzyskany","FKS"],"segments":{"parts":["Odzyskany","FKS"],"breaks":["|"]},"banner":"Odzyskany"}
@@ -11388,7 +11388,7 @@
 {"text":"Przepis na Święta"}
 {"text":"Przepis na święta"}
 {"text":"Przepis na święta - Nasze Kino","subtitle":{"words":["nasze","kino"],"spellsNumber":false},"pieces":["Przepis na święta","Nasze Kino"],"segments":{"parts":["Przepis na święta","Nasze Kino"],"breaks":["-"]},"shape":["dashedPair"]}
-{"text":"Przepis na święta / 2D Polski","formatWords":["2D"],"pieces":["Przepis na święta","2D Polski"]}
+{"text":"Przepis na święta / 2D Polski","formatless":"Przepis na święta","tokens":["2D"],"formatWords":["2D"],"pieces":["Przepis na święta","2D Polski"]}
 {"text":"Przepis na święta 2D PL","formatless":"Przepis na święta","tokens":["2D"],"formatWords":["2D"]}
 {"text":"Przepis na święta | 10+","pieces":["Przepis na święta","10+"],"segments":{"parts":["Przepis na święta","10"],"breaks":["|","+"]},"banner":"Przepis na święta"}
 {"text":"Przetwory - 1. Edycja","pieces":["Przetwory","1. Edycja"],"segments":{"parts":["Przetwory","1. Edycja"],"breaks":["-"]},"shape":["dashedPair"]}

@@ -126,8 +126,6 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
     AllowedListing("Queen's Film Theatre Belfast", "JFTFP27: Tragedy of W") -> tragedyOfW,
     // The 2026-12-28 recording (run 52190159775, the convergence pin since that day):
     AllowedListing("Quad Derby", "JFTFP: The Tragedy Of W (Cert. TBC)") -> tragedyOfW,
-    AllowedListing("Kino am Raschplatz", "Swan Song OF") ->
-      "TODO(rule): 'OF' is the Originalfassung, the film's version, no cut-off English 'of' — FormatTags does not know it yet; the strip lands outside red fixing",
   ) ++ recordedBeforeFix
 
   private def tragedyOfW =

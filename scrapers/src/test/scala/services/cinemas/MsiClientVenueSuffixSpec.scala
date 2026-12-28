@@ -36,4 +36,10 @@ class MsiClientVenueSuffixSpec extends AnyFlatSpec with Matchers {
     // to cleanTitle (the '=' widening must not eat an unrelated title).
     strip("Top Gun: Maverick") shouldBe MsiClient.cleanTitle("Top Gun: Maverick")
   }
+
+  // Kino Górnik's billing in the recording of run 52190159775 (2026-12-28), beside its comma'd "2D Dubbing, dys. UIP".
+  "MsiClient.cleanTitle" should "drop a distributor's label behind the version with no comma between them" in {
+    MsiClient.cleanTitle("Jumanji: Wielka ucieczka 2D Napisy dys.UIP") shouldBe ("Jumanji: wielka ucieczka", List("2D", "NAP"))
+    MsiClient.cleanTitle("Jumanji: Wielka ucieczka 2D Dubbing, dys. UIP") shouldBe ("Jumanji: wielka ucieczka", List("2D", "DUB"))
+  }
 }

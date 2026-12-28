@@ -258,6 +258,23 @@ class TitleFormatWordsSpec extends AnyFlatSpec with Matchers {
     FormatTags.extractFormatTags("Let Me In (Original English Version)") shouldBe ("Let Me In", List("OV"))
   }
 
+  // The recording of run 52190159775 (2026-12-28), each billing searched whole before.
+  "A version billed in a venue's own shorthand" should "come off as its token" in {
+    FormatTags.extractFormatTags("Club Kid |2D|Nap") shouldBe ("Club Kid", List("2D", "NAP"))
+    FormatTags.extractFormatTags("Ópi/ 2D Polski") shouldBe ("Ópi", List("2D"))
+    FormatTags.extractFormatTags("Adam / 2D Polski") shouldBe ("Adam", List("2D"))
+    FormatTags.extractFormatTags("(4K) Avengers: Doomsday") shouldBe ("Avengers: Doomsday", List("4K"))
+    FormatTags.extractFormatTags("ADAM OmeU!") shouldBe ("ADAM", List("OmeU"))
+    FormatTags.extractFormatTags("Swan Song OF") shouldBe ("Swan Song", List("OV"))
+  }
+
+  it should "leave the same letters a title's own" in {
+    Seq("Making Of", "Timo Wopp LIVE: Work Hard. Play Hard. BEST OF", "4K Film: Ken Russell's The Devils", "Film polski", "Oklahoma!", "KOSMOS !",
+      "Banner |Film").foreach { title =>
+      FormatTags.extractFormatTags(title) shouldBe (title, Nil)
+    }
+  }
+
   "A generic version token" should "be the country's own spelling" in {
     ScreeningTokens.of(models.Country.Poland).normalize(Seq("2D", "SUB")) shouldBe List("2D", "NAP")
     ScreeningTokens.of(models.Country.UnitedKingdom).normalize(Seq("SUB", "DUB")) shouldBe List("SUB", "DUB")

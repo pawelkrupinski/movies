@@ -40,11 +40,12 @@ object TitleRulePlaceholders {
    *  set off), a Q&A, a restored print, "Subs Not Dubs", "Bring Your Own Baby". */
   private val NoteMarker = s"""(?:$BareAudience|silver\\s+screen|q\\s*&\\s*a|4k\\s+(?:restoration|remaster(?:ed)?)|subs\\s+not\\s+dubs|bring\\s+your\\s+own\\s+bab(?:y|ies))"""
   /** Every word a screening note is made of — its markers (an audience whole, in any language) and the words a venue
-   *  strings them together with. */
+   *  strings them together with, and the interval a long one runs with (Electric Palace Hastings' "(Relaxed Screening +
+   *  Interval)"). */
   private val NoteWord =
     s"""(?:$BareAudience|""" + """relaxed|dementia|autism|friendly|parents?|bab(?:y|ies)|toddlers?|silver|screen\p{L}*|club|q\s*&\s*a|""" +
       """intro(?:duction)?|panel|live|subtitled|dubbed|dubs?|subs?|english|captioned|captions?|4k|35mm|70mm|only|show|not|bring|your|own|""" +
-      """restoration|remaster(?:ed)?|with|and|plus|&|\+)"""
+      """restoration|remaster(?:ed)?|interval|with|and|plus|&|\+)"""
   /** A run of nothing but note words that names at least one note. */
   private val NoteSegment = s"""(?=(?:$NoteWord[\\s,/]*)*?$NoteMarker)$NoteWord(?:[\\s,/]+$NoteWord)*(?![\\p{L}\\p{N}])"""
 

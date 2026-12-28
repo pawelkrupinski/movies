@@ -318,9 +318,10 @@ object MsiClient {
    *  ("dubbind") is only tolerated in that slot. An abbreviated version's full
    *  stop stands for the comma ("Baranek Shaun i kudłata bestia 2D Dubb. Kino
    *  Świat", 2026-10-12) — only behind a version word, so a format closing a
-   *  sentence of the title is left alone. */
+   *  sentence of the title is left alone; so does the distributor's own label
+   *  ("Jumanji: Wielka ucieczka 2D Napisy dys.UIP", 2026-12-28). */
   private val DistributorTail =
-    """(?iu)[\s-]+([23]d)(?:(?:\s+(dubb\p{L}*|napis\p{L}*|lektor|pl))?\s*,|\s+(dubb\p{L}*|napis\p{L}*|lektor)\.\s+(?=\S))[^,]*$""".r
+    """(?iu)[\s-]+([23]d)(?:(?:\s+(dubb\p{L}*|napis\p{L}*|lektor|pl))?\s*,|\s+(dubb\p{L}*|napis\p{L}*|lektor)(?:\.\s+(?=\S)|\s+(?=dys\b)))[^,]*$""".r
 
   /** The display token a word of [[DistributorTail]] names — the screen format as
    *  typed, the version by its stem (so "dubbind" still reads as a dub). */
