@@ -92,7 +92,7 @@ private[identity] object TitleTextMeasures {
      *  "Dracula" — nor a TRAILING one after a learned venue decoration, for the same reason: "KINO SENIORA |
      *  Primetime" is Primetime however many records bill "Primetime" after a work. Beside a work the piece stays a cut or an edition
      *  ("Dark City: Director's Cut"), whatever record carries it alone. */
-    def of(l: MeasuredListing): Set[String] = memo.getOrElseUpdate(l.titleInputs, {
+    def of(l: MeasuredListing): Set[String] = if companions.isEmpty then Set.empty else memo.getOrElseUpdate(l.titleInputs, {
       val named = l.originalTitle.map(yearlessTokens(_).mkString)
       // A trailing piece only when what leads it is a learned venue decoration ("KINO SENIORA"): a rest
       // merely missing from these records may still be a work ("Dark City" of "Dark City: Director's Cut").
@@ -105,7 +105,9 @@ private[identity] object TitleTextMeasures {
           piece.mkString
       }.toSet
     })
-    // By the titles it reads, hashed once per listing: a listing's own hash walks its decorations' whole learned set.
+    // By the titles it reads, hashed once per listing: a listing's own hash walks its decorations' whole learned set. Never
+    // written while no record bills a piece beside another: `Unknown`, shared by every listing-listing relation of the
+    // worker's life, would otherwise hold every title it ever related.
     private val memo = scala.collection.concurrent.TrieMap.empty[MeasuredListing.TitleInputs, Set[String]]
     /** How many listings' qualifiers it holds. */
     private[measures] def remembered: Int = memo.size

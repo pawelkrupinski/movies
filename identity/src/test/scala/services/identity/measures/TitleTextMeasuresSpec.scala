@@ -165,6 +165,13 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     assert(qualifiers(3, 0).of(MeasuredListing("Dark City: Director's Cut", originalTitle = Some("Director's Cut"))).isEmpty)
   }
 
+  test("Qualifiers.of: learned from no piece billed beside another, it remembers no listing it was asked of") {
+    // Qualifiers.Unknown relates every pair of listings over a worker's life: a memo there would hold every title.
+    val none = Qualifiers(Map.empty)
+    assert(none.of(MeasuredListing("Dark City: Director's Cut")).isEmpty)
+    assert(none.remembered == 0)
+  }
+
   test("Qualifiers.of: a leading piece some record is titled whole stays a work when the rest names no record's") {
     val dracula = MeasuredListing("Dracula (4K Restoration)")
     val billed  = Map(("dracula", false) -> 5, ("4krestoration", true) -> 0)
