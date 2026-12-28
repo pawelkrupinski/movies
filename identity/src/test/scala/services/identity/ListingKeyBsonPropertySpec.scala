@@ -6,7 +6,7 @@ import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.SeededProperties
-import services.identity.CodecGenerators.genText
+import services.identity.CodecGenerators.{genKey, genText}
 import services.identity.vocabulary.ListingKeyBson
 
 import scala.jdk.CollectionConverters.*
@@ -17,16 +17,6 @@ import scala.jdk.CollectionConverters.*
  *  backslash; the year over none, negative, zero and the Int range; the directors over none to three. */
 class ListingKeyBsonPropertySpec extends AnyFlatSpec with Matchers with SeededProperties {
 
-
-  private val genNative: Gen[ListingKey] = for { v <- genText; p <- genText; r <- genText } yield ListingKey.Native(v, p, r)
-
-  private val genPublished: Gen[ListingKey] = for {
-    v <- genText; r <- genText
-    y <- Gen.option(Gen.oneOf(Gen.choose(Int.MinValue, Int.MaxValue), Gen.oneOf(0, -1, 1999, Int.MaxValue)))
-    ds <- Gen.choose(0, 3).flatMap(Gen.listOfN(_, genText))
-  } yield ListingKey.Published(v, r, y, ds)
-
-  private val genKey: Gen[ListingKey] = Gen.oneOf(genNative, genPublished)
 
   "a listing key" should "read back as written, from the document and from the bytes the driver writes" in {
     forSeeded(genKey) { key =>
