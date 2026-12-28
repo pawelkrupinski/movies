@@ -28,7 +28,7 @@ import services.titles.rules.{TitleRuleKey, TitleRuleSet}
  * well-formedness check) live on [[TitleText]] — they are pure string functions
  * that no country can disagree about.
  */
-class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.MemoEntries,
+open class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.MemoEntries,
                       val facts: TitleFacts.Rules = TitleFacts.Rules.none,
                       /** The country [[TitleNormalizer.forCountry]] built it for: what a [[TitleNormalizer.Reader]] names its
                        *  readings by. Empty for one built any other way. */

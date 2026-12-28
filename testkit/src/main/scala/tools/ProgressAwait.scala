@@ -19,9 +19,9 @@ object ProgressAwait {
   def result[T](what: String, f: Future[T], window: FiniteDuration, progress: () => Long)(
       ready: (Future[T], FiniteDuration) => Boolean = defaultReady[T]): T = {
     var seen = progress()
-    while (!ready(f, window)) {
+    while !ready(f, window) do {
       val now = progress()
-      if (now == seen) throw new TimeoutException(s"$what made no progress in $window (progress $now)")
+      if now == seen then throw new TimeoutException(s"$what made no progress in $window (progress $now)")
       seen = now
     }
     Await.result(f, Duration.Zero)

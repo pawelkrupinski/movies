@@ -57,7 +57,7 @@ object ParallelReplays {
    *  does not). */
   def apply[S, A](seeds: Seq[S], within: FiniteDuration = DefaultWithin, parallelism: Int = Int.MaxValue)(replay: S => A): Seq[A] = {
     val pool = Executors.newFixedThreadPool(seeds.size.min(parallelism).max(1))
-    implicit val ec: ExecutionContext = ExecutionContext.fromExecutorService(pool)
+    given ec: ExecutionContext = ExecutionContext.fromExecutorService(pool)
     try Await.result(Future.sequence(seeds.map(s => Future(replay(s)))), within)
     finally pool.shutdown()
   }

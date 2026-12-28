@@ -45,7 +45,7 @@ object IntegrationRunClaim {
 
   private def processOf(handle: ProcessHandle): RunProcess = {
     val started = handle.info().startInstant()
-    RunProcess(handle.pid(), if (started.isPresent) Some(started.get) else None)
+    RunProcess(handle.pid(), if started.isPresent then Some(started.get) else None)
   }
 
   private val Self: RunProcess = processOf(ProcessHandle.current())
@@ -74,13 +74,13 @@ object IntegrationRunClaim {
   @scala.annotation.tailrec
   def claim(target: IntegrationMongoTarget): Unit = {
     val key = s"${target.uri.value}|${target.databasePrefix.value}"
-    if (RunScopedDatabaseName.isLoopbackOnly(target.uri.value)) {
+    if RunScopedDatabaseName.isLoopbackOnly(target.uri.value) then {
       val mine     = new CompletableFuture[Unit]
       val existing = claims.putIfAbsent(key, mine)
-      if (existing == null) {
+      if existing == null then {
         try { claimOn(target.uri.value, target.databasePrefix.value, Self, live, sameRun); mine.complete(()); () }
         catch { case NonFatal(e) => claims.remove(key, mine); mine.completeExceptionally(e); throw e }
-      } else if (!Try(existing.get()).isSuccess) claim(target) // the claimant failed and withdrew: this caller tries itself
+      } else if !Try(existing.get()).isSuccess then claim(target) // the claimant failed and withdrew: this caller tries itself
     }
   }
 
@@ -102,7 +102,7 @@ object IntegrationRunClaim {
         Await.result(runs.deleteOne(Filters.eq("_id", idOf(dead))).toFuture(), SpecTimeouts.Io)
       }
       val others = rivals(self, holders, live, sameRun)
-      if (others.nonEmpty) {
+      if others.nonEmpty then {
         val _ = Await.result(runs.deleteOne(Filters.eq("_id", idOf(self))).toFuture(), SpecTimeouts.Io)
         throw new IllegalStateException(
           s"""MONGODB_DB=$prefix is in use by another live it/ run (pid ${others.map(_.pid).mkString(", ")}) on ${IntegrationMongo.redact(uri)}.

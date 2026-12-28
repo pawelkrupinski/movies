@@ -49,7 +49,7 @@ object NormalizerTraceCheck {
     val outcome = Try(check(traces, out)).fold({ e => System.err.println(s"[normalizer-trace] could not read the trace: $e"); sys.exit(2) }, identity)
     println(s"[normalizer-trace] ${outcome.readings} reading(s) made again: ${outcome.differ} read otherwise, " +
       s"${outcome.unreplayable} could not be made again, ${outcome.traceOnly} decision-trace rule name(s) otherwise (no take reads them)")
-    sys.exit(if (outcome.differ > 0) 1 else if (outcome.unreplayable > 0) 3 else 0)
+    sys.exit(if outcome.differ > 0 then 1 else if outcome.unreplayable > 0 then 3 else 0)
   }
 
   def check(traces: Seq[Path], out: Path): Outcome = {
@@ -68,7 +68,7 @@ object NormalizerTraceCheck {
           val as      = (js \ "a").as[Seq[String]]
           val was     = (js \ "o").as[String]
           readings += 1
-          val now = if ((js \ "unstable").asOpt[Boolean].contains(true)) None
+          val now = if (js \ "unstable").asOpt[Boolean].contains(true) then None
                     else normalizerOf(country).flatMap(n => Try(reread(n, method, as)).toOption.flatten)
           now match {
             case Some(reads) if reads == was => ()

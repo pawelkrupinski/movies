@@ -82,5 +82,5 @@ final class CountingSlotsRepository(underlying: SlotsRepository) extends Forward
   override def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: java.time.Instant): WriteOutcome =
     counted(writes)(super.upsertSlot(filmId, slotKey, slot, at))
   override def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant): WriteOutcome =
-    if (slots.isEmpty) super.upsertSlots(filmId, slots, at) else counted(writes)(super.upsertSlots(filmId, slots, at))
+    if slots.isEmpty then super.upsertSlots(filmId, slots, at) else counted(writes)(super.upsertSlots(filmId, slots, at))
 }

@@ -17,6 +17,6 @@ class FailingEnqueueTaskQueue extends InMemoryTaskQueue with FailsOnPurpose {
 
   override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant,
                        notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =
-    if (failing.get) EnqueueResult.Failed("task queue unwritable")
+    if failing.get then EnqueueResult.Failed("task queue unwritable")
     else super.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
 }

@@ -130,7 +130,7 @@ object WriteFailureTripwire {
     def record(event: ILoggingEvent): Unit = serial.run {
       val line = s"thread ${event.getThreadName}" + testOn(event.getThreadName).fold("")(t => s" (last test started there: $t)") +
         s": ${describe(event)}"
-      if (file.isDefined) append(line) else { held += line; () }
+      if file.isDefined then append(line) else { held += line; () }
     }
 
     private def append(line: String): Unit = file.filter(f => generationOf(f.getParent) == generation).foreach { f =>
@@ -140,12 +140,12 @@ object WriteFailureTripwire {
 
     private def generationOf(dir: Path): String = {
       val marker = dir.resolve("generation")
-      if (Files.exists(marker)) Files.readString(marker) else ""
+      if Files.exists(marker) then Files.readString(marker) else ""
     }
   }
 
   private final class TripwireAppender(sink: FindingSink) extends AppenderBase[ILoggingEvent] {
     override def append(event: ILoggingEvent): Unit =
-      if (isWriteFailure(event) && !excused(describe(event))) sink.record(event)
+      if isWriteFailure(event) && !excused(describe(event)) then sink.record(event)
   }
 }

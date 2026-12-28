@@ -21,7 +21,7 @@ object AllocationMeter {
 
   /** `block`'s value and the bytes it allocated on this thread, run once. */
   def of[A](block: => A): (A, Long) = {
-    if (!tools.ThreadAllocation.supported) fail("this JVM cannot measure per-thread allocation; the suites run on HotSpot")
+    if !tools.ThreadAllocation.supported then fail("this JVM cannot measure per-thread allocation; the suites run on HotSpot")
     tools.ThreadAllocation.of(block)
   }
 
@@ -39,7 +39,7 @@ object AllocationMeter {
    *  thread to allocate (a writer thread's run, its caller only waiting), as that thread measured them through
    *  `tools.ThreadAllocation` -- a figure this thread's counter cannot see. */
   def medianReported(warmups: Int = 5, runs: Int = 7)(block: => Long): Long = {
-    if (!tools.ThreadAllocation.supported) fail("this JVM cannot measure per-thread allocation; the suites run on HotSpot")
+    if !tools.ThreadAllocation.supported then fail("this JVM cannot measure per-thread allocation; the suites run on HotSpot")
     (1 to warmups).foreach(_ => block)
     middle(Vector.fill(runs)(block))
   }

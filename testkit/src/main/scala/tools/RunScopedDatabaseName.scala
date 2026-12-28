@@ -73,7 +73,7 @@ object RunScopedDatabaseName {
   /** `host[:port]` / `[v6]:port` → the host, lower-cased. */
   private def hostOf(server: String): String = {
     val host =
-      if (server.startsWith("[")) server.drop(1).takeWhile(_ != ']')
+      if server.startsWith("[") then server.drop(1).takeWhile(_ != ']')
       else server.takeWhile(_ != ':')
     host.toLowerCase(java.util.Locale.ROOT)
   }
@@ -82,7 +82,7 @@ object RunScopedDatabaseName {
    *  none unless `uri` (the client's) is this machine's loopback ([[isLoopbackOnly]]). A failed
    *  sweep is not this run's failure: it costs a leaked database, never a test. */
   def sweepOrphans(client: MongoClient, uri: MongoUri): Seq[String] =
-    if (!isLoopbackOnly(uri.value)) Nil
+    if !isLoopbackOnly(uri.value) then Nil
     else try {
       val dead = orphans(Await.result(client.listDatabaseNames().toFuture(), SpecTimeouts.Io), isAlive)
       dead.foreach(name => Await.result(client.getDatabase(name).drop().toFuture(), SpecTimeouts.Io))

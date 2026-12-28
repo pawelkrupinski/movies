@@ -42,25 +42,25 @@ class UnreadableReadModelRepository extends InMemoryReadModelRepository with Fai
   // As `MongoReadModelRepository`'s: a whole-collection read that cannot complete throws, and a
   // checked one answers the failure — never the empty collection a real outage is not.
   override def findAllMovies(): Seq[ResolvedMovie] =
-    if (moviesFail) { findAllMoviesCalls.incrementAndGet(); throw unreadable("web_movies") } else super.findAllMovies()
+    if moviesFail then { findAllMoviesCalls.incrementAndGet(); throw unreadable("web_movies") } else super.findAllMovies()
 
   override def findAllScreenings(): Seq[CityScreening] =
-    if (screeningsFail) { findAllScreeningsCalls.incrementAndGet(); throw unreadable("web_screenings") } else super.findAllScreenings()
+    if screeningsFail then { findAllScreeningsCalls.incrementAndGet(); throw unreadable("web_screenings") } else super.findAllScreenings()
 
   override def findAllMoviesChecked(): tools.ReadOutcome[Seq[ResolvedMovie]] =
-    if (moviesFail) { findAllMoviesCalls.incrementAndGet(); failed("web_movies") } else super.findAllMoviesChecked()
+    if moviesFail then { findAllMoviesCalls.incrementAndGet(); failed("web_movies") } else super.findAllMoviesChecked()
   override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[CardId]] =
-    if (moviesFail) failed("web_movies") else super.findAllMovieIdsChecked()
+    if moviesFail then failed("web_movies") else super.findAllMovieIdsChecked()
   override def findAllShareCardRefsChecked(): tools.ReadOutcome[Seq[ShareCardRef]] =
-    if (moviesFail) failed("web_movies") else super.findAllShareCardRefsChecked()
+    if moviesFail then failed("web_movies") else super.findAllShareCardRefsChecked()
   override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-    if (screeningsFail) { findAllScreeningsCalls.incrementAndGet(); tools.ScanOutcome.Incomplete(unreadable("web_screenings")) }
+    if screeningsFail then { findAllScreeningsCalls.incrementAndGet(); tools.ScanOutcome.Incomplete(unreadable("web_screenings")) }
     else super.foreachScreening(f)
   override def findAllScreeningRefsChecked(): tools.ReadOutcome[Seq[ScreeningRef]] =
-    if (screeningsFail) failed("web_screenings") else super.findAllScreeningRefsChecked()
+    if screeningsFail then failed("web_screenings") else super.findAllScreeningRefsChecked()
   override def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
-    if (failingCheckpoint.get) failed("stream checkpoint") else super.streamCheckpoint()
+    if failingCheckpoint.get then failed("stream checkpoint") else super.streamCheckpoint()
   // A card is read from both collections, and the Mongo store fails the read when either fails.
   override def findCard(id: CardId): tools.ReadOutcome[StoredCard] =
-    if (moviesFail) failed("web_movies") else if (screeningsFail) failed("web_screenings") else super.findCard(id)
+    if moviesFail then failed("web_movies") else if screeningsFail then failed("web_screenings") else super.findCard(id)
 }

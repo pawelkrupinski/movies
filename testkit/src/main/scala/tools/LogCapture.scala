@@ -113,7 +113,7 @@ object LogCapture {
   private final class Hub extends AppenderBase[ILoggingEvent] {
     val collectors: java.util.Set[CollectingAppender] = ConcurrentHashMap.newKeySet[CollectingAppender]()
     override def append(event: ILoggingEvent): Unit =
-      if (!collectors.isEmpty) { event.prepareForDeferredProcessing(); collectors.forEach(_.collect(event)) }
+      if !collectors.isEmpty then { event.prepareForDeferredProcessing(); collectors.forEach(_.collect(event)) }
   }
 
   private val hubs = new ConcurrentHashMap[LogbackLogger, Hub]()
@@ -121,14 +121,14 @@ object LogCapture {
   private def hubOf(logger: LogbackLogger): Hub = {
     // a hub its context detached (a reset) is replaced: a capture never waits on one no logging path can reach
     val hub = hubs.compute(logger, (l, old) =>
-      if (old != null && old.isStarted && l.isAttached(old)) old
+      if old != null && old.isStarted && l.isAttached(old) then old
       else {
         val h = new Hub
         h.setName("log-capture-hub")
         h.setContext(l.getLoggerContext)
         h.start()
         l.addAppender(h)
-        if (old != null) { val _ = settled.remove(old) }
+        if old != null then { val _ = settled.remove(old) }
         h
       })
     settle(logger, hub)
@@ -141,13 +141,13 @@ object LogCapture {
    *  capture. Read through logback's private fields; were they ever renamed, every capture fails loudly here. */
   private def settle(logger: LogbackLogger, hub: Hub): Unit = {
     def visible = appenderArray(logger).contains(hub)
-    if (!(settled.contains(hub) && visible)) {
+    if !(settled.contains(hub) && visible) then {
       var steady = 0
       val held = Eventually.poll(pollMs = 2) {
-        if (visible) steady += 1 else { steady = 0; staleFlag(logger).set(false) }
+        if visible then steady += 1 else { steady = 0; staleFlag(logger).set(false) }
         steady >= 3
       }
-      if (!held) throw new IllegalStateException(s"LogCapture: the capture hub on ${logger.getName} never held on its logging path")
+      if !held then throw new IllegalStateException(s"LogCapture: the capture hub on ${logger.getName} never held on its logging path")
       settled.add(hub)
       ()
     }
@@ -189,7 +189,7 @@ object LogCapture {
   final class CollectingAppender extends AppenderBase[ILoggingEvent] {
     private val queue = new ConcurrentLinkedQueue[ILoggingEvent]()
     override def append(event: ILoggingEvent): Unit = { queue.add(event); () }
-    private[tools] def collect(event: ILoggingEvent): Unit = if (isStarted) { queue.add(event); () }
+    private[tools] def collect(event: ILoggingEvent): Unit = if isStarted then { queue.add(event); () }
     def events: Seq[ILoggingEvent] = queue.iterator().asScala.toSeq
   }
 }

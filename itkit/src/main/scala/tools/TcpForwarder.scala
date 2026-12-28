@@ -30,9 +30,9 @@ final class TcpForwarder private (server: ServerSocket, host: String, targetPort
 
   private def start(): TcpForwarder = {
     DedicatedThreads.execute { () =>
-      try while (true) {
+      try while true do {
         val client = server.accept()
-        if (severed.get) closeQuietly(client)
+        if severed.get then closeQuietly(client)
         else {
           val upstream = new Socket(host, targetPort)
           open.add(client); open.add(upstream)

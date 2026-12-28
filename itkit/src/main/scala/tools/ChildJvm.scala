@@ -20,7 +20,7 @@ final class ChildJvm(javaHome: JavaHome, classPath: JavaClassPath) {
   def run(main: String, args: Seq[String] = Nil, jvmArgs: Seq[String] = Nil, classPathFirst: Seq[java.nio.file.Path] = Nil): (Int, String) = {
     val process = start(main, args, jvmArgs, classPathFirst)
     val output  = new String(process.getInputStream.readAllBytes(), UTF_8)
-    if (!process.waitFor(SpecTimeouts.Run.toMillis, TimeUnit.MILLISECONDS)) { process.destroyForcibly(); (-1, output + "\n[timed out]") }
+    if !process.waitFor(SpecTimeouts.Run.toMillis, TimeUnit.MILLISECONDS) then { process.destroyForcibly(); (-1, output + "\n[timed out]") }
     else (process.exitValue(), output)
   }
 

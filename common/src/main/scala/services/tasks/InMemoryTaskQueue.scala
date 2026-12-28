@@ -19,7 +19,7 @@ import models.EnqueueResult
  * mutations are one compare-and-set over immutable rows. What a task is written with — its payload and its
  * instants — is written as [[MongoTaskQueue]] inserts it to BSON and read back ([[tools.BsonRoundTrip]]).
  */
-class InMemoryTaskQueue extends LeasedTaskQueue {
+open class InMemoryTaskQueue extends LeasedTaskQueue {
 
   private case class Row(
     id:             String,

@@ -22,9 +22,9 @@ object Eventually {
       Try(check) match {
         case Success(passed) => passed
         case Failure(t) =>
-          if (startedAt >= deadline) throw t
+          if startedAt >= deadline then throw t
           val remaining = deadline - System.nanoTime() / 1000000
-          if (remaining > 0) Thread.sleep(math.min(pollMs, remaining))
+          if remaining > 0 then Thread.sleep(math.min(pollMs, remaining))
           attempt()
       }
     }
@@ -39,7 +39,7 @@ object Eventually {
   def poll(timeoutMs: Long = SpecTimeouts.Settle.toMillis, pollMs: Long = 100)(probe: => Boolean): Boolean = {
     val deadline = System.nanoTime() / 1000000 + timeoutMs
     var ok = probe
-    while (!ok && System.nanoTime() / 1000000 < deadline) { Thread.sleep(pollMs); ok = probe }
+    while !ok && System.nanoTime() / 1000000 < deadline do { Thread.sleep(pollMs); ok = probe }
     ok
   }
   /** Block until a change stream demonstrably DELIVERS, by making changes until one
@@ -62,7 +62,7 @@ object Eventually {
     val deadline = System.nanoTime() / 1000000 + timeoutMs
     var passes   = 0
     var live     = false
-    while (!live && System.nanoTime() / 1000000 < deadline) {
+    while !live && System.nanoTime() / 1000000 < deadline do {
       passes += 1
       change(passes)
       live = fired

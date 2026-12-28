@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 import org.scalatest.Assertions.fail
 
+import scala.compiletime.asMatchable
+
 /**
  * "Run the operation at N and at 4N, and hold its WORK to a budget" — the shape of every
  * cost guard in this codebase, in one place.
@@ -30,16 +32,16 @@ object CostScaling {
   def assertLinear(what: String, n: Int, perUnit: Double, factor: Int = 4)(cost: Int => Long): Unit = {
     val (small, large) = (cost(n), cost(factor * n))
     val budget = perUnit * factor * n
-    if (large > budget || (small > 0 && large.toDouble / small > factor * 1.125))
+    if large > budget || (small > 0 && large.toDouble / small > factor * 1.125) then
       fail(s"$what: cost $small at $n, $large at ${factor * n} — linear allows at most ${budget.toLong} " +
-        s"at ${factor * n} and growth of ${factor}x; this grew ${if (small > 0) f"${large.toDouble / small}%.1f" else "∞"}x")
+        s"at ${factor * n} and growth of ${factor}x; this grew ${if small > 0 then f"${large.toDouble / small}%.1f" else "∞"}x")
   }
 
   /** The cost must not grow with `n` at all: the work of one operation against a corpus of
    *  `factor * n` is no more than against `n`. */
   def assertIndependent(what: String, n: Int, factor: Int = 4)(cost: Int => Long): Unit = {
     val (small, large) = (cost(n), cost(factor * n))
-    if (large > small)
+    if large > small then
       fail(s"$what: cost $small against $n, $large against ${factor * n} — it must not depend on the size at all")
   }
 }
@@ -84,17 +86,20 @@ object Work {
     Proxy.newProxyInstance(contracts.headOption.fold(org.scalatest.Assertions.fail("countingAs needs a contract to proxy"))(_.getClassLoader), contracts.toArray, new InvocationHandler {
       def invoke(proxy: AnyRef, method: Method, args: Array[AnyRef]): AnyRef = {
         val result =
-          try method.invoke(delegate, (if (args == null) Array.empty[AnyRef] else args)*)
+          try method.invoke(delegate, (if args == null then Array.empty[AnyRef] else args)*)
           catch { case e: InvocationTargetException => throw e.getCause }
-        if (WriteStems.exists(method.getName.startsWith))
+        if WriteStems.exists(method.getName.startsWith) then
           work.addWrite(method.getName, Option(args).flatMap(_.collectFirst { case rows: Iterable[?] => rows.size.toLong }).getOrElse(1L))
         else work.addRead(method.getName, rows(result))
         result
       }
     }).asInstanceOf[T]
 
-  private def rows(result: Any): Long = result match {
-    case (first: Iterable[?], _: Boolean) => first.size.toLong
+  private def rows(result: Any): Long = result.asMatchable match {
+    case (first, flag)                    => (first.asMatchable, flag.asMatchable) match {
+      case (rows: Iterable[?], _: Boolean) => rows.size.toLong
+      case _                               => 0L
+    }
     case collection: Iterable[?]          => collection.size.toLong
     case option: Option[?]                => option.size.toLong
     case array: Array[?]                  => array.length.toLong

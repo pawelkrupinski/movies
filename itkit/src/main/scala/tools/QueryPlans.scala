@@ -52,7 +52,7 @@ object QueryPlans {
     val sent = new ConcurrentLinkedQueue[BsonDocument]()
     listening(target, purpose, new CommandListener {
       override def commandStarted(event: CommandStartedEvent): Unit =
-        if (Planned(event.getCommandName) && !isChangeStream(event.getCommand)) { val _ = sent.add(event.getCommand.clone()) } // an unbounded queue: always true
+        if Planned(event.getCommandName) && !isChangeStream(event.getCommand) then { val _ = sent.add(event.getCommand.clone()) } // an unbounded queue: always true
     })(database => body(database, () => sent.asScala.toSeq))
   }
 
@@ -89,10 +89,10 @@ object QueryPlans {
       override def commandSucceeded(event: CommandSucceededEvent): Unit =
         Option(byRequest.remove(event.getRequestId)).foreach { id =>
           val cursor = event.getResponse.getDocument("cursor")
-          val batch  = if (cursor.containsKey("firstBatch")) cursor.getArray("firstBatch") else cursor.getArray("nextBatch")
+          val batch  = if cursor.containsKey("firstBatch") then cursor.getArray("firstBatch") else cursor.getArray("nextBatch")
           exchanges.get(id)._2.addAndGet(batch.size.toLong)
           val next = cursor.getInt64("id").getValue
-          if (next != 0L) { val _ = cursors.put(next, id) }
+          if next != 0L then { val _ = cursors.put(next, id) }
         }
     }
   }
@@ -157,7 +157,7 @@ object QueryPlans {
     val unindexed  = recorded.plans.filter(p => p.collectionScan || p.inMemorySort)
     val staleScans = allowed.keySet.toSeq.sorted.filterNot(shape => unindexed.exists(_.shape == shape))
     val staleUnread = unread.keySet.toSeq.sorted.filterNot(recorded.unusedIndexes.contains)
-    (if (recorded.plans.isEmpty) Seq("no command was planned") else Nil) ++
+    (if recorded.plans.isEmpty then Seq("no command was planned") else Nil) ++
       unindexed.filterNot(p => allowed.contains(p.shape)).map(p => s"unindexed: $p").distinct ++
       recorded.unusedIndexes.filterNot(unread.contains).map(index => s"no statement reads index $index") ++
       staleScans.map(shape => s"allowed, but no longer scans or sorts: $shape") ++
@@ -169,10 +169,10 @@ object QueryPlans {
 
   private def statements(command: BsonDocument): Seq[BsonDocument] = {
     val bare = new BsonDocument()
-    command.entrySet.asScala.foreach(entry => if (!Plumbing.contains(entry.getKey)) { val _ = bare.put(entry.getKey, entry.getValue) })
+    command.entrySet.asScala.foreach(entry => if !Plumbing.contains(entry.getKey) then { val _ = bare.put(entry.getKey, entry.getValue) })
     bare.getFirstKey match {
       case verb @ ("update" | "delete") =>
-        val field = if (verb == "update") "updates" else "deletes"
+        val field = if verb == "update" then "updates" else "deletes"
         bare.getArray(field).asScala.toSeq.map { one =>
           val single = bare.clone()
           single.put(field, new BsonArray(java.util.List.of(one)))
@@ -203,7 +203,7 @@ object QueryPlans {
 
   private def sum(value: BsonValue, field: String): Long = value match {
     case d: BsonDocument => d.entrySet.asScala.toSeq.map { entry =>
-      if (entry.getKey == field && entry.getValue.isNumber) entry.getValue.asNumber.longValue else sum(entry.getValue, field)
+      if entry.getKey == field && entry.getValue.isNumber then entry.getValue.asNumber.longValue else sum(entry.getValue, field)
     }.sum
     case a: BsonArray => a.asScala.toSeq.map(sum(_, field)).sum
     case _            => 0L
@@ -212,7 +212,7 @@ object QueryPlans {
   /** The field names a statement filters, sorts, or hints on, nested values replaced by their keys. */
   private def keysOf(statement: BsonDocument): String = {
     def shape(value: BsonValue): String = value match {
-      case d: BsonDocument => d.entrySet.asScala.map(e => s"${e.getKey}${if (e.getValue.isDocument || e.getValue.isArray) ":" + shape(e.getValue) else ""}").mkString("{", ",", "}")
+      case d: BsonDocument => d.entrySet.asScala.map(e => s"${e.getKey}${if e.getValue.isDocument || e.getValue.isArray then ":" + shape(e.getValue) else ""}").mkString("{", ",", "}")
       case a: BsonArray    => a.asScala.map(shape).distinct.mkString("[", ",", "]")
       case _               => ""
     }

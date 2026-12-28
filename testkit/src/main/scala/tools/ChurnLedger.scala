@@ -84,7 +84,7 @@ final class ChurnLedger {
 
   /** The failure [[assertNoChurn]] raises, for a caller that measured the pass itself. */
   def failIfMoved(label: String, moved: Map[String, Double]): Unit =
-    if (moved.nonEmpty)
+    if moved.nonEmpty then
       org.scalatest.Assertions.fail(
         s"$label did work over input that had not changed — every axis below should have stayed at zero:\n" +
           ChurnLedger.describe(moved) + context.map(_()).filter(_.nonEmpty).map("\n" + _).mkString)
@@ -119,7 +119,7 @@ object ChurnLedger {
     points.map { case (family, point) =>
       val labels = point.getLabels.asScala.iterator.filterNot(l => oneCountry && l.getName == "country")
         .map(l => s"${l.getName}=${l.getValue}").mkString(",")
-      (if (labels.isEmpty) family else s"$family{$labels}") -> point.getValue
+      (if labels.isEmpty then family else s"$family{$labels}") -> point.getValue
     }.toMap
   }
 }

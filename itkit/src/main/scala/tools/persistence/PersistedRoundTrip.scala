@@ -2,7 +2,7 @@ package tools.persistence
 
 import java.util.Objects
 
-import scala.compiletime.{erasedValue, summonInline}
+import scala.compiletime.{asMatchable, erasedValue, summonInline}
 import scala.concurrent.Await
 import scala.reflect.ClassTag
 import scala.util.{Failure, Success, Try}
@@ -53,12 +53,12 @@ object PersistedRoundTrip {
   def one[T](value: T, registry: CodecRegistry, database: MongoDatabase, dropped: Set[String])(using tag: ClassTag[T]): Seq[String] = {
     val cls  = tag.runtimeClass.asInstanceOf[Class[T]]
     val name = cls.getSimpleName
-    val attempt = for {
+    val attempt = for
       codec   <- Try(registry.get(cls))
       encoded <- Try { val document = new BsonDocument(); codec.encode(new BsonDocumentWriter(document), value, EncoderContext.builder().build()); document }
       stored  <- Try(store(database, name, encoded))
       decoded <- Try(codec.decode(new BsonDocumentReader(stored), DecoderContext.builder().build()))
-    } yield decoded
+    yield decoded
     attempt match {
       case Failure(e)    => Seq(s"$name: ${e.getClass.getSimpleName}: ${e.getMessage}")
       case Success(back) => differences(value, back, name, dropped).map(d => s"$name: $d")
@@ -78,15 +78,15 @@ object PersistedRoundTrip {
    *  whole records. */
   // A reflective walk over decoded values of any type: its comparisons are the universal equality (Objects.equals).
   def differences(expected: Any, actual: Any, path: String, dropped: Set[String]): Seq[String] =
-    (expected, actual) match {
+    (expected.asMatchable, actual.asMatchable) match {
       case (e: collection.Map[?, ?], a: collection.Map[?, ?]) =>
         val (em, am) = (e.asInstanceOf[collection.Map[Any, Any]], a.asInstanceOf[collection.Map[Any, Any]])
-        if (!Objects.equals(em.keySet, am.keySet)) Seq(s"$path: keys ${em.keySet} → ${am.keySet}")
+        if !Objects.equals(em.keySet, am.keySet) then Seq(s"$path: keys ${em.keySet} → ${am.keySet}")
         else em.keys.toSeq.flatMap(k => differences(em(k), am(k), s"$path[$k]", dropped))
       case (e: collection.Set[?], a: collection.Set[?]) =>
-        if (Objects.equals(e, a)) Nil else Seq(s"$path: $e → $a")
+        if Objects.equals(e, a) then Nil else Seq(s"$path: $e → $a")
       case (e: Iterable[?], a: Iterable[?]) =>
-        if (e.size != a.size) Seq(s"$path: ${e.size} element(s) → ${a.size}")
+        if e.size != a.size then Seq(s"$path: ${e.size} element(s) → ${a.size}")
         else e.zip(a).zipWithIndex.toSeq.flatMap { case ((ev, av), i) => differences(ev, av, s"$path[$i]", dropped) }
       case (e: Array[?], a: Array[?]) =>
         differences(e.toSeq, a.toSeq, path, dropped)

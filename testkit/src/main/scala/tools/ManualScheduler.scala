@@ -30,7 +30,7 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
       unit.convert(dueMillis - clock.millis(), TimeUnit.MILLISECONDS)
     }
     def compareTo(other: Delayed): Int = java.lang.Long.compare(getDelay(TimeUnit.MILLISECONDS), other.getDelay(TimeUnit.MILLISECONDS))
-    def cancel(mayInterrupt: Boolean): Boolean = { if (mayInterrupt) { val _ = interrupting.incrementAndGet() }; phase.compareAndSet(0, 2) }
+    def cancel(mayInterrupt: Boolean): Boolean = { if mayInterrupt then { val _ = interrupting.incrementAndGet() }; phase.compareAndSet(0, 2) }
     def isCancelled: Boolean = phase.get == 2
     def isDone: Boolean      = phase.get != 0
     def get(): Unit = ()
@@ -58,10 +58,10 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   def advance(by: Duration): Unit = {
     val until = clock.millis() + by.toMillis
     Iterator.continually(nextDue(until)).takeWhile(_.isDefined).flatten.foreach { task =>
-      if (task.dueMillis > clock.millis()) clock.advance(Duration.ofMillis(task.dueMillis - clock.millis()))
-      if (task.fire()) rearm(task)
+      if task.dueMillis > clock.millis() then clock.advance(Duration.ofMillis(task.dueMillis - clock.millis()))
+      if task.fire() then rearm(task)
     }
-    if (until > clock.millis()) clock.advance(Duration.ofMillis(until - clock.millis()))
+    if until > clock.millis() then clock.advance(Duration.ofMillis(until - clock.millis()))
   }
 
   /** Run what is due now without moving the clock — the tasks `execute` handed over. */
@@ -70,8 +70,8 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   /** Run due tasks one at a time, without moving the clock, until `done` holds or none is left —
    *  as an `ExecutionContext.fromExecutor(this)`, this stops a chain of callbacks at an exact step. */
   def runUntil(done: => Boolean): Unit =
-    Iterator.continually(if (done) None else nextDue(clock.millis())).takeWhile(_.isDefined).flatten.foreach { task =>
-      if (task.fire()) rearm(task)
+    Iterator.continually(if done then None else nextDue(clock.millis())).takeWhile(_.isDefined).flatten.foreach { task =>
+      if task.fire() then rearm(task)
     }
 
   /** When each task still waiting is due, in epoch millis of the stepped clock, soonest first. */
@@ -80,14 +80,14 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   @scala.annotation.tailrec
   private def nextDue(until: Long): Option[Task] =
     tasks.asScala.filter(t => !t.isDone && t.dueMillis <= until).minByOption(t => (t.dueMillis, t.sequence)) match {
-      case Some(due) => if (tasks.remove(due)) Some(due) else nextDue(until)
+      case Some(due) => if tasks.remove(due) then Some(due) else nextDue(until)
       case None      => None
     }
 
-  private def rearm(task: Task): Unit = if (!stopped.get) { tasks.add(task); () }
+  private def rearm(task: Task): Unit = if !stopped.get then { tasks.add(task); () }
 
   private def add(delayMillis: Long, period: Option[Long], command: Runnable): ScheduledFuture[?] = {
-    if (stopped.get) throw new RejectedExecutionException("shut down")
+    if stopped.get then throw new RejectedExecutionException("shut down")
     val task = new Task(clock.millis() + delayMillis, sequence.incrementAndGet(), period, command)
     tasks.add(task)
     task

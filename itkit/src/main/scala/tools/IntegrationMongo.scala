@@ -47,7 +47,7 @@ object IntegrationMongo {
   /** Throw unless `uri` is a throwaway Mongo (or the override is set). Called by
    *  every `it/` spec before it opens a client. */
   def requireThrowaway(uri: String, overrideSet: Boolean): Unit =
-    if (isProtectedCluster(uri) && !overrideSet)
+    if isProtectedCluster(uri) && !overrideSet then
       throw new IllegalStateException(
         s"""Refusing to run integration tests against what looks like a REAL MongoDB cluster.
            |

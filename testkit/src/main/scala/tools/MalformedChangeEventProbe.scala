@@ -23,11 +23,11 @@ object MalformedChangeEventProbe {
         val id = writeValid(pass)
         Eventually.poll(SpecTimeouts.Pace.toMillis, pollMs = 20)(seen.contains(id))
       }
-      if (!live) Some("the watcher never delivered a warm-up write, so the probe proves nothing")
+      if !live then Some("the watcher never delivered a warm-up write, so the probe proves nothing")
       else {
         writeMalformed()
         val after = writeValid(pass + 1000)
-        if (Eventually.poll(budgetMs)(seen.contains(after))) None
+        if Eventually.poll(budgetMs)(seen.contains(after)) then None
         else Some(s"the valid write after the malformed document ($after) was never delivered — the stream is dead")
       }
     } finally handle.close()

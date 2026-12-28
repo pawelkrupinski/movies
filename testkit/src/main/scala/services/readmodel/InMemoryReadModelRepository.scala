@@ -24,7 +24,7 @@ import models.{CardId, CityScreening, ResolvedMovie, ScreeningId}
  * position in the history) first replays every write since — each upsert with the
  * document as it is NOW, or not at all if it is gone since, as `UPDATE_LOOKUP` does.
  */
-class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
+open class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   private val moviesStore     = mutable.LinkedHashMap.empty[String, ResolvedMovie]
   private val screeningsStore = mutable.LinkedHashMap.empty[String, CityScreening]
@@ -144,8 +144,8 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
                         onUpsert: T => Unit, onDelete: String => Unit): Unit =
     from.foreach { checkpoint =>
       val since = serial.run(history.drop(checkpoint.value.toInt).filter(_.movies == movies)
-        .map(change => (change, if (change.deleted) None else store.get(change.id))).toSeq)
-      since.foreach { case (change, now) => if (change.deleted) onDelete(change.id) else now.foreach(onUpsert) }
+        .map(change => (change, if change.deleted then None else store.get(change.id))).toSeq)
+      since.foreach { case (change, now) => if change.deleted then onDelete(change.id) else now.foreach(onUpsert) }
     }
 
   private def subscription(liveFlag: AtomicBoolean, onClose: => Unit): StreamSubscription =

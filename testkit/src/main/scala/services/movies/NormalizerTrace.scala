@@ -31,7 +31,7 @@ final class NormalizerTrace extends TitleNormalizer.Reader {
   def read(country: String, method: String, args: Array[String], out: String): Unit = {
     val reading = Reading(country, method, args.toVector)
     val before  = read.putIfAbsent(reading, out)
-    if ((before ne null) && before != out) { val _ = unstable.add(reading) }
+    if (before ne null) && before != out then { val _ = unstable.add(reading) }
   }
 
   def size: Int = read.size

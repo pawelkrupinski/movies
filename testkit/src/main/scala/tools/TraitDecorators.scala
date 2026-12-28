@@ -111,7 +111,7 @@ object TraitDecorators {
   private def classNamesBeside(anchor: Class[?]): Seq[String] = {
     val location = Paths.get(anchor.getProtectionDomain.getCodeSource.getLocation.toURI)
     def toName(relative: String) = relative.stripSuffix(".class").replace('/', '.').replace(File.separatorChar, '.')
-    if (Files.isDirectory(location))
+    if Files.isDirectory(location) then
       Files.walk(location).iterator.asScala.toSeq
         .filter(_.toString.endsWith(".class"))
         .map((p: Path) => toName(location.relativize(p).toString))

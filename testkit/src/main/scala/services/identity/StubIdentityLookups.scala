@@ -1,7 +1,7 @@
 package services.identity
 
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 import models.TmdbId
 import services.identity.measures.{Film, Listing}
@@ -82,7 +82,7 @@ object WithheldLookups {
   /** `inner`'s answers but the venue pages, searches and film records `held` names when asked, each `Unknown`: no note
    *  kept, nothing released -- `held` itself says when one is filed. */
   def withholding(inner: IdentityLookups)(held: Question => Boolean): IdentityLookups = new InterceptedLookups(inner) {
-    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = if (questionOf(read).exists(held)) Answer.Unknown else ask
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = if questionOf(read).exists(held) then Answer.Unknown else ask
   }
 
   /** The question a read asks, when it is one a fill files: a venue page, a search or a film's record. */

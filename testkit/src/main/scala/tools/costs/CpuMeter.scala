@@ -20,7 +20,7 @@ object CpuMeter {
 
   /** The fastest of `runs` measurements of the CPU `block` takes on this thread, after one unmeasured warm-up. */
   def fastest[A](runs: Int = 5)(block: => A): FiniteDuration = {
-    if (!threads.isCurrentThreadCpuTimeSupported) fail("this JVM cannot measure per-thread CPU time; the suites run on HotSpot")
+    if !threads.isCurrentThreadCpuTimeSupported then fail("this JVM cannot measure per-thread CPU time; the suites run on HotSpot")
     val _ = block // the warm-up: its value is not measured
     (1 to runs).map { _ =>
       val before = threads.getCurrentThreadCpuTime

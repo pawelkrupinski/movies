@@ -39,7 +39,7 @@ final class IsolatedMongoDatabase private (val client: MongoClient, val database
    * only when run alongside the other, the least diagnosable way to fail.
    */
   def drop(): Unit =
-    if (dropped.compareAndSet(false, true)) {
+    if dropped.compareAndSet(false, true) then {
       try Await.result(database.drop().toFuture(), SpecTimeouts.Io)
       catch { case NonFatal(_) => () }   // a suite that failed early must still close its client
       finally { client.close(); finished.countDown() }

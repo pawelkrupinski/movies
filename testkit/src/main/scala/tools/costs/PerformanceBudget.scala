@@ -37,14 +37,14 @@ final case class PerformanceBudget(
    *  budget machinery hands its own), so one run lists every figure. */
   def check(actual: Long, detail: => String = "", report: PerformanceBudget.Report = PerformanceBudget.Report.Shared): Assertion = {
     report.record(this, actual)
-    def said = if (detail.isEmpty) "" else s"; $detail"
-    if (actual > limit)
+    def said = if detail.isEmpty then "" else s"; $detail"
+    if actual > limit then
       fail(s"$name: ${unit.render(actual)} exceeds its budget of ${unit.render(limit)} " +
         s"(${unit.render(measured)} when the budget was set)$said.\n" +
         "A REGRESSION: find what started costing more and fix it. Only a deliberate trade (a page that now " +
         "shows more) raises `measured` in tools.costs.PerformanceBudgets, re-measured as its header says, " +
         "with the before/after in the commit message.")
-    else if (actual < floor)
+    else if actual < floor then
       fail(s"$name: ${unit.render(actual)} is below its budget's floor of ${unit.render(floor)} " +
         s"(${unit.render(measured)} when the budget was set)$said.\n" +
         s"A STALE FIGURE: the path got cheaper. Lower `measured` to ${unit.render(actual)} in " +
@@ -55,7 +55,7 @@ final case class PerformanceBudget(
 
   /** The budget as one line — for a report beside the measured value. */
   def render(actual: Long): String =
-    if (floor > 0)
+    if floor > 0 then
       s"$name: ${unit.render(actual)}, held to ${unit.render(floor)}..${unit.render(limit)} " +
         s"(measured ${unit.render(measured)})"
     else s"$name: ${unit.render(actual)} of ${unit.render(limit)}"
@@ -79,7 +79,7 @@ object PerformanceBudget {
   enum Measure {
     case Bytes, Operations
     def render(value: Long): String = this match {
-      case Bytes      => if (value >= (1L << 20)) f"${value / 1048576.0}%.2f MB" else f"${value / 1024.0}%.1f KB"
+      case Bytes      => if value >= (1L << 20) then f"${value / 1048576.0}%.2f MB" else f"${value / 1024.0}%.1f KB"
       case Operations => value.toString
     }
   }

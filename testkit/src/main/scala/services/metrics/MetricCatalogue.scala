@@ -35,8 +35,8 @@ object MetricCatalogue {
   /** The checked-in file at `path` against `rendered`: `None` when equal, or when there was none and it has just been
    *  written; else how to regenerate it. */
   def check(path: Path, rendered: String, spec: String): Option[String] =
-    if (!Files.exists(path)) { Files.writeString(path, rendered, StandardCharsets.UTF_8); None }
-    else if (Files.readString(path, StandardCharsets.UTF_8) == rendered) None
+    if !Files.exists(path) then { Files.writeString(path, rendered, StandardCharsets.UTF_8); None }
+    else if Files.readString(path, StandardCharsets.UTF_8) == rendered then None
     else Some(s"$path is stale. To regenerate after an intentional metric change:\n  rm $path && scripts/sbt-warm '$spec'\nand commit it")
 
   private val Comment =
@@ -61,7 +61,7 @@ object MetricCatalogue {
       case g: GaugeSnapshot.GaugeDataPointSnapshot => g.getValue
       case _                                       => 0.0
     }
-    val boot = if (points.isEmpty) "none" else if (values.exists(_.isNaN)) "NaN" else "0"
+    val boot = if points.isEmpty then "none" else if values.exists(_.isNaN) then "NaN" else "0"
     val labelJson = labels.map { case (l, vs) => s"${quote(l)}: [${vs.map(quote).mkString(", ")}]" }.mkString("{", ", ", "}")
     s"""    {"name": ${quote(name)}, "tier": ${quote(tier)}, "type": ${quote(kind)}, "sample": ${quote(sample)}, "boot": ${quote(boot)}, "labels": $labelJson}"""
   }

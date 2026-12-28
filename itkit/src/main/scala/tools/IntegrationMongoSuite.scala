@@ -30,7 +30,7 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
    *  and closed after `body`. */
   protected final def withFinds(label: String)(body: (org.mongodb.scala.MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]) => Unit): Unit = {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    withListener(label, ListeningMongo.onStarted(event => if (event.getCommandName == "find") { val _ = finds.add(event.getCommand.clone()) }))(body(_, finds))
+    withListener(label, ListeningMongo.onStarted(event => if event.getCommandName == "find" then { val _ = finds.add(event.getCommand.clone()) }))(body(_, finds))
   }
 
   /** As [[withFinds]], recording the name of every command. */

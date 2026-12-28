@@ -34,5 +34,5 @@ object IntegrationMongoTarget {
   /** `base`, or (per JVM) `base_pid<pid>`: a mutation shard's runner JVMs are siblings, so none is another's ancestor and
    *  one shared prefix would make them rivals in [[IntegrationRunClaim]] and share the light specs' sentinel rows. */
   def prefixFor(base: MongoDatabaseName, perJvm: DatabasePerJvm): MongoDatabaseName =
-    if (perJvm.value) MongoDatabaseName(RunScopedDatabaseName.forThisRun(base.value)) else base
+    if perJvm.value then MongoDatabaseName(RunScopedDatabaseName.forThisRun(base.value)) else base
 }

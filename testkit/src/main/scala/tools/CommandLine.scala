@@ -33,11 +33,11 @@ final case class CommandLine(tool: String, summary: String, options: Seq[Command
 
   def help: String = {
     val usage   = (s"usage: $tool" +: Option.when(options.nonEmpty)("[options]").toSeq) ++
-      positionals.map(p => if (p.repeatable) s"[${p.name}...]" else s"[${p.name}]")
+      positionals.map(p => if p.repeatable then s"[${p.name}...]" else s"[${p.name}]")
     val rows    = positionals.map(p => p.name -> p.help) ++ options.map {
       case f: Flag  => s"--${f.name}" -> f.help
       case v: Value => s"--${v.name} <${v.meta}>" ->
-        (v.help + v.default.fold("")(d => s" (default: $d)") + (if (v.repeatable) " (repeatable)" else ""))
+        (v.help + v.default.fold("")(d => s" (default: $d)") + (if v.repeatable then " (repeatable)" else ""))
     } :+ ("--help" -> "this text")
     val width   = rows.map(_._1.length).maxOption.getOrElse(0)
     (Seq(usage.mkString(" "), "", summary, "") ++ rows.map { case (left, right) => s"  ${left.padTo(width, ' ')}  $right" })
@@ -60,7 +60,7 @@ final case class CommandLine(tool: String, summary: String, options: Seq[Command
     val values  = scala.collection.mutable.LinkedHashMap.empty[String, Vector[String]]
     val free    = Vector.newBuilder[String]
     def take(value: Value, supplied: String): Option[Stop] =
-      if (values.contains(value.name) && !value.repeatable) Some(Invalid(s"--${value.name} given twice"))
+      if values.contains(value.name) && !value.repeatable then Some(Invalid(s"--${value.name} given twice"))
       else { values.update(value.name, values.getOrElse(value.name, Vector.empty) :+ supplied); None }
     def loop(rest: List[String]): Option[Stop] = rest match {
       case Nil                                 => None
@@ -89,8 +89,8 @@ final case class CommandLine(tool: String, summary: String, options: Seq[Command
       case Some(stop) => Left(stop)
       case None =>
         val positional = free.result()
-        val room       = if (positionals.lastOption.exists(_.repeatable)) Int.MaxValue else positionals.size
-        if (positional.size > room) Left(Invalid(s"unexpected argument ${positional(room)}"))
+        val room       = if positionals.lastOption.exists(_.repeatable) then Int.MaxValue else positionals.size
+        if positional.size > room then Left(Invalid(s"unexpected argument ${positional(room)}"))
         else Right(new Arguments(this, flags.result(), values.toMap, positional, fail))
     }
   }

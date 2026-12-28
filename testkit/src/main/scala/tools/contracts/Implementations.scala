@@ -50,7 +50,7 @@ object Implementations {
       val types = ctor.getGenericParameterTypes.toSeq
       val args  = types.zipWithIndex.map { case (t, i) => supply(t).orElse(default(cls, i)).toRight(t.getTypeName) }
       val missing = args.collect { case Left(name) => name }
-      if (missing.nonEmpty) Left(s"${cls.getName}: no value for constructor parameter(s) ${missing.mkString(", ")} — supply them")
+      if missing.nonEmpty then Left(s"${cls.getName}: no value for constructor parameter(s) ${missing.mkString(", ")} — supply them")
       else Right(ctor.asInstanceOf[Constructor[T]].newInstance(args.collect { case Right(v) => v }*))
     }
   }
@@ -68,10 +68,10 @@ object Implementations {
     Option(anchor.getProtectionDomain.getCodeSource).map(source => Paths.get(source.getLocation.toURI))
 
   private def classNames(root: Path): Seq[String] =
-    if (Files.isDirectory(root))
+    if Files.isDirectory(root) then
       Files.walk(root).iterator().asScala.map(root.relativize(_).toString)
         .filter(_.endsWith(".class")).map(toName).toSeq
-    else if (root.toString.endsWith(".jar")) {
+    else if root.toString.endsWith(".jar") then {
       val jar = new JarFile(root.toFile)
       try jar.entries().asScala.map(_.getName).filter(_.endsWith(".class")).map(toName).toSeq
       finally jar.close()

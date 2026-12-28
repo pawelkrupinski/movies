@@ -84,7 +84,7 @@ object SpecTimeouts {
       case SuiteThread(suite) if exempt.contains(suite) => bound
       case SuiteThread(suite) =>
         val start = starts.computeIfAbsent(suite, _ => nowNanos)
-        if (nowNanos - start > SuiteDeadline.toNanos) bound.min(PastDeadline) else bound
+        if nowNanos - start > SuiteDeadline.toNanos then bound.min(PastDeadline) else bound
       case _ => bound
     }
 

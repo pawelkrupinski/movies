@@ -118,7 +118,7 @@ object ConcurrentInstances {
       val racers = ops.zip(delays).zipWithIndex.map { case ((op, delay), i) =>
         pool.submit[Unit](() => {
           barrier.await()
-          if (delay > 0) LockSupport.parkNanos(delay)
+          if delay > 0 then LockSupport.parkNanos(delay)
           outcomes(i) = AnyThrowable.captured(op())   // a fatal error too: the race's caller reports it
         })
       }

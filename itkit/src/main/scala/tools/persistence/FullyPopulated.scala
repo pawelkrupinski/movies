@@ -47,7 +47,7 @@ object FullyPopulated extends DerivedFullyPopulated {
   // Not a case class, so it has no `Mirror` (see `models.Showtime`): every field set, by hand, with
   // its booking URL held split — the form the web read model holds — so the codec writes the URL
   // that form spells out.
-  given (using strings: FullyPopulated[String], at: FullyPopulated[LocalDateTime]): FullyPopulated[models.Showtime] = leaves => {
+  given (strings: FullyPopulated[String], at: FullyPopulated[LocalDateTime]) => FullyPopulated[models.Showtime] = leaves => {
     val prefix = s"https://book.example/${strings.make(leaves)}/"
     models.Showtime(at.make(leaves), Some(prefix + strings.make(leaves)), Some(strings.make(leaves)),
       List(strings.make(leaves), strings.make(leaves))).withUrlPrefix(prefix)
@@ -62,21 +62,21 @@ object FullyPopulated extends DerivedFullyPopulated {
   given FullyPopulated[models.CitySlug] = leaves => models.CitySlug(s"value-${leaves.next()}")
   given FullyPopulated[models.ScreeningId] = leaves => models.ScreeningId(s"value-${leaves.next()}")
 
-  given [A](using a: FullyPopulated[A]): FullyPopulated[Option[A]] = leaves => Some(a.make(leaves))
-  given [A](using a: FullyPopulated[A]): FullyPopulated[Seq[A]]    = leaves => Seq(a.make(leaves), a.make(leaves))
-  given [A](using a: FullyPopulated[A]): FullyPopulated[List[A]]   = leaves => List(a.make(leaves), a.make(leaves))
-  given [A](using a: FullyPopulated[A]): FullyPopulated[Vector[A]] = leaves => Vector(a.make(leaves), a.make(leaves))
-  given [A](using a: FullyPopulated[A]): FullyPopulated[Set[A]]    = leaves => Set(a.make(leaves), a.make(leaves))
-  given [V](using v: FullyPopulated[V]): FullyPopulated[Map[String, V]] =
+  given [A] => (a: FullyPopulated[A]) => FullyPopulated[Option[A]] = leaves => Some(a.make(leaves))
+  given [A] => (a: FullyPopulated[A]) => FullyPopulated[Seq[A]]    = leaves => Seq(a.make(leaves), a.make(leaves))
+  given [A] => (a: FullyPopulated[A]) => FullyPopulated[List[A]]   = leaves => List(a.make(leaves), a.make(leaves))
+  given [A] => (a: FullyPopulated[A]) => FullyPopulated[Vector[A]] = leaves => Vector(a.make(leaves), a.make(leaves))
+  given [A] => (a: FullyPopulated[A]) => FullyPopulated[Set[A]]    = leaves => Set(a.make(leaves), a.make(leaves))
+  given [V] => (v: FullyPopulated[V]) => FullyPopulated[Map[String, V]] =
     leaves => Map(s"key-${leaves.next()}" -> v.make(leaves), s"key-${leaves.next()}" -> v.make(leaves))
-  given [A: ClassTag](using a: FullyPopulated[A]): FullyPopulated[IArray[A]] =
+  given [A: ClassTag] => (a: FullyPopulated[A]) => FullyPopulated[IArray[A]] =
     leaves => IArray(a.make(leaves), a.make(leaves))
 }
 
 /** Case-class derivation, at lower priority than the explicit instances above so a
  *  collection or `Option` never resolves through its own `Mirror`. */
 trait DerivedFullyPopulated {
-  inline given derived[T](using mirror: Mirror.ProductOf[T]): FullyPopulated[T] =
+  inline given derived: [T] => (mirror: Mirror.ProductOf[T]) => FullyPopulated[T] =
     new ProductPopulated[T](mirror, summonAll[Tuple.Map[mirror.MirroredElemTypes, FullyPopulated]].toList
       .asInstanceOf[List[FullyPopulated[Any]]])
 }

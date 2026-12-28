@@ -35,7 +35,7 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
   }
 
   /** The modules whose main sources compile under `-source:future` (the owner's stricter-scalac plan, step 3), smallest first. */
-  private val sourceFutureModules = Seq("geodata", "base", "http", "common")
+  private val sourceFutureModules = Seq("geodata", "base", "http", "common", "testkit", "itkit")
 
   /** A module's `lazy val <module> = (project in file(...))` block of build.sbt, comments removed. */
   private def moduleBlock(module: String): String = {

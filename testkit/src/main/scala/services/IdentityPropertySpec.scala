@@ -23,14 +23,15 @@ import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
  */
 trait IdentityPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks with SerializableFailures {
 
-  implicit override val generatorDrivenConfig: PropertyCheckConfiguration =
+  override val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = PosInt.ensuringValid(200))
+  given PropertyCheckConfiguration = generatorDrivenConfig
 
-  implicit def noShrink[A]: Shrink[A] = Shrink.shrinkAny
+  given noShrink: [A] => Shrink[A] = Shrink.shrinkAny
 
   /** `xs` beside a permutation of it, drawn from one seed so a failure prints both. */
   def withPermutation[A](gen: Gen[Seq[A]]): Gen[(Seq[A], Seq[A])] =
-    for { xs <- gen; seed <- Gen.long } yield xs -> new Random(seed).shuffle(xs)
+    for  xs <- gen; seed <- Gen.long  yield xs -> new Random(seed).shuffle(xs)
 
   /** A permutation of `xs` under `seed` — for shuffling several collections of one
    *  value together inside a single property. */

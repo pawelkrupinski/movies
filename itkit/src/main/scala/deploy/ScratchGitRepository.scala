@@ -57,7 +57,7 @@ final class ScratchGitRepository private (val root: Path, private var tick: Int,
     Using.resource(Files.walk(root)) { paths =>
       paths.forEach { source =>
         val dest = target.resolve(root.relativize(source))
-        val _ = if (Files.isDirectory(source)) Files.createDirectories(dest)
+        val _ = if Files.isDirectory(source) then Files.createDirectories(dest)
         else Files.copy(source, dest, StandardCopyOption.COPY_ATTRIBUTES)
       }
     }

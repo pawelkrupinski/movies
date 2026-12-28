@@ -3,6 +3,7 @@ package tools
 import java.lang.reflect.Modifier
 
 import scala.collection.mutable
+import scala.compiletime.asMatchable
 import scala.util.Try
 
 /** Walks the instance graph under a composition root by reflection and reports every
@@ -42,16 +43,16 @@ object ObjectGraph extends play.api.Logging {
     // between walks, so two specs walking at once share no state.
     val fieldsOf = mutable.Map.empty[Class[?], Seq[java.lang.reflect.Field]]
 
-    def push(value: Any, path: String, depth: Int): Unit = value match {
+    def push(value: Any, path: String, depth: Int): Unit = value.asMatchable match {
       case ref: AnyRef if ref != null && depth <= MaxDepth && !seen.contains(ref) => queue.enqueue((ref, path, depth))
       case _                                                                     =>
     }
 
-    while (queue.nonEmpty) {
+    while queue.nonEmpty do {
       val (obj, path, depth) = queue.dequeue()
-      if (seen.add(obj)) {
-        if (pick.isDefinedAt(obj)) { val v = pick(obj); if (!found.contains(v)) found(v) = path }
-        else if (!opaque(obj)) obj match {
+      if seen.add(obj) then {
+        if pick.isDefinedAt(obj) then { val v = pick(obj); if !found.contains(v) then found(v) = path }
+        else if !opaque(obj) then obj match {
           case _: String | _: java.lang.Number | _: java.lang.Boolean | _: java.lang.Character | _: Class[?] =>
           case it: scala.collection.Iterable[?] =>
             entered(path)(it.iterator.zipWithIndex.take(200000).foreach { case (e, i) => push(e, s"$path[$i]", depth + 1) })

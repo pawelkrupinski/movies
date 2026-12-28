@@ -98,7 +98,7 @@ trait ScreeningsRepository extends SlotKeyedRows {
  * grouping, and a change ring that fires only on a real change — all of it
  * [[InMemorySlotRows]], the store its `movie_slots` twin is built on too.
  */
-class InMemoryScreeningsRepository(roster: VenueRoster = VenueRoster.Unrestricted) extends ScreeningsRepository with InMemorySlotKeyedRows[ListedShowtimes] {
+open class InMemoryScreeningsRepository(roster: VenueRoster = VenueRoster.Unrestricted) extends ScreeningsRepository with InMemorySlotKeyedRows[ListedShowtimes] {
 
   protected val rows = new InMemorySlotRows[ListedShowtimes]((filmId, slotKey, row) =>
     // The round trip keeps the listed showtimes only: the row's `updatedAt` is dropped, so the instant it is built with is moot.

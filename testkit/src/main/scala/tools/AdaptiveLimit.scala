@@ -24,6 +24,6 @@ final class AdaptiveLimit(start: Int) {
   def halve(): Int = {
     val before = allowed.get
     val after  = math.max(1, before / 2)
-    if (allowed.compareAndSet(before, after)) { permits.shrink(before - after); after } else halve()
+    if allowed.compareAndSet(before, after) then { permits.shrink(before - after); after } else halve()
   }
 }

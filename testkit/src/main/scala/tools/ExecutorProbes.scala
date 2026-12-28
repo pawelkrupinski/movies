@@ -38,7 +38,7 @@ object ExecutorProbes {
         try running.holding(60)(()) finally done.countDown()
       }
     }
-    if (!done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
+    if !done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) then
       throw new AssertionError(s"tasks did not finish within 30s (peak so far ${running.peak})")
     running.peak
   }

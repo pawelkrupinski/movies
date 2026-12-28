@@ -4,7 +4,7 @@ import java.util.concurrent.{ConcurrentLinkedQueue, ExecutorService, ScheduledEx
 
 import scala.concurrent.ExecutionContextExecutorService
 import scala.concurrent.duration.FiniteDuration
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** [[ThreadPools]] for a spec. */
 object SpecThreadPools {

@@ -591,6 +591,7 @@ lazy val identity = (project in file("identity"))
 // common. Depends on common for HttpFetch/MovieRepository/models; carries scalatest on
 // the compile classpath because Eventually returns an `org.scalatest.Assertion`.
 lazy val testkit = (project in file("testkit"))
+  .settings(sourceFuture)
   .dependsOn(common, identity, http % "compile->compile;compile->fixtures")
   .settings(testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -617,6 +618,7 @@ lazy val testkit = (project in file("testkit"))
 // UnitClasspathGuard enforces on every unit Test classpath. testkit keeps the fakes, in-memory implementations and
 // pure helpers the unit specs use.
 lazy val itkit = (project in file("itkit"))
+  .settings(sourceFuture)
   .dependsOn(common, identity, testkit)
   .settings(
     name := "itkit",

@@ -111,7 +111,7 @@ trait SlotsRepository extends SlotKeyedRows {
  * the store its `screenings` twin is built on too. Neither store holds business logic —
  * both just store — so neither can drift from the other's understanding of the rules.
  */
-class InMemorySlotsRepository(roster: VenueRoster = VenueRoster.Unrestricted) extends SlotsRepository with InMemorySlotKeyedRows[SourceData] {
+open class InMemorySlotsRepository(roster: VenueRoster = VenueRoster.Unrestricted) extends SlotsRepository with InMemorySlotKeyedRows[SourceData] {
 
   protected val rows = new InMemorySlotRows[SourceData]((filmId, slotKey, slot) =>
     // The round trip keeps the slot only: the row's `updatedAt` is dropped, so the instant it is built with is moot.

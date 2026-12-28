@@ -107,11 +107,11 @@ class UnreadableByIdMovieRepository(seed: Seq[(String, Option[Int], MovieRecord)
   extends InMemoryMovieRepository(seed, normalizer = titleNormalizer) with FailsOnPurpose {
   val failing = new AtomicBoolean(true)
   override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
-    if (failing.get) UnreadableRepositories.failed else super.findByIdChecked(id)
+    if failing.get then UnreadableRepositories.failed else super.findByIdChecked(id)
   /** `keyReadsFail = false` fails only the by-ID read: the key lookup answers, and a
    *  caller then asks whether a candidate id is free — the read that must not pass. */
   override def findByKeyChecked(key: CacheKey)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
-    if (failing.get && keyReadsFail) UnreadableRepositories.failed else super.findByKeyChecked(key)
+    if failing.get && keyReadsFail then UnreadableRepositories.failed else super.findByKeyChecked(key)
 }
 
 /** A [[MovieRepository]] whose whole-record `upsert` is DECLINED while `declining` — what
@@ -122,7 +122,7 @@ class IdentityHeldMovieRepository(titleNormalizer: TitleNormalizer)
   extends InMemoryMovieRepository(normalizer = titleNormalizer) with FailsOnPurpose {
   val declining = new AtomicBoolean(true)
   override def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
-    if (declining.get) WriteOutcome.IdentityHeld else super.upsert(film, key, e)
+    if declining.get then WriteOutcome.IdentityHeld else super.upsert(film, key, e)
 }
 
 /** The exception a write THROWS in the doubles below — the 2026-09-24 incident's shape, a
@@ -144,7 +144,7 @@ class ThrowingUpsertMovieRepository(metrics: RepositoryWriteMetrics,
   private val log = play.api.Logger(getClass)
   override def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
     RepositoryWrite.attempt(MovieRepository.Collection, "upsert", s"upsert(${key.cleanTitle})", metrics, log) {
-      if (failing.get) throw SimulatedCodecFailure() else super.upsert(film, key, e)
+      if failing.get then throw SimulatedCodecFailure() else super.upsert(film, key, e)
     }
 }
 
@@ -155,7 +155,7 @@ class ThrowingSlotsRepository(metrics: RepositoryWriteMetrics) extends InMemoryS
   private val log = play.api.Logger(getClass)
   private def write(op: String)(body: => WriteOutcome): WriteOutcome =
     RepositoryWrite.attempt(SlotsRepository.Collection, op, s"slots.$op", metrics, log) {
-      if (failing.get) throw SimulatedCodecFailure() else body
+      if failing.get then throw SimulatedCodecFailure() else body
     }
   override def replaceFilm(filmId: FilmId, slots: Map[String, SourceData], at: java.time.Instant,
                            stored: Option[Map[String, SourceData]] = None): WriteOutcome =

@@ -69,14 +69,14 @@ object SourceTrees {
     val here = Paths.get("").toAbsolutePath
     val root = Iterator.iterate(here)(_.getParent).takeWhile(_ != null).find(dir => Files.exists(dir.resolve("build.sbt")))
       .getOrElse(sys.error(s"no build.sbt above $here"))
-    if (root == here) Paths.get("") else root
+    if root == here then Paths.get("") else root
   }
 
   /** The paths `tree` matches from the repository root, one `/`-separated segment at a time. */
   private def expand(tree: String): Seq[Path] =
     tree.split('/').toSeq.filter(_.nonEmpty).foldLeft(Seq(base)) { (paths, segment) =>
-      if (segment == "**") paths.flatMap(path => Using.resource(Files.walk(path))(_.iterator.asScala.filter(Files.isDirectory(_)).toList))
-      else if (segment.contains('*')) {
+      if segment == "**" then paths.flatMap(path => Using.resource(Files.walk(path))(_.iterator.asScala.filter(Files.isDirectory(_)).toList))
+      else if segment.contains('*') then {
         val matcher = FileSystems.getDefault.getPathMatcher("glob:" + segment)
         paths.filter(Files.isDirectory(_)).flatMap(dir => Using.resource(Files.list(dir))(_.iterator.asScala.toList))
           .filter(path => Files.isDirectory(path) && matcher.matches(path.getFileName))

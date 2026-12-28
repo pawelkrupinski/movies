@@ -20,7 +20,7 @@ import tools.ChangeStreamLiveness
  * test can assert write-through behavior. Tests that don't care simply
  * ignore the buffers.
  */
-class InMemoryMovieRepository(
+open class InMemoryMovieRepository(
   seed: Seq[(String, Option[Int], MovieRecord)] = Seq.empty,
   // Wire this to model the PRODUCTION storage split: showtimes stored in their own
   // collection keyed by film id, not inline in the record.
@@ -103,7 +103,7 @@ class InMemoryMovieRepository(
   }
 
   private def stripFor(data: Map[Source, SourceData]): Map[Source, SourceData] =
-    if (screenings.isDefined) ScreeningsSplit.stripShowtimes(data) else data
+    if screenings.isDefined then ScreeningsSplit.stripShowtimes(data) else data
 
   override def watchChanges(
     onUpsert: StoredMovieRecord => Unit,
@@ -172,7 +172,7 @@ class InMemoryMovieRepository(
   ): Map[Source, SourceData] = {
     val withSlots = slots.fold(embedded) { _ =>
       val stored = allSlots.getOrElse(id, Map.empty)
-      if (stored.isEmpty) embedded else SlotsRepository.merge(embedded, stored)
+      if stored.isEmpty then embedded else SlotsRepository.merge(embedded, stored)
     }
     screenings.fold(withSlots)(_ =>
       ScreeningsSplit.stitch(withSlots, allScreenings.getOrElse(id, Map.empty)))
@@ -207,7 +207,7 @@ class InMemoryMovieRepository(
     val storedKey = StoredMovieRecord.keyFor(key)
     // What the store holds BEFORE this call, for the unchanged-write rule at the end.
     val previous = store.get(id)
-    if (refusedByIdentity(id, key, storedKey, e, previous)) WriteOutcome.IdentityHeld
+    if refusedByIdentity(id, key, storedKey, e, previous) then WriteOutcome.IdentityHeld
     else {
       val now         = clock.instant()
       val sidesBefore = sideRowsOf(film)
@@ -236,7 +236,7 @@ class InMemoryMovieRepository(
       val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
       val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, film, ScreeningsSplit.screeningsOf(restitched), stitch, now))
       upserts.append((t, y, e))
-      if (changesAnything(id, storedKey, row, previous, sidesBefore, film, now)) {
+      if changesAnything(id, storedKey, row, previous, sidesBefore, film, now) then {
         put(id, row)
         notifyWatcher(id, t, y, e)
       }
@@ -251,7 +251,7 @@ class InMemoryMovieRepository(
     val held = MoviesUpsert.identityChanging(previous.map(identity), storedKey, e.tmdbId) &&
       store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
     // Mongo's upsert says so too; without it a refused write here was silent.
-    if (held) InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.fold("—")(_.toString)}) refused: another " +
+    if held then InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.fold("—")(_.toString)}) refused: another " +
       s"document already holds its key or its tmdbId=${e.tmdbId.fold("?")(v => s"$v")} — the film keeps its previous document")
     held
   }
@@ -293,19 +293,19 @@ class InMemoryMovieRepository(
         // overwrite the stored row, which the audit-clobber race specs depend on.
         val plan = UpdatePlan.between(updateSides, before, after)
         // Nothing changed — skip the write + change notification, exactly as MongoMovieRepository does.
-        if (plan.isEmpty) true
+        if plan.isEmpty then true
         else {
           // Side rows first: the watcher is told of the row as a reader would see it, slots and showtimes stitched in.
           // As production: a side write that failed means the store does not hold `after`.
           val sideOutcome = plan.applySideWrites(film, updateSides, clock.instant())
           // A side-collection-only change leaves the `movies` row and its `updatedAt` alone, as production's does; its
           // side cursors still re-deliver the film (MovieChangeStream), so the watchers hear of it all the same.
-          if (!plan.patch.isEmpty) {
+          if !plan.patch.isEmpty then {
             val merged = plan.patch.applyTo(stored.record)
             put(id, StoredMovieRecord(t, y, merged, film, Some(StoredMovieRecord.keyFor(key))))
             upserts.append((t, y, merged))
             notifyWatcher(id, t, y, merged)
-          } else if (sideOutcome == WriteOutcome.Written) notifyWatcher(id, t, y, stored.record)
+          } else if sideOutcome == WriteOutcome.Written then notifyWatcher(id, t, y, stored.record)
           sideOutcome == WriteOutcome.Written
         }
     }
@@ -340,7 +340,7 @@ class InMemoryMovieRepository(
    *  production re-projected the same ~333 Polish rows every 30 minutes (2026-09-08).
    *  A repository with no screenings store is not split, so it stitches as before. */
   override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = {
-    findAll().foreach(row => f(if (screenings.isEmpty) row else row.copy(record = row.record.copy(data = ScreeningsSplit.stripShowtimes(row.record.data)))))
+    findAll().foreach(row => f(if screenings.isEmpty then row else row.copy(record = row.record.copy(data = ScreeningsSplit.stripShowtimes(row.record.data)))))
     tools.ScanOutcome.complete
   }
 
@@ -404,7 +404,7 @@ object InMemoryMovieRepository {
     val repository = new InMemoryMovieRepository(screenings = screenings, slots = slots, normalizer = normalizer) {
       override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = {
         val complete = super.foreachRecordWithSlots(f)
-        if (ran.compareAndSet(false, true)) afterScan(this)
+        if ran.compareAndSet(false, true) then afterScan(this)
         complete
       }
     }

@@ -17,7 +17,7 @@ final class MutableClock(start: Instant) extends Clock {
   def setTo(at: Instant): Unit            = now.set(at)
   override def instant(): Instant         = {
     val pending = beforeRead.get
-    pending.filter(_._1 eq Thread.currentThread).foreach { (_, action) => if (beforeRead.compareAndSet(pending, None)) action() }
+    pending.filter(_._1 eq Thread.currentThread).foreach { (_, action) => if beforeRead.compareAndSet(pending, None) then action() }
     reads.incrementAndGet()
     val step = movesEachRead.get
     now.getAndUpdate(_.plus(step))

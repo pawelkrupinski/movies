@@ -15,7 +15,7 @@ class InMemoryFacebookFetches extends FacebookFetches {
   def record(fetched: Map[String, Instant]): Unit =
     fetched.foreach { case (url, written) =>
       val at = stored(url, written)
-      fetches.merge(url, at, (kept, incoming) => if (kept.isAfter(incoming)) kept else incoming); ()
+      fetches.merge(url, at, (kept, incoming) => if kept.isAfter(incoming) then kept else incoming); ()
     }
 
   def fetchedSince(urls: Seq[String], since: Instant): Set[String] =
