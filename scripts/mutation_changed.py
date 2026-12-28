@@ -36,9 +36,8 @@ from collections import Counter
 from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "lib"), os.path.join(HERE, "ci")]
+sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import code_reports  # noqa: E402
-import run_debounce  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_git import Git, GitRepo, SubprocessGitRepo  # noqa: E402
@@ -142,7 +141,7 @@ def summary(found: Sequence[Survivor], counts: Counter[str], failed: Sequence[st
             "", "```", *(f"{s.path}:{s.line}\t{s.status}\t{s.mutator}\t{s.replacement}" for s in found), "```"]
 
 
-def annotations(found: Sequence[Survivor]) -> List[str]:
+def warnings_of(found: Sequence[Survivor]) -> List[str]:
     """A GitHub warning a surviving file, at its first survivor's line."""
     first: Dict[str, Survivor] = {}
     for s in found:
@@ -156,7 +155,23 @@ def tsv(found: Sequence[Survivor]) -> str:
     return "".join(f"{s.path}\t{s.line}\t{s.status}\t{s.mutator}\t{s.replacement}\n" for s in found)
 
 
+def outcome(results: Sequence[Tuple[str, Optional[List[str]]]]) -> Tuple[int, List[str], str]:
+    """(exit status, the lines to print, survivors.tsv) of each module's reports (None: its sbt failed or wrote none)."""
+    failed = [module for module, texts in results if texts is None]
+    read = [survivors(text) for _, texts in results for text in texts or ()]
+    found = sorted(s for more, _ in read for s in more)
+    counts = sum((c for _, c in read), Counter[str]())
+    return (1 if failed else 0), [*warnings_of(found), *summary(found, counts, failed)], tsv(found)
+
+
 # ── the edges ────────────────────────────────────────────────────────────────────────────────────────────────────
+def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
+    """The workflow's newest runs on main, newest first; None when gh could not list them (the fallback base then)."""
+    answer = github.json(["run", "list", "--repo", repo, "--workflow", WORKFLOW, "--branch", "main", "--limit", "30",
+                          "--json", "headSha,conclusion"], 60)
+    return answer if isinstance(answer, list) else None
+
+
 def cmd_plan(argv: List[str], git: GitRepo, runs: Runs) -> int:
     parser = argparse.ArgumentParser(prog="mutation-changed plan")
     parser.add_argument("--head", required=True)
@@ -176,48 +191,53 @@ def reports_in(files: Files) -> Set[str]:
     return {p for p in found if os.path.basename(p) == "report.json"}
 
 
-def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
+def run_args(argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mutation-changed run")
     parser.add_argument("--selection", required=True)
     parser.add_argument("--concurrency", type=int, default=2)
-    parser.add_argument("--sbt", default="")
-    parser.add_argument("--cores", type=int, default=0)
-    parser.add_argument("--log", default=os.path.join(code_reports.TOOLS, "target", "mutation-changed.log"))
     parser.add_argument("--out", default=OUT)
-    args = parser.parse_args(argv)
+    code_reports.sbt_flags(parser, os.path.join(code_reports.TOOLS, "target", "mutation-changed.log"))
+    return parser.parse_args(argv)
+
+
+def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequence[str]) -> Optional[List[str]]:
+    """The report.json texts one module's Stryker run wrote; None when sbt failed or wrote none."""
+    before = reports_in(files)
+    status = run(commands)
+    written = sorted(reports_in(files) - before)
+    return [files.read_text(p) for p in written] if status == 0 and written else None
+
+
+def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
+    args = run_args(argv)
     chosen: Mapping[str, List[str]] = json.loads(args.selection)
-    sbt = [args.sbt] if args.sbt else [os.path.join(code_reports.TOOLS, "scripts", "sbt-warm"), "--local"]
-    jvm_env = code_reports.capped(env, args.cores)
-    failed: List[str] = []
-    texts: List[str] = []
-    for module in (m for m in code_reports.PRODUCTION_MODULES if chosen.get(m)):
-        before = reports_in(files)
-        commands = code_reports.mutation_commands(module, str(args.concurrency), chosen[module])
-        status = code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
-        written = sorted(reports_in(files) - before)
-        failed += [module] if status != 0 or not written else []
-        texts += [files.read_text(p) for p in written]
-    read = [survivors(text) for text in texts]
-    found = sorted(s for more, _ in read for s in more)
-    counts = sum((c for _, c in read), Counter[str]())
-    files.write_text(os.path.join(args.out, "survivors.tsv"), tsv(found))
-    print("\n".join([*annotations(found), *summary(found, counts, failed)]))
-    return 1 if failed else 0
+    sbt, jvm_env = code_reports.sbt_program(args.sbt), code_reports.capped(env, args.cores)
+    run: Callable[[Sequence[str]], int] = lambda commands: code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
+    modules = [m for m in code_reports.PRODUCTION_MODULES if chosen.get(m)]
+    results = [(m, mutated(files, run, code_reports.mutation_commands(m, str(args.concurrency), chosen[m]))) for m in modules]
+    status, lines, table = outcome(results)
+    files.write_text(os.path.join(args.out, "survivors.tsv"), table)
+    print("\n".join(lines))
+    return status
+
+
+COMMANDS = ("plan", "run")
 
 
 def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs, env: Mapping[str, str]) -> int:
-    commands: Dict[str, Callable[[], int]] = {"plan": lambda: cmd_plan(argv[1:], git, runs),
-                                              "run": lambda: cmd_run(argv[1:], files, runner, env)}
-    if argv[:1] and argv[0] in commands:
-        return commands[argv[0]]()
-    print("usage: mutation-changed plan --head SHA [...] | run --selection JSON [...]", file=sys.stderr)
+    command = argv[0] if argv[:1] and argv[0] in COMMANDS else ""
+    if command == "plan":
+        return cmd_plan(argv[1:], git, runs)
+    if command == "run":
+        return cmd_run(argv[1:], files, runner, env)
+    print(f"usage: mutation-changed {' | '.join(COMMANDS)} (see {__file__})", file=sys.stderr)
     return 2
 
 
 if __name__ == "__main__":
     environment = dict(machine.environment())
     disk = Files(LocalDisk(), code_reports.TOOLS)
-    forge = run_debounce.Forge(tool_github.GitHub.here(disk), environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies"),
-                               WORKFLOW)
-    sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)), forge.runs,
-                  environment))
+    github = tool_github.GitHub.here(disk)
+    repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
+    sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
+                  lambda: workflow_runs(github, repo), environment))

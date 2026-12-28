@@ -295,6 +295,18 @@ def run_then_clear(runner: Runner, sbt: Sequence[str], env: Mapping[str, str], l
     return status
 
 
+def sbt_flags(parser: argparse.ArgumentParser, log: str) -> None:
+    """The flags of every run of sbt here (scripts/mutation-changed's too): the sbt, its JVMs' cores, its log."""
+    parser.add_argument("--sbt", default="")
+    parser.add_argument("--cores", type=int, default=0)
+    parser.add_argument("--log", default=log)
+
+
+def sbt_program(sbt: str) -> List[str]:
+    """The sbt to run: `sbt` when given, else this checkout's kept server."""
+    return [sbt] if sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
+
+
 def parsed(report: str, argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=f"{report}-report", description=(__doc__ or "").splitlines()[0])
     if report == "coverage":
@@ -305,9 +317,7 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
         parser.add_argument("--concurrency", type=int, default=2)
         parser.add_argument("--shard", default="", help="I/N: the I-th of N size-balanced groups of the module's sources")
         parser.add_argument("--previous-report", default="", help="DIR holding an earlier run's report.json (the fork's)")
-    parser.add_argument("--sbt", default="")
-    parser.add_argument("--cores", type=int, default=0)
-    parser.add_argument("--log", default=os.path.join(TOOLS, "target", f"{report}-report.log"))
+    sbt_flags(parser, os.path.join(TOOLS, "target", f"{report}-report.log"))
     args = parser.parse_args(argv)
     if getattr(args, "shard", ""):
         try:
@@ -346,7 +356,7 @@ def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) 
     if argv[:1] == ["plan"]:
         return planned(argv[1:], GitHub(runner, env, files))
     report, args = argv[0], parsed(argv[0], argv[1:])
-    sbt = [args.sbt] if args.sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
+    sbt = sbt_program(args.sbt)
     jvm_env = capped(env, args.cores)
     started = machine.monotonic()
     status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, jvm_env, args.log, commands),
