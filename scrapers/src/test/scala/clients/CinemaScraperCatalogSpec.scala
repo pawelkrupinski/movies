@@ -1043,7 +1043,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     scrapers should have size 1
     scrapers.head.sourceUrl shouldBe Some("https://www.taquilla.com/velez-malaga/mk2-cines-el-ingenio-velez-malaga")
     scrapers.head.scrapeHosts shouldBe Set("www.taquilla.com")
-    c.spanishSensacineFallback.get(ingenio) shouldBe Some("E0433")
+    c.spanishSensacineFallback.get(ingenio) shouldBe Some(WebediaTheaterId("E0433"))
     c.sensacineScraper(WebediaTheaterId("E0433"), ingenio).scrapeHosts shouldBe Set("www.sensacine.com")
     c.spanishSensacineFallback.size shouldBe 70   // 60 Taquilla venues, 10 Artesiete
     // A pair the name rule left for review, decided by the page's address: the
@@ -1082,7 +1082,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       val venue = spanishVenue(theaterId)
       withClue(s"${venue.displayName}: ") {
         c.all.filter(_.cinema == venue).map(_.sourceUrl) shouldBe Seq(Some(page))
-        c.spanishSensacineFallback.get(venue) shouldBe Some(theaterId)
+        c.spanishSensacineFallback.get(venue) shouldBe Some(WebediaTheaterId(theaterId))
       }
     }
   }

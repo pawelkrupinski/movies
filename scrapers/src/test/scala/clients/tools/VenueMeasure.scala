@@ -72,6 +72,6 @@ object VenueMeasure {
   /** A listing's films, their showtimes and the last day listed, tab-separated. */
   def totals(movies: Seq[models.CinemaMovie]): String = {
     val times = movies.flatMap(_.showtimes)
-    s"${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}"
+    s"${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.fold("")(_.toString)}"
   }
 }

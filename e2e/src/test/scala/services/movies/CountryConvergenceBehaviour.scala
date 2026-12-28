@@ -906,7 +906,7 @@ abstract class CountryConvergenceBehaviour(
       // coming out identical named nothing to look at (US full, recording 36196248365).
       val written = new java.util.concurrent.ConcurrentLinkedQueue[String]()
       w.movieRepository.watchChanges(
-        r  => { emissions.incrementAndGet(); written.add(s"upsert '${r.title}' (${r.year.getOrElse("—")}) id=${r.id}"); () },
+        r  => { emissions.incrementAndGet(); written.add(s"upsert '${r.title}' (${r.year.fold("—")(_.toString)}) id=${r.id}"); () },
         id => { emissions.incrementAndGet(); written.add(s"delete id=$id"); () })
 
       step("settle")(settleOnce(w))
@@ -1890,7 +1890,7 @@ abstract class CountryConvergenceBehaviour(
         val lost = servedBefore(c) -- filmsIn(c)
         Option.when(lost.nonEmpty)(s"${c.slug} (renamed from ${country.formerSlugs(c.slug).mkString(", ")}) stopped serving " +
           s"${lost.size} of ${servedBefore(c).size} film(s) the moment the rename deployed: " +
-          lost.toSeq.sorted.take(6).map(id => w.webReadModel.movie(id).fold(id)(m => s"'${m.title}' ($id)")).mkString(", "))
+          lost.toSeq.sorted.take(6).map(id => w.webReadModel.movie(id).fold(id.value)(m => s"'${m.title}' ($id)")).mkString(", "))
       }
       info(s"${country.displayName}: city rename — ${if (renamed.isEmpty) "no city with a former slug" else
         renamed.map(c => s"${c.slug} ← ${country.formerSlugs(c.slug).head} (${servedBefore(c).size} film(s))").mkString(", ") +

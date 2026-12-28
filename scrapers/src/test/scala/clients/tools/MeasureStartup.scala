@@ -133,7 +133,7 @@ object MeasureStartup {
    *  services.movies and isn't worth exposing just for the probe. Allocations dominate either way. */
   private def caffeinePopulate(converted: Seq[StoredMovieRecord]): Long = {
     val cache = Caffeine.newBuilder().build[String, MovieRecord]()
-    val (_, nanos) = timed(converted.foreach(r => cache.put(r.title + " " + r.year.getOrElse(""), r.record)))
+    val (_, nanos) = timed(converted.foreach(r => cache.put(r.title + " " + r.year.fold("")(_.toString), r.record)))
     fmt(s"6. Caffeine populate × ${converted.size}", nanos)
     nanos
   }

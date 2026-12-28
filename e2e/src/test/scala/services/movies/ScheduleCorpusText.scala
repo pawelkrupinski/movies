@@ -69,7 +69,7 @@ object ScheduleCorpusText {
       s"cast:              ${if (s.cast.nonEmpty) s.cast.mkString(", ") else "—"}",
       s"director:          ${if (s.director.nonEmpty) s.director.mkString(", ") else "—"}",
       s"tmdbId:            ${e.flatMap(_.tmdbId).map(_.toString).getOrElse("—")}",
-      s"imdbId:            ${e.flatMap(_.imdbId).getOrElse("—")}",
+      s"imdbId:            ${e.flatMap(_.imdbId).fold("—")(_.toString)}",
       s"originalTitle:     ${e.flatMap(_.originalTitle).getOrElse("—")}",
       s"imdbRating:        ${e.flatMap(_.imdbRating).map(_.toString).getOrElse("—")}",
       s"metascore:         ${e.flatMap(_.metascore).map(_.toString).getOrElse("—")}",

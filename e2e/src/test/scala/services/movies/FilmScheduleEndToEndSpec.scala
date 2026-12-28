@@ -60,8 +60,8 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
   // If TMDB reassigns the film to a different id later, re-record with
   // `RecordAllDataToFixture` and update these.
   private val AnchorTitle  = "Zawodowcy"
-  private val AnchorTmdbId = 1122573
-  private val AnchorImdbId = "tt27681354"
+  private val AnchorTmdbId = TmdbId(1122573)
+  private val AnchorImdbId = ImdbId("tt27681354")
 
   // Dub scenario: a Helios/Cinema City secondary-language variant of a
   // DIFFERENT current film kept as its own `FilmSchedule` row sharing the
@@ -73,7 +73,7 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
   // distinct cleanTitle → two schedules.
   private val DubBaseTitle = "Straszny film"
   private val DubTitle     = "Straszny film ukraiński dubbing"
-  private val DubTmdbId    = 1273221
+  private val DubTmdbId    = TmdbId(1273221)
 
   private val now  = LocalDateTime.of(2026, 6, 8, 0, 0)
   private val seen = mutable.ListBuffer.empty[DomainEvent]

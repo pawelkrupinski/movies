@@ -29,7 +29,7 @@ object WriteKinoprogramm {
       val movies = new KinoprogrammClient(fetch, path, cinema, today = today, filmPages = fetch).fetch()
       println(s"${cinema.displayName}: ${movies.size} films, ${movies.flatMap(_.showtimes).size} showtimes, " +
         s"${movies.count(_.synopsis.isDefined)} with a synopsis, " +
-        s"${movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).maxOption.getOrElse("-")} last day")
+        s"${movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).maxOption.fold("-")(_.toString)} last day")
     }
   }
 }

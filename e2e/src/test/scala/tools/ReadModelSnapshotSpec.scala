@@ -34,7 +34,7 @@ class ReadModelSnapshotSpec extends AnyFlatSpec with Matchers {
     val twins = ReadModelSnapshot.Snapshot(
       Seq(card("f0001", "Diuna", 2021), card("f0002", "Diuna", 2021)), Nil)
 
-    ReadModelSnapshot.orderIndependent(twins).movies.map(_._id) shouldBe Seq("f0001", "f0002")
+    ReadModelSnapshot.orderIndependent(twins).movies.map(_._id) shouldBe Seq(CardId("f0001"), CardId("f0002"))
   }
 
   it should "still tell a changed card apart" in {

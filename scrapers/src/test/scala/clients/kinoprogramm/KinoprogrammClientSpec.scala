@@ -44,7 +44,7 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   it should "walk the programme a week at a time until three blank weeks, not stop at the first page" in {
     val weeks = cineStarUrls.map(_.split("datum=")(1)).map(LocalDate.parse)
     weeks.head shouldBe Today
-    weeks.sliding(2).foreach { case Seq(a, b) => b shouldBe a.plusWeeks(1); case _ => () }
+    weeks.sliding(2).foreach { case Seq(a, b) => b shouldBe a.plusWeeks(1); case _ => succeed }
     weeks.last.isAfter(LocalDate.of(2026, 10, 23)) shouldBe true
     val (_, arthouseUrls) = scrape("A0002")
     arthouseUrls should have size 4   // one week with a programme, then three blank ones

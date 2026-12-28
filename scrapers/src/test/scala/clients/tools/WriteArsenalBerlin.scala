@@ -19,8 +19,8 @@ object WriteArsenalBerlin {
     val client = new ArsenalBerlinClient(http, arsenal, VenueClock.system.today(TimeZones.Germany))
     val movies = client.fetch()
     movies.foreach { m =>
-      println(s"${m.movie.title}\t${m.movie.releaseYear.getOrElse("-")}\t${m.director.mkString(", ")}\t" +
-        s"${m.movie.countries.mkString(", ")}\t${m.movie.runtimeMinutes.getOrElse("-")}\t${m.showtimes.size}\t${m.filmUrl.getOrElse("-")}")
+      println(s"${m.movie.title}\t${m.movie.releaseYear.fold("-")(_.toString)}\t${m.director.mkString(", ")}\t" +
+        s"${m.movie.countries.mkString(", ")}\t${m.movie.runtimeMinutes.fold("-")(_.toString)}\t${m.showtimes.size}\t${m.filmUrl.getOrElse("-")}")
     }
     movies.filter(m => titles.contains(m.movie.title)).flatMap(_.filmUrl).foreach { url =>
       println(s"PAGE\t$url\t${client.fetchFilmDetail(url)}")
