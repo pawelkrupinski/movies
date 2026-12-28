@@ -104,7 +104,7 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
     val summary = lines.summary(takes, logged = 2)
     summary.message shouldBe "identity take change: summary 3 take changes (changed 1, gained 1, lost 1); by basis Agreed 2, no decision 1; " +
       "1 more not logged"
-    summary.fields.toMap shouldBe Map("take_changes" -> 3, "logged" -> 2, "by_basis" -> "Agreed 2, no decision 1", "lost" -> 1, "changed" -> 1,
+    summary.fields.toMap shouldBe Map[String, Any]("take_changes" -> 3, "logged" -> 2, "by_basis" -> "Agreed 2, no decision 1", "lost" -> 1, "changed" -> 1,
       "gained" -> 1)
   }
 }

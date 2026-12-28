@@ -212,7 +212,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   it should "read nothing where its record names its TMDB id" in {
     val (film, read) = rounds[HeldAnswers.Key[?], Answer[Option[TmdbId]]](PartialFunction.empty)(
       AgreementEvidence.filmNamed(_)(Some(TmdbId(1002)), Some(ImdbId("tt0062982")), mutable.Set.empty))
-    (film, read) shouldBe ((Answer.Known(Some(1002)), Nil))
+    (film, read) shouldBe ((Answer.Known(Some(TmdbId(1002))), Nil))
   }
 
   "A take's poster vote" should "name the film it takes by TMDB's record as a key of its take's rounds" in {
@@ -225,6 +225,6 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     }(new PosterVoteTake(AgreementEvidence.Tmdb.Present).voted(decision, distances, _))
     read shouldBe Seq(record)
     voted.map(v => (v.film, v.explanation.last)) shouldBe
-      Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))
+      Some((Some(TmdbId(1001)), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))
   }
 }

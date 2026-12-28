@@ -50,12 +50,12 @@ class IdentityRuleFindingsSpec extends AnyFlatSpec with Matchers {
     val relay      = FilmTable.listing(models.Multikino, "RBO Cinema Season 2026-27: Macbeth", director = Some("Louisa Proske"))
       .copy(screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2026, 10, 20))))
     val measured   = (listing: Listing) => Evidence.of(listing, None).measured
-    agreement.Broadcast.take(Seq(relay), measured, Seq(TmdbId(1703622) -> metMacbeth), () => Answer.Known(proske))().toOption.flatten.map(_.film) shouldBe Some(1703622)
+    agreement.Broadcast.take(Seq(relay), measured, Seq(TmdbId(1703622) -> metMacbeth), () => Answer.Known(proske))().toOption.flatten.map(_.film) shouldBe Some(TmdbId(1703622))
     val decision = ResolverDecision(Seq(relay.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
     val node     = IdentityResolver.NodeEvidence(Seq(relay.key), Seq(IdentityResolver.CandidateEvidence(TmdbId(1703622), metMacbeth, 0.1, Some(1), false,
       titleNamesIt = true, seasonProduction = true, houseProduction = false)))
     def signal(evidence: UnifiedEvidence.ClusterEvidence) =
-      UnifiedEvidence.contenders(evidence).find(_.tmdb.contains(1703622)).flatMap(_.signals.get("broadcast.take"))
+      UnifiedEvidence.contenders(evidence).find(_.tmdb.contains(TmdbId(1703622))).flatMap(_.signals.get("broadcast.take"))
     val evidence = UnifiedEvidence.ClusterEvidence(Seq(relay), decision, Seq(node), Nil, Nil, _ => None, thisYear = 2026,
       measured = Some(measured), productions = () => Answer.Known(proske))
     signal(evidence) shouldBe Some(1.0)
@@ -80,10 +80,10 @@ class IdentityRuleFindingsSpec extends AnyFlatSpec with Matchers {
       UnifiedEvidence.Contender(s"tmdb:$tmdb", Some(TmdbId(tmdb)), None, s"film $tmdb", Map.empty, signals.toMap)
     val other  = contender(1002, "venues.current" -> 1.0)
     // as the fit read it: the poster guards 1001 out, the rule fires on 1002 alone
-    rules.filled(Seq(contender(1001, "venues.current" -> 1.0, "poster.otherMatches" -> 1.0), other)).map(_._1.tmdb) shouldBe Some(Some(1002))
+    rules.filled(Seq(contender(1001, "venues.current" -> 1.0, "poster.otherMatches" -> 1.0), other)).map(_._1.tmdb) shouldBe Some(Some(TmdbId(1002)))
     // as the stage reads it, no poster known: the rule fires on two, and takes neither
     rules.filled(Seq(contender(1001, "venues.current" -> 1.0), other)) shouldBe None
     // …and a pick a venue poster matches another candidate than is vetoed after, the stage taking nothing for it
-    PosterEvidence.veto(Some(TmdbId(1001)), Seq(Map(TmdbId(1001) -> Some(30), TmdbId(1002) -> Some(2)))) shouldBe Some(1002 -> 2)
+    PosterEvidence.veto(Some(TmdbId(1001)), Seq(Map(TmdbId(1001) -> Some(30), TmdbId(1002) -> Some(2)))) shouldBe Some(TmdbId(1002) -> 2)
   }
 }

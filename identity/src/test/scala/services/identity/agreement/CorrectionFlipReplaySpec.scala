@@ -19,7 +19,7 @@ class CorrectionFlipReplaySpec extends AnyFlatSpec with Matchers {
     val replay = Replay()
     replay.flips.flips.map(_.line) shouldBe empty
     replay.flips.recorded shouldBe 7
-    replay.last shouldBe Map(first.key -> Some(Corrected), joined.key -> Some(Corrected))
+    replay.last shouldBe Map(first.key -> Some(TmdbId(Corrected)), joined.key -> Some(TmdbId(Corrected)))
   }
 }
 

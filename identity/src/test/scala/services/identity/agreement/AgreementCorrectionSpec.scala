@@ -102,7 +102,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       rounds += keys
       KeySource.read(source)(keys)
     }(reading.correctionOf(_, TmdbId(1001), AgreementEvidence.Cluster("lalka", Seq(listing), 7L), source.families))
-    read.value._1.film shouldBe Some(1002)
+    read.value._1.film shouldBe Some(TmdbId(1002))
     // each question read once, the records, searches, posters and families each part reads together read in one round:
     // the take's record (as the venues' and TMDB's lookups hold it), the venue's poster and the take's (with their
     // freshness and the question memory's say), its titles' searches, the record of the film they find, that film's
@@ -244,7 +244,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val receipt = verdicts.all().flatMap(_.reads).toMap
     searched.foreach { case read @ Dependency.Lookup(_, _, Question.Candidate(query)) =>
       receipt.get(read) shouldBe Some(Dependency.digest(now.candidates(query)))
-    case _ => () }
+    case _ => succeed }
   }
 
   /** A restart over `verdicts`: a new index of what each search read ([[SearchFilings]]), and a stage trusting the
@@ -612,7 +612,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     Correction.decide("m", Seq(poster, families), apart) shouldBe Some(Outcome(Some(TmdbId(7)), "corrected from m by families and poster — poster: q; families: f"))
     Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Shared) shouldBe None
     Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Unknown) shouldBe None
-    Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), apart).flatMap(_.film) shouldBe Some(7)
+    Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), apart).flatMap(_.film) shouldBe Some(TmdbId(7))
     Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), _ => DirectorOverlap.Shared).map(_.film) shouldBe Some(None)
     Correction.decide("m", Seq(poster, families.copy(film = Some(TmdbId(8)))), apart) shouldBe None
   }

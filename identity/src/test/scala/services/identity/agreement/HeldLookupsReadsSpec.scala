@@ -62,7 +62,7 @@ class HeldLookupsReadsSpec extends AnyFlatSpec with Matchers {
   it should "split the questions TMDB is asked from the venues' by the lookups they go through" in {
     val round = HeldLookups.Round.of(Seq(HeldLookups.Page(Dependency.Via.Venues, listing), HeldLookups.Search(Dependency.Via.Tmdb, query),
       HeldLookups.Record(Dependency.Via.Venues, TmdbId(7)))).get
-    (round.tmdb, round.searches, round.records) shouldBe ((AnswerSource.Questions(Nil, Seq(query), Nil), Seq(query), Seq(7)))
+    (round.tmdb, round.searches, round.records) shouldBe ((AnswerSource.Questions(Nil, Seq(query), Nil), Seq(query), Seq(TmdbId(7))))
   }
 
   "TMDB's vote on a no-match" should "name the IMDb id its record holds beside the ids the vote carries" in {

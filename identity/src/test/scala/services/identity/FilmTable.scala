@@ -72,7 +72,10 @@ object FilmTable {
                      directorAliases: Seq[String] = Nil, imdbTitles: Seq[String] = Nil, imdbOnly: Boolean = false,
                      released: Option[java.time.LocalDate] = None, releaseCountries: Option[String] = None,
                      releases: Option[String] = None, original: Option[String] = None, unindexed: Seq[String] = Nil,
-                     suggested: Boolean = true)
+                     suggested: Boolean = true) {
+    /** Its id as the TMDB id the resolver's takes carry. */
+    def tmdb: TmdbId = TmdbId(id)
+  }
 
   /** A listing publishing only its title and what it is given, keyed as a page-less venue keys it. */
   def listing(venue: Cinema, title: String, year: Option[Int] = None, director: Option[String] = None,

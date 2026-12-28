@@ -25,47 +25,47 @@ class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
   "a cluster whose refreshed search names a new candidate" should "keep its previous take, Pending, until the candidate's poster is filed" in {
     val world = new World
     val boot  = world.applied()
-    (boot.film, world.outcome(boot)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
+    (boot.film, world.outcome(boot)) shouldBe ((Some(TmdbId(Game)), TakeOutcome.Taken(s"tmdb:$Game")))
     boot.explanation.last should startWith ("filled by venues.current")
 
     // 15:43:41: TMDB's search for "Game" filed again, "Blind Game" among its hits; its poster not hashed yet
     world.refreshSearch()
     val waiting = world.applied()
-    waiting.film shouldBe Some(Game)                       // was None: the model's pooled:no-film served
+    waiting.film shouldBe Some(TmdbId(Game))                       // was None: the model's pooled:no-film served
     world.outcome(waiting) shouldBe a[TakeOutcome.Pending]
 
     // a re-scrape billing the same listings before the poster comes: still standing
-    world.applied().film shouldBe Some(Game)
+    world.applied().film shouldBe Some(TmdbId(Game))
 
     // 15:45:40: the new candidate's poster filed -- another film's: the fill takes Game again, decided
     world.filePoster()
     val decided = world.applied()
     thePoint {
-      (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
+      (decided.film, world.outcome(decided)) shouldBe ((Some(TmdbId(Game)), TakeOutcome.Taken(s"tmdb:$Game")))
       decided.explanation.last should startWith ("filled by venues.current")
     }
   }
 
   it should "stand however long the candidate's answers take, then be decided" in {
     val world = new World
-    world.applied().film shouldBe Some(Game)
+    world.applied().film shouldBe Some(TmdbId(Game))
     world.refreshSearch()
-    world.applied().film shouldBe Some(Game)
+    world.applied().film shouldBe Some(TmdbId(Game))
     world.clock.advance(java.time.Duration.ofDays(1))
     // nothing filed, the same decisions: no bound reads the cluster again, the take stands, Pending
     val standing = world.applied(sameVersion = true)
-    standing.film shouldBe Some(Game)
+    standing.film shouldBe Some(TmdbId(Game))
     world.outcome(standing) shouldBe a[TakeOutcome.Pending]
     world.filePoster()
     val decided = world.applied()
     thePoint {
-      (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
+      (decided.film, world.outcome(decided)) shouldBe ((Some(TmdbId(Game)), TakeOutcome.Taken(s"tmdb:$Game")))
     }
   }
 
   it should "hold nothing across a change of its listings, nor after a restart" in {
     val world = new World
-    world.applied().film shouldBe Some(Game)
+    world.applied().film shouldBe Some(TmdbId(Game))
     world.refreshSearch()
     // a venue stops billing it: another cluster, decided on what it has
     thePoint {

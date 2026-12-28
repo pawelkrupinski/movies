@@ -12,7 +12,7 @@ class FillTakeTakenSpec extends AnyFlatSpec with Matchers {
 
   "A fill whose find named a TMDB film" should "take that film, filled by its rule" in {
     val taken = FillTake.taken(decision, StoredFill("r1", Some(TmdbId(7)), Some(ImdbId("tt1")), "line"), Some(TmdbId(9))).get
-    (taken.film, taken.basis, taken.fallback) shouldBe ((Some(9), ResolverDecision.Basis.Filled, None))
+    (taken.film, taken.basis, taken.fallback) shouldBe ((Some(TmdbId(9)), ResolverDecision.Basis.Filled, None))
     taken.trace.stage shouldBe Some("fill:r1")
   }
 

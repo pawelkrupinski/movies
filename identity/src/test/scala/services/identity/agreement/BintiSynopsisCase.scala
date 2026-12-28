@@ -35,7 +35,7 @@ object BintiSynopsisCase {
         Answer.Known(Seq(Hit(TmdbId(855156), "Binti", Some("Binti"), Some(2021), 1.5), Hit(TmdbId(577285), "Binti", Some("Binti"), Some(2019), 1.1)))
       case _ => Answer.Known(Nil)
     }
-    def film(tmdbId: TmdbId) = Answer.Known(Map(855156 -> shamte, 577285 -> migom).get(tmdbId))
+    def film(tmdbId: TmdbId) = Answer.Known(Map(TmdbId(855156) -> shamte, TmdbId(577285) -> migom).get(tmdbId))
     override def overview(tmdbId: TmdbId) = Answer.Known(overviews.get(tmdbId.value).filter(_ => described(tmdbId.value)).map(text => ProseWords.ofDescription(Seq(text))))
   }
 }

@@ -19,7 +19,7 @@ class SearchFoundSpec extends AnyFlatSpec with Matchers {
       case CandidateQuery.Imdb("Camino dla opornych") => Some(Seq(TmdbId(1404604), TmdbId(777)))
       case _                                          => Some(Nil)
     }
-    CorpusContext.searchFound(camino, answers) shouldBe Seq(1404604)
+    CorpusContext.searchFound(camino, answers) shouldBe Seq(TmdbId(1404604))
     // a director's filmography is still no title's search
     CorpusContext.searchFound(camino, {
       case CandidateQuery.Director(_) => Some(Seq(TmdbId(1404604)))

@@ -46,7 +46,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       // a film's listings, with their rules
       ids(Filters.equal("film", 101)) shouldBe Set(key(1), key(3)).map(ListingKey.serialised)
       // each read uses an index, not a scan
-      Seq("rules" -> "accept:imdb-suggested", "film" -> 101, "family" -> "f1").foreach { case (field, value) =>
+      Seq[(String, Any)]("rules" -> "accept:imdb-suggested", "film" -> 101, "family" -> "f1").foreach { case (field, value) =>
         val plan = Await.result(c.find(Filters.equal(field, value)).explain[Document]().toFuture(), SpecTimeouts.Io).toJson()
         withClue(s"$field: ")(plan should include ("IXSCAN"))
       }

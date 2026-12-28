@@ -98,7 +98,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
     val answered  = scala.collection.mutable.HashSet.empty[String]
     val asked     = scala.collection.mutable.HashMap.empty[CandidateQuery, Answer[Seq[Hit]]]
     listings.flatMap(listing => nodes.find(_.listings.contains(listing))).distinct.foreach { node =>
-      CandidateQueries.of(node.evidence).foreach {
+      CandidateQueries.of(node.evidence).foreach[Unit] {
         case query @ CandidateQuery.Title(text) if answered(normalizer.sanitize(text)) => asked.getOrElseUpdate(query, Answer.Known(Nil))
         case query @ CandidateQuery.Title(text) =>
           val answer = asked.getOrElseUpdate(query, lookups.candidates(query))

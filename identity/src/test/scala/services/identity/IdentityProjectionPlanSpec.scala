@@ -93,7 +93,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     p.counterAdditions.map(_.counter).sorted shouldBe Seq(1L, 2L)
     val (matched, none) = p.films.partition(_.record.tmdbId.isDefined)
     thePoint {
-      matched.head.record.tmdbId shouldBe Some(1)
+      matched.head.record.tmdbId shouldBe Some(TmdbId(1))
       none.head.record.tmdbAttempt.map(_.evidence) shouldBe Some(FilmRecordDrafts.ResolverVerdict)
       none.head.record.readyToProject shouldBe true
       // P4: every listing's showtimes are on its film, at its venue.
@@ -200,7 +200,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       normalizer, slots, tokens, rowsOf(lalka))
     d.drafts.map(_.inherited) shouldBe Seq(Some(FilmId("lalka|1968")))
     d.drafts.head.record.imdbRating shouldBe None
-    d.drafts.head.needsDetails shouldBe Some(1)
+    d.drafts.head.needsDetails shouldBe Some(TmdbId(1))
   }
 
   /** "Łowca androidów: Final Cut" leans to Ridley Scott's 2026 film, below every rule's cut: a lean is no link, so its
@@ -218,10 +218,10 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     (lean.imdbId, lean.imdbRating) shouldBe ((None, None))
     drafted(leaning(1360887), stored = Nil).imdbId shouldBe None
     val kept = drafted(fallback("tt1360887"))
-    (kept.imdbId, kept.imdbRating) shouldBe ((Some("tt1360887"), Some(6.3)))
+    (kept.imdbId, kept.imdbRating) shouldBe ((Some(ImdbId("tt1360887")), Some(6.3)))
     val other = drafted(fallback("tt0064570"))
-    (other.imdbId, other.imdbRating) shouldBe ((Some("tt0064570"), None))
-    drafted(fallback("tt0064570").copy(unanswered = 1)(DecisionTrace.Empty)).imdbId shouldBe Some("tt0064570")
+    (other.imdbId, other.imdbRating) shouldBe ((Some(ImdbId("tt0064570")), None))
+    drafted(fallback("tt0064570").copy(unanswered = 1)(DecisionTrace.Empty)).imdbId shouldBe Some(ImdbId("tt0064570"))
     val gap = drafted(decision(None, obcy*).copy(unanswered = 1)(DecisionTrace.Empty))
     thePoint {
       (gap.imdbId, gap.imdbRating) shouldBe ((None, None))
@@ -303,9 +303,9 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     (none.imdbId, none.imdbRating, none.data.contains(Imdb)) shouldBe ((None, None, false))
     (none.filmwebUrl, none.filmwebRating, none.data.contains(Filmweb)) shouldBe ((Some("https://www.filmweb.pl/film/x"), Some(7.1), true))
     val taken = drafted(decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("imdb", "tt0079993", 0.4)))(DecisionTrace.Empty))
-    (taken.imdbId, taken.imdbRating, taken.data.contains(Imdb)) shouldBe ((Some("tt0079993"), None, false))
+    (taken.imdbId, taken.imdbRating, taken.data.contains(Imdb)) shouldBe ((Some(ImdbId("tt0079993")), None, false))
     val same = drafted(decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("imdb", "tt0064570", 0.4)))(DecisionTrace.Empty))
-    (same.imdbId, same.imdbRating, same.data.contains(Imdb)) shouldBe ((Some("tt0064570"), Some(6.9), true))
+    (same.imdbId, same.imdbRating, same.data.contains(Imdb)) shouldBe ((Some(ImdbId("tt0064570")), Some(6.9), true))
     val gap = drafted(decision(None, obcy*).copy(unanswered = 1)(DecisionTrace.Empty))
     thePoint {
       (gap.imdbId, gap.imdbRating, gap.filmwebUrl) shouldBe ((None, None, Some("https://www.filmweb.pl/film/x")))
@@ -327,7 +327,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     (same.filmwebUrl, same.filmwebRating, same.data.contains(Filmweb)) shouldBe ((Some("https://www.filmweb.pl/film/Obcy-1979-1"), Some(7.1), true))
     val wikidata = drafted(ResolverDecision.Fallback("wikidata", "Q141180912", 1.0))
     thePoint {
-      (wikidata.wikidataId, wikidata.imdbId, wikidata.filmwebUrl) shouldBe ((Some("Q141180912"), None, Some("https://www.filmweb.pl/film/Obcy-1979-1")))
+      (wikidata.wikidataId, wikidata.imdbId, wikidata.filmwebUrl) shouldBe ((Some(WikidataId("Q141180912")), None, Some("https://www.filmweb.pl/film/Obcy-1979-1")))
     }
   }
 
@@ -354,8 +354,8 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       data = (star1954 ++ star2018).map(slotOf).toMap),
       FilmId("narodzinygwiazdy|2018"), Some("narodzinygwiazdy|2018"))
     val p = plan(star1954 ++ star2018, resolution(decision(Some(2018), star2018*), decision(Some(1954), star1954*)), Seq(mixed))
-    p.films.find(_.record.tmdbId.contains(2018)).get.id shouldBe FilmId("narodzinygwiazdy|2018")
-    p.films.find(_.record.tmdbId.contains(1954)).get.id.value should startWith("f")
+    p.films.find(_.record.tmdbId.contains(TmdbId(2018))).get.id shouldBe FilmId("narodzinygwiazdy|2018")
+    p.films.find(_.record.tmdbId.contains(TmdbId(1954))).get.id.value should startWith("f")
     p.regroupings.splits shouldBe 1
     p.regroupings.fresh shouldBe 1
     p.films.map(_.key).distinct.size shouldBe 2
@@ -393,7 +393,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       director = Seq("Maciej Kawalski"), runtimeMinutes = Some(162)) }
     val stored   = StoredMovieRecord("Lalka", Some(1968), MovieRecord(tmdbId = Some(TmdbId(1968)), data = Map(polluted)), FilmId("f-has"), Some("lalka|1968"))
     val p = plan(Seq(has, kawalski), resolution(decision(Some(1968), has), decision(Some(2026), kawalski)), Seq(stored), pages = bothRead)
-    def venueSlotsOf(film: Int) = p.films.find(_.record.tmdbId.contains(film)).get.record.data.collect {
+    def venueSlotsOf(film: Int) = p.films.find(_.record.tmdbId.contains(TmdbId(film))).get.record.data.collect {
       case (CinemaShowing(KinoApollo, _), slot) => detailOf(slot) }
     venueSlotsOf(1968) shouldBe Seq((Some(hasPage), Some(1968), Seq("Wojciech Jerzy Has"), Some(159)))
     venueSlotsOf(2026) shouldBe Seq((Some(kawalskiPage), Some(2026), Seq("Maciej Kawalski"), Some(162)))

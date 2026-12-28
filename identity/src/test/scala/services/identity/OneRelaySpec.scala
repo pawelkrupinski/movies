@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Evidence, Listing, MeasuredListing, RelayStage, StageRelays, StageWorks}
 import java.time.LocalDate
 
@@ -160,7 +161,7 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     def billed(day: LocalDate) = on(listing(KinoMuza, "Royal Ballet & Opera 2024-25: Romeo and Juliet", year = Some(2025),
       director = Some("Kenneth MacMillan"), runtime = Some(210)), day)
     def taken(l: Listing) = IdentityResolver.resolve(Seq(l), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(l.key).film
-    withClue(measured(billed(airs)).dating.airDays)(taken(billed(airs)) shouldBe Some(1702789))
+    withClue(measured(billed(airs)).dating.airDays)(taken(billed(airs)) shouldBe Some(TmdbId(1702789)))
     // a screening on no air day of it keeps the season its title names: never the 2026/27 relay
     taken(billed(LocalDate.of(2027, 1, 10))) should not be Some(1702789)
     // a season a record is still encored in reads as billed: last season's, screening on the new relay's day

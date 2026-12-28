@@ -110,7 +110,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     served(standing, agreed, agreed)
     val waiting  = took(None, muza, multikino, helios)
     val (got, pass) = served(standing, waiting, waiting, Set(record))
-    (got.film, got.members) shouldBe ((Some(913760), waiting.members))
+    (got.film, got.members) shouldBe ((Some(TmdbId(913760)), waiting.members))
     pass.keys.get(got) shouldBe "7"
     standing.holdOf("7", waiting.members).map(_.waits) shouldBe Some(Set(record))
     served(standing, waiting, waiting, Set(record))._1 shouldBe theSameInstanceAs (got)   // the same take, apply after apply
@@ -127,7 +127,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val waiting  = took(None, muza, multikino, helios)
-    served(standing, waiting, waiting, Set(record))._1.film shouldBe Some(913760)
+    served(standing, waiting, waiting, Set(record))._1.film shouldBe Some(TmdbId(913760))
     val other    = took(Some(2), muza, multikino, helios)
     thePoint {
       served(standing, other, other)._1 shouldBe theSameInstanceAs (other)

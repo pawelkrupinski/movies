@@ -74,7 +74,7 @@ class FilmIdCounterStoreContractSpec extends AnyFlatSpec with Matchers with Befo
     store.allChecked().required shouldBe Seq(FilmIdCounter(FilmId("belle|2013"), 1))
     val mapping = new FilmIdMapping(store)
     mapping.append(Seq(film("dune|2021", 1), film("arrival|2016", 1))) shouldBe Right(1)
-    mapping.load().map(_.counterOf(FilmId("arrival|2016"))) shouldBe Right(Some(2))
+    mapping.load().map(_.counterOf(FilmId("arrival|2016"))) shouldBe Right(Some(2L))
   }
 
   // An `_id` that is no text is no film id, but its counter stays reserved: the next film is numbered past it.

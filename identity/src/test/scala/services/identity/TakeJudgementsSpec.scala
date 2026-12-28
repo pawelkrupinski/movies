@@ -40,7 +40,7 @@ class TakeJudgementsSpec extends AnyFlatSpec with Matchers {
     val resolution = Resolution(Seq(pooled, lalka), 2, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
     val index = new TakeJudgements.Index(Seq(Judgement("uk", "Magic Lantern Tywyn", "Fallen Angels", "tmdb:11220", right = false)))
     val after = TakeJudgements.withdraw(resolution, index).decisions
-    after.find(_.members.contains(ilkley)).map(d => (d.members, d.film, d.basis)) shouldBe Some((Seq(ilkley), Some(11220), ResolverDecision.Basis.PooledMatch))
+    after.find(_.members.contains(ilkley)).map(d => (d.members, d.film, d.basis)) shouldBe Some((Seq(ilkley), Some(TmdbId(11220)), ResolverDecision.Basis.PooledMatch))
     after.find(_.members.contains(tywyn)).map(d => (d.members, d.film, d.basis)) shouldBe Some((Seq(tywyn), None, ResolverDecision.Basis.Withdrawn))
     after.find(_.members.contains(other)) shouldBe Some(lalka)
     TakeJudgements.withdraw(resolution, TakeJudgements.Index.Empty) shouldBe theSameInstanceAs(resolution)

@@ -19,7 +19,7 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
   private val bintiTitles = ofWords(Seq("edukacja MH: Binti", "Binti"))
 
   "a venue's synopsis" should "refuse the agreed film when it names a namesake's description and nothing of its own" in {
-    SynopsisEvidence.veto(janosik, shamte, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe Some(577285 -> 2)
+    SynopsisEvidence.veto(janosik, shamte, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe Some(TmdbId(577285) -> 2)
   }
 
   it should "refuse nothing it names of the agreed film's own description or people, nor one word of a namesake's" in {
@@ -36,7 +36,7 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
       "Premiera odbyła się w Teatrze Muzycznym w Gdyni."))
     val lalka = ofWords(Seq("Lalka"))
     thePoint {
-      SynopsisEvidence.veto(ckLublin, kawalski, ProseWords.None, Seq(TmdbId(1607358) -> musical), lalka) shouldBe Some(1607358 -> 2)
+      SynopsisEvidence.veto(ckLublin, kawalski, ProseWords.None, Seq(TmdbId(1607358) -> musical), lalka) shouldBe Some(TmdbId(1607358) -> 2)
       SynopsisEvidence.veto(ckLublin, kawalski, ofWords(Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat", "Maciej Kawalski")),
         Seq(TmdbId(1607358) -> musical), lalka) shouldBe None
     }
@@ -55,7 +55,7 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
   "the veto" should "cost a few kilobytes a take, reading two descriptions' words" in {
     def once() = SynopsisEvidence.veto(janosik, ofDescription(Seq("Four Tanzanian women in Dar-es-Salaam.")), ofWords(Seq("Seko Shamte")),
       Seq(TmdbId(577285) -> ofDescription(Seq("Binti meets Elias and befriends her, so they can stay in Belgium."))), bintiTitles)
-    once() shouldBe Some(577285 -> 2)
+    once() shouldBe Some(TmdbId(577285) -> 2)
     val perTake = _root_.tools.ThreadAllocation.of { var i = 0; while (i < 200) { once(); i += 1 } }._2 / 200
     info(s"one veto, its two descriptions' words read: $perTake bytes; a film's words held in its store document: " +
       s"${4 * migom.size} bytes of hashes (${migom.size} words)")

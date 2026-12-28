@@ -60,7 +60,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
       val weights = order.flatMap(c => w.categories.get(c).map(c -> _))
       weights.sliding(2).foreach {
         case Seq((stronger, a), (weaker, b)) => withClue(s"$scope $signal: $stronger $a vs $weaker $b")(a should be >= b)
-        case _                               => ()
+        case _                               => succeed
       }
     }
   }

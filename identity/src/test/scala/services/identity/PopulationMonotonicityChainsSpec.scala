@@ -52,7 +52,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     PopulationMonotonicity.chains(listings, 7L, 3, 4).foreach { chain =>
       chain.size should be <= 4
       chain.last.map(_.key).toSet shouldBe listings.map(_.key).toSet
-      chain.sliding(2).foreach { case Seq(a, b) => b.take(a.size) shouldBe a; case _ => () }
+      chain.sliding(2).foreach { case Seq(a, b) => b.take(a.size) shouldBe a; case _ => succeed }
     }
     PopulationMonotonicity.chains(listings.take(3), 7L, 2, 8).foreach(_.map(_.size) shouldBe Seq(1, 2, 3))
   }

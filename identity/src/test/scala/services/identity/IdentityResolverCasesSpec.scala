@@ -75,7 +75,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(1187326, "Tedi i magiczna lampa", 2026, "Enrique Gato", 0, 5))
     val l = listing(Multikino, "Tedi i magiczna lampa", director = Some("Josep Gatell"))
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(1187326))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(1187326)))
   }
 
   "A title shaped as a franchise's marathon" should "be filed as a film's own once the model's own search found a film of that very title" in {
@@ -110,7 +110,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(9201, "Quill", 2015, "Anna Berg", 12, 40))
     val l = listing(Multikino, "Ein Hund namens Quill", Some(2004), Some("Yōichi Sai"), Some(100)).copy(originalTitle = Some("Quill"))
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(49258))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(49258)))
   }
 
   it should "take its director's staging both titles bill under a banner, when it is the only record billing the work" in {
@@ -120,7 +120,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(27883, "Macbeth", 1948, "Orson Welles", 107, 20), F(225728, "Macbeth", 2015, "Justin Kurzel", 113, 30))
     val l = listing(Multikino, "Royal Shakespeare Company: Macbeth", None, Some("Polly Findlay"), Some(133))
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(512470))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(512470)))
   }
 
   "A listing whose own whole-title search returns one film" should "take it though the title's shorter form names others, when the film carries every word" in {
@@ -131,7 +131,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(132332, "Manon", 1949, "Henri-Georges Clouzot", 101, 8), F(1071117, "Manon", 2001, "Someone", 163, 2))
     val l = listing(Multikino, "Manon (BALLET LIVE)", None, None, Some(165)).copy(originalTitle = Some("Manon"))
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(471328))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(471328)))
   }
 
   it should "not take a one-word work's film when no year says which" in {
@@ -173,7 +173,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val spanish  = listing(Helios, "El laberinto del fauno").copy(catalogueIds = showcase)
     val r = shipped(Seq(credited, spanish), films)
     withClue(rendered(r, Seq(credited, spanish))) {
-      r.decisionOf(spanish.key).film shouldBe Some(1417)
+      r.decisionOf(spanish.key).film shouldBe Some(TmdbId(1417))
     }
     // Another id is another film of that chain: the title alone reaches nothing.
     val other = spanish.copy(catalogueIds = Seq(CatalogueId("boxoffice", "1000045848")))
@@ -195,8 +195,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val current = own(Helios, "Heart of the Beast", None, "David Ayer", 101)
     val r = shipped(Seq(classic, current), films)
     withClue(Seq(classic, current).map(l => r.decisionOf(l.key).render).mkString("\n")) {
-      r.decisionOf(classic.key).film shouldBe Some(3309)
-      r.decisionOf(current.key).film shouldBe Some(1263337)
+      r.decisionOf(classic.key).film shouldBe Some(TmdbId(3309))
+      r.decisionOf(current.key).film shouldBe Some(TmdbId(1263337))
     }
     classic.catalogueIds should not equal current.catalogueIds
   }
@@ -212,7 +212,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = shipped(Seq(credited, spanish), films)
     withClue(rendered(r, Seq(credited, spanish))) {
       r.decisionOf(spanish.key).film shouldBe None
-      r.decisionOf(credited.key).film shouldBe Some(1417)
+      r.decisionOf(credited.key).film shouldBe Some(TmdbId(1417))
     }
   }
 
@@ -226,7 +226,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bare     = Seq(KinoApollo, Rialto).map(v => listing(v, "9 to 5 (2026)", Some(2026)).copy(catalogueIds = showcase))
     val r = shipped(credited ++ bare, films)
     withClue(rendered(r, (credited ++ bare))) {
-      (credited ++ bare).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(19494))
+      (credited ++ bare).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(19494)))
     }
     r.violations shouldBe 0
   }
@@ -257,8 +257,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val others = Seq(listing(Multikino, "Met Opera 2026-27: La Fanciulla del West"), listing(Multikino, "Met Opera 2026-27: Macbeth"))
     val r = shipped(cosi +: others, films)
     withClue(rendered(r, (cosi +: others))) {
-      r.decisionOf(cosi.key).film shouldBe Some(1703620)
-      others.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(1703629), Some(1703622))
+      r.decisionOf(cosi.key).film shouldBe Some(TmdbId(1703620))
+      others.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(1703629)), Some(TmdbId(1703622)))
     }
   }
 
@@ -281,7 +281,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val later  = met("MetOpera: Carmen (2023-24)", Some(2024), Some("Georges Bizet"), 212)
     val r = shipped(Seq(carmen, later), films)
     withClue(Seq(carmen, later).map(l => r.decisionOf(l.key).render).mkString("\n")) {
-      r.decisionOf(carmen.key).film shouldBe Some(248042)
+      r.decisionOf(carmen.key).film shouldBe Some(TmdbId(248042))
       r.decisionOf(later.key).film should not be Some(248042)
     }
   }
@@ -302,7 +302,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     encore.performanceYear shouldBe Some(2010)
     val r = shipped(Seq(encore), films)
     thePoint {
-      withClue(r.decisionOf(encore.key).render)(r.decisionOf(encore.key).film shouldBe Some(248042))
+      withClue(r.decisionOf(encore.key).render)(r.decisionOf(encore.key).film shouldBe Some(TmdbId(248042)))
     }
   }
 
@@ -321,7 +321,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       .copy(originalTitle = Some("Carmen"), screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2026, 11, 10))))
     val r = shipped(Seq(carmen), films)
     withClue(r.decisionOf(carmen.key).render) {
-      r.decisionOf(carmen.key).film shouldBe Some(1702759)
+      r.decisionOf(carmen.key).film shouldBe Some(TmdbId(1702759))
     }
   }
 
@@ -337,8 +337,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val plain = Seq(Multikino, Helios, KinoApollo).map(listing(_, "Lalka", Some(2026), Some("Maciej Kawalski")))
     val decorated = listing(KinoMuza, "Oficjalna premiera: Lalka")
     val r = resolve(plain :+ decorated, films)
-    r.decisionOf(plain.head.key).film shouldBe Some(1)
-    r.decisionOf(decorated.key).film shouldBe Some(1)
+    r.decisionOf(plain.head.key).film shouldBe Some(TmdbId(1))
+    r.decisionOf(decorated.key).film shouldBe Some(TmdbId(1))
     together(r, plain.head, decorated) shouldBe true
   }
 
@@ -357,9 +357,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val dated    = listing(KinoApollo, "VINCENT. LEGENDA OCEANU", Some(2025), runtime = Some(91))
     val r = resolve(credited ++ Seq(denier, dated), films)
     withClue(rendered(r, (credited ++ Seq(denier, dated)))) {
-      r.decisionOf(credited.head.key).film shouldBe Some(677558)
+      r.decisionOf(credited.head.key).film shouldBe Some(TmdbId(677558))
       r.decisionOf(denier.key).film shouldBe None
-      r.decisionOf(dated.key).film shouldBe Some(677558)
+      r.decisionOf(dated.key).film shouldBe Some(TmdbId(677558))
     }
     r.violations shouldBe 0
   }
@@ -378,7 +378,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     def run(d: TitleDecorations) = IdentityResolver.resolve(plain ++ decorated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = weights, decorations = d))
     val r = run(learned)
     withClue(rendered(r, (plain ++ decorated))) {
-      (plain ++ decorated).map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(4)(Some(808))
+      (plain ++ decorated).map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(4)(Some(TmdbId(808)))
       together(r, plain.head, decorated.head) shouldBe true
     }
     r.violations shouldBe 0
@@ -398,8 +398,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val learned   = TitleDecorations(Set.empty, Set(Seq("2d", "pl")))
     val r = IdentityResolver.resolve(plain :+ decorated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(decorations = learned))
     withClue(rendered(r, (plain :+ decorated))) {
-      r.decisionOf(plain.head.key).film shouldBe Some(1731866)
-      r.decisionOf(decorated.key).film shouldBe Some(1731866)
+      r.decisionOf(plain.head.key).film shouldBe Some(TmdbId(1731866))
+      r.decisionOf(decorated.key).film shouldBe Some(TmdbId(1731866))
     }
     r.violations shouldBe 0
   }
@@ -415,8 +415,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val learned = TitleDecorations(Set(Seq("horror", "season", "2026")), Set.empty)
     val r = IdentityResolver.resolve(season :+ besson, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = weights, decorations = learned))
     withClue(rendered(r, (season :+ besson))) {
-      season.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(11868), Some(11868))
-      r.decisionOf(besson.key).film shouldBe Some(1246049)
+      season.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(11868)), Some(TmdbId(11868)))
+      r.decisionOf(besson.key).film shouldBe Some(TmdbId(1246049))
       r.edges.exists(e => e.must && e.reason == "title-segment") shouldBe false
     }
     r.violations shouldBe 0
@@ -446,7 +446,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val l       = listing(KinoApollo, "Hitchcock & Chabrol: Spellbound")
     val learned = TitleDecorations(Set(Seq("hitchcock", "chabrol")), Set.empty)
     val d = IdentityResolver.resolve(Seq(l), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(decorations = learned)).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(4174))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(4174)))
   }
 
   it should "walk to the films of a director it names whole after the title, and read him as its credit" in {
@@ -461,8 +461,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val dated    = listing(KinoMuza, "ES", Some(2017), Some("Andy Muschietti"))
     val r = resolve(credited +: bare :+ dated, films)
     withClue(rendered(r, (credited +: bare :+ dated))) {
-      r.decisionOf(credited.key).film shouldBe Some(133035)
-      r.decisionOf(dated.key).film shouldBe Some(346364)
+      r.decisionOf(credited.key).film shouldBe Some(TmdbId(133035))
+      r.decisionOf(dated.key).film shouldBe Some(TmdbId(346364))
     }
     // a name heading the title is its subject as often as its maker: a closing credit only when it names the director WHOLE
     resolve(Seq(listing(KinoApollo, "ES (SCHAMONI)")), films).decisionOf(listing(KinoApollo, "ES (SCHAMONI)").key).film should not be Some(133035)
@@ -510,7 +510,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = resolve(credited ++ Seq(bare, bannered), films)
     val shown = (credited ++ Seq(bare, bannered)).map(l => r.decisionOf(l.key).render).distinct.mkString("\n")
     withClue(shown) {
-      (credited ++ Seq(bare, bannered)).map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(4)(Some(677558))
+      (credited ++ Seq(bare, bannered)).map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(4)(Some(TmdbId(677558)))
       together(r, credited.head, bare) shouldBe true
       together(r, credited.head, bannered) shouldBe true
     }
@@ -524,7 +524,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = vincentCredited
     val dated    = listing(KinoApollo, "VINCENT. LEGENDA OCEANU", Some(1975))
     val r = resolve(credited :+ dated, films)
-    r.decisionOf(credited.head.key).film shouldBe Some(677558)
+    r.decisionOf(credited.head.key).film shouldBe Some(TmdbId(677558))
     r.decisionOf(dated.key).film shouldBe None
     together(r, credited.head, dated) shouldBe false
     r.violations shouldBe 0
@@ -547,8 +547,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bare      = listing(Helios, "Tony")
     val r = IdentityResolver.resolve(decorated :+ bare, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = strictPairCut))
     withClue(rendered(r, (decorated :+ bare))) {
-      r.decisionOf(decorated.head.key).film shouldBe Some(1329016)
-      r.decisionOf(bare.key).film shouldBe Some(1329016)
+      r.decisionOf(decorated.head.key).film shouldBe Some(TmdbId(1329016))
+      r.decisionOf(bare.key).film shouldBe Some(TmdbId(1329016))
       together(r, decorated.head, bare) shouldBe true
     }
     r.violations shouldBe 0
@@ -559,7 +559,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val decorated = tonyDecorated
     val dated     = listing(Helios, "Tony", Some(2003))
     val r = IdentityResolver.resolve(decorated :+ dated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = strictPairCut))
-    r.decisionOf(decorated.head.key).film shouldBe Some(1329016)
+    r.decisionOf(decorated.head.key).film shouldBe Some(TmdbId(1329016))
     together(r, decorated.head, dated) shouldBe false
     r.decisionOf(dated.key).film should not be Some(1329016)
     r.violations shouldBe 0
@@ -613,8 +613,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = Seq(Multikino).map(listing(_, "Lalka", Some(2026), Some("Maciej Kawalski")))
     val bare     = Seq(KinoApollo, KinoMuza, Rialto).map(listing(_, "Lalka"))
     val r = resolve(credited ++ bare, films)
-    r.decisionOf(credited.head.key).film shouldBe Some(1)
-    bare.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(3)(Some(1))
+    r.decisionOf(credited.head.key).film shouldBe Some(TmdbId(1))
+    bare.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(3)(Some(TmdbId(1)))
     r.violations shouldBe 0
   }
 
@@ -628,8 +628,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = listing(Multikino, "Titans", director = Some("Prince Joy"))
     val bare     = Seq(Helios, KinoApollo, Rialto).map(listing(_, "Titans"))
     val r = shipped(credited +: bare, films)
-    r.decisionOf(credited.key).film shouldBe Some(869152)
-    bare.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(869152)))
+    r.decisionOf(credited.key).film shouldBe Some(TmdbId(869152))
+    bare.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(869152))))
   }
 
   it should "keep the film its own feed links, beside a credited sibling of the namesake its title names" in {
@@ -641,8 +641,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = listing(Multikino, "Billie", director = Some("Sheri Hagen"))
     val linked   = fed(listing(Helios, "Billie", runtime = Some(96)), "cineamo", "649137m")
     val r = shipped(Seq(credited, linked), films)
-    r.decisionOf(credited.key).film shouldBe Some(1544034)
-    withClue(r.decisionOf(linked.key).render)(r.decisionOf(linked.key).film shouldBe Some(649137))
+    r.decisionOf(credited.key).film shouldBe Some(TmdbId(1544034))
+    withClue(r.decisionOf(linked.key).render)(r.decisionOf(linked.key).film shouldBe Some(TmdbId(649137)))
   }
 
   "A broadcast's bare listing" should "not take an old film its title-linked sibling's season denies" in {
@@ -666,8 +666,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       listing(KinoMuza, "OPERA 2026/2027 - SILENT NIGHT - RETRANSMISJA")
     val woo  = listing(Rialto, "Silent Night", Some(2023), Some("John Woo"), Some(104))
     val r = resolve(met :+ woo, films)
-    met.foreach(l => withClue(l.title + ": " + r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1707867)))
-    r.decisionOf(woo.key).film shouldBe Some(891699)
+    met.foreach(l => withClue(l.title + ": " + r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1707867))))
+    r.decisionOf(woo.key).film shouldBe Some(TmdbId(891699))
     together(r, met.head, woo) shouldBe false
     r.violations shouldBe 0
   }
@@ -679,7 +679,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(495198, "Dziadek do orzechów", 1967, "Someone Else", 80, 8))
     val pl = Seq(Helios, KinoApollo).map(listing(_, "Royal Ballet and Opera Sezon Kinowy 2026-27: Dziadek do orzechów"))
     val r = resolve(pl, films)
-    pl.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1702790)))
+    pl.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1702790))))
   }
 
   it should "take its house's season record of its work from its year, when the title names no season" in {
@@ -691,8 +691,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val rbo = Seq(Multikino, Helios).map(listing(_, "Royal Ballet & Opera im Kino: Manon", Some(2026), Some("Kenneth MacMillan"), Some(190)))
     val met = listing(KinoApollo, "MET Opera Live im Kino: Manon", Some(2027), Some("Laurent Pelly"), Some(264))
     val r = resolve(rbo :+ met, films)
-    rbo.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1702757)))
-    withClue(r.decisionOf(met.key).render)(r.decisionOf(met.key).film shouldBe Some(1703631))
+    rbo.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1702757))))
+    withClue(r.decisionOf(met.key).render)(r.decisionOf(met.key).film shouldBe Some(TmdbId(1703631)))
   }
 
   it should "take the one season record whose title is its own but for the season, and not choose between two seasons" in {
@@ -702,7 +702,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(6003, "Romeo and Juliet", 1968, "Franco Zeffirelli", 138, 30))
     val ls = Seq(Multikino, Helios).map(listing(_, "Royal Ballet and Opera: Romeo and Juliet", None, Some("Kenneth MacMillan"), Some(170)))
     val r = resolve(ls, films)
-    ls.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1702789)))
+    ls.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1702789))))
   }
 
   it should "stay apart from another season's broadcast of the same work, and not take its record" in {
@@ -714,7 +714,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val next = Seq(Helios, KinoApollo).map(listing(_, "RBO Cinema Season 2026-27: The Nutcracker"))
     val bare = listing(Rialto, "The Nutcracker")
     val r = resolve(Seq(old, bare) ++ next, films)
-    r.decisionOf(old.key).film shouldBe Some(1300037)
+    r.decisionOf(old.key).film shouldBe Some(TmdbId(1300037))
     next.foreach { l =>
       withClue(r.decisionOf(l.key).render) { Seq(Some(1300037), Some(149385)) should not contain r.decisionOf(l.key).film }
       together(r, old, l) shouldBe false
@@ -740,9 +740,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val (swan, alice, rboManon) = (rbo("Swan Lake"), rbo("Alice's Adventures in Wonderland"), rbo("Manon"))
     val (metManon, metMacbeth)  = (met("Manon"), met("Macbeth"))
     val r = resolve(swan ++ alice ++ rboManon ++ metManon ++ metMacbeth, films)
-    swan.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1702782))
-    alice.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1702778))
-    metManon.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1703631))
+    swan.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1702782)))
+    alice.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1702778)))
+    metManon.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1703631)))
     rboManon.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film should not be Some(1703631)))
     together(r, rboManon.head, metManon.head) shouldBe false
     r.violations shouldBe 0
@@ -764,7 +764,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val all        = rbo("Swan Lake") ++ rbo("Alice's Adventures in Wonderland") ++ met("Manon") ++ rboMacbeth ++ housed
     val r          = shipped(all, films)
     withClue(rendered(r, all)) {
-      housed.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1703622))
+      housed.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1703622)))
     }
     r.violations shouldBe 0
   }
@@ -787,7 +787,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val all   = vue ++ rbo("La Fanciulla Del West") ++ rbo("Swan Lake") ++ rbo("Alice's Adventures in Wonderland") ++ manon
     val r     = shipped(all, films)
     withClue(rendered(r, all)) {
-      vue.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1703629))
+      vue.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1703629)))
     }
     r.violations shouldBe 0
   }
@@ -812,7 +812,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     def rbo(work: String) = Seq(Helios, KinoApollo).map(listing(_, s"RBO Cinema Season 2026-27: $work"))
     val rboManon = rbo("Manon")
     val r = resolve(rbo("Swan Lake") ++ rbo("Alice's Adventures in Wonderland") ++ rboManon, films)
-    rboManon.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1702757)))
+    rboManon.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1702757))))
     r.violations shouldBe 0
   }
 
@@ -831,11 +831,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = resolve(earnest ++ strangelove ++ playboy :+ hurst, films)
     val shown = (earnest ++ strangelove ++ playboy).map(l => r.decisionOf(l.key).render).distinct.mkString("\n")
     withClue(shown) {
-      earnest.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1352026))
-      strangelove.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1401957))
-      playboy.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(1598661))
+      earnest.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1352026)))
+      strangelove.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1401957)))
+      playboy.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(1598661)))
     }
-    r.decisionOf(hurst.key).film shouldBe Some(36019)
+    r.decisionOf(hurst.key).film shouldBe Some(TmdbId(36019))
     r.violations shouldBe 0
   }
 
@@ -859,7 +859,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val cosi   = listing(Multikino, "Cosi fan tutte | metropolitan opera: live in hd 2026/27")
     val carmen = listing(Multikino, "Carmen | metropolitan opera: live in hd 2026/27")
     val r = resolve(Seq(cosi, carmen), films)
-    withClue(r.decisionOf(cosi.key).render)(r.decisionOf(cosi.key).film shouldBe Some(1703620))
+    withClue(r.decisionOf(cosi.key).render)(r.decisionOf(cosi.key).film shouldBe Some(TmdbId(1703620)))
     withClue(r.decisionOf(carmen.key).render)(r.decisionOf(carmen.key).film should not be Some(1702759))
     r.violations shouldBe 0
   }
@@ -872,7 +872,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val cur  = Seq(Helios, KinoApollo).map(listing(_, "A Star Is Born", Some(2018), Some("Bradley Cooper")))
     val bare = listing(KinoMuza, "A Star Is Born")
     val r = resolve(Seq(old, mid, bare) ++ cur, films)
-    Seq(old, mid, cur.head).map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(1954), Some(1976), Some(2018))
+    Seq(old, mid, cur.head).map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(1954)), Some(TmdbId(1976)), Some(TmdbId(2018)))
     together(r, old, cur.head) shouldBe false
     together(r, bare, old) shouldBe false
     together(r, bare, mid) shouldBe false
@@ -893,7 +893,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // The title search finds the sequel; the director's filmography reaches the original.
     val r = IdentityResolver.resolve(sequel, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(r.decisionOf(sequel.head.key).render) {
-      sequel.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(16337))
+      sequel.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(16337)))
     }
   }
 
@@ -907,11 +907,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val set = listing(Multikino, "Niesamowite przygody skarpetek 4. Do roboty! – zestaw | Młode Horyzonty", None, Some("Mateusz Kmieć"), Some(55))
       .copy(originalTitle = Some("Niesamowite przygody skarpetek 4. Do roboty!"))
     val d = shipped(Seq(set), films).decisionOf(set.key)
-    withClue(d.render)(d.film shouldBe Some(1735319))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(1735319)))
     // The first set's own listing keeps it: no record numbers an instalment its title does not.
     val first = listing(Helios, "Niesamowite przygody skarpetek", None, Some("Mateusz Kmieć"), Some(55))
     thePoint {
-      shipped(Seq(first), films).decisionOf(first.key).film shouldBe Some(1447108)
+      shipped(Seq(first), films).decisionOf(first.key).film shouldBe Some(TmdbId(1447108))
     }
   }
 
@@ -921,7 +921,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val listings = Seq(listing(Multikino, "2046", Some(2004), Some("Wong Kar-wai")), listing(Helios, "9 to 5", Some(1980), Some("Colin Higgins")),
       listing(KinoApollo, "Suspiria", Some(2018), Some("Luca Guadagnino")), listing(KinoMuza, "Suspiria", Some(1977), Some("Dario Argento")))
     val r = resolve(listings, films)
-    listings.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(844), Some(9), Some(2018), Some(1977))
+    listings.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(844)), Some(TmdbId(9)), Some(TmdbId(2018)), Some(TmdbId(1977)))
   }
 
   "A listing that publishes only its title" should "follow its title family's clear majority film, not the database's ranking" in {
@@ -936,10 +936,10 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val relaxed = listing(KinoBulgarska, "Relaxed Screening: Sense and Sensibility")
     val r = resolve(current ++ Seq(lee, bare, relaxed), films)
     withClue(rendered(r, (current.head +: Seq(lee, bare, relaxed)))) {
-      r.decisionOf(current.head.key).film shouldBe Some(1503762)
-      r.decisionOf(lee.key).film shouldBe Some(4584)
-      r.decisionOf(bare.key).film shouldBe Some(1503762)
-      r.decisionOf(relaxed.key).film shouldBe Some(1503762)
+      r.decisionOf(current.head.key).film shouldBe Some(TmdbId(1503762))
+      r.decisionOf(lee.key).film shouldBe Some(TmdbId(4584))
+      r.decisionOf(bare.key).film shouldBe Some(TmdbId(1503762))
+      r.decisionOf(relaxed.key).film shouldBe Some(TmdbId(1503762))
     }
     r.violations shouldBe 0
   }
@@ -955,9 +955,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       MultikinoPasazGrunwaldzki, HeliosMagnolia, HeliosAlejaBielany).map(listing(_, "The Omen"))
     val r = resolve(donner ++ moore ++ chain, films)
     withClue(r.decisionOf(chain.head.key).render) {
-      r.decisionOf(donner.head.key).film shouldBe Some(794)
-      r.decisionOf(moore.head.key).film shouldBe Some(806)
-      chain.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(794))
+      r.decisionOf(donner.head.key).film shouldBe Some(TmdbId(794))
+      r.decisionOf(moore.head.key).film shouldBe Some(TmdbId(806))
+      chain.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(794)))
     }
     r.violations shouldBe 0
   }
@@ -973,8 +973,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bare      = Seq(KinoMuza, KinoBulgarska).map(listing(_, "Mein Sommer mit Nonna"))
     val r = resolve(decorated ++ bare, films)
     withClue(rendered(r, (decorated.head +: bare))) {
-      decorated.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1510325))
-      bare.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1510325))
+      decorated.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1510325)))
+      bare.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1510325)))
     }
     // One venue's decorated billing is one venue's say.
     val alone = resolve(decorated.take(1) ++ bare.take(1), films)
@@ -985,7 +985,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val worded = resolve(word :+ nonna, films)
     thePoint {
       withClue(worded.decisionOf(nonna.key).render) {
-        worded.decisionOf(word.head.key).film shouldBe Some(1510325)
+        worded.decisionOf(word.head.key).film shouldBe Some(TmdbId(1510325))
         worded.decisionOf(nonna.key).film shouldBe None
       }
     }
@@ -1004,8 +1004,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bare = listing(KinoMuza, "Manon")
     val r = IdentityResolver.resolve(rbo ++ Seq(met, bare), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(rendered(r, (Seq(rbo.head, met, bare)))) {
-      r.decisionOf(rbo.head.key).film shouldBe Some(1702757)
-      r.decisionOf(met.key).film shouldBe Some(1703631)
+      r.decisionOf(rbo.head.key).film shouldBe Some(TmdbId(1702757))
+      r.decisionOf(met.key).film shouldBe Some(TmdbId(1703631))
       r.decisionOf(bare.key).film should not be Some(1702757)
     }
   }
@@ -1015,7 +1015,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val old = listing(Multikino, "It (1990)", Some(1990))
     val cur = listing(Helios, "IT (2017)", Some(2017))
     val r = resolve(Seq(old, cur), films)
-    r.decisionOf(cur.key).film shouldBe Some(346364)
+    r.decisionOf(cur.key).film shouldBe Some(TmdbId(346364))
     together(r, old, cur) shouldBe false
   }
 
@@ -1025,7 +1025,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val other = listing(Helios, "Zärtlich kreist die Faust", Some(1990))
     val r = resolve(Seq(faust, other), films)
     together(r, faust, other) shouldBe false
-    r.decisionOf(faust.key).film shouldBe Some(10728)
+    r.decisionOf(faust.key).film shouldBe Some(TmdbId(10728))
   }
 
   "'It Ends with Us'" should "not land on 'It Ends'" in {
@@ -1034,8 +1034,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val ends = listing(Helios, "It Ends", Some(2025), Some("Alexander Ullom"), Some(89))
     val r = resolve(Seq(us, ends), films)
     together(r, us, ends) shouldBe false
-    r.decisionOf(us.key).film shouldBe Some(1079091)
-    r.decisionOf(ends.key).film shouldBe Some(1422011)
+    r.decisionOf(us.key).film shouldBe Some(TmdbId(1079091))
+    r.decisionOf(ends.key).film shouldBe Some(TmdbId(1422011))
   }
 
   "Group-level voting" should "match a cluster by its members' POOLED evidence when no member's own evidence can" in {
@@ -1048,7 +1048,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val byRuntime = listing(Helios, "Pressure", runtime = Some(120))
     val r = resolve(Seq(byYear, byRuntime), films)
     together(r, byYear, byRuntime) shouldBe true
-    r.decisionOf(byYear.key).film shouldBe Some(1)
+    r.decisionOf(byYear.key).film shouldBe Some(TmdbId(1))
     r.decisionOf(byYear.key).basis shouldBe ResolverDecision.Basis.PooledMatch
     val off = IdentityResolver.resolveWith(Seq(byYear, byRuntime), new FilmTable(films, normalizer), normalizer, weights, IdentityResolver.Mutation.NoVoting)
     thePoint {
@@ -1082,7 +1082,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(381710, "Goya: Visions of Flesh and Blood", 2016, "David Bickerstaff", 90, 3))
     val credited = listing(KinoMuza, "Osobliwy świat Hieronymusa Boscha", Some(2016), Some("David Bickerstaff"), Some(87))
     val r = resolve(Seq(credited), walked)
-    withClue(r.decisionOf(credited.key).render)(r.decisionOf(credited.key).film shouldBe Some(431444))
+    withClue(r.decisionOf(credited.key).render)(r.decisionOf(credited.key).film shouldBe Some(TmdbId(431444)))
   }
 
   it should "still take the one walked film the pooled facts single out, though no title names it" in {
@@ -1094,7 +1094,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val dated    = listing(Helios, "Vincent. Legenda oceanu", Some(2025))
     val r = resolve(Seq(credited, dated), films)
     withClue(r.decisionOf(credited.key).render) {
-      Seq(credited, dated).map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(677558))
+      Seq(credited, dated).map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(2)(Some(TmdbId(677558)))
       r.decisionOf(credited.key).basis shouldBe ResolverDecision.Basis.PooledMatch
     }
   }
@@ -1115,7 +1115,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   it should "find the film the title names once the database has it, whatever the walk reached" in {
     import Candyman.*
     val named = resolve(credited +: bare, walked :+ F(9529, "Candyman", 1992, "Bernard Rose", 99, 20))
-    (credited +: bare).map(l => named.decisionOf(l.key).film) shouldBe Seq.fill(3)(Some(9529))
+    (credited +: bare).map(l => named.decisionOf(l.key).film) shouldBe Seq.fill(3)(Some(TmdbId(9529)))
     named.violations shouldBe 0
   }
 
@@ -1129,7 +1129,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = listing(Rialto, "Solo", director = Some("Hugo Stuven"))
     val d = IdentityResolver.resolve(Seq(credited), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(credited.key)
     withClue(d.render) {
-      d.film shouldBe Some(1)
+      d.film shouldBe Some(TmdbId(1))
       d.basis shouldBe ResolverDecision.Basis.OwnMatch
       IdentityCalibration.resolver.showsRatings(d.confidence) shouldBe true
       d.explanation.head should include ("ranking priors lending")
@@ -1218,7 +1218,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val carmen = listing(KinoMuza, "Carmen | metropolitan opera: live in hd 2026/27")
     val makbet = listing(KinoMuza, "Makbet | metropolitan opera: live in hd 2026/27")
     val r = IdentityResolver.resolve(Seq(carmen, makbet), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    withClue(r.decisionOf(makbet.key).render)(r.decisionOf(makbet.key).film shouldBe Some(1703622))
+    withClue(r.decisionOf(makbet.key).render)(r.decisionOf(makbet.key).film shouldBe Some(TmdbId(1703622)))
     withClue(r.decisionOf(carmen.key).render)(r.decisionOf(carmen.key).film shouldBe None)
   }
 
@@ -1239,7 +1239,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(1284046, "Eliminacja", 2026, "Jan Kowalski", 101, 30))
     val l = listing(Multikino, "Eliminacja")
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(1284046))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(1284046)))
   }
 
   it should "take the film its cluster's listing billed under the same title credits" in {
@@ -1248,7 +1248,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bare  = listing(Multikino, "Escape Room 2")
     val dated = listing(Helios, "Escape Room 2", Some(2026), Some("Hèctor Claramunt"))
     val r = shipped(Seq(bare, dated), films)
-    withClue(rendered(r, Seq(bare, dated)))(r.decisionOf(bare.key).film shouldBe Some(1573952))
+    withClue(rendered(r, Seq(bare, dated)))(r.decisionOf(bare.key).film shouldBe Some(TmdbId(1573952)))
   }
 
   "A bare title heading a subtitled film its family's nodes take on their own facts" should "be that film's namesake, unless a node evidences the film the bare title names whole" in {
@@ -1259,17 +1259,17 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films   = Seq(F(19995, "Avatar", 2009, "James Cameron", 162, 60), F(83533, "Avatar: Fire and Ash", 2025, "James Cameron", 197, 90))
     val bare    = listing(Multikino, "Avatar")
     val sequel  = Seq(listing(Helios, "Avatar", Some(2025), Some("James Cameron"), Some(197)), listing(KinoApollo, "Avatar", Some(2025), None, Some(197)))
-    def takes(listings: Seq[Listing], expected: Option[Int]*) = {
+    def takes(listings: Seq[Listing], expected: Option[TmdbId]*) = {
       val r = shipped(listings, films)
       withClue(rendered(r, listings))(listings.map(l => r.decisionOf(l.key).film) shouldBe expected)
     }
-    takes(bare +: sequel, None, Some(83533), Some(83533))
+    takes(bare +: sequel, None, Some(TmdbId(83533)), Some(TmdbId(83533)))
     // A node dating the 2009 film under the bare title evidences the re-release in the family: the bare title names it
     // whole, the sequel only by its head, so the re-release keeps its take — the head stands only against a take no
     // node evidences.
     val reissue = listing(KinoMikro, "Avatar", Some(2009), Some("James Cameron"))
     thePoint {
-      takes(Seq(bare, reissue) ++ sequel, Some(19995), Some(19995), Some(83533), Some(83533))
+      takes(Seq(bare, reissue) ++ sequel, Some(TmdbId(19995)), Some(TmdbId(19995)), Some(TmdbId(83533)), Some(TmdbId(83533)))
     }
   }
 
@@ -1284,7 +1284,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       val r = IdentityResolver.resolve(bare +: sequel, new FilmTable(films, normalizer, tmdbNumbered), normalizer, ResolveInputs.Unpinned)
       withClue(r.decisionOf(bare.key).render)(r.decisionOf(bare.key).film)
     }
-    take(tmdbNumbered = true) shouldBe Some(1) // TMDB's numbers: the feed's link is the bare title's own fact
+    take(tmdbNumbered = true) shouldBe Some(TmdbId(1)) // TMDB's numbers: the feed's link is the bare title's own fact
     take(tmdbNumbered = false) shouldBe None
   }
 
@@ -1296,7 +1296,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val rival  = F(9001, "Spragnieni miłości", 1987, "Someone Else", 90, 3)
     val credited = listing(Rialto, "Spragnieni miłości", Some(2000), Some("Wong Kar Wai"), Some(98))
     val d = shipped(Seq(credited), Seq(mood, rival)).decisionOf(credited.key)
-    withClue(d.render)(d.film shouldBe Some(843))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(843)))
     // only a script gap the person search bridges moves: two Latin names that differ stay what they were
     IdentityMeasures.creditedBySearch(Map("director" -> Category("different"))) shouldBe
       Map("director" -> Category("different"))
@@ -1354,7 +1354,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = shipped(bill +: talks, films)
     withClue(rendered(r, (bill +: talks))) {
       r.decisionOf(bill.key).film shouldBe None
-      talks.map(l => r.decisionOf(l.key).film) shouldBe Some(157320) +: Seq.fill(3)(Some(42199))
+      talks.map(l => r.decisionOf(l.key).film) shouldBe Some(TmdbId(157320)) +: Seq.fill(3)(Some(TmdbId(42199)))
     }
     // a second work titled in numbers is a work too: Pałacowe's "… | Zakazane piosenki + 2 x 2 = 4"
     MultiFilmBill.billsTwoWholeWorks(MeasuredListing("Od nowa | Zakazane piosenki + 2 x 2 = 4")) shouldBe true
@@ -1405,8 +1405,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = shipped(all, films)
     withClue(rendered(r, all)) {
       bills.map(l => r.decisionOf(l.key).film) shouldBe Seq(None, None, None)
-      dark.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(155), Some(155))
-      own.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(10518), Some(27318))
+      dark.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(155)), Some(TmdbId(155)))
+      own.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(10518)), Some(TmdbId(27318)))
     }
     // a venue billing the film under the marathon's name, crediting its director, still bills a marathon: none
     val withFilm = shipped(Seq(bills(2), whistle), films)
@@ -1428,13 +1428,13 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     withClue(rendered(r, all)) {
       (shorts +: banners).map(l => r.decisionOf(l.key).film) shouldBe Seq(None, None, None)
       // the film billed by its own title alone, as the venue credits it, stays the film
-      r.decisionOf(bare.key).film shouldBe Some(80616)
+      r.decisionOf(bare.key).film shouldBe Some(TmdbId(80616))
     }
     // and a franchise's bare listings beside a bill of it stay their film: "The Dark Knight" carries no banner of the bill's
     val dark = Seq(KinoApollo, Helios).map(listing(_, "The Dark Knight", Some(2008), Some("Christopher Nolan"), Some(152)))
     val trilogy = shipped(listing(Multikino, "The Dark Knight Trilogy", director = Some("Christopher Nolan")) +: dark, films)
     thePoint {
-      dark.map(l => trilogy.decisionOf(l.key).film) shouldBe Seq(Some(155), Some(155))
+      dark.map(l => trilogy.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(155)), Some(TmdbId(155)))
     }
   }
 
@@ -1452,7 +1452,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val franchises = Seq(listing(Kinoteka, "Piraci z Karaibów - maraton"), listing(KinoOaza, "Władca Pierścieni - maraton (wersja reżyserska)"))
     val r = shipped(one +: franchises, films)
     withClue((one +: franchises).map(l => r.decisionOf(l.key).render).mkString("\n")) {
-      r.decisionOf(one.key).film shouldBe Some(1400837)
+      r.decisionOf(one.key).film shouldBe Some(TmdbId(1400837))
       franchises.map(l => r.decisionOf(l.key).film) shouldBe Seq(None, None)
     }
     // a marathon heading the title bills several whatever follows ("Maraton Horrorów"), as does one beside a "+"
@@ -1478,8 +1478,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val all = tabby ++ Seq(bill, broom) ++ wajda
     val r = shipped(all, films)
     withClue(rendered(r, all)) {
-      tabby.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(1205520), Some(1205520))
-      wajda.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(3)(Some(42199))
+      tabby.map(l => r.decisionOf(l.key).film) shouldBe Seq(Some(TmdbId(1205520)), Some(TmdbId(1205520)))
+      wajda.map(l => r.decisionOf(l.key).film) shouldBe Seq.fill(3)(Some(TmdbId(42199)))
     }
   }
 
@@ -1520,14 +1520,14 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val here    = models.Cinema.all.find(c => models.City.forCinema(c).exists(_.labels.nominative == "Chicago")).get
     val banner  = listing(KinoMuza, "Dismember the Alamo 2026 - Chicago")
     val whole   = listing(here, "Chicago")
-    shipped(Seq(banner), chicago).decisionOf(banner.key).film shouldBe Some(1574)
-    shipped(Seq(whole), chicago).decisionOf(whole.key).film shouldBe Some(1574)
+    shipped(Seq(banner), chicago).decisionOf(banner.key).film shouldBe Some(TmdbId(1574))
+    shipped(Seq(whole), chicago).decisionOf(whole.key).film shouldBe Some(TmdbId(1574))
     // US, "Charlotte (2021)" at a Charlotte venue: the city and a year are the whole title.
     val charlotte = Seq(F(844135, "Charlotte", 2021, "Tahir Rana", 92, 6), F(2, "Charlotte", 1974, "Someone Else", 90, 1))
     val there     = models.Cinema.all.find(c => models.City.forCinema(c).exists(_.labels.nominative == "Charlotte")).get
     val dated     = listing(there, "Charlotte (2021)")
     thePoint {
-      withClue(shipped(Seq(dated), charlotte).decisionOf(dated.key).render)(shipped(Seq(dated), charlotte).decisionOf(dated.key).film shouldBe Some(844135))
+      withClue(shipped(Seq(dated), charlotte).decisionOf(dated.key).render)(shipped(Seq(dated), charlotte).decisionOf(dated.key).film shouldBe Some(TmdbId(844135)))
     }
   }
 
@@ -1547,7 +1547,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       Seq(listing(KinoMuza, "M") -> lang, listing(KinoMuza, "M (1931)") -> lang, listing(KinoMuza, "X") -> west,
           listing(KinoMuza, "W.", Some(2008)) -> stone).foreach { case (l, film) =>
         val own = shipped(Seq(l), Seq(lang, west, stone)).decisionOf(l.key)
-        withClue(own.render)(own.film shouldBe Some(film.id))
+        withClue(own.render)(own.film shouldBe Some(film.tmdb))
       }
     }
   }
@@ -1615,7 +1615,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val nosferatu = F(653, "Nosferatu", 1922, "F.W. Murnau", 94, 10)
     val murnau    = listing(models.KinoMuza, "STUMMFILM MIT TOBIAS RANK:NOSFERATU", Some(1922), Some("F.W. Murnau"))
     thePoint {
-      withClue(shipped(Seq(murnau), Seq(nosferatu)).decisionOf(murnau.key).render)(shipped(Seq(murnau), Seq(nosferatu)).decisionOf(murnau.key).film shouldBe Some(653))
+      withClue(shipped(Seq(murnau), Seq(nosferatu)).decisionOf(murnau.key).render)(shipped(Seq(murnau), Seq(nosferatu)).decisionOf(murnau.key).film shouldBe Some(TmdbId(653)))
     }
   }
 
@@ -1696,7 +1696,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // the short billed by its own title is still the short
     val own = listing(models.KinoMuza, "How I Started A Film Festival", Some(2026), Some("Nico Cariati"))
     thePoint {
-      withClue(shipped(Seq(own), Seq(short)).decisionOf(own.key).render)(shipped(Seq(own), Seq(short)).decisionOf(own.key).film shouldBe Some(1625266))
+      withClue(shipped(Seq(own), Seq(short)).decisionOf(own.key).render)(shipped(Seq(own), Seq(short)).decisionOf(own.key).film shouldBe Some(TmdbId(1625266)))
     }
   }
 
@@ -1706,14 +1706,14 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // Seniora", "Vinci | Kino Seniora", …)
     val max    = listing(models.KinoAmondo, "MAX | Pokaz specjalny")
     val d      = shipped(Seq(max), Seq(F(9801, "Max", 2002, "Menno Meyjes", 108, 12))).decisionOf(max.key)
-    withClue(d.render)(d.film shouldBe Some(9801))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(9801)))
     val films  = Seq(F(850957, "Uff", 2020, "Gehana Vasisth", 100, 12))
     val banners = Seq("Kino Seniora", "Klub Filmowy", "Tani Wtorek")
     val others  = banners.flatMap(b => Seq("Lalka", "Vinci", "Chłopi").map(t => listing(models.KinoMuza, s"$t | $b")))
     val worked  = banners.map(b => listing(models.KinoAmondo, s"UFF | $b"))
     val r = shipped(others ++ worked, films)
     thePoint {
-      worked.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(850957)))
+      worked.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(850957))))
     }
   }
 
@@ -1729,8 +1729,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val both     = listing(KinoMuza, "Lalka (Dolly)")
     val r = shipped(credited ++ Seq(horror, both), films)
     withClue(rendered(r, (credited ++ Seq(horror, both)))) {
-      credited.foreach(l => r.decisionOf(l.key).film shouldBe Some(1321666))
-      r.decisionOf(horror.key).film shouldBe Some(1309083)
+      credited.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(1321666)))
+      r.decisionOf(horror.key).film shouldBe Some(TmdbId(1309083))
       r.decisionOf(both.key).film should not be Some(1321666)
     }
     r.violations shouldBe 0
@@ -1746,8 +1746,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val horror   = Seq(CinemaCityPoznanPlaza, CinemaCityKinepolis, CinemaCityWroclavia).map(listing(_, "Lalka (ale to horror)", Some(2025), None, Some(82)))
     val r = shipped(credited ++ horror, films)
     withClue(rendered(r, (credited ++ horror))) {
-      credited.foreach(l => r.decisionOf(l.key).film shouldBe Some(1321666))
-      horror.foreach(l => r.decisionOf(l.key).film shouldBe Some(1309083))
+      credited.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(1321666)))
+      horror.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(1309083)))
     }
   }
 
@@ -1763,7 +1763,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       director = Some("Jakob Schuh, Max Lang, Johannes Weiland"), runtime = Some(53)))
     val r = shipped(plain ++ bill, films)
     withClue(rendered(r, (plain ++ bill))) {
-      plain.foreach(l => r.decisionOf(l.key).film shouldBe Some(28118))
+      plain.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(28118)))
       bill.foreach(l => r.decisionOf(l.key).film shouldBe None)
     }
     r.violations shouldBe 0
@@ -1784,9 +1784,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(6007, "Furious", 2017, "Another One", 110, 3))
     val bareRomeo   = listing(KinoApollo, "Romeo + Juliet")
     val bareFurious = listing(KinoApollo, "Fast & Furious")
-    withClue(shipped(Seq(bareRomeo), romeo).decisionOf(bareRomeo.key).render)(shipped(Seq(bareRomeo), romeo).decisionOf(bareRomeo.key).film shouldBe Some(454))
+    withClue(shipped(Seq(bareRomeo), romeo).decisionOf(bareRomeo.key).render)(shipped(Seq(bareRomeo), romeo).decisionOf(bareRomeo.key).film shouldBe Some(TmdbId(454)))
     withClue(shipped(Seq(bareFurious), furious).decisionOf(bareFurious.key).render)(
-      shipped(Seq(bareFurious), furious).decisionOf(bareFurious.key).film shouldBe Some(13804))
+      shipped(Seq(bareFurious), furious).decisionOf(bareFurious.key).film shouldBe Some(TmdbId(13804)))
   }
 
   it should "still join a decorated spelling whose other pieces name no film to its plain siblings" in {
@@ -1794,7 +1794,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = Seq(Multikino, Helios).map(listing(_, "Lalka", Some(2026), Some("Maciej Kawalski"), Some(162)))
     val premiere = listing(KinoMuza, "Oficjalna premiera: Lalka")
     val r = shipped(credited :+ premiere, films)
-    withClue(r.decisionOf(premiere.key).render)(r.decisionOf(premiere.key).film shouldBe Some(1321666))
+    withClue(r.decisionOf(premiere.key).render)(r.decisionOf(premiere.key).film shouldBe Some(TmdbId(1321666)))
   }
 
   "A title a venue publishes beside a record's own title as its original" should
@@ -1814,7 +1814,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val all = multikino ++ Seq(cinemaCity) ++ bare
     val r = shipped(all, films)
     withClue(rendered(r, all)) {
-      all.foreach(l => r.decisionOf(l.key).film shouldBe Some(1702801))
+      all.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(1702801)))
     }
     r.violations shouldBe 0
   }
@@ -1828,14 +1828,14 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       (1 to 6).map(i => F(2000 + i, "Zodiac", 1970 + 5 * i, s"Director $i", 90, 1))
     val zodiac = listing(Rialto, "Zodiac", director = Some("David Fincher"), runtime = Some(139))
     val d = shipped(Seq(zodiac), films).decisionOf(zodiac.key)
-    withClue(d.render)(d.film shouldBe Some(1949))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(1949)))
   }
 
   it should "still take a walked film when its title names none of that director's films" in {
     // The Polish title of a documentary TMDB's search does not return: the walk is the only path.
     val films    = Seq(F(431444, "The Curious World of Hieronymus Bosch", 2016, "David Bickerstaff", 90, 8))
     val credited = listing(KinoMuza, "Osobliwy świat Hieronymusa Boscha", Some(2016), Some("David Bickerstaff"), Some(90))
-    shipped(Seq(credited), films).decisionOf(credited.key).film shouldBe Some(431444)
+    shipped(Seq(credited), films).decisionOf(credited.key).film shouldBe Some(TmdbId(431444))
   }
 
   "A film of the venue's own language" should "never be taken for a title sharing no word with any of its titles" in {
@@ -1857,7 +1857,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // Hayfever" of "National Theatre Live: Hay Fever") still shares its words
     val vampire = Seq(F(41153, "I Bought a Vampire Motorcycle", 1990, "Dirk Campbell", 105, 5, countries = Seq("GB", "US")))
     val translated = listing(KinoMuza, "Kupiłem motocykl, który jest wampirem", director = Some("Dirk Campbell"), runtime = Some(105))
-    shipped(Seq(translated), vampire).decisionOf(translated.key).film shouldBe Some(41153)
+    shipped(Seq(translated), vampire).decisionOf(translated.key).film shouldBe Some(TmdbId(41153))
     def record(title: String) = Film(title, countries = Some(Seq("GB")))
     thePoint {
       IdentityMeasures.sharesNoWord(MeasuredListing("NTLive: Hayfever"), record("National Theatre Live: Hay Fever")) shouldBe false
@@ -1877,7 +1877,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val film = Seq(Multikino, Helios, KinoApollo, Rialto, KinoMikro).map(listing(_, "Sister Act", Some(1992), Some("Emile Ardolino"), Some(100)))
     val r = shipped(company +: film, films)
     withClue(r.decisionOf(company.key).render)(r.decisionOf(company.key).film shouldBe None)
-    film.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(2005))
+    film.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(2005)))
     // a billing naming no staging is read as before: a widely screened film whose title is a talk's word ("Rozmowa", The
     // Conversation) at its farewell screening (the fixture corpus's Kino za Rogiem Cafe)
     val conversation = Seq(F(592, "Rozmowa", 1974, "Francis Ford Coppola", 113, 20, countries = Seq("US")))
@@ -1885,7 +1885,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val plain = Seq(Multikino, Helios, KinoApollo, Rialto, KinoMikro, Kinoteka).map(listing(_, "Rozmowa", Some(1974), Some("Francis Ford Coppola"), Some(113)))
     val f = shipped(farewell +: plain, conversation).decisionOf(farewell.key)
     thePoint {
-      withClue(f.render)(f.film shouldBe Some(592))
+      withClue(f.render)(f.film shouldBe Some(TmdbId(592)))
     }
   }
 
@@ -1899,12 +1899,12 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val monday = listing(UkRoster("TheForumNorthallerton"), "Musical Monday: Grease")
     val plain = Seq(Multikino, Helios, KinoApollo, Rialto, KinoMikro).map(listing(_, "Grease", Some(1978), Some("Randal Kleiser"), Some(110)))
     val g = shipped(monday +: plain, grease).decisionOf(monday.key)
-    withClue(g.render)(g.film shouldBe Some(621))
+    withClue(g.render)(g.film shouldBe Some(TmdbId(621)))
     val wicked = Seq(F(967941, "Wicked: For Good", 2025, "Jon M. Chu", 137, 60, countries = Seq("US")), F(402431, "Wicked", 2024, "Jon M. Chu", 160, 70, countries = Seq("US")))
     val screen = listing(UkRoster("TheForumNorthallerton"), "Stage & Screen: Wicked: For Good")
     val w = shipped(Seq(screen), wicked).decisionOf(screen.key)
     thePoint {
-      withClue(w.render)(w.film shouldBe Some(967941))
+      withClue(w.render)(w.film shouldBe Some(TmdbId(967941)))
     }
   }
 
@@ -1945,11 +1945,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // a billing's words in the film's order still take it ("Dzień Dziecka księdza Kaczkowskiego")
     val kaczkowski = Seq(F(1395000, "Dzień Dziecka księdza Jana Kaczkowskiego", 2024, "Someone", 80, 1))
     val ordered = listing(KinoMuza, "Dzień Dziecka księdza Kaczkowskiego")
-    shipped(Seq(ordered), kaczkowski).decisionOf(ordered.key).film shouldBe Some(1395000)
+    shipped(Seq(ordered), kaczkowski).decisionOf(ordered.key).film shouldBe Some(TmdbId(1395000))
     // a billing of one piece, its banner after the work (UK Hebden Bridge's "GÖTTERDÄMMERUNG Royal Opera"), still does
     val ring = Seq(F(1702769, "Royal Ballet & Opera 2026/27: Götterdämmerung", 2027, "", 0, 0.5))
     val banner = listing(UkRoster("PictureHouseUckfield"), "GÖTTERDÄMMERUNG Royal Opera")
-    shipped(Seq(banner), ring).decisionOf(banner.key).film shouldBe Some(1702769)
+    shipped(Seq(banner), ring).decisionOf(banner.key).film shouldBe Some(TmdbId(1702769))
     // nor a piece whose words one part of the title holds in a translation's order: DE Cinema Wolfhagen's "National Opera
     // Paris: Schwanensee" is TMDB's "Opéra national de Paris 2024: Schwanensee", its search's only film (convergence
     // 38670105172, labelled right)
@@ -1957,7 +1957,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val paris = listing(KinoMuza, "National Opera Paris: Schwanensee")
     val p = shipped(Seq(paris), swan).decisionOf(paris.key)
     thePoint {
-      withClue(p.render)(p.film shouldBe Some(1319440))
+      withClue(p.render)(p.film shouldBe Some(TmdbId(1319440)))
     }
   }
 
@@ -1971,7 +1971,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val nh = Listing(KinoMuza, ListingKey.Published(KinoMuza.displayName, "Twoje imię", None, Seq("Makoto Shinkai")), "Twoje imię",
       "Twoje imię", "Twoje imię", None, Seq("Makoto Shinkai"), Some(83), None, Some("Your Name (re-release)"))
     val d = IdentityResolver.resolve(Seq(nh), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(nh.key)
-    withClue(d.render)(d.film shouldBe Some(372058))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(372058)))
   }
 
   "A re-release whose listing publishes its screening year" should "not veto the film its same director made" in {
@@ -1981,7 +1981,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(31767, "Diabły", 1971, "Ken Russell", 111, 5))
     val dated = Seq(Multikino, Helios).map(listing(_, "Diabły", Some(2026), Some("Ken Russell"), Some(114)))
     val r = IdentityResolver.resolve(dated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    dated.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(31767)))
+    dated.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(31767))))
   }
 
   it should "take that director's film even though the screening year counts against it in the score" in {
@@ -1992,8 +1992,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val tuvalu = listing(Multikino, "Tuvalu", Some(2026), Some("Veit Helmer"), Some(101))
     val devils = listing(Helios, "Diabły | Splat!FilmFest", Some(2026), Some("Ken Russell"), Some(111)).copy(originalTitle = Some("The Devils"))
     val r = IdentityResolver.resolve(Seq(tuvalu, devils), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    withClue(r.decisionOf(tuvalu.key).render)(r.decisionOf(tuvalu.key).film shouldBe Some(8076))
-    withClue(r.decisionOf(devils.key).render)(r.decisionOf(devils.key).film shouldBe Some(31767))
+    withClue(r.decisionOf(tuvalu.key).render)(r.decisionOf(tuvalu.key).film shouldBe Some(TmdbId(8076)))
+    withClue(r.decisionOf(devils.key).render)(r.decisionOf(devils.key).film shouldBe Some(TmdbId(31767)))
   }
 
   it should "not take that director's film for a programme whose title only starts with it" in {
@@ -2020,8 +2020,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = IdentityResolver.resolve(Seq(patria, marzenie), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(Seq(patria, marzenie).map(l => r.decisionOf(l.key).render).mkString("\n")) {
       together(r, patria, marzenie) shouldBe false
-      r.decisionOf(patria.key).film shouldBe Some(1483477)
-      r.decisionOf(marzenie.key).film shouldBe Some(95269)
+      r.decisionOf(patria.key).film shouldBe Some(TmdbId(1483477))
+      r.decisionOf(marzenie.key).film shouldBe Some(TmdbId(95269))
     }
   }
 
@@ -2032,7 +2032,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(234, "Gabinet doktora Caligari", 1920, "Robert Wiene", 77, 3.5, alternatives = Seq("The Cabinet of Dr. Caligari")))
     val l = listing(Multikino, "PANTEON - Gabinet Doktora Caligari | muzyka na żywo", Some(1920), Some("Robert Wiene"), Some(100))
     val d = IdentityResolver.resolve(Seq(l), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(234))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(234)))
   }
 
   it should "not take by pooled evidence a film the title names only within another candidate's longer title" in {
@@ -2060,7 +2060,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // one quoted work is that work
     val one = listing(Multikino, cleaned, Some(1917), Some("Aleksander Hertz")).copy(rawTitle = "Akademia Polskiego Filmu: „Bestia”, reż. Aleksander Hertz (1917)")
     thePoint {
-      IdentityResolver.resolve(Seq(one), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(one.key).film shouldBe Some(319754)
+      IdentityResolver.resolve(Seq(one), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(one.key).film shouldBe Some(TmdbId(319754))
       // a quoted programme beside one dated work bills that work (PL Wajda retrospective „10 na 10”: „Pan Tadeusz” (1999))
       BillingParse("„10 na 10”. Przegląd filmów Andrzeja Wajdy: „Pan Tadeusz” (1999)").quotesSeveralDated shouldBe false
     }
@@ -2077,7 +2077,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val reading = decided(billed("Jens Wawrczeck - Immer Ärger mit Harry"))
     withClue(reading.render)(reading.film shouldBe None)
     reading.explanation.mkString(" ") should include("'jens wawrczeck' is billed beside 'Immer Ärger mit Harry'")
-    decided(billed("Immer Ärger mit Harry")).film shouldBe Some(11219)
+    decided(billed("Immer Ärger mit Harry")).film shouldBe Some(TmdbId(11219))
     // PL (MatchedTakesLabelSpec's known wrong): a talk on the Day of the Dead at a travel festival, its title the film's
     // original title
     val terra = Seq(F(378112, "Salma w krainie dusz", 2019, "Carlos Gutiérrez Medrano", 95, original = Some("Día de Muertos")))
@@ -2085,11 +2085,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       val l = listing(KinoMuza, raw)
       IdentityResolver.resolve(Seq(l), new FilmTable(terra, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(l.key)
     }
-    festival("Dia de Muertos").film shouldBe Some(378112)
+    festival("Dia de Muertos").film shouldBe Some(TmdbId(378112))
     festival("24. Festiwal TERRA - DIA DE MUERTOS - MEKSYKAŃSKI DZIEŃ ZMARŁYCH").film shouldBe None
     decided(billed("Notting Hill - Lady's Night")).film shouldBe None
     // the venue's year agrees with the film's (DE "Notting Hill - Lady's Night" [1999]): the film, at a ladies' night
-    decided(billed("Notting Hill - Lady's Night", Some(1999))).film shouldBe Some(509)
+    decided(billed("Notting Hill - Lady's Night", Some(1999))).film shouldBe Some(TmdbId(509))
     // a film five other venues bill under its title with its year and director, beside a programme's banner (PL "Rozważna i
     // romantyczna | DZIEŃ PRZEPIĘKNYCH KOBIET", 75 venues), and a piece the corpus bills beside three titles: a venue's
     // offer, not another thing
@@ -2099,9 +2099,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     decided(searched).film shouldBe None
     val elsewhere = Seq(Helios, KinoApollo, Multikino, Rialto, KinoMikro).map(listing(_, "Rozważna i romantyczna", Some(2026), Some("Joanna Kos")))
     val widely = decided(searched, elsewhere*)
-    withClue(widely.render)(widely.film shouldBe Some(1503762))
+    withClue(widely.render)(widely.film shouldBe Some(TmdbId(1503762)))
     decided(billed("It's A Wonderful Life - Pay What You Feel"), billed("Elf - Pay What You Feel"), billed("Home Alone - Pay What You Feel"))
-      .film shouldBe Some(1585)
+      .film shouldBe Some(TmdbId(1585))
     // the piece another title of the film: one IMDb lists it under (DE "Épines du Sahel - Die Dornen der Sahelzone")
     def sahel(also: Seq[String]) = {
       val l = billed("Épines du Sahel - Die Dornen der Sahelzone")
@@ -2109,19 +2109,19 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
         normalizer, ResolveInputs.Unpinned).decisionOf(l.key).film
     }
     sahel(Nil) shouldBe None
-    sahel(Seq("Die Dornen der Sahelzone")) shouldBe Some(1216084)
+    sahel(Seq("Die Dornen der Sahelzone")) shouldBe Some(TmdbId(1216084))
     // a programme's initials (PL "Kopnięci w czasie|Fks", a seniors' film club)
-    decided(billed("Notting Hill|Fks")).film shouldBe Some(509)
+    decided(billed("Notting Hill|Fks")).film shouldBe Some(TmdbId(509))
     // a piece naming the venue (PL Kino Amondo's "Punku | Peruwiańskie pożegnanie lata w Amondo")
     decided(billed("Notting Hill | Pożegnanie lata w Muzie")).film shouldBe None
-    decided(billed("Notting Hill | Pożegnanie lata z Kinem Muza")).film shouldBe Some(509)
+    decided(billed("Notting Hill | Pożegnanie lata z Kinem Muza")).film shouldBe Some(TmdbId(509))
     // two of a family's titles carry it: a venue's programme (PL Kino Kosmos' 1976 films, "Złote gody")
     val kosmos = Seq(F(51857, "Nakarmić kruki", 1976, "Carlos Saura", 107), F(891, "Wszyscy ludzie prezydenta", 1976, "Alan J. Pakula", 138))
     val crows  = listing(KinoMuza, "Nakarmić kruki | Złote gody")
     val golden = IdentityResolver.resolve(Seq(crows, listing(KinoMuza, "Wszyscy ludzie prezydenta | Złote gody")),
       new FilmTable(kosmos, normalizer), normalizer, ResolveInputs.Unpinned)
     thePoint {
-      withClue(golden.decisionOf(crows.key).render)(golden.decisionOf(crows.key).film shouldBe Some(51857))
+      withClue(golden.decisionOf(crows.key).render)(golden.decisionOf(crows.key).film shouldBe Some(TmdbId(51857)))
       IdentityResolver.resolve(Seq(crows), new FilmTable(kosmos, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(crows.key)
         .film shouldBe None
     }
@@ -2136,18 +2136,18 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
     val unterbiberger = F(1559083, "Über Unterbiberger", 2026, "Lukas Schöffel", 92)
     val current = decided("Über Unterbiberger - Vom Woid in die Welt", unterbiberger)
-    withClue(current.render)(current.film shouldBe Some(1559083))
+    withClue(current.render)(current.film shouldBe Some(TmdbId(1559083)))
     decided("Über Unterbiberger - Vom Woid in die Welt", unterbiberger, screened = Some(2028)).film shouldBe None
     decided("Über Unterbiberger - Vom Woid in die Welt", unterbiberger, screened = None).film shouldBe None
     // as prod's model reads it (ModelRead: lean, its season and first day's year alone): read off its first DAY, the
     // current-release test never passed in prod and its ten venues kept no film (LeanWholeGuard, recording 528, 10-21)
     val lean = listing(KinoMuza, "Über Unterbiberger - Vom Woid in die Welt").copy(screenings = ScreeningDays.ofSeason(java.time.LocalDate.of(2026, 10, 16)))
     val leanly = IdentityResolver.resolve(Seq(lean), new FilmTable(Seq(unterbiberger), normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(lean.key)
-    withClue(leanly.render)(leanly.film shouldBe Some(1559083))
+    withClue(leanly.render)(leanly.film shouldBe Some(TmdbId(1559083)))
     ScreeningDays.ofSeason(java.time.LocalDate.of(2027, 2, 1)).firstYear shouldBe Some(2027)
     val bread = F(1140985, "Ekmek Parası", 1962, "Atıf Yılmaz", 80, countries = Seq("TR"), original = Some("Ekmek Parası"))
     val untranslated = decided("Ekmek parası - Geld für's Brot", bread)
-    withClue(untranslated.render)(untranslated.film shouldBe Some(1140985))
+    withClue(untranslated.render)(untranslated.film shouldBe Some(TmdbId(1140985)))
     // not one TMDB knows by a local title, nor the venue's own country's film, nor one billed after other pieces
     decided("Ekmek parası - Geld für's Brot", bread.copy(original = Some("Bread Money"))).film shouldBe None
     decided("Ekmek parası - Geld für's Brot", bread.copy(countries = Seq("TR", "PL"))).film shouldBe None
@@ -2157,7 +2157,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val doomed = F(378814, "Zkáza krásou", 2016, "Filip Renč", 106, countries = Seq("CZ"), original = Some("Zkáza krásou"),
       alternatives = Seq("Doomed Beauty"))
     val subject = decided("LÍDA BAAROVÁ – DOOMED BEAUTY", doomed)
-    withClue(subject.render)(subject.film shouldBe Some(378814))
+    withClue(subject.render)(subject.film shouldBe Some(TmdbId(378814)))
     // not one titled so FIRST, a namesake's foreign title beside a travelogue's subtitle (DE "Patagonien – Durch die
     // Wildnis bis nach Feuerland", taken as the Italian "Patagonia" IMDb also titles "Patagonien")
     val patagonia = F(1010170, "Patagonia", 2023, "Simone Bozzelli", 112, countries = Seq("IT"), original = Some("Patagonia"),
@@ -2188,7 +2188,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val dated = panto("CBeebies Panto 2026: Treasure Island", year = Some(2026))
     withClue(dated.render)(dated.film shouldBe None)
     // the film itself, billed alone, is still taken
-    panto("Treasure Island").film shouldBe Some(1710881)
+    panto("Treasure Island").film shouldBe Some(TmdbId(1710881))
     // nor is the staged show's OWN record, titled as the pantomime it bills: BEAM Hertford's "CBeebies Panto: Treasure
     // Island" [2026, 60′] and Lonsdale Alhambra Penrith's [75′] took TMDB's "Cbeebies Panto: Treasure Island" (2026, 75′, Andy
     // Day) as their exact top hit (prod 2026-10-21); the user's review 10-21: not a match, a pantomime is an event
@@ -2215,7 +2215,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val local = inGermany("Gegen das Vergessen - Weilheim in der Zeit des Nationalsozialismus", forgetting)
     withClue(local.render)(local.film shouldBe None)
     // a foreign title the venue translates beside it still keeps its film there
-    inGermany("Ekmek parası - Geld für's Brot", bread).film shouldBe Some(1140985)
+    inGermany("Ekmek parası - Geld für's Brot", bread).film shouldBe Some(TmdbId(1140985))
     // a billing listing several works by name is a programme, whatever its first piece's current film: DE Apollo Aachen's
     // "Retro - An Undiscovered World, Running High, Carrying Dreams: The Weight Between", four shorts
     val retro = F(1265827, "Retro", 2025, "A. Director", 15) // a stand-in record: a 2025 short
@@ -2228,7 +2228,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       listing(Helios, "Wszyscy ludzie prezydenta", Some(1976)))
     val golden = IdentityResolver.resolve(corpus, new FilmTable(kosmos, normalizer), normalizer, ResolveInputs.Unpinned)
     thePoint {
-      withClue(golden.decisionOf(crows.key).render)(golden.decisionOf(crows.key).film shouldBe Some(51857))
+      withClue(golden.decisionOf(crows.key).render)(golden.decisionOf(crows.key).film shouldBe Some(TmdbId(51857)))
     }
   }
 
@@ -2265,7 +2265,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     withClue(bill.render)(bill.film shouldBe None)
     BillingParse("MAF: \"Obcy\" oraz \"Milcząca Przyjaciółka\"").quotesTwoJoined shouldBe true
     // one quoted work is that work, and two quotes a conjunction does not join are a work and its programme
-    decided("Kino Kobiet: „Owoce rajskich drzew spożywamy”").film shouldBe Some(80080)
+    decided("Kino Kobiet: „Owoce rajskich drzew spożywamy”").film shouldBe Some(TmdbId(80080))
     BillingParse("„10 na 10”. Przegląd filmów Andrzeja Wajdy: „Pan Tadeusz” (1999)").quotesTwoJoined shouldBe false
     // words after the two say what they are: an exhibition beside the film (the fixture corpus' PL Kumotry)
     BillingParse("\"Kumotry\" i \"All The Diamonds\": wystawa i film w dialogu").quotesTwoJoined shouldBe false
@@ -2275,7 +2275,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(10234, "Funny Games", 1997, "Michael Haneke", 108, 8), F(8461, "Funny Games", 2007, "Michael Haneke", 111, 9))
     val dated = listing(Multikino, "Funny Games", Some(2007), Some("Michael Haneke"), Some(111))
     IdentityResolver.resolve(Seq(dated), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-      .decisionOf(dated.key).film shouldBe Some(8461)
+      .decisionOf(dated.key).film shouldBe Some(TmdbId(8461))
   }
 
   it should "keep the year of a revival whose runtime is not the film's" in {
@@ -2307,7 +2307,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val echo     = listing(KinoMuza, title).copy(originalTitle = Some("Cellar Door x ThoughtBubble Presents: Terminator 2: Judgment Day"))
     val r = IdentityResolver.resolve(credited :+ echo, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     (credited :+ echo).foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film should not be Some(218)))
-    credited.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(280)))
+    credited.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(280))))
     r.violations shouldBe 0
   }
 
@@ -2330,7 +2330,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val relay = listing(KinoMuza, "BTS WORLD TOUR 'ARIRANG' IN BUENOS AIRES: LIVE VIEWING", director = Some("Jungjae HA"), runtime = Some(195))
       .copy(originalTitle = Some("BTS World Tour 'ARIRANG' In Buenos Aires: Live"))
     val d = IdentityResolver.resolve(Seq(relay), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(relay.key)
-    withClue(d.render)(d.film shouldBe Some(1770237))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(1770237)))
   }
 
   "An exact top hit whose record credits nobody and states no runtime" should
@@ -2352,8 +2352,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val saoPaulo    = venues.map(listing(_, "BTS WORLD TOUR 'ARIRANG' IN SAO PAULO: LIVE VIEWING", director = Some("Jungjae HA"), runtime = Some(195)))
     val r = IdentityResolver.resolve(buenosAires ++ saoPaulo, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(rendered(r, (buenosAires ++ saoPaulo))) {
-      buenosAires.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1770237))
-      saoPaulo.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1770234))
+      buenosAires.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1770237)))
+      saoPaulo.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1770234)))
     }
     r.violations shouldBe 0
   }
@@ -2366,7 +2366,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = Seq(Multikino, Helios).map(listing(_, "Gone with the Wind", director = Some("Victor Fleming"), runtime = Some(238)))
     val dated    = Seq(KinoApollo, Rialto).map(listing(_, "Gone With The Wind (2026)"))
     val r = IdentityResolver.resolve(credited ++ dated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    (credited ++ dated).foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(770)))
+    (credited ++ dated).foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(770))))
     r.violations shouldBe 0
   }
 
@@ -2381,7 +2381,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = resolve(credited :+ denier, films)
     val shown = (credited :+ denier).map(l => r.decisionOf(l.key).render).distinct.mkString("\n")
     withClue(shown) {
-      credited.foreach(l => r.decisionOf(l.key).film shouldBe Some(1515139))
+      credited.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(1515139)))
       r.decisionOf(denier.key).film should not be Some(1515139)
       together(r, credited.head, denier) shouldBe false
     }
@@ -2427,7 +2427,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     before.basis shouldBe ResolverDecision.Basis.BelowThreshold
     val after = IdentityResolver.resolve(Seq(bare), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = withTopHitClass(0.5))).decisionOf(bare.key)
     thePoint {
-      after.film shouldBe Some(39264)
+      after.film shouldBe Some(TmdbId(39264))
       after.basis shouldBe ResolverDecision.Basis.OwnMatch
       after.confidence shouldBe 0.99
       after.explanation.head should include ("exact top hit")
@@ -2443,7 +2443,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     film(listing(Rialto, "Godzilla vs. Megalon"), Seq(megalon, remake), rivals = 0.5) shouldBe None
     // A banner segment's first hit IS the bare title's exact top hit when the banner names no film
     // (segment-top-hit, 2026-10-02) — but not past the class's other limits, below.
-    film(listing(Rialto, "Kino Nocne: Godzilla vs. Megalon"), Seq(megalon), rivals = 0.5) shouldBe Some(39264)
+    film(listing(Rialto, "Kino Nocne: Godzilla vs. Megalon"), Seq(megalon), rivals = 0.5) shouldBe Some(TmdbId(39264))
     film(listing(Rialto, "Kino Nocne: Godzilla vs. Megalon"), Seq(megalon, remake), rivals = 0.5) shouldBe None
     // The venue's own runtime weighs against the top hit.
     film(listing(Rialto, "Godzilla vs. Megalon", runtime = Some(150)), Seq(megalon), rivals = 0.5) shouldBe None
@@ -2459,7 +2459,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val bare = listing(Rialto, "Obcy w domu")
     val d = IdentityResolver.resolve(Seq(bare), new FilmTable(Seq(released, namesake), normalizer), normalizer, ResolveInputs.Unpinned.copy(calibration = withTopHitClass(0.5))).decisionOf(bare.key)
     withClue(d.render) {
-      d.film shouldBe Some(923171)
+      d.film shouldBe Some(TmdbId(923171))
       // the explanation names the rival the veto took out, and why
       d.render should include ("as its exact top hit (rival 56669 vetoed: not released in PL, as namesake 923171 is)")
     }
@@ -2539,7 +2539,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val accent = Seq(KinoMuza, Rialto, KinoPalacowe).map(listing(_, "Fallen Angels by Noël Coward", director = Some("Scott Ellis"), runtime = Some(110)))
     val bare   = Seq(KinoMikro, KinoOaza).map(listing(_, "Fallen Angels", director = Some("Wong Kar Wai"), runtime = Some(98)))
     val r      = shipped(noel ++ accent ++ bare, films)
-    noel.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1702350)))
+    noel.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1702350))))
     accent.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film should not be Some(11220)))
   }
 
@@ -2550,7 +2550,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val compostelle = F(1404604, "Compostelle", 2026, "Ben Eyrich", 98, popularity = 2, imdbTitles = Seq("Santiago: The Camino Therapy", "Camino dla opornych"))
     val ls = Seq(listing(KinoMuza, "Camino dla opornych"), listing(Rialto, "Camino dla opornych | CHKF"), listing(Helios, "Camino dla opornych", runtime = Some(97)))
     val r  = shipped(ls, Seq(compostelle, F(197704, "Santiago", 1956, "Gordon Douglas", 93, popularity = 5)))
-    ls.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(1404604)))
+    ls.foreach(l => withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(1404604))))
   }
 
   it should "not take it beside a record carrying the title, a year the title dates, a numbered set, or a stage work" in {
@@ -2586,7 +2586,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val helios = listing(Helios, "Camino dla opornych", runtime = Some(98)).copy(originalTitle = Some("Santiago"))
     val plain  = listing(KinoMuza, "Camino dla opornych")
     def film(l: Listing) = shipped(Seq(l), compostelle +: santiagos).decisionOf(l.key).film
-    film(plain) shouldBe Some(1404604)
+    film(plain) shouldBe Some(TmdbId(1404604))
     film(helios) should not be Some(197704)
   }
 
@@ -2599,7 +2599,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     shipped(Seq(bare), films).decisionOf(bare.key).film shouldBe None
     val dated = listing(Rialto, "Lalka", Some(2026), Some("Maciej Kawalski"))
     thePoint {
-      shipped(Seq(dated), films).decisionOf(dated.key).film shouldBe Some(1321666)
+      shipped(Seq(dated), films).decisionOf(dated.key).film shouldBe Some(TmdbId(1321666))
     }
   }
 
@@ -2609,7 +2609,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val film = F(149841, "flüstern & SCHREIEN", 1988, "Dieter Schumann", 117, popularity = 1)
     val l    = listing(KinoMuza, "flüstern & SCHREIEN", Some(1989), Some("Dieter Schumann"), runtime = Some(6000))
     val r    = shipped(Seq(l), Seq(film))
-    withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(149841))
+    withClue(r.decisionOf(l.key).render)(r.decisionOf(l.key).film shouldBe Some(TmdbId(149841)))
   }
 
   "Curation pins" should "override the evidence: a pinned film, a denied one, and a pinned group" in {
@@ -2621,12 +2621,12 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     def withPins(ps: Pin*) = IdentityResolver.resolve(Seq(bare, dated, other), new FilmTable(films, normalizer), normalizer, ResolveInputs.of(ps).copy(calibration = weights))
 
     val none = withPins()
-    none.decisionOf(dated.key).film shouldBe Some(1)
+    none.decisionOf(dated.key).film shouldBe Some(TmdbId(1))
     together(none, dated, other) shouldBe false
 
     // Pinned AGAINST what its siblings' evidence would give it.
     val isFilm = withPins(pin(Seq(bare), PinClaim.IsFilm(TmdbId(2))))
-    isFilm.decisionOf(bare.key).film shouldBe Some(2)
+    isFilm.decisionOf(bare.key).film shouldBe Some(TmdbId(2))
     isFilm.decisionOf(bare.key).basis shouldBe ResolverDecision.Basis.Pinned
     isFilm.decisionOf(bare.key).confidence shouldBe 1.0
     together(isFilm, bare, dated) shouldBe false
@@ -2698,7 +2698,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // The same records: a listing titled "Director's Cut" alone, with its year, is the 2016 film.
     val films = directorsCuts :+ F(2666, "Dark City", 1998, "Alex Proyas", 100, 13.3)
     val bare  = listing(Rialto, "Director's Cut", Some(2016), Some("Adam Rifkin"))
-    resolve(Seq(bare), films).decisionOf(bare.key).film shouldBe Some(355536)
+    resolve(Seq(bare), films).decisionOf(bare.key).film shouldBe Some(TmdbId(355536))
   }
 
   "A title plus a qualifier" should "take the edition's record when TMDB files one, and the work beside it keeps the work" in {
@@ -2717,8 +2717,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // The production calibration: its director veto is what denied the edition's record.
     val r = IdentityResolver.resolve(events :+ work, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(rendered(r, (events :+ work))) {
-      events.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1489665))
-      r.decisionOf(work.key).film shouldBe Some(653)
+      events.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1489665)))
+      r.decisionOf(work.key).film shouldBe Some(TmdbId(653))
     }
     r.violations shouldBe 0
   }
@@ -2736,11 +2736,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val cut = Seq(Multikino, Helios, KinoApollo).map(listing(_, "Caligula: The Ultimate Cut", None, Some("Tinto Brass"), Some(157)))
     val r = shipped(cut, films)
     withClue(rendered(r, cut)) {
-      cut.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1774981))
+      cut.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1774981)))
     }
     // The work's own title keeps the work: "Caligula" names the 1979 record as its own.
     val work = listing(KinoMuza, "Caligula", None, Some("Tinto Brass"), Some(156))
-    shipped(Seq(work), films).decisionOf(work.key).film shouldBe Some(9453)
+    shipped(Seq(work), films).decisionOf(work.key).film shouldBe Some(TmdbId(9453))
     // A record carrying the work's alternative title that credits ANOTHER person is a remake, not
     // an edition: Murnau's listing under his film's alternative title is not David Lee Fisher's.
     val nosferatu = Seq(F(653, "Nosferatu", 1922, "F. W. Murnau", 94, 9.2, Seq("Nosferatu: A Symphony of Horror")),
@@ -2748,7 +2748,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val murnau = listing(KinoMuza, "Nosferatu: A Symphony of Horror", None, Some("F.W. Murnau"), Some(94))
     val m = shipped(Seq(murnau), nosferatu).decisionOf(murnau.key)
     thePoint {
-      withClue(m.render)(m.film shouldBe Some(653))
+      withClue(m.render)(m.film shouldBe Some(TmdbId(653)))
     }
   }
 
@@ -2776,8 +2776,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val first  = listing(Multikino, "Dune", Some(2021), Some("Denis Villeneuve"))
     val second = listing(Helios, "Dune: Part Two", Some(2024), Some("Denis Villeneuve"))
     val r = resolve(Seq(first, second), dune)
-    r.decisionOf(first.key).film shouldBe Some(438631)
-    r.decisionOf(second.key).film shouldBe Some(693134)
+    r.decisionOf(first.key).film shouldBe Some(TmdbId(438631))
+    r.decisionOf(second.key).film shouldBe Some(TmdbId(693134))
     // A programme banner beside a work TMDB files one cut of: records bill the work beside one
     // piece, a coincidence, never a qualifier — the work's record still names it.
     val darko = Seq(F(141, "Donnie Darko", 2001, "Richard Kelly", 113, 20), F(9999, "Donnie Darko: Director's Cut", 2004, "Richard Kelly", 133, 2))
@@ -2785,7 +2785,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       listing(KinoMuza, "Throwback: Dark City"), listing(KinoMuza, "Throwback: Heat"))
     val t = resolve(banners, darko ++ directorsCuts :+ F(2666, "Dark City", 1998, "Alex Proyas", 100, 13.3))
     thePoint {
-      t.decisionOf(banners.head.key).film shouldBe Some(141)
+      t.decisionOf(banners.head.key).film shouldBe Some(TmdbId(141))
     }
   }
 
@@ -2797,7 +2797,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(945961, "Obcy: Romulus", 2024, "Fede Alvarez", 119, 60), F(348, "Obcy - 8. pasażer Nostromo", 1979, "Ridley Scott", 117, 50))
     val bannered = listing(KinoMuza, "Tani wtorek: Obcy", Some(2025), Some("Zuzanna Grajcewska"))
     val r = IdentityResolver.resolve(Seq(bannered), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    withClue(r.decisionOf(bannered.key).render) { r.decisionOf(bannered.key).film shouldBe Some(1429348) }
+    withClue(r.decisionOf(bannered.key).render) { r.decisionOf(bannered.key).film shouldBe Some(TmdbId(1429348)) }
   }
 
   "A spelling whose original title reaches its OWN film" should
@@ -2820,8 +2820,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val all = decorated +: plain
     val r = IdentityResolver.resolve(all, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(rendered(r, all)) {
-      r.decisionOf(decorated.key).film shouldBe Some(1309373)
-      plain.foreach(l => r.decisionOf(l.key).film shouldBe Some(1309373))
+      r.decisionOf(decorated.key).film shouldBe Some(TmdbId(1309373))
+      plain.foreach(l => r.decisionOf(l.key).film shouldBe Some(TmdbId(1309373)))
     }
   }
 
@@ -2852,9 +2852,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val all = plain ++ festival
     val r = IdentityResolver.resolve(all, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     withClue(rendered(r, all)) {
-      r.decisionOf(plain(0).key).film shouldBe Some(1127625)
-      r.decisionOf(plain(2).key).film shouldBe Some(1454157)
-      r.decisionOf(plain(4).key).film shouldBe Some(1646671)
+      r.decisionOf(plain(0).key).film shouldBe Some(TmdbId(1127625))
+      r.decisionOf(plain(2).key).film shouldBe Some(TmdbId(1454157))
+      r.decisionOf(plain(4).key).film shouldBe Some(TmdbId(1646671))
       // Each spelling takes its own film or none: the festival's shared suffix names no film.
       festival.map(l => r.decisionOf(l.key).film).zip(Seq(None, Some(1127625), None, None, Some(1454157), Some(1646671)))
         .foreach { case (took, own) => Seq(None, own) should contain(took) }
@@ -2870,7 +2870,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     report.map(_.label) shouldBe Seq("'Lalka' [2026] {Maciej Kawalski} ×1")
     val candidates = report.head.candidates
     thePoint {
-      candidates.map(_.tmdbId) shouldBe Seq(1, 2)
+      candidates.map(_.tmdbId) shouldBe Seq(TmdbId(1), TmdbId(2))
       candidates.head.denied shouldBe false
       candidates.last.denied shouldBe true
       candidates.last.render should include ("DENIED")
@@ -2966,7 +2966,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val told  = ListingExplanation.of(Seq(plain), new FilmTable(films, normalizer), normalizer)(Set(plain.key)).head
     told.chain shouldBe empty
     told.render should (contain ("  the family's heaviest node itself") and not contain "  in this family by:")
-    told.candidates.map(_.tmdbId) shouldBe Seq(14836)
+    told.candidates.map(_.tmdbId) shouldBe Seq(TmdbId(14836))
     told.render.head should startWith ("listing in node")
   }
 
@@ -3014,7 +3014,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   /** The resolve of Leona's listings, each taking her film. */
   private def leonasTaken(): Resolution = {
     val r = shipped(leonasListings, Seq(leonasInstinto))
-    leonasListings.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1651192))
+    leonasListings.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1651192)))
     r
   }
 
@@ -3066,7 +3066,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(28, "Apocalypse Now", 1979, "Francis Ford Coppola", 147, 30.0, releases = Some(apocalypseReleases)))
     val finalCut = listing(models.UkRoster("PrinceCharlesLondon"), "Apocalypse Now", Some(2019), Some("Francis Ford Coppola"), Some(183))
     val r = shipped(Seq(finalCut), films)
-    withClue(r.decisionOf(finalCut.key).render)(r.decisionOf(finalCut.key).film shouldBe Some(28))
+    withClue(r.decisionOf(finalCut.key).render)(r.decisionOf(finalCut.key).film shouldBe Some(TmdbId(28)))
   }
 
   it should "take its film's record when its title bills the edition and runs longer than every runtime TMDB states" in {
@@ -3075,7 +3075,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val extended = listing(models.UkRoster("PrinceCharlesLondon"), "The Lord of the Rings: The Return of the King (Extended Edition)", Some(2003),
       Some("Peter Jackson"), Some(263))
     val r = shipped(Seq(extended), films)
-    withClue(r.decisionOf(extended.key).render)(r.decisionOf(extended.key).film shouldBe Some(122))
+    withClue(r.decisionOf(extended.key).render)(r.decisionOf(extended.key).film shouldBe Some(TmdbId(122)))
   }
 
   "A remake" should "stay apart from the original, though the original was re-released the year the remake came out" in {
@@ -3088,9 +3088,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val original = listing(models.UkRoster("PrinceCharlesLondon"), "Suspiria", Some(1977), Some("Dario Argento"), Some(98))
     val r = shipped(Seq(remake, undated, original), films)
     withClue(rendered(r, Seq(remake, undated, original))) {
-      r.decisionOf(remake.key).film shouldBe Some(361292)
-      r.decisionOf(undated.key).film shouldBe Some(361292)
-      r.decisionOf(original.key).film shouldBe Some(11906)
+      r.decisionOf(remake.key).film shouldBe Some(TmdbId(361292))
+      r.decisionOf(undated.key).film shouldBe Some(TmdbId(361292))
+      r.decisionOf(original.key).film shouldBe Some(TmdbId(11906))
     }
   }
 
@@ -3109,7 +3109,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = shipped(cineamoKarla ++ others, karlaFilms)
     val linked = r.decisionOf(cineamoKarla.head.key)
     withClue(rendered(r, (cineamoKarla ++ others))) {
-      (cineamoKarla ++ others).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1480424))
+      (cineamoKarla ++ others).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1480424)))
       linked.explanation.exists(line => line.contains("cineamo 9695m links 9695, overruled") && line.contains("back 1480424")) shouldBe true
     }
   }
@@ -3127,7 +3127,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r       = shipped(older :+ newer, films)
     withClue(rendered(r, (older :+ newer))) {
       r.decisionOf(newer.key).film should not be Some(12697)
-      older.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(12697))
+      older.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(12697)))
     }
   }
 
@@ -3146,8 +3146,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r   = shipped(all, eternityFilms)
     withClue(rendered(r, all)) {
       cineamoEternity.map(l => r.decisionOf(l.key).film).distinct.foreach(film => Seq(None, Some(1769681)) should contain(film))
-      r.decisionOf(keptFreyne.key).film shouldBe Some(1259102)                  // its own facts kept alive, on its own film
-      meuresEternity.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1769681))
+      r.decisionOf(keptFreyne.key).film shouldBe Some(TmdbId(1259102))                  // its own facts kept alive, on its own film
+      meuresEternity.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1769681)))
     }
   }
 
@@ -3156,7 +3156,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val other = fed(karlaStated(KinoMuza), "webedia", "1000023315")
     val r = shipped(cineamoKarla :+ other, karlaFilms)
     withClue(r.decisionOf(cineamoKarla.head.key).render) {
-      r.decisionOf(cineamoKarla.head.key).film shouldBe Some(9695)
+      r.decisionOf(cineamoKarla.head.key).film shouldBe Some(TmdbId(9695))
       r.decisionOf(cineamoKarla.head.key).explanation.exists(_.contains("overruled")) shouldBe false
     }
   }
@@ -3176,8 +3176,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
         fed(charlieOf2005(KinoBulgarska), "cineamo", "118m"))
     val r = shipped(linked +: others, charlieFilms)
     withClue(rendered(r, linked +: others)) {
-      r.decisionOf(linked.key).film shouldBe Some(252)
-      others.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(118))
+      r.decisionOf(linked.key).film shouldBe Some(TmdbId(252))
+      others.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(118)))
     }
   }
 
@@ -3188,7 +3188,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       .copy(originalTitle = Some("The Arab"), screenings = ScreeningDays.of(Seq(java.time.LocalDate.of(2027, 4, 25))))
     val d = shipped(Seq(linked), films).decisionOf(linked.key)
     withClue(d.render) {
-      d.film shouldBe Some(23030)
+      d.film shouldBe Some(TmdbId(23030))
       d.explanation.exists(line => line.contains("cineamo 1001315m links 1001315, overruled")) shouldBe true
     }
   }
@@ -3208,7 +3208,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val others = filmstartsCamouflage(2026)
     val r = shipped(linked +: others, camouflageFilms)
     withClue(rendered(r, (linked +: others))) {
-      (linked +: others).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1735950))
+      (linked +: others).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1735950)))
       r.decisionOf(linked.key).explanation.exists(line => line.contains("cineamo 56085m links 56085, overruled") && line.contains("a current release")) shouldBe true
     }
   }
@@ -3241,9 +3241,9 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val others = Seq(KinoMuza, Helios, Multikino).map(v => listing(v, "Hanami", Some(2024), Some("Denise Fernandes"), Some(100)))
     val r = shipped(linked +: others, films)
     withClue(rendered(r, (linked +: others))) {
-      r.decisionOf(linked.key).film shouldBe Some(6461)
+      r.decisionOf(linked.key).film shouldBe Some(TmdbId(6461))
       r.decisionOf(linked.key).explanation.exists(_.contains("overruled")) shouldBe false
-      others.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1315405))
+      others.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1315405)))
     }
   }
 
@@ -3256,7 +3256,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       listing(Multikino, "Momo", Some(2024), Some("Christian Ditter"), Some(92)).copy(page = Some("https://www.kinoheld.de/film/momo-66b05703e2f2d"))
     val r = shipped(linked ++ others, films)
     withClue(rendered(r, (linked ++ others)))(
-      (linked ++ others).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1175842)))
+      (linked ++ others).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1175842))))
   }
 
   it should "leave no pull toward a namesake whose facts the title's other sources contradict" in {
@@ -3282,7 +3282,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       de.slice(12, 17).map(v => fed(listing(v, "Mira", Some(2025), Some("Marie Limkilde"), Some(86)), "webedia", "1000027463"))
     val r = shipped(linked ++ stated, films)
     withClue(rendered(r, (linked ++ stated)))(
-      (linked ++ stated).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1555986)))
+      (linked ++ stated).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1555986))))
     // the bare node's own reading: the 16-minute short is untaken — a short beside the feature its title names — or denied,
     // its 2026 no backing beside Limkilde's credit and 85 minutes; and the copied original title's search ranks nothing
     val bare = NodeCandidates.of(linked ++ stated, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)(linked.contains).flatMap(_.candidates)
@@ -3320,7 +3320,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r = shipped(linked, lieblingsmenschenFilms(2026))
     withClue(rendered(r, linked)) {
       r.decisionOf(linked.head.key).explanation.exists(_.contains("overruled")) shouldBe false
-      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1185542))
+      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1185542)))
     }
   }
 
@@ -3367,7 +3367,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       .copy(originalTitle = Some("Tabaluga & Leo - Der Weihnachtsfilm")))
     val r = shipped(linked, films)
     withClue(rendered(r, linked))(
-      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(68030)))
+      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(68030))))
   }
 
   "A bare title its credited siblings' facts give another record than the one carrying it" should "take the record their facts single out" in {
@@ -3390,7 +3390,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val club = listing(Kinoteka, "DKF: Ktoś całkiem obcy").copy(searchTitle = Some("Ktoś całkiem obcy"))
     val r = shipped(credited ++ bare :+ club, films)
     withClue(rendered(r, (credited ++ bare :+ club)))(
-      (credited ++ bare).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1193128)))
+      (credited ++ bare).map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1193128))))
   }
 
   "A stage house's relay of a work" should "not take a screen namesake of the work" in {
@@ -3414,7 +3414,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val credited = Seq(KinoMuza, Helios).map(listing(_, "Scottish Ballet: These Violent Delights", None, Some("Christopher Hampson"), Some(95)))
     val bare     = listing(Kinoteka, "Scottish Ballet: These Violent Delights")
     val r        = shipped(credited :+ bare, record)
-    withClue(rendered(r, credited :+ bare))(films(r, credited) shouldBe Seq(Some(1462368)))
+    withClue(rendered(r, credited :+ bare))(films(r, credited) shouldBe Seq(Some(TmdbId(1462368))))
   }
 
   it should "still take nothing for its uncredited billings, the denial right for every one of them" in {
@@ -3433,8 +3433,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val phantom = listing(Helios, "Das Phantom der Oper", Some(2004), Some("Joel Schumacher"))
     val r = shipped(Seq(relay, phantom), films)
     withClue(Seq(relay, phantom).map(l => r.decisionOf(l.key).render).mkString("\n")) {
-      r.decisionOf(relay.key).film shouldBe Some(1702789)
-      r.decisionOf(phantom.key).film shouldBe Some(9001)
+      r.decisionOf(relay.key).film shouldBe Some(TmdbId(1702789))
+      r.decisionOf(phantom.key).film shouldBe Some(TmdbId(9001))
     }
   }
 
@@ -3472,11 +3472,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   private def films(r: Resolution, ls: Seq[Listing]) = ls.map(l => r.decisionOf(l.key).film).distinct
   /** Every listing of `ls` took `film`, the resolution rendered in the failure. */
   private def allTake(r: Resolution, ls: Seq[Listing], film: Int) =
-    withClue(rendered(r, ls))(ls.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(film)))
+    withClue(rendered(r, ls))(ls.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(film))))
 
   /** No listing of `ls` took `film`, the resolution rendered in the failure. */
   private def noneTake(r: Resolution, ls: Seq[Listing], film: Int) =
-    withClue(rendered(r, ls))(films(r, ls).filter(_.contains(film)) shouldBe empty)
+    withClue(rendered(r, ls))(films(r, ls).filter(_.contains(TmdbId(film))) shouldBe empty)
 
   private def rendered(r: Resolution, ls: Seq[Listing]) = ls.map(l => r.decisionOf(l.key).render).distinct.mkString("\n")
 
@@ -3487,8 +3487,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val ls = schwanensee ++ tosca ++ rboLive
     val r  = shipped(ls, relayRecords)
     withClue(rendered(r, ls)) {
-      films(r, schwanensee) shouldBe Seq(Some(1702782))
-      films(r, tosca) shouldBe Seq(Some(1702784))
+      films(r, schwanensee) shouldBe Seq(Some(TmdbId(1702782)))
+      films(r, tosca) shouldBe Seq(Some(TmdbId(1702784)))
     }
   }
 
@@ -3498,7 +3498,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val r  = shipped(ls, relayRecords)
     withClue(rendered(r, ls)) {
       films(r, rboManon).flatten should not contain 1703631
-      films(r, metManon) shouldBe Seq(Some(1703631))
+      films(r, metManon) shouldBe Seq(Some(TmdbId(1703631)))
     }
   }
 
@@ -3539,8 +3539,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     def taken(ls: Seq[Listing]) = ls.filterNot(_.title.contains("RB+O"))
     val r = shipped(cosi ++ gotter, records)
     withClue(rendered(r, cosi ++ gotter)) {
-      films(r, taken(cosi)) shouldBe Seq(Some(1702775))
-      films(r, taken(gotter)) shouldBe Seq(Some(1702769))
+      films(r, taken(cosi)) shouldBe Seq(Some(TmdbId(1702775)))
+      films(r, taken(gotter)) shouldBe Seq(Some(TmdbId(1702769)))
     }
   }
 
@@ -3571,7 +3571,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       scraped(uk(20), "NT Live: Golden Boy"))
     val ls = siblings ++ certified
     val r  = shipped(ls, records)
-    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1723978)))
+    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1723978))))
   }
 
   it should "take it beside a sibling billing another running time" in {
@@ -3587,7 +3587,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val certified = Seq(scraped(uk(12), "NT Live: The Misanthrope (15)", runtime = Some(106)))
     val ls = siblings ++ certified
     val r  = shipped(ls, records)
-    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1693710)))
+    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1693710))))
   }
 
   it should "take its house's record by its credited director when the venue bills the play in a language TMDB holds no title of" in {
@@ -3605,7 +3605,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val ls = pl.map(scraped(_, "NT Live: Mizantrop", director = Some("Indhu Rubasingham"), runtime = Some(115),
       days = Seq(java.time.LocalDate.of(2026, 12, 2))))
     val r  = shipped(ls, records)
-    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1693710)))
+    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1693710))))
   }
 
   it should "take it billed as a screening with its running time" in {
@@ -3621,7 +3621,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       scraped(uk(16), "On Screen: National Theatre Live: Hay Fever (12A)", runtime = Some(160)))
     val ls = siblings ++ screened
     val r  = shipped(ls, records)
-    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1791571)))
+    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1791571))))
   }
 
   it should "take no house's record from long before the season it screens in, billing no house in particular" in {
@@ -3637,7 +3637,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val dated = Seq(scraped(uk(3), "Ballet - Notre-Dame de Paris", year = Some(2013), days = Seq(java.time.LocalDate.of(2027, 3, 14))))
     val d = shipped(dated, scala)
     thePoint {
-      withClue(rendered(d, dated))(films(d, dated) shouldBe Seq(Some(790330)))
+      withClue(rendered(d, dated))(films(d, dated) shouldBe Seq(Some(TmdbId(790330))))
     }
   }
 
@@ -3676,7 +3676,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       scraped(uk(3), "The Royal Ballet: Romeo & Juliet", days = Seq(day)))
     val ls = aldeburgh ++ siblings
     val r  = shipped(ls, records)
-    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1702789)))
+    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1702789))))
   }
 
   "A relay billed under its house's former name" should "take the house's record of the season it screens in" in {
@@ -3686,7 +3686,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val uk = ukVenues
     val roh = Seq(scraped(uk(0), "Tosca (ROH)", director = Some("Oliver Mears"), runtime = Some(205), days = toscaDays))
     val r = shipped(roh, toscaRecords)
-    withClue(rendered(r, roh))(films(r, roh) shouldBe Seq(Some(1702784)))
+    withClue(rendered(r, roh))(films(r, roh) shouldBe Seq(Some(TmdbId(1702784))))
   }
 
   "Two records of one broadcast" should "be one card: every listing takes the one dating its season, never the other" in {
@@ -3707,7 +3707,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // Flicks' page dates the production by its 2024 premiere: another season than the record's, it takes neither
     val dated = Seq(scraped(uk(6), "Royal Opera House: Carmen", Some(2024), runtime = Some(220), days = broadcast))
     val r  = shipped(season ++ roh, records)
-    withClue(rendered(r, season ++ roh))(films(r, season ++ roh) shouldBe Seq(Some(1702759)))
+    withClue(rendered(r, season ++ roh))(films(r, season ++ roh) shouldBe Seq(Some(TmdbId(1702759))))
     val withDated = shipped(season ++ roh ++ dated, records)
     thePoint {
       withClue(rendered(withDated, season ++ roh ++ dated))(films(withDated, season ++ roh ++ dated).flatten should not contain 1151422)
@@ -3724,7 +3724,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val plaza    = Seq(scraped(uk(4), "RBO: Tosca", runtime = Some(195), days = toscaDays.drop(1)))
     val ls = credited ++ plaza
     val r  = shipped(ls, toscaRecords)
-    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1702784)))
+    withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1702784))))
   }
 
   "A relay screening two seasons after its house's season record of the work" should "not take that record, and take its own season's" in {
@@ -3746,7 +3746,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     withClue(rendered(withoutOwn, ls))(films(withoutOwn, ls).flatten should not contain 1307003)
     val r = shipped(ls, Seq(earlier, own, namesake))
     thePoint {
-      withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(1702778)))
+      withClue(rendered(r, ls))(films(r, ls) shouldBe Seq(Some(TmdbId(1702778))))
     }
   }
 
@@ -3769,7 +3769,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
         scraped(uk(13), "On Screen: La Bayadere (12A)", runtime = Some(125)), scraped(uk(14), "Ballet - La Bayadère"))
     val ls = royal ++ paris
     val r  = shipped(ls, records)
-    withClue(rendered(r, ls))(films(r, royal) shouldBe Seq(Some(555004)))
+    withClue(rendered(r, ls))(films(r, royal) shouldBe Seq(Some(TmdbId(555004))))
   }
 
   "A ballet company's relay crediting its screen director" should "not take another house's recording of its work by that director" in {
@@ -3810,7 +3810,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val filed = Seq(KinoMuza, Helios).map(venue => Listing.of(venue, models.CinemaMovie(models.Movie("Tribute von Panem - Mockingjay Teil 2 (WA: 2026), Die"),
       venue, None, None, None, Nil, Nil, Seq(models.Showtime(java.time.LocalDateTime.of(2099, 3, 1, 18, 0), None))), normalizer))
     val r = IdentityResolver.resolve(filed, lookups, normalizer, ResolveInputs.Unpinned)
-    withClue(rendered(r, filed))(filed.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(131634)))
+    withClue(rendered(r, filed))(filed.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(131634))))
     filed.head.title shouldBe "Die Tribute von Panem - Mockingjay Teil 2 (WA: 2026)"
     filed.head.rawTitle shouldBe "Tribute von Panem - Mockingjay Teil 2 (WA: 2026), Die"
     // its search form is the tidied title's, never the filed one's
@@ -3836,7 +3836,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(11868, "Dracula", 1958, "Terence Fisher", 82, 15), F(355536, "Director's Cut", 2016, "Adam Rifkin", 90, 2))
     val l = listing(KinoMuza, "DRACULA (Hammer 1958) 4K Restoration - Directors Cut", runtime = Some(86)).copy(searchTitle = Some("DRACULA (Hammer 1958)"))
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(11868))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(11868)))
     // a re-release's year in the bracket dates no film
     val rerelease = listing(KinoMuza, "DRACULA (Re-release 2025)", runtime = Some(86))
     thePoint {
@@ -3869,7 +3869,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // the venue billing a short by its running time still takes it
     val timed = listing(Multikino, "UNLESS WE DANCE - QUEERE FILME ZUR LÄNGSTEN NACHT", runtime = Some(14))
     thePoint {
-      shipped(Seq(timed), films).decisionOf(timed.key).film shouldBe Some(1103660)
+      shipped(Seq(timed), films).decisionOf(timed.key).film shouldBe Some(TmdbId(1103660))
     }
   }
 
@@ -3894,14 +3894,14 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val banner = listing(Multikino, "WIEDERBEGEGNUNGEN MIT EINEM FILM: NUIT ET BROUILLARD")
     thePoint {
       withClue(shipped(Seq(banner), Seq(night)).decisionOf(banner.key).render)(
-        shipped(Seq(banner), Seq(night)).decisionOf(banner.key).film shouldBe Some(803))
+        shipped(Seq(banner), Seq(night)).decisionOf(banner.key).film shouldBe Some(TmdbId(803)))
     }
   }
 
   it should "still be taken alone where no feature shares its title" in {
     val films = Seq(F(1193753, "Gina", 2022, "Ayu Lestari", 7, 1))
     val l = listing(Multikino, "Gina")
-    shipped(Seq(l), films).decisionOf(l.key).film shouldBe Some(1193753)
+    shipped(Seq(l), films).decisionOf(l.key).film shouldBe Some(TmdbId(1193753))
   }
 
   it should "not be taken for a listing stating a feature's running time, which its evidence weighs" in {
@@ -3914,10 +3914,10 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
   it should "still be taken where the venue bills a short: by its running time, or by its billing's words" in {
     val films = Seq(F(1193753, "Gina", 2022, "Ayu Lestari", 7, 1))
     val timed = listing(Multikino, "Gina", runtime = Some(7))
-    shipped(Seq(timed), films).decisionOf(timed.key).film shouldBe Some(1193753)
+    shipped(Seq(timed), films).decisionOf(timed.key).film shouldBe Some(TmdbId(1193753))
     val billed = listing(Multikino, "Gina (Kurzfilm)")
     thePoint {
-      shipped(Seq(billed), films).decisionOf(billed.key).film shouldBe Some(1193753)
+      shipped(Seq(billed), films).decisionOf(billed.key).film shouldBe Some(TmdbId(1193753))
     }
   }
 
@@ -3925,7 +3925,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films = Seq(F(1193753, "Gina", 2022, "Ayu Lestari", 7, 1))
     val l = listing(Multikino, "Gina").copy(catalogueIds = Seq(CatalogueId("cineamo", "1193753m")))
     val d = shipped(Seq(l), films).decisionOf(l.key)
-    withClue(d.render)(d.film shouldBe Some(1193753))
+    withClue(d.render)(d.film shouldBe Some(TmdbId(1193753)))
   }
 
   "The calibration" should "load from an artefact in its own format, the fixture as the real one" in {

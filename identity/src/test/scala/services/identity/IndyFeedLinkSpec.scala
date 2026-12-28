@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import models.{Helios, KinoApollo, KinoMikro, KinoMuza, KinoOaza, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -33,7 +34,7 @@ class IndyFeedLinkSpec extends AnyFlatSpec with Matchers {
     val r = shipped(linked ++ karlaOthers, karlaFilms)
     withClue(rendered(r, linked ++ karlaOthers)) {
       linked.exists(overruled(r, _)) shouldBe false
-      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(9695))
+      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(9695)))
     }
   }
 
@@ -42,14 +43,14 @@ class IndyFeedLinkSpec extends AnyFlatSpec with Matchers {
     val r = shipped(linked ++ karlaOthers, karlaFilms)
     withClue(rendered(r, linked ++ karlaOthers)) {
       r.decisionOf(linked.head.key).explanation.exists(line => line.contains("indy 9695 links 9695, overruled") && line.contains("the venue's own year")) shouldBe true
-      linked.map(l => r.decisionOf(l.key).film).distinct.filter(_.contains(9695)) shouldBe empty
+      linked.map(l => r.decisionOf(l.key).film).distinct.filter(_.contains(TmdbId(9695))) shouldBe empty
     }
   }
 
   "A Cineamo link" should "still be overruled by two other sources backing a rival" in {
     val linked = Seq(KinoMikro, KinoOaza).map(v => fed(listing(v, "Karla", runtime = Some(99)), "cineamo", "9695m"))
     val r = shipped(linked ++ karlaOthers, karlaFilms)
-    withClue(rendered(r, linked ++ karlaOthers))(linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1480424)))
+    withClue(rendered(r, linked ++ karlaOthers))(linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(TmdbId(1480424))))
   }
 
   // UK Grosvenor Cinema Glasgow's "Nuisance Bear" [89′], the mirror 2026-12-06: Indy links 865342, Osio Vanden and

@@ -23,13 +23,13 @@ class CorrectionArrivalOrderSpec extends AnyFlatSpec with Matchers {
     joinFirst.seen.flatMap(_.values).flatten should not contain ModelFilm
     answersFirst.seen.flatMap(_.values).flatten should not contain ModelFilm
     joinFirst.seen.last shouldBe answersFirst.seen.last
-    joinFirst.seen.last shouldBe Map(joined.key -> Some(Corrected), first.key -> Some(Corrected))
+    joinFirst.seen.last shouldBe Map(joined.key -> Some(TmdbId(Corrected)), first.key -> Some(TmdbId(Corrected)))
   }
 
   it should "still be decided again once its own poster is in: a partial read of the posters is no final one" in {
     val run = Run(answersFirst = false)
     run.stage.wanted.collect { case Question.Poster(q) => q } shouldBe empty
-    run.seen.last shouldBe Map(joined.key -> Some(Corrected), first.key -> Some(Corrected))
+    run.seen.last shouldBe Map(joined.key -> Some(TmdbId(Corrected)), first.key -> Some(TmdbId(Corrected)))
   }
 }
 

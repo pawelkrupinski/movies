@@ -31,7 +31,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
     val back = reversals.note(Seq(change(ties, Some(1460982), Some(1096642))), decided(Basis.Corrected), clock.millis())
     thePoint {
       back.map(r => (r.change.after, r.oscillation, r.flip, r.pattern, r.droppedBy, r.restoredBy, r.seconds, r.lasted)) shouldBe
-        Seq((Some(1096642), true, true, "film-film-film", "model", "correction", 18.0, "1m"))
+        Seq((Some(TmdbId(1096642)), true, true, "film-film-film", "model", "correction", 18.0, "1m"))
       reversals.note(Seq(change(ties, Some(1096642), Some(1460982))), model, clock.millis()) should have size 1
     }
   }

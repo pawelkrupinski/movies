@@ -27,7 +27,7 @@ class FilmIdCountersSpec extends AnyFlatSpec with Matchers {
     val stored = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("small|2020"), 1), FilmIdCounter(FilmId("gone|2019"), 7))).toOption.get
     stored.additionsFor(Seq(film("small|2020", 40), film("new", 1), film("newer", 3))) shouldBe
       Seq(FilmIdCounter(FilmId("newer"), 8), FilmIdCounter(FilmId("new"), 9))
-    stored.covering(Seq(film("small|2020", 40), film("new", 1))).counterOf(FilmId("small|2020")) shouldBe Some(1)
+    stored.covering(Seq(film("small|2020", 40), film("new", 1))).counterOf(FilmId("small|2020")) shouldBe Some(1L)
   }
 
   "a map" should "say how many entries it holds and the counter it hands out next" in {

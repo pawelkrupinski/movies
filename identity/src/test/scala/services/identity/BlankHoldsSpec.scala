@@ -18,7 +18,7 @@ class BlankHoldsSpec extends AnyFlatSpec with Matchers {
   "A waiting take of no film" should "keep each listing on the film the store shows, a listing on none staying on none" in {
     val waiting = take(None, muza, multikino, helios)
     BlankHolds.held(Seq(waiting), _ => true, shown.get).map(d => (d.members.toSet, d.film)).toSet shouldBe
-      Set((Set(muza, multikino), Some(501)), (Set(helios), None))
+      Set((Set(muza, multikino), Some(TmdbId(501))), (Set(helios), None))
   }
 
   it should "be served as it is when its cluster has settled since boot, or when the store shows its listings on no film" in {

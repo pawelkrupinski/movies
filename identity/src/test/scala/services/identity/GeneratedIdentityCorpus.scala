@@ -114,8 +114,8 @@ object GeneratedIdentityCorpus {
     // the films' order and which records never answer are the films' own -- by their index, never their TMDB id -- so a
     // corpus relabelled ([[generate]]'s `tmdbIdOf`) is the same data under other ids; filed under 1000 + index, as before
     override def film(tmdbId: TmdbId): Answer[Option[services.identity.measures.Film]] =
-      if (known.find(_.tmdbId.contains(tmdbId)).fold(tmdbId.value)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
-      else Answer.Known(known.find(_.tmdbId.contains(tmdbId)).map(f =>
+      if (known.find(_.tmdbId.contains(tmdbId.value)).fold(tmdbId.value)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
+      else Answer.Known(known.find(_.tmdbId.contains(tmdbId.value)).map(f =>
         services.identity.measures.Film(f.title, None, Nil, Some(f.year), Some(f.runtime), Some(Seq(f.director)), None, Some(f.popularity))))
   }
 }

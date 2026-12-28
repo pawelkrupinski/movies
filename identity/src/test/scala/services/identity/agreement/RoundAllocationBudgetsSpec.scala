@@ -124,12 +124,12 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
   private final case class Scenario(name: String, budget: PerformanceBudget, prepare: () => () => Seq[ResolverDecision], right: Seq[ResolverDecision] => Boolean)
 
   private val scenarios = Seq(
-    Scenario("cluster verdicts", PerformanceBudgets.AgreementClusterVerdictRounds, () => verdicts(), _.forall(_.film.contains(tmdbFilm))),
+    Scenario("cluster verdicts", PerformanceBudgets.AgreementClusterVerdictRounds, () => verdicts(), _.forall(_.film.contains(TmdbId(tmdbFilm)))),
     Scenario("fill", PerformanceBudgets.AgreementFillRounds, () => fill(), _.forall(_.basis == ResolverDecision.Basis.Filled)),
-    Scenario("posters", PerformanceBudgets.AgreementPosterRounds, () => posters(), _.forall(_.film.contains(1001))),
+    Scenario("posters", PerformanceBudgets.AgreementPosterRounds, () => posters(), _.forall(_.film.contains(TmdbId(1001)))),
     Scenario("corrections", PerformanceBudgets.AgreementCorrectionRounds, () => corrections(), _.forall(_.basis == ResolverDecision.Basis.Corrected)),
-    Scenario("catalogue", PerformanceBudgets.AgreementCatalogueRounds, () => catalogue(), _.forall(_.film.contains(1318829))),
-    Scenario("inline asks", PerformanceBudgets.AgreementInlineAskRounds, () => inlineAsks(), _.drop(1).forall(_.film.contains(tmdbFilm))))
+    Scenario("catalogue", PerformanceBudgets.AgreementCatalogueRounds, () => catalogue(), _.forall(_.film.contains(TmdbId(1318829)))),
+    Scenario("inline asks", PerformanceBudgets.AgreementInlineAskRounds, () => inlineAsks(), _.drop(1).forall(_.film.contains(TmdbId(tmdbFilm)))))
 
   private val spare = tools.TempDirectories.createFile("round-allocation-budgets", ".tsv")
 

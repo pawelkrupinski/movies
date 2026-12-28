@@ -53,7 +53,7 @@ class PosterEvidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "the posters' vote" should "take the one candidate within the vote's bits" in {
-    PosterEvidence.vote(Seq(Map(TmdbId(1) -> Some(2), TmdbId(2) -> Some(30), TmdbId(3) -> None))) shouldBe Some(1 -> 2)
+    PosterEvidence.vote(Seq(Map(TmdbId(1) -> Some(2), TmdbId(2) -> Some(30), TmdbId(3) -> None))) shouldBe Some(TmdbId(1) -> 2)
   }
 
   it should "take none when two candidates are as near, or none is" in {
@@ -64,20 +64,20 @@ class PosterEvidenceSpec extends AnyFlatSpec with Matchers {
   it should "take none another venue's poster vetoes, nor when two venues' posters match two films" in {
     PosterEvidence.vote(Seq(Map(TmdbId(1) -> Some(2), TmdbId(2) -> Some(30)), Map(TmdbId(1) -> Some(30), TmdbId(2) -> Some(6)))) shouldBe None
     PosterEvidence.vote(Seq(Map(TmdbId(1) -> Some(2), TmdbId(2) -> Some(30)), Map(TmdbId(1) -> Some(30), TmdbId(2) -> Some(4)))) shouldBe None
-    PosterEvidence.vote(Seq(Map(TmdbId(1) -> Some(2), TmdbId(2) -> Some(30)), Map(TmdbId(1) -> Some(4), TmdbId(2) -> Some(30)))) shouldBe Some(1 -> 2)
+    PosterEvidence.vote(Seq(Map(TmdbId(1) -> Some(2), TmdbId(2) -> Some(30)), Map(TmdbId(1) -> Some(4), TmdbId(2) -> Some(30)))) shouldBe Some(TmdbId(1) -> 2)
   }
 
   "the posters' veto" should "refuse a film far from a venue's poster when it matches another candidate" in {
-    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> Some(28), TmdbId(2) -> Some(3)))) shouldBe Some(2 -> 3)
-    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> Some(30), TmdbId(2) -> Some(PosterEvidence.VetoMatchBits)))) shouldBe Some(2 -> PosterEvidence.VetoMatchBits)
-    PosterEvidence.veto(None, Seq(Map(TmdbId(2) -> Some(3)))) shouldBe Some(2 -> 3)
-    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> None, TmdbId(2) -> Some(0)))) shouldBe Some(2 -> 0)
+    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> Some(28), TmdbId(2) -> Some(3)))) shouldBe Some(TmdbId(2) -> 3)
+    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> Some(30), TmdbId(2) -> Some(PosterEvidence.VetoMatchBits)))) shouldBe Some(TmdbId(2) -> PosterEvidence.VetoMatchBits)
+    PosterEvidence.veto(None, Seq(Map(TmdbId(2) -> Some(3)))) shouldBe Some(TmdbId(2) -> 3)
+    PosterEvidence.veto(Some(TmdbId(1)), Seq(Map(TmdbId(1) -> None, TmdbId(2) -> Some(0)))) shouldBe Some(TmdbId(2) -> 0)
   }
 
   it should "refuse a film one venue's poster names another candidate against, however near another venue's poster is" in {
     // PL "Dyrygent": Kino Marzenie's poster is Wajda's (8 bits), Patria's Provaznik's (6 bits, Wajda's 30)
     PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> Some(8), TmdbId(1483477) -> Some(30)), Map(TmdbId(95269) -> Some(30), TmdbId(1483477) -> Some(6)))) shouldBe
-      Some(1483477 -> 6)
+      Some(TmdbId(1483477) -> 6)
   }
 
   it should "refuse nothing by distance alone, nor a film near the venue's poster" in {

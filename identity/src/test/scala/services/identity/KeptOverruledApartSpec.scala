@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import models.{Helios, KinoBulgarska, KinoMikro, KinoOaza, KinoPalacowe, Kinoteka, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -50,7 +51,7 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
     }
 
   "a present listing whose feed link the present sources overrule" should "never take the film a kept listing pulls it to, on every seed" in {
-    linkedTaking(caseOf)(_.contains(1259102)) shouldBe empty
+    linkedTaking(caseOf)(_.contains(TmdbId(1259102))) shouldBe empty
   }
 
   it should "be decided by the incremental model, told in any order, as a whole resolve decides it" in {
@@ -77,10 +78,10 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
   }
 
   "a kept listing of the film a feed link's overrule names" should "keep the link overruled while its venue is away: never the linked film, on every seed" in {
-    linkedTaking(gapCase)(_.contains(1259102)) shouldBe empty
+    linkedTaking(gapCase)(_.contains(TmdbId(1259102))) shouldBe empty
   }
 
   it should "leave the linked listings on the rival the present sources and the kept one back, on every seed" in {
-    linkedTaking(gapCase)(film => !film.contains(1769681)) shouldBe empty
+    linkedTaking(gapCase)(film => !film.contains(TmdbId(1769681))) shouldBe empty
   }
 }

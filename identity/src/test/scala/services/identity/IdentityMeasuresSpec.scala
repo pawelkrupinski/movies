@@ -1678,7 +1678,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     val megalon = Film("Godzilla vs. Megalon", year = Some(1973))
     val remake  = Film("Godzilla vs. Megalon", year = Some(2031))
     val other   = Film("Godzilla vs. Mothra", year = Some(1964))
-    IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(1)), (TmdbId(2), remake, Some(2)), (TmdbId(3), other, Some(1)))) shouldBe Seq(1)
+    IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(1)), (TmdbId(2), remake, Some(2)), (TmdbId(3), other, Some(1)))) shouldBe Seq(TmdbId(1))
     // First only under a banner segment's search, or not first at all: no exact top hit.
     IdentityMeasures.exactTopHits(MeasuredListing("Kino Nocne: Godzilla vs. Megalon"), Seq((TmdbId(1), megalon, Some(1)))) shouldBe Nil
     IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(2)), (TmdbId(3), other, Some(1)), (TmdbId(4), megalon, None))) shouldBe Nil
@@ -1853,7 +1853,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
       MeasuredListing("Vincent. Legenda oceanu", year = Some(2025), directors = Seq("Reza Memari", "Steven Majaury")),
       MeasuredListing("Vincent. Legenda oceanu", year = Some(2025), directors = Seq("Someone Else")))
     IdentityMeasures.titlesByFacts(vincent, Seq(TmdbId(677558) -> whale, TmdbId(9) -> Film("Other", year = Some(2025), directors = Some(Seq("Steven Majaury"))))) shouldBe
-      Seq(677558 -> "Vincent. Legenda oceanu")
+      Seq(TmdbId(677558) -> "Vincent. Legenda oceanu")
     // A title some record carries whole stays that record's: a 2026 "Obcy" by Ozon is not his "La Catastrophe".
     val ozon = Seq(MeasuredListing("Obcy", year = Some(2026), directors = Seq("François Ozon")))
     thePoint {

@@ -299,7 +299,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(answered = AnswersChanged(Set.empty, Set.empty, Set(bare.key)))
     thePoint {
       ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
-      model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
+      model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(TmdbId(2))
     }
   }
 
@@ -342,8 +342,8 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(answered = AnswersChanged(Set.empty, (films.map(_.id).toSet).map(TmdbId(_))))
     // every record answered: each its own film, the bare billings free to join one — Cineamo's linked film
     thePoint {
-      withClue(takes)(takes shouldBe Map("schleinzer" -> Seq(Some(1176962)), "bare" -> Seq(Some(1176962)),
-        "babayan" -> Seq(Some(1712584)), "saada" -> Seq(Some(846864))))
+      withClue(takes)(takes shouldBe Map("schleinzer" -> Seq(Some(TmdbId(1176962))), "bare" -> Seq(Some(TmdbId(1176962))),
+        "babayan" -> Seq(Some(TmdbId(1712584))), "saada" -> Seq(Some(TmdbId(846864)))))
       ResolutionSignature.of(model) shouldBe
         ResolutionSignature.of(IdentityResolver.resolveWith(schleinzer ++ bare ++ Seq(babayan, saada), lookups, germany, IdentityCalibration.resolver,
           IdentityResolver.Mutation.None))
@@ -359,7 +359,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     import lalka.{bare, model}
     lalka.credits = Map(bare.key -> Seq("Maciej Kawalski"))
     model.batch(Seq(bare), Nil, AnswersChanged(Set.empty, Set.empty, Set(bare.key)))
-    model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
+    model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(TmdbId(2))
   }
 
   "a season production another venue's search reaches later" should "re-learn the banner's house and move the broadcasts it names" in {

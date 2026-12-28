@@ -55,7 +55,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   "a settled cluster a listing sorting first joins" should "keep its key, and be decided as a whole resolve decides it, its past settle no input" in {
     val s       = new Stage
     val settled = s.apply(ModelResolution.of(unmatched(second)), version = 1).head
-    settled.film shouldBe Some(913760)
+    settled.film shouldBe Some(TmdbId(913760))
     s.tried = false
     val joined = s.apply(ModelResolution.of(unmatched(first, second)), version = 2).head
     s.stage.keyOf(joined) shouldBe s.stage.keyOf(settled)
@@ -63,7 +63,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     // for both listings meanwhile, the one that joined included (the owner, 2026-12-05: "keep current take for everyone
     // including new one until it changes"), where the whole resolve has none
     s.stage.waits.waitingOn(joined).settled shouldBe false
-    (joined.members, joined.film) shouldBe ((Seq(first.key, second.key), Some(913760)))
+    (joined.members, joined.film) shouldBe ((Seq(first.key, second.key), Some(TmdbId(913760))))
     s.stage.waits.standing(joined) shouldBe true
     whole(ModelResolution.of(unmatched(first, second))) shouldBe Seq(None)
     // once RT's is attempted, decided as the whole resolve with it decides it: its past settle no input
@@ -78,7 +78,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val s     = new Stage
     // the older cluster the model took (nothing settled), the younger one settled on the families without RT
     val Seq(took, settled) = s.apply(ModelResolution.of(modelTook(first), unmatched(second)), version = 1)
-    settled.film shouldBe Some(913760)
+    settled.film shouldBe Some(TmdbId(913760))
     val (older, younger) = (s.stage.keyOf(took), s.stage.keyOf(settled))
     older.toLong should be < younger.toLong
     s.tried = false
@@ -86,7 +86,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val merged = s.apply(ModelResolution.of(unmatched(first, second)), version = 2).head
     thePoint {
       s.stage.keyOf(merged) shouldBe older
-      Seq(merged.film) shouldBe whole(ModelResolution.of(unmatched(first, second)))   // its settle is the question memory's, not a half's past
+      Seq(merged.film.map(_.value)) shouldBe whole(ModelResolution.of(unmatched(first, second)))   // its settle is the question memory's, not a half's past
       s.stage.waits.waitingOn(merged).settled shouldBe false
       s.told.collect { case m: StagingEvent.Merged => (m.cluster, m.absorbed) } shouldBe Seq((older, younger))
     }
@@ -130,7 +130,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     // a cluster new to it, its listing sorting first: numbered past every key the counter handed out
     val Seq(arrived, again) = after.apply(ModelResolution.of(unmatched(first), unmatched(second)), version = 1)
     after.stage.keyOf(again) shouldBe before.stage.keyOf(kept)
-    again.film shouldBe Some(913760)
+    again.film shouldBe Some(TmdbId(913760))
     after.stage.keyOf(arrived).toLong should be > before.stage.keyOf(gone).toLong
     keys.all().keys.map(_.key.toString) should not contain before.stage.keyOf(gone)
     val restartedResolves = resolved
@@ -154,7 +154,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   "a verdict stored under its cluster's first listing" should "be taken over under the cluster's key, unread, and its old document deleted" in {
     val verdicts = new InMemoryAgreementVerdicts
     val decided  = new Stage(verdicts).apply(ModelResolution.of(unmatched(second)), version = 1).head
-    decided.film shouldBe Some(913760)
+    decided.film shouldBe Some(TmdbId(913760))
     // as a build before keys stored it
     val legacy = StoredFamily.idOf(Seq(second.key)).value
     verdicts.replace(verdicts.all().map(_.id).toSet, verdicts.all().map(_.copy(id = legacy)))
@@ -162,7 +162,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val s       = new Stage(verdicts, counted = () => read += 1)
     val adopted = s.apply(ModelResolution.of(unmatched(second)), version = 1).head
     thePoint {
-      adopted.film shouldBe Some(913760)
+      adopted.film shouldBe Some(TmdbId(913760))
       read shouldBe 0
       verdicts.all().map(_.id) shouldBe Seq(s.stage.keyOf(adopted))
     }
@@ -177,7 +177,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     var read = 0
     val s       = new Stage(verdicts, counted = () => read += 1)
     val decided = s.apply(ModelResolution.of(unmatched(second)), version = 1).head
-    decided.film shouldBe Some(913760)
+    decided.film shouldBe Some(TmdbId(913760))
     read should be > 0
     verdicts.all().map(v => (v.id, v.listings)) shouldBe stored.map(v => (s.stage.keyOf(decided), v.listings))
   }

@@ -158,7 +158,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     thePoint {
       (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
       stage.waits.waitingOn(filled).settled shouldBe true
-      stored.all().flatMap(_.filled).map(_.imdb) shouldBe Seq(Some("tt46658626"))
+      stored.all().flatMap(_.filled).map(_.imdb) shouldBe Seq(Some(ImdbId("tt46658626")))
     }
   }
 
@@ -256,7 +256,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
         .apply(model, Map(one.key -> one).get, version = 1).decisions.head
     val shipped = services.identity.agreement.UnifiedRules.resolver
     val taken   = decided(2025, shipped)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1220564)))
+    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(TmdbId(1220564))))
     taken.explanation.last should startWith ("filled by families.current: 'Tajny agent (2025)'")
     // an older film two families take is no current release; without the pinned rule nothing takes it
     decided(2019, shipped).basis shouldBe ResolverDecision.Basis.BelowThreshold
@@ -278,7 +278,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val credited = listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026), director = Some("Konstantin Konovalov"))
     val shipped  = services.identity.agreement.UnifiedRules.resolver
     val taken    = decided(credited, shipped)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1483101)))
+    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(TmdbId(1483101))))
     taken.explanation.last should startWith ("filled by family.facts: 'Dowżenko. Pierwsze spojrzenie (2026)'")
     // a family's take alone, the venue crediting nobody or another person, takes nothing; nor does the rule unpinned
     decided(listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026)), shipped).basis shouldBe ResolverDecision.Basis.BelowThreshold
@@ -324,11 +324,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val stated = bare.copy(names = VenueNames.of(Seq(ckLublin)))
     val known  = tmdb(None, casts.get)
     val taken  = decided(stated, known)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1321666)))
+    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(TmdbId(1321666))))
     taken.explanation.last should (startWith ("filled by cast.venue: 'Lalka (2026)' tmdb:1321666") and
       endWith ("the venue's own text names its cast Marcin Dorociński, Kamila Urzędowska, Marek Kondrat"))
     // the venue's detail page names them as well as its listing does
-    decided(bare, tmdb(Some(ckLublin), casts.get)).film shouldBe Some(1321666)
+    decided(bare, tmdb(Some(ckLublin), casts.get)).film shouldBe Some(TmdbId(1321666))
     // no text, one name, a rival's cast not known, a feed catalogue's text, the rule unpinned: nothing taken
     decided(bare, known).basis shouldBe ResolverDecision.Basis.BelowThreshold
     decided(bare.copy(names = VenueNames.of(Seq("Gra Marcin Dorociński."))), known).basis shouldBe ResolverDecision.Basis.BelowThreshold
@@ -425,8 +425,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     (refused.film, refused.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
     refused.explanation.last shouldBe "no agreement on 'Binti' (2021): the venue's synopsis names 2 words of 'Binti' (2019)'s TMDB description and none of its own"
     // no description of the namesake, or of the film agreed on: nothing to compare, the agreement stands
-    decided(tmdb(Set(855156))).film shouldBe Some(855156)
-    decided(tmdb(Set(577285))).film shouldBe Some(855156)
+    decided(tmdb(Set(855156))).film shouldBe Some(TmdbId(855156))
+    decided(tmdb(Set(577285))).film shouldBe Some(TmdbId(855156))
   }
 
   it should "take no film the families agree on that the billing names as one piece beside another thing, nor fill one" in {
@@ -1046,7 +1046,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val asked = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val askNow: AgreementStage.AskNow = (questions, _) => {
       asked += questions
-      questions.foreach { case Question.Family(VoterFamily.RottenTomatoes, question) => answered += question; case _ => () }
+      questions.foreach { case Question.Family(VoterFamily.RottenTomatoes, question) => { answered += question; () }; case _ => () }
     }
     val stage = stageBeforeKlondike(rt, askNow)
     stage.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
@@ -1062,7 +1062,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val answeredTitles = scala.collection.mutable.Set("Klondike")
     val families = agreeing().map { case (family, answers) => family -> new TitledOnly(answers, answeredTitles) }
     val askNow: AgreementStage.AskNow = (questions, _) => questions.foreach {
-      case Question.Family(_, question) if question.startsWith("title|") => answeredTitles += question.stripPrefix("title|")
+      case Question.Family(_, question) if question.startsWith("title|") => { answeredTitles += question.stripPrefix("title|"); () }
       case _                                                             => ()
     }
     val stage = agreedStage(families, new InMemoryAgreementVerdicts, askNow = askNow)

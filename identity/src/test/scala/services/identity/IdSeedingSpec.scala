@@ -39,10 +39,10 @@ class IdSeedingSpec extends AnyFlatSpec with Matchers {
 
   it should "list what a person has to look at: no cluster, merged away, split, and the fresh clusters" in {
     val r = IdSeeding.review(films, clusters)
-    r.unmatched.map(_.id) shouldBe Seq("closed|2020")
-    r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq("f00000000000abc" -> "dune|2021")
-    r.split.map { case (f, cs) => f.id -> cs } shouldBe Seq("it|" -> Seq(it2017, it1990))
-    r.fresh shouldBe Seq(it1990 -> Seq("it|"), unseen -> Nil)
+    r.unmatched.map(_.id) shouldBe Seq(FilmId("closed|2020"))
+    r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq(FilmId("f00000000000abc") -> FilmId("dune|2021"))
+    r.split.map { case (f, cs) => f.id -> cs } shouldBe Seq(FilmId("it|") -> Seq(it2017, it1990))
+    r.fresh shouldBe Seq(it1990 -> Seq(FilmId("it|")), unseen -> Nil)
   }
 
   it should "not depend on the order either side is given in" in {
@@ -59,7 +59,7 @@ class IdSeedingSpec extends AnyFlatSpec with Matchers {
     val stored = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f00000000000abc"), 1))).toOption.get
     val r = IdSeeding.review(films, clusters, stored)
     r.keeps(FilmId("f00000000000abc")) shouldBe (big ++ small)
-    r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq("dune|2021" -> "f00000000000abc")
+    r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq(FilmId("dune|2021") -> FilmId("f00000000000abc"))
     IdSeeding.review(films, clusters, FilmIdCounters.empty) shouldBe IdSeeding.review(films, clusters)
   }
 }

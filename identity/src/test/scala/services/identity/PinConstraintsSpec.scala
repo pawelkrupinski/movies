@@ -38,7 +38,7 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a film pin" should "decide the listing's film over whatever its own lookup answered" in {
-    pins.filmOf(opetanie) shouldBe Some(Possession1981)
+    pins.filmOf(opetanie) shouldBe Some(TmdbId(Possession1981))
     pins.filmOf(stranger) shouldBe None
     pins.blockKeys(opetanie) should contain(s"id:$Possession1981")
   }

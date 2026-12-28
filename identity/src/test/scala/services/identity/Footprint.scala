@@ -19,7 +19,7 @@ object Footprint {
   /** The small values ([[services.identity.measures.RecordValues]]) two equal records hold as two instances: the names of
    *  the fields whose values are equal but not one -- a country list by its codes. */
   def unsharedSmallValues(a: services.identity.measures.Film, b: services.identity.measures.Film): Seq[String] =
-    (Seq("year" -> (a.year, b.year), "runtime" -> (a.runtime, b.runtime), "originalLanguage" -> (a.originalLanguage, b.originalLanguage)) ++
+    (Seq[(String, (Any, Any))]("year" -> (a.year, b.year), "runtime" -> (a.runtime, b.runtime), "originalLanguage" -> (a.originalLanguage, b.originalLanguage)) ++
       a.countries.toSeq.flatten.zip(b.countries.toSeq.flatten).map(codes => "countries" -> codes))
       .collect { case (name, (x, y)) if x == y && !(x.asInstanceOf[AnyRef] eq y.asInstanceOf[AnyRef]) => name }.distinct
 }

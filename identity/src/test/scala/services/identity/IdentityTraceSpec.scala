@@ -30,7 +30,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
   "a decision" should "name the rule each member was accepted by and what joined it" in {
     val r = IdentityResolver.resolve(Seq(credited, bare), new FilmTable(lynch, normalizer), normalizer, ResolveInputs.Unpinned)
     val decision = r.decisionOf(credited.key)
-    decision.film shouldBe Some(1018)
+    decision.film shouldBe Some(TmdbId(1018))
     val rules = decision.trace.rulesOf(credited.key)
     thePoint {
       rules.filter(_.value.startsWith("accept:")) should not be empty
@@ -80,7 +80,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     // and what stopped it, about which candidate: the rival it lost to, the two films its title names, the facts it lacks
     val refusals = r.decisionOf(bare.key).trace.nodes(bare.key).refusals.map(refusal => refusal.rule -> refusal).toMap
     withClue(refusals.values.mkString("\n")) {
-      refusals("favoured-calibrated").film shouldBe Some(1)
+      refusals("favoured-calibrated").film shouldBe Some(TmdbId(1))
       refusals("favoured-calibrated").detail shouldBe "2 Tatarak (1965)"
       refusals("segment-top-hit").detail shouldBe "1 Tatarak (2009); 2 Tatarak (1965)"
       refusals("directors-work").detail shouldBe "the listing credits no director"
@@ -113,7 +113,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     // and a listing a rule took names no blocker, only the runner-up it beat
     val (wajdas, taken) = wajdasTatarak()
     thePoint {
-      taken.film shouldBe Some(1)
+      taken.film shouldBe Some(TmdbId(1))
       taken.trace.nodes(wajdas.key).blocker shouldBe None
       taken.trace.nodes(wajdas.key).candidates.map(_.takeWhile(_ != ' ')) shouldBe Seq("2")
     }
@@ -122,8 +122,8 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
   "a listing's node" should "keep its own score of the film it weighed and the runner-up's, as numbers a take-change line names" in {
     val (wajdas, taken) = wajdasTatarak()
     val node    = taken.trace.nodes(wajdas.key)
-    node.candidate shouldBe Some(1)
-    node.runnerUp.map(_.film) shouldBe Some(2)
+    node.candidate shouldBe Some(TmdbId(1))
+    node.runnerUp.map(_.film) shouldBe Some(TmdbId(2))
     val (score, rival) = (node.score.get, node.runnerUp.get.score)
     withClue(s"score $score, runner-up $rival")(score should be > rival)
     // the line's runner-up ranks as the trace's rendered one does: its probability is the one it prints
@@ -149,7 +149,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
       if (r.decisionOf(bare.key).film.isEmpty) {
         node.blocker shouldBe Some("withdrawn:sibling-denies-film")
         val withdrawn = node.refusals.find(_.rule == "withdrawn").get
-        withdrawn.film shouldBe Some(1)
+        withdrawn.film shouldBe Some(TmdbId(1))
         withdrawn.detail should include ("Tatarak")
       } else fail("expected the bare listing's own match to be withdrawn")
     }
@@ -192,10 +192,10 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val model = new IncrementalResolver(new FilmTable(lynch, normalizer), normalizer, IdentityCalibration.resolver, traces = sink, store = new InMemoryIdentityModelStore)
     model.batch(seen = Seq(credited, bare))
     filed.keySet shouldBe Set(credited.key, bare.key)
-    filed(credited.key).film shouldBe Some(1018)
+    filed(credited.key).film shouldBe Some(TmdbId(1018))
     filed(credited.key).rules.exists(_.value.startsWith("accept:")) shouldBe true
     // why, with the numbers: each measure against the film it was decided on, and its weight
-    filed(credited.key).weighedFilm shouldBe Some(1018)
+    filed(credited.key).weighedFilm shouldBe Some(TmdbId(1018))
     filed(credited.key).evidence.exists(_.startsWith("director=same_person +")) shouldBe true
     filed(credited.key).evidence.exists(_.startsWith("year.delta=")) shouldBe true
     model.decisions.map(_.trace) shouldBe Seq(DecisionTrace.Empty)

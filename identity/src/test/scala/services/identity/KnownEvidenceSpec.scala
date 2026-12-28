@@ -23,7 +23,7 @@ class KnownEvidenceSpec extends AnyFlatSpec with Matchers {
       .map(_.flatMap(_.candidates.map(_.tmdbId)).distinct)
 
   "a resolve whose gathered answers are all in" should "give the evidence's films" in {
-    filmsOf(withGap(_ => false)) shouldBe Some(Seq(samson.id))
+    filmsOf(withGap(_ => false)) shouldBe Some(Seq(samson.tmdb))
   }
 
   "a resolve one of whose searches is a gap" should "give none, though its title search alone finds the film" in {

@@ -54,7 +54,7 @@ class RelayOwnFactsSpec extends AnyFlatSpec with Matchers {
         val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = new InMemoryIdentityModelStore)
         order.iterator.zipWithIndex.flatMap { case (l, step) =>
           model.batch(seen = Seq(l))
-          Option.when(model.decisions.find(_.listings(chichester.key)).flatMap(_.film).contains(Recording))(
+          Option.when(model.decisions.find(_.listings(chichester.key)).flatMap(_.film).contains(TmdbId(Recording)))(
             s"order ${order.map(_.title).mkString(" > ")}, step $step")
         }.nextOption()
       }.nextOption())
