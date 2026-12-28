@@ -1,7 +1,7 @@
 package services.identity
 
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 import models.{ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec

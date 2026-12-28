@@ -17,10 +17,10 @@ class MongoPinStorePropertySpec extends AnyFlatSpec with Matchers with SeededPro
 
   private val genClaim: Gen[PinClaim]    = Gen.oneOf(genFilm.map(PinClaim.IsFilm(_)), Gen.const(PinClaim.SameFilm), genFilm.map(PinClaim.NeverFilm(_)))
   private val genInstant: Gen[Instant]   = Gen.zip(Gen.choose(-3_200_000_000L, 3_200_000_000L), Gen.oneOf(Gen.const(0), Gen.choose(0, 999_999_999))).map { case (s, n) => Instant.ofEpochSecond(s, n.toLong) }
-  private val genPin: Gen[Pin] = for {
+  private val genPin: Gen[Pin] = for
     listings <- Gen.choose(1, 4).flatMap(Gen.listOfN(_, genKey)); claim <- genClaim
     author <- genText; reason <- genText; at <- genInstant
-  } yield Pin(listings, claim, author, reason, at)
+  yield Pin(listings, claim, author, reason, at)
 
   "a pin" should "read back as written, under the id it was stored under" in {
     forSeeded(genPin) { pin =>

@@ -10,7 +10,7 @@ import tools.ThePoint.thePoint
 /** The index of per-search filings ([[SearchFilings]], docs/design/search-filing-ids.md): which searches a document's
  *  filing names, which a receipt's coming to name them asks and files, and which it drops. */
 class SearchFilingsSpec extends AnyFlatSpec with Matchers {
-  import SearchFilingsSpec._
+  import SearchFilingsSpec.*
 
   "a document's filing" should "name every search whose ask read it, a hit below the root and a shared suggestion list too, and no other" in {
     val world = new World

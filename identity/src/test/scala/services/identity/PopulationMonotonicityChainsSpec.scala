@@ -41,7 +41,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     }
     PopulationMonotonicity.latticeFlip(3, 0, buddies) shouldBe Some(Seq(0x1 -> "tmdb:1", 0x3 -> "none", 0x7 -> "tmdb:1"))
     // none alone, the film once any sibling arrived: refined, never back
-    PopulationMonotonicity.latticeFlip(3, 0, m => Some(if (m == 0x1) "none" else "tmdb:1")) shouldBe None
+    PopulationMonotonicity.latticeFlip(3, 0, m => Some(if m == 0x1 then "none" else "tmdb:1")) shouldBe None
     // two incomparable subsets taking apart is no arrival flip: {0,1} none, {0,2} the film, the rest Pending
     PopulationMonotonicity.latticeFlip(3, 0, { case 0x3 => Some("none"); case 0x5 => Some("tmdb:1"); case _ => None }) shouldBe None
     PopulationMonotonicity.subsets(3) shouldBe Seq(0, 1, 2, 4, 3, 5, 6, 7)
@@ -167,7 +167,7 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   "The flips of a population" should "name each listing whose take went back along a chain, with its takes by prefix size" in {
     val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t))
     def resolve(prefix: Seq[services.identity.measures.Listing]) =
-      prefix.map(_.key -> Some(if (prefix.size == 2) "tmdb:2" else "tmdb:1")).toMap
+      prefix.map(_.key -> Some(if prefix.size == 2 then "tmdb:2" else "tmdb:1")).toMap
     val found = PopulationMonotonicity.flips(Seq(a, b, c), resolve, 1L, 10, 3)
     found should not be empty
     found.foreach { flip =>

@@ -10,7 +10,7 @@ import services.identity.measures.ResolverDecision.Basis
 /** A decision's own accessors, what of its trace a stage after the model keeps, and which bases are a match. */
 class ResolverDecisionKeptSpec extends AnyFlatSpec with Matchers with NumberedListings {
   private def decision(members: Seq[models.ListingKey], film: Option[TmdbId] = None, trace: DecisionTrace = DecisionTrace.Empty) =
-    ResolverDecision(members, film, 0.9, if (film.isDefined) Basis.OwnMatch else Basis.NoCandidate, Nil)(trace)
+    ResolverDecision(members, film, 0.9, if film.isDefined then Basis.OwnMatch else Basis.NoCandidate, Nil)(trace)
 
   "a decision" should "name its first member, and refuse to be one that decides no listing" in {
     decision(Seq(l(2), l(1))).firstMember shouldBe l(2)

@@ -25,7 +25,7 @@ class ListingTraceSpec extends AnyFlatSpec with Matchers {
     decision.film.toSet, CorpusContext.Reads(Set.empty, Set.empty, Set.empty, Set.empty, Set.empty, Set.empty), Map.empty)
 
   "a listing's trace" should "carry its node's candidate, refusals, searches, candidates and blocker, and the title rules its title took" in {
-    val traces = ListingTrace.of(family, familyOf(noFilm(DecisionTrace(None, None, Map(traced -> node)))), key => if (key == traced) Seq("title:xtra") else Nil)
+    val traces = ListingTrace.of(family, familyOf(noFilm(DecisionTrace(None, None, Map(traced -> node)))), key => if key == traced then Seq("title:xtra") else Nil)
     val own    = traces.find(_.listing == traced).get
     thePoint {
       own shouldBe ListingTrace(traced, family, None, "NoCandidate", Seq(refusal.ruleId, RuleId("title:xtra")), None, Nil, Some(TmdbId(7)),

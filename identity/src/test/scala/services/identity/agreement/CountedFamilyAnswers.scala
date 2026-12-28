@@ -3,7 +3,7 @@ package services.identity.agreement
 import services.identity.vocabulary.Answer
 
 /** `inner`'s answers, `onAsk` told of each question before it is answered: what a spec counts, notes or meets on. */
-class CountedFamilyAnswers(inner: FamilyAnswers, onAsk: FamilyKeys.AnswerKey[?] => Unit) extends ForwardingFamilyAnswers(inner) {
+open class CountedFamilyAnswers(inner: FamilyAnswers, onAsk: FamilyKeys.AnswerKey[?] => Unit) extends ForwardingFamilyAnswers(inner) {
   override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { onAsk(key); super.around(key) }
 }
 

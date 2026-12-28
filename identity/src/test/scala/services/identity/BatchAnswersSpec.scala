@@ -51,7 +51,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val calls = new AtomicInteger()
     val store = new Filing {
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-        if (calls.incrementAndGet() == 1) throw new IllegalStateException("store down") else super.candidates(query)
+        if calls.incrementAndGet() == 1 then throw new IllegalStateException("store down") else super.candidates(query)
     }
     val batch = new BatchAnswers(store)
     an[IllegalStateException] should be thrownBy batch.candidates(queries.head)
@@ -77,7 +77,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
       override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
         val reading = reads.reading(Question.Candidate(q))
         reading("early:" + q.sortKey)                     // read before the other region's ask began
-        if (calls.incrementAndGet() == 1) { entered.countDown(); release.await() }
+        if calls.incrementAndGet() == 1 then { entered.countDown(); release.await() }
         answered(q, reading)
       }
     }
@@ -129,7 +129,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val depth = new AtomicInteger()
     val store = new Filing {
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-        if (depth.incrementAndGet() == 1) batch.get.candidates(query) else super.candidates(query)
+        if depth.incrementAndGet() == 1 then batch.get.candidates(query) else super.candidates(query)
     }
     batch.set(new BatchAnswers(store))
     batch.get.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1)))

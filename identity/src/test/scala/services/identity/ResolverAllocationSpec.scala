@@ -30,16 +30,16 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     val Batch = 2000
     var sink  = 0.0
     def batch(): Double = {
-      val (_, bytes) = tools.ThreadAllocation.of { var j = 0; while (j < Batch) { sink += body.getAsDouble; j += 1 } }
+      val (_, bytes) = tools.ThreadAllocation.of { var j = 0; while j < Batch do { sink += body.getAsDouble; j += 1 } }
       bytes.toDouble / Batch
     }
-    if (!ResolverAllocationSpec.escapeAnalysisOff) sink += body.getAsDouble
+    if !ResolverAllocationSpec.escapeAnalysisOff then sink += body.getAsDouble
     else {
       batch()
       val perCall = Seq.fill(5)(batch()).sorted.apply(2)
       perCall should be < budget
     }
-    if (sink.isNaN) fail("unreachable")
+    if sink.isNaN then fail("unreachable")
   }
 
   private val listing = MeasuredListing("Samson i Dalila", year = Some(2026), directors = Seq("Darko Tresnjak"), runtime = Some(180))
@@ -65,7 +65,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     ConstraintSolver.forbids(cannot, film, 4, 5) shouldBe true
     ConstraintSolver.forbids(cannot, film, 4, 6) shouldBe false
     ConstraintSolver.forbids(cannot, film, 7, 8) shouldBe false
-    allocatesUnder(8.0)(() => if (ConstraintSolver.forbids(cannot, film, 1, 4)) 1.0 else 0.0)
+    allocatesUnder(8.0)(() => if ConstraintSolver.forbids(cannot, film, 1, 4) then 1.0 else 0.0)
   }
 
   "a title token run" should "be judged without an iterator per call, as startsWith and endsWith judge it" in {
@@ -78,7 +78,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
     val (base, whole) = (tokens("Diuna"), tokens("Kino na leżakach: Diuna"))
     thePoint {
-      allocatesUnder(8.0)(() => if (isTokenRun(base, whole)) 1.0 else 0.0)
+      allocatesUnder(8.0)(() => if isTokenRun(base, whole) then 1.0 else 0.0)
     }
   }
 
@@ -89,9 +89,9 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     val veto    = model.contributions(ListingFilm, measures).collect { case (name, weight) if !weights.Priors(name) && weight >= 0 => weight }.sum
     model.contributionSumWhere(ListingFilm, measures, (name, weight) => !weights.Priors(name) && weight >= 0) shouldBe veto
     model.contributionSumWhere(ListingFilm, measures, (name, _) => name == "nothing") shouldBe 0.0
-    val lent    = model.contributions(ListingFilm, measures).map { case (name, w) => if (weights.Priors(name)) math.max(0.0, w) else w }.sum
+    val lent    = model.contributions(ListingFilm, measures).map { case (name, w) => if weights.Priors(name) then math.max(0.0, w) else w }.sum
     thePoint {
-      model.contributionSumWhere(ListingFilm, measures, (_, _) => true, (name, w) => if (weights.Priors(name)) math.max(0.0, w) else w) shouldBe lent
+      model.contributionSumWhere(ListingFilm, measures, (_, _) => true, (name, w) => if weights.Priors(name) then math.max(0.0, w) else w) shouldBe lent
       allocatesUnder(32.0)(() => weights.ownContributions(measures))
       allocatesUnder(96.0)(() => weights.factsProbability(measures))
     }
@@ -214,13 +214,13 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
     val titles = Seq("Mission Impossible", "Mision Impossible", "Mission Impossibile", "Scary Movie 3", "Scary Movie 4", "Hunt Club", "Hurt Club",
       "Lalka", "Lalkar", "Mission Impossible II", "Mission Impossible III", "Kaili Blues", "Kaila Blues", "Another Round", "Anothre Rounds")
-    for (a <- titles; b <- titles) withClue(s"$a / $b: ")(IdentityMeasures.oneTypoApart(tokens(a), tokens(b)) shouldBe reference(tokens(a), tokens(b)))
+    for a <- titles; b <- titles do withClue(s"$a / $b: ")(IdentityMeasures.oneTypoApart(tokens(a), tokens(b)) shouldBe reference(tokens(a), tokens(b)))
     IdentityMeasures.oneTypoApart(tokens("Kaili Blues"), tokens("Kaila Blues")) shouldBe true
     IdentityMeasures.oneTypoApart(tokens("Scary Movie 3"), tokens("Scary Movie 4")) shouldBe false
     IdentityMeasures.oneTypoApart(tokens("Another Round"), tokens("Anothre Rounds")) shouldBe false
     val (a, b) = (tokens("The Lord of the Rings Return of the King"), tokens("The Lord of the Rings Return of the Kings"))
     thePoint {
-      allocatesUnder(64.0)(() => if (IdentityMeasures.oneTypoApart(a, b)) 1.0 else 0.0)
+      allocatesUnder(64.0)(() => if IdentityMeasures.oneTypoApart(a, b) then 1.0 else 0.0)
     }
   }
 
@@ -245,7 +245,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     val rivals = Seq(scored(Film("Mulholland Drive", year = Some(2001), directors = Some(Seq("David Lynch")), runtime = Some(146))),
       scored(Film("Mulholland Dr.", year = Some(1999), directors = Some(Seq("Someone Else")))), top)
     def reference(rival: Scored): Boolean =
-      if (rival.titleNamesIt) weights.own(rival) > weights.own(top)
+      if rival.titleNamesIt then weights.own(rival) > weights.own(top)
       else {
         val unanswered = top.measures.collect { case (name, IdentityMeasures.MissingFilm) => name }.toSet
         def answered(s: Scored) = weights.ownContributions(s.measures.filterNot { case (name, _) => unanswered(name) })
@@ -254,7 +254,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     rivals.foreach(r => weights.fitsBetter(r, top) shouldBe reference(r))
     val rival = rivals(1)
     thePoint {
-      allocatesUnder(1000.0)(() => if (weights.fitsBetter(rival, top)) 1.0 else 0.0)   // was 10,412
+      allocatesUnder(1000.0)(() => if weights.fitsBetter(rival, top) then 1.0 else 0.0)   // was 10,412
     }
   }
 
@@ -279,5 +279,5 @@ object ResolverAllocationSpec {
 
   /** Runs [[ResolverAllocationSpec]] in this JVM, exiting 1 unless it passes. */
   def main(args: Array[String]): Unit =
-    if (!org.scalatest.tools.Runner.run(Array("-oW", "-s", classOf[ResolverAllocationSpec].getName))) System.exit(1)
+    if !org.scalatest.tools.Runner.run(Array("-oW", "-s", classOf[ResolverAllocationSpec].getName)) then System.exit(1)
 }

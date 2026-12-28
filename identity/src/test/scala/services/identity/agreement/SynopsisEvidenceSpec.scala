@@ -56,7 +56,7 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
     def once() = SynopsisEvidence.veto(janosik, ofDescription(Seq("Four Tanzanian women in Dar-es-Salaam.")), ofWords(Seq("Seko Shamte")),
       Seq(TmdbId(577285) -> ofDescription(Seq("Binti meets Elias and befriends her, so they can stay in Belgium."))), bintiTitles)
     once() shouldBe Some(TmdbId(577285) -> 2)
-    val perTake = _root_.tools.ThreadAllocation.of { var i = 0; while (i < 200) { once(); i += 1 } }._2 / 200
+    val perTake = _root_.tools.ThreadAllocation.of { var i = 0; while i < 200 do { once(); i += 1 } }._2 / 200
     info(s"one veto, its two descriptions' words read: $perTake bytes; a film's words held in its store document: " +
       s"${4 * migom.size} bytes of hashes (${migom.size} words)")
     thePoint {

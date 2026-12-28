@@ -26,7 +26,7 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
   private val ParisDay = LocalDate.of(2027, 1, 31)
   private val RoyalDay = LocalDate.of(2027, 2, 9)
   private def oneRelayAll(spellings: Seq[MeasuredListing]) =
-    for (a <- spellings; b <- spellings) withClue(s"${a.title} | ${b.title}")(RelayStage.oneRelay(a, b) shouldBe true)
+    for a <- spellings; b <- spellings do withClue(s"${a.title} | ${b.title}")(RelayStage.oneRelay(a, b) shouldBe true)
 
   private def measured(l: Listing) = Evidence.of(l, None, TitleDecorations.resolver).measured
 
@@ -94,7 +94,7 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     // "Met Opera in Association with RBO: Macbeth" screen the Met's 2026/27 Macbeth; keyed as the RBO's they formed a
     // relay of their own, apart from the Met's record, and four right takes beside both were left alone
     val day = LocalDate.of(2026, 11, 7)
-    for (title <- Seq("RBO/MET presents MACBETH", "RBO: MACBETH (MET)", "Met Opera in Association with RBO: Macbeth (12A)"))
+    for title <- Seq("RBO/MET presents MACBETH", "RBO: MACBETH (MET)", "Met Opera in Association with RBO: Macbeth (12A)") do
       withClue(title)(RelayStage.relayKeys(measured(on(listing(KinoMuza, title), day))) shouldBe empty)
     RelayStage.relayKeys(measured(on(listing(KinoMuza, "Met Opera 2026-27: Macbeth"), day))) should not be empty
     RelayStage.relayKeys(measured(on(listing(KinoMuza, "Royal Ballet & Opera 2026/27: The Nutcracker"), day))) should not be empty

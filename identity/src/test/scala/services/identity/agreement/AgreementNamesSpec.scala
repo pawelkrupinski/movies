@@ -92,7 +92,7 @@ class AgreementNamesSpec extends AnyFlatSpec with Matchers {
     val work     = (title: String, year: Option[Int]) => record(film(title, year, director))
     def edition(title: String, year: Option[Int]) = record(film(title, year, director))
     def turnedDown(of: SourceRecord, lean: SourceRecord, records: Seq[SourceRecord] = Nil) =
-      Agreement.turnsDown(FamilyVerdict(VoterFamily.Imdb, None, Seq(of), leaning = Some(lean)), Nil, if (records.isEmpty) Seq(of) else records, _ == of)
+      Agreement.turnsDown(FamilyVerdict(VoterFamily.Imdb, None, Seq(of), leaning = Some(lean)), Nil, if records.isEmpty then Seq(of) else records, _ == of)
     val devils = work("The Devils", Some(1971))
     val cut    = "Ken Russell's The Devils: The Director's Cut"
     turnedDown(devils, edition(cut, Some(2002))) shouldBe false

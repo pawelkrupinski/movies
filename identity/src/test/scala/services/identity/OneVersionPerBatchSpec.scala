@@ -31,7 +31,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
     private val serial    = new tools.concurrent.SerialRunner
     private def filed[A](question: Question)(answer: => Answer[A]): Answer[A] = serial.run {
       val first = !handed.contains(question)
-      val handedOut = if (first) Answer.Unknown else answer
+      val handedOut = if first then Answer.Unknown else answer
       handed.getOrElseUpdate(question, mutable.LinkedHashSet.empty) += handedOut
       handedOut
     }

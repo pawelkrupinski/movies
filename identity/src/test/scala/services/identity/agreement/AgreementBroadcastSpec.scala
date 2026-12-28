@@ -166,7 +166,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     var pageRead = false
     val unread = new IdentityLookups {
       def hasDetail(listing: Listing): Boolean                  = listing.page.isDefined
-      def detail(listing: Listing): Answer[Option[DetailFacts]] = if (listing.page.isDefined && !pageRead) Answer.Unknown else Answer.Known(None)
+      def detail(listing: Listing): Answer[Option[DetailFacts]] = if listing.page.isDefined && !pageRead then Answer.Unknown else Answer.Known(None)
       def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
       def film(id: TmdbId): Answer[Option[Film]]  = table.film(id)
     }
@@ -277,8 +277,8 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     def detail(listing: Listing): Answer[Option[DetailFacts]] = table.detail(listing)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
     def film(id: TmdbId): Answer[Option[Film]]  =
-      if (stale(id.value)) table.film(id) match { case Answer.Known(f) => Answer.Known(f.map(_.copy(released = None))); case other => other } else table.film(id)
-    override def releaseDay(id: TmdbId): Answer[Option[LocalDate]] = if (stale(id.value)) Answer.Unknown else super.releaseDay(id)
+      if stale(id.value) then table.film(id) match { case Answer.Known(f) => Answer.Known(f.map(_.copy(released = None))); case other => other } else table.film(id)
+    override def releaseDay(id: TmdbId): Answer[Option[LocalDate]] = if stale(id.value) then Answer.Unknown else super.releaseDay(id)
   }
 
   /** The one record the stage waits on, and has asked for once, is the Met's. */

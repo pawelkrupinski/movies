@@ -25,7 +25,7 @@ class DependencySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep an id it has no dependency for as Unparsed, which encodes to itself" in {
-    for (id <- Seq("tried|nonsense", "asked|nonsense", "tmdb|detail|not-a-key", "tmdb|candidates|no-kind", "tmdb|film|abc", "tmdb|bogus|1", "nothing"))
+    for id <- Seq("tried|nonsense", "asked|nonsense", "tmdb|detail|not-a-key", "tmdb|candidates|no-kind", "tmdb|film|abc", "tmdb|bogus|1", "nothing") do
       Dependency.parse(id) shouldBe Unparsed(id)
     Dependency.encode(Unparsed("nothing")) shouldBe "nothing"
   }

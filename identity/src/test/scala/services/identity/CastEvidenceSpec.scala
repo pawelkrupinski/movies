@@ -246,7 +246,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     val cast   = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1, name * 100 + 2))).get
     val listed = ListedCast.ofHashes(Seq(101, 102, 501, 502))
     var sink   = 0
-    val bytes  = tools.costs.AllocationMeter.once { var call = 0; while (call < 2000) { sink += cast.namedBy(listed) + cast.hashCode; call += 1 } }
+    val bytes  = tools.costs.AllocationMeter.once { var call = 0; while call < 2000 do { sink += cast.namedBy(listed) + cast.hashCode; call += 1 } }
     sink should not be 0
     bytes / 2000 should be < 16L
   }
@@ -261,7 +261,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "the mismatch" should "stand down for an animated film or a documentary (TMDB genres 16, 99): a dub's voices, a documentary's contributors" in {
-    for (genre <- CastEvidence.VoiceOrContributorGenres)
+    for genre <- CastEvidence.VoiceOrContributorGenres do
       CastEvidence.mismatch(Seq(lalkaAt(helios)), film(doll1968, 1968, "Wojciech Has", genres = Drama | Film.genreBitsOf(Seq(genre))),
         Some("pl"), castIsTheFilms = true) shouldBe None
   }

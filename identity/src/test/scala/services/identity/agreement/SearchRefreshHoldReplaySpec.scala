@@ -20,7 +20,7 @@ import tools.ThePoint.thePoint
  *  extending 11-12's "they should stay the same until all is resolved for the new one"): the previous take stands, typed
  *  Pending, until the new candidate's answers are in, however long (R1, 2026-12-04: every wait ends, so no bound). Never a film the cluster was not served before (the dropped Option B). */
 class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
-  import SearchRefreshHoldReplaySpec._
+  import SearchRefreshHoldReplaySpec.*
 
   "a cluster whose refreshed search names a new candidate" should "keep its previous take, Pending, until the candidate's poster is filed" in {
     val world = new World
@@ -89,7 +89,7 @@ object SearchRefreshHoldReplaySpec {
     val clock = new tools.MutableClock(java.time.Instant.parse("2026-11-12T15:40:00Z"))
     private val game      = FilmTable.F(Game, "Game", 2026, "Jane Doe", 100)
     private val blindGame = FilmTable.F(BlindGame, "Blind Game", 2025, "John Roe", 90)
-    private var table     = new FilmTable(if (searchRefreshed) Seq(game, blindGame) else Seq(game), normalizer)
+    private var table     = new FilmTable(if searchRefreshed then Seq(game, blindGame) else Seq(game), normalizer)
     private val filed     = mutable.Set.empty[String]
     /** The searches the stage asked: a refresh files each by its own id, as the family store files a search's documents. */
     private val asked     = mutable.Set.empty[services.identity.vocabulary.CandidateQuery]
@@ -119,7 +119,7 @@ object SearchRefreshHoldReplaySpec {
     private var lastModel = model(listings)
     /** One projection's apply: a new version, unless `sameVersion` (a tick with nothing filed). */
     def applied(sameVersion: Boolean = false, listings: Seq[Listing] = this.listings): ResolverDecision = {
-      if (!sameVersion) { version += 1; lastModel = model(listings) }
+      if !sameVersion then { version += 1; lastModel = model(listings) }
       stage.apply(lastModel, key => listings.find(_.key == key), version).decisions.head
     }
     def outcome(decision: ResolverDecision): TakeOutcome = stage.waits.outcomeOf(decision)

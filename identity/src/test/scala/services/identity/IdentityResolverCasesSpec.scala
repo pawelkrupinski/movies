@@ -1664,11 +1664,11 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     def read(title: String, lean: Boolean) = {
       val whole = models.CinemaMovie(models.Movie(title), KinoMuza, None, None, None, Nil, Nil,
         Seq(models.Showtime(java.time.LocalDateTime.of(2026, 10, 22, 20, 0), None), models.Showtime(java.time.LocalDateTime.of(2026, 10, 24, 18, 0), None)))
-      Listing.of(KinoMuza, if (lean) models.LeanListing.leanFilm(whole, LeanStageWorks.billsStageWork) else whole, normalizer)
+      Listing.of(KinoMuza, if lean then models.LeanListing.leanFilm(whole, LeanStageWorks.billsStageWork) else whole, normalizer)
     }
     val merrier = F(80616, "The More the Merrier", 1943, "George Stevens", 104, 10)
     val carol   = F(17979, "A Christmas Carol", 2009, "Robert Zemeckis", 96, 30)
-    for ((title, film) <- Seq("Pornfilmfestival: The more the merrier" -> merrier, "A Christmas Carol by Patrick Barlow" -> carol)) {
+    for (title, film) <- Seq("Pornfilmfestival: The more the merrier" -> merrier, "A Christmas Carol by Patrick Barlow" -> carol) do {
       val lean = read(title, lean = true)
       lean.screenings.season shouldBe Some(2026)
       lean.screenings.days shouldBe Nil
@@ -3215,7 +3215,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
 
   it should "stand against a single source billing an older film, however many venues bill it" in {
     // the same single source billing a film of no current year names one film against another (DE "Kohlhiesels Töchter")
-    val films  = camouflageFilms.map(f => if (f.id == 1735950) f.copy(year = 2014) else f)
+    val films  = camouflageFilms.map(f => if f.id == 1735950 then f.copy(year = 2014) else f)
     val linked = linkedCamouflage(listing(KinoMikro, "CAMOUFLAGE"))
     val r = shipped(linked +: filmstartsCamouflage(2014), films)
     withClue(r.decisionOf(linked.key).render)(r.decisionOf(linked.key).explanation.exists(_.contains("overruled")) shouldBe false)
@@ -3276,7 +3276,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
       F(646073, "Mira", 2016, "Lloyd Belcher", 42, 0.4074, releaseCountries = Some("US")),
       F(1537312, "Mira", 2025, "Sóllon Rodrigues", 0, 0.4504, releaseCountries = Some("BR"))).map(f => f.copy(suggested = f.id == 864101))
     val linked = de.take(10).zipWithIndex.map { case (v, i) =>
-      fed(listing(v, if (i < 5) "MIRA" else "Mira"), "cineamo", "1621242m").copy(originalTitle = Some("Last Signal")) }
+      fed(listing(v, if i < 5 then "MIRA" else "Mira"), "cineamo", "1621242m").copy(originalTitle = Some("Last Signal")) }
     val stated = de.slice(10, 12).map(v => listing(v, "MIRA", Some(2026), Some("Marie Limkilde"), Some(85))
       .copy(originalTitle = Some("Mira"), page = Some("https://www.kinoheld.de/film/mira"))) ++
       de.slice(12, 17).map(v => fed(listing(v, "Mira", Some(2025), Some("Marie Limkilde"), Some(86)), "webedia", "1000027463"))

@@ -29,7 +29,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     withClue(s"p=$p ${model.explain(ListingFilm, IdentityMeasures.listingFilm(l, f, None, 0, 0))}")(body)
 
   private def listings(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean): Double =
-    model.probability(ListingListing, IdentityMeasures.listingListing(a, b, if (sameVenue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
+    model.probability(ListingListing, IdentityMeasures.listingListing(a, b, if sameVenue then IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   "identity-weights.json" should "load, with both scopes, their calibration and their thresholds" in {
     model.scopes.keySet shouldBe Set(ListingFilm, ListingListing)
@@ -56,7 +56,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   it should "weigh a category naming more of the other side no lower than one naming less, in every scope" in {
     // IdentityMeasures.EvidenceOrder, fitted by pool-adjacent-violators in IdentityCalibrate: an
     // unconstrained table once put "Ken Russell's The Devils" (decorated) below Tommy (no shared word).
-    for ((scope, m) <- model.scopes; (signal, order) <- IdentityMeasures.EvidenceOrder; w <- m.signals.get(signal)) {
+    for (scope, m) <- model.scopes; (signal, order) <- IdentityMeasures.EvidenceOrder; w <- m.signals.get(signal) do {
       val weights = order.flatMap(c => w.categories.get(c).map(c -> _))
       weights.sliding(2).foreach {
         case Seq((stronger, a), (weaker, b)) => withClue(s"$scope $signal: $stronger $a vs $weaker $b")(a should be >= b)
@@ -209,7 +209,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   }
 
   private def listingsApart(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean) =
-    LearnedCannotLinks.learnedListingListing(model, IdentityMeasures.listingListing(a, b, if (sameVenue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
+    LearnedCannotLinks.learnedListingListing(model, IdentityMeasures.listingListing(a, b, if sameVenue then IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   private def filmDenied(l: MeasuredListing, f: Film, corroborating: Int) = {
     val measures = IdentityMeasures.listingFilm(l, f, searchRank = None, rivals = 0, corroboratingVenues = corroborating)

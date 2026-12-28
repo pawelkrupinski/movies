@@ -17,7 +17,7 @@ class PosterEvidenceSpec extends AnyFlatSpec with Matchers {
     val rnd   = new scala.util.Random(seed)
     val cells = Array.fill(6, 4)(rnd.nextInt(256))
     val image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
-    for (y <- 0 until h; x <- 0 until w) {
+    for y <- 0 until h; x <- 0 until w do {
       val g = cells(y * 6 / h)(x * 4 / w)
       image.setRGB(x, y, (g << 16) | (g << 8) | g)
     }

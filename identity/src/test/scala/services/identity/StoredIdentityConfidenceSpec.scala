@@ -4,7 +4,7 @@ import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredList
 import tools.SpecClock.given
 
 import models.RatingGate
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -126,7 +126,7 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
     directors = Some(Seq("Steve Cox")), runtime = Some(85))
   private def venuesListing(n: Int): Seq[(String, MeasuredListing)] = (1 to n).map { i =>
     val title = Seq("Shaun das Schaf - Spuk im Kürbisfeld", "Shaun das Schaf – Spuk im Kürbisfeld", "SHAUN DAS SCHAF: Spuk im Kürbisfeld")(i % 3)
-    s"Kino $i" -> MeasuredListing(title, year = Option.when(i % 4 == 0)(2026), directors = if (i % 5 == 0) Seq("Steve Cox") else Nil,
+    s"Kino $i" -> MeasuredListing(title, year = Option.when(i % 4 == 0)(2026), directors = if i % 5 == 0 then Seq("Steve Cox") else Nil,
       runtime = Option.when(i % 2 == 0)(85 + i % 3))
   }
 

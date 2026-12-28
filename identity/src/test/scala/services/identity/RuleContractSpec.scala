@@ -43,7 +43,7 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
     val agreed   = (1 to families.size).flatMap(families.combinations).map(c => "agreed:" + c.sorted.mkString("+"))
     val kinds    = Seq(Correction.Families, Correction.Filmweb, Correction.Poster)
     val against  = (1 to kinds.size).flatMap(kinds.combinations).map(_.map(kind => s"$kind: says so").mkString("; ")) ++ Seq("relay: newer")
-    val corrected = for (says <- against; film <- Seq(Some(1), None)) yield Correction.ruleOf(Correction.Outcome(film.map(TmdbId(_)), s"x — $says"))
+    val corrected = for says <- against; film <- Seq(Some(1), None) yield Correction.ruleOf(Correction.Outcome(film.map(TmdbId(_)), s"x — $says"))
     undeclared(agreed ++ corrected) shouldBe empty
     RuleContract.kindOf(RuleId("withdrawal:judged-wrong")) shouldBe Some(RuleKind.PopulationIndependent)
     RuleContract.kindOf(RuleId("withdrawal:filmweb")) shouldBe Some(RuleKind.NonMonotone)

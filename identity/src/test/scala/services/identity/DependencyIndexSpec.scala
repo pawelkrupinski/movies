@@ -52,25 +52,25 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     def step(): Option[String] = {
       val read  = universe(random.nextInt(universe.size))
       val same  = random.nextBoolean()
-      if (!same) inputs(read) = inputs(read) + 1 + random.nextInt(2)
+      if !same then inputs(read) = inputs(read) + 1 + random.nextInt(2)
       val readers = memo.keys.filter(key => memo.get(key).exists(_.reads.contains(read))).toSet
       val movedFor = readers.filter(key => !stands(key))
       val wasChecked = memo.keys.filter(memo.isChecked).toSet
-      val pushedWrong = if (VerdictIndex.pushed(read)) {
+      val pushedWrong = if VerdictIndex.pushed(read) then {
         val reached   = memo.moved(_ == read, inputs.get)
         val unchecked = wasChecked -- memo.keys.filter(memo.isChecked)
-        if (reached != movedFor.size) Some(s"$read moved for ${movedFor.size} readers, the push index reached $reached")
+        if reached != movedFor.size then Some(s"$read moved for ${movedFor.size} readers, the push index reached $reached")
         else Option.when(!unchecked.subsetOf(movedFor))(s"$read unchecked ${unchecked -- movedFor}, whose read of it did not move")
       } else { version += 1; filings += version -> read.filing; None }
-      if (pushedWrong.isDefined) return pushedWrong
+      if pushedWrong.isDefined then return pushedWrong
       memo.newPass()
       // the next pass: what the index calls clean stands as it is; the rest is read again, and decided again where moved
       val wrong = memo.keys.toSeq.sorted.flatMap { key =>
         val clean = memo.clean(key, 0L, version, filedSince)
-        if (!clean) { if (stands(key)) memo.check(key, 0L, version) else record(key) }
+        if !clean then { if stands(key) then memo.check(key, 0L, version) else record(key) }
         Option.when(clean && !stands(key))(s"$key read $read, which moved, yet the index calls it clean")
       }.headOption
-      if (random.nextInt(8) == 0) record(s"e${random.nextInt(30)}")
+      if random.nextInt(8) == 0 then record(s"e${random.nextInt(30)}")
       wrong
     }
   }
@@ -155,16 +155,16 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
 
     /** One document moved (or filed again as it was), then a pass. Fails with a receipt whose search moved unreached. */
     def step(): Option[String] = {
-      if (random.nextInt(10) == 0) {
+      if random.nextInt(10) == 0 then {
         // the process before files a document after its last pass, then stops: no filing of it reaches the next one
-        if (random.nextBoolean()) { val moved = values.keys.toSeq.sorted.apply(random.nextInt(values.size)); values(moved) += 1 }
+        if random.nextBoolean() then { val moved = values.keys.toSeq.sorted.apply(random.nextInt(values.size)); values(moved) += 1 }
         boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
       }
       memo.newPass()
-      index.primed(if (first) services.identity.agreement.AgreementStage.Apply.First else services.identity.agreement.AgreementStage.Apply.Later)
+      index.primed(if first then services.identity.agreement.AgreementStage.Apply.First else services.identity.agreement.AgreementStage.Apply.Later)
       first = false
       val document = values.keys.toSeq.sorted.apply(random.nextInt(values.size))
-      if (random.nextBoolean()) values(document) += 1 + random.nextInt(2)
+      if random.nextBoolean() then values(document) += 1 + random.nextInt(2)
       fileDocument(document)
       // as the stage's dirty index reads it: each search filed since read again, the first that moved deciding it again whole
       val stands: (Dependency, Long) => Boolean = {
@@ -173,7 +173,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
       }
       val wrong = memo.keys.toSeq.sorted.flatMap { key =>
         val entry = memo.get(key).get
-        if (memo.clean(key, 0L, version, filedSince, stands)) {
+        if memo.clean(key, 0L, version, filedSince, stands) then {
           entry.reads.collectFirst { case (Dependency.Lookup(_, _, Question.Candidate(query)), digest) if digest != answer(query) =>
             s"$key read $query, whose answer moved with $document, yet no filing of its own reached it" }
         } else {
@@ -183,7 +183,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
           None
         }
       }.headOption
-      if (random.nextInt(6) == 0) record(s"e${random.nextInt(12)}")
+      if random.nextInt(6) == 0 then record(s"e${random.nextInt(12)}")
       index.pruned(query => memo.reads(Dependency.searchId(query)))
       wrong
     }

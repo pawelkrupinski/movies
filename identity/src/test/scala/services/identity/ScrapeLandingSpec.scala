@@ -32,7 +32,10 @@ class ScrapeLandingSpec extends AnyFlatSpec with Matchers with ListingIntakeFixt
 
   it should "be Unread, naming that a landing always decides, when no write was needed" in {
     val landed = ScrapeLanding.Landed.of(Success(GuardedWrite.Unneeded))
-    landed should matchPattern { case ScrapeLanding.Landed.Unread(cause: IllegalStateException) if cause.getMessage == "a landing always decides" => }
+    landed match {
+      case ScrapeLanding.Landed.Unread(cause: IllegalStateException) if cause.getMessage == "a landing always decides" => succeed
+      case other                                                                                                      => fail(s"expected Unread, got $other")
+    }
     landed.decided shouldBe false
   }
 

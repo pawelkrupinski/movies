@@ -17,16 +17,16 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   private def graph(seed: Long): (Seq[Int], Seq[Constraint[Int]]) = {
     val rnd   = new Random(seed)
     val nodes = 0 until (3 + rnd.nextInt(10))
-    val cs = for {
+    val cs = for
       a <- nodes; b <- nodes if a < b && rnd.nextDouble() < 0.45
-    } yield if (rnd.nextDouble() < 0.12) Constraint(a, b, must = false, 0, "cannot")
+    yield if rnd.nextDouble() < 0.12 then Constraint(a, b, must = false, 0, "cannot")
             else Constraint(a, b, must = true, 1 + rnd.nextInt(3), "must")
     (nodes, cs)
   }
 
   private def presented(seed: Long, nodes: Seq[Int], cs: Seq[Constraint[Int]]) = {
     val rnd = new Random(seed)
-    (rnd.shuffle(nodes), rnd.shuffle(cs).map(c => if (rnd.nextBoolean()) c.copy(a = c.b, b = c.a) else c))
+    (rnd.shuffle(nodes), rnd.shuffle(cs).map(c => if rnd.nextBoolean() then c.copy(a = c.b, b = c.a) else c))
   }
 
   private def firstOrderViolation(presentation: Presentation): Option[Long] = (1L to 3000L).find { seed =>
@@ -90,7 +90,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   // one web film per venue. A decorated spelling (D, a title segment) reaching both sides is ambiguous in its tier too.
   it should "join the ambiguous nodes of one title to each other, never to either side they reach (K ~ M, K ~ C, M ≁ C)" in {
     val bare = Seq("K1", "K2", "K3")
-    val sameTitle = for { a <- bare ++ Seq("C", "M"); b <- bare if a != b && !(bare.contains(a) && a > b) } yield Constraint(a, b, must = true, 2, "same-title")
+    val sameTitle = for  a <- bare ++ Seq("C", "M"); b <- bare if a != b && !(bare.contains(a) && a > b)  yield Constraint(a, b, must = true, 2, "same-title")
     // C is also cannot-linked to a Z it reaches by no must-link: a side of its ambiguity still
     val cs = sameTitle ++ Seq(Constraint("C", "M", must = true, 2, "same-title"), Constraint("C", "M", must = false, 0, "denies-film"), Constraint("C", "Z", must = false, 0, "denies-film")) ++
       Seq("K1", "C", "M").map(Constraint("D", _, must = true, 4, "title-segment"))

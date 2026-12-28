@@ -26,7 +26,7 @@ final class PagedScrapeArchive(rows: Seq[ArchivedScrape], pageSize: Int, complet
   def scan(consume: Seq[ArchivedScrape] => Unit): tools.ScanOutcome = scanVenues(_ => true)(consume)
   override def scanVenues(keep: Cinema => Boolean)(consume: Seq[ArchivedScrape] => Unit): tools.ScanOutcome = {
     val pages = rows.filter(row => keep(row.cinema)).grouped(pageSize).toSeq
-    pages.take(if (completes) pages.size else 1).foreach { page =>
+    pages.take(if completes then pages.size else 1).foreach { page =>
       pagesServed += 1
       venuesServed ++= page.map(_.cinema)
       consume(page)

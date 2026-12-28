@@ -66,7 +66,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
         val removed = Seq.fill(random.nextInt(3))(StoredFamilyId(s"f${random.nextInt(8)}")).toSet ++ added.map(_.family)
         writes.replace(removed, added)
         inTurn.write(removed, added.iterator.flatMap(_.build()))
-        if (random.nextInt(10) == 0) writes.flush()
+        if random.nextInt(10) == 0 then writes.flush()
       }
       writes.flush()
       withClue(s"seed $seed: ")(coalesced.held.toMap shouldBe inTurn.held.toMap)
@@ -106,7 +106,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     val returned = new java.util.concurrent.atomic.AtomicBoolean(false)
     // lets the interrupted write end once close waits for it -- or has returned without waiting
     java.util.concurrent.CompletableFuture.runAsync { () =>
-      while (!returned.get && closer.getState != Thread.State.TIMED_WAITING) Thread.onSpinWait()
+      while !returned.get && closer.getState != Thread.State.TIMED_WAITING do Thread.onSpinWait()
       unwind.release()
     }
     writes.close()

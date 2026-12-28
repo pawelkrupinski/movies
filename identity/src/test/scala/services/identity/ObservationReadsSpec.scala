@@ -215,7 +215,7 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
   private final class ForgetsAfterFirstEntry(race: java.util.concurrent.atomic.AtomicReference[Runnable])
       extends java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked] {
     private val spent = new java.util.concurrent.atomic.AtomicBoolean()
-    private def raced[A](made: A): A = { if (spent.compareAndSet(false, true)) race.get.run(); made }
+    private def raced[A](made: A): A = { if spent.compareAndSet(false, true) then race.get.run(); made }
     override def putIfAbsent(key: Question, value: ObservationReads.Asked) = raced(super.putIfAbsent(key, value))
     override def computeIfAbsent(key: Question, make: java.util.function.Function[? >: Question, ? <: ObservationReads.Asked]) =
       raced(super.computeIfAbsent(key, make))

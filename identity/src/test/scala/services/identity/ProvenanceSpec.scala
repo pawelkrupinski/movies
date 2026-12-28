@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Denial, PinConstraints, TitleDecorations}
 import tools.ThePoint.thePoint
 
@@ -54,12 +54,12 @@ class ProvenanceSpec extends AnyFlatSpec with Matchers {
       "a house sparing a denial"        -> """_\.kind == Denial\.Kind\.AnotherHousesSeason""".r,
       "a present-only flag"             -> """presentOnly""".r)
     files.size should be > 100
-    val found = for {
+    val found = for
       file <- files if !definers(file.getFileName.toString)
       (line, n) <- Files.readAllLines(file, StandardCharsets.UTF_8).asScala.zipWithIndex
       code = line.replaceAll("""//.*$""", "") if !code.trim.startsWith("*") && !code.trim.startsWith("/**")
       (what, pattern) <- Reads if pattern.findFirstIn(code).isDefined
-    } yield s"${file.getFileName}:${n + 1} reads $what past the table: ${line.trim}"
+    yield s"${file.getFileName}:${n + 1} reads $what past the table: ${line.trim}"
     thePoint {
       found shouldBe empty
     }

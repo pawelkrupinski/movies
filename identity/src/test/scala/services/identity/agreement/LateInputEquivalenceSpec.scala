@@ -27,12 +27,12 @@ import tools.ThePoint.thePoint
  * cures it, the spec fails until the mark comes off.
  */
 class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
-  import LateInputEquivalenceSpec._
+  import LateInputEquivalenceSpec.*
   import LateInputs.{Kind, Restart}
 
   /** Every case of `kind`, under every absence it can have and every restart: the divergences. */
   private def divergences(cases: Seq[LateInputs.Scenario]): Seq[String] =
-    IndependentCases.flatMap(for { c <- cases; restart <- Restart.values.toSeq } yield c -> restart) { case (c, restart) =>
+    IndependentCases.flatMap(for  c <- cases; restart <- Restart.values.toSeq  yield c -> restart) { case (c, restart) =>
       LateInputs.divergence(c, restart)
     }
 
@@ -45,8 +45,8 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
 
   /** `cases` held to the whole resolve — as a known failure when the incremental path does not cure them yet. */
   private def holds(title: String, behaviour: String, cases: Seq[LateInputs.Scenario], pending: Boolean): Unit =
-    if (cases.nonEmpty) {
-      if (pending) title should behaviour in pendingUntilFixed { divergences(cases) shouldBe empty }
+    if cases.nonEmpty then {
+      if pending then title should behaviour in pendingUntilFixed { divergences(cases) shouldBe empty }
       else title should behaviour in { divergences(cases) shouldBe empty }
     }
 
@@ -101,7 +101,7 @@ object LateInputEquivalenceSpec extends LalkaPoster {
   /** `table` with only the searches `reach` lets through answering: a film its title search and IMDb's suggestions miss
    *  is reached only by what `reach` allows — an IMDb id's find, a person's filmography — its record answering all the same. */
   private def reaching(table: FilmTable)(reach: services.identity.vocabulary.CandidateQuery => Boolean): IdentityLookups = new ForwardingIdentityLookups(table) {
-    override def candidates(query: services.identity.vocabulary.CandidateQuery): Answer[Seq[Hit]] = if (reach(query)) super.candidates(query) else Answer.Known(Nil)
+    override def candidates(query: services.identity.vocabulary.CandidateQuery): Answer[Seq[Hit]] = if reach(query) then super.candidates(query) else Answer.Known(Nil)
   }
   private def unsearched(table: FilmTable): IdentityLookups = reaching(table)(_ => false)
   private def everyAbsence(s: Scenario): Seq[Scenario] = Absence.values.toSeq.map(s.withAbsence)
@@ -189,7 +189,7 @@ object LateInputEquivalenceSpec extends LalkaPoster {
     import FantasyCatalogue.{hit, item, id as fantasy}
     val catalogue = new CatalogueAnswers {
       def linked(page: String): Answer[Seq[CatalogueId]]     = Answer.Known(Nil)
-      def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(if (id == fantasy) Seq(hit) else Nil)
+      def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(if id == fantasy then Seq(hit) else Nil)
     }
     Scenario("Fantasy's catalogue id", Kind.Catalogue,
       Seq(FilmTable.listing(Multikino, "Fantasy").copy(catalogueIds = Seq(fantasy))),

@@ -30,7 +30,7 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
     val atHelios    = VenueShape(keys.drop(1), VenueSlotMemo.Key("Helios", 1, 1, 1, 1), Nil, 3L)
     val shape = FilmShape(keys.toSet, keys, Map("Lalka" -> 2), Map(Multikino -> atMultikino, Helios -> atHelios))
     val fresh = ListingKey.Native(new String("Helios"), new String("lalka"), new String("Lalka"))
-    val again = shape.over(keys.toSet + fresh, k => if (k == fresh) fresh else k)
+    val again = shape.over(keys.toSet + fresh, k => if k == fresh then fresh else k)
     again.venues(Multikino) should be theSameInstanceAs atMultikino
     again.venues(Helios).keys.head should be theSameInstanceAs fresh
   }

@@ -41,7 +41,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   /** TMDB, whose store holds Klondike as 913760 -- not yet, until `filed` -- and answers every search with nothing. */
   private def tmdbHoldingKlondike(filed: => Boolean = true) =
     new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil),
-      films = tmdbId => if (!filed) Answer.Unknown else Answer.Known(Option.when(tmdbId == TmdbId(913760))(klondike)))
+      films = tmdbId => if !filed then Answer.Unknown else Answer.Known(Option.when(tmdbId == TmdbId(913760))(klondike)))
 
   /** [[resolution]] with the model's best TMDB candidate for the unmatched Klondike cluster set to `candidate`. */
   private def resolutionVoting(candidate: Option[ResolverDecision.Leaning]) =
@@ -146,7 +146,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   it should "read the fill again once TMDB answers what it could not, never keeping a verdict decided blind" in {
     val seventeen = new SeventeenTour
     var answered = false
-    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => if (answered) Answer.Known(Nil) else Answer.Unknown, films = _ => Answer.Known(None))
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => if answered then Answer.Known(Nil) else Answer.Unknown, films = _ => Answer.Known(None))
     val stored = new InMemoryAgreementVerdicts
     val stage  = seventeenStage(seventeen, stored, tmdb)
     val blind = stage.apply(seventeen.model, seventeen.byKey.get, version = 1).decisions.head
@@ -169,7 +169,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     private val seventeen = new SeventeenTour
     var answered, attempted, givenUp = false
     var searched = 0
-    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => { searched += 1; if (answered) Answer.Known(Nil) else Answer.Unknown }, films = _ => Answer.Known(None))
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => { searched += 1; if answered then Answer.Known(Nil) else Answer.Unknown }, films = _ => Answer.Known(None))
     val stored   = new InMemoryAgreementVerdicts
     val stage    = PinnedStage(seventeen.families, NoFilmLookups, stored, tmdbOf = _ => Answer.Known(None), tmdb = Some(tmdb), attempted = {
         case _: Question.Candidate => attempted
@@ -352,7 +352,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     def stageOver(unanswered: Boolean) = PinnedStage(Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = unanswered)), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(None))
     val waiting = stageOver(unanswered = true).questionsOf(bare)
     waiting should not be empty
-    all(waiting.toSeq) should matchPattern { case Question.Family(VoterFamily.Imdb, _) => }
+    waiting.toSeq.foreach {
+      case Question.Family(VoterFamily.Imdb, _) => succeed
+      case other                                => fail(s"expected an Imdb family question, got $other")
+    }
     waiting.collect { case Question.Family(_, q) => q } should contain(s"title|${bare.title}")
     stageOver(unanswered = false).questionsOf(bare) shouldBe empty
     stageOver(unanswered = true).questionsOf(listing(KinoMuza, "Karnet na festiwal")) shouldBe empty
@@ -659,7 +662,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     var reads  = 0
     var imdb   = Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948")))
     val families = CountedFamilyAnswers.each(agreeing().map { case (voter, answers) => voter -> (new ForwardingFamilyAnswers(answers) {
-      private def held = if (voter == VoterFamily.Imdb) new HeldFamilyAnswers(voter, imdb) else answers
+      private def held = if voter == VoterFamily.Imdb then new HeldFamilyAnswers(voter, imdb) else answers
       override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(held)
       override def fresh(question: String) = held.fresh(question)
     }: FamilyAnswers) }, () => reads += 1)
@@ -860,7 +863,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     var filed = false
     val refiled = new AnswerChanges {
       def changedSince(version: Long): Option[Set[String]] =
-        Some(if (filed && version < 2) verdicts.all().filter(_.correction.isEmpty).head.reads.keySet.map(services.identity.vocabulary.Dependency.encode).filter(q => q.startsWith("filmweb|") || q.startsWith("rt|")) else Set.empty)
+        Some(if filed && version < 2 then verdicts.all().filter(_.correction.isEmpty).head.reads.keySet.map(services.identity.vocabulary.Dependency.encode).filter(q => q.startsWith("filmweb|") || q.startsWith("rt|")) else Set.empty)
     }
     val again = agreedStage(dissent, verdicts, changes = refiled)
     again.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe Some(TmdbId(913760))   // the restart trusts what it kept

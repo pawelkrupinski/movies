@@ -56,7 +56,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
 
   private def decision(film: Option[Int], members: ProjectedListing*): ResolverDecision =
     ResolverDecision(members.map(_.listing.key).sorted, film.map(TmdbId(_)), 0.9,
-      if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
+      if film.isDefined then ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
 
   private def resolution(decisions: ResolverDecision*): Resolution = {
     val ds = decisions.sortBy(_.members.head)(using ListingKey.ordering)
@@ -122,7 +122,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   "The films a first projection wrote" should "project to themselves: a second projection changes no id, key or record" in {
     val r     = resolution(decision(Some(1), lalka*), decision(None, obcy*))
     val first = plan(lalka ++ obcy, r)
-    val withDetails = first.copy(films = first.films.map(f => if (f.record.tmdbId.isDefined) detailed(f, "Lalka", 2026) else f))
+    val withDetails = first.copy(films = first.films.map(f => if f.record.tmdbId.isDefined then detailed(f, "Lalka", 2026) else f))
     val second = plan(lalka.reverse ++ obcy, r, storedOf(withDetails), counters(first))
     second.films.map(f => (f.id, f.key, f.record)) should contain theSameElementsAs withDetails.films.map(f => (f.id, f.key, f.record))
     second.regroupings.isEmpty shouldBe true
@@ -240,7 +240,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val decisions = Seq(decision(None, obcy*), decision(None, obcy*).copy(unanswered = 1)(DecisionTrace.Empty), decision(Some(348), obcy*),
       decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("wikidata", "Q141180912", 1.0)))(DecisionTrace.Empty))
     decisions.foreach { d =>
-      val record = if (d.film.isEmpty) written else written.copy(tmdbId = d.film, imdbId = None, wikidataId = None)
+      val record = if d.film.isEmpty then written else written.copy(tmdbId = d.film, imdbId = None, wikidataId = None)
       val stored = StoredMovieRecord("Obcy", Some(1979), record, FilmId("obcy|1979"), Some("obcy|1979"))
       def drafted(stored: Seq[StoredMovieRecord]) =
         draftWhole(obcy, resolution(d), stored, FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
@@ -382,7 +382,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   private val hasRead      = SourceData(releaseYear = Some(1968), director = Seq("Wojciech Jerzy Has"), runtimeMinutes = Some(159))
   private val kawalskiRead = SourceData(releaseYear = Some(2026), director = Seq("Maciej Kawalski"), runtimeMinutes = Some(162))
   private def readingPages(reads: String => Option[SourceData]): VenuePageFacts =
-    (cinema, page) => if (cinema == KinoApollo) reads(page) else None
+    (cinema, page) => if cinema == KinoApollo then reads(page) else None
   private val bothRead = readingPages(Map(hasPage -> hasRead, kawalskiPage -> kawalskiRead).get)
   private def detailOf(slot: SourceData) = (slot.filmUrl, slot.releaseYear, slot.director, slot.runtimeMinutes)
 

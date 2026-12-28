@@ -14,7 +14,7 @@ import scala.collection.mutable
  *  2026-10-25: Bałtyk's "Klub Konesrea: Ktoś całkiem obcy" joined Na Starówce's corrected cluster, and both listings showed
  *  the model's 2007 film until the families and the poster were in, 21 s later). Replayed over a [[CorrectionWorld]]. */
 class CorrectionArrivalOrderSpec extends AnyFlatSpec with Matchers {
-  import CorrectionWorld._
+  import CorrectionWorld.*
   import CorrectionArrivalOrderSpec.Run
 
   "a listing joining a corrected cluster" should "be taken as the corrected film at every apply, whichever of it and its answers comes first" in {
@@ -34,7 +34,7 @@ class CorrectionArrivalOrderSpec extends AnyFlatSpec with Matchers {
 }
 
 object CorrectionArrivalOrderSpec {
-  import CorrectionWorld._
+  import CorrectionWorld.*
 
   /** One history: the first listing alone, corrected; then the joining listing and its answers — its poster hashed and
    *  its title's family questions answered — in the order given. `seen`: every listing's take at each apply. */
@@ -53,10 +53,10 @@ object CorrectionArrivalOrderSpec {
     applied()
     world.file("filed|elsewhere")   // past the boot's pass: what the worker's projection meets afresh is asked inline
     applied()
-    if (answersFirst) world.answers()
+    if answersFirst then world.answers()
     listings = Seq(first, joined)
     applied()
-    if (!answersFirst) { applied(); world.answers() }
+    if !answersFirst then { applied(); world.answers() }
     applied()
     applied()
   }

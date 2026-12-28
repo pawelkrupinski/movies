@@ -32,7 +32,7 @@ class IdentityListingIntakeVersionedLandingSpec extends AnyFlatSpec with Matcher
     private val reads   = new AtomicInteger
     def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]] = {
       val seen = inner.read(cinema)
-      if (reads.incrementAndGet() <= racers) { barrier.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () }
+      if reads.incrementAndGet() <= racers then { barrier.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () }
       seen
     }
     def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite = inner.putIf(cinema, expected, state)
@@ -44,7 +44,7 @@ class IdentityListingIntakeVersionedLandingSpec extends AnyFlatSpec with Matcher
     private val reads   = new AtomicInteger
     override def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] = {
       val seen = super.readVersioned(cinema)
-      if (reads.incrementAndGet() <= racers) { barrier.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () }
+      if reads.incrementAndGet() <= racers then { barrier.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () }
       seen
     }
   }
@@ -92,7 +92,7 @@ class IdentityListingIntakeVersionedLandingSpec extends AnyFlatSpec with Matcher
     val ledger     = new ScrapeGuardLedger {
       def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]] = inner.read(cinema)
       def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite =
-        if (failures.getAndDecrement() > 0) VersionedWrite.Failed else inner.putIf(cinema, expected, state)
+        if failures.getAndDecrement() > 0 then VersionedWrite.Failed else inner.putIf(cinema, expected, state)
     }
     val accepted   = new InMemoryScrapeArchiveRepository
     val target     = intake(accepted, ledger)

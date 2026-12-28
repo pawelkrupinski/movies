@@ -11,13 +11,13 @@ final class HeldFamilyAnswers(val family: VoterFamily, records: Map[String, Sour
     extends FamilyAnswers {
   override def fresh(question: String): Boolean = !stale && !unanswered
   def titled(text: String): Answer[Seq[SourceHit]] =
-    if (unanswered) Answer.Unknown
+    if unanswered then Answer.Unknown
     else Answer.Known(records.toSeq.sortBy(_._1).collect { case (id, record) if record.film.titles.map(IdentityMeasures.key).contains(IdentityMeasures.key(text)) =>
       SourceHit(id, record.film.title, record.film.originalTitle, record.film.year) })
-  def directedBy(name: String): Answer[Seq[SourceHit]] = if (unanswered) Answer.Unknown else Answer.Known(Nil)
-  def record(id: String): Answer[Option[SourceRecord]] = if (unanswered) Answer.Unknown else Answer.Known(records.get(id))
+  def directedBy(name: String): Answer[Seq[SourceHit]] = if unanswered then Answer.Unknown else Answer.Known(Nil)
+  def record(id: String): Answer[Option[SourceRecord]] = if unanswered then Answer.Unknown else Answer.Known(records.get(id))
   override def showing(venue: String): Answer[Seq[Showing]] =
-    if (unanswered) Answer.Unknown else programmes.get(venue).fold[Answer[Seq[Showing]]](Answer.Unknown)(Answer.Known(_))
+    if unanswered then Answer.Unknown else programmes.get(venue).fold[Answer[Seq[Showing]]](Answer.Unknown)(Answer.Known(_))
 }
 
 object HeldFamilyAnswers {

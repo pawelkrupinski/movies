@@ -6,7 +6,7 @@ import services.identity.vocabulary.EventBursts
 import services.identity.vocabulary.EventBursts.Burst
 import services.movies.MovieChangeStream
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** [[EventBursts]]: when an [[services.identity.vocabulary.EventTrigger]]'s run is due, from its requests' times alone. */
 class EventBurstsSpec extends AnyFlatSpec with Matchers {

@@ -124,7 +124,7 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     val outsider = familyOf("Alien").members.keySet
     val shared   = entry.blockKeys.head
     entry.movedAgainst(now.copy(blockKeyHolders = _ => outsider), entry.answersIn(now)).toSet shouldBe entry.blockKeys.map("block|" + _)
-    entry.movedAgainst(now.copy(blockKeyHolders = key => if (key == shared) outsider else keys), entry.answersIn(now)) shouldBe Seq("block|" + shared)
+    entry.movedAgainst(now.copy(blockKeyHolders = key => if key == shared then outsider else keys), entry.answersIn(now)) shouldBe Seq("block|" + shared)
   }
 
   it should "name the read a replay did not hold, by its id" in {

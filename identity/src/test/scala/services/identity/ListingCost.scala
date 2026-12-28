@@ -8,6 +8,6 @@ import services.titles.TitleNormalizer
 object ListingCost {
   def bytes(row: CinemaMovie, normalizer: TitleNormalizer): Long = {
     Listing.of(KinoMuza, row, normalizer)
-    tools.ThreadAllocation.of { var i = 0; while (i < 200) { Listing.of(KinoMuza, row, normalizer); i += 1 } }._2 / 200
+    tools.ThreadAllocation.of { var i = 0; while i < 200 do { Listing.of(KinoMuza, row, normalizer); i += 1 } }._2 / 200
   }
 }

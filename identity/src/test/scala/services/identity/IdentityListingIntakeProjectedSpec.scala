@@ -85,8 +85,8 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val accepted = new Counting
     val archive = new Counting {
       override def scanLean(keep: Cinema => Boolean, keepsDays: CinemaMovie => Boolean)(consume: Seq[LeanListing] => Unit): tools.ScanOutcome =
-        super.scanLean(keep, keepsDays)(rows => consume(if (!failing) rows else rows.map(row => row.copy(films = row.films.map { case (cm, digest) =>
-          (if (LeanStageWorks.billsStageWork(cm)) cm.copy(showtimes = LeanListing.unread) else cm) -> digest }))))
+        super.scanLean(keep, keepsDays)(rows => consume(if !failing then rows else rows.map(row => row.copy(films = row.films.map { case (cm, digest) =>
+          (if LeanStageWorks.billsStageWork(cm) then cm.copy(showtimes = LeanListing.unread) else cm) -> digest }))))
     }
     val intake = intakeOver(accepted, archive)
     archive.store(Multikino, clock.instant(), film(Multikino, "OPERA-SAMSON I DALILA", 0), film(Multikino, "Lalka", 0))
@@ -341,7 +341,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val first = new java.util.concurrent.atomic.AtomicBoolean(true)
     val accepted = new Counting {
       override def scanLean(keep: Cinema => Boolean, keepsDays: CinemaMovie => Boolean)(consume: Seq[LeanListing] => Unit): tools.ScanOutcome = {
-        if (first.getAndSet(false)) { entered.countDown(); release.await() }
+        if first.getAndSet(false) then { entered.countDown(); release.await() }
         super.scanLean(keep, keepsDays)(consume)
       }
     }

@@ -48,12 +48,12 @@ object IdentityDraftBench {
     withNamed.flatMap { o =>
       bare match {
         case Seq(_, _, _, extra, _*) => Left(s"unexpected argument $extra (words: ${Words.toSeq.sorted.mkString(", ")})")
-        case _ => for {
+        case _ => for
           ticks   <- bare.lift(0).fold(Right(o.ticks): Either[String, Int])(number("ticks", _))
           rereads <- bare.lift(1).fold(Right(o.rereads): Either[String, Int])(number("rereads", _))
           dir     <- bare.lift(2).filterNot(_ == "-").map(java.nio.file.Paths.get(_)).fold(Right(None): Either[String, Option[java.nio.file.Path]])(d =>
-                       if (java.nio.file.Files.isDirectory(d)) Right(Some(d)) else Left(s"no directory $d for the histograms"))
-        } yield o.copy(ticks = ticks, rereads = rereads, histograms = dir)
+                       if java.nio.file.Files.isDirectory(d) then Right(Some(d)) else Left(s"no directory $d for the histograms"))
+        yield o.copy(ticks = ticks, rereads = rereads, histograms = dir)
       }
     }
   }
@@ -63,7 +63,7 @@ object IdentityDraftBench {
     val run     = new Run(options)
     run.describe()
     (1 to options.ticks).foreach(run.tick)
-    if (options.churn.isDefined) run.heapNow("afterTicks")
+    if options.churn.isDefined then run.heapNow("afterTicks")
     run.retainedHeap()
   }
 
@@ -96,7 +96,7 @@ object IdentityDraftBench {
       val row = cm(c, f, shift((f, c)))
       rows += (f, c) -> row
       val fresh = Listing.of(c, row, normalizer)
-      ProjectedListing.of(if (options.adopt) modelled.get(fresh.key).filter(_ == fresh).getOrElse(fresh) else fresh, row)
+      ProjectedListing.of(if options.adopt then modelled.get(fresh.key).filter(_ == fresh).getOrElse(fresh) else fresh, row)
     }
     private val rowsOf: Set[Cinema] => Map[Cinema, Seq[CinemaMovie]] = vs => rows.toSeq.collect { case ((_, c), row) if vs(c) => c -> row }.groupMap(_._1)(_._2)
     private val slotSource = new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf)
@@ -134,7 +134,7 @@ object IdentityDraftBench {
           CorpusContext.Reads(Set(title), Set.empty, Set.empty, Set.empty, Set(TmdbId(i + 1)), Set.empty), keys.map(k => k -> new String(title)).toMap)
         val decoded  = MongoIdentityModelStore.decode(new org.bson.RawBsonDocument(  // as read off the wire: every string anew
           MongoIdentityModelStore.encode(StoredFamily(StoredFamily.idOf(keys), family, 0L)), new org.bson.codecs.BsonDocumentCodec)).family
-        if (options.decoded) decoded
+        if options.decoded then decoded
         else decoded.sharing(k => modelled.get(k).fold(k)(_.key), (k, text) => corpusText.get(k).filter(_ == text).getOrElse(text))
       }
     }
@@ -144,27 +144,27 @@ object IdentityDraftBench {
 
     private def byVenue(): Seq[(String, Seq[ProjectedListing])] = {
       val reread = rng.shuffle(venues).take(options.rereads).toSet
-      venues.foreach(c => if (moved(c) || reread(c)) { val ls = scraped(c); if (ls.nonEmpty) venueSeqs += c.displayName -> ls })
+      venues.foreach(c => if moved(c) || reread(c) then { val ls = scraped(c); if ls.nonEmpty then venueSeqs += c.displayName -> ls })
       moved = Set.empty
       venueSeqs.toSeq
     }
 
     /** One projection: the intake's read, the scope, the draft, the plan, the writes, each timed and allocation-counted. */
     def tick(tick: Int): Unit = {
-      if (tick > 2) shiftRows(tick)
+      if tick > 2 then shiftRows(tick)
       val held = modelled.keys
       val ((index, changes), indexS, indexMB) = timed {
         val changes = live.update(byVenue(), held, resolution.decisions, stored.values.toSeq, SpecYear)
         (live.index(counters), changes)
       }
-      val (scope, scopeS, scopeMB) = timed(if (!lastOk || options.whole) ProjectionScope.Whole else
+      val (scope, scopeS, scopeMB) = timed(if !lastOk || options.whole then ProjectionScope.Whole else
         ProjectionScope.close(index, changes ++ ProjectionScope.standing(index)))
       val (undetailed, draftS, draftMB) = timed(IdentityProjectionPlan.draftOf(index, scope, normalizer, slotSource, memo,
         shapes, changes.listings))
       val draft  = withDetails(undetailed)
       val counts = memo.endTick(scope)
       val ((plan, changed), restS, restMB) = timed(finished(draft, index))
-      val size = if (scope.whole) "whole" else s"${scope.films.size} films/${scope.listings.size} listings"
+      val size = if scope.whole then "whole" else s"${scope.films.size} films/${scope.listings.size} listings"
       println(f"tick $tick ($size): index ${indexS}%.2fs ${indexMB}%.0fMB, scope ${scopeS}%.2fs ${scopeMB}%.0fMB, " +
         f"draft ${draftS}%.2fs ${draftMB}%.0fMB, finish+compare ${restS}%.2fs ${restMB}%.0fMB; total ${indexS + scopeS + draftS + restS}%.2fs " +
         f"${indexMB + scopeMB + draftMB + restMB}%.0fMB; changed ${changed.size}; slots reused ${counts._1}, built ${counts._2} ${memo.lastMisses()}")
@@ -204,7 +204,7 @@ object IdentityDraftBench {
       stored = stored -- plan.retired ++ changed.map { f =>
         val held = stored.get(f.id).fold(Map.empty[models.Source, models.SourceData])(_.record.data)
         val data = f.record.data.foldLeft(f.record.data) { case (data, (source, slot)) =>
-          if (held.get(source).exists(_ eq slot)) data else data.updated(source, models.ShowtimesDigest.stripSlot(slot)) }
+          if held.get(source).exists(_ eq slot) then data else data.updated(source, models.ShowtimesDigest.stripSlot(slot)) }
         f.id -> StoredMovieRecord(f.title, f.year, f.record.copy(data = data), f.id, Some(f.key))
       }
 
@@ -214,11 +214,11 @@ object IdentityDraftBench {
      *  left promoted to the old generation. */
     private def churn(tick: Int, gcs: Int): Unit = {
       val until = youngCollections() + gcs
-      while (youngCollections() < until) sink = new Array[Byte](4096)
+      while youngCollections() < until do sink = new Array[Byte](4096)
       val now = tenured.getUsage.getUsed
       println(f"  promoted ${(now - tenuredBefore) / 1e6}%.1f MB")
       tenuredBefore = now
-      if (tick == 3) heapNow("afterTick3")
+      if tick == 3 then heapNow("afterTick3")
     }
 
     // The heap, unreachable objects included, before any collection: what the ticks since the last full collection

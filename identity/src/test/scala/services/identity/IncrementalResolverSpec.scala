@@ -67,7 +67,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     random.events.zipWithIndex.flatMap { case (event, step) =>
       event.applyTo(model)
       // a restart now and then: what the store keeps of a decision is what the stage reads of it
-      if (step % 7 == 6) { model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store); model.restore(random.held.values.toSeq) }
+      if step % 7 == 6 then { model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store); model.restore(random.held.values.toSeq) }
       val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration, IdentityResolver.Mutation.None)
       val (got, want) = (handed(model.decisions), handed(expected.decisions).map(h => h.copy(_6 = true)))
       Option.when(got != want)(s"seed $seed, step $step (${event.label}): ${(got -- want).take(1)} vs ${(want -- got).take(1)}")

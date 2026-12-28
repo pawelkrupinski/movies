@@ -125,11 +125,11 @@ object LateInputs {
         gate(Input.Search(query), Seq.empty[Hit])(s.tmdb.candidates(query)).map(_.filterNot(hit => newFilmGone(hit.tmdbId.value)))
       // a record filed before its release day is known holds only the year it was released in
       def film(tmdbId: TmdbId): Answer[Option[Film]] =
-        if (newFilmGone(tmdbId.value)) Answer.Known(None)
+        if newFilmGone(tmdbId.value) then Answer.Known(None)
         else gate(Input.Record(tmdbId.value), Option.empty[Film])(s.tmdb.film(tmdbId))
-          .map(_.map(record => if (gated(Input.Day(tmdbId.value)).isDefined) record.copy(released = None) else record))
+          .map(_.map(record => if gated(Input.Day(tmdbId.value)).isDefined then record.copy(released = None) else record))
       override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] =
-        if (newFilmGone(tmdbId.value)) Answer.Known(None)
+        if newFilmGone(tmdbId.value) then Answer.Known(None)
         else gate(Input.Day(tmdbId.value), Option.empty[java.time.LocalDate])(film(tmdbId).map(_.flatMap(_.released)))
       override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = gate(Input.Cast(tmdbId.value), Option.empty[Seq[String]])(s.tmdb.cast(tmdbId))
       override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = gate(Input.Overview(tmdbId.value), Option.empty[ProseWords])(s.tmdb.overview(tmdbId))
@@ -189,7 +189,7 @@ object LateInputs {
     private val modelStore = new InMemoryIdentityModelStore
     private val verdicts   = new InMemoryAgreementVerdicts
     private val keys       = new InMemoryAgreementKeys
-    private def pinsNow    = if (arrived) s.pins else Nil
+    private def pinsNow    = if arrived then s.pins else Nil
     private def newModel() = new IncrementalResolver(modelLookups, normalizer, calibration, pins = PinConstraints(pinsNow),
       decorations = TitleDecorations.None, store = modelStore, rules = s"r|${pinsNow.map(_.id).mkString(",")}")
     private def newStage(stored: AgreementVerdicts, keyStore: AgreementKeys) =
@@ -209,7 +209,7 @@ object LateInputs {
 
     /** `on` applied to `resolution` until it has no backlog and waits on nothing not attempted, or 40 applies. */
     private def settle(on: AgreementStage, resolution: => Resolution, first: Boolean): Resolution = {
-      var republished: Option[Iterable[ListingKey]] = if (first) None else Some(Nil)
+      var republished: Option[Iterable[ListingKey]] = if first then None else Some(Nil)
       Iterator.continually { val r = on.apply(resolution, listingOf, version, republished); republished = Some(Nil); r }.zipWithIndex
         .find { case (_, i) => i > 40 || (!on.backlog && on.wanted.forall(tried)) }.get._1
     }
@@ -247,7 +247,7 @@ object LateInputs {
         askedQueries.filter(q => s.late(Input.Search(q)) || newFilms.nonEmpty).toSet,
         (askedFilms.filter(id => s.late(Input.Record(id)) || newFilms(id)).toSet).map(TmdbId(_)),
         askedPages.filter(key => s.late(Input.Page(key))).toSet))
-      if (s.pins.nonEmpty) { model = newModel(); model.restore(held.values.toSeq.sorted) }
+      if s.pins.nonEmpty then { model = newModel(); model.restore(held.values.toSeq.sorted) }
       s.joining.foreach(l => held(l.key) = l)
       s.leaving.foreach(l => held.remove(l.key))
       model.batch(seen = s.joining, gone = s.leaving.map(_.key))
@@ -257,10 +257,10 @@ object LateInputs {
     def incremental(restartAt: Restart): Resolution = {
       model.batch(seen = held.values.toSeq)
       projected()
-      if (restartAt == Restart.Before) { restart(); projected() }
+      if restartAt == Restart.Before then { restart(); projected() }
       arrive()
       projected()
-      if (restartAt == Restart.After) restart()
+      if restartAt == Restart.After then restart()
       projected()
     }
 
@@ -268,7 +268,7 @@ object LateInputs {
      *  model's resolve of the listings and a fresh stage settled over it. */
     def whole(withLate: Boolean = true): Resolution = {
       arrived = withLate
-      val listings = if (withLate) s.listings else (s.listings.filterNot(s.joining.contains) ++ s.leaving)
+      val listings = if withLate then s.listings else (s.listings.filterNot(s.joining.contains) ++ s.leaving)
       held.clear(); held ++= listings.map(l => l.key -> l)
       val resolution = IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None,
         pins = PinConstraints(pinsNow), decorations = TitleDecorations.None)

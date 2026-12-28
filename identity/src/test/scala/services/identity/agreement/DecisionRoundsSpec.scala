@@ -100,9 +100,9 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   private val houses   = Seq("The Metropolitan Opera", "Royal Opera House")
   private val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes, VoterFamily.Metacritic)
   private val produced: Map[VoterFamily, FamilyAnswers] = families.map(family => family -> new HeldFamilyAnswers(family,
-    (for (house <- houses; work <- works) yield s"$house-$work" -> SourceRecord(
+    (for house <- houses; work <- works yield s"$house-$work" -> SourceRecord(
       services.identity.measures.Film(s"$house: $work", None, Nil, Some(2026), None, None, None, None))).toMap)).toMap
-  private val queries = for (house <- houses; work <- works) yield s"$house: $work"
+  private val queries = for house <- houses; work <- works yield s"$house: $work"
 
   /** The fill's house productions of a relay billing every production ([[FillAnswers.productions]]), read in the verdict's
    *  rounds: what it came to, and how many rounds it read. */
@@ -180,7 +180,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val records    = Seq(1001, 1002).map(id => HeldLookups.Record(Dependency.Via.Tmdb, TmdbId(id)))
     val ((distances, asked), read) = rounds[HeldAnswers.Key[?], (Answer[Seq[Map[TmdbId, Option[Int]]]], Set[Question])] {
       case PosterKeys.Venue(`url`)                    => Answer.Known(Some(shown))
-      case PosterKeys.Film(id)                        => Answer.Known(Seq(if (id == TmdbId(1001)) shown else far))
+      case PosterKeys.Film(id)                        => Answer.Known(Seq(if id == TmdbId(1001) then shown else far))
       case PosterKeys.Fresh(_)                        => true
       case HeldAnswers.Attempted(_)                   => false
       case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(TmdbId(1001), TmdbId(1002)), None, Map.empty)

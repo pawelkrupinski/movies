@@ -4,7 +4,7 @@ import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.FamilyClosure.Edge
-import services.identity.KnownCasePins._
+import services.identity.KnownCasePins.*
 import services.evidence.ListingConstraints
 import services.identity.vocabulary.{Pin, PinClaim, PinConstraints}
 import services.identity.vocabulary.FamilyClosure

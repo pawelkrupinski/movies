@@ -6,7 +6,7 @@ import services.movies.MovieChangeStream
 import tools.{ManualScheduler, MutableClock}
 
 import java.time.{Duration, Instant}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.EventTrigger
 import tools.ThePoint.thePoint
 
@@ -136,7 +136,7 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
   it should "run again after the backoff when a run throws" in {
     val w = new World
     var failing = true
-    val trigger = new EventTrigger(() => { w.runs += 1; if (failing) throw new IllegalStateException("projection failed"); true },
+    val trigger = new EventTrigger(() => { w.runs += 1; if failing then throw new IllegalStateException("projection failed"); true },
       MovieChangeStream.Debounce(30.seconds, 2.minutes), w.scheduler, w.clock)
     trigger.request()
     scala.util.Try(w.after(30))

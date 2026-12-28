@@ -56,7 +56,7 @@ class IdentityListingIntakeListingsSpec extends AnyFlatSpec with Matchers with L
     val expected = wholeArchiveListings(acceptedRows, archiveRows)
     expected.map(_._1) shouldBe Seq(Helios, Multikino)
     expected.toMap.apply(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
-    for (pageSize <- 1 to 5)
+    for pageSize <- 1 to 5 do
       intakeOver(new PagedScrapeArchive(acceptedRows, pageSize), new PagedScrapeArchive(archiveRows, pageSize)).listings(live) shouldBe expected
   }
 

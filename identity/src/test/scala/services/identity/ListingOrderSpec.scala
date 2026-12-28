@@ -30,7 +30,7 @@ class ListingOrderSpec extends AnyFlatSpec with Matchers {
         pick(Seq(None, Some("Belle"), Some("Bel"))))
     }
     listings.sorted shouldBe listings.sortBy(_.sortKey)
-    for { a <- listings.take(60); b <- listings.take(60) } withClue(s"$a vs $b: ")(
+    for  a <- listings.take(60); b <- listings.take(60)  do withClue(s"$a vs $b: ")(
       Integer.signum(Listing.ordering.compare(a, b)) shouldBe Integer.signum(a.sortKey.compareTo(b.sortKey)))
   }
 

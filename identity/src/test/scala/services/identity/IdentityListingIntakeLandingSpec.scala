@@ -35,7 +35,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
     val bothReading = new CyclicBarrier(2)
     val landing     = new java.util.concurrent.atomic.AtomicBoolean(true)
     // Each venue's landing waits, mid-read, for the other's: landed one at a time, the second never arrives.
-    val accepted = new WatchedArchive(_ => if (landing.get) { bothReading.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () })
+    val accepted = new WatchedArchive(_ => if landing.get then { bothReading.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () })
     val target   = intakeOver(accepted)
     val pool     = Executors.newFixedThreadPool(2)
     try Seq(Multikino -> listing(Multikino, "Lalka"), Helios -> listing(Helios, "Diuna"))
@@ -56,7 +56,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
     reads.set(0)
     land(target, Multikino, listing(Multikino, "Lalka", "Diuna"))
     reads.get shouldBe 1
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     thePoint {
       published.asScala.toSeq shouldBe Seq(Seq("Lalka", "Diuna"), Seq("Lalka", "Diuna"))
     }
@@ -69,7 +69,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
     // Fails as the Mongo store does: the read says so, rather than answering as if the row were absent.
     val accepted = new InMemoryScrapeArchiveRepository {
       override def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] =
-        if (failing.get) Failure(new RuntimeException("accepted listing unreadable")) else super.readVersioned(cinema)
+        if failing.get then Failure(new RuntimeException("accepted listing unreadable")) else super.readVersioned(cinema)
     }
     // The old path's archive holds the shrunken scrape the depth guard held back from the accepted listing.
     val archive  = new InMemoryScrapeArchiveRepository

@@ -28,7 +28,7 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
    *  after the first read. */
   private final class RefiledAfterFirstRead(before: FamilyAnswers, after: FamilyAnswers) extends ForwardingFamilyAnswers(before) {
     private val read = mutable.Set.empty[String]
-    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(if (read.add(key.question)) before else after)
+    override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = key.readFrom(if read.add(key.question) then before else after)
   }
 
   "One apply" should "read one version of a family's answer filed again while it runs, and the next apply the new one" in {

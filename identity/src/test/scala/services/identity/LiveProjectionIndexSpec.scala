@@ -66,8 +66,8 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val held = rng.shuffle(listings).take(1 + rng.nextInt(3))
     val data = held.map { l =>
       (normalizer.slotKey(l.listing.cinema, l.listing.cleanTitle): models.Source) -> SourceData(title = Some(l.listing.cleanTitle),
-        rawTitle = Some(l.listing.rawTitle), releaseYear = if (rng.nextInt(4) == 0) Some(1990) else l.listing.year,
-        director = if (rng.nextInt(4) == 0) Seq("Someone") else l.listing.directors, filmUrl = l.listing.page)
+        rawTitle = Some(l.listing.rawTitle), releaseYear = if rng.nextInt(4) == 0 then Some(1990) else l.listing.year,
+        director = if rng.nextInt(4) == 0 then Seq("Someone") else l.listing.directors, filmUrl = l.listing.page)
     }.toMap
     StoredMovieRecord("Film", None, MovieRecord(tmdbId = Option.when(rng.nextBoolean())(TmdbId(rng.nextInt(5))), data = data), FilmId(id), Some(s"film$id|"))
   }
@@ -87,13 +87,13 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
         rng.nextInt(7) match {
           case 0 => val v = venues(rng.nextInt(venues.size)); programme += v.displayName -> Seq.fill(1 + rng.nextInt(4))(row(rng, v))
           case 1 => programme -= venues(rng.nextInt(venues.size)).displayName               // a venue leaves the roster
-          case 2 => val v = venues(rng.nextInt(venues.size)); if (!programme.contains(v.displayName)) programme += v.displayName -> Seq(row(rng, v))
-          case 3 => objects.values.flatten.toSeq.sortBy(_.listing.key).headOption.foreach(l => unheld = if (unheld(l.listing.key)) unheld - l.listing.key else unheld + l.listing.key)
+          case 2 => val v = venues(rng.nextInt(venues.size)); if !programme.contains(v.displayName) then programme += v.displayName -> Seq(row(rng, v))
+          case 3 => objects.values.flatten.toSeq.sortBy(_.listing.key).headOption.foreach(l => unheld = if unheld(l.listing.key) then unheld - l.listing.key else unheld + l.listing.key)
           case 4 => objects.values.flatten.toSeq.sortBy(_.listing.key).lastOption.foreach(l => groupOf += l.listing.key -> rng.nextInt(4))
           case 5 =>
             val all = objects.values.flatten.toSeq.sortBy(_.listing.key)
-            if (all.nonEmpty) { val id = f"f$step%03d${rng.nextInt(9)}"; stored += id -> film(rng, id, all) }
-          case _ => if (stored.nonEmpty) stored -= stored.keys.toSeq.sorted.apply(rng.nextInt(stored.size))
+            if all.nonEmpty then { val id = f"f$step%03d${rng.nextInt(9)}"; stored += id -> film(rng, id, all) }
+          case _ => if stored.nonEmpty then stored -= stored.keys.toSeq.sorted.apply(rng.nextInt(stored.size))
         }
         objects = programme.map { case (venue, rows) =>
           val now = projected(rows)
@@ -110,7 +110,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
         val counters = FilmIdCounters.of(stored.keys.toSeq.sorted.zipWithIndex.map { case (id, i) => FilmIdCounter(FilmId(id), i + 1L) }).toOption.get
         live.update(objects.toSeq, objects.values.flatten.map(_.listing.key).filter(held), decisions.values.toSeq, stored.values.toSeq, SpecYear)
         // Now and then a projection writes: a stored film as written, one retired.
-        if (rng.nextInt(3) == 0 && stored.nonEmpty) {
+        if rng.nextInt(3) == 0 && stored.nonEmpty then {
           val id      = stored.keys.toSeq.sorted.head
           val written = stored(id)
           live.written(Seq(ProjectedFilm(written.id, 1, written.title, written.year, written.key(normalizer), written.record,

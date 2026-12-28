@@ -24,15 +24,15 @@ class ListingBsonPropertySpec extends AnyFlatSpec with Matchers with SeededPrope
   private val genDay: Gen[LocalDate]     = Gen.choose(LocalDate.of(2020, 1, 1).toEpochDay, LocalDate.of(2032, 12, 31).toEpochDay).map(LocalDate.ofEpochDay)
 
   private val genKey: Gen[ListingKey] = Gen.oneOf(
-    for { p <- genText; r <- genText; v <- genText } yield ListingKey.Native(v, p, r),
-    for { r <- genText; v <- genText; y <- Gen.option(Gen.choose(1900, 2100)); ds <- genTexts } yield ListingKey.Published(v, r, y, ds))
+    for  p <- genText; r <- genText; v <- genText  yield ListingKey.Native(v, p, r),
+    for  r <- genText; v <- genText; y <- Gen.option(Gen.choose(1900, 2100)); ds <- genTexts  yield ListingKey.Published(v, r, y, ds))
 
   private val genScreenings: Gen[ScreeningDays] = Gen.oneOf(
     Gen.const(ScreeningDays.None),
     Gen.choose(1, 5).flatMap(Gen.listOfN(_, genDay)).map(ScreeningDays.of),
     genDay.map(ScreeningDays.ofSeason))
 
-  private val genListing: Gen[Listing] = for {
+  private val genListing: Gen[Listing] = for
     cinema <- Gen.oneOf(placeable); key <- genKey; raw <- genText; title <- genText; clean <- genText
     year <- Gen.option(Gen.choose(1880, 2100)); directors <- genTexts; runtime <- Gen.option(Gen.choose(0, 600))
     page <- Gen.option(genText); original <- Gen.option(genText); countries <- genTexts
@@ -41,7 +41,7 @@ class ListingBsonPropertySpec extends AnyFlatSpec with Matchers with SeededPrope
     names <- genHashes.map(VenueNames.ofHashes); proper <- Gen.option(genText); certificate <- Gen.option(genText)
     cast <- genHashes.map(ListedCast.ofHashes); upper <- Gen.option(Gen.choose(1900, 2100)); performance <- Gen.option(Gen.choose(1900, 2100))
     words <- genHashes.map(ProseWords.ofHashes); kept <- Gen.oneOf(Listing.Standing.Billed, Listing.Standing.Kept)
-  } yield Listing(cinema, key, raw, title, clean, year, directors, runtime, page, original, countries, catalogue, search, poster, screenings,
+  yield Listing(cinema, key, raw, title, clean, year, directors, runtime, page, original, countries, catalogue, search, poster, screenings,
     names, properTitle = proper, certificate = certificate, listedCast = cast, yearUpperBound = upper, performanceYear = performance,
     words = words, standing = kept)
 

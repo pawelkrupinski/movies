@@ -12,7 +12,7 @@ import models.{ListingKey, TmdbId}
  *  and both were served the model's film until its answers came in, then the correction again (UK "The Stranger" at
  *  Riverside Woodbridge flips the same way, 1429348 <-> 848791). Replayed over a [[CorrectionWorld]]. */
 class CorrectionFlipReplaySpec extends AnyFlatSpec with Matchers {
-  import CorrectionWorld._
+  import CorrectionWorld.*
   import CorrectionFlipReplaySpec.Replay
 
   "the leg's flip check" should "find no flip in a replay of a listing joining a corrected take" in {
@@ -24,7 +24,7 @@ class CorrectionFlipReplaySpec extends AnyFlatSpec with Matchers {
 }
 
 object CorrectionFlipReplaySpec {
-  import CorrectionWorld._
+  import CorrectionWorld.*
 
   /** One replay, as the leg's worker runs one: each step's events, then an apply whose takes [[flips]] records. */
   final case class Replay() {
@@ -42,7 +42,7 @@ object CorrectionFlipReplaySpec {
       val resolution = stage.apply(model(listings), key => listings.find(_.key == key), world.version)
       steps += 1
       val now = listings.map(_.key).toSet
-      flips.record(s"$steps ${if (events.isEmpty) "re-apply" else events.mkString("+")}",
+      flips.record(s"$steps ${if events.isEmpty then "re-apply" else events.mkString("+")}",
         resolution.decisions.iterator.flatMap(d => d.members.map(_ -> TakeFlips.Served(d.film.fold("none")(id => s"tmdb:$id"), s"${d.basis}",
           pending = stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]))),
         _ => events.contains("answer") || now != cluster)

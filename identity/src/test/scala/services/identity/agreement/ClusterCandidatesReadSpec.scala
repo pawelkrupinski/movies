@@ -15,7 +15,7 @@ class ClusterCandidatesReadSpec extends AnyFlatSpec with Matchers with LalkaPost
 
   /** TMDB's two "Lalka"s, answered unless `blind`. */
   private final class Searched(var blind: Boolean = false) extends ForwardingIdentityLookups(lalkas) {
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (blind) Answer.Unknown else super.candidates(query)
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if blind then Answer.Unknown else super.candidates(query)
   }
 
   private def stage(tmdb: Option[services.identity.IdentityLookups]) =

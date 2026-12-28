@@ -28,7 +28,7 @@ class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPrope
   }
 
   it should "agree with the hash: equal listings hash equally" in {
-    forAll(pairs, minSuccessful(3000)) { case (a, b) => if (a == b) a.## shouldBe b.## }
+    forAll(pairs, minSuccessful(3000)) { case (a, b) => if a == b then a.## shouldBe b.## }
   }
 
   it should "be reflexive and symmetric, and never equal another kind of value" in {
@@ -42,7 +42,7 @@ class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPrope
   it should "read no field outside the model's: the poster, the synopsis' names and words, the page's facts merged" in {
     forAll(listings, minSuccessful(300)) { a =>
       val b = a.copy(poster = Some("https://example.com/p.jpg"), names = VenueNames.of(Seq("Wojciech Has")),
-        words = ProseWords.ofWords(Seq("Lalka")), facts = if (a.pageFacts) Listing.Facts.Own else Listing.Facts.WithPage)
+        words = ProseWords.ofWords(Seq("Lalka")), facts = if a.pageFacts then Listing.Facts.Own else Listing.Facts.WithPage)
       a shouldBe b
       a.## shouldBe b.##
     }

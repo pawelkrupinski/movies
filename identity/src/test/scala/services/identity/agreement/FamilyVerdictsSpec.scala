@@ -105,7 +105,7 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val meeting = new java.util.concurrent.CyclicBarrier(clusters.size)
     def meetingOnce(inner: FamilyAnswers): FamilyAnswers = {
       val met = new java.util.concurrent.atomic.AtomicBoolean(false) // this cluster's own: one meeting each
-      new CountedFamilyAnswers(inner, _ => if (met.compareAndSet(false, true)) { val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) })
+      new CountedFamilyAnswers(inner, _ => if met.compareAndSet(false, true) then { val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) })
     }
     val pool    = java.util.concurrent.Executors.newFixedThreadPool(clusters.size)
     try clusters.map(listings => pool.submit(() => through(kept, listings, meetingOnce(held)))).map(_.get(tools.SpecTimeouts.Run.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))

@@ -39,8 +39,8 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
   private def presentations(listings: Seq[Listing]): Seq[(String, Seq[Listing], Seq[Listing])] = Arrivals.map { s =>
     val rnd      = new Random(s)
     val shuffled = rnd.shuffle(listings)
-    if (s % 3 == 2) {
-      val cut = if (shuffled.size < 2) 0 else 1 + rnd.nextInt(shuffled.size - 1)
+    if s % 3 == 2 then {
+      val cut = if shuffled.size < 2 then 0 else 1 + rnd.nextInt(shuffled.size - 1)
       (s"split@$cut/$s", shuffled.take(cut), shuffled.drop(cut) ++ rnd.shuffle(shuffled.take(cut)))
     } else (s"perm/$s", Nil, shuffled)
   }
@@ -57,14 +57,14 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
       val refLookups = new NotedLookups(c.lookups)
       val reference  = run(c.listings.sortBy(_.sortKey), refLookups, mutation)
       presentations(c.listings).iterator.flatMap { case (label, first, whole) =>
-        if (first.nonEmpty) run(first, c.lookups, mutation)
+        if first.nonEmpty then run(first, c.lookups, mutation)
         val rec = new NotedLookups(c.lookups)
         val got = run(whole, rec, mutation)
-        if (lookupsToo && rec.multiset != refLookups.multiset) Some(s"seed $seed $label: lookup multiset differs")
+        if lookupsToo && rec.multiset != refLookups.multiset then Some(s"seed $seed $label: lookup multiset differs")
         else Option.when(!lookupsToo && signature(got) != signature(reference))(s"seed $seed $label: outcome differs")
       }.nextOption()
     }
-    if (mutation == IdentityResolver.Mutation.None) IndependentCases.flatMap(Seeds)(violation).headOption
+    if mutation == IdentityResolver.Mutation.None then IndependentCases.flatMap(Seeds)(violation).headOption
     else Seeds.iterator.flatMap(violation).nextOption()
   }
 
@@ -102,7 +102,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
         case query @ CandidateQuery.Title(text) if answered(normalizer.sanitize(text)) => asked.getOrElseUpdate(query, Answer.Known(Nil))
         case query @ CandidateQuery.Title(text) =>
           val answer = asked.getOrElseUpdate(query, lookups.candidates(query))
-          if (answer.answered.exists(_.nonEmpty)) answered += normalizer.sanitize(text)
+          if answer.answered.exists(_.nonEmpty) then answered += normalizer.sanitize(text)
         case query => asked.getOrElseUpdate(query, lookups.candidates(query))
       }
     }
@@ -184,10 +184,10 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
       val c = corpus(seed)
       val r = run(c.listings, c.lookups)
       val keys = c.listings.map(_.key)
-      for (a <- keys; b <- keys if ListingKey.ordering.lt(a, b)) {
+      for a <- keys; b <- keys if ListingKey.ordering.lt(a, b) do {
         val same = r.decisionOf(a) eq r.decisionOf(b)
-        if (c.truth(a) == c.truth(b)) { pairs += 1; if (same) together += 1 }
-        else if (same) wrongJoins += 1
+        if c.truth(a) == c.truth(b) then { pairs += 1; if same then together += 1 }
+        else if same then wrongJoins += 1
       }
     }
     info(s"same-film pairs kept together: $together of $pairs; different-film pairs joined: $wrongJoins")

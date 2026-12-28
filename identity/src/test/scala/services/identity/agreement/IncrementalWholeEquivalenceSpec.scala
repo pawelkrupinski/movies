@@ -35,13 +35,13 @@ import tools.ThePoint.thePoint
  * release, a model take corrected by its poster and two families.
  */
 class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
-  import IncrementalWholeEquivalenceSpec._
+  import IncrementalWholeEquivalenceSpec.*
 
   private val Seeds = 1L to 40L
   private def cases: Seq[(String, Long => Case)] = ("generated" -> Case.generated) +: Recorded.all
 
   private def every(budget: Budget)(check: History => Option[String]): Seq[String] =
-    IndependentCases.flatMap(for { (label, make) <- cases; seed <- Seeds } yield (label, make, seed)) { case (label, make, seed) =>
+    IndependentCases.flatMap(for  (label, make) <- cases; seed <- Seeds  yield (label, make, seed)) { case (label, make, seed) =>
       check(new History(make(seed), seed, budget)).map(s"$label: " + _)
     }
 
@@ -113,7 +113,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // holds the rule; with every attempted question read as given up on, as production did, some history decides a take
   // before a retried answer lands and moves it after (TMDB's 5xx and 429s, as flips and drift)
   it should "settle no take past a question still in its retry backoff: decided before its answer is a move after" in {
-    val moved = IndependentCases.flatMap(for { (label, make) <- cases; seed <- Seeds } yield (label, make, seed)) { case (label, make, seed) =>
+    val moved = IndependentCases.flatMap(for  (label, make) <- cases; seed <- Seeds  yield (label, make, seed)) { case (label, make, seed) =>
       new History(make(seed), seed, Budget.Unlimited, everythingGivenUp = true).monotoneUnderFiling().map(s"$label: " + _)
     }
     withClue("histories where reading a failure in its backoff as given up on decided a take before its answer: ") { moved should not be empty }
@@ -123,7 +123,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // P2, P3 (identity-flips-structural-2026-10-30, property 2): the same filings in another order come to the same
   // outcomes -- each listing's, in every prefix, Pending or that one (property 1 per order, and the ends equal)
   it should "come to the same takes whatever order the same answers are filed in" in {
-    val orderFlips = IndependentCases.flatMap(for { (label, make) <- cases; seed <- Seeds } yield (label, make, seed)) { case (label, make, seed) =>
+    val orderFlips = IndependentCases.flatMap(for  (label, make) <- cases; seed <- Seeds  yield (label, make, seed)) { case (label, make, seed) =>
       val ends = (0L to 2L).map(order => new History(make(seed), seed, Budget.Unlimited, order).filingOutcomes().view.mapValues(_.last).toMap)
       val orders = (0L to 2L).flatMap(order => new History(make(seed), seed, Budget.Unlimited, order).monotoneUnderFiling().map(v => s"order $order: $v"))
       orders.headOption.orElse(ends.head.collectFirst { case (key, end) if ends.tail.exists(_.get(key).exists(_ != end)) =>
@@ -137,18 +137,18 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   it should "take the same films whatever TMDB ids they are filed under" in {
     val reversed: Int => Int = i => 1011 - i                                // 1001..1010 the other way round
     def image(outcome: String): String =
-      if (isPending(outcome)) s"pending:${image(outcome.stripPrefix("pending:"))}"
+      if isPending(outcome) then s"pending:${image(outcome.stripPrefix("pending:"))}"
       else outcome.stripPrefix("tmdb:").toIntOption.filter(id => id > 1000 && id <= 1010).fold(outcome)(id => s"tmdb:${2011 - id}")
     // every round's outcome, not the end's alone: decided at the same rounds, the same films then, and Pending at the same
     // rounds -- the Pending-through-decide path (step 6) included. What a Pending take serves meanwhile is not compared: a
     // grouping tie the order of ids breaks shows there first (seed 7's Kino Apollo "Faust 2 (2026)", two listings of one
     // title, one joining the 2025 film's cluster by id order) -- the tie audit's (structural plan step 7), not this one's
-    def state(outcome: String) = if (isPending(outcome)) "pending" else image(outcome)
+    def state(outcome: String) = if isPending(outcome) then "pending" else image(outcome)
     val relabelFlips = IndependentCases.flatMap(Seeds) { seed =>
       val plain = new History(Case.generated(seed), seed, Budget.Unlimited).filingOutcomes()
       val back  = (question: String) => "\\b10(0[1-9]|10)\\b".r.replaceAllIn(question, m => (2011 - m.matched.toInt).toString)
       val other = new History(Case.relabelled(seed, reversed), seed, Budget.Unlimited, canonical = back).filingOutcomes()
-      plain.collectFirst { case (key, seq) if other.get(key).exists(o => o.map(o => if (isPending(o)) "pending" else o) != seq.map(state)) =>
+      plain.collectFirst { case (key, seq) if other.get(key).exists(o => o.map(o => if isPending(o) then "pending" else o) != seq.map(state)) =>
         s"generated: seed $seed, ${key.venue} | ${key.rawTitle}: ${seq.mkString(" -> ")}, relabelled ${other(key).mkString(" -> ")}" }
     }
     relabelFlips shouldBe empty
@@ -160,7 +160,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   it should "decide under a correction budget what it decides unbounded, or wait" in {
     // production's budget binds over a country's corrections, never over these few clusters: one an apply, and none
     // (PL "Lalka" stood on its stored, unread correction past a restart, served 1001 as decided -- caught here)
-    val histories = for { budget <- Seq(Budget.Tight, Budget.Spent); (label, make) <- cases; seed <- Seeds } yield (budget, label, make, seed)
+    val histories = for  budget <- Seq(Budget.Tight, Budget.Spent); (label, make) <- cases; seed <- Seeds  yield (budget, label, make, seed)
     val exceedances = IndependentCases.flatMap(histories) { case (budget, label, make, seed) =>
       val (bounded, unbounded) = (new History(make(seed), seed, budget), new History(make(seed), seed, Budget.Unlimited))
       (0 to 30).iterator.map { step =>
@@ -217,7 +217,7 @@ object IncrementalWholeEquivalenceSpec {
   /** The first takes two resolutions differ on, named: over the listings of `standing`, only that both wait. */
   def difference(incremental: Resolution, whole: Resolution, standing: Set[Seq[ListingKey]] = Set.empty): Option[String] = {
     def waiting(t: (Seq[ListingKey], Option[TmdbId], Option[(String, String)], ResolverDecision.Basis)) =
-      if (standing(t._1)) (t._1, None, None, None) else (t._1, t._2, t._3, Some(t._4))
+      if standing(t._1) then (t._1, None, None, None) else (t._1, t._2, t._3, Some(t._4))
     val (a, b) = (takes(incremental).map(waiting), takes(whole).map(waiting))
     Option.when(a != b) {
       val only = (a.toSet -- b).toSeq.sortBy(_._1.head)(using ListingKey.ordering).take(2)
@@ -245,14 +245,14 @@ object IncrementalWholeEquivalenceSpec {
       def imdbOf(film: GeneratedIdentityCorpus.Film) = s"tt${9000000 + film.id}"
       val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map { family =>
         family -> corpus.films.filter(_ => rnd.nextInt(10) < 7).map { film =>
-          val ids = (if (family == VoterFamily.Filmweb) Map.empty else Map("imdb" -> imdbOf(film))) ++ film.tmdbId.map("tmdb" -> _.toString)
+          val ids = (if family == VoterFamily.Filmweb then Map.empty else Map("imdb" -> imdbOf(film))) ++ film.tmdbId.map("tmdb" -> _.toString)
           // IMDb's records are filed under their IMDb id, as production's are; the rest under their own
-          (if (family == VoterFamily.Imdb) imdbOf(film) else s"${family.label}-${film.id}") -> SourceRecord(Film(film.title, None, Nil, Some(film.year), Some(film.runtime),
+          (if family == VoterFamily.Imdb then imdbOf(film) else s"${family.label}-${film.id}") -> SourceRecord(Film(film.title, None, Nil, Some(film.year), Some(film.runtime),
             Some(Seq(film.director)), None, None), ids)
         }.toMap
       }.toMap
       val listings = corpus.listings.map { listing =>
-        if (rnd.nextInt(10) < 7) listing.copy(poster = corpus.truth.get(listing.key).map(film => s"venue|$film|${listing.venue}")) else listing
+        if rnd.nextInt(10) < 7 then listing.copy(poster = corpus.truth.get(listing.key).map(film => s"venue|$film|${listing.venue}")) else listing
       }
       Case(listings, corpus.lookups, families,
         venuePosters = listings.flatMap(l => l.poster.zip(corpus.truth.get(l.key)).map { case (url, film) => url -> PosterHash(poster(TmdbId(film)).bits ^ 0x3L) }).toMap,
@@ -313,7 +313,7 @@ object IncrementalWholeEquivalenceSpec {
     def filedAt(question: String): Int = roll("filed", question, 20) match {
       case n if n < 11                              => 0
       // filed late: at a round its text fixes -- or, in another filing ORDER, at another (property 2): the same filings
-      case n if n < 19 || question.startsWith("tmdb|") => if (order == 0) 1 + n % Final else 1 + roll(s"order$order", question, Final)
+      case n if n < 19 || question.startsWith("tmdb|") => if order == 0 then 1 + n % Final else 1 + roll(s"order$order", question, Final)
       case _                                        => Int.MaxValue
     }
     def filed(question: String): Boolean = round >= filedAt(question)
@@ -327,7 +327,7 @@ object IncrementalWholeEquivalenceSpec {
     val clock: java.time.Clock = new java.time.Clock {
       def getZone: java.time.ZoneId = java.time.ZoneOffset.UTC
       override def withZone(zone: java.time.ZoneId): java.time.Clock = this
-      def instant(): java.time.Instant = java.time.Instant.parse(if (round >= NewYear && !yearHeld) "2027-01-01T12:00:00Z" else "2026-12-31T12:00:00Z")
+      def instant(): java.time.Instant = java.time.Instant.parse(if round >= NewYear && !yearHeld then "2027-01-01T12:00:00Z" else "2026-12-31T12:00:00Z")
     }
 
     /** TMDB, as the model and the stage read it: the case's, each question a gap until filed. */
@@ -335,16 +335,16 @@ object IncrementalWholeEquivalenceSpec {
       def hasDetail(listing: Listing): Boolean = of.tmdb.hasDetail(listing)
       def detail(listing: Listing): Answer[Option[DetailFacts]] = of.tmdb.detail(listing)
       def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-        if (filed(s"tmdb|${query.sortKey}")) of.tmdb.candidates(query) else Answer.Unknown
+        if filed(s"tmdb|${query.sortKey}") then of.tmdb.candidates(query) else Answer.Unknown
       def film(tmdbId: TmdbId): Answer[Option[Film]] =
-        if (filed(s"tmdb|film|$tmdbId")) of.tmdb.film(tmdbId) else Answer.Unknown
+        if filed(s"tmdb|film|$tmdbId") then of.tmdb.film(tmdbId) else Answer.Unknown
     }
     /** What this round filed of TMDB's questions among those asked: the model is told of exactly these. */
     def filedNow(asked: Iterable[CandidateQuery], records: Iterable[Int]): AnswersChanged =
       AnswersChanged(asked.filter(q => filedAt(s"tmdb|${q.sortKey}") == round).toSet, (records.filter(id => filedAt(s"tmdb|film|$id") == round).toSet).map(TmdbId(_)))
 
     /** TMDB's find of an IMDb id, a gap until filed. */
-    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => if (filed(s"find|$imdb")) Answer.Known(of.finds.get(imdb)) else Answer.Unknown
+    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => if filed(s"find|$imdb") then Answer.Known(of.finds.get(imdb)) else Answer.Unknown
 
     /** Each family answering from its records, each question a gap until filed. */
     val families: Map[VoterFamily, FamilyAnswers] = of.families.map { case (voter, records) =>
@@ -354,7 +354,7 @@ object IncrementalWholeEquivalenceSpec {
     /** The posters' hashes, each a gap until filed. */
     val posters: PosterAnswers = new PosterAnswers {
       private def gated[A](question: PosterQuestion)(answer: => A): Answer[A] =
-        if (filed(PosterAnswers.idOf(question))) Answer.Known(answer) else Answer.Unknown
+        if filed(PosterAnswers.idOf(question)) then Answer.Known(answer) else Answer.Unknown
       def venue(url: String): Answer[Option[PosterHash]] = gated(PosterQuestion.Venue(url))(of.venuePosters.get(url))
       def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = gated(PosterQuestion.Film(tmdbId))(of.filmPosters.getOrElse(tmdbId.value, Nil))
     }
@@ -401,7 +401,7 @@ object IncrementalWholeEquivalenceSpec {
     private def newStage(stored: AgreementVerdicts, keyStore: AgreementKeys, perApply: Int) =
       AgreementStageFixture(world.families, world.lookups, normalizer, IdentityCalibration.resolver, world.tmdbOf, stored, clock = world.clock,
         posters = world.posters, tmdb = Some(world.lookups), identities = Seq(VoterFamily.Wiki), rules = of.rules, correctionsPerApply = perApply,
-        attempted = world.tried, givenUp = if (everythingGivenUp) _ => true else world.gaveUp, clusterKeys = new ClusterKeys(keyStore))
+        attempted = world.tried, givenUp = if everythingGivenUp then _ => true else world.gaveUp, clusterKeys = new ClusterKeys(keyStore))
     private var model = newModel()
     private var stage = newStage(verdicts, keys, budget.perApply)
     private def listingOf(key: ListingKey) = held.get(key)
@@ -418,7 +418,7 @@ object IncrementalWholeEquivalenceSpec {
       val resolution = IdentityResolver.resolveWith(held.values, world.lookups, normalizer, calibration, IdentityResolver.Mutation.None,
         decorations = TitleDecorations.None)
       val fresh = newStage(new InMemoryAgreementVerdicts, new InMemoryAgreementKeys, Int.MaxValue)
-      (if (settled) settle(fresh, resolution) else fresh.apply(resolution, listingOf, world.round)) -> fresh
+      (if settled then settle(fresh, resolution) else fresh.apply(resolution, listingOf, world.round)) -> fresh
     }
 
     /** `on` applied to `resolution` until it has no backlog and waits on nothing that is not attempted. */
@@ -466,8 +466,8 @@ object IncrementalWholeEquivalenceSpec {
 
     /** The rest of the history: every listing held, every round filed. */
     private def finish(): String = {
-      if (pending.nonEmpty) { val rest = pending.dequeueAll(_ => true); rest.foreach(l => held(l.key) = l); retained.back(rest.map(_.key)); retaining(rest, Nil) }
-      while (world.round < Final) nextRound()
+      if pending.nonEmpty then { val rest = pending.dequeueAll(_ => true); rest.foreach(l => held(l.key) = l); retained.back(rest.map(_.key)); retaining(rest, Nil) }
+      while world.round < Final do nextRound()
       "finish"
     }
 
@@ -497,14 +497,14 @@ object IncrementalWholeEquivalenceSpec {
         }
       }
       record()
-      while (world.round < Final) { world.round += 1; record() }
+      while world.round < Final do { world.round += 1; record() }
       outcomes
     }
 
     /** One event of the history, the stage applied after it, and each listing's outcome then: a film, "none", or
      *  "pending:<the film served provisionally>" ([[AgreementStage.outcomeOf]], [[outcomeString]]). */
     def outcomesAfter(last: Boolean): (String, Map[ListingKey, String]) = {
-      val label = if (last) finish() else event()
+      val label = if last then finish() else event()
       val r     = applied()
       label -> r.decisions.iterator.flatMap { d =>
         val outcome = outcomeString(stage.waits.outcomeOf(d), d)
@@ -525,9 +525,9 @@ object IncrementalWholeEquivalenceSpec {
           // its cluster's settled film, kept for a listing that joined it too (the owner, 2026-12-05)
           val standing = stage.waits.standing(d) && d.members.exists(settled.get(_).contains(servedOf(d)))
           d.members.flatMap { key =>
-            if (!pending) { settled(key) = servedOf(d); None }
+            if !pending then { settled(key) = servedOf(d); None }
             else {
-              if (servedOf(d) == "none" && modelled.get(key).exists(_ != "none")) withheld()
+              if servedOf(d) == "none" && modelled.get(key).exists(_ != "none") then withheld()
               Option.when(servedOf(d) != "none" && !standing && !settled.get(key).contains(servedOf(d)))(
                 s"${key.venue} | ${key.rawTitle} served ${servedOf(d)} while Pending, last settled ${settled.getOrElse(key, "none")}")
             }
@@ -550,7 +550,7 @@ object IncrementalWholeEquivalenceSpec {
      *  waits, which a restart keeps not ([[StandingTakes]]), the cluster waiting on after it. */
     def restartsAlone(steps: Int = 30): Option[String] =
       Iterator.range(0, steps).flatMap { step =>
-        if (rnd.nextInt(4) == 0) {
+        if rnd.nextInt(4) == 0 then {
           val settled  = settle(stage, model.resolution)
           val standing = standingIn(settled, stage)
           restart(Budget.Spent.perApply)
@@ -595,7 +595,7 @@ object IncrementalWholeEquivalenceSpec {
           .orElse(Option.when(waits(twin, resolution) != waits(stage, resolution))(at("waits differ")))
           .orElse(Option.when(asking && twin.wanted != stage.wanted)(at(s"wanted: twin ${(twin.wanted -- stage.wanted).take(2)}, stage ${(stage.wanted -- twin.wanted).take(2)}")))
           .orElse(Option.when(twin.backlog != stage.backlog)(at("backlog differs")))
-      }.nextOption().tap(_ => if (named) parted())
+      }.nextOption().tap(_ => if named then parted())
     }
 
     /** Every listing's served take, recorded after every event for the incremental path and the whole resolve alike
@@ -621,7 +621,7 @@ object IncrementalWholeEquivalenceSpec {
         wholly.record(s"$step $label", served(w, on.waits), inputsMoved)
       }
       val alsoWhole = wholly.flips.map(_.key).toSet
-      if (moves) moved()
+      if moves then moved()
       incremental.flips.find(f => !alsoWhole(f.key)).map(f => s"seed $seed: ${f.line}")
     }
 

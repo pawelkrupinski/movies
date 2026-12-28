@@ -16,7 +16,7 @@ import scala.collection.mutable
  *  ([[AgreementStageComposition]]), its inline asks answering what they ask, as the worker's do.
  *  [[CorrectionArrivalOrderSpec]] and [[CorrectionFlipReplaySpec]] replay it. */
 final class CorrectionWorld {
-  import CorrectionWorld._
+  import CorrectionWorld.*
 
   private var posterFiled = false
   private var familyFiled = false
@@ -30,13 +30,13 @@ final class CorrectionWorld {
   private def joinedQuestion(question: String) = question.toLowerCase(java.util.Locale.ROOT).contains("klub")
   private def family(inner: FamilyAnswers): FamilyAnswers = new GatedFamilyAnswers(inner, question => !(joinedQuestion(question) && !familyFiled))
   private val families: Map[VoterFamily, FamilyAnswers] = VoterFamily.values.map { f =>
-    val held = if (f == VoterFamily.Imdb || f == VoterFamily.Wiki) new HeldFamilyAnswers(f, Map("x" -> has)) else new HeldFamilyAnswers(f, Map.empty)
+    val held = if f == VoterFamily.Imdb || f == VoterFamily.Wiki then new HeldFamilyAnswers(f, Map("x" -> has)) else new HeldFamilyAnswers(f, Map.empty)
     f -> family(held)
   }.toMap
   private val posters: PosterAnswers = new PosterAnswers {
     def venue(url: String): Answer[Option[PosterHash]] =
-      if (url == firstPoster) Answer.Known(Some(shown)) else if (posterFiled) Answer.Known(Some(near(2))) else Answer.Unknown
-    def film(tmdbId: TmdbId): Answer[Seq[PosterHash]] = Answer.Known(if (tmdbId == TmdbId(Corrected)) Seq(near(3)) else Seq(far))
+      if url == firstPoster then Answer.Known(Some(shown)) else if posterFiled then Answer.Known(Some(near(2))) else Answer.Unknown
+    def film(tmdbId: TmdbId): Answer[Seq[PosterHash]] = Answer.Known(if tmdbId == TmdbId(Corrected) then Seq(near(3)) else Seq(far))
   }
   private def tried(question: Question): Boolean = question match {
     case Question.Poster(PosterQuestion.Venue(url)) => url != joinedPoster || posterFiled
@@ -52,7 +52,7 @@ final class CorrectionWorld {
     catalogue = CatalogueAnswers.Silent, attempted = tried, givenUp = _ => true, attemptsMarked = None, keys = keys)
   // the worker's inline asks: the family questions asked are answered — filed — before the apply reads them again
   private val askNow: AgreementStage.AskNow = (questions, _) =>
-    if (!familyFiled && questions.exists { case Question.Family(_, asked) => joinedQuestion(asked); case _ => false }) {
+    if !familyFiled && questions.exists { case Question.Family(_, asked) => joinedQuestion(asked); case _ => false } then {
       familyFiled = true; file("imdb|title|Klub Konesera: Lalka", "wiki|title|Klub Konesera: Lalka")
     }
   /** A stage as the worker composes one at boot, over this world's stores. */

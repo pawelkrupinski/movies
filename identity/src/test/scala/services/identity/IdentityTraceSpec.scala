@@ -89,7 +89,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     }
     // what stopped it, what it searched and what it weighed
     val node = r.decisionOf(bare.key).trace.nodes(bare.key)
-    if (r.decisionOf(bare.key).film.isEmpty) node.blocker shouldBe Some("rule:its-own-facts-do-not-favour-it-over-the-runner-up")
+    if r.decisionOf(bare.key).film.isEmpty then node.blocker shouldBe Some("rule:its-own-facts-do-not-favour-it-over-the-runner-up")
     node.searched should contain ("title \"Tatarak\": 2 film(s)")
     node.candidates.map(_.takeWhile(_ != ' ')).toSet shouldBe Set("1", "2")
     // a listing a rule took names no refusal
@@ -146,7 +146,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val r = IdentityResolver.resolve(Seq(bare, denying), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned)
     val node = r.decisionOf(bare.key).trace.nodes(bare.key)
     withClue(r.decisionOf(bare.key).render + "\n" + node.refusals.mkString("\n")) {
-      if (r.decisionOf(bare.key).film.isEmpty) {
+      if r.decisionOf(bare.key).film.isEmpty then {
         node.blocker shouldBe Some("withdrawn:sibling-denies-film")
         val withdrawn = node.refusals.find(_.rule == "withdrawn").get
         withdrawn.film shouldBe Some(TmdbId(1))

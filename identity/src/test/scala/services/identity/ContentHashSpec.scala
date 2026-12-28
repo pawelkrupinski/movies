@@ -1,5 +1,6 @@
 package services.identity
 
+import scala.compiletime.asMatchable
 import models.TmdbId
 import services.identity.measures.{Candidate, Film, MeasuredListing}
 import org.scalacheck.Gen
@@ -82,14 +83,14 @@ object ContentHashSpec {
    *  digest ([[FamilyIndex.modelDigest]]) are this function's output, so [[ContentHash.of]] must stay byte-identical to
    *  it however it is written. Changing it here is changing every stored digest -- a full re-resolve on deploy. */
   object Reference {
-    def of(value: Any): Long = value match {
+    def of(value: Any): Long = value.asMatchable match {
       case null                => 0x9e3779b97f4a7c15L
       case _: TitleDecorations => 0xdL
       case s: String           => (MurmurHash3.stringHash(s, 0x1b873593).toLong << 32) ^ (MurmurHash3.stringHash(s, 0x5bd1e995) & 0xffffffffL)
       case i: Int              => mix(i.toLong ^ 0x1L)
       case l: Long             => mix(l ^ 0x2L)
       case d: Double           => mix(java.lang.Double.doubleToLongBits(d) ^ 0x3L)
-      case b: Boolean          => if (b) 0x4L else 0x5L
+      case b: Boolean          => if b then 0x4L else 0x5L
       case c: Char             => mix(c.toLong ^ 0x6L)
       case None                => 0x7L
       case Some(x)             => mix(of(x) + 0x8L)
@@ -118,7 +119,7 @@ object ContentHashSpec {
   /** Any value a digest walks: scalars, and options, maps, sets, sequences and products of them, nested. */
   def values: Gen[Any] = Gen.sized(size => valuesOf(math.min(size, 4)))
   private def valuesOf(depth: Int): Gen[Any] =
-    if (depth <= 0) leaves
+    if depth <= 0 then leaves
     else {
       val inner = Gen.lzy(valuesOf(depth - 1))
       Gen.frequency(

@@ -17,7 +17,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
     TakeChange(key(title), Some(FilmId(s"film-$title")), before.map(TmdbId(_)), after.map(TmdbId(_)), trigger = Some(trigger))
   /** A decision of `basis` holding `members` (the listing alone by default), as the projection hands it over. */
   private def decided(basis: Basis, members: Seq[ListingKey] = Nil): ListingKey => Option[ResolverDecision] =
-    k => Some(ResolverDecision(if (members.isEmpty) Seq(k) else members, None, 0.9, basis, Nil)())
+    k => Some(ResolverDecision(if members.isEmpty then Seq(k) else members, None, 0.9, basis, Nil)())
   private val model = decided(Basis.OwnMatch)
   private val ties  = "The Ties That Bind Us"
   private def fresh() = { val clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z")); (clock, new TakeReversals()) }

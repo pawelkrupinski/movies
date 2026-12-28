@@ -81,7 +81,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "equal it on the corpora whose families read each other's facts" in {
-    val cases = for { corpus <- CrossFamilyCorpora.all(normalizer); seed <- Seeds } yield (corpus, seed)
+    val cases = for  corpus <- CrossFamilyCorpora.all(normalizer); seed <- Seeds  yield (corpus, seed)
     val divergences = IndependentCases.flatMap(cases) { case (corpus, seed) =>
       divergence(s"${corpus.label} / $seed", corpus.listings, corpus.lookups, seed) }
     divergences shouldBe empty

@@ -110,7 +110,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
   it should "compare the poster against the cluster's candidates once TMDB answers the search it had not, never against none" in {
     var answered = false
     val searching = new services.identity.PagelessLookups {
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = if (answered) table.candidates(query) else Answer.Unknown
+      def candidates(query: services.identity.vocabulary.CandidateQuery) = if answered then table.candidates(query) else Answer.Unknown
       def film(tmdbId: TmdbId) = table.film(tmdbId)
     }
     val listing = lalka()

@@ -24,7 +24,7 @@ class IdentityAnswerBsonPropertySpec extends AnyFlatSpec with Matchers with Seed
     Gen.choose(1, 4).flatMap(n => Gen.listOfN(n, Gen.choose(1, 3).flatMap(k => Gen.listOfN(k, Gen.choose(Int.MinValue, Int.MaxValue)))))
       .map(pairs => FilmCast.ofPairs(pairs).get)
 
-  private val genFilm: Gen[Film] = for {
+  private val genFilm: Gen[Film] = for
     title <- genText; original <- Gen.option(genText); alternatives <- genTexts
     year <- Gen.option(Gen.oneOf(Gen.choose(1880, 2100), Gen.choose(-5, 5000)))
     runtime <- Gen.option(Gen.oneOf(Gen.const(0), Gen.choose(0, 600))); directors <- Gen.option(genTexts)
@@ -34,7 +34,7 @@ class IdentityAnswerBsonPropertySpec extends AnyFlatSpec with Matchers with Seed
     runtimes <- Gen.choose(0, 3).flatMap(Gen.listOfN(_, Gen.choose(1, 400))); tagline <- Gen.oneOf(Gen.const(0), Gen.choose(Int.MinValue, Int.MaxValue))
     certificates <- Gen.option(genText); language <- Gen.option(Gen.oneOf("en", "pl", "de", "xx", "zzz", "")); genres <- Gen.choose(0, (1 << 19) - 1)
     cast <- Gen.option(genCast)
-  } yield Film(title, original, alternatives, year, runtime, directors, countries, popularity, imdb, released, releaseCountries, runtimes,
+  yield Film(title, original, alternatives, year, runtime, directors, countries, popularity, imdb, released, releaseCountries, runtimes,
     releases, tagline, certificates, language, genres, cast)
 
   private def viaDriverBytes(d: BsonDocument): BsonDocument = new org.bson.RawBsonDocument(d, new org.bson.codecs.BsonDocumentCodec()).toBsonDocument

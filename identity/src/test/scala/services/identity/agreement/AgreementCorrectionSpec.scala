@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import scala.compiletime.asMatchable
 import services.identity.ModelResolution
 import HeldFamilyAnswers.silent
 import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration, IdentityLookups, SearchDocumentReads}
@@ -112,7 +113,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     rounds(1).collect { case key: PosterKeys.PosterKey[?] => key } should contain allOf (PosterKeys.Venue(venuePoster), PosterKeys.Film(TmdbId(1001)))
     rounds.last.collect { case CorrectionKeySource.Verdict(_, family) => family }.toSet shouldBe takingHas.keySet
     // its receipt names exactly the lookups it read: those it held and its candidates' own
-    val candidates = holding.values.collect { case films: ClusterCandidates.CandidateFilms => films.reads.keySet }.flatten.toSet
+    val candidates = holding.values.map(_.asMatchable).collect { case films: ClusterCandidates.CandidateFilms => films.reads.keySet }.flatten.toSet
     val lookups    = holding.keySet.collect { case key: HeldLookups.NotedKey[?] => key.dependency.get }
     thePoint {
       read.reads.keySet.collect { case lookup: services.identity.vocabulary.Dependency.Lookup => lookup } shouldBe (lookups ++ candidates)
@@ -239,7 +240,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val films  = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1969, "Wojciech Has", 159)), normalizer)
     val now    = documentReads(() => films, new ObservationReads)
     // the boot: version 0; a search filed (its answer moved), then the first apply at the version holding it
-    val s = stageOf(takingHas, table(), verdicts, changes = since => Some(if (since < 1) searched.map(_.filing) else Set.empty), posters = hasPoster, tmdb = Some(now))
+    val s = stageOf(takingHas, table(), verdicts, changes = since => Some(if since < 1 then searched.map(_.filing) else Set.empty), posters = hasPoster, tmdb = Some(now))
     decided(s, version = 1)
     val receipt = verdicts.all().flatMap(_.reads).toMap
     searched.foreach { case read @ Dependency.Lookup(_, _, Question.Candidate(query)) =>
@@ -262,7 +263,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     def file(document: String): Unit = filed(index.searchesReading(document))
     private def filed(searches: Set[CandidateQuery]): Unit = {
       val read = searches.map(Dependency.searchId).filter(stage.reads)
-      if (read.nonEmpty) { version += 1; filings ++= read.map(version -> _) }
+      if read.nonEmpty then { version += 1; filings ++= read.map(version -> _) }
     }
     def apply(): ResolverDecision = decided(stage, version)
     /** Does every kept receipt's read of `searched` digest as the searches answer now: read again since they moved? */

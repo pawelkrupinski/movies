@@ -32,8 +32,8 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
   /** What `stage` decides for `groups` (each its own cluster, with the film the model took for it), at `version`. */
   private def decide(stage: AgreementStage, groups: Seq[(Seq[Listing], Option[Int])], version: Long = 1L): Seq[ResolverDecision] = {
     val model = ModelResolution.of(groups.map { case (listings, film) =>
-      ResolverDecision(listings.map(_.key), film.map(TmdbId(_)), if (film.isDefined) 0.9 else 0.4,
-        if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, Nil)() }*)
+      ResolverDecision(listings.map(_.key), film.map(TmdbId(_)), if film.isDefined then 0.9 else 0.4,
+        if film.isDefined then ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, Nil)() }*)
     stage.apply(model, groups.flatMap(_._1).map(l => l.key -> l).toMap.get, version).decisions
   }
   private def single(title: String, year: Option[Int]) = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, title, year)) -> Option.empty[Int])
@@ -101,7 +101,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
       def linked(page: String): Answer[Seq[CatalogueId]]    = Answer.Unknown
       def mapped(of: CatalogueId): Answer[Seq[CatalogueHit]] = Answer.Known(Seq(FantasyCatalogue.hit))
     }
-    val families = VoterFamily.values.map(family => family -> (new HeldFamilyAnswers(family, if (family == VoterFamily.Wiki) Map("Q135441923" -> FantasyCatalogue.item) else Map.empty): FamilyAnswers)).toMap
+    val families = VoterFamily.values.map(family => family -> (new HeldFamilyAnswers(family, if family == VoterFamily.Wiki then Map("Q135441923" -> FantasyCatalogue.item) else Map.empty): FamilyAnswers)).toMap
     val groups = venues.take(Clusters).map(v => Seq(FilmTable.listing(v, "Fantasy", Some(2025)).copy(catalogueIds = Seq(FantasyCatalogue.id))) -> Option.empty[Int])
     val s      = stage(families, table, tmdbOf = Map(ImdbId("tt36112899") -> TmdbId(1318829)).get.andThen(Answer.Known(_)), tmdb = Some(table), catalogue = answers)
     () => decide(s, groups)
@@ -133,7 +133,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
 
   private val spare = tools.TempDirectories.createFile("round-allocation-budgets", ".tsv")
 
-  for (scenario <- scenarios) {
+  for scenario <- scenarios do {
     s"the agreement's ${scenario.name} decided in rounds over $Clusters clusters" should "decide what it should, within its allocation budget" in {
       scenario.right(scenario.prepare()()) shouldBe true
       val bytes = AllocationMeter.medianFrom()(scenario.prepare())(_())

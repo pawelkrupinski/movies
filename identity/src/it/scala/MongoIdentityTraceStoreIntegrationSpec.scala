@@ -78,7 +78,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       // how many traces were already stored when the 1001st was built — built lazily, as a restore's hand-over is
       val storedWhenBuilt = new AtomicLong(-1L)
       val traces = (0 until 2500).map(n => FamilyTraces(StoredFamilyId(s"f$n"), () => {
-        if (n == MongoIdentityTraceStore.WriteBatch) storedWhenBuilt.set(Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io))
+        if n == MongoIdentityTraceStore.WriteBatch then storedWhenBuilt.set(Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io))
         Seq(trace(n, s"f$n", Seq("accept:sole-result")))
       }))
       store.replace(Set.empty, traces)

@@ -21,7 +21,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   // `counted` (RT's is read on every pass, to tell whether it was attempted)
   private def families(counted: () => Unit): Map[VoterFamily, FamilyAnswers] = KlondikeFamilies.agreeing(rtAnswered = false)
     .updated(VoterFamily.RottenTomatoes, new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true)).map { case (family, answers) =>
-    val count: () => Unit = if (family == VoterFamily.RottenTomatoes) () => () else counted
+    val count: () => Unit = if family == VoterFamily.RottenTomatoes then () => () else counted
     family -> new CountedFamilyAnswers(answers, _ => count())
   }
   // three venues' "Klondike", in the order their listings sort

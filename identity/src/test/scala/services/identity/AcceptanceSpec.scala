@@ -22,7 +22,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     def rivalling(film: Film) = IdentityMeasures.Rivalling(IdentityMeasures.titleRelation(listing, film, houses, Qualifiers.Unknown).value)
     val close = films.count { case (_, film, _) => rivalling(film) }
     films.map { case (tmdbId, film, rank) =>
-      val measures = IdentityMeasures.listingFilm(listing, film, rank, close - (if (rivalling(film)) 1 else 0), 0, houses)
+      val measures = IdentityMeasures.listingFilm(listing, film, rank, close - (if rivalling(film) then 1 else 0), 0, houses)
       PlainScored(Candidate(TmdbId(tmdbId), film), calibration.probability(ListingFilm, measures), measures, denial = None, listing, rank)
         .copy(houseProduction = StageRelays.billsUnderItsHouse(listing, film, houses))
     }.sortBy(scored => (-scored.probability, scored.candidate.tmdbId))
@@ -59,7 +59,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       (1, Film("Patagonia", year = Some(2023), runtime = Some(120), directors = Some(Seq("Ana Ruiz"))), Some(1)),
       (2, Film("Wild Patagonia Express", year = Some(2023)), None))
     acceptance.rules.FavouredCalibrated.verdict(acceptance.weighing(scored)).left.map(_.why) shouldBe Left("its title sits inside a closer record")
-    val siblingOnly = scored.map(s => if (s.candidate.tmdbId == TmdbId(2)) s.copy(ownReach = false) else s)
+    val siblingOnly = scored.map(s => if s.candidate.tmdbId == TmdbId(2) then s.copy(ownReach = false) else s)
     thePoint {
       acceptance.rules.FavouredCalibrated.verdict(acceptance.weighing(siblingOnly)).map(_._1.candidate.tmdbId) shouldBe Right(TmdbId(1))
     }
@@ -488,7 +488,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // weighed against it, so neither the exact top hit nor any other rule took it.
     val karma  = MeasuredListing("Loving Karma", runtime = Some(78))
     val record = (1563699, Film("Loving Karma", year = Some(2026), runtime = Some(85)), Some(1))
-    def sole(scored: Seq[Scored], id: Int) = scored.map(sc => if (sc.candidate.tmdbId == TmdbId(id)) sc.copy(soleResult = true) else sc)
+    def sole(scored: Seq[Scored], id: Int) = scored.map(sc => if sc.candidate.tmdbId == TmdbId(id) then sc.copy(soleResult = true) else sc)
     def bySole(scored: Seq[Scored]) = acceptance.byRule(_.SoleResult)(scored).map(_._1.candidate.tmdbId)
     bySole(ranked(karma, record)) shouldBe None
     bySole(sole(ranked(karma, record), 1563699)) shouldBe Some(TmdbId(1563699))
@@ -550,8 +550,8 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     // as the corpus scored them: 101–134 venues corroborating each lifted both to ~92%
     def corroborated(scored: Seq[Scored]) = scored.map { sc =>
       val tiger = sc.candidate.tmdbId == TmdbId(644120)
-      sc.copy(probability = if (tiger) 0.925 else 0.913,
-        measures = sc.measures + ("venues.corroborating" -> Measure.Number(if (tiger) 101 else 134)))
+      sc.copy(probability = if tiger then 0.925 else 0.913,
+        measures = sc.measures + ("venues.corroborating" -> Measure.Number(if tiger then 101 else 134)))
     }
       .sortBy(sc => (-sc.probability, sc.candidate.tmdbId))
     acceptance.billsSeveralWorks(corroborated(ranked(bill, bear, tiger))) shouldBe true
@@ -600,7 +600,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val tiger = (644120, Film("The Tiger Who Came to Tea", year = Some(2019), directors = Some(Seq("Robin Shaw"))), Some(1))
     val bear  = (431591, Film("We're Going on a Bear Hunt", year = Some(2016), directors = Some(Seq("Joanna Harrison"))), None)
     def deniedBear(scored: Seq[Scored]) = scored.map(sc =>
-      if (sc.candidate.tmdbId == TmdbId(431591)) sc.copy(denial = Some(Denial("Learned(runtime.gap >= 6 AND year.distance >= 2)"))) else sc)
+      if sc.candidate.tmdbId == TmdbId(431591) then sc.copy(denial = Some(Denial("Learned(runtime.gap >= 6 AND year.distance >= 2)"))) else sc)
     acceptance.billsSeveralWorks(deniedBear(ranked(bill, tiger, bear))) shouldBe true
     taken(deniedBear(ranked(bill, tiger, bear))) shouldBe None
     // a film titled with the whole billing is its own, whatever films its pieces name
@@ -661,7 +661,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     val older   = (436484, Film("National Theatre Live: Hamlet", year = Some(2010)), Some(1))
     val later   = (396227, Film("National Theatre Live: Hamlet", year = Some(2015), runtime = Some(217)), Some(2))
     val candidates = ranked(listing, older, later).map(scored =>
-      if (scored.candidate.tmdbId == TmdbId(396227)) scored.copy(houseProduction = false) else scored)
+      if scored.candidate.tmdbId == TmdbId(396227) then scored.copy(houseProduction = false) else scored)
     acceptance.byRule(_.HouseProduction)(candidates) shouldBe None
   }
 
@@ -931,7 +931,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
     acceptance.pooled(tied) shouldBe None
     acceptance.pooled(tied.reverse) shouldBe None
     // one point apart, the better-scored film is taken as before
-    val apart = tied.map(scored => if (scored.candidate.tmdbId == TmdbId(212162)) scored.copy(probability = 0.473) else scored)
+    val apart = tied.map(scored => if scored.candidate.tmdbId == TmdbId(212162) then scored.copy(probability = 0.473) else scored)
     thePoint {
       acceptance.pooled(apart.sortBy(-_.probability)).map(_._1.candidate.tmdbId) shouldBe Some(TmdbId(212162))
     }

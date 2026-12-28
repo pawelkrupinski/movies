@@ -24,8 +24,8 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val asked = new ConcurrentHashMap[CandidateQuery, Integer]()
     val filed = ConcurrentHashMap.newKeySet[CandidateQuery]()
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-      if (asked.merge(query, 1, (a, b) => a + b) == 1) Answer.Unknown
-      else { val answer = inner.candidates(query); if (answer != Answer.Unknown) filed.add(query); answer }
+      if asked.merge(query, 1, (a, b) => a + b) == 1 then Answer.Unknown
+      else { val answer = inner.candidates(query); if answer != Answer.Unknown then filed.add(query); answer }
     /** The questions read first unanswered and later answered: each a second version. */
     def answeredLater: Int = filed.size
   }

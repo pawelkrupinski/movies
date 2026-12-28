@@ -16,7 +16,7 @@ class RegionsPoolWidthSpec extends AnyFlatSpec with Matchers {
     Regions.inOrder(Seq(3, 1, 2), 3)(_ * 10) shouldBe Seq(30, 10, 20)
     val boom = new IllegalStateException("boom")
     thePoint {
-      intercept[IllegalStateException](Regions.inOrder(Seq(1, 2), 2)(n => if (n == 2) throw boom else n)) shouldBe boom
+      intercept[IllegalStateException](Regions.inOrder(Seq(1, 2), 2)(n => if n == 2 then throw boom else n)) shouldBe boom
     }
   }
 

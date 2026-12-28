@@ -34,7 +34,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
   private def servedTwo(standing: StandingTakes, decisions: Seq[ResolverDecision], waits: Set[Question]) = {
     val pass = new AgreementPass(1L, 1)
     decisions.zip(Seq("7", "8")).foreach { case (d, id) => pass.keys.put(d, id) }
-    standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if (id == "7") waits else Set.empty)
+    standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if id == "7" then waits else Set.empty)
   }
 
   "A cluster whose take waits and takes no film" should "be served its last settled take over the same listings, keyed as its cluster" in {

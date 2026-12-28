@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.Listing
-import models._
+import models.*
 import models.ListingKey
 import services.titles.TitleNormalizer
 
@@ -55,7 +55,7 @@ object GeneratedIdentityCorpus {
     val rnd = new Random(seed)
     val universe = (1 to films).map { i =>
       val base  = Bases(rnd.nextInt(Bases.size))
-      val title = if (rnd.nextDouble() < 0.12) s"$base 2" else base
+      val title = if rnd.nextDouble() < 0.12 then s"$base 2" else base
       Film(i, title, Years(rnd.nextInt(Years.size)), Directors(rnd.nextInt(Directors.size)), 80 + rnd.nextInt(100),
         Option.when(rnd.nextDouble() < tmdbShare)(tmdbIdOf(i)), math.round(rnd.nextDouble() * 1000) / 10.0)
     }.distinctBy(f => (f.title, f.year))
@@ -73,7 +73,7 @@ object GeneratedIdentityCorpus {
       }
       val page      = Some(s"${venue.displayName}/${film.id}/${spelling.hashCode}")
       val year      = Option.when(rnd.nextDouble() < 0.4)(film.year)
-      val directors = if (rnd.nextDouble() < 0.4 && !detailVenues(venue.displayName)) Seq(film.director) else Nil
+      val directors = if rnd.nextDouble() < 0.4 && !detailVenues(venue.displayName) then Seq(film.director) else Nil
       val runtime   = Option.when(rnd.nextDouble() < 0.4)(film.runtime)
       val key       = ListingKey.Native(venue.displayName, page.get, spelling)
       Listing(venue, key, spelling, spelling, spelling, year, directors, runtime, page, None) -> film
@@ -97,7 +97,7 @@ object GeneratedIdentityCorpus {
     private val matching = new TableSearchWords(normalizer)
     private def hit(f: Film) = Hit(TmdbId(f.tmdbId.get), f.title, None, Some(f.year), f.popularity)
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] =
-      if (math.abs(q.sortKey.hashCode) % 11 == 0) Answer.Unknown else database.search(q)
+      if math.abs(q.sortKey.hashCode) % 11 == 0 then Answer.Unknown else database.search(q)
     private def imdbIdOf(f: Film) = TableSearchWords.imdbIdOf(f.tmdbId.get)
     /** The universe as each step of a search reads it: TMDB's search, most popular first, a director's films, and IMDb
      *  suggesting a title's films (its own), each found in TMDB, and every director by name. */
@@ -114,7 +114,7 @@ object GeneratedIdentityCorpus {
     // the films' order and which records never answer are the films' own -- by their index, never their TMDB id -- so a
     // corpus relabelled ([[generate]]'s `tmdbIdOf`) is the same data under other ids; filed under 1000 + index, as before
     override def film(tmdbId: TmdbId): Answer[Option[services.identity.measures.Film]] =
-      if (known.find(_.tmdbId.contains(tmdbId.value)).fold(tmdbId.value)(f => 1000 + f.id) % 7 == 0) Answer.Unknown
+      if known.find(_.tmdbId.contains(tmdbId.value)).fold(tmdbId.value)(f => 1000 + f.id) % 7 == 0 then Answer.Unknown
       else Answer.Known(known.find(_.tmdbId.contains(tmdbId.value)).map(f =>
         services.identity.measures.Film(f.title, None, Nil, Some(f.year), Some(f.runtime), Some(Seq(f.director)), None, Some(f.popularity))))
   }

@@ -751,11 +751,11 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     val films = Seq(Film("Candyman", year = Some(2021), directors = Some(Seq("Nia DaCosta"))),
       Film("Candyman", year = Some(1992), directors = Some(Seq("Bernard Rose"))), Film("Candy", year = Some(2006)))
     val group = (1 to 12).map { i =>
-      s"Venue ${i % 5}" -> MeasuredListing(if (i % 4 == 0) "Candyman (1992)" else "Candyman", year = Option.when(i % 3 == 0)(if (i % 2 == 0) 2021 else 1992),
-        directors = if (i % 5 == 1) Seq("Nia DaCosta") else Nil)
+      s"Venue ${i % 5}" -> MeasuredListing(if i % 4 == 0 then "Candyman (1992)" else "Candyman", year = Option.when(i % 3 == 0)(if i % 2 == 0 then 2021 else 1992),
+        directors = if i % 5 == 1 then Seq("Nia DaCosta") else Nil)
     }
     val backing = new VenueBacking(Map("candyman" -> group))
-    for (f <- films; (venue, _) <- group :+ ("Elsewhere" -> MeasuredListing("Candyman")))
+    for f <- films; (venue, _) <- group :+ ("Elsewhere" -> MeasuredListing("Candyman")) do
       withClue(s"$venue ${f.year}")(backing.corroborating(Seq("candyman"), f, venue) shouldBe
         new VenueBacking(Map("candyman" -> group)).corroborating(Seq("candyman"), f, venue))
   }

@@ -524,6 +524,7 @@ lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "In
 // worker runs it, the web app reads its traces and pins.
 lazy val identity = (project in file("identity"))
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .dependsOn(common)
   .configs(IntegrationTest)
   .settings(

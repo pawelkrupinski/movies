@@ -15,13 +15,13 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
   private object Frozen {
     private def bannerOf(title: Seq[String], work: Seq[String]): Option[Seq[String]] =
       Option.when(title.lengthIs > work.length)(
-        if (title.endsWith(work)) Some(title.dropRight(work.length)) else if (title.startsWith(work)) Some(title.drop(work.length)) else None
+        if title.endsWith(work) then Some(title.dropRight(work.length)) else if title.startsWith(work) then Some(title.drop(work.length)) else None
       ).flatten
     private def billedUnder(listing: MeasuredListing, listingWork: Seq[String], film: Film, filmWork: Seq[String], work: String): Seq[Billing] =
-      (for {
+      (for
         listingHouse <- listing.billedTitles.flatMap(bannerOf(_, listingWork))
         filmHouse    <- film.billedTitles.flatMap(bannerOf(_, filmWork))
-      } yield Billing(listingHouse, filmHouse, work))
+      yield Billing(listingHouse, filmHouse, work))
         .sortBy(billed => (billed.listingHouse, billed.filmHouse, billed.listingWords.mkString(" "), billed.filmWords.mkString(" ")))
     def billings(listing: MeasuredListing, film: Film): Seq[Billing] = {
       val works = (listing.billedWorks intersect film.billedWorks.filterNot(StageRelays.broadcastLabel)).toSeq
@@ -53,7 +53,7 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
     Film("Spellbound", alternativeTitles = Seq("Alfred Hitchcock's Spellbound")), Film("Exhibition on Screen: Turner"), Film("Turner"))
 
   "a billing" should "read every listing against every film as the frozen reading did" in {
-    for (l <- listings; f <- films) {
+    for l <- listings; f <- films do {
       withClue(s"${l.title} | ${f.title}: ") {
         StageRelays.billings(l, f) shouldBe Frozen.billings(l, f)
         StageRelays.stageBilling(l, f) shouldBe Frozen.stageBilling(l, f)

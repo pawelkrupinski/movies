@@ -30,7 +30,7 @@ class ChangeFeedSpec extends AnyFlatSpec with Matchers {
     start.await()
     // drained as they come, the publisher's way, while the offers go on
     var drained = Vector.empty[ChangeFeed.Drained[Int]]
-    while (!offered.forall(_.isDone)) drained :+= feed.drain()
+    while !offered.forall(_.isDone) do drained :+= feed.drain()
     offered.foreach(_.get(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
     drained :+= feed.drain()
     pool.shutdown()

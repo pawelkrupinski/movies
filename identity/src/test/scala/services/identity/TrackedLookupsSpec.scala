@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 import tools.ThePoint.thePoint
 
@@ -78,7 +78,7 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     val reads = new ObservationReads
     val day   = java.time.LocalDate.of(2026, 12, 8)
     val source = new Store(reads) {
-      override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = if (tmdbId == TmdbId(7)) Answer.Known(Some(day)) else Answer.Unknown
+      override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = if tmdbId == TmdbId(7) then Answer.Known(Some(day)) else Answer.Unknown
       override def numbersFilmsByTmdbId: Boolean = false
     }
     val lookups = new TrackedLookups(source, reads)
@@ -105,7 +105,7 @@ object TrackedLookupsSpec {
    *  nears (a hang would otherwise hold the suite forever). */
   def until(condition: => Boolean): Unit = {
     var polls = 0
-    while (!condition && polls < 200000) { java.util.concurrent.locks.LockSupport.parkNanos(50000L); polls += 1 }
+    while !condition && polls < 200000 do { java.util.concurrent.locks.LockSupport.parkNanos(50000L); polls += 1 }
     assert(condition, "the other thread never reached the state waited for")
   }
 }

@@ -38,8 +38,8 @@ final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdb
   override def film(id: TmdbId): Answer[Option[Film]] = {
     val found = FallbackIds.unapply(id).fold(inTmdb.find(f => TmdbId(f.id) == id)) { case (_, number) => films.find(f => f.imdbOnly && f.id == number) }
     Answer.Known(found.map(f =>
-      Film(f.title, f.original, f.alternatives ++ (if (f.imdbOnly) f.imdbTitles else Nil), Some(f.year), Some(f.runtime).filter(_ > 0),
-        Some(Seq(f.director).filter(_.nonEmpty)), Some(f.countries).filter(_.nonEmpty), if (f.imdbOnly) None else Some(f.popularity),
+      Film(f.title, f.original, f.alternatives ++ (if f.imdbOnly then f.imdbTitles else Nil), Some(f.year), Some(f.runtime).filter(_ > 0),
+        Some(Seq(f.director).filter(_.nonEmpty)), Some(f.countries).filter(_.nonEmpty), if f.imdbOnly then None else Some(f.popularity),
         imdbNumber = f.id, released = f.released, releaseCountries = f.releaseCountries, releases = f.releases)))
   }
 }

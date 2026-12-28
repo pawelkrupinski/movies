@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{ListingKey, TmdbId}
 
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.measures.ResolverDecision
 
 /** The incremental model's families over Mongo: what a `replace` keeps comes back, and a take-up's
@@ -66,7 +66,7 @@ class MongoIdentityModelStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     val families = (1 to 200).map(family)
     store.replace(Set.empty, families)
     store.written shouldBe 200L
-    val moved = families.map(f => if (f.family.films.exists(_.value <= 3)) f.copy(digest = f.digest + 1000) else f)
+    val moved = families.map(f => if f.family.films.exists(_.value <= 3) then f.copy(digest = f.digest + 1000) else f)
     store.replace(Set.empty, moved)
     store.written shouldBe 203L
     store.families().sortBy(_.id) shouldBe moved.sortBy(_.id)

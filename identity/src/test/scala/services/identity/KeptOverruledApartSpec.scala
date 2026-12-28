@@ -73,7 +73,7 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
   private def gapCase(seed: Long): Case = {
     val random = new Random(seed)
     val linked = linkedOf(random)
-    val (present, away) = if (random.nextBoolean()) (Eternities.ofMeures(0), Eternities.ofMeures(1)) else (Eternities.ofMeures(1), Eternities.ofMeures(0))
+    val (present, away) = if random.nextBoolean() then (Eternities.ofMeures(0), Eternities.ofMeures(1)) else (Eternities.ofMeures(1), Eternities.ofMeures(0))
     Case(linked, Seq(present), ListingRetention.kept(away))
   }
 

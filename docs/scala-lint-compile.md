@@ -42,7 +42,7 @@ The owner's stricter-scalac plan, step 3: a module's MAIN compile (and so its li
 options) runs under `-source:future`; Test and Fixtures take it off again, like `strictEquality`. On today: geodata,
 base, http, common, testkit, itkit, identity, scrapers, worker, web (`CompilerFlagsSpec` holds the list). Every module's main sources are on. Twirl's `(implicit ...)` parameter lists become `(using ...)`, so a spec that passes them by hand writes `(using city, messages)`.
 
-**Test sources** (step 3b, build.sbt `sourceFutureTests`, added after `sourceFuture`: Test, which the IntegrationTest and PageTest configs extend, and Fixtures take the flag back on). On today: scrapers, worker, common. Conversions beyond the rewrite: an `implicit class` is an `extension`, a class a test double's users extend is `open` (the http fixtures' fakes), a `case x: T` over an `Any` is `x.asMatchable`, a `matchPattern` over a non-Matchable is a plain `match`.
+**Test sources** (step 3b, build.sbt `sourceFutureTests`, added after `sourceFuture`: Test, which the IntegrationTest and PageTest configs extend, and Fixtures take the flag back on). On today: scrapers, worker, common, identity. Conversions beyond the rewrite: an `implicit class` is an `extension`, a class a test double's users extend is `open` (the http fixtures' fakes), a `case x: T` over an `Any` is `x.asMatchable`, a `matchPattern` over a non-Matchable is a plain `match`.
 
 How a module is converted: `set ThisBuild / scalacOptions ++= Seq("-source:future-migration", "-rewrite")` then
 `<module>/compile` rewrites the syntax in place (`if (c)` -> `if c then`, ...), then the flag goes on and what remains is

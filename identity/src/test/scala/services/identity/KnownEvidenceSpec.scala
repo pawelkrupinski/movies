@@ -17,7 +17,7 @@ class KnownEvidenceSpec extends AnyFlatSpec with Matchers {
 
   /** `table`, with `gap` unanswered. */
   private def withGap(gap: CandidateQuery => Boolean): IdentityLookups =
-    new TmdbOnlyLookups(searches = query => if (gap(query)) Answer.Unknown else table.candidates(query), films = table.film)
+    new TmdbOnlyLookups(searches = query => if gap(query) then Answer.Unknown else table.candidates(query), films = table.film)
   private def filmsOf(lookups: IdentityLookups): Option[Seq[TmdbId]] =
     IdentityResolver.knownEvidenceOf(Seq(listing), lookups, normalizer, IdentityCalibration.resolver)
       .map(_.flatMap(_.candidates.map(_.tmdbId)).distinct)

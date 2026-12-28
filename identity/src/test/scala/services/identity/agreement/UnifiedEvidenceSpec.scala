@@ -12,7 +12,7 @@ import tools.ThePoint.thePoint
 /** Every signal of the model and the agreement stage, read off one cluster as the unified model's features. */
 class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
   import FilmTable.listing
-  import UnifiedEvidence._
+  import UnifiedEvidence.*
 
   private def film(title: String, year: Int, director: String, runtime: Int = 100, imdb: Int = 0) =
     Film(title, None, Nil, Some(year), Some(runtime), Some(Seq(director)), None, None, imdbNumber = imdb)

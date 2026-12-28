@@ -9,7 +9,7 @@ import services.identity.measures.Film
 /** A film's record is written in ONE format, whichever store keeps it, read back as it was by ONE reader, which never
  *  throws on a field absent, null or unparsable. */
 class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
-  import IdentityAnswerBsonSpec._
+  import IdentityAnswerBsonSpec.*
 
   "a film's record" should "read back with every fact, as the driver writes it" in {
     val written = new org.bson.RawBsonDocument(IdentityAnswerBson.film(Some(roots)).asDocument, new org.bson.codecs.BsonDocumentCodec())
