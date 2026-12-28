@@ -155,8 +155,10 @@ object IdentityMeasures {
    *  adds to the listing's — a `decorated` one, or a `segment` one that holds the title as one
    *  delimited piece ("Royal Ballet and Opera: Romeo and Juliet (INACTIVE)") — says more than the
    *  title, and stays a fact. */
-  def repeatsItsTitle(l: MeasuredListing): Boolean =
-    originalTitleRelation(l.originalTitle, l.rawTitle.toSeq :+ l.title) match {
+  def repeatsItsTitle(l: MeasuredListing): Boolean = copiesItsTitle(l, l.originalTitle)
+  /** Is `original` (the listing's original title, as published or as measured) a copy of its own title? */
+  private def copiesItsTitle(l: MeasuredListing, original: Option[String]): Boolean =
+    originalTitleRelation(original, l.rawTitle.toSeq :+ l.title) match {
       case Category(c) => CopiesOfTheTitle(c)
       case _           => false
     }
@@ -241,7 +243,7 @@ object IdentityMeasures {
     // Each name's and title's tokens read once per listing and film, not per pair ([[MeasuredListing.directorTokens]]).
     val persons = l.directors.iterator.zip(l.directorTokens).collect { case (name, words) if !namesItsHouse(name, words, f) => name }.toSeq
     f.directorCredits.fold[Measure](if (persons.exists(_.trim.nonEmpty)) MissingFilm else MissingListing)(
-      CreditRelation.of(if (persons.size == l.directors.size) l.directorCredits else new CreditRelation.Credits(persons), _))
+      CreditRelation.of(l.creditsOf(persons), _))
   }
 
   /** [[listingFilm]] with the title relation already read — `titleRelation(l, f, houses, qualifiers)` —
@@ -297,7 +299,7 @@ object IdentityMeasures {
    *  Metropolis Bochum's "… Starlight Express - Live on Stage (OmeU)" is no "SpongeBob Musical: Live on Stage!". */
   private def ownOriginalTitle(l: MeasuredListing, f: Film, title: Category): Measure =
     if (NamingRelations(title.value) && l.measuredOriginal != l.originalTitle.map(_.trim).filter(_.nonEmpty) &&
-        originalTitleRelation(l.measuredOriginal, l.rawTitle.toSeq :+ l.title).match { case Category(c) => CopiesOfTheTitle(c); case _ => false }) MissingListing
+        copiesItsTitle(l, l.measuredOriginal)) MissingListing
     else originalFormRelation(l.originalForm, f.trimmedForms, f.year) match {
       case m if NamingRelations(title.value) && repeatsItsTitle(l) && m != Category("match") => MissingListing
       case m                                                                                 => m
@@ -305,8 +307,7 @@ object IdentityMeasures {
 
   /** Titles a listing names itself by, as the other side of a listing-listing comparison. */
   private def asFilm(l: MeasuredListing): Film =
-    Film(l.title, l.originalTitle, l.rawTitle.toSeq, l.statedYear, l.statedRuntime, Some(l.directors).filter(_.exists(_.trim.nonEmpty)),
-      None, None)
+    Film(l.title, l.originalTitle, l.rawTitle.toSeq, l.statedYear, l.statedRuntime)
 
   /** Whether two listings are the same venue's. */
   enum Venues { case Same, Different }
@@ -345,7 +346,7 @@ object IdentityMeasures {
   private def listingTitleRelation(a: MeasuredListing, b: MeasuredListing): Category =
     (titleRelation(a, asFilm(b), None, Qualifiers.Unknown), titleRelation(b, asFilm(a), None, Qualifiers.Unknown)) match {
       case (Category("original") | Category("alternative"), _) => Category("exact")
-      case (forward, backward) if forward != Category("exact") && backward == Category("segment") => backward
+      case (_, Category("segment"))                            => Category("segment")
       case (forward, _)                                        => forward
     }
 

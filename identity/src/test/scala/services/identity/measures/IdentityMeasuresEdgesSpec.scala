@@ -108,6 +108,14 @@ class IdentityMeasuresEdgesSpec extends AnyFlatSpec with Matchers {
     title(MeasuredListing("Lalka Qqqq"), MeasuredListing("Dolly Qqqq")) shouldBe Category("overlap")
   }
 
+  "a listing's credits of the directors left" should "be its own parsed credits when none is taken out, and new ones when one is" in {
+    val l = MeasuredListing("Lalka", directors = Seq("Jan Kowalski", "Anna Nowak"))
+    l.creditsOf(l.directors) should be theSameInstanceAs l.directorCredits
+    l.creditsOf(Seq("Anna Nowak")) should not be theSameInstanceAs(l.directorCredits)
+    l.creditsOf(Seq("Anna Nowak")).names shouldBe Seq("Anna Nowak")
+    l.creditsOf(Nil).isEmpty shouldBe true
+  }
+
   "the director measure" should "be missing from the listing when it credits none, and from the film when it has no credits" in {
     def director(directors: Seq[String], film: Film) = listingFilm(MeasuredListing("Lalka", directors = directors), film, None, 0, 0)("director")
     director(Nil, Film("Lalka")) shouldBe MissingListing
