@@ -229,7 +229,7 @@ object FormatTags {
     val peeling = new Peeling(GluedFormatDash.replaceAllIn(GluedFormatPipe.replaceAllIn(GluedFormatSlash.replaceAllIn(
       GluedFormatUnderscore.replaceAllIn(GluedVersionHyphen.replaceAllIn(spelled.collapsedSpaces, " - "), " "), " "), " | "), " - "))
     var previous = ""
-    while (peeling.title != previous) {
+    while peeling.title != previous do {
       previous = peeling.title
       peeling.pass()
     }
@@ -300,7 +300,7 @@ object FormatTags {
     private def trailingTags(): Unit = {
       var toks = title.split(" ").filter(_.nonEmpty).toVector
       var dropping = true
-      while (dropping) toks match {
+      while dropping do toks match {
         case init :+ last if init.nonEmpty && (isDroppableTag(last) || isLanguageQualifier(toks)) && !uaGuardedTail(toks) && !endsAOneWordTitle(toks) =>
           captureTagWords(last, dropped)
           toks = init

@@ -48,11 +48,11 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
       rawTitle       = stringPool.canonical(cm.movie.rawTitle.orElse(Some(cm.movie.title))),
       originalTitle  = cm.movie.originalTitle.orElse(carried.option(_.originalTitle)),
       synopsis       = synopsisOf(cm, carried),
-      cast           = if (cm.cast.nonEmpty) displayNames(cm.cast) else carried.seq(_.cast),
-      director       = if (cm.director.nonEmpty) displayNames(cm.director)
-                       else if (carried.keyed) carried.seq(_.director) else Seq.empty,
+      cast           = if cm.cast.nonEmpty then displayNames(cm.cast) else carried.seq(_.cast),
+      director       = if cm.director.nonEmpty then displayNames(cm.director)
+                       else if carried.keyed then carried.seq(_.director) else Seq.empty,
       runtimeMinutes = StringPool.small(cm.movie.runtimeMinutes.filter(FilmRuntime.plausible)).orElse(carried.option(_.runtimeMinutes)),
-      releaseYear    = StringPool.small(cm.movie.releaseYear.orElse(if (carried.keyed) carried.option(_.releaseYear) else None)),
+      releaseYear    = StringPool.small(cm.movie.releaseYear.orElse(if carried.keyed then carried.option(_.releaseYear) else None)),
       countries      = orCarried(stringPool.canonicalAll(SlotFields.countries(cm.movie.countries, enrichmentLanguage)), carried.seq(_.countries)),
       genres         = orCarried(stringPool.canonicalAll(SlotFields.genres(cm.movie.genres, enrichmentLanguage)), carried.seq(_.genres)),
       posterUrl      = link(cm.posterUrl, filmPage).orElse(carried.prior.flatMap(_.posterUrl)),
@@ -102,7 +102,7 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
       page  = page,
       keyed = cm.filmUrl.exists(_.trim.nonEmpty))
 
-  private def orCarried[A](fresh: Seq[A], carried: => Seq[A]): Seq[A] = if (fresh.nonEmpty) fresh else carried
+  private def orCarried[A](fresh: Seq[A], carried: => Seq[A]): Seq[A] = if fresh.nonEmpty then fresh else carried
 
   /** Collapse a blurb the cinema CMS pasted N× into one description field
    *  (Bilety24's Kino Piast shipped the "Ojczyzna" synopsis 9× glued together)

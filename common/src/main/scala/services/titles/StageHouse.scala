@@ -90,7 +90,7 @@ object StageHouse {
         case init :+ run if short(word) && run.forall(short) => init :+ (run :+ word)
         case _                                               => runs :+ Vector(word)
       }
-    }.flatMap(run => if (run.forall(short) && isInitials(run)) Seq(run.mkString) else run)
+    }.flatMap(run => if run.forall(short) && isInitials(run) then Seq(run.mkString) else run)
   }
 
   /** Do `words` hold a house's initials that punctuation split into words ("RB&O" read as "rb", "o")? */

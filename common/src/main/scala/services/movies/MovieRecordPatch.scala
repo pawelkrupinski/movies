@@ -125,18 +125,18 @@ object MovieRecordPatch {
   /** An empty map is the field's ABSENCE (`fromDomain` omits it), so clearing it is an
    *  `$unset` rather than a `$set {}` — the same shape a whole-document write leaves. */
   private def diffMap(before: Map[Source, String], after: Map[Source, String]): FieldUpdate[Map[Source, String]] =
-    if (before == after) FieldUpdate.NoChange
-    else if (after.isEmpty) FieldUpdate.Unset
+    if before == after then FieldUpdate.NoChange
+    else if after.isEmpty then FieldUpdate.Unset
     else FieldUpdate.SetTo(after)
 
   /** A decided take's absence is its flag's (`fromDomain` omits it), so deciding it is an `$unset`, like [[diffMap]]'s empty map. */
   private def diffTake(before: models.TmdbTake, after: models.TmdbTake): FieldUpdate[models.TmdbTake] =
-    if (before == after) FieldUpdate.NoChange
-    else if (after == models.TmdbTake.Provisional) FieldUpdate.SetTo(after)
+    if before == after then FieldUpdate.NoChange
+    else if after == models.TmdbTake.Provisional then FieldUpdate.SetTo(after)
     else FieldUpdate.Unset
 
   private def diffOpt[A](before: Option[A], after: Option[A])(using CanEqual[A, A]): FieldUpdate[A] =
-    if (before == after) FieldUpdate.NoChange
+    if before == after then FieldUpdate.NoChange
     else after match {
       case Some(v) => FieldUpdate.SetTo(v)
       case None    => FieldUpdate.Unset

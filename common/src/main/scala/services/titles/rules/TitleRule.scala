@@ -121,8 +121,8 @@ case class TitleRule(
   def apply(in: String): String = compiled match {
     case Some(re) if enabled && countryScopeValid =>
       try {
-        val out = if (applyAll) re.replaceAllIn(in, replacement) else re.replaceFirstIn(in, replacement)
-        if (TitleRule.leavesAFunctionWord(in, out)) in else out
+        val out = if applyAll then re.replaceAllIn(in, replacement) else re.replaceFirstIn(in, replacement)
+        if TitleRule.leavesAFunctionWord(in, out) then in else out
       } catch { case _: IllegalArgumentException | _: IndexOutOfBoundsException => in }
     case _ => in
   }

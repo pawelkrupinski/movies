@@ -56,7 +56,7 @@ class UptimeMonitor(
   sleep: Long => Unit
 ) extends UptimeRecorder with UptimeHistory with Logging {
   private val IndexTimeout = 10.seconds
-  import UptimeMonitor._
+  import UptimeMonitor.*
 
   // Bucket writes that failed since the last flush reported them, synchronously or in their subscriber.
   private val failedWrites = new AtomicInteger
@@ -158,8 +158,8 @@ class UptimeMonitor(
       bucket.durationSumMs.addAndGet(ms)
       bucket.durationCount.incrementAndGet()
     }
-    if (fallback) bucket.fallback.set(true)
-    if (thin == ListingThinness.Thin) bucket.thin.set(true)
+    if fallback then bucket.fallback.set(true)
+    if thin == ListingThinness.Thin then bucket.thin.set(true)
     bucket.dirty.set(true)
     notifyListeners(service, bucket)
   }
@@ -187,7 +187,7 @@ class UptimeMonitor(
       }
       val all = relevant.asScala
       val cnt = all.map(_.durationCount.get()).sum
-      if (cnt == 0L) None else Some(all.map(_.durationSumMs.get()).sum / cnt)
+      if cnt == 0L then None else Some(all.map(_.durationSumMs.get()).sum / cnt)
     }
   }
 
@@ -196,7 +196,7 @@ class UptimeMonitor(
   def recordFailureAt(service: String, error: String, at: java.time.Instant): Unit = {
     val bucket = currentBucket(service, at)
     bucket.failures.incrementAndGet()
-    if (bucket.errors.size() < MaxErrorsPerBucket) { val _ = bucket.errors.add(error) }
+    if bucket.errors.size() < MaxErrorsPerBucket then { val _ = bucket.errors.add(error) }
     bucket.dirty.set(true)
     notifyListeners(service, bucket)
   }
@@ -206,7 +206,7 @@ class UptimeMonitor(
   }
 
   def recentStatuses(service: String, limit: Int): Seq[String] =
-    newestStated(service, limit).map { case (b, status) => if (status == "green" && b.thin.get()) "thin" else status }
+    newestStated(service, limit).map { case (b, status) => if status == "green" && b.thin.get() then "thin" else status }
       .reverse   // walked newest-first; callers want oldest→newest
 
   def recentErrors(service: String, limit: Int): Seq[String] =
@@ -280,7 +280,7 @@ class UptimeMonitor(
     val out = Vector.newBuilder[BucketWrite]
     bucketStore.forEach { (service, buckets) =>
       buckets.values().forEach { b =>
-        if (b.dirty.getAndSet(false))
+        if b.dirty.getAndSet(false) then
           out += BucketWrite(service, b.timestamp,
             b.successes.get(), b.failures.get(), b.zeroes.get(),
             b.durationSumMs.get(), b.durationCount.get(),
@@ -325,7 +325,7 @@ class UptimeMonitor(
   }(writeFailed)
 
   private def notifyListeners(service: String, bucket: Bucket): Unit =
-    if (!listeners.isEmpty) {
+    if !listeners.isEmpty then {
       val snap = bucket.snapshot
       // one listener failing (a closed stream's) must not keep the rest from hearing, nor go unseen
       listeners.forEach { f =>
@@ -463,9 +463,9 @@ object UptimeMonitor {
     // non-failed call came back empty does the slot read "zero" (white). An
     // untouched slot is "empty" (no data).
     def status: String =
-      if (successes + failures + zeroes == 0) "empty"
-      else if (failures > 0) (if (successes > 0 || zeroes > 0) "yellow" else "red")
-      else if (successes > 0) "green"
+      if successes + failures + zeroes == 0 then "empty"
+      else if failures > 0 then (if successes > 0 || zeroes > 0 then "yellow" else "red")
+      else if successes > 0 then "green"
       else "zero"
   }
 }

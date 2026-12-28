@@ -34,7 +34,7 @@ class ReadModelUpkeep(
    *  original backstop behaviour) or a count has drifted (a delivered event we
    *  failed to apply, or one missed by a silently-stalled stream). */
   private[readmodel] def backstopTick(): TickRun =
-    if (!streams.streamsLive) model.reloaded()
+    if !streams.streamsLive then model.reloaded()
     else model.drift().fold(TickRun.Completed) { first =>
       // A COUNT TAKEN MID-WRITE IS NOT DRIFT. The count is read straight off the server, the
       // model only once the write's change event has been applied, so a count landing between
@@ -74,13 +74,13 @@ class ReadModelUpkeep(
       ColdRetrySeconds, ColdRetrySeconds, TimeUnit.SECONDS)
     logger.info(s"WebReadModel started; backstop reload every ${BackstopSeconds}s; " +
       s"cold retry every ${ColdRetrySeconds}s; " +
-      s"change-stream watches ${if (streams.opened) "active" else "unavailable — reopened on the cold-retry cadence"}.")
+      s"change-stream watches ${if streams.opened then "active" else "unavailable — reopened on the cold-retry cadence"}.")
   }
 
   def stop(): Unit = {
     // The scheduler first: a tick in flight may be reopening a stream, which a close before it ends would miss.
     scheduler.shutdown()
-    if (!scheduler.awaitTermination(ReadModelUpkeep.StopWait.toMillis, TimeUnit.MILLISECONDS))
+    if !scheduler.awaitTermination(ReadModelUpkeep.StopWait.toMillis, TimeUnit.MILLISECONDS) then
       logger.warn(s"WebReadModel upkeep: a tick still running ${ReadModelUpkeep.StopWait} after stop — closing the streams anyway.")
     streams.close()
   }

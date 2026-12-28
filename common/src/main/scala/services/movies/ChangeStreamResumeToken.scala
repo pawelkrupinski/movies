@@ -79,7 +79,7 @@ class ChangeStreamResumeToken(
   /** Record `token` as the position to resume AFTER — call once its event has been
    *  APPLIED, fan-out included. A token delivered before the last [[clear]] is ignored. */
   def advance(token: BsonDocument, deliveredAt: Long): Unit = {
-    position.updateAndGet(held => if (deliveredAt == held.generation) held.copy(token = Some(token)) else held)
+    position.updateAndGet(held => if deliveredAt == held.generation then held.copy(token = Some(token)) else held)
     ()
   }
 
@@ -99,12 +99,12 @@ class ChangeStreamResumeToken(
    *  restart resumes deterministically; otherwise fire-and-forget + time-throttled. */
   def save(mode: ResumeTokenSave): Unit = {
     def write(): Unit = position.get().token.foreach { token =>
-      if (ChangeStreamResumeToken.due(mode, lastSave.map(_.millis))) {
+      if ChangeStreamResumeToken.due(mode, lastSave.map(_.millis)) then {
         lastSave = Some(stopwatch.start())
         lastWrite = store.save(streamId, token, mode)
       }
     }
-    if (mode == ResumeTokenSave.Now) writes.run(write()) else writes.submit(write())
+    if mode == ResumeTokenSave.Now then writes.run(write()) else writes.submit(write())
   }
 
   /** Drop the token so the next open starts fresh at "now" — for a too-old / invalidated
@@ -121,7 +121,7 @@ class ChangeStreamResumeToken(
    *  `label` to its own `log`: an invalid token is cleared, so the next open starts fresh; any other
    *  error leaves it for the reopen to resume from. The backstop covers the gap either way. */
   def onCursorError(label: String, e: Throwable, log: play.api.Logger): Unit =
-    if (ChangeStreamResumeToken.isInvalid(e)) {
+    if ChangeStreamResumeToken.isInvalid(e) then {
       log.warn(s"$label change stream: resume token invalid (${e.getMessage}) — clearing it; " +
         "the next open starts fresh and the backstop resyncs the gap.")
       clear()

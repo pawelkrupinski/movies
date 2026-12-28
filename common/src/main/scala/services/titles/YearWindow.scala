@@ -6,7 +6,7 @@ enum YearAgreement derives CanEqual {
 }
 
 object YearAgreement {
-  def of(agree: Boolean): YearAgreement = if (agree) Agrees else Disagrees
+  def of(agree: Boolean): YearAgreement = if agree then Agrees else Disagrees
 }
 
 /**
@@ -80,7 +80,7 @@ object YearWindow {
    *  Agrees when any pair lies within `tolerance`, Disagrees when both sides
    *  are known and no pair does, Unknown when either side published nothing. */
   def agrees(ours: Iterable[Int], theirs: Iterable[Int], tolerance: Int): YearAgreement =
-    if (ours.nonEmpty && theirs.nonEmpty) YearAgreement.of(theirs.exists(t => ours.exists(distance(_, t) <= tolerance)))
+    if ours.nonEmpty && theirs.nonEmpty then YearAgreement.of(theirs.exists(t => ours.exists(distance(_, t) <= tolerance)))
     else YearAgreement.Unknown
 
   /** Both sides known and every year of `ours` further than `tolerance` from

@@ -144,7 +144,7 @@ class WebReadModel(
     // the roster knows is filed under that venue's page already — `onCurrentPage`
     // — so what a former bucket holds is the rows of venues it does not.)
     val former = formerSlugs(citySlug).flatMap(bucket(_, keep))
-    if (former.isEmpty) current
+    if former.isEmpty then current
     else {
       val projected = current.map(s => (s.filmId, s.cinema)).toSet
       current ++ former.filter(s => !projected((s.filmId, s.cinema)))
@@ -183,9 +183,9 @@ class WebReadModel(
    *  one whose entry was removed, which now falls back. Everything else (a rating, a poster, the fallback synopsis)
    *  reaches every city screening the film. */
   private def upsertTouches(previous: Option[ResolvedMovie], m: ResolvedMovie): Option[Seq[CitySlug]] =
-    if (previous.contains(m)) Some(Nil)
+    if previous.contains(m) then Some(Nil)
     else previous.filter(slugKey(_) == slugKey(m)).map { p =>
-      if (differsOnlyInSynopsisByCity(p, m)) citiesWithChangedSynopsis(p, m) else citiesScreening(m._id)
+      if differsOnlyInSynopsisByCity(p, m) then citiesWithChangedSynopsis(p, m) else citiesScreening(m._id)
     }
 
   private[readmodel] def applyMovieDelete(id: CardId): Unit = {
@@ -193,7 +193,7 @@ class WebReadModel(
     // Deletes on this collection are mostly RE-KEYS, so one naming an id this
     // model never saw is ordinary traffic — and it re-addresses nothing.
     streamedDuringReload.get.foreach(_.movies.add(id))
-    if (Option(movies.remove(id)).isDefined) stamps.touchEveryCity()
+    if Option(movies.remove(id)).isDefined then stamps.touchEveryCity()
   }
 
   /** The row filed under the page its cinema is listed on NOW, rather than the
@@ -225,7 +225,7 @@ class WebReadModel(
     // Only a row that actually differs changes what the city renders — see the
     // note on `applyMovieUpsert`. `previous` is null for a genuinely new row,
     // which is never equal to `s`, so a first insert still bumps.
-    if (previous != s) stamps.touchCity(s.city)
+    if previous != s then stamps.touchCity(s.city)
   }
   private[readmodel] def applyScreeningDelete(id: ScreeningId): Unit = {
     // The delete event carries only the id; it's globally unique, so drop it
@@ -287,7 +287,7 @@ class WebReadModel(
   private def recordReload(moviesComplete: Boolean, screeningsComplete: Boolean): Unit = {
     val complete = moviesComplete && screeningsComplete
     _lastReloadComplete.set(complete)
-    if (complete) _hydrated.set(true)
+    if complete then _hydrated.set(true)
     else
       logger.warn(s"WebReadModel reload: incomplete read (movies complete=$moviesComplete, " +
         s"screenings complete=$screeningsComplete) — added what was read, evicted nothing it could not see.")
@@ -298,7 +298,7 @@ class WebReadModel(
   private def applyMovies(moviesRead: Option[Seq[ResolvedMovie]], during: WebReadModel.Streamed): Boolean = {
     val applied = during.movies
     val ms      = moviesRead.getOrElse(Seq.empty)
-    ms.foreach(m => movies.compute(m._id, (id, held) => if (applied.contains(id)) held else m))
+    ms.foreach(m => movies.compute(m._id, (id, held) => if applied.contains(id) then held else m))
     moviesRead.foreach { _ =>
       val liveMovieIds = ms.iterator.map(_._id).toSet
       movies.keySet().removeIf(id => !liveMovieIds(id) && !applied.contains(id))
@@ -325,13 +325,13 @@ class WebReadModel(
     def accept(projected: CityScreening): Unit = {
       val s = onCurrentPage(projected)
       byCity.computeIfAbsent(s.city, _ => new ConcurrentHashMap[ScreeningId, CityScreening]())
-        .compute(s._id, (id, held) => if (applied.contains(id)) held else s)
+        .compute(s._id, (id, held) => if applied.contains(id) then held else s)
       seenByCity.computeIfAbsent(s.city, _ => new java.util.HashSet[ScreeningId]()).add(s._id)
       val _ = nextFilmCities.computeIfAbsent(s.filmId, _ => new java.util.HashSet[CitySlug]()).add(s.city)
     }
 
     def conclude(scan: tools.ScanOutcome): Unit =
-      if (scan.isComplete) {
+      if scan.isComplete then {
         // A bucket left empty stays: removing it would race a stream apply already holding it.
         byCity.forEach { (city, bucket) =>
           val seen = Option(seenByCity.get(city)).getOrElse(java.util.Collections.emptySet[ScreeningId]())

@@ -27,7 +27,7 @@ object ShowtimeCodec extends Codec[Showtime] {
     w.writeName("dateTime")
     JavaTimeCodecs.localDateTime.encode(w, v.dateTime, c)
     v.bookingUrl.foreach { url =>
-      if (prefix != null && url.startsWith(prefix)) w.writeString("bookingUrlRest", url.substring(prefix.length))
+      if prefix != null && url.startsWith(prefix) then w.writeString("bookingUrlRest", url.substring(prefix.length))
       else w.writeString("bookingUrl", url)
     }
     v.room.foreach(w.writeString("room", _))
@@ -44,8 +44,8 @@ object ShowtimeCodec extends Codec[Showtime] {
    *  pages is written at its new prefix; nothing outside the row is needed to read it back. */
   def writeShowtimes(w: BsonWriter, showtimes: Seq[Showtime], c: EncoderContext): Unit = {
     val common = Showtime.commonUrlPrefix(showtimes)
-    val prefix = if (common.isEmpty) null else common
-    if (prefix != null) w.writeString(RowPrefixField, prefix)
+    val prefix = if common.isEmpty then null else common
+    if prefix != null then w.writeString(RowPrefixField, prefix)
     w.writeStartArray("showtimes")
     showtimes.foreach(write(w, _, c, prefix))
     w.writeEndArray()
@@ -62,7 +62,7 @@ object ShowtimeCodec extends Codec[Showtime] {
     var rest: String     = null
     var format: List[String] = Nil
     r.readStartDocument()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) {
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do {
       r.readName() match {
         case "dateTime"       => dateTime = JavaTimeCodecs.localDateTime.decode(r, c)
         case "bookingUrl"     => bookingUrl = BsonReads.optionalString(r)
@@ -73,8 +73,8 @@ object ShowtimeCodec extends Codec[Showtime] {
       }
     }
     r.readEndDocument()
-    if (dateTime == null) throw new org.bson.codecs.configuration.CodecConfigurationException("Showtime: no dateTime")
-    if (rest != null && bookingUrl.isEmpty) Showtime.stored(dateTime, prefix, rest, room, format)
+    if dateTime == null then throw new org.bson.codecs.configuration.CodecConfigurationException("Showtime: no dateTime")
+    if rest != null && bookingUrl.isEmpty then Showtime.stored(dateTime, prefix, rest, room, format)
     else Showtime(dateTime, bookingUrl, room, format)
   }
 
@@ -82,7 +82,7 @@ object ShowtimeCodec extends Codec[Showtime] {
    *  none): each one still awaiting the prefix completed with it. The showtimes themselves when
    *  none was — every row stored whole, and every row whose prefix came first. */
   def completed(showtimes: Seq[Showtime], prefix: String): Seq[Showtime] =
-    if (showtimes.exists(_.awaitsRowPrefix)) showtimes.map(_.withRowPrefix(prefix)) else showtimes
+    if showtimes.exists(_.awaitsRowPrefix) then showtimes.map(_.withRowPrefix(prefix)) else showtimes
 
   /** The row field [[read]]'s remainders are split from. */
   val RowPrefixField = "bookingUrlPrefix"

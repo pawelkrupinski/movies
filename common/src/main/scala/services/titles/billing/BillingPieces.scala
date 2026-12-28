@@ -78,9 +78,9 @@ object BillingPieces {
     val found   = Delimiter.matcher(raw)
     val out     = IndexedSeq.newBuilder[(Int, Int)]
     val nesting = new Nesting(raw)
-    while (found.find()) {
+    while found.find() do {
       nesting.advanceTo(found.start)
-      if (nesting.outside && !clock(raw, found)) out += ((found.start, found.end))
+      if nesting.outside && !clock(raw, found) then out += ((found.start, found.end))
     }
     out.result()
   }
@@ -97,7 +97,7 @@ object BillingPieces {
     /** Outside every bracket and quotation? */
     def outside: Boolean = depth == 0 && !quoted
     /** Walks on to `end`, reading each character passed. */
-    def advanceTo(end: Int): Unit = while (at < end) { pass(raw(at)); at += 1 }
+    def advanceTo(end: Int): Unit = while at < end do { pass(raw(at)); at += 1 }
     private def pass(c: Char): Unit = c match {
       case '(' | '[' => depth += 1
       case ')' | ']' => depth = math.max(0, depth - 1)
@@ -114,18 +114,18 @@ object BillingPieces {
     val at = cuts(raw)
     var (from, to) = (0, raw.length)
     var (first, last) = (0, at.size - 1)
-    while (first <= last && namesAStrand(raw.substring(from, at(first)._1), StrandWord) && namesAWork(raw.substring(at(first)._2, to))) {
+    while first <= last && namesAStrand(raw.substring(from, at(first)._1), StrandWord) && namesAWork(raw.substring(at(first)._2, to)) do {
       from = at(first)._2; first += 1
     }
-    while (last >= first && namesAStrand(raw.substring(at(last)._2, to), OpensOnStrand) && !namesItsOwnWork(raw.substring(at(last)._2, to)) &&
-           namesAWork(raw.substring(from, at(last)._1))) {
+    while last >= first && namesAStrand(raw.substring(at(last)._2, to), OpensOnStrand) && !namesItsOwnWork(raw.substring(at(last)._2, to)) &&
+           namesAWork(raw.substring(from, at(last)._1)) do {
       to = at(last)._1; last -= 1
     }
     (from, to)
   }
 
   /** The billing's work ([[workSpan]]), trimmed: itself when it bills no strand. */
-  def work(raw: String): String = { val (from, to) = workSpan(raw); if (from == 0 && to == raw.length) raw else raw.substring(from, to).trim }
+  def work(raw: String): String = { val (from, to) = workSpan(raw); if from == 0 && to == raw.length then raw else raw.substring(from, to).trim }
 
   // ── the banner ─────────────────────────────────────────────────────────────────────────────
 
@@ -183,7 +183,7 @@ object BillingPieces {
    *  other piece of the title is such a banner. */
   def programmeSlot(raw: String): Option[String] =
     // no banner, no slot: read for every node of every resolve, so the title is split only when one is billed
-    if (!ProgrammeBanner.pattern.matcher(raw).find()) None
+    if !ProgrammeBanner.pattern.matcher(raw).find() then None
     else {
       val all = pieces(raw)
       all.find(piece => ProgrammeSlot.pattern.matcher(piece).matches()).filter(slot =>

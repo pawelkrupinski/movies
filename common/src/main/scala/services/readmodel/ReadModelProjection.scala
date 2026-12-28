@@ -109,7 +109,7 @@ object ReadModelProjection {
   private def synopsisByCity(r: MovieRecord): Map[String, String] = {
     val fallback = r.synopsisNonCinema
     r.synopsesForCities(r.cities).flatMap { case (city, scoped) =>
-      if (scoped != fallback) scoped.map(city.slug.value -> _) else None
+      if scoped != fallback then scoped.map(city.slug.value -> _) else None
     }.toMap
   }
 
@@ -168,7 +168,7 @@ object ReadModelProjection {
    *  case, is untouched by it. */
   private def venuesFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[VenueScreening] =
     showings.flatMap { case (cinema, slot) =>
-      if (slot.showtimes.isEmpty) None
+      if slot.showtimes.isEmpty then None
       else City.forCinema(cinema).map(city => (screeningId(fid, city, cinema), city, cinema, slot))
     }
       .groupBy(_._1).toSeq
@@ -186,10 +186,10 @@ object ReadModelProjection {
     /** `showtimes` each once, in their order — `showtimes` itself when no two are equal, as one
      *  slot's nearly always are, so a venue builds no second copy of them. */
     private[readmodel] def distinct(showtimes: Seq[Showtime]): Seq[Showtime] =
-      if (showtimes.lengthCompare(1) <= 0) showtimes
+      if showtimes.lengthCompare(1) <= 0 then showtimes
       else {
         val seen = new java.util.HashSet[Showtime](showtimes.size * 2)
-        if (showtimes.forall(seen.add)) showtimes else showtimes.distinct
+        if showtimes.forall(seen.add) then showtimes else showtimes.distinct
       }
   }
 
@@ -269,7 +269,7 @@ object ReadModelProjection {
      *  The read-model reconcile uses this to know which `web_movies` ids are still
      *  live for a row, so a split-off variant card isn't pruned as an orphan. */
     def filmIds: Seq[CardId] =
-      if (split.isEmpty) Seq(filmId(stored)) else split.map(_.filmId)
+      if split.isEmpty then Seq(filmId(stored)) else split.map(_.filmId)
 
     /** Every `web_screenings` id the row's cinema slots could project to, one per
      *  (variant card, city, cinema) — the ids [[screeningsFor]] would emit if each slot
@@ -281,7 +281,7 @@ object ReadModelProjection {
     def screeningIds: Seq[ScreeningId] = {
       def idsFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[ScreeningId] =
         showings.flatMap { case (cinema, _) => City.forCinema(cinema).map(screeningId(fid, _, cinema)) }
-      if (split.isEmpty) idsFor(stored.record.cinemaShowings, filmId(stored))
+      if split.isEmpty then idsFor(stored.record.cinemaShowings, filmId(stored))
       else split.flatMap(variant => idsFor(variant.scoped.cinemaShowings, variant.filmId))
     }
 
@@ -294,7 +294,7 @@ object ReadModelProjection {
     /** The METADATA half of [[projectAll]] — one card per display-title variant, in the
      *  same order — without building a single screenings row. */
     def moviesAll(using LatestTitleYear): Seq[ResolvedMovie] =
-      if (split.isEmpty) Seq(resolve(stored, normalizer))
+      if split.isEmpty then Seq(resolve(stored, normalizer))
       else {
         // The shared facts are one `resolve` of the whole record, not one per card.
         val shared = resolve(stored, normalizer)
@@ -311,7 +311,7 @@ object ReadModelProjection {
     /** [[screeningsAll]] with each row's inputs gathered but the row not yet built — so a
      *  caller that already wrote a venue's row from the same inputs can skip building it. */
     def venuesAll: Seq[Seq[VenueScreening]] =
-      if (split.isEmpty) Seq(venuesFor(stored.record.cinemaShowings, filmId(stored)))
+      if split.isEmpty then Seq(venuesFor(stored.record.cinemaShowings, filmId(stored)))
       else split.map(variant => venuesFor(variant.scoped.cinemaShowings, variant.filmId))
   }
 
@@ -335,7 +335,7 @@ object ReadModelProjection {
     }
     val split = splitCards(stored, shown.map(_._2), normalizer)
     val cardByGroup =
-      if (split.isEmpty) groups.map(_._1 -> filmId(stored)).toMap
+      if split.isEmpty then groups.map(_._1 -> filmId(stored)).toMap
       else shown.map { case (key, variant) => key -> variant.filmId }.toMap
     new Partition(stored, normalizer, split, anchorKey, cardByGroup)
   }
@@ -348,7 +348,7 @@ object ReadModelProjection {
    *  cinema onto a screening id). */
   private def cardId(stored: StoredMovieRecord, anchorKey: String, title: String, normalizer: TitleNormalizer): CardId = {
     val variant = normalizer.sanitize(title)
-    if (variant == anchorKey) filmId(stored) else CardId(s"${filmId(stored)}~$variant")
+    if variant == anchorKey then filmId(stored) else CardId(s"${filmId(stored)}~$variant")
   }
 
   /** The row's cards when it shows two or more, else Nil. Two groups can SHOW the same title, and so name the same
@@ -359,7 +359,7 @@ object ReadModelProjection {
    *  3189: Germany's churn-free tick rewrote 26 screenings of one film every tick, "key not found" on each). */
   private def splitCards(stored: StoredMovieRecord, shown: Seq[Variant], normalizer: TitleNormalizer)(using LatestTitleYear): Seq[Variant] = {
     val cards = shown.map(_.filmId).distinct
-    if (cards.sizeIs <= 1) Nil
+    if cards.sizeIs <= 1 then Nil
     else cards.map { id =>
       shown.filter(_.filmId == id) match {
         case Seq(one) => one

@@ -217,11 +217,11 @@ class MongoReadModelRepository(
   // that cannot be decoded fails the read rather than reading as absent.
   override def findCard(id: CardId): tools.ReadOutcome[StoredCard] = (movies, screenings) match {
     case (Some(movieColl), Some(screeningColl)) =>
-      val outcome = for {
+      val outcome = for
         movie <- tools.MongoRead(findCardMovieTimeout)(movieColl.find(Filters.eq("_id", id.value)).batchSize(tools.MongoReplies.Default).toFuture())
         rows  <- tools.MongoRead(findCardScreeningsTimeout)(
           screeningColl.find(Filters.and(Filters.gte("_id", s"$id|"), Filters.lt("_id", s"$id}"))).batchSize(tools.MongoReplies.Default).toFuture())
-      } yield StoredCard(movie.headOption, rows.filter(_.filmId == id))
+      yield StoredCard(movie.headOption, rows.filter(_.filmId == id))
       outcome match {
         case tools.ReadOutcome.Failed(cause) => logger.warn(s"ReadModelRepository.findCard($id) failed: ${cause.explain}")
         case _                               => ()

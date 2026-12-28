@@ -103,7 +103,7 @@ object UptimeSampling {
   }
 
   private def untyped(statusInMessage: Option[Int]): Sample =
-    if (statusInMessage.exists(code => (code >= 500 && code < 600) || code == 403 || code == 429)) Sample.Down else Sample.Up
+    if statusInMessage.exists(code => (code >= 500 && code < 600) || code == 403 || code == 429) then Sample.Down else Sample.Up
 
   /** A failure as the uptime page shows it: its type and message, bounded. */
   private def describe(e: Throwable): String = {

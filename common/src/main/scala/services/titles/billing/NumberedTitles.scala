@@ -15,7 +15,7 @@ object NumberedTitles {
   val BracketedYear = """[(\[]\s*(?:18|19|20)\d{2}\s*[)\]]""".r
   /** `t` without its seasons and bracketed years: how a house bills a work, whatever it dates it by. */
   private[billing] def withoutYears(t: String): String =
-    if (!TitleSeason.hasAsciiDigit(t)) t else BracketedYear.replaceAllIn(TitleSeason.without(t), " ")
+    if !TitleSeason.hasAsciiDigit(t) then t else BracketedYear.replaceAllIn(TitleSeason.without(t), " ")
 
   /** A Roman numeral of the size a series numbers its instalments by (I to XXXIX), by its grammar, never a list of
    *  values: tens, then units. The larger letters (L, C, D, M) spell words far more often than instalments ("M", "Mix",
@@ -25,7 +25,7 @@ object NumberedTitles {
   /** The value of a folded Roman numeral ([[RomanNumeral]]), if `t` is one. */
   def romanValue(t: String): Option[Int] =
     Option.when(RomanNumeral.matches(t))(t.map(RomanDigit).foldRight((0, 0)) { case (v, (sum, max)) =>
-      if (v < max) (sum - v, max) else (sum + v, v) }._1)
+      if v < max then (sum - v, max) else (sum + v, v) }._1)
   /** A title word that is a Roman numeral ([[RomanNumeral]]) of two letters or more — "i" is the Polish "and". */
   def numbersAnInstalment(word: String): Boolean = word.length > 1 && RomanNumeral.pattern.matcher(word).matches()
 
@@ -82,7 +82,7 @@ object NumberedTitles {
   /** `tokens` (a title's, folded) with every number a part word spells out ([[SpelledInstalments]]) written in digits:
    *  "diuna czesc trzecia" is "diuna czesc 3", as "Diuna: część 3" bills it. */
   def spelledPartNumbers(tokens: Seq[String]): Seq[String] =
-    if (!tokens.exists(PartWordTokens)) tokens
+    if !tokens.exists(PartWordTokens) then tokens
     else tokens.indices.map(at => tokens(at) match {
       case word if at > 0 && PartWordTokens(tokens(at - 1)) => SpelledInstalments.get(word).fold(word)(_.toString)
       case word                                             => word
@@ -136,12 +136,12 @@ object NumberedTitles {
     val dateless = SlashedNumbers.replaceAllIn(ElidedYear.replaceAllIn(withoutYears(title), " "), " ")
     val series   = SeriesBreak.split(dateless).headOption.map(TitleContainment.tokens).getOrElse(Nil)
     series.lastOption.filter(_ => series.sizeIs >= 2).flatMap { last =>
-      if (series.lift(series.size - 2).exists(PartWordTokens) && PartNumbers.contains(last)) PartNumbers(last).toIntOption
+      if series.lift(series.size - 2).exists(PartWordTokens) && PartNumbers.contains(last) then PartNumbers(last).toIntOption
       // a series opening with a number as well as closing on one is named by its numbers: "13 Going on 30", "9 to 5"
-      else if (series.headOption.exists(_.forall(_.isDigit))) None
+      else if series.headOption.exists(_.forall(_.isDigit)) then None
       // an Arabic number of ASCII digits only: another script's digits ("٢") number nothing
-      else if (last.length <= 3 && last.forall(_.isDigit)) Option.when(last.forall(c => c >= '0' && c <= '9'))(last.toInt)
-      else if (numbersAnInstalment(last)) romanValue(last)
+      else if last.length <= 3 && last.forall(_.isDigit) then Option.when(last.forall(c => c >= '0' && c <= '9'))(last.toInt)
+      else if numbersAnInstalment(last) then romanValue(last)
       else None
     }
   }

@@ -116,7 +116,7 @@ final class MovieChangeApply(
      *  event while the debounce still holds the re-read — the pushed due time ([[MovieChangeStream.Debounce.dueFor]]). */
     def rideWith(ack: () => Unit, venue: Option[models.Cinema], pushing: Option[MovieChangeStream.Debounce], now: Long): Unit = {
       acks.add(ack)
-      val pushed = if (queued) None else pushing
+      val pushed = if queued then None else pushing
       val _ = riding.updateAndGet(r => MovieChangeApply.Riding(pushed.fold(r.dueAt)(_.dueFor(openedAt, now)), MovieChangeApply.venuesAfter(r.venues, venue)))
     }
     /** True for exactly one caller: the timer and `close` may race to queue it. */
@@ -166,7 +166,7 @@ final class MovieChangeApply(
    *  own apply after the delete. One the debounce still holds is queued after the delete, so it runs
    *  after it and reads whatever the key holds then. */
   private[movies] def barrier(id: FilmId): Unit =
-    pending.computeIfPresent(id, (_, entry) => if (entry.queued) null else entry): Unit
+    pending.computeIfPresent(id, (_, entry) => if entry.queued then null else entry): Unit
 
   /** Re-reads the debounce is holding for the rest of their film's burst. */
   def held: Int = pending.values().asScala.count(!_.queued)
@@ -182,7 +182,7 @@ final class MovieChangeApply(
    *  time — moved by every event that rides it — has passed (the timer's firing reads the clock afresh: its own tick). */
   private def schedule(filmId: FilmId, entry: Pending, now: Long): Unit = {
       val wait = entry.dueAt - now
-      if (wait <= 0) queue(filmId, entry)
+      if wait <= 0 then queue(filmId, entry)
       else debouncer.fold(queue(filmId, entry))(timer => // no debounce holds nothing: queue it now
         scala.util.Try(timer.schedule((() => schedule(filmId, entry, clock.millis())): Runnable, wait, java.util.concurrent.TimeUnit.MILLISECONDS))
           .failed.foreach(_ => queue(filmId, entry))) // shut down by `close`: queue it now, to drain with the rest
@@ -191,7 +191,7 @@ final class MovieChangeApply(
   /** Hand `entry` to the apply thread. It is TAKEN — removed, if still this film's — before the
    *  read, so an event landing during the read opens its own re-read and gets a read after its own
    *  write; the acknowledgements riding it are released once the film is applied. */
-  private def queue(filmId: FilmId, entry: Pending): Unit = if (entry.handOff()) {
+  private def queue(filmId: FilmId, entry: Pending): Unit = if entry.handOff() then {
     applyOffLoop(entry.cursor, entry.demand) {
       pending.remove(filmId, entry)
       applyChange(filmId, entry.venues, entry.hold, drain(entry), () => entry.ticket.finish())
@@ -210,7 +210,7 @@ final class MovieChangeApply(
     /** Record `filmId`'s failure with the events waiting on it; true when it was not already
      *  failing (its retry is not yet running). */
     def fail(filmId: FilmId, acks: Seq[() => Unit]): Boolean = {
-      if (failing.isEmpty)
+      if failing.isEmpty then
         logger.error(s"MovieRepository change stream ($cursor): re-reading $filmId failed — its change is NOT " +
           "applied yet, and this cursor's resume position stays before it until it is, so a restart replays it.")
       val first = !failing.contains(filmId)
@@ -221,14 +221,14 @@ final class MovieChangeApply(
     /** The end of one apply's re-read of `filmId`: once it was read, its `acks` run now; if `outcome` failed the failure is
      *  held with them. True when the film's retry chain must start. */
     def settle(filmId: FilmId, outcome: tools.ReadOutcome[?], acks: Seq[() => Unit]): Boolean =
-      if (outcome.isFailed) fail(filmId, acks) else { acks.foreach(_()); false }
+      if outcome.isFailed then fail(filmId, acks) else { acks.foreach(_()); false }
     /** True when `filmId` is still failing after `attempt` — a film some apply read meanwhile is not, and is not attempted. */
     def stillFailsAfter(filmId: FilmId, attempt: => tools.ReadOutcome[?]): Boolean = isFailing(filmId) && attempt.isFailed
     /** `filmId`'s current state has been fanned out: the events that waited on it are applied. */
     def applied(filmId: FilmId): Unit =
       failing.remove(filmId).foreach { acks =>
         acks.foreach(_())
-        if (failing.isEmpty) logger.info(s"MovieRepository change stream ($cursor): every failed re-read is applied.")
+        if failing.isEmpty then logger.info(s"MovieRepository change stream ($cursor): every failed re-read is applied.")
       }
   }
 
@@ -257,7 +257,7 @@ final class MovieChangeApply(
       }
     }
     val applied = reason == Reason.Applied
-    changeStreamMetrics.recordApply(if (applied) ChangeStreamMetrics.Apply.Venues else ChangeStreamMetrics.Apply.Film, reason)
+    changeStreamMetrics.recordApply(if applied then ChangeStreamMetrics.Apply.Venues else ChangeStreamMetrics.Apply.Film, reason)
     applied
   }
 
@@ -273,14 +273,14 @@ final class MovieChangeApply(
         val declined = fanout.dispatchPart(MovieChangeApply.VenueDelivery(slots, mark))
           .collect { case VenueVerdict.Declined(why) => why }
         declined.foreach(changeStreamMetrics.recordVenueDecline)
-        if (declined.isEmpty) Reason.Applied else Reason.Declined
+        if declined.isEmpty then Reason.Applied else Reason.Declined
     }
   }
 
   /** Apply a film's change from its venues alone when every listener can, else re-read it whole. */
   private def applyChange(filmId: FilmId, venues: Option[Set[models.Cinema]], hold: CursorHold,
                           acks: Seq[() => Unit], finished: () => Unit): Unit =
-    try { if (applyVenues(filmId, venues)) acks.foreach(_()) else applyReread(filmId, hold)(acks) }
+    try { if applyVenues(filmId, venues) then acks.foreach(_()) else applyReread(filmId, hold)(acks) }
     finally finished()
 
   /** One apply's re-read and fan-out, then the `acks` of every event it covers — a cursor's resume
@@ -301,7 +301,7 @@ final class MovieChangeApply(
    *  of the film is fanned out (by its retry, or by any later apply of it — each reads the film's
    *  CURRENT state), its waiting events are applied and acknowledged. */
   private def applyReread(filmId: FilmId, hold: CursorHold)(acks: Seq[() => Unit]): Unit =
-    if (hold.settle(filmId, rereadAndDispatch(filmId), acks)) rereadLater(filmId, hold, 1)
+    if hold.settle(filmId, rereadAndDispatch(filmId), acks) then rereadLater(filmId, hold, 1)
 
   /** Re-read `filmId` once and fan it out, with the fence mark the read was taken under; the read's outcome.
    *  The apply thread never waits between attempts: the quick retries are scheduled ([[rereadLater]]), so the
@@ -309,7 +309,7 @@ final class MovieChangeApply(
   private def rereadAndDispatch(filmId: FilmId): tools.ReadOutcome[?] = {
     val mark = fence.mark(filmId)
     val outcome = reread(filmId)
-    if (!outcome.isFailed) {
+    if !outcome.isFailed then {
       val film = outcome.answered
       film.foreach(f => fanout.dispatchUpsert(MovieChangeApply.Delivery(f, mark)))
       holds.foreach(_.applied(filmId))
@@ -335,7 +335,7 @@ final class MovieChangeApply(
 
   /** The retry timer's firing: defers to a re-read pending for the film, else hands the attempt to the apply thread. */
   private def retryDue(filmId: FilmId, hold: CursorHold, failures: Int): Unit =
-    if (pending.containsKey(filmId)) rereadLater(filmId, hold, failures + 1)
+    if pending.containsKey(filmId) then rereadLater(filmId, hold, failures + 1)
     else changeApply.execute(() => retryOnApplyThread(filmId, hold, failures))
 
   private def retryOnApplyThread(filmId: FilmId, hold: CursorHold, failures: Int): Unit = {
@@ -343,7 +343,7 @@ final class MovieChangeApply(
     // and one counted at the hand-off would stay in the gauge for good.
     backlog.incrementAndGet()
     try {
-      if (hold.stillFailsAfter(filmId, rereadAndDispatch(filmId))) {
+      if hold.stillFailsAfter(filmId, rereadAndDispatch(filmId)) then {
         logger.warn(s"MovieRepository change stream (${hold.cursor}): re-reading $filmId still fails — trying again later.")
         rereadLater(filmId, hold, failures + 1)
       }
@@ -361,7 +361,7 @@ final class MovieChangeApply(
     debouncer.foreach(_.shutdownNow())
     releaseHeld()
     changeApply.shutdown()
-    if (!changeApply.awaitTermination(MovieChangeApply.CloseDrainSeconds, java.util.concurrent.TimeUnit.SECONDS))
+    if !changeApply.awaitTermination(MovieChangeApply.CloseDrainSeconds, java.util.concurrent.TimeUnit.SECONDS) then
       logger.warn(s"MovieRepository change stream: applies still running after ${MovieChangeApply.CloseDrainSeconds}s " +
         "at close — saving the positions they have reached; a restart replays the rest.")
   }
@@ -382,7 +382,7 @@ object MovieChangeApply {
     private val state = new java.util.concurrent.atomic.AtomicReference[RereadTicket.State](RereadTicket.Unopened)
     def open(at: java.time.Instant): Unit = {
       val id = liveness.reread(at)
-      if (!state.compareAndSet(RereadTicket.Unopened, RereadTicket.Open(id))) liveness.finished(id)
+      if !state.compareAndSet(RereadTicket.Unopened, RereadTicket.Open(id)) then liveness.finished(id)
     }
     def finish(): Unit = state.getAndSet(RereadTicket.Finished) match {
       case RereadTicket.Open(id) => liveness.finished(id)
@@ -404,14 +404,14 @@ object MovieChangeApply {
    *  are fewer than [[RereadAttempts]] (the quick retries), then `retryMillis` doubling per further failure, up to
    *  [[RereadRetryMaxMillis]]. */
   private[movies] def rereadDelay(failures: Int, retryMillis: Long): Long =
-    if (failures < RereadAttempts) RereadBackoffMillis * failures
-    else if (failures - RereadAttempts >= 20) RereadRetryMaxMillis
+    if failures < RereadAttempts then RereadBackoffMillis * failures
+    else if failures - RereadAttempts >= 20 then RereadRetryMaxMillis
     else math.min(retryMillis << (failures - RereadAttempts), RereadRetryMaxMillis)
 
   /** The venues a re-read's riders changed once one more rides it at `venue`: None as soon as one rode that was not a
    *  `screenings` row at a known venue (only the whole film will do), and for good. */
   private[movies] def venuesAfter(seen: Option[Set[models.Cinema]], venue: Option[models.Cinema]): Option[Set[models.Cinema]] =
-    for { before <- seen; at <- venue } yield before + at
+    for  before <- seen; at <- venue  yield before + at
 
   /** Where each film's debounce is waited out when no spec steps it by hand: a daemon scheduler of its own. */
   val DebounceScheduler: () => java.util.concurrent.ScheduledExecutorService =

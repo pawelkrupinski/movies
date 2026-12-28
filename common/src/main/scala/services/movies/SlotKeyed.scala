@@ -149,7 +149,7 @@ object SlotKeyed {
    *  collection: an `_id` range per venue — a venue's slot keys are its name, `␟`, the title key —
    *  served by the `_id` index, so a change at one venue of a wide film reads that venue's rows. */
   def atCinemasFilter(filmId: FilmId, cinemas: Set[String]): Bson =
-    if (cinemas.isEmpty) Filters.in("_id", Seq.empty[String]*) // matches nothing; an empty `$or` the server refuses
+    if cinemas.isEmpty then Filters.in("_id", Seq.empty[String]*) // matches nothing; an empty `$or` the server refuses
     else Filters.or(cinemas.toSeq.map(cinema => prefixRange("_id", idOf(filmId, s"$cinema${models.CinemaShowing.Separator}").value))*)
 
   /** Every string starting with `prefix`, as an index range: from the prefix up to (excluding) the
@@ -199,7 +199,7 @@ object SlotKeyed {
    *
    *  Pure, so the rule both guards rest on is unit-tested without a Mongo. */
   def changedRows[A](stored: Map[String, A], read: FilmRowsRead, incoming: Map[String, A]): Map[String, A] =
-    if (read == FilmRowsRead.Unseen) incoming else incoming.filter { case (k, v) => !stored.get(k).contains(v) }
+    if read == FilmRowsRead.Unseen then incoming else incoming.filter { case (k, v) => !stored.get(k).contains(v) }
 
   /** The stored rows of `filmId` that `keep` no longer names — the DELETE half of a
    *  `replaceFilm`, as ONE server-side predicate rather than a read plus a delete per
@@ -250,7 +250,7 @@ object SlotKeyed {
    *  answer, as the single read it replaces did, so a caller never prunes on a partial one. */
   def rowsForFilmsChecked[T](filmIds: Set[FilmId], label: String, warn: String => Unit)
                             (find: Seq[FilmId] => Future[Seq[T]]): tools.ReadOutcome[Seq[T]] =
-    if (filmIds.isEmpty) tools.ReadOutcome.Answered(Seq.empty)
+    if filmIds.isEmpty then tools.ReadOutcome.Answered(Seq.empty)
     else {
       given ExecutionContext = ExecutionContext.parasitic
       logged(tools.MongoRead(ReadTimeout)(Future.sequence(filmIds.toSeq.grouped(FilmsPerRead).map(find).toSeq)).map(_.flatten),
@@ -260,7 +260,7 @@ object SlotKeyed {
   /** Each film's rows read one at a time, for a store with no batch read — failed when any one failed. */
   def eachFilm[A](filmIds: Set[FilmId])(read: FilmId => tools.ReadOutcome[Map[String, A]]): tools.ReadOutcome[Map[FilmId, Map[String, A]]] =
     filmIds.foldLeft[tools.ReadOutcome[Map[FilmId, Map[String, A]]]](tools.ReadOutcome.Answered(Map.empty)) { (soFar, id) =>
-      soFar.flatMap(found => read(id).map(rows => if (rows.isEmpty) found else found + (id -> rows)))
+      soFar.flatMap(found => read(id).map(rows => if rows.isEmpty then found else found + (id -> rows)))
     }
 
   /** A per-film read as the rows a write compares against and whether they are the whole truth:
@@ -319,7 +319,7 @@ object SlotKeyed {
   /** A bulk delete's ids as its failure line names them: the ids themselves when there are a
    *  few (the line then says WHICH film), a count otherwise. */
   private def sample(ids: Set[String], noun: String): String =
-    if (ids.sizeIs <= 3) ids.toSeq.sorted.mkString(", ") else s"${ids.size} ${noun}s"
+    if ids.sizeIs <= 3 then ids.toSeq.sorted.mkString(", ") else s"${ids.size} ${noun}s"
 
   /** [[SlotKeyedRows.deleteRows]] for a Mongo side collection: one `_id $in` delete. A
    *  failure is logged and counted through [[RepositoryWrite]] and reported as 0 rows. */
@@ -342,7 +342,7 @@ object SlotKeyed {
   /** One `field $in values` delete, best-effort: nothing for an empty set, a failure logged, counted and read as 0 rows. */
   private def deleteIn[T](c: MongoCollection[T], key: DeleteKey, values: Set[String], collection: String,
                           metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
-    if (values.isEmpty) 0L
+    if values.isEmpty then 0L
     else RepositoryWrite.tried(collection, key.operation, s"$collection.${key.operation}(${sample(values, key.noun)})", metrics, logger)(
       Await.result(c.deleteMany(Filters.in(key.field, values.toSeq*)).toFuture(), WriteTimeout).getDeletedCount).getOrElse(0L)
 }

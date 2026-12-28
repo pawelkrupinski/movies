@@ -38,7 +38,7 @@ object FilmId {
    *  id already — the corpus index in the cache, a lookup in the fold's transaction. */
   def fresh(key: CacheKey, taken: FilmId => Boolean): FilmId =
     Iterator.from(0)
-      .map(nonce => FilmId("f" + tools.Digest.sha1Hex(StoredMovieRecord.keyFor(key) + (if (nonce == 0) "" else s"#$nonce")).take(15)))
+      .map(nonce => FilmId("f" + tools.Digest.sha1Hex(StoredMovieRecord.keyFor(key) + (if nonce == 0 then "" else s"#$nonce")).take(15)))
       .dropWhile(taken)
       .next()
 

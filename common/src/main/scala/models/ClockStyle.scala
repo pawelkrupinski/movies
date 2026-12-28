@@ -31,7 +31,7 @@ object ClockStyle {
       out.append(clockHour(hour)).append(':'); appendTwoDigits(out, minute); out.append(meridiem(hour)): Unit
     }
     def hourLabel(hour: Int): String = s"${clockHour(hour)}${meridiem(hour)}"
-    private def clockHour(hour: Int): Int = if (hour % 12 == 0) 12 else hour % 12
-    private def meridiem(hour: Int): String = if (hour < 12) " AM" else " PM"
+    private def clockHour(hour: Int): Int = if hour % 12 == 0 then 12 else hour % 12
+    private def meridiem(hour: Int): String = if hour < 12 then " AM" else " PM"
   }
 }

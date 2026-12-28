@@ -50,7 +50,7 @@ object ScrapeListing {
   private def badged(cinema: Cinema, cm: CinemaMovie, tokens: List[String], normalizer: TitleNormalizer,
                      screeningTokens: ScreeningTokens): CinemaMovie =
     withTitleFacts(cm.copy(showtimes = cm.showtimes.map { st =>
-      st.copy(format = screeningTokens.normalize(if (st.format.isEmpty) tokens else st.format))
+      st.copy(format = screeningTokens.normalize(if st.format.isEmpty then tokens else st.format))
     }), normalizer.titleFacts(cinema, billedTitle(cm)))
 
   /** A single cinema can report one film as several rows — one per screening page,
@@ -84,9 +84,9 @@ object ScrapeListing {
    *  DE ScharfrichterKino's "Alpha (dir. Ducournau)"; a running time, an age rating or an original title only fills a
    *  field the client left empty, a structured field being the venue's word too. */
   def withTitleFacts(cm: CinemaMovie, facts: TitleFacts.Facts): CinemaMovie =
-    if (facts == TitleFacts.Facts.empty) cm
+    if facts == TitleFacts.Facts.empty then cm
     else cm.copy(
-      director  = if (facts.directors.nonEmpty) facts.directors else cm.director,
+      director  = if facts.directors.nonEmpty then facts.directors else cm.director,
       ageRating = cm.ageRating.orElse(facts.ageRating),
       movie     = cm.movie.copy(runtimeMinutes = cm.movie.runtimeMinutes.orElse(facts.runtimeMinutes),
                                 originalTitle  = cm.movie.originalTitle.orElse(facts.originalTitle)))
@@ -101,7 +101,7 @@ object ScrapeListing {
       case Seq(only) => only
       case _ =>
         val representative = MovieRecordMerge.slotRepresentative(group)
-        val dated = if (yearOf(representative).isDefined) representative else group.flatMap(yearOf).distinct match {
+        val dated = if yearOf(representative).isDefined then representative else group.flatMap(yearOf).distinct match {
           case Seq(year) => representative.copy(movie = representative.movie.copy(releaseYear = Some(year)))
           case _         => representative
         }
@@ -134,7 +134,7 @@ object ScrapeListing {
       TitleSeason.of(titles).filter(_ => StageHouse.billed(titles))
     }
     val seasons = group.flatMap(seasonOf).distinct
-    if (seasons.sizeIs < 2) byYear(group, normalizer)
+    if seasons.sizeIs < 2 then byYear(group, normalizer)
     else group.groupBy(seasonOf).toSeq.sortBy(_._1.getOrElse(0)).flatMap { case (_, season) => byYear(season, normalizer) }
   }
 
@@ -142,7 +142,7 @@ object ScrapeListing {
     val years = group.flatMap(yearOf).distinct
     val byYear =
       // Years a production-vs-release gap apart are one film printed two ways.
-      if (years.sizeIs < 2 || years.max - years.min <= services.titles.YearWindow.ProductionToRelease) Seq(group)
+      if years.sizeIs < 2 || years.max - years.min <= services.titles.YearWindow.ProductionToRelease then Seq(group)
       else group.groupBy(yearOf).toSeq.sortBy(_._1.getOrElse(0)).map { case (year, films) =>
         films.map(cm => cm.copy(movie = cm.movie.copy(releaseYear = cm.movie.releaseYear.orElse(year))))
       }
@@ -156,7 +156,7 @@ object ScrapeListing {
       val (same, other) = parts.partition(_.exists(p => ListingConstraints.venueCreditsApart(p.director, cm.director, normalizer).isEmpty))
       (cm :: same.flatten) :: other
     }
-    if (people.sizeIs < 2) Seq(group)
+    if people.sizeIs < 2 then Seq(group)
     else (people.sortBy(_.flatMap(_.director).sorted.mkString("\u0000")) ++ Option.when(uncredited.nonEmpty)(uncredited))
       .map(part => group.filter(cm => part.exists(_ eq cm)))
   }

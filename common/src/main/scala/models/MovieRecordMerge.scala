@@ -331,7 +331,7 @@ object MovieRecordMerge {
    *  every venue slot of every film (~1.7M US showtimes) — the key's date string and joined formats
    *  per comparison were ~11 GB of a US convergence leg's allocation (JFR). Stable, as `sortBy` is. */
   def sortShowtimes(showtimes: Seq[Showtime]): Seq[Showtime] =
-    if (showtimes.sizeIs < 2) showtimes
+    if showtimes.sizeIs < 2 then showtimes
     else showtimes.map(s => (showtimeOrder(s), s)).sortBy(_._1).map(_._2)
 
   private[models] def showtimeOrder(s: Showtime): (String, String, String, String) =

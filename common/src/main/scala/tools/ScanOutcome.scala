@@ -24,7 +24,7 @@ package tools
  * in-memory store answers `ScanOutcome.complete`.
  */
 sealed trait ScanOutcome derives CanEqual {
-  import ScanOutcome._
+  import ScanOutcome.*
 
   def isComplete: Boolean = this == Complete
 
@@ -76,7 +76,7 @@ object ScanOutcome {
   /** For a store that tracks completeness itself: [[Complete]] when `whole`, else
    *  [[Incomplete]] with an exception saying `why`. */
   def of(whole: Boolean, why: => String): ScanOutcome =
-    if (whole) Complete else Incomplete(new IncompleteScanException(why))
+    if whole then Complete else Incomplete(new IncompleteScanException(why))
 }
 
 /** Why a scan reported [[ScanOutcome.Incomplete]] when it has no read failure of its own to name. */

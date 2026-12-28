@@ -58,7 +58,7 @@ private[models] object GeneratedRoster {
    *  instead; every other keeps its name, so no stored slot's key moves. `SourceWireKeySpec` fails
    *  on any collision that slips through. */
   def wireName(claimed: Set[String], displayName: String, qualified: => String): String =
-    if (claimed.contains(displayName)) qualified else displayName
+    if claimed.contains(displayName) then qualified else displayName
 
   /** A generated roster's pages as built: each page's place beside the rows of the venues built for it (a venue and
    *  the keys its sources are filed under). */

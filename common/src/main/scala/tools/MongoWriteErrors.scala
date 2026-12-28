@@ -54,7 +54,7 @@ object MongoWriteErrors {
     /** Count `exception`, thrown by a write to `collection`, if it is a Mongo failure ([[kindOf]]); a client closing
      *  under a shutdown, a timeout and an interrupt are not. */
     final def observe(database: String, collection: String, exception: Throwable): Unit =
-      if (isUnauthorized(exception)) unauthorized(database)
+      if isUnauthorized(exception) then unauthorized(database)
       else kindOf(exception).foreach(writeFailed(database, collection, _))
   }
 
@@ -86,7 +86,7 @@ object MongoWriteErrors {
 
   /** Count `exception`, thrown by a read or a probe of `database`, if it is a refused grant. */
   def observeRead(database: String, exception: Throwable): Unit =
-    if (isUnauthorized(exception)) sink.unauthorized(database)
+    if isUnauthorized(exception) then sink.unauthorized(database)
 
   /** Seed `database`'s refusals: a connection opening it calls this. */
   def opened(database: String): Unit = sink.opened(database)
@@ -143,7 +143,7 @@ object MongoWriteErrors {
       writeErrors.labelValues(database, collection, kind.label).inc()
     def unauthorized(database: String): Unit = refusals.labelValues(database).inc()
     def touched(database: String, collection: String): Unit =
-      if (seeded.add((database, collection))) Kind.values.foreach(kind => writeErrors.labelValues(database, collection, kind.label))
+      if seeded.add((database, collection)) then Kind.values.foreach(kind => writeErrors.labelValues(database, collection, kind.label))
     def opened(database: String): Unit = { refusals.labelValues(database); () }
   }
 

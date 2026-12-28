@@ -125,7 +125,7 @@ object StoredMovieDto {
       rottenTomatoes    = dto.rottenTomatoes,
       tmdbId            = dto.tmdbId,
       tmdbBasis         = dto.tmdbBasis,
-      tmdbTake          = if (dto.tmdbProvisional.contains(true)) models.TmdbTake.Provisional else models.TmdbTake.Decided,
+      tmdbTake          = if dto.tmdbProvisional.contains(true) then models.TmdbTake.Provisional else models.TmdbTake.Decided,
       metacriticShellSeenAt = dto.metacriticShellSeenAt,
       wikidataId        = dto.wikidataId,
       metacriticUrl     = dto.metacriticUrl,

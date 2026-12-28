@@ -9,7 +9,7 @@ object Versioned {
   /** An in-memory store's compare-and-set over its keyed rows: `key`'s row replaced by `value`, one version on, only while
    *  it is still at `expected` (a row never written is at 0); else `rows` unchanged and [[VersionedWrite.Moved]]. */
   def putIf[K, A](rows: Map[K, Versioned[A]], key: K, expected: Long)(value: => A): (Map[K, Versioned[A]], VersionedWrite) =
-    if (rows.get(key).fold(0L)(_.version) != expected) (rows, VersionedWrite.Moved)
+    if rows.get(key).fold(0L)(_.version) != expected then (rows, VersionedWrite.Moved)
     else (rows.updated(key, Versioned(value, expected + 1)), VersionedWrite.Landed)
 }
 
@@ -26,5 +26,5 @@ enum VersionedWrite derives CanEqual {
 
 object VersionedWrite {
   /** From a store's answer: whether the guard matched. */
-  def of(matched: Boolean): VersionedWrite = if (matched) Landed else Moved
+  def of(matched: Boolean): VersionedWrite = if matched then Landed else Moved
 }

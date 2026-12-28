@@ -36,7 +36,7 @@ private[models] object CityGrammar {
       val vowels = "aeiouyąęó"
       val we     = loc.length >= 2 && (loc(0) == 'W' || loc(0) == 'F') &&
                    !vowels.contains(loc(1).toLower)
-      s"${if (we) "we" else "w"} $loc"
+      s"${if we then "we" else "w"} $loc"
     }
     def genitivePluralLabel(labels: CityLabels): String = labels.genitivePlural
   }

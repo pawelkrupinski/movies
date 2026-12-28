@@ -36,7 +36,7 @@ sealed trait VenueRoster {
    *  every refused row that is not stored dropped. Refusals are logged. */
   def writable[A](store: String, filmId: FilmId, stored: Map[String, A], payload: Map[String, A]): Map[String, A] = {
     val (admitted, refused) = payload.partition { case (k, _) => admits(k) }
-    if (refused.isEmpty) payload
+    if refused.isEmpty then payload
     else {
       warnRefused(store, filmId, refused.keySet)
       admitted ++ refused.keysIterator.flatMap(k => stored.get(k).map(k -> _))

@@ -34,12 +34,12 @@ object StampedRows {
 
   /** The rows of `map`, each stamped by `stamp`: an in-memory store, or a Mongo store's mirror. */
   def inMap[A](map: ConcurrentHashMap[String, A])(stamp: A => Instant): StampedRows = new StampedRows {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     def stampedBefore(cutoff: Instant): Seq[(String, Instant)] =
       map.asScala.toSeq.map { case (key, row) => key -> stamp(row) }.filter(_._2.isBefore(cutoff))
     def deleteIfStill(stamped: Seq[(String, Instant)]): Int = stamped.count { case (key, at) =>
       var deleted = false
-      map.computeIfPresent(key, (_, row) => if (sameMillis(stamp(row), at)) { deleted = true; null.asInstanceOf[A] } else row)
+      map.computeIfPresent(key, (_, row) => if sameMillis(stamp(row), at) then { deleted = true; null.asInstanceOf[A] } else row)
       deleted
     }
   }

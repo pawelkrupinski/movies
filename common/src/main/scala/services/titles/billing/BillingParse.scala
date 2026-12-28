@@ -157,7 +157,7 @@ object BillingParse {
   def apply(text: String): BillingParse = {
     Option(parses.get(text)).getOrElse {
       // dropped whole when full, never grown past: a long-lived worker's corpus moves on, a replay's fits many times over
-      if (parses.size >= Held) parses.clear()
+      if parses.size >= Held then parses.clear()
       val made  = new BillingParse(text)
       val raced = parses.putIfAbsent(text, made)
       Option(raced).getOrElse(made)

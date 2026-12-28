@@ -24,6 +24,6 @@ object RatingSearchUrls {
    *  an English title, a romanisation, the shown title), else `original` after all. Those sites
    *  index the English title; a Cyrillic or CJK original ("Кіллхаус") finds nothing there. */
   def englishSiteTitle(original: String, alternatives: Seq[String]): String =
-    if (isLatinScript(original)) original
+    if isLatinScript(original) then original
     else alternatives.map(_.trim).find(t => t.nonEmpty && isLatinScript(t)).getOrElse(original)
 }

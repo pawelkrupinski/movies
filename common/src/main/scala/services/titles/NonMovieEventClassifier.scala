@@ -85,7 +85,7 @@ object NonMovieEventClassifier {
   /** "kultsneak" → kult, sneak: a word ending in "sneak" whose front is itself a sneak's word. */
   private def unfuseSneak(word: String): Seq[String] = {
     val front = word.stripSuffix("sneak")
-    if (front.nonEmpty && front != word && SneakWords.contains(front)) Seq(front, "sneak") else Seq(word)
+    if front.nonEmpty && front != word && SneakWords.contains(front) then Seq(front, "sneak") else Seq(word)
   }
 
   /** Non-screenings whose vocabulary no film title in ANY of our languages shares, so a feed in any language may

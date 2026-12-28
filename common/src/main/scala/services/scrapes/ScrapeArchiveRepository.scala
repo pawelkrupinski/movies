@@ -54,7 +54,7 @@ trait ScrapeArchiveReader {
    *  read that would then have been replayed as authoritative on every future run. */
   def findAll(): Seq[ArchivedScrape] = {
     val rows = Seq.newBuilder[ArchivedScrape]
-    if (scan(rows ++= _).isComplete) rows.result() else Seq.empty
+    if scan(rows ++= _).isComplete then rows.result() else Seq.empty
   }
 
   /** When each archived cinema last produced ANY films, and whether its newest
@@ -175,7 +175,7 @@ class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
   protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit =
     byCinema.modify { rows =>
       val row = rows.get(cinema.displayName).fold(ArchivedScrape(cinema, city, None, None))(_.value)
-      if (row.contentAt.exists(_.isAfter(attempt.at))) (rows, ())
+      if row.contentAt.exists(_.isAfter(attempt.at)) then (rows, ())
       else (filed(rows, cinema.displayName, row.copy(lastBarren = Some(BarrenAttempt.continuing(row.lastBarren, attempt)))), ())
     }
 

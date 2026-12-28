@@ -34,7 +34,7 @@ object ShowtimesDigest {
    *  STORED `showtimesDigest` (slot was stripped for the cache). Lets the guard +
    *  screenings-diff compare a stripped record against a freshly-scraped full one. */
   def slotDigest(sd: SourceData): Int =
-    if (sd.showtimes.nonEmpty) digest(sd.showtimes) else sd.showtimesDigest.getOrElse(EmptyDigest)
+    if sd.showtimes.nonEmpty then digest(sd.showtimes) else sd.showtimesDigest.getOrElse(EmptyDigest)
 
   /** A showtime's start as the stripped slot keeps it: city-local wall-clock minutes
    *  since the epoch. The offset is irrelevant — both sides of every comparison are
@@ -44,7 +44,7 @@ object ShowtimesDigest {
   /** A slot's showtime starts ([[startMinute]]), ascending: from resident showtimes when present, else the stripped
    *  slot's stamped starts — the very array it holds, not a copy. Empty for a slot stripped without them. */
   def startMinutes(sd: SourceData): IArray[Int] =
-    if (sd.showtimes.nonEmpty) IArray.from(sd.showtimes.iterator.map(s => startMinute(s.dateTime))).sorted
+    if sd.showtimes.nonEmpty then IArray.from(sd.showtimes.iterator.map(s => startMinute(s.dateTime))).sorted
     else sd.showtimeStartMinutes.getOrElse(NoStarts)
 
   private val NoStarts: IArray[Int] = IArray.empty[Int]
@@ -53,7 +53,7 @@ object ShowtimesDigest {
    *  present, else the stripped slot's stamped starts. `0` for a slot stripped without
    *  them. The depth guard wants [[upcomingShowtimeCount]] instead. */
   def slotShowtimeCount(sd: SourceData): Int =
-    if (sd.showtimes.nonEmpty) sd.showtimes.size else sd.showtimeStartMinutes.fold(0)(_.length)
+    if sd.showtimes.nonEmpty then sd.showtimes.size else sd.showtimeStartMinutes.fold(0)(_.length)
 
   /** How many of a slot's showtimes start AFTER `now` (city-local): from resident
    *  showtimes when present, else the stripped slot's stamped starts. The digest's
@@ -63,7 +63,7 @@ object ShowtimesDigest {
    *  protect. `0` for a slot stripped without starts, which reads as "nothing held"
    *  and simply lets the tick through. */
   def upcomingShowtimeCount(sd: SourceData, now: LocalDateTime): Int =
-    if (sd.showtimes.nonEmpty) sd.showtimes.count(_.dateTime.isAfter(now))
+    if sd.showtimes.nonEmpty then sd.showtimes.count(_.dateTime.isAfter(now))
     else sd.showtimeStartMinutes.fold(0) { starts =>
       val cutoff = startMinute(now)
       starts.length - starts.count(_ <= cutoff)
@@ -76,7 +76,7 @@ object ShowtimesDigest {
 
   /** [[stripForCache]] of one slot. */
   def stripSlot(sd: SourceData): SourceData =
-    if (sd.isStripped) sd
+    if sd.isStripped then sd
     else sd.copy(showtimes = Nil, showtimesDigest = Some(slotDigest(sd)), showtimeStartMinutes = Some(startMinutes(sd)))
 
   /** Whole-record content digest, for a VIEWER that has to decide "did anything I

@@ -53,7 +53,7 @@ object Credits {
   /** The [[AuthorCredit]] `title` closes on, if any. Allocates nothing on a title holding no authorship word: asked of
    *  every accepted take. */
   def authorCredited(title: String): Option[AuthorCredit] =
-    if (!holdsAuthorshipWord(title)) None
+    if !holdsAuthorshipWord(title) then None
     else AuthorCredited.findFirstMatchIn(title).map(m => AuthorCredit(m.group("work").trim, m.group("person").trim))
 
   private val AuthorshipWords = Array(" by ", " von ", " de ", " autorstwa ")
@@ -61,10 +61,10 @@ object Credits {
   private def holdsAuthorshipWord(title: String): Boolean = {
     @scala.annotation.tailrec
     def from(w: Int, at: Int): Boolean =
-      if (w >= AuthorshipWords.length) false
+      if w >= AuthorshipWords.length then false
       else {
         val word = AuthorshipWords(w)
-        if (at > title.length - word.length) from(w + 1, 0)
+        if at > title.length - word.length then from(w + 1, 0)
         else title.regionMatches(true, at, word, 0, word.length) || from(w, at + 1)
       }
     from(0, 0)

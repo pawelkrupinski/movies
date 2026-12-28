@@ -57,7 +57,7 @@ final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBacko
   /** A read that failed on a document the codec refused: counted, since it fails every read that
    *  meets it (one such document leaves the whole corpus scan incomplete) and is otherwise a WARN. */
   def countIfUndecodable(failure: Throwable): Unit =
-    if (DecodeFailureMetrics.isDecodeFailure(failure))
+    if DecodeFailureMetrics.isDecodeFailure(failure) then
       decodeFailures.recordDecodeFailure(DecodeFailureMetrics.SourceMoviesCollection)
 
   /** The keyset scan both reads share, with this store's page size and per-batch retry budget. A scan still

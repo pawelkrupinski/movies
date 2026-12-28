@@ -62,7 +62,7 @@ object MongoMovies {
     val scan   = new StitchedCorpusScan(collection, pages, stitch, normalizer, stopwatch, logger)
     val reads  = new MongoMovieReads(collection, stitch, pages, scan, normalizer, logger)
     val slotsForStorage: Map[models.Source, models.SourceData] => Map[models.Source, models.SourceData] =
-      if (screenings.isDefined) ScreeningsSplit.stripShowtimes else identity
+      if screenings.isDefined then ScreeningsSplit.stripShowtimes else identity
     val writes = new MongoMovieWrites(collection, screenings, slots, slotsForStorage, stamps, clock, writeMetrics,
       dottedReplaceRead(storedDocument(normalizer, clock)), logger)
     Parts(() => collection, reads, writes, stamps)

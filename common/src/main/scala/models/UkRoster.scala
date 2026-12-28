@@ -23,7 +23,7 @@ object UkRoster {
   private val byKey: Map[String, UkCinema] = {
     val keyed = all.groupBy(_.toString)
     val duplicated = keyed.collect { case (key, venues) if venues.size > 1 => key }.toSeq.sorted
-    if (duplicated.nonEmpty) throw new IllegalStateException(s"$Table: keys on more than one row: ${duplicated.mkString(", ")}")
+    if duplicated.nonEmpty then throw new IllegalStateException(s"$Table: keys on more than one row: ${duplicated.mkString(", ")}")
     keyed.collect { case (key, Seq(venue)) => key -> venue }
   }
 

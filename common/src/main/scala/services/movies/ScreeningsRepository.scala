@@ -118,7 +118,7 @@ class InMemoryScreeningsRepository(roster: VenueRoster = VenueRoster.Unrestricte
   }
 
   def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = {
-    if (roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, row, at)
+    if roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey) then rows.upsert(filmId, slotKey, row, at)
     WriteOutcome.Written
   }
 
@@ -236,8 +236,8 @@ class MongoScreeningsRepository(
   private val showtimesPerRow = new java.util.concurrent.ConcurrentHashMap[FilmId, Integer]()
   // A film left with no rows — replaced with none or deleted — is forgotten, so the map holds only films that have rows;
   // `FilmsKnownAtMost` bounds it besides.
-  private def learn(filmId: FilmId, rows: Iterable[Seq[Showtime]]): Unit = if (rows.nonEmpty) {
-    if (showtimesPerRow.size >= ScreeningsRepository.FilmsKnownAtMost) showtimesPerRow.clear()
+  private def learn(filmId: FilmId, rows: Iterable[Seq[Showtime]]): Unit = if rows.nonEmpty then {
+    if showtimesPerRow.size >= ScreeningsRepository.FilmsKnownAtMost then showtimesPerRow.clear()
     showtimesPerRow.put(filmId, rows.iterator.map(_.size).sum / rows.size); ()
   }
   private def forget(filmIds: Iterable[FilmId]): Unit = filmIds.foreach(showtimesPerRow.remove)
@@ -301,7 +301,7 @@ class MongoScreeningsRepository(
       // therefore skipped is still a row this call keeps.
       val (current, read) = stored.map(_ -> FilmRowsRead.Seen).getOrElse(SlotKeyed.rowsOrNone(findListedForFilmChecked(filmId)))
       // The rows as they will stand, after the read of those they replace.
-      if (slots.isEmpty) forget(Seq(filmId)) else learn(filmId, slots.values.map(_.showtimes))
+      if slots.isEmpty then forget(Seq(filmId)) else learn(filmId, slots.values.map(_.showtimes))
       val changed = SlotKeyed.changedRows(current, read,
         roster.writable(ScreeningsRepository.Collection, filmId, current, slots))
       // The SKIP is counted here and the WRITE is counted after the bulkWrite returns, which is
@@ -322,9 +322,9 @@ class MongoScreeningsRepository(
     // because the write is what rings the change stream — the trait's contract has always said
     // so and `InMemoryScreeningsRepository` has always honoured it; only this side did not.
     // A read that fails, and a row that is absent, both read as "differs" and write.
-    if (!roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey)) WriteOutcome.Written
+    if !roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey) then WriteOutcome.Written
     else write("upsertSlot", s"ScreeningsRepository.upsertSlot($filmId,$slotKey)") {
-      if (storedRow(c, filmId, slotKey).map(_.listed).contains(row))
+      if storedRow(c, filmId, slotKey).map(_.listed).contains(row) then
         metrics.recordWrite(ScreeningsMetrics.Outcome.Unchanged, 1)
       else {
         replaceRow(c, StoredScreeningsDto.of(filmId, slotKey, row, at))
@@ -343,7 +343,7 @@ class MongoScreeningsRepository(
       val modified = Await.result(c.updateOne(
         Filters.and(Filters.eq("_id", idOf(filmId, slotKey).value), Filters.ne(SlotKeyed.ListingKeyField, key)),
         Updates.combine(Updates.set(SlotKeyed.ListingKeyField, key), Updates.set("updatedAt", at))).toFuture(), WriteTimeout).getModifiedCount
-      metrics.recordWrite(if (modified > 0) ScreeningsMetrics.Outcome.Written else ScreeningsMetrics.Outcome.Unchanged, 1)
+      metrics.recordWrite(if modified > 0 then ScreeningsMetrics.Outcome.Written else ScreeningsMetrics.Outcome.Unchanged, 1)
       WriteOutcome.Written
     }
   }

@@ -39,9 +39,9 @@ object TrailerEmbed {
       case "youtu.be" =>
         Some(path.stripPrefix("/")).map(_.takeWhile(_ != '/')).filter(isYouTubeId)
       case "youtube.com" | "youtube-nocookie.com" =>
-        if (path == "/watch")
+        if path == "/watch" then
           queryParameter(parsed.getRawQuery, "v").filter(isYouTubeId)
-        else if (path.startsWith("/embed/") || path.startsWith("/shorts/") || path.startsWith("/v/"))
+        else if path.startsWith("/embed/") || path.startsWith("/shorts/") || path.startsWith("/v/") then
           Some(path.split("/").lift(2).getOrElse("")).map(_.takeWhile(_ != '?')).filter(isYouTubeId)
         else None
       case _ => None

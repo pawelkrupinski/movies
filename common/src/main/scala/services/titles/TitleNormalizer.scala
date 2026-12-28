@@ -140,7 +140,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
    *  closes it. */
   def properNamed(title: String): String = seen("properNamed", Array(title)) {
     val named = rules.properNamed(title)
-    if (named != title.trim) named
+    if named != title.trim then named
     else seasonPeel.map(_(title.trim)).filter(_ != title.trim)
       .map(peeled => peeled -> rules.properNamed(peeled)).collect { case (peeled, proper) if proper != peeled => proper }
       .getOrElse(named)
@@ -194,8 +194,8 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
     // Fast path: the overwhelming majority of titles are already well-cased, so
     // recasing is a no-op — skip the (relatively costly) identity check entirely.
     // Only a title we actually re-cased pays for the `sanitize` round-trip guard.
-    if (recased == title) title
-    else if (sanitize(recased) == sanitize(title)) recased
+    if recased == title then title
+    else if sanitize(recased) == sanitize(title) then recased
     else title
   }
 
@@ -235,7 +235,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
     // beside the four other rows for the same film.
     val tidied        = TitleText.tidy(title)
     val canonicalised = TitleText.strippedKey(canonical(tidied))
-    if (canonicalised.nonEmpty) canonicalised else TitleText.strippedKey(tidied)
+    if canonicalised.nonEmpty then canonicalised else TitleText.strippedKey(tidied)
   }
 
   /** Corpus-independent stable key — the collapse of `mergeKeyLookup`'s
@@ -284,7 +284,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   // "Top Gun 40th Anniversary") don't prevent a merge.
   def mergeKeyLookup(allTitles: Iterable[String]): String => String = {
     val lookup = mergeKeyIndex(allTitles)
-    if (TitleNormalizer.reader.isEmpty) lookup
+    if TitleNormalizer.reader.isEmpty then lookup
     else { val all = allTitles.toArray; title => seen("mergeKey", title +: all)(lookup(title)) }
   }
 
@@ -308,8 +308,8 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
       // Punctuation-strip is the widest collapse — check first. Only fires
       // when ≥2 distinct corpus titles reduce to the same form, so a lone
       // film never gets a key derived from punctuation it didn't share.
-      if (p.nonEmpty && puncStripCounts.getOrElse(p, 0) > 1) p
-      else if (cLower != rLower && canonicalCounts.getOrElse(cLower, 0) > 1) cLower
+      if p.nonEmpty && puncStripCounts.getOrElse(p, 0) > 1 then p
+      else if cLower != rLower && canonicalCounts.getOrElse(cLower, 0) > 1 then cLower
       else rLower
     }
   }
@@ -338,7 +338,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   // banner strips do to a listing that is nothing BUT a banner.
   def preferredDisplay(titles: Iterable[String]): Option[String] = seen("preferredDisplay", titles.toArray) {
     val seq = titles.iterator.toSeq.distinct
-    if (seq.sizeIs <= 1) seq.headOption.map(unifySpelling)
+    if seq.sizeIs <= 1 then seq.headOption.map(unifySpelling)
     else {
       // After canonical (decoration stripping, & → i, Gwiezdne Wojny: removed),
       // a merged group typically reduces to a single canonical form — return
@@ -350,7 +350,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
       // key before calling here), so this ladder only ranks same-identity
       // spellings of one film.
       val canonicals = seq.map(canonicalForDisplay).distinct
-      if (canonicals.sizeIs == 1) canonicals.headOption
+      if canonicals.sizeIs == 1 then canonicals.headOption
       else canonicals.sortBy(TitleText.displayLadderKey).headOption
     }
   }
@@ -360,14 +360,14 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
    *  strips, which would leave a film with no name at all. Raw wins that argument. */
   private def canonicalForDisplay(t: String): String = {
     val folded = canonical(t)
-    if (folded.trim.nonEmpty) folded else t
+    if folded.trim.nonEmpty then folded else t
   }
 
   /** The REWRITING half only — safe for a group of one, because it swaps a spelling rather
    *  than deleting a decoration. See [[services.titles.rules.TitleRuleSet.spellingUnified]]. */
   private def unifySpelling(t: String): String = {
     val unified = rules.spellingUnified(t)
-    if (unified.trim.nonEmpty) unified else t
+    if unified.trim.nonEmpty then unified else t
   }
 
   /** The deterministic display-title ladder used by the live merge
@@ -397,7 +397,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   }
 
   private def displayLadder(perCinemaTitles: Seq[String], fallback: String, tmdbTitle: Option[String]): String = {
-    val votePool    = if (perCinemaTitles.nonEmpty) perCinemaTitles else Seq(fallback)
+    val votePool    = if perCinemaTitles.nonEmpty then perCinemaTitles else Seq(fallback)
     val dominantKey = votePool.groupBy(sanitize).toSeq.minByOption { case (k, ts) => (-ts.size, k) }.fold(sanitize(fallback))(_._1)
     val chosen = tmdbTitle
       .filter(t => sanitize(t) == dominantKey && TitleText.wellFormedTitle(t))
@@ -412,7 +412,7 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
         // rewrote those rows after every boot. Dropping the synthetic member gives both
         // callers the same pool — the cinema spellings — and the same answer.
         val fromCinemas = perCinemaTitles.filter(t => sanitize(t) == dominantKey)
-        val variants    = if (fromCinemas.nonEmpty) fromCinemas
+        val variants    = if fromCinemas.nonEmpty then fromCinemas
                           else Seq(fallback).filter(t => sanitize(t) == dominantKey)
         preferredDisplay(variants).getOrElse(fallback)
       }

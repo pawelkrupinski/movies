@@ -13,7 +13,7 @@ final case class TitleRuleWire(id: Option[String], scope: Option[String], patter
 
 object TitleRuleWire {
   /** The flag `field` as the case it names: `set` when true, `unset` when false. */
-  private def flag[A](field: String, set: A, unset: A): Reads[Option[A]] = lenient[Boolean](field).map(_.map(if (_) set else unset))
+  private def flag[A](field: String, set: A, unset: A): Reads[Option[A]] = lenient[Boolean](field).map(_.map(if _ then set else unset))
 
   private val fields: Reads[TitleRuleWire] = (lenient[String]("id") and lenient[String]("scope") and lenient[String]("pattern") and
     lenient[String]("replacement") and flag("all", MatchReach.EveryMatch, MatchReach.FirstMatch) and lenient[Int]("rank") and

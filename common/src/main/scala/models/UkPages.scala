@@ -16,7 +16,7 @@ private[models] object UkPages {
   final case class Row(slug: String, name: String, lat: Double, lon: Double, nation: String, county: String,
                        span: PageSpan, towns: Seq[String], cinemas: Seq[Cinema]) {
     /** The page's name: the town, or "<town> area" for a cluster of towns. */
-    def nominative: String = if (span == PageSpan.TownCluster) s"$name area" else name
+    def nominative: String = if span == PageSpan.TownCluster then s"$name area" else name
   }
 
   private val Dir = "generated/uk-pages"

@@ -91,15 +91,15 @@ class ReadModelStreams(
   }
 
   private def streamsState: ColdRetryTick.Streams =
-    if (streamsLive) ColdRetryTick.Streams.Live else ColdRetryTick.Streams.Down
+    if streamsLive then ColdRetryTick.Streams.Live else ColdRetryTick.Streams.Down
 
   private def modelReads: ColdRetryTick.ModelReads =
-    if (!model.hydrated) ColdRetryTick.ModelReads.Cold
-    else if (catchUpOwed) ColdRetryTick.ModelReads.CatchUpOwed
+    if !model.hydrated then ColdRetryTick.ModelReads.Cold
+    else if catchUpOwed then ColdRetryTick.ModelReads.CatchUpOwed
     else ColdRetryTick.ModelReads.Warm
 
   /** A tick spent backing off: the corpus is read only for a model that never hydrated. */
-  private def held(coldReload: Boolean): TickRun = if (coldReload) model.coldReload() else TickRun.Completed
+  private def held(coldReload: Boolean): TickRun = if coldReload then model.coldReload() else TickRun.Completed
 
   /** The reopen's read failed (or it had no checkpoint to replay from -- a standalone, `Absent`): what was written
    *  while the streams were down reached neither. Read again -- anything written from the checkpoint on, the live
@@ -149,7 +149,7 @@ class ReadModelStreams(
       logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the streams stay down; " +
         s"retrying every tick${ColdRetryTick.heldSuffix(held)}.")
     }
-    if (!model.hydrated) { val _ = model.coldReload() } // the reload reports its own outcome
+    if !model.hydrated then { val _ = model.coldReload() } // the reload reports its own outcome
     TickRun.Incomplete
   }
 
@@ -172,7 +172,7 @@ class ReadModelStreams(
 
   /** `watch` as it is while live; a dead one closed and opened again, counted as a reopen. */
   private def reopenedIfDead(watch: Option[StreamSubscription], collection: String)(subscribe: => Option[StreamSubscription]): Option[StreamSubscription] =
-    if (watch.exists(_.live)) watch else reopened(watch, collection)(subscribe)
+    if watch.exists(_.live) then watch else reopened(watch, collection)(subscribe)
 
   /** A dead `watch` on `collection` closed and opened again, counted as a reopen. */
   private def reopened(watch: Option[StreamSubscription], collection: String)(subscribe: => Option[StreamSubscription]): Option[StreamSubscription] = {

@@ -402,6 +402,7 @@ lazy val http = (project in file("http"))
 // ── Shared module ────────────────────────────────────────────────────────────
 
 lazy val common = (project in file("common"))
+  .settings(sourceFuture)
   .dependsOn(geodata, base, http % "compile->compile;test->fixtures")
   .configs(IntegrationTest)
   .settings(strictEquality)

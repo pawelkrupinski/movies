@@ -32,7 +32,7 @@ import scala.concurrent.duration.*
 object Freshness {
   private val DetailEnrichTtl = 6.hours
   private val RatingTtl = 4.hours
-  import FreshnessKind._
+  import FreshnessKind.*
 
   /** The compiled-in cinema-scrape freshness window. */
   val DefaultScrapeTtl: FiniteDuration = 60.minutes

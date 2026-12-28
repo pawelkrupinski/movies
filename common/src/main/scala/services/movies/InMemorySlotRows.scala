@@ -62,7 +62,7 @@ final class InMemorySlotRows[A](stored: (FilmId, String, A) => A)(using CanEqual
     val row = stored(filmId, slotKey, written)
     mutate(filmId) { before =>
       val current = before.getOrElse(FilmRows.empty[A])
-      if (current.rows.get(slotKey).contains(row)) before else Some(current.put(slotKey, row, at))
+      if current.rows.get(slotKey).contains(row) then before else Some(current.put(slotKey, row, at))
     }
   }
 
@@ -103,7 +103,7 @@ final class InMemorySlotRows[A](stored: (FilmId, String, A) => A)(using CanEqual
   }
 
   private def ringIf(filmId: FilmId, changed: Boolean): Unit =
-    if (changed) listeners.asScala.foreach(_(filmId))
+    if changed then listeners.asScala.foreach(_(filmId))
 }
 
 /**

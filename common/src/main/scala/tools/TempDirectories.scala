@@ -32,7 +32,7 @@ object TempDirectories {
   /** `path` and everything under it gone, quietly: a path already gone, or a file that cannot be removed, is no
    *  failure of the caller's. Only a path made here: any other is left alone, so a wrong argument deletes nothing. */
   def delete(path: Path): Unit =
-    if (live.remove(path)) deleteTree(path)
+    if live.remove(path) then deleteTree(path)
 
   /** `body` over a fresh directory, deleted when `body` returns or throws. */
   def within[A](prefix: String)(body: Path => A): A = {
@@ -63,7 +63,7 @@ object TempDirectories {
           }
           // An unreadable directory fails to open before its pre-visit: granted, then walked on its own.
           override def visitFileFailed(file: Path, failure: IOException): FileVisitResult = {
-            if (Files.isDirectory(file) && !Files.isSymbolicLink(file) && grantOwner(file)) deleteTree(file)
+            if Files.isDirectory(file) && !Files.isSymbolicLink(file) && grantOwner(file) then deleteTree(file)
             else quietly(Files.deleteIfExists(file))
             FileVisitResult.CONTINUE
           }

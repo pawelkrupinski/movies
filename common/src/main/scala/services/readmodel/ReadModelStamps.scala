@@ -62,7 +62,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
   }
 
   private def laterOf(current: java.time.Instant, candidate: java.time.Instant): java.time.Instant =
-    if (candidate.isAfter(current)) candidate else current
+    if candidate.isAfter(current) then candidate else current
 
   private def advance(previous: java.time.Instant): java.time.Instant = tools.MonotonicStamp.after(previous, clock)
 
@@ -82,7 +82,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
 
   /** A deleted row left the cities that held it: bump exactly those. A delete of a row no city held still moves the
    *  model-wide stamp, as it always did; no city's bytes changed, so no city stamp does. */
-  def touchRemoved(cities: Seq[CitySlug]): Unit = if (cities.isEmpty) touch() else cities.foreach(touchCity)
+  def touchRemoved(cities: Seq[CitySlug]): Unit = if cities.isEmpty then touch() else cities.foreach(touchCity)
 
   /** Bump the floor, and with it every city. */
   def touchEveryCity(): Unit = {

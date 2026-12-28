@@ -149,7 +149,7 @@ object Cinema {
   /** A UK page's label here, unique as [[byCity]]'s must be: the page's name,
    *  with its county where two pages share one — the two Bangors are both an area. */
   private def ukLabel(r: UkPages.Row): String =
-    if (UkPages.rows.count(_.nominative == r.nominative) > 1) s"${r.nominative} (${r.county})" else r.nominative
+    if UkPages.rows.count(_.nominative == r.nominative) > 1 then s"${r.nominative} (${r.county})" else r.nominative
 
   /** Every city's venues in page order, paired with the city's display label.
    *  Single source of truth for `all` and for the uptime page's per-city

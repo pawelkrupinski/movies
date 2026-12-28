@@ -4,6 +4,7 @@ import tools.LibraryEquality.given
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDateTime
+import scala.compiletime.asMatchable
 
 /**
  * One screening: when, where to book it, which room, which format.
@@ -47,8 +48,8 @@ final class Showtime private (
   /** This showtime with its URL held split at `prefix` — kept by reference, so pass a shared
    *  instance — or itself when it has no URL that starts with it. */
   def withUrlPrefix(prefix: String): Showtime =
-    if (urlPrefix eq prefix) this
-    else if (urlPrefix != null && urlPrefix == prefix) new Showtime(dateTime, prefix, urlRest, room, format)
+    if urlPrefix eq prefix then this
+    else if urlPrefix != null && urlPrefix == prefix then new Showtime(dateTime, prefix, urlRest, room, format)
     else bookingUrl match {
       case Some(url) if url.startsWith(prefix) =>
         new Showtime(dateTime, prefix, url.substring(prefix.length).getBytes(UTF_8), room, format)
@@ -63,8 +64,8 @@ final class Showtime private (
    *  or with no URL at all when the row stored none, rather than a remainder posing as a URL.
    *  Any other showtime as it is. */
   def withRowPrefix(prefix: String): Showtime =
-    if (!awaitsRowPrefix) this
-    else if (prefix == null) new Showtime(dateTime, null, null, room, format)
+    if !awaitsRowPrefix then this
+    else if prefix == null then new Showtime(dateTime, null, null, room, format)
     else new Showtime(dateTime, prefix, urlRest, room, format)
 
   /** Is this showtime still worth showing at `now`? True until [[Showtime.Grace]]
@@ -78,10 +79,10 @@ final class Showtime private (
    *  held, split or whole, rather than spelling it out and holding it whole again. */
   def copy(dateTime: LocalDateTime = dateTime, bookingUrl: Option[String] = null,
            room: Option[String] = room, format: List[String] = format): Showtime =
-    if (bookingUrl == null) new Showtime(dateTime, urlPrefix, urlRest, room, format)
+    if bookingUrl == null then new Showtime(dateTime, urlPrefix, urlRest, room, format)
     else Showtime(dateTime, bookingUrl, room, format)
 
-  override def equals(other: Any): Boolean = other match {
+  override def equals(other: Any): Boolean = other.asMatchable match {
     case that: Showtime =>
       (this eq that) ||
         (dateTime == that.dateTime && sameUrl(that) && room == that.room && format == that.format)
@@ -89,7 +90,7 @@ final class Showtime private (
   }
 
   private def sameUrl(that: Showtime): Boolean =
-    if (urlRest == null || that.urlRest == null) urlRest == null && that.urlRest == null
+    if urlRest == null || that.urlRest == null then urlRest == null && that.urlRest == null
     else (urlRest, that.urlRest) match {
       case (a: Array[Byte], b: Array[Byte]) if urlPrefix eq that.urlPrefix => java.util.Arrays.equals(a, b)
       case (a: Some[String @unchecked], b: Some[String @unchecked])        => a == b
@@ -106,14 +107,14 @@ final class Showtime private (
     case rest: Array[Byte] if rest.forall(_ >= 0) =>
       var h = urlPrefix.hashCode
       var i = 0
-      while (i < rest.length) { h = 31 * h + rest(i); i += 1 }
+      while i < rest.length do { h = 31 * h + rest(i); i += 1 }
       h
     case _ => bookingUrl.fold(0)(_.hashCode)
   }
 
   override def toString: String = scala.runtime.ScalaRunTime._toString(this)
 
-  override def canEqual(that: Any): Boolean = that match { case _: Showtime => true; case _ => false }
+  override def canEqual(that: Any): Boolean = that.asMatchable match { case _: Showtime => true; case _ => false }
   override def productArity: Int           = 4
   override def productPrefix: String       = "Showtime"
   override def productElement(n: Int): Any = n match {
@@ -137,16 +138,16 @@ object Showtime {
 
   def apply(dateTime: LocalDateTime, bookingUrl: Option[String], room: Option[String] = None,
             format: List[String] = Nil): Showtime =
-    new Showtime(dateTime, null, if (bookingUrl == null || bookingUrl.isEmpty) null else bookingUrl, room, format)
+    new Showtime(dateTime, null, if bookingUrl == null || bookingUrl.isEmpty then null else bookingUrl, room, format)
 
   /** The showtime a page states by a date, a time and a booking link: none unless it states both the day and the time. */
   def at(date: Option[java.time.LocalDate], time: Option[java.time.LocalTime], bookingUrl: Option[String]): Option[Showtime] =
-    for { d <- date; t <- time } yield Showtime(d.atTime(t), bookingUrl)
+    for  d <- date; t <- time  yield Showtime(d.atTime(t), bookingUrl)
 
   /** A showtime as a row stores it: its URL split at `prefix`, the row's `bookingUrlPrefix`, with
    *  `rest` after it. A null `prefix` — the row's not read yet — leaves it [[Showtime.awaitsRowPrefix]]. */
   def stored(dateTime: LocalDateTime, prefix: String, rest: String, room: Option[String], format: List[String]): Showtime =
-    new Showtime(dateTime, if (prefix == null) AwaitingPrefix else prefix, rest.getBytes(UTF_8), room, format)
+    new Showtime(dateTime, if prefix == null then AwaitingPrefix else prefix, rest.getBytes(UTF_8), room, format)
 
   /** Stands in for a row prefix not read yet — compared by identity, never spelled out. */
   private val AwaitingPrefix: String = new String("")
@@ -159,8 +160,8 @@ object Showtime {
    *  one, where a shared prefix would save nothing. */
   def commonUrlPrefix(slots: Iterable[Showtime]): String = {
     val urls  = slots.iterator.flatMap(_.bookingUrl)
-    val first = if (urls.hasNext) urls.next() else ""
-    if (!urls.hasNext) ""
+    val first = if urls.hasNext then urls.next() else ""
+    if !urls.hasNext then ""
     else first.substring(0, wholeCharacters(first, urls.foldLeft(first.length)(sharedLength(first, _, _))))
   }
 
@@ -168,12 +169,12 @@ object Showtime {
   private def sharedLength(first: String, limit: Int, url: String): Int = {
     val bound = math.min(limit, url.length)
     var i = 0
-    while (i < bound && first.charAt(i) == url.charAt(i)) i += 1
+    while i < bound && first.charAt(i) == url.charAt(i) do i += 1
     i
   }
 
   /** `length`, or one less when that would cut `text` between the two halves of a surrogate pair: each half
    *  would be written on its own, and UTF-8 spells a lone half as '?'. */
   private def wholeCharacters(text: String, length: Int): Int =
-    if (length > 0 && Character.isHighSurrogate(text.charAt(length - 1))) length - 1 else length
+    if length > 0 && Character.isHighSurrogate(text.charAt(length - 1)) then length - 1 else length
 }

@@ -33,14 +33,14 @@ object SearchTitles {
     // without the BBFC certificate a box office bills behind it ("Obsession (18)", "Digger - Cert 15"): no part of any
     // title, and searched whole it finds what the number names, "80 Day Obsession: Day 18 AAA" for "Obsession (18)"
     val t = services.titles.billing.BillingParse(certified).uncertified
-    val pipeParts       = if (t.contains(" | ")) PipeSeparator.split(t).toIndexedSeq else Nil
+    val pipeParts       = if t.contains(" | ") then PipeSeparator.split(t).toIndexedSeq else Nil
     // A programme banner is joined with a DASH as often as a pipe or a colon, and
     // the film's own title is the part after it. Hyphen, en dash and em dash all
     // appear; the surrounding spaces are what mark it as a separator rather than
     // a hyphenated word ("Spider-Man" is untouched). Purely ADDITIVE — the
     // undivided title stays a candidate — and a candidate only ever becomes a
     // resolution by matching, so an over-eager split costs nothing.
-    val dashParts       = if (DashedTitle.matcher(t).matches()) DashSeparator.split(t).toIndexedSeq else Nil
+    val dashParts       = if DashedTitle.matcher(t).matches() then DashSeparator.split(t).toIndexedSeq else Nil
     // A programme banner is also introduced with a ": " prefix ("Akademia
     // Kina Polskiego: Człowiek z żelaza", "Modoteka: Tootsie"). Only the
     // FIRST colon is used, so one further into a legitimate title ("Kill

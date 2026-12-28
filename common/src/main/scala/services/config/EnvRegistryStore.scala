@@ -58,7 +58,7 @@ class InMemoryEnvRegistryStore extends EnvRegistryStore {
     byApp.put(app, knobs.map(k => k.key -> stored(k)).toMap); true
   }
   def all(): Seq[RegisteredKnob] = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     byApp.values().asScala.flatMap(_.values).toVector
   }
 }
@@ -78,7 +78,7 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
       // per-tick delete-all + insert-all churn.
       val current = Await.result(c.find(Filters.eq("app", app)).batchSize(tools.MongoReplies.Default).toFuture(), PageReadTimeout).flatMap(fromDoc)
       val plan    = EnvRegistryStore.reconcile(current, knobs)
-      if (plan.deleteIds.nonEmpty)
+      if plan.deleteIds.nonEmpty then
         { val _ = Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds.map(_.value)*)).toFuture(), WriteTimeout) }
       plan.upserts.foreach { k =>
         Await.result(
@@ -117,11 +117,11 @@ object MongoEnvRegistryStore {
   }
 
   private[config] def fromDoc(d: Document): Option[RegisteredKnob] =
-    for {
+    for
       app  <- str(d, "app")
       key  <- str(d, "key")
       kind <- str(d, "kind").flatMap(s => Env.Kind.values.find(_.toString == s))
-    } yield RegisteredKnob(app, key, kind, str(d, "default"), str(d, "current"))
+    yield RegisteredKnob(app, key, kind, str(d, "default"), str(d, "current"))
 
   private def str(d: Document, key: String): Option[String] =
     d.get(key).filter(_.isString).map(_.asString().getValue)

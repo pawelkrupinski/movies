@@ -38,7 +38,7 @@ object MovieIndexes extends Logging {
     Try {
       val backfilled = Await.result(coll.updateMany(Filters.exists("key", false),
         Seq(org.mongodb.scala.bson.collection.immutable.Document("$set" -> org.mongodb.scala.bson.collection.immutable.Document("key" -> "$_id")))).toFuture(), WriteTimeout)
-      if (backfilled.getModifiedCount > 0)
+      if backfilled.getModifiedCount > 0 then
         logger.info(s"movies: backfilled `key` from `_id` on ${backfilled.getModifiedCount} document(s) written before film ids.")
     }.failed.foreach(exception => logger.error(s"movies `key` index/backfill failed: ${exception.getMessage}"))
     // One document per film: `tmdbId` unique over the documents that HAVE one. The

@@ -55,7 +55,7 @@ object TitleContainment {
 
   private def indexedRunsFrom(whole: IndexedSeq[String], at: Int, base: IndexedSeq[String]): Boolean = {
     var i = 0
-    while (i < base.length && at + i < whole.length && whole(at + i) == base(i)) i += 1
+    while i < base.length && at + i < whole.length && whole(at + i) == base(i) do i += 1
     i == base.length
   }
 

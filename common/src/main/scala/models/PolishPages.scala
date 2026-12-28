@@ -18,7 +18,7 @@ private[models] object PolishPages {
   final case class Row(slug: String, name: String, locative: String, lat: Double, lon: Double,
                        voivodeship: String, span: PageSpan, cinemas: Seq[Cinema]) {
     /** The page's name: the town, or "<town> i okolice" for a cluster of towns. */
-    def nominative: String = if (span == PageSpan.TownCluster) s"$name i okolice" else name
+    def nominative: String = if span == PageSpan.TownCluster then s"$name i okolice" else name
   }
 
   /** The venue behind a generated table's object name. Resolved by reflection on the top-level `case object`

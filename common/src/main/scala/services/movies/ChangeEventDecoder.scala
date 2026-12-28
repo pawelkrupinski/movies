@@ -58,7 +58,7 @@ final class ChangeEventDecoder[T](
     throttle.admit().foreach { since =>
       logger.error(s"$collection change stream: skipping undecodable document _id=$id " +
         s"(${exception.getClass.getSimpleName}: ${exception.getMessage}) — the stream stays open, the event is " +
-        s"not applied" + (if (since > 0) s"; $since more skipped since the last line" else "") + ".")
+        s"not applied" + (if since > 0 then s"; $since more skipped since the last line" else "") + ".")
     }
 }
 
@@ -66,7 +66,7 @@ object ChangeEventDecoder {
   /** The `_id` an event's document key names — what a delete, which carries no post-image, says. */
   def documentIdOf(change: ChangeStreamDocument[?]): Option[String] =
     Option(change.getDocumentKey).flatMap(k => Option(k.get("_id")))
-      .map(v => if (v.isString) v.asString.getValue else v.toString)
+      .map(v => if v.isString then v.asString.getValue else v.toString)
 
   /** What an event's post-image turned out to be. */
   enum PostImage[+T] {
@@ -89,5 +89,5 @@ object ChangeEventDecoder {
     new ChangeEventDecoder(collection, registry.get(documentClass), failures, stopwatch)
 
   private def idOf(raw: BsonDocument): String =
-    Option(raw.get("_id")).map(v => if (v.isString) v.asString.getValue else v.toString).getOrElse("<none>")
+    Option(raw.get("_id")).map(v => if v.isString then v.asString.getValue else v.toString).getOrElse("<none>")
 }

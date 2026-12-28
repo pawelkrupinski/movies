@@ -120,7 +120,7 @@ object DaemonExecutors {
     override def run(): Unit = {
       val acquired = try { permits.acquire(); true }
                      catch { case _: InterruptedException => cancelUnrun(command); Thread.currentThread().interrupt(); false }
-      if (acquired) try command.run() finally permits.release()
+      if acquired then try command.run() finally permits.release()
     }
   }
 
@@ -211,7 +211,7 @@ enum WhenFull(val handler: RejectedExecutionHandler) {
    *  Not `CallerRunsPolicy`, which DISCARDS a task once the pool is shut down — silently, so the drop
    *  could not cancel it, and its waiter waited forever. */
   case RunOnCaller extends WhenFull((task: Runnable, pool: ThreadPoolExecutor) =>
-    if (pool.isShutdown) throw new RejectedExecutionException("shut down")
+    if pool.isShutdown then throw new RejectedExecutionException("shut down")
     else task.run())
   /** The submitting thread waits until the queue has room: order is kept, the producer blocks.
    *  Room can come from the pool shutting down — `shutdownNow` drains the queue after its workers
@@ -219,10 +219,10 @@ enum WhenFull(val handler: RejectedExecutionHandler) {
    *  taken back and refused (cancelled by [[DaemonExecutors.dropRejectedAfterShutdown]]), never left
    *  where nothing will run it. */
   case WaitForRoom extends WhenFull((task: Runnable, pool: ThreadPoolExecutor) =>
-    if (pool.isShutdown) throw new RejectedExecutionException("shut down")
+    if pool.isShutdown then throw new RejectedExecutionException("shut down")
     else {
       pool.getQueue.put(task)
-      if (pool.isShutdown && pool.getQueue.remove(task)) throw new RejectedExecutionException("shut down")
+      if pool.isShutdown && pool.getQueue.remove(task) then throw new RejectedExecutionException("shut down")
     })
 }
 
@@ -289,7 +289,7 @@ trait ExecutionBudget {
  */
 final class SharedExecutionBudget(override val maxConcurrent: Int) extends ExecutionBudget {
   private val permits: Option[Semaphore] =
-    if (maxConcurrent > 0) Some(new Semaphore(maxConcurrent)) else None
+    if maxConcurrent > 0 then Some(new Semaphore(maxConcurrent)) else None
 
   /** A fresh virtual-thread EC named `${name}-N`, gated by this budget's shared
    *  permits. Shut it down independently of any sibling EC from the same

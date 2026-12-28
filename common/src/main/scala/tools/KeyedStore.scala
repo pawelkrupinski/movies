@@ -108,14 +108,14 @@ final class KeyedStore[K, V](documents: StoreDocuments, keys: KeyCodec[K], value
   /** `value` as stored under `key`: `_id` first, then the codec's fields. */
   private def stored(key: K, value: V): BsonDocument = {
     val document = new BsonDocument("_id", keys.id(key))
-    values.encode(value).toBsonDocument.forEach((field, v) => if (field != "_id") { document.put(field, v); () })
+    values.encode(value).toBsonDocument.forEach((field, v) => if field != "_id" then { document.put(field, v); () })
     document
   }
 
-  private def decoded(document: BsonDocument): Option[(K, V)] = for {
+  private def decoded(document: BsonDocument): Option[(K, V)] = for
     key   <- Option(document.get("_id")).flatMap(keys.key)
     value <- values.decode(Document(document))
-  } yield key -> value
+  yield key -> value
 
   def get(key: K): Option[V]                               = documents.find(Seq(keys.id(key))).flatMap(decoded).headOption.map(_._2)
   def getAll(wanted: Seq[K]): Map[K, V]                    = documents.find(wanted.map(keys.id)).flatMap(decoded).toMap
@@ -127,8 +127,8 @@ final class KeyedStore[K, V](documents: StoreDocuments, keys: KeyCodec[K], value
   def insert(key: K, value: V): Boolean                    = documents.insert(stored(key, value))
   def insertAll(inserted: Seq[(K, V)]): Int                = documents.insertAll(inserted.map(stored.tupled))
   def take(key: K): Option[V]                              = documents.take(keys.id(key)).flatMap(decoded).map(_._2)
-  def putAll(written: Seq[(K, V)]): Unit                   = if (written.nonEmpty) documents.replace(written.map(stored.tupled))
-  def deleteAll(gone: Iterable[K]): Int                    = if (gone.isEmpty) 0 else documents.delete(gone.map(keys.id).toSeq)
+  def putAll(written: Seq[(K, V)]): Unit                   = if written.nonEmpty then documents.replace(written.map(stored.tupled))
+  def deleteAll(gone: Iterable[K]): Int                    = if gone.isEmpty then 0 else documents.delete(gone.map(keys.id).toSeq)
 
   def increment(key: K, field: String, by: Long = 1, below: Option[Long] = None): Option[Long] =
     documents.increment(keys.id(key), field, by, below)
@@ -136,7 +136,7 @@ final class KeyedStore[K, V](documents: StoreDocuments, keys: KeyCodec[K], value
   def append(key: K, field: String, element: BsonValue, keep: Int): Unit = documents.append(keys.id(key), field, element, keep)
   def scanUnmarked(marker: String)(each: Seq[(K, V)] => Unit): ScanOutcome = documents.scanAbsent(marker, page => each(page.flatMap(decoded)))
   def mark(gone: Iterable[K], marker: String, edit: DocumentEdit): Int =
-    if (gone.isEmpty) 0 else documents.editAbsent(marker, IdSelection.Only(gone.map(keys.id).toSeq), edit)
+    if gone.isEmpty then 0 else documents.editAbsent(marker, IdSelection.Only(gone.map(keys.id).toSeq), edit)
   def markAllBut(kept: Iterable[K], marker: String, edit: DocumentEdit, otherIds: Seq[BsonValue] = Nil): Int =
     documents.editAbsent(marker, IdSelection.AllBut(kept.map(keys.id).toSeq ++ otherIds), edit)
   def counted(key: K, field: String): Long =

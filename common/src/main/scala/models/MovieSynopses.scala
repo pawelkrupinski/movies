@@ -96,7 +96,7 @@ private[models] final class MovieSynopses(record: MovieRecord) {
           Source.cinemaOf(source).exists(CinemaNetworks.detailVenues.contains) &&
             tools.TextLanguage.detect(plainText).exists(_ != expected)
         }
-        (if (wrongLanguage) 1 else 0, if (plainText.contains('\n')) 0 else 1, -plainText.length)
+        (if wrongLanguage then 1 else 0, if plainText.contains('\n') then 0 else 1, -plainText.length)
       }
       .headOption.map { case (_, (candidate, _)) => tools.SynopsisMarkdown.sanitize(candidate) }
 

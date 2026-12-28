@@ -47,5 +47,5 @@ object TitleSeason {
 
   /** `t` with every season removed, so a season's end year is never read as a bracketed year. */
   def without(t: String): String =
-    if (!hasAsciiDigit(t)) t else Season.replaceAllIn(t, m => if (start(m).isDefined) " " else scala.util.matching.Regex.quoteReplacement(m.matched))
+    if !hasAsciiDigit(t) then t else Season.replaceAllIn(t, m => if start(m).isDefined then " " else scala.util.matching.Regex.quoteReplacement(m.matched))
 }

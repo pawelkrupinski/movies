@@ -53,9 +53,9 @@ object CacheOccupancy {
     val stats    = cache.stats()
     CacheOccupancy(
       entries    = cache.estimatedSize(),
-      maxEntries = if (weighted) None else maximum,
-      heldBytes  = if (weighted) eviction.flatMap(_.weightedSize().toScala) else None,
-      maxBytes   = if (weighted) maximum else None,
+      maxEntries = if weighted then None else maximum,
+      heldBytes  = if weighted then eviction.flatMap(_.weightedSize().toScala) else None,
+      maxBytes   = if weighted then maximum else None,
       // `recordStats()` off leaves every counter at zero, which is indistinguishable
       // from a healthy cache that has evicted nothing — so report nothing instead.
       evictions  = Option.when(stats.requestCount() > 0 || stats.evictionCount() > 0)(stats.evictionCount()),

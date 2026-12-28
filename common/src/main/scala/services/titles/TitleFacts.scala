@@ -129,8 +129,8 @@ object TitleFacts {
         val inside = title.substring(open + 1, close)
         val from   = inside.lastIndexOf(',', start - open - 1) + 1
         val comma  = inside.indexOf(',', end - open - 1)
-        val kept   = (inside.substring(0, from) + (if (comma >= 0) inside.substring(comma + 1) else "")).split(',').map(_.trim).filter(_.nonEmpty)
-        joined(title.substring(0, open), (if (kept.isEmpty) "" else kept.mkString(s"${title(open)}", ", ", s"${title(close)}")) + " " + title.substring(close + 1))
+        val kept   = (inside.substring(0, from) + (if comma >= 0 then inside.substring(comma + 1) else "")).split(',').map(_.trim).filter(_.nonEmpty)
+        joined(title.substring(0, open), (if kept.isEmpty then "" else kept.mkString(s"${title(open)}", ", ", s"${title(close)}")) + " " + title.substring(close + 1))
       case None =>
         joined(title.substring(0, start), GoesOn.findFirstMatchIn(title.substring(end)).fold("")(m => title.substring(end + m.start)))
     }
@@ -146,9 +146,9 @@ object TitleFacts {
     private def joined(before: String, after: String): String = {
       val a0 = after.trim
       // a credit between two separators leaves one: "Film | reżyseria: A. Kowalski | Polska 2024"
-      val b  = before.replaceAll(if (a0.matches("""[|•/].*""")) """[\s,(\[|•/:]+$""" else """[\s,(\[]+$""", "")
-      val a  = a0.replaceFirst(if (b.isEmpty) """^[\s:,;|•/–—-]+""" else """^,\s*""", "")
-      (if (a.isEmpty) b else if (b.isEmpty) a else s"$b $a").trim
+      val b  = before.replaceAll(if a0.matches("""[|•/].*""") then """[\s,(\[|•/:]+$""" else """[\s,(\[]+$""", "")
+      val a  = a0.replaceFirst(if b.isEmpty then """^[\s:,;|•/–—-]+""" else """^,\s*""", "")
+      (if a.isEmpty then b else if b.isEmpty then a else s"$b $a").trim
     }
   }
   object Rules {

@@ -113,9 +113,9 @@ object TitleWords {
     s"(?:${alternationOf(phrases(concepts*)) { phrase =>
       val words = phrase.split("\\s+").toSeq.map { word =>
         val body = TitleContainment.tokens(word.stripPrefix("*").stripSuffix("*")).map(java.util.regex.Pattern.quote).mkString("\\s?")
-        if (word.endsWith("*")) s"$body\\w*" else body
+        if word.endsWith("*") then s"$body\\w*" else body
       }
-      (if (phrase.startsWith("*")) "" else "\\b") + words.mkString("\\s?") + (if (phrase.endsWith("*")) "" else "\\b")
+      (if phrase.startsWith("*") then "" else "\\b") + words.mkString("\\s?") + (if phrase.endsWith("*") then "" else "\\b")
     }})"
 
   /** The concepts' phrases as one alternation over the title AS BILLED, for a case-insensitive (`(?iu)`) pattern: an
@@ -130,15 +130,15 @@ object TitleWords {
   /** One word of a phrase as billed: a `*` stem is open-ended. */
   private def rawWord(word: String): String = {
     val body = word.stripPrefix("*").stripSuffix("*").map(rawCharacter).mkString
-    if (word.endsWith("*")) s"$body\\p{L}*" else body
+    if word.endsWith("*") then s"$body\\p{L}*" else body
   }
 
   /** One character as billed: an accented letter also its bare letter, a hyphen also a space or nothing. */
   private def rawCharacter(ch: Char): String = {
     val bare = tools.TextNormalization.deburr(ch.toString)
-    if (bare != ch.toString && bare.length == 1) s"[$ch$bare]"
-    else if (ch.isLetterOrDigit) ch.toString
-    else if (ch == '-') "[\\s-]*"
+    if bare != ch.toString && bare.length == 1 then s"[$ch$bare]"
+    else if ch.isLetterOrDigit then ch.toString
+    else if ch == '-' then "[\\s-]*"
     else java.util.regex.Pattern.quote(ch.toString)
   }
 

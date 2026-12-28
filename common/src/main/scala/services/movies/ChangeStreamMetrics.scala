@@ -103,7 +103,7 @@ object ChangeStreamMetrics {
 
   /** Collapse any mongo op string to the fixed label set, so an unexpected op
    *  (invalidate / drop / rename) doesn't spawn a new series. */
-  def normalizeOp(raw: String): String = if (Ops.contains(raw)) raw else Op.Other
+  def normalizeOp(raw: String): String = if Ops.contains(raw) then raw else Op.Other
 
   /** The normalised op of one change event. */
   def opOf(change: com.mongodb.client.model.changestream.ChangeStreamDocument[?]): String =
@@ -125,8 +125,8 @@ object ChangeStreamMetrics {
   def updateKinds(updatedFieldKeys: Set[String]): Set[String] = {
     val topLevel = updatedFieldKeys.filter(_ != "updatedAt").map(_.takeWhile(_ != '.'))
     val kinds    = FieldKinds.collect { case (fields, kind) if topLevel.exists(fields) => kind }.toSet
-    if (topLevel.isEmpty) Set(Kind.UpdatedAtOnly)
-    else if (kinds.isEmpty) Set(Kind.Other)
+    if topLevel.isEmpty then Set(Kind.UpdatedAtOnly)
+    else if kinds.isEmpty then Set(Kind.Other)
     else kinds
   }
 

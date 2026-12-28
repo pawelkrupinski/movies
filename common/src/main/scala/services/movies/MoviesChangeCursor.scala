@@ -52,7 +52,7 @@ final class MoviesChangeCursor(
       override def onComplete(): Unit = moviesCursorEnded()
     })
     logger.info(s"MongoMovieRepository: watching change stream (shared by all listeners)" +
-      s"${if (resumeFrom.isDefined) ", resumed from persisted token" else ""}.")
+      s"${if resumeFrom.isDefined then ", resumed from persisted token" else ""}.")
   }
 
   /** The `movies` cursor is gone — an error or its end: reopened on the backoff. */
@@ -109,7 +109,7 @@ final class MoviesChangeCursor(
    *  `reread` closes that window the same way the side cursors' own re-read already
    *  does, at the cost of one extra point read per movies apply.) */
   private def applyMoviesUpsert(filmId: FilmId, ack: () => Unit, arrived: Long): Unit =
-    if (!changeApply.request(filmId, MovieChangeApply.Delivered(ChangeStreamLiveness.Movies, moviesDemand, ack), debounced = false, arrived)) {
+    if !changeApply.request(filmId, MovieChangeApply.Delivered(ChangeStreamLiveness.Movies, moviesDemand, ack), debounced = false, arrived) then {
       changeStreamMetrics.recordCoalescedChange(); moviesDemand.applied()
     }
 
@@ -147,10 +147,10 @@ final class MoviesChangeCursor(
    *  onto the injected sink (noop unless the worker wired the Prometheus one). Best
    *  effort — instrumentation must never break the stream. */
   private def recordChangeMetrics(change: ChangeStreamDocument[BsonDocument]): Unit = Try {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     val op = ChangeStreamMetrics.opOf(change)
     changeStreamMetrics.recordEvent(op)
-    if (op == ChangeStreamMetrics.Op.Update) {
+    if op == ChangeStreamMetrics.Op.Update then {
       val desc    = Option(change.getUpdateDescription)
       val updated = desc.flatMap(d => Option(d.getUpdatedFields)).map(_.keySet.asScala.toSet).getOrElse(Set.empty[String])
       val removed = desc.flatMap(d => Option(d.getRemovedFields)).map(_.asScala.toSet).getOrElse(Set.empty[String])

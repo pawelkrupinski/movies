@@ -41,7 +41,7 @@ object MongoGuard {
   /** Matches `id`'s row only while its `field` counts `expected` writes (a document stamped before versions were kept
    *  has no such field, and counts 0): the guard of a write decided over a version read ([[tools.Versioned]]). */
   def atVersion(id: BsonValue, field: String, expected: Long): Bson =
-    Filters.and(Filters.eq("_id", id), if (expected == 0L) Filters.exists(field, false) else Filters.eq(field, expected))
+    Filters.and(Filters.eq("_id", id), if expected == 0L then Filters.exists(field, false) else Filters.eq(field, expected))
 
   /** The version a row holds in `field`: 0 for none. */
   def versionOf(field: Option[BsonValue]): Long = field.filter(_.isNumber).fold(0L)(_.asNumber.longValue)

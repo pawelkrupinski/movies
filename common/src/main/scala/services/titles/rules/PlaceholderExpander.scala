@@ -36,9 +36,9 @@ object PlaceholderExpander {
              maxDepth: Int = MaxDepth): String = {
     @scala.annotation.tailrec
     def from(current: String, depth: Int): String =
-      if (depth < maxDepth && hasKnownToken(current, placeholders))
+      if depth < maxDepth && hasKnownToken(current, placeholders) then
         from(placeholders.foldLeft(current) { case (acc, (name, expansion)) => acc.replace(token(name), expansion) }, depth + 1)
       else current
-    if (placeholders.isEmpty) pattern else from(pattern, 0)
+    if placeholders.isEmpty then pattern else from(pattern, 0)
   }
 }

@@ -299,7 +299,7 @@ object MixedFilmDetector {
     // row — while both slots agreed on 113 minutes, which is what actually settles
     // it. The year still speaks when runtime cannot: "Joanna d'Arc"'s two films are
     // 26 years apart and only one of its cinemas publishes a runtime at all.
-    if (aRuntimes.nonEmpty && bRuntimes.nonEmpty)
+    if aRuntimes.nonEmpty && bRuntimes.nonEmpty then
       aRuntimes.forall(x => bRuntimes.forall(y => math.abs(x - y) > RuntimeAgreementMinutes))
     else YearWindow.contradicts(aYears, bYears, YearWindow.PublishedAdjacency)
 

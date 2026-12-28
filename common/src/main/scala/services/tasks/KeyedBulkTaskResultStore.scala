@@ -17,7 +17,7 @@ import scala.util.control.NonFatal
  * Operator diagnostics, not a system of record: a failed write or read is logged, and the page
  * shows a slightly stale (or no) last-run line until the next run.
  */
-class KeyedBulkTaskResultStore(rows: StoreReader[String, BulkTaskResult] & StoreWriter[String, BulkTaskResult]) extends BulkTaskResultStore with Logging {
+open class KeyedBulkTaskResultStore(rows: StoreReader[String, BulkTaskResult] & StoreWriter[String, BulkTaskResult]) extends BulkTaskResultStore with Logging {
   override def record(result: BulkTaskResult): Unit =
     val _ = Try(rows.put(result.taskType.name, result))
       .recover { case NonFatal(exception) => logger.error(s"BulkTaskResultStore.record(${result.taskType.name}) failed: ${exception.getMessage}") }

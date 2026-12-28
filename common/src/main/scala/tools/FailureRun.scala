@@ -26,7 +26,7 @@ object FailureRun {
     val since   = previous.fold(nowMillis)(_.sinceMillis)
     val over    = count >= GiveUpAfterFailures && nowMillis - since >= GiveUpAfterMillis
     val settled = previous.exists(_.attempt != Attempt.Retrying)
-    val attempt = if (settled) Attempt.StillFailing else if (over) Attempt.GaveUp else Attempt.Retrying
+    val attempt = if settled then Attempt.StillFailing else if over then Attempt.GaveUp else Attempt.Retrying
     FailureRun(count, since, attempt)
   }
 }

@@ -47,7 +47,7 @@ object MoviesUpsert {
    *  stream re-decodes on every write. */
   def embeddedSlots(restitched: Map[Source, SourceData], slotsWrite: Option[WriteOutcome],
                     slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData]): Map[Source, SourceData] =
-    if (slotsWrite.contains(WriteOutcome.Written)) Map.empty[Source, SourceData] else slotsForStorage(restitched)
+    if slotsWrite.contains(WriteOutcome.Written) then Map.empty[Source, SourceData] else slotsForStorage(restitched)
 
   /**
    * @param record the record as `movies` is to carry it: its slots [[embeddedSlots]]

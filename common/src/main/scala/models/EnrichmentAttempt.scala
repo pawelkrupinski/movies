@@ -35,7 +35,7 @@ object AttemptOutcome:
   def failed(exception: Throwable): Failed =
     val detail = Option(exception.getMessage).map(_.trim).filter(_.nonEmpty)
     val text   = detail.fold(exception.getClass.getSimpleName)(m => s"${exception.getClass.getSimpleName}: $m")
-    Failed(if (text.length <= MaxMessageLength) text else text.take(MaxMessageLength - 1) + "…")
+    Failed(if text.length <= MaxMessageLength then text else text.take(MaxMessageLength - 1) + "…")
 
 /**
  * The last attempt a given source made against a given film: when it started, how

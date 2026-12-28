@@ -28,10 +28,10 @@ object TitleRuleKey {
   private val bokVenues = Set("Kino na Boku", "Kino Głębocka 66")
 
   def of(displayName: String): TitleRuleKey =
-    if (displayName.startsWith("Cinema City")) "cinema-city"
-    else if (displayName.startsWith("Helios")) "helios"
-    else if (displayName.startsWith("Multikino")) "multikino"
-    else if (bokVenues.contains(displayName)) "bok"
+    if displayName.startsWith("Cinema City") then "cinema-city"
+    else if displayName.startsWith("Helios") then "helios"
+    else if displayName.startsWith("Multikino") then "multikino"
+    else if bokVenues.contains(displayName) then "bok"
     // `stable`, never `Slugify.apply`: rules are persisted against this key, so
     // the URL policy's extra folds (ß→ss) would orphan every German venue whose
     // name carries one. See `tools.Slugify`.

@@ -114,12 +114,12 @@ case class MovieRecord(
       metascore.map(_ / 10.0),
       rottenTomatoes.map(_ / 10.0)
     ).flatten
-    if (normalised.isEmpty) 0.0 else normalised.sum / normalised.size
+    if normalised.isEmpty then 0.0 else normalised.sum / normalised.size
   }
 
   /** This row carrying `id` as its IMDb id unless it already carries one: a backfill never overrides an id a
    *  canonical writer supplied. */
-  def withImdbIdIfMissing(id: ImdbId): MovieRecord = if (imdbId.isDefined) this else copy(imdbId = Some(id))
+  def withImdbIdIfMissing(id: ImdbId): MovieRecord = if imdbId.isDefined then this else copy(imdbId = Some(id))
 
   // ── Slices and views ──────────────────────────────────────────────────────
 

@@ -40,7 +40,7 @@ final class PacedHttpFetch(delegate: HttpFetch, pace: FleetHostPace, intervalFor
   /** Take this host's next slot and park until it comes round — or, past the horizon, turn the request back. */
   protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = {
-    for { interval <- intervalFor(url); host <- hostOf(url) } {
+    for  interval <- intervalFor(url); host <- hostOf(url)  do {
       val at = clock.instant()
       pace.take(host, interval, hostWait.horizon, at) match {
         case Right(slot) => hostWait.await(host, java.time.Duration.between(at, slot).toMillis, s"$paceName for this host")
@@ -57,7 +57,7 @@ final class PacedHttpFetch(delegate: HttpFetch, pace: FleetHostPace, intervalFor
    *  production caller uses this today; the warning fires if one ever routes a PACED host through it, so the hole
    *  surfaces loudly instead of silently unpacing that host. */
   override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] = {
-    if (intervalFor(url).isDefined) logger.warn(s"getAsync bypasses $paceName configured for $url — use get to stay paced.")
+    if intervalFor(url).isDefined then logger.warn(s"getAsync bypasses $paceName configured for $url — use get to stay paced.")
     delegate.getAsync(url)
   }
 }

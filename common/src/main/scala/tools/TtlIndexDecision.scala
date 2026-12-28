@@ -37,10 +37,10 @@ object TtlIndexDecision {
   /** The single-field TTL index on `field` among `indexes`: its name and `expireAfterSeconds`. */
   def ttlIndexOn(indexes: Seq[Document], field: String): Option[(String, Long)] =
     indexes.flatMap { index =>
-      for {
+      for
         keys    <- index.get("key").collect { case keys: org.bson.BsonDocument => keys } if keys.size == 1 && keys.containsKey(field)
         name    <- index.get("name").collect { case name: org.bson.BsonString => name.getValue }
         seconds <- index.get("expireAfterSeconds").collect { case seconds: org.bson.BsonNumber => seconds.longValue() }
-      } yield name -> seconds
+      yield name -> seconds
     }.headOption
 }

@@ -63,7 +63,7 @@ final class ManagedResources(stopwatch: Stopwatch, grace: FiniteDuration = Manag
   private def hold[A](entry: Held, resource: A): A = {
     held.push(entry)
     // Created while — or after — the root stops: shut at once rather than left running.
-    if (closing.get) closeAll()
+    if closing.get then closeAll()
     resource
   }
 

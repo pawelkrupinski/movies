@@ -77,8 +77,8 @@ object ScreeningsSplit {
 
   /** How `rows` reach the store given the stitch read: pure. */
   def filmApplication(rows: Map[String, ListedShowtimes], stitch: ReStitched): FilmApplication =
-    if (stitch.read == FilmRowsRead.Unseen) FilmApplication.UpsertEach
-    else if (rows != stitch.stored) FilmApplication.Replace
+    if stitch.read == FilmRowsRead.Unseen then FilmApplication.UpsertEach
+    else if rows != stitch.stored then FilmApplication.Replace
     else FilmApplication.Landed
 
   /** [[reStitch]] plus whether the screenings read that fed it SAW the film. A
@@ -113,10 +113,10 @@ object ScreeningsSplit {
     (before.keySet ++ after.keySet).iterator.filterNot(s => before.get(s).exists(b => after.get(s).exists(_ eq b))).flatMap { s =>
       val bDigest = before.get(s).map(ShowtimesDigest.slotDigest).getOrElse(ShowtimesDigest.EmptyDigest)
       val aDigest = after.get(s).map(ShowtimesDigest.slotDigest).getOrElse(ShowtimesDigest.EmptyDigest)
-      if (aDigest == bDigest) None
+      if aDigest == bDigest then None
       else {
         val a = after.get(s).map(_.showtimes).getOrElse(Seq.empty)
-        if (a.nonEmpty) Some(s.displayName -> Some(listed(s, after(s), a)))
+        if a.nonEmpty then Some(s.displayName -> Some(listed(s, after(s), a)))
         // An empty LIST is not evidence of an empty slot. A record resident in the cache has
         // been through `stripForCache`, which drops every list and keeps only the digest — so
         // "stripped" and "screening nothing" look identical here, and `putIfPresent` (every
@@ -129,7 +129,7 @@ object ScreeningsSplit {
         // removal that must still delete. Otherwise we know the showtimes CHANGED but not
         // what to, so there is nothing this record can write: skip, and let the whole-record
         // path (`upsert`, which re-stitches from `screenings` first) carry the change.
-        else if (aDigest == ShowtimesDigest.EmptyDigest) Some(s.displayName -> None)
+        else if aDigest == ShowtimesDigest.EmptyDigest then Some(s.displayName -> None)
         else None
       }
     }.toMap
@@ -153,13 +153,13 @@ object ScreeningsSplit {
    */
   def writesFor(before: Map[Source, SourceData], after: Map[Source, SourceData]): ScreeningsWrites = {
     val rows = slotOps(before, after)
-    val restamps = (for {
+    val restamps = (for
       s   <- before.keySet.intersect(after.keySet).iterator
       // The same slot object holds the same listing: a wide film's every unchanged slot keyed twice per write, for nothing.
       if (before(s) ne after(s)) && !rows.contains(s.displayName) && ShowtimesDigest.slotDigest(after(s)) != ShowtimesDigest.EmptyDigest
       key <- ListingKey.ofSource(s, after(s))
       if !ListingKey.ofSource(s, before(s)).contains(key)
-    } yield s.displayName -> key).toMap
+    yield s.displayName -> key).toMap
     ScreeningsWrites(rows, restamps)
   }
 
@@ -167,7 +167,7 @@ object ScreeningsSplit {
    *  live in `screenings` now. Used when WRITING `movies` under the read-split, so a
    *  showtime change doesn't rewrite the (fat) film document. */
   def stripShowtimes(data: Map[Source, SourceData]): Map[Source, SourceData] =
-    data.view.mapValues(sd => if (sd.showtimes.isEmpty) sd else sd.copy(showtimes = Seq.empty)).toMap
+    data.view.mapValues(sd => if sd.showtimes.isEmpty then sd else sd.copy(showtimes = Seq.empty)).toMap
 
   /** Re-inject each slot's showtimes from `screenings` (keyed by slot wire-key) when
    *  READING. `screenings` is AUTHORITATIVE: a slot with a screenings doc takes its
@@ -175,7 +175,7 @@ object ScreeningsSplit {
    *  the one-time embedded→screenings migration is complete.) Pure + unit-tested. */
   def stitch(data: Map[Source, SourceData], screenings: Map[String, Seq[Showtime]]): Map[Source, SourceData] =
     data.map { case (s, sd) =>
-      s -> screenings.get(s.displayName).fold(if (sd.showtimes.isEmpty) sd else sd.copy(showtimes = Seq.empty))(st => sd.copy(showtimes = st))
+      s -> screenings.get(s.displayName).fold(if sd.showtimes.isEmpty then sd else sd.copy(showtimes = Seq.empty))(st => sd.copy(showtimes = st))
     }
 }
 

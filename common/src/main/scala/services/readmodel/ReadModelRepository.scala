@@ -41,7 +41,7 @@ final case class ScreeningRef(_id: ScreeningId, filmId: CardId) {
   private def parts: Option[(String, String, String)] =
     Option.when(_id.value.startsWith(filmId.value))(_id.value.substring(filmId.value.length)).flatMap { rest =>
       val afterCard = rest.indexOf('|')
-      val end       = if (afterCard < 0) -1 else rest.indexOf('|', afterCard + 1)
+      val end       = if afterCard < 0 then -1 else rest.indexOf('|', afterCard + 1)
       Option.when(end > afterCard + 1)(
         (filmId.value + rest.substring(0, afterCard), rest.substring(afterCard + 1, end), rest.substring(end + 1)))
     }

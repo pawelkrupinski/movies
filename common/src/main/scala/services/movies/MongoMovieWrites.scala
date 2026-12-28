@@ -44,7 +44,7 @@ final class MongoMovieWrites(
   def delete(id: FilmId): WriteOutcome = coll.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     RepositoryWrite.attempt(c.namespace.getCollectionName, "delete", s"MovieRepository.delete($id)", writeMetrics, logger) {
       val deleted = Await.result(c.deleteOne(Filters.eq("_id", id.value)).toFuture(), WriteTimeout).getDeletedCount
-      if (deleted > 0) RemovalAudit.filmRemoved("movies.delete", id.value, reason = "by-id")
+      if deleted > 0 then RemovalAudit.filmRemoved("movies.delete", id.value, reason = "by-id")
       WriteOutcome.all(screenings.map(_.deleteFilm(id)) ++ slots.map(_.deleteFilm(id)))
     }
   }

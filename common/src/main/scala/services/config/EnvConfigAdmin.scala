@@ -46,11 +46,11 @@ class EnvConfigAdmin(overrides: EnvOverrideStore, registry: EnvRegistryStore) {
   /** Remove an override ("reset to default / env"). Rejected for a secret /
    *  unknown key. Idempotent for a key with no override. */
   def reset(key: String): FlipOutcome =
-    if (knobKind(key).isEmpty) FlipOutcome.Rejected else FlipOutcome.of(overrides.clear(key))
+    if knobKind(key).isEmpty then FlipOutcome.Rejected else FlipOutcome.of(overrides.clear(key))
 
   /** The registered kind for a known, non-secret key. */
   private def knobKind(key: String): Option[Env.Kind] =
-    if (isSecret(key)) None
+    if isSecret(key) then None
     else registry.all().find(_.key == key).map(_.kind)
 
   private def validValue(kind: Env.Kind, value: String): Boolean = kind match {
@@ -68,5 +68,5 @@ enum FlipOutcome {
 }
 
 object FlipOutcome {
-  def of(stored: Boolean): FlipOutcome = if (stored) Applied else NotStored
+  def of(stored: Boolean): FlipOutcome = if stored then Applied else NotStored
 }

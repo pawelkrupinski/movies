@@ -50,7 +50,7 @@ object TaskRowChange {
   /** A held task given back to waiting: eligible again at `notBefore`, the claim's attempt refunded when asked. */
   def released(error: Option[String], notBefore: Option[Instant], refundAttempt: AttemptRefund): TaskRowChange =
     TaskRowChange(TaskState.Waiting, lease = None, nextEligibleAt = Some(notBefore),
-      attemptsBy = if (refundAttempt == AttemptRefund.Refund) -1 else 0, lastError = error)
+      attemptsBy = if refundAttempt == AttemptRefund.Refund then -1 else 0, lastError = error)
 }
 
 /**
@@ -174,7 +174,7 @@ abstract class LeasedTaskQueue extends TaskQueue {
   override def monitor(activeLimit: Int): QueueSnapshot = {
     val active = TaskState.activeByPriority.foldLeft(Seq.empty[TaskSummary]) { (listed, state) =>
       val remaining = activeLimit - listed.size
-      if (remaining <= 0) listed
+      if remaining <= 0 then listed
       else listed ++ taskRows.oldest(TaskRowMatch(state = Some(state), taskTypes = TaskTypeScope.KnownOnly), remaining)
     }
     QueueSnapshot(countByState(), active)

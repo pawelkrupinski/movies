@@ -56,7 +56,7 @@ class MongoFallbackStore(
 ) extends FallbackStore with Logging {
   private val WriteTimeout = 10.seconds
   private val ReadTimeout = 10.seconds
-  import MongoFallbackStore._
+  import MongoFallbackStore.*
 
   private val mirror = new ConcurrentHashMap[String, FallbackState]()
   private val coll: Option[MongoCollection[Document]] = db.map(_.getCollection(collectionName))
@@ -88,9 +88,9 @@ class MongoFallbackStore(
   }
 
   private def ensureHydrated(): Unit =
-    if (!hydrated.get) coll.foreach { c =>
+    if !hydrated.get then coll.foreach { c =>
       val _ = hydration.get(landed => landed.isEmpty && stopwatch.nanoTime() - nextHydrateAt.get >= 0)(attemptHydrate(c)) // the hydrated flag below says whether it landed
-      if (!hydrated.get) throw new IllegalStateException(s"$collectionName could not be read — fallback state unknown")
+      if !hydrated.get then throw new IllegalStateException(s"$collectionName could not be read — fallback state unknown")
     }
 
   def get(cinema: String): Option[FallbackState] = { ensureHydrated(); Option(mirror.get(cinema)) }
@@ -120,7 +120,7 @@ class MongoFallbackStore(
       case tools.ReadOutcome.Answered(documents) =>
         val states = documents.flatMap(fromDocument)
         states.foreach(s => mirror.putIfAbsent(s.cinema, s))
-        if (states.nonEmpty) logger.info(s"Hydrated ${states.size} Filmweb-fallback state(s) from Mongo.")
+        if states.nonEmpty then logger.info(s"Hydrated ${states.size} Filmweb-fallback state(s) from Mongo.")
         true
       case other =>
         logger.warn(s"Filmweb-fallback hydrate ${other.explain} — reads hydrate again until it lands")
@@ -189,10 +189,10 @@ object MongoFallbackStore {
         history             = tools.BsonField.of(document.getList("history", classOf[String]))
                                 .fold[List[FallbackEvent]](Nil)(_.asScala.toList.flatMap(eventFromString)),
         failedRuns          = tools.BsonField.of(document.getInteger("failedRuns", 0)).fold(0)(_.intValue),
-        emptyFallback       = for (since <- instant("emptyFallbackSince"); lastSeen <- instant("emptyFallbackLastSeen"))
+        emptyFallback       = for since <- instant("emptyFallbackSince"); lastSeen <- instant("emptyFallbackLastSeen")
                                 yield FallbackState.EmptySpell(since, lastSeen),
-        droppedFallback     = for (since <- instant("droppedFallbackSince"); lastSeen <- instant("droppedFallbackLastSeen");
-                                   error <- Option(document.getString("droppedFallbackError")))
+        droppedFallback     = for since <- instant("droppedFallbackSince"); lastSeen <- instant("droppedFallbackLastSeen");
+                                   error <- Option(document.getString("droppedFallbackError"))
                                 yield FallbackState.DroppedSpell(since, lastSeen, error)
       )
     }

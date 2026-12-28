@@ -7,5 +7,5 @@ enum PageSpan derives CanEqual {
 
 object PageSpan {
   /** The generated table's `true` / `false` cell. */
-  def fromCell(cell: String): PageSpan = if (cell.toBoolean) TownCluster else SingleTown
+  def fromCell(cell: String): PageSpan = if cell.toBoolean then TownCluster else SingleTown
 }

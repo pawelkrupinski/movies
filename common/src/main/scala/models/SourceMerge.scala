@@ -30,7 +30,7 @@ private[models] object SourceMerge {
       .filter(models.CountryNames.isPolish)
       .foreach { c =>
         val key = c.toLowerCase(Locale.ROOT)
-        if (!seen.exists(_.toLowerCase(Locale.ROOT) == key)) seen += c
+        if !seen.exists(_.toLowerCase(Locale.ROOT) == key) then seen += c
       }
     seen.toSeq
   }

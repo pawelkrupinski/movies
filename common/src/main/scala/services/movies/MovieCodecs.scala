@@ -35,7 +35,7 @@ private[movies] final class BackwardCompatibleSourceDataCodec(
     val fields = new SourceDataFields
     val in     = LegacyFieldReads(r, c, showtimeCodec, titleSearchCodec)
     r.readStartDocument()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) {
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do {
       SourceDataFields.Readers.get(r.readName()) match {
         case Some(read) => read(in, fields)
         case None       => r.skipValue()
@@ -52,12 +52,12 @@ private object BackwardCompatibleSourceDataCodec {
    *  comma-joined string, null and absent alike empty. */
   final case class LegacyFieldReads(r: BsonReader, c: DecoderContext,
                                             showtimeCodec: Codec[Showtime], titleSearchCodec: Codec[TitleSearch]) {
-    def str(): Option[String] = if (r.getCurrentBsonType == BsonType.STRING) Some(r.readString()) else { r.skipValue(); None }
-    def int(): Option[Int]    = if (r.getCurrentBsonType == BsonType.INT32) Some(r.readInt32()) else { r.skipValue(); None }
+    def str(): Option[String] = if r.getCurrentBsonType == BsonType.STRING then Some(r.readString()) else { r.skipValue(); None }
+    def int(): Option[Int]    = if r.getCurrentBsonType == BsonType.INT32 then Some(r.readInt32()) else { r.skipValue(); None }
     def strings(): Seq[String] = r.getCurrentBsonType match {
       case BsonType.STRING =>
         val joined = r.readString()
-        if (joined.isEmpty) Seq.empty else joined.split(",").map(_.trim).filter(_.nonEmpty).toSeq
+        if joined.isEmpty then Seq.empty else joined.split(",").map(_.trim).filter(_.nonEmpty).toSeq
       case BsonType.ARRAY  => elements(r.readString())
       case _               => r.skipValue(); Seq.empty
     }
@@ -68,7 +68,7 @@ private object BackwardCompatibleSourceDataCodec {
     private def elements[A](one: => A): Seq[A] = {
       r.readStartArray()
       val out = Seq.newBuilder[A]
-      while (r.readBsonType() != BsonType.END_OF_DOCUMENT) out += one
+      while r.readBsonType() != BsonType.END_OF_DOCUMENT do out += one
       r.readEndArray()
       out.result()
     }

@@ -104,7 +104,7 @@ object Source {
   def dropSupersededCinemaSlots[A](data: Map[Source, A]): Map[Source, A] = {
     val perTitleCinemas: Set[Cinema] =
       data.keysIterator.collect { case CinemaShowing(cinema, _) => cinema }.toSet
-    if (perTitleCinemas.isEmpty) data
+    if perTitleCinemas.isEmpty then data
     else data.filter {
       case (cinema: Cinema, _) => !perTitleCinemas.contains(cinema)
       case _                   => true
@@ -116,7 +116,7 @@ object Source {
    *  cinemas (the cinema part no longer maps to a known venue). */
   def byWireKey(key: String): Option[Source] = byDisplayName.get(key).orElse {
     val sep = key.indexOf(CinemaShowing.Separator)
-    if (sep < 0) None
+    if sep < 0 then None
     else byDisplayName.get(key.substring(0, sep)).collect {
       case cinema: Cinema => CinemaShowing(cinema, key.substring(sep + 1))
     }

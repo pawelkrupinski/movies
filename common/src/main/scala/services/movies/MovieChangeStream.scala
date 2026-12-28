@@ -130,7 +130,7 @@ final class MovieChangeStream(
   // `@unchecked` for -Wsafe-init: the reopen reaches `changeReopen` itself (through `ensureWatching`), a cycle the
   // checker cannot see is safe; it runs only from the scheduler `failed()` arms, never during construction.
   private val changeReopen = ChangeStreamReopen.onDaemonScheduler("MovieRepository",
-    (() => { openDeferred.set(false); if (!movieChanges.isEmpty) ensureWatching() }): @unchecked)
+    (() => { openDeferred.set(false); if !movieChanges.isEmpty then ensureWatching() }): @unchecked)
 
   private val moviesCursor = new MoviesChangeCursor((resumeFrom, observer) => source.open(resumeFrom, observer), resumeToken,
     changeReopen, changeApply, movieChanges, liveness, changeStreamMetrics, changeDemandWindow, postImages)
@@ -160,7 +160,7 @@ final class MovieChangeStream(
 
   /** Open the shared cursor for the consumers [[attachFenced]] attached, if it is not running; with
    *  none attached, an idle repository stays idle. */
-  def open(): Unit = if (!movieChanges.isEmpty) ensureWatching()
+  def open(): Unit = if !movieChanges.isEmpty then ensureWatching()
 
   /** Start the single shared cursor if it isn't already running. Each event is
    *  decoded once and fanned out to every listener; a delete (no post-image) is
@@ -172,7 +172,7 @@ final class MovieChangeStream(
     // Resume from the last persisted token if we have one (a restart / prior terminal
     // error) so events missed while down are replayed; else open at "now". The position is read
     // only once the open is wanted: every read counts against `MaxDeferredOpens`.
-    if (MovieChangeStream.opensNow(moviesCursor.isWatching, openDeferred.get())) openAt(resumeToken.openFrom())
+    if MovieChangeStream.opensNow(moviesCursor.isWatching, openDeferred.get()) then openAt(resumeToken.openFrom())
   }
 
   /** Open the cursor at the position the resume token gave, or leave the open to the reopen driver when it was unreadable. */
@@ -192,7 +192,7 @@ final class MovieChangeStream(
    *  (e.g. web /debug after every viewer disconnects) doesn't keep decoding
    *  every write for nothing. */
   private def stopWatchingIfIdle(): Unit = changeReopen.serially {
-    if (movieChanges.isEmpty) {
+    if movieChanges.isEmpty then {
       // Persist the final position synchronously so the next process resumes from here.
       resumeToken.save(ResumeTokenSave.Now)
       moviesCursor.unsubscribe()

@@ -136,7 +136,7 @@ object StrandedSideRows {
   /** A side collection that could not be read (its film ids are `None` in [[SideFilms]]) has none of `stranded` in
    *  `filmIds`, so nothing is deleted from it. */
   private def deleteFrom(store: Option[SlotKeyedRows], filmIds: Set[FilmId]): Long =
-    if (filmIds.nonEmpty) store.fold(0L)(_.deleteFilms(filmIds)) else 0L
+    if filmIds.nonEmpty then store.fold(0L)(_.deleteFilms(filmIds)) else 0L
 }
 
 /** The film ids each side collection holds: `None` when its read failed (a store not wired holds none). */
@@ -175,12 +175,12 @@ private[movies] object StrandedJudgement {
   def twinless(screeningIds: Option[Set[SideRowId]], slotIds: Option[Set[SideRowId]]): Twins =
     screeningIds.zip(slotIds).fold[Twins](Twins.Unreadable) { (screening, slot) =>
       val gone = screening -- slot
-      if (gone.isEmpty) Twins.Intact else Twins.Gone(gone)
+      if gone.isEmpty then Twins.Intact else Twins.Gone(gone)
     }
 
   def scan(sides: SideFilms): Scan =
-    if (sides.screenings.isEmpty && sides.slots.isEmpty) Scan.Unreadable
-    else if (sides.candidates.isEmpty) Scan.NoSideRows
+    if sides.screenings.isEmpty && sides.slots.isEmpty then Scan.Unreadable
+    else if sides.candidates.isEmpty then Scan.NoSideRows
     else Scan.Needed
 
   def judge(candidates: Set[FilmId], live: Option[Set[FilmId]]): Verdict = live match {
@@ -188,6 +188,6 @@ private[movies] object StrandedJudgement {
     case Some(ids) if ids.isEmpty  => Verdict.Empty
     case Some(ids)                 =>
       val stranded = candidates -- ids
-      if (stranded.isEmpty) Verdict.AllLive else Verdict.Stranded(stranded)
+      if stranded.isEmpty then Verdict.AllLive else Verdict.Stranded(stranded)
   }
 }

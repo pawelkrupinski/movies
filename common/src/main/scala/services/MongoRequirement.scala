@@ -22,5 +22,5 @@ object MongoRequirement {
    *  so the services layer doesn't depend on the framework and the rule
    *  stays trivially unit-testable. */
   def of(mode: settings.ApplicationMode, optedOut: settings.MongoOptional): MongoRequirement =
-    if (mode != settings.ApplicationMode.Test && !optedOut.value) Required else Optional
+    if mode != settings.ApplicationMode.Test && !optedOut.value then Required else Optional
 }

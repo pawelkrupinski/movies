@@ -40,8 +40,8 @@ final class ShowtimePool {
   def showtimes(read: Seq[Showtime]): Seq[Showtime] = read.map { st =>
     val at     = canonical(st.dateTime)
     val room   = st.room match { case some: Some[String] => rooms.intern(some); case None => None }
-    val format = if (st.format.isEmpty) st.format else formats.intern(st.format)
-    val held   = if ((at eq st.dateTime) && (room eq st.room) && (format eq st.format)) st
+    val format = if st.format.isEmpty then st.format else formats.intern(st.format)
+    val held   = if (at eq st.dateTime) && (room eq st.room) && (format eq st.format) then st
                  else st.copy(dateTime = at, room = room, format = format)
     st.urlSplitPrefix.fold(held)(prefix => held.withUrlPrefix(prefixes.intern(prefix)))
   }
@@ -53,9 +53,9 @@ final class ShowtimePool {
     val prefix = Option.when(common.nonEmpty)(prefixes.intern(common))
     val shared = row.showtimes.map { st =>
       val at    = canonical(st.dateTime)
-      val dated = if (at eq st.dateTime) st else st.copy(dateTime = at)
+      val dated = if at eq st.dateTime then st else st.copy(dateTime = at)
       prefix.fold(dated)(dated.withUrlPrefix)
     }
-    if (shared.corresponds(row.showtimes)(_ eq _)) row else row.copy(showtimes = shared)
+    if shared.corresponds(row.showtimes)(_ eq _) then row else row.copy(showtimes = shared)
   }
 }

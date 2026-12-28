@@ -61,8 +61,8 @@ object StoredMovieRecord {
   def fromStorage(id: String, key: Option[String], record: MovieRecord, displayTitle: String => String): StoredMovieRecord = {
     val k        = key.getOrElse(id)
     val sep      = k.lastIndexOf('|')
-    val idPrefix = if (sep >= 0) k.substring(0, sep) else k
-    val year     = if (sep >= 0) k.substring(sep + 1).toIntOption else None
+    val idPrefix = if sep >= 0 then k.substring(0, sep) else k
+    val year     = if sep >= 0 then k.substring(sep + 1).toIntOption else None
     StoredMovieRecord(displayTitle(idPrefix), year, record, FilmId(id), Some(k))
   }
 }

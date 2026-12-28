@@ -27,8 +27,8 @@ object RecordFacts {
     def slotGenres(s: Source): Seq[String] = record.data.get(s).map(slot => served(slot.genres)).getOrElse(Seq.empty)
     val tmdb    = slotGenres(Tmdb)
     val filmweb = slotGenres(Filmweb)
-    if (tmdb.nonEmpty)    tmdb
-    else if (filmweb.nonEmpty) filmweb
+    if tmdb.nonEmpty then    tmdb
+    else if filmweb.nonEmpty then filmweb
     else cinemaFirst.iterator.map(slot => served(slot._2.genres)).find(_.nonEmpty).getOrElse(Seq.empty)
   }
 

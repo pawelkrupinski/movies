@@ -47,7 +47,7 @@ class KeyedEnrichmentAttemptStore(rows: StoreReader[String, EnrichmentAttempt] &
   /** A failed read THROWS: answered empty, the report said "never attempted" about a film whose
    *  log it simply could not read. */
   override def forKeys(keys: Seq[String]): Map[String, EnrichmentAttempt] =
-    if (keys.isEmpty) Map.empty else rows.getAll(keys)
+    if keys.isEmpty then Map.empty else rows.getAll(keys)
 
   def all(): Seq[(String, EnrichmentAttempt)] = rows.all()
 }

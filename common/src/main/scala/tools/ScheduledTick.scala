@@ -2,6 +2,7 @@ package tools
 
 import java.time.Instant
 
+import scala.compiletime.asMatchable
 import scala.concurrent.duration.FiniteDuration
 import scala.util.control.NonFatal
 
@@ -28,7 +29,7 @@ object ScheduledTick {
    *  [[TickRun.Incomplete]]. The run carries no instant of its own, so `at` is the recorder's [[TickRecorder.now]], read once, where the run ended. */
   def recorded[A](name: String, interval: => FiniteDuration, logger: Logger, ticks: TickRecorder)(tick: => A): Unit =
     try {
-      tick match {
+      (tick: Any).asMatchable match {
         case _: TickRun.Incomplete.type => ()
         case _                          => ticks.completed(name, interval, ticks.now())
       }
@@ -47,7 +48,7 @@ enum TickRun derives CanEqual {
 }
 
 object TickRun {
-  def completedWhen(complete: Boolean): TickRun = if (complete) Completed else Incomplete
+  def completedWhen(complete: Boolean): TickRun = if complete then Completed else Incomplete
 }
 
 /**

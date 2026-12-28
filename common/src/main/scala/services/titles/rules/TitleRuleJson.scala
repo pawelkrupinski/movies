@@ -19,7 +19,7 @@ object TitleRuleJson {
    *  country this code does not know (a rule naming no countries holds in every country). */
   def decode(wire: TitleRuleWire): Option[TitleRule] = {
     val known = wire.countries.map(_.flatMap(code => Country.all.find(_.code == code)))
-    for {
+    for
       id          <- wire.id
       scope       <- wire.scope.flatMap(RuleScope.byName)
       pattern     <- wire.pattern
@@ -29,7 +29,7 @@ object TitleRuleJson {
       state       <- wire.state
       writes      <- wire.writes
       if wire.countries.map(_.size) == known.map(_.size)
-    } yield TitleRule(id = id, scope = scope, cinemaId = wire.cinema.map(TitleRuleKey(_)), pattern = pattern,
+    yield TitleRule(id = id, scope = scope, cinemaId = wire.cinema.map(TitleRuleKey(_)), pattern = pattern,
       replacement = replacement, reach = reach, order = order, state = state, tag = wire.tag, countries = known.map(_.toSet),
       writes = writes)
   }

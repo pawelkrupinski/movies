@@ -14,13 +14,13 @@ import java.time.{Instant, LocalDate, Month, ZoneOffset}
 final case class SeasonWindow(opens: Month, closes: Month) {
   /** Is `month` inside the window? A window may wrap the new year (`November..February`). */
   def contains(month: Month): Boolean =
-    if (opens.getValue <= closes.getValue) month.getValue >= opens.getValue && month.getValue <= closes.getValue
+    if opens.getValue <= closes.getValue then month.getValue >= opens.getValue && month.getValue <= closes.getValue
     else month.getValue >= opens.getValue || month.getValue <= closes.getValue
 
   /** The first day of the season `date` falls in, or None when `date` is off-season. */
   def openedOn(date: LocalDate): Option[LocalDate] = Option.when(contains(date.getMonth)) {
     val thisYear = LocalDate.of(date.getYear, opens, 1)
-    if (thisYear.isAfter(date)) thisYear.minusYears(1) else thisYear
+    if thisYear.isAfter(date) then thisYear.minusYears(1) else thisYear
   }
 
   override def toString: String = s"$opens..$closes"

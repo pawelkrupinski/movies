@@ -22,7 +22,7 @@ import models.Country
  *  (`leadingBannerBoundary`).
  */
 case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String] = TitleRulePlaceholders.all) {
-  import RuleScope._
+  import RuleScope.*
 
   // Each raw rule paired with its placeholder-expanded form and whether a
   // `{{NAME}}` token survived expansion (an unknown placeholder or a cycle). An
@@ -30,11 +30,11 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
   // do NOT let a literal `{{NAME}}` reach the regex engine — and is reported by
   // `invalidRules` so the typo shows up in the editor.
   private val expansions: Seq[(TitleRule, TitleRule)] =
-    if (placeholders.isEmpty) rules.map(r => (r, r))
+    if placeholders.isEmpty then rules.map(r => (r, r))
     else rules.map { raw =>
       val expandedPattern = PlaceholderExpander.expand(raw.pattern, placeholders)
       val unresolved      = PlaceholderExpander.containsToken(expandedPattern)
-      (raw, raw.copy(pattern = expandedPattern, state = if (unresolved) RuleState.Disabled else raw.state))
+      (raw, raw.copy(pattern = expandedPattern, state = if unresolved then RuleState.Disabled else raw.state))
     }
 
   /** Rules with their `{{NAME}}` placeholder tokens expanded — what actually
@@ -63,7 +63,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
   /** The ids of `rs` that CHANGE `in` as the tier folds it, in fold order — what the identity trace records a
    *  title took. Uncached: asked only when a trace is written, never on the pipeline's path. */
   private def fired(rs: Seq[TitleRule], in: String): Seq[String] =
-    rs.foldLeft((in, Vector.empty[String])) { case ((acc, ids), r) => val next = r(acc); (next, if (next != acc) ids :+ r.id else ids) }._2
+    rs.foldLeft((in, Vector.empty[String])) { case ((acc, ids), r) => val next = r(acc); (next, if next != acc then ids :+ r.id else ids) }._2
   /** The [[perCinema]] rules that change `raw`. */
   def firedPerCinema(cinemaId: TitleRuleKey, raw: String): Seq[String] = perCinemaRules.get(cinemaId).fold(Seq.empty[String])(fired(_, raw))
   /** The [[canonical]] rules that change `t`. */
@@ -109,7 +109,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
   def query(t: String): String = queryCache.get(t, k => {
     val folded = structural(k)
     val work   = services.titles.billing.BillingParse(folded).work
-    if (work == folded) folded else structural(work)
+    if work == folded then folded else structural(work)
   })
 
   /** `canonical` fold used by `sanitize` / `preferredDisplay` — the

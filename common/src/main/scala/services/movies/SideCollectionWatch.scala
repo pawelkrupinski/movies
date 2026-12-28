@@ -100,7 +100,7 @@ final class SideCollectionWatch[Dto](
               override def onComplete(): Unit = ended()
             })
           logger.info(s"$name change stream: watching" +
-            s"${if (resumeFrom.isDefined) ", resumed from persisted token" else ""}.")
+            s"${if resumeFrom.isDefined then ", resumed from persisted token" else ""}.")
       }
     }
 

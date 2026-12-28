@@ -55,11 +55,11 @@ object InstalledBuildSlugs {
     keeper: Map[CitySlug, Country],
     table: Map[String, Map[String, String]],
   ): Map[(Country, CitySlug), CitySlug] =
-    (for {
+    (for
       country   <- countries
       city      <- country.cities if !keeper.get(city.slug).contains(country)
       qualified <- table.get(country.code).flatMap(_.get(city.slug.value)).map(CitySlug(_))
-    } yield (country, city.slug) -> qualified).toMap
+    yield (country, city.slug) -> qualified).toMap
 
   /** The slug installed builds know `city` of `country` by — its own, unless
    *  another country keeps that one bare. */

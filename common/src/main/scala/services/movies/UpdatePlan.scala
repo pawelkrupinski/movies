@@ -47,9 +47,9 @@ private[movies] object UpdatePlan {
    *  only for a film with none, which is the same already-correct value it had before. */
   def between(sides: UpdateSides, before: MovieRecord, after: MovieRecord): UpdatePlan = {
     import sides.{screenings, slots, slotsForStorage}
-    val ops        = if (screenings.isDefined) ScreeningsSplit.writesFor(before.data, after.data) else ScreeningsWrites.none
-    val slotWrites = if (slots.isDefined) SlotsRepository.slotOps(before.data, after.data) else Map.empty[String, Option[SourceData]]
+    val ops        = if screenings.isDefined then ScreeningsSplit.writesFor(before.data, after.data) else ScreeningsWrites.none
+    val slotWrites = if slots.isDefined then SlotsRepository.slotOps(before.data, after.data) else Map.empty[String, Option[SourceData]]
     val rawPatch   = MovieRecordPatch.diff(before.copy(data = slotsForStorage(before.data)), after.copy(data = slotsForStorage(after.data)))
-    UpdatePlan(if (slots.isDefined) rawPatch.copy(data = Map.empty) else rawPatch, ops, slotWrites)
+    UpdatePlan(if slots.isDefined then rawPatch.copy(data = Map.empty) else rawPatch, ops, slotWrites)
   }
 }

@@ -89,7 +89,7 @@ object HotSpotPerfData extends play.api.Logging {
     val buffer  = try channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()) finally channel.close()
     buffer.order(ByteOrder.BIG_ENDIAN)
     require(buffer.getInt(0) == Magic, s"$file is not HotSpot perf data")
-    buffer.order(if (buffer.get(ByteOrderAt) == 0) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)
+    buffer.order(if buffer.get(ByteOrderAt) == 0 then ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)
     new HotSpotPerfData(buffer)
   } catch { case _: IOException | _: IllegalArgumentException => None }
 }

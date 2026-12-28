@@ -115,7 +115,7 @@ object FilmSlugs {
     val current = assign(movies, clean)
     // What the billing fold assigned (identical whenever no title cleans to something
     // else, so this costs one more pass and no map for an undecorated corpus).
-    val former  = if (current.cleaned) assign(movies, identity).idTo else Map.empty[CardId, String]
+    val former  = if current.cleaned then assign(movies, identity).idTo else Map.empty[CardId, String]
     val formerToId = former.collect { case (id, slug) if !current.slugTo.contains(slug) && !current.idTo.get(id).contains(slug) => slug -> id }
     new FilmSlugs(current.idTo, current.slugTo, formerToId)
   }

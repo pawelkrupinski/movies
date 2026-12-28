@@ -28,8 +28,8 @@ private[services] final class UptimeSync(
   sleep: Long => Unit
 ) extends Logging {
   private val ReadTimeout = 10.seconds
-  import UptimeMonitor._
-  import UptimeSync._
+  import UptimeMonitor.*
+  import UptimeSync.*
 
   /** Read the recently-changeable `uptimeBuckets` and merge them in. One bounded
    *  query per interval — cost scales with the number of services in the window,
@@ -59,7 +59,7 @@ private[services] final class UptimeSync(
     }
     val stored = documents.flatMap(storedBucket)
     stored.foreach(added)
-    if (stored.nonEmpty) logger.info(s"Hydrated ${stored.size} uptime bucket(s) from Mongo.")
+    if stored.nonEmpty then logger.info(s"Hydrated ${stored.size} uptime bucket(s) from Mongo.")
   }.failed.foreach(exception => logger.error(s"Uptime hydrate failed after $HydrateMaxAttempts attempts: ${exception.getMessage}"))
 
   /** Whether this process holds un-flushed local changes to `stored`'s bucket. */
@@ -76,8 +76,8 @@ private[services] final class UptimeSync(
     bucket.durationSumMs.addAndGet(stored.durationSumMs)
     bucket.durationCount.addAndGet(stored.durationCount)
     stored.errors.take(MaxErrorsPerBucket).foreach(bucket.errors.add)
-    if (stored.fallback) bucket.fallback.set(true)
-    if (stored.thin) bucket.thin.set(true)
+    if stored.fallback then bucket.fallback.set(true)
+    if stored.thin then bucket.thin.set(true)
   }
 
   /** Merge a bucket post-image that originated in another process (the worker),
@@ -110,12 +110,12 @@ private[services] final class UptimeSync(
     bucket.errors.clear()
     cappedErrors.foreach(bucket.errors.add)
     dropExpired(serviceBuckets, timestamp)
-    if (changed) notifyListeners(service, bucket)
+    if changed then notifyListeners(service, bucket)
   }
 }
 
 private[services] object UptimeSync {
-  import UptimeMonitor._
+  import UptimeMonitor.*
 
   /** One `uptimeBuckets` document as read: its service, its bucket's raw time and its cumulative counts. */
   final case class StoredBucket(service: String, at: Long, successes: Int, failures: Int, zeroes: Int, durationSumMs: Long,
@@ -123,10 +123,10 @@ private[services] object UptimeSync {
 
   /** `document` read as a [[StoredBucket]]: None without a service or a bucket time. */
   def storedBucket(document: Document): Option[StoredBucket] =
-    for {
+    for
       service    <- Option(document.getString("service"))
       bucketDate <- Option(document.getDate("bucket"))
-    } yield StoredBucket(service, bucketDate.getTime,
+    yield StoredBucket(service, bucketDate.getTime,
       document.getInteger("successes", 0),
       document.getInteger("failures", 0),
       document.getInteger("zeroes", 0),

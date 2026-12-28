@@ -24,7 +24,7 @@ object Turns {
   /** Turns at a pace ticked by `scheduler`: the first one `pace` after they are made, then one every `pace`. A pace of
    *  nothing waits for nothing. */
   def scheduled(scheduler: ScheduledExecutorService): FiniteDuration => Turns =
-    pace => if (pace.toMillis <= 0L) Unpaced(pace) else new Ticked(scheduler, pace)
+    pace => if pace.toMillis <= 0L then Unpaced(pace) else new Ticked(scheduler, pace)
 
   /** Turns that never wait: a replay's, whose asks reach no host. */
   val Unpaced: FiniteDuration => Turns = _ => new Turns {
@@ -35,7 +35,7 @@ object Turns {
   private final class Ticked(scheduler: ScheduledExecutorService, pace: FiniteDuration) extends Turns {
     private val ready = new Semaphore(0)
     // The one producer: a periodic task never overlaps itself, so the check and the release cannot race another tick.
-    private val tick = scheduler.scheduleAtFixedRate(() => if (ready.availablePermits == 0) ready.release(),
+    private val tick = scheduler.scheduleAtFixedRate(() => if ready.availablePermits == 0 then ready.release(),
       pace.toMillis, pace.toMillis, TimeUnit.MILLISECONDS)
     def await(): Unit = ready.acquire()
     def close(): Unit = { tick.cancel(false); () }

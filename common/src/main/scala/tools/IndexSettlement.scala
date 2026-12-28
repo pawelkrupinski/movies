@@ -25,11 +25,11 @@ object IndexSettlement {
 
   def settle(existing: BsonDocument, wantedName: String, options: IndexOptions, ns: String, label: String): Settlement = {
     val existingUnique = existing.getBoolean("unique", org.bson.BsonBoolean.FALSE).getValue
-    if (comparable(existing) != wantedComparable(options)) {
+    if comparable(existing) != wantedComparable(options) then {
       val reason = s"the existing index ${existing.toJson} differs in more than uniqueness"
       Refuse(reason, s"$label: cannot build `$wantedName` on $ns in place — $reason; the old index is kept. Rebuild it by hand.")
-    } else if (existingUnique == options.isUnique) Keep
-    else if (options.isUnique) Convert(existing.getString("name").getValue)
+    } else if existingUnique == options.isUnique then Keep
+    else if options.isUnique then Convert(existing.getString("name").getValue)
     else {
       val reason = s"the existing index ${existing.toJson} is unique and a plain one is wanted"
       Refuse(reason, s"$label: cannot build `$wantedName` on $ns — $reason; the unique index is kept.")

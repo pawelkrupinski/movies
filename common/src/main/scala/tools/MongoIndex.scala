@@ -141,8 +141,8 @@ object MongoIndex extends Logging {
     def attempt(number: Int): Try[Unit] =
       Try(convert()) match {
         case Failure(raced: MongoCommandException) if Raced(raced.getErrorCode) =>
-          if (alreadyWon()) Success(())
-          else if (number < attempts) { pause(RaceBackoffMillis * number); attempt(number + 1) }
+          if alreadyWon() then Success(())
+          else if number < attempts then { pause(RaceBackoffMillis * number); attempt(number + 1) }
           else Failure(raced)
         case other => other
       }

@@ -44,8 +44,8 @@ object MongoUnrecoveredHosts {
       host.lastFailure.fold(Document())(why => Document("lastFailure" -> why))
 
   def decode(document: Document): Option[UnrecoveredHosts.Host] =
-    for {
+    for
       host <- document.get[BsonString]("host").map(_.getValue)
       at   <- document.get[BsonDateTime]("failedAt").map(t => Instant.ofEpochMilli(t.getValue))
-    } yield UnrecoveredHosts.Host(host, document.get[BsonString]("lastFailure").map(_.getValue), at)
+    yield UnrecoveredHosts.Host(host, document.get[BsonString]("lastFailure").map(_.getValue), at)
 }

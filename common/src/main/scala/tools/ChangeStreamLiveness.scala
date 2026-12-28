@@ -94,7 +94,7 @@ final class ChangeStreamLiveness(
 
   /** A catch-up read started at `readFrom` re-projected every row it returned. */
   def caughtUp(collection: String, readFrom: Instant): Unit = {
-    caughtUpThrough.merge(collection, readFrom, (held, next) => if (next.isAfter(held)) next else held); ()
+    caughtUpThrough.merge(collection, readFrom, (held, next) => if next.isAfter(held) then next else held); ()
   }
 
   /** Seconds between the last delivered event (or the open) and `now`. Computed on demand

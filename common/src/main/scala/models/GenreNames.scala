@@ -111,7 +111,7 @@ object GenreNames {
   def canonical(genre: String, language: Locale): String = {
     val trimmed = genre.trim
     idOf(trimmed).map(ById).map(_.name(language)).getOrElse {
-      val words = if (trimmed.exists(_.isLower)) trimmed else trimmed.toLowerCase(Locale.ROOT)
+      val words = if trimmed.exists(_.isLower) then trimmed else trimmed.toLowerCase(Locale.ROOT)
       words.headOption.fold(words)(first => first.toUpper.toString + words.drop(1))
     }
   }

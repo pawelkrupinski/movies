@@ -73,10 +73,10 @@ object DeploymentOrigins {
    *  to production to look for one, and a third domain would make "the other one"
    *  meaningless rather than merely unknown. */
   def siblingOfOrigin(origin: String): Option[String] = {
-    if (!deployedOrigins.contains(origin)) None
+    if !deployedOrigins.contains(origin) then None
     else {
       val others = (deployedOrigins - origin).toSeq
-      if (others.sizeIs == 1) others.headOption else None
+      if others.sizeIs == 1 then others.headOption else None
     }
   }
 

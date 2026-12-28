@@ -86,7 +86,7 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
   /** Unordered; a duplicate `_id` or unique-index key is refused and the rest land. `beforeInsert` runs first (a unique index
    *  a store makes at its first insert, never by a read). */
   def insertAll(documents: Seq[BsonDocument]): Int =
-    if (documents.isEmpty) 0
+    if documents.isEmpty then 0
     else try {
       beforeInsert()
       written(await(collection.insertMany(documents, InsertManyOptions().ordered(false)).toFuture())).getInsertedIds.size

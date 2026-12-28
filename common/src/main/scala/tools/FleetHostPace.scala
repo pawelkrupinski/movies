@@ -39,7 +39,7 @@ final class InMemoryFleetHostPace extends FleetHostPace {
     // One atomic step on the host's key: read its next slot, decide, move it on.
     next.compute(host, (_, held) => {
       val slot = FleetHostPace.slotOf(Option(held), now)
-      if (horizon.isFinite && slot.isAfter(now.plusMillis(horizon.toMillis))) { taken = Some(Left(slot)); held }
+      if horizon.isFinite && slot.isAfter(now.plusMillis(horizon.toMillis)) then { taken = Some(Left(slot)); held }
       else { taken = Some(Right(slot)); stored(host, slot.plusMillis(interval.toMillis)) }
     })
     taken.getOrElse(throw new IllegalStateException(s"the slot of $host was not decided"))
@@ -57,7 +57,7 @@ final class MongoFleetHostPace(db: MongoDatabase) extends FleetHostPace {
     val update = Seq(org.bson.BsonDocument.parse(
       s"""{"$$set": {"next": {"$$add": [{"$$max": ["$$next", {"$$toDate": ${now.toEpochMilli}}]}, ${interval.toMillis}]}}}"""))
     val within =
-      if (!horizon.isFinite) Filters.eq("_id", host)
+      if !horizon.isFinite then Filters.eq("_id", host)
       else Filters.and(Filters.eq("_id", host), Filters.or(Filters.exists("next", false),
         Filters.lte("next", new BsonDateTime(now.plusMillis(horizon.toMillis).toEpochMilli))))
     try {

@@ -17,7 +17,7 @@ enum UpsertGate derives CanEqual {
 
 object UpsertGate {
   def of(collision: Try[Boolean]): UpsertGate =
-    collision.fold(Unknown.apply, held => if (held) Held else Clear)
+    collision.fold(Unknown.apply, held => if held then Held else Clear)
 }
 
 /** What the `movies` replace of a whole-record upsert came to. */

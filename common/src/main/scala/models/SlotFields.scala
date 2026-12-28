@@ -46,13 +46,13 @@ object SlotFields {
    *  the venue's page (`base`) resolved against it — or nothing, where what is left is still no
    *  link a browser follows (blank, a template placeholder, no host). */
   def url(raw: String, base: Option[String] = None): Option[String] =
-    if (plain(raw)) Some(raw) else repaired(raw, base)
+    if plain(raw) then Some(raw) else repaired(raw, base)
 
   /** The shape nearly every link has — `http(s)://` and a plain host, then only characters a URL
    *  may hold — answered without a parse: this runs on every booking link of every build (the US
    *  corpus holds ~1.5M). */
   private[models] def plain(url: String): Boolean = {
-    val start = if (url.startsWith("https://")) 8 else if (url.startsWith("http://")) 7 else -1
+    val start = if url.startsWith("https://") then 8 else if url.startsWith("http://") then 7 else -1
     start > 0 && {
       val hostEnd = scan(url, start, hostChar)
       hostEnd > start && url.charAt(start) != '-' && url.charAt(start) != '.' && hostEnds(url, hostEnd) &&
@@ -63,7 +63,7 @@ object SlotFields {
   /** The index of the first character from `from` on that is not `allowed`, or the end. */
   private def scan(url: String, from: Int, allowed: Char => Boolean): Int = {
     var i = from
-    while (i < url.length && allowed(url.charAt(i))) i += 1
+    while i < url.length && allowed(url.charAt(i)) do i += 1
     i
   }
 
@@ -79,13 +79,13 @@ object SlotFields {
   private def repaired(raw: String, base: Option[String]): Option[String] = {
     val trimmed = raw.trim
     val slashed =
-      if (trimmed.regionMatches(true, 0, "https:\\\\", 0, 8) || trimmed.regionMatches(true, 0, "http:\\\\", 0, 7))
+      if trimmed.regionMatches(true, 0, "https:\\\\", 0, 8) || trimmed.regionMatches(true, 0, "http:\\\\", 0, 7) then
         trimmed.replace('\\', '/')
       else trimmed
     val escaped = slashed.flatMap(c => Unescaped.getOrElse(c, c.toString))
     val absolute =
-      if (escaped.isEmpty || isHttp(escaped)) escaped
-      else if (escaped.startsWith("/") || escaped.startsWith("?"))
+      if escaped.isEmpty || isHttp(escaped) then escaped
+      else if escaped.startsWith("/") || escaped.startsWith("?") then
         base.filter(followable).flatMap(b => tools.UrlHost.parsed(b).flatMap(base => tools.UrlHost.parsed(escaped).map(base.resolve(_).toString))).getOrElse(escaped)
       else escaped
     Option(absolute).filter(followable)
@@ -116,13 +116,13 @@ object SlotFields {
    *  link stands for it. */
   def showtimes(raw: Seq[Showtime], base: Option[String]): Seq[Showtime] = {
     val linked = raw.map(withServedLink(_, base))
-    if (eachSlotOnce(linked)) linked else eachScreeningOnce(linked)
+    if eachSlotOnce(linked) then linked else eachScreeningOnce(linked)
   }
 
   /** `st` with its booking link as [[url]] makes it: `st` itself when that is the link it has. */
   private def withServedLink(st: Showtime, base: Option[String]): Showtime = {
     val fixed = url(st.bookingUrl, base)
-    if (fixed == st.bookingUrl) st else st.copy(bookingUrl = fixed)
+    if fixed == st.bookingUrl then st else st.copy(bookingUrl = fixed)
   }
 
   private def slotOf(st: Showtime): (java.time.LocalDateTime, Option[String], List[String]) = (st.dateTime, st.room, st.format)
@@ -143,7 +143,7 @@ object SlotFields {
    *  — where no copy names its own screening — the one with the lowest-ranked link. */
   private def standing(linked: Seq[Showtime], slot: Seq[Int]): Seq[Int] = {
     val specific = slot.filter(i => namesItsScreening(linked(i)))
-    if (specific.nonEmpty) specific.distinctBy(linked(_).bookingUrl) else slot.minByOption(i => rank(linked(i))).toSeq
+    if specific.nonEmpty then specific.distinctBy(linked(_).bookingUrl) else slot.minByOption(i => rank(linked(i))).toSeq
   }
 
   private def namesItsScreening(st: Showtime): Boolean = st.bookingUrl.exists(specific)

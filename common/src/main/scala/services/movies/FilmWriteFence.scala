@@ -48,7 +48,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
     val recent   = new Array[FilmId](FilmWriteFence.RememberedWrites)
     val inFlight = scala.collection.mutable.ArrayBuffer.empty[FilmId]
 
-    def markOf(id: FilmId): Long = if (inFlight.contains(id)) FilmWriteFence.InFlight else started
+    def markOf(id: FilmId): Long = if inFlight.contains(id) then FilmWriteFence.InFlight else started
 
     /** No write of `id` in flight, none begun since `mark` — false too when more writes began
      *  since than `recent` remembers, so whose they were is unknown. */
@@ -83,7 +83,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
     val taken = table.map(stripe => stripe.serial.run((stripe.started, stripe.inFlight.toSet)))
     new FilmWriteFence.Marks(id => {
       val (started, inFlight) = taken(Math.floorMod(id.hashCode, stripes))
-      if (inFlight.contains(id)) FilmWriteFence.InFlight else started
+      if inFlight.contains(id) then FilmWriteFence.InFlight else started
     })
   }
 
@@ -91,12 +91,12 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
    *  was in flight at `mark` or has begun since. [[FilmWriteFence.Unfenced]] always applies.
    *  True when `apply` ran. */
   def ifUndisturbed(id: FilmId, mark: Long)(apply: => Unit): Boolean =
-    if (mark == FilmWriteFence.Unfenced) { apply; true }
+    if mark == FilmWriteFence.Unfenced then { apply; true }
     else {
       val stripe = stripeOf(id)
       stripe.serial.run {
         val undisturbed = stripe.undisturbed(id, mark)
-        if (undisturbed) apply
+        if undisturbed then apply
         undisturbed
       }
     }

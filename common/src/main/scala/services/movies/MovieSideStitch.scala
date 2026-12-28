@@ -19,7 +19,7 @@ final class MovieSideStitch(
    *  split), given that film's `slotKey -> showtimes` map. No-op without a split. */
   def row(r: StoredMovieRecord, scr: Map[String, Seq[Showtime]], storedSlots: Map[String, SourceData])(using LatestTitleYear): StoredMovieRecord = {
     val withSlots = slotsInto(r, storedSlots)
-    if (screenings.isEmpty) withSlots
+    if screenings.isEmpty then withSlots
     else withSlots.copy(record = withSlots.record.copy(
       data = ScreeningsSplit.stitch(withSlots.record.data, scr)))
   }
@@ -31,14 +31,14 @@ final class MovieSideStitch(
    *  does not read): the caller then reads the whole film. */
   def readVenues(filmId: FilmId, cinemas: Set[models.Cinema]): Option[VenueSlots] = {
     val names = cinemas.map(_.displayName)
-    for {
+    for
       sl           <- slots
       sc           <- screenings
       slotRows     <- sl.findAtCinemasChecked(filmId, names).answered
       showtimeRows <- sc.findAtCinemasChecked(filmId, names).answered
       _             = reportUncovered(filmId, showtimeRows.keySet, slotRows.keySet)
       venueSlots   <- MovieSideStitch.venueSlots(filmId, cinemas, slotRows, showtimeRows)
-    } yield venueSlots
+    yield venueSlots
   }
 
   /** Log, when some showtimes row has no slot row beside it, which keys lack one and which slot keys the film does
@@ -46,7 +46,7 @@ final class MovieSideStitch(
    *  from the log. A few a day at most. */
   private def reportUncovered(filmId: FilmId, showtimeKeys: Set[String], slotKeys: Set[String]): Unit = {
     val orphans = showtimeKeys -- slotKeys
-    if (orphans.nonEmpty)
+    if orphans.nonEmpty then
       logger.info(s"MovieRepository.readVenues: film $filmId has showtimes without a slot row at " +
         s"${orphans.toSeq.sorted.map(_.replace('\u241f', '|')).mkString(", ")}; slot rows there: " +
         s"${slotKeys.toSeq.sorted.map(_.replace('\u241f', '|')).mkString(", ")}")
@@ -74,7 +74,7 @@ final class MovieSideStitch(
    *  a single-word ASCII title ("Interstellar") round-tripped `sanitize` and stayed
    *  quiet — which is why ~22% of the corpus never churned. */
   def slotsInto(r: StoredMovieRecord, storedSlots: Map[String, SourceData])(using LatestTitleYear): StoredMovieRecord =
-    if (storedSlots.isEmpty) r
+    if storedSlots.isEmpty then r
     else {
       val stitched = r.record.copy(data = SlotsRepository.merge(r.record.data, storedSlots))
       StoredMovieDto.fromStorage(r.id.value, Some(r.key(normalizer)), stitched, normalizer)
@@ -139,10 +139,10 @@ object MovieSideStitch {
     def both: Option[(Map[String, SourceData], Map[String, Seq[Showtime]])] = slots.zip(showtimes)
 
     def skipReason(filmId: FilmId): Option[String] =
-      if (slots.isEmpty)
+      if slots.isEmpty then
         Some(s"MovieRepository: skipping $filmId — its movie_slots read failed, and serving the row " +
           "without them would present a live film as having no cinemas.")
-      else if (showtimes.isEmpty)
+      else if showtimes.isEmpty then
         Some(s"MovieRepository: skipping $filmId — its screenings read failed, and serving the row " +
           "without them would present a live film as having no showtimes.")
       else None

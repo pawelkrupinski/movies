@@ -37,7 +37,7 @@ private[readmodel] object StreamingCityScreeningCodec extends Codec[CityScreenin
   override def decode(r: BsonReader, c: DecoderContext): CityScreening = {
     val row = new CityScreeningFields(r, c)
     r.readStartDocument()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) row.read(r.readName())
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do row.read(r.readName())
     r.readEndDocument()
     row.result
   }
@@ -64,15 +64,15 @@ private final class CityScreeningFields(r: BsonReader, c: DecoderContext) {
   }
 
   def result: CityScreening =
-    CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, if (shows == null) null else ShowtimeCodec.completed(shows, urlPrefix), listingKeys)
+    CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, if shows == null then null else ShowtimeCodec.completed(shows, urlPrefix), listingKeys)
 
   // A stored null reads as the macro reads it: `None` for the optional, null for anything else.
-  private def nullable[A](read: => A): A = if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); null.asInstanceOf[A] } else read
+  private def nullable[A](read: => A): A = if r.getCurrentBsonType == BsonType.NULL then { r.readNull(); null.asInstanceOf[A] } else read
 
   private def array[A](element: => A): Seq[A] = {
     val out = Vector.newBuilder[A]
     r.readStartArray()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) out += element
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do out += element
     r.readEndArray()
     out.result()
   }

@@ -52,7 +52,7 @@ object ConstructByType {
   private def membersOf(using q: Quotes)(term: q.reflect.Term, grouped: Boolean): Seq[q.reflect.Term] = {
     import q.reflect.*
     val group = term.tpe.widen.dealias
-    if (grouped && group <:< TypeRepr.of[Tuple] && group.typeArgs.nonEmpty) group.typeArgs.indices.map(i => Select.unique(term, s"_${i + 1}"))
+    if grouped && group <:< TypeRepr.of[Tuple] && group.typeArgs.nonEmpty then group.typeArgs.indices.map(i => Select.unique(term, s"_${i + 1}"))
     else Seq(term)
   }
 
@@ -71,7 +71,7 @@ object ConstructByType {
       "more than one argument fits " -> candidates.collect {
         case (p, cs) if cs.size > 1 => s"${p.show} (${cs.map(_.tpe.widen.show).mkString(", ")})" }.mkString("; "),
       "no parameter takes " -> supplied.filterNot(used).map(_.tpe.widen.show).mkString(", "),
-      "no argument of type " -> (if (partial) "" else candidates.collect { case (p, cs) if cs.isEmpty => p.show }.mkString(", ")))
+      "no argument of type " -> (if partial then "" else candidates.collect { case (p, cs) if cs.isEmpty => p.show }.mkString(", ")))
     misfit.collectFirst { case (why, what) if what.nonEmpty => why + what }
       .toLeft(candidates.map { case (_, cs) => cs.headOption.getOrElse(Literal(NullConstant())) })
   }

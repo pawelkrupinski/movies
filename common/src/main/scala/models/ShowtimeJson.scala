@@ -10,7 +10,7 @@ import play.api.libs.json.*
  *  Read back, an absent optional is `None` and an absent `format` is empty. `ShowtimeJsonSpec`
  *  pins it. The date-time spelling is the caller's. */
 object ShowtimeJson {
-  def format(implicit dateTimes: Format[LocalDateTime]): OFormat[Showtime] = (
+  def format(using dateTimes: Format[LocalDateTime]): OFormat[Showtime] = (
     (__ \ "dateTime").format[LocalDateTime] and
       (__ \ "bookingUrl").formatNullable[String] and
       (__ \ "room").formatNullable[String] and

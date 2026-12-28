@@ -132,7 +132,7 @@ class InMemorySlotsRepository(roster: VenueRoster = VenueRoster.Unrestricted) ex
   }
 
   def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = {
-    if (roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, slot.persisted, at)
+    if roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) then rows.upsert(filmId, slotKey, slot.persisted, at)
     WriteOutcome.Written
   }
 }
@@ -159,7 +159,7 @@ object SlotsRepository {
    */
   def applyFilm(slots: SlotsRepository, filmId: FilmId, payload: Map[String, SourceData], at: Instant): WriteOutcome = {
     val read = slots.findForFilmChecked(filmId).answered
-    if (landed(read, payload)) WriteOutcome.Written else slots.replaceFilm(filmId, payload, at, read)
+    if landed(read, payload) then WriteOutcome.Written else slots.replaceFilm(filmId, payload, at, read)
   }
 
   /** Whether the rows read (None: unreadable) already equal `payload`: only a read that SAW the film can say so. */
@@ -169,7 +169,7 @@ object SlotsRepository {
    *  authoritative in `screenings`, and storing them twice would let the two disagree. */
   def slotsOf(data: Map[Source, SourceData]): Map[String, SourceData] =
     data.iterator.map { case (s, sd) =>
-      s.displayName -> (if (sd.showtimes.isEmpty) sd else sd.copy(showtimes = Seq.empty))
+      s.displayName -> (if sd.showtimes.isEmpty then sd else sd.copy(showtimes = Seq.empty))
     }.toMap
 
   /** Rebuild a record's `data` map from stored wire keys. Mirrors the `movies` codec's
@@ -200,8 +200,8 @@ object SlotsRepository {
    *  rule therefore erases itself as the migration completes rather than needing a second
    *  cleanup to retire it. */
   def merge(embedded: Map[Source, SourceData], stored: Map[String, SourceData]): Map[Source, SourceData] =
-    if (stored.isEmpty) embedded
-    else if (embedded.isEmpty) stitch(stored)
+    if stored.isEmpty then embedded
+    else if embedded.isEmpty then stitch(stored)
     else stitch(embedded.map { case (s, sd) => s.displayName -> sd } ++ stored)
 
   /** The per-slot writes needed to turn `before` into `after`: `slotKey -> Some(slot)`
@@ -366,7 +366,7 @@ class MongoSlotsRepository(
     // composite `_id`. A row that already holds exactly what we would write must not be written.
     // A read that fails, and a row that is absent, both read as "differs" and write.
     write("upsertSlot", s"SlotsRepository.upsertSlot($filmId,$slotKey)") {
-      if (roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) && !storedRow(c, filmId, slotKey).map(_.slot).contains(slot))
+      if roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) && !storedRow(c, filmId, slotKey).map(_.slot).contains(slot) then
         replaceRow(c, StoredSlotDto.of(filmId, slotKey, slot, at))
       WriteOutcome.Written
     }
@@ -378,7 +378,7 @@ class MongoSlotsRepository(
    *  be written is not written, and an unreadable one is — and the same roster. */
   override def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: Instant): WriteOutcome =
     rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
-      if (slots.isEmpty) WriteOutcome.Written
+      if slots.isEmpty then WriteOutcome.Written
       else write("upsertSlots", s"SlotsRepository.upsertSlots($filmId, ${slots.size} slots)") {
         writeChanged(c, filmId, slots.filter { case (slotKey, _) => roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) }, at)
         WriteOutcome.Written
@@ -390,7 +390,7 @@ class MongoSlotsRepository(
     val replaces = changedOf(slots, storedSlots(c, filmId, slots.keySet)).map { case (slotKey, slot) =>
       replacement(StoredSlotDto.of(filmId, slotKey, slot, at))
     }
-    if (replaces.nonEmpty) { val _ = Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), BulkWriteTimeout) }
+    if replaces.nonEmpty then { val _ = Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), BulkWriteTimeout) }
   }
 
   /** The `slots` not already held exactly as `held` stores them. A failed read says no row is redundant, so every

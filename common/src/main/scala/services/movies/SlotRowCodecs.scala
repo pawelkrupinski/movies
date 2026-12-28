@@ -30,7 +30,7 @@ private[movies] abstract class SlotKeyedRowFields {
   /** Read every field of the document `r` is at. */
   final def readDocument(r: BsonReader, c: DecoderContext): this.type = {
     r.readStartDocument()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) read(r.readName(), r, c)
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do read(r.readName(), r, c)
     r.readEndDocument()
     this
   }
@@ -77,12 +77,12 @@ private[movies] object StreamingScreeningsCodec extends Codec[StoredScreeningsDt
     private def readShowtimes(r: BsonReader, c: DecoderContext): Unit = {
       sawShowtimes = true
       r.readStartArray()
-      while (r.readBsonType() != BsonType.END_OF_DOCUMENT) showtimes += ShowtimeCodec.read(r, c, urlPrefix)
+      while r.readBsonType() != BsonType.END_OF_DOCUMENT do showtimes += ShowtimeCodec.read(r, c, urlPrefix)
       r.readEndArray()
     }
 
     def result: StoredScreeningsDto = {
-      if (!(keyed && sawShowtimes)) BsonReads.missingRequired("StoredScreeningsDto", id)
+      if !(keyed && sawShowtimes) then BsonReads.missingRequired("StoredScreeningsDto", id)
       StoredScreeningsDto(id, FilmId(filmId), slotKey, ShowtimeCodec.completed(showtimes.result(), urlPrefix), updatedAt, listingKey)
     }
   }
@@ -111,7 +111,7 @@ private[movies] object StreamingSlotCodec {
     }
 
     def result: StoredSlotDto = {
-      if (!(keyed && slot != null)) BsonReads.missingRequired("StoredSlotDto", id)
+      if !(keyed && slot != null) then BsonReads.missingRequired("StoredSlotDto", id)
       StoredSlotDto(id, FilmId(filmId), slotKey, slot, updatedAt, listingKey)
     }
   }

@@ -36,7 +36,7 @@ final class AppliedPrefix(advance: (BsonDocument, Long) => Unit) {
     advancing.submit {
       @scala.annotation.tailrec
       def drained(last: Option[Entry]): Option[Entry] =
-        if (Option(delivered.peek()).exists(_.done.get())) drained(Option(delivered.poll())) else last
+        if Option(delivered.peek()).exists(_.done.get()) then drained(Option(delivered.poll())) else last
       drained(None).foreach(e => advance(e.token, e.generation))
     }
   }

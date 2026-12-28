@@ -53,9 +53,9 @@ object LeanListing {
    *  it was read (`services.identity.ModelRead`); one whose days were [[unread]] stays unread. */
   def leanFilm(film: CinemaMovie, keepsDays: CinemaMovie => Boolean): CinemaMovie = {
     val screened = film.showtimes.map(_.dateTime.toLocalDate)
-    if (screened.contains(UnreadDay)) film
+    if screened.contains(UnreadDay) then film
     else film.copy(showtimes =
-      if (keepsDays(film)) days(screened) else screened.filter(_ != SeasonOnlyDay).minOption.fold(Seq.empty[models.Showtime])(seasonOnly))
+      if keepsDays(film) then days(screened) else screened.filter(_ != SeasonOnlyDay).minOption.fold(Seq.empty[models.Showtime])(seasonOnly))
   }
 
   /** `keepsDays` remembered by title for one read: a country's films repeat few titles (US 2026-10-06: 98,638 films,
@@ -153,9 +153,9 @@ object BarrenAttempt {
    *  restarting it at one would page, a few runs after this shipped, for every
    *  long-dead venue already in the archive. */
   private def failedRunsAfter(existing: Option[BarrenAttempt], attempt: BarrenAttempt): Option[Int] =
-    if (attempt.outcome != ScrapeOutcome.Failed) Some(0)
+    if attempt.outcome != ScrapeOutcome.Failed then Some(0)
     else existing.filter(_.outcome == ScrapeOutcome.Failed).fold(Some(1)) { previous =>
-      if (SeparateRuns.isNewRun(previous.at, attempt.at)) previous.failedRuns.map(_ + 1) else previous.failedRuns
+      if SeparateRuns.isNewRun(previous.at, attempt.at) then previous.failedRuns.map(_ + 1) else previous.failedRuns
     }
 }
 
@@ -227,15 +227,15 @@ case class ScrapeAttempt(
   sourceKey:       Option[String] = None
 ) {
   def outcome: ScrapeOutcome =
-    if (error.isDefined) ScrapeOutcome.Failed
-    else if (films.isEmpty) ScrapeOutcome.Empty
+    if error.isDefined then ScrapeOutcome.Failed
+    else if films.isEmpty then ScrapeOutcome.Empty
     else ScrapeOutcome.Ok
 
   /** What the archive files this attempt as: a listing replaced (it has content), or a barren marker beside the old one. */
   def filing: Either[SuccessfulScrape, BarrenAttempt] = outcome match {
     case ScrapeOutcome.Ok => Left(SuccessfulScrape(at, listingComplete, films))
     case barren           => Right(BarrenAttempt(at, barren, error,
-      emptyListing = if (barren == ScrapeOutcome.Empty) emptyListing else EmptyListing.Unvouched, sourceKey = sourceKey))
+      emptyListing = if barren == ScrapeOutcome.Empty then emptyListing else EmptyListing.Unvouched, sourceKey = sourceKey))
   }
 }
 

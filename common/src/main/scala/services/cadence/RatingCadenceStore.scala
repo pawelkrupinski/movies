@@ -119,9 +119,9 @@ class MongoRatingCadenceStore(db: Option[MongoDatabase]) extends RatingCadenceSt
     })
     // A short hydrate is a partly cold mirror, which the class doc already holds safe: the films
     // it did not reach refresh at the base interval until their next `record`.
-    if (!outcome.isComplete)
+    if !outcome.isComplete then
       logger.warn(s"Rating-cadence hydrate ${outcome.explain} — $count record(s) loaded; the rest start at the base interval")
-    else if (count > 0) logger.info(s"Hydrated $count rating-cadence record(s) from Mongo.")
+    else if count > 0 then logger.info(s"Hydrated $count rating-cadence record(s) from Mongo.")
   }
 }
 
@@ -153,21 +153,21 @@ object MongoRatingCadenceStore {
   private[cadence] def decodeChange(document: Document, field: String): Option[RatingChange] =
     document.get(field).filter(_.isDocument).map(_.asDocument()).flatMap { d =>
       def str(k: String): Option[String] = Option(d.get(k)).filter(_.isString).map(_.asString().getValue)
-      for {
+      for
         at <- Option(d.get("at")).filter(_.isDateTime).map(_.asDateTime().getValue)
         to <- str("to").orElse(str("value"))
-      } yield RatingChange(Instant.ofEpochMilli(at), str("from").getOrElse(""), to)
+      yield RatingChange(Instant.ofEpochMilli(at), str("from").getOrElse(""), to)
     }
 
   /** Parse one `rating_cadence` Mongo document into `(dedupKey, stats)`, or None
    *  when the required fields are missing. Shared by the worker's boot hydrate and
    *  the web cadence reader so they decode the document identically. */
   def decodeRecord(document: Document): Option[(String, RatingChangeStats)] =
-    for {
+    for
       key     <- Option(document.getString("_id"))
       started <- Option(document.getDate("windowStartedAt"))
       checked <- Option(document.getDate("lastCheckedAt"))
-    } yield {
+    yield {
       val streak = Option(document.getInteger("unchangedStreak")).map(_.intValue).getOrElse(0)
       key -> RatingChangeStats(
         unchangedStreak = streak,
@@ -235,7 +235,7 @@ class MongoRatingCadenceReader(db: Option[MongoDatabase]) extends RatingCadenceR
   }
 
   override def forKeys(keys: Seq[String]): Map[String, RatingChangeStats] =
-    if (keys.isEmpty) Map.empty
+    if keys.isEmpty then Map.empty
     else coll.fold(Map.empty[String, RatingChangeStats]) { c =>
       // A failed read THROWS: answered empty, the report showed no cadence history for a film
       // whose history it simply could not read.

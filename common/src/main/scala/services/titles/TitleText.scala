@@ -75,10 +75,10 @@ object TitleText {
     try Some(new String(Character.toChars(Integer.parseInt(digits, radix)))) catch { case _: IllegalArgumentException => None }
 
   def decodeEntities(s: String): String = {
-    if (!s.contains('&')) s
+    if !s.contains('&') then s
     else {
       val numeric = NumericEntity.replaceAllIn(s, m =>
-        java.util.regex.Matcher.quoteReplacement(codePointText(m.group(2), if (m.group(1).isEmpty) 10 else 16).getOrElse(m.matched)))
+        java.util.regex.Matcher.quoteReplacement(codePointText(m.group(2), if m.group(1).isEmpty then 10 else 16).getOrElse(m.matched)))
       NamedEntities.foldLeft(numeric) { case (acc, (e, c)) => acc.replace(e, c) }.replace("&amp;", "&")
     }
   }
@@ -130,8 +130,8 @@ object TitleText {
 
   private[titles] def caseSegment(s: String): String = {
     val letters = s.filter(_.isLetter)
-    if (letters.isEmpty) s
-    else if (letters.forall(_.isUpper) || letters.forall(_.isLower)) tools.TextNormalization.sentenceCase(s)
+    if letters.isEmpty then s
+    else if letters.forall(_.isUpper) || letters.forall(_.isLower) then tools.TextNormalization.sentenceCase(s)
     else recaseShoutedRuns(s) // partly-shouted → down-case the shouted run(s)
   }
 
@@ -157,7 +157,7 @@ object TitleText {
     // alternate whitespace/non-whitespace, so two consecutive caps words sit
     // exactly two indices apart (one whitespace token between them).
     val shouting  = capsWords.sliding(2).exists { case Seq(a, b) => b - a == 2; case _ => false }
-    if (!shouting) s
+    if !shouting then s
     else tokens.zipWithIndex.map {
       case (t, _) if isAllCapsWord(t) && !keepsCapitals(t) =>
         tools.TextNormalization.titleCaseIfAllCaps(t)
@@ -196,8 +196,8 @@ object TitleText {
     val trimmed   = c.dropWhile(!_.isLetterOrDigit)
                      .reverse.dropWhile(!_.isLetterOrDigit).reverse
     val punct     = trimmed.count(ch => !ch.isLetterOrDigit && !ch.isWhitespace)
-    val diacritic = if (c.exists(ch => ch.isLetter && ch.toInt > 127)) 1 else 0
-    val mixedCase = if (c.exists(_.isUpper) && c.exists(_.isLower)) 1 else 0
+    val diacritic = if c.exists(ch => ch.isLetter && ch.toInt > 127) then 1 else 0
+    val mixedCase = if c.exists(_.isUpper) && c.exists(_.isLower) then 1 else 0
     val junk      = c.length - trimmed.length
     (-punct, -diacritic, -mixedCase, junk, c.length, c)
   }

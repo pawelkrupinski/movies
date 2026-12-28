@@ -11,12 +11,12 @@ object BsonReads {
     throw new org.bson.codecs.configuration.CodecConfigurationException(s"$what ${Option(id).getOrElse("?")}: a required field is missing")
 
   def optionalString(r: BsonReader): Option[String] =
-    if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); None } else Some(r.readString())
+    if r.getCurrentBsonType == BsonType.NULL then { r.readNull(); None } else Some(r.readString())
 
   def strings(r: BsonReader): List[String] = {
     val out = List.newBuilder[String]
     r.readStartArray()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) out += r.readString()
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do out += r.readString()
     r.readEndArray()
     out.result()
   }

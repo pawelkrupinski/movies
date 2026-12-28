@@ -48,7 +48,7 @@ final class TaskInsertStream(
     override def onNext(change: ChangeStreamDocument[Document]): Unit = {
       reopen.opened() // a delivered event is what proves the cursor healthy — reset the backoff
       // The server-side `$match` already keeps this to inserts; the guard is defence-in-depth.
-      if (change.getOperationType == OperationType.INSERT)
+      if change.getOperationType == OperationType.INSERT then
         ChangeStreamCallback.guarded(e => logger.warn(s"Task queue doorbell ring failed: ${e.getMessage}"))(onWaiting(heldUntil(change)))
     }
     override def onError(e: Throwable): Unit = {

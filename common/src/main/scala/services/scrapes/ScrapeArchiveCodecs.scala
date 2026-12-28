@@ -101,7 +101,7 @@ case class ContentStampDto(_id: String, scrapedAt: Option[Instant], lastBarren: 
 /** `lastBarren` projected down to its one flag. */
 case class NoScheduleFlagDto(noScheduleListed: Option[Boolean]) {
   /** The stored flag as the domain reads it: written only when true, so an absent one is an unvouched empty. */
-  def emptyListing: EmptyListing = if (noScheduleListed.contains(true)) EmptyListing.NoScheduleListed else EmptyListing.Unvouched
+  def emptyListing: EmptyListing = if noScheduleListed.contains(true) then EmptyListing.NoScheduleListed else EmptyListing.Unvouched
 }
 
 object StoredScrapeDto {

@@ -66,7 +66,7 @@ object MongoConnectionSettings {
     // cost, not an epoll spin. The fix was moving projection OFF the Mongo I/O threads
     // (change-stream apply offload) and making projection cheap — the transport was
     // irrelevant, so it's back to the driver default.
-    if (Option(cs.getCompressorList).forall(_.isEmpty) && isLoopbackLink(cs))
+    if Option(cs.getCompressorList).forall(_.isEmpty) && isLoopbackLink(cs) then
       val _ = builder.compressorList(java.util.List.of(MongoCompressor.createZlibCompressor()))
     // Bound the pool. The driver's default is 100 connections PER CLIENT, and mongod
     // costs roughly a megabyte of RSS per connection — so six-ish clients (web x3,
@@ -77,9 +77,9 @@ object MongoConnectionSettings {
     // data), and web boots hydrate straight off Mongo — so when it thrashed, boot went
     // 20s -> 4m+ and flyctl's health-check wait expired, failing the deploy.
     // A URI that names its own `maxPoolSize=` still wins, same as `compressors=`.
-    if (Option(cs.getMaxConnectionPoolSize).isEmpty)
+    if Option(cs.getMaxConnectionPoolSize).isEmpty then
       val _ = builder.applyToConnectionPoolSettings { b => b.maxSize(tuning.maxPoolSize.value); () }
-    if (Option(cs.getApplicationName).isEmpty) { val _ = builder.applicationName(tuning.applicationName.value) }
+    if Option(cs.getApplicationName).isEmpty then { val _ = builder.applicationName(tuning.applicationName.value) }
     serverSelectionTimeout.foreach { timeout =>
       builder.applyToClusterSettings { b =>
         b.serverSelectionTimeout(timeout.value.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); ()
@@ -101,8 +101,8 @@ object MongoConnectionSettings {
 
   /** The host part of a `host:port` (or bracketed `[ipv6]:port`) entry. */
   private def hostOf(hostAndPort: String): String =
-    if (hostAndPort.startsWith("[")) {
+    if hostAndPort.startsWith("[") then {
       val end = hostAndPort.indexOf(']')
-      if (end > 1) hostAndPort.substring(1, end) else hostAndPort
+      if end > 1 then hostAndPort.substring(1, end) else hostAndPort
     } else hostAndPort.takeWhile(_ != ':')
 }

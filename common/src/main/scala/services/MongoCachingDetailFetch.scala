@@ -96,7 +96,7 @@ class MongoCachingDetailFetch(
         reply  => Updates.combine(Updates.set("bodyGzip", new org.bson.BsonBinary(tools.GzipText.compress(reply.body))),
                                   Updates.unset("body"), Updates.unset("goneStatus"),
                                   reply.contentType.fold[org.bson.conversions.Bson](Updates.unset("contentType"))(Updates.set("contentType", _)),
-                                  if (reply.answeredBy.isEmpty) Updates.unset("answeredBy")
+                                  if reply.answeredBy.isEmpty then Updates.unset("answeredBy")
                                   else Updates.set("answeredBy", reply.answeredBy.asJava)))
       val now = clock.millis()
       c.updateOne(

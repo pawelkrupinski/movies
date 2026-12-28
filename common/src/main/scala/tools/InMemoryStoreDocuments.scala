@@ -86,7 +86,7 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
     def deleteIfStill(stamped: Seq[(String, java.time.Instant)]): Int = stamped.count { case (key, at) =>
       var deleted = false
       held.computeIfPresent(KeyCodec.Text.id(key), (_, bytes) =>
-        if (stampOf(bytes).exists(_.toEpochMilli == at.toEpochMilli)) { deleted = true; null } else bytes)
+        if stampOf(bytes).exists(_.toEpochMilli == at.toEpochMilli) then { deleted = true; null } else bytes)
       deleted
     }
   }
@@ -121,7 +121,7 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
       raised = None
       val document = heldOr(id, was)
       val current  = Option(document.get(field)).filter(_.isNumber).fold(0L)(_.asNumber.longValue)
-      if (below.exists(current >= _)) was
+      if below.exists(current >= _) then was
       else {
         raised = Some(current + by)
         tools.BsonRoundTrip.bytes(document.append(field, new BsonInt64(current + by)))
@@ -135,7 +135,7 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
     swept()
     held.compute(id, (_, was) => {
       val document = heldOr(id, was)
-      if (Option(document.get(field)).filter(_.isNumber).exists(_.asNumber.longValue >= atLeast)) was
+      if Option(document.get(field)).filter(_.isNumber).exists(_.asNumber.longValue >= atLeast) then was
       else tools.BsonRoundTrip.bytes(document.append(field, new BsonInt64(atLeast)))
     })
     ()
@@ -179,7 +179,7 @@ object InMemoryStoreDocuments {
   /** Mongo's order of `_id`s: numbers by value, before strings, strings by their UTF-8 bytes; any other type after, by
    *  its extended JSON (no store here keys by one). */
   private[tools] val IdOrder: java.util.Comparator[BsonValue] = (a: BsonValue, b: BsonValue) => {
-    def rank(v: BsonValue) = if (v.isNumber) 0 else if (v.isString) 1 else 2
+    def rank(v: BsonValue) = if v.isNumber then 0 else if v.isString then 1 else 2
     (rank(a), rank(b)) match {
       case (0, 0)                   => BigDecimal(a.asNumber.decimal128Value.bigDecimalValue).compare(BigDecimal(b.asNumber.decimal128Value.bigDecimalValue))
       case (1, 1)                   => java.util.Arrays.compareUnsigned(a.asString.getValue.getBytes(UTF_8), b.asString.getValue.getBytes(UTF_8))

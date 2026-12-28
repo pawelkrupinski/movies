@@ -56,18 +56,18 @@ object RatingCadence {
     val priorValue = prev.flatMap(_.lastChange).map(_.to)
     val changed    = reportedValue.exists(v => !priorValue.contains(v))
     val priorLevel = live.map(_.backoffLevel).getOrElse(0)
-    val streak     = if (changed) 0 else live.map(_.unchangedStreak).getOrElse(0) + 1
+    val streak     = if changed then 0 else live.map(_.unchangedStreak).getOrElse(0) + 1
     val level      =
-      if (changed)                        math.max(0, priorLevel - 1)         // progressive tighten: one step per change
-      else if (streak % StepUpAfter == 0) math.min(MaxLevel, priorLevel + 1)  // conservative lengthen: one step per StepUpAfter quiet checks
+      if changed then                        math.max(0, priorLevel - 1)         // progressive tighten: one step per change
+      else if streak % StepUpAfter == 0 then math.min(MaxLevel, priorLevel + 1)  // conservative lengthen: one step per StepUpAfter quiet checks
       else                                priorLevel
     val checks     = live.map(_.windowChecks).getOrElse(0) + 1
-    val changes    = live.map(_.windowChanges).getOrElse(0) + (if (changed) 1 else 0)
+    val changes    = live.map(_.windowChanges).getOrElse(0) + (if changed then 1 else 0)
     val anchor     = live.map(_.windowStartedAt).getOrElse(now)
     // Change history carries from `prev` (NOT `live`) so it survives the window
     // roll — it's the last two changes ever, not last-week.
     val (lastCh, prevCh) =
-      if (changed) (reportedValue.map(v => RatingChange(now, priorValue.getOrElse(""), v)), prev.flatMap(_.lastChange))
+      if changed then (reportedValue.map(v => RatingChange(now, priorValue.getOrElse(""), v)), prev.flatMap(_.lastChange))
       else         (prev.flatMap(_.lastChange), prev.flatMap(_.prevChange))
     RatingChangeStats(streak, checks, changes, anchor, now, lastCh, prevCh, level)
   }

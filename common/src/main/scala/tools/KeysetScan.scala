@@ -84,9 +84,9 @@ object KeysetScan {
       Try(Await.result(pending, Duration.Inf)) match {
         case Success((batch, nextAfter)) =>
           val more      = batch.sizeIs == paging.batchSize
-          val following = if (more) read(nextAfter) else pending
+          val following = if more then read(nextAfter) else pending
           onBatch(batch)   // outside the Try: a consumer failure is not a read failure
-          if (more) drain(following) else ScanOutcome.Complete
+          if more then drain(following) else ScanOutcome.Complete
         case Failure(exception) =>
           onIncomplete(exception)
           ScanOutcome.Incomplete(exception)
@@ -123,10 +123,10 @@ object KeysetScan {
     val reading = scala.collection.mutable.Queue.from(pages.take(inFlight).map(read))
     var next     = inFlight
     var outcome: ScanOutcome = ScanOutcome.Complete
-    while (outcome.isComplete && reading.nonEmpty) {
+    while outcome.isComplete && reading.nonEmpty do {
       Try(Await.result(reading.dequeue(), Duration.Inf)) match {
         case Success(batch) =>
-          if (next < pages.size) { reading.enqueue(read(pages(next))); next += 1 }
+          if next < pages.size then { reading.enqueue(read(pages(next))); next += 1 }
           onBatch(batch)   // outside the Try: a consumer failure is not a read failure
         case Failure(exception) =>
           onIncomplete(exception)

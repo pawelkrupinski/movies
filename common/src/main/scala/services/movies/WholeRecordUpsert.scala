@@ -58,7 +58,7 @@ private[movies] final class WholeRecordUpsert(
     // so `NoUnguardedReadModifyWriteSpec` sees the pair (and its allowlisted WHY).
     val stored   = Try(Await.result(movies.find(Filters.eq("_id", id)).limit(1).toFuture(), ReadTimeout)).map(_.headOption)
     val gate = UpsertGate.of(collidesWithAnother(id, key, e, stored.toOption.flatten))
-    if (!gate.isClear) refused(gate, label, e)
+    if !gate.isClear then refused(gate, label, e)
     else {
       // Slots first — see `writeSlots`.
       val slotsWrite  = writeSlots(film, restitch, at)
@@ -97,7 +97,7 @@ private[movies] final class WholeRecordUpsert(
    *  film's writes in-process; the read decided only whether the stored document already equals the write (skip) and
    *  whether its identity collides (the unique index refuses a racing sibling, which [[UpsertLanding.of]] reads). */
   private def replaceMovies(id: String, plan: MoviesUpsert.Plan): Try[UpsertLanding] =
-    if (plan.unchanged) Try(UpsertLanding.Landed)
+    if plan.unchanged then Try(UpsertLanding.Landed)
     else UpsertLanding.of(
       Try(Await.result(movies.replaceOne(Filters.eq("_id", id), plan.document, new ReplaceOptions().upsert(true)).toFuture(), MovieRepository.WriteTimeout)).map(_ => ()),
       isDuplicateKey)
@@ -129,7 +129,7 @@ private[movies] final class WholeRecordUpsert(
    *  the failure it is, never "no collision". */
   private def collidesWithAnother(id: String, key: String, e: MovieRecord,
                                   storedDoc: Option[StoredMovieDto]): Try[Boolean] =
-    if (!MoviesUpsert.identityChanging(storedDoc.map(d => MoviesUpsert.Identity(d.key, d.tmdbId)), key, e.tmdbId))
+    if !MoviesUpsert.identityChanging(storedDoc.map(d => MoviesUpsert.Identity(d.key, d.tmdbId)), key, e.tmdbId) then
       scala.util.Success(false)
     else
       Try(Await.result(movies.find(Filters.and(

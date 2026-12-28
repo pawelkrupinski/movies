@@ -55,9 +55,9 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
   override def decode(r: BsonReader, c: DecoderContext): ArchivedFilmDto = {
     val read = new StreamingArchivedFilmCodec.Fields(showtimes)
     r.readStartDocument()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) {
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do {
       val name = r.readName()
-      if (!readScalar(read, name, r)) readStructured(read, name, r, c)
+      if !readScalar(read, name, r) then readStructured(read, name, r, c)
     }
     r.readEndDocument()
     read.result()
@@ -72,7 +72,7 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
       case "trailerUrl"      => read.trailerUrl = BsonReads.optionalString(r); true
       case "ageRating"       => read.ageRating = BsonReads.optionalString(r); true
       case "synopsisExcerpt" => read.excerpt = BsonReads.optionalString(r); true
-      case "showtimesDigest" => read.showtimesDigest = if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); None } else Some(r.readInt32()); true
+      case "showtimesDigest" => read.showtimesDigest = if r.getCurrentBsonType == BsonType.NULL then { r.readNull(); None } else Some(r.readInt32()); true
       case _                 => false
     }
 
@@ -91,7 +91,7 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
   private def showtimes(r: BsonReader, c: DecoderContext, urlPrefix: String): Seq[models.Showtime] = {
     val read = Vector.newBuilder[models.Showtime]
     r.readStartArray()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) read += ShowtimeCodec.read(r, c, urlPrefix)
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do read += ShowtimeCodec.read(r, c, urlPrefix)
     r.readEndArray()
     read.result()
   }
@@ -99,7 +99,7 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
   private def externalIds(r: BsonReader): Map[String, String] = {
     val ids = Map.newBuilder[String, String]
     r.readStartDocument()
-    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) ids += r.readName() -> r.readString()
+    while r.readBsonType() != BsonType.END_OF_DOCUMENT do ids += r.readName() -> r.readString()
     r.readEndDocument()
     ids.result()
   }
@@ -123,7 +123,7 @@ private[scrapes] object StreamingArchivedFilmCodec {
 
     /** The film read; THROWS when a required field is missing. */
     def result(): ArchivedFilmDto = {
-      if (movie == null || cast == null || director == null || showtimes == null || externalIds == null)
+      if movie == null || cast == null || director == null || showtimes == null || externalIds == null then
         throw new org.bson.codecs.configuration.CodecConfigurationException("ArchivedFilmDto: a required field is missing")
       ArchivedFilmDto(movie, posterUrl, filmUrl, synopsis, cast, director,
         ShowtimeCodec.completed(showtimes, urlPrefix), externalIds, trailerUrl, ageRating, excerpt, showtimesDigest)

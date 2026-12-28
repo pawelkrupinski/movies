@@ -65,6 +65,6 @@ object LogLevelMetrics {
   // Unsynchronized: on the root logger it sees every enabled line of every thread, and `AppenderBase` takes a monitor per
   // line (its `doAppend` is `synchronized`); the counter it bumps is atomic already.
   private final class CountingAppender(count: Level => Unit) extends UnsynchronizedAppenderBase[ILoggingEvent] {
-    override def append(event: ILoggingEvent): Unit = if (Counted.contains(event.getLevel)) count(event.getLevel)
+    override def append(event: ILoggingEvent): Unit = if Counted.contains(event.getLevel) then count(event.getLevel)
   }
 }

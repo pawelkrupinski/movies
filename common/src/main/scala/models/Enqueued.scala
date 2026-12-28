@@ -37,7 +37,7 @@ object Enqueued {
   def upTo[A](cap: Int, items: Iterator[A])(enqueue: (A, Int) => Enqueued): Enqueued = {
     @scala.annotation.tailrec
     def from(enqueued: Enqueued): Enqueued =
-      if (items.hasNext && enqueued.added < cap) from(enqueued + enqueue(items.next(), cap - enqueued.added)) else enqueued
+      if items.hasNext && enqueued.added < cap then from(enqueued + enqueue(items.next(), cap - enqueued.added)) else enqueued
     from(Zero)
   }
 

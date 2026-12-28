@@ -1,5 +1,7 @@
 package models
 
+import scala.compiletime.asMatchable
+
 /**
  * Normalised `(title, year)` lookup key. Diacritics stripped, lowercased,
  * whitespace squashed — so "Drzewo Magii" and "drzewo magii" don't end up as
@@ -8,7 +10,7 @@ package models
  */
 case class CacheKey private (cleanTitle: String, year: Option[Int], normalized: String) derives CanEqual {
   override def hashCode(): Int = (normalized, year).hashCode()
-  override def equals(other: Any): Boolean = other match {
+  override def equals(other: Any): Boolean = other.asMatchable match {
     case k: CacheKey => k.normalized == normalized && k.year == year
     case _           => false
   }
@@ -43,7 +45,7 @@ object CacheKey {
   def stored(cleanTitle: String, storedKey: String): CacheKey = {
     val sep = storedKey.lastIndexOf('|')
     val (normalized, year) =
-      if (sep >= 0) (storedKey.substring(0, sep), storedKey.substring(sep + 1).toIntOption) else (storedKey, None)
+      if sep >= 0 then (storedKey.substring(0, sep), storedKey.substring(sep + 1).toIntOption) else (storedKey, None)
     new CacheKey(cleanTitle, year, normalized)
   }
 }

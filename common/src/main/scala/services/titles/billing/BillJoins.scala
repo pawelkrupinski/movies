@@ -88,11 +88,11 @@ object BillJoins {
    *  or more — UK Odeon's "We're Going on a Bear Hunt+Tiger Who Came to..." — never inside one title's own words
    *  ("Love+War"), a talk's ("Q+A") or a house's name ("RB+O 2026/27"). One piece when it joins none. */
   def billPieces(title: String): Seq[String] =
-    if (title.indexOf('+') < 0) Seq(title) // every rule asks, and almost no title holds a "+"
+    if title.indexOf('+') < 0 then Seq(title) // every rule asks, and almost no title holds a "+"
     else BillJoin.split(title).toSeq.flatMap { piece =>
       val parts = TightJoin.split(piece).toSeq
       def words(part: String) = TitleContainment.tokens(part).count(word => word.length > 1 && word.exists(_.isLetter))
-      if (parts.sizeIs == 2 && parts.forall(words(_) >= 2)) parts else Seq(piece)
+      if parts.sizeIs == 2 && parts.forall(words(_) >= 2) then parts else Seq(piece)
     }
   /** Does `title` join works by a bill's "+" ([[billPieces]])? */
   def joinsWorks(title: String): Boolean = title.indexOf('+') >= 0 && (BillJoin.findFirstIn(title).isDefined || billPieces(title).sizeIs > 1)

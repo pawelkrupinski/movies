@@ -54,7 +54,7 @@ class MongoFacebookFetches(collection: MongoCollection[Document]) extends Facebo
   private def date(at: Instant) = new Date(at.toEpochMilli)
 
   def record(fetched: Map[String, Instant]): Unit =
-    if (fetched.nonEmpty) {
+    if fetched.nonEmpty then {
       val upserts = fetched.toSeq.map { case (url, at) =>
         new UpdateOneModel[Document](Filters.eq("_id", url), Updates.max(FetchedAt, date(at)), new UpdateOptions().upsert(true))
       }

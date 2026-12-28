@@ -1,5 +1,7 @@
 package models
 
+import scala.compiletime.asMatchable
+
 /**
  * One source's contribution to a film record — every field this source
  * reported on its most recent scrape / API call, kept verbatim per-source.
@@ -122,7 +124,7 @@ case class SourceData(
   // loses a name still is. The stored list keeps the source's billing order.
   // The same object, or the same billing, needs no sets: building two per comparison was ~10% of a US identity
   // projection's CPU (JFR 2026-10-04), almost all of it comparing slots whose casts were the very same list.
-  override def equals(that: Any): Boolean = that match {
+  override def equals(that: Any): Boolean = that.asMatchable match {
     case o: SourceData if o eq this => true
     case o: SourceData              => comparedFields == o.comparedFields && SourceData.sameCast(cast, o.cast)
     case _                          => false
@@ -169,7 +171,7 @@ object SourceData {
   /** A cast as the names it holds, billing order aside: what "did this cast change" compares.
    *  Trimmed only — a respelled name is a change the page should show. */
   def castSet(cast: Iterable[String]): Set[String] =
-    if (cast.isEmpty) Set.empty else cast.iterator.map(_.trim).filter(_.nonEmpty).toSet
+    if cast.isEmpty then Set.empty else cast.iterator.map(_.trim).filter(_.nonEmpty).toSet
 }
 
 /** What one listing title's own yearless TMDB title searches said about the film it resolved to:

@@ -81,7 +81,7 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
   private def readPageSides(ids: Set[FilmId], showtimes: models.ShowtimeReading, timing: ScanTiming)
       : (Option[Map[FilmId, Map[String, Seq[Showtime]]]], Option[Map[FilmId, Map[String, SourceData]]]) = {
     val slotsRead = scala.concurrent.Future(scala.concurrent.blocking(timing.slotReads(stitch.slotRowsOf(ids))))(using scala.concurrent.ExecutionContext.global)
-    val pageScr   = if (showtimes == models.ShowtimeReading.Skipped) Some(Map.empty[FilmId, Map[String, Seq[Showtime]]]) else timing.screeningReads(stitch.screeningRowsOf(ids))
+    val pageScr   = if showtimes == models.ShowtimeReading.Skipped then Some(Map.empty[FilmId, Map[String, Seq[Showtime]]]) else timing.screeningReads(stitch.screeningRowsOf(ids))
     (pageScr, Await.result(slotsRead, Duration.Inf))
   }
 
@@ -100,7 +100,7 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
       val line = s"MovieRepository.scanStitched: $films film(s) in ${wall.millis}ms — slot reads " +
         s"${slotReads.elapsed.toMillis}ms, screening reads ${screeningReads.elapsed.toMillis}ms (alongside), " +
         s"stitch ${stitching.elapsed.toMillis}ms over ${stitching.count} page(s)."
-      if (filter.toBsonDocument.isEmpty) logger.info(line) else logger.debug(line)
+      if filter.toBsonDocument.isEmpty then logger.info(line) else logger.debug(line)
     }
   }
 

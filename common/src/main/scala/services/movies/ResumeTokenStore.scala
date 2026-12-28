@@ -65,7 +65,7 @@ final class MongoResumeTokenStore(database: MongoDatabase) extends ResumeTokenSt
       Document("_id" -> streamId.value, "token" -> token), new ReplaceOptions().upsert(true)).toFuture()
       .transform(outcome => { outcome.failed.foreach(failed(s"save($streamId)")); scala.util.Success(()) })(
         using scala.concurrent.ExecutionContext.parasitic)
-    if (mode == ResumeTokenSave.Now) Try(Await.ready(write, WriteTimeout)).failed.foreach(failed(s"save($streamId)"))
+    if mode == ResumeTokenSave.Now then Try(Await.ready(write, WriteTimeout)).failed.foreach(failed(s"save($streamId)"))
     write
   }
 

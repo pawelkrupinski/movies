@@ -70,7 +70,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
   /** The effective write concern of the `tasks` collection — for diagnostics/tests. */
   def collectionWriteConcern: Option[WriteConcern] = coll.map(_.writeConcern)
 
-  for (database <- db; c <- coll) tools.OffThreadInit.start("tasks-init")(createIndexes(database, c))
+  for database <- db; c <- coll do tools.OffThreadInit.start("tasks-init")(createIndexes(database, c))
 
   private def createIndexes(database: MongoDatabase, c: MongoCollection[Document]): Unit = {
     val created = Try {
@@ -98,7 +98,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
           Updates.setOnInsert(field, value) })*)
       try {
         val res = tools.MongoWriteErrors.counted(c)(Await.result(c.updateOne(filter, onInsert, new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(), WriteTimeout))
-        if (Option(res.getUpsertedId).isDefined) EnqueueResult.Added else EnqueueResult.Duplicate
+        if Option(res.getUpsertedId).isDefined then EnqueueResult.Added else EnqueueResult.Duplicate
       } catch {
         // Losing the race on the unique index IS the dedup working: another writer
         // got the same key in first. Anything else is Mongo failing to answer, and
@@ -120,7 +120,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       // to `claimFrom`, none set (eligible already) stays none ($min would set a missing field)
       try {
         val matched = Await.result(c.updateOne(filter, Updates.min("submittedAt", at)).toFuture(), WriteTimeout).getMatchedCount > 0
-        if (matched) { val _ = Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), WriteTimeout) }
+        if matched then { val _ = Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), WriteTimeout) }
         matched
       } catch {
         case NonFatal(exception) =>
@@ -177,7 +177,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
     val _ = Try {
       val rows = Await.result(c.find(retired).projection(org.mongodb.scala.model.Projections.include("taskType"))
         .limit(MongoTaskQueue.RetiredDropsPerPass).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
-      if (rows.nonEmpty) {
+      if rows.nonEmpty then {
         // Deleted by id AND the same filter, so a row a newer image claimed meanwhile is left alone.
         val _ = Await.result(c.deleteMany(Filters.and(Filters.in("_id", rows.map(_.getString("_id"))*), retired)).toFuture(), WriteTimeout)
         rows.groupBy(_.getString("taskType")).toSeq.sortBy(_._1).foreach { case (taskType, ofType) =>
@@ -259,10 +259,10 @@ private[tasks] final class MongoTaskRows(c: MongoCollection[Document]) extends T
     Await.result(c.aggregate(Seq(Aggregates.filter(filter(matching)), Aggregates.group("$state", Accumulators.sum("n", 1))))
       .batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout)
       .flatMap { doc =>
-        for {
+        for
           state <- doc.get("_id").filter(_.isString).map(_.asString().getValue)
           count <- doc.get("n").filter(_.isNumber).map(_.asNumber().longValue())
-        } yield state -> count
+        yield state -> count
       }.toMap
 
   // Served by the `{state, submittedAt}` index for a one-state match (the snapshot's walk): a single mixed-direction

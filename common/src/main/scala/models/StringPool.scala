@@ -51,7 +51,7 @@ final class StringPool {
 
   /** Intern every element of a list (cast, genres, …), preserving order. */
   def canonicalAll(xs: Seq[String]): Seq[String] =
-    if (xs.isEmpty) xs else { val canon = xs.map(canonical); lists.get(canon, (k: Seq[String]) => k) }
+    if xs.isEmpty then xs else { val canon = xs.map(canonical); lists.get(canon, (k: Seq[String]) => k) }
 
   /** A slot with its low-cardinality text interned — how a slot read back from the store (boot
    *  hydrate, the change stream, a rehydrate) joins the scrape path's instances. Without it nearly
@@ -90,7 +90,7 @@ final class StringPool {
    *  goes NaN at boot reads as a broken exporter. */
   def hitRate: Double = {
     val stats = pool.stats()
-    if (stats.requestCount() == 0L) 1.0 else stats.hitRate()
+    if stats.requestCount() == 0L then 1.0 else stats.hitRate()
   }
 }
 

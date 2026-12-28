@@ -36,7 +36,7 @@ private[readmodel] final class FilmCities {
       cities.computeIfPresent(filmId, (_, held) => {
         val wanted = Option(next.get(filmId))
         held.removeIf(city => !wanted.exists(_.contains(city)) && !keep(filmId, city))
-        if (held.isEmpty) null else held
+        if held.isEmpty then null else held
       })
       ()
     }

@@ -28,7 +28,7 @@ import services.titles.TitleNormalizer
  * Lifecycle: caller (`AppLoader`) registers a shutdown hook that calls
  * `close()` — the class doesn't self-register.
  */
-class MongoMovieRepository(
+open class MongoMovieRepository(
   // The read half (corpus scans, indexed lookups) and the write half (upsert, update, delete), built from the store's
   // configuration by [[MongoMovies]] — the one place that knows how the pieces are wired.
   reads:  MongoMovieReads,

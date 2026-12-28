@@ -62,12 +62,12 @@ final class ChangeStreamReopen(
    *  pending is a no-op — both the movies and screenings observers can report the same
    *  death through `onError` and `onComplete`). Does nothing once [[close]]d. */
   def failed(): Unit =
-    if (!stopped.get() && pending.compareAndSet(false, true)) {
+    if !stopped.get() && pending.compareAndSet(false, true) then {
       val delay = delays(attempt.getAndIncrement().min(delays.size - 1))
       logger.info(s"$name change stream: reopening in ${delay.toSeconds}s.")
       schedule(delay, () => {
         pending.set(false)
-        if (!stopped.get()) Try(reopen()).failed.foreach { e =>
+        if !stopped.get() then Try(reopen()).failed.foreach { e =>
           logger.warn(s"$name change stream: reopen failed (${e.getMessage}) — will retry.")
           failed()
         }
@@ -110,7 +110,7 @@ object ChangeStreamReopen {
     private var closed = false
 
     def apply(delay: FiniteDuration, run: () => Unit): Unit = lifecycle.run {
-      if (!closed) {
+      if !closed then {
         val running = scheduler.getOrElse(tools.DaemonExecutors.scheduler(s"$name-reopen"))
         scheduler = Some(running)
         running.schedule((() => run()): Runnable, delay.toMillis, TimeUnit.MILLISECONDS); ()

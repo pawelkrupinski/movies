@@ -64,7 +64,7 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
     // reconciles a tag that changed while this process was not running.
     val previous = Option(tags.put(service, serviceTags))
     val changed  = !previous.contains(serviceTags)
-    if (changed) collection.foreach { c =>
+    if changed then collection.foreach { c =>
       tools.MongoDetachedWrite.start(c.updateOne(
         Filters.eq("service", service),
         Updates.combine(Updates.set("service", service), Updates.set("tags", serviceTags.toList.asJava)),
@@ -136,11 +136,11 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
         Option(document.getString("service")).foreach { service =>
           val loaded = tools.BsonField.of(document.getList("tags", classOf[String]))
             .map(_.asScala.toSet).getOrElse(Set.empty[String])
-          if (loaded.nonEmpty) tags.put(service, loaded) else tags.remove(service)
+          if loaded.nonEmpty then tags.put(service, loaded) else tags.remove(service)
         }
       }
     }
-    if (!outcome.isComplete)
+    if !outcome.isComplete then
       logger.debug(s"Uptime tag load ${outcome.explain} — the services not read keep their tags until the next load")
     tools.TickRun.completedWhen(outcome.isComplete)
   }.fold(exception => { logger.debug(s"Uptime tag load failed: ${exception.getMessage}"); tools.TickRun.Incomplete }, identity)

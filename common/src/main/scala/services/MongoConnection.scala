@@ -109,7 +109,7 @@ class MongoConnection(
   // failure threw): reconnect in the background. Started only HERE, once `initResult` is assigned — the
   // reconnect loop reads it straight away, and started from inside `init` it could read the unassigned
   // field, die on an NPE, and leave the connection degraded for good.
-  if (boot.unreachable) settings.connectionString.foreach(retryInBackground)
+  if boot.unreachable then settings.connectionString.foreach(retryInBackground)
 
   /** A required (or wanted) connection that found Mongo unreachable at boot: every repository wired from
    *  [[database]] then holds `None` for good — see [[DatabaseBinding]]. */
@@ -131,12 +131,12 @@ class MongoConnection(
   // other found no client to close, while the reconnect published one nobody would close.
   def close(): Unit = {
     val built = state.updateAndGet(conn => conn.copy(closed = true)).result._1
-    if (sharedClient.isEmpty) built.foreach(_.close())
+    if sharedClient.isEmpty then built.foreach(_.close())
     reconnecter.getAndSet(None).foreach { scheduler =>
       scheduler.shutdownNow()
       // Not from the attempt's own thread (the owner closing mid-probe, `onConnected`): it would wait for itself.
-      if (!attempting.get.exists(_ eq Thread.currentThread) &&
-          !scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+      if !attempting.get.exists(_ eq Thread.currentThread) &&
+          !scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) then
         logger.warn(s"MongoConnection to $dbName: a reconnect still running ${MongoConnection.ReconnectStopWait} after close — " +
           "moving on; it publishes nothing into a closed connection.")
     }
@@ -158,7 +158,7 @@ class MongoConnection(
     tools.AnyThrowable.rethrownAfter {
       val _ = Await.result(db.getCollection("movies").countDocuments().toFuture(), settings.probeWait) // the probe: only that it round-trips
       onConnected(db)
-    } { e => MongoWriteErrors.observeRead(dbName, e); if (sharedClient.isEmpty) client.close() }
+    } { e => MongoWriteErrors.observeRead(dbName, e); if sharedClient.isEmpty then client.close() }
     logger.info(s"MongoConnection connected to $dbName")
     (client, db)
   }
@@ -184,7 +184,7 @@ class MongoConnection(
     } catch { case _: java.util.concurrent.RejectedExecutionException => () }
 
   private def attempt(scheduler: java.util.concurrent.ScheduledExecutorService, connectionString: String, waitSeconds: Long): Unit =
-    if (!closed && initResult._2.isEmpty) {
+    if !closed && initResult._2.isEmpty then {
       attempting.set(Some(Thread.currentThread))
       val next = try reconnectAttempt(connectionString, waitSeconds) catch {
         case scala.util.control.NonFatal(e) =>
@@ -220,16 +220,16 @@ class MongoConnection(
   /** Publish a reconnected client -- unless `close()` landed while the probe was in flight: publishing then would
    *  hand the owner a client it will never close, so it is closed here instead. One step with `close()` — see there. */
   private def publish(client: MongoClient, db: MongoDatabase): Unit = {
-    val published = !state.updateAndGet(conn => if (conn.closed) conn else Conn(closed = false, (Some(client), Some(db)))).closed
-    if (published) logger.warn(s"MongoConnection to $dbName RECOVERED — but every repository wired at boot " +
+    val published = !state.updateAndGet(conn => if conn.closed then conn else Conn(closed = false, (Some(client), Some(db)))).closed
+    if published then logger.warn(s"MongoConnection to $dbName RECOVERED — but every repository wired at boot " +
       "holds no database; the process reports itself unhealthy so it is restarted onto it.")
-    else if (sharedClient.isEmpty) client.close()
+    else if sharedClient.isEmpty then client.close()
   }
 
   private def init(): MongoConnection.Boot =
     settings.connectionString match {
       case None =>
-        if (connectionRequired)
+        if connectionRequired then
           throw new IllegalStateException(
             "MONGODB_URI is not set but a Mongo connection is required — refusing to start.")
         logger.info("MONGODB_URI not set — MongoConnection disabled.")
@@ -257,12 +257,12 @@ class MongoConnection(
   private def unconnected(connectionString: String, exception: Throwable): MongoConnection.Boot = {
     val hint      = MongoConnection.localUriHint(connectionString)
     val transient = MongoConnection.isTransient(exception)
-    if (connectionRequired && !transient)
+    if connectionRequired && !transient then
       throw new IllegalStateException(
         s"MongoConnection init failed and a Mongo connection is required — refusing to start: ${exception.getMessage}$hint",
         exception)
     val unreachable = transient && required != MongoRequirement.Optional
-    if (unreachable)
+    if unreachable then
       logger.error(s"MongoConnection to $dbName is UNREACHABLE (${exception.getMessage}) — " +
         s"starting DEGRADED rather than crash-looping; retrying in the background.$hint")
     else
@@ -278,7 +278,7 @@ object MongoConnection {
 
   /** What a failed connect to a LOCAL URI adds to its log line: how to reach prod, which is never local. */
   private def localUriHint(connectionString: String): String =
-    if (connectionString.contains("127.0.0.1") || connectionString.contains("localhost"))
+    if connectionString.contains("127.0.0.1") || connectionString.contains("localhost") then
       " (local URI — for prod, launch under `scripts/with-prod-mongo.sh`, which opens the ssh tunnel to mongo-1)"
     else ""
 

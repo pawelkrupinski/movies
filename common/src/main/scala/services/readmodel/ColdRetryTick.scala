@@ -51,7 +51,7 @@ object ColdRetryTick {
 
   def decide(streams: Streams, backoff: Backoff, model: ModelReads): Decision = streams match {
     case Streams.Down =>
-      if (backoff.ticksUntilReopen > 0) Decision(Step.Hold(coldReload = model == ModelReads.Cold), backoff.held)
+      if backoff.ticksUntilReopen > 0 then Decision(Step.Hold(coldReload = model == ModelReads.Cold), backoff.held)
       else Decision(Step.Reopen, backoff)
     case Streams.Live =>
       val step = model match {
@@ -75,5 +75,5 @@ object ColdRetryTick {
   }
 
   /** The checkpoint-failure log line's tail: how many ticks the throttle held back since the last line. */
-  def heldSuffix(held: Long): String = if (held > 0) s" ($held more failed since the last line)" else ""
+  def heldSuffix(held: Long): String = if held > 0 then s" ($held more failed since the last line)" else ""
 }

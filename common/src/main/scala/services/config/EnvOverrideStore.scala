@@ -38,7 +38,7 @@ trait EnvOverrideStore {
 class InMemoryEnvOverrideStore extends EnvOverrideStore {
   private val map = new java.util.concurrent.ConcurrentHashMap[String, String]()
   def lookup(key: String): Option[String] = Option(map.get(key))
-  def all(): Map[String, String] = { import scala.jdk.CollectionConverters._; map.asScala.toMap }
+  def all(): Map[String, String] = { import scala.jdk.CollectionConverters.*; map.asScala.toMap }
   def set(key: String, value: String): Boolean = {
     val (k, v) = MongoEnvOverrideStore.decode(tools.BsonRoundTrip(MongoEnvOverrideStore.encode(key, value)))
       .getOrElse(throw new IllegalStateException(s"override $key does not read back as stored"))
@@ -135,7 +135,7 @@ object MongoEnvOverrideStore {
 
   /** A stored override; None for a malformed document. */
   private[config] def decode(d: Document): Option[(String, String)] =
-    for { k <- str(d, "_id"); v <- str(d, "value") } yield k -> v
+    for  k <- str(d, "_id"); v <- str(d, "value")  yield k -> v
 
   private def str(d: Document, key: String): Option[String] =
     d.get(key).filter(_.isString).map(_.asString().getValue)

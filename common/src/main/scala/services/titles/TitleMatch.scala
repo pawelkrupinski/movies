@@ -42,7 +42,7 @@ object TitleMatch {
   /** Fold every Unicode dash variant in `s` to ASCII '-'. Case- and
    *  diacritic-preserving — [[fold]] and [[deburredFold]] layer those on. */
   def foldDashes(s: String): String =
-    if (s.exists(DashVariants)) s.map(c => if (DashVariants(c)) '-' else c) else s
+    if s.exists(DashVariants) then s.map(c => if DashVariants(c) then '-' else c) else s
 
   /** Lower-case + trim + every dash variant to '-', for title equality. Keeps
    *  diacritics — Metacritic, Rotten Tomatoes and Filmweb titles carry them and
@@ -168,7 +168,7 @@ object TitleMatch {
 
   /** Rewrite any Cyrillic in `s` as Latin, leaving everything else untouched. */
   def latinise(s: String): String =
-    if (!s.exists(c => Character.UnicodeBlock.of(c) == Character.UnicodeBlock.CYRILLIC)) s
+    if !s.exists(c => Character.UnicodeBlock.of(c) == Character.UnicodeBlock.CYRILLIC) then s
     else CyrillicToLatin.foldLeft(s.toLowerCase(Locale.ROOT)) { case (acc, (from, to)) => acc.replace(from, to) }
 
   /** The words in `s` long enough to identify a film, transliterated and folded. */

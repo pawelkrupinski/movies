@@ -43,7 +43,7 @@ final class Env(staticSource: String => Option[String]) {
 
   /** Every knob read through this instance so far, sorted by key. */
   def knobs: Seq[Knob] = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     registry.values().asScala.toVector.sortBy(_.key)
   }
 

@@ -1,5 +1,7 @@
 package tools
 
+import scala.compiletime.asMatchable
+
 /**
  * A page's `<script …>…</script>` elements, each as its attribute text and its raw body, read without
  * building the page's DOM: a script's text is raw up to its first `</script` closing (HTML's
@@ -18,7 +20,7 @@ object HtmlScripts {
    *  page only when asked for: a rating page inlines hundreds of kilobytes of script no reader wants. */
   final class Script(val attributes: String, page: String, from: Int, until: Int) {
     def body: String = page.substring(from, until)
-    override def equals(other: Any): Boolean = other match {
+    override def equals(other: Any): Boolean = other.asMatchable match {
       case that: Script => attributes == that.attributes && body == that.body
       case _            => false
     }
@@ -56,8 +58,8 @@ object HtmlScripts {
      *  after any later body: nothing further can match. */
     @scala.annotation.tailrec
     private def scriptFrom(at: Int): Option[(Script, Int)] =
-      if (at < 0) None
-      else if (opensScript(at)) scriptOpenedAt(at)
+      if at < 0 then None
+      else if opensScript(at) then scriptOpenedAt(at)
       else scriptFrom(html.indexOf('<', at + 1))
 
     /** An opening `<script` at `at`, the name a whole word (the regex's `\b`). */
@@ -68,7 +70,7 @@ object HtmlScripts {
     private def scriptOpenedAt(at: Int): Option[(Script, Int)] = {
       val name = at + 1 + Open.length
       val end  = html.indexOf('>', name)
-      if (end == -1) None
+      if end == -1 then None
       else closing(html, end + 1).map { case (bodyEnd, matchEnd) =>
         (new Script(html.substring(name, end), html, end + 1, bodyEnd), matchEnd)
       }
@@ -79,7 +81,7 @@ object HtmlScripts {
   @scala.annotation.tailrec
   private def closing(html: String, from: Int): Option[(Int, Int)] = {
     val at = html.indexOf('<', from)
-    if (at == -1) None
+    if at == -1 then None
     else closingTagEnd(html, at) match {
       case Some(end) => Some((at, end))
       case None      => closing(html, at + 1)
@@ -88,10 +90,10 @@ object HtmlScripts {
 
   /** Where a `</script\s*>` starting at `at` ends, when one does. */
   private def closingTagEnd(html: String, at: Int): Option[Int] =
-    if (!asciiIgnoringCase(html, at + 1, Close)) None
+    if !asciiIgnoringCase(html, at + 1, Close) then None
     else {
       var i = at + 1 + Close.length
-      while (i < html.length && isSpace(html.charAt(i))) i += 1
+      while i < html.length && isSpace(html.charAt(i)) do i += 1
       Option.when(i < html.length && html.charAt(i) == '>')(i + 1)
     }
 
@@ -99,7 +101,7 @@ object HtmlScripts {
    *  folds ASCII only. */
   private def asciiIgnoringCase(html: String, at: Int, lower: String): Boolean = {
     var i = 0
-    while (i < lower.length && at + i < html.length && { val c = html.charAt(at + i); c == lower.charAt(i) || c == lower.charAt(i).toUpper }) i += 1
+    while i < lower.length && at + i < html.length && { val c = html.charAt(at + i); c == lower.charAt(i) || c == lower.charAt(i).toUpper } do i += 1
     i == lower.length
   }
 

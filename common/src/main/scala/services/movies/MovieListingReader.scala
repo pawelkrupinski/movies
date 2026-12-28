@@ -69,7 +69,7 @@ final class MongoMovieListingReader(
       // the dev /debug table, so it degrades loudly instead of refusing to render.
       val read     = stitch.allSlotRows()
       val allSlots = read.getOrElse(Map.empty)
-      if (read.isEmpty)
+      if read.isEmpty then
         logger.warn("MovieRepository.findAllForListing: movie_slots load failed — every migrated film will " +
           "list with no cinemas. The listing is stale, not the corpus.")
       rows.map(dto => stitch.slotsInto(StoredMovieDto.toDomain(dto, normalizer), allSlots.getOrElse(FilmId(dto._id), Map.empty)))

@@ -35,7 +35,7 @@ object BoundedParallel extends Logging {
   /** `f` of each item, in the items' order, at most `maxConcurrent` at a time. */
   def map[A, B](label: String, items: Iterable[A], maxConcurrent: Int)(f: A => B): Seq[B] = {
     val seq = items.toSeq
-    if (seq.isEmpty) Seq.empty
+    if seq.isEmpty then Seq.empty
     else {
       val executionContext = DaemonExecutors.boundedEC(label, maxConcurrent)
       try {
@@ -64,7 +64,7 @@ object BoundedParallel extends Logging {
 
   /** [[firstMatch]] with at most `maxConcurrent` probes in flight, in rounds of that size. */
   def firstMatch[C, A](label: String, candidates: Seq[C], maxConcurrent: Int)(probe: C => Option[A]): Option[A] =
-    if (candidates.isEmpty) None
+    if candidates.isEmpty then None
     else {
       val executionContext = DaemonExecutors.virtualThreadEC(label)
       try

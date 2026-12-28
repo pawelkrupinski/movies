@@ -51,15 +51,15 @@ final class SequelMarker(latestYear: Int) {
   private def ordinalValue(t: String): Option[Int] =
     // `toIntOption`: a number past Int (a phone number or ticket code left in a title) names no
     // instalment, and `toInt` threw out of every comparison that met it.
-    if (t.nonEmpty && t.forall(_.isDigit) && !isYear(t)) t.toIntOption
+    if t.nonEmpty && t.forall(_.isDigit) && !isYear(t) then t.toIntOption
     else RomanValues.get(t).orElse(WordOrdinalValues.get(t))
 
   /** True when `whole` (an edition's tokens, which contain `base`'s tokens as a
    *  prefix or suffix run) names a different film in `base`'s series. */
   def namesAnotherEntry(base: Seq[String], whole: Seq[String]): Boolean = {
     val extras =
-      if (whole.startsWith(base)) whole.drop(base.length)
-      else if (whole.endsWith(base)) whole.dropRight(base.length)
+      if whole.startsWith(base) then whole.drop(base.length)
+      else if whole.endsWith(base) then whole.dropRight(base.length)
       else Nil
     val ordinalRightAfterBase = whole.startsWith(base) && extras.headOption.exists(isOrdinal)
     val partThenOrdinal = extras.sliding(2).exists {
@@ -161,7 +161,7 @@ final class SequelMarker(latestYear: Int) {
     def numbersAt(i: Int): Boolean =
       isOrdinal(t(i)) || (WordOrdinals.contains(t(i)) && i > 0 && PartMarkers.contains(t(i - 1)))
     val at = t.indices.lastIndexWhere(numbersAt)
-    if (at <= 0) None
+    if at <= 0 then None
     else {
       val before = t.take(at)
       val words = before match {
@@ -223,18 +223,18 @@ final class SequelMarker(latestYear: Int) {
    *  ("1917") keeps it. */
   private def withoutYearStamp(t: Seq[String]): Seq[String] = {
     val stripped = t.reverse.dropWhile(isYear).reverse
-    if (stripped.isEmpty) t else stripped
+    if stripped.isEmpty then t else stripped
   }
 
   private def differentUnstamped(a: Seq[String], b: Seq[String]): Boolean =
-    if (a.isEmpty || b.isEmpty) false
-    else if (curatedSiblings(a, b) || numberedDifferently(a, b)) true
-    else if (a.length == b.length)
+    if a.isEmpty || b.isEmpty then false
+    else if curatedSiblings(a, b) || numberedDifferently(a, b) then true
+    else if a.length == b.length then
       (a.lastOption.flatMap(ordinalValue), b.lastOption.flatMap(ordinalValue)) match {
         case (Some(va), Some(vb)) => va != vb
         case _                    => false
       }
-    else if (a.length < b.length) namesAnotherEntry(a, b)
+    else if a.length < b.length then namesAnotherEntry(a, b)
     else namesAnotherEntry(b, a)
 }
 

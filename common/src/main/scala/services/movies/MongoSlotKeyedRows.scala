@@ -71,7 +71,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   def deleteFilm(filmId: FilmId): WriteOutcome = onRows[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("deleteFilm", s"$storeName.deleteFilm($filmId)") {
       val deleted = Await.result(c.deleteMany(SlotKeyed.filmFilter(filmId)).toFuture(), WriteTimeout).getDeletedCount
-      if (deleted > 0)
+      if deleted > 0 then
         RemovalAudit.screeningsCleared(s"$collectionName.deleteFilm", filmId, deleted.toInt, remaining = 0,
           reason = "film-deleted", what = auditedRows)
       WriteOutcome.Written
@@ -94,7 +94,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   protected def replaceFilmRows(c: MongoCollection[Dto], filmId: FilmId, rows: Seq[Dto], keep: Set[String]): Unit = {
     val dropStale = DeleteManyModel[Dto](SlotKeyed.staleSlotsFilter(filmId, keep))
     val pruned    = Await.result(c.bulkWrite(rows.map(replacement) :+ dropStale, new BulkWriteOptions().ordered(true)).toFuture(), BulkWriteTimeout).getDeletedCount
-    if (pruned > 0)
+    if pruned > 0 then
       RemovalAudit.screeningsCleared(s"$collectionName.replaceFilm", filmId, pruned.toInt, remaining = keep.size,
         reason = "stale-slot-prune", what = auditedRows)
   }

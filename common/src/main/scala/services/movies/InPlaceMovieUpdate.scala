@@ -39,7 +39,7 @@ final class InPlaceMovieUpdate(
    *  reports not-present and its side deltas are not applied (no orphan rows): the patch's matched count says so when
    *  there is a patch, and a one-document existence check says so for a side-collection-only change. */
   private def writeUpdate(film: FilmId, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
-    if (matchedMovies(film.value, key, update.patch, at) == 0L) WriteOutcome.Declined("absent")
+    if matchedMovies(film.value, key, update.patch, at) == 0L then WriteOutcome.Declined("absent")
     else update.applySideWrites(film, sides, at)
 
   /** The `movies` documents the update matched: its patch's, or — for a side-collection-only change, which leaves
@@ -94,8 +94,8 @@ object InPlaceMovieUpdate {
   enum MoviesWrite { case None, Dotted, FieldPatch }
 
   def moviesWriteOf(patch: MovieRecordPatch): MoviesWrite =
-    if (patch.isEmpty) MoviesWrite.None
-    else if (patch.data.keysIterator.exists(_.displayName.contains('.'))) MoviesWrite.Dotted
+    if patch.isEmpty then MoviesWrite.None
+    else if patch.data.keysIterator.exists(_.displayName.contains('.')) then MoviesWrite.Dotted
     else MoviesWrite.FieldPatch
 
   /** The rows a dotted replace changed, from how its guarded write ended: one landed, none where the row was absent,

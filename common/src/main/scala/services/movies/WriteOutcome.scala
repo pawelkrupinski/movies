@@ -30,7 +30,7 @@ sealed trait WriteOutcome derives CanEqual {
   def failed: Boolean = false
 
   /** Run `next` only when this did not fail — a composite write reports its first failure. */
-  def andThen(next: => WriteOutcome): WriteOutcome = if (failed) this else next
+  def andThen(next: => WriteOutcome): WriteOutcome = if failed then this else next
 }
 
 object WriteOutcome {

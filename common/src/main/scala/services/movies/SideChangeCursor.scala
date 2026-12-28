@@ -26,7 +26,7 @@ final class SideChangeCursor(
 
   // The re-read is a BLOCKING read, so it (and the fanout) run on `changeApply`, never
   // on this cursor's I/O event loop.
-  def ensureOpen(): Unit = if (handle.get().isEmpty) handle.set(rows.flatMap(_.watchRowsApplied(applyChange, demand)))
+  def ensureOpen(): Unit = if handle.get().isEmpty then handle.set(rows.flatMap(_.watchRowsApplied(applyChange, demand)))
   def close(): Unit      = { handle.getAndSet(None).foreach(h => Try(h.close())); demand.closed() }
 
   /** One side-collection change: re-read the film (stitched) and fan it out, COALESCING
@@ -77,7 +77,7 @@ final class SideChangeCursor(
     val venue  = SideChangeCursor.venueOf(collection, rowId, filmId)
     // Either way the event is acknowledged only once the film is fanned out — by the re-read it
     // opened or the one it rides — see `SideCollectionWatch` and `MovieChangeApply.applyReread`.
-    if (!changeApply.request(filmId, MovieChangeApply.Delivered(collection, demand, applied), debounced = true, arrived.toEpochMilli, venue)) {
+    if !changeApply.request(filmId, MovieChangeApply.Delivered(collection, demand, applied), debounced = true, arrived.toEpochMilli, venue) then {
       metrics.recordCoalescedChange(); demand.applied()
     }
   }

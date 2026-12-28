@@ -75,9 +75,9 @@ object ScrapeHealth {
    *  safe everywhere. */
   def depth(knownShowtimes: Int, batchShowtimes: Int, consecutiveRejections: Int,
             maxConsecutiveRejections: Int = MaxConsecutiveDepthRejections): Depth =
-    if (knownShowtimes >= MinShowtimesForDepthGuard && batchShowtimes < knownShowtimes * PruneFloorRatio) {
+    if knownShowtimes >= MinShowtimesForDepthGuard && batchShowtimes < knownShowtimes * PruneFloorRatio then {
       val consecutive = consecutiveRejections + 1
-      if (consecutive <= maxConsecutiveRejections) Depth.Reject(consecutive) else Depth.AcceptDegraded(consecutive)
+      if consecutive <= maxConsecutiveRejections then Depth.Reject(consecutive) else Depth.AcceptDegraded(consecutive)
     } else Depth.Healthy
 
   /** How long a wall-clock HOLD [[MaxConsecutiveDepthRejections]] actually buys is the
@@ -123,7 +123,7 @@ object ScrapeHealth {
    *  near-total collapse — CineStars Hood River, 7 slots to 1 — no longer slips
    *  through purely because the venue started small. */
   def looksPartial(knownSlots: Int, batchSlots: Int): Boolean =
-    if (knownSlots >= MinSlotsForShrinkGuard) batchSlots < knownSlots * PruneFloorRatio
+    if knownSlots >= MinSlotsForShrinkGuard then batchSlots < knownSlots * PruneFloorRatio
     else knownSlots - batchSlots >= MinAbsoluteDropForShrinkGuard
 
   /** Is this tick from a different upstream listing than the one the venue's stored
@@ -195,11 +195,11 @@ object ScrapeHealth {
   def breadth(knownSlots: Int, batchSlots: Int, consecutiveRejections: Int,
               maxConsecutiveRejections: Int = MaxConsecutiveDepthRejections,
               depth: Depth = Depth.Healthy): Breadth =
-    if (!looksPartial(knownSlots, batchSlots)) Breadth.Healthy
+    if !looksPartial(knownSlots, batchSlots) then Breadth.Healthy
     else {
       val consecutive = consecutiveRejections + 1
       val depthGaveUp = depth match { case _: Depth.AcceptDegraded => true; case _ => false }
-      if (consecutive <= maxConsecutiveRejections && !depthGaveUp) Breadth.Reject(consecutive)
+      if consecutive <= maxConsecutiveRejections && !depthGaveUp then Breadth.Reject(consecutive)
       else Breadth.AcceptDegraded(consecutive)
     }
 

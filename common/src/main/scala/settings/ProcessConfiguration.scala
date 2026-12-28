@@ -49,7 +49,7 @@ final class ProcessConfiguration(val env: Env) {
    *  skipped (named in `unknownCountryCodes`), the default country when none is usable. */
   def workerCountries: WorkerCountries = {
     val resolved = countryCodes.flatMap(Country.byCode).distinct
-    WorkerCountries(if (resolved.isEmpty) Seq(Country.default) else resolved)
+    WorkerCountries(if resolved.isEmpty then Seq(Country.default) else resolved)
   }
 
   /** The `KINOWO_COUNTRIES` codes that name no country — for the boot to warn about. */

@@ -36,8 +36,8 @@ object CadenceReport {
   /** Compact label for a refresh interval: `2h`, `16h`, `2d`, `4d`. */
   def intervalLabel(d: FiniteDuration): String = {
     val hours = d.toHours
-    if (hours >= 24 && hours % 24 == 0) s"${hours / 24}d"
-    else if (hours >= 1)                s"${hours}h"
+    if hours >= 24 && hours % 24 == 0 then s"${hours / 24}d"
+    else if hours >= 1 then                s"${hours}h"
     else                                s"${d.toMinutes}m"
   }
 

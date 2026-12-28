@@ -66,7 +66,7 @@ class ScreeningTokens(
    *  SUB / DUB takes. */
   versions: Option[models.VersionTokens] = None
 ) extends Logging {
-  import ScreeningTokens._
+  import ScreeningTokens.*
 
   /** Distinct labels already reported, so an unrecognised one is logged once per
    *  vocabulary rather than once per screening. */
@@ -75,10 +75,10 @@ class ScreeningTokens(
   /** The token(s) `raw` means — empty when it is not a screening attribute. */
   def canonical(raw: String): List[String] = {
     val k = key(raw)
-    if (k.isEmpty) Nil
-    else if (VoiceoverLabels.contains(k)) voiceover.toList
+    if k.isEmpty then Nil
+    else if VoiceoverLabels.contains(k) then voiceover.toList
     else Canonical.get(k).orElse(LanguageNames.get(k)).getOrElse {
-      if (!NotAScreeningAttribute.contains(k) && reported.add(k))
+      if !NotAScreeningAttribute.contains(k) && reported.add(k) then
         logger.info(s"ScreeningTokens: dropping unrecognised screening label '$raw' — " +
           "add it to Canonical if it names a format, version or accessibility feature")
       Nil

@@ -49,14 +49,14 @@ object TitleRuleTable {
 
     def row(position: Int): Row = {
       val cells = line.split("\t", -1).toSeq.padTo(11, "")
-      if (cells.size > 11) fail("more than 11 columns")
+      if cells.size > 11 then fail("more than 11 columns")
       val Seq(id, kind, cinema, countries, flags, effect, season, pattern, replacement, note, examples) = cells: @unchecked
-      if (id.isEmpty || pattern.isEmpty) fail("no id or no pattern")
+      if id.isEmpty || pattern.isEmpty then fail("no id or no pattern")
       val flagSet = flagsOf(flags)
-      if (!Effects(effect)) fail(s"unknown effect '$effect'")
-      if (season.nonEmpty && !Season.matches(season)) fail(s"season '$season' is not mmm or mmm-mmm")
+      if !Effects(effect) then fail(s"unknown effect '$effect'")
+      if season.nonEmpty && !Season.matches(season) then fail(s"season '$season' is not mmm or mmm-mmm")
       val scope = scopeOf(kind)
-      if ((kind == "venue") != cinema.nonEmpty) fail("a venue row names its cinema, and only a venue row does")
+      if (kind == "venue") != cinema.nonEmpty then fail("a venue row names its cinema, and only a venue row does")
       val rule = TitleRule(id, scope, Option.when(cinema.nonEmpty)(TitleRuleKey(cinema)), pattern, replacement,
         reach = reachOf(flagSet),
         order = position, tag = Option.when(kind == "banner")("programmePrefix"), note = Option.when(note.nonEmpty)(note),
@@ -66,9 +66,9 @@ object TitleRuleTable {
     }
 
     /** Every match for a row flagged `all`, else the first. */
-    private def reachOf(flags: Set[String]): MatchReach = if (flags("all")) MatchReach.EveryMatch else MatchReach.FirstMatch
+    private def reachOf(flags: Set[String]): MatchReach = if flags("all") then MatchReach.EveryMatch else MatchReach.FirstMatch
     /** A `name` row's replacement is a proper name; every other kind's, one language's words. */
-    private def wordsOf(kind: String): ReplacementWords = if (kind == "name") ReplacementWords.ProperName else ReplacementWords.LanguageWords
+    private def wordsOf(kind: String): ReplacementWords = if kind == "name" then ReplacementWords.ProperName else ReplacementWords.LanguageWords
 
     private def flagsOf(flags: String): Set[String] = {
       val flagSet = flags.split(',').map(_.trim).filter(_.nonEmpty).toSet
@@ -87,12 +87,12 @@ object TitleRuleTable {
       Option.when(countries.nonEmpty)(countries.split(',').toSet.map(code => Country.byCode(code.trim).getOrElse(fail(s"unknown country '$code'"))))
 
     private def examplesOf(examples: String): Seq[(String, String)] = {
-      if (examples.isEmpty) fail("no examples: a row needs at least one [billing, reading] pair")
+      if examples.isEmpty then fail("no examples: a row needs at least one [billing, reading] pair")
       val pairs = tools.JsonText.decoded[Seq[Seq[String]]](examples).getOrElse(fail("examples are not a JSON list of pairs")).map {
         case Seq(title, query) => title -> query
         case other             => fail(s"an example is a [billing, reading] pair, not $other")
       }
-      if (pairs.isEmpty) fail("no examples: a row needs at least one [billing, reading] pair")
+      if pairs.isEmpty then fail("no examples: a row needs at least one [billing, reading] pair")
       pairs
     }
   }

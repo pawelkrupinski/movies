@@ -93,7 +93,7 @@ case class ResolvedMovie(
   /** This film as `country` serves it — see [[ResolvedRatings.servedIn]]. Itself, not a
    *  copy, wherever nothing is withheld. */
   def servedIn(country: Country): ResolvedMovie =
-    if (country.filmwebEnabled) this else copy(ratings = ratings.servedIn(country))
+    if country.filmwebEnabled then this else copy(ratings = ratings.servedIn(country))
 }
 
 /**
@@ -127,5 +127,5 @@ case class ResolvedRatings(
    *  empty URL is the one every surface declines to link (`WebHref` takes only
    *  http(s)), and the value a stored row missing the field decodes to. */
   def servedIn(country: Country): ResolvedRatings =
-    if (country.filmwebEnabled) this else copy(filmweb = None, filmwebUrl = "")
+    if country.filmwebEnabled then this else copy(filmweb = None, filmwebUrl = "")
 }

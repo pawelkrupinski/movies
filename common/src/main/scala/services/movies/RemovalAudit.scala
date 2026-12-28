@@ -42,7 +42,7 @@ object RemovalAudit {
   private def sample(ids: Iterable[?], cap: Int = 20): String = {
     val all  = ids.toSeq
     val head = all.take(cap).mkString(", ")
-    if (all.sizeIs > cap) s"$head, (+${all.size - cap} more)" else head
+    if all.sizeIs > cap then s"$head, (+${all.size - cap} more)" else head
   }
 
   /** One whole film row removed from the corpus (`movies`) or evicted from the cache. */
@@ -53,7 +53,7 @@ object RemovalAudit {
    *  daily unscreened cleanup) — the highest-signal "many films vanished" line. */
   def filmsRemoved(source: String, ids: Iterable[String], reason: String): Unit = {
     val all = ids.toSeq
-    if (all.nonEmpty) logger.info(s"[$source] ${all.size} film(s) removed: reason=$reason ids=[${sample(all)}]")
+    if all.nonEmpty then logger.info(s"[$source] ${all.size} film(s) removed: reason=$reason ids=[${sample(all)}]")
   }
 
   /** Side-collection rows (`screenings`, `movie_slots`) removed because their film has
@@ -63,14 +63,14 @@ object RemovalAudit {
    *  for, so the ids go on the record. */
   def twinlessScreeningsRemoved(source: String, screenings: Long, filmIds: Iterable[FilmId]): Unit = {
     val all = filmIds.toSeq
-    if (all.nonEmpty)
+    if all.nonEmpty then
       logger.info(s"[$source] $screenings screenings row(s) removed whose movie_slots twin is gone, under " +
         s"${all.size} film id(s): reason=twinless ids=[${sample(all)}]")
   }
 
   def strandedSideRowsRemoved(source: String, screenings: Long, slots: Long, filmIds: Iterable[FilmId]): Unit = {
     val all = filmIds.toSeq
-    if (all.nonEmpty)
+    if all.nonEmpty then
       logger.info(s"[$source] $screenings screenings row(s) + $slots slot row(s) removed under ${all.size} " +
         s"film id(s) with no movies document: reason=stranded ids=[${sample(all)}]")
   }
@@ -79,7 +79,7 @@ object RemovalAudit {
    *  daily retired-venue sweep ([[RetiredVenueRows]]). Names every venue with its row
    *  count: a venue on this line that is still screening is the incident to look for. */
   def retiredVenueRowsRemoved(source: String, screenings: Long, slots: Long, perVenue: Map[String, Long]): Unit =
-    if (perVenue.nonEmpty)
+    if perVenue.nonEmpty then
       logger.info(s"[$source] $screenings screenings row(s) + $slots slot row(s) removed under ${perVenue.size} " +
         s"venue(s) no longer on the roster: reason=retired-venue venues=[" +
         s"${sample(perVenue.toSeq.sortBy(_._1).map { case (venue, rows) => s"$venue=$rows" })}]")
@@ -98,7 +98,7 @@ object RemovalAudit {
    *  have deleted rows stays on the record. */
   def cleanupSkipped(source: String, ids: Iterable[String], reason: String): Unit = {
     val all = ids.toSeq
-    if (all.nonEmpty)
+    if all.nonEmpty then
       logger.info(s"[$source] SKIPPED ${all.size} row(s) the cache called unscreened: " +
         s"reason=$reason ids=[${sample(all)}]")
   }
@@ -108,8 +108,8 @@ object RemovalAudit {
   def screeningsCleared(source: String, filmId: FilmId | CardId, slots: Int, remaining: Int, reason: String,
                         what: String = "screenings"): Unit = {
     val whole = remaining == 0
-    val line = s"[$source] $what ${if (whole) "CLEARED" else "trimmed"}: filmId=$filmId slots=$slots reason=$reason"
-    if (whole) logger.info(line) else logger.debug(line)
+    val line = s"[$source] $what ${if whole then "CLEARED" else "trimmed"}: filmId=$filmId slots=$slots reason=$reason"
+    if whole then logger.info(line) else logger.debug(line)
   }
 
   /** One cinema slot / showtime removed — routine churn, DEBUG. */

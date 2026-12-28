@@ -11,5 +11,5 @@ enum EmptyListing derives CanEqual {
 object EmptyListing {
   /** The source said so only when every listing composed did. */
   def of(listings: Seq[EmptyListing]): EmptyListing =
-    if (listings.forall(_ == NoScheduleListed)) NoScheduleListed else Unvouched
+    if listings.forall(_ == NoScheduleListed) then NoScheduleListed else Unvouched
 }

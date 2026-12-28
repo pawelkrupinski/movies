@@ -182,7 +182,7 @@ object CountryNames {
    *  German). Names the alias map doesn't recognise (or that have no ISO entry)
    *  fall back to the trimmed input, so an exotic country still passes through. */
   def canonical(raw: String, language: Locale): String =
-    if (language.getLanguage == "pl") canonical(raw)
+    if language.getLanguage == "pl" then canonical(raw)
     else {
       val folded = canonical(raw) // fold spelling variants via the alias map first
       IsoOf.get(folded.toLowerCase(Locale.ROOT)) match {
@@ -190,7 +190,7 @@ object CountryNames {
           val name = Locale.of("", iso).getDisplayCountry(language)
           // The JDK returns the bare code for a country it can't localise; keep
           // the folded name rather than leaking "US" to the reader.
-          if (name.nonEmpty && name != iso) name else folded
+          if name.nonEmpty && name != iso then name else folded
         case None => folded
       }
     }
@@ -226,12 +226,12 @@ object CountryNames {
   /** Every country's name as each served language spells it ("Vereinigte Staaten", "Estados Unidos"),
    *  lower-cased — the alias map folds only the spellings the Polish corpus used. */
   private lazy val NamesAnyLanguage: Set[String] =
-    for {
+    for
       iso      <- Locale.getISOCountries.toSet
       language <- Set(Locale.ENGLISH, Locale.GERMAN, Locale.of("es"), Locale.of("pl"))
       name      = Locale.of("", iso).getDisplayCountry(language)
       if name.nonEmpty && name != iso
-    } yield name.toLowerCase(Locale.ROOT)
+    yield name.toLowerCase(Locale.ROOT)
 
   /** Whether `name` names a country, in any served language or a spelling the alias map knows ("USA"). */
   def isCountry(name: String): Boolean =

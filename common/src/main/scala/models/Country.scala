@@ -64,7 +64,7 @@ sealed abstract class Country(
    *  a prefix of `"/uk"` would put the landing at `/uk` and every other page at
    *  `/uk/…`; with `"/uk/"` the landing is `/uk/` and the reverse routes emit
    *  the same shape a country at the root does, one segment deeper. */
-  def mountPath: String = if (pathPrefix.isEmpty) "/" else s"$pathPrefix/"
+  def mountPath: String = if pathPrefix.isEmpty then "/" else s"$pathPrefix/"
 
   /** Does THIS deployment answer the brand FRONT DOOR for `host`?
    *
@@ -186,9 +186,9 @@ sealed abstract class Country(
   /** [[redirectFor]]'s page with the kind of old address the slug is — what the
    *  web's legacy-address usage metric is labelled by — in one lookup. */
   def redirect(slug: CitySlug): Option[SlugRedirect] =
-    if (bySlug.contains(slug)) None
+    if bySlug.contains(slug) then None
     else renamedSlugs.get(slug).map { to =>
-      SlugRedirect(to, if (CitySlugSuccession.FormerlyQualified.of(this).contains(slug)) SlugRedirectKind.FormerlyQualified
+      SlugRedirect(to, if CitySlugSuccession.FormerlyQualified.of(this).contains(slug) then SlugRedirectKind.FormerlyQualified
                        else SlugRedirectKind.Retired)
     }.orElse(slugAliases.get(slug).map(SlugRedirect(_, SlugRedirectKind.Alias)))
 
@@ -223,7 +223,7 @@ sealed abstract class Country(
    *  `og-home.jpg`; every other country gets a per-code card so a UK deployment's
    *  preview shows English posters, a German one German — the same asset path is
    *  served by every deployment (one build), so all these files are checked in. */
-  def homeOgImage: String = if (this == Country.default) "og-home.jpg" else s"og-home-$code.jpg"
+  def homeOgImage: String = if this == Country.default then "og-home.jpg" else s"og-home-$code.jpg"
 }
 
 /** A country's subtitled/dubbed [[Showtime.format]] tokens — see

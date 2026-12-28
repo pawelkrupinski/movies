@@ -91,7 +91,7 @@ object ListingKey {
   def parse(stored: String): Option[ListingKey] = stored.split(Separator, -1).toList match {
     case "N" :: venue :: page :: raw :: Nil => Some(Native(venue, page, raw))
     case "P" :: venue :: raw :: year :: dirs =>
-      if (year.isEmpty) Some(Published(venue, raw, None, dirs))
+      if year.isEmpty then Some(Published(venue, raw, None, dirs))
       else year.toIntOption.map(y => Published(venue, raw, Some(y), dirs))
     case _ => None
   }
@@ -109,10 +109,10 @@ object ListingKey {
    *  compared field by field rather than built per comparison: sorting a US projection's ~100k keys made two tuples,
    *  a year string and a joined string at every one of its ~2M comparisons. So no `(a, b) match` and no iterator here
    *  either: each is an object a comparison, free only where the JIT's escape analysis happens to remove it. */
-  implicit object ordering extends Ordering[ListingKey] {
+  given ordering: Ordering[ListingKey] = new Ordering[ListingKey] {
     def compare(a: ListingKey, b: ListingKey): Int = {
       val byVenue = a.venue.compareTo(b.venue)
-      if (byVenue != 0) byVenue
+      if byVenue != 0 then byVenue
       else a match {
         case x: Native    => b match { case y: Native => natives(x, y); case _: Published => -1 }
         case x: Published => b match { case y: Published => publisheds(x, y); case _: Native => 1 }
@@ -120,32 +120,32 @@ object ListingKey {
     }
     private def natives(a: Native, b: Native): Int = {
       val byPage = a.page.compareTo(b.page)
-      if (byPage != 0) byPage else a.rawTitle.compareTo(b.rawTitle)
+      if byPage != 0 then byPage else a.rawTitle.compareTo(b.rawTitle)
     }
     private def publisheds(a: Published, b: Published): Int = {
       val byRaw = a.rawTitle.compareTo(b.rawTitle)
-      if (byRaw != 0) byRaw
+      if byRaw != 0 then byRaw
       else {
         val byYear = years(a.year, b.year)
-        if (byYear != 0) byYear else directors(a.directors, b.directors)
+        if byYear != 0 then byYear else directors(a.directors, b.directors)
       }
     }
     // As the years' text compares: none first; two of as many digits as their numbers do.
     private def years(a: Option[Int], b: Option[Int]): Int = a match {
       case Some(x) => b match { case Some(y) => yearTexts(x, y); case None => 1 }
-      case None    => if (b.isEmpty) 0 else -1
+      case None    => if b.isEmpty then 0 else -1
     }
     private def yearTexts(x: Int, y: Int): Int =
-      if (asManyDigits(x, y)) Integer.compare(x, y) else x.toString.compareTo(y.toString)
+      if asManyDigits(x, y) then Integer.compare(x, y) else x.toString.compareTo(y.toString)
     private def asManyDigits(x: Int, y: Int): Boolean = x >= 0 && y >= 0 && digits(x) == digits(y)
-    private def digits(n: Int): Int = if (n < 10) 1 else 1 + digits(n / 10)
+    private def digits(n: Int): Int = if n < 10 then 1 else 1 + digits(n / 10)
     // As the directors joined by NUL compare: name by name, a list that runs out first ordering first.
     @tailrec private def directors(a: Seq[String], b: Seq[String], at: Int = 0): Int = {
       val (moreA, moreB) = (a.lengthCompare(at) > 0, b.lengthCompare(at) > 0)
-      if (!moreA || !moreB) java.lang.Boolean.compare(moreA, moreB)
+      if !moreA || !moreB then java.lang.Boolean.compare(moreA, moreB)
       else {
         val byName = a(at).compareTo(b(at))
-        if (byName != 0) byName else directors(a, b, at + 1)
+        if byName != 0 then byName else directors(a, b, at + 1)
       }
     }
   }

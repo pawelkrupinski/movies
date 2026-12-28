@@ -69,11 +69,11 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
       instant("submittedAt").getOrElse(submittedAt), 0, None, None, instant("nextEligibleAt"), instant("enqueuedAt"))
     val result = rows.modify { current =>
       // `complete` removes the row, so any row still present with this key is active.
-      if (current.values.exists(_.dedupKey == dedupKey)) (current, EnqueueResult.Duplicate)
+      if current.values.exists(_.dedupKey == dedupKey) then (current, EnqueueResult.Duplicate)
       else (current.updated(id, row), EnqueueResult.Added)
     }
     // Ring only for genuinely new work — a duplicate is a no-op, exactly like MongoTaskQueue's insert-only change-stream signal.
-    if (result == EnqueueResult.Added) waitingListeners.asScala.foreach(_(notBefore))
+    if result == EnqueueResult.Added then waitingListeners.asScala.foreach(_(notBefore))
     result
   }
 
@@ -86,7 +86,7 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
   }
 
   override def raise(dedupKey: String, claimFrom: Instant): Boolean = {
-    def earlier(at: Instant) = if (at.isAfter(claimFrom)) claimFrom else at
+    def earlier(at: Instant) = if at.isAfter(claimFrom) then claimFrom else at
     // an eligibility already set later moves to `claimFrom`; none set is eligible already
     changeWaiting(dedupKey)(r => r.copy(submittedAt = earlier(r.submittedAt), nextEligibleAt = r.nextEligibleAt.map(earlier)))
   }
