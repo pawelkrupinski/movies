@@ -35,7 +35,8 @@ Cineworld, which 403s CI's own address, was booked as refusing 66/66; in #2265 t
 on 53 of Cineworld's 156 asks, `HTTP/1.1 header parser received no bytes`).
 
 AN ORIGIN DOWN FOR EVERYONE is no verdict on our route either (the owner, 2026-11-14, deciding Record scrape fixtures
-#186): a refusal whose `direct:` AND `proxy:` legs both got an HTTP 5xx, or both timed out (Record scrape fixtures #207:
+#186): a refusal whose `direct:` AND `proxy:` legs both got an HTTP 5xx, both failed to verify the origin's certificate
+(Record scrape fixtures #294: kinopodbaranami.pl's expired on 2026-12-27), or both timed out (Record scrape fixtures #207:
 www.iluzjon.fn.org.pl let 25 of 28 asks time out on both legs, then answered in 0.3 s) -- the origin failing for CI and
 for production's route alike, as www.kinomuza.pl answered 503 to all 22 of #186's asks and to every request for hours
 after -- is the site's outage. An origin flagged `refusing` with most of its refusals so is `origin-down`: UNKNOWN, exit 3, a warning
@@ -95,9 +96,11 @@ LEFT_TO_EXPIRE = {"letterboxd.com": "the IMDb-id ladder stopped asking its /tmdb
 PROXY_DOWN = re.compile(r"^\s*proxy: (?:[\w.]*\.)?(?:IOException: (?:Tunnel failed|HTTP/1\.1 header parser received no bytes)|"
                         r"HttpTimeoutException: proxy tunneling CONNECT request timed out|HttpConnectTimeoutException|"
                         r"ConnectException|NoRouteToHostException|UnknownHostException)", re.M)
-# A composite failure whose every route reached the origin and got a server error, or whose request timed out on every
-# route (a proxy CONNECT that timed out is PROXY_DOWN, above): the origin down for everyone.
-_ORIGIN_FAILED = r"(?:[\w.]*\.)?(?:HttpStatusException: HTTP 5\d\d\b|HttpTimeoutException: request timed out)"
+# A composite failure whose every route reached the origin and got a server error, whose request timed out on every
+# route (a proxy CONNECT that timed out is PROXY_DOWN, above), or whose origin served a certificate no route could
+# verify (an expired one: Record scrape fixtures #294): the origin down for everyone.
+_ORIGIN_FAILED = (r"(?:[\w.]*\.)?(?:HttpStatusException: HTTP 5\d\d\b|HttpTimeoutException: request timed out|"
+                  r"SSLHandshakeException: (?:\(certificate_unknown\) )?PKIX path building failed)")
 DIRECT_5XX = re.compile(r"^\s*direct: " + _ORIGIN_FAILED, re.M)
 PROXY_5XX = re.compile(r"^\s*proxy: " + _ORIGIN_FAILED, re.M)
 UNKNOWN_EXIT = 3
@@ -360,7 +363,7 @@ def _unknown_notes(this: Manifest, unknown: list[Flag]) -> str:
     if down:
         text += ("\n\n**UNKNOWN: down for everyone** -- " +
                  ", ".join(f"{f.origin} ({origins[f.origin].get('originDown', 0)} of {origins[f.origin]['refused']} "
-                           "refusals a 5xx or a timeout both direct and through the proxy)" for f in down) +
+                           "refusals a 5xx, a timeout or a certificate failure both direct and through the proxy)" for f in down) +
                  ": the site's own outage, not a block on us; its previous recording is kept")
     return text
 
@@ -386,7 +389,7 @@ def _what(flag: Flag, counts: OriginCounts) -> str:
         return (f"refused {share(counts)} of what this recording asked it, {counts.get('proxyDown', 0)} with the residential "
                 "proxy unreachable -- proxy unreachable, the origin not judged")
     if flag.reason == "origin-down":
-        return (f"answered {counts.get('originDown', 0)} of {counts['refused']} refusals with a 5xx or a timeout both direct and "
+        return (f"answered {counts.get('originDown', 0)} of {counts['refused']} refusals with a 5xx, a timeout or a certificate failure both direct and "
                 "through the proxy -- down for everyone, its previous recording kept")
     return "held responses in the last green recording and holds none now"
 

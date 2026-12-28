@@ -263,6 +263,28 @@ class RecordingHealthTest(unittest.TestCase):
                          [("www.iluzjon.fn.org.pl", "origin-down")])
         self.assertEqual(health.main([str(self.tree.root), "--since", str(SINCE)]), health.UNKNOWN_EXIT)
 
+    def test_an_origin_whose_certificate_fails_on_every_route_is_down_for_everyone_too(self):
+        # Record scrape fixtures #294: kinopodbaranami.pl's certificate expired 2026-12-27T22:33Z, so all 23 of the
+        # recording's asks failed the TLS handshake direct AND through production's proxy -- the site's outage, not a block.
+        url = "https://kinopodbaranami.pl/film.php?film_id=13146"
+        pkix = ("SSLHandshakeException: (certificate_unknown) PKIX path building failed: "
+                "sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target")
+        both = ("tools.AllBackendsFailedException: All 2 backends failed for getBytes " + url + ":\n"
+                "  direct: " + pkix + "\n  proxy: " + pkix)
+        self.tree.response("kinopodbaranami.pl", BEFORE, 60)
+        self.tree.failure(url, "", DURING, 23, message=both)
+        manifest = self.manifest()
+        self.assertEqual(manifest["origins"]["kinopodbaranami.pl"]["originDown"], 23)
+        self.assertEqual([(f.origin, f.reason) for f in health.judge(manifest, None)], [("kinopodbaranami.pl", "origin-down")])
+        self.assertEqual(health.main([str(self.tree.root), "--since", str(SINCE)]), health.UNKNOWN_EXIT)
+
+    def test_a_certificate_failure_on_our_direct_path_with_a_block_through_the_proxy_stays_refusing(self):
+        url = "https://kinopodbaranami.pl/film.php?film_id=1"
+        blocked = ("tools.AllBackendsFailedException: All 2 backends failed:\n  direct: SSLHandshakeException: "
+                   "(certificate_unknown) PKIX path building failed\n  proxy: HttpStatusException: HTTP 403 for GET " + url)
+        self.tree.failure(url, "", DURING, 25, message=blocked)
+        self.assertEqual([(f.origin, f.reason) for f in health.judge(self.manifest(), None)], [("kinopodbaranami.pl", "refusing")])
+
     def test_a_timeout_on_our_direct_path_with_a_block_through_the_proxy_stays_refusing(self):
         url = "https://www.iluzjon.fn.org.pl/filmy/info/1/x.html"
         blocked = ("tools.AllBackendsFailedException: All 2 backends failed:\n  direct: HttpTimeoutException: request timed out"
