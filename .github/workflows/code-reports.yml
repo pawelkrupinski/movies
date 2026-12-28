@@ -17,10 +17,12 @@ name: Code reports
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json (identity, past one 6 h job, is cut
 #                       into twelve size-balanced shards, `mutation-report-identity-<i>of12`, whose disjoint files the gate merges; its three
 #                       whole-resolve harnesses left out, code_reports.py MUTATION_EXCLUDED_SPECS). Under the
-#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.7, bitcashier's GitHub
+#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.8, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
 #                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
-#                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone.
+#                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone. Each row hands the fork
+#                       its previous report (the plan's `previous`: the newest other run keeping the row's artifact), so a
+#                       mutant's earlier killer runs first; none kept, the row runs without it.
 #   uncovered gate      (the coverage job's last step, over its own reports, where scoverage's absolute paths are the
 #                       checkout's) python3 -m ratchets.uncovered_gate check: test/resources/uncovered-baseline.tsv.
 #   mutants gate        every module's mutation artifact into target/, then python3 -m ratchets.mutants_gate check:
@@ -29,7 +31,8 @@ name: Code reports
 # a report alone. A fall is recorded by `update` over the artifacts in a commit; a rise needs a test (or `Coverage:` /
 # `Mutation:` and its row raised).
 #
-# By hand: `gh workflow run code-reports.yml -f reports=mutation -f modules=base` (empty: both reports, every module).
+# By hand: `gh workflow run code-reports.yml -f reports=mutation -f modules=base` (empty: both reports, every module;
+# a sharded module's row alone by its name, `-f modules=identity-2of12`).
 # Every path an artifact keeps lies in the checkout, so it holds them at their repository paths (upload-artifact roots
 # them at the paths' common ancestor), where the library's gates read them. Neither job saves the sbt build cache: an instrumented build is never one another job restores.
 on:
@@ -47,7 +50,7 @@ on:
                 type: string
                 default: ''
             modules:
-                description: The production modules, comma-separated (empty is every one)
+                description: The production modules, or a shard's row (identity-2of12), comma-separated (empty is every one)
                 required: false
                 type: string
                 default: ''
@@ -67,6 +70,10 @@ jobs:
     plan:
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5
+        # actions: read lists each mutation row's previous report artifact.
+        permissions:
+            contents: read
+            actions: read
         outputs:
             coverage: ${{ steps.plan.outputs.coverage }}
             mutation: ${{ steps.plan.outputs.mutation }}
@@ -92,7 +99,10 @@ jobs:
               env:
                   REPORTS: ${{ inputs.reports }}
                   MODULES: ${{ inputs.modules }}
-              run: python3 scripts/code_reports.py plan --reports "$REPORTS" --modules "$MODULES" >> "$GITHUB_OUTPUT"
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  python3 scripts/code_reports.py plan --reports "$REPORTS" --modules "$MODULES" \
+                      --repository "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
             - name: Which measure lane do the reports queue in?
               id: lane
               run: scripts/ci/measure-lane.sh explore >> "$GITHUB_OUTPUT"
@@ -190,10 +200,14 @@ jobs:
         # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
         # four the fork first runs keep 360 until a run measures them.
         timeout-minutes: ${{ matrix.module == 'base' && 15 || matrix.module == 'http' && 25 || matrix.module == 'scrapers' && 250 || 360 }}
+        # actions: read downloads the row's previous report from the run the plan named.
+        permissions:
+            contents: read
+            actions: read
         strategy:
             fail-fast: false
             max-parallel: 1
-            # A row a module, a row a shard of the module code_reports.py SHARDED_MODULES cuts: {module, shard, name}.
+            # A row a module, a row a shard of the module code_reports.py SHARDED_MODULES cuts: {module, shard, name, previous}.
             matrix:
                 include: ${{ fromJson(needs.plan.outputs.mutation-rows) }}
         steps:
@@ -227,6 +241,17 @@ jobs:
             - name: Wait for MongoDB, started in the background above
               if: matrix.module == 'common' || matrix.module == 'identity' || matrix.module == 'web' || matrix.module == 'worker'
               run: scripts/ci/in-background.sh wait mongo-start 240
+            # The fork's killer-first order reads the row's last report (stryker4s-report/<timestamp>/report.json in it);
+            # one gone since the plan looked only loses the order, never the row.
+            - name: The row's previous report, from the run the plan named
+              if: matrix.previous != ''
+              continue-on-error: true
+              uses: actions/download-artifact@v6
+              with:
+                  name: mutation-report-${{ matrix.name }}
+                  run-id: ${{ matrix.previous }}
+                  github-token: ${{ github.token }}
+                  path: target/previous-mutation-report
             - name: Mutation testing of ${{ matrix.module }}
               env:
                   MODULE: ${{ matrix.module }}
@@ -240,7 +265,7 @@ jobs:
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### ${{ matrix.name }}"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}

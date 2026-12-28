@@ -14,24 +14,31 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       `target/scala-<version>/scoverage-report/scoverage.xml`. Prints a line a module and one for the aggregate (`all`):
       name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
 
-  scripts/mutation-report <module> [--shard I/N] [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE]
+  scripts/mutation-report <module> [--shard I/N] [--previous-report DIR] [--concurrency N] [--sbt PROGRAM] [--cores N]
+                          [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
       compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
       mutants by status. --shard I/N: only the I-th of N size-balanced groups of the module's sources (SHARDED_MODULES: the
       identity module outgrew one 6 h job), every spec still run but MUTATION_EXCLUDED_SPECS' (identity's three
       whole-resolve harnesses, paid once a mutant); the shards' reports name disjoint files, which the surviving-mutants gate
-      merges. --concurrency: test runners (default 2). The weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.7, from GitHub Packages), which mutates every source
+      merges. --previous-report: the newest report.json under DIR, an earlier run's of the same row, handed to the fork
+      (`strykerPreviousReport`: each mutant's covering test files run its earlier killer first; upstream has no such
+      setting, so only the workflow passes it; none found sets nothing). --concurrency: test runners (default 2). The
+      weekly workflow runs it under the stryker4s fork
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.8, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
       keeps upstream (project/stryker4s.sbt).
 
-  scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
+  scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...] [--repository O/R --run ID]
       the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>`,
-      `mutation-rows=<json list of {module, shard, name}>` (a row a module, a SHARDED_MODULES module a row a shard), and `coverage-gate` / `mutation-gate` (true when that report runs over EVERY module:
+      `mutation-rows=<json list of {module, shard, name, previous}>` (a row a module, a SHARDED_MODULES module a row a
+      shard; `previous` the newest other run of the repository still keeping the row's `mutation-report-<name>` artifact,
+      empty for none or when gh cannot say), and `coverage-gate` / `mutation-gate` (true when that report runs over EVERY module:
       only a whole report is judged by the library's uncovered and surviving-mutants gates) for $GITHUB_OUTPUT. Empty
-      flags (a scheduled run's) are both reports, every module.
+      flags (a scheduled run's) are both reports, every module. A module may be named by one of its rows
+      (`identity-2of12`): that row alone.
 
   --modules   every production module by default (PRODUCTION_MODULES)
   --sbt       the sbt to run (default: scripts/sbt-warm --local, this checkout's kept server, charged by the governor;
@@ -63,6 +70,7 @@ from mutation_check import newest_report, settings  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from vcs.tool_github import GitHub  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The modules holding production code with unit specs of their own (geodata has none; the kits, e2e, quality and
@@ -168,14 +176,17 @@ def parsed_shard(text: str) -> Tuple[int, int]:
     return int(index), int(count)
 
 
-def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = ()) -> List[str]:
+def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = (), previous: Optional[str] = None
+                      ) -> List[str]:
     """scripts/mutation-check's settings over every source of the module (`sources`: only these, a shard's), every one of its
-    specs (and, for a module with an `it` config, its integration suites: they need Mongo, MONGODB_URI)."""
+    specs (and, for a module with an `it` config, its integration suites: they need Mongo, MONGODB_URI); `previous`, an
+    earlier run's report.json, handed to the stryker4s fork, which runs a mutant's earlier killing test file first."""
     excluded = [f"!{spec}" for spec in MUTATION_EXCLUDED_SPECS.get(module, ())]
     commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], excluded, concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
     # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
-    keep = [f"set {module}/strykerCleanTmpDir := false"]
+    keep = [f"set {module}/strykerCleanTmpDir := false"] + (
+        [f'set {module}/strykerPreviousReport := file("{previous}")'] if previous else [])
     return commands[:-1] + keep + widening + commands[-1:]
 
 
@@ -193,37 +204,68 @@ PLANNED = {"": ("coverage", "mutation"), "both": ("coverage", "mutation"), "cove
 
 def mutation_rows(modules: Sequence[str]) -> List[Mapping[str, str]]:
     """The mutation job's matrix rows: a row a module, a SHARDED_MODULES module a row a shard (`shard` is `I/N`, empty for
-    a whole module; `name` names the job and its artifact)."""
+    a whole module; `name` names the job and its artifact; `previous`, the run keeping its last report, empty: the plan's)."""
     rows: List[Mapping[str, str]] = []
     for module in modules:
         count = SHARDED_MODULES.get(module, 0)
         rows += ([{"module": module, "shard": f"{i}/{count}", "name": f"{module}-{i}of{count}"} for i in range(1, count + 1)]
                  if count else [{"module": module, "shard": "", "name": module}])
-    return rows
+    return [{**row, "previous": ""} for row in rows]
 
 
-def plan(reports: str, modules: Sequence[str]) -> List[str]:
-    """The plan job's output lines; ValueError on an unknown report or module."""
-    unknown = [m for m in modules if m not in PRODUCTION_MODULES]
+def chosen_rows(modules: Sequence[str]) -> List[Mapping[str, str]]:
+    """The rows `modules` names: every row of a module named, and a row named by its own name (`identity-2of12`)."""
+    return [row for row in mutation_rows(PRODUCTION_MODULES)
+            if not modules or row["module"] in modules or row["name"] in modules]
+
+
+def plan(reports: str, modules: Sequence[str], previous: Optional[Mapping[str, str]] = None) -> List[str]:
+    """The plan job's output lines; ValueError on an unknown report, module or row."""
+    names = {row["name"] for row in mutation_rows(PRODUCTION_MODULES)}
+    unknown = [m for m in modules if m not in PRODUCTION_MODULES and m not in names]
     if reports not in PLANNED or unknown:
         raise ValueError(f"unknown report {reports!r} or module(s) {' '.join(unknown)} "
-                         f"(reports: coverage mutation both; modules: {' '.join(PRODUCTION_MODULES)})")
-    chosen = [m for m in PRODUCTION_MODULES if not modules or m in modules]
-    every = len(chosen) == len(PRODUCTION_MODULES)  # a gate judges a whole report: a narrowed one would read as files gone
+                         f"(reports: coverage mutation both; modules: {' '.join(PRODUCTION_MODULES)}, or a row: "
+                         f"identity-1of{SHARDED_MODULES['identity']})")
+    rows = [{**row, "previous": (previous or {}).get(row["name"], "")} for row in chosen_rows(modules)]
+    chosen = [m for m in PRODUCTION_MODULES if any(row["module"] == m for row in rows)]
+    # a gate judges a whole report: a narrowed one (a module, or a row of one, left out) would read as files gone
+    every = len(rows) == len(mutation_rows(PRODUCTION_MODULES))
     return [f"coverage={str('coverage' in PLANNED[reports]).lower()}",
             f"mutation={str('mutation' in PLANNED[reports]).lower()}",
-            f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(mutation_rows(chosen))}",
+            f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(rows)}",
             f"coverage-gate={str('coverage' in PLANNED[reports] and every).lower()}",
             f"mutation-gate={str('mutation' in PLANNED[reports] and every).lower()}"]
 
 
-def planned(argv: List[str]) -> int:
+def newest_other_run(listed: object, run: str) -> str:
+    """The run of the newest unexpired artifact in an artifacts listing (the REST API's `{"artifacts": [...]}`) that is
+    not `run`'s own (a re-run's earlier attempt); empty for none or an answer of another shape."""
+    artifacts = listed.get("artifacts", []) if isinstance(listed, dict) else []
+    kept = [(str(a.get("created_at", "")), str(a.get("workflow_run", {}).get("id", ""))) for a in artifacts
+            if isinstance(a, dict) and not a.get("expired", True)]
+    return max(((at, kept_run) for at, kept_run in kept if kept_run and kept_run != run), default=("", ""))[1]
+
+
+def previous_runs(gh: GitHub, repository: str, run: str, names: Sequence[str]) -> Mapping[str, str]:
+    """Each row name's run keeping its last `mutation-report-<name>` artifact. One listing a row: the artifacts API filters
+    by an exact name only, and the repository keeps ~25 000 artifacts, so no single listing holds them (18 rows at most)."""
+    return {name: newest_other_run(gh.json(["api", f"repos/{repository}/actions/artifacts?name=mutation-report-{name}"
+                                                   f"&per_page=20"], 30, quiet=True), run) for name in names}
+
+
+def planned(argv: List[str], gh: GitHub) -> int:
     parser = argparse.ArgumentParser(prog="code_reports.py plan")
     parser.add_argument("--reports", default="")
     parser.add_argument("--modules", default="")
+    parser.add_argument("--repository", default="", help="O/R: look up each row's previous report there")
+    parser.add_argument("--run", default="", help="this run's id, whose own artifacts are no previous report")
     args = parser.parse_args(argv)
+    modules = [m for m in args.modules.replace(" ", ",").split(",") if m]
     try:
-        print("\n".join(plan(args.reports.strip(), [m for m in args.modules.replace(" ", ",").split(",") if m])))
+        reports = args.reports.strip()
+        names = [row["name"] for row in chosen_rows(modules)] if args.repository and "mutation" in PLANNED.get(reports, ()) else []
+        print("\n".join(plan(reports, modules, previous_runs(gh, args.repository, args.run, names))))
     except ValueError as e:
         print(f"code_reports.py plan: {e}", file=sys.stderr)
         return 2
@@ -258,6 +300,7 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
         parser.add_argument("module", choices=PRODUCTION_MODULES)
         parser.add_argument("--concurrency", type=int, default=2)
         parser.add_argument("--shard", default="", help="I/N: the I-th of N size-balanced groups of the module's sources")
+        parser.add_argument("--previous-report", default="", help="DIR holding an earlier run's report.json (the fork's)")
     parser.add_argument("--sbt", default="")
     parser.add_argument("--cores", type=int, default=0)
     parser.add_argument("--log", default=os.path.join(TOOLS, "target", f"{report}-report.log"))
@@ -286,7 +329,9 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     if report == "coverage":
         modules = [m for m in args.modules.split(",") if m]
         return (1, []) if run(coverage_commands(modules, not args.no_integration)) != 0 else (0, coverage_summary(files, modules))
-    status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard)))
+    previous = newest_report(files, args.previous_report) if args.previous_report else None
+    status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard),
+                                   files.path(previous) if previous else None))
     found = newest_report(files, REPORTS)
     if status != 0 or found is None:
         return 1, []
@@ -295,7 +340,7 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
 
 def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
     if argv[:1] == ["plan"]:
-        return planned(argv[1:])
+        return planned(argv[1:], GitHub(runner, env, files))
     report, args = argv[0], parsed(argv[0], argv[1:])
     sbt = [args.sbt] if args.sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
     jvm_env = capped(env, args.cores)

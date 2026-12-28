@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
+from vcs.tool_github import InMemoryGh  # noqa: E402
 
 def xml(statements: int, invoked: int) -> str:
     return f'<scoverage statement-count="{statements}" statements-invoked="{invoked}" statement-rate="0"></scoverage>'
@@ -204,6 +205,21 @@ class MutationReportTest(CodeReportsCase):
     def test_no_report_exits_1(self) -> None:
         self.assertEqual(self.run_tool(Scripted(self.files, []), "mutation", "base")[0], 1)
 
+    def test_the_previous_report_handed_in_orders_the_fork_s_tests_and_none_handed_in_sets_nothing(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        self.files.write_text("target/previous/stryker4s-report/2026-11-01/report.json", report("Killed"))
+        self.files.write_text("target/previous/stryker4s-report/2026-11-08/report.json", report("Survived"))
+        runner = Scripted(self.files, [])
+        self.assertEqual(self.run_tool(runner, "mutation", "base", "--previous-report", "target/previous")[0], 0)
+        argv = runner.report_runs()[0]
+        self.assertIn('set base/strykerPreviousReport := file("/work/target/previous/stryker4s-report/2026-11-08/report.json")',
+                      argv)
+        self.assertEqual(argv[-1], "base/stryker")
+        for missing in ([], ["--previous-report", "target/none"]):
+            runner = Scripted(self.files, [])
+            self.assertEqual(self.run_tool(runner, "mutation", "base", *missing)[0], 0)
+            self.assertFalse([a for a in runner.report_runs()[0] if "strykerPreviousReport" in a], missing)
+
 
 class CoresTest(CodeReportsCase):
     """Ratchets results #2 (2026-12-25): uncapped, the coverage job's sbt and its three test forks burnt 12-13 cores
@@ -277,7 +293,7 @@ class MutatedSourcesTest(unittest.TestCase):
 
 
 class StrykerForkTest(unittest.TestCase):
-    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.7 from bitcashier's GitHub
+    """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.8 from bitcashier's GitHub
     Packages, and nothing else needs its token: the normal build keeps upstream."""
 
     def test_the_mutation_job_alone_lays_the_fork_in_and_gets_the_token(self) -> None:
@@ -313,7 +329,8 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn("ubuntu-22.04", job)
 
     def test_the_overlay_names_the_fork_and_the_normal_build_keeps_upstream(self) -> None:
-        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.7"', tool_file(".github/stryker4s-fork/plugins.sbt"))
+        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.8"', tool_file(".github/stryker4s-fork/plugins.sbt"))
+        self.assertNotIn("strykerTimeoutScope", tool_file(".github/stryker4s-fork/resolvers.sbt"))  # per-mutant turned Killed into Timeout
         self.assertIn("maven.pkg.github.com/bitcashier/stryker4s", tool_file(".github/stryker4s-fork/resolvers.sbt"))
         self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))
         self.assertNotIn("sbt-stryker4s\" %", tool_file("project/refactor-tools.sbt"))
@@ -323,6 +340,18 @@ class StrykerForkTest(unittest.TestCase):
                       tool_file(".github/stryker4s-fork/resolvers.sbt"))
         clashes = production_defs_named(("trace", "debug", "info", "warn", "error"))
         self.assertEqual(clashes, [])
+
+    def test_each_row_hands_the_fork_its_previous_run_s_report(self) -> None:
+        workflow = workflow_text()
+        mutation_job = workflow.split("\n    mutation:\n", 1)[1].split("\n    mutants-gate:\n", 1)[0]
+        self.assertIn("if: matrix.previous != ''", mutation_job)
+        self.assertIn("name: mutation-report-${{ matrix.name }}\n                  run-id: ${{ matrix.previous }}", mutation_job)
+        self.assertIn("path: target/previous-mutation-report", mutation_job)
+        self.assertIn("--previous-report target/previous-mutation-report", mutation_job)
+        self.assertIn("actions: read", mutation_job)
+        plan_job = workflow.split("\n    plan:\n", 1)[1].split("\n    coverage:\n", 1)[0]
+        self.assertIn('--repository "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID"', plan_job)
+        self.assertIn("actions: read", plan_job)
 
     def test_movies_keeps_no_surviving_mutant_exception_rows(self) -> None:
         rows = [line for line in tool_file("test/resources/mutants-exceptions.tsv").splitlines()
@@ -365,8 +394,39 @@ class PlanTest(unittest.TestCase):
     def test_a_dispatch_narrows_the_reports_and_the_modules_in_the_build_order(self) -> None:
         self.assertEqual(code_reports.plan("mutation", ["web", "base"]),
                          ["coverage=false", "mutation=true", "coverage-modules=base,web",
-                          'mutation-rows=[{"module": "base", "shard": "", "name": "base"}, '
-                          '{"module": "web", "shard": "", "name": "web"}]', "coverage-gate=false", "mutation-gate=false"])
+                          'mutation-rows=[{"module": "base", "shard": "", "name": "base", "previous": ""}, '
+                          '{"module": "web", "shard": "", "name": "web", "previous": ""}]', "coverage-gate=false",
+                          "mutation-gate=false"])
+
+    def test_a_shard_named_alone_is_its_one_row_and_no_gate(self) -> None:
+        lines = code_reports.plan("mutation", ["identity-2of12"])
+        self.assertIn("coverage-modules=identity", lines)
+        self.assertIn('mutation-rows=[{"module": "identity", "shard": "2/12", "name": "identity-2of12", "previous": ""}]',
+                      lines)
+        self.assertEqual(lines[-2:], ["coverage-gate=false", "mutation-gate=false"])
+        self.assertEqual(code_reports.plan("mutation", ["identity", "identity-2of12"]), code_reports.plan("mutation", ["identity"]))
+
+    def test_each_row_reads_the_report_of_the_newest_earlier_run_that_kept_one(self) -> None:
+        def listing(*artifacts: Tuple[int, str, bool]) -> object:
+            return {"artifacts": [{"workflow_run": {"id": run}, "created_at": at, "expired": expired}
+                                  for run, at, expired in artifacts]}
+        query = "repos/o/r/actions/artifacts?name=mutation-report-{}&per_page=20"
+        gh = InMemoryGh(api={
+            query.format("base"): listing((7, "2026-12-01T00:00:00Z", False), (8, "2026-12-08T00:00:00Z", False),
+                                          (9, "2026-12-28T00:00:00Z", False)),  # 9: this run's own, from a re-run
+            query.format("identity-2of12"): listing((5, "2026-12-20T00:00:00Z", False), (6, "2026-12-21T00:00:00Z", True)),
+            query.format("http"): listing()})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = code_reports.main(["plan", "--reports", "mutation", "--modules", "base,http,identity-2of12",
+                                      "--repository", "o/r", "--run", "9"], Files.in_memory(), gh, {})
+        self.assertEqual(code, 0)
+        rows = json.loads(next(l for l in out.getvalue().splitlines() if l.startswith("mutation-rows="))[len("mutation-rows="):])
+        self.assertEqual({r["name"]: r["previous"] for r in rows}, {"base": "8", "http": "", "identity-2of12": "5"})
+        unread = InMemoryGh()  # a listing gh cannot answer is no previous report, never a failed plan
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(code_reports.main(["plan", "--reports", "mutation", "--modules", "base",
+                                                "--repository", "o/r", "--run", "9"], Files.in_memory(), unread, {}), 0)
 
     def test_identity_is_a_row_a_shard_and_every_other_module_one_row(self) -> None:
         rows = code_reports.mutation_rows(["base", "identity"])
