@@ -82,7 +82,7 @@ object OmdbBudget {
    *  of the day), everything else at OMDb's next day. */
   def retryAt(ask: OmdbAsk, used: Int, limit: Int, now: Instant): Instant = {
     val reset = nextReset(now)
-    if (ask == OmdbAsk.Bulk && used < limit * BulkShare) {
+    if ask == OmdbAsk.Bulk && used < limit * BulkShare then {
       val day = java.time.Duration.between(dayOf(now).atStartOfDay(DayZone).toInstant, reset).toMillis
       val share = (day / (limit * BulkShare)).toLong.max(1L)
       Seq(now.plusMillis(share), reset).min
@@ -100,7 +100,7 @@ abstract class KeyedOmdbBudget(days: tools.StoreCounters[String], limit: Int) ex
   def take(ask: OmdbAsk, now: Instant): OmdbBudget.Permit = {
     val day     = OmdbBudget.dayOf(now).toString
     val ceiling = OmdbBudget.ceiling(ask, limit, now)
-    if (ceiling > 0 && days.increment(day, Used, below = Some(ceiling.toLong)).isDefined) OmdbBudget.Granted
+    if ceiling > 0 && days.increment(day, Used, below = Some(ceiling.toLong)).isDefined then OmdbBudget.Granted
     else OmdbBudget.Spent(OmdbBudget.retryAt(ask, usedOn(day), limit, now))     // at this ask's ceiling
   }
 

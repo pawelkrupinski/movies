@@ -41,7 +41,7 @@ final class OrphanFilmStateSweep(
   clock:       Clock,
   keepFor:     FiniteDuration = OrphanFilmStateSweep.KeepFor
 ) extends Logging {
-  import OrphanFilmStateSweep._
+  import OrphanFilmStateSweep.*
 
   /** Rows deleted per store; `None` when the corpus read was incomplete (nothing deleted, and not a completed run). */
   def sweep(): Option[Map[String, Int]] = {

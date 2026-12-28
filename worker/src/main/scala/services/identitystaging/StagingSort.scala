@@ -28,8 +28,8 @@ private[services] final class StagingSort(waitingOn: ResolverDecision => Waiting
     clusters.foreach { decision =>
       val key   = keyOf(decision)
       val waits = waitingOn(decision)
-      if (!waits.settled) { waiting += ((key, decision, waits)); () }
-      else if (wasStaging.contains(key)) { settled += key -> decision; () }
+      if !waits.settled then { waiting += ((key, decision, waits)); () }
+      else if wasStaging.contains(key) then { settled += key -> decision; () }
       else digest.startedOf.get(key).foreach(w => between += ((key, decision, w)))
     }
     (waiting.result(), settled.result(), between.result())
@@ -39,7 +39,7 @@ private[services] final class StagingSort(waitingOn: ResolverDecision => Waiting
   private def clustersOfChanged(clusters: Seq[ResolverDecision], digest: StagingSort.EventDigest): collection.Map[ListingKey, ResolverDecision] = {
     val changed   = digest.changed.iterator.map(_.change.listing).toSet
     val clusterOf = scala.collection.mutable.HashMap.empty[ListingKey, ResolverDecision]
-    clusters.foreach(decision => decision.members.foreach(m => if (changed(m)) clusterOf(m) = decision))
+    clusters.foreach(decision => decision.members.foreach(m => if changed(m) then clusterOf(m) = decision))
     clusterOf
   }
 }
@@ -54,7 +54,7 @@ private[services] object StagingSort {
   object EventDigest {
     def of(events: Seq[StagingEvent]): EventDigest = EventDigest(
       events.foldLeft(Map.empty[String, StagingEvent.Waiting]) {
-        case (m, w: StagingEvent.Waiting) => val key = StagingSnapshots.keyOfId(w.cluster); if (m.contains(key)) m else m.updated(key, w)
+        case (m, w: StagingEvent.Waiting) => val key = StagingSnapshots.keyOfId(w.cluster); if m.contains(key) then m else m.updated(key, w)
         case (m, _)                       => m
       },
       events.collect { case StagingEvent.Settled(cluster, at) => StagingSnapshots.keyOfId(cluster) -> at }.toMap,

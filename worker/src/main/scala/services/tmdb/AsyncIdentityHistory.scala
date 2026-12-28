@@ -53,7 +53,7 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
     val (takes, others) = entries.partition(e => AsyncIdentityHistory.Durable(e.kind))
     val (durable, over) = takes.splitAt(AsyncIdentityHistory.DurableLimit)
     val unwritten = durable.grouped(AsyncIdentityHistory.DurableBatch).flatMap { batch =>
-      if (!reachable.get) batch
+      if !reachable.get then batch
       else
         try { inner.append(batch); Nil }
         catch { case scala.util.control.NonFatal(e) =>
@@ -62,17 +62,17 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
         }
     }.toSeq
     val lost = (unwritten ++ over ++ others).count(e => !queue.offer(e)).toLong
-    if (lost > 0) dropped(lost)
+    if lost > 0 then dropped(lost)
   }
 
   /** The writer's loop: until stopped with nothing queued, or abandoned past a stop's budget. */
   private def writeUntilStopped(): Unit =
-    try while (!abandoned.get && (running.get || !queue.isEmpty)) writeSome()
+    try while !abandoned.get && (running.get || !queue.isEmpty) do writeSome()
     catch { case _: InterruptedException => () }                         // stopped past its budget
 
   private def writeSome(): Unit = {
     val batch = queue.take(AsyncIdentityHistory.Batch, 200L)
-    if (batch.nonEmpty)
+    if batch.nonEmpty then
       try { inner.append(batch); reachable.set(true) }
       catch { case scala.util.control.NonFatal(e) => logger.error(s"identity history: ${batch.size} entr(ies) not written: $e") }
   }
@@ -89,7 +89,7 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
     catch { case _: java.util.concurrent.TimeoutException =>
       val queued = queue.size
       val line   = s"identity history: the writer did not finish within $budget ($queued entr(ies) queued) -- interrupted"
-      if (queued == 0) logger.info(line) else logger.error(line) // nothing queued: nothing lost
+      if queued == 0 then logger.info(line) else logger.error(line) // nothing queued: nothing lost
       abandoned.set(true)
       writer.cancel(true)
     }
@@ -133,14 +133,14 @@ object AsyncIdentityHistory {
 
     /** Whether `entry` is held: false when the queue is full and nothing waiting is of its document. */
     def offer(entry: HistoryEntry): Boolean = {
-      val slot: AnyRef = if (Events(entry.kind)) java.lang.Long.valueOf(serial.incrementAndGet()) else (entry.kind, entry.id)
+      val slot: AnyRef = if Events(entry.kind) then java.lang.Long.valueOf(serial.incrementAndGet()) else (entry.kind, entry.id)
       var opened = false
       val kept = held.compute(slot, (_, waiting) => Option(waiting) match {
         case Some(waited) => coalesced(waited, entry)                       // keeps its place in `order`
         case None if count.incrementAndGet() <= capacity => opened = true; entry
         case None => count.decrementAndGet(); null                          // compute's contract: null holds nothing
       })
-      if (opened) { val _ = order.add(slot) }
+      if opened then { val _ = order.add(slot) }
       Option(kept).isDefined
     }
 

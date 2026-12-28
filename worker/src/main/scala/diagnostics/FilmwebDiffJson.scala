@@ -100,7 +100,7 @@ object FilmwebDiffJson {
       val fw   = r.fwByFilm.getOrElse(film, Nil)
       val oursOnly = multisetDiff(ours, fw)
       val fwOnly   = multisetDiff(fw, ours)
-      if (oursOnly.isEmpty && fwOnly.isEmpty) None
+      if oursOnly.isEmpty && fwOnly.isEmpty then None
       else Some(Json.obj(
         "film"     -> film,
         "ours"     -> ours.size,
@@ -132,7 +132,7 @@ object FilmwebDiffJson {
     val left = scala.collection.mutable.HashMap.from(b.groupMapReduce(identity)(_ => 1)(_ + _))
     a.partition { x =>
       val copies = left.getOrElse(x, 0)
-      if (copies > 0) left.update(x, copies - 1)
+      if copies > 0 then left.update(x, copies - 1)
       copies > 0
     }
   }

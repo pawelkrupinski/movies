@@ -96,8 +96,8 @@ class EgressPosterDownload(http: tools.HttpFetch, maxBytes: Long = PosterPipelin
   def fetch(url: String): Either[String, Path] =
     try {
       val bytes = http.getBytes(url)
-      if (bytes.isEmpty) Left(PosterFailure.EmptyBody)
-      else if (bytes.length > maxBytes) Left(PosterFailure.TooLarge)
+      if bytes.isEmpty then Left(PosterFailure.EmptyBody)
+      else if bytes.length > maxBytes then Left(PosterFailure.TooLarge)
       else Right(Files.write(Files.createTempFile("poster-", ".img"), bytes))
     } catch {
       case e: tools.HttpStatusException => Left(PosterFailure.forStatus(e.code))
@@ -136,7 +136,7 @@ class RememberedFailurePosterDownload(delegate: PosterDownload, dir: Path, clock
   private def entries(url: String): Seq[Path] = {
     import scala.jdk.CollectionConverters.*
     val prefix = tools.Digest.sha256Hex(url).take(16) + "."
-    if (!Files.isDirectory(dir)) Nil   // nothing ever failed here
+    if !Files.isDirectory(dir) then Nil   // nothing ever failed here
     else Using.resource(Files.list(dir))(_.iterator.asScala.filter(_.getFileName.toString.startsWith(prefix)).toList)
   }
 
@@ -145,7 +145,7 @@ class RememberedFailurePosterDownload(delegate: PosterDownload, dir: Path, clock
       val reason = entry.getFileName.toString.dropWhile(_ != '.').drop(1)
       val alive  = tools.FileRead.of(Files.getLastModifiedTime(entry).toInstant)
         .exists(at => clock.instant().isBefore(at.plusMillis(forReason(reason).toMillis)))
-      if (!alive) remove(entry)
+      if !alive then remove(entry)
       Option.when(alive)(reason)
     }.headOption
 
@@ -171,7 +171,7 @@ object RememberedFailurePosterDownload {
   /** Any other failure (a timeout, a 5xx, the proxy): long enough that the daily backfill skips it. */
   val FailedFor: FiniteDuration  = 3.days
 
-  private def forReason(reason: String): FiniteDuration = if (reason == PosterFailure.Http4xx) RefusedFor else FailedFor
+  private def forReason(reason: String): FiniteDuration = if reason == PosterFailure.Http4xx then RefusedFor else FailedFor
 }
 
 /** [[PosterDownload]] over the JDK client: a generous connect budget (some cinema origins take
@@ -200,7 +200,7 @@ class HttpPosterDownload(maxBytes: Long = PosterPipeline.MaxDownloadBytes,
         .GET().build()
       val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
       Using.resource(response.body()) { body =>
-        if (response.statusCode() / 100 == 2) copyCapped(body)
+        if response.statusCode() / 100 == 2 then copyCapped(body)
         else Left(PosterFailure.forStatus(response.statusCode()))
       }
     } catch {
@@ -216,16 +216,16 @@ class HttpPosterDownload(maxBytes: Long = PosterPipeline.MaxDownloadBytes,
         val buffer = new Array[Byte](64 * 1024)
         var total  = 0L
         var read   = in.read(buffer)
-        while (read >= 0 && total <= maxBytes) {
+        while read >= 0 && total <= maxBytes do {
           total += read
-          if (total <= maxBytes) out.write(buffer, 0, read)
+          if total <= maxBytes then out.write(buffer, 0, read)
           read = in.read(buffer)
         }
         total
       }
     }
     val kept = PosterPipeline.copyKept(copied, maxBytes)
-    if (kept.isLeft) { val _ = Files.deleteIfExists(file) }
+    if kept.isLeft then { val _ = Files.deleteIfExists(file) }
     kept.map(_ => file)
   }
 }
@@ -293,13 +293,13 @@ class VipsPosterShrinker(
       process.environment().put("VIPS_CONCURRENCY", "1")
       process.environment().put("MALLOC_ARENA_MAX", "1")
       val child = process.start()
-      if (!child.waitFor(timeout.value.toMillis, TimeUnit.MILLISECONDS)) {
+      if !child.waitFor(timeout.value.toMillis, TimeUnit.MILLISECONDS) then {
         child.destroyForcibly()
         Left(PosterFailure.Timeout)
-      } else if (child.exitValue() != 0) {
+      } else if child.exitValue() != 0 then {
         // vips reads JPEG, PNG, WebP, GIF, TIFF, HEIF: for any of those a failure is a real one (the
         // cap among them). Only a file none of those is goes to the JDK decoder.
-        if (VipsPosterShrinker.knownFormat(file)) Left(VipsPosterShrinker.failure(child.exitValue(), tools.FileRead.of(Files.readString(log)).getOrElse("")))
+        if VipsPosterShrinker.knownFormat(file) then Left(VipsPosterShrinker.failure(child.exitValue(), tools.FileRead.of(Files.readString(log)).getOrElse("")))
         else javaDecode(file)
       } else Option(ImageIO.read(out.toFile)).map(OgCardRenderer.coverSlot).toRight(PosterFailure.DecodeError)   // opaque RGB, whatever vips wrote
     } catch { case _: Exception => Left(PosterFailure.DecodeError) }
@@ -332,7 +332,7 @@ object VipsPosterShrinker {
   /** Why a vips child for a known image format failed: the cap (the shell could not set it — exit
    *  97 — or libjpeg / glib ran out of memory, which aborts on a signal or says so), else the file. */
   private[sharecards] def failure(exit: Int, output: String): String =
-    if (exit == 97 || exit > 128 || output.toLowerCase(Locale.ROOT).contains("memory")) PosterFailure.VipsCap else PosterFailure.DecodeError
+    if exit == 97 || exit > 128 || output.toLowerCase(Locale.ROOT).contains("memory") then PosterFailure.VipsCap else PosterFailure.DecodeError
 
   /** One shrink at a time — see the class doc for why the process shares ONE of these. */
   def newGate(): PosterDecodeGate = new PosterDecodeGate(permits = 1)
@@ -447,7 +447,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
   private def logFailure(filmId: CardId, url: String, reason: String): Unit = {
     val host = tools.UrlHost.of(url).getOrElse("?")
     val line = s"share card: poster for $filmId from $host failed: $reason"
-    if (failureLog.admit().isDefined) logger.info(line) else logger.debug(line)
+    if failureLog.admit().isDefined then logger.info(line) else logger.debug(line)
   }
 }
 
@@ -468,8 +468,8 @@ object ShareCardPosters {
 
   /** Whether a load counts as a success, a failure or nothing at all (a cache hit, or a film with no candidate to try). */
   private[sharecards] def loadResult(hit: Boolean, anyCandidate: Boolean, loaded: Boolean): PosterLoadResult =
-    if (hit || !anyCandidate) PosterLoadResult.NotAttempted
-    else if (loaded) PosterLoadResult.Succeeded
+    if hit || !anyCandidate then PosterLoadResult.NotAttempted
+    else if loaded then PosterLoadResult.Succeeded
     else PosterLoadResult.Failed
 
   /** The first of the lazily made `attempts` that worked, else the last one's reason (a decode error when there is none).
@@ -477,7 +477,7 @@ object ShareCardPosters {
   @scala.annotation.tailrec
   private[sharecards] def firstWorking[A](attempts: Iterator[Either[String, A]],
                                           last: Either[String, A] = Left(PosterFailure.DecodeError)): Either[String, A] =
-    if (!attempts.hasNext) last
+    if !attempts.hasNext then last
     else attempts.next() match {
       case worked @ Right(_) => worked
       case failed            => firstWorking(attempts, failed)

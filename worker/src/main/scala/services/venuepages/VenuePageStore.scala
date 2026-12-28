@@ -172,11 +172,11 @@ object MongoVenuePageStore {
     Document(BsonDocument(fields))
   }
 
-  private[venuepages] def pageOf(d: Document): Option[VenuePage] = for {
+  private[venuepages] def pageOf(d: Document): Option[VenuePage] = for
     group  <- d.get("group").map(_.asString.getValue)
     page   <- d.get("page").map(_.asString.getValue)
     readAt <- d.get("readAt").map(v => Instant.ofEpochMilli(v.asDateTime.getValue))
-  } yield {
+  yield {
     val outcome = d.get("gone").map(_.asInt32.getValue).fold[VenuePage.Outcome](VenuePage.Read(detailOf(d)))(VenuePage.Gone(_))
     VenuePage(VenuePageKey(group, page), outcome, readAt)
   }

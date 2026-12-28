@@ -37,15 +37,15 @@ class ScrapeCinemaWork(
   outcome:       ScrapeFreshnessPolicy,
   clock:         Clock
 ) extends TaskWork with Logging {
-  import ScrapeCinemaWork._
-  import HandlerOutcome._
+  import ScrapeCinemaWork.*
+  import HandlerOutcome.*
 
   override val taskType: TaskType = TaskType.ScrapeCinema
 
   override def handle(task: Task): HandlerOutcome = {
     val key = task.dedupKey
     val now = clock.instant()   // the task's one read
-    if (!due.isDue(key, now)) Skipped
+    if !due.isDue(key, now) then Skipped
     else {
       val cinemaName = task.payload.getOrElse(CinemaKey, "")
       val chunked    = chunkPlanner.filter(_.scraper(cinemaName).isDefined)

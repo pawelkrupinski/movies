@@ -29,7 +29,7 @@ import tools.RegexText.rx
  * the catalogue's JSON — throws, so the resolver ladder knows it learned nothing.
  */
 class CinemetaClient(http: HttpFetch) {
-  import CinemetaClient._
+  import CinemetaClient.*
 
   /** IMDb id for the first title spelling Cinemeta corroborates, or None. Pass the
    *  original/English title first — Cinemeta indexes primarily on that. */
@@ -66,10 +66,10 @@ object CinemetaClient {
 
   /** A catalogue entry as a candidate: it needs a `tt…` id and a name. */
   private[enrichment] def candidate(meta: CinemetaWire.Meta): Option[Candidate] =
-    for {
+    for
       id   <- meta.id.map(_.trimmed).filter(_.startsWith("tt"))
       name <- meta.name.map(_.trimmed).filter(_.nonEmpty)
-    } yield Candidate(ImdbId(id), name, meta.releaseInfo.flatMap(firstYear))
+    yield Candidate(ImdbId(id), name, meta.releaseInfo.flatMap(firstYear))
 
   /** The catalogue's `metas`: an empty array is Cinemeta's "no such film"; a document
    *  without one is not the catalogue answering. */

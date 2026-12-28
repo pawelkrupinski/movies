@@ -94,7 +94,7 @@ object VenueClosure {
       val seen = signals(dropped)
       val life = seen.exists { case VenueSignal.Life(_) => true; case _ => false }
       val shut = seen.exists { case VenueSignal.Closure(_) => true; case _ => false }
-      if (shut && !life) Verdict.Closed(dropped, seen) else Verdict.SourceDropped(dropped, seen)
+      if shut && !life then Verdict.Closed(dropped, seen) else Verdict.SourceDropped(dropped, seen)
   }
 
   /** What the drop's own fallback says about the venue: a second listing that has
@@ -109,15 +109,15 @@ object VenueClosure {
   def sourceDropped(row: ArchivedScrape, fallback: Option[FallbackState], cover: ListingCover, opening: Opening,
                     now: Instant): Either[String, SourceDrop] = {
     val spells = new Spells(opening, now)
-    val needed = if (cover == ListingCover.Fallback) ConfirmAfter else ConfirmAfterUncorroborated
-    for {
+    val needed = if cover == ListingCover.Fallback then ConfirmAfter else ConfirmAfterUncorroborated
+    for
       _         <- Either.cond(!opening.offSeasonAt(now), (), s"seasonal ($opening), out of season")
       barren    <- row.lastBarren.toRight("serving")
       goneSince <- GoneUpstream.goneSince(row, now).toRight(s"not gone upstream (${barren.outcome.label}: ${barren.error.getOrElse("no error")})")
       _         <- Either.cond(spells.heldFor(spells.thisSeason(goneSince), needed), (), s"gone ${spells.daysSince(spells.thisSeason(goneSince))} days, needs ${needed.toDays}")
       _         <- Either.cond(spells.fresh(barren.at), (), s"primary last probed ${spells.daysSince(barren.at)} days ago")
-      evidence  <- if (cover == ListingCover.Fallback) fallbackEvidence(fallback, spells) else Right(FallbackEvidence.NoFallback)
-    } yield SourceDrop(goneSince, barren.error.getOrElse(""), barren.at, row.contentAt, evidence)
+      evidence  <- if cover == ListingCover.Fallback then fallbackEvidence(fallback, spells) else Right(FallbackEvidence.NoFallback)
+    yield SourceDrop(goneSince, barren.error.getOrElse(""), barren.at, row.contentAt, evidence)
   }
 
   /** What the venue's fallback says: its source dropped the venue, or answered empty, for long enough and lately. */
@@ -138,9 +138,9 @@ object VenueClosure {
     def fresh(instant: Instant): Boolean = !heldFor(instant, FreshWithin)
     def thisSeason(since: Instant): Instant = opening.sinceThisSeason(since, now)
     /** The fallback has said `what` since `since` for [[ConfirmAfter]] this season, and said it lately. */
-    def held(what: String, since: Instant, lastSeen: Instant): Either[String, Unit] = for {
+    def held(what: String, since: Instant, lastSeen: Instant): Either[String, Unit] = for
       _ <- Either.cond(heldFor(thisSeason(since), ConfirmAfter), (), s"fallback $what ${daysSince(thisSeason(since))} days, needs ${ConfirmAfter.toDays}")
       _ <- Either.cond(fresh(lastSeen), (), s"fallback last confirmed $what ${daysSince(lastSeen)} days ago")
-    } yield ()
+    yield ()
   }
 }

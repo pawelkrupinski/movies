@@ -50,7 +50,7 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
     // its answer while a whole resolve, all of them there from the start, gives another (Verify scrape recording #23).
     // Compared with the row as it stood under ITS key: a film a year reached moves to a new key, where nothing stood,
     // and its IMDb-id search, asked under the old one, was never asked again (Verify scrape recording #61).
-    if (written) before.foreach(cache.retriggerAfterEnrichment(key, _, f.record, beforeKey, at))
+    if written then before.foreach(cache.retriggerAfterEnrichment(key, _, f.record, beforeKey, at))
     written
   }
 
@@ -62,7 +62,7 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
   /** Retire `id`, a refusal logged. */
   private def retire(id: FilmId, at: java.time.Instant): Unit = {
     val outcome = cache.retireProjected(id, at)
-    if (outcome != WriteOutcome.Written) tools.LogFields.logWarn(logger.underlyingLogger, s"identity projection: retiring $id: $outcome",
+    if outcome != WriteOutcome.Written then tools.LogFields.logWarn(logger.underlyingLogger, s"identity projection: retiring $id: $outcome",
       Seq("film" -> id.value, "outcome" -> outcome.toString))
   }
 

@@ -41,7 +41,7 @@ private[movies] final class ResidentCorpus(
   val index: CorpusIndex = new CorpusIndex
 
   def held(key: CacheKey): Option[MovieRecord] = Option(positive.getIfPresent(key))
-  def heldKeys: Seq[CacheKey] = { import scala.jdk.CollectionConverters._; positive.asMap().keySet().asScala.toSeq }
+  def heldKeys: Seq[CacheKey] = { import scala.jdk.CollectionConverters.*; positive.asMap().keySet().asScala.toSeq }
   def heldCount: Long = positive.estimatedSize()
 
   /** Write a row and keep the index with it. The ONLY way into `positive`. */
@@ -61,7 +61,7 @@ private[movies] final class ResidentCorpus(
   /** Take back a row this cache just stored at `key` as `written` and that has no previous one, if it is still what is
    *  held there (a concurrent writer or an eviction may have replaced it since). Announced by the caller. */
   def unstore(key: CacheKey, written: MovieRecord): Unit =
-    if (positive.asMap().remove(key, written)) index.remove(key)
+    if positive.asMap().remove(key, written) then index.remove(key)
 
   /** Put `previous` back at `key` in place of `written`, if `written` is still what is held there
    *  (a concurrent writer or an eviction may have replaced it since): whether it did. Announced by the caller. */
@@ -77,7 +77,7 @@ private[movies] final class ResidentCorpus(
     val computed = Option(positive.asMap().computeIfPresent(key, new java.util.function.BiFunction[CacheKey, MovieRecord, MovieRecord] {
       override def apply(k: CacheKey, current: MovieRecord): MovieRecord = { val next = f(current); moved = next ne current; next }
     }))
-    if (moved) announce(key)
+    if moved then announce(key)
     computed
   }
 
@@ -92,7 +92,7 @@ private[movies] final class ResidentCorpus(
    *  reach a listener in the opposite order; `positive` itself is left as it is. Every change to `positive` calls it
    *  once the change is made — `store` and `evict`, and the writes that cannot go through them. */
   def announce(key: CacheKey, to: java.util.List[(CacheKey, Option[StoredMovieRecord]) => Unit] = residentListeners): Unit =
-    if (!to.isEmpty) { positive.asMap().compute(key, (_, held) => {
+    if !to.isEmpty then { positive.asMap().compute(key, (_, held) => {
       val film = Option(held).map(storedAt(key, _))
       // A listener that throws must not fail the write it is told of: the row is already held.
       to.forEach(listener => try listener(key, film) catch {
@@ -134,7 +134,7 @@ private[movies] final class ResidentCorpus(
 
   /** Every resident film, by title. */
   def snapshot(): Seq[StoredMovieRecord] = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     positive.asMap().asScala.iterator
       .map { case (k, e) => storedAt(k, e) }
       .toSeq
@@ -143,7 +143,7 @@ private[movies] final class ResidentCorpus(
 
   /** Snapshot of (key, enrichment) pairs. Copy so a concurrent `store` mid-iteration doesn't surprise the caller. */
   def entries: Seq[(CacheKey, MovieRecord)] = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     positive.asMap().asScala.toSeq
   }
 }

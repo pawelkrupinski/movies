@@ -37,7 +37,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     given LatestTitleYear = LatestTitleYear.at(at) // the projection's one year: the instant it was made at
     val before    = stored.map(r => r.id -> r).toMap
     val planned   = ProjectionWrite.wholeWhereUnsafe(plan.films, scoped.movedElsewhere,
-      if (cache.holdsSlotsLean) ProjectionWrite.StoredSlots.Lean else ProjectionWrite.StoredSlots.InRecord)
+      if cache.holdsSlotsLean then ProjectionWrite.StoredSlots.Lean else ProjectionWrite.StoredSlots.InRecord)
     // The map first: a film written under a fresh id must be numbered before anything can see it.
     val _ = filmIds.insert(plan.counterAdditions) // none added: nothing written
     val moved = ProjectionWrite.movedFrom(before, normalizer)
@@ -54,14 +54,14 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     lastUnwritten.set((unwritten, parked))
     val tick = ProjectionTick(Some(resolution), Some(plan), run.listed, changed.size - declined, plan.retired.size, declined, None, phases.all,
       scoped = false, changed = changed,
-      agreement = if (agreementBacklog()) ProjectionTick.Agreement.Backlog else ProjectionTick.Agreement.Read)
+      agreement = if agreementBacklog() then ProjectionTick.Agreement.Backlog else ProjectionTick.Agreement.Read)
     logWritten(tick, drafted, films, phases, unwritten)
     tick
   }
 
   /** Films drafted from venue slots a build from their rows does not give, left as stored: logged with what the venue
    *  slot memo held for each (its lean slot) and what it missed. */
-  private def warnUnbuilt(unmoved: Seq[ProjectedFilm], drafted: Seq[ProjectedFilm]): Unit = if (unmoved.nonEmpty) {
+  private def warnUnbuilt(unmoved: Seq[ProjectedFilm], drafted: Seq[ProjectedFilm]): Unit = if unmoved.nonEmpty then {
     val leanOf = drafted.iterator.map(f => f.id -> f.record).toMap
     logger.warn(s"identity projection: ${unmoved.size} film(s) drafted from venue slots a build from their rows does not give, " +
       s"left as stored: ${unmoved.sortBy(_.id.value).take(ProjectionWrite.FilmsNamed).map(f =>
@@ -103,7 +103,7 @@ private[services] object ProjectionWrite {
    *  (`movedElsewhere`) may differ anywhere, so it is compared and written whole -- as is every film of a store holding
    *  showtimes in the record (`InRecord`): an untouched slot drafted lean is not the one it holds. */
   def wholeWhereUnsafe(films: Seq[ProjectedFilm], movedElsewhere: Set[FilmId], slots: StoredSlots): Seq[ProjectedFilm] =
-    films.map(f => if (f.touched.isDefined && (movedElsewhere(f.id) || slots == StoredSlots.InRecord)) f.copy(touched = None) else f)
+    films.map(f => if f.touched.isDefined && (movedElsewhere(f.id) || slots == StoredSlots.InRecord) then f.copy(touched = None) else f)
 
   /** Whether a film differs from the stored one: under another key, or in what it holds (a lean film only where it touched). */
   def movedFrom(before: Map[FilmId, StoredMovieRecord], normalizer: TitleNormalizer): ProjectedFilm => Boolean =
@@ -114,7 +114,7 @@ private[services] object ProjectionWrite {
    *  moved; a projection of the whole corpus writes every changed film whole -- the hourly rewrite that puts right anything
    *  a patch could not see. */
   def patchSource(before: Map[FilmId, StoredMovieRecord], normalizer: TitleNormalizer, scope: ProjectionScope): ProjectedFilm => Option[MovieRecord] =
-    if (scope.whole) _ => None else f => before.get(f.id).filter(s => s.key(normalizer) == f.key).map(_.record)
+    if scope.whole then _ => None else f => before.get(f.id).filter(s => s.key(normalizer) == f.key).map(_.record)
 
   /** The films of `changed` now identified otherwise -- by TMDB, or, one TMDB has no record of, by the fallback source's
    *  IMDb id -- once their TMDB answer is whole: announced while their details were still to come (TMDB failing), their

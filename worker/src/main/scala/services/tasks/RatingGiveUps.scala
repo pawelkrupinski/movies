@@ -23,7 +23,7 @@ final class RatingGiveUps {
 
   /** `task` was dropped without an answer: remembered when it is a rating question. */
   def dropped(task: Task): Unit =
-    if (RatingGiveUps.isRating(task)) { givenUp.put(task.dedupKey, task.payload); () }
+    if RatingGiveUps.isRating(task) then { givenUp.put(task.dedupKey, task.payload); () }
 
   /** `task` completed (done or skipped as fresh): any give-up on its key is over. */
   def answered(task: Task): Unit = forget(task.dedupKey)

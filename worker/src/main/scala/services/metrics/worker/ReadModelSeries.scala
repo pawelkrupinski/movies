@@ -135,25 +135,25 @@ final class ReadModelSeries(countryCodes: Seq[String], registry: PrometheusRegis
   }
 
   def recordWrite(country: String, target: String, op: String, count: Int): Unit =
-    if (count > 0) readModelWrites.labelValues(country, target, op).inc(count.toDouble)
+    if count > 0 then readModelWrites.labelValues(country, target, op).inc(count.toDouble)
 
   def recordFilmPruned(country: String, reason: String, count: Int): Unit =
-    if (count > 0) readModelFilmsPruned.labelValues(country, reason).inc(count.toDouble)
+    if count > 0 then readModelFilmsPruned.labelValues(country, reason).inc(count.toDouble)
 
   def recordCardRetired(country: String, reason: String): Unit =
     readModelCardsRetired.labelValues(country, reason).inc()
 
   def recordUnlistedVenues(country: String, rows: Int, fate: ReadModelProjectionMetrics.UnlistedFate): Unit =
-    if (rows > 0) readModelUnlistedVenues.labelValues(country, fate.label).inc(rows.toDouble)
+    if rows > 0 then readModelUnlistedVenues.labelValues(country, fate.label).inc(rows.toDouble)
 
   def recordDrift(country: String, cause: String, documents: Int): Unit =
-    if (documents > 0) readModelDriftWrites.labelValues(country, cause).inc(documents.toDouble)
+    if documents > 0 then readModelDriftWrites.labelValues(country, cause).inc(documents.toDouble)
 
   def recordCatchUp(country: String, rows: Int): Unit =
-    if (rows > 0) readModelCatchUpRows.labelValues(country).inc(rows.toDouble)
+    if rows > 0 then readModelCatchUpRows.labelValues(country).inc(rows.toDouble)
 
   def recordHeal(country: String, trigger: String, rows: Int): Unit =
-    if (rows > 0) readModelHeals.labelValues(country, trigger).inc(rows.toDouble)
+    if rows > 0 then readModelHeals.labelValues(country, trigger).inc(rows.toDouble)
 
   def recordCardWrite(country: String, changed: Set[String]): Unit = {
     readModelCardWrites.labelValues(country, ReadModelProjectionMetrics.cardWriteCause(changed)).inc()
@@ -173,8 +173,8 @@ final class ReadModelSeries(countryCodes: Seq[String], registry: PrometheusRegis
     readModelMetadataProjections.labelValues(country, trigger.label, outcome.label).inc()
 
   def recordVenueProjection(country: String, rebuilt: Int, reused: Int): Unit = {
-    if (rebuilt > 0) readModelVenueProjections.labelValues(country, ReadModelProjectionMetrics.VenueOutcome.Rebuilt).inc(rebuilt.toDouble)
-    if (reused > 0)  readModelVenueProjections.labelValues(country, ReadModelProjectionMetrics.VenueOutcome.Reused).inc(reused.toDouble)
+    if rebuilt > 0 then readModelVenueProjections.labelValues(country, ReadModelProjectionMetrics.VenueOutcome.Rebuilt).inc(rebuilt.toDouble)
+    if reused > 0 then  readModelVenueProjections.labelValues(country, ReadModelProjectionMetrics.VenueOutcome.Reused).inc(reused.toDouble)
   }
 
   def recordReconcileSweep(country: String, kind: String, work: ReadModelProjectionMetrics.SweepWork): Unit =

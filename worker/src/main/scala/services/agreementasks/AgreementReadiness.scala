@@ -28,7 +28,7 @@ final class AgreementReadiness(questions: Listing => Set[Question], admits: Ques
 
   def awaiting(listing: Listing): Set[Question] = questions(listing).filterNot(admits)
 
-  def ask(listing: Listing, waiting: Set[Question]): Unit = if (waiting.nonEmpty) enqueue(waiting)
+  def ask(listing: Listing, waiting: Set[Question]): Unit = if waiting.nonEmpty then enqueue(waiting)
 
   override def retry(listing: Listing, waiting: Set[Question]): Unit = ask(listing, waiting.filter(retrying))
 }

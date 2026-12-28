@@ -29,7 +29,7 @@ object TmdbResolution {
 
   /** The title searches `row`'s slot measured that stay while the film does: none for another film, which is measured afresh. */
   private[corpus] def carriedSearches(row: MovieRecord, tmdbId: TmdbId): Seq[TitleSearch] =
-    if (differentFilm(row, tmdbId)) Nil else row.data.getOrElse(Tmdb, SourceData()).titleSearches
+    if differentFilm(row, tmdbId) then Nil else row.data.getOrElse(Tmdb, SourceData()).titleSearches
 
   /** Whether `row` is another TMDB film than `tmdbId`: a row resolving for the first time is none. */
   private[corpus] def differentFilm(row: MovieRecord, tmdbId: TmdbId): Boolean = row.tmdbId.exists(_ != tmdbId)
@@ -60,9 +60,9 @@ object TmdbResolution {
     val Fetched(tmdbId, externalIds, details, _, _) = fetched
     val sameFilm      = existing.tmdbId.contains(tmdbId)
     val differentFilm = TmdbResolution.differentFilm(existing, tmdbId)
-    def ifSameFilm[A](value: Option[A]): Option[A] = if (differentFilm) None else value
+    def ifSameFilm[A](value: Option[A]): Option[A] = if differentFilm then None else value
     MovieRecord(
-      imdbId            = externalIds.imdbId.orElse(if (sameFilm) existing.imdbId else None),
+      imdbId            = externalIds.imdbId.orElse(if sameFilm then existing.imdbId else None),
       imdbRating        = ifSameFilm(existing.imdbRating),
       metascore         = ifSameFilm(existing.metascore),
       filmwebUrl        = ifSameFilm(existing.filmwebUrl),
@@ -76,7 +76,7 @@ object TmdbResolution {
       tmdbBasis         = existing.tmdbBasis,
       // whether the identity take it resolved is provisional is the projection's, which hands it the record to complete
       tmdbTake          = existing.tmdbTake,
-      wikidataId        = externalIds.wikidataId.orElse(if (sameFilm) existing.wikidataId else None),
+      wikidataId        = externalIds.wikidataId.orElse(if sameFilm then existing.wikidataId else None),
       metacriticUrl     = ifSameFilm(existing.metacriticUrl),
       rottenTomatoesUrl = ifSameFilm(existing.rottenTomatoesUrl),
       // Carry the cinema-side fields forward — the TMDB stage doesn't own cinema
@@ -110,7 +110,7 @@ object TmdbResolution {
     // in: it reads as correctly-localised, and the reaper never looks again.
     // Language-neutral fields (runtime, year, cast, director) carry over as before.
     val carried =
-      if (existingTmdbSlot.fetchedLanguageTag == language.toLanguageTag) existingTmdbSlot
+      if existingTmdbSlot.fetchedLanguageTag == language.toLanguageTag then existingTmdbSlot
       else existingTmdbSlot.copy(title = None, synopsis = None, countries = Nil, genres = Nil, posterUrl = None)
     SourceData(
       title          = d.title.orElse(carried.title),
@@ -125,7 +125,7 @@ object TmdbResolution {
       // of America" → "USA" to match the strings cinemas write; a non-Polish
       // deployment keeps TMDB's already-localised name ("United Kingdom") so
       // it isn't mislabelled with a Polish one.
-      countries      = if (d.countries.nonEmpty) SlotFields.countries(d.countries, language) else carried.countries,
+      countries      = if d.countries.nonEmpty then SlotFields.countries(d.countries, language) else carried.countries,
       genres         = nonEmptyOr(d.genres, carried.genres),
       posterUrl      = d.posterUrl.orElse(carried.posterUrl),
       // Per-country age rating (TMDB's certification for the deployment country) —
@@ -138,7 +138,7 @@ object TmdbResolution {
     )
   }
 
-  private def nonEmptyOr[A](fetched: Seq[A], carried: Seq[A]): Seq[A] = if (fetched.nonEmpty) fetched else carried
+  private def nonEmptyOr[A](fetched: Seq[A], carried: Seq[A]): Seq[A] = if fetched.nonEmpty then fetched else carried
 
   /** `PinnedGateMeasures.titleSearch` (the live gate's frozen measurement: a resolver change in
    *  shadow never moves a stored row) for every distinct listing title of `row` the same film's slot

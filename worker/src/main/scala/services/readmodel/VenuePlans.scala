@@ -22,8 +22,8 @@ private[readmodel] object VenuePlans {
       val planned = venues.atCinemas.toSeq.flatMap { case (cinema, slots) => ofCinema(known, cards, cinema, slots, sanitize, served) }
       val byCard  = planned.groupMap(_._1)(_._2)
       byCard.keys.foreach { card =>
-        if (held(card)) refuse(Why.ProjectorCardHeld)
-        if (!published(card)) refuse(Why.ProjectorCardUnpublished)
+        if held(card) then refuse(Why.ProjectorCardHeld)
+        if !published(card) then refuse(Why.ProjectorCardUnpublished)
       }
       Right(byCard)
     }
@@ -39,7 +39,7 @@ private[readmodel] object VenuePlans {
     val byCard = slots.map { case (_, slot) =>
       groups.cardByGroup.getOrElse(slot.title.map(sanitize).getOrElse(groups.anchor), refuse(Why.ProjectorTitleGroup)) -> slot
     }.groupMap(_._1)(_._2)
-    if (byCard.exists(_._2.sizeIs > 1)) refuse(Why.ProjectorTwoSlots)
+    if byCard.exists(_._2.sizeIs > 1) then refuse(Why.ProjectorTwoSlots)
     cards.flatMap { card =>
       val before = models.City.forCinema(cinema).map(ReadModelProjection.screeningId(card, _, cinema)).filter(served(card, _))
       val after  = byCard.get(card).flatMap(_.headOption).flatMap(ReadModelProjection.venueOf(cinema, _, card))

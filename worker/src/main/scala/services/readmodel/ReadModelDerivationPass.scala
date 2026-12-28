@@ -47,7 +47,7 @@ class ReadModelDerivationPass(
   /** On the sweeper's thread. Unless the store's derivation has been read already (and found current, or
    *  a pass started), read it and arm the pass it owes over `walk` — the rows a complete sweep saw. */
   private[readmodel] def armIfUnchecked(walk: => SliceWalk): Unit =
-    if (state.get() == Pass.Unchecked) arm(walk)
+    if state.get() == Pass.Unchecked then arm(walk)
 
   /** On the sweeper's thread. Read which derivation the stored read model was last re-projected whole
    *  under and, when this code derives another, start the pass it owes over `walk` — the cards
@@ -55,7 +55,7 @@ class ReadModelDerivationPass(
    *  from the slice a previous process's pass towards the same version had reached. A read that
    *  fails decides nothing: the next sweep reads again. */
   private def arm(walk: SliceWalk): Unit =
-    (for (recorded <- derivationMarker.recorded(); progress <- derivationMarker.progress()) yield (recorded, progress)) match {
+    (for recorded <- derivationMarker.recorded(); progress <- derivationMarker.progress() yield (recorded, progress)) match {
       case scala.util.Failure(exception) =>
         logger.warn(s"read-model derivation pass: the recorded derivation could not be read (${exception.getMessage}) — " +
           "asking again next sweep.")
@@ -82,9 +82,9 @@ class ReadModelDerivationPass(
   private def announce(running: Pass.Running, recorded: Option[DerivationVersion], from: Int): Unit =
     logger.warn(s"read-model derivation pass: the stored read model was derived under " +
       s"${recorded.fold("no recorded version")(_.toString)}, this worker derives ${currentVersion} — re-projecting " +
-      s"${if (running.scope == DerivationScope.Cards) "the cards of" else "all"} ${running.walk.rows} row(s), one content slice of " +
+      s"${if running.scope == DerivationScope.Cards then "the cards of" else "all"} ${running.walk.rows} row(s), one content slice of " +
       s"$ContentSlices every ${TickSeconds}s" +
-      (if (from > 0) s", resuming at slice $from where an earlier pass stopped." else "."))
+      (if from > 0 then s", resuming at slice $from where an earlier pass stopped." else "."))
 
   /** One slice of the pass, when one is running.
    *
@@ -115,7 +115,7 @@ class ReadModelDerivationPass(
   /** A pass past its last slice: recorded when it read and projected every
    *  row, otherwise left unrecorded for the next sweep to run again. */
   private def finish(done: Pass.Running): Pass =
-    if (!done.complete) {
+    if !done.complete then {
       logger.warn(s"read-model derivation pass: re-projected ${done.walk.rows} row(s), rewrote ${done.written} " +
         "document(s), but some rows could not be read or projected — the derivation stays unrecorded and the " +
         "next sweep runs the pass again.")
@@ -173,7 +173,7 @@ object ReadModelDerivationPass {
   /** `running` after a slice that wrote `written` documents and was `complete` or not. */
   private[readmodel] def afterSlice(running: Pass.Running, written: Int, complete: Boolean, version: DerivationVersion): Slice = {
     val next = running.copy(nextSlice = running.nextSlice + 1, written = running.written + written, complete = running.complete && complete)
-    if (next.nextSlice < SweptProjection.ContentSlices) Slice.Continue(next, Option.when(next.complete)(DerivationProgress(version, next.nextSlice)))
+    if next.nextSlice < SweptProjection.ContentSlices then Slice.Continue(next, Option.when(next.complete)(DerivationProgress(version, next.nextSlice)))
     else Slice.Finished(next)
   }
 

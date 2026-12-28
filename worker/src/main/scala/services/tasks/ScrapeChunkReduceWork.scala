@@ -28,7 +28,7 @@ class ScrapeChunkReduceWork(
   publisher:     ChunkedListingPublisher,
   clock:         java.time.Clock
 ) extends TaskWork with Logging {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   override val taskType: TaskType = TaskType.ScrapeChunkReduce
 
@@ -53,7 +53,7 @@ class ScrapeChunkReduceWork(
     try {
       publisher.publishReduced(scraper, reduced.movies, reduced.structure, now)
       store.completeRun(run.cinema, run.runId)
-      if (reduced.structure == ListingStructure.Partial)
+      if reduced.structure == ListingStructure.Partial then
         logger.warn(s"${run.cinema} run ${run.runId} reduced PARTIAL: ${reduced.storedChunks}/${reduced.expectedChunks} chunks " +
           s"(${reduced.missingChunks} missing), ${reduced.incompleteReads} read(s) incomplete")
       Done

@@ -78,7 +78,7 @@ class ScrapeFreshnessPolicy(
     consecutiveFailures.remove(key)
     proxyParking.foreach(_.released(key))
     freshness.markFresh(key, FreshnessKind.CinemaScrape, now)
-    for (store <- venueCadence; horizon <- remainingHorizon) store.record(key, horizon)
+    for store <- venueCadence; horizon <- remainingHorizon do store.record(key, horizon)
   }
 
   /** `cinema`'s scrape listed `listed`: [[succeeded]], with the showtime runway that listing leaves. */
@@ -103,7 +103,7 @@ class ScrapeFreshnessPolicy(
    *  its normal window, as before. */
   def failed(key: String, now: Instant, error: Option[Throwable] = None): Unit = {
     val streak = consecutiveFailures.merge(key, 1, (a, b) => a + b)
-    if (streak > immediateRetries) park(key, now, streak, error)
+    if streak > immediateRetries then park(key, now, streak, error)
   }
 
   /** A venue past its retry budget: parked on the proxy's recovery when its failure was the proxy leg and the probe says
@@ -145,7 +145,7 @@ object ScrapeFreshnessPolicy {
 
   /** Why `key` is parked after `streak` consecutive failures: on the proxy's recovery, or on the normal freshness window. */
   private[tasks] def parkedNote(key: String, streak: Int, onProxy: Boolean): String =
-    if (onProxy)
+    if onProxy then
       s"$key failed $streak consecutive scrapes on the residential proxy, which its probe says is down; " +
         "parking it on the proxy's recovery (and on the normal freshness window, should that come first)."
     else
@@ -156,5 +156,5 @@ object ScrapeFreshnessPolicy {
   private[tasks] def recoveredNote(released: Seq[String]): Option[String] =
     Option.when(released.nonEmpty)(
       s"residential proxy recovered: un-parked ${released.size} cinema(s), due for scraping now " +
-        s"(${released.take(5).mkString(", ")}${if (released.size > 5) ", ..." else ""})")
+        s"(${released.take(5).mkString(", ")}${if released.size > 5 then ", ..." else ""})")
 }

@@ -80,7 +80,7 @@ class ChunkScrapePlanner(
 
   /** A fetched plan: published as an empty repertoire when it has no keys, else a run started over them. */
   private def fetched(scraper: ChunkedCinemaScraper, cinema: String, plan: ChunkPlan, complete: Boolean, now: Instant): Int =
-    if (plan.keys.isEmpty) { emptyPlan.publishEmpty(scraper, plan, ListingStructure.wholeWhen(complete), now); 0 }
+    if plan.keys.isEmpty then { emptyPlan.publishEmpty(scraper, plan, ListingStructure.wholeWhen(complete), now); 0 }
     else startRun(scraper, cinema, plan.keys, planComplete = complete, now)
 
   /** Start a run over the plan's `keys` and enqueue a chunk task for each — 0 when a run is already active. */
@@ -90,7 +90,7 @@ class ChunkScrapePlanner(
 
   /** The run `runId` just started: marked when its plan was incomplete, its deadline armed, its chunks fanned out. */
   private def begun(scraper: ChunkedCinemaScraper, cinema: String, keys: Seq[String], planComplete: Boolean, now: Instant, runId: ChunkRunId): Int = {
-    if (!planComplete) store.markPlanIncomplete(cinema, runId, now)
+    if !planComplete then store.markPlanIncomplete(cinema, runId, now)
     // Armed before the fan-out: a fan-out that throws part way leaves its run to the deadline's partial reduce, as
     // a chunk task the queue could not take does, not started with no timer until the hourly sweep.
     runStarted(ChunkRun(cinema, runId, keys, now), now)

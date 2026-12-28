@@ -86,7 +86,7 @@ abstract class CacheRefresher(
       },
       moved => {
         moved.foreach(value => recordCadenceChange(key, record.tmdbId, Some(value)))
-        if (moved.isDefined) CacheRefresher.RowOutcome.Changed else CacheRefresher.RowOutcome.Unchanged
+        if moved.isDefined then CacheRefresher.RowOutcome.Changed else CacheRefresher.RowOutcome.Unchanged
       })
 
   /** Subclass hook: the per-row work. Returns the new displayed value if it moved. */

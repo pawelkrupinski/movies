@@ -107,7 +107,7 @@ trait ScrapeWiring { self: WorkerWiring =>
   // never kept: it once left every Filmweb fallback off for the process's life, with nothing said.
   private lazy val filmwebIdLookup: tools.RetriedLookup[Map[Cinema, FilmwebCinemaId]] =
     new tools.RetriedLookup("Filmweb cinema id resolve",
-      () => if (!filmwebEnabled) Map.empty
+      () => if !filmwebEnabled then Map.empty
             else new FilmwebCinemaIdResolver(httpFetch).resolveAllOrThrow()
               .flatMap(r => r.filmwebId.map(r.cinema -> _)).toMap,
       fallback = Map.empty, retryAfter = FilmwebIdRetryAfter, clock)
@@ -173,7 +173,7 @@ trait ScrapeWiring { self: WorkerWiring =>
         // scrape (retries included) to an adaptive per-host-and-venue budget, OUTSIDE retry
         // but INSIDE the uptime recorder so a cut surfaces as a normal failure.
         val inner: CinemaScraper =
-          if (raw.chunkedScraper.isDefined) retried
+          if raw.chunkedScraper.isDefined then retried
           else new AdaptiveTimeoutScraper(retried, hostScrapeStats, adaptiveTimeoutExecutor)
         recordingScraper(inner, FallbackEligibility.eligible(raw))
       }
@@ -227,8 +227,8 @@ trait ScrapeWiring { self: WorkerWiring =>
    *     nothing to serve" for a venue it never could have covered. */
   private def fallbackFor(cinema: Cinema, eligible: Boolean): Option[FallbackPlan] =
     FallbackSource.choose(flicksFallbackSlugs.get(cinema), germanFallbackFeeds.get(cinema), 
-      if (germanAggregatorPrimaries(cinema)) FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite,
-      spanishSensacineFallback.get(cinema), if (eligible && filmwebEnabled) FallbackSource.FilmwebListing.Lists else FallbackSource.FilmwebListing.Unlisted).map(planOf(cinema, _))
+      if germanAggregatorPrimaries(cinema) then FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite,
+      spanishSensacineFallback.get(cinema), if eligible && filmwebEnabled then FallbackSource.FilmwebListing.Lists else FallbackSource.FilmwebListing.Unlisted).map(planOf(cinema, _))
 
   private def planOf(cinema: Cinema, source: FallbackSource): FallbackPlan = source match {
     case FallbackSource.Flicks(fallback) =>

@@ -43,14 +43,14 @@ object CinemaCorroboration {
    *  about to spend a re-resolution on the director signal should confirm it first
    *  (the since-deleted `CrewConfirmation` asked TMDB's crew ids). */
   def contradiction(record: MovieRecord)(using LatestTitleYear): Option[Contradiction] =
-    for {
+    for
       tmdbId <- record.tmdbId
       film   <- record.tmdbSlot
       reason <- Verdict.of(record.evidence, Candidate.fromSlot(tmdbId, film)) match {
         case Verdict.Reject(r) => Some(r)
         case _                 => None
       }
-    } yield reason
+    yield reason
 
   /** True when the cinemas positively contradict the film this row resolved to.
    *  The cheap, PURE form — a corpus-scan metric uses it as-is; a caller about to

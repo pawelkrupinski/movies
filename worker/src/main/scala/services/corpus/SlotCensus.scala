@@ -23,7 +23,7 @@ final class SlotCensus private (val slot: SourceData, val titleKey: Option[Strin
   private def firstAbove(minute: Int): Int = {
     var low  = 0
     var high = starts.length
-    while (low < high) { val mid = (low + high) >>> 1; if (starts(mid) <= minute) low = mid + 1 else high = mid }
+    while low < high do { val mid = (low + high) >>> 1; if starts(mid) <= minute then low = mid + 1 else high = mid }
     low
   }
 }

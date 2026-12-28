@@ -26,7 +26,7 @@ final class GonePageScrapePolicy(archive: ScrapeArchiveReader) extends Logging {
    *  in the sitemaps we harvest from), so every attempt in between is a request that cannot succeed. */
   def skipsScrape(scraper: CinemaScraper, now: Instant): Boolean = {
     val skip = archive.find(scraper.cinema).exists(row => GoneUpstream.skipScrape(row, scraper.sourceKey, now))
-    if (skip) logger.info(s"Skipping ${scraper.cinema.displayName}: its page has been 404ing for over " +
+    if skip then logger.info(s"Skipping ${scraper.cinema.displayName}: its page has been 404ing for over " +
       s"${GoneUpstream.MinimumAge.toHours}h; next probe in ${GoneUpstream.RecheckInterval.toHours}h.")
     skip
   }
@@ -38,7 +38,7 @@ final class GonePageScrapePolicy(archive: ScrapeArchiveReader) extends Logging {
    *  transient or the venue was read within [[BrokenFor]] before it started, an ERROR with its stack (a Sentry
    *  issue) when it is broken past that. */
   def reportScrapeFailure(cinema: Cinema, failure: Exception, startedAt: Instant, elapsedMillis: Long): Unit =
-    if (ScrapeErrors.isTransientHttpError(failure) || readWithin(cinema, BrokenFor, startedAt))
+    if ScrapeErrors.isTransientHttpError(failure) || readWithin(cinema, BrokenFor, startedAt) then
       logger.warn(s"Failed to refresh ${cinema.displayName} after ${elapsedMillis}ms: ${tools.FailureText.of(failure)}")
     else
       logger.error(s"Failed to refresh ${cinema.displayName} after ${elapsedMillis}ms", failure)
@@ -52,9 +52,9 @@ final class GonePageScrapePolicy(archive: ScrapeArchiveReader) extends Logging {
     // Read off the text the archive records the failure as: a message may be null, that text never is.
     val said = tools.FailureText.of(failure)
     val gone = GoneUpstream.saysPageIsGone(said)
-    if (gone && cinema.opening.offSeasonAt(now))
+    if gone && cinema.opening.offSeasonAt(now) then
       logger.info(s"chunked plan for ${cinema.displayName} found its page gone off-season: $said")
-    else if (gone && knownGone(cinema, now))
+    else if gone && knownGone(cinema, now) then
       logger.info(s"chunked plan for ${cinema.displayName} found its quarantined page still gone: $said")
     else logger.warn(s"chunked plan for ${cinema.displayName} failed: $said")
   }

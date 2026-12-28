@@ -56,7 +56,7 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
    *  and nothing about the document changes when they return. A held card is asked for its share card
    *  on every projection, and published with `shareCardPending` once its hold has run out. */
   def admitFirst(rowId: FilmId, projected: ResolvedMovie, now: Long): Option[ResolvedMovie] =
-    if (ledger.readyToPublish(projected)) Some(admit(projected))
+    if ledger.readyToPublish(projected) then Some(admit(projected))
     else answered(projected, state.modify(_.held(projected._id, rowId, now, firstCardHold.value.toMillis)))
 
   private def answered(projected: ResolvedMovie, admission: Admission): Option[ResolvedMovie] =
@@ -74,7 +74,7 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
     val id        = projected._id
     val shareCard = ledger.current(projected)
     val landed    = state.modify(_.landed(id, shareCard))
-    if (landed.nowLanded) ledger.onPendingCardLanded(id)
+    if landed.nowLanded then ledger.onPendingCardLanded(id)
     projected.copy(shareCard = shareCard, shareCardPending = landed.stillPending)
   }
 
@@ -126,13 +126,13 @@ object ShareCardGate {
      *  for `holdMillis`, keeping a hold it already has, and published pending once that hold has run out. */
     def held(id: CardId, rowId: FilmId, now: Long, holdMillis: Long): (GateState, Admission) = {
       val card = held.getOrElse(id, HeldCard(rowId, now + holdMillis))
-      if (card.until <= now) (copy(held = held - id, pending = pending + id), Admission.Expired)
+      if card.until <= now then (copy(held = held - id, pending = pending + id), Admission.Expired)
       else (copy(held = held.updated(id, card)), Admission.Hold(card))
     }
     /** The card's pending mark beside its `shareCard`, if there is one: a pending card whose share card has landed is
      *  cleared. */
     def landed(id: CardId, shareCard: Option[String]): (GateState, Landing) =
-      if (shareCard.nonEmpty && pending(id)) (copy(pending = pending - id), Landing(stillPending = false, nowLanded = true))
+      if shareCard.nonEmpty && pending(id) then (copy(pending = pending - id), Landing(stillPending = false, nowLanded = true))
       else (this, Landing(stillPending = pending(id), nowLanded = false))
     def withoutHoldsOf(rowId: FilmId, produced: Set[CardId]): GateState =
       copy(held = held.filter { case (card, hold) => hold.row != rowId || produced(card) })

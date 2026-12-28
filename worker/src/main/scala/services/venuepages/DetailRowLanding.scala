@@ -37,7 +37,7 @@ class DetailRowLanding(
     // re-keyed between enqueue and pickup — and then the page is not landed, so its next read still overrules.
     // Nor is it landed when no slot names the page (`targets` empty): the row is there, but nothing took the
     // read, and recording it as taken would make the change look landed once a slot names the page again.
-    if (mergeSlots(rowKey, targets, detail, changed)) {
+    if mergeSlots(rowKey, targets, detail, changed) then {
       retriggerChanged(rowKey, prior, at)
       // Landed against what the rows took alone.
       landed.taken(before, read)
@@ -54,7 +54,7 @@ class DetailRowLanding(
    *  before Cinema City's network page brought "Ben Stassen", missed, and only the next day's pass asked again. The row
    *  is read again here on purpose: after the write, to compare with `prior`, the row before it. */
   private def retriggerChanged(rowKey: CacheKey, prior: Option[MovieRecord], at: java.time.Instant)(using LatestTitleYear): Unit =
-    for (was <- prior; after <- cache.get(rowKey)) cache.retriggerAfterEnrichment(rowKey, was, after, rowKey, at)
+    for was <- prior; after <- cache.get(rowKey) do cache.retriggerAfterEnrichment(rowKey, was, after, rowKey, at)
 }
 
 object DetailRowLanding {

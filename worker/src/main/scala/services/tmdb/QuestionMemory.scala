@@ -48,7 +48,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
                             *  just now: failed, or turned away, its kind's give-up count in a row
                             *  ([[QuestionPolicies.giveUpFailures]]) -- final data, decided without, its waits ended. */
                            settledUnavailable: String => Unit = _ => ()) {
-  import QuestionMemory._
+  import QuestionMemory.*
 
   private val written = new java.util.concurrent.atomic.AtomicLong
   /** How many times this memory has written its markers: moved only after a write landed (or failed, maybe partly), so a
@@ -64,7 +64,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
    *  of the clock for the unit of work (a round, a task, a lookup): the memory holds none. */
   def due(questions: Set[Question], now: Instant): Set[Question] = {
     val ids = questions.iterator.flatMap(question => markerOf(question).map(question -> _)).toMap
-    if (ids.isEmpty) questions
+    if ids.isEmpty then questions
     else {
       val held = markers(ids.toSeq)
       // A failure marked before its host recovered from an outage is due at once: its backoff was the outage's, and the
@@ -90,7 +90,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
 
   private def mark(questions: Iterable[Question], outcome: Option[String], now: Instant): Unit = {
     val marked = questions.iterator.flatMap(markerOf).toSeq.distinct
-    if (marked.nonEmpty) write(marked.map { marker =>
+    if marked.nonEmpty then write(marked.map { marker =>
       val doc = new BsonDocument(TmdbStore.FetchedAt, BsonInt64(now.toEpochMilli))
       outcome.foreach(o => doc.append(OutcomeField, BsonString(o)))
       marker -> doc
@@ -105,7 +105,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
   /** What the memory knows of each of `questions`' last ask, read at once: those it holds none of left out. */
   def outcomes(questions: Set[Question]): Map[Question, QuestionMemory.Outcome] = {
     val ids  = questions.iterator.flatMap(question => markerOf(question).map(question -> _)).toSeq
-    val held = if (ids.isEmpty) Map.empty[String, BsonDocument] else markers(ids)
+    val held = if ids.isEmpty then Map.empty[String, BsonDocument] else markers(ids)
     QuestionMemory.outcomesOf(ids, held)
   }
 
@@ -151,7 +151,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
     failing(questions, host, now, Unavailable.TurnedAway) { (question, previous, now) =>
       val since   = previous.flatMap(doc => BsonFields.int64(doc.get(TurnedAwaySince))).getOrElse(now)
       val counted = previous.fold(0)(failuresOf)
-      val times   = if (now - since >= QuestionPolicies.TurnAwayGiveUp.toMillis) counted.max(QuestionPolicies.giveUpFailures(question.kind)) else counted
+      val times   = if now - since >= QuestionPolicies.TurnAwayGiveUp.toMillis then counted.max(QuestionPolicies.giveUpFailures(question.kind)) else counted
       (times, Some(since))
     }
 
@@ -161,7 +161,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
   private def failing(questions: Iterable[Question], host: Option[String], now: Instant, reason: String)
                      (count: (Question, Option[BsonDocument], Long) => (Int, Option[Long])): Map[Question, Int] = {
     val asked = QuestionMemory.failureAsks(questions, markerOf)
-    if (asked.isEmpty) Map.empty
+    if asked.isEmpty then Map.empty
     else {
       val held   = markers(asked.map(ask => ask.question -> ask.marker))
       val marked = QuestionMemory.markFailing(asked, held, count, host, now.toEpochMilli)
@@ -194,12 +194,12 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
   /** Those of `questions` whose last ask failed against `host` (a model question's with no host recorded: TMDB's). */
   def failedAgainst(host: String, questions: Set[Question]): Set[Question] = {
     val ids = questions.iterator.flatMap(question => markerOf(question).map(question -> _)).toSeq
-    QuestionMemory.failedOn(host, ids, if (ids.isEmpty) Map.empty else markers(ids))
+    QuestionMemory.failedOn(host, ids, if ids.isEmpty then Map.empty else markers(ids))
   }
 
   private def recoveries(hosts: Set[String]): Map[String, Long] = {
     val ids  = hosts.map(host => host -> healthMarker(host)).toMap
-    val held = if (ids.isEmpty) Map.empty[String, BsonDocument] else markers(ids.values.toSeq.map(Health -> _))
+    val held = if ids.isEmpty then Map.empty[String, BsonDocument] else markers(ids.values.toSeq.map(Health -> _))
     QuestionMemory.recoveredAt(ids, held)
   }
 
@@ -208,7 +208,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String,
   private def markers(ids: Seq[(Question, String)]): Map[String, BsonDocument] = {
     val held   = docs.answers(TmdbKind.Marker, ids.map(_._2).distinct)
     val before = QuestionMemory.unheldModelMarkers(ids, held)
-    if (before.isEmpty) held else docs.get(TmdbKind.Query, before.distinct) ++ held
+    if before.isEmpty then held else docs.get(TmdbKind.Query, before.distinct) ++ held
   }
 
   private def markerOf(question: Question): Option[String] = question match {
@@ -236,7 +236,7 @@ object QuestionMemory {
   /** The distinct questions that wait on a failure backoff and have a marker. */
   private[tmdb] def failureAsks(questions: Iterable[Question], markerOf: Question => Option[String]): Seq[FailureAsk] =
     questions.toSeq.distinct.flatMap(question =>
-      for { (first, max) <- policyOf(question).failureWaits; marker <- markerOf(question) } yield FailureAsk(question, marker, first.toMillis, max.toMillis))
+      for  (first, max) <- policyOf(question).failureWaits; marker <- markerOf(question)  yield FailureAsk(question, marker, first.toMillis, max.toMillis))
 
   /** The failure markers for `asked` at `now`, each counting the failures `count` says of it -- given its last failure's
    *  marker, if any, and now. A marker without a failure wait is a durable one (or none): the backoff starts over. */
@@ -312,9 +312,9 @@ object QuestionMemory {
   /** The host's health marker a round of reads writes, if any: an outage begins when every read failed (or was turned
    *  away) and there were enough of them; it ends when a round answers with no failure. */
   private[tmdb] def roundMarker(answered: Int, failed: Int, deferred: Int, inOutage: Boolean, now: Long): Option[BsonDocument] =
-    if (failed > 0 && answered == 0 && failed + deferred >= MinOutageReads)
+    if failed > 0 && answered == 0 && failed + deferred >= MinOutageReads then
       Some(new BsonDocument(TmdbStore.FetchedAt, BsonInt64(now)).append(OutageSince, BsonInt64(now)))
-    else if (mayRecover(answered, failed) && inOutage) Some(recoveredMarker(now))
+    else if mayRecover(answered, failed) && inOutage then Some(recoveredMarker(now))
     else None
 
   /** The hosts the held failure markers of `ids` were marked against. */
@@ -369,7 +369,7 @@ object QuestionMemory {
    *  apart. */
   val TmdbHost = "api.themoviedb.org"
   /** The marker holding a host's health across rounds: in an outage since, or recovered at. */
-  def healthMarker(host: String): String = if (host == TmdbHost) s"${Prefix}tmdb-health" else s"${Prefix}health|$host"
+  def healthMarker(host: String): String = if host == TmdbHost then s"${Prefix}tmdb-health" else s"${Prefix}health|$host"
 
   /** What the memory knows of a question's last ask. */
   enum Outcome {

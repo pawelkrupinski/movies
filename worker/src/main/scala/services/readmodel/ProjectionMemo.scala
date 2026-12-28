@@ -87,7 +87,7 @@ private[readmodel] final class ProjectionMemo {
    *  half an hour, 2026-10-01). A venue row whose content differs is drift and stays unvouched — a
    *  change at its card is re-read whole, and the content check rewrites it. A row the stream has
    *  projected meanwhile is left alone: it knows better. Run on its `writer`. */
-  def learnFrom(rowId: FilmId, lesson: Lesson): Unit = if (!lastGroups.contains(rowId)) {
+  def learnFrom(rowId: FilmId, lesson: Lesson): Unit = if !lastGroups.contains(rowId) then {
     lesson.cards.foreach { case (card, venues) =>
       val vouched = venues.flatMap { venue =>
         lastScreenings.get(card, venue.id).filter(row => row.input.isEmpty && row.output == venue.output)

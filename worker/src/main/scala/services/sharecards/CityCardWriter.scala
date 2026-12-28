@@ -33,7 +33,7 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
     val posters = films.of(city.slug, now).iterator.map(store.posterPath).filter(Files.isRegularFile(_)).take(CityCardRenderer.PosterCount).toVector
     val version = versionOf(city, posters)
     val outcome = CityCardWriter.outcome(store.version(path), version)
-    if (outcome == CityOutcome.Rendered) store.writeAtomically(path, CityCardDrawing.png(city.heading, brand, posters), version)
+    if outcome == CityOutcome.Rendered then store.writeAtomically(path, CityCardDrawing.png(city.heading, brand, posters), version)
     // The schedule reads the injected clock, so the file is stamped by it, not the filesystem's.
     val _ = store.touch(path, now) // false: the file is gone, and the next run renders it
     (outcome, posters.size)
@@ -50,7 +50,7 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
 object CityCardWriter {
   /** What a draw comes to over the `stored` card's version: unchanged when it is the card's `version` already, else rendered. */
   private[sharecards] def outcome(stored: Option[String], version: String): String =
-    if (stored.contains(version)) ShareCardMetrics.CityOutcome.Unchanged else ShareCardMetrics.CityOutcome.Rendered
+    if stored.contains(version) then ShareCardMetrics.CityOutcome.Unchanged else ShareCardMetrics.CityOutcome.Rendered
 
   /** What a draw that threw ends as: refused when the directory has no room for the card, else failed. */
   private[sharecards] def failure(e: Exception): String = e match {

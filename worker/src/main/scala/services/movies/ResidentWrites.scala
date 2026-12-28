@@ -22,7 +22,7 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
       repository.writeFence.writing(id) {
         val clean   = ResidentRecords.withoutZeroRatings(e)
         val outcome = repository.upsert(id, key, clean)
-        if (outcome == WriteOutcome.Written) {
+        if outcome == WriteOutcome.Written then {
           resident.index.keyOf(id).filter(_ != key).foreach(evict)
           store(key, resident.shape.replacing(resident.held(key), clean), id)
           resident.touchAt(at)
@@ -50,7 +50,7 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
     // threw and was caught into `false`) was invisible at every caller, the cache looking correct while Mongo silently never
     // caught up.
     val wrote = repository.updateIfPresent(id, key, diff.before, diff.after)
-    if (!wrote) {
+    if !wrote then {
       logger.error(s"MovieCache.putIfPresent(${key.cleanTitle}, ${key.year.fold("—")(_.toString)}): " +
         "the repository write reported failure for a row the cache still holds resident " +
         "— the Mongo document didn't match, or the write itself failed.")
@@ -58,10 +58,10 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
       // ...and put the resident row BACK. The write guard diffs against it, so a cache left holding the state Mongo never took
       // would make the next identical update look like a no-op: skipped, reported as success, the failure healed in memory and
       // never in Mongo. `replace` only if it is still ours: an eviction may have replaced it.
-      if (resident.restore(key, updated, prior, id)) announce(key)
+      if resident.restore(key, updated, prior, id) then announce(key)
     }
     touch()
-    if (wrote) changed(id)
+    if wrote then changed(id)
     wrote
   }
 
@@ -69,7 +69,7 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
    *  stored row's. Whether it is deleted. */
   def deleteAt(key: CacheKey, stored: => Option[FilmId]): Boolean = {
     val deleted = resident.index.idOf(key).orElse(stored).forall(repository.delete(_) == WriteOutcome.Written)
-    if (deleted) { evict(key); touch() }
+    if deleted then { evict(key); touch() }
     deleted
   }
 

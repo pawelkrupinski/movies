@@ -39,12 +39,12 @@ class BulkRefreshWork(
   clock:                 Clock,
   executionContext:      ExecutionContext
 ) extends TaskWork with Logging {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   private val running = new AtomicBoolean(false)
 
   override def handle(task: Task): HandlerOutcome =
-    if (!running.compareAndSet(false, true)) {
+    if !running.compareAndSet(false, true) then {
       logger.info(s"Bulk $label refresh already running — skipping duplicate trigger.")
       Skipped
     } else {

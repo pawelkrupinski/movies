@@ -59,9 +59,9 @@ final class ImdbCrossReferences(
   // first decided what was fetched — Wikidata's stale "m/1016356-pippi_longstocking"
   // (a 404) in some PL convergence runs and not others.
   private def viaFilmwebEntity(query: ImdbIdQuery): Option[ImdbId] =
-    for {
+    for
       client <- wikidata
       id     <- query.filmwebUrl.flatMap(FilmwebPages.idOf)
       imdbId <- client.findImdbIdByFilmwebId(id)
-    } yield imdbId
+    yield imdbId
 }

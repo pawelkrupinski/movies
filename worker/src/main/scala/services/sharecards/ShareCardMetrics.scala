@@ -132,16 +132,16 @@ object ShareCardMetrics {
       .help("City and home share-card renders by outcome: rendered, unchanged (the same picture: only its date moved), refused (no room for a new card), failed.")
       .labelNames("country", "outcome").register(registry)
 
-    for (c <- countryCodes) {
-      for (k <- ShareCardStore.Kind.all) { bytes.labelValues(c, k); files.labelValues(c, k); currentBytes.labelValues(c, k) }
+    for c <- countryCodes do {
+      for k <- ShareCardStore.Kind.all do { bytes.labelValues(c, k); files.labelValues(c, k); currentBytes.labelValues(c, k) }
       budget.labelValues(c)
-      for (o <- Outcome.all; r <- ShareCardReason.all) renders.labelValues(c, o, r)
+      for o <- Outcome.all; r <- ShareCardReason.all do renders.labelValues(c, o, r)
       Path.all.foreach(paths.labelValues(c, _))
-      for (k <- ShareCardStore.Kind.all; r <- PruneReason.all) pruned.labelValues(c, k, r)
-      for (r <- Seq("hit", "miss")) posterCache.labelValues(c, r)
+      for k <- ShareCardStore.Kind.all; r <- PruneReason.all do pruned.labelValues(c, k, r)
+      for r <- Seq("hit", "miss") do posterCache.labelValues(c, r)
       posterFetch.labelValues(c, "ok", PosterFailure.None)
       PosterFailure.all.foreach(posterFetch.labelValues(c, "failed", _))
-      for (a <- Seq("first", "retry"); r <- Seq("ok", "failed")) posterLoad.labelValues(c, a, r)
+      for a <- Seq("first", "retry"); r <- Seq("ok", "failed") do posterLoad.labelValues(c, a, r)
       RescrapeOutcome.all.foreach(rescrapes.labelValues(c, _))
       rescrapesWaiting.labelValues(c)
       volumeFree.labelValues(c); volumeSize.labelValues(c); minimumFree.labelValues(c)
@@ -160,17 +160,17 @@ object ShareCardMetrics {
     private[sharecards] def coverageFor(country: String): Double = coverage.labelValues(country).get()
     /** Test seam: the coverage sample the registry exposes for `country`, if it exposes one. */
     private[sharecards] def coverageSample(country: String): Option[Double] = {
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       coverage.collect().getDataPoints.asScala.find(_.getLabels.get("country") == country).map(_.getValue)
     }
     /** Test seam: how many cards were drawn by `path`. */
     private[sharecards] def pathCount(country: String, path: String): Double = paths.labelValues(country, path).get()
     /** Test seam: how many poster fetches ended `ok` or failed. */
     private[sharecards] def posterFetchCount(country: String, reason: String): Double =
-      posterFetch.labelValues(country, if (reason == PosterFailure.None) "ok" else "failed", reason).get()
+      posterFetch.labelValues(country, if reason == PosterFailure.None then "ok" else "failed", reason).get()
     /** Test seam: how many films' poster loads ended `ok` or failed. */
     private[sharecards] def posterLoadCount(country: String, ok: Boolean, attempt: PosterAttempt): Double =
-      posterLoad.labelValues(country, ShareCardMetrics.attemptLabel(attempt), if (ok) "ok" else "failed").get()
+      posterLoad.labelValues(country, ShareCardMetrics.attemptLabel(attempt), if ok then "ok" else "failed").get()
     /** Test seam: renders counted by outcome and reason. */
     private[sharecards] def rescrapeCount(country: String, outcome: String): Double = rescrapes.labelValues(country, outcome).get()
     /** Test seam: the country's pages waiting in the fleet's re-scrape queue. */
@@ -195,7 +195,7 @@ object ShareCardMetrics {
   /** Records nothing — for specs that don't assert on metrics. */
   def noop: ShareCardMetrics = new ShareCardMetrics("xx", None)
 
-  private def attemptLabel(attempt: PosterAttempt): String = if (attempt == PosterAttempt.Retry) "retry" else "first"
+  private def attemptLabel(attempt: PosterAttempt): String = if attempt == PosterAttempt.Retry then "retry" else "first"
 }
 
 /** One country's view of [[ShareCardMetrics.Series]]. */
@@ -204,10 +204,10 @@ final class ShareCardMetrics private[sharecards] (country: String, series: Optio
     series.foreach(s => reasons.foreach(reason => s.renders.labelValues(country, outcome, reason).inc()))
   def renderPath(path: String): Unit = series.foreach(_.paths.labelValues(country, path).inc())
   def pruned(kind: String, reason: String): Unit = series.foreach(_.pruned.labelValues(country, kind, reason).inc())
-  def posterCache(held: Option[?]): Unit = series.foreach(_.posterCache.labelValues(country, if (held.isDefined) "hit" else "miss").inc())
+  def posterCache(held: Option[?]): Unit = series.foreach(_.posterCache.labelValues(country, if held.isDefined then "hit" else "miss").inc())
   /** A poster fetch's outcome: [[PosterFailure.None]] for one that worked, else why it failed. */
   def posterFetch(reason: String): Unit =
-    series.foreach(_.posterFetch.labelValues(country, if (reason == PosterFailure.None) "ok" else "failed", reason).inc())
+    series.foreach(_.posterFetch.labelValues(country, if reason == PosterFailure.None then "ok" else "failed", reason).inc())
   /** A film's poster load on a cache miss: did any of its candidates work — on its first load, or a
    *  `retry` of a card drawn without one (a set that fails again by nature, so the alert leaves it out). */
   def posterLoad(result: PosterLoadResult, attempt: PosterAttempt): Unit = result match {

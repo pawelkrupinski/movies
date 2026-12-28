@@ -82,7 +82,7 @@ final case class ShareCardInputs(
   /** Every version a current card of these inputs could have — one per candidate poster, in the
    *  order the renderer tries them. */
   lazy val candidateVersions: Seq[String] =
-    if (posterUrls.isEmpty) Seq(version(None)) else posterUrls.map(url => version(Some(url)))
+    if posterUrls.isEmpty then Seq(version(None)) else posterUrls.map(url => version(Some(url)))
 
   /** Every version that serves as these inputs' card: one drawn from any candidate poster, or —
    *  when none of them worked — the card drawn without one ([[version]] of None, which a later
@@ -142,13 +142,13 @@ object ShareCardInputs {
   /** [[ShareCardInputs.toPayload]] read back; None for a payload missing a required field. */
   def fromPayload(p: Map[String, String]): Option[ShareCardInputs] = {
     def list(key: String) = p.get(key).filter(_.nonEmpty).fold(Seq.empty[String])(_.split(ListSeparator).toSeq)
-    for {
+    for
       filmId   <- p.get("filmId").map(CardId(_))
       lang     <- p.get("lang")
       title    <- p.get("title")
       host     <- p.get("host")
       template <- p.get("template").flatMap(_.toIntOption)
-    } yield ShareCardInputs(filmId, lang, title, p.get("year").flatMap(_.toIntOption), list("genres"), list("posterUrls"),
+    yield ShareCardInputs(filmId, lang, title, p.get("year").flatMap(_.toIntOption), list("genres"), list("posterUrls"),
       p.get("imdb").flatMap(_.toDoubleOption), p.get("metascore").flatMap(_.toIntOption),
       p.get("rottenTomatoes").flatMap(_.toIntOption), p.get("filmweb").flatMap(_.toDoubleOption),
       p.get("director"), p.get("synopsis"), host, template)
@@ -199,7 +199,7 @@ object ShareCardFile {
    *  it (a legacy `title|year` id, or a `~variant` card id). Always `[a-z0-9]+`. */
   def token(filmId: CardId): String =
     val raw = filmId.value
-    if (raw.nonEmpty && raw.forall(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) raw
+    if raw.nonEmpty && raw.forall(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) then raw
     else "h" + Digest.sha256Hex(raw).take(20)
 
   /** The film's file name in every one of the store's directories. */

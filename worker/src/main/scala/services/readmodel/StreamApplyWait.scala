@@ -38,7 +38,7 @@ object StreamApplyWait {
     grace:    FiniteDuration = InFlightDeliveryGrace,
     timeout:  FiniteDuration = InFlightApplyTimeout
   ): Unit =
-    if (ChangeStreamLiveness.Collections.exists(liveness.isWatching)) {
+    if ChangeStreamLiveness.Collections.exists(liveness.isWatching) then {
       sleep(grace)
       val handedOff = liveness.lastTicket
       // Bounded by polls, not a deadline: the check is a field read, so `timeout / AppliedPoll` polls wait `timeout`,

@@ -47,5 +47,5 @@ final class MxBeanThreadCpuClock extends ThreadCpuClock {
   private val bean      = ManagementFactory.getThreadMXBean
   private val supported = bean.isCurrentThreadCpuTimeSupported && bean.isThreadCpuTimeEnabled
 
-  def nanos(): Long = if (supported) bean.getCurrentThreadCpuTime else System.nanoTime()
+  def nanos(): Long = if supported then bean.getCurrentThreadCpuTime else System.nanoTime()
 }

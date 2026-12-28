@@ -44,7 +44,7 @@ final class DrainablePool(executionContext: ExecutionContextExecutorService, sto
   }
 
   /** Block until nothing submitted here is still running. The pool stays usable. */
-  def drain(): Unit = while (inFlight.get() > 0) sleep(PollInterval)
+  def drain(): Unit = while inFlight.get() > 0 do sleep(PollInterval)
 
   /** Drain for at most `within`, then end the pool, interrupting what still runs and dropping what
    *  is still queued. Returns how many submitted tasks were abandoned that way. After this every
@@ -55,7 +55,7 @@ final class DrainablePool(executionContext: ExecutionContextExecutorService, sto
    *  Only for work that is recomputable — whatever enqueued it must ask again later. */
   def stop(within: FiniteDuration): Int = {
     val started = stopwatch.start()
-    while (inFlight.get() > 0 && started.elapsed < within) sleep(PollInterval)
+    while inFlight.get() > 0 && started.elapsed < within do sleep(PollInterval)
     val abandoned = inFlight.get()
     executionContext.shutdownNow()
     executionContext.awaitTermination(PollInterval.toMillis * 20, TimeUnit.MILLISECONDS)

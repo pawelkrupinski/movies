@@ -64,10 +64,10 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
    *  five minutes of their venue's refresh, all in the three debounced countries, each WARNed as "a
    *  removal the change stream did not apply" for a stream about to apply it. */
   def verdictOnSweep(healed: Seq[FilmId], rewritten: Seq[RowDrift], prunedUnlisted: Seq[ScreeningRef]): Unit = {
-    if (healed.nonEmpty || rewritten.nonEmpty || prunedUnlisted.nonEmpty) awaitStreamApplied()
+    if healed.nonEmpty || rewritten.nonEmpty || prunedUnlisted.nonEmpty then awaitStreamApplied()
     val applied = projection.exclusively { val rows = appliedSinceSweep.fold(Set.empty[FilmId])(_.toSet); appliedSinceSweep = None; rows }
     val (raced, drifted) = rewritten.partition(row => applied(row.rowId))
-    if (raced.nonEmpty)
+    if raced.nonEmpty then
       logger.info(s"read-model content check: rewrote ${raced.size} row(s) the change stream had in flight and then " +
         s"applied itself — not drift: ${ReadModelSweeper.idsForLog(raced.map(_.rowId))}.")
     drifted.foreach { row =>
@@ -76,10 +76,10 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
     }
     reportUnlisted(ReconcileKind.Prune, prunedUnlisted, applied)
     val (inFlight, missed) = healed.partition(applied)
-    if (inFlight.nonEmpty)
+    if inFlight.nonEmpty then
       logger.info(s"read-model prune sweep: wrote ${inFlight.size} row(s) the change stream had in flight and then " +
         s"applied itself — not heals: ${ReadModelSweeper.idsForLog(inFlight)}.")
-    if (missed.nonEmpty) {
+    if missed.nonEmpty then {
       metrics.recordHeal(HealTrigger.Sweep, missed.size)
       logger.warn(s"read-model prune sweep: projected ${missed.size} ready row(s) missing a card or a venue " +
         s"before the prune: ${ReadModelSweeper.idsForLog(missed)}.")
@@ -91,11 +91,11 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
    *  had in flight: a removal the debounce still held, or one applied while the sweep ran. */
   def reportUnlisted(kind: String, pruned: Seq[ScreeningRef], applied: FilmId => Boolean): Unit = {
     val (inFlight, missed) = pruned.partition(ref => applied(ref.filmId.film))
-    if (inFlight.nonEmpty)
+    if inFlight.nonEmpty then
       logger.info(s"read-model $kind sweep: pruned ${inFlight.size} venue row(s) whose film no longer lists the venue " +
         s"and whose removal the change stream had in flight and then applied itself — not misses: " +
         s"${ReadModelSweeper.idsForLog(inFlight.map(_._id))}.")
-    if (missed.nonEmpty) {
+    if missed.nonEmpty then {
       metrics.recordUnlistedVenues(missed.size, ReadModelProjectionMetrics.UnlistedFate.Pruned)
       logger.warn(s"read-model $kind sweep: pruned ${missed.size} venue row(s) whose film no longer lists the venue — " +
         s"a removal the change stream did not apply: ${ReadModelSweeper.idsForLog(missed.map(_._id))}.")

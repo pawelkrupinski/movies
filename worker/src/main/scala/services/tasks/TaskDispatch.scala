@@ -21,7 +21,7 @@ final class TaskDispatch(handlers: Seq[TaskWork], settlement: TaskSettlement, st
    *  interrupt reaching a handler then hands its task back rather than leaving it leased. */
   def run(task: Task, workerId: WorkerId, pool: => PoolState): PollResult =
     try runHandler(task, workerId, pool)
-    catch { case e: InterruptedException => if (pool == PoolState.Stopping) settlement.handBack(task, workerId, 0L) else throw e }
+    catch { case e: InterruptedException => if pool == PoolState.Stopping then settlement.handBack(task, workerId, 0L) else throw e }
 
   // `Try` lets an InterruptedException through (it is not NonFatal): the stop's interrupt reaching a handler
   // lands in `run`, and its task is handed back rather than left leased.

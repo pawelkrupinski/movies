@@ -65,7 +65,7 @@ object TmdbResponses {
         originalTitle = row.originalTitle,
         releaseYear   = TmdbJson.releaseYear(row.releaseDate),
         popularity    = row.popularity.getOrElse(0.0),
-        overview      = if (withOverview) row.overview.filter(_.nonEmpty) else None
+        overview      = if withOverview then row.overview.filter(_.nonEmpty) else None
       )
     }
 
@@ -208,7 +208,7 @@ object TmdbResponses {
   def bestPortraitPosterUrl(posters: Seq[TmdbClient.PosterImage], language: String): Option[String] =
     posters
       .filter(p => p.aspectRatio > 0 && p.aspectRatio <= TmdbClient.MaxPortraitAspectRatio)
-      .sortBy(p => (if (p.language.contains(language)) 0 else 1, -p.voteAverage, -p.width))
+      .sortBy(p => (if p.language.contains(language) then 0 else 1, -p.voteAverage, -p.width))
       .headOption
       .map(p => s"${TmdbClient.PosterBase}${p.filePath}")
 }

@@ -23,7 +23,7 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
   private[services] def applyUpsert(r: StoredMovieRecord, mark: Long): Unit = {
     val key     = keyOf(r)
     val applied = writeFence.ifUndisturbed(r.id, mark)(storeUpsert(key, r))
-    if (applied) touch()
+    if applied then touch()
     else logger.debug(s"MovieCache: skipped a change-stream read of '${key.cleanTitle}' taken before this cache's own write of it.")
   }
 
@@ -34,8 +34,8 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
     val held   = get(key)
     val cached = held.fold(residentShape.of(r.record))(residentShape.keeping(_, r.record))
     val change = CorpusStreamApplies.upsertChange(held, cached, corpusIndex.idOf(key), r.id)
-    if (change.store) store(key, cached, r.id)
-    if (change.announce) changed(r.id)
+    if change.store then store(key, cached, r.id)
+    if change.announce then changed(r.id)
   }
 
   /** Apply a change confined to some venues' showtimes from those venues alone: their slots
@@ -52,7 +52,7 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
   }
 
   private def storeFenced(key: CacheKey, resident: MovieRecord, venues: VenueSlots, mark: Long): Unit =
-    if (writeFence.ifUndisturbed(venues.filmId, mark)(storeVenueSlots(key, resident, venues))) touch()
+    if writeFence.ifUndisturbed(venues.filmId, mark)(storeVenueSlots(key, resident, venues)) then touch()
 
   /** Only the venues' slots are stripped again, not the whole row as `forCache` would: a
    *  one-venue change to a wide film stripped thousands of slots — 4% of the US worker's CPU
@@ -61,9 +61,9 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
   private def storeVenueSlots(key: CacheKey, resident: MovieRecord, venues: VenueSlots): Unit = {
     val slots = venues.atCinemas.valuesIterator.flatten.map { case (source, slot) =>
       source -> residentShape.kept(resident.data.get(source), residentShape.slot(slot)) }.toSeq
-    if (!slots.forall { case (source, slot) => resident.data.get(source).exists(_ eq slot) }) {
+    if !slots.forall { case (source, slot) => resident.data.get(source).exists(_ eq slot) } then {
       store(key, resident.copy(data = resident.data ++ slots), venues.filmId)
-      if (!slots.forall { case (source, slot) => resident.data.get(source).exists(LeanRecords.slotsEqual(_, slot)) })
+      if !slots.forall { case (source, slot) => resident.data.get(source).exists(LeanRecords.slotsEqual(_, slot)) } then
         changed(venues.filmId)
     }
   }

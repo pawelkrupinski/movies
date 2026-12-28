@@ -1,5 +1,7 @@
 package services.movies
 
+import scala.compiletime.asMatchable
+
 import models.CacheKey
 import models.MovieRecord
 import services.evidence.{LatestTitleYear, TmdbLessEligibility}
@@ -39,7 +41,7 @@ trait EnrichmentRetrigger {
   final def retriggerChanged(key: CacheKey, before: MovieRecord, after: MovieRecord, beforeKey: CacheKey,
                              submittedAt: java.time.Instant)(using LatestTitleYear): Unit = {
     val kinds = MergeRetrigger.changedEnrichments(before, beforeKey, after, key)
-    if (kinds.nonEmpty) retrigger(key, after, kinds, submittedAt)
+    if kinds.nonEmpty then retrigger(key, after, kinds, submittedAt)
   }
 }
 
@@ -88,7 +90,7 @@ object MergeRetrigger {
       case _ => s"$name: $before → $after"
     }
 
-    private def itemsOf[A](value: A): Option[Seq[String]] = value match {
+    private def itemsOf[A](value: A): Option[Seq[String]] = value.asMatchable match {
       case items: Iterable[?] => Some(items.toSeq.map(String.valueOf))
       case option: Option[?]  => option.flatMap(itemsOf)
       case _                  => None
@@ -121,7 +123,7 @@ object MergeRetrigger {
     // The titles the venues list the film under: the IMDb-id lookup asks again under each (`ImdbIdQuery.venueTitles`).
     val VenueTitles          = Input.reading("venue titles")((r, _) => r.evidence.titles)
   }
-  import Input._
+  import Input.*
 
   def changedEnrichments(
     before:    MovieRecord, beforeKey: CacheKey,
@@ -141,9 +143,9 @@ object MergeRetrigger {
     // A case that does not apply reads none of its inputs: the cinema evidence ones build the film's evidence from every
     // venue slot -- on a US wide release (3,000+ slots) tens of milliseconds and MB a side, which every projection and
     // rating write of a TMDB film paid for the TMDB-less case it is not.
-    def kick(kinds: Iterable[RetriggerKind], inputs: Seq[Input], when: Boolean): Unit = if (when) {
+    def kick(kinds: Iterable[RetriggerKind], inputs: Seq[Input], when: Boolean): Unit = if when then {
       val moved = inputs.filter(changed)
-      if (moved.nonEmpty) kinds.foreach(kind => builder.update(kind, builder.getOrElse(kind, Set.empty) ++ moved))
+      if moved.nonEmpty then kinds.foreach(kind => builder.update(kind, builder.getOrElse(kind, Set.empty) ++ moved))
     }
     // Every fact the IMDb-id lookup asks with (`ImdbIdQuery.of`: its search title and year, every year a cinema reports,
     // the directors, the venues' titles): a no-match is kept only until one of them changes (the owner, 2026-12-05: "new

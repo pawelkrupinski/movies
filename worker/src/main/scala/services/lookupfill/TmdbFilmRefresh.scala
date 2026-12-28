@@ -28,7 +28,7 @@ import tools.HttpFetch
 final class TmdbFilmRefresh(fetch: HttpFetch, lookupsOver: HttpFetch => IdentityLookups, families: () => Option[Seq[TmdbFilmRefresh.Family]],
                             fold: String => String)
     extends RefreshableSource with Logging {
-  import TmdbFilmRefresh._
+  import TmdbFilmRefresh.*
 
   val name: String = RefreshableSources.TmdbFilms
   val keys: String = "TMDB film ids"

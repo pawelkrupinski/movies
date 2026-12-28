@@ -37,7 +37,7 @@ class PruneShareCardsWork(janitor: ShareCardJanitor) extends TaskWork {
   val taskType: TaskType = TaskType.PruneShareCards
   def handle(task: Task): HandlerOutcome = {
     val _ = // the report is logged by the janitor
-      if (task.payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget)) janitor.enforceBudget()
+      if task.payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget) then janitor.enforceBudget()
       else janitor.prune()
     HandlerOutcome.Done
   }
@@ -88,7 +88,7 @@ object ShareCardFollowUp {
    *  render's own inputs re-projects the film; otherwise a first card that could not be made ends its hold, unless
    *  a newer request `superseded` it. */
   def after(onDisk: Option[String], inputs: ShareCardInputs, mode: RenderMode, superseded: => Boolean): Next =
-    if (onDisk.exists(inputs.acceptableVersions.contains)) Next.Refresh
-    else if (mode == RenderMode.FirstCard && !superseded) Next.ReleaseHold
+    if onDisk.exists(inputs.acceptableVersions.contains) then Next.Refresh
+    else if mode == RenderMode.FirstCard && !superseded then Next.ReleaseHold
     else Next.Nothing
 }

@@ -70,11 +70,11 @@ class WorkerHttpMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
   /** Materialize every (country, phase, service, outcome) at 0 so each Grafana line
    *  exists from boot rather than popping in when a category first fires. */
   private def seed(): Unit =
-    for (c <- countryCodes; (p, s) <- WorkerHttpMetrics.Service.grid; o <- HttpOutcome.all)
+    for c <- countryCodes; (p, s) <- WorkerHttpMetrics.Service.grid; o <- HttpOutcome.all do
       requests.labelValues(c, p, o, s)
     // Only `other` is seeded: the roster's hosts are the whole fleet's and each country asks its own, so a source's
     // series appears with its first attempt (an `increase` over a series that starts at 1 loses that one count).
-    for (c <- countryCodes; o <- HttpOutcome.all) sourceRequests.labelValues(c, WorkerHttpMetrics.Source.Other, o)
+    for c <- countryCodes; o <- HttpOutcome.all do sourceRequests.labelValues(c, WorkerHttpMetrics.Source.Other, o)
 
   /** A recorder bound to one country and call [[WorkerHttpMetrics.Phase]] — what a
    *  [[modules.wiring.WorkerWiring]] injects into that phase's [[tools.OutcomeCounting]].
@@ -146,12 +146,12 @@ object WorkerHttpMetrics {
      *  calls the same APIs. */
     def of(phase: String, url: String): String = {
       val named = ExternalService.ofUrl(url)
-      if (phase == Phase.Scrape) named.filter(_ == ExternalService.Telegram).getOrElse(ExternalService.Cinema)
+      if phase == Phase.Scrape then named.filter(_ == ExternalService.Telegram).getOrElse(ExternalService.Cinema)
       else named.filter(ExternalService.apis.contains).getOrElse(ExternalService.Other)
     }
 
     /** The label for an attempt whose URL is not known. */
     def default(phase: String): String =
-      if (phase == Phase.Scrape) ExternalService.Cinema else ExternalService.Other
+      if phase == Phase.Scrape then ExternalService.Cinema else ExternalService.Other
   }
 }

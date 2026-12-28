@@ -122,12 +122,12 @@ object FilmwebDiff {
   /** `o` with one more argument read into it: a report path, by its extension and each kind at most once, or a city. */
   private def withArgument(o: Options, arg: String, knownSlugs: Set[CitySlug]): Either[String, Options] = {
     def path(taken: Boolean, set: Options => Options, kind: String) =
-      if (taken) Left(s"a second $kind report path: $arg") else Right(set(o))
+      if taken then Left(s"a second $kind report path: $arg") else Right(set(o))
     val defaults = Options()
-    if (arg.endsWith(".txt"))       path(o.txt != defaults.txt, _.copy(txt = arg), "text")
-    else if (arg.endsWith(".csv"))  path(o.csv != defaults.csv, _.copy(csv = arg), "CSV")
-    else if (arg.endsWith(".json")) path(o.json != defaults.json, _.copy(json = arg), "JSON")
-    else if (knownSlugs(CitySlug(arg))) Right(o.copy(cities = o.cities + CitySlug(arg)))
+    if arg.endsWith(".txt") then       path(o.txt != defaults.txt, _.copy(txt = arg), "text")
+    else if arg.endsWith(".csv") then  path(o.csv != defaults.csv, _.copy(csv = arg), "CSV")
+    else if arg.endsWith(".json") then path(o.json != defaults.json, _.copy(json = arg), "JSON")
+    else if knownSlugs(CitySlug(arg)) then Right(o.copy(cities = o.cities + CitySlug(arg)))
     else Left(s"'$arg' is no report path (*.txt, *.csv, *.json), Polish city slug, or leading days count / `all`")
   }
 
@@ -156,7 +156,7 @@ object FilmwebDiff {
 
     emit(run.windowEnd.fold(s"FilmwebDiff — window [${run.today} .. ] (everything either side publishes)")(end =>
       s"FilmwebDiff — window [${run.today} .. $end] (${options.daysAhead.mkString} days ahead)"))
-    if (options.cities.nonEmpty) emit(s"Cities: ${options.cities.toSeq.sorted.mkString(", ")}")
+    if options.cities.nonEmpty then emit(s"Cities: ${options.cities.toSeq.sorted.mkString(", ")}")
     emit("")
 
     // ── RESOLUTION ───────────────────────────────────────────────────────────
@@ -237,7 +237,7 @@ object FilmwebDiff {
   /** Filmweb's interval between two of its requests: 1.5 s, and 8 s once 3 cinemas' fetches in a row failed —
    *  Filmweb soft-blocks a caller it finds aggressive by holding its sockets open. */
   private[diagnostics] def filmwebInterval(consecutiveFailures: Int): FiniteDuration =
-    if (consecutiveFailures >= 3) FailingRequestInterval else RequestInterval
+    if consecutiveFailures >= 3 then FailingRequestInterval else RequestInterval
 
   /** The run's pace for Filmweb's host ([[filmwebInterval]] after the failures so far), every other host unpaced; told of
    *  each cinema's fetch as it ends. Read by the pacer's thread and told by the run's: its one count is atomic. */
@@ -246,7 +246,7 @@ object FilmwebDiff {
     def intervalFor(url: String): Option[FiniteDuration] =
       Option.when(tools.UrlHost.of(url).exists(_.endsWith("filmweb.pl")))(filmwebInterval(consecutiveFailures.get))
     def fetched(fetch: scala.util.Try[?]): Unit =
-      if (fetch.isSuccess) consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
+      if fetch.isSuccess then consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
   }
 
   private def emitSummaryAndDetail(run: Run, diffs: Seq[CinemaDiff]): Unit = {
@@ -308,7 +308,7 @@ object FilmwebDiff {
    *  scrape is a failure too. */
   private[diagnostics] def completeListing(fetch: ListingLedger ?=> Seq[CinemaMovie]): Try[Seq[CinemaMovie]] =
     Try(ListingReads.during(fetch)).flatMap { (movies, reads) =>
-      if (reads.complete) Success(movies)
+      if reads.complete then Success(movies)
       else Failure(new IllegalStateException(s"${reads.failed.size} listing page(s) failed, first: ${reads.failed.headOption.fold("?")(message)}"))
     }
 
@@ -340,7 +340,7 @@ object FilmwebDiff {
       }
       sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> ${filmwebId.value}%5d  $how%n")
     }
-    if (unresolved.nonEmpty) {
+    if unresolved.nonEmpty then {
       sb.append(s"\n  NO_FILMWEB_ID (${unresolved.size}) — no Filmweb listing / data, excluded from diff:\n")
       unresolved.foreach { r =>
         val why = r.source match {
@@ -369,7 +369,7 @@ object FilmwebDiff {
   /** RFC-4180-ish quoting: wrap in quotes and double internal quotes when the
    *  field carries a comma/quote/newline. Cinema names can contain commas. */
   private def csvField(s: String): String =
-    if (s.exists(c => c == ',' || c == '"' || c == '\n')) "\"" + s.replace("\"", "\"\"") + "\"" else s
+    if s.exists(c => c == ',' || c == '"' || c == '\n') then "\"" + s.replace("\"", "\"\"") + "\"" else s
 
   /** Restrict a side's showtimes to the comparison window and key by film.
    *
@@ -415,9 +415,9 @@ object FilmwebDiff {
         val fwOnly    = multisetDiff(fwTimes, oursTimes)
 
         val verdict =
-          if (oursOnly.isEmpty && fwOnly.isEmpty) SAME
-          else if (fwOnly.isEmpty) OURS_EXTRA
-          else if (oursOnly.isEmpty) FW_EXTRA
+          if oursOnly.isEmpty && fwOnly.isEmpty then SAME
+          else if fwOnly.isEmpty then OURS_EXTRA
+          else if oursOnly.isEmpty then FW_EXTRA
           else BOTH_DIFFER
 
         CinemaDiff(
@@ -439,14 +439,14 @@ object FilmwebDiff {
     val lines = matched.flatMap(title => matchedFilmLines(title, oursByFilm(title), fwByFilm(title))) ++
       oursOnlyFilms.map(t => s"  - [ours only] $t  (${oursByFilm(t).size} slots)") ++
       fwOnlyFilms.map(t => s"  + [fw only]   $t  (${fwByFilm(t).size} slots)")
-    if (lines.isEmpty) "  (no screenings in window on either side)" else lines.mkString("\n")
+    if lines.isEmpty then "  (no screenings in window on either side)" else lines.mkString("\n")
   }
 
   /** A film both sides list: `=` when their slots agree, else `~` and each side's extra slots. */
   private def matchedFilmLines(title: String, ours: Seq[LocalDateTime], fw: Seq[LocalDateTime]): Seq[String] = {
     val oursOnly = multisetDiff(ours, fw)
     val fwOnly   = multisetDiff(fw, ours)
-    if (oursOnly.isEmpty && fwOnly.isEmpty) Seq(s"  = $title  (${ours.size} slots, identical)")
+    if oursOnly.isEmpty && fwOnly.isEmpty then Seq(s"  = $title  (${ours.size} slots, identical)")
     else s"  ~ $title  ours=${ours.size} fw=${fw.size}" +:
       (Option.when(oursOnly.nonEmpty)(s"      ours-only: ${fmtTimes(oursOnly)}") ++
         Option.when(fwOnly.nonEmpty)(s"      fw-only:   ${fmtTimes(fwOnly)}")).toSeq

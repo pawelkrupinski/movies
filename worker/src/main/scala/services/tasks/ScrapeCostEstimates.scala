@@ -21,7 +21,7 @@ final class ScrapeCostEstimates(prior: ScrapeTasksPerVenue) {
   /** Install each cinema's mean measured cost. */
   def update(meanByKey: Map[String, Double]): Unit = {
     val sorted = meanByKey.values.toVector.sorted
-    if (sorted.isEmpty) measured.set(Measured(meanByKey, prior.value.max(1).toDouble, prior.value.max(1).toDouble))
+    if sorted.isEmpty then measured.set(Measured(meanByKey, prior.value.max(1).toDouble, prior.value.max(1).toDouble))
     else measured.set(Measured(meanByKey, sorted(sorted.size / 2), sorted.sum / sorted.size))
   }
 

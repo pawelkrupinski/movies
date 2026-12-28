@@ -42,7 +42,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
     val cardIds = reader.findAllMovieIdsChecked().answered
     val refs    = reader.findAllScreeningRefsChecked().answered
     val (missing, complete) = findMissingAtBoot(study, cardIds, refs)
-    if (cardIds.isEmpty) logger.warn("read model: the card ids could not be read at boot — nothing healed; the prune sweep retries.")
+    if cardIds.isEmpty then logger.warn("read model: the card ids could not be read at boot — nothing healed; the prune sweep retries.")
     // Each row guarded, as in the sweep: one failed write must not leave every later row unhealed.
     val projected = missing.flatMap { row =>
       continuing(s"read model: healing ${row.id} at boot failed")(projection.exclusively(projection.heal(row.id, row.metadataHash, row.absentCards, row.absentVenues)))
@@ -69,7 +69,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
       missing ++= ReadModelBootHeal.missingOf(served, id, filmIds, screeningIds, metadataHash)
     }
     val complete = cardIds.isDefined && study.fold(movieRepository.foreachRecordWithSlots { row =>
-      if (row.readyToProject) {
+      if row.readyToProject then {
         val partition = projection.partition(row)
         check(row.id, partition.filmIds, partition.screeningIds, ReadModelProjection.metadataHash(row))
       }
@@ -79,13 +79,13 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
 
   /** The boot heal's metrics and lines: rows healed of a lost write, and rows whose venues moved city. */
   private def reportBootHeals(healed: Seq[String], refiled: Seq[String], complete: Boolean): Unit = {
-    if (healed.nonEmpty) {
+    if healed.nonEmpty then {
       metrics.recordHeal(HealTrigger.Boot, healed.size)
       logger.warn(s"read model: projected ${healed.size} ready row(s) missing a card or a venue at boot" +
-        (if (complete) "" else " (source scan incomplete — the rest heal on their next change)") +
+        (if complete then "" else " (source scan incomplete — the rest heal on their next change)") +
         s": ${ReadModelSweeper.idsForLog(healed)}.")
     }
-    if (refiled.nonEmpty) {
+    if refiled.nonEmpty then {
       metrics.recordHeal(HealTrigger.Refile, refiled.size)
       logger.info(s"read model: projected ${refiled.size} ready row(s) at boot whose venues the read model serves under " +
         s"another city — this code files them elsewhere: ${ReadModelSweeper.idsForLog(refiled)}.")

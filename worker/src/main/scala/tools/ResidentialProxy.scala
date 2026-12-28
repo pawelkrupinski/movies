@@ -29,12 +29,12 @@ object ResidentialProxy {
     user:     Option[tools.ProxyUser],
     password: Option[tools.ProxyPassword]
   ): Option[ProxyConfig] =
-    for {
+    for
       host  <- Option(props.getProperty("host")).map(_.trim).filter(_.nonEmpty)
       ports <- Option(props.getProperty("ports")).map(parsePorts).filter(_.nonEmpty)
       u     <- user
       p     <- password
-    } yield ProxyConfig(host, ports, u, p)
+    yield ProxyConfig(host, ports, u, p)
 
   /** Comma-separated port list → ints, silently dropping blanks/garbage. */
   private[tools] def parsePorts(raw: String): Seq[Int] =

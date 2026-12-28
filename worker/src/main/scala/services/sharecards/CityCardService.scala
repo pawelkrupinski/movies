@@ -100,12 +100,12 @@ object CityCardService {
   /** How often the country's home card is re-rendered: every two weeks (the owner, 2026-12-26). */
   val HomePeriod: FiniteDuration = 14.days
 
-  private def periodOf(slug: CitySlug): FiniteDuration = if (slug == HomeCard.Slug) HomePeriod else Period
+  private def periodOf(slug: CitySlug): FiniteDuration = if slug == HomeCard.Slug then HomePeriod else Period
 
   /** When each card is due: once in its own period, at its own phase. */
   def schedule: DueWindow = {
     val homeKey = dedupKey(HomeCard.Slug)
-    new DueWindow(key => if (key == homeKey) HomePeriod else Period, Period)
+    new DueWindow(key => if key == homeKey then HomePeriod else Period, Period)
   }
 
   /** The most renders one tick enqueues. Steady state is ~0.3 a minute (the US's ~2,000 cities over

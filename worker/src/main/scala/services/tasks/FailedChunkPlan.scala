@@ -17,6 +17,6 @@ final class FailedChunkPlan(publishScrape: CinemaScraper => Unit, scrapeFreshnes
     // due, it would be re-run on the next ticks and re-walk the fallback each time.
     val fallbackServed = scala.util.Try(publishScrape(PreScrapedCinemaScraper.of(scraper, () => throw e))).isSuccess
     val key            = ScrapeFreshnessPolicy.scrapeKey(scraper.cinema)
-    if (fallbackServed) scrapeFreshness.succeeded(key, now) else scrapeFreshness.failed(key, now, Some(e))
+    if fallbackServed then scrapeFreshness.succeeded(key, now) else scrapeFreshness.failed(key, now, Some(e))
   }
 }

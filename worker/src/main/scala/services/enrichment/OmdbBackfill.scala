@@ -55,8 +55,8 @@ class OmdbBackfill(
   private def refreshOneAt(key: CacheKey, now: java.time.Instant): Option[String] =
     given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
     cache.get(key).flatMap { e =>
-      if (e.imdbId.isDefined || e.tmdbId.isEmpty) None // already identified, or the resolver's to identify
-      else if (backoff.holds(key.cleanTitle, key.year, now)) None               // recently probed + missed → still backing off (no HTTP)
+      if e.imdbId.isDefined || e.tmdbId.isEmpty then None // already identified, or the resolver's to identify
+      else if backoff.holds(key.cleanTitle, key.year, now) then None               // recently probed + missed → still backing off (no HTTP)
       else search.imdbIdOf(key, e, backoff.ask, now) match {
         // A miss backs off: the next sweep skips the film until the (doubling) window elapses.
         case None => backoff.missed(key.cleanTitle, key.year, now); None
@@ -81,7 +81,7 @@ class OmdbBackfill(
     backoff.during {
       logger.info(s"OMDb backfill: starting tick over ${snapshot.size} cached row(s).")
       walkEach("OMDb-backfill", snapshot) { case (key, e) =>
-        if (spent.get.isDefined) { deferred.incrementAndGet(); () }
+        if spent.get.isDefined then { deferred.incrementAndGet(); () }
         else try refreshOneAt(key, now).foreach { v => recordCadenceChange(key, e.tmdbId, Some(v)); changed.incrementAndGet() }
         catch {
           case budget: OMDbClient.BudgetSpentException =>

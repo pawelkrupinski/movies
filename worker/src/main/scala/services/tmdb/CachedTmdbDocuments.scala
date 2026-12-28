@@ -38,7 +38,7 @@ import tools.CacheOccupancy
 final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, maxBytes: Long = CachedTmdbDocuments.MaxBytes,
                                 maxHitBytes: Long = CachedTmdbDocuments.MaxHitBytes)
     extends ForwardingTmdbDocuments(inner) with TmdbDocumentRetention {
-  import CachedTmdbDocuments._
+  import CachedTmdbDocuments.*
 
   private val held: Cache[Key, Array[Byte]] =
     tools.BoundedCache.ofWeight[Key, Array[Byte]](maxBytes, EntryOverhead)((key, bytes) => 2 * key.id.length + bytes.length)
@@ -60,13 +60,13 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
 
   override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
     val (found, missed) = heldAnswers(kind, ids)
-    found ++ (if (missed.isEmpty) Map.empty else
+    found ++ (if missed.isEmpty then Map.empty else
       unraced(missed.map(Key(kind, _)))(inner.answers(kind, missed))((id, doc) => held.put(Key(kind, id), doc.fold(Absent)(encode))))
   }
 
   override def answersReadThrough(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
     val (found, missed) = heldAnswers(kind, ids)
-    found ++ (if (missed.isEmpty) Map.empty else inner.answers(kind, missed))
+    found ++ (if missed.isEmpty then Map.empty else inner.answers(kind, missed))
   }
 
   /** A film's hit: kept apart from its answer, and derived from an answer the cache already holds before the backend is asked. */
@@ -79,7 +79,7 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
 
   /** The hits of `missed` films, asked of the backend and kept unless a write of them raced the read. */
   private def readHits(missed: Seq[String]): Map[String, Hit] =
-    if (missed.isEmpty) Map.empty
+    if missed.isEmpty then Map.empty
     else unraced(missed.map(Key(TmdbKind.Film, _)))(inner.filmHits(missed))((id, hit) => hits.put(id, hit.fold(Absent)(encodeHit)))
 
   /** What the cache holds of `ids`' answers — decoded, absent ones left out — and the ids it holds nothing of. */
@@ -94,7 +94,7 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
   private def unraced[V](keys: Seq[Key])(read: => Map[String, V])(keep: (String, Option[V]) => Unit): Map[String, V] = {
     val still = keys.map { k => val ended = writesEnded.get(stripe(k)); k -> Option.when(writesBegun.get(stripe(k)) == ended)(ended) }.toMap
     val got   = read
-    keys.foreach(k => if (still(k).contains(writesBegun.get(stripe(k)))) keep(k.id, got.get(k.id)))
+    keys.foreach(k => if still(k).contains(writesBegun.get(stripe(k))) then keep(k.id, got.get(k.id)))
     got
   }
 
@@ -111,7 +111,7 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
     try write finally {
       keys.foreach(k => writesEnded.incrementAndGet(stripe(k)))
       held.invalidateAll(keys.asJava)
-      if (kind == TmdbKind.Film) hits.invalidateAll(ids.asJava)
+      if kind == TmdbKind.Film then hits.invalidateAll(ids.asJava)
     }
   }
 

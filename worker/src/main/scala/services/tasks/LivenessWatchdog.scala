@@ -64,7 +64,7 @@ class LivenessWatchdog(
 
   /** One watchdog tick: exit ONCE if the heartbeat has gone stale. */
   private[tasks] def check(): Unit =
-    if (isWedged() && fired.compareAndSet(false, true)) {
+    if isWedged() && fired.compareAndSet(false, true) then {
       val staleSeconds = (now() - lastBeatMillis()) / 1000
       logger.error(s"Worker heartbeat stale for ${staleSeconds}s (> ${timing.staleAfter.value.toSeconds}s) — the JVM is " +
         s"wedged (heartbeat thread starved/dead, e.g. a heap death-spiral); restarting the machine so Fly reschedules " +

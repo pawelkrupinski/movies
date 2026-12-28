@@ -17,7 +17,7 @@ final case class RaisedClosures(entries: Map[String, LedgerEntry], now: Instant)
     entries.get(name).exists(entry => entry.kind == LedgerKind.Closed && !now.isBefore(entry.at.plus(RaisedClosures.RetirementOverdue)))
 
   def closedLead(name: String): String =
-    if (overdue(name)) s"🪦 $name still looks closed and is still on the roster, its retirement asked for on ${ClosureEvidence.day(entries(name).at)}"
+    if overdue(name) then s"🪦 $name still looks closed and is still on the roster, its retirement asked for on ${ClosureEvidence.day(entries(name).at)}"
     else s"🪦 $name looks closed"
 }
 

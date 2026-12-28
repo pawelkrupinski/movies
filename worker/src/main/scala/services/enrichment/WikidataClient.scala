@@ -41,13 +41,13 @@ import tools.RegexText.rx
  * resolver ladders never read an outage as "Wikidata has no such film".
  */
 class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUserAgent.Default) {
-  import WikidataClient._
+  import WikidataClient.*
 
   /** IMDb tt-id for the given Filmweb film id, or None when Wikidata has no item for it or the item no IMDb id; a failed
    *  read throws. Only the IMDb id: an item names its RT and Metacritic pages too, which those ratings' own tasks find. */
   def findImdbIdByFilmwebId(filmwebId: FilmwebId): Option[ImdbId] = {
     val qids = searchByFilmwebId(filmwebId)
-    if (qids.isEmpty) None else firstImdbId(qids)
+    if qids.isEmpty then None else firstImdbId(qids)
   }
 
   /** IMDb id for a film found by TITLE (not a Filmweb id) — the direct-title rung
@@ -59,7 +59,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
    *  that a title-only lookup must not cross a year gap. A failed read throws. */
   def findImdbIdByTitle(title: String, year: Option[Int]): Option[ImdbId] = {
     val qids = searchFilmsByTitle(title)
-    if (qids.isEmpty) None
+    if qids.isEmpty then None
     else {
       val entities = entitiesOf(entitiesUrl(qids, Seq("claims", "labels"), languages = Seq("en")))
       qids.iterator.flatMap { qid =>
@@ -95,7 +95,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
 
   /** The entities of `ids` with the `props` asked, none for no id (no request). */
   private def itemsOf(ids: Seq[String], props: Seq[String]): collection.Map[String, Entity] =
-    if (ids.isEmpty) Map.empty else entitiesOf(entitiesUrl(ids, props))
+    if ids.isEmpty then Map.empty else entitiesOf(entitiesUrl(ids, props))
 
   /** Year from the first P577 (publication date) claim, whose value is a time
    *  object (`{"time":"+2026-01-01T00:00:00Z",…}`), not a plain string. */
@@ -152,7 +152,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
    *  SPARQL endpoint: the Action API's statement search is one request an id. A value no item states is absent; an
    *  item stating two TMDB or IMDb ids states neither. A failed read throws. */
   def itemsStating(properties: Seq[String], values: Seq[String]): Map[String, Seq[WikidataClient.StatingItem]] =
-    if (WikidataClient.asksNothing(properties, values)) Map.empty
+    if WikidataClient.asksNothing(properties, values) then Map.empty
     else {
       val url = s"$SparqlBase?format=json&query=${quote(catalogueQuery(properties, values))}"
       answered(url, "no results.bindings", excerpt = 300)((sparql: WikidataWire.Sparql) => sparql.results.flatMap(_.bindings).map(statingItems))
@@ -200,7 +200,7 @@ object WikidataClient {
 
   /** The SPARQL result's rows as each value's items, one per item: the TMDB and IMDb ids an item states once each. */
   private def statingItems(rows: Seq[WikidataWire.Row]): Map[String, Seq[StatingItem]] =
-    rows.flatMap(row => for { value <- bound(row.value); item <- bound(row.item) } yield
+    rows.flatMap(row => for  value <- bound(row.value); item <- bound(row.item)  yield
       (value, lastSegment(item), bound(row.property).fold("")(lastSegment), bound(row.tmdb), bound(row.imdb)))
       .groupBy(_._1).view.mapValues(_.groupBy(_._2).toSeq.sortBy(_._1).map { case (item, stated) =>
         StatingItem(item, stated.map(_._3).distinct.sorted.mkString("/"), sole(stated.flatMap(_._4)).flatMap(_.toIntOption).map(TmdbId(_)),
@@ -236,7 +236,7 @@ object WikidataClient {
    *  through [[ListSeparator]] — the reason it exists in one place. */
   private def entitiesUrl(qids: Seq[String], props: Seq[String], languages: Seq[String] = Seq.empty): String = {
     val languageParameter =
-      if (languages.isEmpty) "" else s"&languages=${languages.mkString(ListSeparator)}"
+      if languages.isEmpty then "" else s"&languages=${languages.mkString(ListSeparator)}"
     s"$ActionBase?action=wbgetentities&ids=${qids.mkString(ListSeparator)}" +
       s"&props=${props.mkString(ListSeparator)}$languageParameter&format=json"
   }
@@ -286,7 +286,7 @@ object WikidataClient {
   def filmRecord(id: String, item: Entity, language: String, named: collection.Map[String, Entity],
                                      countries: Seq[String]): Option[(services.identity.measures.Film, Map[String, String])] = {
     val order = (Seq(language, "en", "mul") ++ PreferredLanguages).distinct
-    def rank(lang: String) = { val at = order.indexOf(lang); if (at < 0) order.size else at }
+    def rank(lang: String) = { val at = order.indexOf(lang); if at < 0 then order.size else at }
     val labels   = item.labels.getOrElse(Map.empty).toSeq.sortBy(l => rank(l._1)).flatMap(_._2.value)
     val aliases  = item.aliases.getOrElse(Map.empty).toSeq.sortBy(a => rank(a._1)).flatMap(_._2.flatMap(_.value))
     val original = claimValues(item, "P1476").flatMap(_.text).headOption
@@ -309,7 +309,7 @@ object WikidataClient {
    *  (a novel, a person, a series) names. */
   def isFilm(item: Entity): Boolean = {
     val classes = claimIds(item, "P31").toSet
-    if ((classes intersect NotFilm).nonEmpty && (classes intersect FilmClasses).isEmpty) false
+    if (classes intersect NotFilm).nonEmpty && (classes intersect FilmClasses).isEmpty then false
     else (classes intersect FilmClasses).nonEmpty || claimValues(item, PImdb).flatMap(_.string).exists(_.startsWith("tt")) ||
       claimValues(item, PTmdb).nonEmpty
   }
@@ -324,6 +324,6 @@ object WikidataClient {
   /** `text` percent-encoded byte by byte, but A–Z a–z 0–9 `_.-~` — a space as `%20`, as Wikimedia's own clients write it. */
   def quote(text: String): String = text.getBytes(StandardCharsets.UTF_8).map { byte =>
     val c = (byte & 0xff).toChar
-    if ((c.isLetterOrDigit && c < 128) || "_.-~".contains(c)) c.toString else f"%%${byte & 0xff}%02X"
+    if (c.isLetterOrDigit && c < 128) || "_.-~".contains(c) then c.toString else f"%%${byte & 0xff}%02X"
   }.mkString
 }

@@ -101,10 +101,10 @@ object RetiredVenueRows {
     // A row is as fresh as its freshest twin: `screenings` and `movie_slots` share row ids, and
     // judging each store's stamp alone split pairs (prod US 2026-09-23: 8 slot rows swept, their
     // recently rewritten screenings twins left twinless with 200 future showtimes).
-    val freshest = (screeningIds.toSeq ++ slotIds.toSeq).groupMapReduce(_._1)(_._2)((a, b) => if (a.isAfter(b)) a else b)
+    val freshest = (screeningIds.toSeq ++ slotIds.toSeq).groupMapReduce(_._1)(_._2)((a, b) => if a.isAfter(b) then a else b)
     def sweepable(id: SideRowId): Boolean = retired(venueOf(id)) && freshest(id).isBefore(cutoff)
-    if (retired.isEmpty) Plan.Nothing
-    else if (retired.size > stored.size * MaxRetiredShare) Plan.Refused(retired, stored.size)
+    if retired.isEmpty then Plan.Nothing
+    else if retired.size > stored.size * MaxRetiredShare then Plan.Refused(retired, stored.size)
     else Plan.Delete(screeningIds.keySet.filter(sweepable), slotIds.keySet.filter(sweepable))
   }
 
@@ -139,7 +139,7 @@ object RetiredVenueRows {
     val slotsDeleted      = deleteFrom(slots, slotRows)
     val perVenue          = (screeningRows.toSeq ++ slotRows.toSeq).groupMapReduce(venueOf)(_ => 1L)(_ + _)
     val removed           = RetiredVenueRows(screeningsDeleted, slotsDeleted, perVenue)
-    if (removed.rows == 0) none
+    if removed.rows == 0 then none
     else {
       RemovalAudit.retiredVenueRowsRemoved("side-rows.retiredVenues", removed.screenings, removed.slots, removed.venues)
       removed
@@ -154,7 +154,7 @@ object RetiredVenueRows {
   private def stampsOf(store: Option[SlotKeyedRows], label: String): Option[Map[SideRowId, Instant]] =
     store.fold(Option(Map.empty[SideRowId, Instant])) { s =>
       val read = s.rowWrittenAtChecked().answered
-      if (read.isEmpty) logger.warn(s"Retired-venue rows: the $label row ids could not be read — removing no row from either collection.")
+      if read.isEmpty then logger.warn(s"Retired-venue rows: the $label row ids could not be read — removing no row from either collection.")
       read
     }
 }

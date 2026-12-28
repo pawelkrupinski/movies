@@ -16,7 +16,7 @@ final class VenuePageWait(pageReaders: Seq[PageReader], index: VenuePageIndex, q
   private val readers = new PageReaders(pageReaders)
 
   private def pageOf(listing: Listing): Option[(PageReader, String)] =
-    for { page <- listing.page; enricher <- readers.of(listing.cinema, page) } yield enricher -> page
+    for  page <- listing.page; enricher <- readers.of(listing.cinema, page)  yield enricher -> page
 
   /** Has a read of `page` never been tried? */
   private def untried(reader: PageReader, page: String): Boolean =

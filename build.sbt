@@ -701,6 +701,7 @@ lazy val scrapers = (project in file("scrapers"))
 // change stream, so the two processes share no in-process state.
 lazy val identityJudgementsFile = Def.setting((LocalRootProject / baseDirectory).value / "test" / "resources" / "fixtures" / "identity-judgements.tsv")
 lazy val worker = (project in file("worker"))
+  .settings(sourceFuture)
   // The identity-slice tool files (`OlderRefsPackage`) import the identity adapters from both packages a ref may keep
   // them in, under `@nowarn("msg=unused import")`. At this ref neither import is unused, so that `@nowarn` suppresses
   // nothing here — which -Wunused:all reports — while an older ref still needs it.

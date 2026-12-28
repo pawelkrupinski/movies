@@ -18,7 +18,7 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
  * schedule. `run` says how a run went: one that caught its own failure is [[TickRun.Incomplete]], and does not count
  * as completed. The settle and the identity shadow run each ride their own.
  */
-class ClaimedPeriodicTask(name: String, run: () => TickRun, interval: => FiniteDuration, initialDelay: FiniteDuration,
+open class ClaimedPeriodicTask(name: String, run: () => TickRun, interval: => FiniteDuration, initialDelay: FiniteDuration,
                           runStore: ScheduledRunStore, clock: Clock,
                           ticks: TickRecorder,
                           // Where the task's scheduler comes from (named after it); a spec hands in a stepped one.

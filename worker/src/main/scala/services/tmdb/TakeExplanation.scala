@@ -26,9 +26,9 @@ object TakeExplanation {
         previous.fold("  the take before: none kept (the first moved in the history)")(p =>
           s"  the take before: tmdb ${p.after.flatMap(field(_, "tmdb_before")).getOrElse("-")} -> tmdb ${p.after.flatMap(field(_, "tmdb_after")).getOrElse("-")} " +
             s"at ${java.time.Instant.ofEpochMilli(p.at)}"),
-        s"  members ${membersOf(take).size}" + (if (joined.nonEmpty) s"; joined: ${joined.map(named).mkString(", ")}" else "") +
-          (if (left.nonEmpty) s"; left: ${left.map(named).mkString(", ")}" else "")) ++
-        (if (inputs.isEmpty) Seq("  no input it read moved since the take before: the code decided otherwise")
+        s"  members ${membersOf(take).size}" + (if joined.nonEmpty then s"; joined: ${joined.map(named).mkString(", ")}" else "") +
+          (if left.nonEmpty then s"; left: ${left.map(named).mkString(", ")}" else "")) ++
+        (if inputs.isEmpty then Seq("  no input it read moved since the take before: the code decided otherwise")
          else s"  deciding inputs since the take before (${inputs.size}):" +: inputs.map(describe))
     }
   }
@@ -92,7 +92,7 @@ object TakeExplanation {
 
   /** A value as a line shows it: a string as written, a number as a number. */
   private def shown(v: org.bson.BsonValue): String =
-    if (v.isString) v.asString.getValue else if (v.isNumber) v.asNumber match {
+    if v.isString then v.asString.getValue else if v.isNumber then v.asNumber match {
       case d: org.bson.BsonDouble => d.getValue.toString
       case n                      => n.longValue.toString
     } else v.toString
@@ -109,18 +109,18 @@ object TakeExplanation {
     val when = java.time.Instant.ofEpochMilli(e.at)
     val what = (e.before, e.after, e.failure) match {
       case (_, _, Some(failure)) => s"failed: $failure"
-      case (None, Some(_), _)    => if (e.kind == HistoryEntry.Listing) "taken in (new)" else "came (none before)"
-      case (Some(_), None, _)    => if (e.kind == HistoryEntry.Listing) "let go" else "deleted"
+      case (None, Some(_), _)    => if e.kind == HistoryEntry.Listing then "taken in (new)" else "came (none before)"
+      case (Some(_), None, _)    => if e.kind == HistoryEntry.Listing then "let go" else "deleted"
       case (Some(b), Some(a), _) => s"changed: ${moved(b, a).mkString(", ")}"
       case (None, None, _)       => "?"
     }
-    s"    $when ${e.kind} ${if (e.kind == HistoryEntry.Listing || e.kind == HistoryEntry.Take) named(e.id) else e.id}: $what"
+    s"    $when ${e.kind} ${if e.kind == HistoryEntry.Listing || e.kind == HistoryEntry.Take then named(e.id) else e.id}: $what"
   }
 
   /** The fields of `b` and `a` that differ, each `name: before -> after` when short. */
   private def moved(b: BsonDocument, a: BsonDocument): Seq[String] =
     (b.keySet.asScala ++ a.keySet.asScala).toSeq.sorted.filter(k => b.get(k) != a.get(k)).map { k =>
-      def short(v: org.bson.BsonValue) = Option(v).fold("none")(x => { val s = shown(x); if (s.length > 60) s.take(57) + "..." else s })
+      def short(v: org.bson.BsonValue) = Option(v).fold("none")(x => { val s = shown(x); if s.length > 60 then s.take(57) + "..." else s })
       s"$k: ${short(b.get(k))} -> ${short(a.get(k))}"
     }
 }

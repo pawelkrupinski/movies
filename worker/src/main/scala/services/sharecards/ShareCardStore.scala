@@ -116,7 +116,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
    *  on. A file deleted by someone else mid-listing is skipped. */
   def list(): Seq[StoredFile] =
     Seq(root -> Kind.Card, posters -> Kind.Poster, bases -> Kind.Base).flatMap { case (dir, kind) =>
-      if (!Files.isDirectory(dir)) Nil
+      if !Files.isDirectory(dir) then Nil
       else Using.resource(Files.list(dir))(_.iterator.asScala.toList).flatMap(storedFile(_, kind))
     }
 
@@ -124,8 +124,8 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   private def storedFile(path: Path, kind: String): Option[StoredFile] = {
     val name = path.getFileName.toString
     tools.FileRead.of {
-      Option.when(Files.isRegularFile(path))(StoredFile(path, name, if (kind == Kind.Card && isCityCard(name)) Kind.City else kind,
-        state = if (name.endsWith(TempSuffix)) StoredFileState.WriteInProgress else StoredFileState.Finished, bytes = Files.size(path), modified = Files.getLastModifiedTime(path).toInstant))
+      Option.when(Files.isRegularFile(path))(StoredFile(path, name, if kind == Kind.Card && isCityCard(name) then Kind.City else kind,
+        state = if name.endsWith(TempSuffix) then StoredFileState.WriteInProgress else StoredFileState.Finished, bytes = Files.size(path), modified = Files.getLastModifiedTime(path).toInstant))
     }.flatten
   }
 
@@ -134,7 +134,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
 
   /** THROWS [[NoRoomForShareCard]] when writing `target` would ADD a file the directory has no room
    *  for — the cap [[writeAtomically]] applies, asked before the work of drawing one. */
-  def admitNew(target: Path): Unit = if (!Files.exists(target)) room.admit(kindOf(target))
+  def admitNew(target: Path): Unit = if !Files.exists(target) then room.admit(kindOf(target))
 
   /** Write the JPEG `bytes` over `target` atomically (see the class doc), stamped with `version`
    *  and, when given, `published` and `asked`. THROWS [[NewerAskOnDisk]], writing nothing, when
@@ -151,12 +151,12 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
     try {
       Using.resource(FileChannel.open(temp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) { channel =>
         val buffer = java.nio.ByteBuffer.wrap(stamped(bytes, version, published, asked))
-        while (buffer.hasRemaining) { val _ = channel.write(buffer) }
+        while buffer.hasRemaining do { val _ = channel.write(buffer) }
         channel.force(true)
       }
       // A card write (`asked` or `superseded` given) holds the film's lock across the ask checks and
       // the rename, so another writer can never land between the two.
-      if (asked.isEmpty && superseded.isEmpty) renamed(temp, target)
+      if asked.isEmpty && superseded.isEmpty then renamed(temp, target)
       else holding(lockFor(target)) {
         refusal(target, asked, asked.flatMap(_ => this.asked(target)), superseded.exists(_())).foreach[Unit](refused => throw refused)
         renamed(temp, target)
@@ -201,9 +201,9 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
 
   /** Which of the directory's kinds a file at `path` is. */
   private def kindOf(path: Path): String =
-    if (path.getParent == posters) Kind.Poster
-    else if (path.getParent == bases) Kind.Base
-    else if (isCityCard(path.getFileName.toString)) Kind.City
+    if path.getParent == posters then Kind.Poster
+    else if path.getParent == bases then Kind.Base
+    else if isCityCard(path.getFileName.toString) then Kind.City
     else Kind.Card
 
   /** Delete `file`; false when it was already gone. */
@@ -324,7 +324,7 @@ sealed class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, re
   /** THROWS [[NoRoomForShareCard]] when a new `kind` file may not be written. */
   def admit(kind: String): Unit = {
     val why =
-      if (overBudgetNow.get) Some("the directory is over its budget")
+      if overBudgetNow.get then Some("the directory is over its budget")
       else Some(free()).filter(_ < minimumFreeBytes).map(f => s"the volume has $f bytes free, under the $minimumFreeBytes-byte floor")
     why.foreach[Unit] { reason => refused(kind); throw new NoRoomForShareCard(kind, reason) }
   }

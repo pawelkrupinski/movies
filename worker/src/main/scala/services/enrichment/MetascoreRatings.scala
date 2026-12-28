@@ -73,8 +73,8 @@ final class MetascoreRatings(
    *  nothing else would ever replace it (see `RatingPageIdentity`). */
   def read(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Int] = {
     val page = metacritic.pageFor(url)
-    if (page.exists(!_.describesFilm)) shellRead(row)
-    else if (page.exists(p => films.of(key, row).deniedBy(p.directors)))
+    if page.exists(!_.describesFilm) then shellRead(row)
+    else if page.exists(p => films.of(key, row).deniedBy(p.directors)) then
       PageRead.Denied(s"page credits ${page.toSeq.flatMap(_.directors).mkString(", ")}")
     else PageRead.Scored(page.flatMap(_.metascore))
   }
@@ -83,7 +83,7 @@ final class MetascoreRatings(
   private def shellRead(row: MovieRecord): PageRead[Int] = {
     val now   = clock.instant()
     val since = row.metacriticShellSeenAt.getOrElse(now)
-    if (Duration.between(since, now).compareTo(MetascoreRatings.ShellGrace) >= 0)
+    if Duration.between(since, now).compareTo(MetascoreRatings.ShellGrace) >= 0 then
       PageRead.Denied(s"page describes no film (Metacritic's shell page) since $since")
     else PageRead.Shell(since)
   }

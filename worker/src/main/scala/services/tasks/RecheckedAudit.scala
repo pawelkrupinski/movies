@@ -53,7 +53,7 @@ final class RecheckedAudit(
     val suspects = suspectsOf(judged)
     metrics.audited(judged.size)
     metrics.suspected(suspects.size)
-    if (suspects.nonEmpty) queueRecheck(suspects, judged.size)
+    if suspects.nonEmpty then queueRecheck(suspects, judged.size)
     suspects
   }
 
@@ -78,7 +78,7 @@ final class RecheckedAudit(
     confirmed.take(LoggedIds).foreach { case (id, problems) =>
       logger.error(s"$name audit: $id still differs ${recheckAfter.value.toMinutes}m after it was first seen: ${problems.mkString("; ")}")
     }
-    if (confirmed.sizeIs > LoggedIds) logger.error(s"$name audit: ${confirmed.size - LoggedIds} more confirmed, not listed.")
+    if confirmed.sizeIs > LoggedIds then logger.error(s"$name audit: ${confirmed.size - LoggedIds} more confirmed, not listed.")
     confirmed
   }
 
@@ -168,9 +168,9 @@ object RecheckedAudit {
     countryCodes.foreach { c => auditedCounter.labelValues(c); suspectsCounter.labelValues(c); confirmedCounter.labelValues(c) }
 
     def forCountry(code: String): Metrics = new Metrics {
-      def audited(n: Int): Unit   = if (n > 0) auditedCounter.labelValues(code).inc(n.toDouble)
-      def suspected(n: Int): Unit = if (n > 0) suspectsCounter.labelValues(code).inc(n.toDouble)
-      def confirmed(n: Int): Unit = if (n > 0) confirmedCounter.labelValues(code).inc(n.toDouble)
+      def audited(n: Int): Unit   = if n > 0 then auditedCounter.labelValues(code).inc(n.toDouble)
+      def suspected(n: Int): Unit = if n > 0 then suspectsCounter.labelValues(code).inc(n.toDouble)
+      def confirmed(n: Int): Unit = if n > 0 then confirmedCounter.labelValues(code).inc(n.toDouble)
     }
 
     /** Test seam: (audited, suspects, confirmed) so far for `code`. */

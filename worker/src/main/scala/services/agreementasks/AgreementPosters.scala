@@ -28,7 +28,7 @@ import services.sharecards.{PosterDownload, PosterFailure, PosterShrinker}
  */
 final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released: TmdbId => Option[java.time.LocalDate] = _ => None)
     extends PosterAnswers {
-  import PosterAnswerStore._
+  import PosterAnswerStore.*
   import PosterAnswers.idOf
 
   def venue(url: String): Answer[Option[PosterHash]] =
@@ -43,10 +43,10 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
   def file(question: PosterQuestion, posters: Seq[HashedPoster]): Unit = question match {
     case PosterQuestion.Venue(_) if posters.isEmpty => giveUp(question)
     case _ =>
-      val d = new BsonDocument("hashes", if (posters.isEmpty) BsonNull() else BsonArray.fromIterable(posters.map(p => BsonInt64(p.hash.bits))))
+      val d = new BsonDocument("hashes", if posters.isEmpty then BsonNull() else BsonArray.fromIterable(posters.map(p => BsonInt64(p.hash.bits))))
       // a venue's poster is filed under its URL already
       // and the cap they were chosen under: TMDB may keep more than a cap's worth, read once the cap is raised ([[cut]])
-      if (isFilm(question) && posters.nonEmpty)
+      if isFilm(question) && posters.nonEmpty then
         val _ = d.append(PosterAnswers.Paths, PosterAnswers.pathsValue(posters.map(_.path))).append(Cap, BsonInt32(PosterEvidence.FilmPosters))
       question match {
         case PosterQuestion.Film(tmdbId) if young(tmdbId) => d.append(Young, org.bson.BsonBoolean.TRUE)
@@ -61,7 +61,7 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
     case PosterQuestion.Venue(_) => Nil
     case PosterQuestion.Film(_) => document(idOf(question)).toSeq.flatMap { d =>
       val (paths, hashes) = (PosterAnswers.pathsOf(d), hashesOf(d))
-      if (paths.sizeIs == hashes.size) paths.zip(hashes).map(HashedPoster.apply) else Nil
+      if paths.sizeIs == hashes.size then paths.zip(hashes).map(HashedPoster.apply) else Nil
     }
   }
 
@@ -88,7 +88,7 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
 
   def wanted(question: PosterQuestion): Boolean = document(idOf(question)).forall { d =>
     val unreadVenue = isUnread(d) || (!isFilm(question) && hashesOf(d).isEmpty)
-    val age         = if (unreadVenue) QuestionPolicies.PosterUnreadAge else QuestionPolicies.PosterAge
+    val age         = if unreadVenue then QuestionPolicies.PosterUnreadAge else QuestionPolicies.PosterAge
     TmdbStore.olderThan(d, age, clock) || (isFilm(question) && (cut(d) ||
       (d.getBoolean(Young, org.bson.BsonBoolean.FALSE).getValue && TmdbStore.olderThan(d, QuestionPolicies.YoungPosterAge, clock))))
   }

@@ -55,7 +55,7 @@ class JvmVitalsSampler(
   // none (CLAUDE.md, "No IO at construction"); [[stop]] shuts it.
   scheduler:      java.util.concurrent.ScheduledExecutorService
 ) extends Logging {
-  import JvmVitalsSampler._
+  import JvmVitalsSampler.*
 
   private val nativeMemory = Gauge.builder()
     .name(Name)
@@ -94,7 +94,7 @@ class JvmVitalsSampler(
     val rss = parseVmRssBytes(status.getOrElse(""))
     rss.foreach(r => processRss.set(r.toDouble))
     offbookBytes(committed, rss).foreach(gap => offbookGap.set(gap.toDouble))
-    if (tick.getAndIncrement() % LogEveryTicks == 0) logger.info(vitalsLine(committed, rss))
+    if tick.getAndIncrement() % LogEveryTicks == 0 then logger.info(vitalsLine(committed, rss))
     // Each reading is published first, so one that failed costs only its own gauges; the tick's handler says the failure.
     nmt.failed.toOption.orElse(status.failed.toOption).foreach[Unit](failure => throw failure)
   }

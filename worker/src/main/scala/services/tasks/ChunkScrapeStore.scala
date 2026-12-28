@@ -117,7 +117,7 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
   def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[ChunkRunId] = {
     var started = Option.empty[ChunkRunId]
     byCinema.compute(cinema, (_, had) =>
-      if (Option(had).exists(!_.run.isStale(now, staleAfter))) had
+      if Option(had).exists(!_.run.isStale(now, staleAfter)) then had
       else {
         val runId = ChunkRunId(s"$cinema#${counter.incrementAndGet()}")
         started = Some(runId)
@@ -130,7 +130,7 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
 
   def storeChunk(cinema: String, runId: ChunkRunId, key: String, chunk: StoredChunk, now: Instant): Unit = {
     byCinema.computeIfPresent(cinema, (_, st) =>
-      if (st.run.runId == runId && st.chunks.get(key).forall(chunk.replaces))
+      if st.run.runId == runId && st.chunks.get(key).forall(chunk.replaces) then
         st.copy(chunks = st.chunks.updated(key,
           MongoChunkScrapeStore.toChunk(tools.BsonRoundTrip(MongoChunkScrapeStore.chunkDoc(cinema, runId, key, chunk, now)))))
       else st)
@@ -145,7 +145,7 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
   def activeRuns(): Seq[ChunkRun] = { import scala.jdk.CollectionConverters.*; byCinema.values.asScala.map(_.run).toVector }
 
   def completeRun(cinema: String, runId: ChunkRunId): Unit = {
-    byCinema.computeIfPresent(cinema, (_, st) => if (st.run.runId == runId) null else st)
+    byCinema.computeIfPresent(cinema, (_, st) => if st.run.runId == runId then null else st)
     ()
   }
 }

@@ -23,7 +23,7 @@ final class IdentityLookupFillMetrics(countryCodes: Seq[String], registry: Prome
     .labelNames("country", "outcome")
     .register(registry)
 
-  for (c <- countryCodes; outcome <- IdentityLookupFillMetrics.Outcomes) lookups.labelValues(c, outcome).set(Double.NaN)
+  for c <- countryCodes; outcome <- IdentityLookupFillMetrics.Outcomes do lookups.labelValues(c, outcome).set(Double.NaN)
 
   def lookupsForCountry(country: String): LookupFillMetrics = (r: LookupFillRound) => {
     IdentityLookupFillMetrics.Outcomes.zip(Seq(r.asked.toDouble, r.answered.toDouble, r.failed.toDouble, r.deferred.toDouble, r.rate.perMinute.toDouble))

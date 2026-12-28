@@ -19,9 +19,9 @@ final class RescrapePageSender(store: FacebookRescrapeStore, graph: FacebookGrap
 
   private def sendPage(now: Instant): Unit = {
     // The pages Facebook holds a preview of first; the ones it never fetched with what is left.
-    for {
+    for
       kind <- RescrapeKind.Pages.find(store.hasDue(country, _, now)) if store.takeSlot(now, Spacing, TickEvery)
       page <- store.claim(country, kind, now, Lease)
-    } replies.answered(page, graph.scrape(page.url), now)
+    do replies.answered(page, graph.scrape(page.url), now)
   }
 }

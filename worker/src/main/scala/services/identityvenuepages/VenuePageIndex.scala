@@ -19,11 +19,11 @@ import tools.LookupQuery
  * nothing), and again at each settle until a scan reaches every page.
  */
 final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ => ()) {
-  import VenuePageIndex._
+  import VenuePageIndex.*
 
   /** What `page` of `reader`'s group said: `None` while unread; `Some(None)` when gone; `Some(Some(detail))` otherwise. */
   def answer(reader: PageReader, page: String): Option[Option[FilmDetail]] = {
-    if (state.get().scan == VenuePageIndex.Scan.Unscanned) settle()
+    if state.get().scan == VenuePageIndex.Scan.Unscanned then settle()
     state.get().answers.get((reader.detailGroup, page))
   }
 
@@ -94,7 +94,7 @@ object VenuePageIndex {
   /** What a settle does: the whole store again until a scan reached every page, then the pages announced since (none: nothing read). */
   private enum Settlement { case Rescan, Reread }
 
-  private def settlement(scanComplete: Boolean): Settlement = if (scanComplete) Settlement.Reread else Settlement.Rescan
+  private def settlement(scanComplete: Boolean): Settlement = if scanComplete then Settlement.Reread else Settlement.Rescan
 
   /** Whether a scan of the store has been read yet: the first is the baseline. */
   private[identityvenuepages] enum Scan derives CanEqual { case Unscanned, Scanned }
@@ -102,7 +102,7 @@ object VenuePageIndex {
   private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scan: Scan, complete: Boolean) {
     /** The keys whose answer a fresh scan `read` moved: none for the first scan, which is the baseline. */
     def movedBy(read: Map[(String, String), Option[FilmDetail]]): Set[(String, String)] =
-      if (scan == Scan.Unscanned) Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
+      if scan == Scan.Unscanned then Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
 
     /** This index with `key`'s answer now read as `now` (None: the page is gone), or None when it already holds it. */
     def reconciled(key: (String, String), now: Option[Option[FilmDetail]]): Option[Held] =

@@ -40,17 +40,17 @@ class RatingWork(
   // section. Defaults to NoOp so scripts/tests opt in rather than out.
   attempts:              EnrichmentAttemptStore
 ) extends TaskWork {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   override def handle(task: Task): HandlerOutcome = {
     val key      = task.dedupKey
     val lastRated = freshness.lastFetchedAt(key)
-    if (!dueWindow.isDue(key, lastRated, clock.instant())) Skipped
+    if !dueWindow.isDue(key, lastRated, clock.instant()) then Skipped
     else {
       // No prior rating stamp ⇒ this is the FIRST attempt for this (row, site):
       // record how long after TMDB resolution it took, so the EnrichmentReaper's
       // first-pass latency is observable per site (the smoothing trade-off).
-      if (lastRated.isEmpty) recordFirstAttemptDelay(key)
+      if lastRated.isEmpty then recordFirstAttemptDelay(key)
       val title = task.payload.getOrElse(RatingTasks.TitleKey, "")
       val year  = task.payload.get(RatingTasks.YearKey).filter(_.nonEmpty).flatMap(_.toIntOption)
       val now    = clock.instant()
@@ -72,10 +72,10 @@ class RatingWork(
   }
 
   private def recordFirstAttemptDelay(ratingKey: String): Unit =
-    for {
+    for
       resolvedKey <- RatingTasks.tmdbResolvedAtKeyFor(ratingKey)
       resolvedAt  <- freshness.lastFetchedAt(resolvedKey)
-    } {
+    do {
       val seconds = (clock.instant().toEpochMilli - resolvedAt.toEpochMilli).toDouble / 1000.0
       metrics.recordFirstRatingDelay(kind.label, math.max(0.0, seconds))
     }

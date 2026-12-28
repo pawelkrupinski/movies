@@ -33,7 +33,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
                              questions: Long => Seq[(Set[CandidateQuery], Boolean)], liveKeys: Long => Option[Set[String]],
                              perRound: Int = QuestionRenewals.PerRound)
     extends Logging {
-  import QuestionRenewals._
+  import QuestionRenewals.*
 
   // Read and written by the fill round alone (`LookupFill`'s one round at a time, its `running` flag), so no lock is
   // held across the store scan; one immutable value in an atomic reference because consecutive rounds may run on
@@ -66,7 +66,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
 
   private def agedRecords(now: Long): Seq[Question] = {
     val held = backlog.get()
-    val due  = if (held.scanDue(now)) scanned(now) else held
+    val due  = if held.scanDue(now) then scanned(now) else held
     val (taken, left) = due.pending.splitAt(perRound)
     backlog.set(due.copy(pending = left))
     taken
@@ -74,7 +74,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
 
   private def scanned(now: Long): Backlog = {
     val found = Backlog(scan(now), Some(now))
-    if (found.pending.nonEmpty)
+    if found.pending.nonEmpty then
       logger.info(s"TMDB age backstop: ${found.pending.size} records and people the model reads unfetched for ${QuestionPolicies.ModelRecordAge.toDays}d")
     found
   }
@@ -115,7 +115,7 @@ object QuestionRenewals {
    *  answer was fetched; a query with none held is not renewed. */
   def agedBy(settledOf: Map[CandidateQuery, Boolean], fetchedAt: Map[CandidateQuery, Long], now: Long): Seq[CandidateQuery] =
     settledOf.toSeq.flatMap { case (query, settled) =>
-      val age = if (settled) QuestionPolicies.SettledAge else QuestionPolicies.UnsettledAge
+      val age = if settled then QuestionPolicies.SettledAge else QuestionPolicies.UnsettledAge
       fetchedAt.get(query).filter(at => at < now - age.toMillis).map(query -> _)
     }.sortBy { case (query, at) => (at, query.sortKey) }.map(_._1)
 

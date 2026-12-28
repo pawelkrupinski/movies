@@ -28,7 +28,7 @@ class TelegramNotificationMetrics(countryCodes: Seq[String], registry: Prometheu
     .labelNames("country", "kind", "outcome")
     .register(registry)
 
-  for (c <- countryCodes; k <- TelegramAlertKind.all; o <- TelegramOutcome.all)
+  for c <- countryCodes; k <- TelegramAlertKind.all; o <- TelegramOutcome.all do
     notifications.labelValues(c, k.value, o)
 
   /** The recorder one country's notifiers count into. */

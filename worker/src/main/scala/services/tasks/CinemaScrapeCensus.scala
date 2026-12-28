@@ -86,7 +86,7 @@ class CinemaScrapeCensus(
   override protected val ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
   override protected val threadPools: tools.ThreadPools
 ) extends SampledCensus {
-  import CinemaScrapeCensus._
+  import CinemaScrapeCensus.*
 
   private val countryCode = country.code
 
@@ -187,7 +187,7 @@ object CinemaScrapeCensus {
     val fetched = scrapeKeys.toVector.map(lastFetchedAt)
     val never   = fetched.count(_.isEmpty)
     val sorted  = fetched.flatten.map(at => math.max(0.0, (now.toEpochMilli - at.toEpochMilli).toDouble / 1000.0)).sorted
-    val quantiles = Quantiles.map(q => q -> (if (sorted.isEmpty) 0.0 else nearestRank(sorted, q.fraction)))
+    val quantiles = Quantiles.map(q => q -> (if sorted.isEmpty then 0.0 else nearestRank(sorted, q.fraction)))
     ScrapeStaleness(sorted.lastOption.getOrElse(0.0), never, quantiles)
   }
 }

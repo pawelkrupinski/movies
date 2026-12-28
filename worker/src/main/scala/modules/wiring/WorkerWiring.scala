@@ -220,7 +220,7 @@ class WorkerWiring(
   /** Whether this country's boot work has settled: started, projector prepared, model taken up. */
   def bootSettled: Boolean = {
     val settled = bootStarted.get.isDefined && projectorPrepared.get && identityModel.takeUpSettled
-    if (settled && settledLogged.compareAndSet(false, true))
+    if settled && settledLogged.compareAndSet(false, true) then
       bootStarted.get.foreach(started => logger.info(f"[${country.code}] boot work settled in ${started.seconds}%.1fs"))
     settled
   }
@@ -268,7 +268,7 @@ class WorkerWiring(
       try readModelBoot.prepare(readModelSweeper) finally projectorPrepared.set(true)
       cacheStarted.await()
       readModelBoot.watch()
-      if (readModelProjector.enabled) readModelSweeper.schedule(readModelScheduler, ticks)
+      if readModelProjector.enabled then readModelSweeper.schedule(readModelScheduler, ticks)
     }
     // The cache hydrate (synchronous findAll — the first scrape tick needs a populated cache for
     // sibling/redirect checks). The heavy jobs stay deferred off the boot window: the first

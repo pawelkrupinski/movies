@@ -67,7 +67,7 @@ class MetricsSnapshotCache(
    *  once, nor two within [[minRefresh]], however often the endpoint is read. */
   def serve(): Array[Byte] = {
     val served = current()
-    if (clock.millis() - renderedAt.get >= minRefresh.toMillis && refreshing.compareAndSet(false, true))
+    if clock.millis() - renderedAt.get >= minRefresh.toMillis && refreshing.compareAndSet(false, true) then
       scala.util.Try(scheduler.execute(() => try refresh() finally refreshing.set(false)))
         .failed.foreach(_ => refreshing.set(false))
     served

@@ -21,7 +21,7 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: CardId =>
   def expandDue(now: Instant): tools.TickRun = {
     Iterator.continually(store.claim(country, RescrapeKind.Film, now, Lease)).take(FilmsPerTick)
       .takeWhile(_.isDefined).flatten.map(expand(_, now))
-      .foldLeft(tools.TickRun.Completed)((all, one) => if (one == tools.TickRun.Incomplete) one else all)
+      .foldLeft(tools.TickRun.Completed)((all, one) => if one == tools.TickRun.Incomplete then one else all)
   }
 
   private def expand(film: RescrapeEntry, now: Instant): tools.TickRun = {

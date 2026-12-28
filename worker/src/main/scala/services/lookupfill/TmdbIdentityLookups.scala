@@ -67,7 +67,7 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders:
   private def suggested(title: String): Answer[ImdbClient.Suggested] = suggestions.once(title)(answered(imdb.suggestionsFor(title)))
 
   override def film(tmdbId: TmdbId): Answer[Option[Film]] =
-    if (FallbackIds.isFallback(tmdbId)) FallbackIds.imdbId(tmdbId).fold[Answer[Option[Film]]](Answer.Known(None))(tt => answered(imdb.identityRecord(tt)))
+    if FallbackIds.isFallback(tmdbId) then FallbackIds.imdbId(tmdbId).fold[Answer[Option[Film]]](Answer.Known(None))(tt => answered(imdb.identityRecord(tt)))
     else answered(tmdb.identityRecord(tmdbId))
 
   override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =

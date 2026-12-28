@@ -29,7 +29,7 @@ import models.Enqueued
  * `ready` holds every tick until what `enqueue` reads has loaded (the freshness stamps a corpus reaper reads due-ness
  * off): asked BEFORE the claim, so a replica not ready yet leaves the window to one that is, and a held tick completes.
  */
-class ClaimedEnqueueReaper(
+open class ClaimedEnqueueReaper(
   occurrence:   String,
   enqueue:      () => Enqueued,
   interval:     => FiniteDuration,
@@ -73,7 +73,7 @@ class ClaimedEnqueueReaper(
    *  not ready yet or another replica holds the window (a no-op, which completes). Package-private so tests can drive
    *  it directly. */
   private[services] def tickIfClaimed(nowMillis: Long): Option[TickRun] =
-    if (!ready()) None
+    if !ready() then None
     else {
       val key = OccurrenceKey.at(occurrence, nowMillis, interval, offset)
       Option.when(runStore.claim(key))(enqueue().run)

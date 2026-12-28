@@ -57,9 +57,9 @@ object ScrapeEnqueuer {
   /** Whether the venue `key` is still enqueued: under `cap` tasks added, and it fits what `spent` leaves of `room`
    *  (the first task added is always admitted). */
   def admits(enqueued: Enqueued, spent: Double, cap: Int, room: ScrapeAdmission.Room, key: String): Boolean =
-    enqueued.added < cap && room.fits(spent, key, if (enqueued.added == 0) AdmissionTurn.First else AdmissionTurn.Later)
+    enqueued.added < cap && room.fits(spent, key, if enqueued.added == 0 then AdmissionTurn.First else AdmissionTurn.Later)
 
   /** The budget spent once `result` is in: a venue that added a task costs `cost`, a deduplicated or failed one nothing. */
   def spentAfter(spent: Double, result: Enqueued, cost: Double): Double =
-    if (result.added > 0) spent + cost else spent
+    if result.added > 0 then spent + cost else spent
 }

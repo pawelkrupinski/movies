@@ -25,8 +25,8 @@ trait TmdbClient {
   def externalIds(tmdbId: TmdbId): TmdbClient.ExternalIds
   def findByImdbId(imdbId: ImdbId): Option[TmdbClient.SearchResult]
   def originalTitle(tmdbId: TmdbId): Option[String]
-  def filmAnswers[A: Reads: ClassTag](tmdbId: TmdbId): Option[Seq[A]]
-  def localizedAnswer[A: Reads: ClassTag](tmdbId: TmdbId): Option[A]
+  def filmAnswers[A: {Reads, ClassTag}](tmdbId: TmdbId): Option[Seq[A]]
+  def localizedAnswer[A: {Reads, ClassTag}](tmdbId: TmdbId): Option[A]
   def readRecordAgain(tmdbId: TmdbId): Unit
   def details(tmdbId: TmdbId): Option[TmdbClient.Details]
   def crewIds(tmdbId: TmdbId): Set[TmdbPersonId]
@@ -59,7 +59,7 @@ trait TmdbClient {
    *  what they wrote, since a venue may print the writer. The one rule both resolvers walk by. */
   final def personFilmography(personId: TmdbPersonId): Seq[TmdbClient.SearchResult] = {
     val directed = personDirectorCredits(personId)
-    if (directed.nonEmpty) directed else personWriterCredits(personId)
+    if directed.nonEmpty then directed else personWriterCredits(personId)
   }
 }
 

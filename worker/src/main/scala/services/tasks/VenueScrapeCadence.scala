@@ -51,7 +51,7 @@ object VenueScrapeCadence {
    *  exactly the shape that emptied Zamora even before the depth-guard bug
    *  compounded it. Clamped at [[MinInterval]]. */
   def periodFor(remainingHorizon: FiniteDuration, countryDefault: FiniteDuration): FiniteDuration =
-    if (remainingHorizon >= countryDefault) countryDefault
+    if remainingHorizon >= countryDefault then countryDefault
     else (remainingHorizon / 2).max(MinInterval).min(countryDefault)
 
   /** How much showtime runway a venue's freshest listing has left, measured on
@@ -65,7 +65,7 @@ object VenueScrapeCadence {
       case None     => Duration.Zero
       case Some(dt) =>
         val millis = JDuration.between(now, dt).toMillis
-        if (millis <= 0) Duration.Zero else millis.millis
+        if millis <= 0 then Duration.Zero else millis.millis
     }
 }
 

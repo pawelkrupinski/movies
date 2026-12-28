@@ -30,7 +30,7 @@ private[sharecards] final class ShareCardPrunePass(
   private def retirable(file: StoredFile): Boolean = !file.temp && old(file) && !current(file)
 
   private def delete(file: StoredFile, reason: String): Unit =
-    if (store.delete(file)) { deleted += file.path; counts(reason) += 1; metrics.pruned(file.kind, reason) }
+    if store.delete(file) then { deleted += file.path; counts(reason) += 1; metrics.pruned(file.kind, reason) }
 
   /** Whether this pass deleted the file at `path`. */
   def deletedPath(path: Path): Boolean = deleted(path)
@@ -65,7 +65,7 @@ private[sharecards] final class ShareCardPrunePass(
   @scala.annotation.tailrec
   private def evicting(candidates: Seq[StoredFile], total: Long, budgetBytes: Long): Long = {
     val round = ShareCardPrunePass.evictions(candidates, total, budgetBytes)
-    if (round.isEmpty) total
+    if round.isEmpty then total
     else {
       round.foreach(delete(_, PruneReason.Budget))
       evicting(candidates.drop(round.size), total - round.filter(file => deleted(file.path)).map(_.bytes).sum, budgetBytes)
@@ -78,7 +78,7 @@ private[sharecards] object ShareCardPrunePass {
    *  one is deleted: none while the directory is within budget. */
   def evictions(candidates: Seq[StoredFile], total: Long, budgetBytes: Long): Seq[StoredFile] = {
     val over = total - budgetBytes
-    if (over <= 0) Nil
+    if over <= 0 then Nil
     else {
       val freed = candidates.scanLeft(0L)(_ + _.bytes)
       candidates.take(freed.indexWhere(_ >= over) match { case -1 => candidates.size; case n => n })

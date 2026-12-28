@@ -44,7 +44,7 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[TmdbId] => Ma
   /** Count what is not the same as the last count was of: then remember what it was of. */
   private def countOnce(resolution: Resolution, listings: Seq[Listing]): Unit = {
     val over = (resolution.decisions.##, listings.##)
-    if (!countedOver.get.contains(over)) { apply(resolution, listings); countedOver.set(Some(over)) }
+    if !countedOver.get.contains(over) then { apply(resolution, listings); countedOver.set(Some(over)) }
   }
 
   /** Count `resolution`'s suspect takes among `listings` (every listing it decided) and report them, on this thread. */
@@ -59,7 +59,7 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[TmdbId] => Ma
   }
 
   /** The records of the agreed films `agreed` (none to ask for: none read). */
-  private def recordsOf(agreed: Seq[TmdbId]): Map[TmdbId, Film] = if (agreed.isEmpty) Map.empty else records(agreed)
+  private def recordsOf(agreed: Seq[TmdbId]): Map[TmdbId, Film] = if agreed.isEmpty then Map.empty else records(agreed)
 
   /** The count's log lines: the suspect billings by signal and those judged wrong, then each named. */
   private def logged(counted: SuspectTakeCount.Counted): Unit = {
@@ -71,7 +71,7 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[TmdbId] => Ma
       ("suspected" -> total) +: ("judged_wrong" -> wrongBillings) +: bySignal.map { case (signal, n) => s"suspect_${signal.label}" -> n })
     val suspects = SuspectTakeCount.named(unjudged.flatMap { case (take, found) => found.map(take -> _.render) })
     val wrongs   = SuspectTakeCount.named(wrong.map(_ -> "judged wrong"))
-    if (suspects.nonEmpty || wrongs.nonEmpty)
+    if suspects.nonEmpty || wrongs.nonEmpty then
       tools.LogFields.logInfo(logger.underlyingLogger, s"identity suspect takes: billings (${suspects.size} unjudged suspect, ${wrongs.size} judged wrong named)",
         Seq("suspect_billings" -> suspects.mkString("\n"), "wrong_billings" -> wrongs.mkString("\n")))
   }
@@ -104,7 +104,7 @@ object SuspectTakeCount {
   /** Every id `take` is known by, as a judgement names one: TMDB's, IMDb's, a fallback film's, each agreeing family's. */
   def idsOf(take: SuspectTakes.Take): Set[String] =
     Set(take.film) ++ take.tmdb.map(id => s"tmdb:$id") ++ Option.when(take.record.imdbNumber > 0)(f"imdb:tt${take.record.imdbNumber}%07d") ++
-      take.decision.agreed.map { case (family, id) => s"${if (family == "wiki") "wikidata" else family}:$id" }
+      take.decision.agreed.map { case (family, id) => s"${if family == "wiki" then "wikidata" else family}:$id" }
 
   /** The first [[Named]] billings of `found`, the most venues first, one line each: "<billing> → <film> <title> (<year>)
    *  [<n> venue(s)]: <reasons>". */

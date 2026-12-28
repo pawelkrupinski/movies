@@ -20,7 +20,7 @@ final class ProjectionDrift(normalizer: TitleNormalizer, metrics: IdentityProjec
     val missed = tick.changed.filterNot(ProjectionDrift.inside(scope, _)).map(f => f.id -> before.get(f.id).fold("new")(movedFrom(_, f))) ++
       plan.retired.filterNot(scope.films).map(_ -> "retired")
     metrics.drifted(missed.size)
-    if (missed.nonEmpty) logger.error(s"identity projection drift: the whole projection changed ${missed.size} film(s) the scoped one " +
+    if missed.nonEmpty then logger.error(s"identity projection drift: the whole projection changed ${missed.size} film(s) the scoped one " +
       s"would have left: ${missed.sortBy(_._1).take(20).map { case (id, what) => s"$id ($what)" }.mkString(", ")}")
   }
 
@@ -53,7 +53,7 @@ private[services] object ProjectionDrift {
       case _                  => false
     }).map(_.toString).sorted
     val named   = fields ++ sources.take(3) ++ Option.when(sources.size > 3)(s"+${sources.size - 3} slots")
-    if (named.isEmpty) "key" else named.mkString(" ")
+    if named.isEmpty then "key" else named.mkString(" ")
   }
 
   /** The names of the fields `was` and `now` (one case class) differ in, `skipped` aside, in declaration order. */

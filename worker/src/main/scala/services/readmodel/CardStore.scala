@@ -32,7 +32,7 @@ private[readmodel] final class CardStore(
     // Remembered only once the screenings are written too: a throw in the screenings
     // write used to leave the card's hash "current", so the screenings were never
     // retried until the row changed again.
-    if (moved.isDefined) remember(movie, hash, screened = screenings.nonEmpty)
+    if moved.isDefined then remember(movie, hash, screened = screenings.nonEmpty)
     moved.size + screeningDiff.documents
   }
 
@@ -40,14 +40,14 @@ private[readmodel] final class CardStore(
   // churn (DEBUG), but it's how a film can drop out of "served tomorrow" without
   // its whole card being deleted, so the audit covers it too.
   private def auditTrimmed(cardId: CardId, diff: ScreeningDiff, remaining: Int): Unit =
-    if (diff.deleted.nonEmpty)
+    if diff.deleted.nonEmpty then
       services.movies.RemovalAudit.screeningsCleared("read-model.diff", cardId, diff.deleted.size, remaining = remaining, reason = "reproject-trim")
 
   /** Rewrite a card whose own document moved, its screenings rows left as they stand: whether it was written. */
   def rewrite(movie: ResolvedMovie): Boolean = {
     val hash  = CardHash.of(movie)
     val moved = upsertIfChanged(movie, hash)
-    if (moved.isDefined) remember(movie, hash, screened = lastScreenings.holdsAny(movie._id))
+    if moved.isDefined then remember(movie, hash, screened = lastScreenings.holdsAny(movie._id))
     moved.isDefined
   }
 
@@ -69,7 +69,7 @@ private[readmodel] final class CardStore(
     // filmId, one INFO line each — the read-model half of the removal audit.
     services.movies.RemovalAudit.cardRemoved(cardId, screeningIds.size, reason = audit)
     metrics.recordWrite(Target.Movie, Op.Delete, 1)
-    if (screeningIds.nonEmpty) metrics.recordWrite(Target.Screening, Op.Delete, screeningIds.size)
+    if screeningIds.nonEmpty then metrics.recordWrite(Target.Screening, Op.Delete, screeningIds.size)
     forget(cardId)
     // The card's metadata stays in [[CardProjection]]'s memo, which is keyed by SOURCE ROW id: several rows can
     // collapse onto one card, so there is no card→row mapping to remove by. The prune sweep retains exactly the
@@ -97,7 +97,7 @@ private[readmodel] final class CardStore(
    *  told to the gate. */
   def seed(movie: ResolvedMovie): Unit = {
     lastMovie.update(movie._id, CardHash.of(movie))
-    if (movie.shareCardPending) shareCardGate.seedPending(movie._id)
+    if movie.shareCardPending then shareCardGate.seedPending(movie._id)
   }
 
   /** Write the card when its hash moved from what this process last wrote: the parts that moved, None when it did not. */
@@ -116,6 +116,6 @@ private[readmodel] final class CardStore(
   /** Remember a card as written at `hash`, and tell the share-card gate. */
   private def remember(movie: ResolvedMovie, hash: CardHash, screened: Boolean): Unit = {
     lastMovie.update(movie._id, hash)
-    if (screened) shareCardGate.cardWritten(movie) else shareCardGate.unscreenedCardWritten(movie)
+    if screened then shareCardGate.cardWritten(movie) else shareCardGate.unscreenedCardWritten(movie)
   }
 }

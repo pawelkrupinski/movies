@@ -124,7 +124,7 @@ class WriteThroughResolutionCache(
 
   /** How long the in-memory layer still holds `hintKey` — for the spec. */
   private[resolution] def expiresIn(hintKey: String): Option[FiniteDuration] = {
-    import scala.jdk.OptionConverters._
+    import scala.jdk.OptionConverters.*
     cache.policy().expireVariably().toScala.flatMap(_.getExpiresAfter(hintKey, TimeUnit.NANOSECONDS).toScala)
       .map(nanos => FiniteDuration(nanos, TimeUnit.NANOSECONDS))
   }
@@ -142,14 +142,14 @@ class WriteThroughResolutionCache(
       loaderRan = true
       loadOrResolve(hintKey, resolve).orNull
     }))
-    if (!loaderRan) recorder.record(ResolutionOutcome.HitMemory)
+    if !loaderRan then recorder.record(ResolutionOutcome.HitMemory)
     held.map(_.value).filter(_.nonEmpty)
   }
 
   /** Both layers, in that order: Caffeine first so a concurrent read can't
    *  re-warm it from the row we are about to delete. */
   override def forget(cleanTitle: String): Unit = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     cache.invalidateAll(cache.asMap().keySet().asScala.filter(ResolutionKeys.belongsTo(_, cleanTitle, store.normalizer)).toSeq.asJava)
     val _ = store.removeForFilm(cleanTitle)
   }

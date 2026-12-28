@@ -55,7 +55,7 @@ private[movies] final class CorpusHydrate(
     @scala.annotation.tailrec
     def readFrom(attempt: Int): Int = {
       val read = rehydrateFrom(offer).getOrElse(0)
-      if (!CorpusHydrate.readAgain(read, attempt, maxAttempts)) read
+      if !CorpusHydrate.readAgain(read, attempt, maxAttempts) then read
       else {
         bootReaders.foreach(_.bootReadEnded(BootReadEnd.Retrying))
         sleep(pause) // an interrupt (shutdown mid-boot) ends the boot hydrate
@@ -117,12 +117,12 @@ private[movies] final class CorpusHydrate(
   }
 
   private def logRehydrated(changed: Int, removed: Int, rows: Int, tFindAllMs: Long, populateMs: Long): Unit = {
-    if (changed > 0 || removed > 0)
+    if changed > 0 || removed > 0 then
       logger.info(s"MovieCache rehydrate: caught $changed changed row(s) + $removed orphan-delete(s) " +
         "the change stream missed.")
     // Hydrate is a PURE LOAD: it rebuilds the cache from Mongo and stops. Which listings are one
     // film is the identity projection's to decide, never the load's.
-    if (rows > 0)
+    if rows > 0 then
       logger.info(s"Hydrated $rows enrichment(s) from Mongo — findAll=${tFindAllMs}ms populate=${populateMs}ms.")
   }
 
@@ -136,12 +136,12 @@ private[movies] final class CorpusHydrate(
    *  a 200 response with zero films on it. */
   private def refusesEmpty(rows: Int, tFindAllMs: Long): Boolean = {
     val cachedSize = corpus.heldCount
-    if (rows == 0 && cachedSize > 0) {
+    if rows == 0 && cachedSize > 0 then {
       logger.warn(s"MovieCache rehydrate: the corpus read answered empty while the cache holds $cachedSize row(s) — " +
                   "cache left intact.")
       true
     } else {
-      if (rows == 0)
+      if rows == 0 then
         logger.warn(s"MovieCache rehydrate: findAll() returned empty on a cold cache (findAll=${tFindAllMs}ms) — " +
                     "Mongo connection disabled, query timed out, or repository genuinely empty. " +
                     "Pages will render with no films until the next successful tick.")
@@ -161,7 +161,7 @@ private[movies] final class CorpusHydrate(
       // survivor, deterministically, and the others are reconciled later.
       held.ids.minByOption(_.value).foreach { survivor =>
         val _ = writeFence.ifUndisturbed(survivor, marks.of(survivor)) { // false: a live write overtook it and wins
-          if (!holdsLeanEqual(k, held.record)) changed += 1
+          if !holdsLeanEqual(k, held.record) then changed += 1
           store(k, held.record, survivor)
         }
       }
@@ -191,7 +191,7 @@ private[movies] final class CorpusHydrate(
       : Option[(java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows], Int)] = {
     val (byKey, rows, scan) = scanByKey(onPage)
     val unions = Option.when(scan.isComplete)(CorpusHydrate.collidedOf(byKey)).flatMap(unionCollided)
-    if (unions.isEmpty) logUnread(scan, reading.millis)
+    if unions.isEmpty then logUnread(scan, reading.millis)
     unions.map(applyUnions(byKey, _)).map(_ => (byKey, rows))
   }
 
@@ -220,7 +220,7 @@ private[movies] final class CorpusHydrate(
   }
 
   private def logUnread(scan: tools.ScanOutcome, millis: Long): Unit =
-    logger.warn(s"MovieCache rehydrate: the corpus read ${if (scan.isComplete) "could not re-read the rows two documents share a key with" else scan.explain} " +
+    logger.warn(s"MovieCache rehydrate: the corpus read ${if scan.isComplete then "could not re-read the rows two documents share a key with" else scan.explain} " +
       s"(in ${millis}ms) — nothing put or evicted; the next tick reads again.")
 
   /** The union of each collided key's documents, read again whole — as the cache keeps it — or None
@@ -244,7 +244,7 @@ private[movies] object CorpusHydrate {
   def readAgain(rows: Int, attempt: Int, maxAttempts: Int): Boolean = rows == 0 && attempt < maxAttempts
 
   /** How the boot's read ended: whole when it put rows, else given up on. */
-  def bootEnd(rows: Int): BootReadEnd = if (rows > 0) BootReadEnd.Whole else BootReadEnd.GaveUp
+  def bootEnd(rows: Int): BootReadEnd = if rows > 0 then BootReadEnd.Whole else BootReadEnd.GaveUp
 
   /** The keys more than one document was read under, with their ids. */
   private def collidedOf(byKey: java.util.LinkedHashMap[CacheKey, HydratedRows]): Seq[(CacheKey, Seq[FilmId])] = {

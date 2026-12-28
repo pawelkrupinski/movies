@@ -166,7 +166,7 @@ trait AgreementWiring { self: WorkerWiring =>
   /** What the enrichment chain's host breakers tell the identity questions: a host back is handed to
    *  [[identityHostRecovery]] on a thread of its own, off the request that brought the news. */
   def identityHostTransition(host: String, transition: tools.HostCircuitBreakerHttpFetch.Transition): Unit =
-    if (services.tmdb.HostRecovery.recovers(transition)) identityHostRecoveryExecutor.execute { () =>
+    if services.tmdb.HostRecovery.recovers(transition) then identityHostRecoveryExecutor.execute { () =>
       try identityHostRecovery.heard(host, transition)
       catch { case scala.util.control.NonFatal(e) => logger.error(s"[${country.code}] identity questions: $host back, but asking again failed", e) }
     }

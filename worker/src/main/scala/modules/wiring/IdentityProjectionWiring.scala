@@ -169,8 +169,8 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
   // projection on; the clock runs only the whole corpus's reconciliation, every `IdentityProjection.ReconcileEvery` from
   // an hour after boot, so each has a projection before it to measure its drift against. One that did not settle is
   // tried again by the trigger, not an hour later.
-  def settleTick(): Unit = if (!identityProjection.reconcileQuietly()) identityProjectionTrigger.retry()
-  def bootProjectionTick(): Unit = if (!identityProjection.projectQuietly()) identityProjectionTrigger.retry()
+  def settleTick(): Unit = if !identityProjection.reconcileQuietly() then identityProjectionTrigger.retry()
+  def bootProjectionTick(): Unit = if !identityProjection.projectQuietly() then identityProjectionTrigger.retry()
   // The boot's projection runs the moment the identity model is taken up — the first moment one can succeed; a take-up
   // retried after a failure runs it then — on the trigger's scheduler, never behind the reconcile's claim: an hourly
   // window a previous pod already claimed skipped it, and every projection on scrapes waits for it — a restarted worker

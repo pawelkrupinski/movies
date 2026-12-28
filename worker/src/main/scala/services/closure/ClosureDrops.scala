@@ -20,7 +20,7 @@ final class ClosureDrops(archive: ScrapeArchiveReader, fallbacks: FallbackStore)
     val complete  = archive.scan(_.foreach { (row: ArchivedScrape) =>
       byName.get(row.cinema.displayName).foreach { c =>
         drops(c.name) = c.dropped(row, fallbacks.get(c.name), now)
-        if (c.pagedAsGone(row)) pagedGone += c.name
+        if c.pagedAsGone(row) then pagedGone += c.name
       }
     })
     Option.when(complete.isComplete)((drops.toMap, pagedGone.toSet))

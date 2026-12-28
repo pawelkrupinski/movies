@@ -33,7 +33,7 @@ final class ReadVenuePageWork(enrichersByGroup: Map[String, DetailEnricher], rea
       case Some(enricher) if page.nonEmpty =>
         val read = reader.read(enricher, page, label = page)
         // Not tried until the store took it: no one asks for this page again, so the task does.
-        if (read.unfiled) HandlerOutcome.Reschedule(Some(s"venue_pages did not take ${task.dedupKey}"))
+        if read.unfiled then HandlerOutcome.Reschedule(Some(s"venue_pages did not take ${task.dedupKey}"))
         else {
           schedule.attempted(enricher.detailGroup, page, clock.instant())
           HandlerOutcome.Done

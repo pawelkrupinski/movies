@@ -115,7 +115,7 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
   }
 
   /** `n` events let go before a publish wrote them: counted in the next beat and the metric, and logged. */
-  private def letGo(n: Long): Unit = if (n > 0) {
+  private def letGo(n: Long): Unit = if n > 0 then {
     dropped += n
     takeMetrics.dropped(n)
     logger.error(s"identity staging ($country): $n staging events let go before a publish wrote them")

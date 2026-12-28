@@ -29,7 +29,7 @@ final class CityFilms(reader: ReadModelReader, cities: Set[CitySlug]) extends Lo
   def of(citySlug: CitySlug, now: Instant): Vector[CardId] = {
     val snapshot = films.get(!_.exists(_.readAt.isAfter(now.minusMillis(FilmsMaxAge.toMillis)))) {
       val read = reader.findAllScreeningRefsChecked().answered.map(refs => Films(rank(refs), now))
-      if (read.isEmpty) logger.warn("city cards: web_screenings read failed — drawing from the last read, if any.")
+      if read.isEmpty then logger.warn("city cards: web_screenings read failed — drawing from the last read, if any.")
       read
     }.getOrElse(throw new IllegalStateException("no read of web_screenings has succeeded yet"))
     snapshot.byCity.getOrElse(citySlug, Vector.empty)
@@ -37,11 +37,11 @@ final class CityFilms(reader: ReadModelReader, cities: Set[CitySlug]) extends Lo
 
   private def rank(refs: Seq[ScreeningRef]): Map[CitySlug, Vector[CardId]] = {
     val venues = scala.collection.mutable.HashMap.empty[CitySlug, scala.collection.mutable.HashMap[CardId, Int]]
-    for {
+    for
       ref   <- refs
       city  <- ref.citySlug if cities(city)
       place <- Seq(city, HomeCard.Slug)
-    } {
+    do {
       val counts = venues.getOrElseUpdate(place, scala.collection.mutable.HashMap.empty)
       counts.update(ref.filmId, counts.getOrElse(ref.filmId, 0) + 1)
     }

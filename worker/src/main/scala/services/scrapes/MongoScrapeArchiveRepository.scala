@@ -189,7 +189,7 @@ class MongoScrapeArchiveRepository(
           s"${exception.getClass.getSimpleName}: ${exception.getMessage}")
     )(batch => collected ++= batch)
 
-    if (complete.isComplete) collected.result().map(d => d._id -> d.toDomain)
+    if complete.isComplete then collected.result().map(d => d._id -> d.toDomain)
     else {
       logger.error(s"ScrapeArchiveRepository.contentStamps discarding ${collected.result().size} row(s) from an " +
         "incomplete scan — returning empty so unfetched cinemas are never counted as barren")
@@ -240,7 +240,7 @@ class MongoScrapeArchiveRepository(
       consume(dated(leanRows(digested), stageTitles))
     }
     val whole = undigested.result()
-    if (whole.isEmpty) lean else lean.andThen(scanVenues(c => whole(c.displayName))(page => consume(page.flatMap(LeanListing.of(_, keepsDays)))))
+    if whole.isEmpty then lean else lean.andThen(scanVenues(c => whole(c.displayName))(page => consume(page.flatMap(LeanListing.of(_, keepsDays)))))
   }
 
   /** The digested rows of a scanned page as lean listings: each film with its showtimes' digest. */
@@ -259,7 +259,7 @@ class MongoScrapeArchiveRepository(
     val firsts = seasonFirstDays(rows)
     rows.map(row => row.copy(films = row.films.zipWithIndex.map { case ((film, digest), index) =>
       val key = row.cinema.displayName -> index
-      if (!wanted(key)) firsts.get(key).filter(_._1 == digest).fold(film)(dated => film.copy(showtimes = LeanListing.seasonOnly(dated._2))) -> digest
+      if !wanted(key) then firsts.get(key).filter(_._1 == digest).fold(film)(dated => film.copy(showtimes = LeanListing.seasonOnly(dated._2))) -> digest
       else days.fold(film.copy(showtimes = LeanListing.unread)) { read =>
         read.get(key).filter(_._1 == digest).fold(film)(dated => film.copy(showtimes = LeanListing.days(dated._2)))
       } -> digest
@@ -269,7 +269,7 @@ class MongoScrapeArchiveRepository(
   /** The days of the `staged` stage relays; a failed read of them is no days: each relay's are UNKNOWN (None),
    *  which its next read asks again. */
   private def stageDays(staged: Seq[(String, Int, String)]): Option[Map[(String, Int), (Int, Seq[java.time.LocalDate])]] =
-    if (staged.isEmpty) Some(Map.empty)
+    if staged.isEmpty then Some(Map.empty)
     else Try(screeningDays(staged)) match {
       case Success(read) => Some(read)
       case Failure(e) =>
@@ -281,7 +281,7 @@ class MongoScrapeArchiveRepository(
 
   /** Every film's first day, the season it screens in ([[LeanListing.seasonOnly]]); a failed read leaves none. */
   private def seasonFirstDays(rows: Seq[LeanListing]): Map[(String, Int), (Int, java.time.LocalDate)] =
-    if (rows.isEmpty) Map.empty
+    if rows.isEmpty then Map.empty
     else Try(firstDays(rows.map(_.cinema.displayName))) match {
       case Success(read) => read
       case Failure(e) =>
@@ -384,7 +384,7 @@ class MongoScrapeArchiveRepository(
   /** The find of the rows of `ids`; `lean`: without their films' showtimes, read through the lean codecs. */
   private def rowsFind(c: MongoCollection[StoredScrapeDto], ids: Seq[String], lean: Boolean): FindObservable[StoredScrapeDto] = {
     val (rows, replyBatch) =
-      if (lean) (c.withCodecRegistry(ScrapeArchiveCodecs.leanRegistry).find(Filters.in("_id", ids*))
+      if lean then (c.withCodecRegistry(ScrapeArchiveCodecs.leanRegistry).find(Filters.in("_id", ids*))
                    .projection(Projections.exclude("films.showtimes")), tools.MongoReplies.ScrapeArchive)
       else (c.find(Filters.in("_id", ids*)), tools.MongoReplies.ScrapeArchiveWithShowtimes)
     rows.sort(org.mongodb.scala.model.Sorts.ascending("_id")).batchSize(replyBatch)

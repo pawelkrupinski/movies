@@ -38,7 +38,7 @@ object FilmCensus {
 
   private def subsetsOf(record: MovieRecord)(using LatestTitleYear): Int =
     CensusSubsets.StaticCounts.indices.foldLeft(0)((bits, i) =>
-      if (CensusSubsets.StaticCounts(i)(record)) bits | (1 << i) else bits)
+      if CensusSubsets.StaticCounts(i)(record) then bits | (1 << i) else bits)
 
   /** The film's venue slots' parts, over the prior part's own map: only a slot that is not the object it held is
    *  derived again and put in, and a film whose slots all are keeps the map, its title groups and its screenable
@@ -47,8 +47,8 @@ object FilmCensus {
   private def slotParts(record: MovieRecord, prior: Option[FilmCensus], normalizer: TitleNormalizer): Map[Source, SlotCensus] = {
     val held = prior.fold(Map.empty[Source, SlotCensus])(_.bySource)
     val gone = held.keysIterator.filterNot(record.data.contains).toSeq
-    record.data.foldLeft(if (gone.isEmpty) held else held -- gone) { case (map, (source, slot)) =>
-      if (map.get(source).exists(_.slot eq slot)) map else SlotCensus.at(source, slot, normalizer).fold(map)(map.updated(source, _))
+    record.data.foldLeft(if gone.isEmpty then held else held -- gone) { case (map, (source, slot)) =>
+      if map.get(source).exists(_.slot eq slot) then map else SlotCensus.at(source, slot, normalizer).fold(map)(map.updated(source, _))
     }
   }
 
@@ -59,6 +59,6 @@ object FilmCensus {
     val screening = bySource.valuesIterator.filter(_.starts.nonEmpty).to(scala.collection.immutable.ArraySeq)
     val cards     = anchor.fold(Seq.empty[Seq[SlotCensus]])(a => screening.filter(_.city.isDefined).groupBy(_.titleKey.getOrElse(a))
       .valuesIterator.to(scala.collection.immutable.ArraySeq))
-    new FilmCensus(subsets, ready, bySource.size, bySource, cards, if (ready) Nil else screening, anchor)
+    new FilmCensus(subsets, ready, bySource.size, bySource, cards, if ready then Nil else screening, anchor)
   }
 }

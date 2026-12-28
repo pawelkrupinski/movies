@@ -39,12 +39,12 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
   // The running schedule, if any: claimed by compare-and-set, so two starts never both schedule.
   private val scheduler = new java.util.concurrent.atomic.AtomicReference[Option[ScheduledExecutorService]](None)
 
-  def start(): Unit = if (scheduler.get().isEmpty) startScheduler()
+  def start(): Unit = if scheduler.get().isEmpty then startScheduler()
 
   /** Makes the schedule's thread and claims it; the loser of a race for the claim ends its own. */
   private def startScheduler(): Unit = {
     val s = threadPools.scheduler(s"facebook-rescrapes-$country")
-    if (scheduler.compareAndSet(None, Some(s))) schedule(s) else { val _ = s.shutdownNow() }   // else another start won
+    if scheduler.compareAndSet(None, Some(s)) then schedule(s) else { val _ = s.shutdownNow() }   // else another start won
   }
 
   private def schedule(s: ScheduledExecutorService): Unit = {

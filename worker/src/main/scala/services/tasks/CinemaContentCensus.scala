@@ -88,7 +88,7 @@ class CinemaContentCensus(
   override protected val ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
   override protected val threadPools: tools.ThreadPools
 ) extends SampledCensus {
-  import CinemaContentCensus._
+  import CinemaContentCensus.*
 
   // Each venue's stamp, as the last read gave it and every scrape archived since moved it.
   private val stamps = new java.util.concurrent.ConcurrentHashMap[String, ContentStamp]()
@@ -116,9 +116,9 @@ class CinemaContentCensus(
 
   def sample(): Unit = {
     val now = clock.instant()
-    if (lastRead.forall(at => !now.isBefore(at.plusMillis(rereadInterval.toMillis)))) read(now)
+    if lastRead.forall(at => !now.isBefore(at.plusMillis(rereadInterval.toMillis))) then read(now)
     // Never read whole: nothing to stand behind, so the gauges hold whatever they held.
-    if (lastRead.isDefined) {
+    if lastRead.isDefined then {
       val held   = stamps.asScala.toMap
       val census = quiet(inSeason(roster, held, now), now)
       oldestAge.labelValues(countryCode).set(census.oldestAgeSeconds)
@@ -135,8 +135,8 @@ class CinemaContentCensus(
     // cinema has gone quiet. Taken, that would turn a Mongo blip into a roster-wide
     // outage on the panel, the exact inversion this metric exists to avoid. The next
     // reading reads again.
-    if (read.nonEmpty || roster.isEmpty) {
-      read.foreach { case (venue, stamp) => if (!moved.contains(venue)) { val _ = stamps.put(venue, stamp) } }
+    if read.nonEmpty || roster.isEmpty then {
+      read.foreach { case (venue, stamp) => if !moved.contains(venue) then { val _ = stamps.put(venue, stamp) } }
       lastReadRef.set(Some(now))
     }
   }
@@ -155,7 +155,7 @@ class CinemaContentCensus(
       super.storeBarren(cinema, city, attempt)
       // A venue not held yet is left to the read: its content stamp is the archive's to say.
       val kept = stamps.computeIfPresent(cinema.displayName, (_, held) =>
-        if (held.lastContentAt.exists(_.isAfter(attempt.at))) held else held.copy(emptyListing = attempt.emptyListing))
+        if held.lastContentAt.exists(_.isAfter(attempt.at)) then held else held.copy(emptyListing = attempt.emptyListing))
       Option(kept).foreach(_ => moved.add(cinema.displayName))   // noted after the update, never inside its remapping
       ()
     }

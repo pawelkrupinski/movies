@@ -86,7 +86,7 @@ object ProjectionScoping {
     /** How a projection that reconciles (is to project the whole corpus) goes on: with a scope to measure its drift against
      *  when the changes closed over one, else unmeasured. */
     def reconciled: IdentityProjectionMetrics.Reconciliation =
-      if (moved.isDefined) IdentityProjectionMetrics.Reconciliation.Measured else IdentityProjectionMetrics.Reconciliation.Unmeasured
+      if moved.isDefined then IdentityProjectionMetrics.Reconciliation.Measured else IdentityProjectionMetrics.Reconciliation.Unmeasured
     /** The scope to draft: the whole corpus when it reconciles with a scope to measure, else what the changes reach (the whole corpus when none). */
     def draftScope(reconciliation: IdentityProjectionMetrics.Reconciliation): ProjectionScope =
       moved.filterNot(_ => reconciliation == IdentityProjectionMetrics.Reconciliation.Measured).getOrElse(ProjectionScope.Whole)

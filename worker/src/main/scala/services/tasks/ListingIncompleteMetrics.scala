@@ -38,7 +38,7 @@ class ListingIncompleteMetrics(countryCodes: Seq[String], registry: PrometheusRe
     .labelNames("country")
     .register(registry)
 
-  for (c <- countryCodes) {
+  for c <- countryCodes do {
     ListingCompleteness.Reasons.foreach(r => incomplete.labelValues(c, r.label))
     streakVenues.labelValues(c).set(0)
   }
@@ -64,12 +64,12 @@ object ListingIncompleteMetrics {
 
     def landed(cinema: Cinema, completeness: ListingCompleteness): Unit = {
       val run =
-        if (completeness == ListingCompleteness.Complete) { runs.remove(cinema); 0 }
+        if completeness == ListingCompleteness.Complete then { runs.remove(cinema); 0 }
         else {
           counted(completeness)
           runs.merge(cinema, 1, (a, b) => a + b).intValue
         }
-      if (run == threshold)
+      if run == threshold then
         logger.warn(s"${cinema.displayName} has landed $threshold incomplete listings in a row (${completeness.label}) — " +
           "none of its stopped films is being pruned until a scrape reads its whole listing")
       stuck(runs.values.stream.filter(_ >= threshold).count.toInt)

@@ -92,7 +92,7 @@ object TmdbWire {
   given Reads[FilmRow] = (lenient[Int]("id") and lenient[String]("title") and lenient[String]("original_title") and
     lenient[String]("release_date") and lenient[Double]("popularity") and lenient[String]("overview"))(FilmRow.apply)
   given Reads[IdRow] = (lenient[Int]("id") and lenient[String]("known_for_department"))(IdRow.apply)
-  given pageReads[R: Reads]: Reads[Page[R]] = (lenientSeqOrEmpty[R]("results") and lenient[Int]("total_pages"))((rows, pages) => Page(rows, pages))
+  given pageReads: [R: Reads] => Reads[Page[R]] = (lenientSeqOrEmpty[R]("results") and lenient[Int]("total_pages"))((rows, pages) => Page(rows, pages))
   given Reads[Find] = lenientSeqOrEmpty[FilmRow]("movie_results").map(Find.apply)
   given Reads[PersonCredit] = (lenient[String]("department") and Reads.of[FilmRow])(PersonCredit.apply)
   given Reads[PersonCredits] = lenientSeqOrEmpty[PersonCredit]("crew").map(PersonCredits.apply)

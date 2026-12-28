@@ -82,7 +82,7 @@ trait HttpWiring { self: WorkerWiring =>
   /** Who hears the `phase` chain's host breakers change state: the enrichment chain's, the identity questions waiting on
    *  a host that is back ([[identityHostTransition]]); the scrape chain's, nobody. */
   protected def breakerListener(phase: String): (String, HostCircuitBreakerHttpFetch.Transition) => Unit =
-    if (phase == WorkerHttpMetrics.Phase.Enrich) identityHostTransition else (_, _) => ()
+    if phase == WorkerHttpMetrics.Phase.Enrich then identityHostTransition else (_, _) => ()
 
   /** How the chain's pacing layers wait out a host's slot. A real wait wherever a request can go
    *  out; a wiring whose leaf never sends one (a hermetic replay) keeps every pacing decision and
@@ -98,7 +98,7 @@ trait HttpWiring { self: WorkerWiring =>
    *    is waited out, a longer pause comes back as a [[tools.CircuitOpenException]] naming when, and the task defers to
    *    then (`TaskSettlement`) while the pool runs every other task. */
   protected def hostWaitFor(phase: String): HostWait =
-    if (phase == WorkerHttpMetrics.Phase.Scrape) HostWait.parked(pacingSleep)
+    if phase == WorkerHttpMetrics.Phase.Scrape then HostWait.parked(pacingSleep)
     else HostWait.deferredPast(PacedHttpFetch.FleetHorizon, pacingSleep)
 
   /** The time the chain's pacers, 429 gate and breaker measure their slots and windows in: the

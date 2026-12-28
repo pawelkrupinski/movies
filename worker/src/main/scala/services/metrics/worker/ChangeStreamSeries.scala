@@ -130,7 +130,7 @@ final class ChangeStreamSeries(countryCodes: Seq[String], registry: PrometheusRe
   def recordScreeningsChangeEvent(country: String, op: String): Unit = screeningsChangeEvents.labelValues(country, op).inc()
 
   def recordScreeningsWrite(country: String, outcome: String, count: Int): Unit =
-    if (count > 0) screeningsWrites.labelValues(country, outcome).inc(count.toDouble)
+    if count > 0 then screeningsWrites.labelValues(country, outcome).inc(count.toDouble)
 
   def recordScreeningsCoalesced(country: String): Unit = screeningsCoalesced.labelValues(country).inc()
 

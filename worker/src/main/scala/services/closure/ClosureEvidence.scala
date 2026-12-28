@@ -16,7 +16,7 @@ object ClosureEvidence {
     }
     val lastListing = drop.lastContentAt.fold("no listing on record")(at => s"last listing ${day(at)}")
     val venue =
-      if (signals.isEmpty) "Venue itself: no own website or second listing on record to check."
+      if signals.isEmpty then "Venue itself: no own website or second listing on record to check."
       else signals.map {
         case VenueSignal.Closure(observed) => s"CLOSED: $observed"
         case VenueSignal.Life(observed)    => s"OPEN: $observed"

@@ -105,14 +105,14 @@ trait ShareCardWiring { self: WorkerWiring =>
   lazy val shareCardRescrapes: ShareCardRescrapes = facebookRescrapeStore match {
     case Some(store) => new FacebookRescrapeQueue(store, country.code)
     case None =>
-      if (facebookGraph.isDefined) logger.warn(s"share card: Facebook re-scrapes are OFF for ${country.code} — " +
+      if facebookGraph.isDefined then logger.warn(s"share card: Facebook re-scrapes are OFF for ${country.code} — " +
         s"the fleet database ${fleetDatabaseName.value} could not be reached or used")
       ShareCardRescrapes.disabled(shareCardMetrics)
   }
 
   /** This country's side of draining the fleet's re-scrape queue, on its own thread. */
   lazy val facebookRescrapeDrain: Option[FacebookRescrapeDrain] = managedResources.stoppingEach(
-    for { store <- facebookRescrapeStore; graph <- facebookGraph if shareCardsEnabled; fetches <- facebookFetches }
+    for  store <- facebookRescrapeStore; graph <- facebookGraph if shareCardsEnabled; fetches <- facebookFetches 
     yield new FacebookRescrapeDrain(
       new RescrapeFilmExpansion(store, new FilmPageUrls(readModelRepository, country, clock), fetches, country.code),
       new RescrapePageSender(store, graph,
@@ -126,7 +126,7 @@ trait ShareCardWiring { self: WorkerWiring =>
 
   /** What the projection asks about share cards — and tells the backfill which films are on screen. */
   lazy val shareCardLedger: ShareCardLedger =
-    if (shareCardsEnabled) new BackfilledShareCardLedger(shareCardService, shareCardBackfill) else ShareCardLedger.none
+    if shareCardsEnabled then new BackfilledShareCardLedger(shareCardService, shareCardBackfill) else ShareCardLedger.none
 
   lazy val shareCardJanitor: ShareCardJanitor = new ShareCardJanitor(
     shareCardStore, new services.sharecards.LiveShareCards(readModelRepository), shareCardBudget, shareCardMetrics, clock,
@@ -148,7 +148,7 @@ trait ShareCardWiring { self: WorkerWiring =>
     new ShareCardFollowUp(shareCardStore, shareCardService.superseded, readModelProjector.refreshShareCard, readModelProjector.releaseShareCardHold)
 
   lazy val shareCardHandlers: Seq[TaskWork] =
-    if (!shareCardsEnabled) Nil
+    if !shareCardsEnabled then Nil
     else Seq(
       new RenderShareCardWork(shareCardService),
       new PruneShareCardsWork(shareCardJanitor),
@@ -158,7 +158,7 @@ trait ShareCardWiring { self: WorkerWiring =>
   /** The recurring enqueues: the budget pass every ten minutes (first four after boot), the full
    *  prune daily at 03:00 UTC (or five minutes after a boot that finds that day's prune never ran). Each window is claimed, so one replica enqueues it. */
   lazy val shareCardReapers: Seq[ClaimedEnqueueReaper] = managedResources.stoppingEach(
-    if (!shareCardsEnabled) Nil
+    if !shareCardsEnabled then Nil
     else {
       def enqueue(taskType: TaskType, key: String, payload: Map[String, String]): () => Enqueued =
         () => taskQueue.enqueued(taskType, key, payload, submittedAt = clock.instant())
@@ -178,7 +178,7 @@ object ShareCardWiring {
   /** The fleet database's requirement for a worker whose own database is `countrys`: wanted (reconnected) where
    *  the country's is required, optional where the country's is (a test, a local opt-out). */
   def fleetRequirement(countrys: services.MongoRequirement): services.MongoRequirement =
-    if (countrys == services.MongoRequirement.Required) services.MongoRequirement.Wanted else services.MongoRequirement.Optional
+    if countrys == services.MongoRequirement.Required then services.MongoRequirement.Wanted else services.MongoRequirement.Optional
 
   /** When the daily share-card prune runs, past midnight UTC: a fixed time, so its burst of
    *  deletions lands at one place on the dashboard however the day's deploys fall. */

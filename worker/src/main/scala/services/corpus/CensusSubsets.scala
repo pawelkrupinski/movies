@@ -15,7 +15,7 @@ object CensusSubsets {
   /** The corpus subsets that do not move with the clock, in the order of their bits in [[FilmCensus.subsets]]; what
    *  each counts is [[StaticCounts]]. */
   val StaticNames: IndexedSeq[String] = {
-    import WorkerCorpusMetrics.Subset._
+    import WorkerCorpusMetrics.Subset.*
     IndexedSeq(Total, WithAnyRating, WithTmdbId, WithImdbId, ImdbRating, RtRating, McRating, FwRating, Misresolved)
   }
 

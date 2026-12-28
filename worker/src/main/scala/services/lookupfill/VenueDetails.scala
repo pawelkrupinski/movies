@@ -29,5 +29,5 @@ final class VenueDetails(pageReaders: Seq[PageReader], gaps: TmdbIdentityLookups
   /** The page's venue-detail key named to `reads` as the listing's page question's -- where `reads` keeps pages: an
    *  untracked reader builds neither. */
   private def named(listing: Listing, reader: PageReader, page: String): Unit =
-    if (reads.keepsPages) reads.reading(Question.VenuePage(listing.key))(LookupQuery.venueDetail(reader.detailGroup, page).key)
+    if reads.keepsPages then reads.reading(Question.VenuePage(listing.key))(LookupQuery.venueDetail(reader.detailGroup, page).key)
 }

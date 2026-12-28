@@ -66,7 +66,7 @@ class MovieService(
    *  the identity resolver's fallback source gave it, if any (`ResolverDecision.fallback`) — never one a title search
    *  guessed — so its ratings, IMDb's among them, are enqueued as they stand. */
   def announceResolvedNewMovie(key: CacheKey, record: MovieRecord): Unit =
-    if (record.tmdbId.isDefined) {
+    if record.tmdbId.isDefined then {
       publishTmdbOutcome(key, record)
       enqueueNewcomerRatings(key, record)
     } else enqueueNewcomerRatings(key, record)

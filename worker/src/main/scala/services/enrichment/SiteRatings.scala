@@ -112,8 +112,8 @@ class SiteRatings[A](
   private[enrichment] def persistIfMoved(key: CacheKey, url: String, stored: Option[A], fresh: A): Option[String] = {
     val commit = !stored.contains(fresh)
     logger.info(s"${site.name}: ${label(key)} $url → ${columns.noun} $fresh" +
-      (if (commit) s" (was ${stored.fold("—")(v => s"$v")})" else " (unchanged)"))
-    if (commit) { val _ = cache.putIfPresent(key, columns.withScore(_, Some(fresh))); Some(columns.badge(fresh)) }
+      (if commit then s" (was ${stored.fold("—")(v => s"$v")})" else " (unchanged)"))
+    if commit then { val _ = cache.putIfPresent(key, columns.withScore(_, Some(fresh))); Some(columns.badge(fresh)) }
     else None
   }
 
@@ -143,7 +143,7 @@ class SiteRatings[A](
     val now = clock.instant() // the walk's one read: the year it reads under, and what it re-asks is stamped with
     given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
     walkEach(site.walkLabel.replace(' ', '-'), rows) { case (key, row) =>
-      if (row.tmdbId.isDefined) rediscover(key, row, counts, now)
+      if row.tmdbId.isDefined then rediscover(key, row, counts, now)
       rescore(key, row, counts)
     }
     val message = s"tick done in ${startedAt.millis}ms — ${counts.changed.get()} ${columns.plural} changed, " +
@@ -160,7 +160,7 @@ class SiteRatings[A](
   private def rediscover(key: CacheKey, row: MovieRecord, counts: SiteRatings.WalkCounts, now: Instant)(
       using services.evidence.LatestTitleYear): Unit =
     Try(site.find(key, row).exists(store(key, row, _, now))) match {
-      case Success(discovered) => if (discovered) { val _ = counts.urlDiscovered.incrementAndGet() }
+      case Success(discovered) => if discovered then { val _ = counts.urlDiscovered.incrementAndGet() }
       case Failure(exception) =>
         counts.failed.incrementAndGet()
         logger.debug(s"${site.walkLabel}: ${key.cleanTitle} lookup failed: ${exception.getMessage}")
@@ -199,7 +199,7 @@ class SiteRatings[A](
   /** The walk's re-read score `fresh` written over `stored` when it moved, and the cadence told of it. */
   private def rescored(key: CacheKey, tmdbId: Option[TmdbId], url: String, stored: Option[A], fresh: Option[A],
                        counts: SiteRatings.WalkCounts): Unit =
-    if (fresh != stored) {
+    if fresh != stored then {
       logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.fold("—")(v => s"$v")} → ${fresh.fold("—")(v => s"$v")}")
       val _ = cache.putIfPresent(key, columns.withScore(_, fresh))
       fresh.foreach(score => recordCadenceChange(key, tmdbId, Some(columns.badge(score))))
@@ -227,7 +227,7 @@ class SiteRatings[A](
     cache.get(key).fold(SiteRatings.NoUrl) { row =>
       val plan = SiteRatings.auditPlan(columns, row, site.find(key, row))
       plan.write.foreach(write => cache.putIfPresent(key, write))
-      if (plan.retrigger) cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after, key, now))
+      if plan.retrigger then cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after, key, now))
       plan.outcome
     }
   }

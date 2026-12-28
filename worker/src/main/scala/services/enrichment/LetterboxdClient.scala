@@ -18,7 +18,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * An ID source, NOT a rating source: Letterboxd's own rating is deliberately ignored.
  */
 class LetterboxdClient(http: HttpFetch) {
-  import LetterboxdClient._
+  import LetterboxdClient.*
 
   /** Read the film page of a Letterboxd slug (`/film/<slug>/`, which its robots.txt allows) — the catalogue mapping's
    *  fallback for a slug a venue page links that Wikidata states on no item. `None` when Letterboxd knows no film by
@@ -30,7 +30,7 @@ class LetterboxdClient(http: HttpFetch) {
   }
 
   private def answer(url: String, page: String): ReadOutcome[FilmIds] =
-    if (FilmPageMarkers.exists(page.contains)) ReadOutcome.Answered(parse(page))
+    if FilmPageMarkers.exists(page.contains) then ReadOutcome.Answered(parse(page))
     else ReadOutcome.unexpectedBody(url, "not a film page", page)
 
   /** Pure parse of a Letterboxd film page. Returns whichever ids are present.
@@ -39,7 +39,7 @@ class LetterboxdClient(http: HttpFetch) {
   def parse(html: String): FilmIds = {
     val body = Jsoup.parse(html).body()
     val tmdbId =
-      if (body.attr("data-tmdb-type") == "movie")
+      if body.attr("data-tmdb-type") == "movie" then
         body.attr("data-tmdb-id").trimmed.toIntOption.map(TmdbId(_))
       else None
     val imdbId = body.select("a[href*=/title/tt]").asScala.iterator

@@ -17,9 +17,9 @@ private[corpus] final class CensusTally private (windows: Map[CitySlug, CensusTa
   private def zoneCutoff(zone: ZoneId) = zoneCutoffs.getOrElseUpdate(zone, CensusTally.upcomingAfter(LocalDateTime.ofInstant(now, zone)))
 
   def add(film: FilmCensus): Unit = {
-    if (film.cinemaSlots > widest) widest = film.cinemaSlots
-    if (film.ready) film.cards.foreach(addCard)
-    else if (film.screenable.exists(slot => slot.startsAfter(zoneCutoff(slot.zone)) > 0)) unresolvedScreening += 1
+    if film.cinemaSlots > widest then widest = film.cinemaSlots
+    if film.ready then film.cards.foreach(addCard)
+    else if film.screenable.exists(slot => slot.startsAfter(zoneCutoff(slot.zone)) > 0) then unresolvedScreening += 1
   }
 
   private def addCard(card: Seq[SlotCensus]): Unit = {
@@ -35,8 +35,8 @@ private[corpus] final class CensusTally private (windows: Map[CitySlug, CensusTa
       }
     }
     cardCities.foreach { case (slug, (anyAhead, anyTomorrow)) =>
-      if (anyAhead) served((slug, CensusSubsets.ServedAll)) += 1
-      if (anyTomorrow) served((slug, CensusSubsets.ServedTomorrow)) += 1
+      if anyAhead then served((slug, CensusSubsets.ServedAll)) += 1
+      if anyTomorrow then served((slug, CensusSubsets.ServedTomorrow)) += 1
     }
   }
 }

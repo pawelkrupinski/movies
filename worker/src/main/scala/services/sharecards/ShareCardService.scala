@@ -89,7 +89,7 @@ class ShareCardService(
   // per process: the worker is one replica, and after a restart nothing is superseded until asked.
   private val latestAsk = new ConcurrentHashMap[CardId, ShareCardService.Ask]()
   private def ask(next: ShareCardInputs, at: Instant): Unit = {
-    latestAsk.merge(next.filmId, ShareCardService.Ask(renderKey(next), at), (had, now) => if (now.at.isBefore(had.at)) had else now)
+    latestAsk.merge(next.filmId, ShareCardService.Ask(renderKey(next), at), (had, now) => if now.at.isBefore(had.at) then had else now)
     ()
   }
 
@@ -106,7 +106,7 @@ class ShareCardService(
    *  the rename ([[ShareCardStore.writeAtomically]]), and the render ends superseded, writing nothing. */
   def renderIfLatest(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
                      askedAt: Option[Instant] = None): String =
-    if (!superseded(next)) drawnFor(next, reasons, mode, askedAt, Some(() => superseded(next)))
+    if !superseded(next) then drawnFor(next, reasons, mode, askedAt, Some(() => superseded(next)))
     else {
       logRender(next, ShareCardMetrics.Outcome.Superseded, reasons, detailsMoved = Nil)
       metrics.render(ShareCardMetrics.Outcome.Superseded, reasons)
@@ -162,8 +162,8 @@ class ShareCardService(
           // Not seen since boot: the version on disk still tells the ratings from the rest.
           case None =>
             val layout =
-              if (had.layoutHash == next.layoutHash) Nil
-              else if (had.layoutHash == next.copy(template = next.template - 1).layoutHash) Seq(ShareCardReason.Template)
+              if had.layoutHash == next.layoutHash then Nil
+              else if had.layoutHash == next.copy(template = next.template - 1).layoutHash then Seq(ShareCardReason.Template)
               else Seq(ShareCardReason.Backfill)
             layout ++ Option.when(had.ratingsHash != next.ratingsHash)(ShareCardReason.Ratings)
         }
@@ -171,7 +171,7 @@ class ShareCardService(
     }
 
   private def candidatePosterHashes(next: ShareCardInputs): Seq[String] =
-    if (next.posterUrls.isEmpty) Seq(ShareCardFile.posterHash(None)) else next.posterUrls.map(url => ShareCardFile.posterHash(Some(url)))
+    if next.posterUrls.isEmpty then Seq(ShareCardFile.posterHash(None)) else next.posterUrls.map(url => ShareCardFile.posterHash(Some(url)))
 
   /** Queue a render of `next`. A first card is placed ahead of the queue's backlog. */
   def enqueueRender(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
@@ -180,7 +180,7 @@ class ShareCardService(
     ask(next, askedAt)
     outbox.tasks.enqueue(TaskType.RenderShareCard, s"share-card|${next.filmId}|${renderKey(next)}",
       next.toPayload ++ Map(ReasonsKey -> reasons.mkString(","), AskedAtKey -> askedAt.toEpochMilli.toString) ++ mode.payload,
-      submittedAt = now, claimAhead = if (mode == RenderMode.FirstCard) FirstCardHeadStart else Duration.Zero)
+      submittedAt = now, claimAhead = if mode == RenderMode.FirstCard then FirstCardHeadStart else Duration.Zero)
   }
 
   /** The render task's work: the film's card for `next`, written over its one card file unless it
@@ -212,7 +212,7 @@ class ShareCardService(
     card.foreach { version =>
       fingerprints.put(next.filmId, next.fingerprint)
       // A recent film's card changed beyond its rating badges: its previews show the old picture.
-      if (outcome != Outcome.Existing && before.exists(movedBeyondRatings(_, version)) && recent(next.filmId)) rescrape(next.filmId)
+      if outcome != Outcome.Existing && before.exists(movedBeyondRatings(_, version)) && recent(next.filmId) then rescrape(next.filmId)
     }
     logRender(next, outcome, reasons, detailsMoved)
     metrics.render(outcome, reasons)

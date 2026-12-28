@@ -58,7 +58,7 @@ object RosterAudit {
       case _: RosterFinding.LowCoverage | _: RosterFinding.DirectoryNotRead => true
       case _                                                                => false
     }
-    if (unjudged) 1 else if (failing.nonEmpty) DriftFound else 0
+    if unjudged then 1 else if failing.nonEmpty then DriftFound else 0
   }
 
   /** Filmweb soft-blocks past ~5 concurrent callers (external-api-rate-limits skill). */

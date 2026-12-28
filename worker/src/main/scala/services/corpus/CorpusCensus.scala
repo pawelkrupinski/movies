@@ -77,8 +77,8 @@ final class CorpusCensus(
   /** [[publish]] at `now`, the tick's one read of the clock. */
   private def publishAt(now: Instant): TickRun = {
     gauges.seasons(now)
-    if (!seeded.get) seedLogged()
-    if (!seeded.get || !cache.hydrated) {
+    if !seeded.get then seedLogged()
+    if !seeded.get || !cache.hydrated then {
       metrics.recordIncompleteSample()
       logger.warn("corpus-census: the cache does not hold the whole corpus yet — census gauges keep their previous " +
         "values rather than publishing a partial count as if the corpus had shrunk.")

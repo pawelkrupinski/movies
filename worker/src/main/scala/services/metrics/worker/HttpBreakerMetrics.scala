@@ -45,7 +45,7 @@ class HttpBreakerMetrics(countryCodes: Seq[String], registry: PrometheusRegistry
       "touching the wire — by country and leg (scrape / enrich / decodo).")
     .labelNames("country", "leg")
     .callback { callback =>
-      for (c <- countryCodes; l <- Leg.all)
+      for c <- countryCodes; l <- Leg.all do
         callback.call(openHosts(c, l).toDouble, c, l)
     }
     .register(registry)
@@ -59,12 +59,12 @@ class HttpBreakerMetrics(countryCodes: Seq[String], registry: PrometheusRegistry
       "its probe still failing), by country, leg and host. Absent while the host is healthy.")
     .labelNames("country", "leg", "host")
     .callback { callback =>
-      for (((c, l), _) <- watchedHosts.asScala.toSeq.sortBy(_._1); h <- unrecoveredHosts(c, l))
+      for ((c, l), _) <- watchedHosts.asScala.toSeq.sortBy(_._1); h <- unrecoveredHosts(c, l) do
         callback.call(1.0, c, l, h)
     }
     .register(registry)
 
-  for (c <- countryCodes; l <- Leg.all) opens.labelValues(c, l)
+  for c <- countryCodes; l <- Leg.all do opens.labelValues(c, l)
 
   /** The hosts of (`country`, `leg`) whose breaker has tripped and not recovered, across every breaker of it. */
   def unrecoveredHosts(country: String, leg: String): Seq[String] =

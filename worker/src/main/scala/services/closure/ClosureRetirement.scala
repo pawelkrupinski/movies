@@ -62,7 +62,7 @@ object ClosureRetirement {
   /** The page for a venue whose retirement was just requested; a request for one still overdue says so. */
   def requestedPage(request: RetirementRequest, raised: RaisedClosures): String = {
     val requested =
-      if (raised.overdue(request.name)) "retirement PR requested again (close any older one still open)" else "retirement PR requested"
+      if raised.overdue(request.name) then "retirement PR requested again (close any older one still open)" else "retirement PR requested"
     s"${raised.closedLead(request.name)} — $requested. ${request.evidence}"
   }
 }

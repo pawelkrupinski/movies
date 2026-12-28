@@ -138,7 +138,7 @@ final class CorpusMirror(
      *  after boot — and the backstop hours later filled it: every quiescent row was invisible to the
      *  fold and the settle meanwhile. Once hydrated this is one field read. */
     private[movies] def coldRetryTick(): TickRun =
-      if (hydrate.hydrated) TickRun.Completed
+      if hydrate.hydrated then TickRun.Completed
       else {
         logger.warn("MovieCache cold-retry: no corpus read has completed yet — reading again.")
         hydrate.rehydrateTick()
@@ -153,7 +153,7 @@ final class CorpusMirror(
         CorpusMirror.ColdRetryInterval, ticks, logger, scheduler).start()
       watchHandle.set(corpus.repository.watchChangesFencedWithVenues(changes.applyUpsert, changes.applyDelete, changes.applyVenueSlots))
       logger.info(
-        s"MovieCache incremental change-stream watch ${if (watchHandle.get.isDefined) "active" else "unavailable — backstop only"}; " +
+        s"MovieCache incremental change-stream watch ${if watchHandle.get.isDefined then "active" else "unavailable — backstop only"}; " +
         s"backstop rehydrate every ${BackstopIntervalSeconds}s.")
       PeriodicLoop.repeating("movie-cache-rehydrate", () => hydrate.rehydrateTick(), rehydrateInterval.value,
         rehydrateInterval.value, ticks, logger, scheduler).start()

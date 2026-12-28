@@ -76,7 +76,7 @@ object ImdbWire {
   given Reads[Data]    = lenientObject[Title]("title").map(Data.apply)
   given Reads[Envelope] = present("data").map(Envelope.apply)
   given Reads[Answer]  = lenientObject[Data]("data").map(Answer.apply)
-  given Reads[Reply]   = Reads(js => for { envelope <- js.validate[Envelope]; answer <- js.validate[Answer] } yield Reply(envelope, answer))
+  given Reads[Reply]   = Reads(js => for  envelope <- js.validate[Envelope]; answer <- js.validate[Answer]  yield Reply(envelope, answer))
   given Reads[Entry]   = (lenient[String]("id") and lenient[String]("qid") and lenient[String]("l") and lenient[Int]("y") and
     lenient[Int]("rank") and lenient[String]("s"))(Entry.apply)
   given Reads[Suggestions] = lenientSeqField[Entry]("d").map(Suggestions.apply)

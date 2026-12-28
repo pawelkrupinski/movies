@@ -46,7 +46,7 @@ object StagedEvidence {
     "released"           -> f.released.map(_.toString),
     "runtime"            -> f.runtime.map(m => s"$m min"),
     "other runtimes"     -> list(f.alternativeRuntimes.map(m => s"$m min")),
-    "directors"          -> f.directors.map(ds => if (ds.isEmpty) "none credited" else ds.mkString(", ")),
+    "directors"          -> f.directors.map(ds => if ds.isEmpty then "none credited" else ds.mkString(", ")),
     "countries"          -> f.countries.flatMap(list),
     "release countries"  -> f.releaseCountries.filter(_.nonEmpty).map(_.grouped(2).mkString(" ")),
     "certificates"       -> f.certificates,
@@ -71,13 +71,13 @@ object StagedEvidence {
       "blocker"    -> n.blocker,
       "searched"   -> list(n.searched),
       "candidates" -> list(n.candidates)) ++
-      n.refusals.map(r => StagedFact("refused", s"${r.rule}: ${r.why}${r.film.fold("")(f => s" (${film(f)})")}${if (r.detail.isEmpty) "" else " — " + r.detail}")) ++
+      n.refusals.map(r => StagedFact("refused", s"${r.rule}: ${r.why}${r.film.fold("")(f => s" (${film(f)})")}${if r.detail.isEmpty then "" else " — " + r.detail}")) ++
       n.measures.toSeq.sortBy(_._1).map { case (name, m) => StagedFact(s"measure $name", measure(m)) })
   }
 
   private def measure(m: Measure): String = m match {
     case Measure.Category(value) => value
-    case Measure.Number(value)   => if (value == math.rint(value)) value.toLong.toString else f"$value%.3f"
+    case Measure.Number(value)   => if value == math.rint(value) then value.toLong.toString else f"$value%.3f"
     case Measure.Missing(side)   => s"missing on the $side"
   }
 

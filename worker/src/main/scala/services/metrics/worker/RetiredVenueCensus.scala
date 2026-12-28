@@ -41,7 +41,7 @@ class RetiredVenueCensus(
 ) extends SampledCensus {
 
   override protected def firstSampleSlot: Int = SampledCensus.Slots.RetiredVenues
-  import RetiredVenueCensus._
+  import RetiredVenueCensus.*
 
   private val countryCode = country.code
 
@@ -49,7 +49,7 @@ class RetiredVenueCensus(
   futureShowtimes.labelValues(countryCode).set(0.0)
 
   def sample(): Unit =
-    if (roster.isEmpty) logger.warn(s"$censusName: the $countryCode roster is EMPTY — not counting any venue as retired.")
+    if roster.isEmpty then logger.warn(s"$censusName: the $countryCode roster is EMPTY — not counting any venue as retired.")
     else {
       slots.rowIdsChecked().answered.foreach(slotIds =>
         rows.labelValues(countryCode, SlotsRepository.Collection).set(retiredOf(slotIds).size.toDouble))

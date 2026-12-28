@@ -37,7 +37,7 @@ final class JfrFlightRecorder(dir: HeapDumpDirectory, clock: Clock) extends Flig
       case State.Running(prior) => prior.getState == jdk.jfr.RecordingState.RUNNING
       case State.Idle           => false
     }
-    if (busy || !state.compareAndSet(last, State.Starting)) Left("a recording is already running")
+    if busy || !state.compareAndSet(last, State.Starting) then Left("a recording is already running")
     else {
       val begun = scala.util.Try(begin(duration))      // a failure to begin frees the claim, and is thrown on
       state.set(begun.fold(_ => State.Idle, State.Running(_)))

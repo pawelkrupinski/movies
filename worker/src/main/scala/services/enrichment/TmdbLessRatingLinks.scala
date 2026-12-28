@@ -47,7 +47,7 @@ object TmdbLessRatingLinks {
    *  then decides — a retrospective's row carries its SCREENING year ("NADZY", Leigh's 1993 film
    *  shown in 2026), which would turn the right page away. */
   def searchYear(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Int] =
-    if (TmdbLessEligibility.directorsOf(row).nonEmpty) None else yearOf(key, row)
+    if TmdbLessEligibility.directorsOf(row).nonEmpty then None else yearOf(key, row)
 
   /** Does a page crediting `pageDirectors`, dated `pageYear`, name this row's film? Its director
    *  must agree with the cinemas', or — the page crediting none — its year must equal theirs. A
@@ -55,7 +55,7 @@ object TmdbLessRatingLinks {
   def corroborated(key: CacheKey, row: MovieRecord, pageYear: Option[Int], pageDirectors: Set[String])(using LatestTitleYear): Boolean = {
     val ours     = TmdbLessEligibility.directorsOf(row)
     val credited = ours.nonEmpty && pageDirectors.nonEmpty
-    if (credited) MetacriticClient.directorsCompatible(ours, pageDirectors)
+    if credited then MetacriticClient.directorsCompatible(ours, pageDirectors)
     else yearOf(key, row).exists(year => pageYear.contains(year))
   }
 

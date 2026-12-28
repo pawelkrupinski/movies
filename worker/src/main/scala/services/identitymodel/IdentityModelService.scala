@@ -149,7 +149,7 @@ final class IdentityModelService(
   private def wakeAfter(at: Option[java.time.Instant], now: Long): Unit = {
     val plan = IdentityModelService.wakePlan(at, now, wakeDue.map(_._2), burstSince, settle)
     burstSince = plan.burstSince
-    if (plan.replace) {
+    if plan.replace then {
       wakeDue.foreach(_._1.cancel(false))
       val run: Runnable = () => { waking { wakeDue = scala.None }; drainAndReschedule() }
       wakeDue = accepted(scheduler.schedule(run, math.max(0L, plan.due - now), TimeUnit.MILLISECONDS)).map(_ -> plan.due)
@@ -164,7 +164,7 @@ final class IdentityModelService(
     // A take-up is tried here only if none was yet; one that failed is retried by [[tick]] alone, on its
     // backoff — never again at once, which held the model's thread for a second full take-up
     // (117–259 s on US) per refused projection, with nothing to drain meanwhile.
-    if (firstTakeUpDue) tryTakeUp(now)
+    if firstTakeUpDue then tryTakeUp(now)
     catchUp(now)
     model.map(snapshotOf)
   }
@@ -251,7 +251,7 @@ final class IdentityModelService(
 
   /** [[tick]] at `now`, the instant its unit of work began: the retry's due check, the take-up and the drain. */
   private def tickAt(now: java.time.Instant): Unit = {
-    if (retryDue(now)) tryTakeUp(now.toEpochMilli)
+    if retryDue(now) then tryTakeUp(now.toEpochMilli)
     safely("drain", now.toEpochMilli) { val _ = drainAt(now.toEpochMilli) } // the batch drained: a failed drain is logged by safely and retried next tick
   }
 
@@ -377,7 +377,7 @@ object IdentityModelService {
   /** An event at `now` (or the deadline `at`), with a drain due at `dueAt` already and the burst started `burstSince`: a
    *  drain `Quiet` after the event, never more than `settle` after the burst's first. */
   def wakePlan(at: Option[java.time.Instant], now: Long, dueAt: Option[Long], burstSince: Long, settle: FiniteDuration): WakePlan = {
-    val started = if (at.isEmpty && dueAt.isEmpty) now else burstSince
+    val started = if at.isEmpty && dueAt.isEmpty then now else burstSince
     val due     = at.fold(math.min(now + Quiet.min(settle).toMillis, started + settle.toMillis))(_.toEpochMilli)
     WakePlan(started, due, dueAt.forall(already => at.isEmpty || due < already))
   }
@@ -395,7 +395,7 @@ object IdentityModelService {
    *  main session's first choice (a), 2026-11-06), or nothing until it is taken in (b). The one place to switch. */
   enum NewWhilePending derives CanEqual {
     case Shown, Hidden
-    def shown(held: Seq[ModelInputGate.Held]): Seq[ModelInputGate.Held] = if (this == Shown) held else Nil
+    def shown(held: Seq[ModelInputGate.Held]): Seq[ModelInputGate.Held] = if this == Shown then held else Nil
   }
   object NewWhilePending {
     /** (b), the main session's switch of 2026-11-06: shown on its own, a listing the site already showed on a film but the

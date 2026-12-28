@@ -98,7 +98,7 @@ class TaskWorker(
   // The worker loops' pool: `poolSize` threads, built by `start()` and ended by `stop()`.
   threadPools:       tools.ThreadPools
 ) extends Stoppable with Logging {
-  import TaskWorker._
+  import TaskWorker.*
 
   // The process's own worker id, `<host>-<pid>`; each pool thread works as one of its threads (`WorkerId.thread`).
   // lazy: the host name is looked up when the worker starts, never by building it (CLAUDE.md, "No IO at construction").
@@ -146,7 +146,7 @@ class TaskWorker(
    *  gap between a failed claim and the park advances the counter past the
    *  snapshot and the park returns at once — the lost-wakeup window is closed. */
   private def runLoop(workerId: WorkerId): Unit =
-    while (looping) tick(workerId)
+    while looping do tick(workerId)
 
   /** Running, and the loops' pool not shut (see [[tick]]). */
   private def looping: Boolean = running.get() && !workers.get.exists(_.isShutdown)
@@ -192,7 +192,7 @@ class TaskWorker(
 
   /** Sleep, honouring a stop interrupt. */
   private def sleepFor(ms: Long): Unit =
-    if (running.get())
+    if running.get() then
       try sleep(scala.concurrent.duration.Duration(ms, java.util.concurrent.TimeUnit.MILLISECONDS))
       catch { case _: InterruptedException => Thread.currentThread().interrupt() }
 
@@ -241,7 +241,7 @@ class TaskWorker(
     held.foreach { case (workerId, task) =>
       Try(queue.release(task.id, workerId, Some("the worker stopped"), notBefore = None, refundAttempt = AttemptRefund.Refund))
     }
-    if (held.nonEmpty) logger.info(s"TaskWorker stopped: handed back ${held.size} task(s) still running after ${stopGrace.toSeconds}s")
+    if held.nonEmpty then logger.info(s"TaskWorker stopped: handed back ${held.size} task(s) still running after ${stopGrace.toSeconds}s")
     ()
   }
 }
@@ -369,7 +369,7 @@ private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
   def ring(): Unit = { gen.incrementAndGet(); val _ = wakeOne() } // whether a worker was waiting: a ring with none is no error
 
   /** Wake EVERY parked worker (shutdown only — so all see `running=false`). */
-  def ringAll(): Unit = { gen.incrementAndGet(); while (wakeOne()) () }
+  def ringAll(): Unit = { gen.incrementAndGet(); while wakeOne() do () }
 
   /** The oldest waiter still parked, woken; false when none is. A waiter that gave up (its backstop ran out) is
    *  passed over: the ring goes to one still waiting. */
@@ -387,10 +387,10 @@ private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
     try {
       val deadline  = stopwatch.nanoTime() + timeoutMs * 1000000L
       var remaining = timeoutMs
-      while (gen.get() <= since && remaining > 0L && !waiter.awaited(remaining))
+      while gen.get() <= since && remaining > 0L && !waiter.awaited(remaining) do
         remaining = (deadline - stopwatch.nanoTime()) / 1000000L
     } catch { case _: InterruptedException => Thread.currentThread().interrupt() }
-    finally if (waiter.giveUp()) { waiters.remove(waiter); () }
+    finally if waiter.giveUp() then { waiters.remove(waiter); () }
   }
 }
 

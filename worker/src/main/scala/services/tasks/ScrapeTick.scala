@@ -45,7 +45,7 @@ class ScrapeTick(
 
   /** A tick's work ended as `run`: reported when it completed, stamped with the tick's own `now`. */
   private def complete(run: TickRun, now: Instant): Unit =
-    if (run == TickRun.Completed) ticks.completed(ScrapeTick.Name, interval, now)
+    if run == TickRun.Completed then ticks.completed(ScrapeTick.Name, interval, now)
 
   /** The slices of one spread tick still to end, and whether every one ended complete: the last to end completes the
    *  tick, unless one could not enqueue. A slice dropped on shutdown never ends, and the tick never completes. */
@@ -53,8 +53,8 @@ class ScrapeTick(
     private val left       = new AtomicInteger(slices)
     private val incomplete = new AtomicBoolean(false)
     def ended(run: TickRun): Unit = {
-      if (run == TickRun.Incomplete) incomplete.set(true)
-      if (left.decrementAndGet() == 0) complete(TickRun.completedWhen(!incomplete.get), now)
+      if run == TickRun.Incomplete then incomplete.set(true)
+      if left.decrementAndGet() == 0 then complete(TickRun.completedWhen(!incomplete.get), now)
     }
   }
 
@@ -73,7 +73,7 @@ class ScrapeTick(
   /** The tick's batch under the room `outstanding` waiting tasks leave: enqueued whole now, or spread across the interval. */
   private def admit(now: Instant, outstanding: Int): Int = {
     val room = admission.room(outstanding)
-    if (enqueueSpread.value <= 1) enqueueAll(due.at(now), now, room, outstanding)
+    if enqueueSpread.value <= 1 then enqueueAll(due.at(now), now, room, outstanding)
     else enqueueSpreadOut(admission.admissible(due.at(now).take(admission.rampedCap(now)), room), now)
   }
 
@@ -123,12 +123,12 @@ class ScrapeTick(
     slices: Int
   ): Vector[(FiniteDuration, Vector[(String, String)])] = {
     val n = math.max(1, slices)
-    if (n <= 1 || batch.size <= 1) Vector((Duration.Zero, batch))
+    if n <= 1 || batch.size <= 1 then Vector((Duration.Zero, batch))
     else {
       val groupCount = math.min(n, batch.size)
       val base       = batch.size / groupCount
       val remainder  = batch.size % groupCount
-      val sizes      = Vector.tabulate(groupCount)(k => base + (if (k < remainder) 1 else 0))
+      val sizes      = Vector.tabulate(groupCount)(k => base + (if k < remainder then 1 else 0))
       sizes.zip(sizes.scanLeft(0)(_ + _)).zipWithIndex.map { case ((size, start), k) =>
         ((interval.toMillis * k / groupCount).millis, batch.slice(start, start + size))
       }

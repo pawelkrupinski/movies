@@ -16,7 +16,7 @@ object Holding {
   /** How long a listing has waited against the backstop: in time, or held past `maxHold` (then taken in whatever it still waits on). */
   enum Wait derives CanEqual { case InTime, Overdue }
 
-  def overdue(since: Long, now: Long, maxHold: java.time.Duration): Wait = if (now - since >= maxHold.toMillis) Wait.Overdue else Wait.InTime
+  def overdue(since: Long, now: Long, maxHold: java.time.Duration): Wait = if now - since >= maxHold.toMillis then Wait.Overdue else Wait.InTime
 
   /** Whether a write of the held listings went through the store. */
   enum Sent derives CanEqual { case Went, Failed }
@@ -49,7 +49,7 @@ object Holding {
     val ask    = alike.fold(Option(listing -> waits))(w => led(w, waits).map(w.newest -> _))
     val log    = Option.when(alike.isEmpty)(
       s"identity model: held ${ModelInputGate.described(listing.key)} on ${waits.size} question(s) of its own " +
-        s"(${waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}); the model ${if (prior.isDefined) "keeps the version it holds" else "holds no version of it"}")
+        s"(${waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}); the model ${if prior.isDefined then "keeps the version it holds" else "holds no version of it"}")
     val row    = Option.when(!was.exists(_.ready == held.ready))(PendingListingStore.Pending(listing.key, held.ready, held.since))
     Hold(held, ask, log, row)
   }
@@ -68,7 +68,7 @@ object Holding {
   final case class TakenIn(promoted: Promoted, standIn: Option[ListingKey]) extends Promotion
 
   def promotion(held: Held, waits: Set[Question], hold: Wait, now: Long): Promotion =
-    if (waits.nonEmpty) Waiting(held, waits)
+    if waits.nonEmpty then Waiting(held, waits)
     else TakenIn(Promoted(held.newest, hold == Wait.Overdue, (now - held.since) / 1000.0), held.standIn)
 
   /** How long each promoted listing waited, told to the metrics: those taken in time, and those past the bound. */
@@ -83,7 +83,7 @@ object Holding {
   def boundedLine(late: Seq[Promoted], bound: String): String =
     s"identity model: ${late.size} held listing(s) taken in past the $bound bound: " +
       late.take(20).map(p => s"${ModelInputGate.described(p.listing.key)} (${p.heldSeconds.round}s)").mkString("; ") +
-      (if (late.size > 20) s"; and ${late.size - 20} more" else "")
+      (if late.size > 20 then s"; and ${late.size - 20} more" else "")
 
   /** A listing held pending in a stored row when the worker stopped, as the take-up reads it: the `listing` it is taken
    *  up as, whether its row is `released`, how long it waited when taken in at boot (`bootPromoted`) or past the bound
@@ -101,7 +101,7 @@ object Holding {
     val late    = hold == Wait.Overdue
     val held    = (now - row.since).max(0L) / 1000.0
     val bounded = Option.when(late)(held)
-    if (waits.isEmpty) Resumed(Some(listing), Some(listing.key), Option.when(!late)(held), bounded, None)
+    if waits.isEmpty then Resumed(Some(listing), Some(listing.key), Option.when(!late)(held), bounded, None)
     else Resumed(row.ready, None, None, bounded, Some(Held(listing.venue, listing, row.ready, waits, row.since)))
   }
 
@@ -127,5 +127,5 @@ object Holding {
 
   /** The keys not written after an attempt of `write`: all cleared when it `Went` through, else those of `write` added. */
   def unwrittenAfter(before: Set[ListingKey], write: Write, sent: Sent): Set[ListingKey] =
-    if (sent == Sent.Went) Set.empty else before ++ write.keys
+    if sent == Sent.Went then Set.empty else before ++ write.keys
 }

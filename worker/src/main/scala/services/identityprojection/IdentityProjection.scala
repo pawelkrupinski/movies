@@ -220,7 +220,7 @@ final class IdentityProjection(
     // With nothing written to build on — a projection refused, failed or declined a write — the next one reads and
     // projects the whole corpus. Until the period has asked for its first, that is the boot's, which waits its turn.
     val state = progress.get
-    if (state.hasBuiltOn) Some(project(IdentityProjection.Mode.Changed))
+    if state.hasBuiltOn then Some(project(IdentityProjection.Mode.Changed))
     else Option.when(state.periodAsked)(project(IdentityProjection.Mode.Periodic))
   }
 
@@ -253,7 +253,7 @@ final class IdentityProjection(
     // Until this projection has written everything it planned, the next one projects the whole corpus.
     val previous = progress.getAndUpdate(_.begun)
     val phases   = new ProjectionPhases(tools.Stopwatch.start())
-    val venues   = phases("listings")(if (mode.readsChanged) changedListings() else listings())
+    val venues   = phases("listings")(if mode.readsChanged then changedListings() else listings())
     val run      = new ProjectionRun(mode, previous, venues, phases("snapshot")(cache.snapshot()), at, trigger)
     mapping.load().fold(why => refuse(run, phases, IdentityProjectionMetrics.Refusal.UnreadableMap, why), resolveAndProject(run, phases, _))
   }
@@ -289,9 +289,9 @@ final class IdentityProjection(
     phases.reportLastAgreement(metrics, run.mode.label)
     lastTaken.set(Some(IdentityProjection.Projected(modelResolution, resolution, { val venues = run.venues
       () => venues.iterator.flatMap(_._2).map(_.listing) })))
-    if (!run.previous.hasBuiltOn) { scoping.reset(); drafter.forget() }
+    if !run.previous.hasBuiltOn then { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run, phases, held, resolution.decisions, counters)
-    val reconciliation = if (run.mode.reconciles(progress.get.scopedSinceWhole, scopedBetweenWhole)) scoped.reconciled else IdentityProjectionMetrics.Reconciliation.NotReconciling
+    val reconciliation = if run.mode.reconciles(progress.get.scopedSinceWhole, scopedBetweenWhole) then scoped.reconciled else IdentityProjectionMetrics.Reconciliation.NotReconciling
     val drafted     = drafter.drafted(scoped.draftScope(reconciliation), scoped.changed.keys, scoped.changed.listings,
       scoped.index, run.mode, phases, run.at)
     IdentityProjection.Planned(resolution, scoped, reconciliation, drafted)
@@ -337,13 +337,13 @@ final class IdentityProjection(
     metrics.projected(films, run.listed, plan.regroupings, phases.seconds)
     val wrote = writer.written(tick.changed)
     val after = IdentityProjection.AfterWrite.of(scope, run.mode, p.reconciliation, p.scoped.moved, tick.declined)
-    if (after.handsSuspects) handSuspects(p.resolution, run.read)
+    if after.handsSuspects then handSuspects(p.resolution, run.read)
     metrics.reconciled(after.reconciled)
     after.drift.foreach(drift(_, p.scoped.changed.keys, p.scoped.index, tick, run.stored))
     // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
     // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
     takeReports(run, scoping.written(wrote, plan.retired, run.at), p.resolution, wrote, scoping.live, run.trigger)
-    if (after.commits) committed(run, counters.size + plan.counterAdditions.size, scope)
+    if after.commits then committed(run, counters.size + plan.counterAdditions.size, scope)
     tick
   }
 
@@ -436,7 +436,7 @@ object IdentityProjection {
 
   /** The stored films of `stored` that `scope` holds: all of them when it is the whole corpus. */
   private[services] def storedIn(scope: ProjectionScope, stored: Seq[StoredMovieRecord]): Seq[StoredMovieRecord] =
-    if (scope.whole) stored else stored.filter(s => scope.films(s.id))
+    if scope.whole then stored else stored.filter(s => scope.films(s.id))
 
   /** What a projection is run as, and so what it reads and does besides projecting. */
   private[services] enum Mode(val label: String) derives CanEqual {

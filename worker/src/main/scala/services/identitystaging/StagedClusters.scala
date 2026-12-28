@@ -24,7 +24,7 @@ private[services] object StagedClusters {
    *  as `earlier`, the cluster the last publish staged, held them. */
   def withEarlierFacts(staged: StagedCluster, earlier: Option[StagedCluster]): StagedCluster = {
     val heldFacts = earlier.fold(Map.empty[(String, String), Seq[StagedFact]])(_.listings.map(l => (l.venue, l.rawTitle) -> l.facts).toMap)
-    staged.copy(listings = staged.listings.map(l => if (l.facts.nonEmpty) l else l.copy(facts = heldFacts.getOrElse((l.venue, l.rawTitle), Nil))))
+    staged.copy(listings = staged.listings.map(l => if l.facts.nonEmpty then l else l.copy(facts = heldFacts.getOrElse((l.venue, l.rawTitle), Nil))))
   }
 
   /** A cluster that stopped waiting: its questions as the memory last tells them — answered, or left out. */
@@ -33,6 +33,6 @@ private[services] object StagedClusters {
     val questions = was.questions.map(q => Question.parse(q.text).fold(q)(StagedQuestions.of(_, known)))
     was.copy(take = settled.fold(was.take)(d => reading.take(d, reading.shown(d.members))), questions = questions,
       attempted = was.attempted.max(questions.count(_.outcome != StagedQuestion.NotAttempted)),
-      resolvedAt = Some(now), resolution = Some(if (settled.isDefined) StagedCluster.Settled else StagedCluster.Regrouped))
+      resolvedAt = Some(now), resolution = Some(if settled.isDefined then StagedCluster.Settled else StagedCluster.Regrouped))
   }
 }

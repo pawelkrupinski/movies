@@ -24,7 +24,7 @@ object AdaptiveParallel {
   final case class Stats(items: Int, calls: Int, elapsed: FiniteDuration, startWorkers: Int, endWorkers: Int) {
     def summary: String = {
       val seconds = elapsed.toMillis / 1000.0
-      f"$items items, $calls requests in $seconds%.1fs (~${if (seconds > 0) calls / seconds else calls.toDouble}%.1f req/s), " +
+      f"$items items, $calls requests in $seconds%.1fs (~${if seconds > 0 then calls / seconds else calls.toDouble}%.1f req/s), " +
         s"workers $startWorkers → $endWorkers"
     }
   }
@@ -75,7 +75,7 @@ object AdaptiveParallel {
     // item always has a taker.
     @scala.annotation.tailrec
     private def work(worker: Int): Unit =
-      if (remaining.get != 0 && worker < allowed.get && fatal.get.isEmpty) {
+      if remaining.get != 0 && worker < allowed.get && fatal.get.isEmpty then {
         // Another worker may hold the rest; one may still come back: wait for it on the queue itself, a while at a time
         // (the loop's checks run between waits), rather than sleeping a fixed interval and looking again.
         Option(queue.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS)) match {

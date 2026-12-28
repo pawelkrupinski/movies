@@ -48,7 +48,7 @@ import tools.{DueBoundary, ForwardingHttpFetch, HttpFetch}
 final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpFetch, tmdb: HttpFetch => TmdbClient,
                              language: String, schedule: TmdbChangesSweep.Schedule, clock: Clock)
     extends Logging {
-  import TmdbChangesSweep._
+  import TmdbChangesSweep.*
 
   private val languages = Set(language.takeWhile(_ != '-'), "en")
 
@@ -61,7 +61,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
     val client  = tmdb(counted)
     val window  = pending.orElse(nextWindow)
     val run =
-      try { window.foreach(w => if (w.rated) check(w, client, counted) else list(w, client, counted)); tools.TickRun.Completed }
+      try { window.foreach(w => if w.rated then check(w, client, counted) else list(w, client, counted)); tools.TickRun.Completed }
       catch {
         case e if NonFatal(e) && LookupFillLiveFetch.isOverload(e) =>
           logger.info(s"identity store: TMDB changes sweep paused this minute (${e.getClass.getSimpleName})")
@@ -75,16 +75,16 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
    *  fixed (a list past [[LastListPage]]) gets its rate here, asking nothing. */
   private def list(window: Window, client: TmdbClient, counted: CountingFetch): Unit = {
     var w = window
-    while (!w.listed && counted.asked < schedule.listingPerMinute) {
+    while !w.listed && counted.asked < schedule.listingPerMinute do {
       val (ids, pages) = client.changedMovies(w.from, w.to, w.pagesRead + 1)
       w = w.copy(ids = w.ids ++ ids, pagesRead = w.pagesRead + 1, pages = pages.max(1))
-      if (!w.listed) docs.put(TmdbKind.Query, Seq(WindowKey -> w.document))
+      if !w.listed then docs.put(TmdbKind.Query, Seq(WindowKey -> w.document))
     }
-    if (w.listed) {
+    if w.listed then {
       val films = w.ids.distinct
       w = w.copy(ids = films, perMinute = schedule.perMinuteFor(films.size))
       logger.info(s"identity store: TMDB changes ${w.from}..${w.to} — ${films.size} films edited, checked at ${w.perMinute}/min")
-      if (w.pages > LastListPage)
+      if w.pages > LastListPage then
         logger.warn(s"identity store: TMDB changes ${w.from}..${w.to} lists ${w.pages} pages, TMDB serves $LastListPage: " +
           s"the films of the other ${w.pages - LastListPage} are not checked")
       docs.put(TmdbKind.Query, Seq(WindowKey -> w.document))
@@ -101,13 +101,13 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
       val edits  = try client.movieChanges(id, window.from, window.to)
         catch { case e if NonFatal(e) && !LookupFillLiveFetch.isOverload(e) => Unreadable }
       val film   = held(id.value.toString) && edits.exists(relevantToRecord)
-      if (film) { val _ = client.identityRecord(id) } // read again for the store it refreshes
+      if film then { val _ = client.identityRecord(id) } // read again for the store it refreshes
       val people = store.get(TmdbKind.Person, edits.flatMap(creditedPeople).distinct.map(_.value.toString)).keySet
       people.foreach { p => val _ = client.personDirectorCredits(TmdbPersonId(p.toInt)) } // read for the store it fills, not its answer
-      cursor = cursor.copy(next = cursor.next + 1, films = cursor.films + (if (film) 1 else 0), people = cursor.people + people.size)
+      cursor = cursor.copy(next = cursor.next + 1, films = cursor.films + (if film then 1 else 0), people = cursor.people + people.size)
       docs.put(TmdbKind.Query, Seq(CursorKey -> cursor.document))
     }
-    if (cursor.next >= window.ids.size) {
+    if cursor.next >= window.ids.size then {
       docs.put(TmdbKind.Query, Seq(SweptThrough -> new BsonDocument("day", BsonString(window.to.toString))))
       logger.info(s"identity store: TMDB changes ${window.from}..${window.to} swept — ${window.ids.size} films edited, " +
         s"${cursor.films} held films and ${cursor.people} held people fetched again")
@@ -123,7 +123,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
 
   /** The people an edit gave or took a directing or writing credit — an unreadable one names no one. */
   private def creditedPeople(edit: TmdbClient.MovieEdit): Seq[TmdbPersonId] =
-    if (edit.key == "crew") edit.credits.collect { case (person, department) if CreditDepartments(department) => person } else Nil
+    if edit.key == "crew" then edit.credits.collect { case (person, department) if CreditDepartments(department) => person } else Nil
 
   /** The last UTC day this country counts complete: the day before its phase-shifted today. */
   private def lastCompleteDay: LocalDate =

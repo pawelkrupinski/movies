@@ -24,7 +24,7 @@ object HeapPressure {
   }
 
   /** The share of the heap `held`, 0 when the JVM states no ceiling. */
-  def shareOf(held: Long, max: Long): Double = if (max <= 0 || max == Long.MaxValue) 0.0 else held.toDouble / max
+  def shareOf(held: Long, max: Long): Double = if max <= 0 || max == Long.MaxValue then 0.0 else held.toDouble / max
 
   /** Whether the heap held at least `threshold` of its maximum after its last collection. */
   def pressed(threshold: Double = Threshold): Boolean = heldAfterCollection() >= threshold

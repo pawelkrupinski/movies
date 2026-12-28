@@ -53,9 +53,9 @@ final class LookupFillBudget(allowance: Int, turns: tools.Turns) extends AutoClo
    *  the host has overloaded this round. The slot is taken atomically, the turn waited for after it. */
   def acquire(host: String, url: String): Boolean = {
     wanted.computeIfAbsent(host, _ => ConcurrentHashMap.newKeySet[String]()).add(url)
-    val before = if (overloaded.contains(host)) allowance else used.getAndUpdate(n => if (n >= allowance) n else n + 1)
-    if (before >= allowance) { deferred.incrementAndGet(); count(host, 2); false }
-    else { asked.incrementAndGet(); if (before > 0) turns.await(); true }
+    val before = if overloaded.contains(host) then allowance else used.getAndUpdate(n => if n >= allowance then n else n + 1)
+    if before >= allowance then { deferred.incrementAndGet(); count(host, 2); false }
+    else { asked.incrementAndGet(); if before > 0 then turns.await(); true }
   }
 
   /** `host` said stop (429, 5xx, a timeout, an open breaker): no more asks to it this round. The
@@ -87,7 +87,7 @@ final class LookupFillLiveFetch(fetch: HttpFetch, budget: LookupFillBudget) exte
   protected def next(url: String): HttpFetch = fetch
   protected def around[A](url: String)(call: HttpFetch => A): A = {
     val host = LookupFillLiveFetch.hostOf(url)
-    if (!budget.acquire(host, url)) throw new LookupGap(s"deferred: ${tools.RedactedUrl(url)}")
+    if !budget.acquire(host, url) then throw new LookupGap(s"deferred: ${tools.RedactedUrl(url)}")
     else try { val a = call(fetch); budget.answeredBy(host); a }
     catch {
       // The one classifier: a 404/410 is TMDB's answer ("nothing here"); everything else taught nothing.
@@ -102,8 +102,8 @@ final class LookupFillLiveFetch(fetch: HttpFetch, budget: LookupFillBudget) exte
     budget.failedAt(host, e)
     val overload = LookupFillLiveFetch.isOverload(e)
     // The host only: a URL may carry a key.
-    logger.info(s"identity lookup fill: $host failed (${e.getClass.getSimpleName}${if (overload) ", overload" else ""})")
-    if (overload) budget.backOff(host)
+    logger.info(s"identity lookup fill: $host failed (${e.getClass.getSimpleName}${if overload then ", overload" else ""})")
+    if overload then budget.backOff(host)
   }
 }
 
@@ -220,7 +220,7 @@ final class LookupFill(
       reporting.metrics.round(r)
       reporting.ticks.completed(LookupFill.Tick, every, now)
       logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
-        s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
+        s"at ${at.perMinute}/min${if r.backedOff then s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
       r
     } finally budget.close()
   }
@@ -236,7 +236,7 @@ final class LookupFill(
    *  waiting its turn or mid-fetch: that ends it, interrupt re-asserted, rather than escaping `NonFatal` as an
    *  uncaught exception Sentry reports as FATAL on every restart. */
   def start(): Unit =
-    if (running.compareAndSet(false, true))
+    if running.compareAndSet(false, true) then
       executor.execute(() => try roundGuarded() finally running.set(false))
 
   private def roundGuarded(): Unit =
@@ -274,7 +274,7 @@ object LookupFill {
 
   /** The back-off carried to the next round: half the rate after an overload of the paced host, else doubled back up to `configured`. */
   private[lookupfill] def next(at: IdentityLookupFillRate, configured: IdentityLookupFillRate, paceOverloaded: Boolean): IdentityLookupFillRate =
-    if (paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(configured.perMinute))
+    if paceOverloaded then at.halved else IdentityLookupFillRate((at.perMinute * 2).min(configured.perMinute))
 
   /** A renewal's read whose failure says nothing: asked again next time. The fetch itself has said it
    *  ([[LookupFillLiveFetch]]'s line), so only a read's own refusal -- the transport's or the host's status -- ends here. */

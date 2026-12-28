@@ -31,6 +31,6 @@ object ImdbSlot {
                      slot.cast.nonEmpty || slot.director.nonEmpty || slot.runtimeMinutes.isDefined ||
                      slot.releaseYear.isDefined || slot.countries.nonEmpty ||
                      slot.posterUrl.isDefined
-    if (hasContent) Some(slot) else None
+    if hasContent then Some(slot) else None
   }
 }

@@ -55,7 +55,7 @@ final class TaskSettlement(
   /** Off the queue; a success fires the chain hook, a drop the drop hook (a buggy one must not fail the completed task). */
   private def completed(task: Task, workerId: WorkerId, completion: TaskSettlement.Settled.Complete): PollResult = {
     queue.complete(task.id, workerId)
-    val (hook, name) = if (completion.chained) (onCompleted, "chain") else (onDropped, "drop")
+    val (hook, name) = if completion.chained then (onCompleted, "chain") else (onDropped, "drop")
     Try(hook(task)).failed.foreach(e => logger.error(s"Task ${task.dedupKey} completed, but its $name hook failed: ${tools.FailureText.of(e)}", e))
     PollResult.Completed
   }
@@ -72,7 +72,7 @@ enum PoolState derives CanEqual {
 }
 
 object TaskSettlement {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   /** What a task comes to: [[decide]] on what its handler did, or [[noHandler]] when none is wired here (`handled` none). */
   def decided(task: Task, handled: Option[Try[HandlerOutcome]], pool: PoolState, maxAttempts: TaskWorker.MaxAttempts, now: Instant): Settled =
@@ -156,7 +156,7 @@ object TaskSettlement {
    *  cannot exhaust a task it never let run. Not chained: the chain hook fires on success only. */
   private def retry(task: Task, error: Option[String], outcome: String, maxAttempts: TaskWorker.MaxAttempts, now: Instant,
                     warnings: Seq[String]): Settled =
-    if (task.attempts >= maxAttempts.value) {
+    if task.attempts >= maxAttempts.value then {
       val dropped = s"Task ${task.taskType.name}/${task.dedupKey} exhausted ${task.attempts} attempts — dropping it (last error: ${error.getOrElse("none")})."
       Settled.Complete(Outcome.Exhausted, chained = false, warnings, errors = Seq(dropped))
     }
@@ -172,6 +172,6 @@ object TaskSettlement {
   // past the point the pool would have retried a genuine failure.
   private def capped(notBefore: Instant, now: Instant): Instant = {
     val ceiling = now.plusMillis(TaskWorker.MaxBackoff.toMillis)
-    if (notBefore.isAfter(ceiling)) ceiling else notBefore
+    if notBefore.isAfter(ceiling) then ceiling else notBefore
   }
 }

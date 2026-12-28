@@ -25,7 +25,7 @@ enum RenderMode derives CanEqual {
 object RenderMode {
   /** The mode a render task's payload carries; [[RenderMode.Ordinary]] when it names none. */
   def fromPayload(payload: Map[String, String]): RenderMode =
-    if (payload.get(ShareCardService.FirstKey).contains("true")) FirstCard
-    else if (payload.get(ShareCardService.RetryPosterKey).contains("true")) PosterRetry
+    if payload.get(ShareCardService.FirstKey).contains("true") then FirstCard
+    else if payload.get(ShareCardService.RetryPosterKey).contains("true") then PosterRetry
     else Ordinary
 }

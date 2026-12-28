@@ -26,7 +26,7 @@ final class OffThreadCount[A](name: String, logger: play.api.Logger, runner: Exe
   }
 
   private def countWhenFree(): Unit =
-    if (counting.compareAndSet(false, true)) runner.execute(() => countWaiting())
+    if counting.compareAndSet(false, true) then runner.execute(() => countWaiting())
 
   /** The latest submission counted; one that came while it counted is handed on next. */
   private def countWaiting(): Unit =
@@ -34,13 +34,13 @@ final class OffThreadCount[A](name: String, logger: play.api.Logger, runner: Exe
     finally freed()
 
   private def countOne(value: A): Unit =
-    if (pressed()) logger.info(s"$name: not counted, the heap is near its limit; the next projection of the corpus counts")
+    if pressed() then logger.info(s"$name: not counted, the heap is near its limit; the next projection of the corpus counts")
     else try count(value)
     catch { case NonFatal(e) => logger.warn(s"$name: counting failed", e) }
 
   /** The runner is free again: a submission that came meanwhile is counted next. */
   private def freed(): Unit = {
     counting.set(false)
-    if (waiting.get().nonEmpty) countWhenFree()
+    if waiting.get().nonEmpty then countWhenFree()
   }
 }

@@ -67,7 +67,7 @@ class StrandedSideRowsCleanup(
   def removeStranded(): StrandedSideRows = repository.deleteStrandedSideRows()
 
   /** The stranded backstop, when it is due or still owed: owed until it completes. */
-  private def backstopIfDue(): Unit = if (backstopDue()) {
+  private def backstopIfDue(): Unit = if backstopDue() then {
     backstopOwed = true
     val _ = removeStranded() // what it removed is logged and counted by it
     backstopOwed = false

@@ -43,7 +43,7 @@ import tools.{BoundedParallel, HttpFetch, HttpRead}
  * The tolerance is wide so legitimate origin-vs-US-date drift still resolves.
  */
 class MetacriticClient(http: HttpFetch) {
-  import MetacriticClient._
+  import MetacriticClient.*
 
   /** Canonical movie page (validated 200) or None. `year` is the FILM's
    *  release year — used by the search-scrape fallback to score candidates.
@@ -155,7 +155,7 @@ class MetacriticClient(http: HttpFetch) {
    *  [[TitleMatch.yearSuffixedFirst]] for why that ordering is load-bearing. */
   def candidateSlugs(title: String, year: Option[Int] = None): Seq[String] = {
     val primary = MetacriticClient.slugify(title)
-    if (primary.isEmpty) Seq.empty
+    if primary.isEmpty then Seq.empty
     else TitleMatch.yearSuffixedFirst(
       primary +: TitleMatch.dropLeadingArticle(primary, '-').toSeq, year, '-')
   }
@@ -173,7 +173,7 @@ class MetacriticClient(http: HttpFetch) {
   /** Every film Metacritic's search lists for `title`, in its order — empty for a blank title or a search page that is
    *  gone; a failed read throws. Each hit's page ([[pageFor]] on [[MetacriticClient.movieUrl]]) is its record. */
   def search(title: String): Seq[SearchHit] =
-    if (title.trim.isEmpty) Nil
+    if title.trim.isEmpty then Nil
     else HttpRead.pageOrNone(http, s"$Site/search/${URLEncoder.encode(title, StandardCharsets.UTF_8)}/?category=2").toSeq.flatMap(body => MetacriticClient.searchPages(body)(parseSearchResults))
 
   /** Parse MC search results out of the HTML. Each result is a
@@ -184,7 +184,7 @@ class MetacriticClient(http: HttpFetch) {
     val document = Jsoup.parse(html)
     document.select("a.c-search-item.search-item__content").asScala.toSeq.flatMap { a =>
       val href = a.attr("href")
-      val slug = if (href.startsWith("/movie/")) Some(href.stripPrefix("/movie/").stripSuffix("/")) else None
+      val slug = if href.startsWith("/movie/") then Some(href.stripPrefix("/movie/").stripSuffix("/")) else None
       val title = a.select("p.c-search-item__title").text().trim
       // Year appears inside the card as part of a date like "May 27, 2022".
       // Take the first 4-digit 19xx/20xx run we find.
@@ -271,7 +271,7 @@ object MetacriticClient {
    *  here, at the request boundary. That way rows written long before this
    *  change stop paying the redirect too, with no data migration. */
   private[enrichment] def requestUrl(movieUrl: String): String =
-    if (movieUrl.endsWith("/")) movieUrl else s"$movieUrl/"
+    if movieUrl.endsWith("/") then movieUrl else s"$movieUrl/"
   private val YearRegex = "\\b(19\\d{2}|20\\d{2})\\b".r
 
   case class SearchHit(slug: String, title: String, year: Option[Int]) extends RatingSiteTitles.SearchHit

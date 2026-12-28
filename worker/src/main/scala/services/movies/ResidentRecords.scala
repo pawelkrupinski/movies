@@ -15,9 +15,9 @@ private[movies] final class ResidentRecords(stripShowtimes: () => Boolean, strin
   def slot(sd: SourceData): SourceData = {
     // Strip only when the read-split is active (showtimes live in `screenings`); without it
     // the cache must keep showtimes — there's nowhere else to hold them.
-    val lean   = if (stripShowtimes()) ShowtimesDigest.stripSlot(sd) else sd
+    val lean   = if stripShowtimes() then ShowtimesDigest.stripSlot(sd) else sd
     val pooled = stringPool.slot(lean)
-    if (ResidentRecords.pooledAlike(pooled, lean)) lean else pooled
+    if ResidentRecords.pooledAlike(pooled, lean) then lean else pooled
   }
 
   /** [[of]] of `r`, the row that replaces `held` (what the cache holds at its key, if anything): [[over]] it, so only the
@@ -31,7 +31,7 @@ private[movies] final class ResidentRecords(stripShowtimes: () => Boolean, strin
     val data = read.data.map { case (source, sd) => source -> kept(held.data.get(source), slot(sd)) }
     val same = data.size == held.data.size && data.forall { case (source, sd) => held.data.get(source).exists(_ eq sd) } &&
       read.copy(data = Map.empty) == held.copy(data = Map.empty)
-    if (same) held else read.copy(data = data)
+    if same then held else read.copy(data = data)
   }
 
   /** `read` — a slot as the cache keeps it — or the slot held at its source when that one reads the same: equal fields,
@@ -45,7 +45,7 @@ private[movies] final class ResidentRecords(stripShowtimes: () => Boolean, strin
     // Over `after`'s own map, moving only what it holds unstripped: a map rebuilt whole was a copy of a wide film's
     // thousands of slots each write, kept until the next one — promoted, to die in the old generation.
     after.copy(data = after.data.foldLeft(after.data) { case (data, (source, sd)) =>
-      if (before.data.get(source).exists(_ eq sd)) data else { val cached = slot(sd); if (cached eq sd) data else data.updated(source, cached) }
+      if before.data.get(source).exists(_ eq sd) then data else { val cached = slot(sd); if cached eq sd then data else data.updated(source, cached) }
     })
 }
 

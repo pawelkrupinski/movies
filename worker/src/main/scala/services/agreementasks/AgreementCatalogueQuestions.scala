@@ -21,7 +21,7 @@ object AgreementCatalogueQuestions {
   def file(store: CatalogueAnswerStore, mapping: CatalogueMapping, pages: CatalogueLinkReader, questions: Seq[CatalogueQuestion]): Int = {
     val open = questions.filter(store.wanted)
     val (ids, urls) = idsAndPages(open)
-    if (ids.nonEmpty) { val found = mapping.map(ids); ids.foreach(id => store.fileMapped(id, found.getOrElse(id, Nil))) }
+    if ids.nonEmpty then { val found = mapping.map(ids); ids.foreach(id => store.fileMapped(id, found.getOrElse(id, Nil))) }
     urls.foreach(url => store.filePage(url, pages.links(url)))
     open.size
   }

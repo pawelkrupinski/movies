@@ -87,7 +87,7 @@ object TmdbNormalizer {
     val alternatives = wire.alternatives.flatMap(_.titles).map(ts =>
       "alternative_titles" -> Json.obj("titles" -> JsArray(ts.flatMap(_.title).map(t => Json.obj("title" -> t)))))
     def directors(crew: Seq[TmdbFilmRecordWire.Crew]) = JsArray(crew.filter(_.job.exists(TmdbFilmRecord.DirectorJobs))
-      .flatMap(c => for { job <- c.job; name <- c.name } yield Json.obj("job" -> job, "name" -> name)))
+      .flatMap(c => for  job <- c.job; name <- c.name  yield Json.obj("job" -> job, "name" -> name)))
     // the top-billed cast's names, in billing order: all the cast evidence reads of it (`TmdbFilmRecord.cast`). Budget: at
     // most `TmdbFilmRecord.TopBilled` (10) names, ~15 characters each, ~300 B a stored document — on disk and in the documents
     // a prefetch holds, never on the record the model keeps per candidate

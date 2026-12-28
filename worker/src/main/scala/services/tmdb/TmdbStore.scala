@@ -55,7 +55,7 @@ trait TmdbDocuments {
    *  projection gives it, the sub-document (empty when it lacks the field) holding only that field. A store that
    *  can leave the rest on the server does. */
   def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
-    if (kind.answerFields.isEmpty) get(kind, ids) else get(kind, ids).view.mapValues(TmdbDocuments.project(kind, _)).toMap
+    if kind.answerFields.isEmpty then get(kind, ids) else get(kind, ids).view.mapValues(TmdbDocuments.project(kind, _)).toMap
   /** Each film's hit as an answer reads it ([[TmdbStore.filmHit]]: its record's, else its search hit's); a film the
    *  store holds no hit of is left out. A store that keeps answers keeps these apart from the films' records: a
    *  resolve asks every film its questions name for its hit, and reads none of their records. */
@@ -119,7 +119,7 @@ final class InMemoryTmdbDocuments extends TmdbDocuments with TmdbDocumentRetenti
     byKind(kind).asScala.toSeq.flatMap { case (id, d) => TmdbStore.fetchedAt(d).filter(_ < cutoff).map(id -> _) }
   def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]): Int = stamped.count { case (id, at) =>
     var deleted = false
-    byKind(kind).computeIfPresent(id, (_, d) => if (TmdbStore.fetchedAt(d).contains(at)) { deleted = true; null } else d)
+    byKind(kind).computeIfPresent(id, (_, d) => if TmdbStore.fetchedAt(d).contains(at) then { deleted = true; null } else d)
     deleted
   }
   def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
@@ -188,10 +188,10 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
                       feed: services.identity.agreement.AnswerFeed,
                       history: IdentityHistory = IdentityHistory.Discard, build: String = "",
                       writes: KeyedSerial[String] = KeyedSerial.callerRuns) {
-  import TmdbStore._
+  import TmdbStore.*
 
   /** Call `listener` with a document's key ([[keyOf]]) whenever its value changes: the feed's TMDB keys ([[isKey]]). */
-  def onChanged(listener: String => Unit): Unit = feed.subscribe(key => if (isKey(key)) listener(key))
+  def onChanged(listener: String => Unit): Unit = feed.subscribe(key => if isKey(key) then listener(key))
 
   // ── writes: one document's new value, and whether it moved ─────────────────────────
 
@@ -213,7 +213,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
       val now     = clock.millis()
       val before  = docs.get(kind, distinct)                          // read
       val written = rewrites(distinct, before, renew, now)(change)    // decide
-      if (written.nonEmpty) docs.put(kind, written.map(w => w.id -> w.document))   // write
+      if written.nonEmpty then docs.put(kind, written.map(w => w.id -> w.document))   // write
       historyOfMoved(kind, written, before, now)
       written.filter(_.moved).map(_.id)
     }
@@ -224,7 +224,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
    *  history's writer is a queue (AsyncIdentityHistory), so this never waits on it. */
   private def historyOfMoved(kind: TmdbKind, written: Seq[TmdbStore.Rewrite], before: Map[String, BsonDocument],
                              now: Long): Unit =
-    if (history ne IdentityHistory.Discard) history.append(movedEntries(kind, written, before, now, build))
+    if history ne IdentityHistory.Discard then history.append(movedEntries(kind, written, before, now, build))
 
   /** A title search's (or find's) films, in its order, each hit's fields kept on its film. */
   private[services] def question(id: String, films: Seq[Hit]): Unit = {
@@ -276,7 +276,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
     val byId = hits.groupBy(_.tmdbId.value.toString).view.mapValues(_.minBy(hitOrder)).toMap
     updateAll(TmdbKind.Film, hits.map(_.tmdbId.value.toString), renew = false) { (id, before) =>
       val d = before.getOrElse(new BsonDocument())
-      if (Option(d.get("record")).exists(_.isDocument)) d
+      if Option(d.get("record")).exists(_.isDocument) then d
       else {
         val held = Option(d.get("hit")).map(h => hitOf(TmdbId(id.toInt), h.asDocument))
         d.append("hit", hitDoc((held.toSeq :+ byId(id)).minBy(hitOrder)))
@@ -341,7 +341,7 @@ object TmdbStore {
       val was   = before.get(id)
       val value = was.map(unstamped)
       val after = change(id, value.map(_.clone()))   // `change` may edit what it is given: compare with an untouched copy
-      if (!value.contains(after)) Some(Rewrite(id, after.append(ChangedAt, BsonInt64(now)).append(FetchedAt, BsonInt64(now)), moved = true))
+      if !value.contains(after) then Some(Rewrite(id, after.append(ChangedAt, BsonInt64(now)).append(FetchedAt, BsonInt64(now)), moved = true))
       else was.filter(d => renew && fetchedAt(d).forall(_ < now - RenewEvery.toMillis))
         .map(d => Rewrite(id, d.clone().append(FetchedAt, BsonInt64(now)), moved = false))
     }
@@ -364,7 +364,7 @@ object TmdbStore {
         val record = TmdbFilmRecord.parse(Seq(jsonOf(local), jsonOf(english))).map(_._1)
         d.put("record", IdentityAnswerBson.film(record))
         // A film with a record is read from it alone; a hit's fields only stand in until then.
-        if (record.isDefined) { val _ = d.remove("hit") }
+        if record.isDefined then { val _ = d.remove("hit") }
       case _ => d.remove("record")
     }
     d
@@ -427,17 +427,17 @@ object TmdbStore {
     case JsObject(fields) => val d = new BsonDocument(); fields.foreach { case (k, v) => d.append(k, bsonOf(v)) }; d
     case JsArray(values)  => BsonArray.fromIterable(values.map(bsonOf))
     case JsString(s)      => BsonString(s)
-    case JsNumber(n)      => if (n.isValidInt) BsonInt32(n.toInt) else if (n.isValidLong) BsonInt64(n.toLong) else BsonDouble(n.toDouble)
+    case JsNumber(n)      => if n.isValidInt then BsonInt32(n.toInt) else if n.isValidLong then BsonInt64(n.toLong) else BsonDouble(n.toDouble)
     case b: JsBoolean     => BsonBoolean(b.value)
     case JsNull           => BsonNull()
   }
   def jsonOf(value: BsonValue): JsValue =
-    if (value.isDocument) JsObject(value.asDocument.entrySet.asScala.toSeq.map(e => e.getKey -> jsonOf(e.getValue)))
-    else if (value.isArray) JsArray(value.asArray.getValues.asScala.toSeq.map(jsonOf))
-    else if (value.isString) JsString(value.asString.getValue)
-    else if (value.isInt32) JsNumber(value.asInt32.getValue)
-    else if (value.isInt64) JsNumber(value.asInt64.getValue)
-    else if (value.isDouble) JsNumber(BigDecimal(value.asDouble.getValue))
-    else if (value.isBoolean) JsBoolean(value.asBoolean.getValue)
+    if value.isDocument then JsObject(value.asDocument.entrySet.asScala.toSeq.map(e => e.getKey -> jsonOf(e.getValue)))
+    else if value.isArray then JsArray(value.asArray.getValues.asScala.toSeq.map(jsonOf))
+    else if value.isString then JsString(value.asString.getValue)
+    else if value.isInt32 then JsNumber(value.asInt32.getValue)
+    else if value.isInt64 then JsNumber(value.asInt64.getValue)
+    else if value.isDouble then JsNumber(BigDecimal(value.asDouble.getValue))
+    else if value.isBoolean then JsBoolean(value.asBoolean.getValue)
     else JsNull
 }

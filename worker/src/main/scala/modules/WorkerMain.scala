@@ -211,7 +211,7 @@ object WorkerMain extends Logging {
       AnyThrowable.captured(step()).left.foreach(e => logger.warn(s"$what error on shutdown: ${e.getMessage}"))
       Thread.interrupted() || interruptedSoFar
     }
-    if (interrupted) Thread.currentThread().interrupt()
+    if interrupted then Thread.currentThread().interrupt()
   }
 
   /** The SIGTERM drain: the process samplers, then each wiring, then the shared client — last, since each
@@ -276,7 +276,7 @@ object WorkerMain extends Logging {
   private[modules] def addHealthEndpoint(server: HttpServer, liveness: BootLiveness): Unit = {
     server.createContext("/health", exchange => {
       val alive = liveness.isAlive
-      respond(exchange, if (alive) 200 else 503, if (alive) "ok" else "wedged")
+      respond(exchange, if alive then 200 else 503, if alive then "ok" else "wedged")
     })
     ()
   }
@@ -285,7 +285,7 @@ object WorkerMain extends Logging {
   private[modules] def addReadyEndpoint(server: HttpServer, readiness: BootReadiness): Unit = {
     server.createContext("/ready", exchange => {
       val ready = readiness.isReady
-      respond(exchange, if (ready) 200 else 503, if (ready) "ready" else "booting")
+      respond(exchange, if ready then 200 else 503, if ready then "ready" else "booting")
     })
     ()
   }
@@ -313,7 +313,7 @@ object WorkerMain extends Logging {
                                            dump: (HeapDumpDirectory, tools.HeapDumper.Reason) => Option[String]): Unit = {
     server.createContext("/heapdump", exchange => {
       val (status, text) =
-        if (exchange.getRequestMethod != "POST") (405, "POST to take a heap dump (it stops the world)")
+        if exchange.getRequestMethod != "POST" then (405, "POST to take a heap dump (it stops the world)")
         else dump(dir, tools.HeapDumper.Requested).fold((500, "heap dump failed — see the worker log"))(p => (200, s"wrote $p"))
       respond(exchange, status, text)
     })
@@ -331,7 +331,7 @@ object WorkerMain extends Logging {
       val seconds = Option(exchange.getRequestURI.getQuery).toSeq.flatMap(_.split('&'))
         .collectFirst { case q if q.startsWith("seconds=") => q.stripPrefix("seconds=").toIntOption }.flatten
       val (status, text) =
-        if (exchange.getRequestMethod != "POST") (405, "POST to start a profile")
+        if exchange.getRequestMethod != "POST" then (405, "POST to start a profile")
         else seconds.getOrElse(ProfileSeconds.default) match {
           case s if s < ProfileSeconds.min || s > ProfileSeconds.max =>
             (400, s"seconds must be ${ProfileSeconds.min}..${ProfileSeconds.max}")
@@ -382,7 +382,7 @@ object WorkerMain extends Logging {
     snapshot.start()
     server.createContext("/metrics", exchange => {
       val body = snapshot.serve()
-      if (body.isEmpty) {
+      if body.isEmpty then {
         exchange.sendResponseHeaders(503, -1) // only before the first refresh completes
         exchange.close()
       } else {

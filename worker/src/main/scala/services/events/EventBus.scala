@@ -32,7 +32,7 @@ class InProcessEventBus extends EventBus with Logging {
 
   def publish(event: DomainEvent): Unit = {
     val it = listeners.iterator()
-    while (it.hasNext) {
+    while it.hasNext do {
       val pf = it.next()
       try pf.applyOrElse(event, (_: DomainEvent) => ()) catch {
         case NonFatal(exception) =>

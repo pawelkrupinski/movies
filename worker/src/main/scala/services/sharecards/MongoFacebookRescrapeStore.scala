@@ -58,7 +58,7 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
   // A page asked for as previewed is one from then on, whatever it waited as: Facebook fetched it
   // since it was queued. Never the other way — a preview does not go away with one request.
   private def kindOf(kind: RescrapeKind) =
-    if (kind == RescrapeKind.Page) Updates.set("kind", kind.name) else Updates.setOnInsert("kind", kind.name)
+    if kind == RescrapeKind.Page then Updates.set("kind", kind.name) else Updates.setOnInsert("kind", kind.name)
 
   private def due(country: String, kind: RescrapeKind, now: Instant) =
     Filters.and(Filters.eq("country", country), Filters.eq("kind", kind.name), Filters.lte("notBefore", date(now)))
@@ -77,7 +77,7 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
   // `askedAgainAt` is the latest due time asked for since the entry was last claimed (set by every
   // `add`, cleared by `claim`): present at completion, the entry waits again instead of going.
   def complete(entry: RescrapeEntry): Unit =
-    if (await(collection.deleteOne(Filters.and(claimed(entry), Filters.exists(AskedAgainAt, false))).toFuture()).getDeletedCount == 0) {
+    if await(collection.deleteOne(Filters.and(claimed(entry), Filters.exists(AskedAgainAt, false))).toFuture()).getDeletedCount == 0 then {
       val _ = await(collection.updateOne(Filters.and(claimed(entry), Filters.exists(AskedAgainAt)), Seq(
         Document("$set" -> Document("notBefore" -> s"$$$AskedAgainAt", "attempts" -> 0)),
         Document("$unset" -> AskedAgainAt))).toFuture())
@@ -129,7 +129,7 @@ object MongoFacebookRescrapeStore {
   def entryOf(d: Document): RescrapeEntry = {
     def text(field: String) = d.get(field).map(_.asString().getValue).getOrElse("")
     val country = text("country")
-    val target  = if (text("kind") == RescrapeKind.Film.name) RescrapeTarget.FilmPages(country, CardId(text("filmId")))
+    val target  = if text("kind") == RescrapeKind.Film.name then RescrapeTarget.FilmPages(country, CardId(text("filmId")))
                   else RescrapeTarget.Page(text("url"), previewed = text("kind") != RescrapeKind.UnfetchedPage.name)
     RescrapeEntry(country, target, d.get("notBefore").map(v => Instant.ofEpochMilli(v.asDateTime().getValue)).getOrElse(Instant.EPOCH),
       d.get("attempts").map(_.asInt32().getValue).getOrElse(0))

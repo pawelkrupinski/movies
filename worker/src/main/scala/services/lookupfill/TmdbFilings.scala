@@ -52,13 +52,13 @@ object TmdbFilings {
   /** A GET's answer: a TMDB title search, person search or credits, film record, IMDb-id find, or IMDb's suggestions --
    *  a 404 (`Left`) filed as none where none is an answer. */
   def ofGet(method: String, url: String, outcome: Try[String], minimalOf: String => TmdbMinimalWire.Body): Seq[TmdbFiling] =
-    if (method != "GET") Nil
+    if method != "GET" then Nil
     else {
       val uri  = new URI(url)
       val path = Option(uri.getPath).getOrElse("").split('/').filter(_.nonEmpty).toSeq
       val body = bodyOf(outcome)
-      if (Option(uri.getHost).getOrElse("") == "api.themoviedb.org") ofTmdb(path, paramsOf(uri), body, minimalOf)
-      else if (url.startsWith(ImdbClient.SuggestionBase)) body.toSeq.map(answer =>
+      if Option(uri.getHost).getOrElse("") == "api.themoviedb.org" then ofTmdb(path, paramsOf(uri), body, minimalOf)
+      else if url.startsWith(ImdbClient.SuggestionBase) then body.toSeq.map(answer =>
         TmdbFiling.Suggestions(TmdbStore.suggestionsId(url), answer.fold(_ => ImdbClient.Suggested(Nil, Nil), ImdbClient.suggestedInBody)))
       else Nil
     }
@@ -72,7 +72,7 @@ object TmdbFilings {
    *  (`ImdbClient.identityRecord`). A 404 is IMDb having no such title -- no titles, no record -- as the client reads
    *  it; any other POST, and any other failure, files nothing. */
   def ofPost(url: String, body: String, outcome: Try[String], reply: String => ImdbWire.Reply): Seq[TmdbFiling] =
-    if (url != ImdbClient.Endpoint) Nil
+    if url != ImdbClient.Endpoint then Nil
     else outcome match {
       case Success(answer) =>
         lazy val read = reply(answer)
@@ -120,7 +120,7 @@ object TmdbFilings {
 
   /** A title search filed by its query and language -- one narrowed by a year is no title search the identity reads. */
   private def titleSearch(params: Map[String, String], body: String): Seq[TmdbFiling] =
-    if (params.contains("year")) Nil
+    if params.contains("year") then Nil
     else params.get("query").zip(params.get("language")).map { case (query, language) =>
       TmdbFiling.Question(TmdbStore.titleSearchId(language, query), TmdbResponses.rankedResults(body).map(TmdbIdentityLookups.hitOf))
     }.toSeq
@@ -130,8 +130,8 @@ object TmdbFilings {
   private def filmPartial(id: TmdbId, params: Map[String, String], answer: Either[Int, String], minimalOf: String => TmdbMinimalWire.Body): Option[TmdbFiling] = {
     val append = params.getOrElse("append_to_response", "")
     val partial =
-      if (append.split(',').contains("credits")) Some(Partial.Local)
-      else if (append == "alternative_titles" && params.get("language").contains("en-US")) Some(Partial.English)
+      if append.split(',').contains("credits") then Some(Partial.Local)
+      else if append == "alternative_titles" && params.get("language").contains("en-US") then Some(Partial.English)
       else None
     partial.map(p => TmdbFiling.FilmPartial(id, p, answer.fold(_ => Json.obj("crew" -> JsArray()), b => TmdbNormalizer.minimal(minimalOf(b)))))
   }

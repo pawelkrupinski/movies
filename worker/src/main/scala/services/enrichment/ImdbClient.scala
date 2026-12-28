@@ -23,7 +23,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * licensing they apply to all their unofficial APIs.
  */
 class ImdbClient(http: HttpFetch) {
-  import ImdbClient._
+  import ImdbClient.*
 
   /** Live IMDb rating. `None` means IMDb ANSWERED and the film has no usable
    *  rating (no such title, or a title carrying none). A read that failed — the
@@ -93,7 +93,7 @@ class ImdbClient(http: HttpFetch) {
   def findId(title: String, year: Option[Int]): Option[ImdbId] = findId(title, year, Set.empty)
 
   def findId(title: String, year: Option[Int], directors: Set[String]): Option[ImdbId] =
-    if (title.trim.isEmpty) None
+    if title.trim.isEmpty then None
     else suggestions(title).flatMap(answer => bestSuggestion(answer, title, year).orElse(disambiguateByDirector(answer, directors)))
 
   /** The IMDb ids of the first [[ImdbSuggestion.Followed]] films IMDb's suggestion endpoint suggests for
@@ -104,7 +104,7 @@ class ImdbClient(http: HttpFetch) {
    *  blank title or a query IMDb does not know; a failed read throws, as `http` threw it, and so does a body
    *  that is not JSON — it is no answer, and an empty list here is stored as one. */
   def suggestedIds(title: String): Seq[ImdbId] =
-    if (title.trim.isEmpty) Nil
+    if title.trim.isEmpty then Nil
     else suggestions(title).toSeq.flatMap(answer => ImdbSuggestion.followed(moviesIn(answer)))
 
   /** IMDb's movie suggestions for `title`, as read: empty for a blank title; a failed read throws. */
@@ -113,7 +113,7 @@ class ImdbClient(http: HttpFetch) {
   /** IMDb's suggestions for `title` as read — its movies, and the directors among the people it suggests — from one
    *  request: empty for a blank title; a failed read throws. */
   private[services] def suggestionsFor(title: String): Suggested =
-    if (title.trim.isEmpty) Suggested(Nil, Nil) else suggestions(title).fold(Suggested(Nil, Nil))(suggestedOf)
+    if title.trim.isEmpty then Suggested(Nil, Nil) else suggestions(title).fold(Suggested(Nil, Nil))(suggestedOf)
 
   /** Every title IMDb lists `imdbId` under: its title, its original and its AKAs, in IMDb's order. Empty for a
    *  title IMDb does not have; a failed read throws. */
@@ -142,7 +142,7 @@ class ImdbClient(http: HttpFetch) {
    *  Requires director data on the IMDb side; skips candidates with empty director
    *  lists so an undocumented entry doesn't accidentally match. */
   private def disambiguateByDirector(answer: ImdbWire.Suggestions, directors: Set[String]): Option[ImdbId] =
-    if (directors.isEmpty) None
+    if directors.isEmpty then None
     else ImdbClient.soleDirectorMatch(ImdbSuggestion.followed(moviesIn(answer)).map(id => id -> details(id)), directors)
 
   /** Parse the IMDb suggestion JSON. See `findId` for the matching rules.
@@ -178,7 +178,7 @@ class ImdbClient(http: HttpFetch) {
     // 1941 for a 2027 opera relay, "It" 2017 for Cultplex's "It (1990)"). One IMDb has not
     // dated yet still binds, as before.
     val exact =
-      if (year.isDefined) ranked.headOption.filter(s => ImdbClient.yearAgrees(s.year, year)).map(_.id)
+      if year.isDefined then ranked.headOption.filter(s => ImdbClient.yearAgrees(s.year, year)).map(_.id)
       else titleMatches match {
         case Seq(only) if movies.headOption.contains(only) => Some(only.id)
         case _                                             => None
@@ -205,7 +205,7 @@ object ImdbClient {
 
   /** Whether IMDb's `found` year can be the row's `wanted` one — true when either is unknown. */
   private[services] def yearAgrees(found: Option[Int], wanted: Option[Int]): Boolean =
-    (for (f <- found; w <- wanted) yield math.abs(f - w) <= YearTolerance).getOrElse(true)
+    (for f <- found; w <- wanted yield math.abs(f - w) <= YearTolerance).getOrElse(true)
 
   /** The one candidate whose details name one of `directors`; none when 0 or several do. A candidate with no details,
    *  or with no director on IMDb's side, is no evidence and never matches. */
@@ -345,10 +345,10 @@ object ImdbClient {
   private[enrichment] def moviesIn(answer: ImdbWire.Suggestions): Seq[ImdbSuggestion] =
     answer.d.getOrElse(Nil)
       .flatMap { entry =>
-        for {
+        for
           id  <- entry.id if id.startsWith("tt")
           qid <- entry.qid if qid == "movie"
-        } yield ImdbSuggestion(ImdbId(id), entry.title.map(TitleMatch.deburredFold), entry.year, entry.rank.getOrElse(Int.MaxValue))
+        yield ImdbSuggestion(ImdbId(id), entry.title.map(TitleMatch.deburredFold), entry.year, entry.rank.getOrElse(Int.MaxValue))
       }
 
   /** The `movies` IMDb titles `title` itself. Deburred on both sides: IMDb stores titles in ASCII
@@ -387,7 +387,7 @@ object ImdbClient {
 
   /** A suggestion answer: it when it carries its `d` array (empty when IMDb knows nothing by that name), else an unexpected body. */
   private[enrichment] def suggestionsAnswer(url: String, answer: ImdbWire.Suggestions): ReadOutcome[ImdbWire.Suggestions] =
-    if (answer.d.isDefined) ReadOutcome.Answered(answer)
+    if answer.d.isDefined then ReadOutcome.Answered(answer)
     else ReadOutcome.unexpectedBody(url, "no suggestion array 'd'", answer.toString)
 
   /** The names of the people IMDb suggests whose description opens with directing ("Director, Next Year, Same Time
@@ -397,11 +397,11 @@ object ImdbClient {
 
   private def directorsIn(answer: ImdbWire.Suggestions): Seq[String] =
     answer.d.getOrElse(Nil).flatMap { entry =>
-      for {
+      for
         id   <- entry.id if id.startsWith("nm")
         role <- entry.role if DirectingRole.matches(role)
         name <- entry.title.map(_.trim) if name.nonEmpty
-      } yield name
+      yield name
     }.distinct
   private val DirectingRole = """(?s)Director\b.*""".r
 

@@ -15,7 +15,7 @@ final class HistoryVenuePageStore(inner: VenuePageStore, history: IdentityHistor
 
   override def put(page: VenuePage): Boolean = {
     val kept = super.put(page)
-    if (kept && (history ne IdentityHistory.Discard))
+    if kept && (history ne IdentityHistory.Discard) then
       VenuePageAnswerEntries.appendMoved(history, Option(last.asMap.put(page.key.id, page)), page, clock.millis(), build)
     kept
   }

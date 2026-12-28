@@ -30,7 +30,7 @@ object RatingSiteTitles {
   def derive(cleanTitle: String, row: MovieRecord, details: Option[TmdbClient.Details], normalizer: TitleNormalizer): RatingSiteTitles = {
     val cleanLookup = normalizer.searchQuery(cleanTitle)
     val linkTitle   = row.originalTitle.getOrElse(cleanLookup)
-    val fallback    = if (linkTitle != cleanLookup) Some(cleanLookup) else None
+    val fallback    = if linkTitle != cleanLookup then Some(cleanLookup) else None
     val englishTitle = details.flatMap(_.englishTitle)
       .filterNot(_.equalsIgnoreCase(linkTitle))
       .filterNot(t => fallback.exists(_.equalsIgnoreCase(t)))
@@ -75,14 +75,14 @@ object RatingSiteTitles {
    *  synthesise a search link. Among the accepted hits, year-distance to the requested year breaks ties. */
   def pickBestSearchHit[H <: SearchHit](hits: Seq[H], query: String, year: Option[Int], bar: SearchHitBar): Option[H] = {
     val normalizedQuery = TitleMatch.fold(query)
-    if (hits.isEmpty || normalizedQuery.isEmpty) None
+    if hits.isEmpty || normalizedQuery.isEmpty then None
     else {
       val exactTitle = hits.filter(h => TitleMatch.exact(h.title, normalizedQuery))
       val exact      = exactTitle.filter(h => bar.exactYear(year, h.year))
       val modifier   = hits.filter(h => TitleMatch.isModifierSuffix(h.title, normalizedQuery)).filter(h => bar.modifierYear(year, h.year))
       val candidates =
-        if (exact.nonEmpty) exact
-        else if (exactTitle.isEmpty || !bar.modifierOnlyWithoutExactTitle) modifier
+        if exact.nonEmpty then exact
+        else if exactTitle.isEmpty || !bar.modifierOnlyWithoutExactTitle then modifier
         else Seq.empty
       candidates
         .sortBy(h => year.flatMap(y => h.year.map(hy => math.abs(hy - y))).getOrElse(Int.MaxValue))

@@ -167,7 +167,7 @@ final class IdentityAgreementMetrics(countryCodes: Seq[String], registry: Promet
   def questions(country: String): AgreementQuestionMetrics = {
     seedQuestions(country)
     new AgreementQuestionMetrics {
-      def enqueued(family: String, added: Boolean): Unit = IdentityAgreementMetrics.this.enqueued.labelValues(country, family, if (added) "added" else "duplicate").inc()
+      def enqueued(family: String, added: Boolean): Unit = IdentityAgreementMetrics.this.enqueued.labelValues(country, family, if added then "added" else "duplicate").inc()
       def asked(family: String, outcome: String): Unit   = answers.labelValues(country, family, outcome).inc()
       override def inlineAsk(family: String, queuedSeconds: Double, askingSeconds: Double): Unit = {
         inlineAsks.labelValues(country, family, "queued").observe(queuedSeconds)

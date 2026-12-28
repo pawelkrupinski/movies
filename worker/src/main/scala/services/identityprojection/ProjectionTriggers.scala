@@ -18,9 +18,9 @@ private[services] final class ProjectionTriggers {
   def next(mode: IdentityProjection.Mode): String = {
     val first = !projected.getAndSet(true)
     val asked = askedFor.getAndSet(Set.empty)
-    if (first) "deploy"
-    else if (mode != IdentityProjection.Mode.Changed) "periodic"
-    else if (asked.isEmpty) "retry"
+    if first then "deploy"
+    else if mode != IdentityProjection.Mode.Changed then "periodic"
+    else if asked.isEmpty then "retry"
     else asked.toSeq.map(_.label).sorted.mkString("+")
   }
 }

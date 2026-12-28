@@ -62,7 +62,7 @@ final class ChunkFanOut(
 object ChunkFanOut {
   /** The log line's tail when the fan-out was spread over a window; nothing for a single chunk or no window. */
   private[tasks] def spreadNote(windowMillis: Long, total: Int): String =
-    if (windowMillis > 0 && total > 1) s", spread over ${windowMillis / 1000}s" else ""
+    if windowMillis > 0 && total > 1 then s", spread over ${windowMillis / 1000}s" else ""
 
   /** Stagger the fan-out's eligibility evenly across the (clamped) spread window so a venue's chunks don't all
    *  become claimable at once and monopolise the pool. `Zero` window: no offset. */

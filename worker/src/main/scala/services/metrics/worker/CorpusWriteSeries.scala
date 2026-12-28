@@ -51,8 +51,8 @@ final class CorpusWriteSeries(countryCodes: Seq[String], registry: PrometheusReg
   }
 
   def recordRehydrate(country: String, changedUpserts: Int, deletes: Int): Unit = {
-    if (changedUpserts > 0) cacheRehydrateChanges.labelValues(country, "changed").inc(changedUpserts.toDouble)
-    if (deletes > 0)        cacheRehydrateChanges.labelValues(country, "deleted").inc(deletes.toDouble)
+    if changedUpserts > 0 then cacheRehydrateChanges.labelValues(country, "changed").inc(changedUpserts.toDouble)
+    if deletes > 0 then        cacheRehydrateChanges.labelValues(country, "deleted").inc(deletes.toDouble)
   }
 
   def recordScrapeGuardVerdict(country: String, guard: String, verdict: String): Unit =

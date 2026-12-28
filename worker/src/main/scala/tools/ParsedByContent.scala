@@ -50,7 +50,7 @@ object ParsedByContent {
       var h2     = 0L
       val blocks = data.length / 16
       var i      = 0
-      while (i < blocks) {
+      while i < blocks do {
         val k1 = (Longs.get(data, i * 16): Long)
         val k2 = (Longs.get(data, i * 16 + 8): Long)
         h1 ^= mixK1(k1)
@@ -65,10 +65,10 @@ object ParsedByContent {
       var k2   = 0L
       val tail = blocks * 16
       var j    = data.length - 1
-      while (j >= tail) {
+      while j >= tail do {
         val at   = j - tail
         val byte = data(j) & 0xffL
-        if (at >= 8) k2 ^= byte << ((at - 8) * 8) else k1 ^= byte << (at * 8)
+        if at >= 8 then k2 ^= byte << ((at - 8) * 8) else k1 ^= byte << (at * 8)
         j -= 1
       }
       h2 ^= mixK2(k2)

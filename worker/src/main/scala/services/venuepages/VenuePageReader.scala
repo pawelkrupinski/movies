@@ -25,13 +25,13 @@ final class VenuePageReader(store: VenuePageStore, schedule: DetailSchedule, ann
     val now     = clock.instant() // the read's one reading of the time (CLAUDE.md, "Read once")
     val filing  = VenuePage.answered(key, outcome, now).fold[PageFiling](PageFiling.NotFiled)(file(_, now))
     // After the stamps, so a reader of the store sees the answer this announces.
-    if (filing == PageFiling.Filed) announce(VenueDetailRead(key.detailGroup, page))
+    if filing == PageFiling.Filed then announce(VenueDetailRead(key.detailGroup, page))
     VenuePageRead(outcome, filing, now)
   }
 
   /** File the answer, and only then schedule on it; whether it was filed. */
   private def file(answer: VenuePage, now: java.time.Instant): PageFiling =
-    if (store.put(answer)) { schedule.answered(answer, now); PageFiling.Filed } else PageFiling.NotFiled
+    if store.put(answer) then { schedule.answered(answer, now); PageFiling.Filed } else PageFiling.NotFiled
 }
 
 /** Whether `venue_pages` holds the answer a page read came to. */

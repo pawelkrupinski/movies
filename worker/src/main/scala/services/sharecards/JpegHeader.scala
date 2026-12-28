@@ -22,18 +22,18 @@ object JpegHeader {
   /** The frame header of the JPEG at `file`, or None for anything that isn't a readable JPEG. */
   def read(file: Path): Option[JpegHeader] =
     tools.FileRead.of(Using.resource(new java.io.DataInputStream(new java.io.BufferedInputStream(Files.newInputStream(file)))) { in =>
-      if (in.readUnsignedShort() != 0xffd8) None else firstFrame(in)
+      if in.readUnsignedShort() != 0xffd8 then None else firstFrame(in)
     }).flatten
 
   /** Walk the segments to the first frame header: None at the scan or the image's end before any. */
   @scala.annotation.tailrec
   private def firstFrame(in: java.io.DataInputStream): Option[JpegHeader] = {
     val code = nextMarker(in)
-    if (code == 0xd9 || code == 0xda) None                                  // EOI / SOS before any frame
-    else if (code >= 0xd0 && code <= 0xd7 || code == 0x01) firstFrame(in)   // standalone markers
+    if code == 0xd9 || code == 0xda then None                                  // EOI / SOS before any frame
+    else if code >= 0xd0 && code <= 0xd7 || code == 0x01 then firstFrame(in)   // standalone markers
     else {
       val length = in.readUnsignedShort()
-      if (startsFrame(code)) Some(frame(in, code))
+      if startsFrame(code) then Some(frame(in, code))
       else { in.skipNBytes((length - 2).toLong); firstFrame(in) }
     }
   }

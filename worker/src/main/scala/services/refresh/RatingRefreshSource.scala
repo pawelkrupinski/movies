@@ -40,7 +40,7 @@ object RatingRefreshSource {
     val missing = (films -- held).toSeq.sorted
     BulkRefreshResult.counts(walked = rows, changed = moved, discovered = result.discovered.getOrElse(0), failed = failed,
       message = s"$rows rows of ${films.size} films refreshed, $moved ratings moved" +
-        (if (failed == 0) "" else s", $failed failed") +
-        (if (missing.isEmpty) "" else s"; no row holds ${missing.mkString(",")}"))
+        (if failed == 0 then "" else s", $failed failed") +
+        (if missing.isEmpty then "" else s"; no row holds ${missing.mkString(",")}"))
   }
 }

@@ -24,7 +24,7 @@ object RatingSiteLadder {
   ): Option[A] = {
     val attempt = client(new MemoizedHttpFetch(http))
     titles.iterator.zipWithIndex
-      .flatMap { case (title, index) => ladder(attempt, title, if (index == 0) fallback else None) }
+      .flatMap { case (title, index) => ladder(attempt, title, if index == 0 then fallback else None) }
       .nextOption()
   }
 

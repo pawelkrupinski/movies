@@ -16,8 +16,8 @@ object ClosureCovers {
     val filmwebOnly = filmwebOnlyNames(scrapers)
     scrapers.map { s =>
       val candidate =
-        if (hasFallback(s)) ClosureCandidate.withFallback
-        else if (filmwebOnly(s.cinema.displayName)) ClosureCandidate.filmwebOnly
+        if hasFallback(s) then ClosureCandidate.withFallback
+        else if filmwebOnly(s.cinema.displayName) then ClosureCandidate.filmwebOnly
         else ClosureCandidate.primaryAlone
       candidate(s.cinema, s.sourceUrl)
     }

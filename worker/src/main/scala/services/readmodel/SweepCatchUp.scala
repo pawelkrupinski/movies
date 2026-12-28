@@ -36,22 +36,22 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
   /** Re-project what the `movies` cursor has not delivered, holding the projection a row at a time. */
   def catchUpUndelivered(kind: String)(using LatestTitleYear): Unit = {
     val liveness = projection.movieRepository.changeStreamLiveness
-    if (liveness.isWatching(ChangeStreamLiveness.Movies)) passOver(kind, liveness)
+    if liveness.isWatching(ChangeStreamLiveness.Movies) then passOver(kind, liveness)
   }
 
   private def passOver(kind: String, liveness: ChangeStreamLiveness)(using LatestTitleYear): Unit = {
     val readFrom = liveness.now()
     val pass     = new CatchUpPass(kind, liveness.catchUpFloor(ChangeStreamLiveness.Movies), backlogOf(liveness.appliedThrough(liveness.lastTicket)))
     val tally    = pass.run()
-    if (tally.caughtUpAll) liveness.caughtUp(ChangeStreamLiveness.Movies, readFrom)
+    if tally.caughtUpAll then liveness.caughtUp(ChangeStreamLiveness.Movies, readFrom)
     projection.metrics.recordCatchUp(tally.caughtUp)
     reportCaughtUp(kind, tally.caughtUp, pass.floor)
   }
 
-  private def backlogOf(applied: Boolean): CatchUpTally.Backlog = if (applied) CatchUpTally.Backlog.Applied else CatchUpTally.Backlog.Queued
+  private def backlogOf(applied: Boolean): CatchUpTally.Backlog = if applied then CatchUpTally.Backlog.Applied else CatchUpTally.Backlog.Queued
 
   private def reportCaughtUp(kind: String, caughtUp: Int, floor: java.time.Instant): Unit =
-    if (caughtUp > 0)
+    if caughtUp > 0 then
       logger.warn(s"read-model $kind sweep: re-projected $caughtUp row(s) written since the movies change stream last " +
         s"delivered ($floor) — the cursor is open but not delivering them.")
 
@@ -69,13 +69,13 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
     def run()(using LatestTitleYear): CatchUpTally = {
       val scanned = projection.movieRepository.foreachRecordUpdatedSince(floor) { row => tally.update(_.seen(row.id.value)); catchUp(row)(_ => true) }
         .andThen(projection.movieRepository.foreachRecordUpdatedSince(floor.minus(MovieRepository.CatchUpOverlap)) { row =>
-          if (tally.get.unseen(row.id.value)) catchUp(row)(CatchUpTally.countsOverlap(_, backlog))
+          if tally.get.unseen(row.id.value) then catchUp(row)(CatchUpTally.countsOverlap(_, backlog))
         })
       tally.get.scanned(scanned)
     }
 
     private def catchUp(row: StoredMovieRecord)(counted: Int => Boolean)(using LatestTitleYear): Unit =
-      if (row.readyToProject) {
+      if row.readyToProject then {
         val written = continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
           projection.exclusively(projection.projectRow(row, ProjectTrigger.CatchUp)) }
         tally.update(t => written.fold(t.threw)(w => t.afterProjecting(w, counted)))
@@ -91,7 +91,7 @@ private[readmodel] final case class CatchUpTally(past: Set[String], caughtUp: In
   /** After a row's projection that counted as caught up. */
   def reprojected: CatchUpTally                          = copy(caughtUp = caughtUp + 1)
   /** After a row's projection wrote `written` documents: caught up when `counted` says so. */
-  def afterProjecting(written: Int, counted: Int => Boolean): CatchUpTally = if (counted(written)) reprojected else this
+  def afterProjecting(written: Int, counted: Int => Boolean): CatchUpTally = if counted(written) then reprojected else this
   /** After a row's projection threw. */
   def threw: CatchUpTally                                = copy(failures = failures + 1)
   def scanned(outcome: ScanOutcome): CatchUpTally        = copy(scan = Some(outcome))

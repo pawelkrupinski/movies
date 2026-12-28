@@ -33,12 +33,12 @@ object ReadModelContentAudit {
    *  which is the prune's and the heal's business and already has its own signals. */
   def differences(cardId: CardId, movies: MovieRepositoryReader, reader: ReadModelReader,
                   ratingGate: RatingGate)(using LatestTitleYear): Option[Seq[String]] = {
-    for {
+    for
       stored   <- movies.findByIdChecked(cardId.film).answered.filter(_.readyToProject)
       expected <- ReadModelProjection.projectAll(stored, movies.normalizer).find(_._1._id == cardId)
       card     <- reader.findCard(cardId).answered
       movie    <- card.movie
-    } yield differences(expected.copy(_1 = ratingGate(stored, expected._1)), (movie, card.screenings))
+    yield differences(expected.copy(_1 = ratingGate(stored, expected._1)), (movie, card.screenings))
   }
 
   /** Pure: what differs between the projected card and the stored one, as `field` for the

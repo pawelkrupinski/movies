@@ -50,7 +50,7 @@ final class ImdbSuggestions(
    *  disambiguate. */
   def rungs(query: ImdbIdQuery): Seq[() => Option[ImdbId]] =
     query.years.map(y => () => cachedFindId(query.searchTitle, y)) ++
-      (if (query.directors.nonEmpty) query.years.map(y => () => imdb.findId(query.searchTitle, y, query.directors)) else Nil)
+      (if query.directors.nonEmpty then query.years.map(y => () => imdb.findId(query.searchTitle, y, query.directors)) else Nil)
 
   /** The film's other venue titles, last of all the ladder's rungs: a take that arrived late, TMDB down meanwhile,
    *  searched as the film's other listings call it, and IMDb finds PL "Samson i Dalila" (2026) only as "Opera-samson i

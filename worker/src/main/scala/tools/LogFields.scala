@@ -1,5 +1,7 @@
 package tools
 
+import scala.compiletime.asMatchable
+
 import ch.qos.logback.classic.LoggerContext
 import org.slf4j.{LoggerFactory, MDC}
 
@@ -40,14 +42,14 @@ object LogFields {
 
   /** Log `message` at INFO with `fields`: a `None` or `null` value leaves its field out, a `Some` is its value. */
   def logInfo(logger: org.slf4j.Logger, message: String, fields: Iterable[(String, Any)]): Unit =
-    if (logger.isInfoEnabled) withPairs(logger.atInfo(), fields).log(message)
+    if logger.isInfoEnabled then withPairs(logger.atInfo(), fields).log(message)
 
   /** [[logInfo]], at WARN. */
   def logWarn(logger: org.slf4j.Logger, message: String, fields: Iterable[(String, Any)]): Unit =
-    if (logger.isWarnEnabled) withPairs(logger.atWarn(), fields).log(message)
+    if logger.isWarnEnabled then withPairs(logger.atWarn(), fields).log(message)
 
   /** A field's value: none when the field is `None` or `null` (a `Some` is its content). */
-  private def present(value: Any): Option[Any] = value match {
+  private def present(value: Any): Option[Any] = value.asMatchable match {
     case Some(inner)  => Option(inner)
     case _: None.type => None
     case other        => Option(other)

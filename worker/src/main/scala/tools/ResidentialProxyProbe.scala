@@ -70,7 +70,7 @@ object ResidentialProxyProbe {
   private[tools] def firstLine(in: java.io.InputStream): String = {
     val line = new StringBuilder
     var b    = in.read()
-    while (b != -1 && b != '\n' && line.length < MaxLine) { if (b != '\r') line += b.toChar; b = in.read() }
+    while b != -1 && b != '\n' && line.length < MaxLine do { if b != '\r' then line += b.toChar; b = in.read() }
     line.result()
   }
 

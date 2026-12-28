@@ -29,7 +29,7 @@ final class DetailSchedule(queue: TaskProducer, freshness: FreshnessStore, dueWi
    *  `dedupKey`, scatters a synchronized cohort (a re-key wave that orphans a whole batch's stamps at once) across the
    *  period instead of dumping it in one tick. What the enqueue came to: [[Enqueued.Zero]] when not due. */
   def enqueueIfDue(dedupKey: String, payload: => Map[String, String], now: Instant): Enqueued =
-    if (!isDue(dedupKey, now)) Enqueued.Zero
+    if !isDue(dedupKey, now) then Enqueued.Zero
     else queue.enqueued(TaskType.EnrichDetails, dedupKey, payload, submittedAt = now)
 
   /** Stamp the page asked under `dedupKey`: asked at `now`. */

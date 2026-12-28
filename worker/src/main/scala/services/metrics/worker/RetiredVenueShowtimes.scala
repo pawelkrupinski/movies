@@ -21,7 +21,7 @@ final class RetiredVenueShowtimes(screenings: ScreeningsRepository, country: Cou
 
   /** Upcoming showtimes on `retiredRows`, or None when their showtimes could not be read. */
   def on(retiredRows: Set[SideRowId]): Option[Int] =
-    if (retiredRows.isEmpty) Some(0)
+    if retiredRows.isEmpty then Some(0)
     else {
       val slotKeysByFilm = retiredRows.groupMap(SlotKeyed.filmIdOf)(SlotKeyed.slotKeyOf)
       screenings.findForFilmsChecked(slotKeysByFilm.keySet).answered.map { byFilm =>

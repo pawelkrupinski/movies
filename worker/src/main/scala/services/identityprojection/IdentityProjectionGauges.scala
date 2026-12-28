@@ -221,9 +221,9 @@ final class IdentityProjectionGauges(countryCodes: Seq[String], registry: Promet
     drift.labelValues(country)
     Seq("true", "false").foreach(reconciles.labelValues(country, _))
     // Every basis and kind exported at 0 from boot, so a first change is an increase a rate sees, not a series appearing.
-    for (basis <- ResolverDecision.Basis.values; kind <- services.identity.TakeChange.Kind.values)
+    for basis <- ResolverDecision.Basis.values; kind <- services.identity.TakeChange.Kind.values do
       takeChanges.labelValues(country, basis.toString, kind.label)
-    for (kind <- services.identity.TakeChange.Kind.Moves; cause <- services.identity.TakeChange.Cause.values)
+    for kind <- services.identity.TakeChange.Kind.Moves; cause <- services.identity.TakeChange.Cause.values do
       takeCauses.labelValues(country, kind.label, cause.label)
     takeReversals.labelValues(country)
     services.identity.TakeReversals.Patterns.foreach(takeFlipSeconds.labelValues(country, _))
@@ -261,7 +261,7 @@ final class IdentityProjectionGauges(countryCodes: Seq[String], registry: Promet
       noted.reversed.foreach(billing => billingReversals.labelValues(country, billing).inc())
       reversals.foreach { r =>
         takeFlips.labelValues(country, r.pattern, r.cause, r.droppedBy, r.restoredBy, r.lasted).inc()
-        if (r.flip) takeFlipSeconds.labelValues(country, r.pattern).observe(r.seconds)
+        if r.flip then takeFlipSeconds.labelValues(country, r.pattern).observe(r.seconds)
       }
     }
     def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit =

@@ -60,7 +60,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
    *  `announce`: whether a filing asks for a projection — always on the queue; inline, only once the resolve stopped
    *  waiting for it. */
   def ask(questions: Seq[Question], announce: => Boolean = true): HandlerOutcome = {
-    val announced: () => Unit = () => if (announce) filed()
+    val announced: () => Unit = () => if announce then filed()
     val now = clock.instant()
     val due = memory.due(questions.toSet, now)
     questions.filterNot(due).foreach(question => metrics.asked(AgreementQuestions.labelOf(question), Waiting))
@@ -79,7 +79,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     case Question.Record(film) =>
       answered(question, AgreementQuestionMetrics.TmdbRecord, s"TMDB record $film", filed, now)(reread(film))
     case Question.Poster(poster) =>
-      if (!posters.wanted(poster)) fresh(AgreementQuestionMetrics.Poster)
+      if !posters.wanted(poster) then fresh(AgreementQuestionMetrics.Poster)
       else answered(question, AgreementQuestionMetrics.Poster, posters.describe(poster), filed, now)(posters.file(poster))
     case Question.Catalogue(asked) => askCatalogue(Seq(asked), filed, now)
     case Question.Candidate(_) | Question.FilmRecord(_) | Question.Person(_) | Question.VenuePage(_) => Skipped
@@ -89,7 +89,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
    *  answers nothing: filed once as no film, as an empty answer is, so the question is attempted and fresh for the
    *  family's age, never left open for a cluster to wait on. */
   private def askFamily(question: Question, family: VoterFamily, asked: String, filed: () => Unit, now: Instant): HandlerOutcome =
-    if (!families.wanted(FamilyAnswerStore.questionId(family, asked))) fresh(family.label)
+    if !families.wanted(FamilyAnswerStore.questionId(family, asked)) then fresh(family.label)
     else sources.get(family) match {
       case Some(source) =>
         asking(Seq(question), family.label, s"${family.label} '$asked'", filed, now)(FamilyAnswerFiling.file(families, family, source, asked))
@@ -103,7 +103,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
   /** Catalogue questions asked as one: the ids mapped in one batch, each page read — skipped when the store holds fresh
    *  answers to them all. */
   private def askCatalogue(questions: Seq[CatalogueQuestion], filed: () => Unit, now: Instant): HandlerOutcome =
-    if (!questions.exists(catalogue.wanted)) fresh(AgreementQuestionMetrics.Catalogue)
+    if !questions.exists(catalogue.wanted) then fresh(AgreementQuestionMetrics.Catalogue)
     else {
       val asked = questions.map(Question.Catalogue(_))
       asking(asked, AgreementQuestionMetrics.Catalogue, s"catalogue ${asked.flatMap(_.id).mkString(" ")}", filed, now) {
@@ -125,7 +125,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     try {
       val outcome = ask
       // attempted: what the memory answers of it from now on — an empty answer filed is a durable non-answer
-      if (outcome == AgreementQuestionMetrics.Nothing) memory.unanswered(questions, now) else memory.answered(questions, now)
+      if outcome == AgreementQuestionMetrics.Nothing then memory.unanswered(questions, now) else memory.answered(questions, now)
       filed(); metrics.asked(label, outcome); Done
     }
     catch {
@@ -154,6 +154,6 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
   private def givenUpPosters(failures: Map[Question, Int], now: Instant): Unit = {
     val givenUp = posters.reachingGiveUp(failures)
     givenUp.foreach(posters.giveUp)
-    if (givenUp.nonEmpty) memory.unanswered(givenUp.map(Question.Poster(_)), now)
+    if givenUp.nonEmpty then memory.unanswered(givenUp.map(Question.Poster(_)), now)
   }
 }

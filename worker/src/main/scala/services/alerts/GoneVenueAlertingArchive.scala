@@ -30,13 +30,13 @@ final class GoneVenueAlertingArchive(
   pagedElsewhere:     Set[String],
   sendAlert:          String => Unit
 ) extends ForwardingScrapeArchive(underlying) {
-  import GoneVenueAlertingArchive._
+  import GoneVenueAlertingArchive.*
 
   override protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit = {
     val pageOwed = owesPage(cinema, attempt, pagedElsewhere, underlying.find(cinema).flatMap(_.lastBarren))
     // Filed as every forwarding archive files it, so the source's word that it lists no schedule reaches the store.
     super.storeBarren(cinema, city, attempt)
-    if (pageOwed)
+    if pageOwed then
       // reread: read back after our own write rather than re-derive, so the count paged on is the one the archive
       // holds. Neither step can fail the scrape: the Mongo archive's reads and the
       // Telegram send each handle their own failures.

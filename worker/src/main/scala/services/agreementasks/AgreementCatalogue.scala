@@ -20,10 +20,10 @@ import services.identity.vocabulary.{Answer, BsonFields, CatalogueAnswers, Catal
  * its pages link a catalogue (`pages`); any other page links none.
  */
 final class CatalogueAnswerStore(answers: FamilyAnswerStore, clock: Clock, pages: Seq[CatalogueLinkPages]) extends CatalogueAnswers {
-  import CatalogueAnswerStore._
+  import CatalogueAnswerStore.*
 
   def linked(page: String): Answer[Seq[CatalogueId]] =
-    if (CatalogueLinks.pagesOf(page, pages).isEmpty) Answer.Known(Nil)
+    if CatalogueLinks.pagesOf(page, pages).isEmpty then Answer.Known(Nil)
     else answers.document(pageId(page)).map(linksOf).toAnswer
 
   def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] =
@@ -62,7 +62,7 @@ object CatalogueAnswerStore {
   /** How long the question's `held` answer is kept: a page's links, a mapping found, or one Wikidata states on no item yet. */
   private[agreementasks] def ageOf(question: CatalogueQuestion, held: Option[BsonDocument]): scala.concurrent.duration.FiniteDuration = question match {
     case CatalogueQuestion.Page(_) => QuestionPolicies.CataloguePageAge
-    case CatalogueQuestion.Id(_)   => if (held.exists(d => hitsOf(d).nonEmpty)) QuestionPolicies.CatalogueMappedAge else QuestionPolicies.CatalogueUnmappedAge
+    case CatalogueQuestion.Id(_)   => if held.exists(d => hitsOf(d).nonEmpty) then QuestionPolicies.CatalogueMappedAge else QuestionPolicies.CatalogueUnmappedAge
   }
 
   private def hitsOf(d: BsonDocument): Seq[CatalogueHit] =
@@ -98,7 +98,7 @@ final class WikidataCatalogueMapping(wikidata: WikidataClient, letterboxd: Lette
   }
 
   private def onItsPage(mapped: CatalogueSources.Mapped, id: CatalogueId): Option[Seq[CatalogueHit]] =
-    if (mapped.source == CatalogueSources.Letterboxd.source) letterboxd.bySlug(id.id).flatMap(letterboxdHits) else None
+    if mapped.source == CatalogueSources.Letterboxd.source then letterboxd.bySlug(id.id).flatMap(letterboxdHits) else None
 }
 
 object WikidataCatalogueMapping {

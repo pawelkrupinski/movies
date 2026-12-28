@@ -40,7 +40,7 @@ OptionPartial 6, StringPlusAny 5, IsInstanceOf 1, NonUnitStatements 0; -Wnonunit
 
 The owner's stricter-scalac plan, step 3: a module's MAIN compile (and so its lint compile, which reads the Compile
 options) runs under `-source:future`; Test and Fixtures take it off again, like `strictEquality`. On today: geodata,
-base, http, common, testkit, itkit, identity, scrapers (`CompilerFlagsSpec` holds the list). Next, smallest first: web, worker.
+base, http, common, testkit, itkit, identity, scrapers, worker (`CompilerFlagsSpec` holds the list). Left: web, BLOCKED (below).
 
 How a module is converted: `set ThisBuild / scalacOptions ++= Seq("-source:future-migration", "-rewrite")` then
 `<module>/compile` rewrites the syntax in place (`if (c)` -> `if c then`, ...), then the flag goes on and what remains is
@@ -63,3 +63,15 @@ where used" block, pinned at the version its parent library brings), and none it
 never named (Sentry's logback appender, the webp ImageReader, the Play server modules, PMD's Scala module) is kept with
 an `unusedCompileDependenciesFilter` exclusion saying why. The plugin reads the Compile configuration only: test scopes
 are not checked.
+
+### web is blocked by Play's generated routes (2026-12-28)
+
+Hand-written web code converts (CspFilter's `@Inject() (using ...` becomes plain parameters plus a private `given ExecutionContext`;
+`withCity(...) { implicit c => ...` becomes `{ c => given City = c ...`; Play's `Html` and `DefaultHttpErrorHandler`, which we cannot
+mark `open`, take `import scala.language.adhocExtensions`), but the routes compiler's generated `Routes.scala` is old syntax
+(`this.prefix + (if(this.prefix.endsWith("/")) ...`): 229 "construct not allowed under -language:future" errors, regenerated on every build,
+so a hand edit or a per-file `import scala.language.`future-migration`` does not survive. It needs a generator hook (a post-processing
+source task on the routes output) or a Play routes generator emitting new syntax: not done.
+
+worker: `[A: Reads: ClassTag]` is `[A: {Reads, ClassTag}]`, `given [W: Reads]: Reads[X]` is `given [W: Reads] => Reads[X]`, 6 Any matches take
+asMatchable, ClaimedPeriodicTask and ClaimedEnqueueReaper are `open`.

@@ -37,7 +37,7 @@ final class StagingReading(resolution: Resolution, storedFilm: TmdbId => Option[
   def prior(was: Option[TmdbId], priors: Seq[(ListingKey, TakeChange.Prior)], now: Option[TmdbId]): StagedTake = {
     val first    = priors.headOption.map(_._2)
     val runnerUp = first.flatMap(_.runnerUp).map { id =>
-      s"runner-up then: tmdb $id${title(id).fold("")(" " + _)}" + (if (now.contains(id)) " — the film taken now" else "")
+      s"runner-up then: tmdb $id${title(id).fold("")(" " + _)}" + (if now.contains(id) then " — the film taken now" else "")
     }
     StagedTake(was, was.flatMap(title), first.fold("unknown")(_.basis.toString), first.fold(0.0)(_.confidence),
       explanation = first.toSeq.flatMap(p => p.reason.toSeq ++ p.decidedBy.map("decided by " + _)) ++ runnerUp,

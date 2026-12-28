@@ -53,7 +53,7 @@ object CostSpacedPhaseOffset {
     val ordered = keys.distinct.sortBy(key => (DueBoundary.hashedPhaseMillis(key, Int.MaxValue.toLong), key))
     val loads   = ordered.map(key => costOf(key).max(0.0) / periodMillisOf(key).max(1L).toDouble)
     val total   = loads.sum
-    if (total <= 0) Map.empty
+    if total <= 0 then Map.empty
     else ordered.zip(loads.scanLeft(0.0)(_ + _)).map { case (key, before) => key -> before / total }.toMap
   }
 

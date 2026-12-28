@@ -1,5 +1,7 @@
 package services.tmdb
 
+import scala.compiletime.asMatchable
+
 import scala.jdk.CollectionConverters.*
 
 import models.{ListingKey, TmdbId}
@@ -18,7 +20,7 @@ final class TakeHistory(history: IdentityHistory, reads: Listing => Seq[String],
   /** `takes`, each the take change's line, the decision now holding the listing and the listings by key, kept at `at` (epoch
    *  millis: the projection's one read of the clock). */
   def kept(takes: Seq[(TakeChange, TakeChangeLines.Line, Option[ResolverDecision])], listingOf: ListingKey => Option[Listing], at: Long): Unit =
-    if (takes.nonEmpty) history.append(TakeHistory.entries(takes, listingOf, reads, at, build))
+    if takes.nonEmpty then history.append(TakeHistory.entries(takes, listingOf, reads, at, build))
 }
 
 object TakeHistory {
@@ -53,7 +55,7 @@ object TakeHistory {
       changes.sortBy(_._1.at).lastOption.flatMap { case (entry, d) => ListingKey.parse(id).map { listing =>
         val stage   = text(d, "stage")
         // the decision's listings as TakeReversals hashes them: none when no decision held the listing (no stage)
-        val members = if (stage.isEmpty) Set.empty[ListingKey] else Option(d.get("members")).filter(_.isArray).toSeq
+        val members = if stage.isEmpty then Set.empty[ListingKey] else Option(d.get("members")).filter(_.isArray).toSeq
           .flatMap(_.asArray.getValues.asScala).filter(_.isString).flatMap(v => ListingKey.parse(v.asString.getValue)).toSet
         listing -> TakeReversals.Held(tmdb(d, "tmdb_before"), tmdb(d, "tmdb_after"), stage, text(d, "trigger").contains("deploy"),
           members.hashCode, entry.at, 0L)
@@ -64,7 +66,7 @@ object TakeHistory {
   /** A line's fields as BSON: each a string, a number or a flag; a `None` field left out, as the log line leaves it. */
   def fieldsDoc(fields: Seq[(String, Any)]): BsonDocument = {
     val d = new BsonDocument()
-    def value(v: Any): Option[BsonValue] = Option(v).flatMap {
+    def value(v: Any): Option[BsonValue] = Option(v).map(_.asMatchable).flatMap {
       case None           => None
       case Some(inner)    => value(inner)
       case s: String      => Some(new BsonString(s))

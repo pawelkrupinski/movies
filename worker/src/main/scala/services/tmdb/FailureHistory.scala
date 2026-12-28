@@ -32,8 +32,8 @@ final class KeptFailures(history: IdentityHistory, clock: java.time.Clock, build
       }
       val key  = (tools.RedactedUrl(url), kind)
       val last = failedAt.put(key, now)
-      if (Option(last).forall(now - _ >= FailureHistory.Every.toMillis)) {
-        if (failedAt.size > FailureHistory.Held) { val _ = failedAt.entrySet.removeIf(_.getValue < now - FailureHistory.Every.toMillis) }
+      if Option(last).forall(now - _ >= FailureHistory.Every.toMillis) then {
+        if failedAt.size > FailureHistory.Held then { val _ = failedAt.entrySet.removeIf(_.getValue < now - FailureHistory.Every.toMillis) }
         history.append(Seq(HistoryEntry(HistoryEntry.Failure, key._1, now, None, None, build, Some(kind))))
       }
     case _ => ()

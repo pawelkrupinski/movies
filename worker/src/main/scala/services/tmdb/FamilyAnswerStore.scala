@@ -24,7 +24,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Questio
  */
 final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFeed)
     extends services.identity.agreement.AnswerChanges {
-  import FamilyAnswerStore._
+  import FamilyAnswerStore.*
 
   /** The agreement stage this store's [[changes]] follow ([[follow]]): none until a stage's wiring says. Set there, after
    *  the stage is built -- the stage reads this store (its version, its `fileSearch`), so it cannot be a constructor
@@ -114,7 +114,7 @@ object FamilyAnswerStore {
    *  (`read`, by each search's own id: [[Dependency.searchId]]); and a search filed itself, by its id ([[fileSearch]]).
    *  A find or a film's filing can name both its own question ([[agreementKeyOf]]) and searches. */
   private def searchFilingsOf(key: String, reading: String => Set[CandidateQuery], read: String => Boolean): Set[CandidateQuery] =
-    (if (TmdbStore.isKey(key)) reading(key) else Dependency.searchOf(key).toSet).filter(query => read(Dependency.searchId(query)))
+    (if TmdbStore.isKey(key) then reading(key) else Dependency.searchOf(key).toSet).filter(query => read(Dependency.searchId(query)))
 
   /** A filing's agreement id (`own`, [[agreementKeyOf]]), and the own id of each search it files that a kept verdict or
    *  the last apply read (`searches`, [[searchFilingsOf]]): a hit's film or a person below a search moves what the
@@ -129,17 +129,17 @@ object FamilyAnswerStore {
    *  would move the stage's version for nothing. A search's documents are no question's: each search that read one is
    *  filed by its own id ([[searchFilingsOf]]). */
   def agreementKeyOf(key: String, awaited: Question => Boolean, read: String => Boolean = _ => false): Option[String] =
-    if (key.startsWith(FindPrefix)) Some(Question.Find(ImdbId(key.substring(FindPrefix.length)))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
-    else if (key.startsWith(FilmPrefix))
+    if key.startsWith(FindPrefix) then Some(Question.Find(ImdbId(key.substring(FindPrefix.length)))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
+    else if key.startsWith(FilmPrefix) then
       key.substring(FilmPrefix.length).toIntOption.map(id => Question.Record(TmdbId(id))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
-    else if (key.startsWith(QueryPrefix)) None
+    else if key.startsWith(QueryPrefix) then None
     else AnswerFeed.agreementKeys(key)
 
   /** How long the answer filed under `id` is read before it is asked again, as [[QuestionPolicies]] sets it for the
    *  question's kind. */
   def ageOf(id: String): FiniteDuration =
-    if (id.contains("|record|")) QuestionPolicies.FamilyRecordAge
-    else if (id.contains("|showing|")) QuestionPolicies.FamilyShowingAge
+    if id.contains("|record|") then QuestionPolicies.FamilyRecordAge
+    else if id.contains("|showing|") then QuestionPolicies.FamilyShowingAge
     else QuestionPolicies.FamilySearchAge
 
   def titleId(family: VoterFamily, text: String): String    = s"${family.label}|title|$text"

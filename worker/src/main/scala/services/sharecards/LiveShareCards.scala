@@ -13,7 +13,7 @@ final class LiveShareCards(reader: ReadModelReader) {
   def read(mode: PruneMode): LiveShareCards.Films = {
     val refsRead     = reader.findAllShareCardRefsChecked().answered
     val screenedRead =
-      if (mode == PruneMode.Daily) reader.findAllScreeningRefsChecked().answered.map(_.iterator.map(_.filmId).toSet)
+      if mode == PruneMode.Daily then reader.findAllScreeningRefsChecked().answered.map(_.iterator.map(_.filmId).toSet)
       else refsRead.map(LiveShareCards.withCards)
     LiveShareCards.films(refsRead, screenedRead)
   }

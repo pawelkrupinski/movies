@@ -40,15 +40,15 @@ object BurstLimit {
    *  it held back; the first `burst.max` pages go through, the first one past it brings the "holding the rest" notice. */
   def admit(window: Window, now: Instant, message: String, burst: AlertBurst, kind: String): (Window, List[String]) = {
     val (current, carried) =
-      if (window.start == Instant.MIN || !now.isBefore(window.start.plusMillis(burst.window.toMillis))) {
+      if window.start == Instant.MIN || !now.isBefore(window.start.plusMillis(burst.window.toMillis)) then {
         val report = Option.when(window.held > 0)(s"ℹ️ ${window.held} $kind page(s) were held back in the last window of ${burst.window}.")
         (Window(now, 0, 0), report)
       } else (window, None)
     def delivered(page: String): List[String] = carried.fold(List(page))(List(_, page)) // the carried report first
-    if (current.sent < burst.max) (current.copy(sent = current.sent + 1), delivered(message))
+    if current.sent < burst.max then (current.copy(sent = current.sent + 1), delivered(message))
     else {
       val held = current.copy(held = current.held + 1)
-      if (held.held == 1) (held, delivered(s"⚠️ More than ${burst.max} $kind pages within ${burst.window} — holding the " +
+      if held.held == 1 then (held, delivered(s"⚠️ More than ${burst.max} $kind pages within ${burst.window} — holding the " +
         "rest. Many venues failing at once usually means their aggregator is down: see /uptime."))
       else (held, carried.toList)
     }

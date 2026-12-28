@@ -21,7 +21,7 @@ final class HistoryTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, h
 
   override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = {
     inner.put(kind, docs)
-    if ((history ne IdentityHistory.Discard) && (kind == TmdbKind.Family || kind == TmdbKind.Marker)) {
+    if (history ne IdentityHistory.Discard) && (kind == TmdbKind.Family || kind == TmdbKind.Marker) then {
       val at = clock.millis()
       history.append(docs.flatMap { case (id, d) =>
         val after = HistoryTmdbDocuments.valueOf(kind, d)
@@ -35,11 +35,11 @@ final class HistoryTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, h
     }
   }
 
-  def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]): Int = if (history eq IdentityHistory.Discard) inner.deleteIfStill(kind, stamped) else {
+  def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]): Int = if history eq IdentityHistory.Discard then inner.deleteIfStill(kind, stamped) else {
     val ids    = stamped.map(_._1)
     val before = valuesOf(kind, ids)
     val n      = inner.deleteIfStill(kind, stamped)
-    if (n > 0) {
+    if n > 0 then {
       val at   = clock.millis()
       val left = inner.answers(kind, ids).keySet
       history.append(before.toSeq.collect { case (id, was) if !left(id) => HistoryEntry(HistoryEntry.answer(kind), id, at, Some(was), None, build) })
@@ -57,5 +57,5 @@ object HistoryTmdbDocuments {
   /** What the history keeps of a document of `kind`: its answer ([[TmdbDocuments.project]]), stamps aside — but a
    *  marker's whole, whose stamps are what it says. */
   def valueOf(kind: TmdbKind, d: BsonDocument): BsonDocument =
-    if (kind == TmdbKind.Marker) d.clone() else TmdbStore.unstamped(TmdbDocuments.project(kind, d))
+    if kind == TmdbKind.Marker then d.clone() else TmdbStore.unstamped(TmdbDocuments.project(kind, d))
 }

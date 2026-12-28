@@ -47,7 +47,7 @@ class WorkerResolutionMetrics(countryCodes: Seq[String], registry: PrometheusReg
   seed()
 
   private def seed(): Unit =
-    for (c <- countryCodes; s <- WorkerResolutionMetrics.Sources; o <- ResolutionOutcome.all)
+    for c <- countryCodes; s <- WorkerResolutionMetrics.Sources; o <- ResolutionOutcome.all do
       resolutions.labelValues(c, s, o)
 
   /** A recorder bound to one country and source — what a [[modules.wiring.WorkerWiring]]

@@ -75,7 +75,7 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   private val cacheRegistrations =
     new java.util.concurrent.CopyOnWriteArrayList[WorkerCacheMetrics.Registration]()
   WorkerCacheMetrics.register(registry, () => {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     cacheRegistrations.asScala.toSeq
   })
 
@@ -167,7 +167,7 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   // value; a reading nothing has taken yet that a 0 would misstate (an empty corpus, a roster with no stale venue) is
   // NaN, which every comparison reads as false and min/max_over_time skip. deploy.WorkerMetricsAtBootSpec holds every
   // family to this.
-  for (country <- countryCodes.flatMap(Country.byCode)) {
+  for country <- countryCodes.flatMap(Country.byCode) do {
     val c = country.code
     WorkerCorpusMetrics.Subset.all.foreach(subset => corpusGauge.labelValues(c, subset).set(Double.NaN))
     country.cities.foreach { city =>

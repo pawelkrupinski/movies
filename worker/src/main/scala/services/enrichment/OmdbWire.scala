@@ -29,7 +29,7 @@ object OmdbWire {
   private given Reads[ImdbId] = Reads.of[String].map(ImdbId(_))
 
   given Reads[Envelope]  = (lenient[String]("Response") and lenient[String]("Error"))(Envelope.apply)
-  given [W: Reads]: Reads[Answer[W]] = (Reads.of[Envelope] and Reads.of[W])(Answer.apply[W])
+  given [W: Reads] => Reads[Answer[W]] = (Reads.of[Envelope] and Reads.of[W])(Answer.apply[W])
   given Reads[SearchHit] = lenient[ImdbId]("imdbID").map(SearchHit.apply)
   given Reads[Search]    = lenientSeqOrEmpty[SearchHit]("Search").map(Search.apply)
   given Reads[Record]    = (lenient[String]("Response") and lenient[ImdbId]("imdbID") and lenient[String]("Title") and

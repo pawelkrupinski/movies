@@ -69,6 +69,6 @@ object AlertingWiring {
   def alerters(configuration: ProcessConfiguration, filmweb: models.FilmwebPath): Seq[EnvGatedFeature] = {
     def feature(name: String, route: AlertRoute) = EnvGatedFeature.from(name, configuration.telegramRoute(route))
     feature("filmweb_fallback", AlertRoute.FilmwebFallback) +:
-      (if (filmweb == models.FilmwebPath.Wired) Seq(feature("filmweb_drop", AlertRoute.FilmwebDrop)) else Nil)
+      (if filmweb == models.FilmwebPath.Wired then Seq(feature("filmweb_drop", AlertRoute.FilmwebDrop)) else Nil)
   }
 }

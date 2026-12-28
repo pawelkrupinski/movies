@@ -26,9 +26,9 @@ class ParkedScrapeMetrics(countryCodes: Seq[String], registry: PrometheusRegistr
       "the proxy's probe passes; own_failures = back on its normal freshness window).")
     .labelNames("country", "cause")
     .callback { callback =>
-      for (c <- countryCodes) {
+      for c <- countryCodes do {
         val counts = Option(sources.get(c)).fold(Map.empty[String, Int])(_())
-        for (cause <- Cause.all) callback.call(counts.getOrElse(cause, 0).toDouble, c, cause)
+        for cause <- Cause.all do callback.call(counts.getOrElse(cause, 0).toDouble, c, cause)
       }
     }
     .register(registry)
@@ -40,11 +40,11 @@ class ParkedScrapeMetrics(countryCodes: Seq[String], registry: PrometheusRegistr
     .labelNames("country", "cause")
     .register(registry)
 
-  for (c <- countryCodes; cause <- Cause.all) unparked.labelValues(c, cause)
+  for c <- countryCodes; cause <- Cause.all do unparked.labelValues(c, cause)
 
   /** Where `country`'s parked counts are read from (its `ScrapeFreshnessPolicy.parkedByCause`). */
   def watch(country: String, counts: () => Map[String, Int]): Unit = { sources.put(country, counts); () }
 
   def recordUnparked(country: String, cause: String, n: Int): Unit =
-    if (n > 0) unparked.labelValues(country, cause).inc(n.toDouble)
+    if n > 0 then unparked.labelValues(country, cause).inc(n.toDouble)
 }

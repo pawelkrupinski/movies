@@ -36,7 +36,7 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
    *  venue's failure is then its own. `now` is the failing task's one clock read, which the verdict's age is judged at. */
   def parkIfProxyDown(key: String, now: Instant): Boolean = {
     val down = !probeAtMost(interval, now)
-    if (down) { parked.add(key); () }
+    if down then { parked.add(key); () }
     down
   }
 
@@ -51,8 +51,8 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
   /** The recovery check: with anything parked, ask the probe afresh; when it passes, hand back every parked venue
    *  (and forget them). Nothing parked → no probe at all. */
   def releaseIfRecovered(): Seq[String] =
-    if (parked.isEmpty) Nil
-    else if (!probeAtMost(Duration.Zero, clock.instant())) Nil
+    if parked.isEmpty then Nil
+    else if !probeAtMost(Duration.Zero, clock.instant()) then Nil
     else {
       val released = parked.asScala.toSeq.sorted
       released.foreach(parked.remove)
@@ -78,8 +78,8 @@ object ProxyParking {
   /** The warning a probe that `passes` owes when it turns the last `verdict`: none while it holds. */
   private[tasks] def changed(verdict: Option[(Boolean, Instant)], passes: Boolean): Option[String] =
     Option.when(verdict.forall(_._1 != passes)) {
-      val was = verdict.fold("unknown")(v => if (v._1) "passing" else "failing")
-      s"residential proxy probe: ${if (passes) "PASSES" else "FAILS"} (was $was)"
+      val was = verdict.fold("unknown")(v => if v._1 then "passing" else "failing")
+      s"residential proxy probe: ${if passes then "PASSES" else "FAILS"} (was $was)"
     }
 
 

@@ -107,7 +107,7 @@ class ImdbIdResolver(
   override def stopWithin(budget: scala.concurrent.duration.FiniteDuration): Unit = {
     retries.shutdownNow()
     val dropped = pool.stop(budget)
-    if (dropped > 0) logger.info(s"ImdbIdResolver: stopped with $dropped id lookup(s) unfinished — dropped; each row is asked again on its next trigger.")
+    if dropped > 0 then logger.info(s"ImdbIdResolver: stopped with $dropped id lookup(s) unfinished — dropped; each row is asked again on its next trigger.")
   }
 
   def stop(): Unit = stopWithin(tools.ManagedResources.Grace)
@@ -120,7 +120,7 @@ object ImdbIdResolver {
 
   /** A failure that would only replay ends the lookup; where `failedLookups` says so no lookup is retried; else it is. */
   def verdict(failure: Throwable, failedLookups: FailedLookups): Verdict =
-    if (ImdbIdRetryPolicy.definitive(failure)) Verdict.GaveUp
-    else if (failedLookups == FailedLookups.Abandoned) Verdict.NotRetried
+    if ImdbIdRetryPolicy.definitive(failure) then Verdict.GaveUp
+    else if failedLookups == FailedLookups.Abandoned then Verdict.NotRetried
     else Verdict.Retry
 }

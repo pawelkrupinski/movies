@@ -128,7 +128,7 @@ class CaffeineMovieCache(
 
   private[services] def retireProjected(id: FilmId, at: java.time.Instant): WriteOutcome = {
     val outcome = repository.delete(id)
-    if (outcome == WriteOutcome.Written) {
+    if outcome == WriteOutcome.Written then {
       corpusIndex.keyOf(id).foreach(evict)
       RemovalAudit.filmRemoved("identity.projection", id.value, reason = "retired-by-overlap")
       resident.touchAt(at)
@@ -233,7 +233,7 @@ class CaffeineMovieCache(
    * than the slots.
    */
   private[services] override def putSlotsIfPresent(key: CacheKey, sources: Seq[Source])(slotOf: (Source, Option[SourceData]) => SourceData): Boolean =
-    if (!SlotWrites.slotwise(sources, get(key)))
+    if !SlotWrites.slotwise(sources, get(key)) then
       putIfPresent(key, current => current.copy(data = sources.foldLeft(current.data)((data, source) => data + (source -> slotOf(source, data.get(source))))))
     else updateResident[Map[Source, SourceData]](key) { current =>
       // The write guard, asked of each slot written: `leanEqual` of the whole pair is exactly this, since nothing else differs.

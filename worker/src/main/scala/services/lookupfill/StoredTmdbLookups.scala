@@ -33,7 +33,7 @@ import services.identity.vocabulary.ObservationReads.Reading
 final class StoredTmdbLookups(store: TmdbStore, language: String, details: IdentityLookups, reads: ObservationReads,
                               unread: Long => Unit = _ => ())
     extends ForwardingIdentityLookups(details) {
-  import StoredTmdbLookups._
+  import StoredTmdbLookups.*
 
   // What the latest prefetch holds, for a caller announcing a round and asking it one by one (a replay's memo); a round
   // asked through [[fetch]] holds its own and never reads this. Each prefetch fills a holding of its OWN and puts it in place of the last, and a
@@ -82,7 +82,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
       .flatMap(heldDocument(TmdbKind.Query, _)).flatMap(d => peopleOf(d).take(MaxPersonCandidates)).map(_.value.toString))
     load(TmdbKind.Query, asked.collect { case CandidateQuery.Imdb(title) => title }.flatMap { title =>
       heldDocument(TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).toSeq
-        .flatMap(d => if (title.trim.isEmpty) Nil else ImdbSuggestion.followed(suggestionsOf(d))).map(TmdbStore.findId)
+        .flatMap(d => if title.trim.isEmpty then Nil else ImdbSuggestion.followed(suggestionsOf(d))).map(TmdbStore.findId)
     })
     // Each IMDb-titled question's suggestions: their titles, then the finds of those IMDb lists under the title.
     val titled = asked.collect { case CandidateQuery.ImdbTitled(title) => title }.flatMap { title =>
@@ -131,10 +131,10 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
     def directed(name: String): Answer[Seq[Hit]] =
       query(personSearchOf(name)).toAnswer.flatMap { search =>
         val people = peopleOf(search).take(MaxPersonCandidates).map(id => documentIn(holding, read, TmdbKind.Person, id.value.toString))
-        if (people.exists(_.isEmpty)) Answer.Unknown
+        if people.exists(_.isEmpty) then Answer.Unknown
         else Answer.sequence(people.flatten.map { p =>
           val directedIds = filmsOf(p, "directed")
-          hitsIn(holding, read, if (directedIds.nonEmpty) directedIds else filmsOf(p, "wrote"))
+          hitsIn(holding, read, if directedIds.nonEmpty then directedIds else filmsOf(p, "wrote"))
         }).map(_.flatten.distinctBy(_.tmdbId))
       }
     def suggestedMovies(title: String): Answer[Seq[ImdbSuggestion]] = query(TmdbStore.imdbSuggestionsId(title)).toAnswer.map(suggestionsOf)
@@ -150,7 +150,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   override def film(tmdbId: TmdbId): Answer[Option[Film]] = filmIn(holdingNow.get, reads.readingRecord(tmdbId), tmdbId)
 
   private def filmIn(now: Holding, read: Reading, tmdbId: TmdbId): Answer[Option[Film]] =
-    if (FallbackIds.isFallback(tmdbId)) fallbackFilm(now, read, tmdbId)
+    if FallbackIds.isFallback(tmdbId) then fallbackFilm(now, read, tmdbId)
     else { now.used(TmdbKind.Film, tmdbId.value.toString); Option(now.held(TmdbKind.Film).get(tmdbId.value.toString)) match {
       // One record object per film a prefetch holds: decoded again for every listing a family weighs against it, each
       // copy worked its titles, tokens and credits out afresh (worker-pl's identity model, JFR 2026-10-05). The document is
@@ -208,7 +208,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   /** `film` with the IMDb number its responses name: a record filed before the record carried one holds none, while
    *  the responses it was parsed from ([[TmdbStore.Partial]]) still hold TMDB's `imdb_id`. */
   private def withImdbNumber(film: Film, d: BsonDocument): Film =
-    if (film.imdbNumber > 0) film
+    if film.imdbNumber > 0 then film
     else partialFields(d, "imdb_id").filter(_.isString).map(value => IdentityMeasures.imdbNumber(ImdbId(value.asString.getValue))).find(_ > 0)
       .fold(film)(number => film.copy(imdbNumber = number))
 
@@ -217,7 +217,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   private def withRuntimes(film: Film, d: BsonDocument): Film = {
     val stated = partialFields(d, "runtime").filter(_.isInt32).map(_.asInt32.getValue).toSeq
     val runtimes = TmdbFilmRecord.runtimes(film.runtimes ++ stated)
-    if (runtimes == film.runtimes) film else film.copy(runtime = runtimes.headOption, alternativeRuntimes = runtimes.drop(1))
+    if runtimes == film.runtimes then film else film.copy(runtime = runtimes.headOption, alternativeRuntimes = runtimes.drop(1))
   }
 
   /** A fallback source's film: IMDb's record of the title, as `ImdbClient.identityRecord` read it. */
@@ -251,7 +251,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   /** The films `ids` name, each as its record or hit reads — `Unknown` while any is not held. */
   private def hitsIn(holding: Holding, read: Reading, ids: Seq[TmdbId]): Answer[Seq[Hit]] = {
     val found = ids.map(hitIn(holding, read, _))
-    if (found.exists(_.isEmpty)) Answer.Unknown else Answer.Known(found.flatten)
+    if found.exists(_.isEmpty) then Answer.Unknown else Answer.Known(found.flatten)
   }
 
   /** A film's hit, filed with `reads` under its document's key: its change re-asks the question. */
@@ -290,14 +290,14 @@ object StoredTmdbLookups {
 
     def load(kind: TmdbKind, ids: Seq[String])(read: Seq[String] => Map[String, BsonDocument]): Unit = {
       val wanted = ids.distinct.filterNot(held(kind).containsKey)
-      val got    = if (wanted.isEmpty) Map.empty[String, BsonDocument]
+      val got    = if wanted.isEmpty then Map.empty[String, BsonDocument]
                    else read(wanted)
       wanted.foreach(id => held(kind).put(id, Held(got.get(id))))
     }
 
     def loadHits(store: TmdbStore, ids: Seq[String]): Unit = {
       val wanted = ids.distinct.filterNot(hits.containsKey)
-      if (wanted.nonEmpty) { val got = store.filmHits(wanted); wanted.foreach(id => hits.put(id, got.get(id))) }
+      if wanted.nonEmpty then { val got = store.filmHits(wanted); wanted.foreach(id => hits.put(id, got.get(id))) }
     }
   }
 

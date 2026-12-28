@@ -40,7 +40,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome, SynopsisSimilarity, TextNormaliz
  *      URLs"; the same rationale applies to Filmweb).
  */
 class FilmwebClient(http: HttpFetch) {
-  import FilmwebClient._
+  import FilmwebClient.*
 
   /** Best-effort lookup. Returns None when no candidate clears the title +
    *  optional director bar. `fallback` is tried only after the primary query
@@ -120,11 +120,11 @@ class FilmwebClient(http: HttpFetch) {
 
   /** Every candidate `/preview`-enriched when the caller supplied directors to verify; else as they are. */
   private def previewedWhenVerifying(candidates: Seq[Candidate], directors: Set[String]): Seq[Candidate] =
-    if (directors.isEmpty) candidates else candidates.map(withPreview)
+    if directors.isEmpty then candidates else candidates.map(withPreview)
 
   /** A winner-only /preview when director verification was skipped (caller didn't supply directors), so the Filmweb
    *  slot carries its full content (directors + genres + plot) — one extra round-trip, only on the winner. */
-  private def withPreviewIfBare(picked: Candidate): Candidate = if (picked.bare) withPreview(picked) else picked
+  private def withPreviewIfBare(picked: Candidate): Candidate = if picked.bare then withPreview(picked) else picked
 
   /** `c` with the directors, genres and plot its `/preview` carries, when it answers. */
   private def withPreview(c: Candidate): Candidate =
@@ -148,7 +148,7 @@ class FilmwebClient(http: HttpFetch) {
     // A 404 here is Filmweb saying "nothing matches", which is the same answer as
     // an empty result list; anything else is a failed read and propagates.
     api(s"$ApiBase/live/search?query=${urlEncode(FilmwebSearchQuery.withinLimit(deburr(title)))}") { (url, found: FilmwebWire.Search) =>
-      if (found.searchHits.isDefined) ReadOutcome.Answered(searchHitsOf(found))
+      if found.searchHits.isDefined then ReadOutcome.Answered(searchHitsOf(found))
       else ReadOutcome.unexpectedBody(url, "no searchHits", found.toString)
     }.getOrElse(Seq.empty)
 
@@ -204,7 +204,7 @@ class FilmwebClient(http: HttpFetch) {
 
   private def searchHitsOf(found: FilmwebWire.Search): Seq[SearchHit] =
     found.searchHits.getOrElse(Nil).flatMap { hit =>
-      for { k <- hit.kind if k == "film" || k == "serial"; i <- hit.id.map(FilmwebId(_)) } yield SearchHit(i, k)
+      for  k <- hit.kind if k == "film" || k == "serial"; i <- hit.id.map(FilmwebId(_))  yield SearchHit(i, k)
     }
 
   def parseInfo(body: String): Option[FilmInfo] = infoOf(Json.parse(body).as[FilmwebWire.Info])
@@ -274,7 +274,7 @@ class FilmwebClient(http: HttpFetch) {
     referenceSynopsis: Option[String] = None,
     aliases:           Seq[String]    = Nil
   ): Option[Candidate] = {
-    if (candidates.isEmpty || query.trim.isEmpty) None
+    if candidates.isEmpty || query.trim.isEmpty then None
     else {
       val knownAs = (query +: aliases).filter(_.trim.nonEmpty).distinct
       val directorAccepted = candidates.filter { c =>
@@ -296,7 +296,7 @@ class FilmwebClient(http: HttpFetch) {
       // (legacy behaviour) stands.
       sorted.headOption.flatMap { top =>
         val tied = sorted.takeWhile(c => sortKey(c) == sortKey(top))
-        if (tied.lengthCompare(1) > 0) brokenTie(tied, referenceSynopsis, narrowed = year.nonEmpty || directors.nonEmpty)
+        if tied.lengthCompare(1) > 0 then brokenTie(tied, referenceSynopsis, narrowed = year.nonEmpty || directors.nonEmpty)
         else Some(top)
       }
     }

@@ -28,14 +28,14 @@ final class HostRecovery(memory: QuestionMemory, open: () => Set[Question], askA
                          clock: Clock, report: String => Unit = HostRecovery.log) {
 
   /** A host's breaker changed state: a host back is [[recovered]], any other transition nothing. */
-  def heard(host: String, transition: Transition): Unit = if (HostRecovery.recovers(transition)) { val _ = recovered(host) }
+  def heard(host: String, transition: Transition): Unit = if HostRecovery.recovers(transition) then { val _ = recovered(host) }
 
   /** `host` is back: its failures released and the open questions that failed against it queued again — those queued. */
   def recovered(host: String): Set[Question] = {
     val again = memory.failedAgainst(host, open())
     val now   = clock.instant()
     memory.recovered(host, now)
-    if (again.nonEmpty) askAgain(again, now)
+    if again.nonEmpty then askAgain(again, now)
     fill(now)
     report(s"$host back: ${again.size} questions asked again")
     again

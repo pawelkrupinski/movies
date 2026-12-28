@@ -45,7 +45,7 @@ final class BootCorpusStudy(normalizer: TitleNormalizer, clock: java.time.Clock,
   def bootPage(rows: Seq[StoredMovieRecord]): Unit =
     // Only while the boot reads have not yet looked for it. If they have, they read for themselves,
     // and deriving it now would only cost CPU.
-    if (state.compareAndSet(State.Open, State.Studying(study.get.future))) {
+    if state.compareAndSet(State.Open, State.Studying(study.get.future)) then {
       studyYear.set(Some(LatestTitleYear.of(clock)))
       derive(rows)
     } else state.get match {

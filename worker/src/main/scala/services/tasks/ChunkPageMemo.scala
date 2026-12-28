@@ -71,9 +71,9 @@ object KeyedChunkPageMemo {
     def encode(row: Row): Document =
       Document("page" -> row.entry.page, "parser" -> row.entry.parser, "slice" -> row.entry.slice, Stamp -> java.util.Date.from(row.at))
     def decode(d: Document): Option[Row] =
-      for { page <- d.get("page").map(_.asString.getValue); parser <- d.get("parser").filter(_.isString).map(_.asString.getValue)
+      for  page <- d.get("page").map(_.asString.getValue); parser <- d.get("parser").filter(_.isString).map(_.asString.getValue)
             slice <- d.get("slice").map(_.asString.getValue)
-            at    <- d.get(Stamp).filter(_.isDateTime).map(v => Instant.ofEpochMilli(v.asDateTime.getValue)) }
+            at    <- d.get(Stamp).filter(_.isDateTime).map(v => Instant.ofEpochMilli(v.asDateTime.getValue)) 
       yield Row(ChunkPageMemo.Entry(page, parser, slice), at)
     override def stampField: Option[String] = Some(Stamp)
   }

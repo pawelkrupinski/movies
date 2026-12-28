@@ -110,7 +110,7 @@ class ReadModelProjector private[readmodel] (
       ReadModelProjector.this.heal(id, metadataHash, absentCards, absentVenues)
     def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId] = memo.phantomsOf(rowId, metadataHash)
     def noteRowCards(rowId: FilmId, cards: Set[CardId]): Unit =
-      if (!lastCardsByRow.contains(rowId)) lastCardsByRow.update(rowId, cards)
+      if !lastCardsByRow.contains(rowId) then lastCardsByRow.update(rowId, cards)
     def recordRowCards(rowId: FilmId, cards: Set[CardId]): Unit = lastCardsByRow.update(rowId, cards)
     def retainRows(live: FilmId => Boolean): Unit = memo.retainRows(live)
     def removeCard(filmId: CardId, audit: String): Unit = cardStore.remove(filmId, audit)
@@ -129,7 +129,7 @@ class ReadModelProjector private[readmodel] (
       // A second way out of a first-publish hold besides the task scheduled for its end: that
       // task may be claimed by a replica other than the one holding the card.
       // A row it could not read keeps its hold for the next sweep — see `releaseExpired`.
-      if (shareCardGate.holdsAny) { val _ = releaseExpired() }
+      if shareCardGate.holdsAny then { val _ = releaseExpired() }
       ()
     }
 
@@ -153,7 +153,7 @@ class ReadModelProjector private[readmodel] (
       case Right(byCard) =>
         sweep.noteApplied(rowId)
         byCard.foreach(cardStore.writeVenues)
-        if (shareCardGate.holdsAny) { val _ = releaseExpired()(using LatestTitleYear.of(clock)) }
+        if shareCardGate.holdsAny then { val _ = releaseExpired()(using LatestTitleYear.of(clock)) }
         services.movies.VenueVerdict.Applied
     }
   }
@@ -186,7 +186,7 @@ class ReadModelProjector private[readmodel] (
    *  anything the change stream missed. */
   private def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = {
     val rowId = partition.stored.id
-    if (!partition.stored.readyToProject) { retireUnready(rowId); 0 }
+    if !partition.stored.readyToProject then { retireUnready(rowId); 0 }
     else projectReady(rowId, partition, trigger)
   }
 
@@ -207,7 +207,7 @@ class ReadModelProjector private[readmodel] (
     val drift   = Option.when(trigger == ProjectTrigger.Content)(new RowDriftLog)
     val now     = clock.millis()
     val publish = variants.flatMap { case (projected, screenings) =>
-      val admitted = if (screenings.nonEmpty && !memo.served(projected._id)) shareCardGate.admitFirst(rowId, projected, now) else Some(shareCardGate.admit(projected))
+      val admitted = if screenings.nonEmpty && !memo.served(projected._id) then shareCardGate.admitFirst(rowId, projected, now) else Some(shareCardGate.admit(projected))
       admitted.map(_ -> screenings)
     }
     val written = publish.map { case (movie, screenings) => cardStore.write(movie, screenings, drift) }.sum
@@ -281,7 +281,7 @@ class ReadModelProjector private[readmodel] (
   def releaseExpiredHolds(): Unit = {
     val unread = releaseExpired()(using LatestTitleYear.of(clock))
     // Throw so the task that asked retries: the holds are still there to release.
-    if (unread.nonEmpty)
+    if unread.nonEmpty then
       throw new IllegalStateException(s"could not read ${unread.size} held row(s) to publish (${unread.take(5).mkString(", ")}); holds kept")
   }
 
@@ -316,7 +316,7 @@ class ReadModelProjector private[readmodel] (
    *  screens), a variant card that appears or goes (a derivation that moves those is not
    *  cards-only), and a row that lost its readiness. */
   private def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = {
-    if (!partition.stored.readyToProject) 0
+    if !partition.stored.readyToProject then 0
     else {
       val cards = cardProjection.cards(partition, ProjectTrigger.Derivation).map(_._1)
       cards.filter(card => lastMovie.contains(card._id) && !shareCardGate.holds(card._id))
@@ -355,7 +355,7 @@ class ReadModelProjector private[readmodel] (
       val written  = (venue: ScreeningId) => lastScreenings.holds(venue)
       val repaired = absentCards.count(lastMovie.contains) + absentVenues.count(written)
       val phantoms = absentVenues.filterNot(written).toSet
-      if (phantoms.nonEmpty) healedClean.update(id, (metadataHash, memo.phantomsOf(id, metadataHash) ++ phantoms))
+      if phantoms.nonEmpty then healedClean.update(id, (metadataHash, memo.phantomsOf(id, metadataHash) ++ phantoms))
       HealOutcome.of(whole, repaired)
     }
   }

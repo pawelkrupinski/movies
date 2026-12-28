@@ -21,7 +21,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
   def plan(filmId: CardId, venues: Seq[ReadModelProjection.VenueScreening]): Seq[PlannedScreening] = {
     val planned  = venues.map { venue =>
       val input = venue.inputHash
-      val built = if (lastScreenings.get(filmId, venue._id).exists(_.input.contains(input))) None else Some(venue.screening)
+      val built = if lastScreenings.get(filmId, venue._id).exists(_.input.contains(input)) then None else Some(venue.screening)
       PlannedScreening(venue._id, input, built)
     }
     val rebuilt = planned.count(_.built.isDefined)
@@ -35,8 +35,8 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
     val changes = ScreeningRowWrites.changesOf(lastScreenings.of(filmId), next)
     writer.upsertScreenings(changes.upserts)
     changes.deletes.foreach(writer.deleteScreening)
-    if (changes.upserts.nonEmpty) metrics.recordWrite(Target.Screening, Op.Upsert, changes.upserts.size)
-    if (changes.deletes.nonEmpty) metrics.recordWrite(Target.Screening, Op.Delete, changes.deletes.size)
+    if changes.upserts.nonEmpty then metrics.recordWrite(Target.Screening, Op.Upsert, changes.upserts.size)
+    if changes.deletes.nonEmpty then metrics.recordWrite(Target.Screening, Op.Delete, changes.deletes.size)
     lastScreenings.update(filmId, changes.memory)
     ScreeningDiff(changes.upserts.map(_._id), changes.deletes)
   }
@@ -48,7 +48,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
   def applyVenues(card: CardId, changed: Seq[ReadModelProjection.VenueScreening]): Unit = {
     val applied = ScreeningRowWrites.venuesApplied(venue => lastScreenings.get(card, venue._id), changed)
     applied.upserts.foreach(writer.upsertScreening)
-    if (applied.upserts.nonEmpty) metrics.recordWrite(Target.Screening, Op.Upsert, applied.upserts.size)
+    if applied.upserts.nonEmpty then metrics.recordWrite(Target.Screening, Op.Upsert, applied.upserts.size)
     metrics.recordVenueProjection(rebuilt = changed.size, reused = lastScreenings.size(card) - changed.size)
     lastScreenings.updateRows(card, applied.updated)
   }
@@ -74,7 +74,7 @@ private[readmodel] object ScreeningRowWrites {
       venue._id -> known.filter(_.input.contains(input)).getOrElse {
         val screening = venue.screening
         val output    = screening.##
-        if (!known.exists(_.output == output)) upserts += screening
+        if !known.exists(_.output == output) then upserts += screening
         WrittenScreening(output, Some(input))
       }
     }
@@ -90,7 +90,7 @@ private[readmodel] object ScreeningRowWrites {
       val output = planned.built match {
         case Some(screening) =>
           val hash = screening.##
-          if (!previous.get(planned._id).exists(_.output == hash)) upserts += screening
+          if !previous.get(planned._id).exists(_.output == hash) then upserts += screening
           hash
         case None => previous(planned._id).output
       }

@@ -14,7 +14,7 @@ final class RecordedSlotFingerprints(fingerprints: VenueSlotFingerprints, logger
   private val recorded = new AtomicReference(Option.empty[Set[Long]])
 
   /** Seed `slotMemo`, before the first projection after a boot, with the slots the last run kept. */
-  def seed(slotMemo: VenueSlotMemo): Unit = if (recorded.get.isEmpty) {
+  def seed(slotMemo: VenueSlotMemo): Unit = if recorded.get.isEmpty then {
     val stored = Try(fingerprints.all()).fold(e => { logger.warn("identity projection: reading the venue slot fingerprints failed; " +
       "the first projection builds every slot", e); Set.empty[Long] }, identity)
     slotMemo.seed(stored)

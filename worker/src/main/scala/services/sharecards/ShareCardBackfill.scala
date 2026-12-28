@@ -61,7 +61,7 @@ class ShareCardBackfill(
    *  after a sweep whose read failed — and top the queue up. */
   def afterPrune(mode: PruneMode): Unit = written("a prune pass") {
     state.update(_.dueAfterPrune(mode))
-    if (state.get.sweepDue) sweep()
+    if state.get.sweepDue then sweep()
     topUp()
   }
 
@@ -101,7 +101,7 @@ class ShareCardBackfill(
   /** Enqueue what the last sweep found missing while the render backlog has room: the pending films while the room
    *  lasts, then a retry of the posterless ones in what room is left. */
   private def topUp(): Unit =
-    if (state.get.hasBacklogWork) tools.WarnedRead.option(logger, "share cards backfill: the render backlog count")(queue.waitingCount(TaskType.RenderShareCard)).foreach { backlog =>
+    if state.get.hasBacklogWork then tools.WarnedRead.option(logger, "share cards backfill: the render backlog count")(queue.waitingCount(TaskType.RenderShareCard)).foreach { backlog =>
       val roomLeft = drain(maxBacklog.value - backlog)
       publish()
       retryPosterless(roomLeft)
@@ -119,7 +119,7 @@ class ShareCardBackfill(
   private def askFor(filmId: CardId): Int =
     state.get.tracked.get(filmId).fold(0) { film =>
       val answer = Answer.of(service.request(film.inputs, askedAt = film.readAt))
-      if (answer.recheck) recheck(filmId)
+      if answer.recheck then recheck(filmId)
       answer.enqueued
     }
 
@@ -135,10 +135,10 @@ class ShareCardBackfill(
     // Both reads must be whole. An unread `web_movies` used to come back empty and pass as
     // "no film expects a card": the sweep then ENDED — coverage cleared, nothing pending,
     // and no retry until the next sweep a day later.
-    val read = for {
+    val read = for
       screenings <- reader.findAllScreeningRefsChecked()
       movies     <- reader.findAllMoviesChecked()
-    } yield (screenings, movies)
+    yield (screenings, movies)
     read.answered.fold(logger.warn(s"share cards backfill: read-model read ${read.explain} — sweep skipped, retried at the next prune pass."))(
       (screenings, movies) => applySweep(screenings.map(_.filmId), movies, sweptAt))
   }
@@ -198,7 +198,7 @@ object ShareCardBackfill {
     def projected(filmId: CardId, film: Tracked): BackfillState = copy(tracked = tracked + (filmId -> film))
     def retired(filmId: CardId, at: Instant): BackfillState = copy(tracked = tracked - filmId, uncovered = uncovered - filmId, departed = departed + (filmId -> at))
     /** What the disk holds of the film's card for its latest inputs. */
-    def covering(filmId: CardId, onDisk: Option[String]): BackfillState = copy(uncovered = if (onDisk.isDefined) uncovered - filmId else uncovered + filmId)
+    def covering(filmId: CardId, onDisk: Option[String]): BackfillState = copy(uncovered = if onDisk.isDefined then uncovered - filmId else uncovered + filmId)
     def swept(kept: Map[CardId, Tracked], plan: Sweep): BackfillState =
       copy(tracked = kept, departed = Map.empty, uncovered = plan.uncovered, pending = plan.pending, posterless = plan.posterless, sweep = Sweeping.Done)
     def hasBacklogWork: Boolean = pending.nonEmpty || posterless.nonEmpty
@@ -215,8 +215,8 @@ object ShareCardBackfill {
     }
     /** What the gauge shows: nothing before the first sweep, withdrawn with no film tracked, else the share covered. */
     def coverage: Coverage =
-      if (sweep == Sweeping.First) Coverage.NotSwept
-      else if (tracked.isEmpty) Coverage.NoneOnScreen
+      if sweep == Sweeping.First then Coverage.NotSwept
+      else if tracked.isEmpty then Coverage.NoneOnScreen
       else Coverage.Share((tracked.size - uncovered.size).toDouble / tracked.size)
   }
 
@@ -238,7 +238,7 @@ object ShareCardBackfill {
   private[sharecards] enum Answer derives CanEqual {
     case Recheck, Enqueued, Other
     def recheck: Boolean = this == Recheck
-    def enqueued: Int    = if (this == Enqueued) 1 else 0
+    def enqueued: Int    = if this == Enqueued then 1 else 0
   }
   private[sharecards] object Answer {
     def of(requested: Option[EnqueueResult]): Answer = requested match {
@@ -268,7 +268,7 @@ object ShareCardBackfill {
   /** The backfill's trigger for a task completion, if it is one. */
   def trigger(event: DomainEvent): Option[Trigger] = event match {
     case TaskFinished(TaskType.PruneShareCards, _, payload) =>
-      Some(Trigger.Prune(if (payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget)) PruneMode.Budget else PruneMode.Daily))
+      Some(Trigger.Prune(if payload.get(PruneShareCardsWork.ModeKey).contains(PruneShareCardsWork.Budget) then PruneMode.Budget else PruneMode.Daily))
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
       ShareCardInputs.fromPayload(payload).map(inputs => Trigger.Render(inputs.filmId))
     case _ => None

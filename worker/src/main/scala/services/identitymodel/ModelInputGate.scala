@@ -81,17 +81,17 @@ final class ModelInputGate(
                       written: mutable.ArrayBuffer[PendingListingStore.Pending], released: mutable.ArrayBuffer[ListingKey]): Boolean = {
     val prior = engine.held(listing.key).orElse(standInFor(engine, venue, listing, billed))
     val waits = awaitingOf(prior, listing)
-    if (waits.isEmpty) { release(listing.key, released); true }
+    if waits.isEmpty then { release(listing.key, released); true }
     else { hold(venue, listing, prior, waits, now, written); false }
   }
 
   /** The questions `listing` waits on: none when billed as the model holds it (`prior`). */
   private def awaitingOf(prior: Option[Listing], listing: Listing): Set[Question] =
-    if (prior.exists(ModelInputGate.billedAlike(_, listing))) Set.empty else readiness.awaiting(listing)
+    if prior.exists(ModelInputGate.billedAlike(_, listing)) then Set.empty else readiness.awaiting(listing)
 
   /** The questions `listing` waits on, none once it is overdue: taken in whatever it still waits on. */
   private def awaitingUnless(hold: Holding.Wait, listing: Listing): Set[Question] =
-    if (hold == Holding.Wait.Overdue) Set.empty else readiness.awaiting(listing)
+    if hold == Holding.Wait.Overdue then Set.empty else readiness.awaiting(listing)
 
   /** `key`'s hold, if any, let go: its row `released`. */
   private def release(key: ListingKey, released: mutable.ArrayBuffer[ListingKey]): Unit =
@@ -122,7 +122,7 @@ final class ModelInputGate(
     val bootPromoted = steps.flatMap(_.bootPromoted)
     steps.flatMap(_.bounded).foreach(held => metrics.bounded(Seq(held)))
     persist(Nil, released, now)
-    if (bootPromoted.nonEmpty) metrics.promoted(bootPromoted, IdentityModelMetrics.Phase.Boot)
+    if bootPromoted.nonEmpty then metrics.promoted(bootPromoted, IdentityModelMetrics.Phase.Boot)
     logResumed(rows.nonEmpty, released.size, now)
     report(now)
     steps.flatMap(_.listing)
@@ -146,10 +146,10 @@ final class ModelInputGate(
   /** The take-up's line, when any row was read: the listings held again on their questions, the oldest twenty named, and
    *  how many released. */
   private def logResumed(anyRows: Boolean, released: Int, now: Long): Unit =
-    if (anyRows) logger.info(s"identity model: ${pending.size} listing(s) held on their questions resumed, $released released" +
+    if anyRows then logger.info(s"identity model: ${pending.size} listing(s) held on their questions resumed, $released released" +
       pending.values.asScala.toSeq.sortBy(_.since).take(20).map(h => s"; ${ModelInputGate.described(h.newest.key)} " +
         s"held ${(now - h.since) / 60000} min on ${h.waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}" +
-        (if (h.ready.isEmpty) " (no version taken in)" else "")).mkString)
+        (if h.ready.isEmpty then " (no version taken in)" else "")).mkString)
 
   /** The version the model holds of `listing` under ANOTHER key at its venue -- the same clean title, a key the scrape no
    *  longer bills: the venue re-keyed it (a page the scrape dropped turned its Native key Published, DE Mal seh'n Kino's "IF
@@ -165,8 +165,8 @@ final class ModelInputGate(
   private def promote(skip: ListingKey => Boolean, now: Long): Seq[Listing] = {
     val taken = Holding.candidates(pending.values.asScala.toSeq, skip).flatMap(promoted(_, now))
     val told  = Holding.reported(taken)
-    if (told.inTime.nonEmpty) metrics.promoted(told.inTime, IdentityModelMetrics.Phase.Drain)
-    if (told.bounded.nonEmpty) boundedTold(told.bounded, taken.filter(_.late))
+    if told.inTime.nonEmpty then metrics.promoted(told.inTime, IdentityModelMetrics.Phase.Drain)
+    if told.bounded.nonEmpty then boundedTold(told.bounded, taken.filter(_.late))
     taken.map(_.listing)
   }
 
@@ -211,7 +211,7 @@ final class ModelInputGate(
    *  or its release): one that fails is logged, never the drain's failure, and its keys are written again by the next. */
   private def persist(written: Seq[PendingListingStore.Pending], released: Seq[ListingKey], now: Long): Unit = {
     val write = Holding.write(written, released, unwritten.get, key => Option(pending.get(key)))
-    if (!write.isEmpty) {
+    if !write.isEmpty then {
       val sent = attempt(write, now)
       val _ = unwritten.updateAndGet(Holding.unwrittenAfter(_, write, sent))
     }
@@ -225,7 +225,7 @@ final class ModelInputGate(
       e => {
         val run  = FailureRun.failed(writeFailures.getAndUpdate(previous => Some(FailureRun.failed(previous, now))), now)
         val line = s"identity model: the held listings could not be written -- written again at the next drain (${run.count} in a row): $e"
-        if (run.attempt == FailureRun.Attempt.GaveUp) logger.error(line) else logger.warn(line)
+        if run.attempt == FailureRun.Attempt.GaveUp then logger.error(line) else logger.warn(line)
         Holding.Sent.Failed
       },
       _ => { writeFailures.set(None); Holding.Sent.Went })

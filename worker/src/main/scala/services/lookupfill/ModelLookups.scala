@@ -41,7 +41,7 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
    *  stage asks TMDB to read again (`agreement.AgreementStage.wanted`, its `Question.Record`s) — else the day of the record asked live. */
   override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = {
     val asked = film(tmdbId)
-    if (asked.isAnswered && stored.film(tmdbId).isAnswered) stored.releaseDay(tmdbId)
+    if asked.isAnswered && stored.film(tmdbId).isAnswered then stored.releaseDay(tmdbId)
     else asked.map(_.flatMap(_.released))
   }
   // a film's facts, cast and overview are one record, one question: asked through its record, then read off the store
@@ -54,7 +54,7 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
     val fromStore = stored.fetch(questions)
     val gaps = questions.searches.filterNot(fromStore.searches(_).isAnswered).map(Question.Candidate(_)) ++
       questions.records.filterNot(fromStore.records(_).isAnswered).map(Question.FilmRecord(_))
-    val read = if (gaps.isEmpty) fromStore else fromStore ++ askedLive(gaps)
+    val read = if gaps.isEmpty then fromStore else fromStore ++ askedLive(gaps)
     givenUpIn(questions, read)
   }
 
@@ -64,7 +64,7 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
   private def askedLive(gaps: Seq[Question]): AnswerSnapshot = {
     val now = clock.instant()
     val due = gaps.filter(asks.due(gaps.toSet, now))
-    if (due.isEmpty) AnswerSnapshot.Empty else askedAt(due, now)
+    if due.isEmpty then AnswerSnapshot.Empty else askedAt(due, now)
   }
 
   /** `due` asked live side by side, each answered as the store holds it once filed, and left unanswered remembered at `now`. */
@@ -86,12 +86,12 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
    *  the host its read went to ([[LiveAsks.LiveRead.failedHost]]: an IMDb suggestion's is IMDb's), whose recovery
    *  releases it. */
   private def remembered(question: Question, answer: Answer[?], asked: LiveAsks.LiveRead[?], now: java.time.Instant): Unit =
-    if (!answer.isAnswered) asks.unanswered(question, asked.failed, asked.failedHost, now)
+    if !answer.isAnswered then asks.unanswered(question, asked.failed, asked.failedHost, now)
 
   /** A question asked alone: the store's answer -- a replay's memo announced its round to the store's holding -- and on
    *  a gap, a round of one asked live. */
   private def alone[A](question: Question, fromStore: Answer[A])(in: AnswerSnapshot => Option[Answer[A]]): Answer[A] =
-    unlessGivenUp(question, if (fromStore.isAnswered) fromStore else in(askedLive(Seq(question))).getOrElse(fromStore))
+    unlessGivenUp(question, if fromStore.isAnswered then fromStore else in(askedLive(Seq(question))).getOrElse(fromStore))
 
   /** `read`, each question still unanswered that the memory has GIVEN UP on (failed its kind's give-up count in a row)
    *  `Failed`: decided on as no evidence, never awaited (docs/design/identity-structural-fixes.md fix 4b; the owner,
@@ -104,7 +104,7 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
     read.copy(
       searches = read.searches.map { case (query, answer) => query -> unlessGivenUp(Question.Candidate(query), answer) },
       records  = read.records.map { case (id, answer) => id -> unlessGivenUp(Question.FilmRecord(id), answer) },
-      pages    = if (pages.isEmpty) read.pages else read.pages ++ pages.map(_ -> Answer.Failed))
+      pages    = if pages.isEmpty then read.pages else read.pages ++ pages.map(_ -> Answer.Failed))
   }
 
   private def unlessGivenUp[A](question: Question, answer: Answer[A]): Answer[A] =
@@ -144,7 +144,7 @@ object LiveAsks {
     new LiveAsks {
       def due(questions: Set[Question], now: java.time.Instant): Set[Question] = memory.due(questions, now)
       def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit =
-        if (failed) { val _ = memory.failed(Seq(question), now, host) } else memory.unanswered(Seq(question), now)
+        if failed then { val _ = memory.failed(Seq(question), now, host) } else memory.unanswered(Seq(question), now)
       def givenUp(question: Question): Boolean = settled(question)
     }
   }

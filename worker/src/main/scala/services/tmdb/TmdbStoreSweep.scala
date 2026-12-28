@@ -37,7 +37,7 @@ final class TmdbStoreSweep(
   markerGrace: FiniteDuration = QuestionPolicies.MarkerGrace,
   keepFamily:  FiniteDuration = QuestionPolicies.KeepFamily
 ) extends Logging {
-  import TmdbStoreSweep._
+  import TmdbStoreSweep.*
 
   def sweep(): Swept = {
     val now     = clock.millis()
@@ -66,7 +66,7 @@ object TmdbStoreSweep {
   /** The sweep's log line. */
   private[tmdb] def summaryOf(swept: Swept, markerGrace: FiniteDuration, keepUnread: FiniteDuration): String =
     s"TMDB store sweep: ${swept.deleted} deleted (${swept.markers} of them gap markers past ${markerGrace.toDays}d)" +
-      (if (swept.modelUp) s"; answers unread by the model and unfetched for ${keepUnread.toDays}d included"
+      (if swept.modelUp then s"; answers unread by the model and unfetched for ${keepUnread.toDays}d included"
        else "; no model taken up, so no answer was deleted")
 
   /** Is the document `id` of `kind` a gap marker: in the markers' own collection, or a question memory's row? */
@@ -80,14 +80,14 @@ object TmdbStoreSweep {
       scanned.map((kind, stamped) => kind -> stamped.filter((id, at) => doomed(kind, id, at, live)))
 
     /** How far back `kind`'s scan reads: a family's answers by their own keep, every other kind by the later of the two. */
-    def scannedBefore(kind: TmdbKind): Long = if (kind == TmdbKind.Family) family else math.max(answer, marker)
+    def scannedBefore(kind: TmdbKind): Long = if kind == TmdbKind.Family then family else math.max(answer, marker)
 
     /** Is the document `id` of `kind`, fetched `at`, past its keep: a family's answer before `family`, a gap marker
      *  ([[isMarker]]) before `marker`, any other answer before `answer` and unread by the model taken up (`live`: none
      *  taken up, none deleted)? */
     def doomed(kind: TmdbKind, id: String, at: Long, live: Option[Set[String]]): Boolean =
-      if (kind == TmdbKind.Family) at < family
-      else if (isMarker(kind, id)) at < marker
+      if kind == TmdbKind.Family then at < family
+      else if isMarker(kind, id) then at < marker
       else at < answer && live.exists(keys => !keys.contains(TmdbStore.keyOf(kind, id)))
   }
   private[tmdb] object Cutoffs {

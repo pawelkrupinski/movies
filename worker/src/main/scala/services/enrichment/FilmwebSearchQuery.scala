@@ -11,10 +11,10 @@ object FilmwebSearchQuery {
   /** `query` cut to the whole words that fit in [[MaxLength]]: the film's name leads an event title, and the pick
    *  still checks title, year and director, so a cut tail costs no wrong match. */
   def withinLimit(query: String): String =
-    if (query.length <= MaxLength) query
+    if query.length <= MaxLength then query
     else {
       val head      = query.take(MaxLength + 1)
       val lastSpace = head.lastIndexOf(' ')
-      (if (lastSpace > 0) head.take(lastSpace) else query.take(MaxLength)).trim
+      (if lastSpace > 0 then head.take(lastSpace) else query.take(MaxLength)).trim
     }
 }

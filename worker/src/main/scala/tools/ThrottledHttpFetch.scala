@@ -99,11 +99,11 @@ class ThrottledHttpFetch(
     // next one rather than being double-counted at the edge.
     val nowMs = clock.instant().toEpochMilli
     val since = s.lastSummaryMs.get()
-    if (nowMs - since >= summaryInterval.toMillis && s.lastSummaryMs.compareAndSet(since, nowMs)) {
+    if nowMs - since >= summaryInterval.toMillis && s.lastSummaryMs.compareAndSet(since, nowMs) then {
       val total = s.requests.getAndSet(0)
       val t429  = s.throttled.getAndSet(0)
       val other = s.failed.getAndSet(0)
-      val clean = if (total == 0) 100.0 else 100.0 * (total - t429 - other) / total
+      val clean = if total == 0 then 100.0 else 100.0 * (total - t429 - other) / total
       val pace  = paceFor(s"https://$host/")
         .map(d => s"${d.toMillis}ms").getOrElse("unpaced")
       val msg = f"pace-report $host: $total%d requests, $t429%d throttled (429/503/timeout), $other%d failed otherwise, $clean%.1f%% clean, pace=$pace"
@@ -139,7 +139,7 @@ class ThrottledHttpFetch(
   private def gate(host: String, pause: FiniteDuration): Unit = {
     record(host, ThrottledHttpFetch.CallTally.Throttled)
     val until = clock.instant().plusMillis(pause.toMillis)
-    val _ = pausedUntil.merge(host, until, (held, asked) => if (asked.isAfter(held)) asked else held)
+    val _ = pausedUntil.merge(host, until, (held, asked) => if asked.isAfter(held) then asked else held)
   }
 
   // the gate is keyed by host alone: the url is only the breaker's to log
@@ -162,7 +162,7 @@ class ThrottledHttpFetch(
     case ThrottledHttpFetch.Response.PauseAndRetry(code, retryAfter) =>
       val pause = backoff(retryAfter, n)
       gate(host, pause)
-      if (n >= maxAttempts) {
+      if n >= maxAttempts then {
         logger.error(s"HTTP $code from $host — exhausted $maxAttempts attempts; propagating.")
         throw e
       }

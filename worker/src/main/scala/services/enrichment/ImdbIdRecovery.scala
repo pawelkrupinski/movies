@@ -26,7 +26,7 @@ final class ImdbIdRecovery(cache: MovieCache, ladder: ImdbIdLadder, clock: java.
       val found   = ladder.lookupId(ImdbIdQuery.of(searchTitle, year, record), now)
       val outcome = ImdbIdRecovery.decide(found, key, record, found.fold(Nil)(_ => cache.entries), searchTitle)
       outcome.write.foreach(cache.putIfPresent(key, _))
-      if (outcome.refused) logger.warn(outcome.message) else logger.info(outcome.message)
+      if outcome.refused then logger.warn(outcome.message) else logger.info(outcome.message)
     }
   }
 }

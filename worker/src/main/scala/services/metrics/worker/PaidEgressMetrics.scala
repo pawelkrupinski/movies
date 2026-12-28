@@ -36,7 +36,7 @@ class PaidEgressMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
     .labelNames("country", "provider", "outcome")
     .register(registry)
 
-  for (c <- countryCodes; p <- PaidEgressMetrics.Provider.all; o <- HttpOutcome.all)
+  for c <- countryCodes; p <- PaidEgressMetrics.Provider.all; o <- HttpOutcome.all do
     requests.labelValues(c, p, o)
 
   /** The recorder one country's `provider` leg is wrapped with. */

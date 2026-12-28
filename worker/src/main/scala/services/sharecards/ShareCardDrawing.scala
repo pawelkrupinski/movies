@@ -128,7 +128,7 @@ object ShareCardDrawing {
     def of(next: ShareCardInputs, existing: Option[String]): Card = existing match {
       case Some(version) if next.isPosterless(version) => Posterless(version)
       case Some(version)                               => OnPoster(version)
-      case None                                        => if (next.posterUrls.isEmpty) UndrawnWithoutPoster else Undrawn
+      case None                                        => if next.posterUrls.isEmpty then UndrawnWithoutPoster else Undrawn
     }
   }
 

@@ -16,7 +16,7 @@ object FailedAskHost {
       case open: CircuitOpenException    => Some(open.host)
       case body: UnexpectedBodyException => urlHost(body.url)
       case other                         =>
-        tools.RequestedHost.of(other).orElse(if (depth < 4) Option(other.getCause).flatMap(named(_, depth + 1)) else None)
+        tools.RequestedHost.of(other).orElse(if depth < 4 then Option(other.getCause).flatMap(named(_, depth + 1)) else None)
     }
     Option(failure).flatMap(named(_, 0)).orElse(requested).map(_.toLowerCase(java.util.Locale.ROOT))
   }

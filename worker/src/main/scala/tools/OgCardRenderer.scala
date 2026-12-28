@@ -98,8 +98,8 @@ object OgCardRenderer {
       rottenTomatoes.map { rt =>
         val fresh = rt >= 60
         Badge(Seq(
-          Seg("RT", rgb(if (fresh) 0xfa320a else 0x1a8f1a), Color.WHITE, bold = true, lp),
-          Seg(s"$rt%", ValueBg, rgb(if (fresh) 0xff7c5a else 0x6cd06c), bold = false, vp)))
+          Seg("RT", rgb(if fresh then 0xfa320a else 0x1a8f1a), Color.WHITE, bold = true, lp),
+          Seg(s"$rt%", ValueBg, rgb(if fresh then 0xff7c5a else 0x6cd06c), bold = false, vp)))
       },
       filmweb.map(r => Badge(Seq(
         Seg("FW", rgb(0xff6c00), Color.WHITE, bold = true, lp),
@@ -131,7 +131,7 @@ object OgCardRenderer {
   }
 
   /** The layout a card drawn with `poster` (or none) has. */
-  def layoutFor(poster: Option[?]): CardLayout = if (poster.isDefined) CardLayout.WithPoster else CardLayout.WithoutPoster
+  def layoutFor(poster: Option[?]): CardLayout = if poster.isDefined then CardLayout.WithPoster else CardLayout.WithoutPoster
 
   /** Where the rating badges go: left edge, top, right edge and the height reserved for them. */
   final case class BadgeSlot(x: Int, y: Int, right: Int, height: Int)
@@ -145,7 +145,7 @@ object OgCardRenderer {
     val g = scratch.createGraphics()
     try {
       applyHints(g)
-      val textLeft  = if (layout == CardLayout.WithPoster) PosterTextX else Margin
+      val textLeft  = if layout == CardLayout.WithPoster then PosterTextX else Margin
       val textRight = Width - Margin
       val top = titleBlockBottom(g, title, subtitle, textLeft, textRight - textLeft, draw = false) + 36
       BadgeSlot(textLeft, top, textRight, badgesHeight(g, WidestBadges, textRight - textLeft))
@@ -223,8 +223,8 @@ object OgCardRenderer {
     val lineH    = pfm.getAscent + pfm.getDescent + 6
     val fits     = math.max(0, (bodyBottom - y) / lineH)
     val maxLines = math.min(MaxSynopsisLines, fits)
-    if (maxLines > 0)
-      for (line <- wrap(g, text, textW, maxLines)) {
+    if maxLines > 0 then
+      for line <- wrap(g, text, textW, maxLines) do {
         y += pfm.getAscent
         g.drawString(line, textLeft, y)
         y += pfm.getDescent + 6
@@ -247,18 +247,18 @@ object OgCardRenderer {
     g.setFont(bold.deriveFont(60f))
     g.setColor(TitleCol)
     val titleFm = g.getFontMetrics
-    for (line <- wrap(g, title, textW, maxLines = 3)) {
+    for line <- wrap(g, title, textW, maxLines = 3) do {
       yPosition += titleFm.getAscent
-      if (draw) g.drawString(line, textLeft, yPosition)
+      if draw then g.drawString(line, textLeft, yPosition)
       yPosition += titleFm.getDescent + 4
     }
-    if (subtitle.nonEmpty) {
+    if subtitle.nonEmpty then {
       yPosition += 14
       g.setFont(regular.deriveFont(32f))
       g.setColor(SubCol)
       val sfm = g.getFontMetrics
       yPosition += sfm.getAscent
-      if (draw) g.drawString(ellipsize(g, subtitle, textW), textLeft, yPosition)
+      if draw then g.drawString(ellipsize(g, subtitle, textW), textLeft, yPosition)
       yPosition += sfm.getDescent
     }
     yPosition
@@ -321,12 +321,12 @@ object OgCardRenderer {
       params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT)
       params.setCompressionQuality(quality)
       val metadata = writer.getDefaultImageMetadata(javax.imageio.ImageTypeSpecifier.createFromRenderedImage(rgb), params)
-      if (fullChroma) {
+      if fullChroma then {
         // Every component at 1×1 sampling: the encoder's default halves chroma both ways (4:2:0).
         val tree = metadata.getAsTree("javax_imageio_jpeg_image_1.0")
         val sof  = element(element(tree).getElementsByTagName("sof").item(0))
         val specs = sof.getElementsByTagName("componentSpec")
-        for (k <- 0 until specs.getLength) {
+        for k <- 0 until specs.getLength do {
           val spec = element(specs.item(k))
           spec.setAttribute("HsamplingFactor", "1"); spec.setAttribute("VsamplingFactor", "1")
         }
@@ -362,7 +362,7 @@ object OgCardRenderer {
    *  arrives in whatever model its site saved it in, and a PNG with alpha reaching the encoder
    *  untouched is what failed every render of 41 PL films on 2026-09-24 ("Bogus input colorspace"). */
   def opaque(p: BufferedImage): BufferedImage =
-    if (p.getType == BufferedImage.TYPE_INT_RGB) p else opaqueCopy(p, p.getWidth, p.getHeight)
+    if p.getType == BufferedImage.TYPE_INT_RGB then p else opaqueCopy(p, p.getWidth, p.getHeight)
 
   /** `p` cover-scaled onto a new opaque RGB canvas of `w` × `h`, over the card's background. */
   private def opaqueCopy(p: BufferedImage, w: Int, h: Int): BufferedImage = {
@@ -408,7 +408,7 @@ object OgCardRenderer {
     badges.map { b =>
       val segmentWidths = b.segs.map(pill.width)
       val badgeWidth    = segmentWidths.sum
-      if (dx + badgeWidth > width && dx > 0) { dx = 0; dy += pill.height + 12 }
+      if dx + badgeWidth > width && dx > 0 then { dx = 0; dy += pill.height + 12 }
       val placed = (b, segmentWidths, dx, dy)
       dx += badgeWidth + pill.gap
       placed
@@ -422,7 +422,7 @@ object OgCardRenderer {
   private final class PillMetrics(g: Graphics2D, scale: Float) {
     private val labelFont = bold.deriveFont(30f * scale)
     private val valueFont = regular.deriveFont(30f * scale)
-    def font(s: Seg): Font            = if (s.bold) labelFont else valueFont
+    def font(s: Seg): Font            = if s.bold then labelFont else valueFont
     def metrics(s: Seg): FontMetrics  = g.getFontMetrics(font(s))
     def padX(s: Seg): Int             = math.round(s.padX * scale)
     def width(s: Seg): Int            = metrics(s).stringWidth(s.text) + padX(s) * 2
@@ -439,7 +439,7 @@ object OgCardRenderer {
     val saved = g.getClip
     g.setClip(new RoundRectangle2D.Float(x.toFloat, y.toFloat, segmentWidths.sum.toFloat, pill.height.toFloat, pill.arc, pill.arc))
     var segmentX = x
-    for ((s, segmentWidth) <- badge.segs.zip(segmentWidths)) {
+    for (s, segmentWidth) <- badge.segs.zip(segmentWidths) do {
       val fm = pill.metrics(s)
       g.setColor(s.bg)
       g.fillRect(segmentX, y, segmentWidth, pill.height)
@@ -455,7 +455,7 @@ object OgCardRenderer {
    *  is ellipsised so an over-long title never spills past the card. */
   private[tools] def wrap(g: Graphics2D, text: String, maxW: Int, maxLines: Int): Seq[String] = {
     val all = wrapAll(g, text, maxW)
-    if (all.length <= maxLines) all
+    if all.length <= maxLines then all
     else all.take(maxLines - 1) :+ ellipsize(g, all.drop(maxLines - 1).mkString(" "), maxW)
   }
 
@@ -470,17 +470,17 @@ object OgCardRenderer {
         case None         => lines :+ word
       }
     }
-    if (lines.isEmpty) Seq("") else lines
+    if lines.isEmpty then Seq("") else lines
   }
 
   /** Trim `s` with a trailing ellipsis until it fits `maxW`. */
   private def ellipsize(g: Graphics2D, s: String, maxW: Int): String = {
     val fm = g.getFontMetrics
-    if (fm.stringWidth(s) <= maxW) s
+    if fm.stringWidth(s) <= maxW then s
     else {
       val ell = "…"
       var end = s.length
-      while (end > 0 && fm.stringWidth(s.substring(0, end) + ell) > maxW) end -= 1
+      while end > 0 && fm.stringWidth(s.substring(0, end) + ell) > maxW do end -= 1
       s.substring(0, end).trim + ell
     }
   }

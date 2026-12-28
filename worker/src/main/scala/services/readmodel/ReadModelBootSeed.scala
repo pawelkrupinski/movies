@@ -36,14 +36,14 @@ final class ReadModelBootSeed private[readmodel] (
     // rather than trusting it. A read that falls short seeds nothing, as it always has.
     val byFilm = scala.collection.mutable.HashMap.empty[CardId, scala.collection.mutable.Builder[(ScreeningId, WrittenScreening), Map[ScreeningId, WrittenScreening]]]
     val complete = reader.foreachScreening(s => byFilm.getOrElseUpdate(s.filmId, Map.newBuilder) += s._id -> WrittenScreening(s.##, input = None))
-    if (complete.isComplete) byFilm.foreach { case (fid, rows) => memo.lastScreenings.update(fid, rows.result()) }
+    if complete.isComplete then byFilm.foreach { case (fid, rows) => memo.lastScreenings.update(fid, rows.result()) }
     memo.seeded.set(true)
   }
 
   /** Learn every row of the boot hydrate's complete read. Before the seed the memo has no row to vouch:
    *  learning then would mark each row known with every venue unvouched. */
   private[readmodel] def learnAtBoot(rows: Seq[BootRow]): Unit = projection.exclusively {
-    if (memo.seeded.get()) rows.foreach(row => memo.learnFrom(row.id, row.lesson))
+    if memo.seeded.get() then rows.foreach(row => memo.learnFrom(row.id, row.lesson))
   }
 
   /** Learn every ready row from a read of the corpus with its showtimes — what [[learnAtBoot]] takes from the
@@ -54,9 +54,9 @@ final class ReadModelBootSeed private[readmodel] (
     val latestYear = LatestTitleYear.of(projection.clock) // the read's one (CLAUDE.md, "Read once")
     given LatestTitleYear = latestYear
     val read = projection.scan(models.ShowtimeReading.Included) { row =>
-      if (row.readyToProject)
+      if row.readyToProject then
         scala.util.Try(Lesson.of(projection.partition(row))).foreach(lesson =>
-          projection.exclusively(if (memo.seeded.get()) memo.learnFrom(row.id, lesson)))
+          projection.exclusively(if memo.seeded.get() then memo.learnFrom(row.id, lesson)))
     }
     logger.info(s"read model: learned the corpus's rows from a read of its own (${read.explain}).")
   }

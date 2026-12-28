@@ -56,7 +56,7 @@ class WorkerHeartbeat(
     lastBeatMillis.set(now())
     val counts = Try(queue.countByState())
     // A read that failed is retried at the next beat (and leaves the tick incomplete): a failure handled by policy, a WARN.
-    if (counts.isSuccess) logger.info(statusLine(counts)) else logger.warn(statusLine(counts))
+    if counts.isSuccess then logger.info(statusLine(counts)) else logger.warn(statusLine(counts))
     TickRun.completedWhen(counts.isSuccess)
   }
 

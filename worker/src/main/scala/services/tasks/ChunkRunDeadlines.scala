@@ -26,7 +26,7 @@ final class ChunkRunDeadlines(
 
   /** Arm `run`'s deadline in this process, unless it already has one here. */
   def arm(run: ChunkRun, now: Instant): Unit =
-    if (armed.add(run.runId)) schedule(run, ChunkRunDeadlines.delayMillis(deadlineOf(run), now))
+    if armed.add(run.runId) then schedule(run, ChunkRunDeadlines.delayMillis(deadlineOf(run), now))
 
   /** Run `run`'s deadline after `delay`; a scheduler already stopping takes none, and the run is left to the sweep. */
   private def schedule(run: ChunkRun, delay: Long): Unit =
@@ -74,8 +74,8 @@ object ChunkRunDeadlines {
 
   /** Complete when every expected chunk is `stored` (its last completion was lost), abandoned once past `staleAfter`, otherwise pending. */
   private[tasks] def due(run: ChunkRun, stored: Set[String], now: Instant, staleAfter: scala.concurrent.duration.FiniteDuration): Due =
-    if (run.expectedKeys.toSet.subsetOf(stored)) Due.Complete
-    else if (run.isStale(now, staleAfter)) Due.Abandoned
+    if run.expectedKeys.toSet.subsetOf(stored) then Due.Complete
+    else if run.isStale(now, staleAfter) then Due.Abandoned
     else Due.Pending
 
   /** Milliseconds from `now` to `deadline`, plus one so the timer fires after it, never before; zero once past. */

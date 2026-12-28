@@ -10,20 +10,20 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * (`services.agreementasks.ImdbFamily`), beside [[ImdbClient]]'s suggestions and records.
  */
 final class ImdbSearch(http: HttpFetch) {
-  import ImdbSearch._
+  import ImdbSearch.*
 
   /** IMDb's own title search for `text`, best first: GraphQL `mainSearch`, which matches a title in ANY language IMDb
    *  lists it under (its AKAs: "Księga pustyni" finds "L'enfant du désert"), unlike the suggestion endpoint's
    *  prefix match on the English display title. Films and film-like titles only ([[IdentityTitleTypes]]). Empty for
    *  a blank text or when IMDb finds nothing; a failed read throws. */
   def searchTitles(text: String): Seq[SearchedTitle] =
-    if (text.trim.isEmpty) Nil else mainSearch(titleSearchBody(text)).fold(Seq.empty[SearchedTitle])(searchedTitlesIn)
+    if text.trim.isEmpty then Nil else mainSearch(titleSearchBody(text)).fold(Seq.empty[SearchedTitle])(searchedTitlesIn)
 
   /** The films the people IMDb's own name search finds for `name` directed — the first [[DirectorsAsked]] people,
    *  each with their directing credits in IMDb's order: the director path IMDb offers beside its title search.
    *  Empty when IMDb finds nobody by that name; a failed read throws. */
   def directedBy(name: String): Seq[ImdbId] =
-    if (name.trim.isEmpty) Nil
+    if name.trim.isEmpty then Nil
     else mainSearch(nameSearchBody(name)).fold(Seq.empty[ImdbPersonId])(peopleIn).take(DirectorsAsked)
       .flatMap(person => graphQlData(directingCreditsBody(person)).fold(Seq.empty[ImdbId])(directingCreditsIn)).distinct
 
@@ -58,11 +58,11 @@ object ImdbSearch {
   /** The film-like titles a [[titleSearchBody]] answer's `data` lists, in IMDb's order. */
   def searchedTitlesIn(data: ImdbSearchWire.Data): Seq[SearchedTitle] =
     entitiesIn(data).flatMap { entity =>
-      for {
+      for
         id    <- entity.id.filter(_.startsWith("tt"))
         kind  <- entity.titleType.flatMap(_.id) if IdentityTitleTypes(kind)
         title <- entity.titleText.flatMap(_.text).filter(_.trim.nonEmpty)
-      } yield SearchedTitle(ImdbId(id), title, entity.releaseYear.flatMap(_.year), kind)
+      yield SearchedTitle(ImdbId(id), title, entity.releaseYear.flatMap(_.year), kind)
     }.distinctBy(_.id)
 
   /** The entities a `mainSearch` answer's `data` lists, in IMDb's order. */

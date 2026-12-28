@@ -91,7 +91,7 @@ private[readmodel] final class RowDriftLog {
   def card(id: CardId, parts: Set[String]): Unit = {
     val cause = ReadModelProjectionMetrics.cardWriteCause(parts)
     causes += cause -> 1
-    drifted += s"card $id (${if (parts.isEmpty) cause else parts.toSeq.sorted.mkString("+")})"
+    drifted += s"card $id (${if parts.isEmpty then cause else parts.toSeq.sorted.mkString("+")})"
   }
 
   def screenings(diff: ScreeningDiff): Unit = {
@@ -99,7 +99,7 @@ private[readmodel] final class RowDriftLog {
     note(ReadModelProjectionMetrics.DriftCause.ScreeningDelete, diff.deleted)
   }
 
-  private def note(cause: String, ids: Seq[ScreeningId]): Unit = if (ids.nonEmpty) {
+  private def note(cause: String, ids: Seq[ScreeningId]): Unit = if ids.nonEmpty then {
     causes += cause -> ids.size
     drifted += s"$cause ${ids.size} (${ReadModelSweeper.idsForLog(ids)})"
   }
@@ -182,6 +182,6 @@ private[readmodel] object BootHold {
       case _                                      => this
     }
     /** After a take: nothing held, and the hold over once a take found nothing. */
-    def taken: Hold = if (rows.isEmpty) Over else Booting(Vector.empty, Set.empty)
+    def taken: Hold = if rows.isEmpty then Over else Booting(Vector.empty, Set.empty)
   }
 }

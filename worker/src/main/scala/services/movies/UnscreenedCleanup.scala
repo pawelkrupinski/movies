@@ -105,7 +105,7 @@ class UnscreenedCleanup(
   /** Called on the writer's thread, under its locks: only queue the key. */
   private def nominate(key: CacheKey): Unit = {
     nominated.add(key)
-    if (drainQueued.compareAndSet(false, true))
+    if drainQueued.compareAndSet(false, true) then
       scheduler.execute(quietly("cleanup of nominated rows")(drainNominated()))
   }
 
@@ -140,11 +140,11 @@ class UnscreenedCleanup(
   }
 
   private def reportDropped(dropped: Seq[CacheKey], orphans: Seq[CacheKey]): Unit = {
-    if (dropped.nonEmpty) {
+    if dropped.nonEmpty then {
       logger.info(s"Unscreened-row cleanup: dropped ${dropped.size} row(s) with no current screenings.")
       RemovalAudit.filmsRemoved("unscreened-cleanup", dropped.map(label), reason = "no-current-screenings")
     }
-    if (dropped.size < orphans.size)
+    if dropped.size < orphans.size then
       logger.info(s"Unscreened-row cleanup: kept ${orphans.size - dropped.size} row(s) a write gave a cinema since, " +
         "or the store would not delete.")
   }
@@ -182,7 +182,7 @@ class UnscreenedCleanup(
   private def label(key: CacheKey): String = s"${key.cleanTitle} (${key.year.fold("—")(_.toString)})"
 
   def start(): Unit = {
-    cache.onResident((key, film) => film.foreach(f => if (unscreened(f.record)(using LatestTitleYear.of(clock))) nominate(key)))
+    cache.onResident((key, film) => film.foreach(f => if unscreened(f.record)(using LatestTitleYear.of(clock)) then nominate(key)))
     logger.info("Unscreened-row cleanup: on each film the cache holds with no cinema, the ones held at boot included.")
   }
 

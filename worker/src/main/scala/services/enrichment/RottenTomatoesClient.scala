@@ -43,7 +43,7 @@ import tools.{BoundedParallel, HttpFetch, HttpRead}
  * most pages, leaving the scorecard island as the reliable signal.
  */
 class RottenTomatoesClient(http: HttpFetch) {
-  import RottenTomatoesClient._
+  import RottenTomatoesClient.*
 
   /** Canonical movie page (validated 200) or None. `year` is the FILM's
    *  release year — used by the search-scrape fallback to score candidates.
@@ -126,7 +126,7 @@ class RottenTomatoesClient(http: HttpFetch) {
     val primary = RottenTomatoesClient.slugify(title)
     // Empty slug (CJK / Cyrillic / etc.) would probe `/m/` which on RT is the
     // movies landing page — a 200 that would corrupt the stored URL.
-    if (primary.isEmpty) Seq.empty
+    if primary.isEmpty then Seq.empty
     else {
       // Year-suffixed form first, then plain, per form — the shared ordering
       // rule (see TitleMatch.yearSuffixedFirst), which MC needs too.
@@ -145,7 +145,7 @@ class RottenTomatoesClient(http: HttpFetch) {
   /** Every film RT's search lists for `title`, in RT's order — empty for a blank title or a search page that is
    *  gone; a failed read throws. Each hit's page ([[pageFor]] on [[movieUrl]]) is its record. */
   def search(title: String): Seq[SearchHit] =
-    if (title.trim.isEmpty) Nil
+    if title.trim.isEmpty then Nil
     else HttpRead.pageOrNone(http, s"$Site/search?search=${URLEncoder.encode(title, StandardCharsets.UTF_8)}").toSeq.flatMap(body => RottenTomatoesClient.searchPages(body)(parseSearchResults))
 
   /** Parse RT search results out of the HTML. Each result is a
@@ -182,7 +182,7 @@ class RottenTomatoesClient(http: HttpFetch) {
    *  writes only when it finds something and a wrong url therefore just survives.
    *  See `RottenTomatoesRatings`. */
   def pageFor(url: String): Option[Page] = {
-    if (!url.contains("/m/")) None
+    if !url.contains("/m/") then None
     else HttpRead.pageOrNone(http, url).map(body =>
     {
       val ld = JsonLdAggregateRating.of(body)

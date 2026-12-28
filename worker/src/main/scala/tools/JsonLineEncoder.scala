@@ -1,5 +1,7 @@
 package tools
 
+import scala.compiletime.asMatchable
+
 import java.nio.charset.StandardCharsets
 
 import scala.jdk.CollectionConverters.*
@@ -86,7 +88,7 @@ object JsonLineEncoder {
 
   /** `value` as a bare JSON literal -- an integer, a finite floating-point number, a boolean -- or `None` for one
    *  written as a string. */
-  private def literal(value: Any): Option[String] = value match {
+  private def literal(value: Any): Option[String] = value.asMatchable match {
     case n: (java.lang.Integer | java.lang.Long | java.lang.Short | java.lang.Byte) => Some(n.longValue.toString)
     case d: java.lang.Double if !d.isNaN && !d.isInfinite => Some(d.toString)
     case f: java.lang.Float if !f.isNaN && !f.isInfinite  => Some(f.toString)
@@ -97,7 +99,7 @@ object JsonLineEncoder {
   private def quoted(line: java.lang.StringBuilder, text: String): Unit = {
     line.append('"')
     var i = 0
-    while (i < text.length) {
+    while i < text.length do {
       text.charAt(i) match {
         case '"'  => line.append("\\\"")
         case '\\' => line.append("\\\\")

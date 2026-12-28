@@ -77,7 +77,7 @@ object FallbackAlert {
 
   /** The `kind` a page counts under: the day-long spell's page is the spell's ENTER page, sent late. */
   def kindOf(event: FallbackEvent): TelegramAlertKind =
-    TelegramAlertKind.fallback(if (event.event == FallbackEvent.ProbeFailed) FallbackEvent.Enter else event.event)
+    TelegramAlertKind.fallback(if event.event == FallbackEvent.ProbeFailed then FallbackEvent.Enter else event.event)
 
   /** The fallback spell `event` is a transition of: when it entered fallback, and its transitions before `event`. */
   private final case class Spell(entered: Option[java.time.Instant], earlier: Seq[FallbackEvent], primary: Primary) {
@@ -97,7 +97,7 @@ object FallbackAlert {
      *  it is on it; once RECOVERED clears that, its ENTER -- or, when the 50 kept transitions have pushed that out,
      *  the oldest one kept, which is no earlier than it. */
     def of(state: FallbackState, event: FallbackEvent, primary: Primary): Spell = {
-      val earlier = if (state.history.headOption.contains(event)) state.history.drop(1) else state.history
+      val earlier = if state.history.headOption.contains(event) then state.history.drop(1) else state.history
       val entered = state.since.orElse(earlier.find(_.event == FallbackEvent.Enter).orElse(earlier.lastOption).map(_.at))
       Spell(entered, earlier, primary)
     }

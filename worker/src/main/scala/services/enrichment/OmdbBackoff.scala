@@ -21,7 +21,7 @@ final class OmdbBackoff(attempts: OmdbAttemptStore) {
   /** Whether a sweep is running — its asks are bulk ones ([[OmdbAsk.Bulk]]). */
   def sweeping: Boolean = sweep.isDefined
   /** How OMDb is asked for this tick's film: bulk inside a sweep, else for a user waiting. */
-  def ask: OmdbAsk = if (sweeping) OmdbAsk.Bulk else OmdbAsk.UserWaiting
+  def ask: OmdbAsk = if sweeping then OmdbAsk.Bulk else OmdbAsk.UserWaiting
 
   /** `run` with every backoff read answered from one read of the store. */
   def during[A](run: => A): A = {
@@ -57,9 +57,9 @@ object OmdbBackoff {
   /** Exponential backoff after `level` consecutive misses: 2d, 4d, 8d, 16d, then the 30-day cap. Level 0 (never
    *  missed) is immediately eligible. */
   def window(level: Int): FiniteDuration =
-    if (level <= 0) Duration.Zero
+    if level <= 0 then Duration.Zero
     else {
       val scaled = Base * math.pow(2, (level - 1).toDouble).toLong
-      if (scaled > Max) Max else scaled
+      if scaled > Max then Max else scaled
     }
 }

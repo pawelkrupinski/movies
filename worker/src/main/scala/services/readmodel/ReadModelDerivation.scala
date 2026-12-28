@@ -22,7 +22,7 @@ object DerivationScope {
 
   /** What a pass owes for several changes at once: cards alone only when every one of them was. */
   def union(scopes: Iterable[DerivationScope]): DerivationScope =
-    if (scopes.forall(_ == Cards)) Cards else Full
+    if scopes.forall(_ == Cards) then Cards else Full
 }
 
 final case class Derivation(version: DerivationVersion, scope: DerivationScope)

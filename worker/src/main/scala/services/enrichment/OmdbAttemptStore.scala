@@ -54,7 +54,7 @@ class KeyedOmdbAttemptStore(rows: StoreReader[String, OmdbAttempt] & StoreDetach
   def all(): Map[String, OmdbAttempt] = {
     val entries = Map.newBuilder[String, OmdbAttempt]
     val outcome = Try(rows.scan(entries ++= _)).fold(tools.ScanOutcome.Incomplete(_), identity)
-    if (!outcome.isComplete)
+    if !outcome.isComplete then
       logger.warn(s"OmdbAttemptStore.all ${outcome.explain} — the sweep will treat unread films as eligible (fail-open)")
     entries.result()
   }

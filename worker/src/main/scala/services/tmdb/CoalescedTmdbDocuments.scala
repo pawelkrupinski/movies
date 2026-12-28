@@ -37,12 +37,12 @@ final class CoalescedTmdbDocuments(inner: TmdbDocuments, maxBatch: Int = Coalesc
 
   /** The whole batch as one write when it may go as one; else, or when that fails, each request by itself. */
   private def writeBatch(kind: TmdbKind, batch: Seq[Seq[(String, BsonDocument)]]): Seq[Try[Unit]] =
-    if (CoalescedTmdbDocuments.asOneWrite(batch).exists(docs => Try(inner.put(kind, docs)).isSuccess)) batch.map(_ => Success(()))
+    if CoalescedTmdbDocuments.asOneWrite(batch).exists(docs => Try(inner.put(kind, docs)).isSuccess) then batch.map(_ => Success(()))
     else batch.map(docs => Try(inner.put(kind, docs)))
 
   // The batched whole-document read and write; every answer read is the inner store's own (ForwardingTmdbDocuments).
-  override def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = if (ids.isEmpty) Map.empty else reads(kind)(ids)
-  override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit    = if (docs.nonEmpty) writes(kind)(docs)
+  override def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = if ids.isEmpty then Map.empty else reads(kind)(ids)
+  override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit    = if docs.nonEmpty then writes(kind)(docs)
 
   /** Calls made and not yet returned, across every kind's reads and writes. */
   private[services] def calling: Int = (reads.values ++ writes.values).map(_.calling).sum
@@ -61,7 +61,7 @@ object CoalescedTmdbDocuments {
    *  edits what it is given. */
   private[services] def answered(asked: Seq[Seq[String]], found: Map[String, BsonDocument]): Seq[Try[Map[String, BsonDocument]]] = {
     val shared = asked.flatMap(_.distinct).groupBy(identity).collect { case (id, askers) if askers.sizeIs > 1 => id }.toSet
-    asked.map(ids => Success(ids.flatMap(id => found.get(id).map(d => id -> (if (shared(id)) d.clone() else d))).toMap))
+    asked.map(ids => Success(ids.flatMap(id => found.get(id).map(d => id -> (if shared(id) then d.clone() else d))).toMap))
   }
 
   /** A batch's requests as one write, in order — unless two of them write one id, whose order one write would not keep. */
@@ -86,8 +86,8 @@ object CoalescedTmdbDocuments {
     }
 
     private def callUntilAnswered(result: CompletableFuture[B]): B = {
-      while (!result.isDone) {
-        if (!queued.isEmpty && slots.tryAcquire()) try runBatch() finally slots.release()
+      while !result.isDone do {
+        if !queued.isEmpty && slots.tryAcquire() then try runBatch() finally slots.release()
         // Its request taken by another batch, or every slot taken: look again shortly.
         else try { val _ = result.get(Recheck, TimeUnit.MILLISECONDS) } catch { case _: TimeoutException | _: ExecutionException => () }
       }
@@ -104,7 +104,7 @@ object CoalescedTmdbDocuments {
     // fatal error fails them all, then goes on up the runner's own stack.
     private def runBatch(): Unit = {
       val batch = Iterator.continually(Option(queued.poll())).takeWhile(_.isDefined).flatten.take(maxBatch).toSeq
-      if (batch.nonEmpty) {
+      if batch.nonEmpty then {
         val outcomes = tools.AnyThrowable.rethrownAfter(
           try run(batch.map(_._1)) catch { case NonFatal(failed) => batch.map(_ => Failure(failed)) }
         )(fatal => batch.foreach(_._2.completeExceptionally(fatal)))

@@ -31,7 +31,7 @@ class ScrapeChunkWork(
   deferrals:     HostDownDeferrals,
   clock:         Clock
 ) extends TaskWork with Logging {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   override val taskType: TaskType = TaskType.ScrapeChunk
 
@@ -39,7 +39,7 @@ class ScrapeChunkWork(
     val cinema = task.payload.getOrElse(ChunkScrapeKeys.CinemaKey, "")
     val runId  = ChunkRunId(task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""))
     val key    = task.payload.getOrElse(ChunkScrapeKeys.ChunkKey, "")
-    if (!store.activeRun(cinema).exists(_.runId == runId)) Skipped // superseded/stale run
+    if !store.activeRun(cinema).exists(_.runId == runId) then Skipped // superseded/stale run
     else {
       chunkScrapers.get(cinema) match {
         case None => Done // cinema dropped from the catalogue
@@ -48,7 +48,7 @@ class ScrapeChunkWork(
           try {
             val now               = clock.instant()
             val (slice, complete) = slices.read(cinema, key, scraper, label, now)
-            if (!complete) logger.info(s"$label stored INCOMPLETE: a page failed")
+            if !complete then logger.info(s"$label stored INCOMPLETE: a page failed")
             store.storeChunk(cinema, runId, key, StoredChunk(slice, complete, task.attempts), now)
             Done
           } catch {

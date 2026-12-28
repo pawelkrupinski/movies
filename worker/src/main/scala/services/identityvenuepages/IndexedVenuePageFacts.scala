@@ -18,7 +18,7 @@ final class IndexedVenuePageFacts(pageReaders: Seq[PageReader], index: VenuePage
    *  reader names, its page being the same whichever venue links it. */
   private val cinemasOf: Map[String, Seq[models.Cinema]] = {
     val venues = ownSlot.flatMap(_.ownVenue).distinct
-    ownSlot.groupBy(_.detailGroup).view.mapValues(group => if (group.exists(_.ownVenue.isEmpty)) venues else group.flatMap(_.ownVenue)).toMap
+    ownSlot.groupBy(_.detailGroup).view.mapValues(group => if group.exists(_.ownVenue.isEmpty) then venues else group.flatMap(_.ownVenue)).toMap
   }
 
   def of(cinema: models.Cinema, page: String): Option[models.SourceData] =

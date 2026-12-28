@@ -40,7 +40,7 @@ final class ChainListEgress(direct: HttpFetch, proxyShards: Option[IndexedSeq[Ht
    *  datacenter IP a chain may refuse — but a failure once the residential proxy
    *  was tried too: then nothing left explains it but the list itself. */
   def judged(unread: DirectoryNotRead): DirectoryNotRead =
-    if (proxyShards.isEmpty) unread
+    if proxyShards.isEmpty then unread
     else unread.copy(detail = s"${unread.detail}, through the residential proxy too", failing = true)
 }
 

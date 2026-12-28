@@ -81,14 +81,14 @@ class EnrichDetailsWork(
   // on a restart costs at most ImmediateRetries extra asks per page.
   private val consecutiveFailures = new java.util.concurrent.ConcurrentHashMap[String, Integer]()
 
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   override val taskType: TaskType = TaskType.EnrichDetails
 
   override def handle(task: Task): HandlerOutcome = {
     val key = task.dedupKey
     val now = clock.instant() // the task's one read of the clock: its due gate and the year its landing reads under
-    if (!schedule.isDue(key, now)) Skipped
+    if !schedule.isDue(key, now) then Skipped
     else enrichersByGroup.get(task.payload.getOrElse(EnrichDetailsTasks.GroupKey, "")) match {
       case None =>
         logger.error(s"No detail enricher for task $key; dropping.")
@@ -113,7 +113,7 @@ class EnrichDetailsWork(
         // refusals every 3h from one IP to a site that had blocked it. Past the budget the failure is not a blip,
         // so stamp it and let the page wait its normal (phase-spread) window like a gone one.
         val streak = consecutiveFailures.merge(task.dedupKey, 1, (a, b) => a + b)
-        if (streak > EnrichDetailsWork.ImmediateRetries) {
+        if streak > EnrichDetailsWork.ImmediateRetries then {
           consecutiveFailures.remove(task.dedupKey)
           markAsked(task)
         } else Done

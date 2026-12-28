@@ -58,7 +58,7 @@ class ScrapeReaper(
   private val NoOffset = 0.seconds
 
   def start(): Unit = {
-    if (scrapes.due.rosterSize == 0) logger.info("ScrapeReaper: no cinemas; not starting.")
+    if scrapes.due.rosterSize == 0 then logger.info("ScrapeReaper: no cinemas; not starting.")
     else {
       // Defer onto the scheduler thread so we can block it on the freshness hydrate
       // without holding up boot wiring; it then schedules the periodic ticks.
@@ -78,7 +78,7 @@ class ScrapeReaper(
   // drained the shared-CPU credit balance and slowed the next restart's hydrate,
   // storming again.
   private def awaitReadyThenStart(): Unit = {
-    while (!Try(Await.ready(scrapes.due.whenReady, timing.readyTimeout.value)).isSuccess)
+    while !Try(Await.ready(scrapes.due.whenReady, timing.readyTimeout.value)).isSuccess do
       logger.info("ScrapeReaper: freshness mirror still hydrating; holding scrape ticks (no cold re-scrape).")
     // The schedule records only that it started: the tick's work completes it ([[ScrapeTick]]).
     val _ = scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(ScrapeTick.Name, timing.interval.value, logger, // cancelled by the scheduler's shutdown
@@ -90,7 +90,7 @@ class ScrapeReaper(
    *  skip (a no-op, which completes). Returns the number enqueued (0 when the claim was lost). */
   private[tasks] def tickIfClaimed(now: Instant): Int = {
     val key = OccurrenceKey.at("scrape", now.toEpochMilli, timing.interval.value, NoOffset)
-    if (runStore.claim(key)) scrapes.tick.run(now) else { scrapes.tick.skipped(now); 0 }
+    if runStore.claim(key) then scrapes.tick.run(now) else { scrapes.tick.skipped(now); 0 }
   }
 
   /** One tick's work ([[ScrapeTick]]) at the clock's instant. Package-private so tests can drive it directly — bypasses

@@ -77,9 +77,9 @@ final class PremiereRatingWatch(
 
   private def datesFor(ids: Seq[TmdbId], today: LocalDate): Map[TmdbId, Option[LocalDate]] = {
     val dated   = datedRef.get
-    val known   = if (dated._1 == today) dated._2 else Map.empty[TmdbId, Option[LocalDate]]
+    val known   = if dated._1 == today then dated._2 else Map.empty[TmdbId, Option[LocalDate]]
     val missing = ids.filterNot(known.contains)
-    val read    = if (missing.isEmpty) Map.empty else releases.releasedOn(missing)
+    val read    = if missing.isEmpty then Map.empty else releases.releasedOn(missing)
     val all     = known ++ missing.map(id => id -> read.get(id))
     datedRef.set((today, all))
     all

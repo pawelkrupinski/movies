@@ -57,7 +57,7 @@ final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear
   }
 
   private def add(subsets: Int, by: Int): Unit =
-    CensusSubsets.StaticNames.indices.foreach(i => if ((subsets & (1 << i)) != 0) static(i) += by)
+    CensusSubsets.StaticNames.indices.foreach(i => if (subsets & (1 << i)) != 0 then static(i) += by)
 }
 
 object CensusParts {

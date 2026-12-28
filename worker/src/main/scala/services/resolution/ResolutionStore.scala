@@ -99,7 +99,7 @@ class InMemoryResolutionStore(
   }
 
   override def removeForFilm(cleanTitle: String): Int = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     val doomed = entries.keySet.asScala.filter(ResolutionKeys.belongsTo(_, cleanTitle, normalizer)).toSeq
     doomed.foreach(entries.remove)
     doomed.size
@@ -153,11 +153,11 @@ class MongoResolutionStore(
       val cutoff = new java.util.Date(now.minusMillis(ResolutionStore.Ttl.toMillis).toEpochMilli)
       tools.WarnedRead.option(logger, s"Resolution read of $collectionName/$hintKey")(
         Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), ReadTimeout5s)).flatten
-        .flatMap(document => for {
+        .flatMap(document => for
           value <- Option(document.getString("value"))
           at    <- Option(document.getDate("at"))
           held  <- ResolutionStore.stored(value, at.toInstant, now)
-        } yield held)
+        yield held)
     }
 
   override def put(hintKey: String, value: String): Unit = coll.foreach { c =>
@@ -186,7 +186,7 @@ class MongoResolutionStore(
       val ids = Await.result(c.find().projection(Projections.include("_id")).batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout10s)
         .map(_.getString("_id"))
         .filter(ResolutionKeys.belongsTo(_, cleanTitle, normalizer))
-      if (ids.isEmpty) 0
+      if ids.isEmpty then 0
       else {
         val _ = Await.result(c.deleteMany(Filters.in("_id", ids*)).toFuture(), WriteTimeout10s)
         logger.info(s"Resolution cache: forgot ${ids.size} $collectionName entr(ies) for '$cleanTitle'.")
@@ -202,7 +202,7 @@ class MongoResolutionStore(
   override def removeAll(): Int = coll.fold(0) { c =>
     val n = Await.result(c.countDocuments().toFuture(), ReadTimeout10s).headOption.getOrElse(0L).toInt
     val _ = Await.result(c.deleteMany(Filters.empty()).toFuture(), WriteTimeout30s)
-    if (n > 0) logger.info(s"Resolution cache: forgot all $n $collectionName entr(ies) for an operator bulk refresh.")
+    if n > 0 then logger.info(s"Resolution cache: forgot all $n $collectionName entr(ies) for an operator bulk refresh.")
     n
   }
 

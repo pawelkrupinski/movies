@@ -132,7 +132,7 @@ final class ScrapeAdmission(
    *  Derived from the roster, the window and the spread rather than configured, so it
    *  cannot drift from them. The configured value still wins when it is larger. */
   private def spreadAwareOutstandingBudget: Int =
-    if (maxOutstandingScrapeTasks.value == Int.MaxValue) Int.MaxValue
+    if maxOutstandingScrapeTasks.value == Int.MaxValue then Int.MaxValue
     else math.max(maxOutstandingScrapeTasks.value, cadenceTaskFloor)
 
   /** A typical venue's cost in whole tasks, never under one. */
@@ -149,11 +149,11 @@ final class ScrapeAdmission(
    *  unbounded — so the default configuration and direct-`tick()` tests are unchanged.
    *  Pure given `now` and the (once-set) anchor. */
   def rampedCap(now: Instant): Int =
-    if (bootRamp.value.toMillis <= 0 || maxEnqueuePerTick.value == Int.MaxValue) maxEnqueuePerTick.value
+    if bootRamp.value.toMillis <= 0 || maxEnqueuePerTick.value == Int.MaxValue then maxEnqueuePerTick.value
     else {
-      val anchor  = rampAnchor.updateAndGet(prev => if (prev.isDefined) prev else Some(now)).getOrElse(now)
+      val anchor  = rampAnchor.updateAndGet(prev => if prev.isDefined then prev else Some(now)).getOrElse(now)
       val elapsed = math.max(0L, JDuration.between(anchor, now).toMillis)
-      if (elapsed >= bootRamp.value.toMillis) maxEnqueuePerTick.value
+      if elapsed >= bootRamp.value.toMillis then maxEnqueuePerTick.value
       else {
         val floorCap = math.max(1, maxEnqueuePerTick.value / 5)
         val scaled   = math.ceil(maxEnqueuePerTick.value.toDouble * elapsed / bootRamp.value.toMillis).toInt
@@ -164,7 +164,7 @@ final class ScrapeAdmission(
   /** The room left under the outstanding-task budget with `outstanding` tasks already waiting. */
   def room(outstanding: Int): Room = {
     val budget = spreadAwareOutstandingBudget
-    new Room(if (budget == Int.MaxValue) Double.MaxValue else math.max(0, budget - outstanding).toDouble, costOf, typicalVenueCost)
+    new Room(if budget == Int.MaxValue then Double.MaxValue else math.max(0, budget - outstanding).toDouble, costOf, typicalVenueCost)
   }
 
   /** No budget at all: what a spread tick's slices are enqueued under, the room already spent at the tick. */
@@ -174,8 +174,8 @@ final class ScrapeAdmission(
   def admissible(due: Vector[(String, String)], room: Room): Vector[(String, String)] = {
     var spent = 0.0
     due.takeWhile { case (key, _) =>
-      val ok = room.fits(spent, key, if (spent == 0.0) AdmissionTurn.First else AdmissionTurn.Later)
-      if (ok) spent += costOf(key)
+      val ok = room.fits(spent, key, if spent == 0.0 then AdmissionTurn.First else AdmissionTurn.Later)
+      if ok then spent += costOf(key)
       ok
     }
   }

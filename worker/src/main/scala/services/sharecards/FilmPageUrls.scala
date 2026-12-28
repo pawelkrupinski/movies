@@ -18,7 +18,7 @@ class FilmPageUrls(reader: ReadModelReader, country: Country, clock: Clock) exte
     val card    = reader.findCard(filmId).required
     val pagesIn = FilmPageUrls.citiesScreening(country, filmId, card.screenings.map(_._id))
     // A film screening nowhere (retired since its render) has no page: no slug read for it.
-    if (pagesIn.isEmpty) Seq.empty
+    if pagesIn.isEmpty then Seq.empty
     else FilmPageUrls.urls(pagesIn, slugFor(filmId))
   }
 
@@ -44,7 +44,7 @@ object FilmPageUrls {
 
   /** The film's page in each of `cities`, sorted; none when it has no slug. */
   private[sharecards] def urls(cities: Seq[City], slug: Option[String]): Seq[String] =
-    (for { s <- slug.toSeq; city <- cities; url <- CityPath.filmUrl(city, s) } yield url).sorted
+    (for  s <- slug.toSeq; city <- cities; url <- CityPath.filmUrl(city, s)  yield url).sorted
 
   import scala.concurrent.duration.*
   /** How long one read of the film slugs serves re-scrapes. */

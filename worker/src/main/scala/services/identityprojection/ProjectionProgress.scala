@@ -14,7 +14,7 @@ private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 
 
   /** A refusal wrote nothing: with the stored films `AsLastLeft`, what the last projection left (`previous`) is still what they are of. */
   def refused(stored: ProjectionProgress.StoredFilms, previous: ProjectionProgress): ProjectionProgress =
-    if (stored == ProjectionProgress.StoredFilms.AsLastLeft) copy(lastWrite = previous.lastWrite) else this
+    if stored == ProjectionProgress.StoredFilms.AsLastLeft then copy(lastWrite = previous.lastWrite) else this
 
   /** Whether the last projection wrote everything it planned: the next builds on it. */
   def hasBuiltOn: Boolean = lastWrite.isDefined
@@ -37,7 +37,7 @@ private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 
    *  between two reconciles is counted in periodic projections of a scope, one run on scrapes counts none. */
   def committed(scope: services.identity.ProjectionScope, mode: IdentityProjection.Mode, counters: Int): ProjectionProgress =
     copy(ownTakes = ProjectionProgress.StoredTakes.Own, lastWrite = Some(ProjectionProgress.Last(counters)),
-      scopedSinceWhole = if (scope.whole) 0 else if (mode.periodic) scopedSinceWhole + 1 else scopedSinceWhole)
+      scopedSinceWhole = if scope.whole then 0 else if mode.periodic then scopedSinceWhole + 1 else scopedSinceWhole)
 }
 
 private[services] object ProjectionProgress {

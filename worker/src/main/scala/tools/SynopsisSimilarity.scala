@@ -44,7 +44,7 @@ object SynopsisSimilarity {
    */
   def similarity(a: String, b: String): Double = {
     val (na, nb) = (normalize(a), normalize(b))
-    if (na.length < MinChars || nb.length < MinChars) 0.0
+    if na.length < MinChars || nb.length < MinChars then 0.0
     else cosine(trigramCounts(na), trigramCounts(nb))
   }
 
@@ -67,7 +67,7 @@ object SynopsisSimilarity {
     min:        Double = 0.35,
     margin:     Double = 0.05
   ): Option[Int] = {
-    if (normalize(reference).length < MinChars || candidates.lengthCompare(1) <= 0) None
+    if normalize(reference).length < MinChars || candidates.lengthCompare(1) <= 0 then None
     else {
       val scored = candidates.iterator.map(c => similarity(reference, c)).toVector
       scored.zipWithIndex.maxByOption(_._1).flatMap { case (best, bestIdx) => // first index wins ties → deterministic
@@ -94,7 +94,7 @@ object SynopsisSimilarity {
 
   private def cosine(a: Map[String, Int], b: Map[String, Int]): Double = {
     val dot = a.iterator.collect { case (g, ca) if b.contains(g) => ca.toDouble * b(g) }.sum
-    if (dot == 0.0) 0.0
+    if dot == 0.0 then 0.0
     else dot / (magnitude(a) * magnitude(b))
   }
 

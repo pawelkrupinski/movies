@@ -76,7 +76,7 @@ object IdentityHistory {
 
   /** The history `writer` keeps — or, a harness `Unwritten` ([[Override]]), none. */
   def composed(writer: => IdentityHistory, overrides: Set[Override]): IdentityHistory =
-    if (overrides(Override.Unwritten)) Discard else writer
+    if overrides(Override.Unwritten) then Discard else writer
 
   /** What `entries` (one id's, any order) say it read at `at`, given what it reads now (`current`): the value the last
    *  entry at or before `at` left, else the value the first entry after `at` replaced, else — no entry moved it since —
@@ -102,7 +102,7 @@ final class InMemoryIdentityHistory extends IdentityHistory with IdentityHistory
  *  `at`), read by kind and id, or by kind and time. */
 final class MongoIdentityHistory(db: MongoDatabase, ttlMismatches: tools.TtlIndexMismatches)
     extends IdentityHistory with IdentityHistoryReader with Logging {
-  import MongoIdentityHistory._
+  import MongoIdentityHistory.*
   private lazy val coll: MongoCollection[Document] = db.getCollection[Document](Collection)
   /** The collection with its indexes made: the writer's, once — a reader (a tool over the local mirror) makes none. */
   private lazy val indexed: MongoCollection[Document] = {
@@ -114,7 +114,7 @@ final class MongoIdentityHistory(db: MongoDatabase, ttlMismatches: tools.TtlInde
     coll
   }
 
-  def append(entries: Seq[HistoryEntry]): Unit = if (entries.nonEmpty) {
+  def append(entries: Seq[HistoryEntry]): Unit = if entries.nonEmpty then {
     try { val _ = Await.result(indexed.insertMany(entries.map(e => Document(docOf(e))), InsertManyOptions().ordered(false)).toFuture(), Timeout) }
     catch { case scala.util.control.NonFatal(e) => logger.error(s"identity_history: ${entries.size} entr(ies) not kept: $e") }
   }
@@ -123,7 +123,7 @@ final class MongoIdentityHistory(db: MongoDatabase, ttlMismatches: tools.TtlInde
     Await.result(coll.find(Filters.and(Filters.in("kind", kinds*), Filters.gt("at", BsonDateTime(from)))).sort(Sorts.ascending("at"))
       .batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout).map(d => entryOf(d.toBsonDocument))
 
-  def of(kind: String, ids: Seq[String]): Seq[HistoryEntry] = if (ids.isEmpty) Nil else
+  def of(kind: String, ids: Seq[String]): Seq[HistoryEntry] = if ids.isEmpty then Nil else
     Await.result(coll.find(Filters.and(Filters.equal("kind", kind), Filters.in("id", ids*))).sort(Sorts.ascending("at"))
       .batchSize(tools.MongoReplies.Default).toFuture(), ReadTimeout).map(d => entryOf(d.toBsonDocument))
 }
@@ -139,7 +139,7 @@ object MongoIdentityHistory {
     e.before.foreach(d.append("before", _))
     e.after.foreach(d.append("after", _))
     e.failure.foreach(f => d.append("failure", BsonString(f)))
-    if (e.beforeUnknown) { val _ = d.append("beforeUnknown", org.bson.BsonBoolean.TRUE) }
+    if e.beforeUnknown then { val _ = d.append("beforeUnknown", org.bson.BsonBoolean.TRUE) }
     d
   }
 
@@ -147,5 +147,5 @@ object MongoIdentityHistory {
     HistoryEntry(d.getString("kind").getValue, d.getString("id").getValue, d.getDateTime("at").getValue,
       Option(d.get("before")).filter(_.isDocument).map(_.asDocument), Option(d.get("after")).filter(_.isDocument).map(_.asDocument),
       Option(d.get("build")).filter(_.isString).fold("")(_.asString.getValue), Option(d.get("failure")).filter(_.isString).map(_.asString.getValue),
-      if (Option(d.get("beforeUnknown")).exists(v => v.isBoolean && v.asBoolean.getValue)) HistoryEntry.Before.Unknown else HistoryEntry.Before.Known)
+      if Option(d.get("beforeUnknown")).exists(v => v.isBoolean && v.asBoolean.getValue) then HistoryEntry.Before.Unknown else HistoryEntry.Before.Known)
 }

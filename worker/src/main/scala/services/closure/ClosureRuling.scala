@@ -37,7 +37,7 @@ object ClosureRuling {
   private def gapPage(name: String, line: String, wasClosed: Boolean, pagedGone: Set[String]): Option[String] =
     Option.when(wasClosed || !pagedGone(name)) {
       val opening =
-        if (wasClosed) s"↩️ $name no longer looks closed: its retirement is withdrawn (close its PR if one is open). It"
+        if wasClosed then s"↩️ $name no longer looks closed: its retirement is withdrawn (close its PR if one is open). It"
         else s"📡 $name"
       s"$opening is dropped by its sources but not shown closed — a coverage gap that needs a new source. $line"
     }

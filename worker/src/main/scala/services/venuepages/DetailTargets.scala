@@ -29,10 +29,10 @@ object DetailTargets {
    *  its own, so the row changed between two days of identical listings. A slot pointing at a DIFFERENT page is that
    *  page's to fill, not this one's. */
   def of(enricher: DetailEnricher, row: => Option[MovieRecord], normalizer: TitleNormalizer, title: String, ref: String): Seq[Source] =
-    if (enricher.detailTarget != enricher.cinema) Seq(enricher.detailTarget)
+    if enricher.detailTarget != enricher.cinema then Seq(enricher.detailTarget)
     // A market-wide page (`pagesSharedAcrossVenues`): the enricher held is any one of the group's,
     // so the page lands on every slot of the row that names it, whichever venue's — and creates none.
-    else if (enricher.pagesSharedAcrossVenues) sharedPageSlots(row, ref)
+    else if enricher.pagesSharedAcrossVenues then sharedPageSlots(row, ref)
     else venueSlots(enricher, row, normalizer.slotKey(enricher.cinema, title), ref)
 
   /** Every venue slot of `row` naming the page `ref`, whichever venue's — none created. */
@@ -45,8 +45,8 @@ object DetailTargets {
   private def venueSlots(enricher: DetailEnricher, row: Option[MovieRecord], derived: Source, ref: String): Seq[Source] = {
     val venueSlots  = row.toList.flatMap(_.data.filter { case (s, _) => Source.cinemaOf(s).contains(enricher.cinema) })
     val cinemaSlots = venueSlots.collect { case (s, sd) if DetailEnricher.nativeRefOf(sd).forall(_ == ref) => s }
-    if (venueSlots.isEmpty) Seq(derived)             // chain / not-yet-scraped → create it
-    else if (cinemaSlots.contains(derived)) Seq(derived)  // scrape wrote the base title too
+    if venueSlots.isEmpty then Seq(derived)             // chain / not-yet-scraped → create it
+    else if cinemaSlots.contains(derived) then Seq(derived)  // scrape wrote the base title too
     else cinemaSlots                                  // decorated edition(s) → merge into the real slot(s)
   }
 }

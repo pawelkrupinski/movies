@@ -51,7 +51,7 @@ class RatingRunCensus(
   override protected val ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
   override protected val threadPools: tools.ThreadPools
 ) extends SampledCensus {
-  import RatingRunCensus._
+  import RatingRunCensus.*
 
   private val countryCode = country.code
   // Only the sources this country actually wires a handler for (Filmweb is dropped
@@ -147,7 +147,7 @@ object RatingRunCensus {
     val acc = scala.collection.mutable.Map.empty[String, SiteBacklog]
     entries.foreach { case (key, record) =>
       sources.foreach { s =>
-        if (s.eligible(record) && !hasRun(lastFetchedAt, s.kind, key, record.tmdbId)) {
+        if s.eligible(record) && !hasRun(lastFetchedAt, s.kind, key, record.tmdbId) then {
           val waitingSince = record.tmdbId
             .flatMap(id => lastFetchedAt(RatingTasks.tmdbResolvedAtKey(id)))
             .orElse(firstBacklogSighting.map(_(s.kind.label, key)))

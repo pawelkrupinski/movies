@@ -240,7 +240,7 @@ class MongoFreshnessStore(
       fetchPage      = (afterId, limit) => Await.result(KeysetScan.page(c, filter, afterId, limit, tools.MongoReplies.Default).toFuture(), timeout),
       onIncomplete   = exception => logger.warn(s"Freshness $label hydrate keyset scan failed: ${exception.getMessage}")
     )(batch => batch.foreach(document => MongoFreshnessStore.stampOf(document).foreach { case (key, at) => mirror.hydrate(key, at); count += 1 }))
-    if (count > 0) logger.info(s"Hydrated $count $label freshness stamp(s) from Mongo.")
+    if count > 0 then logger.info(s"Hydrated $count $label freshness stamp(s) from Mongo.")
     complete.isComplete
   }
 }
@@ -264,7 +264,7 @@ private[freshness] final class StampMirror {
    *  The check and the put are one atomic step on the key, so a write racing it either lands after it
    *  (and wins) or is seen by it. */
   def hydrate(key: String, at: Instant): Unit = {
-    stamps.compute(key, (k, current) => if (written.contains(k)) current else at)
+    stamps.compute(key, (k, current) => if written.contains(k) then current else at)
     ()
   }
 
@@ -275,7 +275,7 @@ private[freshness] final class StampMirror {
   def writtenDuringHydrate: Int = written.size
 
   // Noted BEFORE the write, so a hydrate of the key that runs after it sees the note.
-  private def noteWrite(key: String): Unit = if (hydrating.get) { written.add(key); () }
+  private def noteWrite(key: String): Unit = if hydrating.get then { written.add(key); () }
 }
 
 object MongoFreshnessStore {
@@ -285,10 +285,10 @@ object MongoFreshnessStore {
 
   /** The key and stamp a stored document holds, if whole. */
   def stampOf(document: org.mongodb.scala.Document): Option[(String, Instant)] =
-    for {
+    for
       key  <- document.get("_id").filter(_.isString).map(_.asString.getValue)
       date <- document.get("lastFetchedAt").filter(_.isDateTime).map(_.asDateTime.getValue)
-    } yield key -> Instant.ofEpochMilli(date)
+    yield key -> Instant.ofEpochMilli(date)
 
   /** Boot hydrate in two phases. Load the scrape stamps (`loadScrape`, returning
    *  true once the read SUCCEEDS), then signal `scrapeReady` so the
@@ -332,7 +332,7 @@ object MongoFreshnessStore {
     try {
       @scala.annotation.tailrec
       def loadFrom(attempt: Int): Unit =
-        if (!scrapeLoaded(loadScrape, attempt) && attempt < maxScrapeAttempts) { sleep(ScrapeRetryDelay); loadFrom(attempt + 1) }
+        if !scrapeLoaded(loadScrape, attempt) && attempt < maxScrapeAttempts then { sleep(ScrapeRetryDelay); loadFrom(attempt + 1) }
       loadFrom(1)
     } finally { val _ = scrapeReady.trySuccess(()); try loadRest() finally { val _ = restReady.trySuccess(()) } }
 }

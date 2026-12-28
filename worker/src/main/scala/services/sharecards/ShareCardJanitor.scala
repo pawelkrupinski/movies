@@ -51,7 +51,7 @@ class ShareCardJanitor(
     val pass = new ShareCardPrunePass(store, metrics, store.list(), clock.instant().minusMillis(grace.toMillis), live.tokens, cities)
     pass.deleteAbandonedTemps()
     pass.deleteRetiredCities()
-    if (mode == PruneMode.Daily && live.complete) {
+    if mode == PruneMode.Daily && live.complete then {
       pass.deleteRetired()
       // A film off the screens whose document still points at a card just retired: re-project it,
       // so it points at nothing rather than at a missing file.
@@ -60,7 +60,7 @@ class ShareCardJanitor(
     val currentBytes = pass.currentBytesByKind
     // What happens AT the limit: what the eviction could not bring under the budget is referenced,
     // so the directory takes no NEW file until a pass finds it back under ([[ShareCardRoom]]).
-    if (live.complete) store.room.measured(pass.evictOver(budget.bytes), budget)
+    if live.complete then store.room.measured(pass.evictOver(budget.bytes), budget)
     val kept = pass.kept
     record(kept, currentBytes)
     val report = ShareCardJanitor.Report(pass.deletions, kept.iterator.map(_.bytes).sum, currentBytes.values.sum, live.complete)
@@ -85,11 +85,11 @@ class ShareCardJanitor(
   }
 
   private def logReport(report: ShareCardJanitor.Report, mode: PruneMode): Unit = {
-    if (report.currentBytes > budget.bytes)
+    if report.currentBytes > budget.bytes then
       logger.error(s"share cards: the ${report.currentBytes} bytes of CURRENT cards, bases and posters alone exceed the " +
         s"${budget.bytes}-byte budget — nothing more can be pruned, and no new file is written; raise KINOWO_SHARE_CARD_BUDGET_MB.")
-    if (!report.complete) logger.warn("share cards: web_movies/web_screenings read incomplete — pruned abandoned temp files only.")
-    if (mode == PruneMode.Daily || report.deleted.nonEmpty)
+    if !report.complete then logger.warn("share cards: web_movies/web_screenings read incomplete — pruned abandoned temp files only.")
+    if mode == PruneMode.Daily || report.deleted.nonEmpty then
       logger.info(s"share cards ${mode match { case PruneMode.Daily => "prune"; case PruneMode.Budget => "budget" }}: deleted ${report.deleted.toSeq.sorted.map { case (r, n) => s"$r=$n" }.mkString(", ")}; " +
         s"${report.bytes} bytes on disk (${report.currentBytes} current) of ${budget.bytes} budget.")
   }

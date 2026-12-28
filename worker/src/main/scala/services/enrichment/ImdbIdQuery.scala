@@ -44,8 +44,8 @@ object ImdbIdQuery {
    *  przedszkolu" 2024) at no reported year. */
   private def searchYears(searchTitle: String, year: Option[Int], record: MovieRecord)(using LatestTitleYear): Seq[Option[Int]] = {
     val reported = record.cinemaData.values.flatMap(_.releaseYear).toSet ++ year
-    val years = (if (reported.nonEmpty) reported
+    val years = (if reported.nonEmpty then reported
                  else EmbeddedYear.ofAll(searchTitle +: record.evidence.titles.toSeq, LatestTitleYear.current).toSet).toSeq.sorted
-    if (years.isEmpty) Seq(year) else years.map(Option(_))
+    if years.isEmpty then Seq(year) else years.map(Option(_))
   }
 }

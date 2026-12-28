@@ -49,12 +49,12 @@ object FacebookScrape {
    *  rate limit; another 5xx is Facebook unavailable; anything else is refused — each with the
    *  Graph API's own code and message kept. */
   def of(status: Int, body: String): FacebookScrape =
-    if (status / 100 == 2) Accepted
+    if status / 100 == 2 then Accepted
     else {
       val (code, message) = errorOf(body)
       val why     = (Seq(s"HTTP $status") ++ code.map(c => s"code $c") ++ message).mkString(" ")
-      if (status == 429 || code.exists(RateLimitCodes)) RateLimited(why)
-      else if (status >= 500) Unavailable(why)
+      if status == 429 || code.exists(RateLimitCodes) then RateLimited(why)
+      else if status >= 500 then Unavailable(why)
       else Refused(why)
     }
 }
@@ -84,5 +84,5 @@ object FacebookGraph {
   /** The Graph client when the worker has the app's credentials (`FACEBOOK_APP_ID` +
    *  `FACEBOOK_APP_SECRET`, the web's login names), else None — re-scraping is then off. */
   def fromConfiguration(configuration: settings.ProcessConfiguration, tls: javax.net.ssl.SSLContext): Option[FacebookGraph] =
-    for { id <- configuration.facebookAppId; secret <- configuration.facebookAppSecret } yield new HttpFacebookGraph(id, secret, tls)
+    for  id <- configuration.facebookAppId; secret <- configuration.facebookAppSecret  yield new HttpFacebookGraph(id, secret, tls)
 }

@@ -45,7 +45,7 @@ trait ReadModelWiring { self: WorkerWiring =>
   // A staged migration, country by country ([[ReadModelWiring.RatingGateCountries]]): on, a card whose
   // stored evidence the calibration artefact scores below its display threshold is served without ratings.
   lazy val ratingGate: RatingGate =
-    if (ReadModelWiring.ratingGateOn(country, configuration.identityRatingGate)) EvidenceRatingGate(IdentityCalibration.ratingGate)
+    if ReadModelWiring.ratingGateOn(country, configuration.identityRatingGate) then EvidenceRatingGate(IdentityCalibration.ratingGate)
     else RatingGate.off
 }
 

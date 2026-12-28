@@ -54,7 +54,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
     budget: OmdbBudget = OmdbBudget.Unmetered)
     extends play.api.Logging {
-  import OMDbClient._
+  import OMDbClient.*
 
   // Refusals of the key in a row, and until when it is not asked; any answer resets both. `probing`: a read
   // past the pause is asking OMDb whether the key works again — the only one let through until it ends.
@@ -82,7 +82,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
     val best = byTitle(title, year, key).filter(c => corroborated(c, title, year, directors)).map(_.imdbId)
     // Director-walk backstop: when the cheap path abstains and we know a director,
     // search candidates and accept the LONE director match (never guess).
-    best.orElse(if (directors.nonEmpty) directorWalk(title, year, directors, key) else None)
+    best.orElse(if directors.nonEmpty then directorWalk(title, year, directors, key) else None)
   }
 
   /** OMDb's single best `type=movie` match (`?t=`), with its director credits. */
@@ -111,15 +111,15 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
       read
     } catch {
       case NonFatal(failure) if refusesKey(failure) => countRefusal(failure, lookup.at); throw failure
-    } finally if (probe) probing.set(false)
+    } finally if probe then probing.set(false)
   }
 
   /** Whether this read is the probe of a key past its pause. Still paused, or past the pause with another read
    *  already probing: THROWS, failing fast without a call. */
   private def probeOrRefuse(now: Instant): Boolean = pausedUntil.get.exists { until =>
-    if (now.isBefore(until) || !probing.compareAndSet(false, true))
+    if now.isBefore(until) || !probing.compareAndSet(false, true) then
       throw new KeyRefusedException(s"OMDb refused its key ${refusals.get} times in a row (spent quota or bad key); " +
-        s"not asked again until $until${if (now.isBefore(until)) "" else " and a probe has answered"}")
+        s"not asked again until $until${if now.isBefore(until) then "" else " and a probe has answered"}")
     true
   }
 
@@ -130,8 +130,8 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey],
   /** OMDb refused the key with `failure`. Its day's quota gone (its 401 or its "Request limit reached!" document):
    *  nobody in the fleet asks again until its day turns. A bad key ("Invalid API key!") is the pause's alone. */
   private def countRefusal(failure: Throwable, now: Instant): Unit = {
-    if (spentQuota(failure)) budget.markSpent(now)
-    if (refusals.incrementAndGet() >= RefusalsBeforePause) {
+    if spentQuota(failure) then budget.markSpent(now)
+    if refusals.incrementAndGet() >= RefusalsBeforePause then {
       pausedUntil.set(Some(now.plusMillis(RefusalPause.toMillis)))
       logger.error(s"OMDb refused its key ${refusals.get} times in a row — not asking it for ${RefusalPause.toMinutes} min " +
         s"(last: ${tools.RedactedUrl(Option(failure.getMessage).getOrElse(failure.toString)).linesIterator.nextOption().getOrElse("")})")

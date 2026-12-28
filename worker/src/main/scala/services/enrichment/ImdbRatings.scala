@@ -89,15 +89,15 @@ class ImdbRatings(
 object ImdbRatings {
   /** One walked row's outcome: one whose rating read failed is a failure, whatever its slot did. */
   def outcome(ratingResult: Try[?], update: ImdbRowUpdates.Update): CacheRefresher.RowOutcome =
-    if (ratingResult.isFailure) CacheRefresher.RowOutcome.Failed
-    else if (update.moves) CacheRefresher.RowOutcome.Changed
+    if ratingResult.isFailure then CacheRefresher.RowOutcome.Failed
+    else if update.moves then CacheRefresher.RowOutcome.Changed
     else CacheRefresher.RowOutcome.Unchanged
 
   private[enrichment] def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.fold("?")(_.toString)})"
 
   def startMessage(cached: Int, withImdb: Int): String =
     s"IMDb refresh: starting tick over $withImdb cached row(s) with imdbId" +
-      (if (cached > withImdb) s" (skipping ${cached - withImdb} without imdbId)." else ".")
+      (if cached > withImdb then s" (skipping ${cached - withImdb} without imdbId)." else ".")
 
   def doneMessage(tookMillis: Long, walked: Int, changed: Int, failed: Int): String =
     s"tick done in ${tookMillis}ms — $changed changed, $failed failed, ${walked - changed - failed} unchanged."

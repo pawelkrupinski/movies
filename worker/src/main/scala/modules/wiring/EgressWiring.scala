@@ -86,7 +86,7 @@ trait EgressWiring { self: WorkerWiring =>
   // (which, for a Cloudflare-blocked origin, usually fails too). Aggregated across
   // all proxied cinemas into one row. Only the "proxy" leg is metered.
   private def recordProxyOutcome(backend: String, error: Option[String]): Unit =
-    if (backend == "proxy") error match {
+    if backend == "proxy" then error match {
       case None        => uptimeMonitor.recordSuccess(ResidentialProxyService)
       case Some(label) => uptimeMonitor.recordFailure(ResidentialProxyService, label)
     }

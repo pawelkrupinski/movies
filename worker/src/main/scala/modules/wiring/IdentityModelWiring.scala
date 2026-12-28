@@ -111,7 +111,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   // The model is the country's identity: the intake's accepted listings, answered from the model's
   // store and asked live on a gap (`cutoverLookups`).
   lazy val identityModel: services.identitymodel.IdentityModelService = {
-    import services.identity._
+    import services.identity.*
     import services.identity.measures.Listing
     import services.identitymodel.IdentityModelService
     val pinStore = new MongoPinStore(mongoConnection.database)
@@ -162,7 +162,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
 
   /** What a drain of the identity model sets off: the projection of what moved and the fill of the gaps it found.
    *  Neither runs on a period. */
-  protected[modules] def onModelBatch(batch: services.identitymodel.ModelBatch): Unit = if (batch.moved) {
+  protected[modules] def onModelBatch(batch: services.identitymodel.ModelBatch): Unit = if batch.moved then {
     identityProjection.asked(services.identityprojection.IdentityProjection.Trigger.Scrape)
     identityProjectionTrigger.request(); identityFillTrigger.request()
   }
@@ -194,7 +194,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   /** The venue detail pages read into venue_pages, as the identity model reads them. */
   lazy val venuePageIndex: services.identityvenuepages.VenuePageIndex = {
     import services.identityvenuepages.VenuePageIndex
-    identityTmdbLayer.feed.subscribe(key => if (VenuePageIndex.isKey(key)) identityModel.observed(key))
+    identityTmdbLayer.feed.subscribe(key => if VenuePageIndex.isKey(key) then identityModel.observed(key))
     new VenuePageIndex(venuePageStore, changed = identityTmdbLayer.feed.publish)
   }
 

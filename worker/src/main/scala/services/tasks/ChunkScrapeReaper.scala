@@ -63,7 +63,7 @@ class ChunkScrapeReaper(
 
   private[tasks] def sweepIfClaimed(now: Instant): Enqueued = {
     val key = OccurrenceKey.at("chunk-scrape", now.toEpochMilli, interval.value, NoOffset)
-    if (runStore.claim(key)) sweep(now) else Enqueued.Zero
+    if runStore.claim(key) then sweep(now) else Enqueued.Zero
   }
 
   /** [[ChunkRunDeadlines.sweep]] at `now`, the task's one read of the clock. Public so tests drive it directly. */

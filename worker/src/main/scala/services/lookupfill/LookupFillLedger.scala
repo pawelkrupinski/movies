@@ -26,10 +26,10 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: TmdbId => Unit)
   private def asked[A](budget: LookupFillBudget)(answer: => Answer[A]): (LookupFill.Asked, Option[String]) = {
     val (deferred, failed) = (budget.deferred.get(), budget.failed.get())
     // A read that failed wins over the deferrals its back-off then caused within the same question.
-    if (answer.isAnswered) (LookupFill.Asked.Answered, None)
-    else if (budget.failed.get() != failed)
+    if answer.isAnswered then (LookupFill.Asked.Answered, None)
+    else if budget.failed.get() != failed then
       (LookupFill.Asked.Failed, budget.lastFailure.flatMap(read => FailedAskHost.of(read.failure, Some(read.host))))
-    else if (budget.deferred.get() != deferred) (LookupFill.Asked.Settled, None)
+    else if budget.deferred.get() != deferred then (LookupFill.Asked.Settled, None)
     else (LookupFill.Asked.Unanswered, None)
   }
 

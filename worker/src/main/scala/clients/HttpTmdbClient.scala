@@ -115,9 +115,9 @@ class HttpTmdbClient(
    *  year-restricted-then-yearless preference, checking uniqueness on whichever
    *  tier returns results. */
   def searchUnique(title: String, year: Option[Int]): Option[TmdbClient.SearchResult] = authHeader.flatMap { auth =>
-    val scoped  = if (year.isDefined) searchOnce(title, year, auth) else Seq.empty
-    val results = if (scoped.nonEmpty) scoped else searchOnce(title, None, auth)
-    if (results.lengthCompare(1) == 0) results.headOption else None
+    val scoped  = if year.isDefined then searchOnce(title, year, auth) else Seq.empty
+    val results = if scoped.nonEmpty then scoped else searchOnce(title, None, auth)
+    if results.lengthCompare(1) == 0 then results.headOption else None
   }
 
   /** Resolve when a YEAR is present AND the year-scoped search returns EXACTLY
@@ -138,10 +138,10 @@ class HttpTmdbClient(
    *  same as a bare-title search returning several results. No-op without a
    *  year, so yearless rows stay refused. */
   def searchYearExactTop(title: String, year: Option[Int]): Option[TmdbClient.SearchResult] =
-    if (year.isEmpty) None
+    if year.isEmpty then None
     else authHeader.flatMap { auth =>
       val exact = searchOnce(title, year, auth).filter(TmdbClient.isExactTitleMatch(_, title))
-      if (exact.lengthCompare(1) == 0) exact.headOption else None
+      if exact.lengthCompare(1) == 0 then exact.headOption else None
     }
 
 
@@ -197,12 +197,12 @@ class HttpTmdbClient(
    *  own reading off both (the identity lookups' `services.lookupfill.TmdbIdentityReads`), so a tree recorded
    *  for either serves it. `None` without a key; a failed read THROWS, so a reader can tell "no film" from "not
    *  answered". */
-  def filmAnswers[A: Reads: ClassTag](tmdbId: TmdbId): Option[Seq[A]] = authHeader.map { auth =>
+  def filmAnswers[A: {Reads, ClassTag}](tmdbId: TmdbId): Option[Seq[A]] = authHeader.map { auth =>
     Seq(fullDetailsUrl(tmdbId), detailsUrl(tmdbId)).map(url => bodies.decoded[A](orEmptyWhenUnknown(httpGet(url, auth))))
   }
 
   /** The localized answer alone ([[fullDetails]]' request), parsed as [[filmAnswers]] parses it. */
-  def localizedAnswer[A: Reads: ClassTag](tmdbId: TmdbId): Option[A] =
+  def localizedAnswer[A: {Reads, ClassTag}](tmdbId: TmdbId): Option[A] =
     authHeader.map(auth => bodies.decoded[A](orEmptyWhenUnknown(httpGet(fullDetailsUrl(tmdbId), auth))))
 
   /** Asks TMDB for the film's localized record again ([[fullDetails]]' request, no poster call): what the identity
@@ -295,7 +295,7 @@ class HttpTmdbClient(
    *  often as its own country's). THROWS when the call fails; [[fullDetails]] then falls back to
    *  `poster_path`, by its own explicit choice. */
   def posters(tmdbId: TmdbId, also: Seq[String]): Seq[TmdbClient.PosterImage] = authHeader.map { auth =>
-    val languages = if (also.isEmpty) imageLanguages else (language.getLanguage +: also :+ "null").distinct.mkString(",")
+    val languages = if also.isEmpty then imageLanguages else (language.getLanguage +: also :+ "null").distinct.mkString(",")
     val body = httpGet(s"$ApiBase/movie/$tmdbId/images?include_image_language=$languages${apiKeyParameter("&")}", auth)
     TmdbResponses.posters(body)
   }.getOrElse(Seq.empty)

@@ -34,24 +34,24 @@ private[readmodel] final class ScreeningMemo {
 
   /** `id`'s key under `card`, its suffix interned — for a row being stored. */
   private def local(card: CardId, id: ScreeningId): String =
-    if (ownsId(card, id)) {
+    if ownsId(card, id) then {
       val suffix = id.value.substring(card.value.length + 1)
       suffixes.getOrElseUpdate(suffix, suffix)
     } else s"$Whole$id"
 
   /** `id`'s key under `card`, for a lookup — nothing interned. */
   private def lookupKey(card: CardId, id: ScreeningId): String =
-    if (ownsId(card, id)) id.value.substring(card.value.length + 1) else s"$Whole$id"
+    if ownsId(card, id) then id.value.substring(card.value.length + 1) else s"$Whole$id"
 
   private def full(card: CardId, key: String): ScreeningId =
-    ScreeningId(if (isWhole(key)) key.substring(1) else s"$card|$key")
+    ScreeningId(if isWhole(key) then key.substring(1) else s"$card|$key")
 
   /** The cards that may hold `id`: each of its `|`-prefixes that is a card (an id the projector
    *  writes is `<card>|<suffix>`), and — only while some key holds a whole id — every card. */
   private def cardsHolding(id: ScreeningId): Iterator[CardId] = {
     val owners = Iterator.iterate(id.value.indexOf('|'))(at => id.value.indexOf('|', at + 1)).takeWhile(_ > 0)
       .map(at => CardId(id.value.substring(0, at))).filter(card => byCard.get(card).exists(_.contains(lookupKey(card, id))))
-    if (wholeKeys == 0) owners
+    if wholeKeys == 0 then owners
     else {
       val whole = s"$Whole$id"
       (owners ++ byCard.iterator.collect { case (card, rows) if rows.contains(whole) => card }).distinct
@@ -73,7 +73,7 @@ private[readmodel] final class ScreeningMemo {
   /** Replace some of the card's rows, keeping the rest — [[update]] of `of(card) ++ rows` without
    *  rebuilding every id of the card. */
   def updateRows(card: CardId, rows: Iterable[(ScreeningId, WrittenScreening)]): Unit =
-    if (rows.nonEmpty) {
+    if rows.nonEmpty then {
       val before = byCard.getOrElse(card, Map.empty)
       val added  = rows.iterator.map { case (id, written) => local(card, id) -> written }.toMap
       // Counted over the rows handed in, not the whole card twice: a venue apply touches a few rows of thousands.
@@ -90,7 +90,7 @@ private[readmodel] final class ScreeningMemo {
    *  every row of the card anew (~3.9k on worker-us, 321 an hour), almost all as they were, and the card's rows replaced
    *  whole lived until its next one — minutes, so promoted to the old generation each time, to die there. */
   def update(card: CardId, byId: Map[ScreeningId, WrittenScreening]): Unit =
-    if (byId.isEmpty) forgetCard(card)
+    if byId.isEmpty then forgetCard(card)
     else byCard.get(card) match {
       case None =>
         val rows = byId.map { case (id, written) => local(card, id) -> written }
@@ -104,7 +104,7 @@ private[readmodel] final class ScreeningMemo {
     val now     = byId.iterator.map { case (id, written) => lookupKey(card, id) -> (id, written) }.toMap
     val gone    = before.keysIterator.filterNot(now.contains).toSeq
     val changed = now.iterator.collect { case (key, (id, written)) if !before.get(key).contains(written) => local(card, id) -> written }.toSeq
-    if (gone.nonEmpty || changed.nonEmpty) {
+    if gone.nonEmpty || changed.nonEmpty then {
       val rows = before -- gone ++ changed
       wholeKeys += wholeCount(rows) - wholeCount(before)
       byCard.update(card, rows)
@@ -117,9 +117,9 @@ private[readmodel] final class ScreeningMemo {
   def forget(card: CardId, id: ScreeningId): Unit = {
     val key = lookupKey(card, id)
     byCard.get(card).filter(_.contains(key)).foreach { rows =>
-      if (isWhole(key)) wholeKeys -= 1
+      if isWhole(key) then wholeKeys -= 1
       val rest = rows - key
-      if (rest.isEmpty) { val _ = byCard.remove(card) } else byCard.update(card, rest)
+      if rest.isEmpty then { val _ = byCard.remove(card) } else byCard.update(card, rest)
     }
   }
 

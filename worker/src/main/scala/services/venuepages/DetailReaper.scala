@@ -74,8 +74,8 @@ class DetailReaper(
   }
 
   private def logTick(enqueued: Enqueued): Unit = {
-    if (enqueued.added > 0) logger.info(s"DetailReaper enqueued ${enqueued.added} due detail(s).")
-    if (enqueued.failed > 0) logger.warn(s"DetailReaper: ${enqueued.failed} detail enqueue(s) failed this tick.")
+    if enqueued.added > 0 then logger.info(s"DetailReaper enqueued ${enqueued.added} due detail(s).")
+    if enqueued.failed > 0 then logger.warn(s"DetailReaper: ${enqueued.failed} detail enqueue(s) failed this tick.")
   }
 
   /** The row's now-due detail asks enqueued, up to `room`. Driven off the row's OWN venues, not the whole enricher
@@ -173,11 +173,11 @@ object DetailPages {
 
     def of(key: CacheKey, record: MovieRecord)(using LatestTitleYear): Seq[Ask] =
       record.data.toSeq.flatMap { case (source, slot) =>
-        for {
+        for
           cinema <- Source.cinemaOf(source).toSeq
           e      <- enrichersByCinema.getOrElse(cinema, Nil)
           ref    <- DetailEnricher.nativeRefOf(slot).toSeq
-        } yield Ask(e, ref, EnrichDetailsTasks.pageDedupKey(e.detailGroup, ref))
+        yield Ask(e, ref, EnrichDetailsTasks.pageDedupKey(e.detailGroup, ref))
       }.distinctBy(_.dedupKey)
   }
 }

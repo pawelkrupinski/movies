@@ -33,7 +33,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase]) extends ChunkScrapeStore 
   private val IndexTimeout = 10.seconds
   private val WriteTimeout = 10.seconds
   private val ReadTimeout = 10.seconds
-  import MongoChunkScrapeStore._
+  import MongoChunkScrapeStore.*
 
   private val runs: Option[MongoCollection[Document]] =
     db.map(_.getCollection("scrape_runs").withWriteConcern(tools.MongoWriteConcerns.Bookkeeping))
@@ -65,7 +65,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase]) extends ChunkScrapeStore 
         case e: MongoWriteException if tools.MongoErrors.isDuplicateKey(e) => false
         case NonFatal(e) => logger.error(s"startRun insert for $cinema failed: ${e.getMessage}"); false
       }.getOrElse(false)
-      if (inserted) Some(runId)
+      if inserted then Some(runId)
       else {
         // 2) A doc exists. Replace it ONLY if it's stale (abandoned) — supersede.
         val staleThreshold = new java.util.Date(now.minusMillis(staleAfter.toMillis).toEpochMilli)

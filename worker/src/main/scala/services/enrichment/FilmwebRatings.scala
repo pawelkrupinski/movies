@@ -43,7 +43,7 @@ final class FilmwebRatings(
    *  directors → rating). */
   def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Double]] = {
     val film = films.of(key, row)
-    (if (FilmwebRatings.searchesWithoutTmdb(row)) findWithoutTmdb(film) else findWithTmdbHints(film))
+    (if FilmwebRatings.searchesWithoutTmdb(row) then findWithoutTmdb(film) else findWithTmdbHints(film))
       .map(info => Found.Whole(info.url, FilmwebPages.page(info)))
   }
 
@@ -67,7 +67,7 @@ final class FilmwebRatings(
     Option.when(films.of(key, row).otherFilmsYear(urlYear, FilmwebPages.credit(row)))(s"URL names ${urlYear.fold("?")(_.toString)}")
 
   private def readUndenied(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
-    if (FilmwebPages.hasSlot(row)) walkRead(key, row, url)
+    if FilmwebPages.hasSlot(row) then walkRead(key, row, url)
     else filmweb.detailsFor(url).fold(PageRead.Scored(None))(info => PageRead.Read(FilmwebPages.page(info)))
 
   /** The walk reads the rating alone, one request a row. */
@@ -76,7 +76,7 @@ final class FilmwebRatings(
 
   // A film TMDB has no record of takes its IMDb id from the identity resolver's fallback source, never from a title search.
   override def pageTaken(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Unit =
-    if (row.imdbId.isEmpty && row.tmdbId.isDefined)
+    if row.imdbId.isEmpty && row.tmdbId.isDefined then
       onImdbIdMissing(key.cleanTitle, key.year, films.of(key, row).imdbSearchTitle)
 
   // A film TMDB has no record of: each stripped cinema title searched in turn, and a page taken only

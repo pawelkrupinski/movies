@@ -125,7 +125,7 @@ final class TaskPipelineSeries(poolSize: Int, countryCodes: Seq[String], registr
     finished.labelValues(country, task.taskType.name, outcome).inc()
     // Only fully-worked tasks contribute to the duration histogram — a Skipped
     // task only paid a freshness check, and a Reschedule/failure didn't finish.
-    if (outcome == WorkerTaskMetrics.Outcome.Done) duration.labelValues(country, task.taskType.name).observe(handleMillis / 1000.0)
+    if outcome == WorkerTaskMetrics.Outcome.Done then duration.labelValues(country, task.taskType.name).observe(handleMillis / 1000.0)
   }
 
   def recordFirstRatingDelay(country: String, site: String, seconds: Double): Unit =

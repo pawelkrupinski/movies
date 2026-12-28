@@ -37,7 +37,7 @@ final class ReadModelBoot(
    *  moment of its boot, beside the cache hydrate (28–57 s of a US boot, run before anything else
    *  started until 2026-09-30). Attached to the stream first ([[attach]]); what it delivers
    *  meanwhile is projected once they are done. */
-  def prepare(sweeper: ReadModelSweeper): Unit = if (projector.enabled) {
+  def prepare(sweeper: ReadModelSweeper): Unit = if projector.enabled then {
     attach()
     // A read that THROWS ends the boot reads, never the boot: [[watch]] runs after this on the same
     // boot thread, and a throw out of here skipped it — no stream projection and no sweeps, for the
@@ -66,7 +66,7 @@ final class ReadModelBoot(
    *  landing 1-4 s before the watch — and one a scrape removed stayed served until the content check
    *  reached its row: us/chicago a card over its corpus for 22 hours from 2026-09-30 08:55.
    *  Idempotent. */
-  def attach(): Unit = if (projector.enabled && attaching.compareAndSet(false, true))
+  def attach(): Unit = if projector.enabled && attaching.compareAndSet(false, true) then
     try watchHandle.set(projection.movieRepository.attachChangesWithVenues(streamedUpsert, streamedDelete, streamedVenueSlots))
     catch { case scala.util.control.NonFatal(e) => attaching.set(false); throw e }   // a later attach tries again
 
@@ -74,10 +74,10 @@ final class ReadModelBoot(
   private val attaching = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   // The stream's changes, each applied unless the boot hold takes it.
-  private def streamedUpsert(stored: models.StoredMovieRecord): Unit = if (!heldForBoot(stored.id)) projector.onMovieUpsert(stored)
-  private def streamedDelete(id: models.FilmId): Unit = if (!heldForBoot(id)) projector.onMovieDelete(id)
+  private def streamedUpsert(stored: models.StoredMovieRecord): Unit = if !heldForBoot(stored.id) then projector.onMovieUpsert(stored)
+  private def streamedDelete(id: models.FilmId): Unit = if !heldForBoot(id) then projector.onMovieDelete(id)
   private def streamedVenueSlots(venues: services.movies.VenueSlots): services.movies.VenueVerdict =
-    if (heldForBoot(venues.filmId)) services.movies.VenueVerdict.Applied else projector.onVenueSlots(venues)
+    if heldForBoot(venues.filmId) then services.movies.VenueVerdict.Applied else projector.onVenueSlots(venues)
 
   // The rows the stream changed while the boot reads ran — read again and projected once they are
   // done, never applied mid-seed or mid-heal.
@@ -92,7 +92,7 @@ final class ReadModelBoot(
    *  prune sweep's heal. Idempotent. */
   private def releaseBootHold(): Unit = {
     var rows = bootHold.take()
-    while (rows.nonEmpty) {
+    while rows.nonEmpty do {
       val latestYear = LatestTitleYear.of(projection.clock) // this round's one read of the year (CLAUDE.md, "Read once")
       given LatestTitleYear = latestYear
       // One batched read for the round's rows (CLAUDE.md, "Batch reads"); a read that throws leaves them all to the prune
@@ -113,7 +113,7 @@ final class ReadModelBoot(
 
   /** The live half: the change-stream watch. After [[prepare]]; the sweeper's paced passes are
    *  scheduled beside it by whoever built the sweeper ([[ReadModelSweeper.schedule]]). */
-  def watch(): Unit = if (projector.enabled) {
+  def watch(): Unit = if projector.enabled then {
     // The change-stream watch covers live changes from now on (and, via the persisted
     // resume token, replays every upsert missed while the worker was down); the seeded
     // state above means incremental writes are no-ops for already-correct documents. The full
@@ -123,7 +123,7 @@ final class ReadModelBoot(
     releaseBootHold()
     projection.movieRepository.openChanges()
     logger.info(s"ReadModelProjector started; no periodic reproject (retired); change-stream watch " +
-      s"${if (watchHandle.get.isDefined) "active" else "unavailable — orphan-prune only"}.")
+      s"${if watchHandle.get.isDefined then "active" else "unavailable — orphan-prune only"}.")
   } else logger.info("ReadModelProjector disabled (read model or movies repository not enabled).")
 
   def stop(): Unit = {
