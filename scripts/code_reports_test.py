@@ -308,10 +308,12 @@ class CoresTest(CodeReportsCase):
             self.assertTrue(runs and all(f"--cores {budget}" in line for line in runs), tool)
 
 
-    def test_both_reports_queue_in_the_explorer_lane_one_mutation_row_at_a_time(self) -> None:
-        # Library parity #70: Code reports #18's mutation rows (up to 360 min, three at once) held movies-measure for 5 h.
+    def test_both_reports_queue_in_the_measure_lane_one_mutation_row_at_a_time(self) -> None:
+        # The owner, 2026-12-28 ("Run on movies-measure"): on the explorer lane, admitted last, the rows almost never got a
+        # runner. One runner at most still (Library parity #70: Code reports #18's three rows at once held movies-measure 5 h).
         workflow = workflow_text()
-        self.assertIn("run: scripts/ci/measure-lane.sh explore >> \"$GITHUB_OUTPUT\"", workflow)
+        self.assertIn("run: scripts/ci/measure-lane.sh measure >> \"$GITHUB_OUTPUT\"", workflow)
+        self.assertNotIn("measure-lane.sh explore", workflow)
         for job in ("coverage", "mutation"):
             block = job_block(workflow, job)
             runs_on = [line for line in block.splitlines() if line.strip().startswith("runs-on:")]

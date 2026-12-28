@@ -119,7 +119,7 @@ jobs:
                       --repository "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
             - name: Which measure lane do the reports queue in?
               id: lane
-              run: scripts/ci/measure-lane.sh explore >> "$GITHUB_OUTPUT"
+              run: scripts/ci/measure-lane.sh measure >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
