@@ -157,6 +157,20 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     CastEvidence.mismatch(Seq(lalkaAt(helios).copy(year = Some(1968))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
   }
 
+  it should "agree on a year within one of the film's, never on a year of a film stating none, nor on a director it does not credit" in {
+    CastEvidence.mismatch(Seq(lalkaAt(helios).copy(year = Some(1969))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
+    CastEvidence.mismatch(Seq(lalkaAt(helios).copy(year = Some(1970))), has1968, Some("pl"), castIsTheFilms = true) shouldBe defined
+    CastEvidence.mismatch(Seq(lalkaAt(helios).copy(year = Some(1968))), has1968.copy(year = None), Some("pl"), castIsTheFilms = true) shouldBe defined
+    CastEvidence.mismatch(Seq(lalkaAt(helios, director = Some("Jan Kowalski"))), has1968, Some("pl"), castIsTheFilms = true) shouldBe
+      Some("its venue's own cast field names none of its top-billed cast, and no fact the venue states agrees with it")
+  }
+
+  it should "stand down where any listing's cast field names the film's cast, or any listing states a fact agreeing with it" in {
+    val namingHas = lalkaAt(Seq(doll1968.take(3).mkString(", ")))
+    CastEvidence.mismatch(Seq(lalkaAt(helios), namingHas), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
+    CastEvidence.mismatch(Seq(lalkaAt(helios), lalkaAt(helios).copy(year = Some(1968))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
+  }
+
   it should "read no film of another language than the venue's: a dub's field lists its voices (UK 'Arrietty': Saoirse Ronan, Tom Holland)" in {
     val arrietty = Film("Arrietty", year = Some(2010), originalLanguage = Some("ja"),
       cast = FilmCast.of(Seq("Mirai Shida", "Ryunosuke Kamiki", "Tomokazu Miura")))
@@ -167,6 +181,9 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     val relay = lalkaAt(Seq("Paul Marque, Sae Eun Park, Francesco Mura"), title = "Balet z Opery Paryskiej 2026-2027: Romeo i Julia")
     CastEvidence.castIsTheFilms(Seq(relay)) shouldBe false
     CastEvidence.castIsTheFilms(Seq(lalkaAt(helios))) shouldBe true
+    // each shape alone: a screened broadcast, a double bill
+    CastEvidence.castIsTheFilms(Seq(lalkaAt(helios), lalkaAt(Nil, title = "NT Live: Hay Fever"))) shouldBe false
+    CastEvidence.castIsTheFilms(Seq(lalkaAt(Nil, title = "Double Bill: Lalka + Potop"))) shouldBe false
     CastEvidence.mismatch(Seq(FilmTable.listing(models.Multikino, "Lalka")), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
   }
 
