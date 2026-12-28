@@ -46,7 +46,8 @@ For the build-time alerts (infra/nix/files/monitoring/rules/ci-build-times.rules
 
 - `kinowo_ci_job_timeout_seconds` is each job's own `timeout-minutes`, beside its duration, so an alert can say a job
   came within 80% of its ceiling BEFORE it hits it. A literal one is read off the workflow file (and the workflows it
-  calls); an expression one -- a convergence row's, picked per phase from the caller's matrix -- off the
+  calls) AT THE RUN'S COMMIT, never this checkout's: the poller's is its last deploy's, and reported Order independence's
+  scala legs against 105 minutes for a day after they had 160 (2026-12-15, Alert backtest #151). An expression one -- a convergence row's, picked per phase from the caller's matrix -- off the
   `ci-job-ceiling <n> minutes` line the job echoes, since only the job knows what its expression came to. A job with
   none has github.com's 360. WorkflowCeilingSpec (in the test) holds every job to one of the three.
 - each job's CPU (`kinowo_ci_job_cpu_*`, `kinowo_ci_step_cpu_busy_ratio`): run_metrics.py, from the jobs' metrics artifacts.
@@ -356,6 +357,13 @@ class GitHub:
     def jobs(self, run_id: Any) -> List[Record]:
         return items_of(self.json("actions/runs/%s/jobs?per_page=100" % run_id), "jobs")
 
+    @functools.lru_cache(maxsize=None)
+    def workflow_text(self, commit: str, name: str) -> str:
+        """The workflow file `name` as the commit has it; "" when it has none."""
+        return file_text(ci_machine.run(["gh", "api", "-H", "Accept: application/vnd.github.raw",
+                                         "repos/%s/contents/.github/workflows/%s?ref=%s" % (self.repo, name, commit)],
+                                        capture_output=True, timeout=GH_TIMEOUT_SECONDS))
+
     def log(self, job_id: Any) -> str:
         # sbt colours its output, and `gh` refuses to print escape sequences unless told to.
         try:
@@ -364,6 +372,15 @@ class GitHub:
         except subprocess.TimeoutExpired:
             return ""
         return done.stdout if done.returncode == 0 else ""  # what the command printed, or "" when it failed
+
+
+def file_text(answer: "subprocess.CompletedProcess[str]") -> str:
+    """The file a contents request printed, "" when there is none; any other failure raises, so the report is tried again
+    rather than sent without its ceilings."""
+    if answer.returncode != 0 and "HTTP 404" not in answer.stderr:
+        raise subprocess.CalledProcessError(answer.returncode, answer.args, answer.stdout, answer.stderr)
+    return answer.stdout if answer.returncode == 0 else ""
+
 
 def named(github: GitHub, run: Record) -> Record:
     """The run, named by its workflow: a workflow with a `run-name:` titles each run its own way, and GitHub names the run
@@ -419,7 +436,8 @@ def items_of(pages: Iterable[Any], key: str) -> List[Record]:
 def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = sys.stdout) -> Optional[str]:
     """Report one run: printed, and pushed when a pusher is given. Why the push failed, or None."""
     run = named(github, run)
-    jobs = collect(github.jobs(run["id"]), github.log, workflow_ceilings(run.get("path") or ""))
+    ceilings = workflow_ceilings(run.get("path") or "", lambda name: github.workflow_text(run["head_sha"], name))
+    jobs = collect(github.jobs(run["id"]), github.log, ceilings)
     record = run_metrics.metrics_record(run)
     run_metrics.attach(jobs, run_metrics.job_cpu(record))
     report(run, jobs, out)

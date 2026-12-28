@@ -17,9 +17,9 @@
 # IT NEVER FAILS THE UNIT: an error is a journal line (`ci-timings-poller: ...` in VictoriaLogs) and the poller's own
 # gauges (kinowo_timings_poller_*, on the same board): a stopped last-pass timestamp or a rising lag.
 #
-# THE CODE IS THE CLOSURE'S: the poller's sources (scripts/ci, scripts/lib) and the workflow files it reads each job's
-# `timeout-minutes` from (.github/workflows) are copied in from the flake's repository, so a change to them reaches this
-# host with the next staged closure (staging runs on infra/** pushes: hours at most).
+# THE CODE IS THE CLOSURE'S: the poller's sources (scripts/ci, scripts/lib) are copied in from the flake's repository, so
+# a change to them reaches this host with the next staged closure (staging runs on infra/** pushes: hours at most). The
+# workflow files it reads each job's `timeout-minutes` from are never the closure's: each is read at the run's own commit.
 { config, lib, pkgs, ... }:
 
 let
@@ -30,7 +30,6 @@ let
     fileset = lib.fileset.unions [
       (root + "/scripts/ci")
       (root + "/scripts/lib")
-      (root + "/.github/workflows")
       ../../files/ci_timings_poller_host.py
       ../../files/scheduled_dispatch_parts
     ];

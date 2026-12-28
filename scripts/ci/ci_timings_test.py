@@ -280,16 +280,21 @@ class CpuTest(unittest.TestCase):
         self.assertIn("CPU 75% of 4 cores, 2100 CPU-s", out.getvalue())
 
 
+def checked_out(name):
+    """A workflow of this checkout."""
+    return Path(timings.WORKFLOWS, name).read_text(encoding="utf-8")
+
+
 class CeilingTest(unittest.TestCase):
     """Each job's `timeout-minutes` beside its time, for the near-ceiling alert (ci-build-times.rules)."""
 
-    CEILINGS = timings.workflow_ceilings(".github/workflows/identity-model-convergence.yml")
+    CEILINGS = timings.workflow_ceilings(".github/workflows/identity-model-convergence.yml", checked_out)
 
     def test_a_literal_ceiling_is_read_off_the_workflow_and_the_ones_it_calls(self):
         self.assertEqual(timings.ceiling_of("preflight", self.CEILINGS), 5)
         # a called workflow's job (main.yml calls ci.yml)
         self.assertEqual(timings.ceiling_of("mobile-local-server",
-                                            timings.workflow_ceilings(".github/workflows/main.yml")), 40)
+                                            timings.workflow_ceilings(".github/workflows/main.yml", checked_out)), 40)
 
     def test_a_caller_row_is_not_its_callee(self):
         self.assertIsNone(timings.ceiling_of("leg (poland)", self.CEILINGS))
@@ -306,13 +311,13 @@ class CeilingTest(unittest.TestCase):
         self.assertIsNone(takes.ceiling)
 
     def test_a_job_naming_none_has_the_platform_default(self):
-        ceilings = timings.workflow_ceilings(".github/workflows/nix-stage-closures.yml")
+        ceilings = timings.workflow_ceilings(".github/workflows/nix-stage-closures.yml", checked_out)
         self.assertEqual(timings.ceiling_of("nix-evaluate", ceilings), timings.DEFAULT_TIMEOUT_MINUTES)
-        self.assertEqual(timings.ceiling_of("publish-web", timings.workflow_ceilings(".github/workflows/main.yml")), 10)
+        self.assertEqual(timings.ceiling_of("publish-web", timings.workflow_ceilings(".github/workflows/main.yml", checked_out)), 10)
 
     def test_a_ceiling_with_a_comment_after_it_is_the_number(self):
         # ci.yml's rows: `timeout-minutes: 40 # longest green row 31 min`, read whole, was an expression no job echoed
-        ceilings = timings.workflow_ceilings(".github/workflows/main.yml")
+        ceilings = timings.workflow_ceilings(".github/workflows/main.yml", checked_out)
         self.assertEqual(timings.ceiling_of("test (rest)", ceilings), 40)
         self.assertEqual(timings.scalar(' "40 # not a comment" # one'), "40 # not a comment")
 
@@ -323,6 +328,39 @@ class CeilingTest(unittest.TestCase):
         self.assertEqual([p["asDouble"] for p in names["kinowo_ci_job_timeout_seconds"]], [300.0])
         self.assertEqual([p["asDouble"] for p in names["kinowo_ci_run_number"]], [1641.0])
         self.assertEqual({p["timeUnixNano"] for p in names["kinowo_ci_run_number"]}, {STAMP})
+
+
+class CeilingAtTheRunsCommitTest(unittest.TestCase):
+    """The ceiling a run was held to is its own commit's. Read off the reporter's checkout (monitoring-1's last deploy),
+    order-independence.yml's 105 minutes stood for the 160 its scala legs already had, and CiJobNearTimeout fired for a day
+    on legs of 104 and 112 minutes (2026-12-15..16)."""
+
+    class Github:
+        def workflow_name(self, _):
+            return "Order independence"
+
+        def jobs(self, _):
+            return [job(9, "scala (reverse)", "2026-12-15T05:43:05Z", "2026-12-15T07:35:14Z", [])]
+
+        def log(self, _):
+            return ""
+
+        def workflow_text(self, commit, name):
+            minutes = {"c263d3eea3": 160}[commit]
+            return "jobs:\n  scala:\n    timeout-minutes: %d\n    strategy:\n" % minutes if name == "order-independence.yml" else ""
+
+    def test_a_runs_ceiling_is_the_one_its_commit_names(self):
+        pushed = []
+        run = dict(RUN, workflow_id=1, path=".github/workflows/order-independence.yml", head_sha="c263d3eea3")
+        timings.handle(self.Github(), run, pushed.append, io.StringIO())
+        gauges = {m["name"]: m["gauge"]["dataPoints"] for m in pushed[0]["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]}
+        self.assertEqual([160 * 60.0], [p["asDouble"] for p in gauges["kinowo_ci_job_timeout_seconds"]])
+
+    def test_a_file_the_commit_lacks_is_empty_and_any_other_failure_is_raised(self):
+        self.assertEqual("jobs:", timings.file_text(subprocess.CompletedProcess([], 0, "jobs:", "")))
+        self.assertEqual("", timings.file_text(subprocess.CompletedProcess([], 1, '{"status":"404"}', "gh: Not Found (HTTP 404)")))
+        with self.assertRaises(subprocess.CalledProcessError):
+            timings.file_text(subprocess.CompletedProcess([], 1, "", "gh: Server Error (HTTP 502)"))
 
 
 class WorkflowCeilingSpec(unittest.TestCase):

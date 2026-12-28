@@ -224,6 +224,9 @@ elif "/runs/11/jobs" in path:
     out(json.dumps({"jobs": [job]}))
 elif "/actions/runs?branch=" in path:
     out(json.dumps({"workflow_runs": []}))
+elif path.endswith("/contents/.github/workflows/none.yml?ref=abc"):
+    err("gh: Not Found (HTTP 404)")
+    exit(1)
 else:
     err("no such fake answer: " + path)
     exit(1)

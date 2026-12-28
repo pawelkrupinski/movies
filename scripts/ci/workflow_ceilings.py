@@ -1,18 +1,19 @@
 """The ceilings of a workflow's jobs, read off its file: each job's `timeout-minutes` (a literal one), github.com's
 default for a job naming none, and None for a call or an expression (its job echoes it: ci_timings.py `CEILING_LINE`).
-Read by indentation, not a YAML parser: the runners' python has no PyYAML.
+Read by indentation, not a YAML parser: the runners' python has no PyYAML. The caller hands in how a workflow file is
+read (ci_timings.py: at the run's own commit).
 
     from workflow_ceilings import workflow_ceilings, ceiling_of
 """
 import os
 import re
-from typing import Dict, Iterable, List, Mapping, NamedTuple, Optional, Pattern, Sequence, Tuple
-
-import ci_machine
+from typing import Callable, Dict, Iterable, List, Mapping, NamedTuple, Optional, Pattern, Sequence, Tuple
 
 Attributes = Dict[str, str]
 # One job of a workflow: (name pattern, the length of its literal name, its ceiling in minutes or None).
 Ceiling = Tuple[Pattern[str], int, Optional[int]]
+# A workflow file's text by its name (`main.yml`); "" when there is no such file.
+ReadWorkflow = Callable[[str], str]
 
 # github.com's ceiling for a job that names none.
 DEFAULT_TIMEOUT_MINUTES = 360
@@ -107,11 +108,6 @@ class JobEntry(NamedTuple):
     calls: str
 
 
-def unreadable_workflow(file: str, seen: Tuple[str, ...], is_file: bool) -> bool:
-    """Whether a workflow adds nothing: already followed (a cycle), or not a file."""
-    return file in seen or not is_file
-
-
 def job_entries(jobs: Mapping[str, Tuple[Attributes, object]]) -> List[JobEntry]:
     """An entry for each job: a call to a local workflow has no ceiling of its own, any other job its `timeout-minutes`."""
     entries: List[JobEntry] = []
@@ -138,16 +134,15 @@ def with_called(entries: Sequence[JobEntry], called: Sequence[List[Ceiling]]) ->
     return found
 
 
-def workflow_ceilings(path: str, root: str = WORKFLOWS, seen: Tuple[str, ...] = ()) -> List[Ceiling]:
+def workflow_ceilings(path: str, read: ReadWorkflow, seen: Tuple[str, ...] = ()) -> List[Ceiling]:
     """(name pattern, its literal length, ceiling) for each job of a workflow and of the workflows it calls. The
-    ceiling is minutes, or None for a call (it runs no steps itself) or an expression (its job echoes it)."""
-    file = os.path.join(root, os.path.basename(path))
-    present = ci_machine.is_file(file)
-    unreadable = unreadable_workflow(file, seen, present)
-    if unreadable:
+    ceiling is minutes, or None for a call (it runs no steps itself) or an expression (its job echoes it). A run with
+    no workflow path, a workflow already followed (a cycle) or one with no file adds nothing."""
+    name = os.path.basename(path)
+    if not name or name in seen:
         return []
-    entries = job_entries(workflow_jobs(ci_machine.read_text(file, encoding="utf-8")))
-    called = [workflow_ceilings(entry.calls, root, seen + (file,)) for entry in calling(entries)]
+    entries = job_entries(workflow_jobs(read(name)))
+    called = [workflow_ceilings(entry.calls, read, seen + (name,)) for entry in calling(entries)]
     return with_called(entries, called)
 
 

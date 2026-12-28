@@ -47,7 +47,6 @@ import retype_rules  # noqa: E402
 import python_floor_lint  # noqa: E402
 import reusable_workflow_inputs  # noqa: E402
 import trend_github  # noqa: E402
-import workflow_ceilings  # noqa: E402
 import workflow_steps  # noqa: E402
 
 
@@ -185,13 +184,6 @@ class ReadsThroughTheMachine(unittest.TestCase):
         machine = InMemoryMachine({"flips.tsv": text})
         with machine.patched():
             self.assertEqual(drift_explorer.flip_rows("flips.tsv", text), drift_explorer._flip_rows("flips.tsv"))  # pyright: ignore[reportPrivateUsage]
-
-    def test_workflow_ceilings_read_the_workflow_in_memory(self) -> None:
-        workflow = "jobs:\n  build:\n    name: build\n    timeout-minutes: 12\n    runs-on: x\n"
-        machine = InMemoryMachine({os.path.join("wf", "main.yml"): workflow})
-        with machine.patched():
-            self.assertEqual([12], [c[2] for c in workflow_ceilings.workflow_ceilings("main.yml", "wf")])
-            self.assertEqual([], workflow_ceilings.workflow_ceilings("absent.yml", "wf"))
 
     def test_workflow_steps_lists_the_files_through_the_machine(self) -> None:
         workflow = os.path.join(workflow_steps.ROOT, ".github/workflows/a.yml")

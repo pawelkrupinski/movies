@@ -23,9 +23,11 @@ class JobEntriesTest(unittest.TestCase):
         self.assertEqual((None, "./.github/workflows/leg.yml"), (entries[1].ceiling, entries[1].calls))
 
     def test_a_workflow_adds_nothing_when_followed_already_or_no_file(self) -> None:
-        self.assertTrue(wc.unreadable_workflow("a", ("a",), True))
-        self.assertTrue(wc.unreadable_workflow("a", (), False))
-        self.assertFalse(wc.unreadable_workflow("a", ("b",), True))
+        files = {"main.yml": "jobs:\n  build:\n    timeout-minutes: 12\n  again:\n    uses: ./.github/workflows/main.yml\n"}
+        found = wc.workflow_ceilings(".github/workflows/main.yml", lambda name: files.get(name, ""))
+        self.assertEqual([12, None], [ceiling for _, _, ceiling in found])
+        self.assertEqual([], wc.workflow_ceilings("absent.yml", lambda name: files.get(name, "")))
+        self.assertEqual([], wc.workflow_ceilings("", files.__getitem__))
 
     def test_a_called_workflows_ceilings_come_just_before_the_calls_own(self) -> None:
         entries = [wc.JobEntry(re.compile("a"), 1, 10, ""), wc.JobEntry(re.compile("c"), 1, None, "./x.yml")]
