@@ -52,7 +52,7 @@ object ShowingsMarkup {
    *  label carries the cinema's page for the film as a real `href`. */
   def firstListings(showings: Seq[(LocalDate, Seq[CinemaShowtimes])]): Map[Cinema, LocalDate] =
     showings.flatMap { case (date, cinemas) => cinemas.map(_.cinema -> date) }
-      .groupMapReduce(_._1)(_._2)((a, b) => if (a.isBefore(b)) a else b)
+      .groupMapReduce(_._1)(_._2)((a, b) => if a.isBefore(b) then a else b)
 
   /** A film's whole showings tree — every day, cinema group and pill `_filmShowings`
    *  lists — streamed: written straight into the response's own buffer as the body
@@ -92,13 +92,13 @@ object ShowingsMarkup {
     val rules = zone.getRules
     // Looked up once per cinema group: the first URL listed for a cinema, as `find` took.
     val filmUrlOf = film.linkableCinemaFilmUrls.groupMapReduce(_._1)(_._2)((first, _) => first)
-    for ((date, cinemas) <- film.showings) {
+    for (date, cinemas) <- film.showings do {
       val day = Day(date, expiresFrom(date, zone), rules.getOffset(date.atStartOfDay.plus(Showtime.Grace)))
       out.append("<div class=\"date-group\" data-date=\"").append(date)
         .append("\" data-expires-from=\"").append(day.expiresFrom).append("\"><div class=\"date-label\">")
       escapeInto(out, CardFormat.date(date, film.asOf, locale))
       out.append("</div>")
-      for (cinemaShowtimes <- cinemas) {
+      for cinemaShowtimes <- cinemas do {
         val cinema = cinemaShowtimes.cinema
         val label  = CinemaLabel(cinema, filmUrlOf.get(cinema).map(_.url), linksPage = firstListing.get(cinema).contains(date))
         cinemaGroupInto(out, label, cinemaShowtimes.showtimes, day, style)
@@ -120,12 +120,12 @@ object ShowingsMarkup {
     val slots  = linkableOnly(showtimes)
     val prefix = Showtime.commonUrlPrefix(slots)
     out.append("<div class=\"cinema-group\"")
-    if (prefix.nonEmpty) { out.append(" data-u=\""); escapeInto(out, prefix); val _ = out.append('"') }
+    if prefix.nonEmpty then { out.append(" data-u=\""); escapeInto(out, prefix); val _ = out.append('"') }
     out.append("><div class=\"cinema-label\">")
     cinemaLabelInto(out, label)
     out.append("</div><div>")
     val venueStyle = style.copy(zone = models.VenueClock.zoneOf(label.cinema, style.zone))
-    for (slot <- slots) badgeInto(out, slot, day, prefix, venueStyle)
+    for slot <- slots do badgeInto(out, slot, day, prefix, venueStyle)
     val _ = out.append("</div></div>")
   }
 
@@ -145,8 +145,8 @@ object ShowingsMarkup {
   /** `slots` with any booking URL that is not a [[WebHref]] dropped — the pill stays, as
    *  a plain time. The same `Seq` when every URL passes, which is every real listing. */
   private def linkableOnly(slots: Seq[Showtime]): Seq[Showtime] =
-    if (slots.forall(_.bookingUrl.forall(WebHref.accepts))) slots
-    else slots.map(slot => if (slot.bookingUrl.forall(WebHref.accepts)) slot else slot.copy(bookingUrl = None))
+    if slots.forall(_.bookingUrl.forall(WebHref.accepts)) then slots
+    else slots.map(slot => if slot.bookingUrl.forall(WebHref.accepts) then slot else slot.copy(bookingUrl = None))
 
   /** One `.date-group`'s day: its date, its [[expiresFrom]], and the zone offset that
    *  base was taken at — what lets a pill on an ordinary day skip the zone arithmetic. */
@@ -160,8 +160,8 @@ object ShowingsMarkup {
   private def explicitExpiry(slot: Showtime, day: Day, zone: ZoneId): Option[Long] = {
     val start  = slot.dateTime
     val lapses = start.plus(Showtime.Grace)
-    if (start.toLocalDate == day.date && start.getSecond == 0 && start.getNano == 0 &&
-        zone.getRules.getOffset(lapses) == day.offset) None
+    if start.toLocalDate == day.date && start.getSecond == 0 && start.getNano == 0 &&
+        zone.getRules.getOffset(lapses) == day.offset then None
     else {
       val expiresAt = lapses.atZone(zone).toInstant.toEpochMilli
       val derived   = day.expiresFrom + (start.getHour * 60L + start.getMinute) * 60000L
@@ -183,26 +183,26 @@ object ShowingsMarkup {
     // Omitted rather than emitted empty: most slots carry neither, and the readers treat
     // a missing attribute and an empty one alike (`badge.dataset.format || ''`).
     slot.room.foreach { room => out.append(" data-room=\""); escapeInto(out, room); out.append('"') }
-    if (slot.format.nonEmpty) { out.append(" data-format=\""); escapeInto(out, slot.format.mkString(" ")); val _ = out.append('"') }
+    if slot.format.nonEmpty then { out.append(" data-format=\""); escapeInto(out, slot.format.mkString(" ")); val _ = out.append('"') }
     explicitExpiry(slot, day, style.zone).foreach(at => out.append(" data-expires=\"").append(at).append('"'))
     out.append('>')
     appendTime(out, slot.dateTime, style.clock)
     val tokens = slot.format.filterNot(style.commonToks.contains)
-    if (tokens.nonEmpty) { out.append("<span class=\"badge-fmt\">"); escapeInto(out, tokens.mkString(" ")); val _ = out.append("</span>") }
+    if tokens.nonEmpty then { out.append("<span class=\"badge-fmt\">"); escapeInto(out, tokens.mkString(" ")); val _ = out.append("</span>") }
     val _ = out.append("</").append(tag).append('>')
   }
 
   /** The slot's clock time in the country's [[models.ClockStyle]], without allocating it —
    *  or, on a 24-hour clock, `LocalTime.toString`'s full form when it carries seconds. */
   private def appendTime(out: java.lang.StringBuilder, at: java.time.LocalDateTime, clock: models.ClockStyle): Unit =
-    if ((at.getSecond != 0 || at.getNano != 0) && clock == models.ClockStyle.TwentyFourHour) { val _ = out.append(at.toLocalTime.toString) }
+    if (at.getSecond != 0 || at.getNano != 0) && clock == models.ClockStyle.TwentyFourHour then { val _ = out.append(at.toLocalTime.toString) }
     else clock.appendTime(out, at.getHour, at.getMinute)
 
   /** `value` from `from` on, HTML-escaped into `out` exactly as Twirl's
    *  `HtmlFormat.escape` renders it — without the `Html` and `String` it allocates. */
   def escapeInto(out: java.lang.StringBuilder, value: String, from: Int = 0): Unit = {
     var i = from
-    while (i < value.length) {
+    while i < value.length do {
       value.charAt(i) match {
         case '<'  => out.append("&lt;")
         case '>'  => out.append("&gt;")

@@ -26,7 +26,7 @@ trait Wiring
 
   def controllerComponents: ControllerComponents
   def environmentMode: Mode
-  implicit def materializer: org.apache.pekko.stream.Materializer
+  def materializer: org.apache.pekko.stream.Materializer
 
   // Play's i18n API, provided by `BuiltInComponentsFromContext` (I18nComponents)
   // in `AppComponents`. Loads `conf/messages` (Polish default) + `messages.en`.
@@ -92,13 +92,13 @@ trait Wiring
     // A users database of its own is a second view on the shared client. When it
     // is this deployment's own database `usersConnection` IS `mongoConnection`,
     // and closing it here would be closing the primary early.
-    if (usersConnection ne mongoConnection) usersConnection.close()
+    if usersConnection ne mongoConnection then usersConnection.close()
     // The same for the fleet database: its own view unless it is this deployment's own (Poland's
     // while `MONGODB_FLEET_DB` is unset).
-    if (fleetConnection ne mongoConnection) fleetConnection.close()
+    if fleetConnection ne mongoConnection then fleetConnection.close()
     // The /debug read-mirror owns its own MongoClient when distinct from the
     // shared prod connection (i.e. MONGODB_MOVIES_MIRROR_URI was set).
-    if (movieMirrorConnection ne mongoConnection) movieMirrorConnection.close()
+    if movieMirrorConnection ne mongoConnection then movieMirrorConnection.close()
     // Dev-only per-country debug stacks share ONE client (built in DebugWiring);
     // their connections' own close() is a no-op, so close the shared client once.
     debugExtraClient.foreach(_.close())
@@ -139,5 +139,5 @@ object Wiring {
                    sharedDbName: settings.MongoDatabaseName,
                    own: => MongoConnection,
                    openShared: settings.MongoDatabaseName => MongoConnection): MongoConnection =
-    if (sharedDbName == ownDbName) own else openShared(sharedDbName)
+    if sharedDbName == ownDbName then own else openShared(sharedDbName)
 }

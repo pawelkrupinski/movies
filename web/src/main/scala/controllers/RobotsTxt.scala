@@ -37,7 +37,7 @@ object RobotsTxt {
   private val blockedAgents = Seq("SemrushBot")
 
   private def body(prefixes: Seq[String], sitemaps: Seq[String]): String = {
-    val rules = for { prefix <- prefixes; path <- disallowed } yield s"Disallow: $prefix$path"
+    val rules = for  prefix <- prefixes; path <- disallowed  yield s"Disallow: $prefix$path"
     val blocks = blockedAgents.map(agent => s"User-agent: $agent\nDisallow: /")
     (Seq("User-agent: *", "Allow: /") ++ rules ++ Seq("") ++ blocks ++ Seq("") ++ sitemaps.map(s => s"Sitemap: $s"))
       .mkString("", "\n", "\n")

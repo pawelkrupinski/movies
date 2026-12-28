@@ -84,7 +84,7 @@ class OauthSignInController(
     // versions; malformed is refused rather than silently dropped, which
     // would mint a code the app's own verifier could then never spend.
     val challenge = request.getQueryString("challenge").filter(_ => isMobile)
-    if (challenge.exists(c => !AuthExchangeCodes.ChallengePattern.matches(c)))
+    if challenge.exists(c => !AuthExchangeCodes.ChallengePattern.matches(c)) then
       BadRequest("challenge must be base64url(SHA-256(verifier)), unpadded")
     else
       // A start is a NEW flow: an earlier native one abandoned at the
@@ -132,7 +132,7 @@ class OauthSignInController(
    *  being thrown at production. */
   private def relayTarget(provider: String, request: RequestHeader): Option[String] = {
     val origin = ForwardedUrl.base(request)
-    for {
+    for
       state <- request.getQueryString("state")
       home  <- SignInFlow.stateCountry(state)
       // ORIGIN decides — that is what the browser scopes a cookie to, and the
@@ -142,7 +142,7 @@ class OauthSignInController(
       // its mount point. Identical today for the only country this relays to,
       // and not an assumption worth leaving buried.
       base  <- home.webUrl
-    } yield base + SignInFlow.callbackPath(provider) + SignInFlow.relayQuery(request)
+    yield base + SignInFlow.callbackPath(provider) + SignInFlow.relayQuery(request)
   }
 
   private def complete(provider: String, request: RequestHeader): Result = {
@@ -187,7 +187,7 @@ class OauthSignInController(
    *  [[SsoController.ssoFinish]] never pairs, so the chain is one hop by construction. */
   private def signedInRedirect(user: User, request: RequestHeader, now: java.time.Instant): Result = {
     val target =
-      if (request.session.get("mobileClient").contains("1"))
+      if request.session.get("mobileClient").contains("1") then
         s"kinowo://auth-done?code=${exchangeCodes.mint(user.id, now, challenge = request.session.get(SignInFlow.MobileChallengeKey))}"
       else SignInFlow.viaSibling(SsoController.SsoFinishPath, landingFor(request), request)
     PerUserResponse(Redirect(target).withSession(SignedInUser.establish(request.session -- SignInFlow.FlowKeys, user)))
@@ -214,7 +214,7 @@ object OauthSignInController {
    *  THIS browser started — same state, same provider, not expired — or why not. */
   private[controllers] def verifiedCallback(providers: Map[String, OauthProvider], provider: String, request: RequestHeader,
                                             now: java.time.Instant, stateTtl: java.time.Duration): Either[String, (OauthProvider, String)] =
-    for {
+    for
       p             <- providers.get(provider).toRight(s"Unknown provider: $provider")
       code          <- request.getQueryString("code").toRight("Missing code")
       state         <- request.getQueryString("state").toRight("Missing state")
@@ -226,5 +226,5 @@ object OauthSignInController {
       ageMs          = now.toEpochMilli - issuedMs
       _             <- Either.cond(ageMs <= stateTtl.toMillis, (),
                          s"OAuth state expired (issued ${ageMs / 1000}s ago, max ${stateTtl.toMinutes}min)")
-    } yield (p, code)
+    yield (p, code)
 }

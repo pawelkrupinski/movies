@@ -65,7 +65,7 @@ object ReviewCluster {
 
   def of(country: Country, decision: ResolverDecision): ReviewCluster = {
     val best = decision.explanation.collectFirst { case Best(kind, film, pct, denial) =>
-      ReviewCandidate(TmdbId(film.toInt), fraction(pct), if (kind == "vetoed") CandidateStanding.Vetoed else CandidateStanding.Weighed, Option(denial)) }
+      ReviewCandidate(TmdbId(film.toInt), fraction(pct), if kind == "vetoed" then CandidateStanding.Vetoed else CandidateStanding.Weighed, Option(denial)) }
     val own = decision.explanation.collect {
       case Own(film, pct)    => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
       case Pooled(film, pct) => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
@@ -74,7 +74,7 @@ object ReviewCluster {
     val candidates = (best.toSeq ++ own.sortBy(-_.probability.getOrElse(0.0)) ++ stored)
       .filterNot(c => decision.film.contains(c.film)).distinctBy(_.film)
     ReviewCluster(country, decision.members, decision.film, decision.confidence, decision.basis, decision.explanation,
-      if (decision.fallback.isDefined) ClusterAnswer.FromFallback else ClusterAnswer.Own, candidates, ReviewReasons.of(decision))
+      if decision.fallback.isDefined then ClusterAnswer.FromFallback else ClusterAnswer.Own, candidates, ReviewReasons.of(decision))
   }
 }
 

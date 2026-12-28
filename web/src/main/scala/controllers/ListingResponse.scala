@@ -68,7 +68,7 @@ final class ListingResponse(cityRequests: CityRequests, movieControllerService: 
    *  same validators, so revalidating one comes back 304 rather than re-sending
    *  the listing — what they skip is the shared blob, not the conditional GET. */
   def renderIndex(city: City, request: RequestHeader): Result =
-    if (cacheablePlainPage(request)) servePlainListing(city, request)
+    if cacheablePlainPage(request) then servePlainListing(city, request)
     else serveFilteredListing(city, request)
 
   // 304 short-circuits before any work; on a 200 cache hit `renderIndexHtml`

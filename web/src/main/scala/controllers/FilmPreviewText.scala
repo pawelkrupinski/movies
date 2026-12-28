@@ -15,6 +15,6 @@ object FilmPreviewText {
     val synopsis = tools.SynopsisMarkdown.strip(film.synopsis.getOrElse("")).trim
     // 300 chars is the practical cap most preview UIs render before
     // truncating; we add an ellipsis to make truncation visible.
-    if (synopsis.length > 300) synopsis.take(297) + "…" else synopsis
+    if synopsis.length > 300 then synopsis.take(297) + "…" else synopsis
   }
 }

@@ -34,7 +34,7 @@ import models.CityPath
  *  deep-link each row into a city the film actually plays in (the /movie page is
  *  city-scoped) rather than the city the debug page is served under. */
 object FilmHref {
-  def apply(title: String)(implicit city: City): String = apply(title, city)
+  def apply(title: String)(using city: City): String = apply(title, city)
 
   @targetName("applyForCity")
   def apply(title: String, city: City): String = forSlug(slugOf(title), title, city)
@@ -42,7 +42,7 @@ object FilmHref {
   /** The URL for a film whose address was already assigned. `slug` is `None`
    *  for a title that folds to nothing addressable, which falls back to the
    *  query form exactly as [[apply]] does. */
-  def forSlug(slug: Option[String], title: String)(implicit city: City): String = forSlug(slug, title, city)
+  def forSlug(slug: Option[String], title: String)(using city: City): String = forSlug(slug, title, city)
 
   @targetName("forSlugInCity")
   def forSlug(slug: Option[String], title: String, city: City): String =

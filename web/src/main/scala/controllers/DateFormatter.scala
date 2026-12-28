@@ -27,12 +27,12 @@ object DateFormatter {
    *  `today`'s. `today` comes from the caller's clock (a schedule's `asOf`), never the
    *  system's: a label must not change with the day a test happens to run. */
   def format(date: LocalDate, today: LocalDate, locale: Locale): String = {
-    val yearSuffix  = if (date.getYear == today.getYear) "" else s" ${date.getYear}"
+    val yearSuffix  = if date.getYear == today.getYear then "" else s" ${date.getYear}"
     val dayName     =
-      if (locale.getLanguage == "pl") polishDays(date.getDayOfWeek.getValue - 1).capitalize
+      if locale.getLanguage == "pl" then polishDays(date.getDayOfWeek.getValue - 1).capitalize
       else date.getDayOfWeek.getDisplayName(TextStyle.FULL, locale).capitalize
     val monthName   =
-      if (locale.getLanguage == "pl") polishMonths(date.getMonthValue)
+      if locale.getLanguage == "pl" then polishMonths(date.getMonthValue)
       else date.getMonth.getDisplayName(TextStyle.FULL, locale)
     s"$dayName ${date.getDayOfMonth} $monthName$yearSuffix"
   }

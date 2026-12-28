@@ -27,7 +27,7 @@ import scala.util.control.NonFatal
 abstract class KeyedAuthExchangeCodeStore(documents: Option[tools.StoreDocuments]) extends AuthExchangeCodeStore with Logging {
   protected val codes = new tools.KeyedStore(documents.getOrElse(tools.StoreDocuments.Absent), tools.KeyCodec.Text, KeyedAuthExchangeCodeStore.Codec)
 
-  override def put(pending: PendingExchangeCode): Unit = if (documents.isDefined) {
+  override def put(pending: PendingExchangeCode): Unit = if documents.isDefined then {
     // WARN, not debug: the visitor lands signed out on the far side and has no
     // way to tell why, so this line is the only trace the handoff was even
     // attempted.
@@ -88,11 +88,11 @@ object MongoAuthExchangeCodeStore {
   }
 
   /** A stored pending code; None for a malformed document. */
-  def decode(document: Document): Option[PendingExchangeCode] = for {
+  def decode(document: Document): Option[PendingExchangeCode] = for
     code     <- Option(document.getString("_id"))
     userId   <- Option(document.getString("userId")).map(UserId(_))
     issuedAt <- Option(document.getDate("issuedAt"))
-  } yield PendingExchangeCode(code, userId, Instant.ofEpochMilli(issuedAt.getTime), Option(document.getString("binding")),
+  yield PendingExchangeCode(code, userId, Instant.ofEpochMilli(issuedAt.getTime), Option(document.getString("binding")),
     Option(document.getString("challenge")))
 
   /** Short: this sits on the redirect a visitor is watching, and a slow Mongo

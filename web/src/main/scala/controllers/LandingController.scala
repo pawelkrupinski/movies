@@ -65,7 +65,7 @@ class LandingController(cc: ControllerComponents, country: Country, picker: Pick
     cc.messagesApi.preferred(Seq(Lang(country.language.getLanguage)))
 
   def index(): Action[AnyContent] = Action { request =>
-    if (country.servesApex(PageMeta.host(request)))
+    if country.servesApex(PageMeta.host(request)) then
       Ok(views.html.landing(country, isApex = true, picker)(using frontDoorMessages))
     else
       request.cookies.get("city").map(cookie => CitySlug(cookie.value)).flatMap(country.resolve) match {

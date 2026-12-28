@@ -1,5 +1,6 @@
 package controllers
 
+import models.City
 import play.api.Mode
 import play.api.mvc.*
 
@@ -17,7 +18,8 @@ class TuneController(cc: ControllerComponents, environment: Mode, cityRequests: 
     // The dev gate first: in production the page does not exist for ANY city, so
     // the slug is not worth looking up (nor an "unknown city" answer worth giving).
     DevMode.gate(environment) {
-      cityRequests.withCity(city, request) { implicit c =>
+      cityRequests.withCity(city, request) { c =>
+        given City = c
         Ok(views.html.tune(TuneSamples.films))
       }
     }
@@ -27,7 +29,8 @@ class TuneController(cc: ControllerComponents, environment: Mode, cityRequests: 
    *  for the title / meta / Seanse typography. */
   def tuneFilm(city: String): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {
-      cityRequests.withCity(city, request) { implicit c =>
+      cityRequests.withCity(city, request) { c =>
+        given City = c
         Ok(views.html.tuneFilm(TuneSamples.film))
       }
     }

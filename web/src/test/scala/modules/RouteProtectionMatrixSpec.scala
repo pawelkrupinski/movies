@@ -122,7 +122,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
     renamedCity    = new RenamedCityRedirectFilter(models.Country.Poland, services.metrics.web.SpecLegacyAddressMetrics.fresh())(using Components.materializer),
     frontDoor      = new FrontDoorRedirectFilter(models.Country.Poland, services.metrics.web.SpecLegacyAddressMetrics.fresh(), controllers.FrontDoorMessages(testsupport.TestMessages.messagesApi))(using Components.materializer),
     cors           = Components.corsFilter,
-    csp            = new CspFilter()(using Components.materializer, Components.executionContext),
+    csp            = new CspFilter(Components.materializer, Components.executionContext),
     gzip           = Components.gzipFilter)
 
   override def afterAll(): Unit = Await.result(Components.actorSystem.terminate(), SpecTimeouts.Io): Unit

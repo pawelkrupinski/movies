@@ -36,12 +36,12 @@ class ImageOriginRoster(limit: Int = ImageOriginRoster.DefaultLimit) {
    *  is room for it, [[ImageOriginRoster.Overflow]] once there is not. */
   def label(rawHost: String): String = {
     val host = ImageOriginRoster.normalise(rawHost)
-    if (host.isEmpty) ImageOriginRoster.Overflow
-    else if (known.contains(host)) host
+    if host.isEmpty then ImageOriginRoster.Overflow
+    else if known.contains(host) then host
     // `size` is read before the add rather than after, so concurrent first
     // sightings can overshoot the cap by at most the number of threads in
     // flight — which is the right trade against locking every event.
-    else if (known.size >= limit) ImageOriginRoster.Overflow
+    else if known.size >= limit then ImageOriginRoster.Overflow
     else { known.add(host); host }
   }
 
@@ -72,6 +72,6 @@ object ImageOriginRoster {
 
   def normalise(rawHost: String): String = {
     val host = rawHost.trim.toLowerCase(Locale.ROOT)
-    if (host.length > MaxHostLength) "" else Hostname.findFirstIn(host).filter(_ == host).getOrElse("")
+    if host.length > MaxHostLength then "" else Hostname.findFirstIn(host).filter(_ == host).getOrElse("")
   }
 }

@@ -70,7 +70,7 @@ object SignInFlow extends Logging {
   /** The `redirect_uri` for a request that arrived on `requestOrigin` — the apex
    *  on any origin we deploy, the caller's own address anywhere else. */
   private[controllers] def callbackUrlFor(provider: String, requestOrigin: String): String =
-    (if (models.DeploymentOrigins.deployedOrigins.contains(requestOrigin)) models.DeploymentOrigins.oauthCallbackOrigin
+    (if models.DeploymentOrigins.deployedOrigins.contains(requestOrigin) then models.DeploymentOrigins.oauthCallbackOrigin
      else requestOrigin) + callbackPath(provider)
 
   /** The provider's own query, forwarded verbatim to the deployment that can
@@ -91,7 +91,7 @@ object SignInFlow extends Logging {
 
   /** `params` as a query string, keys and values encoded; empty for none. */
   private[controllers] def query(params: Seq[(String, String)]): String =
-    if (params.isEmpty) ""
+    if params.isEmpty then ""
     else params.map { case (k, v) => s"${URLEncoder.encode(k, UTF_8)}=${URLEncoder.encode(v, UTF_8)}" }.mkString("?", "&", "")
 
   /** A landing as an absolute URL on `origin`.
@@ -106,7 +106,7 @@ object SignInFlow extends Logging {
    *  Pure, because the reverse routes a spec sees are mounted at `/` however the
    *  deployment is configured, so the doubling is unreachable through a request. */
   private[controllers] def absoluteLanding(origin: String, landing: String): String =
-    if (landing.startsWith("http")) landing else origin + landing
+    if landing.startsWith("http") then landing else origin + landing
 
   /** `profile`'s account (through `accounts`) signed in and answered by `signedIn`. A failure — the
    *  profile itself (a provider's exchange), or the account it names (no email,

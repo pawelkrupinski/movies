@@ -86,7 +86,7 @@ final class UptimeTriage(country: models.Country) {
     private def cinemaHealthOf(displayName: String): Health = {
       val enrichService = EnrichmentUptimeService.forCinema(displayName)
       val enrichHealth =
-        if (active.contains(enrichService)) verdict(enrichService) else Healthy
+        if active.contains(enrichService) then verdict(enrichService) else Healthy
       UptimeVerdict.worse(verdict(displayName), enrichHealth)
     }
 
@@ -116,7 +116,7 @@ final class UptimeTriage(country: models.Country) {
     private val collapsed      = healthyCinemas.sizeIs > MaxRenderedRows
 
     private def cinemasByCity: Seq[(String, Seq[ServiceRow])] =
-      if (collapsed) Seq.empty
+      if collapsed then Seq.empty
       else byCity.flatMap { case (city, _) =>
         val rows = healthyCinemas.collect { case (c, dn) if c == city => cinemaRow(dn) }
         Option.when(rows.nonEmpty)(city -> rows)
@@ -130,17 +130,17 @@ final class UptimeTriage(country: models.Country) {
       val failing = flaggedAs(Failing)
       val gone    = flaggedAs(Missing)
       val zero    = flaggedAs(Zero)
-      val thin    = if (thinCollapsed) Seq.empty else flaggedAs(Thin)
+      val thin    = if thinCollapsed then Seq.empty else flaggedAs(Thin)
       UptimeSections(
         failing = failing,
         gone = gone,
         zero = zero,
         thin = thin,
-        hiddenThin = if (thinCollapsed) thinCount else 0,
+        hiddenThin = if thinCollapsed then thinCount else 0,
         cinemasByCity = cinemasByCity,
         services = serviceVerdicts.collect { case (n, Healthy) => row(n) },
         other = otherVerdicts.collect { case (n, Healthy) => row(n) },
-        hiddenHealthyCinemas = if (collapsed) healthyCinemas.size else 0
+        hiddenHealthyCinemas = if collapsed then healthyCinemas.size else 0
       )
     }
   }

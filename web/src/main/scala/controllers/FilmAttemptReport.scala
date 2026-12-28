@@ -91,7 +91,7 @@ object FilmAttemptReport {
     cadenceReader: RatingCadenceReader
   )(using ExecutionContext): Future[Seq[SourceAttemptStatus]] = {
     val keys = tmdbId.toSeq.flatMap(keysFor)
-    if (keys.isEmpty) Future.successful(Seq.empty)
+    if keys.isEmpty then Future.successful(Seq.empty)
     else {
       val attempts = Future(attemptReader.forKeys(keys))
       val cadence  = Future(cadenceReader.forKeys(keys))

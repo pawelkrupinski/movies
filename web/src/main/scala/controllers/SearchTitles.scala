@@ -37,11 +37,11 @@ object SearchTitles {
   private def written(text: String): Written = {
     var strongest = Written.Unlettered
     var i         = 0
-    while (i < text.length && strongest != Written.Abjad) {
+    while i < text.length && strongest != Written.Abjad do {
       val cp = text.codePointAt(i)
-      if (Character.isLetter(cp)) {
+      if Character.isLetter(cp) then {
         val letter = writtenIn(Character.UnicodeScript.of(cp))
-        if (letter.ordinal > strongest.ordinal) strongest = letter
+        if letter.ordinal > strongest.ordinal then strongest = letter
       }
       i += Character.charCount(cp)
     }
@@ -49,13 +49,13 @@ object SearchTitles {
   }
 
   private def writtenIn(script: Character.UnicodeScript): Written =
-    if (script == Character.UnicodeScript.LATIN) Written.Latin
-    else if (Abjads(script)) Written.Abjad
+    if script == Character.UnicodeScript.LATIN then Written.Latin
+    else if Abjads(script) then Written.Abjad
     else Written.Other
 
   /** Latin-ASCII leaves ASCII as it is, so most titles skip ICU altogether. */
   private def unaccented(text: String): String =
-    if (text.forall(_ < 0x80)) text else withoutAccents.use(_.transliterate(text))
+    if text.forall(_ < 0x80) then text else withoutAccents.use(_.transliterate(text))
 
   /** The spellings, in order, each once (by case), none `title` again (with or without accents). `curated` is
    *  `ResolvedMovie.searchTitles`; a document projected before it existed has only `originalTitle`. */
@@ -64,8 +64,8 @@ object SearchTitles {
     val scripts   = spellings.map(written)
     val anyLatin  = scripts.contains(Written.Latin)
     val forms = spellings.lazyZip(scripts).flatMap { (spelling, script) =>
-      if (script == Written.Latin) Seq(spelling, unaccented(spelling))
-      else if (script == Written.Other && !anyLatin) Seq(spelling, toLatin.use(_.transliterate(spelling)).trim)
+      if script == Written.Latin then Seq(spelling, unaccented(spelling))
+      else if script == Written.Other && !anyLatin then Seq(spelling, toLatin.use(_.transliterate(spelling)).trim)
       else Seq(spelling)
     }
     // Not the title again, nor the title without its accents: what the clients match the title

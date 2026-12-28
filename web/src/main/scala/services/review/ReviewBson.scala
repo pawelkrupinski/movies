@@ -8,7 +8,7 @@ import org.mongodb.scala.bson.{BsonDocument, BsonValue}
 
 /** The review reads' field readers over the mirror's BSON documents ([[MongoReviewSource]]). */
 private[review] object ReviewBson {
-  def idText(v: BsonValue): String = if (v.isString) v.asString.getValue else if (v.isObjectId) v.asObjectId.getValue.toHexString else v.toString
+  def idText(v: BsonValue): String = if v.isString then v.asString.getValue else if v.isObjectId then v.asObjectId.getValue.toHexString else v.toString
   def string(d: BsonDocument, name: String): Option[String] =
     Option(d.get(name)).filter(_.isString).map(_.asString.getValue.trim).filter(_.nonEmpty)
   def int(d: BsonDocument, name: String): Option[Int] = Option(d.get(name)).filter(_.isNumber).map(_.asNumber.intValue)

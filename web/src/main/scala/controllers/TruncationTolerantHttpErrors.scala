@@ -1,5 +1,7 @@
 package controllers
 
+import scala.language.adhocExtensions // Play's DefaultHttpErrorHandler is extended on purpose
+
 import org.apache.pekko.http.scaladsl.model.EntityStreamException
 import play.api.http.{DefaultHttpErrorHandler, HttpErrorConfig}
 import play.api.mvc.RequestHeader
@@ -33,7 +35,7 @@ class TruncationTolerantHttpErrors(
   private val logger = Logger(classOf[TruncationTolerantHttpErrors])
 
   override protected def logServerError(request: RequestHeader, usefulException: UsefulException): Unit = {
-    if (isClientTruncation(usefulException.cause)) {
+    if isClientTruncation(usefulException.cause) then {
       logger.warn(
         s"Client truncated request body for ${request.method} ${request.uri}: " +
           s"${usefulException.cause.getClass.getSimpleName}: ${Option(usefulException.cause.getMessage).getOrElse("")}"

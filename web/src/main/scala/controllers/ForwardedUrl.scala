@@ -20,7 +20,7 @@ import play.api.mvc.RequestHeader
  */
 object ForwardedUrl {
   def base(request: RequestHeader): String = {
-    val scheme = request.headers.get("X-Forwarded-Proto").getOrElse(if (request.secure) "https" else "http")
+    val scheme = request.headers.get("X-Forwarded-Proto").getOrElse(if request.secure then "https" else "http")
     val host   = request.headers.get("X-Forwarded-Host").getOrElse(request.host)
     s"$scheme://$host"
   }

@@ -21,9 +21,9 @@ object FacebookDebugToken {
   def check(body: String, appId: settings.FacebookAppId): Either[SignInRefusal, Unit] = {
     val debug      = Json.parse(body).as[FacebookDebug]
     val tokenAppId = debug.app.getOrElse("")
-    for {
+    for
       _ <- Either.cond(debug.isValid, (), SignInRefusal("Facebook token is not valid"))
       _ <- Either.cond(tokenAppId == appId.value, (), SignInRefusal(s"Facebook token app_id mismatch: expected ${appId.value}, got $tokenAppId"))
-    } yield ()
+    yield ()
   }
 }

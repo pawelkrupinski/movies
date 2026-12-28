@@ -35,20 +35,20 @@ object ListingFeed {
    *  of any other shape is no id, never a failed card. */
   def catalogueIdsOf(value: org.bson.BsonValue): Seq[services.identity.vocabulary.CatalogueId] =
     Option(value).toSeq.flatMap { v =>
-      if (v.isArray) v.asArray.getValues.asScala.toSeq.flatMap(catalogueIdsOf)
-      else if (v.isDocument) documentIds(v.asDocument)
+      if v.isArray then v.asArray.getValues.asScala.toSeq.flatMap(catalogueIdsOf)
+      else if v.isDocument then documentIds(v.asDocument)
       else text(v).flatMap(fromString).toSeq
     }.distinct.sortBy(id => (id.source, id.id))
 
   /** One `{source, id}` object, or a map of source to id. */
   private def documentIds(d: org.bson.BsonDocument): Seq[services.identity.vocabulary.CatalogueId] =
-    if (d.containsKey("source") && d.containsKey("id"))
-      (for { s <- text(d.get("source")); i <- text(d.get("id")) } yield services.identity.vocabulary.CatalogueId(s, i)).toSeq
+    if d.containsKey("source") && d.containsKey("id") then
+      (for  s <- text(d.get("source")); i <- text(d.get("id"))  yield services.identity.vocabulary.CatalogueId(s, i)).toSeq
     else d.asScala.toSeq.flatMap { case (source, id) => text(id).map(services.identity.vocabulary.CatalogueId(source, _)) }
 
   private def text(v: org.bson.BsonValue): Option[String] =
-    if (v.isString) Some(v.asString.getValue.trim).filter(_.nonEmpty)
-    else if (v.isNumber) Some(v.asNumber.longValue.toString) else None
+    if v.isString then Some(v.asString.getValue.trim).filter(_.nonEmpty)
+    else if v.isNumber then Some(v.asNumber.longValue.toString) else None
 
   private def fromString(s: String): Option[services.identity.vocabulary.CatalogueId] = s.split(":", 2) match {
     case Array(source, id) if source.nonEmpty && id.nonEmpty => Some(services.identity.vocabulary.CatalogueId(source, id))

@@ -651,6 +651,8 @@ lazy val repochecks = (project in file("repochecks"))
     inConfig(Fixtures)(Defaults.configSettings),
     Fixtures / scalaSource := baseDirectory.value / "src" / "fixtures" / "scala",
     Test / unmanagedClasspath ++= (Fixtures / exportedProducts).value,
+    // the routes rewrite (pure) that RoutesNewSyntaxSpec holds, compiled in as source as the build's other specs do
+    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "project" / "RoutesNewSyntax.scala",
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -808,6 +810,7 @@ lazy val worker = (project in file("worker"))
 // ── Web app (content serving) ────────────────────────────────────────────────
 
 lazy val web = (project in file("web"))
+  .settings(sourceFuture)
   .enablePlugins(PlayScala, SbtWeb)
   // Disable Play's app/ + conf/ + public/ layout so it falls back to the
   // standard sbt layout — src/main/scala, src/main/resources (routes +
@@ -865,6 +868,10 @@ lazy val web = (project in file("web"))
     PageTest / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-o", "-u",
       ((LocalRootProject / baseDirectory).value / "target" / "test-reports" / "page").toString),
     pipelineStages := Seq(digest),
+    // Play's generated router and reverse routes are old syntax (`if(c) a else b`), which `-source:future` refuses and which
+    // regenerates on every build, so a hand edit would not stay: the routes task's own output is rewritten after it runs
+    // (`project/RoutesNewSyntax.scala`). Only generated files are touched; ours stay under the flag as written.
+    Compile / routes := (Compile / routes).value.map(kinowo.build.RoutesNewSyntax.pinned),
     // The shared scripts' bundle (`js/shared.bundle.js` and its map, `project/JsBundle.scala`), in the order
     // `src/main/js-bundles/shared.txt` lists: a generated asset, so the digest stage versions it like a source one.
     Assets / resourceGenerators += Def.task {

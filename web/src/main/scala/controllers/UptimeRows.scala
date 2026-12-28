@@ -20,7 +20,7 @@ case class BarData(
 )
 
 object BarData {
-  implicit val writes: Writes[BarData] = (b: BarData) => Json.obj(
+  given writes: Writes[BarData] = (b: BarData) => Json.obj(
     "service"   -> b.service,
     "bucketTs"  -> b.bucketTimestamp,
     "timeFrom"  -> b.timeFrom,
@@ -69,7 +69,7 @@ object UptimeBarPayload {
 
     // Every row normally shares one grid; the union covers any that doesn't.
     val slotBars = scala.collection.mutable.LongMap.empty[BarData]
-    allRows.foreach(_.bars.foreach(b => if (!slotBars.contains(b.bucketTimestamp)) slotBars(b.bucketTimestamp) = b))
+    allRows.foreach(_.bars.foreach(b => if !slotBars.contains(b.bucketTimestamp) then slotBars(b.bucketTimestamp) = b))
     val slots     = slotBars.values.toSeq.sortBy(_.bucketTimestamp)
     val slotIndex = slots.iterator.map(_.bucketTimestamp).zipWithIndex.toMap
 
@@ -110,7 +110,7 @@ object UptimeBarPayload {
 
   private def writeBucket(out: StringBuilder, b: BarData, slotIndex: Map[Long, Int],
                           statuses: Interned, errors: Interned): Unit = {
-    val flags = (if (b.fallback) FallbackFlag else 0) | (if (b.thin) ThinFlag else 0)
+    val flags = (if b.fallback then FallbackFlag else 0) | (if b.thin then ThinFlag else 0)
     val _ = out += '[' ++= slotIndex(b.bucketTimestamp).toString += ',' ++= statuses.of(b.status).toString +=
       ',' ++= b.successes.toString += ',' ++= b.failures.toString += ',' ++= b.zeroes.toString += ',' ++= flags.toString
     b.errors.foreach(e => out += ',' ++= errors.of(e).toString)
@@ -135,7 +135,7 @@ object UptimeBarPayload {
   /** Each of `items` written by `write`, a comma between two. */
   private def commaSeparated[A](out: StringBuilder, items: Iterator[A])(write: A => Unit): Unit =
     items.zipWithIndex.foreach { case (item, i) =>
-      if (i > 0) out += ','
+      if i > 0 then out += ','
       write(item)
     }
 }

@@ -38,5 +38,5 @@ object FilmFormat {
 
   /** `tokens` with [[ImpliedDimension]] added when they name no dimension. */
   def withDimension(tokens: Set[String]): Set[String] =
-    if (tokens.exists(DimensionTokens.contains)) tokens else tokens + ImpliedDimension
+    if tokens.exists(DimensionTokens.contains) then tokens else tokens + ImpliedDimension
 }

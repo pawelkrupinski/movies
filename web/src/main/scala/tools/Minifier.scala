@@ -24,7 +24,7 @@ object Minifier {
    *  gets [[PassThroughMinifier]] so the inline source stays readable in
    *  DevTools while running `sbt run` locally. */
   def forMode(mode: Mode): Minifier =
-    if (mode == Mode.Prod) new MemoisingMinifier else PassThroughMinifier
+    if mode == Mode.Prod then new MemoisingMinifier else PassThroughMinifier
 }
 
 /** Leaves the markup untouched — the dev-mode and `/debug/tune` choice. */

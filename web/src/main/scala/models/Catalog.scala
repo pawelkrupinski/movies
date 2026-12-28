@@ -220,7 +220,7 @@ object Catalog {
     // order from first-occurrence over this array — the apps' `region`/
     // `subregion`, the web's dynamic picker — inherits that order for free,
     // instead of re-deriving (and disagreeing on) its own.
-    val orderedCities = if (c.cityGroups.nonEmpty) c.cityGroups.flatMap(_.allCities) else c.allSorted
+    val orderedCities = if c.cityGroups.nonEmpty then c.cityGroups.flatMap(_.allCities) else c.allSorted
     orderedCities.map { city =>
       val zone = city.zoneId.getId
       // `slug` is what installed builds from before slugs were per country know

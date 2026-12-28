@@ -81,7 +81,7 @@ case class ApiFilmDetails(
 )
 
 object ApiFilmDetails {
-  implicit val writes: Writes[ApiFilmDetails] = Json.writes[ApiFilmDetails]
+  given writes: Writes[ApiFilmDetails] = Json.writes[ApiFilmDetails]
 
   def from(fs: FilmSchedule): ApiFilmDetails = ApiFilmDetails(
     title         = fs.movie.title,
@@ -114,8 +114,8 @@ case class ApiCinemaArea(name: String, slug: String, cinemas: Seq[String])
 case class ApiCityCinemas(cinemas: Seq[String], areas: Seq[ApiCinemaArea], seasons: Option[Seq[ApiCinemaSeason]] = None)
 
 object ApiCityCinemas {
-  implicit val apiCinemaAreaWrites: Writes[ApiCinemaArea] = Json.writes[ApiCinemaArea]
-  implicit val writes: Writes[ApiCityCinemas] = Json.writes[ApiCityCinemas]
+  given apiCinemaAreaWrites: Writes[ApiCinemaArea] = Json.writes[ApiCinemaArea]
+  given writes: Writes[ApiCityCinemas] = Json.writes[ApiCityCinemas]
 
   /** `today` is the city's own day, off the injected clock: it decides `offSeason`. */
   def from(venues: models.ListedVenues, today: java.time.LocalDate): ApiCityCinemas = ApiCityCinemas(
@@ -126,11 +126,11 @@ object ApiCityCinemas {
 }
 
 object ApiFilm {
-  implicit val apiShowtimeWrites: Writes[ApiShowtime] = Json.writes[ApiShowtime]
-  implicit val apiCinemaShowingsWrites: Writes[ApiCinemaShowings] = Json.writes[ApiCinemaShowings]
-  implicit val apiDayShowingsWrites: Writes[ApiDayShowings] = Json.writes[ApiDayShowings]
-  implicit val apiRatingsWrites: Writes[ApiRatings] = Json.writes[ApiRatings]
-  implicit val apiFilmWrites: Writes[ApiFilm] = Json.writes[ApiFilm]
+  given apiShowtimeWrites: Writes[ApiShowtime] = Json.writes[ApiShowtime]
+  given apiCinemaShowingsWrites: Writes[ApiCinemaShowings] = Json.writes[ApiCinemaShowings]
+  given apiDayShowingsWrites: Writes[ApiDayShowings] = Json.writes[ApiDayShowings]
+  given apiRatingsWrites: Writes[ApiRatings] = Json.writes[ApiRatings]
+  given apiFilmWrites: Writes[ApiFilm] = Json.writes[ApiFilm]
 
   /** `language` is the city's: the day labels are spelled in it. */
   def from(fs: FilmSchedule, language: java.util.Locale): ApiFilm = {

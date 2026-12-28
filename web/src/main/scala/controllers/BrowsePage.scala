@@ -17,7 +17,7 @@ final class BrowsePage(
 ) {
   import cityRequests.{cityCookie, deploymentMessages}
 
-  private implicit val fragments: FilmCardFragments = filmCards
+  private given fragments: FilmCardFragments = filmCards
 
   /** The page of the first facet given (country, director, cast, genre, in that order), or `None` for none: the
    *  caller's to render as the main listing. */
@@ -29,8 +29,8 @@ final class BrowsePage(
   }
 
   private def renderBrowse(city: City, heading: String, films: Seq[FilmSchedule], request: RequestHeader): Result = {
-    implicit val c: City = city
-    implicit val messages: play.api.i18n.Messages = deploymentMessages
+    given c: City = city
+    given messages: play.api.i18n.Messages = deploymentMessages
     // Client-independent like the listing (nobody is rendered into it), but a
     // facet URL is one of combinatorially many and earns no edge entry.
     ResponseBody.okHtml(views.html.browse(

@@ -15,7 +15,7 @@ object GenreLinks {
     Option.when(changed) {
       def enc(s: String) = java.net.URLEncoder.encode(s, java.nio.charset.StandardCharsets.UTF_8)
       val query = queryString.toSeq.sortBy(_._1).flatMap { case (key, values) =>
-        values.map(v => s"${enc(key)}=${enc(if (genreKeys(key)) canonical(v) else v)}")
+        values.map(v => s"${enc(key)}=${enc(if genreKeys(key) then canonical(v) else v)}")
       }.mkString("&")
       s"${CityPath(c)}/$tail?$query"
     }

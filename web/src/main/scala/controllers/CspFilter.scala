@@ -38,10 +38,13 @@ import play.api.mvc.{Filter, RequestHeader, Result}
  * them risks breaking the page for posters when a cinema updates
  * their CDN.
  */
-class CspFilter @Inject() (implicit
+class CspFilter @Inject() (
   override val mat: Materializer,
   executionContext: ExecutionContext,
 ) extends Filter {
+
+  // `Future.map` below asks for one; a constructor `using` parameter list cannot follow `@Inject()` under -source:future.
+  private given ExecutionContext = executionContext
 
   private val csp: String = CspFilter.Default
 
@@ -51,7 +54,7 @@ class CspFilter @Inject() (implicit
       // one explicitly — they win. Same goes for the other headers
       // below; most upstreams won't touch them.
       val withCsp =
-        if (result.header.headers.contains("Content-Security-Policy")) result
+        if result.header.headers.contains("Content-Security-Policy") then result
         else result.withHeaders("Content-Security-Policy" -> csp)
 
       withCsp.withHeaders(
@@ -67,7 +70,7 @@ class CspFilter @Inject() (implicit
         // and log a permissions-policy violation to the console.
         "Permissions-Policy"     -> "camera=(), microphone=(), geolocation=(self), interest-cohort=()",
       )
-    }(using executionContext)
+    }
 }
 
 object CspFilter {
@@ -76,8 +79,8 @@ object CspFilter {
   private val GoogleFontsFiles  = "https://fonts.gstatic.com"
 
   private def policy(googleFonts: Boolean): String = {
-    val styles = if (googleFonts) s" $GoogleFontsStyles" else ""
-    val fonts  = if (googleFonts) s" $GoogleFontsFiles" else ""
+    val styles = if googleFonts then s" $GoogleFontsStyles" else ""
+    val fonts  = if googleFonts then s" $GoogleFontsFiles" else ""
     Seq(
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' https://*.sentry-cdn.com https://www.googletagmanager.com https://www.google-analytics.com",

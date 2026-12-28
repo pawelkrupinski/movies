@@ -23,7 +23,7 @@ class DebugReadModelController(cc: ControllerComponents, environment: Mode,
       val readModel = readModels(country)
       val dump      = readModel.dump()
       DebugReadModelController.dumpReply(dump, country, readModel.source) { read =>
-        implicit val c: models.City = models.Poznan   // only for the shared debug navbar's city link
+        given c: models.City = models.Poznan   // only for the shared debug navbar's city link
         views.html.debugReadModel(read, country, readModel.source, sameOrigin = readModels.countries.sizeIs > 1,
           mirror = readModel.mirrorAge(clock.instant()))
       }

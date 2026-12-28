@@ -42,7 +42,7 @@ enum ReviewPage(val code: String, val title: String) derives CanEqual {
 object ReviewPage {
   /** The published review pages before these named the queue `review`. */
   def byCode(code: String): Option[ReviewPage] =
-    if (code == "review") Some(Queue) else values.find(_.code == code)
+    if code == "review" then Some(Queue) else values.find(_.code == code)
 }
 
 /** One listing of a cluster, as an answer remembers it: enough to tell it again after the cluster's

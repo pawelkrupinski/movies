@@ -25,7 +25,7 @@ object ReviewQueueReport {
     Queued(country, ranked.filter { case (c, p) => p.score > 0 && answered.answerFor(c).isEmpty })
 
   def render(queues: Seq[Queued], top: Int, answers: Int): String = {
-    def share(part: Int, whole: Int) = if (whole == 0) "-" else f"${100.0 * part / whole}%.0f%%"
+    def share(part: Int, whole: Int) = if whole == 0 then "-" else f"${100.0 * part / whole}%.0f%%"
     val merged   = queues.flatMap(_.ranked).sortBy { case (c, p) => (-p.score, -p.listings, c.title) }
     val settled  = merged.take(answers).map(_._2.listings).sum
     val listings = queues.map(_.listings).sum

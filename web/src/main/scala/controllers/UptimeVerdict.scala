@@ -34,10 +34,10 @@ private[controllers] object UptimeVerdict {
    *  failing. */
   private def classify(statuses: Seq[String]): Health = {
     val recent = statuses.iterator.filter(_ != "empty").toSeq.takeRight(UptimeTriage.RecentScrapes)
-    if (recent.isEmpty) Healthy
-    else if (recent.forall(_ == "red")) Failing
-    else if (recent.forall(_ == "zero")) Zero
-    else if (recent.forall(_ == "thin")) Thin
+    if recent.isEmpty then Healthy
+    else if recent.forall(_ == "red") then Failing
+    else if recent.forall(_ == "zero") then Zero
+    else if recent.forall(_ == "thin") then Thin
     else Healthy
   }
 
@@ -70,9 +70,9 @@ private[controllers] object UptimeVerdict {
    *  but whose enrichment is also failing has something live to fix, so it belongs
    *  in Failing. */
   def worse(a: Health, b: Health): Health =
-    if (a == Failing || b == Failing) Failing
-    else if (a == Missing || b == Missing) Missing
-    else if (a == Zero || b == Zero) Zero
-    else if (a == Thin || b == Thin) Thin
+    if a == Failing || b == Failing then Failing
+    else if a == Missing || b == Missing then Missing
+    else if a == Zero || b == Zero then Zero
+    else if a == Thin || b == Thin then Thin
     else Healthy
 }

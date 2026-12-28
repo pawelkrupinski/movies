@@ -75,7 +75,7 @@ object FilterDescription {
     val tail    = tr(city)("program, godziny seansów, oceny", "today's showtimes", "sesiones de hoy", "Spielzeiten heute")
     val title   = s"$heading – $tail"
     val branded = s"$title | ${brand(city)}"
-    if (branded.length <= MaxTitle) branded else title
+    if branded.length <= MaxTitle then branded else title
   }
 
   /** Default OG/meta description, parameterized by the city's genitive-plural
@@ -104,15 +104,15 @@ object FilterDescription {
     // is the towns that a search for "kino Sopot" can actually match. A one-town
     // city (almost all of them) has no towns to name and keeps the sentence,
     // byte for byte.
-    val places = if (towns.isEmpty) "" else towns.mkString(" (", ", ", ")")
-    def onlyForOneTown(sentence: String): String = if (towns.isEmpty) sentence else ""
+    val places = if towns.isEmpty then "" else towns.mkString(" (", ", ", ")")
+    def onlyForOneTown(sentence: String): String = if towns.isEmpty then sentence else ""
     // A match rather than [[tr]]: only the deployment's own sentence is built, on every render.
     city.country.language.getLanguage match {
       case "pl" =>
         // A generated town or cluster page has no hand-declined adjective
         // ("poznańskich"), so it says where the cinemas are instead.
         val polishLead =
-          if (genitiveLabel.nonEmpty) s"Repertuar wszystkich $genitiveLabel kin$places"
+          if genitiveLabel.nonEmpty then s"Repertuar wszystkich $genitiveLabel kin$places"
           else s"Repertuar wszystkich kin $locative$places"
         s"$polishLead – godziny seansów na dziś, " +
           s"oceny IMDb, Filmweb, Metacritic i Rotten Tomatoes." +
@@ -182,11 +182,11 @@ object FilterDescription {
    *  word truncations out of the FB preview (`"filmy w Sala…"` reads better
    *  than `"filmy w Sa…"`). */
   private def truncate(s: String, max: Int): String = {
-    if (s.length <= max) s
+    if s.length <= max then s
     else {
       val sliced = s.take(max - 1)
       val cut    = sliced.lastIndexOf(' ')
-      val head   = if (cut > max / 2) sliced.substring(0, cut) else sliced
+      val head   = if cut > max / 2 then sliced.substring(0, cut) else sliced
       head.stripSuffix(",").stripSuffix(" ") + "…"
     }
   }
@@ -226,14 +226,14 @@ object FilterDescription {
     // `VOSE`/`DOB` in Spain, `OmU`/`DF` in Germany) — the same pair the Filtry
     // radios are rendered from, so a token spelled for one country never has to
     // be recognised here for another.
-    val version = for {
+    val version = for
       selected <- parameterOf(query, "lang").toSeq
       tokens   <- city.country.versionTokens.toSeq
       phrase   <- Seq(
                     Option.when(selected == tokens.subtitled)(tr(city)("z napisami", "with subtitles", "subtituladas", "mit Untertiteln")),
                     Option.when(selected == tokens.dubbed)(tr(city)("z dubbingiem", "with dubbing", "dobladas", "synchronisiert")),
                   ).flatten
-    } yield phrase
+    yield phrase
     // Only where the checkbox renders (`_navbar`): elsewhere `?imax=1` narrows nothing.
     val imax = Option.when(parameterOf(query, "imax").contains("1") && MovieControllerService.hasImaxShowtime(schedules))("IMAX")
     val from = parameterOf(query, "from").filter(_.matches("\\d{1,2}:\\d{2}"))
@@ -344,17 +344,17 @@ object FilterDescription {
     // the corpus today) room shouldn't be counted toward "all visible".
     val recognised = included.intersect(universe)
     val excluded   = universe.diff(recognised)
-    if (recognised.isEmpty || excluded.isEmpty) None
-    else if (recognised.size > excluded.size) enumerated(city, filter, excluded, filter.excludedPreposition)
-    else if (recognised.size == 1) enumerated(city, filter, recognised, filter.includedSingularPreposition)
+    if recognised.isEmpty || excluded.isEmpty then None
+    else if recognised.size > excluded.size then enumerated(city, filter, excluded, filter.excludedPreposition)
+    else if recognised.size == 1 then enumerated(city, filter, recognised, filter.includedSingularPreposition)
     else enumerated(city, filter, recognised, filter.includedPluralPreposition)
   }
 
   /** The items after their preposition, or their count once there are too many to enumerate. */
   private def enumerated(city: City, filter: CheckboxFilter, set: Set[String], preposition: Localized): Option[String] = {
     val items = set.map(filter.display(city)).filter(_.nonEmpty).toSeq.sorted
-    if (items.isEmpty) None
-    else if (items.size <= 3) Some(preposition.in(city) + items.mkString(", "))
+    if items.isEmpty then None
+    else if items.size <= 3 then Some(preposition.in(city) + items.mkString(", "))
     else Some(s"${set.size} ${filter.countNoun.in(city)}")
   }
 

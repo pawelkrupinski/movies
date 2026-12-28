@@ -47,11 +47,11 @@ class NativeSignInController(
 
   private def redeemExchangeCode(body: JsValue): Result = {
     val exchange = body.as[NativeSignInController.ExchangeBody]
-    val user = for {
+    val user = for
       userId <- exchange.code.flatMap(exchangeCodes.redeem(_, verifier = exchange.verifier))
                   .toRight("invalid or expired code")
       user   <- userRepository.findById(userId).toRight("user not found")
-    } yield user
+    yield user
     user.fold(error => Unauthorized(Json.obj("error" -> error)), SignInFlow.signedInJson)
   }
 }

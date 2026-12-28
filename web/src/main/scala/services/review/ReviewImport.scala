@@ -22,10 +22,10 @@ object ReviewImport {
     ref.map(r => FilmFacts(r, film.title.filterNot(_ == r.render), film.year, film.directors))
   }
 
-  private def answerOf(item: ImportItem): Option[ReviewAnswer] = for {
+  private def answerOf(item: ImportItem): Option[ReviewAnswer] = for
     page    <- item.page.flatMap(ReviewPage.byCode)
     verdict <- item.verdict.flatMap(ReviewVerdict.byCode)
-  } yield {
+  yield {
     val title   = item.title.getOrElse("")
     val members = item.members.map(m => ReviewMember(m.venue.getOrElse(""), title, m.page, m.year, m.directors))
     val candidates = item.candidates.flatMap(filmOf)

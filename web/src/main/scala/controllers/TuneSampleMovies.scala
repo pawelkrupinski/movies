@@ -20,7 +20,7 @@ private[controllers] object TuneSampleMovies {
     filmweb:   Option[Double] = None
   ): ResolvedMovie = {
     val ns       = Seq(imdb, filmweb, metascore.map(_ / 10.0), rt.map(_ / 10.0)).flatten
-    val weighted = if (ns.isEmpty) 0.0 else ns.sum / ns.size
+    val weighted = if ns.isEmpty then 0.0 else ns.sum / ns.size
     ResolvedMovie(
       _id = CardId(title), title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
       runtimeMinutes = runtime, releaseYear = year, genres = genres, countries = Seq.empty,

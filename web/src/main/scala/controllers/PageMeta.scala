@@ -44,7 +44,7 @@ object PageMeta {
    *  forged by a client. */
   def origin(request: RequestHeader): String = {
     val proto = request.headers.get("X-Forwarded-Proto")
-      .getOrElse(if (request.secure) "https" else "http")
+      .getOrElse(if request.secure then "https" else "http")
     s"$proto://${host(request)}"
   }
 

@@ -17,7 +17,7 @@ trait ReviewWiring { self: Wiring =>
 
   /** One client on the mirror for every country's review reads and the answer store; Dev only. */
   protected lazy val reviewMirrorClient: Option[org.mongodb.scala.MongoClient] =
-    if (environmentMode == Mode.Prod) None
+    if environmentMode == Mode.Prod then None
     else processConfiguration.mirrorMongoUri.map(mirror => managedResources.register("review mirror client",
       tools.MongoClients.shared(settings.MongoMirror.clientSettings(mirror)))(_.close()))
 
@@ -38,9 +38,9 @@ trait ReviewWiring { self: Wiring =>
   private lazy val reviewTmdbPosters: Option[TmdbPosterLookup] =
     Option.when(environmentMode != Mode.Prod)(processConfiguration.tmdbApiKey.map(new TmdbPosterLookup(httpFetch, _))).flatten
   // Why the pages may be empty or answers not kept, for their banner (no mirror, answers in memory, no labels file).
-  private lazy val reviewNotices: Seq[String] = (if (reviewMirrorClient.isEmpty)
+  private lazy val reviewNotices: Seq[String] = (if reviewMirrorClient.isEmpty then
       Seq("MONGODB_MOVIES_MIRROR_URI is not set: these pages read only the local mirror (scripts/local-mirror/README.md), so they list nothing, and answers are kept in memory only.")
-    else Nil) ++ (if (processConfiguration.reviewLabelsFile.isEmpty) Seq(ReviewAnswerController.LabelsNotConfigured.capitalize) else Nil)
+    else Nil) ++ (if processConfiguration.reviewLabelsFile.isEmpty then Seq(ReviewAnswerController.LabelsNotConfigured.capitalize) else Nil)
   private lazy val reviewReads  = new ReviewReads(reviewSources)
   private lazy val reviewListingReads = new ReviewListingReads(reviewReads)
   private lazy val reviewLabels = new ReviewLabels(reviewLabelsPath)
@@ -56,7 +56,7 @@ trait ReviewWiring { self: Wiring =>
   lazy val tmdbPosterController: TmdbPosterController = new TmdbPosterController(controllerComponents, environmentMode, reviewTmdbPosters)
 
   lazy val reviewAnswerController: ReviewAnswerController = new ReviewAnswerController(controllerComponents, environmentMode,
-    reviewSources, reviewAnswers, reviewLabelsPath, clock, labels = if (processConfiguration.reviewLabelsFile.isDefined) controllers.LabelsFile.Writable else controllers.LabelsFile.Unconfigured)
+    reviewSources, reviewAnswers, reviewLabelsPath, clock, labels = if processConfiguration.reviewLabelsFile.isDefined then controllers.LabelsFile.Writable else controllers.LabelsFile.Unconfigured)
 
   /** The controllers the router serves the identity review routes with ([[modules.AppComponents.router]]). */
   lazy val reviewRouted = (reviewQueueController, agentJudgedController, reviewListingController, tmdbPosterController,

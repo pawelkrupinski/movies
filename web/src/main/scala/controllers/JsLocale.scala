@@ -54,15 +54,15 @@ object JsLocale {
   private def isPolish(locale: Locale): Boolean = locale.getLanguage == "pl"
 
   private def days2(locale: Locale): Seq[String] =
-    if (isPolish(locale)) PolishDays2
+    if isPolish(locale) then PolishDays2
     else SundayFirst.map(_.getDisplayName(TextStyle.SHORT, locale))
 
   private def daysFull(locale: Locale): Seq[String] =
-    if (isPolish(locale)) PolishDaysFull
+    if isPolish(locale) then PolishDaysFull
     else DayOfWeek.values.toSeq.map(_.getDisplayName(TextStyle.FULL, locale).capitalize)
 
   private def months(locale: Locale): Seq[String] =
-    if (isPolish(locale)) PolishMonths
+    if isPolish(locale) then PolishMonths
     else Month.values.toSeq.map(_.getDisplayName(TextStyle.FULL, locale))
 
   /** Showtime plural forms + the plural RULE `js/shared/` selects with. The rule id

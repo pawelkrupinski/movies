@@ -40,7 +40,7 @@ object ReviewCardsPage {
   def choose(selected: Seq[(ReviewCluster, Option[Instant])], isAnswered: ReviewCluster => Boolean, showAnswered: AnsweredCards,
              limit: Int): Choice = {
     val (done, notDone) = selected.partition { case (cluster, _) => isAnswered(cluster) }
-    val open            = if (showAnswered == AnsweredCards.Shown) selected else notDone
+    val open            = if showAnswered == AnsweredCards.Shown then selected else notDone
     Choice(open.take(limit), open.size, selected.size - open.size, done.size)
   }
 }

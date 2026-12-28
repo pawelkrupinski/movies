@@ -66,7 +66,7 @@ object DebugStack {
 final case class DebugCorpusTable(size: Int, rows: String)
 
 object DebugCorpusTable {
-  def of(records: Seq[StoredMovieRecord], normalizer: services.titles.TitleNormalizer)(implicit city: models.City, latestYear: services.evidence.LatestTitleYear): DebugCorpusTable =
+  def of(records: Seq[StoredMovieRecord], normalizer: services.titles.TitleNormalizer)(using city: models.City, latestYear: services.evidence.LatestTitleYear): DebugCorpusTable =
     // Flattened to ONE string: a `fill`ed `Html` is a tree of thousands of fragments that
     // every page render walks again to rebuild the same text.
     DebugCorpusTable(records.size,
@@ -120,7 +120,7 @@ final class DebugCountries private (
   /** The country this request's `/debug` view should read. Always the boot
    *  country when the switch is off. */
   def resolve(request: RequestHeader): Country =
-    if (!switchable) bootCountry
+    if !switchable then bootCountry
     else queryCountry(request).orElse(cookieCountry(request)).getOrElse(bootCountry)
 
   def stackFor(country: Country): DebugStack = stacks.getOrElse(country, stacks(bootCountry))
@@ -128,7 +128,7 @@ final class DebugCountries private (
   /** When the request carried an explicit `?country=`, the cookie to persist that
    *  selection across the plain tab links; `None` otherwise (nothing to stamp). */
   def selectionCookie(request: RequestHeader): Option[Cookie] =
-    if (!switchable) None
+    if !switchable then None
     else queryCountry(request).map(c => Cookie(DebugCountries.CookieName, c.code, httpOnly = false))
 
   private def queryCountry(request: RequestHeader): Option[Country] =

@@ -44,7 +44,7 @@ object SsoHandoff {
     // re-validated against the TARGET country's own cities, never trusted: a visitor controls it. A country
     // named without a (valid) city lands on that country's picker, not a bare landing a stale `city`
     // cookie would bounce.
-    val pick     = if (ask.picksCity || ask.city.exists(_.nonEmpty)) LandingController.PickCityQuery else ""
+    val pick     = if ask.picksCity || ask.city.exists(_.nonEmpty) then LandingController.PickCityQuery else ""
     val citySlug = SsoController.validatedCitySlug(ask.target, ask.city)
     val landing  = Leg.Go(citySlug.map(s => s"${ask.target}/$s/").getOrElse(s"${ask.target}/$pick"))
     ask.user match {
@@ -59,7 +59,7 @@ object SsoHandoff {
 
   private def onward(citySlug: Option[CitySlug], pick: String, next: Option[String]): Seq[(String, String)] =
     citySlug.map(slug => LandingController.CityParam -> slug.value).toSeq ++
-      (if (citySlug.isEmpty && pick.nonEmpty) Seq(LandingController.PickCityParam -> LandingController.PickCityValue) else Nil) ++
+      (if citySlug.isEmpty && pick.nonEmpty then Seq(LandingController.PickCityParam -> LandingController.PickCityValue) else Nil) ++
       SsoController.switchTarget(next).map("next" -> _)
 
   /** The two legs of a signed-in handoff: without `bind`, the far side's finish, to be given a binding;

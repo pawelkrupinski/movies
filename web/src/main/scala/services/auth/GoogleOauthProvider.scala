@@ -31,7 +31,7 @@ import tools.HttpFetch
 class GoogleOauthProvider(http: HttpFetch, googleClientId: settings.GoogleClientId, googleClientSecret: settings.GoogleClientSecret) extends OauthProvider {
   private val clientId     = googleClientId.value
   private val clientSecret = googleClientSecret.value
-  import GoogleOauthProvider._
+  import GoogleOauthProvider.*
 
   def name: String = "google"
 
@@ -44,7 +44,7 @@ class GoogleOauthProvider(http: HttpFetch, googleClientId: settings.GoogleClient
       "state"         -> state,
       "prompt"        -> "select_account"
     )
-    val parameters = if (isPrivateIp(redirectUri)) {
+    val parameters = if isPrivateIp(redirectUri) then {
       base ++ Seq("device_id" -> clientId.take(64), "device_name" -> "local-dev")
     } else base
     AuthEndpoint + "?" + formEncode(parameters)

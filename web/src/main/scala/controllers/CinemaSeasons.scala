@@ -17,7 +17,7 @@ import play.api.libs.json.{JsObject, Json, Writes}
 case class ApiCinemaSeason(cinema: String, opens: Int, closes: Int, offSeason: Boolean)
 
 object ApiCinemaSeason {
-  implicit val writes: Writes[ApiCinemaSeason] = Json.writes[ApiCinemaSeason]
+  given writes: Writes[ApiCinemaSeason] = Json.writes[ApiCinemaSeason]
 }
 
 /** The seasonal venues among a page's cinemas, as both the `/api/cinemas` payload and the

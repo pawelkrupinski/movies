@@ -111,7 +111,7 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
   private def renderFailed(key: String, version: Instant, e: Throwable): Unit = {
     val run = failures.compute(key, (_, previous) => tools.FailureRun.failed(Option(previous), now().toEpochMilli))
     val line = s"Background render of $key at $version failed (${run.count} in a row); the next request retries it"
-    if (run.attempt == tools.FailureRun.Attempt.GaveUp) logger.error(s"$line -- still failing after ${tools.FailureRun.GiveUpAfterMillis / 1000}s", e)
+    if run.attempt == tools.FailureRun.Attempt.GaveUp then logger.error(s"$line -- still failing after ${tools.FailureRun.GiveUpAfterMillis / 1000}s", e)
     else logger.warn(line, e)
   }
 
@@ -124,7 +124,7 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
   }
 
   private def refreshInBackground(key: String, version: Instant, renderBody: => ResponseBody): Unit =
-    if (refreshing.add(key)) {
+    if refreshing.add(key) then {
       val refresh: Runnable = () =>
         try { val _ = render(key, version, renderBody) } // a background refresh: the next ask is served what it stored
         catch {
@@ -153,10 +153,10 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
   private def store(key: String, entry: Entry): Unit =
     // An entry larger than the whole budget is never worth holding: storing it
     // would evict everything else and then itself on the next put.
-    if (entry.bytes.size.toLong + tools.BoundedCache.MinEntryOverhead > maxBytes) entries.invalidate(key)
+    if entry.bytes.size.toLong + tools.BoundedCache.MinEntryOverhead > maxBytes then entries.invalidate(key)
     // A render finishing after a NEWER one was stored (a background refresh
     // overtaken by a synchronous render) must not put the older version back.
-    else { val _ = entries.asMap.merge(key, entry, (held, rendered) => if (held.version.isAfter(rendered.version)) held else rendered) }
+    else { val _ = entries.asMap.merge(key, entry, (held, rendered) => if held.version.isAfter(rendered.version) then held else rendered) }
 }
 
 object EncodedResponseCache {

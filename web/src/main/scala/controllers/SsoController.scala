@@ -140,7 +140,7 @@ class SsoController(
     val binding = request.session.get(SsoController.SsoBindingKey)
     val cleared = request.session - SsoController.SsoBindingKey
     val user = code.flatMap(exchangeCodes.redeemHandoff(_, binding)).flatMap(userLookup.findById)
-    if (user.isEmpty) logger.warn("SSO handoff arrived without a code redeemable by this browser — landing signed out.")
+    if user.isEmpty then logger.warn("SSO handoff arrived without a code redeemable by this browser — landing signed out.")
     // Deliberately does NOT pair onwards: this IS the pairing leg, and a second hop from here is the loop.
     PerUserResponse(home.withSession(SsoHandoff.sessionAfter(cleared, user)))
   }
@@ -157,7 +157,7 @@ class SsoController(
   // deployment's own cities (this process serves exactly `country`), in
   // which case the visitor lands directly on it instead of being asked again.
   private def ssoFinishLanding(request: RequestHeader): Result = {
-    val pick = if (LandingController.picksCity(request)) LandingController.PickCityQuery else ""
+    val pick = if LandingController.picksCity(request) then LandingController.PickCityQuery else ""
     val citySlug = request.getQueryString(LandingController.CityParam).map(CitySlug(_)).filter(country.hasCity)
     Redirect(
       citySlug.map(s => s"${country.pathPrefix}/$s/").getOrElse(
@@ -258,9 +258,9 @@ object SsoController {
    *
    *  Pure, so the validation can be asserted without a request. */
   private[controllers] def validatedCitySlug(target: String, slug: Option[String]): Option[CitySlug] =
-    for {
+    for
       s       <- slug.map(CitySlug(_))
       country <- models.Country.switchable.find(_.webUrl.contains(target))
       if country.hasCity(s)
-    } yield s
+    yield s
 }

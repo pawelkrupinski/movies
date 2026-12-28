@@ -26,7 +26,7 @@ class UserStateWriteMetrics(registry: PrometheusRegistry, country: String) exten
     .labelNames("country", "endpoint", "outcome")
     .register(registry)
 
-  for (e <- Endpoint.all; o <- Outcome.all) writes.labelValues(country, e, o)
+  for e <- Endpoint.all; o <- Outcome.all do writes.labelValues(country, e, o)
 
   def record(endpoint: String, outcome: String): Unit = writes.labelValues(country, endpoint, outcome).inc()
 }

@@ -8,8 +8,8 @@ import org.mongodb.scala.model.{Filters, Projections}
 /** The review reads of the corpus's films: their cards from what the read model serves (else their TMDB slot), and
  *  the films several sites' ids name. */
 trait MongoFilmReads extends MongoReviewReads {
-  import MongoFilmReads._
-  import ReviewBson._
+  import MongoFilmReads.*
+  import ReviewBson.*
 
   def filmLinks(refs: Seq[FilmRef]): Seq[Set[FilmRef]] = {
     def ids(source: String) = refs.filter(_.source == source).map(_.id).distinct
@@ -19,7 +19,7 @@ trait MongoFilmReads extends MongoReviewReads {
     val clauses = ids("tmdb").flatMap(_.toIntOption).map(Filters.eq("tmdbId", _)) ++ ids("imdb").map(Filters.eq("imdbId", _)) ++
       urlEndingIn("filmwebUrl", "filmweb", "-") ++ urlEndingIn("rottenTomatoesUrl", "rt", "/m/") ++
       urlEndingIn("metacriticUrl", "metacritic", "/movie/")
-    if (clauses.isEmpty) Nil
+    if clauses.isEmpty then Nil
     else await(collection(ReviewCollections.Movies).find(Filters.or(clauses*))
       .projection(Projections.include("tmdbId", "imdbId", "filmwebUrl", "rottenTomatoesUrl", "metacriticUrl"))
       .batchSize(tools.MongoReplies.Default).toFuture()).map(_.toBsonDocument).map { b =>
@@ -31,7 +31,7 @@ trait MongoFilmReads extends MongoReviewReads {
   def films(tmdbIds: Seq[TmdbId]): Map[TmdbId, FilmCard] = {
     val records = corpusFilms(tmdbIds.distinct)
     val filmIds = records.map(_._1)
-    if (filmIds.isEmpty) Map.empty
+    if filmIds.isEmpty then Map.empty
     else {
       val served    = servedMovies(filmIds)
       val tmdbSlots = tmdbSlotsOf(filmIds)
@@ -45,7 +45,7 @@ trait MongoFilmReads extends MongoReviewReads {
 
   /** The corpus's films carrying these TMDB ids: (film id, TMDB id, IMDb id). */
   private def corpusFilms(tmdbIds: Seq[TmdbId]): Seq[(FilmId, TmdbId, Option[ImdbId])] =
-    if (tmdbIds.isEmpty) Nil
+    if tmdbIds.isEmpty then Nil
     else await(collection(ReviewCollections.Movies).find(Filters.in("tmdbId", tmdbIds.map(_.value)*))
       .projection(Projections.include("tmdbId", "imdbId")).batchSize(tools.MongoReplies.Default).toFuture()).map(_.toBsonDocument).flatMap { b =>
       Option(b.get("tmdbId")).filter(_.isNumber).map(t => (FilmId(idText(b.get("_id"))), TmdbId(t.asNumber.intValue), string(b, "imdbId").map(ImdbId(_))))
@@ -66,7 +66,7 @@ trait MongoFilmReads extends MongoReviewReads {
 private[review] object MongoFilmReads {
   /** A film's card from what the read model serves of it, each fact falling back to its TMDB slot's. */
   def filmCard(tmdb: TmdbId, imdb: Option[ImdbId], served: VenueFacts, slot: VenueFacts): FilmCard = {
-    def orSlot(own: Seq[String], fallback: Seq[String]): Seq[String] = if (own.nonEmpty) own else fallback
+    def orSlot(own: Seq[String], fallback: Seq[String]): Seq[String] = if own.nonEmpty then own else fallback
     FilmCard(tmdb, imdb, served.title.orElse(slot.title), served.originalTitle.orElse(slot.originalTitle),
       served.year.orElse(slot.year), orSlot(served.directors, slot.directors), served.runtime.orElse(slot.runtime),
       served.poster.orElse(slot.poster), served.synopsis.orElse(slot.synopsis), orSlot(served.cast, slot.cast))

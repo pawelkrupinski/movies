@@ -110,7 +110,7 @@ class WebHostMetrics(
   /** `getTotalSpace` answers 0 for a path the process cannot stat, which would
    *  otherwise be published as a machine with no disk at all. */
   private def diskSpace(read: File => Long): Option[Long] =
-    if (diskRoot.getTotalSpace > 0L) Some(read(diskRoot)) else None
+    if diskRoot.getTotalSpace > 0L then Some(read(diskRoot)) else None
 
   gauge(
     "kinowo_web_host_memory_available_bytes",

@@ -59,7 +59,7 @@ class ReviewAnswerController(cc: ControllerComponents,
   /** The labels file brought up to every answer given: what the export did. */
   private def exported(): Try[LabelsExport.Summary] = exporting.run {
     Try {
-      if (labels == LabelsFile.Unconfigured) throw new IllegalStateException(ReviewAnswerController.LabelsNotConfigured)
+      if labels == LabelsFile.Unconfigured then throw new IllegalStateException(ReviewAnswerController.LabelsNotConfigured)
       answers.exportTo(labelsPath, sources)
     }
   }

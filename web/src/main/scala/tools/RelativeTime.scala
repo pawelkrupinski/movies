@@ -20,14 +20,14 @@ object RelativeTime {
   /** `when` relative to `reference`. Past → "3h ago"; future → "in 3h". */
   def of(when: Instant, reference: Instant): String = {
     val gap = Duration.between(reference, when)
-    if (gap.abs.compareTo(NowThreshold) < 0) "now"
-    else if (gap.isNegative) s"${magnitude(gap.abs)} ago"
+    if gap.abs.compareTo(NowThreshold) < 0 then "now"
+    else if gap.isNegative then s"${magnitude(gap.abs)} ago"
     else s"in ${magnitude(gap)}"
   }
 
   /** Coarsest unit that keeps the number small: minutes < 1h, hours < 48h, else days. */
   private def magnitude(gap: Duration): String =
-    if (gap.toMinutes < 60) s"${gap.toMinutes}m"
-    else if (gap.toHours < 48) s"${gap.toHours}h"
+    if gap.toMinutes < 60 then s"${gap.toMinutes}m"
+    else if gap.toHours < 48 then s"${gap.toHours}h"
     else s"${gap.toDays}d"
 }

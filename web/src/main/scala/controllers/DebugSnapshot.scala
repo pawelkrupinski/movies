@@ -62,7 +62,7 @@ final class FileSnapshotStore(dir: Path) extends SnapshotStore with Logging {
 
   def load[A](key: String): Option[DebugSnapshot[A]] = {
     val file = fileFor(key)
-    if (!Files.exists(file)) None
+    if !Files.exists(file) then None
     else Try(Using.resource(new ClassLoaderObjectInputStream(Files.newInputStream(file), getClass.getClassLoader))(
       _.readObject() match { case snapshot: DebugSnapshot[A @unchecked] => snapshot })) match {
       case Success(snapshot)  => Some(snapshot)
@@ -149,7 +149,7 @@ final class RefreshingSnapshot[A](
   }
 
   private def restore(): Unit =
-    if (restored.compareAndSet(false, true)) store.load[A](label).foreach(held.seed)
+    if restored.compareAndSet(false, true) then store.load[A](label).foreach(held.seed)
 
   private def olderThan(snapshot: DebugSnapshot[A], threshold: FiniteDuration, now: Instant): Boolean =
     snapshot.takenAt.forall(at => JDuration.between(at, now).toMillis >= threshold.toMillis)
@@ -178,7 +178,7 @@ final class RefreshingSnapshot[A](
 
   // Stored after the waiting caller is released, not on its time.
   private def saveIfNewest(snapshot: DebugSnapshot[A]): Unit = saves.run {
-    if (lastSaved.forall(saved => snapshot.takenAt.exists(_.isAfter(saved)))) {
+    if lastSaved.forall(saved => snapshot.takenAt.exists(_.isAfter(saved))) then {
       store.save(label, snapshot)
       lastSaved = snapshot.takenAt
     }

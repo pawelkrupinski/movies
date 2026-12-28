@@ -169,7 +169,7 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
   protected def adoptMongoWriteErrors(series: tools.MongoWriteErrors.Series): Unit = tools.MongoWriteErrors.bind(series)
 
   // ── Router + filters ──────────────────────────────────────────────────────
-  lazy val cspFilter: CspFilter = new CspFilter()(using materializer, executionContext)
+  lazy val cspFilter: CspFilter = new CspFilter(materializer, executionContext)
   lazy val renamedCityRedirectFilter: RenamedCityRedirectFilter =
     new RenamedCityRedirectFilter(country, legacyAddressMetrics)(using materializer)
   lazy val frontDoorRedirectFilter: FrontDoorRedirectFilter = new FrontDoorRedirectFilter(country, legacyAddressMetrics, _root_.controllers.FrontDoorMessages(messagesApi))(using materializer)

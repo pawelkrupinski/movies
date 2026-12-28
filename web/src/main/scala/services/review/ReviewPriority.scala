@@ -27,7 +27,7 @@ final case class ReviewPriority(listings: Int, judged: Int, uncertainty: Double,
     def film(f: Option[TmdbId]) = f.fold("no film")(id => s"tmdb:$id")
     val margin = this.film match {
       case Some(_) => Some(s"$basis take at ${pct(confidence)}")
-      case None    => best.flatMap(b => b.probability.map(p => if (b.vetoed) s"best candidate vetoed at ${pct(p)}" else s"best candidate held below the cut at ${pct(p)}"))
+      case None    => best.flatMap(b => b.probability.map(p => if b.vetoed then s"best candidate vetoed at ${pct(p)}" else s"best candidate held below the cut at ${pct(p)}"))
     }
     margin.toSeq ++
       Option.when(stagesDisagree)(s"served as ${served.map(film).mkString(", ")}, the model decided ${film(this.film)}") ++
@@ -42,8 +42,8 @@ object ReviewPriority {
   def of(cluster: ReviewCluster, served: Map[String, Option[TmdbId]], judged: JudgedListings): ReviewPriority = {
     val (done, open) = cluster.members.partition(judged(cluster, _))
     val otherwise    = cluster.memberKeys.flatMap(served.get).filterNot(_ == cluster.film).distinct
-    val margin       = if (cluster.film.isDefined) 1 - cluster.confidence else cluster.bestProbability
-    ReviewPriority(open.size, done.size, if (otherwise.nonEmpty) margin.max(Disagreeing) else margin, otherwise, cluster.basis,
+    val margin       = if cluster.film.isDefined then 1 - cluster.confidence else cluster.bestProbability
+    ReviewPriority(open.size, done.size, if otherwise.nonEmpty then margin.max(Disagreeing) else margin, otherwise, cluster.basis,
       cluster.confidence, cluster.film, cluster.best)
   }
 }

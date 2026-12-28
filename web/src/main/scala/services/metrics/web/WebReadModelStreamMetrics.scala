@@ -30,7 +30,7 @@ class WebReadModelStreamMetrics(registry: PrometheusRegistry, country: String, l
     .help("1 while the read model's change stream for the collection is delivering, 0 once it has ended " +
       "(writes then reach this pod only through a catch-up read), by country and collection.")
     .labelNames("country", "collection")
-    .callback(callback => ReadModelStreamMetrics.Collections.foreach(c => callback.call(if (live(c)) 1.0 else 0.0, country, c)))
+    .callback(callback => ReadModelStreamMetrics.Collections.foreach(c => callback.call(if live(c) then 1.0 else 0.0, country, c)))
     .register(registry)
 
   ReadModelStreamMetrics.Collections.foreach(c => reopens.labelValues(country, c))

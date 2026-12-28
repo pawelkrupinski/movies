@@ -24,25 +24,25 @@ object PosterHost {
     host(unwrapProxy(url)).map(registrable)
 
   private def unwrapProxy(url: String): String =
-    if (!url.contains(PosterProxy.ProxyHost)) url
+    if !url.contains(PosterProxy.ProxyHost) then url
     else
       UrlHost.parsed(url)
         .filter(u => Option(u.getHost).exists(_.equalsIgnoreCase(PosterProxy.ProxyHost)))
         .flatMap(u => Option(u.getRawQuery))
         .flatMap(_.split('&').collectFirst { case p if p.startsWith("url=") => p.drop(4) })
         .map(target => URLDecoder.decode(target, StandardCharsets.UTF_8))
-        .map(target => if (target.startsWith("http://") || target.startsWith("https://")) target else "https://" + target)
+        .map(target => if target.startsWith("http://") || target.startsWith("https://") then target else "https://" + target)
         .getOrElse(url)
 
   private def host(url: String): Option[String] =
-    if (!(url.startsWith("http://") || url.startsWith("https://"))) None
+    if !(url.startsWith("http://") || url.startsWith("https://")) then None
     else
       UrlHost.of(url).filter(_.contains('.'))
 
   private def registrable(host: String): String = {
     val labels = host.split('.')
     val keep =
-      if (labels.length >= 3 && labels.lastOption.exists(_.length == 2) && SecondLevel.contains(labels(labels.length - 2))) 3
+      if labels.length >= 3 && labels.lastOption.exists(_.length == 2) && SecondLevel.contains(labels(labels.length - 2)) then 3
       else 2
     labels.takeRight(keep).mkString(".")
   }

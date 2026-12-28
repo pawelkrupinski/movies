@@ -34,7 +34,7 @@ object FactCheck {
   def disagreements(members: Seq[ReviewMember], film: FilmFacts): Seq[Disagreement] = {
     val directorsWeighed = film.directors.nonEmpty && !film.directors.forall(tools.OrganisationName(_))
     val found = members.flatMap { m =>
-      val year = for { stated <- m.year; actual <- film.year if FactRelations.yearsApart(m.year, film.year) && !reRelease(m.rawTitle, stated, actual, film) }
+      val year = for  stated <- m.year; actual <- film.year if FactRelations.yearsApart(m.year, film.year) && !reRelease(m.rawTitle, stated, actual, film) 
         yield (Disagreement.States, s"${m.rawTitle} is from $stated; ${film.describe} is from $actual") -> m.venue
       val directors = Option.when(directorsWeighed && m.directors.nonEmpty && !ListingShape.relaysTitle(m.rawTitle) &&
           !m.directors.exists(stated => film.directors.exists(FactRelations.samePersonInAnySpelling(stated, _))))(

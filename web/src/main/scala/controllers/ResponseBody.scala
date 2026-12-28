@@ -3,6 +3,7 @@ package controllers
 import java.io.{OutputStream, OutputStreamWriter}
 import java.nio.charset.StandardCharsets
 import java.util.zip.GZIPOutputStream
+import scala.language.adhocExtensions // Play's Html is extended on purpose: a body that writes itself
 
 import org.apache.pekko.util.ByteString
 import play.twirl.api.Html
@@ -48,7 +49,7 @@ object ResponseBody {
       writer.write('[')
       var first = true
       elements.foreach { element =>
-        if (!first) writer.write(',')
+        if !first then writer.write(',')
         writer.write(element)
         first = false
       }
@@ -104,13 +105,13 @@ object ResponseBody {
       chunk = new Array[Byte](ChunkSize); used = 0
     }
     override def write(b: Int): Unit = {
-      if (used == ChunkSize) seal()
+      if used == ChunkSize then seal()
       chunk(used) = b.toByte; used += 1
     }
     override def write(bytes: Array[Byte], offset: Int, length: Int): Unit = {
       var from = offset; var left = length
-      while (left > 0) {
-        if (used == ChunkSize) seal()
+      while left > 0 do {
+        if used == ChunkSize then seal()
         val n = math.min(left, ChunkSize - used)
         System.arraycopy(bytes, from, chunk, used, n)
         used += n; from += n; left -= n
@@ -131,15 +132,15 @@ object ResponseBody {
     var chars   = new Array[Char](FlushAt * 2)
     def flush(): Unit = {
       val length = scratch.length
-      if (length > chars.length) chars = new Array[Char](math.max(length, chars.length * 2))
+      if length > chars.length then chars = new Array[Char](math.max(length, chars.length * 2))
       scratch.underlying.getChars(0, length, chars, 0)
       writer.write(chars, 0, length)
       scratch.clear()
     }
-    val flushIfFull: () => Unit = () => if (scratch.length >= FlushAt) flush()
+    val flushIfFull: () => Unit = () => if scratch.length >= FlushAt then flush()
     def writeChunked(text: String): Unit = {
       var from = 0
-      while (from < text.length) {
+      while from < text.length do {
         val n = math.min(chars.length, text.length - from)
         text.getChars(from, from + n, chars, 0)
         writer.write(chars, 0, n)
@@ -156,7 +157,7 @@ object ResponseBody {
       case written: PrewrittenHtml => flush(); writeChunked(written.whole)
       case node =>
         val children = TwirlTree.children(node)
-        if (children.nonEmpty) children.foreach(walk)
+        if children.nonEmpty then children.foreach(walk)
         else { TwirlTree.renderLeaf(node, scratch); flushIfFull() }
     }
     walk(html)

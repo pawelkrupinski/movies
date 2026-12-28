@@ -17,10 +17,10 @@ class CadenceController(cc: ControllerComponents, debugCountries: DebugCountries
   def cadence(): Action[AnyContent] = Action.async { request =>
     DevMode.gateAsync(environment) {
       val country = debugCountries.resolve(request)
-      implicit val ec: scala.concurrent.ExecutionContext = cc.executionContext
+      given ec: scala.concurrent.ExecutionContext = cc.executionContext
       val now = clock.instant()
       CadenceSnapshots.report(debugCountries.stackFor(country), now).map { case (report, mirror) =>
-        implicit val c: City = models.Poznan   // only for the shared debug navbar's city link
+        given c: City = models.Poznan   // only for the shared debug navbar's city link
         Ok(views.html.cadence(report, now, current = country, sameOrigin = debugCountries.switchable, mirror = mirror))
           .withCookies(debugCountries.selectionCookie(request).toSeq*)
       }

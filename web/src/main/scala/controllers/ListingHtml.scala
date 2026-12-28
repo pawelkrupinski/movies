@@ -25,7 +25,7 @@ final class ListingHtml(
   // `FilmCardFragments`); the templates find it as their implicit.
   filmCards: FilmCardFragments,
 ) {
-  private implicit val fragments: FilmCardFragments = filmCards
+  private given fragments: FilmCardFragments = filmCards
 
   private val cityStructuredData = new CityStructuredData
 
@@ -36,8 +36,8 @@ final class ListingHtml(
    *  (`_repertoireView` counts forward from `renderedAt`, so it has to be the instant the schedules were
    *  actually pruned at). */
   def render(city: City, request: RequestHeader, now: LocalDateTime, schedules: Seq[FilmSchedule])(
-      implicit messages: play.api.i18n.Messages): play.twirl.api.Html = {
-    implicit val c: City = city
+      using messages: play.api.i18n.Messages): play.twirl.api.Html = {
+    given c: City = city
     val listed      = MovieControllerService.listedVenues(city, schedules)
     val meta        = FilterDescription.forIndex(city, request.queryString, schedules)
     val isLargeCity = MovieControllerService.totalShowtimes(schedules) > MovieControllerService.LargeCityShowtimeThreshold

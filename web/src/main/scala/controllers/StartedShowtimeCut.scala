@@ -20,7 +20,7 @@ final class StartedShowtimeCut private (cityCut: LocalDateTime, venueCuts: Map[m
 
   /** The latest cutoff any of the city's venues has — the safe cut for a showtime whose venue is
    *  unknown. */
-  val latest: LocalDateTime = venueCuts.valuesIterator.foldLeft(cityCut)((a, b) => if (b.isAfter(a)) b else a)
+  val latest: LocalDateTime = venueCuts.valuesIterator.foldLeft(cityCut)((a, b) => if b.isAfter(a) then b else a)
 
   /** The earliest showtime of each venue in `showtimes`, kept as [[noneLapsed]] reads them: one
    *  instant for every venue on the city's clock, one per venue off it. Which venues are off the
@@ -29,8 +29,8 @@ final class StartedShowtimeCut private (cityCut: LocalDateTime, venueCuts: Map[m
     var onCityClock = LocalDateTime.MAX
     val offClock    = scala.collection.mutable.Map.empty[models.Cinema, LocalDateTime]
     showtimes.foreach { case (cinema, at) =>
-      if (venueCuts.contains(cinema)) offClock(cinema) = offClock.get(cinema).filter(_.isBefore(at)).getOrElse(at)
-      else if (at.isBefore(onCityClock)) onCityClock = at
+      if venueCuts.contains(cinema) then offClock(cinema) = offClock.get(cinema).filter(_.isBefore(at)).getOrElse(at)
+      else if at.isBefore(onCityClock) then onCityClock = at
     }
     StartedShowtimeCut.Earliest(onCityClock, offClock.toMap)
   }

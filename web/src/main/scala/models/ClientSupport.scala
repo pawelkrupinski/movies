@@ -105,10 +105,10 @@ object ClientVersion {
    *  missing components read as 0, so 1.10 > 1.9 (which a string compare gets
    *  backwards) and 1.0 == 1.0.0. */
   def isAtLeast(version: String, minimum: String): Comparison =
-    (for { v <- parse(version); m <- parse(minimum) } yield {
+    (for  v <- parse(version); m <- parse(minimum)  yield {
       val width = math.max(v.length, m.length)
       def pad(s: Seq[Int]) = s.padTo(width, 0)
-      if (pad(v).zip(pad(m)).collectFirst { case (a, b) if a != b => a > b }.getOrElse(true)) Comparison.AtLeast else Comparison.Below
+      if pad(v).zip(pad(m)).collectFirst { case (a, b) if a != b => a > b }.getOrElse(true) then Comparison.AtLeast else Comparison.Below
     }).getOrElse(Comparison.Unparseable)
 
   /**

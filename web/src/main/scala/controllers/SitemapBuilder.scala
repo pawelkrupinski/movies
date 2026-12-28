@@ -68,7 +68,7 @@ object SitemapBuilder {
       sb.append("</url>\n")
     }
 
-    if (landing eq Landing.Included) url(country.mountPath, None)
+    if landing eq Landing.Included then url(country.mountPath, None)
     entries.foreach { case (city, films) =>
       val stamp = lastmod(city)
       url(CityPath(city) + "/", stamp)

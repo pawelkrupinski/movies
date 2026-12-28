@@ -82,7 +82,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
     val instant    = now()
     val lastMod    = validatorFor(city, instant)
     val validators = ResponseValidators(bodyKeyFor(request, cacheKey), cacheControlFor(policy))
-    if (validators.clientHolds(request, lastMod))
+    if validators.clientHolds(request, lastMod) then
       // ⚠️ `Vary` ON THE 304 TOO, not just on the 200s below. RFC 9110 §15.4.5 makes
       // it a MUST, not a nicety -- a 304 "MUST generate any of the following header
       // fields that would have been sent in a 200 to the same request:
@@ -98,8 +98,8 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
       // Cloudflare adds the missing token on the way out, so the edge looked
       // correct and the origin was not -- and nothing else in front of us would.
       validators.notModified(lastMod)
-    else if (bodyCache == BodyCache.Shared && acceptsGzip(request)) serveCachedGzip(request, contentType, staleFloor(city, instant), lastMod, validators)(body)
-    else if (acceptsGzip(request))
+    else if bodyCache == BodyCache.Shared && acceptsGzip(request) then serveCachedGzip(request, contentType, staleFloor(city, instant), lastMod, validators)(body)
+    else if acceptsGzip(request) then
       // An uncached response (a filter variant mints no blob) to a client that takes
       // gzip: gzipped straight from the walk that writes it. Sent plain, the GzipFilter
       // compressed it in a second full pass over the page — ~40 MB a render on New
@@ -195,7 +195,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
                               lastMod: Instant, validators: ResponseValidators)(body: => ResponseBody): Result = {
     val served = responseCache.gzippedBody(validators.bodyKey, lastMod, staleFloor)(body)
     // A client revalidating the very copy being served stale holds it already.
-    if (served.version != lastMod && validators.clientHolds(request, served.version)) validators.notModified(served.version)
+    if served.version != lastMod && validators.clientHolds(request, served.version) then validators.notModified(served.version)
     else gzipped(served.bytes, contentType, validators.at(served.version))
   }
 
@@ -259,7 +259,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
     // ETag alongside it, and with `If-None-Match` present the date is not consulted.)
     def etag(version: Instant): String =
       "W/\"" + Integer.toHexString(bodyKey.hashCode) + "-" + buildTag + "-" + version.getEpochSecond.toHexString +
-        (if (version.getNano == 0) "" else "." + version.getNano.toHexString) + "\""
+        (if version.getNano == 0 then "" else "." + version.getNano.toHexString) + "\""
 
     // `Last-Modified` is second-grained by its format; the ETag carries the full version.
     def at(version: Instant): Seq[(String, String)] =

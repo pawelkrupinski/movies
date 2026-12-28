@@ -40,12 +40,12 @@ class LegacyAddressMetrics(registry: PrometheusRegistry, country: String, clock:
     .register(registry)
 
   // Every kind and client kind at 0 from boot. Not the last-called times: an address never served has none.
-  for (kind <- LegacyAddressKind.values; client <- WebRouteUsageMetrics.ClientKinds) hits.labelValues(country, kind.label, client)
+  for kind <- LegacyAddressKind.values; client <- WebRouteUsageMetrics.ClientKinds do hits.labelValues(country, kind.label, client)
 
   /** One served legacy hit. Skips what [[WebHttpMetrics.isMeasured]] skips — the
    *  `/metrics` scrape and the synthetic probe. */
   def record(kind: LegacyAddressKind, request: RequestHeader): Unit =
-    if (WebHttpMetrics.isMeasured(request)) {
+    if WebHttpMetrics.isMeasured(request) then {
       val client = WebRouteUsageMetrics.clientKind(request.headers.get(play.api.http.HeaderNames.USER_AGENT))
       lastCalled.stamp(kind.label, client)
       hits.labelValues(country, kind.label, client).inc()

@@ -12,14 +12,14 @@ trait AuthWiring { self: Wiring =>
   // Each provider is wired only when its env vars are present. Missing keys →
   // provider absent → start route 404s and the navbar hides the login button.
   lazy val oauthProviders: Map[String, OauthProvider] = {
-    val google = for {
+    val google = for
       id     <- processConfiguration.googleClientId
       secret <- processConfiguration.googleClientSecret
-    } yield new GoogleOauthProvider(httpFetch, id, secret)
-    val facebook = for {
+    yield new GoogleOauthProvider(httpFetch, id, secret)
+    val facebook = for
       id     <- processConfiguration.facebookAppId
       secret <- processConfiguration.facebookAppSecret
-    } yield new FacebookOauthProvider(facebookHttpFetch, id, secret)
+    yield new FacebookOauthProvider(facebookHttpFetch, id, secret)
     Seq(google, facebook).flatten.map(p => p.name -> (p: OauthProvider)).toMap
   }
 
@@ -27,10 +27,10 @@ trait AuthWiring { self: Wiring =>
     processConfiguration.googleClientId.map(id => new GoogleTokenValidator(httpFetch, id))
 
   lazy val facebookTokenValidator: Option[FacebookTokenValidator] =
-    for {
+    for
       id     <- processConfiguration.facebookAppId
       secret <- processConfiguration.facebookAppSecret
-    } yield new FacebookTokenValidator(facebookHttpFetch, id, secret)
+    yield new FacebookTokenValidator(facebookHttpFetch, id, secret)
 
   lazy val appleTokenValidator: Option[AppleTokenValidator] =
     Some(new AppleTokenValidator(httpFetch, processConfiguration.appleBundleId, clock))

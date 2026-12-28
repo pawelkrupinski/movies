@@ -21,11 +21,11 @@ final class MemoisedMessages(underlying: Messages) extends Messages {
   def lang: Lang = underlying.lang
 
   def apply(key: String, args: Any*): String =
-    if (args.nonEmpty) underlying(key, args*)
+    if args.nonEmpty then underlying(key, args*)
     else {
       Option(plain.get(key)).getOrElse {
         val formatted = underlying(key)
-        if (plain.size < MemoisedMessages.MaxKeys) { val _ = plain.putIfAbsent(key, formatted) }
+        if plain.size < MemoisedMessages.MaxKeys then { val _ = plain.putIfAbsent(key, formatted) }
         formatted
       }
     }

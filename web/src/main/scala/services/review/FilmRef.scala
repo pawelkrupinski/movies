@@ -69,7 +69,7 @@ object FilmRef {
   }
 
   private def fromUrl(text: String): Option[FilmRef] = {
-    val withScheme = if (text.contains("://")) text else "https://" + text
+    val withScheme = if text.contains("://") then text else "https://" + text
     tools.UrlHost.parsed(withScheme.replace(" ", "%20")).flatMap { uri =>
       val host = Option(uri.getHost).getOrElse("").toLowerCase(Locale.ROOT).stripPrefix("www.").stripPrefix("m.")
       val path = UrlPath(Option(uri.getRawPath).getOrElse("").split("/").filter(_.nonEmpty).toList)

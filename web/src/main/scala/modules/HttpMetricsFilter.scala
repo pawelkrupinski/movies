@@ -40,7 +40,7 @@ class HttpMetricsFilter(
 )(using executionContext: ExecutionContext) extends EssentialFilter {
 
   override def apply(next: EssentialAction): EssentialAction = EssentialAction { request =>
-    if (!WebHttpMetrics.isMeasured(request)) next(request)
+    if !WebHttpMetrics.isMeasured(request) then next(request)
     else {
       // Stamped on ARRIVAL, not on the response: "was this route called" must not
       // depend on whether the handler answered or threw.

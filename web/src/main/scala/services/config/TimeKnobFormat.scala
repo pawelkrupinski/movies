@@ -19,8 +19,8 @@ object TimeKnobFormat {
   def humanize(key: String, value: String): Option[String] = {
     val k = key.toUpperCase(Locale.ROOT)
     value.trim.toLongOption.flatMap { n =>
-      if (isMillis(k) && n >= 1000) Some(fmt(n / 1000.0, "s"))
-      else if (isSeconds(k) && n >= 60) Some(fmt(n / 60.0, "min"))
+      if isMillis(k) && n >= 1000 then Some(fmt(n / 1000.0, "s"))
+      else if isSeconds(k) && n >= 60 then Some(fmt(n / 60.0, "min"))
       else None
     }
   }
@@ -33,7 +33,7 @@ object TimeKnobFormat {
 
   // Whole numbers print clean (5 s), otherwise one decimal (1.5 min).
   private def fmt(v: Double, unit: String): String = {
-    val n = if (v == Math.floor(v)) v.toLong.toString else f"$v%.1f"
+    val n = if v == Math.floor(v) then v.toLong.toString else f"$v%.1f"
     s"$n $unit"
   }
 }

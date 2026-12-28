@@ -17,10 +17,10 @@ final case class MemberView(key: ListingKey, slot: Option[SlotFacts], page: Opti
    *  when its listing's facts are a feed catalogue's: those are no venue's statement to check an answer against. */
   lazy val member: ReviewMember = {
     val base = ReviewMember.of(key)
-    if (factsFromCatalogue) base.copy(year = None, directors = Nil)
+    if factsFromCatalogue then base.copy(year = None, directors = Nil)
     else {
       base.copy(year = base.year.orElse(facts.flatMap(_.year).headOption),
-        directors = if (base.directors.nonEmpty) base.directors else facts.map(_.directors).find(_.nonEmpty).getOrElse(Nil))
+        directors = if base.directors.nonEmpty then base.directors else facts.map(_.directors).find(_.nonEmpty).getOrElse(Nil))
     }
   }
   /** The venue's poster: its listing row's, else its last scrape's listing (`identity_listings`), else its own film page's —

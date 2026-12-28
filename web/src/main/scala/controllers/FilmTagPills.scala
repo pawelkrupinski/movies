@@ -34,16 +34,16 @@ object FilmTagPills {
   /** A token's kind: anything not a dimension, screen format or accessibility feature is a language version
    *  (NAP, DUB, VOSE, OmU, a language's own name). */
   def kindOf(token: String): TagKind =
-    if (FilmFormat.DimensionTokens.contains(token)) TagKind.Dimension
-    else if (ScreenTokens.contains(token)) TagKind.Screen
-    else if (AccessTokens.contains(token)) TagKind.Access
+    if FilmFormat.DimensionTokens.contains(token) then TagKind.Dimension
+    else if ScreenTokens.contains(token) then TagKind.Screen
+    else if AccessTokens.contains(token) then TagKind.Access
     else TagKind.Version
 
   /** A slot's tokens as the pills read them: one naming no dimension is `FilmFormat.ImpliedDimension`, and one naming
    *  no language version is the country's `impliedVersion` where it has one (Poland's NAP). */
   def slotTokens(tokens: Set[String], impliedVersion: Option[String]): Set[String] = {
     val dimensioned = FilmFormat.withDimension(tokens)
-    if (dimensioned.exists(kindOf(_) == TagKind.Version)) dimensioned else dimensioned ++ impliedVersion
+    if dimensioned.exists(kindOf(_) == TagKind.Version) then dimensioned else dimensioned ++ impliedVersion
   }
 
   /** The rows for slots of these `formats`: a kind is offered when the slots' tokens of it differ (carrying none of

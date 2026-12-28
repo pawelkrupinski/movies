@@ -21,7 +21,7 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
     // those films are joined.
     def lookup(t: String): Option[FilmSchedule] = {
       val ids = readModel.filmTitles.idsFor(t).toSet
-      if (ids.isEmpty) None else schedules.schedulesFor(city, ids).headOption
+      if ids.isEmpty then None else schedules.schedulesFor(city, ids).headOption
     }
     // Telegram (and some other chat apps) re-percent-encode a pasted URL whose
     // query already carries %XX escapes: our `%20` becomes `%2520`, `%C5%BC`

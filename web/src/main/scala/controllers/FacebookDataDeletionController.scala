@@ -41,12 +41,12 @@ class FacebookDataDeletionController(
 ) extends AbstractController(cc) with Logging {
 
   def callback(): Action[AnyContent] = Action { request =>
-    (for {
+    (for
       secret <- configuredSecret
       signed <- signedRequestOf(request)
       parsed <- verified(signed, secret)
       _      <- deleteAccountOf(parsed.userId)
-    } yield receipt(request, parsed.userId)).merge
+    yield receipt(request, parsed.userId)).merge
   }
 
   private def configuredSecret: Either[Result, String] =
@@ -104,12 +104,12 @@ class FacebookDataDeletionController(
     val language = lang.map(_.trim.toLowerCase(Locale.ROOT))
       .filter(_.nonEmpty)
       .getOrElse(country.language.getLanguage)
-    Ok(if (language == "pl") views.html.facebookDataDeletionInstructions(country)
+    Ok(if language == "pl" then views.html.facebookDataDeletionInstructions(country)
        else views.html.facebookDataDeletionInstructionsEn(country))
   }
 
   def status(code: String): Action[AnyContent] = Action {
-    if (country.language.getLanguage == "pl") Ok(views.html.facebookDataDeletion(country, code))
+    if country.language.getLanguage == "pl" then Ok(views.html.facebookDataDeletion(country, code))
     else Ok(views.html.facebookDataDeletionEn(country, code))
   }
 }

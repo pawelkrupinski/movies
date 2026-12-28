@@ -44,7 +44,7 @@ class DebugController(cc: ControllerComponents,
       // The debug table is the global corpus; the only thing the view needs a
       // city for is the /movie fallback link on a row with no live showtimes
       // anywhere — give it the default city for that edge case.
-      implicit val c: City = models.Poznan
+      given c: City = models.Poznan
       // Which country's corpus to show (the boot country unless a Dev-only
       // ?country= switch selected another). `stack` binds every debug read below
       // to that country's Mongo db.
@@ -75,7 +75,7 @@ class DebugController(cc: ControllerComponents,
    *  keyed on. */
   def debugDetails(id: String): Action[AnyContent] = Action.async { request =>
     DevMode.gateAsync(environment) {
-      implicit val ec: scala.concurrent.ExecutionContext = cc.executionContext
+      given ec: scala.concurrent.ExecutionContext = cc.executionContext
       val stack = debugCountries.stackFor(debugCountries.resolve(request))
       // the request's one read of the clock (CLAUDE.md, "Read once"): its instant and the latest year a title may name,
       // which the row read and the row details cap a title's year by

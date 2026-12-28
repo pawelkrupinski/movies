@@ -24,11 +24,11 @@ object AsciiUrl {
     (('A' to 'Z') ++ ('a' to 'z') ++ ('0' to '9')).toSet ++ "-._~:/?#[]@!$&'()*+,;=%".toSet
 
   def encode(url: String): String =
-    if (url.forall(Allowed)) url
+    if url.forall(Allowed) then url
     else {
       val out = new StringBuilder(url.length + 16)
       url.foreach { c =>
-        if (Allowed(c)) { out.append(c); () }
+        if Allowed(c) then { out.append(c); () }
         else c.toString.getBytes(UTF_8).foreach(b => out.append(f"%%${b & 0xff}%02X"))
       }
       out.toString

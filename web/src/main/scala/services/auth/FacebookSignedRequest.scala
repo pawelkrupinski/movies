@@ -37,7 +37,7 @@ object FacebookSignedRequest {
   def parse(signedRequest: String, appSecret: String): Either[String, FacebookSignedRequest] =
     signedRequest.split("\\.", 2) match {
       case Array(encodedSig, encodedPayload) =>
-        for {
+        for
           expectedSig  <- decode(encodedSig).toRight("signed_request signature is not base64url")
           actualSig     = hmac(encodedPayload, appSecret)
           _            <- Either.cond(MessageDigest.isEqual(expectedSig, actualSig), (),
@@ -48,7 +48,7 @@ object FacebookSignedRequest {
           _            <- Either.cond(algo.equalsIgnoreCase(Algorithm), (),
                             s"signed_request has unexpected algorithm: $algo")
           userId       <- payload.user.toRight("signed_request missing user_id")
-        } yield FacebookSignedRequest(FacebookUserId(userId), payload.issuedAt)
+        yield FacebookSignedRequest(FacebookUserId(userId), payload.issuedAt)
       case _ =>
         Left("signed_request is not in '<signature>.<payload>' form")
     }

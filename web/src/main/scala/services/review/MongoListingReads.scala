@@ -8,7 +8,7 @@ import org.mongodb.scala.model.{Aggregates, Filters, Projections, Sorts}
 
 /** The review reads of the listings themselves: their slot rows, their venues' own film pages and their feeds. */
 trait MongoListingReads extends MongoReviewReads {
-  import ReviewBson._
+  import ReviewBson.*
 
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts] =
     listingKeys.distinct.grouped(500).flatMap { keys =>
@@ -16,7 +16,7 @@ trait MongoListingReads extends MongoReviewReads {
         .projection(Projections.include("listingKey", "slot", "updatedAt")).batchSize(tools.MongoReplies.Default).toFuture())
         .flatMap { d =>
           val b = d.toBsonDocument
-          for { key <- string(b, "listingKey"); slot <- doc(b, "slot") }
+          for  key <- string(b, "listingKey"); slot <- doc(b, "slot") 
             yield key -> SlotFacts(facts(slot, poster = "posterUrl"), instant(b, "updatedAt").getOrElse(Instant.EPOCH))
         }
     }.toMap
@@ -25,7 +25,7 @@ trait MongoListingReads extends MongoReviewReads {
     val out = Map.newBuilder[String, Instant]
     scan(ReviewCollections.Slots, Filters.and(Filters.gte("updatedAt", java.util.Date.from(since)), Filters.exists("listingKey")),
       Projections.include("listingKey", "updatedAt"), tools.MongoReplies.Default) { batch =>
-      batch.foreach { d => val b = d.toBsonDocument; for { k <- string(b, "listingKey"); at <- instant(b, "updatedAt") } out += k -> at }
+      batch.foreach { d => val b = d.toBsonDocument; for  k <- string(b, "listingKey"); at <- instant(b, "updatedAt")  do out += k -> at }
     }
     out.result()
   }
@@ -39,7 +39,7 @@ trait MongoListingReads extends MongoReviewReads {
 
   def feeds(listings: Seq[(String, String)]): Map[(String, String), ListingFeed] = {
     val byVenue = listings.distinct.groupMap(_._1)(_._2)
-    if (byVenue.isEmpty) Map.empty
+    if byVenue.isEmpty then Map.empty
     else {
       // Only the listed films, and of their showtimes only the count and the span, leave the server. The films are
       // picked out of each venue's array before it is unwound: a venue's listing is its whole programme (US documents
@@ -60,7 +60,7 @@ trait MongoListingReads extends MongoReviewReads {
           "last" -> Document("$max" -> "$films.showtimes.dateTime"))))
       await(collection(ReviewCollections.Listings).aggregate(pipeline).batchSize(tools.MongoReplies.Default).toFuture()).flatMap { d =>
         val b = d.toBsonDocument
-        for { venue <- string(b, "_id"); raw <- string(b, "raw") if byVenue.get(venue).exists(_.contains(raw)) } yield
+        for  venue <- string(b, "_id"); raw <- string(b, "raw") if byVenue.get(venue).exists(_.contains(raw))  yield
           (venue, raw) -> ListingFeed.of(b.get("externalIds"),
             Option(b.get("screenings")).filter(_.isInt32).fold(0)(_.asInt32.getValue),
             instant(b, "first").map(localTime), instant(b, "last").map(localTime), string(b, "poster"))

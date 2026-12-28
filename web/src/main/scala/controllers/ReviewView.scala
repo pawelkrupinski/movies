@@ -15,7 +15,7 @@ object AnsweredCards {
     private val booleans = QueryStringBindable.bindableBoolean
 
     override def bind(key: String, params: Map[String, Seq[String]]): Option[Either[String, AnsweredCards]] =
-      booleans.bind(key, params).map(_.map(shown => if (shown) Shown else Hidden))
+      booleans.bind(key, params).map(_.map(shown => if shown then Shown else Hidden))
 
     override def unbind(key: String, value: AnsweredCards): String = booleans.unbind(key, value == Shown)
   }
@@ -32,7 +32,7 @@ final case class ReviewView(page: ReviewPage, country: String, cards: Seq[Review
       "basis" -> controls.basis.map(_.toString), "hours" -> controls.hours.map(_.toString), "kind" -> controls.kind)
     val merged = changes.foldLeft(base.toMap)((m, c) => m + c)
     val query  = base.map(_._1).flatMap(k => merged.get(k).flatten.map(v => s"$k=${java.net.URLEncoder.encode(v, "UTF-8")}"))
-    ReviewView.pathOf(page) + (if (query.isEmpty) "" else query.mkString("?", "&", ""))
+    ReviewView.pathOf(page) + (if query.isEmpty then "" else query.mkString("?", "&", ""))
   }
 }
 object ReviewView {

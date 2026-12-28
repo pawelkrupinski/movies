@@ -52,9 +52,9 @@ final class FixedBody(val text: String, val contentType: String) {
     // The 304 repeats the 200's `Vary` (RFC 9110 §15.4.5): one tag covers both
     // representations, so a cache must know the response varies by encoding.
     val validators = Seq("ETag" -> etag, "Cache-Control" -> s"$cacheControl, no-transform", "Vary" -> "Accept-Encoding")
-    if (ConditionalResponse.offersValidator(request.headers.get("If-None-Match"), etag))
+    if ConditionalResponse.offersValidator(request.headers.get("If-None-Match"), etag) then
       NotModified.withHeaders(validators*)
-    else if (AcceptEncoding.acceptsGzip(request.headers.get("Accept-Encoding")))
+    else if AcceptEncoding.acceptsGzip(request.headers.get("Accept-Encoding")) then
       Ok(gzipped).as(contentType).withHeaders(("Content-Encoding" -> "gzip") +: validators*)
     else
       Ok(ByteString.fromString(text, StandardCharsets.UTF_8)).as(contentType).withHeaders(validators*)

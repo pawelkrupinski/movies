@@ -23,7 +23,7 @@ final class CrawlerFiles(servingCountry: Country,
 
   /** `robots.txt` — see [[RobotsTxt]] for what goes in it and why. */
   def robots(host: String, origin: String): String =
-    if (servingCountry.servesApex(host)) RobotsTxt.frontDoor(mountedUnderApex)
+    if servingCountry.servesApex(host) then RobotsTxt.frontDoor(mountedUnderApex)
     else RobotsTxt.forCountry(origin + servingCountry.pathPrefix, servingCountry)
 
   /** `sitemap.xml` — the full crawl map: landing, every city listing + plan, and
@@ -40,10 +40,10 @@ final class CrawlerFiles(servingCountry: Country,
    *  themselves use, so a country sharing the brand domain neither drops the prefix
    *  nor doubles it. */
   def sitemap(host: String, origin: String): String =
-    if (servingCountry.servesApex(host)) SitemapBuilder.index(mountedUnderApex)
+    if servingCountry.servesApex(host) then SitemapBuilder.index(mountedUnderApex)
     else {
       val entries = servingCountry.cities.map(c => c -> schedulesFor(c))
-      if (SitemapBuilder.urlCount(entries) > SitemapBuilder.CityPartitionThreshold)
+      if SitemapBuilder.urlCount(entries) > SitemapBuilder.CityPartitionThreshold then
         SitemapBuilder.cityIndex(origin, servingCountry)
       else
         SitemapBuilder.build(origin, servingCountry, entries, lastmod = cityLastmod)

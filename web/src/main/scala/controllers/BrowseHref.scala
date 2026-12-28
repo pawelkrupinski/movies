@@ -19,8 +19,8 @@ import models.CityPath
 object BrowseHref {
   private def enc(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
 
-  def country(name: String)(implicit city: City): String  = s"${CityPath(city)}/movies?country=${enc(name)}"
-  def director(name: String)(implicit city: City): String = s"${CityPath(city)}/movies?director=${enc(name)}"
-  def actor(name: String)(implicit city: City): String    = s"${CityPath(city)}/movies?cast=${enc(name)}"
-  def genre(name: String)(implicit city: City): String    = s"${CityPath(city)}/movies?genre=${enc(name)}"
+  def country(name: String)(using city: City): String  = s"${CityPath(city)}/movies?country=${enc(name)}"
+  def director(name: String)(using city: City): String = s"${CityPath(city)}/movies?director=${enc(name)}"
+  def actor(name: String)(using city: City): String    = s"${CityPath(city)}/movies?cast=${enc(name)}"
+  def genre(name: String)(using city: City): String    = s"${CityPath(city)}/movies?genre=${enc(name)}"
 }

@@ -29,7 +29,7 @@ object CardFormat {
    *  Android read too. Callers guard on `> 0`. */
   def runtimePill(mins: Int): String = {
     val (hours, minutes) = (mins / 60, mins % 60)
-    if (hours == 0) s"${minutes}min" else if (minutes == 0) s"${hours}h" else s"${hours}h ${minutes}min"
+    if hours == 0 then s"${minutes}min" else if minutes == 0 then s"${hours}h" else s"${hours}h ${minutes}min"
   }
 
   /** The IMDb / Filmweb pill's score: one decimal, always, with a dot in every locale -- the cases of

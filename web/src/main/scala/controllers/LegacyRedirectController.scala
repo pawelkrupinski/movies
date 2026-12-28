@@ -66,7 +66,7 @@ class LegacyRedirectController(cc: ControllerComponents,
   private def movedToCityPath(city: String, tail: String, request: RequestHeader): Result =
     withCity(city, request) { c =>
       val path = s"${models.CityPath(c)}/$tail"
-      MovedPermanently(if (request.rawQueryString.isEmpty) path else s"$path?${request.rawQueryString}")
+      MovedPermanently(if request.rawQueryString.isEmpty then path else s"$path?${request.rawQueryString}")
     }
 
   /** `/assets/img/og-<slug>.jpg` — the city card's address while it was a committed asset, kept

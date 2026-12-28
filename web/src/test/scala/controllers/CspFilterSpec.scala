@@ -20,7 +20,7 @@ class CspFilterSpec extends AnyFlatSpec with Matchers {
   private implicit val mat: Materializer    = Materializer(sys)
   private implicit val executionContext: ExecutionContext = sys.dispatcher
 
-  private val filter = new CspFilter()
+  private val filter = new CspFilter(mat, executionContext)
 
   private def run(request: RequestHeader = FakeRequest(), upstream: Result = Results.Ok("ok")): Result =
     Await.result(filter.apply(_ => Future.successful(upstream))(request), SpecTimeouts.Io)

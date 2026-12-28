@@ -51,7 +51,7 @@ case class FilmSchedule(
   def within(today: LocalDate, days: Int): Option[FilmSchedule] = {
     val limit = today.plusDays(days.toLong)
     val kept  = showings.filter { case (date, _) => !date.isBefore(today) && date.isBefore(limit) }
-    if (kept.isEmpty) None else Some(copy(showings = kept))
+    if kept.isEmpty then None else Some(copy(showings = kept))
   }
 
   /** Whether any of its showings falls on `date`. */
@@ -193,10 +193,10 @@ class MovieControllerService(
     val byDate = MovieControllerService.showingsByDate(screenings, cutoff)
     // A film with no future showing in this city drops out of its list view (its
     // documents stay in the store); one with any is ordered by its earliest.
-    for {
+    for
       (_, firstDay) <- byDate.headOption
       earliest      <- firstDay.iterator.flatMap(_.showtimes.headOption).map(_.dateTime).minOption
-    } yield {
+    yield {
       val cinemaFilmUrls: Seq[(Cinema, String)] =
         screenings
           .flatMap(sc => MovieControllerService.cinemaByName(sc.cinema).flatMap(c => sc.filmUrl.map(c -> _)))
@@ -233,7 +233,7 @@ class MovieControllerService(
     // checks every film of every city).
     private def sameRows(current: Vector[CityScreening]): Boolean = {
       var i = 0
-      while (i < rows.length && holds(current, rows(i), 0)) i += 1
+      while i < rows.length && holds(current, rows(i), 0) do i += 1
       i == rows.length
     }
 
@@ -295,7 +295,7 @@ object MovieControllerService {
   def totalShowtimes(schedules: Seq[FilmSchedule]): Int = {
     // Counted in a plain Int rather than `.map(...).sum`, which boxed every count.
     var total = 0
-    for (film <- schedules; (_, cinemas) <- film.showings; cinema <- cinemas) total += cinema.showtimes.size
+    for film <- schedules; (_, cinemas) <- film.showings; cinema <- cinemas do total += cinema.showtimes.size
     total
   }
 
@@ -317,10 +317,10 @@ object MovieControllerService {
    *  its resolved movie's). */
   private def listedBefore(aEarliest: LocalDateTime, a: ResolvedMovie, bEarliest: LocalDateTime, b: ResolvedMovie): Boolean = {
     val byTime = aEarliest.compareTo(bEarliest)
-    if (byTime != 0) byTime < 0
+    if byTime != 0 then byTime < 0
     else {
       val byTitle = a.title.compareTo(b.title)
-      if (byTitle != 0) byTitle < 0 else a._id.value.compareTo(b._id.value) < 0
+      if byTitle != 0 then byTitle < 0 else a._id.value.compareTo(b._id.value) < 0
     }
   }
 
@@ -337,7 +337,7 @@ object MovieControllerService {
       val venueCut = cutoff.at(cinema)
       sc.showtimes.foreach { st =>
         val at = st.dateTime
-        if (at.isAfter(venueCut)) noteUpcoming(byFilm, sc.filmId, at, !at.isBefore(dayStart) && at.isBefore(dayEnd))
+        if at.isAfter(venueCut) then noteUpcoming(byFilm, sc.filmId, at, !at.isBefore(dayStart) && at.isBefore(dayEnd))
       }
     })
     byFilm
@@ -345,7 +345,7 @@ object MovieControllerService {
 
   private def noteUpcoming(byFilm: java.util.HashMap[CardId, Upcoming], filmId: CardId, at: LocalDateTime, onDay: Boolean): Unit = {
     val seen = byFilm.computeIfAbsent(filmId, NewUpcoming)
-    if (at.isBefore(seen.earliest)) seen.earliest = at
+    if at.isBefore(seen.earliest) then seen.earliest = at
     seen.onDay = seen.onDay || onDay
   }
 
@@ -360,14 +360,14 @@ object MovieControllerService {
    *  render, where this is an array per cinema and a `CinemaShowtimes` per run. */
   private def showingsByDate(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut): Seq[(LocalDate, Seq[CinemaShowtimes])] = {
     val perCinema = upcomingPerCinema(screenings, cutoff)
-    if (perCinema.isEmpty) Nil else byDay(dateRuns(perCinema))
+    if perCinema.isEmpty then Nil else byDay(dateRuns(perCinema))
   }
 
   /** Each cinema's upcoming showtimes. A cinema can carry the film on more than one row; its showtimes merge, in row order. */
   private def upcomingPerCinema(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut): java.util.LinkedHashMap[Cinema, ArrayBuffer[Showtime]] = {
     val perCinema = new java.util.LinkedHashMap[Cinema, ArrayBuffer[Showtime]]()
-    for (sc <- screenings; cinema <- cinemaByName(sc.cinema); venueCut = cutoff.at(cinema); st <- sc.showtimes)
-      if (st.dateTime.isAfter(venueCut)) { val _ = perCinema.computeIfAbsent(cinema, _ => ArrayBuffer.empty).addOne(st) }
+    for sc <- screenings; cinema <- cinemaByName(sc.cinema); venueCut = cutoff.at(cinema); st <- sc.showtimes do
+      if st.dateTime.isAfter(venueCut) then { val _ = perCinema.computeIfAbsent(cinema, _ => ArrayBuffer.empty).addOne(st) }
     perCinema
   }
 
@@ -382,10 +382,10 @@ object MovieControllerService {
   private def cutIntoDates(cinema: Cinema, showtimes: ArrayBuffer[Showtime], runs: ArrayBuffer[(LocalDate, CinemaShowtimes)]): Unit = {
     val sorted = showtimes.sortInPlaceBy(_.dateTime)      // stable, as `sortBy` was
     var from = 0
-    while (from < sorted.length) {
+    while from < sorted.length do {
       val date = sorted(from).dateTime.toLocalDate
       var to = from + 1
-      while (to < sorted.length && sorted(to).dateTime.toLocalDate == date) to += 1
+      while to < sorted.length && sorted(to).dateTime.toLocalDate == date do to += 1
       runs += date -> CinemaShowtimes(cinema, sorted.slice(from, to).toList)
       from = to
     }
@@ -394,10 +394,10 @@ object MovieControllerService {
   /** Dates ascending, a date's cinemas by their earliest showtime that day, `displayName` breaking ties. */
   private def runBefore(x: (LocalDate, CinemaShowtimes), y: (LocalDate, CinemaShowtimes)): Boolean = {
     val byDate = x._1.compareTo(y._1)
-    if (byDate != 0) byDate < 0
+    if byDate != 0 then byDate < 0
     else {
       val byFirst = firstOf(x._2).compareTo(firstOf(y._2))
-      if (byFirst != 0) byFirst < 0 else x._2.cinema.displayName < y._2.cinema.displayName
+      if byFirst != 0 then byFirst < 0 else x._2.cinema.displayName < y._2.cinema.displayName
     }
   }
 
@@ -411,10 +411,10 @@ object MovieControllerService {
   private def byDay(runs: ArrayBuffer[(LocalDate, CinemaShowtimes)]): List[(LocalDate, Seq[CinemaShowtimes])] = {
     val days = List.newBuilder[(LocalDate, Seq[CinemaShowtimes])]
     var i = 0
-    while (i < runs.length) {
+    while i < runs.length do {
       val date = runs(i)._1
       val day  = List.newBuilder[CinemaShowtimes]
-      while (i < runs.length && runs(i)._1 == date) { day += runs(i)._2; i += 1 }
+      while i < runs.length && runs(i)._1 == date do { day += runs(i)._2; i += 1 }
       days += date -> day.result()
     }
     days.result()

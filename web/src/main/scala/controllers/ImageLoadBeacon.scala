@@ -55,8 +55,8 @@ object ImageLoadBeacon {
   /** The recordings one event makes under its roster-labelled `host`: a success on its service (and on the proxy's,
    *  when it went through it), or a failure with its error. */
   def recordings(e: Event, host: String): Seq[Recording] = {
-    val service = if (e.fallback) s"img: $host$FallbackSuffix" else s"img: $host"
-    if (e.success) Recording.Succeeded(service) +: (if (e.proxied) Seq(Recording.Succeeded(ProxyService)) else Nil)
+    val service = if e.fallback then s"img: $host$FallbackSuffix" else s"img: $host"
+    if e.success then Recording.Succeeded(service) +: (if e.proxied then Seq(Recording.Succeeded(ProxyService)) else Nil)
     else Seq(Recording.Failed(service, e.error.getOrElse("image load failed").take(200)))
   }
 

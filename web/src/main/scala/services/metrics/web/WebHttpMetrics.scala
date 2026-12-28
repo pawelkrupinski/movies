@@ -109,7 +109,7 @@ class WebHttpMetrics(registry: PrometheusRegistry, country: String) {
   /** Seed every route the router defines (Play's `documentation`: method, generated path) at 0 for its error
    *  classes — see the class comment. Called once at boot by [[modules.webwiring.Wiring.metricsAtBoot]]. */
   def declareRoutes(routes: Seq[(String, String)]): Unit =
-    for ((method, path) <- routes; status <- Seq("4xx", "5xx"))
+    for (method, path) <- routes; status <- Seq("4xx", "5xx") do
       requests.labelValues(country, WebHttpMetrics.methodLabel(method), WebHttpMetrics.readablePattern(path), status)
 
   /** Record one answered request. Called once per request by
@@ -209,7 +209,7 @@ object WebHttpMetrics {
 
   /** Clamp a client-supplied verb to the closed set above. */
   def methodLabel(method: String): String =
-    if (KnownMethods.contains(method)) method else UnmatchedRoute
+    if KnownMethods.contains(method) then method else UnmatchedRoute
 
   /** `2xx`/`3xx`/`4xx`/`5xx` — see the class comment for why the class and not
    *  the code. */

@@ -43,9 +43,9 @@ object FilmStructuredData {
     v.filter(_.nonEmpty).fold(Json.obj())(s => Json.obj(key -> s))
 
   private def seqObj(key: String, vs: Seq[String]) =
-    if (vs.isEmpty) Json.obj() else Json.obj(key -> vs)
+    if vs.isEmpty then Json.obj() else Json.obj(key -> vs)
 
   private def seqPersons(key: String, names: Seq[String]) =
-    if (names.isEmpty) Json.obj()
+    if names.isEmpty then Json.obj()
     else Json.obj(key -> names.map(n => Json.obj("@type" -> "Person", "name" -> n)))
 }

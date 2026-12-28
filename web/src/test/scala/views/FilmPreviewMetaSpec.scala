@@ -76,7 +76,7 @@ class FilmPreviewMetaSpec extends AnyFlatSpec with Matchers {
     val html = views.html.film(
       sample, "https://kinowo.net/london/movie?title=Incepcja",
       ogDescription = "synopsis", ogImageUrl = ogImageUrl, minifier = tools.Minify,
-    )(London, TestMessages.forLang("en")).body
+    )(using London, TestMessages.forLang("en")).body
     html should include ("<title>Incepcja (2010) – showtimes London | Showtimes</title>")
     html should include ("""<meta property="og:site_name"   content="Cinema listings London">""")
   }

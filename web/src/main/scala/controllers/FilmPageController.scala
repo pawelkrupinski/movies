@@ -26,7 +26,8 @@ class FilmPageController(cc: ControllerComponents,
 
   /** The canonical film page, addressed by slug. */
   def filmBySlug(city: String, slug: String): Action[AnyContent] = Action { request =>
-    withCity(city, request) { implicit c =>
+    withCity(city, request) { c =>
+      given City = c
       FilmPageAnswer.bySlug(filmLinks.filmBySlug(c, slug), slug, request.rawQueryString).fold(identity, renderFilm(_, request))
     }
   }
@@ -37,13 +38,14 @@ class FilmPageController(cc: ControllerComponents,
    *  still generate — but answered with a 301 (see [[FilmPageAnswer.byTitle]]) so crawlers
    *  consolidate on the slug and users land on the canonical address. */
   def film(city: String, title: String): Action[AnyContent] = Action { request =>
-    withCity(city, request) { implicit c =>
+    withCity(city, request) { c =>
+      given City = c
       FilmPageAnswer.byTitle(filmLinks.film(c, title), title).fold(identity, renderFilm(_, request))
     }
   }
 
-  private def renderFilm(schedule: FilmSchedule, request: Request[AnyContent])(implicit c: City): Result = {
-    implicit val messages: play.api.i18n.Messages = deploymentMessages
+  private def renderFilm(schedule: FilmSchedule, request: Request[AnyContent])(using c: City): Result = {
+    given messages: play.api.i18n.Messages = deploymentMessages
     val meta = FilmPageMeta.of(schedule, request, c)
     // Sibling cities currently showing this same film — the cross-links a
     // near-duplicate per-city page needs so it isn't only reachable through

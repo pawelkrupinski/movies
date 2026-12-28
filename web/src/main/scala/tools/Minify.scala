@@ -49,7 +49,7 @@ object Minify extends Minifier {
   def process(html: String, minifyJs: String => String, minifyCss: String => String): String = {
     val sb = new java.lang.StringBuilder(html.length)
     var i = 0
-    while (i < html.length) i = copyThroughNextBlock(html, i, sb, minifyJs, minifyCss)
+    while i < html.length do i = copyThroughNextBlock(html, i, sb, minifyJs, minifyCss)
     sb.toString
   }
 
@@ -59,8 +59,8 @@ object Minify extends Minifier {
                                    minifyJs: String => String, minifyCss: String => String): Int = {
     val nextScript = html.indexOf("<script", from)
     val nextStyle  = html.indexOf("<style",  from)
-    if (nextScript < 0 && nextStyle < 0) { sb.append(html, from, html.length); html.length }
-    else if (nextStyle < 0 || (nextScript >= 0 && nextScript < nextStyle)) copyBlock(html, from, nextScript, "script", minifyJs, sb)
+    if nextScript < 0 && nextStyle < 0 then { sb.append(html, from, html.length); html.length }
+    else if nextStyle < 0 || (nextScript >= 0 && nextScript < nextStyle) then copyBlock(html, from, nextScript, "script", minifyJs, sb)
     else copyBlock(html, from, nextStyle, "style", minifyCss, sb)
   }
 
@@ -71,11 +71,11 @@ object Minify extends Minifier {
     sb.append(html, from, tagStart)
     // Walk through the opening tag's attributes to find the `>`.
     val openEnd = html.indexOf('>', tagStart)
-    if (openEnd < 0) { sb.append(html, tagStart, html.length); html.length }
+    if openEnd < 0 then { sb.append(html, tagStart, html.length); html.length }
     else {
       sb.append(html, tagStart, openEnd + 1)
       // Self-closing or void tag — no body to minify.
-      if (html.charAt(openEnd - 1) == '/') openEnd + 1
+      if html.charAt(openEnd - 1) == '/' then openEnd + 1
       else copyBody(html, openEnd + 1, tagName, minifier, sb)
     }
   }
@@ -85,7 +85,7 @@ object Minify extends Minifier {
                        sb: java.lang.StringBuilder): Int = {
     val closeTag   = s"</$tagName>"
     val closeStart = html.indexOf(closeTag, bodyStart)
-    if (closeStart < 0) { sb.append(html, bodyStart, html.length); html.length }
+    if closeStart < 0 then { sb.append(html, bodyStart, html.length); html.length }
     else {
       sb.append(minifier(html.substring(bodyStart, closeStart)))
       sb.append(closeTag)
@@ -121,7 +121,7 @@ object Minify extends Minifier {
   def minifyJs(src: String): String = {
     val noComments = JsCommentOrString.replaceAllIn(src, m => {
       val s = m.matched
-      if (s.startsWith("//") || s.startsWith("/*")) ""
+      if s.startsWith("//") || s.startsWith("/*") then ""
       else java.util.regex.Matcher.quoteReplacement(s)
     })
     collapseJsWhitespace(noComments).trim
@@ -130,10 +130,10 @@ object Minify extends Minifier {
   private def collapseJsWhitespace(src: String): String = {
     val sb = new java.lang.StringBuilder(src.length)
     var i = 0
-    while (i < src.length) {
+    while i < src.length do {
       val c = src.charAt(i)
-      if (isHorizontalSpace(c)) { sb.append(' '); i = skipHorizontalSpace(src, i) }
-      else if (c == '\n' || c == '\r') { endLine(sb); i = skipWhitespace(src, i + 1) }
+      if isHorizontalSpace(c) then { sb.append(' '); i = skipHorizontalSpace(src, i) }
+      else if c == '\n' || c == '\r' then { endLine(sb); i = skipWhitespace(src, i + 1) }
       else { sb.append(c); i += 1 }
     }
     sb.toString
@@ -143,20 +143,20 @@ object Minify extends Minifier {
 
   private def skipHorizontalSpace(src: String, from: Int): Int = {
     var i = from
-    while (i < src.length && isHorizontalSpace(src.charAt(i))) i += 1
+    while i < src.length && isHorizontalSpace(src.charAt(i)) do i += 1
     i
   }
 
   private def skipWhitespace(src: String, from: Int): Int = {
     var i = from
-    while (i < src.length && (isHorizontalSpace(src.charAt(i)) || src.charAt(i) == '\n' || src.charAt(i) == '\r')) i += 1
+    while i < src.length && (isHorizontalSpace(src.charAt(i)) || src.charAt(i) == '\n' || src.charAt(i) == '\r') do i += 1
     i
   }
 
   /** Trim trailing horizontal whitespace already in `sb`, then one '\n'. */
   private def endLine(sb: java.lang.StringBuilder): Unit = {
-    while (sb.length > 0 && isHorizontalSpace(sb.charAt(sb.length - 1))) sb.setLength(sb.length - 1)
-    if (sb.length == 0 || sb.charAt(sb.length - 1) != '\n') { val _ = sb.append('\n') }
+    while sb.length > 0 && isHorizontalSpace(sb.charAt(sb.length - 1)) do sb.setLength(sb.length - 1)
+    if sb.length == 0 || sb.charAt(sb.length - 1) != '\n' then { val _ = sb.append('\n') }
   }
 
   // ── CSS ───────────────────────────────────────────────────────────────────

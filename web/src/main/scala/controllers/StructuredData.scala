@@ -33,7 +33,7 @@ object StructuredData {
    *  site. */
   def originOf(pageUrl: String, city: City): String = {
     val fallback = city.country.ogOrigin
-    if (pageUrl.isEmpty) fallback
+    if pageUrl.isEmpty then fallback
     else {
       val u = java.net.URI.create(pageUrl)
       (Option(u.getScheme), Option(u.getAuthority)) match {
@@ -49,7 +49,7 @@ object StructuredData {
    *  showtimes.cc/uk, not kinowo.net), its home montage, and its
    *  language's landing copy (reusing the `landing.ogDescription` message rather
    *  than a second, drift-prone Polish literal). */
-  def landing(country: models.Country)(implicit messages: play.api.i18n.Messages): String = {
+  def landing(country: models.Country)(using messages: play.api.i18n.Messages): String = {
     val origin = country.ogOrigin
     render(Json.arr(
       Json.obj(
@@ -132,7 +132,7 @@ object StructuredData {
       "url"  -> cityUrl,
       "geo"  -> Json.obj("@type" -> "GeoCoordinates", "latitude" -> city.lat, "longitude" -> city.lon),
     ) ++ (
-      if (towns.isEmpty) Json.obj()
+      if towns.isEmpty then Json.obj()
       else Json.obj("containsPlace" -> towns.map(t => Json.obj("@type" -> "City", "name" -> t)))
     )
   }

@@ -21,6 +21,6 @@ trait MongoReviewReads {
     val outcome = KeysetScan.scan[Document](s"review $name", tools.MongoReplies.Paging(batch, 3, 200),
       keyOf = _.get("_id").map(ReviewBson.idText).getOrElse(""),
       fetchPage = (after, limit) => await(KeysetScan.page(collection(name), filter, after, limit, limit).projection(projection).toFuture()))(onBatch)
-    if (!outcome.isComplete) throw new IllegalStateException(s"review: $name read incomplete")
+    if !outcome.isComplete then throw new IllegalStateException(s"review: $name read incomplete")
   }
 }

@@ -21,13 +21,13 @@ class HealthController(cc: ControllerComponents, readiness: () => Boolean,
                        databases: Seq[services.DatabaseBinding] = Nil) extends AbstractController(cc) {
 
   def check: Action[AnyContent] = Action {
-    if (services.DatabaseBinding.anyRestartRequired(databases)) ServiceUnavailable(Json.obj("status" -> "restart-required"))
+    if services.DatabaseBinding.anyRestartRequired(databases) then ServiceUnavailable(Json.obj("status" -> "restart-required"))
     else Ok(Json.obj("status" -> "ok", "service" -> "scala-play-app"))
   }
 
   def ready: Action[AnyContent] = Action {
-    if (!services.DatabaseBinding.allBound(databases)) ServiceUnavailable(Json.obj("status" -> "database-unreachable-at-boot"))
-    else if (readiness()) Ok(Json.obj("status" -> "ready"))
+    if !services.DatabaseBinding.allBound(databases) then ServiceUnavailable(Json.obj("status" -> "database-unreachable-at-boot"))
+    else if readiness() then Ok(Json.obj("status" -> "ready"))
     else ServiceUnavailable(Json.obj("status" -> "hydrating"))
   }
 }

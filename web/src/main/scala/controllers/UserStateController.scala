@@ -36,7 +36,7 @@ class UserStateController(
   // Stamps every change; the stored stamps' newer-than rules compare against it.
   clock:                java.time.Clock
 ) extends AbstractController(cc) with Logging {
-  import UserStateController._
+  import UserStateController.*
 
   // Every action here answers for the signed-in visitor through the SAME check
   // `/api/me` uses (`SignedInUser.forUserId`: a 401 for anonymous AND for a
@@ -96,7 +96,7 @@ class UserStateController(
   private def hiddenFilmsAnswer(state: UserState, countryCode: String, request: RequestHeader): Result = {
     val hidden = state.hiddenFilmsByCountry.getOrElse(countryCode, Set.empty)
     val etag   = hiddenFilmsETag(hiddenFilmsJson(hidden))
-    if (ConditionalResponse.clientHolds(request, etag, state.updatedAt))
+    if ConditionalResponse.clientHolds(request, etag, state.updatedAt) then
       NotModified.withHeaders("ETag" -> etag, "Last-Modified" -> ConditionalResponse.httpDate(state.updatedAt))
     else hiddenFilmsOk(hidden, state.updatedAt)
   }
@@ -200,7 +200,7 @@ object UserStateController {
 
   /** The answer to a hide the store applied: the bucket it holds now, or a 413 when `title` did not make it in. */
   private def hideAnswer(title: String, hidden: Set[String], updatedAt: Instant): Result =
-    if (hidden.contains(title)) hiddenFilmsOk(hidden, updatedAt)
+    if hidden.contains(title) then hiddenFilmsOk(hidden, updatedAt)
     else Results.EntityTooLarge(Json.obj("error" -> s"at most $MaxHiddenPerCountry hidden films per country"))
 
   /** The 200 shape `hiddenFilms()`'s non-304 branch and every write action share: the hiddenFilms-only body plus

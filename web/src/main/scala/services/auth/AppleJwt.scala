@@ -23,7 +23,7 @@ object AppleJwt {
   /** `identityToken`'s segments and the signing key id its header names; refused for a token that is no RS256 JWT. */
   def parse(identityToken: String): Either[SignInRefusal, Token] = {
     val parts = identityToken.split('.')
-    if (parts.length < 3) Left(SignInRefusal("Apple identity token is not a valid JWT"))
+    if parts.length < 3 then Left(SignInRefusal("Apple identity token is not a valid JWT"))
     else {
       val header = Json.parse(Base64.getUrlDecoder.decode(parts(0))).as[AppleHeader]
       val alg    = header.alg.getOrElse("RS256")
@@ -39,11 +39,11 @@ object AppleJwt {
   /** The signing keys of an Apple `/auth/keys` answer, by `kid`. */
   def keysIn(body: String): Map[String, PublicKey] = {
     Json.parse(body).as[AppleKeys].keys.flatMap { k =>
-      for {
+      for
         kid <- k.kid
         n   <- k.n
         e   <- k.e
-      } yield {
+      yield {
         val modulus  = new BigInteger(1, Base64.getUrlDecoder.decode(n))
         val exponent = new BigInteger(1, Base64.getUrlDecoder.decode(e))
         kid -> KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(modulus, exponent))
@@ -67,11 +67,11 @@ object AppleJwt {
     val iss = claims.iss.getOrElse("")
     val aud = claims.aud.getOrElse("")
     val exp = claims.exp.getOrElse(0L)
-    for {
+    for
       _   <- Either.cond(iss == Issuer, (), SignInRefusal(s"Apple JWT iss mismatch: $iss"))
       _   <- Either.cond(aud == bundleId.value, (), SignInRefusal(s"Apple JWT aud mismatch: expected ${bundleId.value}, got $aud"))
       _   <- Either.cond(exp * 1000 >= nowMillis, (), SignInRefusal("Apple JWT expired"))
       sub <- claims.sub.toRight(SignInRefusal("Apple JWT missing sub"))
-    } yield OauthProfile(sub = sub, email = claims.email, displayName = fullName, avatarUrl = None)
+    yield OauthProfile(sub = sub, email = claims.email, displayName = fullName, avatarUrl = None)
   }
 }

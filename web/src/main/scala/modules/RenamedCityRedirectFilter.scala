@@ -49,7 +49,7 @@ class RenamedCityRedirectFilter(country: Country, legacy: LegacyAddressMetrics)(
     renamed(request.path) match {
       case Some((path, kind)) =>
         legacy.record(LegacyAddressKind.of(kind), request)
-        val target = if (request.rawQueryString.isEmpty) path else s"$path?${request.rawQueryString}"
+        val target = if request.rawQueryString.isEmpty then path else s"$path?${request.rawQueryString}"
         Future.successful(Results.MovedPermanently(target))
       case None => next(request)
     }
@@ -61,6 +61,6 @@ class RenamedCityRedirectFilter(country: Country, legacy: LegacyAddressMetrics)(
     Option.when(path.startsWith(s"$mount/")) {
       val rest              = path.substring(mount.length + 1)
       val (city, remainder) = rest.span(_ != '/')
-      country.redirect(CitySlug(city)).map(r => s"$mount/${r.to}${if (remainder.isEmpty) "/" else remainder}" -> r.kind)
+      country.redirect(CitySlug(city)).map(r => s"$mount/${r.to}${if remainder.isEmpty then "/" else remainder}" -> r.kind)
     }.flatten
 }

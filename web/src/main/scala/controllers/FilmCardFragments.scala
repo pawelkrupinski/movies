@@ -51,7 +51,7 @@ object FilmCardFragments {
   /** `card`, from `fragments` when it holds it, rendered once into the string it keeps
    *  when it does not. */
   def cached(film: FilmSchedule, city: models.City, fragments: FilmCardFragments)(card: => Html)
-            (implicit messages: play.api.i18n.Messages): Html =
+            (using messages: play.api.i18n.Messages): Html =
     fragments match {
       case Uncached => card
       case cache =>
@@ -90,5 +90,5 @@ object CaffeineFilmCardFragments {
    *  once one is not (Java's compact strings). Also what weighs the API's per-film JSON
    *  (`MovieController`). */
   private[controllers] def bytesHeld(card: String): Int =
-    if (card.chars().allMatch(_ <= 0xFF)) card.length else card.length * 2
+    if card.chars().allMatch(_ <= 0xFF) then card.length else card.length * 2
 }

@@ -27,7 +27,7 @@ import tools.HttpFetch
 class FacebookOauthProvider(http: HttpFetch, facebookAppId: settings.FacebookAppId, facebookAppSecret: settings.FacebookAppSecret) extends OauthProvider {
   private val appId     = facebookAppId.value
   private val appSecret = facebookAppSecret.value
-  import FacebookOauthProvider._
+  import FacebookOauthProvider.*
 
   def name: String = "facebook"
 

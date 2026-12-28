@@ -40,5 +40,5 @@ object WebHref {
   def accepts(url: String): Boolean =
     url.regionMatches(true, 0, "https://", 0, 8) || url.regionMatches(true, 0, "http://", 0, 7)
 
-  implicit val writes: Writes[WebHref] = Writes(href => JsString(href.url))
+  given writes: Writes[WebHref] = Writes(href => JsString(href.url))
 }

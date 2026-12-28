@@ -19,7 +19,7 @@ import services.identity.staging.IdentityStaging
 class IdentityStagingController(cc: ControllerComponents, environment: play.api.Mode, stores: Seq[IdentityStaging],
                                 country: models.Country, clock: java.time.Clock,
                                 pollMillis: Int = IdentityStagingController.PollMillis) extends AbstractController(cc) {
-  import IdentityStagingController._
+  import IdentityStagingController.*
 
   def index: Action[AnyContent] = Action {
     DevMode.gate(environment)(Ok(views.html.admin.identityStaging(country, pollMillis)))

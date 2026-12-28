@@ -25,10 +25,10 @@ object FormEncoding {
   /** `text` from `from` on, encoded, onto `out`. */
   def append(text: String, from: Int, out: java.lang.StringBuilder): java.lang.StringBuilder = {
     var i = from
-    while (i < text.length) {
+    while i < text.length do {
       val c = text.charAt(i)
-      if (c == ' ') { out.append('+'); i += 1 }
-      else if (passesThrough(c)) { out.append(c); i += 1 }
+      if c == ' ' then { out.append('+'); i += 1 }
+      else if passesThrough(c) then { out.append(c); i += 1 }
       else i = appendEscapedRun(text, i, out)
     }
     out
@@ -38,10 +38,10 @@ object FormEncoding {
   private def appendEscapedRun(text: String, start: Int, out: java.lang.StringBuilder): Int = {
     var end = start + 1
     var ascii = text.charAt(start) < 0x80
-    while (end < text.length && !passesThrough(text.charAt(end))) { ascii &&= text.charAt(end) < 0x80; end += 1 }
-    if (ascii) {
+    while end < text.length && !passesThrough(text.charAt(end)) do { ascii &&= text.charAt(end) < 0x80; end += 1 }
+    if ascii then {
       var i = start
-      while (i < end) {
+      while i < end do {
         val escaped = text.charAt(i)
         out.append('%').append(Hex.charAt(escaped >> 4)).append(Hex.charAt(escaped & 0xF))
         i += 1

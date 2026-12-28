@@ -19,7 +19,7 @@ final case class DigestItem(country: String, venue: String, rawTitle: String, fi
   def members: Seq[ReviewMember] = Seq(ReviewMember(venue, rawTitle, None))
 
   /** The item with the film's title as TMDB names it, where the row files none. */
-  def titled(title: Option[String]): DigestItem = if (filmTitle.isDefined) this else copy(filmTitle = title)
+  def titled(title: Option[String]): DigestItem = if filmTitle.isDefined then this else copy(filmTitle = title)
 
   /** One id per listing AND film: two films judged for one billing are two items, each answered on its own. */
   def id: ReviewClusterId = ReviewClusterId.of(members :+ ReviewMember(ReviewDigest.FilmMember, film.render, None))
@@ -92,7 +92,7 @@ object ReviewDigest {
     private val AlternativeTitle = """(?i)\balternative[- ]titles?\b|\balt ['"‘“]""".r
 
     def of(evidence: String): Doubt = Doubt(Confidence.findFirstMatchIn(evidence).map(_.group(1).toLowerCase(java.util.Locale.ROOT)),
-      if (AlternativeTitle.findFirstIn(evidence).isDefined) JudgedBy.AlternativeTitle else JudgedBy.OwnFacts)
+      if AlternativeTitle.findFirstIn(evidence).isDefined then JudgedBy.AlternativeTitle else JudgedBy.OwnFacts)
   }
 
   def readCandidates(path: Path): Seq[DigestItem] = parseCandidates(ReviewFiles.lines(path))
@@ -163,16 +163,16 @@ object ReviewDigest {
    *  decision for gets an empty one. Answered under the item's own id: one listing and film each. */
   def clusterOf(country: models.Country, item: DigestItem, decisions: Seq[services.identity.measures.ResolverDecision]): ReviewCluster = {
     val key      = decisions.iterator.flatMap(_.members).find(k => k.rawTitle == item.rawTitle && (item.venue == "*" || k.venue == item.venue))
-    val member   = key.getOrElse(models.ListingKey.Published(if (item.venue == "*") "" else item.venue, item.rawTitle, None, Nil))
+    val member   = key.getOrElse(models.ListingKey.Published(if item.venue == "*" then "" else item.venue, item.rawTitle, None, Nil))
     val seed     = key.flatMap(k => decisions.find(_.members.contains(k))).map(ReviewCluster.of(country, _))
       .getOrElse(ReviewCluster(country, Seq(member), None, 0.0, services.identity.measures.ResolverDecision.Basis.NoCandidate, Nil, ClusterAnswer.Own, Nil))
     val judged   = item.film.tmdb
     val agrees   = judged.isDefined && seed.film == judged
     val tookOther = seed.film.filterNot(judged.contains).map(ReviewCandidate(_, Some(seed.confidence)))
     val candidates =
-      if (agrees) seed.candidates
+      if agrees then seed.candidates
       else judged.fold(Seq.empty[ReviewCandidate])(film => ReviewCandidate(film, seed.candidates.find(_.film == film).flatMap(_.probability)) +:
         (tookOther.toSeq ++ seed.candidates.filterNot(_.film == film)).distinctBy(_.film))
-    seed.copy(members = Seq(member), film = if (agrees) seed.film else None, candidates = candidates, answerKey = Some(item.id))
+    seed.copy(members = Seq(member), film = if agrees then seed.film else None, candidates = candidates, answerKey = Some(item.id))
   }
 }

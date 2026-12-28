@@ -49,7 +49,7 @@ class FrontDoorRedirectFilter(country: Country, legacy: LegacyAddressMetrics, fr
     Option.when(country.servesApex(PageMeta.host(request))) {
       request.path.stripPrefix("/").split('/').toList match {
         case slug :: Nil if slug.nonEmpty =>
-          Country.bareSlugTarget(CitySlug(slug)).map(target => if (target.country == country) notHere(slug) else moved(target, request))
+          Country.bareSlugTarget(CitySlug(slug)).map(target => if target.country == country then notHere(slug) else moved(target, request))
         case place :: _ if country.resolve(CitySlug(place)).isDefined => Some(notHere(place))
         case _ => None
       }
@@ -57,9 +57,9 @@ class FrontDoorRedirectFilter(country: Country, legacy: LegacyAddressMetrics, fr
 
   /** A bare slug another country's city answers to: counted as a legacy address, and moved there with its query. */
   private def moved(target: BareSlugTarget, request: RequestHeader): Future[Result] = {
-    legacy.record(if (target.tableChangedAnswer) LegacyAddressKind.FrontDoorOldOwner else LegacyAddressKind.FrontDoorNew, request)
+    legacy.record(if target.tableChangedAnswer then LegacyAddressKind.FrontDoorOldOwner else LegacyAddressKind.FrontDoorNew, request)
     val path = s"${target.country.pathPrefix}/${target.city.slug}/"
-    Future.successful(Results.MovedPermanently(if (request.rawQueryString.isEmpty) path else s"$path?${request.rawQueryString}"))
+    Future.successful(Results.MovedPermanently(if request.rawQueryString.isEmpty then path else s"$path?${request.rawQueryString}"))
   }
 
   /** A place of the root country, which lives on its own domain only. */

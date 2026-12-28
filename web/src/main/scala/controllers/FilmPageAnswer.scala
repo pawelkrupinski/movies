@@ -12,7 +12,7 @@ object FilmPageAnswer {
 
   /** A film asked for by slug: its own slug is canonical, a stale one is a permanent redirect that keeps the query,
    *  and an address whose film ended here while a namesake plays here a temporary one onto the namesake. */
-  def bySlug(found: Option[SlugHit], slug: String, rawQuery: String)(implicit city: City): Either[Result, FilmSchedule] =
+  def bySlug(found: Option[SlugHit], slug: String, rawQuery: String)(using city: City): Either[Result, FilmSchedule] =
     found match {
       // A slug that reached the film but is not its address — a former billing-title
       // address, or a stale fold the fallback re-slugged — 301s onto the address, so a
@@ -27,10 +27,10 @@ object FilmPageAnswer {
       case None => Left(Results.NotFound(s"Film not found: $slug"))
     }
 
-  private def withQuery(path: String, rawQuery: String): String = if (rawQuery.isEmpty) path else s"$path?$rawQuery"
+  private def withQuery(path: String, rawQuery: String): String = if rawQuery.isEmpty then path else s"$path?$rawQuery"
 
   /** A film asked for by title: one with a slug lives at the slug's address. */
-  def byTitle(found: Option[FilmSchedule], title: String)(implicit city: City): Either[Result, FilmSchedule] =
+  def byTitle(found: Option[FilmSchedule], title: String)(using city: City): Either[Result, FilmSchedule] =
     found match {
       // A title with no usable slug has no other address to offer, so it renders rather than 301-ing to itself.
       case Some(schedule) if schedule.slug.isDefined =>

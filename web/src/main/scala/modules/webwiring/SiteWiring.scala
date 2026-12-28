@@ -17,7 +17,7 @@ trait SiteWiring { self: Wiring =>
 
   // The fixed deployment `Messages` — what every visitor-facing render uses,
   // plus the `DebugController`-adjacent, ops/crawler-facing ones.
-  implicit lazy val deploymentMessages: play.api.i18n.Messages =
+  given deploymentMessages: play.api.i18n.Messages =
     messagesApi.preferred(Seq(deploymentLang))
 
   // Every country's `/` picker fragment, rendered once for the life of the process:

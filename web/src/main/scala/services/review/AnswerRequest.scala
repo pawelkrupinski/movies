@@ -15,7 +15,7 @@ object AnswerRequest {
     def filmOf(film: AnswerFilm): Option[FilmFacts] =
       film.ref.flatMap(FilmRef.parse).map(ref => FilmFacts(ref, film.title, film.year, film.directors))
     val posted = body.as[AnswerBody]
-    for {
+    for
       card      <- posted.card.toRight("no card")
       clusterId <- card.cluster.toRight("no clusterId")
       country   <- card.country.toRight("no country")
@@ -26,7 +26,7 @@ object AnswerRequest {
                      case (ReviewVerdict.Film, Some(text)) => FilmRef.parse(text).map(Some(_)).toRight(s"not a film link: $text")
                      case _                                => Right(None)
                    }
-    } yield {
+    yield {
       // each listing the payload names once, at every venue that lists it
       val members = card.listings.flatMap(l =>
         l.venues.map(venue => ReviewMember(venue, l.rawTitle.getOrElse(""), l.page, l.year, l.directors)))

@@ -71,9 +71,9 @@ object MirrorFreshness {
    *  to read `2d` rather than `48h`. An age has to be legible at both ends — a
    *  healthy mirror is seconds behind, a wedged one days. */
   def label(behind: FiniteDuration): String =
-    if (behind < LabelSecondsBelow)    s"${behind.toSeconds}s"
-    else if (behind < LabelMinutesBelow) s"${behind.toMinutes}m"
-    else if (behind < LabelHoursBelow) s"${behind.toHours}h"
+    if behind < LabelSecondsBelow then    s"${behind.toSeconds}s"
+    else if behind < LabelMinutesBelow then s"${behind.toMinutes}m"
+    else if behind < LabelHoursBelow then s"${behind.toHours}h"
     else                      s"${behind.toDays}d"
 
   /** The age to render, or None when there is nothing mirrored to age. A mirror

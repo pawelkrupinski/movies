@@ -28,8 +28,8 @@ object ReviewListingAnswer {
 
   /** The listings of `decisions` billed at `venue` as `title`, and the near ones when none is. */
   def billedAs(decisions: Seq[ResolverDecision], venue: Option[String], title: String): (Seq[ListingKey], Seq[ListingKey]) = {
-    val keys = if (title.isEmpty) Nil else services.review.ListingExplain.find(decisions, venue, title)
-    (keys, if (keys.isEmpty && title.nonEmpty) services.review.ListingExplain.near(decisions, venue, title) else Nil)
+    val keys = if title.isEmpty then Nil else services.review.ListingExplain.find(decisions, venue, title)
+    (keys, if keys.isEmpty && title.nonEmpty then services.review.ListingExplain.near(decisions, venue, title) else Nil)
   }
 
   /** A cluster's "Why" fold-out: its page, or the refusal. */

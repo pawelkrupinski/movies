@@ -22,7 +22,7 @@ class PickerController(cc: ControllerComponents, fragments: PickerFragments) ext
 
   def fragment(country: String, v: Option[String]): Action[AnyContent] = Action { request =>
     fragments.body(country).fold[Result](NotFound) { body =>
-      body.serve(request, if (v.contains(body.version)) PickerController.Immutable else FixedBody.Revalidate)
+      body.serve(request, if v.contains(body.version) then PickerController.Immutable else FixedBody.Revalidate)
     }
   }
 }

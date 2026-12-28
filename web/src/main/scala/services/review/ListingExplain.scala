@@ -82,7 +82,7 @@ object ListingExplain {
  * Lines before 2026-10-14 carry no fields (text only); [[legacyQuery]] finds those by their text.
  */
 final case class TakeHistory(country: Country, listing: ListingKey) {
-  import TakeHistory._
+  import TakeHistory.*
   /** Every take change of the listing in [[Window]], newest first, one row per change. */
   def query: String =
     s"""_time:$Window "identity take change" country:${country.code} venue:=${quotedLogs(listing.venue)} """ +

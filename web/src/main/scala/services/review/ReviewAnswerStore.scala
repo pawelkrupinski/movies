@@ -142,8 +142,8 @@ object ReviewAnswers {
   def current(history: Seq[ReviewAnswer]): Seq[ReviewAnswer] =
     history.sortBy(_.at).foldLeft(Vector.empty[ReviewAnswer]) { (kept, a) =>
       val shown =
-        if (a.page == ReviewPage.Digest) kept.find(_.clusterId == a.clusterId) else new Index(kept).answerFor(a.clusterId, a.members)
-      if (a.verdict == ReviewVerdict.Undo) kept.filterNot(k => shown.exists(_ eq k))
+        if a.page == ReviewPage.Digest then kept.find(_.clusterId == a.clusterId) else new Index(kept).answerFor(a.clusterId, a.members)
+      if a.verdict == ReviewVerdict.Undo then kept.filterNot(k => shown.exists(_ eq k))
       else {
         val held   = a.members.map(_.identity).toSet
         val before = shown.filter(_.members.forall(m => held(m.identity)))
@@ -162,6 +162,6 @@ object ReviewAnswers {
     /** A card's answer: a cluster answered under its own key (the Agent-judged tab's, one listing AND film) by that key
      *  alone — another tab's answer of its listing settles the film that answer named, not the agent's. */
     def answerFor(cluster: ReviewCluster): Option[ReviewAnswer] =
-      if (cluster.answerKey.isDefined) byId.get(cluster.id) else answerFor(cluster.id, cluster.reviewMembers)
+      if cluster.answerKey.isDefined then byId.get(cluster.id) else answerFor(cluster.id, cluster.reviewMembers)
   }
 }

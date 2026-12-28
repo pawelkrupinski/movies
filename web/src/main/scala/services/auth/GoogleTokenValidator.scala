@@ -14,10 +14,10 @@ class GoogleTokenValidator(http: HttpFetch, googleClientId: settings.GoogleClien
 object GoogleTokeninfo {
   def profile(body: String, clientId: settings.GoogleClientId): Either[SignInRefusal, OauthProfile] = {
     val google = ProviderAnswer.parse[GoogleAnswer](body, "Google tokeninfo")
-    for {
+    for
       aud     <- google.wire.aud.toRight(SignInRefusal("Google tokeninfo missing aud"))
       _       <- Either.cond(aud == clientId.value, (), SignInRefusal(s"Google tokeninfo aud mismatch: expected ${clientId.value}, got $aud"))
       profile <- GoogleOauthProvider.profile(google, "tokeninfo")
-    } yield profile
+    yield profile
   }
 }

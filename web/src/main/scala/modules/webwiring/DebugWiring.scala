@@ -29,7 +29,7 @@ trait DebugWiring { self: Wiring =>
   // times itself `now`, and is silently hours old — so the pages say their own
   // age (controllers.MirrorFreshness).
   private def mirrorFreshnessOf(connection: MongoConnection): controllers.MirrorFreshness =
-    if (readingThroughMirror) new controllers.MongoMirrorFreshness(connection.database)
+    if readingThroughMirror then new controllers.MongoMirrorFreshness(connection.database)
     else controllers.MirrorFreshness.notMirrored
   // Read-only view of the worker-written `enrichment_attempts` collection — the
   // last fetch per (source, film) behind the /debug row's expand section.
@@ -66,7 +66,7 @@ trait DebugWiring { self: Wiring =>
   private val DebugSnapshotRefresh = scala.concurrent.duration.DurationInt(60).seconds
   private lazy val debugSnapshotPool = managedResources.executor("debug snapshots")(tools.DaemonExecutors.virtualThreadEC("debug-snapshots"))
   private lazy val debugSnapshotStore: SnapshotStore =
-    if (environmentMode == Mode.Dev) new FileSnapshotStore(java.nio.file.Paths.get("target", "debug-snapshots"))
+    if environmentMode == Mode.Dev then new FileSnapshotStore(java.nio.file.Paths.get("target", "debug-snapshots"))
     else SnapshotStore.none
   private def debugSnapshot[A](label: String, freshness: controllers.MirrorFreshness)(read: => A): RefreshingSnapshot[A] =
     new RefreshingSnapshot(label, () => read, freshness, refreshAfter = scala.concurrent.duration.DurationInt(15).seconds, clock,
@@ -84,7 +84,7 @@ trait DebugWiring { self: Wiring =>
   // is deployed, or when MONGODB_URI is unset — then there are no extras and the
   // debug switch stays off. The root's `stop()` closes it.
   protected lazy val debugExtraClient: Option[org.mongodb.scala.MongoClient] =
-    if (environmentMode == Mode.Prod || models.Country.switchable.sizeIs <= 1) None
+    if environmentMode == Mode.Prod || models.Country.switchable.sizeIs <= 1 then None
     else processConfiguration.mirrorMongoUri
       .map(mirror => tools.MongoClients.shared(settings.MongoMirror.clientSettings(mirror, mongoTuning)))
       .orElse(mongoAddress.clientSettings(mongoTuning).map(tools.MongoClients.shared))

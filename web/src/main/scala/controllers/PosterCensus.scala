@@ -49,7 +49,7 @@ object PosterCensus {
     val posterByFilm: Map[String, Option[String]] = posters.toMap
     val hostByFilm = posterByFilm.view.mapValues(_.flatMap(tools.PosterHost.family)).toMap
     val counts     = hostByFilm.values.flatten.groupMapReduce(identity)(_ => 1)(_ + _)
-    def label(host: String): String = if (counts.getOrElse(host, 0) >= floor) host else Other
+    def label(host: String): String = if counts.getOrElse(host, 0) >= floor then host else Other
     val byHost = hostByFilm.values.groupMapReduce(_.fold(NoPoster)(label))(_ => 1)(_ + _)
     val filmsPerImage = posterByFilm.values.flatten.groupMapReduce(identity)(_ => 1)(_ + _)
     val sharing = posterByFilm.toSeq.collect {

@@ -28,13 +28,13 @@ object ReviewCardFacts {
     val feedsRead   = ReviewSource.offThread(source.feeds(keys.map(k => k.venue -> k.rawTitle)))
     val filmsRead   = ReviewSource.offThread(source.films(ids))
     val recordsRead = ReviewSource.offThread(source.filmRecords(ids))
-    for {
+    for
       slots   <- slotsRead
       pages   <- pagesRead
       feeds   <- feedsRead
       films   <- filmsRead
       records <- recordsRead
-    } yield ReviewCardFacts(slots, pages, feeds, withRecords(films, records))
+    yield ReviewCardFacts(slots, pages, feeds, withRecords(films, records))
   }
 
   /** The listings of `clusters` and the films they weigh: what their cards read. */
@@ -48,8 +48,8 @@ object ReviewCardFacts {
     (corpus.keySet ++ records.keySet).toSeq.flatMap { tmdb =>
       ((records.get(tmdb), corpus.get(tmdb)) match {
         case (Some(r), Some(c)) => Some(FilmCard(tmdb, c.imdb.orElse(r.imdb), r.title.orElse(c.title), r.originalTitle.orElse(c.originalTitle),
-          r.year.orElse(c.year), if (r.directors.nonEmpty) r.directors else c.directors, r.runtime.orElse(c.runtime), c.poster.orElse(r.poster), c.overview,
-          if (r.cast.nonEmpty) r.cast else c.cast))
+          r.year.orElse(c.year), if r.directors.nonEmpty then r.directors else c.directors, r.runtime.orElse(c.runtime), c.poster.orElse(r.poster), c.overview,
+          if r.cast.nonEmpty then r.cast else c.cast))
         case (r, c) => r.orElse(c)
       }).map(tmdb -> _)
     }.toMap

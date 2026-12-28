@@ -20,7 +20,7 @@ class AdminAction(
   override val parser: BodyParser[AnyContent],
   userLookup:          UserLookup,
   adminAllowlist:      settings.AdminAllowlist
-)(implicit val executionContext: ExecutionContext)
+)(using val executionContext: ExecutionContext)
     extends ActionBuilder[Request, AnyContent] {
 
   override def invokeBlock[A](request: Request[A], block: Request[A] => Future[Result]): Future[Result] =

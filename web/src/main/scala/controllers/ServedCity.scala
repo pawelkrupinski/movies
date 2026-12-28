@@ -24,7 +24,7 @@ import play.api.mvc.{RequestHeader, Result, Results}
  */
 object ServedCity {
 
-  def resolve(slug: String, servingCountry: models.Country)(f: City => Result)(implicit messages: Messages): Result =
+  def resolve(slug: String, servingCountry: models.Country)(f: City => Result)(using messages: Messages): Result =
     servingCountry.bySlug.get(CitySlug(slug)) match {
       case Some(c) => f(c)
       case None    => unknown(slug)
@@ -38,11 +38,11 @@ object ServedCity {
   def resolve(slug: String, request: RequestHeader, servingCountry: models.Country,
               deploymentMessages: Messages, frontDoorMessages: Messages)(f: City => Result): Result =
     resolve(slug, servingCountry)(f)(
-      using if (servingCountry.servesApex(PageMeta.host(request))) frontDoorMessages else deploymentMessages)
+      using if servingCountry.servesApex(PageMeta.host(request)) then frontDoorMessages else deploymentMessages)
 
   /** The answer for a slug this deployment does not serve — also what the
    *  `showtimes.cc` front door gives a Polish place (`FrontDoorRedirectFilter`),
    *  so it reads exactly like any other unknown city there. */
-  def unknown(slug: String)(implicit messages: Messages): Result =
+  def unknown(slug: String)(using messages: Messages): Result =
     Results.NotFound(messages("error.unknownCity", slug))
 }

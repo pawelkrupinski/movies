@@ -91,7 +91,7 @@ object LabelsExport {
 
     /** `; <n> <noun>(s) <what>` — nothing for none. */
     private def counted(n: Int, noun: String, what: String): String =
-      if (n > 0) s"; $n $noun${if (n == 1) "" else "s"} $what" else ""
+      if n > 0 then s"; $n $noun${if n == 1 then "" else "s"} $what" else ""
   }
 
   def rowsOf(answer: ReviewAnswer, identity: FilmIdentity = FilmIdentity.Unlinked): Seq[LabelRow] = {
@@ -127,7 +127,7 @@ object LabelsExport {
     answer.members.groupBy(_.rawTitle).toSeq.sortBy(_._1).map { case (raw, members) =>
       val venues = members.map(_.venue).distinct
       LabelRow(answer.country, venues match { case Seq(only) => only; case _ => "*" }, LabelsTsv.normalise(raw), film.ref.render,
-        if (right) "right" else "wrong", s"review page: $note")
+        if right then "right" else "wrong", s"review page: $note")
     }
 
   def merge(existing: Seq[LabelRow], answers: Seq[ReviewAnswer], identity: FilmIdentity = FilmIdentity.Unlinked): (Seq[LabelRow], Summary) = {
@@ -143,7 +143,7 @@ object LabelsExport {
         case i =>
           val was = rows(i)
           // a state or scope belongs to the verdict it was given for (known-wrong is a WRONG take's state)
-          val reopened = if (was.state == "open") was else was.copy(state = "open", scope = "", reason = "")
+          val reopened = if was.state == "open" then was else was.copy(state = "open", scope = "", reason = "")
           rows(i) = reopened.copy(verdict = row.verdict, note = s"${row.note} (was: ${was.verdict}: ${was.note})")
           flipped += 1
       }
@@ -157,7 +157,7 @@ object LabelsExport {
   /** The row of `rows` judging `row`'s listing and film that `also` accepts: its own venue's (or `*`'s) first. */
   private def indexOf(rows: Seq[LabelRow], row: LabelRow)(also: LabelRow => Boolean): Int = {
     val own = rows.indexWhere(r => r.sameJudgement(row) && r.venue == row.venue && also(r))
-    if (own >= 0) own else rows.indexWhere(r => r.sameJudgement(row) && also(r))
+    if own >= 0 then own else rows.indexWhere(r => r.sameJudgement(row) && also(r))
   }
 
   /** `existing` without the rows of `withdrawn` answers, but those a `standing` answer gives too. Only a row the review

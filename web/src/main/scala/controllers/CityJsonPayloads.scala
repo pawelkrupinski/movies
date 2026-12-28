@@ -18,7 +18,7 @@ import play.api.libs.json.{JsValue, Json}
  *  `FilmJsonEntryBytes`, a film left out (`None`) too: Caffeine never evicts a
  *  zero-weight entry, and each pins its key's whole schedule. */
 final class CityJsonPayloads {
-  import CityJsonPayloads._
+  import CityJsonPayloads.*
 
   private val filmJson: com.github.benmanes.caffeine.cache.Cache[FilmJsonKey, Option[String]] =
     tools.BoundedCache.ofWeight[FilmJsonKey, Option[String]](FilmJsonMaxBytes, FilmJsonEntryBytes)(

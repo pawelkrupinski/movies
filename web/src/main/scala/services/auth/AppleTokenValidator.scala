@@ -10,12 +10,12 @@ class AppleTokenValidator(http: HttpFetch, appleBundleId: settings.AppleBundleId
 
   def validate(identityToken: String, fullName: Option[String]): Either[SignInRefusal, OauthProfile] = {
     val now = clock.millis() // once per request: the key cache's age and the token's expiry are judged on one instant
-    for {
+    for
       token   <- AppleJwt.parse(identityToken)
       key     <- getKey(token.kid, now)
       _       <- AppleJwt.verifySignature(token, key)
       profile <- AppleJwt.profile(token, appleBundleId, now, fullName)
-    } yield profile
+    yield profile
   }
 
   private def getKey(kid: String, now: Long): Either[SignInRefusal, java.security.PublicKey] = {
