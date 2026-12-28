@@ -134,7 +134,7 @@ test that passes on a second run is not healthy, it is flaky, and a rerun is nev
 
 - **Read a run's exit status, not a filtered tail of its output.** A test runner piped into `grep`/`tail`/`head` exits
   with the filter's status, and `head` cuts the failure summary off: write the run to a log and read the log
-  (`scripts/claude-hooks/masked-exit-guard` denies the pipe).
+  (agentctl's shared `~/bin/claude-hooks/masked-exit-guard` denies the pipe; movies' settings in `.claude/guards.tsv`).
 - First classify it. A real assertion failure names an expectation, value or location ("expected X, got Y at line
   N"). An environment-shaped error says the runner could not start, the loader tripped on something fine a minute
   ago, or the filesystem disagrees with what was just written (`No tests found`, `EBUSY`, `ENOENT` on a file you just
@@ -155,7 +155,7 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
   owner, 2026-12-06: sbt `target/` churn fed fseventsd): `git worktree add -b <branch> ../wt/movies-<name> origin/main`
   from the root checkout (`~/projects/wt` -> `/Volumes/kinowo-cache/worktrees`; `scripts/worktree-new <name>` makes
   the links and, with the volume unmounted, falls back to the sibling `../movies-<name>`); older sibling and
-  `.claude/worktrees/` ones finish where they are. Enforced by `scripts/claude-hooks/root-checkout-guard` and `scripts/hooks/pre-commit`.
+  `.claude/worktrees/` ones finish where they are. Enforced by `~/bin/claude-hooks/root-checkout-guard` (agentctl's shared guard) and `scripts/hooks/pre-commit`.
 - **No PRs, and never push a feature branch** — the only ref that reaches origin is `main`. The sole exceptions
   are seven bot PRs: decoration-discovery, identity-refit, identity-capture (a PR only when its ratchet is
   clean), retire-venues, Renovate's Android Gradle bumps (weekly, `renovate.yml`), nix-update
@@ -177,7 +177,7 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
   `git add -A`, commit, stash or discard them.
 - **Never `pkill -f` / `killall` by pattern** — use `scripts/agent-procs kill --mine`.
 - Wait on long runs with `scripts/wait-for` and on CI with `scripts/ci-wait`, in the background, acting on the
-  notification — never a foreground sleep/poll loop (`scripts/claude-hooks/foreground-wait-guard` denies a foreground
+  notification — never a foreground sleep/poll loop (`~/bin/claude-hooks/foreground-wait-guard` denies a foreground
   wait of over a minute), never an unbounded background one (`unbounded-poll-guard` denies it and prints the
   `scripts/wait-for <file> --contains <text>` fix). `scripts/agent-procs` audits worktrees and orphaned watchers; `scripts/agent-time`
   shows where agents' time went.

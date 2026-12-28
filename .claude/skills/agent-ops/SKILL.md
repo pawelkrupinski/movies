@@ -22,7 +22,7 @@ The rules themselves are in `CLAUDE.md`; this skill holds the mechanics. Dated i
   (`/Volumes/kinowo-cache/worktrees/movies-x`) while you reach it through the link: a tool comparing paths takes
   `realpath` of both sides (`worktree_place.same_place`).
   Tool calls start in the root checkout: `cd` into your worktree in **every** command.
-- Enforced: `.claude/settings.json` runs `scripts/claude-hooks/root-checkout-guard`, which denies an Edit/Write to
+- Enforced: `.claude/settings.json` runs agentctl's shared `~/bin/claude-hooks/root-checkout-guard` (movies' settings: `.claude/guards.tsv`; code and specs: ~/bin/AGENTCTL.md, "claude-hooks"), which denies an Edit/Write to
   any non-ignored root path and reports a Bash command that dirties the root or switches its branch;
   `scripts/hooks/pre-commit` refuses a commit in the root (`ALLOW_ROOT_COMMIT=1` for a person doing it on purpose).
   `scripts/root-checkout-check` (run by `agent-procs` and every push) warns when the root is off `main` or dirty.
@@ -114,10 +114,10 @@ header of `scripts/hooks/pre-push`. Run it without pushing: `scripts/hooks/pre-p
 - **Your own long run** (slice batch, local measure, sbt suite, capture): `scripts/wait-for <log> --contains <text>`
   (or `<log> <regex>`; `<log>` alone waits for any content) `[--pid P] [--timeout 2h]` with `run_in_background`,
   then act on its notification. Never a foreground `until grep; sleep` loop, and never `wait-for` / `ci-wait` /
-  `agentctl wait` itself in the foreground: `scripts/claude-hooks/foreground-wait-guard` denies one bounded to more
+  `agentctl wait` itself in the foreground: `~/bin/claude-hooks/foreground-wait-guard` denies one bounded to more
   than a minute (a week of 2026-11 spent 7-11 agent-hours in ~170 s foreground `wait-for` slices).
 - **A subagent does not hand back before its landing verdict:** `scripts/claude-hooks/handback_guard.py` (SubagentStop) blocks the stop while an `agentctl land` change from the agent's worktree is queued, checking, checked or pushing in agentctl's state.json; wait for the verdict in the background, then hand back. It allows (saying why) a change over 3 h old, a `waiting` one (red main), and an unreadable or stale (over 10 min) state. 2026-12: 41.5 h in "bg wait: land", 28.1 h in "poll: land", lanes handing back before the verdict.
-- **No unbounded loop in the background either:** `scripts/claude-hooks/unbounded-poll-guard` denies a
+- **No unbounded loop in the background either:** `~/bin/claude-hooks/unbounded-poll-guard` denies a
   `run_in_background` (or `&`) command whose `while`/`until` loop sleeps with no bound, a sleeping `for ((;;))`, or
   `tail -f` without `--pid` -- in the command, a `bash -c` script, a heredoc it runs, or a scratchpad script it runs
   -- and prints the one-command `scripts/wait-for` fix. Bounded: a `for i in $(seq 1 N)` count, a `$SECONDS` /

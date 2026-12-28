@@ -2,7 +2,7 @@
   "hooks": {
     "SessionStart": [
       {
-        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" session-start", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "\"$HOME/bin/claude-hooks/root-checkout-guard\" session-start --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 30 }]
       },
       {
         "matcher": "compact|clear|startup|resume",
@@ -17,19 +17,19 @@
     "PreToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" edit", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "\"$HOME/bin/claude-hooks/root-checkout-guard\" edit --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 30 }]
       },
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" bash-pre", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "\"$HOME/bin/claude-hooks/root-checkout-guard\" bash-pre --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 30 }]
       },
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/masked-exit-guard\"", "timeout": 10 },
+          { "type": "command", "command": "\"$HOME/bin/claude-hooks/masked-exit-guard\" --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 10 },
           { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/gh-run-guard\"", "timeout": 10 },
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/foreground-wait-guard\"", "timeout": 10 },
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/unbounded-poll-guard\"", "timeout": 10 },
+          { "type": "command", "command": "\"$HOME/bin/claude-hooks/foreground-wait-guard\" --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 10 },
+          { "type": "command", "command": "\"$HOME/bin/claude-hooks/unbounded-poll-guard\" --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 10 },
           { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/governed-kill-guard\"", "timeout": 10 }
         ]
       }
@@ -42,7 +42,7 @@
     "PostToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/root-checkout-guard\" bash-post", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "\"$HOME/bin/claude-hooks/root-checkout-guard\" bash-post --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\"", "timeout": 30 }]
       }
     ]
   }

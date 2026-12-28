@@ -30,7 +30,7 @@ CLAUDE_PID (the `claude` process that ran it) is gone, or is no longer `claude`.
 22-46 h after their agents finished. The listing reports every one of the user's, with its session id; `kill --mine`
 reaps only those whose CLAUDE_CODE_SESSION_ID is the caller's own (a resumed session keeps its id) -- never another
 session's, never a process without that environment (a terminal's), never another user's (ps -U reads only ours).
-scripts/claude-hooks/unbounded-poll-guard keeps new unbounded ones from starting.
+~/bin/claude-hooks/unbounded-poll-guard keeps new unbounded ones from starting.
 
 There is deliberately no pattern-wide kill. `--dry-run` and `--force` (SIGKILL) apply to kill.
 
