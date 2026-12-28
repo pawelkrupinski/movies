@@ -31,6 +31,12 @@ class FilmCutsSpec extends AnyFlatSpec with Matchers {
     delta(263, Film("Some Other Film", runtime = Some(201), imdbNumber = 1)) shouldBe Number(62)
   }
 
+  "a film of no IMDb id" should "have no cuts, a row naming none being dropped" in {
+    FilmCuts.of(0) shouldBe empty
+    FilmCuts.parse(Iterator("1\tnone\tFinal Cut\t183\thttps://example.org", "28\ttt0078788\tFinal Cut\t183\thttps://example.org"))
+      .keySet shouldBe Set(78788)
+  }
+
   "the checked-in table" should "parse every row, each with a source to check it by" in {
     FilmCuts.table.size should be >= 5
     FilmCuts.table.values.flatten.foreach { cut =>
