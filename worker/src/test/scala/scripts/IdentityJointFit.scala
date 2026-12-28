@@ -42,10 +42,10 @@ object IdentityJointFit {
   def solve(units: Seq[Unit], ties: Seq[Seq[Cell]]): (Double, Map[Cell, Double]) = {
     val groupOf: Map[Cell, Int] = ties.zipWithIndex.flatMap { case (cs, g) => cs.map(_ -> (g + 1)) }.toMap
     val k = ties.size + 1 // index 0: the intercept
-    val xs = units.map(u => (u.offset, u.cells.flatMap(groupOf.get).distinct.prepended(0).toArray, if (u.same) 1.0 else 0.0)).toArray
+    val xs = units.map(u => (u.offset, u.cells.flatMap(groupOf.get).distinct.prepended(0).toArray, if u.same then 1.0 else 0.0)).toArray
     val theta = new Array[Double](k)
     var step = Double.MaxValue; var iteration = 0
-    while (step > 1e-9 && iteration < 100) {
+    while step > 1e-9 && iteration < 100 do {
       val g = new Array[Double](k); val h = Array.ofDim[Double](k, k)
       xs.foreach { case (o, active, y) =>
         var z = o; active.foreach(j => z += theta(j))
@@ -70,7 +70,7 @@ object IdentityJointFit {
     def loop(ties: Seq[Seq[Cell]]): (Double, Map[Cell, Double]) = {
       val (b, w) = solve(units, ties)
       val reversed = ordered(ties).iterator.flatMap(_.sliding(2).collect { case Seq(strong, weak) if w(weak.head) > w(strong.head) => (strong, weak) })
-      if (!reversed.hasNext) (b, w)
+      if !reversed.hasNext then (b, w)
       else { val (s, x) = reversed.next(); loop(ties.filterNot(t => (t eq s) || (t eq x)) :+ (s ++ x)) }
     }
     loop(cells.map(Seq(_)))
@@ -89,13 +89,13 @@ object IdentityJointFit {
     val cells = units.flatMap(_.cells).distinct.sortBy(c => (c.signal, c.part))
     val (prior, w) = fitOrdered(units, cells, order.filter { case (s, _) => free(s) })
     val refitted = nb.tables.map { t =>
-      if (!free(t.signal)) t
+      if !free(t.signal) then t
       else {
         def weightOf(part: String, old: Double) = w.getOrElse(Cell(t.signal, part), old)
         t.copy(weights = t.weights.copy(
           categories = t.weights.categories.map { case (v, old) => v -> weightOf(v, old) },
           bins = t.weights.bins.zipWithIndex.map { case (b, i) => b.copy(weight = weightOf(s"bin:$i", b.weight)) },
-          missing = t.weights.missing.map { case (s, old) => s -> (if (t.weights.neutral.contains(s)) old else weightOf(s"missing:$s", old)) }))
+          missing = t.weights.missing.map { case (s, old) => s -> (if t.weights.neutral.contains(s) then old else weightOf(s"missing:$s", old)) }))
       }
     }
     val raw = IdentityCalibrate.Fitted(nb.scope, refitted, prior, Calibration("isotonic", Nil, Nil))

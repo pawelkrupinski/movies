@@ -15,7 +15,7 @@ import org.scalatest.time.{Millis, Span}
 
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.EnqueueResult
 import tools.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
@@ -28,7 +28,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     def onStarted(task: Task): Unit = ()
     def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = outcomes += outcome
   }
-  import TaskType._
+  import TaskType.*
   import TaskWorker.PollResult
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
@@ -45,7 +45,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val emptyClaims = new AtomicInteger(0)
     override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
       val claimed = super.claim(workerId, lease, now)
-      if (claimed.isEmpty) emptyClaims.incrementAndGet()
+      if claimed.isEmpty then emptyClaims.incrementAndGet()
       claimed
     }
   }
@@ -213,7 +213,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       def handle(task: Task): HandlerOutcome = {
         running.countDown()
         var done = false
-        while (!done) try { done = finish.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) || true }
+        while !done do try { done = finish.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) || true }
                       catch { case _: InterruptedException => () }   // ignores the interrupt
         HandlerOutcome.Done
       }
@@ -544,7 +544,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     // This stopwatch stands still for its first three readings, then leaps a minute: the doorbell waits its 100 ms
     // timeout again until the stopwatch says the deadline is past, three waits in all, whatever the real clock says.
     val readings = new java.util.concurrent.atomic.AtomicInteger(0)
-    val d        = new TaskDoorbell(new tools.Stopwatch(() => if (readings.incrementAndGet() <= 3) 0L else 60000L * 1000000L))
+    val d        = new TaskDoorbell(new tools.Stopwatch(() => if readings.incrementAndGet() <= 3 then 0L else 60000L * 1000000L))
     val started  = System.nanoTime()
     d.awaitSince(d.generation, 100L)
     readings.get() shouldBe 4                                              // the deadline, then a look after each wait

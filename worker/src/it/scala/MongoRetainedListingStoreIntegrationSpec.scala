@@ -1,6 +1,6 @@
 package integration
 
-import models._
+import models.*
 import org.mongodb.scala.ObservableFuture
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.scalatest.flatspec.AnyFlatSpec

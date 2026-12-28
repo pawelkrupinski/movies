@@ -79,9 +79,9 @@ object IdentityCalibrate {
 
   def main(args: Array[String]): Unit = {
     val arguments = commandLine.parseOrExit(args)
-    if (arguments.flag("monotone-only")) refitMonotoneInPlace(arguments.positional("artefact").fold(ResolverArtefact)(Paths.get(_)))
+    if arguments.flag("monotone-only") then refitMonotoneInPlace(arguments.positional("artefact").fold(ResolverArtefact)(Paths.get(_)))
     else {
-      if (arguments.positionals.nonEmpty) arguments.fail(s"${arguments.positionals.head}: an artefact is named only with --monotone-only")
+      if arguments.positionals.nonEmpty then arguments.fail(s"${arguments.positionals.head}: an artefact is named only with --monotone-only")
       val cfg = Config(
         inputs         = RecordedCorpora.of(arguments),
         prod           = arguments.path("prod"),
@@ -134,7 +134,7 @@ object IdentityCalibrate {
   def proposalAgreement(proposal: Map[String, Measure], others: Seq[Map[String, Measure]]): (Set[String], Set[String]) = {
     val (agree, deny) = IdentityMeasures.ownAgreement(proposal)
     val closely = (m: Map[String, Measure]) => m.get("title").exists { case Category(c) => NamedClosely(c); case _ => false }
-    (agree, if (!closely(proposal) && others.exists(closely)) deny + "title" else deny)
+    (agree, if !closely(proposal) && others.exists(closely) then deny + "title" else deny)
   }
 
   // ── one country's pairs ──────────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ object IdentityCalibrate {
         .filterNot(fromSearch.contains).flatMap(id => answers.details(TmdbId(id)).map(d => id -> (Option.empty[Int], d.film))).toMap
       val proposed = o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).flatMap(id => answers.details(TmdbId(id)).map(d => id -> d.film))
       val pool = fromSearch ++ known
-      proposed.fold(pool)(p => if (pool.contains(p._1)) pool else pool + (p._1 -> (None, p._2)))
+      proposed.fold(pool)(p => if pool.contains(p._1) then pool else pool + (p._1 -> (None, p._2)))
     }
     // Each record with the titles the venues publish for it, as the resolver reads its candidates.
     val venueTitles = IdentityMeasures.venueTitles(obs.map(_.listing),
@@ -215,7 +215,7 @@ object IdentityCalibrate {
       val close = closeTitles.count { case (_, r) => IdentityMeasures.Rivalling(r) }
       pool.foreach { case (id, (rank, f)) =>
         val own = closeTitles(id)
-        val rivals = close - (if (IdentityMeasures.Rivalling(own)) 1 else 0)
+        val rivals = close - (if IdentityMeasures.Rivalling(own) then 1 else 0)
         val venues = backing.corroborating(g, f, o.venue, claimOf(o))
         lf += LfPair(o.idx, id, IdentityMeasures.listingFilm(o.listing, f, rank, rivals, venues, houses, qualifiers))
       }
@@ -240,7 +240,7 @@ object IdentityCalibrate {
       val others = byFilm(proposal(i)).filter(x => x.venue != o.venue && IdentityMeasures.key(x.listing.title) == titleKey &&
           own(x.idx)._1.exists(c => c == "year" || c == "director") && own(x.idx)._2.isEmpty)
         .map(_.venue).distinct.size
-      i -> Evidence(proposal(i), if (others >= 2) agree + "venues" else agree, deny)
+      i -> Evidence(proposal(i), if others >= 2 then agree + "venues" else agree, deny)
     }
     evidence
   }
@@ -261,13 +261,13 @@ object IdentityCalibrate {
       val n = ms.size
       // Every pair of a small block; in a large one each member with its next 20 by hash.
       val pairs: Iterator[(Int, Int)] =
-        if (n <= 41) for (x <- (0 until n).iterator; y <- (x + 1 until n).iterator) yield (ms(x), ms(y))
-        else for (x <- (0 until n).iterator; d <- (1 to 20).iterator) yield (ms(x), ms((x + d) % n))
+        if n <= 41 then for x <- (0 until n).iterator; y <- (x + 1 until n).iterator yield (ms(x), ms(y))
+        else for x <- (0 until n).iterator; d <- (1 to 20).iterator yield (ms(x), ms((x + d) % n))
       pairs.foreach { case (a, b) =>
-        val (lo, hi) = if (a < b) (a, b) else (b, a)
-        if (lo != hi && seenPairs.add(lo.toLong << 32 | hi.toLong)) {
+        val (lo, hi) = if a < b then (a, b) else (b, a)
+        if lo != hi && seenPairs.add(lo.toLong << 32 | hi.toLong) then {
           val oa = obs(lo - startIdx); val ob = obs(hi - startIdx)
-          ll += LlPair(lo, hi, IdentityMeasures.listingListing(oa.listing, ob.listing, if (oa.venue == ob.venue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId(oa, ob)))
+          ll += LlPair(lo, hi, IdentityMeasures.listingListing(oa.listing, ob.listing, if oa.venue == ob.venue then IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId(oa, ob)))
         }
       }
     }
@@ -290,19 +290,19 @@ object IdentityCalibrate {
       val t = 1 / (1 + 0.3275911 * math.abs(x) / math.sqrt(2))
       val erfc = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) *
         math.exp(-x * x / 2)
-      if (x >= 0) 1 - erfc / 2 else erfc / 2
+      if x >= 0 then 1 - erfc / 2 else erfc / 2
     }
     var lo = -10.0; var hi = 10.0
-    (0 until 100).foreach { _ => val mid = (lo + hi) / 2; if (cdf(mid) < p) lo = mid else hi = mid }
+    (0 until 100).foreach { _ => val mid = (lo + hi) / 2; if cdf(mid) < p then lo = mid else hi = mid }
     (lo + hi) / 2
   }
 
   /** G statistic of "these two cells have the same positive:negative ratio". */
   private def gStat(p1: Double, n1: Double, p2: Double, n2: Double): Double = {
     val tot = p1 + n1 + p2 + n2
-    if (tot == 0) 0.0 else {
+    if tot == 0 then 0.0 else {
       val rowP = p1 + p2; val rowN = n1 + n2; val c1 = p1 + n1; val c2 = p2 + n2
-      def term(o: Double, e: Double) = if (o <= 0 || e <= 0) 0.0 else o * math.log(o / e)
+      def term(o: Double, e: Double) = if o <= 0 || e <= 0 then 0.0 else o * math.log(o / e)
       2 * (term(p1, rowP * c1 / tot) + term(n1, rowN * c1 / tot) + term(p2, rowP * c2 / tot) + term(n2, rowN * c2 / tot))
     }
   }
@@ -316,14 +316,14 @@ object IdentityCalibrate {
   def mergeBins(counts: Seq[(Double, (Int, Int))]): Seq[(Double, Double, Int, Int)] = {
     val bins = mutable.ArrayBuffer.from(counts.sortBy(_._1).map { case (v, (p, n)) => (v, v, p, n) })
     var merging = bins.size > 1
-    while (merging) {
+    while merging do {
       val gs = (0 until bins.size - 1).map { i =>
         val a = bins(i); val b = bins(i + 1)
         // Scale by the class totals so the test compares likelihood RATIOS, not raw counts.
         i -> gStat(a._3.toDouble, a._4.toDouble, b._3.toDouble, b._4.toDouble)
       }
       val (i, g) = gs.minBy(_._2)
-      if (g < MergeCritical) {
+      if g < MergeCritical then {
         val a = bins(i); val b = bins(i + 1)
         bins(i) = (a._1, b._2, a._3 + b._3, a._4 + b._4); bins.remove(i + 1)
         merging = bins.size > 1
@@ -341,8 +341,8 @@ object IdentityCalibrate {
     val sorted = rows.sortBy(_._1)
     val xs = mutable.ArrayBuffer.empty[Double]; val ys = mutable.ArrayBuffer.empty[Double]; val ws = mutable.ArrayBuffer.empty[Double]
     sorted.foreach { case (x, y) =>
-      xs += x; ys += (if (y) 1.0 else 0.0); ws += 1.0
-      while (ys.size > 1 && ys(ys.size - 2) >= ys.last) {
+      xs += x; ys += (if y then 1.0 else 0.0); ws += 1.0
+      while ys.size > 1 && ys(ys.size - 2) >= ys.last do {
         val w = ws(ws.size - 2) + ws.last
         val y2 = (ys(ys.size - 2) * ws(ws.size - 2) + ys.last * ws.last) / w
         val x2 = (xs(xs.size - 2) * ws(ws.size - 2) + xs.last * ws.last) / w
@@ -359,14 +359,14 @@ object IdentityCalibrate {
   def auc(rows: Seq[(Double, Boolean)]): Double = {
     val sorted = rows.sortBy(_._1).toIndexedSeq
     var rankSum = 0.0; var i = 0
-    while (i < sorted.size) {
-      var j = i; while (j < sorted.size && sorted(j)._1 == sorted(i)._1) j += 1
+    while i < sorted.size do {
+      var j = i; while j < sorted.size && sorted(j)._1 == sorted(i)._1 do j += 1
       val avg = (i + j + 1) / 2.0
-      (i until j).foreach(k => if (sorted(k)._2) rankSum += avg)
+      (i until j).foreach(k => if sorted(k)._2 then rankSum += avg)
       i = j
     }
     val np = sorted.count(_._2).toDouble; val nn = sorted.size - np
-    if (np == 0 || nn == 0) Double.NaN else (rankSum - np * (np + 1) / 2) / (np * nn)
+    if np == 0 || nn == 0 then Double.NaN else (rankSum - np * (np + 1) / 2) / (np * nn)
   }
 
   // ── fitting one scope ────────────────────────────────────────────────────────────────
@@ -392,7 +392,7 @@ object IdentityCalibrate {
 
   /** Each key's labelled positives and negatives, counted as (positives, negatives). */
   private def tallied[K](labelled: Seq[(K, Boolean)]): Map[K, (Int, Int)] =
-    labelled.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
+    labelled.groupMapReduce(_._1)(p => if p._2 then (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
 
   def fitSignal(signal: String, rows: Seq[Row], labelFor: String => Set[String]): Table = {
     val lab = rows.flatMap(r => r.label(labelFor(signal)).observed(y => (r.unit, r.measures.get(signal), y))).distinct.map(t => t._2 -> t._3)
@@ -401,7 +401,7 @@ object IdentityCalibrate {
     val missing = tallied(lab.collect { case (Some(Missing(s)), y) => s -> y })
     val missingCounts = missing.map { case (s, (p, n)) => s"missing:$s" -> Seq(p, n) }
     val neutral       = missing.keys.flatMap(s => Neutral.get(signal -> s).map(s -> _)).toMap
-    if (numeric) {
+    if numeric then {
       val values = tallied(lab.collect { case (Some(Number(x)), y) => x -> y }).toSeq
       val merged = mergeBins(values)
       val bins = IdentityMeasures.NumericDirection.get(signal).fold(merged)(monotone(merged, _, llr(_, _, totP, totN, merged.size + missing.size)))
@@ -409,15 +409,15 @@ object IdentityCalibrate {
       // Contiguous: an unobserved value between two bins belongs to the nearer one.
       val cuts = bins.sliding(2).collect { case Seq(a, b) => (a._2 + b._1) / 2 }.toIndexedSeq
       val bs = bins.zipWithIndex.map { case ((_, _, p, n), i) =>
-        Bin(if (i == 0) None else Some(cuts(i - 1)), if (i == bins.size - 1) None else Some(cuts(i)), llr(p, n, totP, totN, cells), p, n)
+        Bin(if i == 0 then None else Some(cuts(i - 1)), if i == bins.size - 1 then None else Some(cuts(i)), llr(p, n, totP, totN, cells), p, n)
       }
-      val miss = missing.map { case (s, (p, n)) => s -> (if (Neutral.contains(signal -> s)) 0.0 else llr(p, n, totP, totN, cells)) }
+      val miss = missing.map { case (s, (p, n)) => s -> (if Neutral.contains(signal -> s) then 0.0 else llr(p, n, totP, totN, cells)) }
       Table(signal, SignalWeights("numeric", bins = bs, missing = miss,
         counts = missingCounts, neutral = neutral), totP, totN)
     } else {
       val cats = tallied(lab.collect { case (Some(Category(v)), y) => v -> y })
       val cells = cats.size + missing.size
-      val miss = missing.map { case (s, (p, n)) => s -> (if (Neutral.contains(signal -> s)) 0.0 else llr(p, n, totP, totN, cells)) }
+      val miss = missing.map { case (s, (p, n)) => s -> (if Neutral.contains(signal -> s) then 0.0 else llr(p, n, totP, totN, cells)) }
       val weighed = inOrder(cats, IdentityMeasures.EvidenceOrder.getOrElse(signal, Nil), llr(_, _, totP, totN, cells))
       Table(signal, SignalWeights("categorical",
         categories = weighed.map { case (v, (p, n)) => v -> llr(p, n, totP, totN, cells) },
@@ -451,11 +451,11 @@ object IdentityCalibrate {
             bins = pooled.map { case (lo, hi, p, n) =>
               IdentityCalibration.Bin(Option.when(!lo.isInfinite)(lo), Option.when(!hi.isInfinite)(hi), llr(p, n, totP, totN, cells), p, n) },
             missing = weights.missing.map { case (side, weight) =>
-              side -> (if (weights.neutral.contains(side)) 0.0
+              side -> (if weights.neutral.contains(side) then 0.0
                        else missingCounts.collectFirst { case (`side`, (p, n)) => llr(p, n, totP, totN, cells) }.getOrElse(weight)) })
         }
       }
-      model.copy(version = if (model.version.endsWith(MonotoneSuffix)) model.version else model.version + MonotoneSuffix,
+      model.copy(version = if model.version.endsWith(MonotoneSuffix) then model.version else model.version + MonotoneSuffix,
         scopes = model.scopes.updated(IdentityMeasures.ListingFilm, listingFilm.copy(signals = refitted)))
     }
   }
@@ -476,11 +476,11 @@ object IdentityCalibrate {
     val pooled = mutable.ArrayBuffer.empty[(Double, Double, Int, Int)]
     def violated = pooled.size > 1 && {
       val a = pooled(pooled.size - 2); val b = pooled.last
-      if (rising) ratio(b._3, b._4) < ratio(a._3, a._4) else ratio(b._3, b._4) > ratio(a._3, a._4)
+      if rising then ratio(b._3, b._4) < ratio(a._3, a._4) else ratio(b._3, b._4) > ratio(a._3, a._4)
     }
     bins.sortBy(_._1).foreach { bin =>
       pooled += bin
-      while (violated) {
+      while violated do {
         val b = pooled.remove(pooled.size - 1); val a = pooled.remove(pooled.size - 1)
         pooled += ((a._1, b._2, a._3 + b._3, a._4 + b._4))
       }
@@ -501,7 +501,7 @@ object IdentityCalibrate {
     }
     order.filter(cats.contains).foreach { c =>
       blocks += ((Seq(c), cats(c)._1, cats(c)._2))
-      while (violated) {
+      while violated do {
         val (cb, pb, nb) = blocks.remove(blocks.size - 1); val (ca, pa, na) = blocks.remove(blocks.size - 1)
         blocks += ((ca ++ cb, pa + pb, na + nb))
       }
@@ -544,7 +544,7 @@ object IdentityCalibrate {
     def holds(m: Map[String, Measure]): Boolean = condition.holds(m)
     def condition: Condition = Condition(signal, in, atLeast, atMost)
     def render: String =
-      if (in.nonEmpty) s"$signal in {${in.mkString(",")}}"
+      if in.nonEmpty then s"$signal in {${in.mkString(",")}}"
       else atLeast.fold(f"$signal <= ${atMost.get}%.0f")(least => f"$signal >= $least%.0f")
   }
 
@@ -552,17 +552,17 @@ object IdentityCalibrate {
    *  a signed measure (the listing-film runtime, the venue's minutes less the record's) is vetoed on
    *  each side at its own distance from 0. Every threshold searched is positive either way. */
   final case class NumericSide(signal: String, below: Boolean) {
-    def atom(t: Double): Atom = if (below) Atom(signal, atMost = Some(-t)) else Atom(signal, atLeast = Some(t))
-    def distance(x: Double): Double = if (below) -x else x
+    def atom(t: Double): Atom = if below then Atom(signal, atMost = Some(-t)) else Atom(signal, atLeast = Some(t))
+    def distance(x: Double): Double = if below then -x else x
   }
 
   final case class RuleStats(fp: Int, pos: Int, tn: Int, neg: Int, z: Double = 1.6448536269514722) {
-    def falseVeto: Double = if (pos == 0) 0.0 else fp.toDouble / pos
+    def falseVeto: Double = if pos == 0 then 0.0 else fp.toDouble / pos
     def upper: Double     = upperBound(fp, pos, z)
     /** Does the rule fire on different films significantly more than on same films? */
     def significant: Boolean = gStat(tn.toDouble, (neg - tn).toDouble, fp.toDouble, (pos - fp).toDouble) >= z * z &&
       tn.toDouble / math.max(1, neg) > fp.toDouble / math.max(1, pos)
-    def trueVeto: Double  = if (neg == 0) 0.0 else tn.toDouble / neg
+    def trueVeto: Double  = if neg == 0 then 0.0 else tn.toDouble / neg
   }
 
   private val labelledCache = mutable.HashMap.empty[(Int, Set[String]), IndexedSeq[(String, Map[String, Measure], Boolean)]]
@@ -578,7 +578,7 @@ object IdentityCalibrate {
     val pos = mutable.HashSet.empty[String]; val neg = mutable.HashSet.empty[String]
     val fp = mutable.HashSet.empty[String]; val tn = mutable.HashSet.empty[String]
     rows.foreach { case (u, m, y) =>
-      if (y) { pos += u; if (fires(m)) fp += u } else { neg += u; if (fires(m)) tn += u }
+      if y then { pos += u; if fires(m) then fp += u } else { neg += u; if fires(m) then tn += u }
     }
     RuleStats(fp.size, pos.size, tn.size, neg.size)
   }
@@ -599,9 +599,9 @@ object IdentityCalibrate {
     val shapes: Seq[(Seq[Atom], Option[NumericSide], Option[NumericSide])] =
       categorical.map(a => (Seq(a), None, None)) ++
         sides.map(s => (Nil, Some(s), None)) ++
-        (for (a <- categorical; b <- categorical if a.signal < b.signal) yield (Seq(a, b), None, None)) ++
-        (for (a <- categorical; s <- sides if corroboratorOf(a.signal).isEmpty || corroboratorOf(a.signal) != corroboratorOf(s.signal)) yield (Seq(a), Some(s), None)) ++
-        (for (s <- sides; t <- sides if s.signal < t.signal && corroboratorOf(s.signal) != corroboratorOf(t.signal)) yield (Nil, Some(s), Some(t)))
+        (for a <- categorical; b <- categorical if a.signal < b.signal yield (Seq(a, b), None, None)) ++
+        (for a <- categorical; s <- sides if corroboratorOf(a.signal).isEmpty || corroboratorOf(a.signal) != corroboratorOf(s.signal) yield (Seq(a), Some(s), None)) ++
+        (for s <- sides; t <- sides if s.signal < t.signal && corroboratorOf(s.signal) != corroboratorOf(t.signal) yield (Nil, Some(s), Some(t)))
     // Every shape is a hypothesis: bound each at a Bonferroni-corrected confidence, so the best of
     // many searched shapes does not pass on luck (the winner's curse).
     val z = normalQuantile(1 - 0.05 / shapes.size)
@@ -616,11 +616,11 @@ object IdentityCalibrate {
         // The false-veto rate falls as the threshold rises: find the lowest passing threshold.
         val ts = numAtoms(sig).toIndexedSeq
         var lo = 0; var hi = ts.size - 1; var found: Option[(Seq[Atom], RuleStats)] = None
-        while (lo <= hi) {
+        while lo <= hi do {
           val mid = (lo + hi) / 2
           val atoms = fixed :+ sig.atom(ts(mid))
           val st = ruleStats(atoms, rows).copy(z = z)
-          if (passes(st)) { if (st.significant) found = Some(atoms -> st); hi = mid - 1 } else lo = mid + 1
+          if passes(st) then { if st.significant then found = Some(atoms -> st); hi = mid - 1 } else lo = mid + 1
         }
         found
     }
@@ -644,7 +644,7 @@ object IdentityCalibrate {
     val kept = mutable.ArrayBuffer.empty[(Seq[Atom], RuleStats)]
     var remaining = candidates.sortBy(c => (-c._2.tn, c._2.fp, c._1.map(_.render).mkString))
     var going = true
-    while (going && remaining.nonEmpty) {
+    while going && remaining.nonEmpty do {
       val scored = remaining.map { c =>
         val gain = negIdx.count(i => !vetoedNeg(i) && c._1.forall(_.holds(labelled(i)._1.measures)))
         c -> gain
@@ -653,9 +653,9 @@ object IdentityCalibrate {
         case None => going = false
         case Some((c, _)) =>
           val newPos = posIdx.filter(i => c._1.forall(_.holds(labelled(i)._1.measures))).map(i => labelled(i)._1.unit).toSet -- vetoedPos
-          if (posUnits.nonEmpty) {
+          if posUnits.nonEmpty then {
             kept += c
-            negIdx.foreach(i => if (c._1.forall(_.holds(labelled(i)._1.measures))) vetoedNeg += i)
+            negIdx.foreach(i => if c._1.forall(_.holds(labelled(i)._1.measures)) then vetoedNeg += i)
             newPos.foreach(vetoedPos += _)
           }
           remaining = remaining.filterNot(_._1 == c._1)
@@ -740,9 +740,9 @@ object IdentityCalibrate {
    *  cannot-link may not count it against. Without it a two-number rule certified on a thin context ("runtime.gap >= 1
    *  AND year.distance >= 2": no same-film unit dated two years off happened to run off at all) vetoed re-releases
    *  running one minute off their film (2046 at Kinoteka, "Entfesselte Begierde"). */
-  def leastBound(signal: String): Double = if (signal == IdentityMeasures.RuntimeGap) Agreement.RuntimeSlack.toDouble else 0.0
+  def leastBound(signal: String): Double = if signal == IdentityMeasures.RuntimeGap then Agreement.RuntimeSlack.toDouble else 0.0
   /** The rule number a listing-film table's refit re-derives the rules of. */
-  def ruleNumberOf(signal: String): String = if (signal == "runtime.delta") IdentityMeasures.RuntimeGap else signal
+  def ruleNumberOf(signal: String): String = if signal == "runtime.delta" then IdentityMeasures.RuntimeGap else signal
   val LlRuleNumbers: Seq[String] = Seq("year.delta", "runtime.delta")
   /** Measures a pair carries that no table weighs, and why. */
   val Unweighted: Map[String, String] = Map(
@@ -750,7 +750,7 @@ object IdentityCalibrate {
 
   private def splitOf(family: String): String = {
     val h = java.lang.Math.floorMod(MurmurHash3.stringHash(family), 10)
-    if (h < 5) "train" else if (h < 7) "calibration" else "test"
+    if h < 5 then "train" else if h < 7 then "calibration" else "test"
   }
 
   /** The corpora's listings, their pairs and their labels, as every fit reads them. */
@@ -767,8 +767,8 @@ object IdentityCalibrate {
 
     // Families: listings joined by title key or by production's film; split per family.
     val parent = mutable.HashMap.empty[String, String]
-    def find(x: String): String = { val p = parent.getOrElse(x, x); if (p == x) x else { val r = find(p); parent(x) = r; r } }
-    def union(a: String, b: String): Unit = { val (ra, rb) = (find(a), find(b)); if (ra != rb) { if (ra < rb) parent(rb) = ra else parent(ra) = rb } }
+    def find(x: String): String = { val p = parent.getOrElse(x, x); if p == x then x else { val r = find(p); parent(x) = r; r } }
+    def union(a: String, b: String): Unit = { val (ra, rb) = (find(a), find(b)); if ra != rb then { if ra < rb then parent(rb) = ra else parent(ra) = rb } }
     obsAll.values.foreach { o =>
       val me = s"l:${o.idx}"
       union(me, s"t:${o.country}:${IdentityMeasures.key(o.listing.title)}")
@@ -794,14 +794,14 @@ object IdentityCalibrate {
       .filter(p => evidence0.get(p.obs).exists(_.tmdbId == p.tmdbId)).map(p => p.obs -> p.measures.get("runtime.delta")).toMap
     val evidence: Map[Int, Evidence] = evidence0.map { case (i, e) =>
       val m = proposalRuntime.getOrElse(i, None)
-      i -> (if (m.exists(_.isInstanceOf[Number]) && runtimeDeny.weight(m) <= RuntimeDenial) e.copy(deny = e.deny + "runtime") else e)
+      i -> (if m.exists(_.isInstanceOf[Number]) && runtimeDeny.weight(m) <= RuntimeDenial then e.copy(deny = e.deny + "runtime") else e)
     }
 
     def lfRows(k: Int): Seq[Row] = lfRowsOf(evidence, k)
     def llRows(k: Int): Seq[Row] = data.flatMap(_.ll).map { p =>
       val (ea, eb) = (evidence.get(p.a), evidence.get(p.b))
       Row(split(p.a), familyOf(p.a), familyOf(p.a) + "|" + familyOf(p.b), obsAll(p.a).country, p.measures, excluded =>
-        PairLabel.ofEvidence(for (a <- ea if a.positive(excluded, k); b <- eb if b.positive(excluded, k)) yield (a, b))(ab => ab._1.tmdbId == ab._2.tmdbId))
+        PairLabel.ofEvidence(for a <- ea if a.positive(excluded, k); b <- eb if b.positive(excluded, k) yield (a, b))(ab => ab._1.tmdbId == ab._2.tmdbId))
     }
     Prepared(data, obsAll, familyOf, split, evidence, lfRows, llRows)
   }
@@ -824,7 +824,7 @@ object IdentityCalibrate {
       learnRules(scope, prepared.lfRows, LfCatAtoms, LfRuleNumbers, cfg.epsilon, reads = _.exists(_.signal == ruleNumber)))
     val listingFilm = model.scopes(scope)
     val refitted = model.copy(
-      version = if (model.version.endsWith(s"-$signal")) model.version else s"${model.version}-$signal",
+      version = if model.version.endsWith(s"-$signal") then model.version else s"${model.version}-$signal",
       scopes = model.scopes.updated(scope, listingFilm.copy(signals = listingFilm.signals.updated(signal, table.weights))),
       cannotLinks = rules.fold(model.cannotLinks)(learned =>
         model.cannotLinks.filterNot(rule => rule.scope == scope && rule.all.exists(c => c.signal == signal || c.signal == ruleNumber)) ++
@@ -945,7 +945,7 @@ object IdentityCalibrate {
         val cut = cal.map(_._1).distinct.sorted.find { t => val (w, n) = wrongAt(cal, t); n > 0 && upper95(w, n) <= todayWrong }.getOrElse(1.0)
         val (w, n) = wrongAt(test, cut)
         val h = units(lf2, "test", f.logOdds).map { case (x, y) => (x, f.calibration(x), y) }
-        val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if (y) p else 1 - p)) }.sum / h.size
+        val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if y then p else 1 - p)) }.sum / h.size
         ModelScore(name, f, auc(h.map(x => x._1 -> x._3)), logLoss, cut, w, n, test.count(x => x._2 && x._1 >= cut).toDouble / math.max(1, test.count(_._2)))
       }
       val Seq(nbScore, jointScore) = candidates
@@ -953,14 +953,14 @@ object IdentityCalibrate {
       // log-loss, no lower AUC) AND its show cut's held-out wrong share stays within today's rate.
       val jointWins = jointScore.logLoss < nbScore.logLoss && jointScore.auc >= nbScore.auc &&
         jointScore.shown > 0 && jointScore.wrong.toDouble / jointScore.shown <= todayWrong
-      val lfFit = if (jointWins) lfJoint else lfNb
+      val lfFit = if jointWins then lfJoint else lfNb
       line("### Listing ↔ film model: naive Bayes against the joint candidate")
       line()
       line("| model | held-out AUC | held-out log-loss | show cut | held-out wrong of shown | recall at the cut |")
       line("|---|---|---|---|---|---|")
       candidates.foreach(c => line(f"| ${c.name} | ${c.auc}%.4f | ${c.logLoss}%.4f | ${c.cut}%.4f | ${c.wrong} of ${c.shown} | ${100 * c.recall}%.1f%% |"))
       line()
-      line(s"Kept: **${if (jointWins) "joint (logistic)" else "naive Bayes"}** (rule: lower held-out log-loss, no lower AUC, held-out wrong share at its cut within today's rate).")
+      line(s"Kept: **${if jointWins then "joint (logistic)" else "naive Bayes"}** (rule: lower held-out log-loss, no lower AUC, held-out wrong share at its cut within today's rate).")
       line()
       line("| free signal cell | naive Bayes | joint |")
       line("|---|---|---|")
@@ -980,7 +980,7 @@ object IdentityCalibrate {
           byKey.get(key).flatMap(_.headOption).flatMap(o => pairs.get(o.idx).flatMap(_.find(_.tmdbId == film)).map(o -> _)) match {
             case Some((o, p)) =>
               val (a, b) = (lfNb.probability(p.measures), lfJoint.probability(p.measures))
-              line(f"| $name | ${o.listing.title} @ ${o.venue} | $film | $a%.3f | $b%.3f | ${if (a >= nbScore.cut) "yes" else "no"} / ${if (b >= jointScore.cut) "yes" else "no"} |")
+              line(f"| $name | ${o.listing.title} @ ${o.venue} | $film | $a%.3f | $b%.3f | ${if a >= nbScore.cut then "yes" else "no"} / ${if b >= jointScore.cut then "yes" else "no"} |")
             case None => line(s"| $name | $key | $film | — | — | not among the calibration's pairs |")
           }
         }
@@ -1002,7 +1002,7 @@ object IdentityCalibrate {
               case (None, None)         => "any"
               case (None, Some(h))      => f"≤ $h%.0f"
               case (Some(l), None)      => f"≥ $l%.0f"
-              case (Some(l), Some(h))   => if (l == h) f"$l%.0f" else f"$l%.0f … $h%.0f"
+              case (Some(l), Some(h))   => if l == h then f"$l%.0f" else f"$l%.0f … $h%.0f"
             }
             line(f"| $range | ${b.positives} | ${b.negatives} | ${b.weight}%+.2f |")
           }
@@ -1011,7 +1011,7 @@ object IdentityCalibrate {
           }
           t.weights.missing.toSeq.sortBy(_._1).foreach { case (s, w) =>
             val c = t.weights.counts.getOrElse(s"missing:$s", Seq(0, 0))
-            line(f"| missing:$s | ${c.head} | ${c(1)} | $w%+.2f${if (t.weights.neutral.contains(s)) " (neutral)" else ""} |")
+            line(f"| missing:$s | ${c.head} | ${c(1)} | $w%+.2f${if t.weights.neutral.contains(s) then " (neutral)" else ""} |")
           }
           line()
         }
@@ -1022,12 +1022,12 @@ object IdentityCalibrate {
 
     private def quality(name: String, f: Fitted, rows: Seq[Row]): JsObject = {
         val h = heldOut(f, rows)
-        val brier = h.map { case (_, p, y) => val t = if (y) 1.0 else 0.0; (p - t) * (p - t) }.sum / h.size
-        val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if (y) p else 1 - p)) }.sum / h.size
+        val brier = h.map { case (_, p, y) => val t = if y then 1.0 else 0.0; (p - t) * (p - t) }.sum / h.size
+        val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if y then p else 1 - p)) }.sum / h.size
         val a = auc(h.map(x => x._1 -> x._3))
         val bins = (0 until 10).map { b =>
           val in = h.filter { case (_, p, _) => math.min(9, (p * 10).toInt) == b }
-          (b, in.size, if (in.isEmpty) Double.NaN else in.map(_._2).sum / in.size, if (in.isEmpty) Double.NaN else in.count(_._3).toDouble / in.size)
+          (b, in.size, if in.isEmpty then Double.NaN else in.map(_._2).sum / in.size, if in.isEmpty then Double.NaN else in.count(_._3).toDouble / in.size)
         }
         line(s"### Calibration, $name (held-out split: ${h.size} units, ${h.count(_._3)} same)")
         line()
@@ -1041,10 +1041,10 @@ object IdentityCalibrate {
         line("|---|---|---|---|")
         Seq(0.5, 0.8, 0.9, 0.95, 0.98, 0.99).foreach { t =>
           val acc = h.filter(_._2 >= t); val tp = acc.count(_._3); val allPos = h.count(_._3)
-          line(f"| $t%.2f | ${if (acc.isEmpty) Double.NaN else tp.toDouble / acc.size}%.4f | ${tp.toDouble / allPos}%.4f | ${acc.size - tp} of ${acc.size} |")
+          line(f"| $t%.2f | ${if acc.isEmpty then Double.NaN else tp.toDouble / acc.size}%.4f | ${tp.toDouble / allPos}%.4f | ${acc.size - tp} of ${acc.size} |")
         }
         line()
-        def js(x: Double) = if (x.isNaN) play.api.libs.json.JsNull else play.api.libs.json.JsNumber(BigDecimal(x))
+        def js(x: Double) = if x.isNaN then play.api.libs.json.JsNull else play.api.libs.json.JsNumber(BigDecimal(x))
         Json.obj("auc" -> js(a), "brier" -> js(brier), "logLoss" -> js(logLoss), "reliability" -> JsArray(bins.filter(_._2 > 0).map {
           case (b, n, mp, o) => Json.obj("bin" -> b, "pairs" -> n, "meanPredicted" -> js(mp), "observed" -> js(o)) }))
     }
@@ -1069,20 +1069,20 @@ object IdentityCalibrate {
       val testDecisions: Seq[(Double, Boolean)] = data.flatMap(_.lf).filter(p => split(p.obs) == "test").groupBy(_.obs).toSeq.flatMap { case (i, ps) =>
         evidence.get(i).filter(e => e.positive(Set.empty, 2) || e.contradicted).flatMap { ev =>
           val top = ps.maxBy(p => (lfFit.probability(p.measures), -p.tmdbId))
-          if (ev.contradicted && top.tmdbId != ev.tmdbId) None // the right film is unknown: not scored
+          if ev.contradicted && top.tmdbId != ev.tmdbId then None // the right film is unknown: not scored
           else Some((familyOf(i), ev.tmdbId, top.tmdbId, lfFit.probability(top.measures), !ev.contradicted && top.tmdbId == ev.tmdbId))
         }
       }.distinct.map(d => d._4 -> d._5)
       line("### Show-ratings threshold")
       line()
       line(f"Target: among pairs whose ratings would be shown, the wrong share must not exceed today's measured wrong rate, ${100 * todayWrong}%.2f%%.")
-      line(f"Derived on the calibration split: p ≥ $showT%.4f. Held out: $tw wrong of $tn shown (${if (tn == 0) 0.0 else 100.0 * tw / tn}%.3f%%); recall of same-film units ${100.0 * testShown.count(x => x._2 && x._1 >= showT) / math.max(1, testSame)}%.1f%%; production's contradicted filings shown: ${testContradicted.count(_._1 >= showT)} of ${testContradicted.size}.")
+      line(f"Derived on the calibration split: p ≥ $showT%.4f. Held out: $tw wrong of $tn shown (${if tn == 0 then 0.0 else 100.0 * tw / tn}%.3f%%); recall of same-film units ${100.0 * testShown.count(x => x._2 && x._1 >= showT) / math.max(1, testSame)}%.1f%%; production's contradicted filings shown: ${testContradicted.count(_._1 >= showT)} of ${testContradicted.size}.")
       line()
       line("| p ≥ | held-out units shown | wrong | wrong rate | per-decision: shown / wrong |")
       line("|---|---|---|---|---|")
       Seq(0.5, 0.8, 0.9, 0.95, showT, 0.99).distinct.sorted.foreach { t =>
         val (w, n) = wrongAt(testShown, t); val (dw, dn) = wrongAt(testDecisions, t)
-        line(f"| $t%.4f | $n | $w | ${if (n == 0) 0.0 else 100.0 * w / n}%.3f%% | $dn / $dw |")
+        line(f"| $t%.4f | $n | $w | ${if n == 0 then 0.0 else 100.0 * w / n}%.3f%% | $dn / $dw |")
       }
       line()
       ShowCut(showT, tw, tn, testShown, testSame)
@@ -1098,7 +1098,7 @@ object IdentityCalibrate {
         // one-sided 95% upper bound under epsilon.
         val cut = cfg.epsilon match {
           case None      => pos.headOption.getOrElse(0.0)
-          case Some(eps) => (0 to pos.size).reverse.find(i => upper95(i, pos.size) <= eps).map(i => if (i == 0) pos.headOption.getOrElse(0.0) else pos(i - 1)).getOrElse(0.0)
+          case Some(eps) => (0 to pos.size).reverse.find(i => upper95(i, pos.size) <= eps).map(i => if i == 0 then pos.headOption.getOrElse(0.0) else pos(i - 1)).getOrElse(0.0)
         }
         val test = units(rows, "test", f.probability)
         val fp = test.count(t => t._2 && t._1 < cut); val np = test.count(_._2)
@@ -1131,8 +1131,8 @@ object IdentityCalibrate {
           val st = stats(rs)
           val perCountry = rs.groupBy(_.country).toSeq.sortBy(_._1).map { case (c, sub) => val s = stats(sub); f"$c ${s.fp}/${s.pos}" }.mkString(", ")
           val verdict =
-            if (st.fp == 0) "certified: never fired on a same-film unit"
-            else if (st.upper <= todayWrong) f"within today's wrong rate (${st.fp} false vetoes), an ordinary negative weight rather than a cannot-link"
+            if st.fp == 0 then "certified: never fired on a same-film unit"
+            else if st.upper <= todayWrong then f"within today's wrong rate (${st.fp} false vetoes), an ordinary negative weight rather than a cannot-link"
             else "too strict: vetoes true matches beyond today's wrong rate"
           line(f"| $name | ${st.fp} of ${st.pos} (${100 * st.falseVeto}%.3f%%) | ${100 * st.upper}%.3f%% | ${st.tn} of ${st.neg} (${100 * st.trueVeto}%.2f%%) | $perCountry | $verdict |")
           Json.obj("veto" -> name, "falseVetoes" -> st.fp, "same" -> st.pos, "trueVetoes" -> st.tn, "different" -> st.neg,
@@ -1193,7 +1193,7 @@ object IdentityCalibrate {
           t.bins.exists(bin => d._1.endsWith(s"[${edge(bin.atLeast)}..${edge(bin.atMost)}]") && bin.positives + bin.negatives >= 30) ||
             t.counts.get(d._1.dropWhile(_ != '=').drop(1)).exists(_.sum >= 30) || d._1.contains("[")
         }
-        if (diffs.sizeIs < 3) { line(s"- $name: fewer than 3 comparable weights"); return }
+        if diffs.sizeIs < 3 then { line(s"- $name: fewer than 3 comparable weights"); return }
         val deltas = diffs.map(d => math.abs(d._2 - d._3))
         val (xs, ys) = (diffs.map(_._2), diffs.map(_._3))
         val (mx, my) = (xs.sum / xs.size, ys.sum / ys.size)
@@ -1237,11 +1237,11 @@ object IdentityCalibrate {
       data.foreach { d =>
         d.prodFilms.values.toSeq.sortBy(_.id).foreach { f =>
           f.tmdbId.flatMap(d.details).foreach { det =>
-            if (f.imdbId.isDefined && det.imdbId.isDefined && f.imdbId != det.imdbId)
+            if f.imdbId.isDefined && det.imdbId.isDefined && f.imdbId != det.imdbId then
               crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${edge(det.film.year)}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
             f.ratingUrls.foreach { u =>
               val slugYear = """[-_](\d{4})/?$""".r.findFirstMatchIn(u).map(_.group(1).toInt)
-              if (slugYear.exists(y => det.film.year.exists(ty => math.abs(ty - y) > 1)))
+              if slugYear.exists(y => det.film.year.exists(ty => math.abs(ty - y) > 1)) then
                 crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${edge(det.film.year)}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
             }
           }
@@ -1261,7 +1261,7 @@ object IdentityCalibrate {
       lf2.zip(data.flatMap(_.lf)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
         r.label(Set.empty).observed { y =>
           val p = lfFit.probability(r.measures)
-          if ((p >= 0.5) != y) {
+          if (p >= 0.5) != y then {
             val o = obsAll(pr.obs)
             samples.append(s"listing-film\t${"%.4f".format(p)}\t$y\t${o.country}\t${o.venue}\t${o.listing.rawTitle.getOrElse(o.listing.title)}\ttmdb ${pr.tmdbId}\t" +
               s"${IdentityCalibration(version = "", scopes = Map(IdentityMeasures.ListingFilm -> lfFit.model)).explain(IdentityMeasures.ListingFilm, r.measures, 8)}\n")
@@ -1271,7 +1271,7 @@ object IdentityCalibrate {
       ll2.zip(data.flatMap(_.ll)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
         r.label(Set.empty).observed { y =>
           val p = llFit.probability(r.measures)
-          if ((p >= 0.5) != y) {
+          if (p >= 0.5) != y then {
             val (a, b) = (obsAll(pr.a), obsAll(pr.b))
             samples.append(s"listing-listing\t${"%.4f".format(p)}\t$y\t${a.country}\t${a.venue} / ${b.venue}\t${a.listing.rawTitle.getOrElse(a.listing.title)}\t${b.listing.rawTitle.getOrElse(b.listing.title)}\t" +
               s"${IdentityCalibration(version = "", scopes = Map(IdentityMeasures.ListingListing -> llFit.model)).explain(IdentityMeasures.ListingListing, r.measures, 8)}\n")
@@ -1294,7 +1294,7 @@ object IdentityCalibrate {
         scopes = Map(
           IdentityMeasures.ListingFilm -> lfFit.model.copy(thresholds = Map(
             "showRatings" -> Threshold(showT, Map("targetWrongRate" -> todayWrong,
-              "heldOutWrongRate" -> (if (tn == 0) 0.0 else tw.toDouble / tn),
+              "heldOutWrongRate" -> (if tn == 0 then 0.0 else tw.toDouble / tn),
               "heldOutRecall" -> testShown.count(x => x._2 && x._1 >= showT).toDouble / math.max(1, testSame)),
               "lowest cut whose wrong share (labelled pairs + production's contradicted filings, per unit) on the calibration split has a one-sided 95% upper bound within today's measured wrong rate"),
             "cannotLink" -> Threshold(lfCl, lfClM, clBasis))),
@@ -1328,10 +1328,10 @@ object IdentityCalibrate {
             "rawTitle" -> o.listing.rawTitle, "originalTitle" -> o.listing.originalTitle, "year" -> o.listing.year,
             "runtime" -> o.listing.runtime, "directors" -> o.listing.directors, "filmUrl" -> o.filmUrl,
             "family" -> familyOf(i), "split" -> split(i), "tmdbId" -> e.tmdbId,
-            "status" -> (if (e.contradicted) "contradicted" else "corroborated"),
+            "status" -> (if e.contradicted then "contradicted" else "corroborated"),
             "corroborated3" -> e.positive(Set.empty, 3),
             "agree" -> e.agree.toSeq.sorted, "deny" -> e.deny.toSeq.sorted,
-            "negatives" -> (if (e.contradicted) Seq.empty[Int] else negatives.getOrElse(i, Nil).filter(_ != e.tmdbId).distinct.sorted))
+            "negatives" -> (if e.contradicted then Seq.empty[Int] else negatives.getOrElse(i, Nil).filter(_ != e.tmdbId).distinct.sorted))
         }
         // Pairs of the held-out split only: the benchmark reads nothing else, and the fitting splits'
         // pairs are regenerated by this script (they would multiply the file for no reader).

@@ -2,8 +2,8 @@ package scripts
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import scripts.DecorationDiscovery._
-import services.identity.TakeJudgements.Verdict.{Confirmed => Confirmed_, Denied => Denied_, Unjudged => Unjudged_}
+import scripts.DecorationDiscovery.*
+import services.identity.TakeJudgements.Verdict.{Confirmed as Confirmed_, Denied as Denied_, Unjudged as Unjudged_}
 import services.identity.vocabulary.TitleDecorations
 import services.titles.rules.TitleRuleTable
 

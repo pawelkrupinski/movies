@@ -1009,7 +1009,7 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   private type BroadcastGroup = (models.Country, String, Seq[String])
 
   private val germanBroadcastGroups: Seq[BroadcastGroup] = {
-    import models.Country._
+    import models.Country.*
     Seq(
       (Germany, "Royal Ballet & Opera: Romeo und Julia", Seq(
         "RBO 26/27: Romeo und Julia (Royal Ballet) (Aufz.)",
@@ -1030,7 +1030,7 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   }
 
   private val britishBroadcastGroups: Seq[BroadcastGroup] = {
-    import models.Country._
+    import models.Country.*
     Seq(
       (UnitedKingdom, "Royal Ballet & Opera: Swan Lake", Seq(
         "RBO Cinema Season 2026-27: Swan Lake",
@@ -1049,7 +1049,7 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   }
 
   private val americanAndPolishBroadcastGroups: Seq[BroadcastGroup] = {
-    import models.Country._
+    import models.Country.*
     Seq(
       (UnitedStates, "The Metropolitan Opera: Otello", Seq(
         "The Metropolitan Opera 2026/27: Otello",

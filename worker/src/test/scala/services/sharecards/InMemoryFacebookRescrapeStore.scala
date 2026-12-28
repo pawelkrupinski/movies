@@ -6,7 +6,7 @@ import scala.concurrent.duration.FiniteDuration
 /** [[FacebookRescrapeStore]] in a map — what several simulated workers share in a spec, the way
  *  the fleet shares the Mongo collection. Same contract, pinned by `FacebookRescrapeStoreContractSpec`. Each entry is
  *  kept as [[MongoFacebookRescrapeStore]] stores it, written to BSON and read back. */
-class InMemoryFacebookRescrapeStore extends FacebookRescrapeStore {
+open class InMemoryFacebookRescrapeStore extends FacebookRescrapeStore {
   // key -> (entry, enqueued at)
   private val entries  = collection.mutable.LinkedHashMap.empty[String, (RescrapeEntry, Instant)]
   private def put(key: String, entry: RescrapeEntry, enqueued: Instant): Unit = {
@@ -22,8 +22,8 @@ class InMemoryFacebookRescrapeStore extends FacebookRescrapeStore {
     added.count { e =>
       entries.get(e.key) match {
         case Some((waiting, enqueued)) =>
-          val promoted = if (e.kind == RescrapeKind.Page) waiting.copy(target = e.target) else waiting
-          put(e.key, if (e.notBefore.isAfter(waiting.notBefore)) promoted.copy(notBefore = e.notBefore) else promoted, enqueued)
+          val promoted = if e.kind == RescrapeKind.Page then waiting.copy(target = e.target) else waiting
+          put(e.key, if e.notBefore.isAfter(waiting.notBefore) then promoted.copy(notBefore = e.notBefore) else promoted, enqueued)
           askedAgain(e.key) = askedAgain.get(e.key).filter(_.isAfter(e.notBefore)).getOrElse(e.notBefore)
           false
         case None =>
@@ -59,19 +59,19 @@ class InMemoryFacebookRescrapeStore extends FacebookRescrapeStore {
 
   def retry(claimed: RescrapeEntry, at: Instant, refund: services.tasks.AttemptRefund): Unit = serial.run {
     ifStillClaimed(claimed)(enqueued =>
-      put(claimed.key, claimed.copy(notBefore = at, attempts = if (refund == services.tasks.AttemptRefund.Keep) claimed.attempts else claimed.attempts - 1), enqueued))
+      put(claimed.key, claimed.copy(notBefore = at, attempts = if refund == services.tasks.AttemptRefund.Keep then claimed.attempts else claimed.attempts - 1), enqueued))
   }
 
   def takeSlot(now: Instant, spacing: FiniteDuration, slack: FiniteDuration): Boolean = serial.run {
     val due = nextSlot.forall(!_.isAfter(now))
-    if (due) {
+    if due then {
       val floor = now.minusMillis(slack.toMillis)
       nextSlot = Some(nextSlot.filter(_.isAfter(floor)).getOrElse(floor).plusMillis(spacing.toMillis))
     }
     due
   }
 
-  def holdSlots(until: Instant): Unit = serial.run { nextSlot = Some(nextSlot.fold(until)(s => if (s.isAfter(until)) s else until)) }
+  def holdSlots(until: Instant): Unit = serial.run { nextSlot = Some(nextSlot.fold(until)(s => if s.isAfter(until) then s else until)) }
 
   def waitingPages(country: String): Long = serial.run(entries.values.count { case (e, _) => e.country == country && RescrapeKind.Pages.contains(e.kind) }.toLong)
 

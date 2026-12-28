@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.{HttpFetch, HttpStatusException, InMemoryFleetHostPace, MutableClock, RetryingHttpFetch}
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * TMDB asked through the chain production asks it through (`HttpWiring.pacedWire`): a transient failure is retried
@@ -38,13 +38,13 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
   }
 
   "TmdbClient" should "have a transient TMDB 500 asked again by the chain, and succeed on the next try" in {
-    val wire = new FakeWire(n => if (n == 1) throw status(500) else ExternalIds)
+    val wire = new FakeWire(n => if n == 1 then throw status(500) else ExternalIds)
     client(wire).imdbId(TmdbId(27205)) shouldBe Some(ImdbId("tt1375666"))
     wire.calls shouldBe 2
   }
 
   it should "have a request timeout asked again by the chain" in {
-    val wire = new FakeWire(n => if (n == 1) throw new java.net.http.HttpTimeoutException("request timed out") else ExternalIds)
+    val wire = new FakeWire(n => if n == 1 then throw new java.net.http.HttpTimeoutException("request timed out") else ExternalIds)
     client(wire).imdbId(TmdbId(27205)) shouldBe Some(ImdbId("tt1375666"))
     wire.calls shouldBe 2
   }
@@ -68,7 +68,7 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "wait out a 429 at the gate and read the answer after it" in {
-    val wire = new FakeWire(n => if (n == 1) throw status(429, Some(2.seconds)) else ExternalIds)
+    val wire = new FakeWire(n => if n == 1 then throw status(429, Some(2.seconds)) else ExternalIds)
     client(wire).imdbId(TmdbId(27205)) shouldBe Some(ImdbId("tt1375666"))
     wire.calls shouldBe 2
   }

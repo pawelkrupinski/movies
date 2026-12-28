@@ -36,9 +36,9 @@ final class MissingFixtureFill(held: MissingFixtures.Refetch => Boolean, fetch: 
 
     def work(): Unit = {
       var index = next.getAndIncrement()
-      while (index < order.size && nanoTime() < deadline) {
+      while index < order.size && nanoTime() < deadline do {
         val gap = order(index)
-        if (held(gap)) alreadyHeld.incrementAndGet()
+        if held(gap) then alreadyHeld.incrementAndGet()
         else sign(gap.url) match {
           // masks a credential this fill holds no key for: never asked with the mask in it
           case None => unsigned.incrementAndGet()
@@ -55,7 +55,7 @@ final class MissingFixtureFill(held: MissingFixtures.Refetch => Boolean, fetch: 
             failed.incrementAndGet()
             failures.computeIfAbsent(e.getClass.getSimpleName, _ => new AtomicInteger(0)).incrementAndGet()
             // A 404 is an answer, remembered in the fill's own tree; anything else the origin may refuse again.
-            if (!ReadOutcome.isAbsent(e)) refused.add(gap)
+            if !ReadOutcome.isAbsent(e) then refused.add(gap)
           }
         }
         index = next.getAndIncrement()
@@ -90,7 +90,7 @@ object MissingFixtureFill {
   final case class Outcome(listed: Int, fetched: Int, failed: Int, alreadyHeld: Int, unsigned: Int, unreached: Int, failures: Map[String, Int],
                            refused: Seq[MissingFixtures.Refetch] = Nil) {
     def describe: String =
-      s"$listed listed: $fetched fetched, $failed failed${if (failures.isEmpty) "" else failures.toSeq.sorted.map { case (k, n) => s"$k $n" }.mkString(" (", ", ", ")")}, " +
+      s"$listed listed: $fetched fetched, $failed failed${if failures.isEmpty then "" else failures.toSeq.sorted.map { case (k, n) => s"$k $n" }.mkString(" (", ", ", ")")}, " +
         s"$alreadyHeld already held, $unsigned needing a key this fill lacks, $unreached left for the next leg"
   }
 
@@ -133,7 +133,7 @@ object MissingFixtureFill {
           scala.util.Try(recorded.post(gap.url, body.text, body.contentType).length).isSuccess
       case None =>
         Seq("BYTES", "GET").exists(verb => verdicts.lookup(ImdbId(CachingEnrichmentFetch.keyOf(verb, gap.url)).value).exists(_.definitive)) ||
-          scala.util.Try(if (gap.verb == "BYTES") recorded.getBytes(gap.url).length else recorded.get(gap.url).length).isSuccess
+          scala.util.Try(if gap.verb == "BYTES" then recorded.getBytes(gap.url).length else recorded.get(gap.url).length).isSuccess
     }
   }
 
@@ -150,7 +150,7 @@ object MissingFixtureFill {
   def interleavedByHost(gaps: Seq[MissingFixtures.Refetch]): Seq[MissingFixtures.Refetch] = {
     val byHost = gaps.groupBy(g => scala.util.Try(java.net.URI.create(g.url).getHost).toOption.flatMap(Option(_)).getOrElse(""))
       .toSeq.sortBy(_._1).map(_._2)
-    val longest = if (byHost.isEmpty) 0 else byHost.map(_.size).max
+    val longest = if byHost.isEmpty then 0 else byHost.map(_.size).max
     (0 until longest).flatMap(i => byHost.flatMap(_.lift(i)))
   }
 }

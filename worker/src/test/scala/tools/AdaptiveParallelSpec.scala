@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.concurrent.TrieMap
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
 
@@ -22,7 +22,7 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
   it should "halve the pool on each throttle, and retry the throttled item" in {
     val throttledOnce = TrieMap.empty[Int, Unit]
     val (results, stats) = AdaptiveParallel.map(1 to 20, workers = 8, sleep = noSleep)(_ == Throttled) { i =>
-      if (i <= 2 && throttledOnce.putIfAbsent(i, ()).isEmpty) throw Throttled else i
+      if i <= 2 && throttledOnce.putIfAbsent(i, ()).isEmpty then throw Throttled else i
     }
     results.map(_._2.get) shouldBe (1 to 20)
     stats.calls shouldBe 22
@@ -73,7 +73,7 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
     val thrown = new java.util.concurrent.atomic.AtomicReference[Throwable]()
     val run = DedicatedThreads.unstarted(() =>
       AnyThrowable.captured(AdaptiveParallel.map(1 to 10, workers = 3, sleep = noSleep)(_ => false) { i =>
-        if (i == 4) throw new LinkageError("fatal") else i
+        if i == 4 then throw new LinkageError("fatal") else i
       }).left.foreach(thrown.set))
     run.setDaemon(true)
     run.start()
@@ -84,7 +84,7 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
 
   it should "keep a non-throttle failure as that item's answer, without retrying" in {
     val (results, stats) = AdaptiveParallel.map(Seq(1, 2), workers = 2, sleep = noSleep)(_ == Throttled) { i =>
-      if (i == 1) throw new IllegalArgumentException("bad") else i
+      if i == 1 then throw new IllegalArgumentException("bad") else i
     }
     results.head._2.isFailure shouldBe true
     results(1)._2.get shouldBe 2

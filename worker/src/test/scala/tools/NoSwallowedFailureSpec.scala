@@ -229,26 +229,26 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     var i = 0
     var inString = false
     def blank(from: Int, until: Int): Unit =
-      (from until until).foreach(k => if (out(k) != '\n') out(k) = ' ')
-    while (i < src.length) {
+      (from until until).foreach(k => if out(k) != '\n' then out(k) = ' ')
+    while i < src.length do {
       val c = src(i)
-      if (inString) {
-        if (c == '\\') i += 1
-        else if (c == '"' || c == '\n') inString = false
+      if inString then {
+        if c == '\\' then i += 1
+        else if c == '"' || c == '\n' then inString = false
         i += 1
-      } else if (src.startsWith("\"\"\"", i)) {
+      } else if src.startsWith("\"\"\"", i) then {
         val end = src.indexOf("\"\"\"", i + 3)
-        i = if (end < 0) src.length else end + 3
-      } else if (c == '"') { inString = true; i += 1 }
-      else if (src.startsWith("//", i)) {
+        i = if end < 0 then src.length else end + 3
+      } else if c == '"' then { inString = true; i += 1 }
+      else if src.startsWith("//", i) then {
         val end = src.indexOf('\n', i)
-        val stop = if (end < 0) src.length else end
+        val stop = if end < 0 then src.length else end
         blank(i, stop); i = stop
-      } else if (src.startsWith("/*", i)) {
+      } else if src.startsWith("/*", i) then {
         val end = src.indexOf("*/", i + 2)
-        val stop = if (end < 0) src.length else end + 2
+        val stop = if end < 0 then src.length else end + 2
         blank(i, stop); i = stop
-      } else if (c == '\'' && i + 2 < src.length && src(i + 2) == '\'') i += 3   // a char literal such as '(' or '"'
+      } else if c == '\'' && i + 2 < src.length && src(i + 2) == '\'' then i += 3   // a char literal such as '(' or '"'
       else i += 1
     }
     out.toString
@@ -258,16 +258,16 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
   private def closing(src: String, open: Int): Int = {
     var depth = 0
     var i = open
-    while (i < src.length) {
+    while i < src.length do {
       src(i) match {
         case '"' =>
-          if (src.startsWith("\"\"\"", i)) { val e = src.indexOf("\"\"\"", i + 3); i = if (e < 0) src.length else e + 2 }
-          else { i += 1; while (i < src.length && src(i) != '"') { if (src(i) == '\\') i += 1; i += 1 } }
+          if src.startsWith("\"\"\"", i) then { val e = src.indexOf("\"\"\"", i + 3); i = if e < 0 then src.length else e + 2 }
+          else { i += 1; while i < src.length && src(i) != '"' do { if src(i) == '\\' then i += 1; i += 1 } }
         case '\'' if i + 2 < src.length && src(i + 2) == '\'' => i += 2
         case '(' | '{' | '[' => depth += 1
         case ')' | '}' | ']' =>
           depth -= 1
-          if (depth == 0) return i
+          if depth == 0 then return i
         case _ =>
       }
       i += 1
@@ -279,10 +279,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
   private def enclosingBrace(src: String, at: Int): Int = {
     var depth = 0
     var k = at - 1
-    while (k >= 0) {
+    while k >= 0 do {
       src(k) match {
         case '}' => depth += 1
-        case '{' => if (depth == 0) return k else depth -= 1
+        case '{' => if depth == 0 then return k else depth -= 1
         case _ =>
       }
       k -= 1
@@ -294,10 +294,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
   private def caseBody(src: String, from: Int): String = {
     var depth = 0
     var i = from
-    while (i < src.length) {
+    while i < src.length do {
       src(i) match {
         case '(' | '{' | '[' => depth += 1
-        case ')' | '}' | ']' => if (depth == 0) return src.substring(from, i) else depth -= 1
+        case ')' | '}' | ']' => if depth == 0 then return src.substring(from, i) else depth -= 1
         case 'c' if depth == 0 && src.startsWith("case ", i) && (i == 0 || !src(i - 1).isLetterOrDigit) =>
           return src.substring(from, i)
         case _ =>
@@ -313,12 +313,12 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     val Call = """^\s*\.\s*(\w+)""".r
     var i = from
     var more = true
-    while (more) Call.findPrefixMatchOf(src.substring(i)) match {
+    while more do Call.findPrefixMatchOf(src.substring(i)) match {
       // …and at a `recover`: its handler is judged by the handler rule, once, not twice.
       case Some(m) if !Set("getOrElse", "toOption", "fold", "recover", "recoverWith")(m.group(1)) =>
         val after = i + m.end
         val next  = src.indexWhere(c => !c.isWhitespace, after)
-        i = if (next >= 0 && (src(next) == '(' || src(next) == '{')) closing(src, next) + 1 else after
+        i = if next >= 0 && (src(next) == '(' || src(next) == '{') then closing(src, next) + 1 else after
       case _ => more = false
     }
     i
@@ -384,7 +384,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
 
   /** Shape 3: a `Try` around a read or parse, answered with `.toOption` / `.getOrElse`. */
   private def swallowedReads(file: String, raw: String): Seq[Site] =
-    if (!isClient(file)) Nil
+    if !isClient(file) then Nil
     else triesAnswered(file, raw, SwallowingAnswer)(body => ReadCall.findFirstIn(ScalarParse.replaceAllIn(body, "")).isDefined)
 
   /** Each `Try` of the source whose body `reads`, its chain ended by `answer`. */
@@ -406,7 +406,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
   /** Shape 4: a `Try` around an awaited Mongo read in repository code, answered with anything but
    *  the failure itself. */
   private def swallowedRepositoryReads(file: String, raw: String): Seq[Site] =
-    if (!raw.contains("MongoCollection") && !raw.contains("MongoDatabase")) Nil
+    if !raw.contains("MongoCollection") && !raw.contains("MongoDatabase") then Nil
     else triesAnswered(file, raw, AnyAnswer)(body => body.contains("Await.result(") && MongoReadCall.findFirstIn(body).isDefined)
 
   private val Allowed: Map[(String, String, String), String] = Allowlist ++ HttpReadBacklog.Swallows ++ RepositoryReadSwallows.Swallows

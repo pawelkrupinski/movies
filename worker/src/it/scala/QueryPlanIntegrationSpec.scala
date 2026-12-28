@@ -26,7 +26,7 @@ import models.TaskType
 
 import java.time.LocalDateTime
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.SpecClock.given
 
 /**
@@ -63,7 +63,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
     val recorded = plansOf("readmodel") { db =>
       val rm = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       tools.ReadModelSnapshot.loadInto(rm, tools.ReadModelSnapshot.read())
-      counted = for (m <- rm.countMovies().answered; s <- rm.countScreenings().answered) yield (m, s)
+      counted = for m <- rm.countMovies().answered; s <- rm.countScreenings().answered yield (m, s)
       rm.close()
     }
     counted.exists { case (m, s) => m > 100 && s > 100 } shouldBe true
@@ -96,7 +96,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       val store = new MongoFacebookRescrapeStore(db.getCollection[Document](services.facebook.MongoFacebookSlots.Collection))
       awaitIndexes(db, services.facebook.MongoFacebookSlots.Collection, 2)
       val t0 = Far
-      store.add((1 to 30).map(i => RescrapeEntry("pl", RescrapeTarget.Page(s"https://kinowo.net/f/$i", previewed = true), t0.plusSeconds(i.toLong * (if (i % 2 == 0) 1 else 1000)))))
+      store.add((1 to 30).map(i => RescrapeEntry("pl", RescrapeTarget.Page(s"https://kinowo.net/f/$i", previewed = true), t0.plusSeconds(i.toLong * (if i % 2 == 0 then 1 else 1000)))))
       store.add(Seq(RescrapeEntry("us", RescrapeTarget.FilmPages("us", CardId("film-1")), t0)))
       store.hasDue("pl", RescrapeKind.Page, t0.plusSeconds(100)) shouldBe true
       val claimed = store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).get

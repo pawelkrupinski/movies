@@ -1,10 +1,12 @@
 package scripts
 
+import scala.compiletime.asMatchable
+
 import tools.TempDirectories
 import models.Country
 import org.bson.{BsonArray, BsonDocument, BsonString}
 import play.api.libs.json.Json
-import services.identity._
+import services.identity.*
 import services.identity.agreement.InMemoryAgreementVerdicts
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -15,7 +17,7 @@ import java.nio.file.{Files, Path, Paths}
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Locale
 import scala.annotation.nowarn
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 import tools.OlderRefTypes.TmdbFilm
@@ -52,13 +54,13 @@ object IdentitySlice {
   import services.identity.agreement.*
 
   final case class Selector(venue: Option[String], title: Option[String], exact: Boolean) {
-    def label: String = (if (exact) "key" else "match") + s" ${venue.getOrElse("*")} | ${title.getOrElse("*")}"
+    def label: String = (if exact then "key" else "match") + s" ${venue.getOrElse("*")} | ${title.getOrElse("*")}"
     def selects(l: Listing): Boolean =
-      if (exact) venue.forall(_ == l.venue) && title.forall(_ == l.rawTitle)
+      if exact then venue.forall(_ == l.venue) && title.forall(_ == l.rawTitle)
       else venue.forall(v => folded(l.venue).contains(folded(v))) && title.forall(t => folded(l.rawTitle).contains(folded(t)))
     /** A name for its slice's directory: readable, and unique by a hash of the whole selector. */
     def directoryName: String = {
-      val readable = s"${venue.getOrElse("")}-${title.getOrElse("")}".map(c => if (c.isLetterOrDigit) c.toLower else '-').replaceAll("-+", "-").take(60)
+      val readable = s"${venue.getOrElse("")}-${title.getOrElse("")}".map(c => if c.isLetterOrDigit then c.toLower else '-').replaceAll("-+", "-").take(60)
       f"$readable-${label.hashCode & 0x7fffffff}%08x"
     }
   }
@@ -122,7 +124,7 @@ object IdentitySlice {
   // `--venue` and `--title` pair up: a second of either starts the next selector
   private def pend(o: Options, venue: Option[String] = None, title: Option[String] = None): Options = {
     val (v, t) = o.pending
-    if ((venue.isDefined && v.isDefined) || (title.isDefined && t.isDefined)) pend(flush(o), venue, title)
+    if (venue.isDefined && v.isDefined) || (title.isDefined && t.isDefined) then pend(flush(o), venue, title)
     else o.copy(pending = (venue.orElse(v), title.orElse(t)))
   }
   private def flush(o: Options): Options = o.pending match {
@@ -137,7 +139,7 @@ object IdentitySlice {
   /** One selector a line: `venue<TAB>raw title` (exact; `*` any venue), or `--venue S --title S` (substrings). */
   def batch(file: Path): Seq[Selector] = Files.readAllLines(file, StandardCharsets.UTF_8).asScala.toSeq.map(_.trim)
     .filter(l => l.nonEmpty && !l.startsWith("#")).flatMap { line =>
-      if (line.startsWith("--")) parse(words(line)).selectors
+      if line.startsWith("--") then parse(words(line)).selectors
       else line.split("\t", -1) match {
         case Array(venue, title, _*) => Seq(Selector(Option(venue).filter(v => v.nonEmpty && v != "*"), Some(title), exact = true))
         case _ => sys.error(s"batch line wants 'venue<TAB>raw title' or '--venue S --title S': $line")
@@ -187,12 +189,12 @@ object IdentitySlice {
     lazy val enrichers: Seq[services.cinemas.common.DetailEnricher] = {
       val catalog = new services.cinemas.CinemaScraperCatalog(fetch, venueClock, clock, normalizer)
       // filed by City since 89fc69800, by the city's slug before it: this file is dropped into refs from either side
-      def filedUnder(key: Any, city: models.City) = key match { case slug: String => slug == city.slug.toString; case other => other == city }
+      def filedUnder(key: Any, city: models.City) = key.asMatchable match { case slug: String => slug == city.slug.toString; case other => other == city }
       // a venue's reader of its film pages: its `filmPageReader`, carried through every wrapper (2026-12-27); found by type
       // in an older ref, which has none
       def readerOf(scraper: services.cinemas.common.CinemaScraper): Option[services.cinemas.common.DetailEnricher] =
         OlderRefs.call(scraper, "filmPageReader") match {
-          case Some(reader: Option[?]) => reader.collect { case de: services.cinemas.common.DetailEnricher => de }
+          case Some(reader: Option[?]) => reader.flatMap(_.asMatchable match { case de: services.cinemas.common.DetailEnricher => Some(de); case _ => None })
           case _                       => Some(scraper).collect { case de: services.cinemas.common.DetailEnricher => de }
         }
       val venues = country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
@@ -240,7 +242,7 @@ object IdentitySlice {
   final class Asking(inner: IdentityLookups, unansweredAs: Answer[Nothing] = Answer.Unknown) extends IdentityLookups {
     val unanswered: java.util.Set[String] = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
     private def noted[A](answer: Answer[A], question: => String): Answer[A] =
-      if (answer == Answer.Unknown) { unanswered.add(question); unansweredAs } else answer
+      if answer == Answer.Unknown then { unanswered.add(question); unansweredAs } else answer
     override def hasDetail(listing: Listing): Boolean = inner.hasDetail(listing)
     override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[RefTmdbId], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = noted(inner.detail(listing), s"page ${listing.page.getOrElse(listing.key.venue)}")
@@ -256,9 +258,9 @@ object IdentitySlice {
    *  (or slice at the capture's code) to tell. No question unanswered: the answers are all there and the CODE decides
    *  otherwise. */
   def modelMovedWhy(unanswered: Seq[String], filed: tools.FiledAnswers): String = {
-    val named = unanswered.sorted.take(4).mkString("; ") + (if (unanswered.size > 4) s"; … ${unanswered.size - 4} more" else "")
-    if (unanswered.isEmpty) "[code] every question answered — this code's model decides it otherwise on the same answers"
-    else if (filed.live.nonEmpty) s"[a: new question] asks what the capture's code never did ($named) — recapture"
+    val named = unanswered.sorted.take(4).mkString("; ") + (if unanswered.size > 4 then s"; … ${unanswered.size - 4} more" else "")
+    if unanswered.isEmpty then "[code] every question answered — this code's model decides it otherwise on the same answers"
+    else if filed.live.nonEmpty then s"[a: new question] asks what the capture's code never did ($named) — recapture"
     else s"[a or b: capture keeps no live answers] unanswered: $named — the capture's model read these live and kept none, or " +
       "never asked them; recapture (it now keeps them) or slice at the capture's code to tell"
   }
@@ -370,7 +372,7 @@ object IdentitySlice {
     val part = dir.resolveSibling(s"${dir.getFileName}.part-${ProcessHandle.current.pid}")
     writeSliceFiles(part, slice)
     // what else the slice's directory holds (its `seeds`, IdentityDriftSlicesSpec's pinned seeds) stays with it
-    if (Files.isDirectory(dir)) Files.list(dir).iterator.asScala.filter(Files.isRegularFile(_))
+    if Files.isDirectory(dir) then Files.list(dir).iterator.asScala.filter(Files.isRegularFile(_))
       .filterNot(f => Files.exists(part.resolve(f.getFileName))).foreach(f => Files.copy(f, part.resolve(f.getFileName)))
     deleteTree(dir)
     Files.move(part, dir, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
@@ -446,7 +448,7 @@ object IdentitySlice {
 
   /** What refused each film `node` weighed, and what left it without one. */
   def printRefusals(node: DecisionTrace.Node): Unit = {
-    node.refusals.foreach(r => println(s"  refused by ${r.rule}: ${r.why}${r.film.fold("")(f => s" (tmdb $f)")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))
+    node.refusals.foreach(r => println(s"  refused by ${r.rule}: ${r.why}${r.film.fold("")(f => s" (tmdb $f)")}${if r.detail.nonEmpty then s" — ${r.detail}" else ""}"))
     node.blocker.foreach(b => println(s"  blocker: $b"))
   }
 
@@ -460,7 +462,7 @@ object IdentitySlice {
         val title  = record.map(f => s"${f.title} (${f.year.fold("?")(_.toString)})").orElse(d.fallback.flatMap(f => f.title.map(t => s"$t (${f.year.fold("?")(_.toString)})"))).getOrElse("")
         val take   = UnmatchedClusters.Take(country.code, key.venue, key.rawTitle, d.film, record.filter(_.imdbNumber > 0).map(f => f"tt${f.imdbNumber}%07d")
           .orElse(d.fallback.filter(_.source == "imdb").map(_.id)), d.basis.toString, title, d.agreed, d.fallback.filter(_.source != "imdb").map(f => s"${f.source}:${f.id}"))
-        val verdict = if (d.film.isEmpty && d.fallback.isEmpty) "-" else tools.OlderRefTypes.judgementWord(UnmatchedClusters.verdict(take, labels))
+        val verdict = if d.film.isEmpty && d.fallback.isEmpty then "-" else tools.OlderRefTypes.judgementWord(UnmatchedClusters.verdict(take, labels))
         TakeRow(selector, key, filmOf(d), title, d.basis.toString, d.confidence, model.decisionOf.get(key).map(filmOf).getOrElse("none"),
           (d.trace.rulesOf(key) ++ model.decisionOf.get(key).toSeq.flatMap(_.trace.rulesOf(key)).distinct).map(_.toString), node.flatMap(_.blocker).getOrElse(""),
           // the stage that decided last appends its why; the model's first line is its own
@@ -478,14 +480,14 @@ object IdentitySlice {
       val first = keys.minBy(ListingKey.serialised)
       println(s"\n== «${first.rawTitle}» — ${keys.map(_.venue).distinct.sorted.mkString(", ")}")
       keys.flatMap(byKey.get).groupBy(l => facts(l)).toSeq.sortBy(_._2.map(_.sortKey).min).foreach { case (line, alike) =>
-        println(s"listing ${alike.minBy(_.sortKey).venue} | ${alike.minBy(_.sortKey).rawTitle}${if (alike.size > 1) s" (and ${alike.size - 1} more billed alike)" else ""}")
+        println(s"listing ${alike.minBy(_.sortKey).venue} | ${alike.minBy(_.sortKey).rawTitle}${if alike.size > 1 then s" (and ${alike.size - 1} more billed alike)" else ""}")
         println(line)
       }
       model.decisionOf.get(first).foreach { d =>
         println(s"model: ${d.render}")
         d.trace.nodes.get(first).foreach { node =>
           node.searched.foreach(s => println(s"  searched: $s"))
-          if (node.candidates.nonEmpty) println(s"  pool: ${node.candidates.take(8).mkString("; ")}")
+          if node.candidates.nonEmpty then println(s"  pool: ${node.candidates.take(8).mkString("; ")}")
           printRefusals(node)
           val pool = node.candidates.map(_.takeWhile(_.isDigit)).toSet
           labels.filter(l => l.country == slice.country.code && IdentityJudgements.normalise(l.rawTitle) == IdentityJudgements.normalise(first.rawTitle) && (l.venue == "*" || l.venue == first.venue) && l.right &&
@@ -498,21 +500,21 @@ object IdentitySlice {
       }
       takes.filter(t => keys.contains(t.key)).groupBy(t => (t.film, t.title, t.basis, t.verdict)).toSeq.sortBy(_._1._1).foreach { case ((film, title, basis, verdict), at) =>
         val about = labels.filter(l => l.country == slice.country.code && at.exists(t => IdentityJudgements.normalise(t.key.rawTitle) == IdentityJudgements.normalise(l.rawTitle) && (l.venue == "*" || l.venue == t.key.venue)))
-          .map(l => s"${if (l.right) "right" else "wrong"} ${l.film} at ${l.venue} (${l.note})").distinct
-        println(s"TAKE ${if (at.size == 1) at.head.key.venue else s"at ${at.size} venues"}: $film '$title' via $basis — $verdict" +
-          (if (about.nonEmpty) about.mkString(" [", "; ", "]") else ""))
+          .map(l => s"${if l.right then "right" else "wrong"} ${l.film} at ${l.venue} (${l.note})").distinct
+        println(s"TAKE ${if at.size == 1 then at.head.key.venue else s"at ${at.size} venues"}: $film '$title' via $basis — $verdict" +
+          (if about.nonEmpty then about.mkString(" [", "; ", "]") else ""))
       }
     }
-    if (decided.open.nonEmpty) println(s"\nOPEN family questions (the recording holds no answer): ${decided.open.toSeq.map { case (f, q) => s"${f.label} '$q'" }.sorted.mkString(", ")}")
+    if decided.open.nonEmpty then println(s"\nOPEN family questions (the recording holds no answer): ${decided.open.toSeq.map { case (f, q) => s"${f.label} '$q'" }.sorted.mkString(", ")}")
   }
 
   /** What a listing bills and its stated facts — per listing, never merged by raw title. */
   def facts(l: Listing): String = {
-    def names(people: Seq[String]) = if (people.isEmpty) "-" else people.mkString(", ")
+    def names(people: Seq[String]) = if people.isEmpty then "-" else people.mkString(", ")
     s"  billed: title '${l.title}'${l.originalTitle.fold("")(o => s", original '$o'")}${l.searchTitle.fold("")(s => s", search '$s'")}${OlderRefs.optionalText(l, "properTitle").fold("")(s => s", proper '$s'")}; year ${l.year.fold("-")(_.toString)}, " +
       s"runtime ${l.runtime.fold("-")(_.toString)}, directors ${names(l.directors)}${l.page.fold("")(p => s", page $p")}" +
-      s"${if (l.catalogueIds.nonEmpty) s", ids ${l.catalogueIds.map(c => s"${c.source}:${c.id}").mkString(",")}" else ""}" +
-      s"${if (!l.screenings.isEmpty) s", screens ${l.screenings.days.headOption.fold("")(_.toString)}…${l.screenings.days.lastOption.fold("")(_.toString)}" else ""}"
+      s"${if l.catalogueIds.nonEmpty then s", ids ${l.catalogueIds.map(c => s"${c.source}:${c.id}").mkString(",")}" else ""}" +
+      s"${if !l.screenings.isEmpty then s", screens ${l.screenings.days.headOption.fold("")(_.toString)}…${l.screenings.days.lastOption.fold("")(_.toString)}" else ""}"
   }
 
   // ── main ─────────────────────────────────────────────────────────────────────────────────
@@ -530,7 +532,7 @@ object IdentitySlice {
     val (filed, prod) = mirror.fold((captured, tools.ProdState.none))(prodState(_, captured))
     val lacked = try dispatch(o, country, labels, filed, out, prod) finally { out.foreach(_.close()); mirror.foreach(_.close()) }
     System.err.println(f"[identity-slice] ${started.seconds}%.1fs")
-    if (lacked.nonEmpty) {
+    if lacked.nonEmpty then {
       System.err.println(s"[identity-slice] SLICE INCOMPLETE — the replay asked ${lacked.size} request(s) the slice does not hold (re-run with " +
         s"--recording to widen it from the recording):\n  ${lacked.distinct.take(20).mkString("\n  ")}")
       sys.exit(3)
@@ -550,7 +552,7 @@ object IdentitySlice {
   /** What the options ask: replay saved slices, the faithfulness check, a kept server, or slices of the recording. The requests a replay lacked. */
   private def dispatch(o: Options, country: Country, labels: Seq[UnmatchedClusters.Label], filed: tools.FiledAnswers,
                        out: Option[java.io.PrintWriter], prod: tools.ProdState): Seq[String] =
-    if (o.replay.nonEmpty) o.replay.flatMap { dir =>
+    if o.replay.nonEmpty then o.replay.flatMap { dir =>
       val slice = readSlice(dir)
       val opened = o.recording.map(r => openRecording(Recording(r, country), filed))
       replaySlice(slice, opened, labels, out, o.orders, o.modes, prod)
@@ -561,7 +563,7 @@ object IdentitySlice {
       val opened    = openRecording(recording, filed)
       val listings  = listingsOf(recording, opened.rows)
       // the index of a resolve that read a capture's live answers is that capture's own
-      val live      = if (filed.live.isEmpty) "" else s"-live${Integer.toHexString(filed.live.keySet.hashCode)}"
+      val live      = if filed.live.isEmpty then "" else s"-live${Integer.toHexString(filed.live.keySet.hashCode)}"
       val index     = indexOf(cache.resolve(s"index-${country.code}-${o.indexKey.getOrElse(o.ref)}$live.json.gz"), listings, opened)
       o.faithfulness match {
         case Some(takes) => faithfulness(recording, opened, index, takes, o, filed, out, prod); Nil
@@ -570,7 +572,7 @@ object IdentitySlice {
           o.serve match {
             case Some(socket) => serve(socket, session, o); Nil
             case None =>
-              if (o.selectors.isEmpty) sys.error("no selector: --venue/--title, --key or --batch")
+              if o.selectors.isEmpty then sys.error("no selector: --venue/--title, --key or --batch")
               slices(session, o, labels, out, prod)
           }
       }
@@ -596,7 +598,7 @@ object IdentitySlice {
     // a result read from the cache holds nothing of prod's moment, nor the slice an emitted case copies
     val results = o.results.filter(_ => prod.name.isEmpty && o.emitCase.isEmpty && o.emitSlice.isEmpty)
     def one(selector: Selector, seeds: Set[ListingKey]): SliceResult =
-      if (seeds.isEmpty) SliceResult(s"\n## ${selector.label}: no listing of recording ${session.recording.root} matches\n", Nil, Nil)
+      if seeds.isEmpty then SliceResult(s"\n## ${selector.label}: no listing of recording ${session.recording.root} matches\n", Nil, Nil)
       else kept(results.map(_.resolve(resultKey(selector, seeds, o, labels, country)))) {
           val report = new java.io.ByteArrayOutputStream()
           val takes  = new java.io.StringWriter()
@@ -613,7 +615,7 @@ object IdentitySlice {
           SliceResult(report.toString(StandardCharsets.UTF_8), takes.toString.linesIterator.filter(_.nonEmpty).toSeq, lacked)
         }
     val threads = math.max(1, math.min(o.threads, groups.size))
-    if (groups.size > 1) System.err.println(s"[identity-slice] ${groups.size} slice(s), $threads at a time${results.fold("")(r => s", results kept in $r")}")
+    if groups.size > 1 then System.err.println(s"[identity-slice] ${groups.size} slice(s), $threads at a time${results.fold("")(r => s", results kept in $r")}")
     val lacked = scala.collection.mutable.ListBuffer.empty[String]
     inOrder(groups, threads)(one.tupled) { result =>
       print(result.report)
@@ -663,10 +665,10 @@ object IdentitySlice {
     val o       = parse(args, Options(country = base.country, ref = base.ref, cache = base.cache, slices = base.slices))
     val labels  = o.labels.filter(Files.exists(_)).fold(Seq.empty[UnmatchedClusters.Label])(IdentityJudgements.labels)
     val out     = takesWriter(o)
-    if (o.selectors.isEmpty) sys.error("no selector: --venue/--title, --key or --batch")
+    if o.selectors.isEmpty then sys.error("no selector: --venue/--title, --key or --batch")
     val lacked = try slices(session, o, labels, out, tools.ProdState.none) finally out.foreach(_.close())
     System.err.println(f"[identity-slice] served a request of ${o.selectors.size} selector(s) in ${started.seconds}%.1fs")
-    if (lacked.isEmpty) 0
+    if lacked.isEmpty then 0
     else {
       println(s"[identity-slice] SLICE INCOMPLETE — ${lacked.size} request(s) the slices do not hold:\n  ${lacked.distinct.take(20).mkString("\n  ")}")
       3
@@ -705,7 +707,7 @@ object IdentitySlice {
   def openRecording(recording: Recording, filed: tools.FiledAnswers): RecordedCorpus.Opened = {
     require(Files.exists(recording.corpus), s"no corpus ${recording.corpus}")
     RecordedCorpus.open(recording.country, recording.corpus, settings.FixtureRoot(recording.root),
-      leaf => if (filed.live.isEmpty) leaf else new tools.FiledAnswers.LiveLeaf(filed.live, leaf))
+      leaf => if filed.live.isEmpty then leaf else new tools.FiledAnswers.LiveLeaf(filed.live, leaf))
   }
 
   def readsOf(opened: RecordedCorpus.Opened, fetch: tools.HttpFetch, gaps: TmdbIdentityLookups.Gaps, at: Instant,
@@ -714,7 +716,7 @@ object IdentitySlice {
 
   /** The recording's whole-corpus index at this ref: read from `path`, else resolved (minutes) and kept there. */
   def indexOf(path: Path, listings: Seq[Listing], opened: RecordedCorpus.Opened): IdentitySlicing.Index =
-    if (Files.exists(path)) readIndex(path, listings)
+    if Files.exists(path) then readIndex(path, listings)
     else {
       val started = tools.Stopwatch.start()
       System.err.println(s"[identity-slice] resolving the recording's ${listings.size} listings whole, once (kept in $path)")
@@ -733,7 +735,7 @@ object IdentitySlice {
   def sameCluster(selected: Seq[(Selector, Set[ListingKey])], index: IdentitySlicing.Index, widen: Int): Seq[(Selector, Set[ListingKey])] = {
     val groups = scala.collection.mutable.LinkedHashMap.empty[Any, (Selector, Set[ListingKey])]
     selected.zipWithIndex.foreach { case ((selector, seeds), i) =>
-      val core: Any = if (seeds.isEmpty) i else IdentitySlicing.select(index, seeds, widen).core
+      val core: Any = if seeds.isEmpty then i else IdentitySlicing.select(index, seeds, widen).core
       groups.updateWith(core) { case Some((first, before)) => Some(first -> (before ++ seeds)); case None => Some(selector -> seeds) }
     }
     groups.values.toSeq
@@ -778,33 +780,33 @@ object IdentitySlice {
     report(slice, wanted, decided, takes, labels)
     printProdState(prod, wanted, takes)
     printReplayNotices(slice, decided, replaying)
-    if (modes > 0) printProjectionModes(slice, decided, wanted, takes, modes)
+    if modes > 0 then printProjectionModes(slice, decided, wanted, takes, modes)
     out.foreach(w => takes.foreach(t => w.println(t.tsv)))
-    if (orders > 0) printArrivalOrders(slice, reads, wanted, takes, orders)
+    if orders > 0 then printArrivalOrders(slice, reads, wanted, takes, orders)
     replaying.lacking.asScala.map(_.render).toSeq.sorted
   }
 
   /** What prod's stored state takes for each listing now, and why: beside the slice's take, from the mirror. */
   private def printProdState(prod: tools.ProdState, wanted: Seq[ListingKey], takes: Seq[TakeRow]): Unit =
-    if (prod.name.nonEmpty) {
+    if prod.name.nonEmpty then {
       val sides = prod.sides(wanted)
       println(s"\n-- prod's stored state (local mirror ${prod.name}; the stage started from its ${prod.verdicts.size} stored verdicts, ${prod.pins.size} pin(s)):")
       wanted.foreach(k => sides.get(k).foreach(_.render.foreach(println)))
       val differ = takes.filter(t => sides.get(t.key).exists(_.take._1 != t.film))
-      if (differ.nonEmpty) println(s"PROD TAKES OTHERWISE for ${differ.size} of ${takes.size}: " +
+      if differ.nonEmpty then println(s"PROD TAKES OTHERWISE for ${differ.size} of ${takes.size}: " +
         differ.map(t => s"${t.key.venue} | ${t.key.rawTitle}: slice ${t.film}, prod ${sides(t.key).take._1}").take(8).mkString("; "))
     }
 
   /** What the replay could not answer from the slice, and what it read that the recording does not hold. */
   private def printReplayNotices(slice: Slice, decided: Decided, replaying: SliceHttp.Replaying): Unit = {
-    if (!replaying.gapsMet.isEmpty)
+    if !replaying.gapsMet.isEmpty then
       println(s"UNANSWERED by the recording (read as unknown, as the leg reads them): ${replaying.gapsMet.asScala.map(_.render).toSeq.sorted.take(12).mkString("; ")}" +
-        (if (replaying.gapsMet.size > 12) s" … ${replaying.gapsMet.size - 12} more" else ""))
-    if (replaying.widened.nonEmpty) println(s"WIDENED from the recording: ${replaying.widened.size} answer(s) this ref asked that the slice lacked")
+        (if replaying.gapsMet.size > 12 then s" … ${replaying.gapsMet.size - 12} more" else ""))
+    if replaying.widened.nonEmpty then println(s"WIDENED from the recording: ${replaying.widened.size} answer(s) this ref asked that the slice lacked")
     decided.filedRead.filterNot(_.isEmpty).foreach { read =>
       println(s"FILED, NOT THE RECORDING'S: the decision read ${read.render} the recording does not hold (${slice.filed.source}) — prod's and the capture's live answers")
     }
-    if (slice.filed.isEmpty && decided.open.nonEmpty)
+    if slice.filed.isEmpty && decided.open.nonEmpty then
       println("NO FILED FAMILY ANSWERS: the agreement read only the recording, which holds none of prod's — its families agree on nothing " +
         "(pass --families <an unmatched-cluster capture> to read prod's)")
   }
@@ -819,10 +821,10 @@ object IdentitySlice {
       val changed = decided.changed(subset)
       wanted.flatMap(k => changed.decisionOf.get(k).map(filmOf).filter(f => !periodic.get(k).contains(f)).map(f => (seed, k, f, subset(k.venue))))
     }
-    if (moved.isEmpty) println(s"PROJECTION MODES: $modes changed projections take what the periodic one takes")
+    if moved.isEmpty then println(s"PROJECTION MODES: $modes changed projections take what the periodic one takes")
     else moved.groupBy(m => (m._2, m._3)).toSeq.sortBy(_._1._1.venue).foreach { case ((k, film), at) =>
       println(s"PROJECTION MODE FLIP ${k.venue} | ${k.rawTitle}: ${periodic.getOrElse(k, "none")} periodic, $film changed in ${at.size} of $modes " +
-        s"(its venue ${if (at.forall(_._4)) "re-scraped" else if (at.forall(!_._4)) "not re-scraped" else "re-scraped or not"})")
+        s"(its venue ${if at.forall(_._4) then "re-scraped" else if at.forall(!_._4) then "not re-scraped" else "re-scraped or not"})")
     }
   }
 
@@ -833,7 +835,7 @@ object IdentitySlice {
       val ordered = agree(incrementally(slice.core, slice.context, reads, seed), slice.core, reads, s"${slice.selector} order $seed")
       wanted.flatMap(k => ordered.agreed.decisionOf.get(k).map(filmOf).filter(f => !whole.get(k).contains(f)).map(f => (seed, k, f)))
     }
-    if (moved.isEmpty) println(s"ARRIVAL ORDER: $orders shuffled orders through the incremental model take what the whole resolve takes")
+    if moved.isEmpty then println(s"ARRIVAL ORDER: $orders shuffled orders through the incremental model take what the whole resolve takes")
     else moved.groupBy(m => (m._2, m._3)).foreach { case ((k, film), at) =>
       println(s"ARRIVAL ORDER MOVES ${k.venue} | ${k.rawTitle}: ${whole.getOrElse(k, "none")} whole, $film in ${at.size} of $orders order(s) (seeds ${at.map(_._1).mkString(",")})")
     }
@@ -850,7 +852,7 @@ object IdentitySlice {
     def pending: Boolean = film.startsWith(Expected.Pending)
     def holds(take: Option[String]): Boolean = {
       val wanted = film.stripPrefix(Expected.Pending)
-      if (wanted.startsWith(Expected.Not)) !take.contains(wanted.stripPrefix(Expected.Not)) else take.contains(wanted)
+      if wanted.startsWith(Expected.Not) then !take.contains(wanted.stripPrefix(Expected.Not)) else take.contains(wanted)
     }
   }
   object Expected { val Not = "not:"; val Pending = "pending:" }
@@ -886,7 +888,7 @@ object IdentitySlice {
    *  what another checkout (its uncommitted capture, its absolute path) left there — so an emitting run cuts its slice
    *  in a directory of its own, removed once `f` has copied the case out of it. */
   def inWorkDir[A](o: Options, cache: Path, selector: Selector)(f: Path => A): A =
-    if (o.emitCase.isEmpty && o.emitSlice.isEmpty) f(o.slices.getOrElse(cache.resolve("slices")).resolve(selector.directoryName))
+    if o.emitCase.isEmpty && o.emitSlice.isEmpty then f(o.slices.getOrElse(cache.resolve("slices")).resolve(selector.directoryName))
     else {
       val own = TempDirectories.create("identity-slice-emit")
       try f(own.resolve(selector.directoryName)) finally deleteTree(own)
@@ -899,7 +901,7 @@ object IdentitySlice {
       o.families.flatMap(checkoutOf).toSeq :+ Paths.get("")))
 
   private def deleteTree(dir: Path): Unit =
-    if (Files.exists(dir)) Files.walk(dir).sorted(java.util.Comparator.reverseOrder()).forEach(p => Files.deleteIfExists(p))
+    if Files.exists(dir) then Files.walk(dir).sorted(java.util.Comparator.reverseOrder()).forEach(p => Files.deleteIfExists(p))
 
   /** `source` with every one of `checkouts` taken off the paths it names: a case names its filed answers from a checkout,
    *  not from this machine's path to one — under `--ref` the slice runs in the ref's checkout, and the families file it
@@ -918,13 +920,13 @@ object IdentitySlice {
     val judged = slice.seeds.toSeq.sortBy(ListingKey.serialised).map(key => key -> expectationsOf(key, slice.country, labels))
     val (known, unknown) = judged.partition(_._2.nonEmpty)
     unknown.foreach { case (key, _) => println(s"--emit-case: the judgements do not judge ${key.venue} | ${key.rawTitle} — not pinned (judge it first)") }
-    if (known.isEmpty) println(s"--emit-case REFUSED for ${slice.selector}: the judgements judge none of its ${judged.size} listing(s); judge them first")
+    if known.isEmpty then println(s"--emit-case REFUSED for ${slice.selector}: the judgements judge none of its ${judged.size} listing(s); judge them first")
     else {
       Files.createDirectories(target)
       Seq("slice.json.gz", "rows.json.gz", "http.jsonl.gz").foreach(name => Files.copy(from.resolve(name), target.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING))
       // the filed answers the slice's decision read beside the recording's: without them the replay's agreement asks its
       // families afresh, questions the slice never recorded — named from the checkout, not this machine's path to it
-      if (!slice.filed.isEmpty) tools.FiledAnswers.write(target, slice.filed.copy(source = checkoutRelative(slice.filed.source, checkouts)))
+      if !slice.filed.isEmpty then tools.FiledAnswers.write(target, slice.filed.copy(source = checkoutRelative(slice.filed.source, checkouts)))
       val expected = known.flatMap(_._2)
       val lines = expected.map(e => Seq(e.venue, e.rawTitle, e.film, e.note).mkString("\t"))
       Files.writeString(target.resolve("expected.tsv"), (ExpectedHeader +: lines).mkString("", "\n", "\n"), StandardCharsets.UTF_8)
@@ -962,13 +964,13 @@ object IdentitySlice {
   // ── faithfulness: a slice's take against the whole convergence leg's ────────────────────────
 
   /** The bases the agreement stage takes or moves a film by. */
-  val AgreementTakes: Set[ResolverDecision.Basis] = { import ResolverDecision.Basis._; Set(Agreed, Poster, Broadcast, Filled, Catalogue, Withdrawn, Corrected) }
+  val AgreementTakes: Set[ResolverDecision.Basis] = { import ResolverDecision.Basis.*; Set(Agreed, Poster, Broadcast, Filled, Catalogue, Withdrawn, Corrected) }
 
   /** The leg a faithfulness check compares slices with: a convergence leg's takes as it took them, or an unmatched-cluster
    *  capture's (it holds prod's filed family answers) as this code's agreement stage takes them over its captured model
    *  decisions -- the agreement-taken listings no hermetic leg has, and only those. */
   private final case class LegTakes(capture: UnmatchedClusters.Capture, ofCapture: Boolean) {
-    val decisions: Seq[ResolverDecision] = if (ofCapture) UnmatchedClusters.replay(capture).agreed.decisions else capture.decisions
+    val decisions: Seq[ResolverDecision] = if ofCapture then UnmatchedClusters.replay(capture).agreed.decisions else capture.decisions
     val byKey: Map[ListingKey, ResolverDecision] = decisions.flatMap(d => d.members.map(_ -> d)).toMap
     def basisOf(key: ListingKey, none: String): String = byKey.get(key).map(_.basis.toString).getOrElse(none)
     def filmOfKey(key: ListingKey): String = byKey.get(key).map(filmOf).getOrElse("missing")
@@ -993,7 +995,7 @@ object IdentitySlice {
   /** The prod build whose state the mirror holds, when it is not this slice's code: a take decided otherwise may be the code's move. */
   private def otherBuildNote(o: Options): Option[String] =
     o.deployed.filterNot(d => o.ref.startsWith(d) || d.startsWith(o.ref))
-      .map(d => s"prod's state is the deployed build ${d.take(9)}'s, this slice's code is ${if (o.ref.startsWith("worktree")) s"this checkout's (${o.ref})" else o.ref.take(9) + "'s"}")
+      .map(d => s"prod's state is the deployed build ${d.take(9)}'s, this slice's code is ${if o.ref.startsWith("worktree") then s"this checkout's (${o.ref})" else o.ref.take(9) + "'s"}")
 
   /** Each sampled listing's slice decided afresh from the recording and held against the leg (and, with the mirror, prod's stored state now). */
   private final class FaithfulnessCheck(index: IdentitySlicing.Index, o: Options, leg: LegTakes, prod: tools.ProdState, filed: tools.FiledAnswers,
@@ -1016,19 +1018,19 @@ object IdentitySlice {
       val theirs    = leg.byKey.get(key).map(filmOf).getOrElse("missing")
       val same      = mine == theirs
       // with the prod mirror: the slice's take against what prod's stored state takes for the listing NOW
-      val prodTake  = if (prod.name.isEmpty) None else prod.sides(Seq(key)).get(key).map(_.take).filterNot(_._1 == "missing")
-      val prodLine  = prodTake.fold("")(t => s"\tprod ${t._1} (${t._2}): ${if (t._1 == mine) "SAME" else s"DIFF${otherBuild.fold("")(b => s" [c: $b]")}"}")
+      val prodTake  = if prod.name.isEmpty then None else prod.sides(Seq(key)).get(key).map(_.take).filterNot(_._1 == "missing")
+      val prodLine  = prodTake.fold("")(t => s"\tprod ${t._1} (${t._2}): ${if t._1 == mine then "SAME" else s"DIFF${otherBuild.fold("")(b => s" [c: $b]")}"}")
       val outside    = leg.byKey.get(key).toSeq.flatMap(_.members).toSet -- core.map(_.key)
-      val (stageLine, stageSame, modelMoved) = if (!leg.ofCapture) ("", false, "") else capturedStage(key, i, core, decided, asked, theirs)
+      val (stageLine, stageSame, modelMoved) = if !leg.ofCapture then ("", false, "") else capturedStage(key, i, core, decided, asked, theirs)
       val (why, widerSame) =
-        if (same) ("", false)
-        else if (modelMoved.nonEmpty) (modelMoved, false)
+        if same then ("", false)
+        else if modelMoved.nonEmpty then (modelMoved, false)
         else {
           val (wider, agrees) = widenedRing(key, i, theirs)
-          ((if (outside.nonEmpty) s"the leg's cluster holds ${outside.size} listing(s) outside the slice's core (e.g. ${outside.take(2).map(k => s"${k.venue} | ${k.rawTitle}").mkString("; ")})"
+          ((if outside.nonEmpty then s"the leg's cluster holds ${outside.size} listing(s) outside the slice's core (e.g. ${outside.take(2).map(k => s"${k.venue} | ${k.rawTitle}").mkString("; ")})"
             else "same members — the slice lacks context the whole corpus gave it (a neighbouring family's facts or agreement)") + wider, agrees)
         }
-      val line = f"${if (same) "SAME" else "DIFF"}\t${key.venue}\t${key.rawTitle}\tslice $mine (${decided.agreed.decisionOf.get(key).map(_.basis.toString).getOrElse("-")})\t" +
+      val line = f"${if same then "SAME" else "DIFF"}\t${key.venue}\t${key.rawTitle}\tslice $mine (${decided.agreed.decisionOf.get(key).map(_.basis.toString).getOrElse("-")})\t" +
         f"leg $theirs (${leg.basisOf(key, "-")})\tcore ${core.size} context ${context.size}\t${started.seconds}%.1fs\t$why$stageLine$prodLine"
       FaithfulSlice(line, same, stageSame, widerSame, prodTake.isDefined, prodTake.exists(_._1 == mine))
     }
@@ -1042,8 +1044,8 @@ object IdentitySlice {
       val film     = staged.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
       val was = leg.capture.decisions.find(_.members.contains(key))
       val now = UnmatchedClusters.resolutionOf(decided.model).decisionOf.get(key)
-      (s"\tstage over the captured model: ${if (film == theirs) "SAME" else s"DIFF $film"}", film == theirs,
-        if (was.map(d => (filmOf(d), d.unanswered)) == now.map(d => (filmOf(d), d.unanswered))) ""
+      (s"\tstage over the captured model: ${if film == theirs then "SAME" else s"DIFF $film"}", film == theirs,
+        if was.map(d => (filmOf(d), d.unanswered)) == now.map(d => (filmOf(d), d.unanswered)) then ""
         else s"this code's model decides it otherwise than the captured one (${now.fold("-")(d => s"${d.basis}, ${d.unanswered} unanswered")} against " +
           s"${was.fold("-")(d => s"${d.basis}, ${d.unanswered} unanswered")}): ${modelMovedWhy(asked, filed)}")
     }
@@ -1053,7 +1055,7 @@ object IdentitySlice {
       val (core, context) = slicesOf(key, o.widen + 1)
       val again = decide(core, context, freshReads(), s"faithfulness $i wider")
       val film = again.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
-      (s"; --widen ${o.widen + 1} (core ${core.size}): ${if (film == theirs) "SAME as the leg" else s"still $film"}", film == theirs)
+      (s"; --widen ${o.widen + 1} (core ${core.size}): ${if film == theirs then "SAME as the leg" else s"still $film"}", film == theirs)
     }
   }
 
@@ -1084,10 +1086,10 @@ object IdentitySlice {
     val prodKnown  = results.count(_.prodKnown)
     val agreeProd  = results.count(_.prodSame)
     println(f"\n# faithfulness: $alike of $total listings take what the whole leg took (${100.0 * alike / math.max(1, total)}%.1f%%)")
-    if (misses > 0) println(s"# slice ≠ whole corpus for $misses: one ring wider, $agreeWider of them take what the leg took (the DIFF lines above)")
-    if (ofCapture) println(f"# the agreement stage alone, over the captured model decisions: $agreeStage of $total take what the capture's replay took " +
+    if misses > 0 then println(s"# slice ≠ whole corpus for $misses: one ring wider, $agreeWider of them take what the leg took (the DIFF lines above)")
+    if ofCapture then println(f"# the agreement stage alone, over the captured model decisions: $agreeStage of $total take what the capture's replay took " +
       f"(${100.0 * agreeStage / math.max(1, total)}%.1f%%)")
-    if (prod.name.nonEmpty) println(f"# against prod's stored state now (local mirror ${prod.name}): $agreeProd of $prodKnown the mirror holds take what prod " +
+    if prod.name.nonEmpty then println(f"# against prod's stored state now (local mirror ${prod.name}): $agreeProd of $prodKnown the mirror holds take what prod " +
       f"takes (${100.0 * agreeProd / math.max(1, prodKnown)}%.1f%%); ${total - prodKnown} not in prod's model now" +
       otherBuild.fold("")(b => s"\n#   $b — slice at the deployed build (--ref ${o.deployed.get.take(9)}) to compare like for like"))
   }

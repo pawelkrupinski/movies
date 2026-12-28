@@ -11,7 +11,7 @@ class RecordedSlotFingerprintsSpec extends AnyFlatSpec with Matchers {
 
   private final class Store(failing: Boolean) extends VenueSlotFingerprints {
     var reads = 0
-    def all(): Set[Long] = { reads += 1; if (failing) throw new IllegalStateException("down") else Set(1L, 2L) }
+    def all(): Set[Long] = { reads += 1; if failing then throw new IllegalStateException("down") else Set(1L, 2L) }
     def update(added: Set[Long], removed: Set[Long]): Unit = ()
   }
 

@@ -17,20 +17,20 @@ import services.identity.vocabulary.TitleDecorations
  * "Black Water (GLOBALE)" (5959ba7bf) -- each went and came back with the order answers arrived in.
  */
 abstract class TitleRelationSpec(part: Int) extends SlicePartSpec(part) {
-  import TitleRelationSpec._
+  import TitleRelationSpec.*
 
   // the slices in the change's countries only: a test of another country cancels before it reads its slice's result
   private lazy val found: Map[Path, Try[Seq[String]]] = {
     sideBySide(SliceParts.inScope(slices, countriesInScope))(dir => Try(apart(dir)))
   }
 
-  if (SliceParts.holdsWholeChecks(part))
+  if SliceParts.holdsWholeChecks(part) then
     "The pairs a slice relates by title" should "be found: not vacuous" in {
       val dir = PopulationMonotonicitySpec.sliceDirs.find(_.toString.contains("nerve-centre-londonderry-the-ladykillers")).get
       related(dir).linked should be > 0
     }
 
-  if (SliceParts.holdsWholeChecks(part))
+  if SliceParts.holdsWholeChecks(part) then
     "The pairs' retention, the forms read once" should "decide as ListingRetention.retained does, pair for pair" in {
       val dir             = PopulationMonotonicitySpec.sliceDirs.find(_.toString.contains("werkstattkino-camouflage")).get
       val (alike, pairs)  = keptAlike(dir)
@@ -69,7 +69,7 @@ object TitleRelationSpec {
   private def pairs(r: Read): (Seq[(Listing, Listing, String)], Seq[(Listing, Listing, String)]) = {
     val bySortKey = r.all.map(l => l.sortKey -> l).toMap
     val linked = r.resolution.edges.filter(edge => edge.must && TitleReasons(edge.reason)).flatMap(edge =>
-      for { a <- bySortKey.get(edge.a.value); b <- bySortKey.get(edge.b.value) } yield (a, b, edge.reason))
+      for  a <- bySortKey.get(edge.a.value); b <- bySortKey.get(edge.b.value)  yield (a, b, edge.reason))
     // the backing's own reading of the groups, not the relation's: a listing's title groups, searches and shapes
     def measured(l: Listing) = Evidence.of(l, None, TitleDecorations.resolver).measured
     val keyOf  = r.all.map(l => l -> IdentityMeasures.key(l.title)).toMap
@@ -120,7 +120,7 @@ object TitleRelationSpec {
 
   /** `TitleRelationSpec [slice dir...]`: each slice's related pairs that retention drops (every slice without arguments). */
   def main(args: Array[String]): Unit = {
-    val dirs = if (args.isEmpty) PopulationMonotonicitySpec.sliceDirs else args.toSeq.map(Path.of(_))
+    val dirs = if args.isEmpty then PopulationMonotonicitySpec.sliceDirs else args.toSeq.map(Path.of(_))
     dirs.foreach { dir =>
       Try(apart(dir) -> related(dir)).fold(e => println(s"# ${PopulationMonotonicitySpec.relative(dir)}: FAILED $e"), { case (rows, rel) =>
         println(s"# ${PopulationMonotonicitySpec.relative(dir)}: ${rel.linked} linked, ${rel.backed} backed, ${rows.size} dropped")

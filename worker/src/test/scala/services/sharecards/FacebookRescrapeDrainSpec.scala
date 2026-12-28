@@ -123,7 +123,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     var fleet: Fleet = null
     var askedDuringSend = false
     fleet = new Fleet(cities = 1, answer = { _ =>
-      if (!askedDuringSend) { askedDuringSend = true; fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page(pagesOf("film", 1).head, previewed = true), fleet.clock.instant()))) }
+      if !askedDuringSend then { askedDuringSend = true; fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page(pagesOf("film", 1).head, previewed = true), fleet.clock.instant()))) }
       FacebookScrape.Accepted
     })
     fleet.request("us", "film")
@@ -151,7 +151,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   "A page Facebook refuses" should "be retried alone, after a back-off, and the others not re-sent" in {
     val refusedOnce = collection.mutable.Set.empty[String]
     val fleet = new Fleet(cities = 3, answer = url =>
-      if (url.endsWith("city2") && refusedOnce.add(url)) FacebookScrape.Refused("HTTP 400 code 100 (#100) The url is blocked") else FacebookScrape.Accepted)
+      if url.endsWith("city2") && refusedOnce.add(url) then FacebookScrape.Refused("HTTP 400 code 100 (#100) The url is blocked") else FacebookScrape.Accepted)
     fleet.request("us", "film")
     fleet.run(10.minutes)
     fleet.graph.sent.map(_._2).toSeq shouldBe (pagesOf("film", 3) :+ pagesOf("film", 3)(1))
@@ -174,7 +174,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   "Facebook's rate limit" should "stop every country's requests for the hold, and keep the page" in {
     var limited = true
     val fleet = new Fleet(cities = 2, answer = _ =>
-      if (limited) FacebookScrape.RateLimited("HTTP 403 code 4 (#4) Application request limit reached") else FacebookScrape.Accepted)
+      if limited then FacebookScrape.RateLimited("HTTP 403 code 4 (#4) Application request limit reached") else FacebookScrape.Accepted)
     fleet.request("us", "us-film")
     fleet.run(1.minute)
     fleet.graph.sent.size shouldBe 1
@@ -192,7 +192,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   it should "not spend the page's attempts: a limit that outlasts them still delivers the page" in {
     var refusals = MaxAttempts + 2
     val fleet = new Fleet(cities = 1, answer = _ =>
-      if (refusals > 0) { refusals -= 1; FacebookScrape.RateLimited("HTTP 429") } else FacebookScrape.Accepted)
+      if refusals > 0 then { refusals -= 1; FacebookScrape.RateLimited("HTTP 429") } else FacebookScrape.Accepted)
     fleet.request("us", "film")
     fleet.run(RateLimitHold * (MaxAttempts + 3).toLong)
     fleet.graph.sent.size shouldBe MaxAttempts + 3
@@ -201,7 +201,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
 
   "Facebook unreachable for longer than a page's attempts" should "still deliver the page, and pause the fleet while it lasts" in {
     var down = true
-    val fleet = new Fleet(cities = 1, answer = _ => if (down) FacebookScrape.Unavailable("HttpConnectTimeoutException") else FacebookScrape.Accepted)
+    val fleet = new Fleet(cities = 1, answer = _ => if down then FacebookScrape.Unavailable("HttpConnectTimeoutException") else FacebookScrape.Accepted)
     fleet.request("us", "film")
     fleet.run(UnavailableHold * (MaxAttempts + 2).toLong)
     fleet.graph.sent.size should be <= (MaxAttempts + 3)       // one request per hold, not one per tick
@@ -239,7 +239,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fetches = new InMemoryFacebookFetches
     fetches.record(Map(pagesOf("film", 1).head -> T0))
     val drain = drainOf(store, graph,
-      id => if (readable) pagesOf(id.value, 1) else throw new IllegalStateException("read-model card unreadable"),
+      id => if readable then pagesOf(id.value, 1) else throw new IllegalStateException("read-model card unreadable"),
       fetches, "us", ShareCardMetrics.noop, clock)
     new FacebookRescrapeQueue(store, "us").request(CardId("film"), clock.instant())
     // A tick whose film pages could not be read caught that and completed facebook-rescrape-drain all the same, so a

@@ -40,7 +40,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val fetched = new AtomicInteger
     def fetch(url: String): Either[String, Path] = failure.toLeft {
       fetched.incrementAndGet()
-      val name = if (url == patria) "venue-patria-dyrygent.jpg" else "tmdb-w185" + url.stripPrefix(PosterAnswers.FilmPosterBase).replace('/', '-')
+      val name = if url == patria then "venue-patria-dyrygent.jpg" else "tmdb-w185" + url.stripPrefix(PosterAnswers.FilmPosterBase).replace('/', '-')
       val copy = tempFile("poster-", ".img")
       Files.copy(fixtures.resolve(name), copy, StandardCopyOption.REPLACE_EXISTING)
       copy

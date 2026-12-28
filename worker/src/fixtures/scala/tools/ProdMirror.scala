@@ -5,13 +5,13 @@ import org.bson.BsonDocument
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{MongoClient, MongoDatabase, ObservableFuture}
-import services.identity._
+import services.identity.*
 import services.identity.agreement.{AgreementStage, MongoAgreementVerdicts, StoredVerdict}
 import models.ListingKey
 
 import scala.annotation.nowarn
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** One listing as prod's stored state holds it: the model's stored decision on it (`identity_model_families`), its trace
  *  (`identity_traces`), the agreement stage's stored verdict on its cluster and its stored correction
@@ -40,11 +40,11 @@ final case class ProdSide(listing: ListingKey, model: Option[ProdSide.Model], tr
     val (film, basis) = take
     Seq(s"PROD ${listing.venue} | ${listing.rawTitle}: $film via $basis${film.stripPrefix("tmdb:").toIntOption.flatMap(titles.get).fold("")(t => s" «$t»")}") ++
       model.map(m => s"  prod model: ${titled(m.film)} (${m.basis}), cluster of ${m.members.size}") ++
-      trace.map(t => s"  prod trace: rules ${if (t.rules.isEmpty) "-" else t.rules.mkString(" ")}${t.blocker.fold("")(b => s"; blocker $b")}" +
+      trace.map(t => s"  prod trace: rules ${if t.rules.isEmpty then "-" else t.rules.mkString(" ")}${t.blocker.fold("")(b => s"; blocker $b")}" +
         s"${t.weighedFilm.filterNot(t.film.contains).fold("")(w => s"; weighed tmdb:$w")}") ++
       verdict.map(v => s"  prod agreement: ${v.agreed.fold("no agreement")(a => s"agreed ${a.families.map(_.label).toSeq.sorted.mkString(",")} on '${a.record.film.title}'")}" +
         s"${v.filled.fold("")(f => s"; filled by ${f.rule}: ${f.line}")} (rules ${v.rules})") ++
-      correction.flatMap(_.correction).map(c => s"  prod correction: ${c.line.getOrElse("corrects nothing")}${if (c.waiting) " (waiting on an answer)" else ""}") ++
+      correction.flatMap(_.correction).map(c => s"  prod correction: ${c.line.getOrElse("corrects nothing")}${if c.waiting then " (waiting on an answer)" else ""}") ++
       Option.when(model.isEmpty)("  prod holds no model family for it: not listed in prod now, or keyed otherwise")
   }
 }
@@ -108,13 +108,13 @@ final class ProdMirror(client: MongoClient, val country: Country) extends AutoCl
   /** `verdict`, its correction too, filed under its cluster's first listing where its id is a cluster key `firsts` holds. */
   private def underFirst(verdict: StoredVerdict, firsts: Map[String, String]): StoredVerdict = {
     val prefix  = AgreementStage.correctionId("")
-    val (head, key) = if (verdict.id.startsWith(prefix)) (prefix, verdict.id.stripPrefix(prefix)) else ("", verdict.id)
+    val (head, key) = if verdict.id.startsWith(prefix) then (prefix, verdict.id.stripPrefix(prefix)) else ("", verdict.id)
     firsts.get(key).fold(verdict)(first => verdict.copy(id = head + first))
   }
   def pins(): Seq[Pin] = new MongoPinStore(Some(db)).all()
 
   /** Each listing's prod side. */
-  def sides(keys: Seq[ListingKey]): Map[ListingKey, ProdSide] = if (keys.isEmpty) Map.empty else {
+  def sides(keys: Seq[ListingKey]): Map[ListingKey, ProdSide] = if keys.isEmpty then Map.empty else {
     val traces = find(MongoIdentityTraceStore.Collection, Filters.in("_id", keys.map(ListingKey.serialised)*))
       .map(MongoIdentityTraceStore.decode).map(t => t.listing -> t).toMap
     val families = find(MongoIdentityModelStore.FamiliesCollection, Filters.in("_id", traces.values.map(_.family).toSeq.distinct*))
@@ -125,13 +125,13 @@ final class ProdMirror(client: MongoClient, val country: Country) extends AutoCl
         d.members.map(_ -> model)
       }.toMap
     val clusters = keys.flatMap(models.get).map(m => ProdSide.clusterId(m.members)).distinct
-    val firsts = if (clusters.isEmpty) Map.empty[String, String] else firstsOf(Filters.in("first", clusters*))
+    val firsts = if clusters.isEmpty then Map.empty[String, String] else firstsOf(Filters.in("first", clusters*))
     val ids    = clusters ++ firsts.keys
-    val stored = if (clusters.isEmpty) Map.empty[String, StoredVerdict]
+    val stored = if clusters.isEmpty then Map.empty[String, StoredVerdict]
       else find(services.identity.agreement.AgreementVerdicts.Collection, Filters.in("_id", (ids ++ ids.map(AgreementStage.correctionId))*))
         .map(services.identity.agreement.AgreementVerdicts.decode).map(underFirst(_, firsts)).map(v => v.id -> v).toMap
     val named = (models.values.flatMap(_.film.map(OlderRefTypes.FilmIds.tmdbId(_))) ++ stored.values.flatMap(v => v.filled.flatMap(_.tmdb) ++ v.correction.flatMap(_.film))).toSeq.distinct
-    val titles = if (named.isEmpty) Map.empty[Int, String]
+    val titles = if named.isEmpty then Map.empty[Int, String]
       else find(TmdbKind.Film.collection, Filters.in("_id", named.map(_.toString)*)).flatMap { d =>
         Option(d.get("record")).filter(_.isDocument).map(_.asDocument).flatMap(r => Option(r.get("title")).filter(_.isString))
           .map(t => d.getString("_id").getValue.toInt -> t.asString.getValue)

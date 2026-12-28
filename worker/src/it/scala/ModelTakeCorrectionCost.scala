@@ -2,7 +2,7 @@ package integration
 
 import models.{ImdbId, ListingKey, TmdbId}
 import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 
 import services.identity.agreement.{AgreementStage, AgreementVerdicts, InMemoryAgreementVerdicts}
@@ -31,7 +31,7 @@ object ModelTakeCorrectionCost {
   /** One country's inputs: its loaded corpus, answer store, the resolution as it was and as a pin passes it, the id finds. */
   private final case class CountryInput(loaded: DecorationCorpora.Loaded, store: FamilyAnswerStore, resolution: Resolution,
                                         pinned: Resolution, tmdbOf: ImdbId => Answer[Option[TmdbId]], byKey: Map[ListingKey, Listing]) {
-    def resolutionOf(correcting: Boolean): Resolution = if (correcting) resolution else pinned
+    def resolutionOf(correcting: Boolean): Resolution = if correcting then resolution else pinned
   }
 
   def main(args: Array[String]): Unit = {
@@ -53,7 +53,7 @@ object ModelTakeCorrectionCost {
     val resolution = IdentityResolver.resolve(l.listings, l.lookups, l.c.normalizer, ResolveInputs.Unpinned)
     // the stage as it was: every model take passed by, as a pin is
     val pinned = resolution.copy(decisions = resolution.decisions.map(d =>
-      if (d.film.isDefined && (d.basis == ResolverDecision.Basis.OwnMatch || d.basis == ResolverDecision.Basis.PooledMatch))
+      if d.film.isDefined && (d.basis == ResolverDecision.Basis.OwnMatch || d.basis == ResolverDecision.Basis.PooledMatch) then
         d.copy(basis = ResolverDecision.Basis.Pinned)(d.trace) else d))
     val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
     val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
@@ -128,7 +128,7 @@ object ModelTakeCorrectionCost {
     java.lang.ref.Reference.reachabilityFence(stages)
     val taken = held.zip(inputs).map { case (stage, input) => applied(stage, input, correcting) }
     def of(basis: ResolverDecision.Basis) = taken.map(_.decisions.count(_.basis == basis)).sum
-    println(f"cost\t${if (correcting) "correcting" else "as it was"}\tcold cpu ${median(colds.map(_._1)) / 1e6}%.0f ms alloc ${median(colds.map(_._2)) / 1e6}%.1f MB" +
+    println(f"cost\t${if correcting then "correcting" else "as it was"}\tcold cpu ${median(colds.map(_._1)) / 1e6}%.0f ms alloc ${median(colds.map(_._2)) / 1e6}%.1f MB" +
       f" wall ${median(colds.map(_._3)) / 1e6}%.0f ms\twarm cpu ${median(warms.map(_._1)) / 1e6}%.0f ms alloc ${median(warms.map(_._2)) / 1e6}%.1f MB" +
       f" wall ${median(warms.map(_._3)) / 1e6}%.0f ms\theld by the stages ${heldBytes / 1e6}%.2f MB" +
       s"\twithdrawn ${of(ResolverDecision.Basis.Withdrawn)} corrected ${of(ResolverDecision.Basis.Corrected)}")

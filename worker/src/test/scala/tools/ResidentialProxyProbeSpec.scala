@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.net.{InetAddress, ServerSocket}
 import java.nio.charset.StandardCharsets.ISO_8859_1
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** The residential proxy's probe against a local stand-in proxy: it reads the CONNECT's status line, as Decodo's
  *  outages show (every port answering 503), and never goes past it. */

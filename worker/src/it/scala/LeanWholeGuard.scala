@@ -1,9 +1,9 @@
 package integration
 
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, Resolution}
 import models.ListingKey
-import tools._
+import tools.*
 
 import java.nio.file.{Files, Path}
 
@@ -27,7 +27,7 @@ import java.nio.file.{Files, Path}
  */
 object LeanWholeGuard {
 
-  import IdentityShadow._
+  import IdentityShadow.*
 
   val commandLine: CommandLine = CommandLine("LeanWholeGuard", "Names the rules a recording fires read whole but not lean, as prod reads it.",
     ((CommandLine.Value("out", "dir", "where lean-whole-<cc>.tsv and .txt are written (required)") +:
@@ -64,7 +64,7 @@ object LeanWholeGuard {
       .map { case (rule, ds) => (rule, ds.size, ds.count(_.takeMoved)) }.sortBy { case (rule, n, moved) => (-moved, -n, rule) }
     val moved = found.filter(_.takeMoved)
     Seq(s"[$label] $listings listings: ${moved.size} take(s) differ lean vs whole, ${found.size - moved.size} more differ in rules alone") ++
-      (if (moved.isEmpty) Nil else "takes differing (lean → whole):" +: moved.take(40).map(d =>
+      (if moved.isEmpty then Nil else "takes differing (lean → whole):" +: moved.take(40).map(d =>
         s"  ${d.key.venue}: '${d.key.rawTitle}' ${d.lean.film.fold("-")(_.toString)} → ${d.whole.film.fold("-")(_.toString)}  whole only: ${d.wholeOnly.toSeq.sorted.mkString(", ")}")) ++
       (tally(_.wholeOnly) match {
         case Nil  => Seq("no rule fires on whole data only")
@@ -82,8 +82,8 @@ object LeanWholeGuard {
     import read.{configuration, target, root, out}
     var moved     = 0
     val failed    = eachCorpus(read.corpora)((c, storages) => moved += compare(configuration, target, root, c, out, storages))
-    if (read.missing.nonEmpty || failed.nonEmpty) sys.exit(1)
-    if (arguments.flag("strict") && moved > 0) sys.exit(1)
+    if read.missing.nonEmpty || failed.nonEmpty then sys.exit(1)
+    if arguments.flag("strict") && moved > 0 then sys.exit(1)
   }
 
   /** `c` resolved read lean and read whole, the differences written; how many takes differ. */

@@ -9,7 +9,7 @@ import tools.SpecClock.given
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository}
@@ -105,8 +105,8 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     var withhold   = false
     val gate = new models.RatingGate {
       def apply(stored: StoredMovieRecord, movie: ResolvedMovie): ResolvedMovie =
-        if (withhold) models.RatingGate.withheld(movie) else movie
-      def version: Int = if (withhold) 1 else 0
+        if withhold then models.RatingGate.withheld(movie) else movie
+      def version: Int = if withhold then 1 else 0
     }
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock, ratingGate = gate, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     seedFoo(repository)
@@ -196,10 +196,10 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // report the scan INCOMPLETE (rows before the failure would still have reached `f`;
     // here the very first batch dies, so none do).
     override def foreachRecord(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
-      if (failScan.get) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecord(f)
+      if failScan.get then tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecord(f)
     // The prune's slots-only scan, failing alike.
     override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
-      if (failScan.get) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecordWithSlots(f)
+      if failScan.get then tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecordWithSlots(f)
   }
 
   "reconcile" should "NOT prune live read-model rows when the source scan failed mid-way (incomplete)" in {
@@ -262,7 +262,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       private val left = new java.util.concurrent.atomic.AtomicInteger(timeouts)
       override def upsertMovie(m: ResolvedMovie): Unit = {
         super.upsertMovie(m)
-        if (left.getAndDecrement() > 0) throw new java.util.concurrent.TimeoutException("Future timed out after [10 seconds]")
+        if left.getAndDecrement() > 0 then throw new java.util.concurrent.TimeoutException("Future timed out after [10 seconds]")
       }
     }
     val repository = new IncompleteScanRepository(Seq(("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))))
@@ -276,7 +276,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val refuseDeletes = new java.util.concurrent.atomic.AtomicInteger(0)
     val rm = new InMemoryReadModelRepository {
       override def deleteMovie(id: CardId): Unit =
-        if (refuseDeletes.getAndDecrement() > 0) throw new java.util.concurrent.TimeoutException("Future timed out after [10 seconds]")
+        if refuseDeletes.getAndDecrement() > 0 then throw new java.util.concurrent.TimeoutException("Future timed out after [10 seconds]")
         else super.deleteMovie(id)
     }
     val projector = projectorOver(repository, rm)
@@ -452,7 +452,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "a showtime change at one venue of several" should "rebuild only that venue's screenings row" in {
     val Swept(repository, rm, m, projector, _) = sweptOver()
     def row(extra: Seq[Showtime]) = stored(MovieRecord(tmdbId = Some(TmdbId(1)), data = venues.take(3).zipWithIndex.map { (cinema, i) =>
-      (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if (i == 1) extra else Nil)) }.toMap))
+      (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if i == 1 then extra else Nil)) }.toMap))
 
     projector.onMovieUpsert(row(Nil))
     m.venuesRebuilt shouldBe 3
@@ -522,7 +522,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       val cinemas = wide.take(venueCount)
       def row(rating: Double, moved: Boolean) = stored(MovieRecord(imdbRating = Some(rating), tmdbId = Some(TmdbId(1)),
         data = cinemas.zipWithIndex.map { (cinema, i) =>
-          (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if (moved && i == 0) Seq(at("2026-06-13T18:00")) else Nil))
+          (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if moved && i == 0 then Seq(at("2026-06-13T18:00")) else Nil))
         }.toMap))
       Seq(row(7.0, moved = false), row(7.0, moved = true), row(8.0, moved = true), row(8.0, moved = true)).map { r =>
         val (rebuiltBefore, reusedBefore) = (m.venuesRebuilt, m.venuesReused)
@@ -562,7 +562,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
           case 1 => data.get(cinema).foreach(slot => data = data.updated(cinema, slot.copy(showtimes = random.shuffle(times).take(random.nextInt(4)))))
           case 2 => data.get(cinema).foreach(slot => data = data.updated(cinema, slot.copy(filmUrl = Some(s"https://x/$step"))))
           case 3 => data.get(cinema).foreach(slot => data = data.updated(cinema, slot.copy(title = Some(titles(random.nextInt(titles.size))))))
-          case 4 => if (data.sizeIs > 1) data = data - cinema
+          case 4 => if data.sizeIs > 1 then data = data - cinema
           case 5 => rating = Some(random.nextInt(10).toDouble)
           case _ => sweeper.pruneOrphans()
         }
@@ -707,7 +707,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
       override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
         val complete = super.foreachRecordWithSlots(f)
-        if (landed.compareAndSet(false, true)) {   // two changes land while the boot reads run
+        if landed.compareAndSet(false, true) then {   // two changes land while the boot reads run
           upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
           upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
         }
@@ -1347,7 +1347,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
       override def findByIdChecked(id: models.FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = {
         val found = super.findByIdChecked(id)
-        if (found.answered.exists(_.title == "Bar")) tools.ReadOutcome.none("Bar") else found
+        if found.answered.exists(_.title == "Bar") then tools.ReadOutcome.none("Bar") else found
       }
     }
     val rm = new InMemoryReadModelRepository()
@@ -1623,7 +1623,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val flaky = new InMemoryReadModelRepository() {
       var failOnce = true
       override def upsertScreening(s: CityScreening): Unit =
-        if (failOnce) { failOnce = false; throw new RuntimeException("simulated screenings write failure") }
+        if failOnce then { failOnce = false; throw new RuntimeException("simulated screenings write failure") }
         else super.upsertScreening(s)
     }
     val projector = projectorOver(repository, flaky)
@@ -1647,7 +1647,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val flaky = new InMemoryReadModelRepository() {
       override def deleteMovie(id: CardId): Unit =
-        if (id == CardId("bar|2024")) throw new RuntimeException("simulated read-model delete failure")
+        if id == CardId("bar|2024") then throw new RuntimeException("simulated read-model delete failure")
         else super.deleteMovie(id)
     }
     val m = new RecordingReadModelProjectionMetrics()
@@ -1671,7 +1671,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     class FailingScreeningDeletes extends InMemoryReadModelRepository {
       val failing = new AtomicBoolean(false)
       override def deleteScreening(id: ScreeningId): Unit =
-        if (failing.get) throw new RuntimeException("simulated screenings delete failure") else super.deleteScreening(id)
+        if failing.get then throw new RuntimeException("simulated screenings delete failure") else super.deleteScreening(id)
     }
     val flaky = new FailingScreeningDeletes
     val projector = projectorOver(repository, flaky)
@@ -1733,7 +1733,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   private class SlotTitleCountingNormalizer(slotTitle: String) extends services.titles.TitleNormalizer(titleNormalizer.rules) {
     var hits = 0
     override def sanitize(title: String): String = {
-      if (title == slotTitle) hits += 1
+      if title == slotTitle then hits += 1
       super.sanitize(title)
     }
   }

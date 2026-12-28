@@ -5,7 +5,7 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{CitySlug, Helios}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.metrics.worker.CorpusMetricsFixtures._
+import services.metrics.worker.CorpusMetricsFixtures.*
 
 /**
  * Locks the worker-side per-city `kinowo_worker_showtimes` gauge — the slot-volume

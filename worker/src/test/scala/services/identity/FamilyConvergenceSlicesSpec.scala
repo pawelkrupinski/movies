@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * THE FAMILY CHECK OVER EVERY DRIFT SLICE ([[FamilyConvergence]]): each committed drift slice's families walked over their

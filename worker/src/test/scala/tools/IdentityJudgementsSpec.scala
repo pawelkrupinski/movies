@@ -9,7 +9,7 @@ import tools.UnmatchedClusters.{Label, Take}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** The one reader of the identity judgements in Scala ([[IdentityJudgements]]): it keys a billing as the Python reader
  *  does, reads each row's verdict as a label, and each gate's tolerance off the rows' state and scope. */

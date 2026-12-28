@@ -1,5 +1,7 @@
 package scripts
 
+import scala.language.adhocExtensions
+
 import tools.SpecPool
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,7 +12,7 @@ import services.identity.IdentityCalibration
  *  slowest tests of the worker's unit run, and ScalaTest runs one suite's tests one after another but suites side
  *  by side. */
 class IdentityRefitMeasureAllSpec extends AnyFlatSpec with Matchers with tools.CountryScope {
-  import IdentityRefit._
+  import IdentityRefit.*
 
   private val shipped = IdentityCalibration.resolver
 

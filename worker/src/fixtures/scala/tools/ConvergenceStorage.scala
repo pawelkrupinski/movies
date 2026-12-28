@@ -1,7 +1,7 @@
 package tools
 
 import services.MongoConnection
-import services.movies._
+import services.movies.*
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.readmodel.{MongoReadModelRepository, ReadModelReader, ReadModelWriter}
 import services.scrapes.{MongoScrapeArchiveRepository, ScrapeArchiveRepository}

@@ -10,7 +10,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
 class BulkRefreshWorkSpec extends AnyFlatSpec with Matchers {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   private def task = Task("id", TaskType.RefreshAllImdb,
     EnrichTaskKeys.bulkDedup(TaskType.RefreshAllImdb), Map.empty, attempts = 1)

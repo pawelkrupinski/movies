@@ -108,7 +108,7 @@ class NoLiteralWaitBoundSpec extends AnyFlatSpec with Matchers {
     val javaWaits = JavaTimedWait.findAllMatchIn(src).collect {
       case m if {
         val parts = args(m.end - 1)
-        if (m.group(1) == "join") parts.size == 1 && NumberLiteral.matches(parts.head)
+        if m.group(1) == "join" then parts.size == 1 && NumberLiteral.matches(parts.head)
         else parts.sliding(2).exists {
           case Seq(amount, unit) => NumberLiteral.matches(amount) && TimeUnitArgument.matches(unit)
           case _                 => false

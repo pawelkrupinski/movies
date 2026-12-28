@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.{Clock, Instant, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** The normalized TMDB store kept every answer and gap marker it was ever given; the sweep deletes what
  *  the model no longer reads and markers past their grace, and nothing on a scan it could not finish. */
@@ -76,7 +76,7 @@ class TmdbStoreSweepSpec extends AnyFlatSpec with Matchers {
     val d = store()
     val failing = new TmdbDocumentRetention {
       def fetchedBefore(kind: TmdbKind, cutoff: Long) =
-        if (kind == TmdbKind.Query) d.fetchedBefore(kind, cutoff) else throw new IllegalStateException("cursor died")
+        if kind == TmdbKind.Query then d.fetchedBefore(kind, cutoff) else throw new IllegalStateException("cursor died")
       def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]) = d.deleteIfStill(kind, stamped)
     }
     an[IllegalStateException] should be thrownBy new TmdbStoreSweep(failing, _ => Some(read), clock).sweep()

@@ -16,7 +16,7 @@ import services.tasks.{ChunkScrapeStore, InMemoryChunkScrapeStore, InMemoryTaskQ
 import models.TaskType
 
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.cinemas.pl.FilmwebCinemaId
 
 /** Test seam over the worker's [[WorkerWiring]] composition root: pins a
@@ -157,10 +157,10 @@ trait TestWiring extends WorkerWiring {
    *  the fixture recorder uses it as a belt-and-braces pass so no row is left
    *  half-enriched by an async retry that outlived the drain. */
   def fullySyncOne(title: String, year: Option[Int]): Unit = {
-    for {
+    for
       row <- movieService.get(title, year)
       _   <- row.tmdbId if row.imdbId.isEmpty
-    } imdbIdRecovery.resolve(title, year, row.originalTitle.getOrElse(title))
+    do imdbIdRecovery.resolve(title, year, row.originalTitle.getOrElse(title))
     imdbRatings.refreshOneSync(title, year)
     rottenTomatoesRatings.refreshOneSync(title, year)
     metascoreRatings.refreshOneSync(title, year)
@@ -207,7 +207,7 @@ trait TestWiring extends WorkerWiring {
     landCutover(cinemaScrapers) { failure =>
       scrapeFailures.add(failure); threw.add(failure.takeWhile(_ != ':')); ()
     }
-    val now = { import scala.jdk.CollectionConverters._; threw.asScala.toSet }
+    val now = { import scala.jdk.CollectionConverters.*; threw.asScala.toSet }
     lastTickFlips.set(lastTickThrew.get.fold(Set.empty[String])(before => (before diff now) ++ (now diff before)))
     scrapeOutcomeFlips.addAndGet(lastTickFlips.get.size.toLong)
     lastTickThrew.set(Some(now))
@@ -233,7 +233,7 @@ trait TestWiring extends WorkerWiring {
     // Each stage timed: a cut-over replay is this one call, and its log said only
     // how long the whole of it took, not whether the projection or the enrichment after it spent it.
     val scope = country.code
-    val tick  = PhaseTimer.timed(scope, "  identityTick")(if (whole) projection.tickWhole() else projection.tick())
+    val tick  = PhaseTimer.timed(scope, "  identityTick")(if whole then projection.tickWhole() else projection.tick())
     enrichAfterProjection(scope)
     // Production projects again whatever that enrichment moved — an IMDb year completing a yearless film's key — as
     // the cache tells its trigger (`MovieCache.onChanged`). Here it is done at once, never on a timer beside this one.
@@ -317,7 +317,7 @@ trait TestWiring extends WorkerWiring {
         .sortBy(row => (row.title, row.year.map(_.toString).getOrElse("")))
         .foreach(row => movieService.enqueueRatingsFor(row.title, row.year))
       val done = drainRatingQueueOnce()
-      if (done > 0) println(s"[${country.code}] rating round $round: $done task(s)")
+      if done > 0 then println(s"[${country.code}] rating round $round: $done task(s)")
       done
     }
     ()
@@ -325,7 +325,7 @@ trait TestWiring extends WorkerWiring {
     // WHICH tasks keep coming back, and what their handler made of them: "297 unit(s) of work" alone
     // could not say whether the enqueuer or the handler was wrong about a film being due.
     case e: IllegalStateException =>
-      val round   = { import scala.jdk.CollectionConverters._; lastRatingRound.asScala.toSeq }
+      val round   = { import scala.jdk.CollectionConverters.*; lastRatingRound.asScala.toSeq }
       val tallied = round.groupMapReduce { case (task, outcome) => s"${task.taskType} → $outcome" }(_ => 1)(_ + _)
         .toSeq.sortBy(-_._2).map { case (kind, n) => s"  $n × $kind" }
       val sample  = round.take(10).map { case (task, outcome) => s"  ${task.taskType} ${task.dedupKey} → $outcome" }
@@ -410,7 +410,7 @@ trait TestWiring extends WorkerWiring {
       DedicatedThreads.future(
           AnyThrowable.captured(Iterator.continually(taskQueue.claim(workerId, 5.minutes, clock.instant().plus(TestWiring.DrainHorizon)))
             .takeWhile(_ => failure.get == null).takeWhile(_.isDefined).flatten
-            .foreach { task => if (!handle(task)) others.add(task); taskQueue.complete(task.id, workerId) })
+            .foreach { task => if !handle(task) then others.add(task); taskQueue.complete(task.id, workerId) })
             .left.foreach(t => failure.compareAndSet(null, t): Unit))
     }
     claimants.foreach(Await.result(_, Duration.Inf))
@@ -436,8 +436,8 @@ trait TestWiring extends WorkerWiring {
     drainQueue("detail-sync") { task =>
       // The page reads a cut-over model asked for its waiting listings run beside the film rows'.
       val handler =
-        if (task.taskType == TaskType.EnrichDetails) Some(enrichDetailsHandler)
-        else if (task.taskType == TaskType.ReadVenuePage) Some(readVenuePageHandler)
+        if task.taskType == TaskType.EnrichDetails then Some(enrichDetailsHandler)
+        else if task.taskType == TaskType.ReadVenuePage then Some(readVenuePageHandler)
         else None
       handler.foreach(h => scala.util.Try(h.handle(task)).toOption.collect { case _: services.tasks.HandlerOutcome.Reschedule => again.add(task) })
       handler.isDefined
@@ -456,7 +456,7 @@ trait TestWiring extends WorkerWiring {
     var previous = Int.MaxValue
     UntilQuiet(s"[${country.code}] the detail phase", UntilQuiet.MaxRatingRounds) { _ =>
       val enqueued = enrichDetailsOnce()
-      val progress = if (enqueued < previous) enqueued else 0
+      val progress = if enqueued < previous then enqueued else 0
       previous = enqueued
       progress
     }

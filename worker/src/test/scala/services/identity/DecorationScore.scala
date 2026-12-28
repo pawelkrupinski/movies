@@ -31,7 +31,7 @@ object DecorationScore {
   final case class Features(aligned: Int, recurring: Int, venues: Int, prefix: Boolean, tokens: Int, formatShare: Double,
                             innerResolved: Double, matchedShare: Double) {
     def vector: Seq[Double] = Seq(1.0, math.log1p(aligned.toDouble), math.log1p(recurring.toDouble), math.log1p(venues.toDouble),
-      if (prefix) 1.0 else 0.0, tokens.toDouble, formatShare, innerResolved, matchedShare)
+      if prefix then 1.0 else 0.0, tokens.toDouble, formatShare, innerResolved, matchedShare)
   }
   val Names: Seq[String] = Seq("intercept", "log1p(aligned)", "log1p(recurring)", "log1p(venues)", "prefix", "tokens", "formatShare",
     "innerResolved", "matchedShare")
@@ -68,8 +68,8 @@ object DecorationScore {
   private def newton(rows: Seq[Row]): Seq[Double] =
     LogisticFit.fitLabelled(rows.map(row => row.features.vector.toArray -> row.good), L2, Iterations)
 
-  implicit val heldOutFormat: OFormat[HeldOut]       = Json.format[HeldOut]
-  implicit val scoreFormat: OFormat[DecorationScore] = Json.format[DecorationScore]
+  given heldOutFormat: OFormat[HeldOut]       = Json.format[HeldOut]
+  given scoreFormat: OFormat[DecorationScore] = Json.format[DecorationScore]
 
   val ResourcePath = "identity-decoration-score.json"
 

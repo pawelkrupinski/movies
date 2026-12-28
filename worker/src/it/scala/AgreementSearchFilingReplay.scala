@@ -45,7 +45,7 @@ object AgreementSearchFilingReplay {
     val now     = java.time.Clock.systemUTC().instant()
     val clean   = try replay(client, country, now, parsed.requiredInt("hours"), parsed.requiredInt("tick-seconds")) finally client.close()
     // thrown, not sys.exit: runMain runs inside the kept sbt server, whose JVM an exit takes down
-    if (!clean) throw new IllegalStateException(s"$country: a search a kept receipt reads moved with no filing of its own")
+    if !clean then throw new IllegalStateException(s"$country: a search a kept receipt reads moved with no filing of its own")
   }
 
   private def replay(client: MongoClient, country: Country, now: java.time.Instant, hours: Int, tickSeconds: Int): Boolean = {
@@ -79,7 +79,7 @@ object AgreementSearchFilingReplay {
     oracle.misses.foreach { case (tick, query) =>
       println(s"MISSED\t$country\ttick $tick\tsearch ${services.identity.vocabulary.Dependency.searchId(query)}")
     }
-    println(if (oracle.misses.isEmpty) s"CLEAN\t$country" else s"MISSED\t$country\t${oracle.misses.size}")
+    println(if oracle.misses.isEmpty then s"CLEAN\t$country" else s"MISSED\t$country\t${oracle.misses.size}")
     oracle.misses.isEmpty
   }
 
@@ -95,18 +95,18 @@ object AgreementSearchFilingReplay {
     def named(): Unit = {
       val now = live.verdicts.all().iterator.flatMap(_.reads.keysIterator).collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }.toSet
       answers.filterInPlace((query, _) => now(query))
-      now.foreach(query => if (!answers.contains(query)) answers(query) = answer(query))
+      now.foreach(query => if !answers.contains(query) then answers(query) = answer(query))
     }
     /** A tick's writes made, `filed` the ids its filings named: each named search whose answer moved, reached or missed. */
     def moved(tick: Long, filed: Option[Set[String]]): Unit = answers.keys.toSeq.foreach { query =>
       val digest = answer(query)
-      if (digest != answers(query)) {
-        if (filed.forall(_(Dependency.searchId(query)))) reached += 1 else misses += tick -> query
+      if digest != answers(query) then {
+        if filed.forall(_(Dependency.searchId(query))) then reached += 1 else misses += tick -> query
         answers(query) = digest
       }
     }
   }
   /** The key `entry`'s store announces its write under: a TMDB document's [[TmdbStore.keyOf]], a family answer's id. */
   private def announced(kind: TmdbKind, entry: HistoryEntry): String =
-    if (kind == TmdbKind.Family) entry.id else TmdbStore.keyOf(kind, entry.id)
+    if kind == TmdbKind.Family then entry.id else TmdbStore.keyOf(kind, entry.id)
 }

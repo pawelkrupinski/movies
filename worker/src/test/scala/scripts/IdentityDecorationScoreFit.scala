@@ -7,7 +7,7 @@ import services.identity.DecorationScore
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Re-fits the candidate-decoration score ([[DecorationScore]]) from the outcomes the detector measured

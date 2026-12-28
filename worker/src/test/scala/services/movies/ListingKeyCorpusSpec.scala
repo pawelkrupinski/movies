@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.CorpusFixture
 
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import tools.ThePoint.thePoint
 
 /**
@@ -97,7 +97,7 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
   "The full recorded corpora" should "all be swept when a corpus directory is given" in {
     // Main's `e2e (recorded)` row runs this spec with the pinned recording's corpora (corpusShapeRecorded); a row with no
     // directory says so here rather than silently sweeping only the checked-in hard clusters.
-    if (harness.identityCorpusDirectory.isEmpty) cancel("KINOWO_IDENTITY_CORPUS_DIR is unset: the full recorded corpora are not swept")
+    if harness.identityCorpusDirectory.isEmpty then cancel("KINOWO_IDENTITY_CORPUS_DIR is unset: the full recorded corpora are not swept")
     full.map(_.country.map(_.code)).sorted shouldBe Country.all.map(c => Some(c.code)).sorted
   }
 
@@ -200,7 +200,7 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
           publishedAsDifferentFilms(cm, slot) shouldBe false
         }
       }
-      if (hidden.nonEmpty)
+      if hidden.nonEmpty then
         info(s"${c.label}: ${hidden.size} hidden listing(s) at ${hidden.map(_._1).distinct.size} venue(s) — " +
           hidden.groupBy(_._4).toSeq.sortBy(-_._2.size).map { case (k, hs) => s"$k ${hs.size}" }.mkString(", ") +
           "; e.g. " + hidden.take(3).map { case (cin, cm, slot, _) =>

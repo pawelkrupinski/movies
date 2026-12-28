@@ -64,7 +64,7 @@ object CorpusCoverage {
    */
   def isScreening(record: MovieRecord, at: LocalDateTime): Boolean =
     record.cinemaSlots.exists { case (_, slot) =>
-      if (slot.showtimes.nonEmpty) slot.showtimes.exists(_.isUpcoming(at))
+      if slot.showtimes.nonEmpty then slot.showtimes.exists(_.isUpcoming(at))
       else ShowtimesDigest.slotShowtimeCount(slot) > 0
     }
 

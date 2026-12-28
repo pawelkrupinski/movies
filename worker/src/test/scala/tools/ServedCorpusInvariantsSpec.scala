@@ -4,7 +4,7 @@ import models.CardId
 
 import tools.SpecClock.given
 
-import models._
+import models.*
 import models.Kinoteka
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

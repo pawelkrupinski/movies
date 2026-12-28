@@ -37,10 +37,10 @@ class NoUnmanagedWiringExecutorSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  private lazy val found: Seq[(String, Int, String)] = for {
+  private lazy val found: Seq[(String, Int, String)] = for
     file         <- scalaFiles(WiringRoots).filter(_.getFileName.toString.endsWith("Wiring.scala"))
     (line, text) <- offenders(read(file))
-  } yield (file.toString, line, text)
+  yield (file.toString, line, text)
 
   "The wiring sources" should "register every pool they build with managedResources, outside the allowlist" in {
     val unexplained = found.filterNot { case (file, _, text) => Allowlist.contains(file -> text) }

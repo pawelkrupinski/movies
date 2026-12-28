@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {

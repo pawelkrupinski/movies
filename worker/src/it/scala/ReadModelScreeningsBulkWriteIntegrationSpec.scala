@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.MongoReadModelRepository
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** A card's screenings go to Mongo as one write: a wide US release has one document per venue, and
  *  an awaited `replaceOne` each was most of a country's first projection. */

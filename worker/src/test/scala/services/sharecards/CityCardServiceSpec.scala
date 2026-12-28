@@ -161,7 +161,7 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
     (1 to 8 * 7 * 24).foreach { _ =>
       service.enqueueDue()
       drain(queue).foreach { t =>
-        if (t.dedupKey == CityCardService.dedupKey(HomeCard.Slug)) rendered += clock.instant()
+        if t.dedupKey == CityCardService.dedupKey(HomeCard.Slug) then rendered += clock.instant()
         card(CardPlace(CitySlug(t.payload(CityCardService.CityKey)), ""), clock.instant())
       }
       clock.advance(Duration.ofHours(1))
@@ -232,7 +232,7 @@ object CityCardServiceSpec {
     val metrics   = series.forCountry("pl")
     val store     = {
       val dir = TempDirectories.create("share-cards-")
-      val room = if (roomFull) new ShareCardRoom(0L, () => Long.MaxValue, metrics.refused) else ShareCardRoom.Unlimited
+      val room = if roomFull then new ShareCardRoom(0L, () => Long.MaxValue, metrics.refused) else ShareCardRoom.Unlimited
       room.measured(2, settings.ShareCardStorageBudget(1))
       val s = new ShareCardStore(dir, room)
       assert(s.usable); s

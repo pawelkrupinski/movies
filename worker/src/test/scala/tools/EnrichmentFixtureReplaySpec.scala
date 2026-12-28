@@ -59,7 +59,7 @@ class EnrichmentFixtureReplaySpec extends AnyFlatSpec with Matchers {
   }
 
   private def deleteTree(p: Path): Unit =
-    if (Files.exists(p)) {
+    if Files.exists(p) then {
       Files.walk(p).sorted(java.util.Comparator.reverseOrder()).forEach(f => Files.deleteIfExists(f))
     }
 }

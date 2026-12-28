@@ -159,7 +159,7 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
       programReads(code(raw)).map(read => (read, s"$path:${index + 1}: ${raw.trim}"))
     }.toSeq
     val (systemClocks, others) = reads.partition { case (read, _) => SystemClock.findFirstIn(read).isDefined }
-    (others ++ (if (systemClocks.size > 1) systemClocks else Nil)).map(_._2)
+    (others ++ (if systemClocks.size > 1 then systemClocks else Nil)).map(_._2)
   }
 
   "the program matcher" should "keep one Clock.systemUTC() and refuse every other read" in {
@@ -325,7 +325,7 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
 
   "Main sources" should "read the process's time only at a composition root, which passes its clock and stopwatch down" in {
     val offenders = mainFiles.filterNot(p => MainTimeSources.contains(p.toString)).flatMap { path =>
-      if (ScalaSourceScan.definesMain(read(path))) programOffenders(path.toString, read(path))
+      if ScalaSourceScan.definesMain(read(path)) then programOffenders(path.toString, read(path))
       else offendingLines(path, processTimeReads)
     }
     withClue("These production lines read the process's time themselves. Take a `clock: java.time.Clock` or a " +
@@ -384,7 +384,7 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
     // Helpers declared beside a future literal carry it into every file that uses them.
     val carriers = dated.toSeq.flatMap(p => Declaration.findAllMatchIn(sources(p)).map(_.group(1)).filterNot(_.endsWith("Spec")).map(_ -> p)).toMap
     val held: Map[Path, String] = sources.keys.flatMap { p =>
-      if (dated(p)) Some(p -> s"dates it after $today")
+      if dated(p) then Some(p -> s"dates it after $today")
       else carriers.collectFirst {
         case (name, from) if from != p && s"""\\b$name\\.""".r.findFirstIn(sources(p)).isDefined =>
           p -> s"uses $name, which dates it after $today in $from"

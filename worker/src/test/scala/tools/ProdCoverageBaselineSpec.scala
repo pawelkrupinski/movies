@@ -187,7 +187,7 @@ class ProdCoverageBaselineSpec extends AnyFlatSpec with Matchers with ScratchDir
     val prod       = modelTakes ++ pastModel ++ untaken
     // the replay takes every model take and two of the untaken, but none of the agreement's
     val run = (1 to 400).map(n => RunFilm(s"r$n", s"film$n", Option.when(n <= 260 || n > 398)(n), None,
-      if (n <= 260 || n > 398) Set("tmdbId") else Set.empty, Seq(RunListing(s"Kino␟film$n", "Kino", s"film$n"))))
+      if n <= 260 || n > 398 then Set("tmdbId") else Set.empty, Seq(RunListing(s"Kino␟film$n", "Kino", s"film$n"))))
     def counted(films: Seq[RunFilm]) = coverage(films = films.size, tmdb = films.count(_.covered("tmdbId")))
 
     ProdFilms.takenPastTheModel(prod) shouldBe pastModel

@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicBoolean
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** The wait between fixpoint passes for the change streams to go quiet. The liveness it reads runs
  *  on its owner's clock, which in every harness is pinned (or moved only by the test) — and a
@@ -29,7 +29,7 @@ class FixpointPassQuietSpec extends AnyFlatSpec with Matchers {
   it should "not settle while a cursor keeps delivering" in {
     val liveness   = pinnedLiveness()
     val delivering = new AtomicBoolean(true)
-    DedicatedThreads.execute(() => while (delivering.get()) { val _ = liveness.delivered(ChangeStreamLiveness.Movies); Thread.onSpinWait() })
+    DedicatedThreads.execute(() => while delivering.get() do { val _ = liveness.delivered(ChangeStreamLiveness.Movies); Thread.onSpinWait() })
     try {
       the[IllegalStateException] thrownBy
         FixpointPass.awaitQuiet(liveness, () => 0, () => (), quiet = 300.millis, within = 1.second) should

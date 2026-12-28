@@ -69,7 +69,7 @@ object IdentityJudgeCards {
     val labels   = IdentityJudgements.labels(options.labels.getOrElse(IdentityJudgements.CheckedIn))
     val captures = Country.all.filter(c => options.countries.isEmpty || options.countries.contains(c.code))
       .map(c => options.fixtures.resolve(s"${c.code}.json.gz")).filter(Files.exists(_)).map(UnmatchedClusters.read)
-    val live     = if (options.offline) None else liveLookups()
+    val live     = if options.offline then None else liveLookups()
     // the one wall-clock read: the day the drafts are noted with, and the screening year a dateless capture falls back to
     val today    = java.time.LocalDate.now(java.time.Clock.systemUTC())
     val cards    = captures.flatMap(capture => cardsOf(capture, labels, options.all, live, today))
@@ -77,7 +77,7 @@ object IdentityJudgeCards {
     val decisive = cards.filter(_.labelled == Unjudged).count(_.suggestion.verdict != Unjudged)
     println(f"[identity-judge-cards] ${cards.count(_.labelled == Unjudged)} unjudged card(s) (${cards.filter(_.labelled == Unjudged).map(_.takes.size).sum} takes), " +
       f"$decisive with a decisive suggestion; written to ${options.out} in ${started.seconds}%.1fs")
-    if (options.all) {
+    if options.all then {
       val judged = cards.filter(c => c.labelled != Unjudged && c.suggestion.verdict != Unjudged)
       val wrong  = judged.filter(c => c.labelled != c.suggestion.verdict)
       println(s"[identity-judge-cards] against the labels: ${judged.size} judged card(s) with a decisive suggestion, ${wrong.size} disagree")
@@ -93,7 +93,7 @@ object IdentityJudgeCards {
   }
 
   /** The same, blank where unjudged (suggestions.tsv). */
-  private def verdictCell(verdict: TakeJudgements.Verdict) = if (verdict == Unjudged) "" else verdictWord(verdict)
+  private def verdictCell(verdict: TakeJudgements.Verdict) = if verdict == Unjudged then "" else verdictWord(verdict)
 
   /** TMDB live, for the records a capture never read: only with a key, and never asked twice for one film. */
   private def liveLookups(): Option[IdentityLookups] = settings.ProcessConfiguration.resolve().tmdbApiKey.map { key =>
@@ -126,7 +126,7 @@ object IdentityJudgeCards {
       }
       Card(capture.country.code, raw, film, group, listing, record, details.flatMap(_.synopsis).headOption,
         listings.flatMap(_.catalogueIds).map(c => s"${c.source}:${c.id}").distinct.sorted,
-        if (all) UnmatchedClusters.verdict(group.head, labels) else Unjudged,
+        if all then UnmatchedClusters.verdict(group.head, labels) else Unjudged,
         everyVenue = takenBy.get(raw).contains(Set(film)),
         suspicions = group.flatMap(take => suspect.getOrElse((take.venue, take.rawTitle, take.film), Nil)).distinct)
     }
@@ -144,12 +144,12 @@ object IdentityJudgeCards {
 
   private def fetchAll(ids: Seq[TmdbId], lookups: IdentityLookups): Map[TmdbId, Film] = {
     SpecPool.usingContext(6) { context =>
-      implicit val ec: ExecutionContext = context
+      given ec: ExecutionContext = context
       val started = tools.Stopwatch.start()
       val got = ParallelTasks.all(ids)(id => id -> lookups.film(id)).collect {
         case (id, Answer.Known(Some(film))) => id -> film
       }.toMap
-      if (ids.nonEmpty) println(f"[identity-judge-cards] TMDB live: ${got.size}/${ids.size} record(s) in ${started.seconds}%.1fs")
+      if ids.nonEmpty then println(f"[identity-judge-cards] TMDB live: ${got.size}/${ids.size} record(s) in ${started.seconds}%.1fs")
       got
     }
   }
@@ -160,7 +160,7 @@ object IdentityJudgeCards {
     Files.createDirectories(out)
     // identity-judgements.tsv rows: a confirmed one is pasted in as it stands
     def labelLines(card: Card, verdict: String, note: String): Seq[String] =
-      (if (card.everyVenue) Seq("*") else card.venues).map(venue => Seq(card.country, venue, IdentityJudgements.normalise(card.rawTitle), card.film,
+      (if card.everyVenue then Seq("*") else card.venues).map(venue => Seq(card.country, venue, IdentityJudgements.normalise(card.rawTitle), card.film,
         verdict, "open", "", card.record.fold("")(_.line), "", today.toString, note).map(_.replace('\t', ' ')).mkString("\t"))
     val open      = cards.filter(_.labelled == Unjudged)
     val draft     = open.filter(_.suggestion.verdict != Unjudged).flatMap { card =>
@@ -174,7 +174,7 @@ object IdentityJudgeCards {
     Files.writeString(out.resolve("cards.md"), open.sortBy(c => (c.suggestion.verdict == Unjudged, c.country, c.rawTitle)).map(markdown).mkString(
       s"# Evidence cards: ${open.size} unjudged take group(s)\n\nSuggestions are DRAFTS: confirm each before copying a line of labels-draft.tsv into identity-judgements.tsv.\n\n", "\n", ""),
       StandardCharsets.UTF_8)
-    if (all) Files.writeString(out.resolve("suggestions.tsv"), ("country\trawTitle\tfilm\ttakes\tlabel\tsuggested\treasons" +: cards.map(c =>
+    if all then Files.writeString(out.resolve("suggestions.tsv"), ("country\trawTitle\tfilm\ttakes\tlabel\tsuggested\treasons" +: cards.map(c =>
       Seq(c.country, c.rawTitle, c.film, c.takes.size.toString, verdictCell(c.labelled), verdictCell(c.suggestion.verdict),
         c.suggestion.reasons.mkString("; ")).mkString("\t"))).mkString("", "\n", "\n"), StandardCharsets.UTF_8)
   }
@@ -183,13 +183,13 @@ object IdentityJudgeCards {
     val take = card.takes.head
     val record = card.record
     def cell(value: Option[Any]) = value.fold("—")(_.toString)
-    def people(names: Seq[String]) = if (names.isEmpty) "—" else names.mkString(", ")
+    def people(names: Seq[String]) = if names.isEmpty then "—" else names.mkString(", ")
     val venues = card.venues
     s"""## ${card.country} · «${card.rawTitle}» → ${card.film} ${take.title}
        |
-       |**${card.suggestion.verdict match { case Confirmed => "suggest RIGHT"; case Denied => "suggest WRONG"; case Unjudged => "OPEN" }}**${if (card.suggestion.reasons.nonEmpty) s" — ${card.suggestion.reasons.mkString("; ")}" else ""}
+       |**${card.suggestion.verdict match { case Confirmed => "suggest RIGHT"; case Denied => "suggest WRONG"; case Unjudged => "OPEN" }}**${if card.suggestion.reasons.nonEmpty then s" — ${card.suggestion.reasons.mkString("; ")}" else ""}
        |
-       |${card.takes.size} take(s) at ${if (venues.size <= 4) venues.mkString(", ") else s"${venues.take(3).mkString(", ")} and ${venues.size - 3} more"}; basis ${take.basis}; ids ${take.ids.toSeq.sorted.mkString(", ")}
+       |${card.takes.size} take(s) at ${if venues.size <= 4 then venues.mkString(", ") else s"${venues.take(3).mkString(", ")} and ${venues.size - 3} more"}; basis ${take.basis}; ids ${take.ids.toSeq.sorted.mkString(", ")}
        |
        || | listing | record |
        ||---|---|---|
@@ -199,7 +199,7 @@ object IdentityJudgeCards {
        || runtime | ${cell(card.listing.runtime)} | ${cell(record.flatMap(_.runtime))} |
        || directors | ${people(card.listing.directors)} | ${people(record.toSeq.flatMap(_.directors))} |
        |
-       |${if (card.suspicions.nonEmpty) card.suspicions.map(s => s"suspect — $s").mkString("", "  \n", "\n\n") else ""}${if (card.catalogue.nonEmpty) s"venue's catalogue ids: ${card.catalogue.mkString(", ")}\n\n" else ""}${card.synopsis.fold("")(s => s"> ${s.take(300).replace('\n', ' ')}\n\n")}why taken: ${take.explanation.lastOption.getOrElse("—").take(400)}
+       |${if card.suspicions.nonEmpty then card.suspicions.map(s => s"suspect — $s").mkString("", "  \n", "\n\n") else ""}${if card.catalogue.nonEmpty then s"venue's catalogue ids: ${card.catalogue.mkString(", ")}\n\n" else ""}${card.synopsis.fold("")(s => s"> ${s.take(300).replace('\n', ' ')}\n\n")}why taken: ${take.explanation.lastOption.getOrElse("—").take(400)}
        |""".stripMargin
   }
 }
@@ -211,7 +211,7 @@ object JudgeEvidence {
   /** One side's facts: the listing's (billing and venue page) or the record's. */
   final case class Side(title: String, original: Option[String], year: Option[Int], runtime: Option[Int], directors: Seq[String]) {
     def line: String = s"'$title'${original.fold("")(o => s" / '$o'")} (${year.fold("?")(_.toString)}, ${runtime.fold("?")(r => s"$r min")}" +
-      s"${if (directors.nonEmpty) s", ${directors.mkString(", ")}" else ""})"
+      s"${if directors.nonEmpty then s", ${directors.mkString(", ")}" else ""})"
   }
 
   /** `verdict` Unjudged: the evidence does not decide, the card stays open. */
@@ -250,14 +250,14 @@ object JudgeEvidence {
     val leans   = Seq.newBuilder[String]
     val databases = ids.map(_.takeWhile(_ != ':'))
     catalogue.foreach { id =>
-      if (ids(id)) for_ += s"the venue's catalogue id $id names it"
-      else if (databases(id.takeWhile(_ != ':'))) against += s"the venue's catalogue id $id names another film"
+      if ids(id) then for_ += s"the venue's catalogue id $id names it"
+      else if databases(id.takeWhile(_ != ':')) then against += s"the venue's catalogue id $id names another film"
     }
     record.foreach[Unit] { r =>
       (listing.runtime, r.runtime) match {
         case (Some(l), Some(t)) if l > 0 && t > 0 =>
-          if (math.min(l, t) < Short && math.max(l, t) >= Feature) against += s"a short against a feature: runtime $l vs $t min"
-          else if (t > l && (t - l).toDouble / t > RuntimeOff) against += s"the record runs $t min, the venue's slot $l (>${(RuntimeOff * 100).toInt}% shorter)"
+          if math.min(l, t) < Short && math.max(l, t) >= Feature then against += s"a short against a feature: runtime $l vs $t min"
+          else if t > l && (t - l).toDouble / t > RuntimeOff then against += s"the record runs $t min, the venue's slot $l (>${(RuntimeOff * 100).toInt}% shorter)"
         case _ => ()
       }
       val shared = listing.directors.map(surname).toSet.intersect(r.directors.map(surname).toSet).filter(_.nonEmpty)
@@ -271,7 +271,7 @@ object JudgeEvidence {
       }
     }
     (for_.result(), against.result()) match {
-      case (Nil, Nil)       => Suggestion(Unjudged, (if (record.isEmpty) Seq("no record to compare") else Nil) ++ leans.result())
+      case (Nil, Nil)       => Suggestion(Unjudged, (if record.isEmpty then Seq("no record to compare") else Nil) ++ leans.result())
       case (yes, Nil)       => Suggestion(Confirmed, yes)
       case (Nil, no)        => Suggestion(Denied, no)
       case (yes, no)        => Suggestion(Unjudged, (yes ++ no).map(r => s"conflict: $r"))

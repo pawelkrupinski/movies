@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Using
 import tools.ThePoint.thePoint
 
@@ -136,7 +136,7 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     var closing: Option[String] = None
     src.linesIterator.map { line =>
       closing match {
-        case Some(end) => if (line.trim == end) closing = None; ""
+        case Some(end) => if line.trim == end then closing = None; ""
         case None =>
           val bare = line.replaceAll("'[^']*'", "''").replaceAll("""(^|\s)#.*$""", "")
           closing = Heredoc.findFirstMatchIn(line.replaceAll("""(^|\s)#.*$""", "")).map(_.group(1))

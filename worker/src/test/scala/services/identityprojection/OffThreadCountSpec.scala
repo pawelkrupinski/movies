@@ -22,7 +22,7 @@ class OffThreadCountSpec extends AnyFlatSpec with Matchers {
     val counted = scala.collection.mutable.ListBuffer.empty[Int]
     lazy val count: OffThreadCount[Int] = new OffThreadCount[Int]("test count", logger, queued.runner, () => false)(n => {
       counted += n
-      if (n == 2) count.submit(3)
+      if n == 2 then count.submit(3)
     })
     count.submit(1)
     count.submit(2)

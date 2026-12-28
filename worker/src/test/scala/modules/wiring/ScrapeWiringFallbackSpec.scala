@@ -11,7 +11,7 @@ import services.fallback.{FallbackEvent, FallbackState, FallbackStore, InMemoryF
 import tools.{FixtureTestWiring, MutableClock, TestWiring}
 
 import scala.util.Try
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.HostScrapeStats
 
 /** Which fallback `recordingScraper` gives a venue. A wrapped venue shows up as a
@@ -94,7 +94,7 @@ class ScrapeWiringFallbackSpec extends AnyFlatSpec with Matchers {
   // primary gets: a feed whose requests stall (a Flicks fallback walks every day tab in turn)
   // held the scrape slot for as long as all its request timeouts summed.
   it should "cut a fallback that runs past its budget, and page the venue uncovered" in {
-    val stalling = new ScriptedByUrlHttpFetch(url => { if (url.contains("kinoprogramm.com")) Thread.sleep(5000); "" })
+    val stalling = new ScriptedByUrlHttpFetch(url => { if url.contains("kinoprogramm.com") then Thread.sleep(5000); "" })
     val testClock = new MutableClock(TestWiring.FixedInstant)
     val wiring = new FixtureTestWiring("08-06-2026") {
       override lazy val clock: java.time.Clock = testClock

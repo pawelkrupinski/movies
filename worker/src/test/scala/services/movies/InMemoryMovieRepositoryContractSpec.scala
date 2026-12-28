@@ -2,7 +2,7 @@ package services.movies
 
 import models.FilmId
 
-import models._
+import models.*
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

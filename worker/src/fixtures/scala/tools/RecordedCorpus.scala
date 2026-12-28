@@ -82,7 +82,7 @@ object RecordedCorpus {
     val constructor = cls.getConstructors.maxBy(_.getParameterCount)
     lazy val companion = Class.forName(cls.getName + "$").getField("MODULE$").get(null)
     val rest = constructor.getParameterTypes.toSeq.zipWithIndex.drop(1).map { case (kind, index) =>
-      if (kind.isAssignableFrom(classOf[Stopwatch])) Stopwatch.System
+      if kind.isAssignableFrom(classOf[Stopwatch]) then Stopwatch.System
       else companion.getClass.getMethod(s"$$lessinit$$greater$$default$$${index + 1}").invoke(companion)
     }
     constructor.newInstance((first +: rest)*).asInstanceOf[T]

@@ -6,9 +6,9 @@ import org.bson.BsonDocument
 import org.bson.json.{JsonMode, JsonWriterSettings}
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{MongoDatabase, ObservableFuture}
-import services.identity._
+import services.identity.*
 
-import services.identity.measures._
+import services.identity.measures.*
 import services.titles.TitleNormalizer
 import services.venuepages.CapturedVenuePages
 
@@ -18,7 +18,7 @@ import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Using
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Pin}
 
@@ -127,7 +127,7 @@ object ProdLookupInputs {
     private def through(held: ConcurrentHashMap[String, Option[BsonDocument]], ids: Seq[String])(
         read: Seq[String] => Map[String, BsonDocument]): Map[String, BsonDocument] = {
       val missing = ids.filterNot(held.containsKey)
-      if (missing.nonEmpty) { val got = read(missing); missing.foreach(id => held.put(id, got.get(id))) }
+      if missing.nonEmpty then { val got = read(missing); missing.foreach(id => held.put(id, got.get(id))) }
       ids.flatMap(id => held.get(id).map(id -> _.clone())).toMap
     }
     protected def unwritten(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = through(wholes(kind), ids)(inner.get(kind, _))

@@ -40,7 +40,7 @@ class SourceTokenTablesSpec extends AnyFlatSpec with Matchers {
     val values = Pair.findAllMatchIn(src).flatMap { m =>
       Option(m.group(1)).toSeq ++ Option(m.group(2)).toSeq.flatMap(Literal.findAllMatchIn(_).map(_.group(1)))
     }.toSeq.distinct
-    if (values.count(isBadge) >= 2) values else Nil
+    if values.count(isBadge) >= 2 then values else Nil
   }
 
   private[tools] def dropped(src: String, isBadge: String => Boolean): Seq[String] =

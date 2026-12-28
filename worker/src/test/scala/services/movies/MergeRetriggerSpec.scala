@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.{Filmweb, ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.RetriggerKind._
+import services.movies.RetriggerKind.*
 import tools.ThePoint.thePoint
 
 class MergeRetriggerSpec extends AnyFlatSpec with Matchers {

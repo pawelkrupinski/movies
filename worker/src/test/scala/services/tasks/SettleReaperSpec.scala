@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class SettleReaperSpec extends AnyFlatSpec with Matchers {
   private val period = settings.SettleInterval(5.minutes)

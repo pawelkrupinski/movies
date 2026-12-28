@@ -37,12 +37,12 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
     val slept  = new AtomicLong
     val pacing = new HostPacing(budget = 8, retries = 6, backOffMillis = 100, sleep = ms => { slept.addAndGet(ms); () })
     val calls  = new AtomicInteger
-    pacing("https://www.imdb.com/a") { if (calls.incrementAndGet() <= 2) throw throttled(if (calls.get == 1) 429 else 503) else "ok" } shouldBe "ok"
+    pacing("https://www.imdb.com/a") { if calls.incrementAndGet() <= 2 then throw throttled(if calls.get == 1 then 429 else 503) else "ok" } shouldBe "ok"
     pacing.limitOf("www.imdb.com") shouldBe 2
     slept.get shouldBe 100 + 200
     (1 to 5).foreach { _ =>
       val n = new AtomicInteger
-      pacing("https://www.imdb.com/b") { if (n.incrementAndGet() == 1) throw throttled(429) else "ok" }
+      pacing("https://www.imdb.com/b") { if n.incrementAndGet() == 1 then throw throttled(429) else "ok" }
     }
     thePoint {
       pacing.limitOf("www.imdb.com") shouldBe 1
@@ -69,7 +69,7 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
     val pacing = new HostPacing(budget = 4, retries = 6, backOffMillis = 100, sleep = ms => { slept.addAndGet(ms); () })
     val calls  = new AtomicInteger
     pacing("https://api.themoviedb.org/3/search/person") {
-      if (calls.incrementAndGet() <= 2) throw new java.net.ConnectException() else "ok"
+      if calls.incrementAndGet() <= 2 then throw new java.net.ConnectException() else "ok"
     } shouldBe "ok"
     calls.get shouldBe 3
     slept.get shouldBe 100 + 200

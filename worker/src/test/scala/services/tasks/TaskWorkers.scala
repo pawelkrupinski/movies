@@ -4,7 +4,7 @@ import settings.WorkerPoolSize
 import tools.{ThreadPools, TickRecorder}
 
 import java.time.Clock
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A [[TaskWorker]] assembled from its parts — dispatch, settlement, lease reaper — the way the worker's wiring
  *  assembles it, every setting defaulted as the parts default it: what the specs build a pool with. */

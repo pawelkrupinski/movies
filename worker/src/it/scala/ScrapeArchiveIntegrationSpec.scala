@@ -161,7 +161,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     var unread  = 0
     val repository = new MongoScrapeArchiveRepository(Some(db), daysUnread = () => unread += 1) {
       override protected def screeningDays(films: Seq[(String, Int, String)]) =
-        if (failing) throw new RuntimeException("injected: the days' aggregate timed out") else super.screeningDays(films)
+        if failing then throw new RuntimeException("injected: the days' aggregate timed out") else super.screeningDays(films)
     }
     val relay = minimal.copy(movie = Movie("OPERA-SAMSON I DALILA"), showtimes = Seq(Showtime(LocalDateTime.of(2026, 12, 5, 18, 0), None)))
     def scanned() = leanFilmsOfMultikino(repository).map(_._1)
@@ -458,7 +458,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     new MongoScrapeArchiveRepository(Some(db)) {
       override protected def barrenGuardRead(cinema: Cinema) = {
         val asRead = super.barrenGuardRead(cinema)
-        if (!landed) { landed = true; record(other) }
+        if !landed then { landed = true; record(other) }
         asRead
       }
     }

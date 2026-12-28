@@ -42,7 +42,7 @@ class RetryClassificationSpec extends AnyFlatSpec with Matchers {
     WorkerSources.foreach(source => table.rowsFor(source) should not be empty)
   }
 
-  for (row <- table.rows if WorkerSources.contains(row.source)) {
+  for row <- table.rows if WorkerSources.contains(row.source) do {
     it should s"agree with the worker on $row" in {
       verdictOf(row) shouldBe row.verdict
     }
@@ -50,7 +50,7 @@ class RetryClassificationSpec extends AnyFlatSpec with Matchers {
 
   // Every place that reads "is this origin failure final" must read it the same way; they
   // drifted before (a detail cache remembering what the uptime quarantine did not).
-  for (row <- table.rows if Set("origin", "origin-via-zyte", "zyte").contains(row.source)) {
+  for row <- table.rows if Set("origin", "origin-via-zyte", "zyte").contains(row.source) do {
     it should s"have every gone-reader agree on $row" in {
       val failure = RetryClassificationFailures.of(row)
       val absent  = ReadOutcome.isAbsent(failure)
@@ -63,21 +63,21 @@ class RetryClassificationSpec extends AnyFlatSpec with Matchers {
   private def verdictOf(row: Row): Verdict = {
     val failure = RetryClassificationFailures.of(row)
     row.source match {
-      case "task"        => if (TaskWorker.isDeterministic(failure)) Verdict.Permanent else Verdict.Transient
+      case "task"        => if TaskWorker.isDeterministic(failure) then Verdict.Permanent else Verdict.Transient
       case "mongo-write" => failure match {
         case write: MongoWriteException if MongoErrors.isDuplicateKey(write) => Verdict.Permanent
         case _                                                              => Verdict.Transient
       }
       // A proxy tunnel failure is an IOException like any connection reset; what makes it
       // the provider's is WHERE it happens — so it is judged by the route it happens on.
-      case "decodo" => if (fallsThroughProxyLeg(failure)) Verdict.Provider else httpVerdict(failure)
+      case "decodo" => if fallsThroughProxyLeg(failure) then Verdict.Provider else httpVerdict(failure)
       case _        => httpVerdict(failure)
     }
   }
 
   private def httpVerdict(failure: Throwable): Verdict =
-    if (ReadOutcome.isAbsent(failure)) Verdict.Permanent
-    else if (countsAgainstOrigin(failure)) Verdict.Transient
+    if ReadOutcome.isAbsent(failure) then Verdict.Permanent
+    else if countsAgainstOrigin(failure) then Verdict.Transient
     else Verdict.Provider
 
   private def countsAgainstOrigin(failure: Throwable): Boolean =

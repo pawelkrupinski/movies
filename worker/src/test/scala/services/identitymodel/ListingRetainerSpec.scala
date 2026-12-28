@@ -17,10 +17,10 @@ class ListingRetainerSpec extends AnyFlatSpec with Matchers {
   private final class Recording(rows: Option[Seq[Departed]], failReads: Boolean = false, failWrites: Boolean = false) extends RetainedListingStore {
     var calls = Seq.empty[String]
     var replaced = Seq.empty[Departed]
-    def read(): Option[Seq[Departed]] = { calls :+= "read"; if (failReads) throw new RuntimeException("boom") else rows }
-    def update(departed: Seq[Departed], released: Iterable[ListingKey], at: Long): Unit = { calls :+= "update"; if (failWrites) throw new RuntimeException("boom") }
-    def replace(departed: Seq[Departed], at: Long): Unit = { calls :+= "replace"; replaced = departed; if (failWrites) throw new RuntimeException("boom") }
-    def delete(keys: Iterable[ListingKey]): Unit = { calls :+= "delete"; if (failWrites) throw new RuntimeException("boom") }
+    def read(): Option[Seq[Departed]] = { calls :+= "read"; if failReads then throw new RuntimeException("boom") else rows }
+    def update(departed: Seq[Departed], released: Iterable[ListingKey], at: Long): Unit = { calls :+= "update"; if failWrites then throw new RuntimeException("boom") }
+    def replace(departed: Seq[Departed], at: Long): Unit = { calls :+= "replace"; replaced = departed; if failWrites then throw new RuntimeException("boom") }
+    def delete(keys: Iterable[ListingKey]): Unit = { calls :+= "delete"; if failWrites then throw new RuntimeException("boom") }
   }
   private def retainerOver(store: RetainedListingStore): ListingRetainer =
     ListingRetainer.of(ListingRetainer.Settings(store, window = window), normalizer, IdentityModelMetrics.Silent)

@@ -8,7 +8,7 @@ import services.identity.agreement.FamilyFinalReads
 import models.{ListingKey, TmdbId}
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Try}
 import services.identity.vocabulary.{Answer, Dependency, Question}
 import tools.ThePoint.thePoint
@@ -28,7 +28,7 @@ import tools.ThePoint.thePoint
  *     moved for keeps its members together, alone, and every member's take. A failure names a read the index lacks.
  */
 class FamilyIndexCompletenessSpec extends AnyFlatSpec with Matchers {
-  import FamilyIndexCompletenessSpec._
+  import FamilyIndexCompletenessSpec.*
 
   private lazy val checked: Map[Path, Try[Outcome]] = {
     SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
@@ -65,7 +65,7 @@ object FamilyIndexCompletenessSpec {
   val Withheld: Int      = 2
 
   private def dirs(path: Path): Seq[Path] =
-    if (!Files.isDirectory(path)) Nil else Files.list(path).iterator().asScala.filter(Files.isDirectory(_)).toSeq
+    if !Files.isDirectory(path) then Nil else Files.list(path).iterator().asScala.filter(Files.isDirectory(_)).toSeq
   /** Every drift slice (`drift-slices/<cc>/<name>`) and every pinned identity slice (`identity-slices/<name>`). */
   lazy val Slices: Seq[Path] =
     (dirs(Root.resolve("drift-slices")).flatMap(dirs) ++ dirs(Root.resolve("identity-slices"))).sortBy(_.toString)
@@ -85,7 +85,7 @@ object FamilyIndexCompletenessSpec {
 
   /** `underlying` with one read `withheld`: answered as not known yet, as a lookup no store has filed. */
   private final class Withholding(underlying: IdentityLookups, withheld: Dependency) extends InterceptedLookups(underlying) {
-    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = if (read.dependency == withheld) Answer.Unknown else ask
+    protected def around[A](read: LookupRead[A], ask: => Answer[A]): Answer[A] = if read.dependency == withheld then Answer.Unknown else ask
   }
 
   /** One corpus: its listings and lookups, its family index, its whole final take, and each family's final take settled
@@ -134,7 +134,7 @@ object FamilyIndexCompletenessSpec {
     (0 until Perturbations).map {
       case 0 if families.sizeIs >= 2 => families(rng.nextInt(families.size)).members.keySet
       case 1 | 2                     => Set(all(rng.nextInt(all.size)).key)
-      case k                         => rng.shuffle(all.map(_.key)).take(math.max(1, all.size / (if (k <= 4) 4 else 2))).toSet
+      case k                         => rng.shuffle(all.map(_.key)).take(math.max(1, all.size / (if k <= 4 then 4 else 2))).toSet
     }.filter(s => s.nonEmpty && s.size < all.size).distinct
 
   /** The reads to withhold, one corpus each: the stage's own lookups first (a cast, a release, a namesake's record the
@@ -163,19 +163,19 @@ object FamilyIndexCompletenessSpec {
       from.built.index.entries.zip(from.alone).filter(_._1.members.keySet.subsetOf(present)).foreach { case (entry, settled) =>
         comparisons += 1
         val why = entry.stale(now)
-        if (why.nonEmpty) stale += 1
+        if why.nonEmpty then stale += 1
         else {
           standing += 1
           val (takes, joined) = decided(to.built.whole, entry.members.keySet)
-          if (!joined) violations += s"[$label] ${entry.name}: its members no longer one family alone"
-          entry.takes.foreach { case (key, take) => if (takes(key) != take) violations += s"[$label] ${line(key, take, takes(key))}" }
+          if !joined then violations += s"[$label] ${entry.name}: its members no longer one family alone"
+          entry.takes.foreach { case (key, take) => if takes(key) != take then violations += s"[$label] ${line(key, take, takes(key))}" }
           // the final take: its model stands, and every read its stage made digests as recorded
           finalComparisons += 1
-          if (FamilyFinalReads.moved(settled, to.whole).isEmpty) {
+          if FamilyFinalReads.moved(settled, to.whole).isEmpty then {
             finalStanding += 1
             settled.takes.foreach { case (key, take) =>
               val there = to.whole.takes.get(key).flatten
-              if (there != take) finalViolations += s"[$label] ${line(key, take, there)}"
+              if there != take then finalViolations += s"[$label] ${line(key, take, there)}"
             }
           }
         }

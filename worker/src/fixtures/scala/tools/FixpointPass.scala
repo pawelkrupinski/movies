@@ -4,7 +4,7 @@ import io.prometheus.metrics.model.snapshots.Labels
 import services.movies.{CountingScreeningsRepository, CountingSlotsRepository}
 import services.readmodel.ReadModelProjectionMetrics
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * One whole production tick, and the ledger that says whether it did any work.
@@ -162,11 +162,11 @@ object FixpointPass {
       // wait out its burst — the read it makes is of the film's state now, as a timer's would be.
       releaseHeld()
       val latest = deliveries
-      if (latest != seen) { seen = latest; quietSince = System.nanoTime() }
+      if latest != seen then { seen = latest; quietSince = System.nanoTime() }
       held() == 0 && watched.forall(liveness.pendingApplies(_) == 0) && System.nanoTime() - quietSince >= quiet.toNanos
     }
-    while (!settled) {
-      if (System.nanoTime() > deadline)
+    while !settled do {
+      if System.nanoTime() > deadline then
         throw new IllegalStateException(s"the change streams (${watched.mkString(", ")}) were still delivering or applying " +
           s"$within after the pass — a pass that never stops writing is churn in its own right")
       Thread.sleep(100)

@@ -4,7 +4,7 @@ import org.scalatest.exceptions.TestCanceledException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The whole value of [[LiveUpstream]] is which failures it lets through, so both
@@ -97,7 +97,7 @@ class LiveUpstreamSpec extends AnyFlatSpec with Matchers {
     var probed = 0
     val result = fast(() => probed += 1) {
       calls += 1
-      if (calls < 3) throw new RuntimeException("502") else "recovered"
+      if calls < 3 then throw new RuntimeException("502") else "recovered"
     }
     result shouldBe "recovered"
     calls  shouldBe 3

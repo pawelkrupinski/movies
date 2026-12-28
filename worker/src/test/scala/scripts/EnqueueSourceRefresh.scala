@@ -44,13 +44,13 @@ object EnqueueSourceRefresh {
     refusal(configuration.sourceRefreshRun.map(_.value), arguments.get("run")).foreach { why => println(s"REFUSED: $why"); sys.exit(2) }
     val source    = arguments.requiredPositional("source")
     val keys      = arguments.positionalsFrom("keys").distinct
-    if (!RefreshableSources.Names.contains(source)) arguments.fail(s"no source '$source': ${RefreshableSources.Names.mkString(", ")}")
-    if (keys.isEmpty) arguments.fail("name at least one key")
+    if !RefreshableSources.Names.contains(source) then arguments.fail(s"no source '$source': ${RefreshableSources.Names.mkString(", ")}")
+    if keys.isEmpty then arguments.fail("name at least one key")
     val (conn, db) = ScriptDatabase.open(configuration)
     try {
       val batches = keys.grouped(RefreshableSources.MaxKeys).toSeq
       println(s"database ${db.name}: refresh $source for ${keys.size} keys in ${batches.size} task(s): ${keys.mkString(" ")}")
-      if (!arguments.flag("apply")) println("dry run: nothing enqueued (pass --apply)")
+      if !arguments.flag("apply") then println("dry run: nothing enqueued (pass --apply)")
       else {
         val clock  = java.time.Clock.systemUTC()
         val queue  = new MongoTaskQueue(Some(db))
@@ -62,7 +62,7 @@ object EnqueueSourceRefresh {
             case EnqueueResult.Failed(reason) => println(s"NOT enqueued: $reason"); true
           }
         }
-        if (failed > 0) sys.exit(1)
+        if failed > 0 then sys.exit(1)
       }
     } finally conn.close()
   }

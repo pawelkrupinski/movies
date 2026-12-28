@@ -59,7 +59,7 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
       // Recognise the sentinels by tmdbId, not by the derived title: the title comes from
       // the stitched slot ("Scan 1"), not from the `_id` prefix, and tying the count to
       // either spelling makes this paging spec fail for a naming reason.
-      val complete = repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005)) seen += 1)
+      val complete = repository.foreachRecord(r => if r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005) then seen += 1)
 
       complete shouldBe tools.ScanOutcome.Complete
       withClue("the scan preloaded a whole side collection: ")(slots.findAllCalls.get() shouldBe 0)
@@ -88,7 +88,7 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
           Showtime(when.plusHours(2), Some(s"https://book/order/t$index"), Some("Sala 1"), List("2D")))
       }
       val read = Seq.newBuilder[Showtime]
-      repository.foreachRecord(r => if (r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005)) read ++= r.record.data.values.flatMap(_.showtimes)) shouldBe tools.ScanOutcome.Complete
+      repository.foreachRecord(r => if r.record.tmdbId.exists(t => t.value > 6000 && t.value <= 6005) then read ++= r.record.data.values.flatMap(_.showtimes)) shouldBe tools.ScanOutcome.Complete
       val showtimes = read.result()
       showtimes should have size 10
       showtimes.map(_.bookingUrl).toSet should have size 10

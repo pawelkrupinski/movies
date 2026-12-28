@@ -50,7 +50,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // film page (a probe takes only a page describing a film: Metacritic answers 200 for a slug it has no film under).
   private lazy val FilmPage = FixtureFile.resource("/fixtures/metacritic/movie_the_dark_knight.html")
   private def stub(notFound: Set[String]) = new ScriptedByUrlHttpFetch(url =>
-      if (notFound.exists(url.contains)) UpstreamNotFound(url)
+      if notFound.exists(url.contains) then UpstreamNotFound(url)
       else FilmPage)
 
   "canonicalUrl" should "return Some when the canonical URL responds 200" in {
@@ -114,9 +114,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // (search empty) the whole resolve returns None.
   "urlFor with a year" should "reject a de-articled slug whose page year conflicts with the film's" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/the-north/")) UpstreamNotFound(url)
-        else if (url.endsWith("/movie/north/")) moviePage("North", 1994, 33)
-        else if (url.contains("/search/")) "<html><body></body></html>"
+        if url.endsWith("/movie/the-north/") then UpstreamNotFound(url)
+        else if url.endsWith("/movie/north/") then moviePage("North", 1994, 33)
+        else if url.contains("/search/") then "<html><body></body></html>"
         else UpstreamNotFound(url)))
     c.urlFor("The North", year = Some(2026)) shouldBe None
   }
@@ -125,8 +125,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     // Same probe shape, but now the film really is the 1994 "North" — the year
     // agrees, so the de-articled slug is accepted.
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/the-north/")) UpstreamNotFound(url)
-        else if (url.endsWith("/movie/north/")) moviePage("North", 1994, 33)
+        if url.endsWith("/movie/the-north/") then UpstreamNotFound(url)
+        else if url.endsWith("/movie/north/") then moviePage("North", 1994, 33)
         else UpstreamNotFound(url)))
     c.urlFor("The North", year = Some(1994)) shouldBe
       Some("https://www.metacritic.com/movie/north")
@@ -137,7 +137,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     // at Hanging Rock" is 1975 on TMDB (Australian release) but 1979 on Metacritic
     // (US release) — the same film, 4 years apart, well inside tolerance.
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/picnic-at-hanging-rock/")) moviePage("Picnic at Hanging Rock", 1979, 81)
+        if url.endsWith("/movie/picnic-at-hanging-rock/") then moviePage("Picnic at Hanging Rock", 1979, 81)
         else UpstreamNotFound(url)))
     c.urlFor("Picnic at Hanging Rock", year = Some(1975)) shouldBe
       Some("https://www.metacritic.com/movie/picnic-at-hanging-rock")
@@ -149,8 +149,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // de-articled variant. 30 years apart → rejected → search fallback empty → None.
   it should "reject the primary slug when its page year conflicts by decades (same-name different film)" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/michael/")) moviePage("Michael", 1996, 38)
-        else if (url.contains("/search/")) "<html><body></body></html>"
+        if url.endsWith("/movie/michael/") then moviePage("Michael", 1996, 38)
+        else if url.contains("/search/") then "<html><body></body></html>"
         else UpstreamNotFound(url)))
     c.urlFor("Michael", year = Some(2026)) shouldBe None
   }
@@ -159,7 +159,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     // No year passed → the year guard never fires; behaviour matches the
     // pre-guard resolver.
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/north/")) moviePage("North", 1994, 33)
+        if url.endsWith("/movie/north/") then moviePage("North", 1994, 33)
         else UpstreamNotFound(url)))
     c.urlFor("North") shouldBe Some("https://www.metacritic.com/movie/north")
   }
@@ -178,10 +178,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // Metascore of 89, and nothing in the ladder ever probed that slug.
   "urlFor with a year" should "prefer the year-suffixed slug, which Metacritic uses to disambiguate same-titled films" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/the-odyssey-2026/")) moviePage("The Odyssey", 2026, 89)
+        if url.endsWith("/movie/the-odyssey-2026/") then moviePage("The Odyssey", 2026, 89)
         // The wrong film at the bare slug: no parseable year (MC's placeholder
         // for a film with no release date), so the year guard cannot reject it.
-        else if (url.endsWith("/movie/the-odyssey/")) undatedMoviePage("The Odyssey")
+        else if url.endsWith("/movie/the-odyssey/") then undatedMoviePage("The Odyssey")
         else UpstreamNotFound(url)))
 
     c.urlFor("The Odyssey", year = Some(2026)) shouldBe
@@ -191,8 +191,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   it should "fall back to the bare slug when no year-suffixed page exists" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/the-dark-knight-2008/")) UpstreamNotFound(url)
-        else if (url.endsWith("/movie/the-dark-knight/")) moviePage("The Dark Knight", 2008, 84)
+        if url.endsWith("/movie/the-dark-knight-2008/") then UpstreamNotFound(url)
+        else if url.endsWith("/movie/the-dark-knight/") then moviePage("The Dark Knight", 2008, 84)
         else UpstreamNotFound(url)))
     c.urlFor("The Dark Knight", year = Some(2008)) shouldBe
       Some("https://www.metacritic.com/movie/the-dark-knight")
@@ -213,14 +213,14 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   // Same shape put Zulawski's "Possession" (1981) on a 2008 page.
   "search fallback" should "reject an exact-title hit whose year is beyond tolerance, not merely rank it last" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
+        if url.contains("/movie/") then UpstreamNotFound(url)
         else searchPage(Seq(("the-trial-el-juicio", "The Trial", 2023)))))
     c.urlFor("The Trial", year = Some(1962)) shouldBe None
   }
 
   it should "still accept an exact-title hit inside tolerance" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
+        if url.contains("/movie/") then UpstreamNotFound(url)
         else searchPage(Seq(("the-trial", "The Trial", 1963)))))
     c.urlFor("The Trial", year = Some(1962)) shouldBe
       Some("https://www.metacritic.com/movie/the-trial")
@@ -228,7 +228,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   it should "keep an undated hit — an unknown year is not grounds to reject" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
+        if url.contains("/movie/") then UpstreamNotFound(url)
         else searchPage(Seq(("some-film", "Some Film", 0)))))
     c.urlFor("Some Film", year = Some(2026)) shouldBe
       Some("https://www.metacritic.com/movie/some-film")
@@ -236,7 +236,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   it should "prefer the closest year among several compatible hits" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
+        if url.contains("/movie/") then UpstreamNotFound(url)
         else searchPage(Seq(("far", "Twins", 2035), ("near", "Twins", 2027)))))
     c.urlFor("Twins", year = Some(2026)) shouldBe
       Some("https://www.metacritic.com/movie/near")
@@ -295,7 +295,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   it should "return None when neither primary nor fallback resolve and the search page is empty" in {
     // Stub 404s every probe AND returns an empty search page → no fallback path.
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
+        if url.contains("/movie/") then UpstreamNotFound(url)
         else "<html><body></body></html>"))  // search page with no items
     c.urlFor("foo", Some("bar")) shouldBe None
   }
@@ -313,7 +313,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
    *  emits a card with no date, the undated-hit case. */
   private def searchPage(hits: Seq[(String, String, Int)]): String =
     hits.map { case (slug, title, year) =>
-      val date = if (year == 0) "" else s"<span>July 22, $year</span>"
+      val date = if year == 0 then "" else s"<span>July 22, $year</span>"
       s"""<a href="/movie/$slug/" class="c-search-item search-item__content">
          |  <p class="c-search-item__title">$title</p>$date
          |</a>""".stripMargin
@@ -395,8 +395,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   "urlFor" should "fall through to the search-page scrape when slug probes 404" in {
     val fixture = FixtureFile.resource(SearchTopGunFixture)
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
-        else if (url.contains("/search/")) fixture
+        if url.contains("/movie/") then UpstreamNotFound(url)
+        else if url.contains("/search/") then fixture
         else UpstreamNotFound(url)))
     // Primary slug "top-gun" 404s; the search scrape sees Top Gun (1986) as
     // the only exact-title match and returns it.
@@ -418,8 +418,8 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         |</a>
         |</body></html>""".stripMargin
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/")) UpstreamNotFound(url)
-        else if (url.contains("/search/")) html
+        if url.contains("/movie/") then UpstreamNotFound(url)
+        else if url.contains("/search/") then html
         else UpstreamNotFound(url)))
     c.urlFor("I Vitelloni", year = Some(2024)) shouldBe
       Some("https://www.metacritic.com/movie/i-vitelloni-re-release")
@@ -527,7 +527,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   "metascoreFor" should "fetch the URL and return the parsed score" in {
     val fixture = FixtureFile.resource(MovieWithMetascoreFixture)
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url == "https://www.metacritic.com/movie/the-dark-knight/") fixture
+        if url == "https://www.metacritic.com/movie/the-dark-knight/" then fixture
         else UpstreamNotFound(url)))
     c.metascoreFor("https://www.metacritic.com/movie/the-dark-knight") shouldBe Some(85)
   }
@@ -600,7 +600,7 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return the first title that resolves and stop there" in {
     val fetch = recording(url =>
-      if (url.contains("/movie/inception/")) moviePage("Inception", 2010, 74)
+      if url.contains("/movie/inception/") then moviePage("Inception", 2010, 74)
       else UpstreamNotFound(url))
     val c = new MetacriticClient(fetch)
     c.resolveAcross(Seq("Poczatek", "Inception", "Never Reached"), None, None).map(_.url) shouldBe
@@ -700,12 +700,12 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   it should "keep priority order deciding the winner even when a later, wrong-film candidate answers faster" in {
     val wrongFilmAnswered = new java.util.concurrent.CountDownLatch(1)
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/movie/the-odyssey-2026/")) {
+        if url.endsWith("/movie/the-odyssey-2026/") then {
           // The right film answers only once the wrong one already has (bounded, in case it is never asked).
           wrongFilmAnswered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
           moviePage("The Odyssey", 2026, 89)
         }
-        else if (url.endsWith("/movie/the-odyssey/")) try undatedMoviePage("The Odyssey") finally wrongFilmAnswered.countDown()
+        else if url.endsWith("/movie/the-odyssey/") then try undatedMoviePage("The Odyssey") finally wrongFilmAnswered.countDown()
         else UpstreamNotFound(url)))
     c.urlFor("The Odyssey", year = Some(2026)) shouldBe
       Some("https://www.metacritic.com/movie/the-odyssey-2026")

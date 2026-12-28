@@ -64,13 +64,13 @@ final class CorpusRow(val stored: StoredMovieRecord) {
 
 /** `kinowo_worker_corpus_movies{subset}` by its definition: every subset counted over stitched rows. */
 final class ReferenceCorpusMetrics(corpus: Gauge, countryCode: String, clock: Clock) extends CorpusMetricsCollector {
-  import ReferenceCorpusMetrics._
+  import ReferenceCorpusMetrics.*
   def startSample(): CorpusRowSampler = new CorpusRowSampler {
     private val now    = Clock.fixed(clock.instant(), ZoneOffset.UTC)
     private var counts = CorpusCounts.empty
     def accept(row: CorpusRow): Unit = counts = counts.add(row.stored.record, now)
     def publish(scanComplete: Boolean): Unit =
-      if (scanComplete)
+      if scanComplete then
         counts.bySubset.foreach { case (subset, value) => corpus.labelValues(countryCode, subset).set(value.toDouble) }
   }
 }
@@ -122,7 +122,7 @@ object ReferenceCorpusMetrics {
       }
     }
 
-  private def bool(b: Boolean): Int = if (b) 1 else 0
+  private def bool(b: Boolean): Int = if b then 1 else 0
 }
 
 /** `kinowo_worker_movies_served{city,scope}` by its definition: each ready row projected exactly as the read model
@@ -144,8 +144,8 @@ final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Cloc
           ).flatten)).toSet.foreach(key => acc(key) += 1)
       }
 
-    def publish(scanComplete: Boolean): Unit = if (scanComplete)
-      for (c <- cities; scope <- Scope.all)
+    def publish(scanComplete: Boolean): Unit = if scanComplete then
+      for c <- cities; scope <- Scope.all do
         served.labelValues(countryCode, c.slug.value, scope).set(acc.getOrElse((c.slug, scope), 0).toDouble)
   }
 }
@@ -162,8 +162,8 @@ final class ReferenceShowtimes(showtimes: Gauge, countryCode: String, clock: Clo
       row.cityShowtimes(normalizer).foreach(_.foreach((citySlug, showtimes) =>
         nowIn.get(citySlug).foreach(now => acc(citySlug) += showtimes.count(_.isUpcoming(now)))))
 
-    def publish(scanComplete: Boolean): Unit = if (scanComplete)
-      for (c <- cities) showtimes.labelValues(countryCode, c.slug.value).set(acc.getOrElse(c.slug, 0).toDouble)
+    def publish(scanComplete: Boolean): Unit = if scanComplete then
+      for c <- cities do showtimes.labelValues(countryCode, c.slug.value).set(acc.getOrElse(c.slug, 0).toDouble)
   }
 }
 
@@ -172,7 +172,7 @@ final class ReferenceSlotFanout(widest: Gauge, countryCode: String) extends Corp
   def startSample(): CorpusRowSampler = new CorpusRowSampler {
     private var max = 0
     def accept(row: CorpusRow): Unit = max = math.max(max, row.stored.record.cinemaSlotCount)
-    def publish(scanComplete: Boolean): Unit = if (scanComplete) widest.labelValues(countryCode).set(max.toDouble)
+    def publish(scanComplete: Boolean): Unit = if scanComplete then widest.labelValues(countryCode).set(max.toDouble)
   }
 }
 

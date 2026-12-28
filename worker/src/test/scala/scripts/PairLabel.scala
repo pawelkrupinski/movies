@@ -14,7 +14,7 @@ enum PairLabel {
 }
 
 object PairLabel {
-  def of(sameFilm: Boolean): PairLabel = if (sameFilm) Same else Different
+  def of(sameFilm: Boolean): PairLabel = if sameFilm then Same else Different
 
   /** The label of the first of `evidence` that holds, else unlabelled. */
   def ofEvidence[A](evidence: Option[A])(sameFilm: A => Boolean): PairLabel = evidence.fold(Unlabelled)(e => of(sameFilm(e)))

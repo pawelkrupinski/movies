@@ -226,7 +226,7 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     artefact.decorations.foreach { d =>
       Set("prefix", "suffix", "tail") should contain(d.side)
       d.films should be >= 1
-      if (d.films < TitleDecorationsLearner.MinFilms) d.venues should be >= TitleDecorationsLearner.MinVenues
+      if d.films < TitleDecorationsLearner.MinFilms then d.venues should be >= TitleDecorationsLearner.MinVenues
       withClue(s"${d.side} \"${d.decoration}\" around ${d.examples.mkString(", ")}: ") { TitleDecorationsLearner.weak(d) shouldBe false }
       d.examples should not be empty
     }

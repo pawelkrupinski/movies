@@ -30,7 +30,7 @@ class EnrichmentIntegrationSpec extends AnyFlatSpec with Matchers with ParallelT
   // Each test cancelled, not the suite: an `assume` in the constructor ABORTS the suite, which sbt
   // counts as an error — so every local itAll without the key went red on a spec that never ran.
   override def withFixture(test: NoArgTest): org.scalatest.Outcome =
-    if (tmdbApiKey.isEmpty) org.scalatest.Canceled("TMDB_API_KEY not set") else super.withFixture(test)
+    if tmdbApiKey.isEmpty then org.scalatest.Canceled("TMDB_API_KEY not set") else super.withFixture(test)
 
   private lazy val tmdb = new HttpTmdbClient(new RealHttpFetch, apiKey = tmdbApiKey, bodies = new _root_.tools.JsonBodies)
   private lazy val imdb = new ImdbClient(new RealHttpFetch)
@@ -107,10 +107,10 @@ class EnrichmentIntegrationSpec extends AnyFlatSpec with Matchers with ParallelT
       "produce a usable IMDb id (and rating when IMDb has aggregated one) for each known film" in viaTmdbAndImdb {
     var found = 0
     knownFilms.foreach { case (title, year) =>
-      val result = for {
+      val result = for
         hit    <- resolve(title, year)
         imdbId <- tmdb.imdbId(hit.id)
-      } yield (hit, imdbId, imdb.lookup(imdbId))
+      yield (hit, imdbId, imdb.lookup(imdbId))
 
       result match {
         case Some((hit, imdbId, imdbRating)) =>

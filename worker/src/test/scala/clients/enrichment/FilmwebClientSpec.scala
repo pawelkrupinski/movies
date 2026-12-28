@@ -69,7 +69,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     val filmweb = new FilmwebClient(new ScriptedByUrlHttpFetch(url => {
       val query = java.net.URLDecoder.decode(url.substring(url.indexOf("query=") + 6), "UTF-8")
       queries += query
-      if (query.length > 120) throw new tools.HttpStatusException(400, "GET", url, None)
+      if query.length > 120 then throw new tools.HttpStatusException(400, "GET", url, None)
       """{"searchHits":[{"id":30880,"type":"film","matchedTitle":"Krwawa hrabina"}]}"""
     }))
     filmweb.search(title) shouldBe Seq(SearchHit(FilmwebId(30880), "film"))
@@ -641,11 +641,11 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // film. Stub returns empty for any search whose query still carries the
     // banner, the hit otherwise.
     val fw = new FilmwebClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/live/search"))
-          if (url.contains("festiwal")) """{"searchHits":[]}"""
+        if url.contains("/live/search") then
+          if url.contains("festiwal") then """{"searchHits":[]}"""
           else """{"searchHits":[{"id":7,"type":"film","matchedTitle":"Reze Arc"}]}"""
-        else if (url.contains("/film/7/info"))   """{"title":"Reze Arc","year":2025}"""
-        else if (url.contains("/film/7/rating")) """{"rate":7.5,"count":10}"""
+        else if url.contains("/film/7/info") then   """{"title":"Reze Arc","year":2025}"""
+        else if url.contains("/film/7/rating") then """{"rate":7.5,"count":10}"""
         else UpstreamNotFound(url)))
     val r = fw.lookup("Reze Arc | 26. Festiwal Filmowy", Some(2025))
     r should not be empty
@@ -662,9 +662,9 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
         requested += url
         // Both queries surface the same candidate 7, which never clears the
         // title bar — so the lookup walks every variant and returns None.
-        if (url.contains("/live/search"))       """{"searchHits":[{"id":7,"type":"film","matchedTitle":"Something Else"}]}"""
-        else if (url.contains("/film/7/info"))  """{"title":"Something Else","year":2015}"""
-        else if (url.contains("/film/7/preview")) """{"directors":[{"name":"Nobody"}]}"""
+        if url.contains("/live/search") then       """{"searchHits":[{"id":7,"type":"film","matchedTitle":"Something Else"}]}"""
+        else if url.contains("/film/7/info") then  """{"title":"Something Else","year":2015}"""
+        else if url.contains("/film/7/preview") then """{"directors":[{"name":"Nobody"}]}"""
         else UpstreamNotFound(url)
       }))
 

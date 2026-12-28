@@ -27,7 +27,7 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   }
 
   private def stub(notFound: Set[String]) = new ScriptedByUrlHttpFetch(url =>
-      if (notFound.exists(url.contains)) UpstreamNotFound(url)
+      if notFound.exists(url.contains) then UpstreamNotFound(url)
       else "OK")
 
   "canonicalUrl" should "return Some when 200" in {
@@ -121,14 +121,14 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   // and de-articled probes 404; the plain /m/north 200s but is a 1994 film.
   "canonicalUrl with a year" should "reject a probed slug whose page year conflicts" in {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/m/north")) rtMoviePage(1994)
+        if url.endsWith("/m/north") then rtMoviePage(1994)
         else UpstreamNotFound(url)))
     c.canonicalUrl("North", Some(2026)) shouldBe None
   }
 
   it should "accept a probed slug whose page year matches within tolerance" in {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/m/the_north")) rtMoviePage(2025)
+        if url.endsWith("/m/the_north") then rtMoviePage(2025)
         else UpstreamNotFound(url)))
     // slug_year (the_north_2026) 404s, plain the_north 200s with a 2025 page —
     // one year off, inside tolerance → accepted.
@@ -259,8 +259,8 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   "urlFor" should "fall through to the search-page scrape when slug probes 404" in {
     val fixture = FixtureFile.resource(SearchTopGunFixture)
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/m/")) UpstreamNotFound(url)
-        else if (url.contains("/search")) fixture
+        if url.contains("/m/") then UpstreamNotFound(url)
+        else if url.contains("/search") then fixture
         else throw new RuntimeException(s"unexpected URL: $url")))
     // Primary slug "top_gun" 404s; the search scrape sees "Top Gun" as an
     // exact title match and (with year=1986) picks the 1986 cut.
@@ -277,7 +277,7 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return None when neither primary nor fallback resolve and the search yields nothing" in {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/m/")) UpstreamNotFound(url)
+        if url.contains("/m/") then UpstreamNotFound(url)
         else "<html><body></body></html>"))
     c.urlFor("foo", Some("bar")) shouldBe None
   }
@@ -331,7 +331,7 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   "scoreFor" should "fetch the URL and return the parsed Tomatometer percentage" in {
     val fixture = FixtureFile.resource(MovieTheDarkKnightFixture)
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
-        if (url == "https://www.rottentomatoes.com/m/the_dark_knight") fixture
+        if url == "https://www.rottentomatoes.com/m/the_dark_knight" then fixture
         else throw new RuntimeException(s"unexpected URL: $url")))
     c.scoreFor("https://www.rottentomatoes.com/m/the_dark_knight") shouldBe Some(94)
   }
@@ -385,7 +385,7 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return the first title that resolves and stop there" in {
     val fetch = recording(url =>
-      if (url.endsWith("/m/inception")) rtMoviePage(2010)
+      if url.endsWith("/m/inception") then rtMoviePage(2010)
       else UpstreamNotFound(url))
     val c = new RottenTomatoesClient(fetch)
 
@@ -459,12 +459,12 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   it should "keep priority order deciding the winner even when a later, undated candidate answers faster" in {
     val undatedAnswered = new java.util.concurrent.CountDownLatch(1)
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("/m/the_north_2026")) {
+        if url.endsWith("/m/the_north_2026") then {
           // The dated page answers only once the undated one already has (bounded, in case it is never asked).
           undatedAnswered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
           rtMoviePage(2026)
         }
-        else if (url.endsWith("/m/the_north"))
+        else if url.endsWith("/m/the_north") then
           try """<html><body><script>{"mediaType":"movie"}</script></body></html>""" finally undatedAnswered.countDown()
         else UpstreamNotFound(url)))
     c.canonicalUrl("The North", Some(2026)) shouldBe

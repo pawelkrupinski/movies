@@ -3,9 +3,9 @@ package integration
 import models.TmdbId
 import java.util.concurrent.atomic.AtomicReference
 import services.lookupfill.{StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbStore}
-import services.identity._
+import services.identity.*
 
-import services.identity.measures._
+import services.identity.measures.*
 import tools.{HttpFetch, ReplyTap, StringMemberDecorator}
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, PopularityBucket}
 
@@ -31,14 +31,14 @@ object StoredLookupsEquivalence {
     private val named = new AtomicReference[(Long, Set[String])]((-1L, Set.empty[String]))
     private def everMissed(method: String, url: String): Boolean = {
       val now = misses()
-      if (named.get._1 != now) named.set((now, missed().toSet))
+      if named.get._1 != now then named.set((now, missed().toSet))
       named.get._2(s"$method $url")
     }
     private def read[A](method: String, url: String)(call: => A): A = {
-      if (everMissed(method, url)) throw new java.io.IOException("not recorded")
+      if everMissed(method, url) then throw new java.io.IOException("not recorded")
       val before  = misses()
       val outcome = scala.util.Try(call)
-      if (misses() != before) throw new java.io.IOException("not recorded")
+      if misses() != before then throw new java.io.IOException("not recorded")
       outcome.get
     }
     override def get(url: String): String                              = read("GET", url)(fetch.get(url))
@@ -81,7 +81,7 @@ object StoredLookupsEquivalence {
   }
 
   private def render(a: Answer[Seq[Hit]]): String = a match {
-    case Answer.Known(hits) => hits.take(4).map(h => s"${h.tmdbId}:${h.title}:${h.year.fold("")(_.toString)}:p${PopularityBucket.of(h.popularity)}").mkString("[", ", ", if (hits.size > 4) ", …]" else "]")
+    case Answer.Known(hits) => hits.take(4).map(h => s"${h.tmdbId}:${h.title}:${h.year.fold("")(_.toString)}:p${PopularityBucket.of(h.popularity)}").mkString("[", ", ", if hits.size > 4 then ", …]" else "]")
     case Answer.Unknown     => "Unknown"
     case Answer.Failed      => "Failed"
   }

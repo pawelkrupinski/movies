@@ -11,8 +11,8 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies._
-import tools._
+import services.movies.*
+import tools.*
 
 import java.time.LocalDateTime
 import scala.concurrent.Await

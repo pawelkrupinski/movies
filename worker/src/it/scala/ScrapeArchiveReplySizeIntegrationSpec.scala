@@ -22,7 +22,7 @@ class ScrapeArchiveReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wi
   private val largest = new AtomicLong
   private final class Replies extends tools.ListeningMongo.CollectionReplies {
     override protected def onReply(collection: String, response: org.bson.BsonDocument): Unit =
-      if (collection == "cinema_scrapes") { largest.accumulateAndGet(tools.ListeningMongo.encodedSize(response).toLong, math.max); () }
+      if collection == "cinema_scrapes" then { largest.accumulateAndGet(tools.ListeningMongo.encodedSize(response).toLong, math.max); () }
   }
 
   "a large chain's venues read with their showtimes" should "come back in replies of a megabyte at most" in {

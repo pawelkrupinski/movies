@@ -24,9 +24,9 @@ class NoUnboundedMongoReadSpec extends AnyFlatSpec with Matchers {
   /** The index just past the bracket closing the one opened at `open`. */
   private def closing(s: String, open: Int, left: Char, right: Char): Int = {
     var depth = 0; var i = open
-    while (i < s.length) {
-      if (s(i) == left) depth += 1
-      else if (s(i) == right) { depth -= 1; if (depth == 0) return i + 1 }
+    while i < s.length do {
+      if s(i) == left then depth += 1
+      else if s(i) == right then { depth -= 1; if depth == 0 then return i + 1 }
       i += 1
     }
     s.length
@@ -36,15 +36,15 @@ class NoUnboundedMongoReadSpec extends AnyFlatSpec with Matchers {
   private def chain(s: String, from: Int): Seq[(String, String)] = {
     val links = Seq.newBuilder[(String, String)]
     var i = from; var going = true
-    while (going) {
+    while going do {
       var j = i
-      while (j < s.length && s(j).isWhitespace) j += 1
-      if (j < s.length && s(j) == '.' && j + 1 < s.length && s(j + 1).isLetter) {
+      while j < s.length && s(j).isWhitespace do j += 1
+      if j < s.length && s(j) == '.' && j + 1 < s.length && s(j + 1).isLetter then {
         var k = j + 1
-        while (k < s.length && (s(k).isLetterOrDigit || s(k) == '_')) k += 1
+        while k < s.length && (s(k).isLetterOrDigit || s(k) == '_') do k += 1
         val name = s.substring(j + 1, k)
-        if (k < s.length && s(k) == '[') k = closing(s, k, '[', ']')
-        val args = if (k < s.length && s(k) == '(') { val end = closing(s, k, '(', ')'); val a = s.substring(k + 1, end - 1); k = end; a } else ""
+        if k < s.length && s(k) == '[' then k = closing(s, k, '[', ']')
+        val args = if k < s.length && s(k) == '(' then { val end = closing(s, k, '(', ')'); val a = s.substring(k + 1, end - 1); k = end; a } else ""
         links += name -> args
         i = k
       } else going = false
@@ -54,7 +54,7 @@ class NoUnboundedMongoReadSpec extends AnyFlatSpec with Matchers {
 
   "a Mongo find or aggregate read to completion" should "ask for a bounded batch" in {
     withClue("every tree must exist (run from the repo root): ")(MainRoots.missing shouldBe empty)
-    val offenders = for {
+    val offenders = for
       file  <- scalaFiles(MainRoots)
       text   = new String(Files.readAllBytes(file), "UTF-8")
       start <- Start.findAllMatchIn(text).toSeq
@@ -62,7 +62,7 @@ class NoUnboundedMongoReadSpec extends AnyFlatSpec with Matchers {
       names  = links.map(_._1)
       if names.contains("toFuture") && !names.contains("batchSize") &&
          !names.exists(SingleDocument) && !links.contains("limit" -> "1")
-    } yield s"$file:${text.substring(0, start.start).count(_ == '\n') + 1}: ${text.linesIterator.drop(text.substring(0, start.start).count(_ == '\n')).next().trim}"
+    yield s"$file:${text.substring(0, start.start).count(_ == '\n') + 1}: ${text.linesIterator.drop(text.substring(0, start.start).count(_ == '\n')).next().trim}"
     withClue("add .batchSize(tools.MongoReplies.<kind>) before .toFuture:\n" + offenders.mkString("\n") + "\n")(offenders shouldBe empty)
   }
 }

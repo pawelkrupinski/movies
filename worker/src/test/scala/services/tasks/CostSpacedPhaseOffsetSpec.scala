@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 class CostSpacedPhaseOffsetSpec extends AnyFlatSpec with Matchers {
@@ -47,7 +47,7 @@ class CostSpacedPhaseOffsetSpec extends AnyFlatSpec with Matchers {
   // queue as much as a venue of twice its cost on the full period.
   it should "weigh a venue by how often it runs, not only by what one run costs" in {
     val thin = light.head
-    val halfPeriod = spaced(cost, key => if (key == thin) period / 2 else period)
+    val halfPeriod = spaced(cost, key => if key == thin then period / 2 else period)
     val doubleCost = spaced(cost.updated(thin, cost(thin) * 2))
     roster.foreach(key => halfPeriod.millis(key, period) shouldBe doubleCost.millis(key, period))
   }
@@ -116,7 +116,7 @@ class ScrapePhasePlannerSpec extends AnyFlatSpec with Matchers {
     val readable = new AtomicBoolean(false)
     val costs = new ScrapeCostStore {
       def record(dedupKey: String, cost: ScrapeCost): Unit = ()
-      def recent(): Map[String, Seq[ScrapeCost]] = if (readable.get) Map.empty else throw new IllegalStateException("Mongo down")
+      def recent(): Map[String, Seq[ScrapeCost]] = if readable.get then Map.empty else throw new IllegalStateException("Mongo down")
     }
     val planner = new ScrapePhasePlanner(Seq("scrape|A"), costs, _ => 1.hour, new CostSpacedPhaseOffset,
       new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)), threadPools = tools.ThreadPools.Unmanaged)

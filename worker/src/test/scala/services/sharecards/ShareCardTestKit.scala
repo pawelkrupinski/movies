@@ -47,12 +47,12 @@ object ShareCardTestKit {
   }
 
   /** Serves [[posterJpeg]] for every URL outside `failing`, counting each fetch per URL. */
-  class CountingDownload(failing: Set[String] = Set.empty) extends PosterDownload {
+  open class CountingDownload(failing: Set[String] = Set.empty) extends PosterDownload {
     val calls = new java.util.concurrent.ConcurrentHashMap[String, AtomicInteger]()
     def total: Int = { import scala.jdk.CollectionConverters.*; calls.values.asScala.map(_.get).sum }
     def fetch(url: String): Either[String, Path] = {
       calls.computeIfAbsent(url, _ => new AtomicInteger()).incrementAndGet()
-      if (failing(url)) Left(PosterFailure.Http4xx)
+      if failing(url) then Left(PosterFailure.Http4xx)
       else Right(Files.write(TempDirectories.createFile("poster-", ".img"), posterJpeg))
     }
   }
@@ -83,7 +83,7 @@ object ShareCardTestKit {
       .takeWhile(_.isDefined).flatten.map { task => queue.complete(task.id, WorkerId("spec")); task }.toSeq
   }
 
-  class Rig(val store: ShareCardStore = tempStore(), val clock: Clock = clockAt(T0),
+  open class Rig(val store: ShareCardStore = tempStore(), val clock: Clock = clockAt(T0),
                   val download: CountingDownload = new CountingDownload(),
                   val readModel: InMemoryReadModelRepository = new InMemoryReadModelRepository) {
     val queue     = new InMemoryTaskQueue

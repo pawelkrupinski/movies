@@ -91,7 +91,7 @@ private[identity] final class ProjectionWorld(
     scoping = new services.identityprojection.ProjectionScoping(normalizer, pagesMoved, unsettledSinceBoot),
     drafter = drafter,
     writer = new services.identityprojection.ProjectionWrite(cache, filmIds,
-      (k, _) => { if (announceFails) throw new IllegalStateException(s"bus down for ${k.cleanTitle}"); announced += k; () },
+      (k, _) => { if announceFails then throw new IllegalStateException(s"bus down for ${k.cleanTitle}"); announced += k; () },
       normalizer, drafter, backlog, logger),
     drift = new services.identityprojection.ProjectionDrift(normalizer, metrics, logger),
     // as the worker's: each take kept as the projection moves it (AsyncIdentityHistory writes takes before it returns),

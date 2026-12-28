@@ -1,5 +1,7 @@
 package tools
 
+import scala.compiletime.asMatchable
+
 import services.tasks.MeteredTaskQueue
 import services.tasks.{TaskPipelineBinder, WorkerTaskMetrics}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -8,8 +10,8 @@ import services.MongoCachingDetailFetch
 
 import services.tasks.{CachingTaskQueue, TaskQueue}
 
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 import java.util.concurrent.ForkJoinPool
 
 /**
@@ -131,7 +133,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       it should s"forward every defaulted member through ${decoratorClass.getSimpleName}" in {
         val dropped = TraitDecorators.defaulted(t).flatMap { member =>
           val signature = TraitDecorators.signature(member)
-          if (mayInherit.contains((decoratorClass, signature))) None
+          if mayInherit.contains((decoratorClass, signature)) then None
           else {
             // One answer per member, so "the decorator returned the delegate's answer" is
             // an identity, not a lookalike.
@@ -141,15 +143,15 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
             val args     = member.getParameterTypes.toSeq.map(TraitDecorators.sampleArgument)
             val answered = member.invoke(decorate(delegate), args.map(_.asInstanceOf[AnyRef])*)
             val reached  = calls.asScala.exists(c => c.method == signature && c.args == args)
-            val same = (answered, Option(answers.get(signature))) match {
+            val same = (answered.asMatchable, Option(answers.get(signature)).map(_.asMatchable)) match {
               case (a: Array[Byte], Some(e: Array[Byte])) => a.sameElements(e)
               case (null, None)                           => true // a Unit member
               case (a, Some(e))                           => a == e
               case _                                      => false
             }
-            if (reached && same) None
-            else Some(s"$signature: delegate ${if (reached) "reached" else "NEVER reached with the same arguments"}, " +
-              s"answer ${if (same) "forwarded" else "not the delegate's"} (delegate saw ${calls.asScala.map(_.method).mkString(", ")})")
+            if reached && same then None
+            else Some(s"$signature: delegate ${if reached then "reached" else "NEVER reached with the same arguments"}, " +
+              s"answer ${if same then "forwarded" else "not the delegate's"} (delegate saw ${calls.asScala.map(_.method).mkString(", ")})")
           }
         }
         withClue(s"${decoratorClass.getSimpleName} inherits $name defaults instead of forwarding them — " +

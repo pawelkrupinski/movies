@@ -42,7 +42,7 @@ object AddressFailoverProbe {
     val fetch = new RealHttpFetch(connectTimeoutFor = _ => Duration.ofSeconds(2))
     val body  = scala.util.Try(fetch.get(args(0)))
     println(body.fold(failure => s"failed: $failure", text => s"body: $text"))
-    sys.exit(if (body.isSuccess) 0 else 1)
+    sys.exit(if body.isSuccess then 0 else 1)
   }
 }
 

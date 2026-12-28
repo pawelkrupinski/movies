@@ -17,7 +17,7 @@ import services.identity.vocabulary.Question
  * and its must-links' reach (#595, Torrington: its reach only).
  */
 abstract class ReadSetClosureSpec(part: Int) extends SlicePartSpec(part) {
-  import ReadSetClosureSpec._
+  import ReadSetClosureSpec.*
 
   /** Each slice in the change's countries read ONCE, and both its checks' findings from that reading, the slices side by
    *  side (a test of another country cancels before it reads its slice's result). */
@@ -88,7 +88,7 @@ object ReadSetClosureSpec {
    *  Derby's "Dracula (15)" arrived with its page unread, Torrington's take was decided none, and went back to 11868
    *  once the page was read. */
   def arrivals(read: Read): Seq[String] = {
-    import read._
+    import read.*
     def takes(listings: Seq[Listing], over: IdentityLookups) = {
       val r = IdentityResolver.resolve(listings, over, reads.normalizer, ResolveInputs.Unpinned)
       listings.map(l => l.key -> r.decisionOf.get(l.key).flatMap(PopulationMonotonicity.takeOf)).toMap
@@ -99,7 +99,7 @@ object ReadSetClosureSpec {
       case (chain, c) =>
         chain.zip(Nil +: chain).flatMap { case (now, before) =>
           val arrived = now.map(_.key).toSet -- before.map(_.key)
-          val (open, read) = (takes(now, unread(lookups, arrived)), if (now.sizeIs == all.size) wholeTakes else takes(now, lookups))
+          val (open, read) = (takes(now, unread(lookups, arrived)), if now.sizeIs == all.size then wholeTakes else takes(now, lookups))
           now.map(_.key).flatMap(key => open.get(key).flatten.filter(decided => read.get(key).flatten != Some(decided)).map(decided =>
             s"${key.venue} | ${key.rawTitle}: $decided with ${arrived.size} arrival(s)' pages unread, ${read.get(key).flatten.getOrElse("pending")} once read [chain $c, ${now.size} listings]"))
         }
@@ -113,7 +113,7 @@ object ReadSetClosureSpec {
    *  page withheld; where that leaves its own take awaiting its page, no listing of its family may be decided. Before
    *  stage 4 a take awaited its cluster and its must-links' reach only, and a sibling cluster's listings stayed decided. */
   def unreadSibling(read: Read): Seq[String] = {
-    import read._
+    import read.*
     val probes    = whole.decisions.groupBy(d => whole.familyOf.get(d.members.head)).collect {
       case (Some(_), decisions) if decisions.sizeIs > 1 => decisions.map(_.members.min).sorted.take(SiblingProbes)
     }.flatten.toSeq.sorted
@@ -121,7 +121,7 @@ object ReadSetClosureSpec {
       val r = IdentityResolver.resolve(all, unread(lookups, Set(probe)), reads.normalizer, ResolveInputs.Unpinned)
       val awaitsItsPage = r.decisionOf.get(probe).exists(_.awaits.contains(Question.VenuePage(probe)))
       val family        = r.familyOf.get(probe)
-      if (!awaitsItsPage || family.isEmpty) Nil
+      if !awaitsItsPage || family.isEmpty then Nil
       else r.decisions.filter(d => d.members.exists(r.familyOf.get(_) == family) && !d.members.contains(probe))
         .flatMap(d => PopulationMonotonicity.takeOf(d).map(take => s"${d.members.min.venue} | ${d.members.min.rawTitle}: $take with ${probe.venue} | ${probe.rawTitle}'s page unread"))
     }.distinct.sorted
@@ -136,10 +136,10 @@ object ReadSetClosureSpec {
 
   /** Every listing of the slice in `dir` whose decided take a later round's filing moved, each with its outcomes. */
   def moved(read: Read): Seq[String] = {
-    import read._
+    import read.*
     Seeds.flatMap { seed =>
       val outcomes = (1 to Rounds).map { round =>
-        val r = if (round == Rounds) whole else IdentityResolver.resolve(all, withheld(lookups, seed, round), reads.normalizer, ResolveInputs.Unpinned)
+        val r = if round == Rounds then whole else IdentityResolver.resolve(all, withheld(lookups, seed, round), reads.normalizer, ResolveInputs.Unpinned)
         all.map(l => l.key -> r.decisionOf.get(l.key).flatMap(PopulationMonotonicity.takeOf)).toMap
       }
       all.map(_.key).flatMap { key =>
@@ -152,7 +152,7 @@ object ReadSetClosureSpec {
   }
 
   def main(args: Array[String]): Unit = {
-    val dirs = if (args.isEmpty) PopulationMonotonicitySpec.sliceDirs else args.toSeq.map(Path.of(_))
+    val dirs = if args.isEmpty then PopulationMonotonicitySpec.sliceDirs else args.toSeq.map(Path.of(_))
     dirs.foreach(dir => Try(Read(dir)).flatMap(r => Try(moved(r) ++ arrivals(r))).fold(e => println(s"# ${PopulationMonotonicitySpec.relative(dir)}: FAILED $e"), rows => {
       println(s"# ${PopulationMonotonicitySpec.relative(dir)}: ${rows.size} moved")
       rows.take(8).foreach(r => println(s"    $r"))

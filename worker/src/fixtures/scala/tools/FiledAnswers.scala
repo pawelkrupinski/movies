@@ -1,12 +1,12 @@
 package tools
 
 import org.bson.BsonDocument
-import services.identity._
+import services.identity.*
 
 import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.nowarn
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 import OlderRefTypes.TmdbFilm
 
@@ -53,7 +53,7 @@ object FiledAnswers {
   def liveOf(path: Path): Map[String, String] = {
     val in = new java.util.zip.GZIPInputStream(Files.newInputStream(path))
     val d  = try BsonDocument.parse(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)) finally in.close()
-    if (!d.containsKey("live")) Map.empty
+    if !d.containsKey("live") then Map.empty
     else d.getArray("live").getValues.asScala.map(_.asDocument).map(l => l.getString("request").getValue -> l.getString("body").getValue).toMap
   }
 
@@ -64,7 +64,7 @@ object FiledAnswers {
     val read = new ConcurrentHashMap[String, BsonDocument]()
     def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
       val found = inner.get(kind, ids)
-      if (kind == TmdbKind.Family) found.keys.foreach(id => filed.families.get(id).foreach(d => if (d == found(id)) read.put(id, d)))
+      if kind == TmdbKind.Family then found.keys.foreach(id => filed.families.get(id).foreach(d => if d == found(id) then read.put(id, d)))
       found
     }
     def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = inner.put(kind, docs)
@@ -104,7 +104,7 @@ object FiledAnswers {
 
   /** `filed` with `families` — prod's own, read from the local prod mirror ([[ProdMirror]]) — in preference to its own. */
   def preferring(filed: FiledAnswers, families: Map[String, BsonDocument], source: String): FiledAnswers =
-    FiledAnswers(filed.capture.copy(families = filed.families ++ families), if (filed.source.isEmpty) source else s"$source (over ${filed.source})",
+    FiledAnswers(filed.capture.copy(families = filed.families ++ families), if filed.source.isEmpty then source else s"$source (over ${filed.source})",
       filed.live)
 
   /** Two reads' answers together. */
@@ -134,7 +134,7 @@ object FiledAnswers {
   }
 
   def readFrom(dir: Path, country: models.Country): FiledAnswers =
-    if (!Files.exists(dir.resolve("filed.json.gz"))) of(country)
+    if !Files.exists(dir.resolve("filed.json.gz")) then of(country)
     else FiledAnswers(UnmatchedClusters.read(dir.resolve("filed.json.gz")),
       Option(dir.resolve("filed.source")).filter(Files.exists(_)).map(Files.readString(_)).getOrElse(""))
 }

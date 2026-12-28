@@ -386,7 +386,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   private final class Withheld(inner: IdentityLookups) extends services.identity.InterceptedLookups(inner) {
     var held = Set.empty[String]
     protected def around[A](read: services.identity.LookupRead[A], ask: => Answer[A]): Answer[A] =
-      if (services.identity.WithheldLookups.questionOf(read).exists(question => held(IdentityDrift.Gate.idOf(question)))) Answer.Unknown else ask
+      if services.identity.WithheldLookups.questionOf(read).exists(question => held(IdentityDrift.Gate.idOf(question))) then Answer.Unknown else ask
   }
 
   /** One slice through the incremental model, its answers filed as `held` shrinks: at each step the model must be the
@@ -653,7 +653,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     var answered = false
     val readiness = new services.identity.ListingReadiness {
       def awaiting(listing: services.identity.measures.Listing): Set[services.identity.vocabulary.Question] =
-        if (answered) Set.empty else Set(services.identity.vocabulary.Question.VenuePage(listing.key))
+        if answered then Set.empty else Set(services.identity.vocabulary.Question.VenuePage(listing.key))
       def ask(listing: services.identity.measures.Listing, questions: Set[services.identity.vocabulary.Question]): Unit = ()
     }
     val worker = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock, gating = _ => readiness)

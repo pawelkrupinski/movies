@@ -5,7 +5,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.fallback.{FallbackState, InMemoryFallbackStore}
-import services.scrapes._
+import services.scrapes.*
 import services.cinemas.ScriptedCinemaScraper
 import tools.HttpStatusException
 
@@ -50,7 +50,7 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
       sweep.sweep()
       this
     }
-    private val page: String => Unit = message => if (pagerDown) throw new IllegalStateException("pager down") else pages += message
+    private val page: String => Unit = message => if pagerDown then throw new IllegalStateException("pager down") else pages += message
     val requested = collection.mutable.ListBuffer.empty[(RosterDirectory, Seq[RetirementRequest])]
     val websites  = collection.mutable.Map.empty[String, String]
     /** What each own site answers: its page, or the failure fetching it throws. */
@@ -58,7 +58,7 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     val fetched   = collection.mutable.ListBuffer.empty[String]
     val dispatch  = Option.when(withDispatch)(new RetirementDispatch {
       def request(directory: RosterDirectory, venues: Seq[RetirementRequest]): Unit =
-        if (dispatchFails) throw new IllegalStateException("HTTP 401") else requested += (directory -> venues)
+        if dispatchFails then throw new IllegalStateException("HTTP 401") else requested += (directory -> venues)
     })
     private val fetch = new ScriptedByUrlHttpFetch(url => { fetched += url; sites(url).fold(throw _, identity) })
     private val checks = new VenueChecks(venue => websites.get(venue), fetch)
@@ -74,7 +74,7 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
      *  wraps the archive in — paging into the same [[pages]] the sweep pages into. */
     def goneDaily(cinema: Cinema, days: Int, pagedElsewhere: Boolean = false): Unit = {
       val alerting = new services.alerts.GoneVenueAlertingArchive(archive,
-        if (pagedElsewhere) Set(cinema.displayName) else Set.empty, pages += _)
+        if pagedElsewhere then Set(cinema.displayName) else Set.empty, pages += _)
       (days to 0 by -1).foreach(day => alerting.record(ScrapeAttempt(cinema, None, daysAgo(day), listingComplete = true, Nil, Some(NotFound))))
     }
     def emptyFallback(cinema: Cinema, since: Instant): Unit =

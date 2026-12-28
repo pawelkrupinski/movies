@@ -10,7 +10,7 @@ import services.scrapes.MongoScrapeArchiveRepository
 
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * `findAll` across keyset page boundaries.
@@ -92,7 +92,7 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
   "scanVenues" should "fetch the rows of the venues it keeps, and no other" in {
     val requested = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
     val listening = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") {
+      if event.getCommandName == "find" then {
         val id = Option(event.getCommand.getDocument("filter", null)).flatMap(f => Option(f.get("_id")))
         id.collect { case d: org.bson.BsonDocument if d.containsKey("$in") =>
           d.getArray("$in").getValues.forEach(v => { requested.add(v.asString.getValue); () })

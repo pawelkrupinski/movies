@@ -36,7 +36,7 @@ class StoreWriteFailureLoggingSpec extends AnyFlatSpec with Matchers with Before
     val heard  = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val ear    = new ch.qos.logback.core.AppenderBase[ch.qos.logback.classic.spi.ILoggingEvent] {
       override def append(event: ch.qos.logback.classic.spi.ILoggingEvent): Unit =
-        if (event.getLevel == ch.qos.logback.classic.Level.ERROR) { heard.add(event.getFormattedMessage); () }
+        if event.getLevel == ch.qos.logback.classic.Level.ERROR then { heard.add(event.getFormattedMessage); () }
     }
     ear.setContext(logger.getLoggerContext); ear.start(); logger.addAppender(ear)
     try {

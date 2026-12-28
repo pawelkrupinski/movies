@@ -11,7 +11,7 @@ object WholeReconcile {
   val DefaultAttempts = 5
 
   def apply(sweeper: ReadModelSweeper, attempts: Int = DefaultAttempts): Unit =
-    if (!Iterator.continually(sweeper.reconcile()).take(attempts).contains(true))
+    if !Iterator.continually(sweeper.reconcile()).take(attempts).contains(true) then
       throw new IllegalStateException(s"read-model reconcile: no complete, wholly projected sweep in $attempts attempts — " +
         "Mongo reads or read-model writes kept failing, so the projected read model is not the corpus's")
 }

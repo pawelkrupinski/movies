@@ -2,7 +2,7 @@ package services.readmodel
 
 import tools.SpecClock.given
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -66,7 +66,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
 
   "the read model" should "already hold the reconcile's answer after every incremental step, so the prune is a no-op" in {
     val stage = new Stage
-    import stage._
+    import stage.*
 
     repository.upsert("Foo", Some(2024), film(plain("2026-06-12T20:00"), decorated("2026-06-13T20:00")))
     convergedAfter("a film lands under a plain and a decorated listing")
@@ -103,7 +103,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
 
   it should "stay the reconcile's answer under a shuffled sequence of the same steps" in {
     val stage = new Stage
-    import stage._
+    import stage.*
     val random = new scala.util.Random(20260907L)
     val titles = Seq("Foo", "Bar", "Baz")
     (1 to 60).foreach { step =>
@@ -115,7 +115,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
         case 4     => repository.findAll().find(_.title == title).foreach(r => repository.delete(r.id))
         case 5     =>
           val rows = repository.findAll()
-          if (rows.sizeIs >= 2) repository.delete(random.shuffle(rows).head.id)
+          if rows.sizeIs >= 2 then repository.delete(random.shuffle(rows).head.id)
       }
       convergedAfter(s"random step $step")
     }

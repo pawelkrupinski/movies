@@ -73,7 +73,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
   private def recordedFiles: Long = {
     val root = rootOf(fixtureTree)
-    if (!java.nio.file.Files.exists(root)) 0L
+    if !java.nio.file.Files.exists(root) then 0L
     else java.nio.file.Files.walk(root).filter(java.nio.file.Files.isRegularFile(_)).count()
   }
 
@@ -160,7 +160,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val page = "https://www.flicks.co.uk/movie/empire-of-the-sun/"
     val html = java.nio.file.Files.readString(java.nio.file.Paths.get(
       settings.FixtureRoot.RepositoryRelative.of("flicks/www.flicks.co.uk/movie/empire-of-the-sun.html")))
-    val leaf = new CountingLeaf { override def get(url: String): String = { super.get(url); if (url == page) html else "" } }
+    val leaf = new CountingLeaf { override def get(url: String): String = { super.get(url); if url == page then html else "" } }
     val wiring = wiringWith(None, leaf)
     val reader = new services.cinemas.common.PageReaders(wiring.identityPageReaders).of(models.Multikino, page)
       .getOrElse(fail("no reader for a Flicks page"))
@@ -537,7 +537,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     wiring.drainClaimants should be > 1
     wiring.drainQueue("probe") { _ =>
       together.countDown()
-      if (together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) met.set(true)
+      if together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) then met.set(true)
       handled.incrementAndGet(); true
     }
     thePoint {

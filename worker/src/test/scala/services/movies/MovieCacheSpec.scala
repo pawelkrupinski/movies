@@ -6,7 +6,7 @@ import models.FilmId
 import java.util.concurrent.atomic.AtomicReference
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.SpecClock.given
@@ -208,9 +208,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     final class HidingRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
       var hiding = false
       override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] =
-        if (hiding) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable"))) else tools.ReadOutcome.Answered(super.findAll())
+        if hiding then tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable"))) else tools.ReadOutcome.Answered(super.findAll())
       override def findAll()(using services.evidence.LatestTitleYear): Seq[StoredMovieRecord] =
-        if (hiding) super.findAll().filterNot(_.title == "Ghost") else super.findAll()
+        if hiding then super.findAll().filterNot(_.title == "Ghost") else super.findAll()
     }
     val repository = new HidingRepository
     val cache = HydratedMovieCache.over(repository)

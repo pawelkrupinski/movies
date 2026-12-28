@@ -40,7 +40,7 @@ import tools.{Drainable, Env, ExecutionBudget, SharedExecutionBudget}
  * three `DueWindow`s and the bus subscriptions, whose relative order is the boot
  * contract) and the start/stop lifecycle.
  */
-class WorkerWiring(
+open class WorkerWiring(
     val country: Country = Country.default,
     // ONE shared background concurrency budget across countries: `WorkerMain`
     // builds it once and injects the SAME instance into every country's wiring,

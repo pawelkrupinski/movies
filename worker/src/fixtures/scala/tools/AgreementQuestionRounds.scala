@@ -5,7 +5,7 @@ import services.agreementasks.{FamilyAnswerFiling, FamilySource}, services.tmdb.
 import services.identity.vocabulary.VoterFamily
 
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 /**
@@ -39,17 +39,17 @@ final class AgreementQuestionRounds(store: FamilyAnswerStore, sources: Map[Voter
     var outcome = agree()
     var rounds  = 0
     def askable = wanted(outcome) -- unreachable
-    while ((askable.nonEmpty || pending(outcome)) && rounds < maxRounds) {
+    while (askable.nonEmpty || pending(outcome)) && rounds < maxRounds do {
       rounds += 1
       val open = askable.toSeq
       println(s"[$label] round $rounds: ${open.size} open family question(s)" +
-        (if (unreachable.isEmpty) "" else s", ${unreachable.size} given up as unreachable"))
+        (if unreachable.isEmpty then "" else s", ${unreachable.size} given up as unreachable"))
       beside(outcome)
       ConcurrentAsks.inLanes(open.groupBy(_._1).values, perFamily)(question => ask(question._1, question))
       outcome = agree()
     }
     val givenUp = unreachable
-    if (givenUp.nonEmpty) println(s"[$label] ${givenUp.size} question(s) unreachable after $attempts attempts, left open for the next capture: " +
+    if givenUp.nonEmpty then println(s"[$label] ${givenUp.size} question(s) unreachable after $attempts attempts, left open for the next capture: " +
       givenUp.toSeq.sortBy { case (family, question) => (family.ordinal, question) }.map { case (family, question) => s"${family.label} '$question'" }.mkString(", "))
     AgreementQuestionRounds.Asked(outcome, rounds, givenUp, wanted(outcome) -- givenUp)
   }

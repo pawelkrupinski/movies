@@ -12,7 +12,7 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import scala.annotation.nowarn
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * WHERE A WHAT-IF's ANSWERS COME FROM (`scripts/identity-what-if`), picked at [[WhatIfResolve]]'s composition root — the
@@ -174,7 +174,7 @@ object WhatIfAnswers {
     private val held = TmdbKind.perKind(new ConcurrentHashMap[String, Option[BsonDocument]]())
     private def through(kind: TmdbKind, ids: Seq[String])(read: Seq[String] => Map[String, BsonDocument]): Map[String, BsonDocument] = {
       val missing = ids.distinct.filterNot(held(kind).containsKey)
-      if (missing.nonEmpty) {
+      if missing.nonEmpty then {
         val found = missing.grouped(1000).flatMap(batch => patient(pause)(read(batch))).toMap
         missing.foreach(id => held(kind).putIfAbsent(id, found.get(id)))
       }
@@ -210,17 +210,17 @@ object WhatIfAnswers {
     private def fileOf(kind: TmdbKind): Path = dir.resolve(s"${kind.collection}.log")
     TmdbKind.values.foreach { kind =>
       val file = fileOf(kind)
-      if (Files.exists(file)) {
+      if Files.exists(file) then {
         val in = new DataInputStream(new java.io.BufferedInputStream(new FileInputStream(file.toFile)))
         try {
           var more = true
-          while (more) {
+          while more do {
             try {
               val idLength = in.readInt()
               val id       = new String(in.readNBytes(idLength), StandardCharsets.UTF_8)
               val length   = in.readInt()
               val bytes    = in.readNBytes(length)
-              if (id.getBytes(StandardCharsets.UTF_8).length != idLength || bytes.length != length) more = false
+              if id.getBytes(StandardCharsets.UTF_8).length != idLength || bytes.length != length then more = false
               else memory(kind).put(id, bytes)
             } catch { case _: EOFException => more = false }
           }
@@ -234,7 +234,7 @@ object WhatIfAnswers {
       ids.flatMap(id => Option(memory(kind).get(id)).map(bytes => id -> new RawBsonDocument(bytes).decode(codec))).toMap
     /** Kept, and appended to the kind's log as ONE write: another what-if appending to the same store at once (two
      *  agents, one country) interleaves whole batches, never parts of a record. */
-    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = if (docs.nonEmpty) {
+    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = if docs.nonEmpty then {
       val batch = new java.io.ByteArrayOutputStream()
       val out   = new DataOutputStream(batch)
       docs.foreach { case (id, d) =>
@@ -247,7 +247,7 @@ object WhatIfAnswers {
       val channel = logOf(kind)
       appends.run {
         val bytes = java.nio.ByteBuffer.wrap(batch.toByteArray)
-        while (bytes.hasRemaining) channel.write(bytes)
+        while bytes.hasRemaining do channel.write(bytes)
       }
     }
     def size(kind: TmdbKind): Int = memory(kind).size
@@ -274,7 +274,7 @@ object WhatIfAnswers {
 
     /** The milliseconds to wait before asking again after `failure`, `left` retries remaining; none when it is final. */
     def waitFor(failure: Throwable, left: Int): Option[Long] =
-      if (left <= 0) None
+      if left <= 0 then None
       else causes(failure).collectFirst {
         case open: tools.CircuitOpenException => open.openForMs + Slack
         case _ if connectTimeout(failure)      => ConnectCoolDownMillis
@@ -337,13 +337,13 @@ object WhatIfAnswers {
     }
     def requests: Long = asked.values.asScala.map(_.get).sum
     /** `N requests (host n, ...; f failed) in Ts, ~r req/s[, k halvings]`, or empty when nothing was asked. */
-    def report(): String = if (requests == 0) "" else {
+    def report(): String = if requests == 0 then "" else {
       val seconds = math.max((System.nanoTime() - started) / 1e9, 0.001)
       val byHost  = asked.asScala.toSeq.sortBy(-_._2.get).map { case (h, n) => s"$h ${n.get}" }.mkString(", ")
       val fails   = failed.values.asScala.map(_.get).sum
       f"$requests live request(s) ($byHost; $fails failed) in $seconds%.0fs, ~${requests / seconds}%.1f req/s" +
-        (if (halvings.get > 0) s", concurrency halved ${halvings.get} time(s)" else "") +
-        (if (retried.get > 0) s", ${retried.get} asked again after an outage" else "")
+        (if halvings.get > 0 then s", concurrency halved ${halvings.get} time(s)" else "") +
+        (if retried.get > 0 then s", ${retried.get} asked again after an outage" else "")
     }
   }
 }

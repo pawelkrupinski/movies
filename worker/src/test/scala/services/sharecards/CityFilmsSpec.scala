@@ -20,7 +20,7 @@ class CityFilmsSpec extends AnyFlatSpec with Matchers {
     val reads   = new AtomicInteger(0)
     val reader = new InMemoryReadModelRepository {
       override def findAllScreeningRefsChecked(): _root_.tools.ReadOutcome[Seq[ScreeningRef]] = {
-        if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, TimeUnit.MILLISECONDS) }
+        if reads.incrementAndGet() > 1 then { entered.countDown(); opened.await(bound, TimeUnit.MILLISECONDS) }
         super.findAllScreeningRefsChecked()
       }
     }

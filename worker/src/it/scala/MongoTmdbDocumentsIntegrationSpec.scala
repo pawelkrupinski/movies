@@ -8,7 +8,7 @@ import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 
 
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import tools.ThePoint.thePoint
 
 /** The normalized TMDB store's storage contract over Mongo: the cases `TmdbDocumentsSpec` runs in memory. */
@@ -27,7 +27,7 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   private def withWatchedFinds(body: (MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]) => Unit): Unit = {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
     val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
+      if event.getCommandName == "find" then finds.add(event.getCommand.clone())))
     try body(watched.getDatabase(database.name), finds) finally watched.close()
   }
 
@@ -99,7 +99,7 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   "cached answers" should "send no find for documents read before and unwritten since, and one for those written" in {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.getString("find").getValue)))
+      if event.getCommandName == "find" then finds.add(event.getCommand.getString("find").getValue)))
     scala.util.Using.resource(watched) { _ =>
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new services.tmdb.CachedTmdbDocuments(

@@ -5,7 +5,7 @@ import tools.concurrent.SerialRunner
 import java.nio.file.{Files, Path, StandardCopyOption}
 import java.util.concurrent.{ConcurrentLinkedQueue, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.metrics.worker.WorkerHttpMetrics
 
 /**
@@ -34,7 +34,7 @@ object CiHttpCalls {
   /** Counts `metrics` toward this process's report. */
   def track(metrics: WorkerHttpMetrics): Unit = {
     tracked.add(metrics)
-    if (inCi && flushing.compareAndSet(false, true)) {
+    if inCi && flushing.compareAndSet(false, true) then {
       val flusher = DaemonExecutors.scheduler("ci-http-calls-flush")
       flusher.scheduleWithFixedDelay(() => { val _ = scala.util.Try(write()) }, 1, 1, TimeUnit.MINUTES)
     }
@@ -60,7 +60,7 @@ object CiHttpCalls {
   /** Rewrites this process's file, in CI and when any tracked wiring asked anything. */
   def write(): Unit = writes.run {
     val cells = totals()
-    if (inCi && cells.nonEmpty) {
+    if inCi && cells.nonEmpty then {
       Files.createDirectories(Directory)
       val file = Directory.resolve(s"${ProcessHandle.current().pid()}.tsv")
       val partial = Directory.resolve(s"${ProcessHandle.current().pid()}.tsv.partial")

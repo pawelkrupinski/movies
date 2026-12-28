@@ -45,7 +45,7 @@ object IdentityHistoricalChecks {
   }
 
   val All: Seq[Check] = {
-    import Expect._
+    import Expect.*
     Seq(
       Check("us", "A Star Is Born 1954 vs 2018", Apart(Sel("^a star is born", year = Some(1954)), Sel("^a star is born", year = Some(2018)))),
       Check("us", "A Star Is Born 1976 vs 2018", Apart(Sel("^a star is born", year = Some(1976)), Sel("^a star is born", year = Some(2018)))),
@@ -87,23 +87,23 @@ object IdentityHistoricalChecks {
     check.expect match {
       case Expect.Apart(a, b) =>
         val (as, bs) = (pick(a), pick(b))
-        if (as.isEmpty || bs.isEmpty) Verdict.NotApplicable
+        if as.isEmpty || bs.isEmpty then Verdict.NotApplicable
         else {
           val clustersA = as.flatMap(answer.clusterOf).toSet
-          if (bs.flatMap(answer.clusterOf).exists(clustersA)) Verdict.Fail else Verdict.Pass
+          if bs.flatMap(answer.clusterOf).exists(clustersA) then Verdict.Fail else Verdict.Pass
         }
       case Expect.Film(s, id) =>
         val ls = pick(s)
-        if (ls.isEmpty) Verdict.NotApplicable else if (ls.forall(l => answer.filmOf(l).exists(_._1 == id))) Verdict.Pass else Verdict.Fail
+        if ls.isEmpty then Verdict.NotApplicable else if ls.forall(l => answer.filmOf(l).exists(_._1 == id)) then Verdict.Pass else Verdict.Fail
       case Expect.NotFilm(s, id) =>
         val ls = pick(s)
-        if (ls.isEmpty) Verdict.NotApplicable else if (ls.exists(l => answer.filmOf(l).exists(_._1 == id))) Verdict.Fail else Verdict.Pass
+        if ls.isEmpty then Verdict.NotApplicable else if ls.exists(l => answer.filmOf(l).exists(_._1 == id)) then Verdict.Fail else Verdict.Pass
       case Expect.NotYear(s, year) =>
         val ls = pick(s)
-        if (ls.isEmpty) Verdict.NotApplicable else if (ls.exists(l => answer.filmOf(l).exists(_._2.contains(year)))) Verdict.Fail else Verdict.Pass
+        if ls.isEmpty then Verdict.NotApplicable else if ls.exists(l => answer.filmOf(l).exists(_._2.contains(year))) then Verdict.Fail else Verdict.Pass
       case Expect.Report(s) =>
         val ls = pick(s)
-        if (ls.isEmpty) Verdict.NotApplicable
+        if ls.isEmpty then Verdict.NotApplicable
         else Verdict.Reported(ls.map(l => answer.filmOf(l).fold("no film")(f => s"${f._1}/${f._2.fold("?")(_.toString)}")).distinct.mkString(", "))
     }
   }

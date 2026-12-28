@@ -20,8 +20,8 @@ class FilmwebDiffParallelFetchSpec extends AnyFlatSpec with Matchers {
   /** Sleeps so the parallel fetches overlap — a keying bug would surface. */
   private def scraper(c: Cinema, boom: Boolean = false, pageFailure: Boolean = false) = new StubCinemaScraper(c, {
     Thread.sleep(20)
-    if (boom) throw new RuntimeException("scrape blew up")
-    if (pageFailure) ListingReads.pageFailed(new java.io.IOException("day page down"))
+    if boom then throw new RuntimeException("scrape blew up")
+    if pageFailure then ListingReads.pageFailed(new java.io.IOException("day page down"))
     Seq(movieFor(c))
   })
 

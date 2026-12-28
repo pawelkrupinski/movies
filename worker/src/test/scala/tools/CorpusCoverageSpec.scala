@@ -1,6 +1,6 @@
 package tools
 
-import models._
+import models.*
 import models.ShowtimesDigest
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

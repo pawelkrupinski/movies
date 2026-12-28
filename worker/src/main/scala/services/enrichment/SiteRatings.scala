@@ -22,7 +22,7 @@ import tools.Stopwatch
  * refresh finds the film afresh; a missing link is found first (`find`) and stored. Returns the badge a moved score
  * became, the signal [[services.cadence.RatingCadence]] backs off on.
  */
-class SiteRatings[A](
+open class SiteRatings[A](
   movieCache: MovieCache,
   site: SiteRatings.Site[A],
   // Where the site's link, score and content slot live on the row ([[RatingColumns]]): what this flow writes.

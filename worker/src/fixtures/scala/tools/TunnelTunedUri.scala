@@ -57,7 +57,7 @@ object TunnelTunedUri {
       .filterNot { case (name, _) => present.contains(name.toLowerCase(java.util.Locale.ROOT)) }
       .map { case (name, value) => s"$name=$value" }
 
-    if (additions.isEmpty) uri
+    if additions.isEmpty then uri
     else {
       val parts = (query.split("&").filter(_.nonEmpty) ++ additions).mkString("&")
       s"$base?$parts"

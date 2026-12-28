@@ -53,12 +53,12 @@ object ProjectedPatchCheck {
     patched.screenings.reset(); patched.slots.reset()
     val outcome = patched.cache.patchProjected(id, key, before, next(before), _root_.tools.SpecClock.PinnedInstant)
     whole.cache.writeProjected(id, key, next(resident(whole)), _root_.tools.SpecClock.PinnedInstant)
-    if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
-    else if (patched.screenings.filmReadCalls.get() + patched.slots.filmReadCalls.get() != 0)
+    if outcome != WriteOutcome.Written then Left(s"the patch reported $outcome")
+    else if patched.screenings.filmReadCalls.get() + patched.slots.filmReadCalls.get() != 0 then
       Left(s"the patch read the film back: ${patched.screenings.filmReadCalls.get()} screenings read(s), " +
         s"${patched.slots.filmReadCalls.get()} slots read(s)")
-    else if (held(patched) != held(whole)) Left(s"the store differs —\n  patched: ${held(patched)}\n  whole:   ${held(whole)}")
-    else if (!ShowtimesDigest.leanEqual(resident(patched), resident(whole))) Left("the cache's rows differ")
+    else if held(patched) != held(whole) then Left(s"the store differs —\n  patched: ${held(patched)}\n  whole:   ${held(whole)}")
+    else if !ShowtimesDigest.leanEqual(resident(patched), resident(whole)) then Left("the cache's rows differ")
     else Right(())
   }
 
@@ -78,9 +78,9 @@ object ProjectedPatchCheck {
     w.screenings.reset(); w.slots.reset()
     val outcome = w.cache.patchProjected(id, key, stale, next(stale), _root_.tools.SpecClock.PinnedInstant)
     val stored  = held(w)
-    if (outcome != WriteOutcome.Written) Left(s"the write reported $outcome")
-    else if (w.screenings.filmReadCalls.get() == 0) Left("the moved film was patched from a record the cache no longer held")
-    else if (stored._2.keySet != next(stale).data.keySet.collect { case s: CinemaShowing => s.displayName })
+    if outcome != WriteOutcome.Written then Left(s"the write reported $outcome")
+    else if w.screenings.filmReadCalls.get() == 0 then Left("the moved film was patched from a record the cache no longer held")
+    else if stored._2.keySet != next(stale).data.keySet.collect { case s: CinemaShowing => s.displayName } then
       Left(s"the whole write left the wrong venues: ${stored._2.keySet}")
     else Right(())
   }
@@ -93,9 +93,9 @@ object ProjectedPatchCheck {
     val before = holdingFirst(w)
     w.screenings.reset(); w.slots.reset()
     val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + slot(Multikino, 0, 5)), _root_.tools.SpecClock.PinnedInstant)
-    if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
-    else if (w.slots.writes.get() != 0) Left(s"a showtimes-only patch wrote ${w.slots.writes.get()} slot row(s)")
-    else if (held(w)._2.get(slot(Multikino)._1.displayName).map(_.size) != Some(2)) Left(s"the showtimes were not written: ${held(w)._2}")
+    if outcome != WriteOutcome.Written then Left(s"the patch reported $outcome")
+    else if w.slots.writes.get() != 0 then Left(s"a showtimes-only patch wrote ${w.slots.writes.get()} slot row(s)")
+    else if held(w)._2.get(slot(Multikino)._1.displayName).map(_.size) != Some(2) then Left(s"the showtimes were not written: ${held(w)._2}")
     else Right(())
   }
 
@@ -108,9 +108,9 @@ object ProjectedPatchCheck {
     val lean = w.cache.stringPool.slot(ShowtimesDigest.stripSlot(held))   // equal to the resident slot, another object
     val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + (venue -> lean)), _root_.tools.SpecClock.PinnedInstant)
     val after = resident(w)
-    if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
-    else if (!after.data.get(venue).exists(_ eq lean)) Left("the cache holds a copy of the lean slot it was handed")
-    else if (!before.data.collect { case (s, sd) if s != venue => after.data.get(s).exists(_ eq sd) }.forall(identity))
+    if outcome != WriteOutcome.Written then Left(s"the patch reported $outcome")
+    else if !after.data.get(venue).exists(_ eq lean) then Left("the cache holds a copy of the lean slot it was handed")
+    else if !before.data.collect { case (s, sd) if s != venue => after.data.get(s).exists(_ eq sd) }.forall(identity) then
       Left("the cache replaced a slot the patch did not move")
     else Right(())
   }

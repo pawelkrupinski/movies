@@ -7,12 +7,12 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.FreshnessKind
 import tools.ThePoint.thePoint
 
 class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
-  import FreshnessKind._
+  import FreshnessKind.*
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 

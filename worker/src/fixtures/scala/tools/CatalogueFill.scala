@@ -1,10 +1,10 @@
 package tools
 
-import services.identity._
+import services.identity.*
 
 import java.time.Clock
 import scala.annotation.nowarn
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 /** The agreement's catalogue questions answered as the worker answers them — the ids mapped by Wikidata (a Letterboxd

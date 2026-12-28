@@ -348,8 +348,8 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
       ("B", Some(2025), MovieRecord(tmdbId = Some(TmdbId(2)), rottenTomatoes = Some(50), rottenTomatoesUrl = Some(url)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     val client = new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(asked =>
-      if (asked == url) pageWithScore(74)
-      else if (asked.contains("oczy")) throw new RuntimeException("RT answered 503")
+      if asked == url then pageWithScore(74)
+      else if asked.contains("oczy") then throw new RuntimeException("RT answered 503")
       else UpstreamNotFound(asked)))
     val result = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, client).refreshAll()
     cache.get(cache.keyOf("B", Some(2025))).flatMap(_.rottenTomatoes) shouldBe Some(74)

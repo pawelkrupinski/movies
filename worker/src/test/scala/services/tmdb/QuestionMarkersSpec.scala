@@ -85,7 +85,7 @@ class QuestionMarkersSpec extends AnyFlatSpec with Matchers {
 
   it should "start the backoff over for a marker that is not a failure" in {
     val ask    = QuestionMemory.FailureAsk(film, "m", 10L, 35L)
-    val marked = QuestionMemory.markFailing(Seq(ask), Map("m" -> doc("fetchedAt" -> 1L)), (_, previous, _) => (if (previous.isEmpty) 1 else 9, None), None, 100L)
+    val marked = QuestionMemory.markFailing(Seq(ask), Map("m" -> doc("fetchedAt" -> 1L)), (_, previous, _) => (if previous.isEmpty then 1 else 9, None), None, 100L)
     marked.map(_.times) shouldBe Seq(1)
     marked.head.doc.get("failureWaitMs").asInt64.getValue shouldBe 10L
   }

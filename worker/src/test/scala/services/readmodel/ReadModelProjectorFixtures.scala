@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models._
+import models.*
 import services.movies.InMemoryMovieRepository
 import tools.SpecClock.given
 import tools.SpecCleanup.afterwards

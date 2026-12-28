@@ -76,7 +76,7 @@ object CorpusSample {
    */
   def pick(rows: Seq[ArchivedScrape], size: Int, random: Random, normalizer: TitleNormalizer): Set[String] = {
     val universe = filmKeys(rows, normalizer)
-    if (universe.sizeIs <= size) universe.toSet else random.shuffle(universe).take(size).toSet
+    if universe.sizeIs <= size then universe.toSet else random.shuffle(universe).take(size).toSet
   }
 
   /**
@@ -150,7 +150,7 @@ object CorpusSample {
       .groupMap(_._1)(_._2)
     val kept = venuesOf.toSeq.sortBy(_._1).flatMap { (key, venues) =>
       val chosen =
-        if (venues.sizeIs <= maxVenues) venues
+        if venues.sizeIs <= maxVenues then venues
         else random.shuffle(venues.sortBy(i => indexed(i).cinema.displayName)).take(maxVenues)
       chosen.map(key -> _)
     }.toSet

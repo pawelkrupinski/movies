@@ -137,8 +137,8 @@ class ConvergenceDispatchGateSpec extends AnyFlatSpec with Matchers with tools.S
     // fixtures -- never the worker's fixtures config, the one e2e reaches -- so nothing of it runs in a leg.
     val required = reached.toSeq.filterNot(_._1 == "repochecks").flatMap { (module, mapping) =>
       val dir = modules(module)._1
-      (if (module == "web") Nil else Seq(s"$dir/src/main/Probe.scala")) ++
-        (if (mapping.contains("->fixtures")) Seq(s"$dir/src/fixtures/Probe.scala") else Nil)
+      (if module == "web" then Nil else Seq(s"$dir/src/main/Probe.scala")) ++
+        (if mapping.contains("->fixtures") then Seq(s"$dir/src/fixtures/Probe.scala") else Nil)
     }.distinct
     required.filterNot(covered) shouldBe empty
   }
@@ -171,7 +171,7 @@ class ConvergenceDispatchGateSpec extends AnyFlatSpec with Matchers with tools.S
       .filterNot(l => l.isEmpty || l.startsWith("#")).toSeq
 
   private def covered(path: String): Boolean =
-    listed.exists(p => if (p.endsWith("/**")) path.startsWith(p.stripSuffix("**")) else path == p)
+    listed.exists(p => if p.endsWith("/**") then path.startsWith(p.stripSuffix("**")) else path == p)
 
   // The base is the suite's last run, not the push's parent: Main's own lane cancels
   // superseded pushes, so a pipeline commit can sit in an EARLIER push whose Main run never

@@ -26,9 +26,9 @@ class TmdbFilmRefreshSpec extends AnyFlatSpec with Matchers {
   /** TMDB after the edit: the films' records carry their Polish titles, and a search for one finds its film. */
   private final class Edited extends Tmdb {
     def answer(path: String, url: String): String =
-      if (path == s"/3/movie/$ghana") s"""{"id":$ghana,"title":"Oczy Ghany","original_title":"The Eyes of Ghana","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
-      else if (path == s"/3/movie/$heat") s"""{"id":$heat,"title":"Żar","original_title":"Heat","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
-      else if (path == "/3/search/movie" && url.contains("Oczy"))
+      if path == s"/3/movie/$ghana" then s"""{"id":$ghana,"title":"Oczy Ghany","original_title":"The Eyes of Ghana","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
+      else if path == s"/3/movie/$heat" then s"""{"id":$heat,"title":"Żar","original_title":"Heat","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
+      else if path == "/3/search/movie" && url.contains("Oczy") then
         s"""{"results":[{"id":$ghana,"title":"Oczy Ghany","original_title":"The Eyes of Ghana","release_date":"2025-04-01","popularity":1.5}],"total_pages":1}"""
       else """{"results":[],"total_pages":1}"""
     def searched: Seq[String] = asked.toSeq.filter(_.contains("/3/search/movie")).map(u => java.net.URLDecoder.decode(u.split("query=")(1).takeWhile(_ != '&'), "UTF-8"))

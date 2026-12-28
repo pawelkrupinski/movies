@@ -1,6 +1,6 @@
 package tools
 
-import models.{ArchivedScrape, SuccessfulScrape, _}
+import models.{ArchivedScrape, SuccessfulScrape, *}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

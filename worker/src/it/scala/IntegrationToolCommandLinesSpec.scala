@@ -46,7 +46,7 @@ class IntegrationToolCommandLinesSpec extends AnyFlatSpec with Matchers {
   }
 
   "the unmatched-cluster capture and fill" should "read the command lines scripts.IdentityCapture builds for them" in {
-    import scripts.IdentityCapture._
+    import scripts.IdentityCapture.*
     val layout = Layout(java.nio.file.Path.of("/repo"), java.nio.file.Path.of("/repo/target/identity-capture"))
     val capture = UnmatchedClustersCapture.commandLine.parse(captureArguments("uk", Map.empty, layout)).toOption.get
     UnmatchedClustersCapture.countryOf(capture) shouldBe models.Country.all.find(_.code == "uk").get

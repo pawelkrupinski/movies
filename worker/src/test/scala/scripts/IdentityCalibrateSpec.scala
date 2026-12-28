@@ -108,7 +108,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     // Every other signal, and every other scope, is the shipped one.
     refit.scopes.foreach { case (scope, model) =>
       model.signals.foreach { case (signal, weights) =>
-        if (!(scope == IdentityMeasures.ListingFilm && IdentityMeasures.NumericDirection.contains(signal)))
+        if !(scope == IdentityMeasures.ListingFilm && IdentityMeasures.NumericDirection.contains(signal)) then
           weights shouldBe shipped.scopes(scope).signals(signal)
       }
     }

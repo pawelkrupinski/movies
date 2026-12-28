@@ -22,7 +22,7 @@ final case class UnifiedWeights(version: String, signals: Seq[String], weights: 
   def probability(features: Map[String, Double]): Double = LogisticFit.sigmoid(logOdds(features))
   /** `model.logit=2.25 +3.10 family.imdb.took=1 +1.42 …` */
   def explain(features: Map[String, Double]): String =
-    contributions(features).map { case (name, c) => f"$name=${features(name)}%.2f ${if (c >= 0) "+" else ""}$c%.2f" }.mkString(" ")
+    contributions(features).map { case (name, c) => f"$name=${features(name)}%.2f ${if c >= 0 then "+" else ""}$c%.2f" }.mkString(" ")
 
   /** The guards `features` trips ([[UnifiedEvidence.vetoes]], of this model's `guards`): a contender tripping one is
    *  never taken, whatever it scores. */
@@ -34,7 +34,7 @@ final case class UnifiedWeights(version: String, signals: Seq[String], weights: 
   def decision(features: Map[String, Double]): String = {
     val tripped = vetoes(features)
     val p       = probability(features)
-    val verdict = if (tripped.nonEmpty) s"vetoed by ${tripped.mkString(", ")}" else if (p >= cut) f"taken ${p * 100}%.1f%% ≥ ${cut * 100}%.1f%%"
+    val verdict = if tripped.nonEmpty then s"vetoed by ${tripped.mkString(", ")}" else if p >= cut then f"taken ${p * 100}%.1f%% ≥ ${cut * 100}%.1f%%"
                   else f"not taken ${p * 100}%.1f%% < ${cut * 100}%.1f%%"
     s"$verdict; guards passed: ${guards.filterNot(tripped.contains).mkString(", ")}; ${explain(features)}"
   }
@@ -44,8 +44,8 @@ object UnifiedWeights {
   /** A signal group dropped: what the held-out log-loss and the right and wrong takes came to without it. */
   final case class Ablation(group: String, logLoss: Double, handLogLoss: Double, right: Int, wrong: Int)
 
-  implicit val ablationFormat: OFormat[Ablation]      = Json.format[Ablation]
-  implicit val format: OFormat[UnifiedWeights]        = Json.using[Json.WithDefaultValues].format[UnifiedWeights]
+  given ablationFormat: OFormat[Ablation]      = Json.format[Ablation]
+  given format: OFormat[UnifiedWeights]        = Json.using[Json.WithDefaultValues].format[UnifiedWeights]
 
   val ResourcePath = "identity-unified-weights.json"
   /** The HYBRID: the guards hard, the fitted score in place of the thresholds among the contenders passing them. */

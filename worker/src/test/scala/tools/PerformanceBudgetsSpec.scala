@@ -49,7 +49,7 @@ class PerformanceBudgetsSpec extends AnyFlatSpec with Matchers with ScratchDirec
   private val Fixtures     = tempFile("performance-budgets-fixture", ".tsv")
   private val FixtureNames = Set("path", "noisy path", "bound", "count", "none")
   private def fixtureRows(f: Path): Seq[String] =
-    if (Files.exists(f)) Files.readAllLines(f).asScala.toSeq.map(_.split('\t').head).filter(FixtureNames) else Nil
+    if Files.exists(f) then Files.readAllLines(f).asScala.toSeq.map(_.split('\t').head).filter(FixtureNames) else Nil
   /** What an older local run left in the real report, before this spec checked anything: not this run's doing. */
   private val leftBefore = fixtureRows(PerformanceBudget.Report.File).size
 

@@ -4,7 +4,7 @@ import services.tmdb.{HistoryEntry, IdentityHistoryReplay, MongoIdentityHistory,
 import models.Country
 import org.bson.BsonDocument
 import org.mongodb.scala.{MongoClient, MongoDatabase, ObservableFuture}
-import services.identity._
+import services.identity.*
 import services.identity.measures.ResolverDecision
 
 import models.ListingKey
@@ -12,7 +12,7 @@ import services.titles.TitleNormalizer
 
 import java.time.{Clock, Instant}
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The identity history (`identity_history`) read off the LOCAL prod mirror (`mongodb://127.0.0.1:28017`, read-only):
@@ -47,7 +47,7 @@ object IdentityHistoryTools {
       command match {
         case "why" =>
           val keys = reader.since(Seq(HistoryEntry.Take), 0L).map(_.id).distinct.filter(id => ListingKey.parse(id).exists(matches))
-          if (keys.isEmpty) println(s"no take of ${opt("--listing").getOrElse("?")} in ${country.code}'s history")
+          if keys.isEmpty then println(s"no take of ${opt("--listing").getOrElse("?")} in ${country.code}'s history")
           keys.flatMap(TakeExplanation.explain(reader, _, at)).foreach(e => println(e.render.mkString("\n")))
         case "replay" => replay(db, reader, country, at, matches, clock)
         case other    => sys.error(s"unknown command '$other': why | replay")
@@ -68,7 +68,7 @@ object IdentityHistoryTools {
     val core       = listings.filter(l => matches(l.key))
     val pins       = new MongoPinStore(Some(db)).all()
     println(s"replaying $country at ${Instant.ofEpochMilli(at)}: ${listings.size} listings, ${core.size} selected")
-    val decisions  = services.identity.IdentitySlicing.resolve(if (core.isEmpty) listings else core, listings, lookups, normalizer,
+    val decisions  = services.identity.IdentitySlicing.resolve(if core.isEmpty then listings else core, listings, lookups, normalizer,
       services.identity.OlderRefs.resolveInputs(pins))
     decisions.filter(_.members.exists(matches)).foreach { d =>
       d.members.filter(matches).foreach(k => println(s"${k.venue} | ${k.rawTitle}: ${d.film.fold("no film")(id => s"tmdb $id")} ${d.basis} " +

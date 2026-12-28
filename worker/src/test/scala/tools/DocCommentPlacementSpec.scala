@@ -20,8 +20,8 @@ import org.scalatest.matchers.should.Matchers
  */
 class DocCommentPlacementSpec extends AnyFlatSpec with Matchers {
 
-  import DocCommentPlacementSpec._
-  import ScalaSourceScan._
+  import DocCommentPlacementSpec.*
+  import ScalaSourceScan.*
 
   "the detector" should "pass a doc directly on a definition, through annotations, modifiers and line comments" in {
     misplacedDocs("/** A. */\ndef a = 1") shouldBe empty
@@ -75,7 +75,7 @@ object DocCommentPlacementSpec {
   def misplacedDocs(source: String): Seq[MisplacedDoc] = {
     val found = Seq.newBuilder[MisplacedDoc]
     var open  = source.indexOf("/**")
-    while (open >= 0) open = source.indexOf("/**", scan(source, open, found))
+    while open >= 0 do open = source.indexOf("/**", scan(source, open, found))
     found.result()
   }
 
@@ -84,15 +84,15 @@ object DocCommentPlacementSpec {
     val lineStart = source.lastIndexOf('\n', open) + 1
     val before    = source.substring(lineStart, open)
     // `/**/` is an empty block comment; a `/**` after `//` or inside a string is no doc.
-    if (source.startsWith("/**/", open) || before.contains("//") || before.count(_ == '"') % 2 == 1) open + 3
+    if source.startsWith("/**/", open) || before.contains("//") || before.count(_ == '"') % 2 == 1 then open + 3
     else {
       val close = source.indexOf("*/", open + 3)
-      if (close < 0) source.length
+      if close < 0 then source.length
       else {
         val after     = source.substring(close + 2)
         val sameLine  = after.takeWhile(_ != '\n').trim
         val following =
-          if (sameLine.nonEmpty) Iterator(sameLine)
+          if sameLine.nonEmpty then Iterator(sameLine)
           else after.linesIterator.drop(1).map(_.trim).filterNot(line => line.startsWith("//") || Annotation.matches(line))
         val next   = following.nextOption()
         val reason = next match {

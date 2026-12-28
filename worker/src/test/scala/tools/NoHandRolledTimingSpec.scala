@@ -24,12 +24,12 @@ class NoHandRolledTimingSpec extends AnyFlatSpec with Matchers {
 
   "production code and programs" should "time code with Stopwatch, not by subtracting clock reads" in {
     withClue("every tree must exist (run from the repo root): ")(MainRoots.missing shouldBe empty)
-    val offenders = for {
+    val offenders = for
       file          <- scalaFiles(MainRoots) ++ scalaFiles(TestRoots).filter(isProgram)
       if !file.endsWith("tools/Stopwatch.scala")
       (line, index) <- Files.readAllLines(file).asScala.zipWithIndex
       if ElapsedByHand.findFirstIn(line).isDefined
-    } yield s"$file:${index + 1}: ${line.trim}"
+    yield s"$file:${index + 1}: ${line.trim}"
     withClue("time with tools.Stopwatch (start()/timed/total()) instead:\n" + offenders.mkString("\n") + "\n")(offenders shouldBe empty)
   }
 }

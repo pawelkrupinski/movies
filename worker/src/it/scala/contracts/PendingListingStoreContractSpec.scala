@@ -26,7 +26,7 @@ class PendingListingStoreContractSpec extends AnyFlatSpec with Matchers with Bef
 
   private val lalka = listing("Lalka")
   private val diuna = listing("Diuna")
-  private val (first, second) = if (ListingKey.serialised(lalka.key) < ListingKey.serialised(diuna.key)) (lalka, diuna) else (diuna, lalka)
+  private val (first, second) = if ListingKey.serialised(lalka.key) < ListingKey.serialised(diuna.key) then (lalka, diuna) else (diuna, lalka)
 
   private def mongo() = {
     isolatedDatabase.freshCollection(MongoPendingListingStore.Collection)

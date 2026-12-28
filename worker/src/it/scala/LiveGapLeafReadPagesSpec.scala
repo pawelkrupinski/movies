@@ -30,7 +30,7 @@ class LiveGapLeafReadPagesSpec extends AnyFlatSpec with Matchers {
     val refused = new AtomicInteger
     // a GET-only host: the read-ahead posts nothing
     val fetch = new clients.tools.ScriptedByUrlHttpFetch(url =>
-      if (refused.getAndIncrement() == 0) throw new HttpStatusException(429, "GET", url, None) else s"<html>$url</html>")
+      if refused.getAndIncrement() == 0 then throw new HttpStatusException(429, "GET", url, None) else s"<html>$url</html>")
     try {
       LiveGapLeaf.readPages(urls, new HostPacing(budget = 4, sleep = _ => ()), fetch) shouldBe 1
       Files.readString(LiveGapLeaf.fileOf(s"GET ${urls.head}")) shouldBe s"<html>${urls.head}</html>"

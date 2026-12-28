@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * whole, its public page. A replayed sequence of outcomes is
  * [[ScriptedCinemaScraper]].
  */
-class StubCinemaScraper(
+open class StubCinemaScraper(
   val cinema:                     Cinema = Multikino,
   listing:                        ListingLedger ?=> Seq[CinemaMovie] = Seq.empty,
   val scrapeHosts:                Set[String] = Set.empty,

@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.{IsolatedMongoDatabase, SpecTimeouts}
 
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** `identity_history` through a real Mongo: entries read back as written, by kind and id and by kind after a moment,
  *  oldest first — as the in-memory history reads them, which the replay and explanation specs run on — under a TTL

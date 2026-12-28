@@ -129,7 +129,7 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
       val at      = Clock.fixed(java.time.Instant.parse(nowUtc), ZoneOffset.UTC)
       val record  = MovieRecord(data = Map[models.Source, models.SourceData](cinemaIn(zone) -> slot(LocalDateTime.parse(showtime))))
       withClue(s"$zone at $nowUtc, show $showtime: ") {
-        counts(Seq(record), at)(Subset.UnresolvedWithShowtimes) shouldBe (if (screening) 1 else 0)
+        counts(Seq(record), at)(Subset.UnresolvedWithShowtimes) shouldBe (if screening then 1 else 0)
       }
     }
   }

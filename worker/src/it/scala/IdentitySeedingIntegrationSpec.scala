@@ -8,9 +8,9 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
-import services.identity._
+import services.identity.*
 import services.movies.{ScrapeListing, ScreeningTokens}
-import tools._
+import tools.*
 
 import java.nio.file.Files
 import scala.collection.mutable
@@ -35,17 +35,17 @@ import scala.util.Try
  */
 class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with IntegrationMongoSuite {
 
-  import IdentityShadow._
+  import IdentityShadow.*
 
   private val storages = new tools.Collected[ConvergenceStorage]
 
   private val out = harness.identityShadowOutput.value
-  private val seeded: Seq[(Corpus, java.nio.file.Path)] = for {
+  private val seeded: Seq[(Corpus, java.nio.file.Path)] = for
     films  <- harness.identitySeedFilms.toSeq
     dir    <- harness.identityCorpusDirectory.toSeq
     corpus <- IdentityShadow.full(harness.identityFullCorpora.value, dir.value, harness.fixtureRoot)
     file    = films.value.resolve(s"films-${corpus.country.code}.json") if Files.exists(file)
-  } yield corpus -> file
+  yield corpus -> file
 
   private val summary = new tools.Collected[String]
 
@@ -56,7 +56,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   private def show(k: ListingKey): String = k match {
     case ListingKey.Native(v, _, raw)             => s"$v: '$raw'"
-    case ListingKey.Published(v, raw, year, dirs) => s"$v: '$raw'${year.fold("")(y => s" ($y)")}${if (dirs.isEmpty) "" else dirs.mkString(" [", ", ", "]")}"
+    case ListingKey.Published(v, raw, year, dirs) => s"$v: '$raw'${year.fold("")(y => s" ($y)")}${if dirs.isEmpty then "" else dirs.mkString(" [", ", ", "]")}"
   }
   private def cluster(c: Set[ListingKey]): String = s"${c.size} listing(s), e.g. ${c.toSeq.sorted.take(2).map(show).mkString("; ")}"
 
@@ -119,7 +119,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       lines += s"\nfresh ids overlapping a film that went elsewhere, by why: another film ${count("another film")} " +
         s"(${listingsBy("another film")} listings), unmatched ${count("unmatched")} (${listingsBy("unmatched")} listings), " +
         s"same film ${count("same film")} (${listingsBy("same film")} listings)"
-      for (why <- Seq("another film", "unmatched", "same film"))
+      for why <- Seq("another film", "unmatched", "same film") do
         section(s"clusters that get a fresh id, overlapping a film that went elsewhere — $why", freshWhy.filter(_._3 == why)) {
           case (k, fs, _) => s"${cluster(k)} — overlaps ${fs.mkString(", ")}" }
       section("clusters that get a fresh id, overlapping no production film", freshUnseen) { case (k, _) => cluster(k) }
@@ -136,7 +136,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   }
 
   override protected def afterAll(): Unit = {
-    if (summary.nonEmpty) {
+    if summary.nonEmpty then {
       val table = ("| country | films | clusters | keep id | no cluster | merged away | split | fresh (film elsewhere: another film / unmatched / same film) | fresh (unseen) | keys in corpus | fold-hidden listings |" +:
         "|---|---|---|---|---|---|---|---|---|---|---|" +: summary.toSeq.sorted).mkString("\n")
       Files.writeString(out.resolve("seeding-summary.md"), table + "\n")

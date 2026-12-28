@@ -67,7 +67,7 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   // the BYTES key, which is what the recorder's raw-byte read of a page (Metacritic, Rotten Tomatoes) left; with
   // headers, under the GET key `get(url, headers)` uses.
   override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    if (headers.isEmpty)
+    if headers.isEmpty then
       cached(CachingEnrichmentFetch.keyOf("BYTES", url), "GET", url, "BYTES")(
         { case bytes: CachedResponse.Bytes => bytes.reply })(CachedResponse.bytesOfReply)(underlying.getReply(url, headers))
     else
@@ -98,7 +98,7 @@ class CachingEnrichmentFetch(cache: EnrichmentCache, underlying: HttpFetch,
   // key names the headers (their NAMES: a value may be a credential, and a client's header set is constant). Header-less
   // is the three-argument POST, key and all.
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    if (headers.isEmpty) post(url, body, contentType)
+    if headers.isEmpty then post(url, body, contentType)
     else
       cached(CachingEnrichmentFetch.keyOf("POST", url, Some(body), clients.tools.FixtureTree.headerNames(headers)), "POST", url, "POST",
         Some(body -> contentType), withHeaders = true)(
@@ -200,7 +200,7 @@ object CachingEnrichmentFetch {
    *  existing request has always had. */
   def keyOf(method: String, url: String, body: Option[String] = None, headerNames: Set[String] = Set.empty): String = {
     val key = tools.LookupQuery.of(method, url, body).key
-    if (headerNames.isEmpty) key else s"$key +headers:${headerNames.toList.sorted.mkString(",")}"
+    if headerNames.isEmpty then key else s"$key +headers:${headerNames.toList.sorted.mkString(",")}"
   }
 
   /** Reconstruct the exception a cached failure stands for. A status-bearing

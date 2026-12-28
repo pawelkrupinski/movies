@@ -12,7 +12,7 @@ import tools.{AllBackendsFailedException, HttpStatusException, MutableClock, Pro
 
 import java.time.{Instant, LocalDateTime}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 /**
@@ -46,7 +46,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     private def listing(c: Cinema) = Seq(CinemaMovie(Movie("Dune"), c, None, None, None, Seq.empty, Seq.empty,
       Seq(Showtime(LocalDateTime.ofInstant(start, java.time.ZoneOffset.UTC).plusDays(1), Some("https://book")))))
     val scrapers: Seq[StubCinemaScraper] =
-      proxied.map(c => new StubCinemaScraper(c, if (probe.up.get) listing(c) else proxyDown())) ++
+      proxied.map(c => new StubCinemaScraper(c, if probe.up.get then listing(c) else proxyDown())) ++
         own.map(c => new StubCinemaScraper(c, throw new HttpStatusException(500, "GET", "https://own.example", None)))
     val reaper    = ScrapeReapers(scrapers, queue, fresh, clock = clock, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
     private val runner = new CinemaScrapeRunner({ val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.scrapes.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, clock) }, clock, services.scrapes.ScrapeArchiveRepository.empty, services.cinemas.common.ListingCompletenessRecorder.none)
@@ -59,7 +59,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
       reaper.tickIfClaimed(clock.instant())
       val ran = Seq.newBuilder[Cinema]
       var next = queue.claim(WorkerId("w"), 1.minute, clock.instant())
-      while (next.isDefined) {
+      while next.isDefined do {
         handler.handle(next.get)
         queue.complete(next.get.id, WorkerId("w"))
         ran += scrapers.find(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) == next.get.dedupKey).get.cinema
@@ -166,7 +166,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val release = new java.util.concurrent.CountDownLatch(1)
     val asked   = new AtomicInteger(0)
     val probe   = new ProxyProbe {
-      def passes(): Boolean = { if (asked.incrementAndGet() == 2) { inProbe.countDown(); release.await() }; true }
+      def passes(): Boolean = { if asked.incrementAndGet() == 2 then { inProbe.countDown(); release.await() }; true }
     }
     val parking = new ProxyParking(probe, clock)
     parking.parkIfProxyDown("first", clock.instant()) shouldBe false // probe 1 passes: the verdict is taken

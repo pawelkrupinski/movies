@@ -1,7 +1,7 @@
 package tools
 
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Every request a HERMETIC convergence run wanted and the recorded tree could not answer.
@@ -36,7 +36,7 @@ final class MissingFixtures {
    *  a hand-written fixture is exactly the drift the tree exists to prevent. */
   def report(tree: String, limit: Int = 25): String = {
     val shown  = keys.take(limit).map { case (key, request) => s"  $tree/$key   <- $request" }
-    val more   = if (size > limit) Seq(s"  … and ${size - limit} more") else Nil
+    val more   = if size > limit then Seq(s"  … and ${size - limit} more") else Nil
     val byHost = keys.groupMapReduce { case (key, _) => key.takeWhile(_ != '/') }(_ => 1)(_ + _)
       .toSeq.sortBy { case (host, count) => (-count, host) }.map { case (host, count) => s"$host $count" }
     (Seq(s"HERMETIC run needed $size request(s) the recorded pair could not answer — no recorded response, or only " +
@@ -98,11 +98,11 @@ object MissingFixtures {
    *  already named at the leaf. Listed by the leaf's own rule ([[listedAs]]) — a GET remembered WITH headers included, which
    *  the remembered verdict's key alone cannot tell from a bare one. */
   def listingPassingFailures(missing: MissingFixtures): CachingEnrichmentFetch.Replayed => Unit = replayed =>
-    if (!replayed.failed.definitive && !replayed.failed.message.startsWith(classOf[MissingFixtureException].getName))
+    if !replayed.failed.definitive && !replayed.failed.message.startsWith(classOf[MissingFixtureException].getName) then
       listedAs(replayed.verb, replayed.url, replayed.withHeaders, replayed.body.map(_._1)).foreach { verb =>
         val redacted = RedactedUrl(replayed.url)
         val key      = clients.tools.FixtureTree.fixtureKey(replayed.url, replayed.body.map(_._1), foldYear = false)
-        missing.record(key, s"${if (replayed.body.isDefined) "POST" else "GET"} $redacted (remembered: ${replayed.failed.message.take(120)})",
+        missing.record(key, s"${if replayed.body.isDefined then "POST" else "GET"} $redacted (remembered: ${replayed.failed.message.take(120)})",
           Refetch(verb, redacted, replayed.body.map { case (text, contentType) => Refetch.Body(contentType, text) }))
       }
 
@@ -135,7 +135,7 @@ object MissingFixtures {
    *  - any other GET or BYTES read as it is. */
   def listedAs(verb: String, url: String, withHeaders: Boolean, body: Option[String]): Option[String] = {
     val masked = RedactedUrl.maskedParameters(url)
-    if (!masked.forall(clients.tools.FixtureTree.CredentialParameters)) None
+    if !masked.forall(clients.tools.FixtureTree.CredentialParameters) then None
     else body match {
       case Some(_) if withHeaders => None // the fill sends no headers: a POST it asked bare would be another request
       case Some(text)          => Option.when(masked.isEmpty && !RedactedUrl.carriesCredential(text))("POST")
@@ -182,7 +182,7 @@ final class HermeticHttpLeaf(missing: MissingFixtures) extends RecordingGapLeaf(
   // A header-less reply names its gap as the raw-byte read a recording files it under (BYTES), as the contract's default
   // (a `get`) would not: the fill asks a BYTES gap with `getBytes`, and the verdict it leaves is the one the replay reads.
   override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    if (headers.isEmpty) HttpReply(new String(getBytes(url), java.nio.charset.StandardCharsets.UTF_8)) else HttpReply(get(url, headers))
+    if headers.isEmpty then HttpReply(new String(getBytes(url), java.nio.charset.StandardCharsets.UTF_8)) else HttpReply(get(url, headers))
 }
 
 object HermeticHttpLeaf {
@@ -201,7 +201,7 @@ object HermeticHttpLeaf {
     val refetchAs = MissingFixtures.listedAs(method, url, withHeaders = MissingFixtures.carriesOwnHeaders(url, miss.headers), body)
     val key       = clients.tools.FixtureTree.fixtureKey(url, body, foldYear = false)
     val redacted  = RedactedUrl(url)
-    val request   = s"${if (body.isDefined) "POST" else "GET"} $redacted"
+    val request   = s"${if body.isDefined then "POST" else "GET"} $redacted"
     // Listed with every credential masked: the list is a public release asset, and the fill signs it again.
     refetchAs match {
       case Some(verb) => missing.record(key, request, MissingFixtures.Refetch(verb, redacted, body.map(MissingFixtures.Refetch.Body(miss.contentType, _))))

@@ -50,7 +50,7 @@ object SearchQueryMarkers {
   /** Where the strip a marker escaped belongs: a format token is `FormatTags`' to strip, everything else a
    *  country's title rules' — what a finding names, so the fix starts in the right file. */
   def strippedBy(marker: String): String =
-    if (FormatTags.FormatToken.contains(marker)) "FormatTags" else "the country's title rules (TitleRules / ExtraTitleRules)"
+    if FormatTags.FormatToken.contains(marker) then "FormatTags" else "the country's title rules (TitleRules / ExtraTitleRules)"
 
   /** What `SearchQueryMarkersSpec` finds in the listing billed `raw` that searches `query`: the markers left in it and
    *  where each belongs stripped — None when it carries none, or bills several films. */
@@ -63,7 +63,7 @@ object SearchQueryMarkers {
   /** The markers `query` still carries, in a stable order. */
   def markersIn(country: Country, query: String): Seq[String] =
     vocabularies(country).collect { case (word, pattern) if pattern.findFirstIn(query).isDefined => word } ++
-      (if (country == Country.Poland)
+      (if country == Country.Poland then
         Credit.findFirstIn(query).map(_ => "reż.") ++ PlTail.findFirstIn(query).map(_ => "trailing PL")
       else Nil)
 

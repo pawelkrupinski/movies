@@ -37,13 +37,13 @@ class EnrichmentPipelineSpec extends AnyFlatSpec with Matchers {
     rt:         RottenTomatoesClient,
     title: String, year: Option[Int]
   ): Option[MovieRecord] =
-    for {
+    for
       // `searchUnique`, because that is what production resolves through — this spec
       // exists to catch drift between the real wiring and what we believe it does, and
       // it was calling a `search` entry point no production path has ever reached.
       hit    <- tmdb.searchUnique(title, year)
       imdbId <- tmdb.imdbId(hit.id)
-    } yield {
+    yield {
       val fw          = scala.util.Try(filmweb.lookup(title, year)).toOption.flatten
       val imdbRating  = scala.util.Try(imdb.lookup(imdbId)).toOption.flatten
       val originalTit = hit.originalTitle

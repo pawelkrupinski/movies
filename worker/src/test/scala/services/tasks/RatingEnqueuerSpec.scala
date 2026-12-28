@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 import services.freshness.InMemoryFreshnessStore
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
@@ -116,7 +116,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     def filmwebOnce(key: CacheKey, force: Boolean = false): Long = {
       val queue = new InMemoryTaskQueue
       val enqueuer = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), giveUps)
-      if (force) enqueuer.enqueueForcedFor(key, row, now) else enqueuer.enqueueDueFor(key, row, now)
+      if force then enqueuer.enqueueForcedFor(key, row, now) else enqueuer.enqueueDueFor(key, row, now)
       queue.waitingCount(TaskType.FilmwebRating)
     }
     val dedupKey = RatingTasks.dedupKey(FreshnessKind.FilmwebRating, asked, row.tmdbId)

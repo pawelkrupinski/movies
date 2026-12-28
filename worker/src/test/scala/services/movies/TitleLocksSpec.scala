@@ -18,7 +18,7 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
 
   private def awaitParked(thread: Thread): Unit = {
     val deadline = System.nanoTime() + SpecTimeouts.Io.toNanos
-    while (thread.getState != Thread.State.WAITING && System.nanoTime() < deadline) Thread.onSpinWait()
+    while thread.getState != Thread.State.WAITING && System.nanoTime() < deadline do Thread.onSpinWait()
     thread.getState shouldBe Thread.State.WAITING
   }
 

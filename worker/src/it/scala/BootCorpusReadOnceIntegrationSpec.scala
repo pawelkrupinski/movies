@@ -18,7 +18,7 @@ import services.readmodel.{BootCorpusStudy, MongoReadModelRepository, ReadModelP
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import tools.SpecClock.given
 
 /**
@@ -49,9 +49,9 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
       // A stitched scan reads a page's `movie_slots` on a thread of its own while it reads the page's `screenings` (see
       // `StitchedCorpusScan.scanStitched`): a page's slots come in last here, as they can on a busy machine — where a
       // boot judged done by its screenings alone was measured before its last slots page was counted (3400 of 3600).
-      if (collection == "movie_slots") Thread.sleep(SlotsLag)
+      if collection == "movie_slots" then Thread.sleep(SlotsLag)
       val cursor = response.getDocument("cursor", new BsonDocument())
-      val batch  = if (cursor.containsKey("firstBatch")) cursor.getArray("firstBatch") else cursor.getArray("nextBatch", new org.bson.BsonArray())
+      val batch  = if cursor.containsKey("firstBatch") then cursor.getArray("firstBatch") else cursor.getArray("nextBatch", new org.bson.BsonArray())
       byCollection.computeIfAbsent(collection, _ => new AtomicLong()).addAndGet(batch.size().toLong); ()
     }
     def of(collection: String): Long = Option(byCollection.get(collection)).fold(0L)(_.get())
@@ -77,7 +77,7 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
     val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = _root_.tools.SpecClock.Pinned, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     val projectorBoot = new services.readmodel.ReadModelBoot(projector, services.readmodel.ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
     val sweeper    = ReadModelSweeper(projector.projection)
-    val readers: Seq[BootCorpusReader] = if (handOver) Seq(study) else Nil
+    val readers: Seq[BootCorpusReader] = if handOver then Seq(study) else Nil
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned,
       mirror = new services.movies.CorpusMirror(bootReaders = readers, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking), stringPool = new _root_.models.StringPool).bootHydrated()
     projectorBoot.prepare(sweeper)

@@ -67,7 +67,7 @@ object CollectionNames {
     }.toSeq
     ownNames(source) ++ stores.flatMap { case (store, arguments) =>
       val named = ownNames(arguments)
-      if (named.nonEmpty) named else sources.values.filter(s => classOf(store).findFirstIn(s).isDefined).flatMap(ownNames)
+      if named.nonEmpty then named else sources.values.filter(s => classOf(store).findFirstIn(s).isDefined).flatMap(ownNames)
     }
   }.toSet
 

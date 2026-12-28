@@ -9,14 +9,14 @@ import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant}
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A fake chunked cinema: each chunk key maps to its slice; keys in `failOnce` throw
  *  on their first `fetchChunk` then succeed, keys in `failAlways` always throw, keys in
  *  `circuitOpen` fast-fail as a breaker-blocked host would, keys in `gone` 404,
  *  `planThrows` fails enumeration, and `planSaysNoSchedule` answers an empty plan as the
  *  source listing no schedule. */
-class FakeChunkedScraper(
+open class FakeChunkedScraper(
   slices:      Map[String, Seq[CinemaMovie]],
   failOnce:    Set[String] = Set.empty,
   failAlways:  Set[String] = Set.empty,
@@ -39,20 +39,20 @@ class FakeChunkedScraper(
   private val pageFailed = mutable.Set.empty[String]
   def scrapeHosts: Set[String] = Set(Host)
   def planChunks()(using ListingLedger): Seq[String] =
-    if (planThrows) throw planFailure()
+    if planThrows then throw planFailure()
     else {
-      if (planPageFails) services.cinemas.common.ListingReads.pageFailed(new RuntimeException("a day probe failed"))
+      if planPageFails then services.cinemas.common.ListingReads.pageFailed(new RuntimeException("a day probe failed"))
       slices.keys.toSeq.sorted
     }
   override def planSchedule()(using ListingLedger): services.cinemas.common.ChunkPlan =
-    if (planSaysNoSchedule) services.cinemas.common.ChunkPlan.NoScheduleListed else super.planSchedule()
+    if planSaysNoSchedule then services.cinemas.common.ChunkPlan.NoScheduleListed else super.planSchedule()
   def fetchChunk(k: String)(using ListingLedger): Seq[CinemaMovie] =
-    if (circuitOpen.contains(k)) throw new tools.CircuitOpenException(Host, CircuitBlockMs)
-    else if (gone.contains(k)) throw new tools.HttpStatusException(404, "GET", s"https://$Host/$k", None)
-    else if (failAlways.contains(k)) throw new RuntimeException(s"chunk $k permanently down")
-    else if (failOnce.contains(k) && failed.add(k)) throw new RuntimeException(s"chunk $k transient")
+    if circuitOpen.contains(k) then throw new tools.CircuitOpenException(Host, CircuitBlockMs)
+    else if gone.contains(k) then throw new tools.HttpStatusException(404, "GET", s"https://$Host/$k", None)
+    else if failAlways.contains(k) then throw new RuntimeException(s"chunk $k permanently down")
+    else if failOnce.contains(k) && failed.add(k) then throw new RuntimeException(s"chunk $k transient")
     else {
-      if (pageFailsIn.contains(k) || (pageFailsOnceIn.contains(k) && pageFailed.add(k))) services.cinemas.common.ListingReads.pageFailed(new RuntimeException(s"a page of chunk $k failed"))
+      if pageFailsIn.contains(k) || (pageFailsOnceIn.contains(k) && pageFailed.add(k)) then services.cinemas.common.ListingReads.pageFailed(new RuntimeException(s"a page of chunk $k failed"))
       slices.getOrElse(k, Nil)
     }
 }
@@ -104,7 +104,7 @@ class ChunkScrapeHarness private (
     new ChunkScrapeHarness(other, publish, clock, store, queue, freshness, policy, staleAfter)
 
   /** The handler a claimed task runs on. */
-  def handlerFor(task: Task): TaskWork = if (task.taskType == TaskType.ScrapeChunk) chunkH else reduceH
+  def handlerFor(task: Task): TaskWork = if task.taskType == TaskType.ScrapeChunk then chunkH else reduceH
 
   /** Claim+handle every currently-claimable task once; on a finished ScrapeChunk fire
    *  the coordinator (as the EventBus subscription does in prod). Rescheduled and
@@ -113,15 +113,15 @@ class ChunkScrapeHarness private (
    *  this pass has already reached is claimable again immediately, and an unguarded
    *  loop then spins the suite instead of failing it. */
   def drain(at: Instant): Int = {
-    import HandlerOutcome._
+    import HandlerOutcome.*
     var n = 0
     var next = queue.claim(WorkerId("w"), 30.seconds, at)
-    while (next.isDefined && n < 500) {
+    while next.isDefined && n < 500 do {
       val task = next.get
       handlerFor(task).handle(task) match {
         case Done | Skipped =>
           queue.complete(task.id, WorkerId("w"))
-          if (task.taskType == TaskType.ScrapeChunk)
+          if task.taskType == TaskType.ScrapeChunk then
             coord.onTaskFinished(TaskFinished(task.taskType, task.dedupKey, task.payload))
         case Reschedule(err) => queue.release(task.id, WorkerId("w"), err, Some(at.plusSeconds(60)))
         // Mirrors TaskWorker: a deferred chunk waits out the block it named and

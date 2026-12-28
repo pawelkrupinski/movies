@@ -31,7 +31,7 @@ class DecorationScoreSpec extends AnyFlatSpec with Matchers {
 
   it should "accept nothing when a bad candidate scores above every good one" in {
     val inverted = rows.map(r => r.copy(good = r.bad, bad = r.good))
-    val score = DecorationScore.fit(inverted.map(r => if (r.key == "good-1") r.copy(bad = true, good = false) else r), "test")
+    val score = DecorationScore.fit(inverted.map(r => if r.key == "good-1" then r.copy(bad = true, good = false) else r), "test")
     score.heldOut.acceptedBad shouldBe 0
   }
 }

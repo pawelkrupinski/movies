@@ -10,7 +10,7 @@ import tools.{HttpFetch, ObjectGraph, SameThreadExecutionBudget}
 
 /** A whole worker wiring over a disabled Mongo whose network leaf refuses every call: what the specs
  *  that walk EVERY member a wiring declares build (`CountryIsolationMatrixSpec`, `WorkerWiringLifecycleSpec`). */
-class OfflineWorkerWiring(c: Country) extends WorkerWiring(c, new SameThreadExecutionBudget) {
+open class OfflineWorkerWiring(c: Country) extends WorkerWiring(c, new SameThreadExecutionBudget) {
   override lazy val mongoConnection: MongoConnection =
     new MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName("unused")), services.MongoRequirement.Optional)
   override protected def realHttpLeaf: HttpFetch = new FailingHttpFetch((_, url) => new java.io.IOException(s"no network in this spec: $url"))

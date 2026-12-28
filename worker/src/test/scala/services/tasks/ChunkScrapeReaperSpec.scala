@@ -15,7 +15,7 @@ import tools.{ManualScheduler, MutableClock}
 import java.time.{Duration, Instant, LocalDateTime}
 import scala.collection.mutable
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.EnqueueResult
 import tools.ThePoint.thePoint
 
@@ -67,11 +67,11 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
      *  coordinator (the TaskFinished event). A failing task backs off for an hour. */
     def drain(announce: Boolean = true): Unit =
       Iterator.continually(rig.queue.claim(WorkerId("w"), 30.seconds, rig.clock.instant())).takeWhile(_.isDefined).flatten.foreach { task =>
-        val handler = if (task.taskType == TaskType.ScrapeChunk) chunkH else reduceH
+        val handler = if task.taskType == TaskType.ScrapeChunk then chunkH else reduceH
         handler.handle(task) match {
           case HandlerOutcome.Done | HandlerOutcome.Skipped =>
             rig.queue.complete(task.id, WorkerId("w"))
-            if (announce && task.taskType == TaskType.ScrapeChunk)
+            if announce && task.taskType == TaskType.ScrapeChunk then
               rig.coord.onTaskFinished(TaskFinished(task.taskType, task.dedupKey, task.payload))
           case _ => rig.queue.release(task.id, WorkerId("w"), None, Some(rig.clock.instant().plusSeconds(3600)))
         }
@@ -123,7 +123,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     val failing = new ForwardingTaskQueue(new InMemoryTaskQueue) {
       override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant,
                            notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =
-        if (taskType == TaskType.ScrapeChunk) throw new IllegalStateException("queue down")
+        if taskType == TaskType.ScrapeChunk then throw new IllegalStateException("queue down")
         else super.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
     }
     val rig = new Rig()

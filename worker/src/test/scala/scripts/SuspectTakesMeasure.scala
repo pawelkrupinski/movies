@@ -45,7 +45,7 @@ object SuspectTakesMeasure {
     case _                 => None
   }
 
-  private def pct(n: Int, d: Int) = if (d == 0) "-" else f"${100.0 * n / d}%.1f%%"
+  private def pct(n: Int, d: Int) = if d == 0 then "-" else f"${100.0 * n / d}%.1f%%"
 
   /** Each signal's (and ANY signal's) recall on the labelled-wrong pairs and flag rate on the labelled-right ones, as a
    *  markdown table. */
@@ -105,7 +105,7 @@ object SuspectTakesMeasure {
   private def gradedLabels(measure: Measure, cc: String, dump: UnmatchedClusters.Capture, films: Map[TmdbId, Film],
                            venues: UnmatchedClusters.Replay, corpus: SuspectTakes.Corpus): Seq[Graded] = {
     val todayOf = corpus.takes.map(t => t.listing.key -> t).toMap
-    val stated  = (l: services.identity.measures.Listing) => if (venues.hasDetail(l)) venues.detail(l).answered.flatten.fold(l)(l.withPage) else l
+    val stated  = (l: services.identity.measures.Listing) => if venues.hasDetail(l) then venues.detail(l).answered.flatten.fold(l)(l.withPage) else l
     val byTitle = dump.listings.groupBy(l => UnmatchedClusters.singleSpaced(l.rawTitle))
     measure.labels.filter(_.country == cc).flatMap { label =>
       val listings = byTitle.getOrElse(UnmatchedClusters.singleSpaced(label.rawTitle), Nil).filter(l => label.venue == "*" || label.venue == l.venue)
@@ -114,7 +114,7 @@ object SuspectTakesMeasure {
           todayOf.get(l.key).filter(t => t.tmdb == tmdb).getOrElse(
             Take(l, film, tmdb.map(TmdbId(_)), f, ResolverDecision(Seq(l.key), tmdb.map(TmdbId(_)), 0.0, ResolverDecision.Basis.OwnMatch, Nil)()))
         }
-        if (asTakes.isEmpty) Nil
+        if asTakes.isEmpty then Nil
         else {
           val found = asTakes.flatMap(SuspectTakes.of(_, measure.year, corpus.billings))
           measure.why.filter(_.split("~").exists(label.rawTitle.contains(_))).foreach(_ => asTakes.foreach(printWhy(_, measure.year, corpus)))

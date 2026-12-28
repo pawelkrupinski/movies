@@ -19,7 +19,7 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     val _ = new WorkerHttpMetrics(Seq("de", "pl"), registry)
     val text = render(registry)
     // Every outcome exists for every country, every (phase, service) pair from boot.
-    for (o <- HttpOutcome.all; (p, s) <- WorkerHttpMetrics.Service.grid; c <- Seq("de", "pl"))
+    for o <- HttpOutcome.all; (p, s) <- WorkerHttpMetrics.Service.grid; c <- Seq("de", "pl") do
       text should include (s"""kinowo_worker_http_total{country="$c",outcome="$o",phase="$p",service="$s"} 0""")
   }
 
@@ -29,7 +29,7 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     val text = render(registry)
     text should include ("# TYPE kinowo_worker_http_total counter")
     val help = text.linesIterator.find(_.startsWith("# HELP kinowo_worker_http_total ")).getOrElse(fail("no help line"))
-    for (label <- Seq("country", "phase", "service", "outcome")) help should include (label)
+    for label <- Seq("country", "phase", "service", "outcome") do help should include (label)
     help should not include ("path")
     val series = text.linesIterator.filter(_.startsWith("kinowo_worker_http_total{")).toSeq
     thePoint {

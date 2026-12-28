@@ -36,7 +36,7 @@ class UnreadyRoundTripProjectionIntegrationSpec extends AnyFlatSpec with Matcher
 
   private def roundTrip(title: String, settleBetween: Boolean): Unit =
     ProjectedMongoCorpus.withCorpus(mongoTarget, "unready_round_trip") { corpus =>
-      import corpus._
+      import corpus.*
       val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
       val when       = _root_.integration.UpcomingShowing.in(_root_.tools.SpecClock.Pinned, days = 3)
 
@@ -57,7 +57,7 @@ class UnreadyRoundTripProjectionIntegrationSpec extends AnyFlatSpec with Matcher
 
         // An un-conclusion (what the re-try used to write): the row is unready.
         repository.upsert(title, year, miss.copy(tmdbAttempt = None))
-        if (settleBetween) withClue("the unready row's card was never retired: ") {
+        if settleBetween then withClue("the unready row's card was never retired: ") {
           Eventually.poll()(!served) shouldBe true
         }
 

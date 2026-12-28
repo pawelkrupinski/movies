@@ -4,7 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{Cinema, KinoTatry, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.common.ScrapeOutcome
-import services.cinemas.common.ScrapeOutcome._
+import services.cinemas.common.ScrapeOutcome.*
 
 import scala.collection.mutable.ListBuffer
 

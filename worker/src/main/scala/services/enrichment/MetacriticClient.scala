@@ -42,7 +42,7 @@ import tools.{BoundedParallel, HttpFetch, HttpRead}
  * On a conflict the caller stores None and the view synthesises a search link.
  * The tolerance is wide so legitimate origin-vs-US-date drift still resolves.
  */
-class MetacriticClient(http: HttpFetch) {
+open class MetacriticClient(http: HttpFetch) {
   import MetacriticClient.*
 
   /** Canonical movie page (validated 200) or None. `year` is the FILM's

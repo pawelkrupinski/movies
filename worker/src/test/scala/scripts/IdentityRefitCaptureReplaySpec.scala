@@ -10,7 +10,7 @@ import tools.UnmatchedClusters.Label
  *  slowest tests of the worker's unit run, and ScalaTest runs one suite's tests one after another but suites side
  *  by side. */
 class IdentityRefitCaptureReplaySpec extends AnyFlatSpec with Matchers with tools.CountryScope {
-  import IdentityRefit._
+  import IdentityRefit.*
 
   private val shipped = IdentityCalibration.resolver
 

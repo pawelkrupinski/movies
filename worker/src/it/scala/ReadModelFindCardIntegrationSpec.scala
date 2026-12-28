@@ -35,8 +35,8 @@ class ReadModelFindCardIntegrationSpec extends AnyFlatSpec with Matchers with to
           case tools.ReadOutcome.Absent(reason) => Seq(s"${movie._id}: read absent: ${reason.explain}")
           case tools.ReadOutcome.Answered(StoredCard(stored, rows)) =>
             val shape =
-              if (stored.isEmpty) Seq(s"${movie._id}: no document")
-              else if (rows.map(_._id).sorted != expectedRows.map(_._id).sorted)
+              if stored.isEmpty then Seq(s"${movie._id}: no document")
+              else if rows.map(_._id).sorted != expectedRows.map(_._id).sorted then
                 Seq(s"${movie._id}: rows ${rows.map(_._id).sorted} != ${expectedRows.map(_._id).sorted}")
               else Nil
             shape ++ stored.toSeq.flatMap(doc =>

@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.{Instant, LocalDateTime}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** The identity model's take-up and the projection's listing read want each venue's listing without its showtimes —
  *  the model reads no showtime, the projection only their digest — yet a US boot decoded every showtime of the

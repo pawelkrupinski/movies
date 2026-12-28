@@ -47,7 +47,7 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
   /** The same hashes, with `part` of `title`'s row recorded as something the current code does not make. */
   private def recordedDifferently(hashesText: String, title: String, part: String): String =
     hashesText.linesIterator.map { line =>
-      if (line.endsWith("\t" + title)) line.replaceAll(s"\t$part=[0-9a-f]+", s"\t$part=0000000000000000") else line
+      if line.endsWith("\t" + title) then line.replaceAll(s"\t$part=[0-9a-f]+", s"\t$part=0000000000000000") else line
     }.mkString("", "\n", "\n")
 
   "the rows file" should "be the same text however the scrape happened to mint the rows' ids" in {

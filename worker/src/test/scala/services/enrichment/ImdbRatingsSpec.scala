@@ -125,7 +125,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(Seq(("A", None, mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
     val ratingFails = new ImdbClient(http = ScriptedByMethodHttpFetch.postOnly("ImdbClient") { (_, body) =>
-      if (body.contains("TitleDetails")) """{"data":{"title":{"titleText":{"text":"Fresh title"}}}}"""
+      if body.contains("TitleDetails") then """{"data":{"title":{"titleText":{"text":"Fresh title"}}}}"""
       else throw new RuntimeException("HTTP 503")
     })
 

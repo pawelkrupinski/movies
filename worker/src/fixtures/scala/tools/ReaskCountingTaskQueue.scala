@@ -9,7 +9,7 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import scala.concurrent.duration.FiniteDuration
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Counts the enqueues that ask again for work already DONE and not yet due again: a task
@@ -47,11 +47,11 @@ final class ReaskCountingTaskQueue(delegate: TaskQueue, freshness: => FreshnessS
   override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String],
                        submittedAt: Instant, notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult = {
     val result = delegate.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
-    val stamp  = if (result == EnqueueResult.Added) freshness.lastFetchedAt(dedupKey) else None
-    if (stamp.isDefined && dueWindowFor(taskType).exists(!_.isDue(dedupKey, stamp, now()))) {
+    val stamp  = if result == EnqueueResult.Added then freshness.lastFetchedAt(dedupKey) else None
+    if stamp.isDefined && dueWindowFor(taskType).exists(!_.isDue(dedupKey, stamp, now())) then {
       reasks.computeIfAbsent(taskType, _ => new AtomicLong()).incrementAndGet()
       examples.add(dedupKey)
-      while (examples.size > 20) examples.poll()
+      while examples.size > 20 do examples.poll()
     }
     result
   }

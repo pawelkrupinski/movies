@@ -10,7 +10,7 @@ import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMov
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore, ScheduledRunStore}
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.Enqueued
 import tools.ThePoint.thePoint

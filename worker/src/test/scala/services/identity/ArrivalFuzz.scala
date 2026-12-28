@@ -38,8 +38,8 @@ object ArrivalFuzz {
   final case class Sibling(template: String, from: ListingKey, listing: Listing) {
     def describe: String = {
       val l = listing
-      s"$template<${l.rawTitle}${l.year.fold("")(y => s" [$y]")}${if (l.directors.isEmpty) "" else l.directors.mkString(" {", ", ", "}")}" +
-        s"${l.originalTitle.fold("")(o => s" orig=$o")}${if (l.isKept) " kept" else ""}>"
+      s"$template<${l.rawTitle}${l.year.fold("")(y => s" [$y]")}${if l.directors.isEmpty then "" else l.directors.mkString(" {", ", ", "}")}" +
+        s"${l.originalTitle.fold("")(o => s" orig=$o")}${if l.isKept then " kept" else ""}>"
     }
   }
 
@@ -61,7 +61,7 @@ object ArrivalFuzz {
       case (r, SliceHttp.Outcome.Body(text)) if r.method == "GET" && p(r.url) => r.url -> text }
     val entries: Seq[Entry] = bodies(_.contains("/3/search/movie?")).flatMap { case (_, text) =>
       Try((Json.parse(text) \ "results").as[JsArray].value.toSeq).getOrElse(Nil).flatMap { r =>
-        for { id <- (r \ "id").asOpt[Int]; t <- (r \ "title").asOpt[String] } yield
+        for  id <- (r \ "id").asOpt[Int]; t <- (r \ "title").asOpt[String]  yield
           Entry(id, t, (r \ "original_title").asOpt[String].getOrElse(t), (r \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption), r)
       }
     }.toSeq.distinctBy(_.id).sortBy(_.id)
@@ -79,12 +79,12 @@ object ArrivalFuzz {
       url.split("[?&]").find(_.startsWith(s"$name=")).map(p => URLDecoder.decode(p.drop(name.length + 1), StandardCharsets.UTF_8))
     /** An answer to a request no recording holds, where one can be made. */
     def answer(url: String): Option[String] =
-      if (url.contains("/3/search/movie?")) param(url, "query").map { q =>
+      if url.contains("/3/search/movie?") then param(url, "query").map { q =>
         val year = param(url, "year").flatMap(_.toIntOption)
         val hits = named(q).filter(e => year.forall(y => e.year.contains(y)))
         Json.stringify(Json.obj("page" -> 1, "results" -> JsArray(hits.map(_.json)), "total_pages" -> 1, "total_results" -> hits.size))
       }
-      else if (url.contains("media-imdb.com/suggestion/")) Some("""{"d":[]}""")
+      else if url.contains("media-imdb.com/suggestion/") then Some("""{"d":[]}""")
       else None
   }
 
@@ -122,7 +122,7 @@ object ArrivalFuzz {
     val segments = t.split(" - |: | – ").map(_.trim).filter(_.length >= 3).toSeq
     val decorated = Seq(other, own).flatten.filter(e => norm(e.original) != norm(t)).distinctBy(_.id)
       .map(e => make("decorated", s"${e.original} - $t", original = Some(e.original)))
-    val bare      = if (segments.sizeIs >= 2) Seq(segments.last, segments.head).distinct.map(s => make("bare", s)) else Nil
+    val bare      = if segments.sizeIs >= 2 then Seq(segments.last, segments.head).distinct.map(s => make("bare", s)) else Nil
     val years     = Seq(own, other).flatten.flatMap(_.year).distinct.map(y => make("year", t, year = Some(y)))
     val directors = Seq(own, other).flatten.flatMap(e => index.directors.get(e.id).filter(_.nonEmpty)).distinct.map(d => make("director", t, directors = d))
     val kept      = Seq(make("kept", t, m.year, m.directors, m.originalTitle)).map(s => s.copy(listing = s.listing.copy(runtime = m.runtime).asKept))
@@ -136,9 +136,9 @@ object ArrivalFuzz {
   def smallestWitness(n: Int, own: Int, takes: Int => Option[String]): Option[Seq[(Int, String)]] = {
     val vals = PopulationMonotonicity.subsets(n).filter(m => (m & (1 << own)) != 0).flatMap(m => takes(m).map(m -> _))
     def within(a: Int, b: Int) = a != b && (a & ~b) == 0
-    val all = for {
+    val all = for
       (m1, a) <- vals; (m2, b) <- vals if b != a && within(m1, m2); (m3, c) <- vals if c == a && within(m2, m3)
-    } yield Seq(m1 -> a, m2 -> b, m3 -> a)
+    yield Seq(m1 -> a, m2 -> b, m3 -> a)
     all.sortBy(w => (Integer.bitCount(w(2)._1), Integer.bitCount(w(1)._1), w.map(_._1).sum)).headOption
   }
 
@@ -179,16 +179,16 @@ object ArrivalFuzz {
       val subsets = PopulationMonotonicity.Subsets.of(all :+ s.listing, lookups, reads.normalizer, inputs)
       val takes   = lattice(subsets, members)
       val x       = 1 << family.size
-      def show(mask: Int) = members.indices.filter(i => (mask & (1 << i)) != 0).map(i => if (i == family.size) "+SIB" else members(i).venue).mkString("{", ", ", "}")
-      for {
+      def show(mask: Int) = members.indices.filter(i => (mask & (1 << i)) != 0).map(i => if i == family.size then "+SIB" else members(i).venue).mkString("{", ", ", "}")
+      for
         (stage, pick) <- stages
         (member, own) <- members.zipWithIndex
         at             = (mask: Int) => takes.get(mask).flatMap(t => pick(t).get(member.key).flatten)
-        if own == family.size || PopulationMonotonicity.latticeFlip(members.size, own, m => if ((m & x) != 0) None else at(m)).isEmpty
+        if own == family.size || PopulationMonotonicity.latticeFlip(members.size, own, m => if (m & x) != 0 then None else at(m)).isEmpty
         witness       <- smallestWitness(members.size, own, at)
-      } yield {
+      yield {
         val flip = PopulationMonotonicity.Flip(member.key, -1, witness.map { case (m, t) => Integer.bitCount(m) -> Some(t) })
-        Finding(name, "arrival", s.describe, family.find(_.key == s.from).fold(s.from.venue)(label), if (own == family.size) "SIBLING" else label(member),
+        Finding(name, "arrival", s.describe, family.find(_.key == s.from).fold(s.from.venue)(label), if own == family.size then "SIBLING" else label(member),
           stage, flip.shape, witness.map { case (m, t) => s"$t@${show(m)}" }.mkString(" -> "), Integer.bitCount(witness(2)._1))
       }
     }
@@ -198,9 +198,9 @@ object ArrivalFuzz {
       val m       = family(own)
       val kept    = m.asKept
       val swapped = family.updated(own, kept)
-      val subsets = PopulationMonotonicity.Subsets.of(all.map(l => if (l.key == m.key) kept else l), lookups, reads.normalizer, inputs)
+      val subsets = PopulationMonotonicity.Subsets.of(all.map(l => if l.key == m.key then kept else l), lookups, reads.normalizer, inputs)
       val masks   = PopulationMonotonicity.subsets(family.size).filter(mask => (mask & (1 << own)) != 0 && Integer.bitCount(mask) >= 2)
-      val moved = for {
+      val moved = for
         mask <- masks
         after = bothTakes(subsets, swapped, swapped.indices.filter(i => (mask & (1 << i)) != 0).map(swapped))
         (stage, pick) <- stages
@@ -208,7 +208,7 @@ object ArrivalFuzz {
         before = pick(base(mask)).get(family(other).key).flatten
         now    = pick(after).get(family(other).key).flatten
         if before.isDefined && now.isDefined && before != now
-      } yield (Integer.bitCount(mask), Finding(name, "retention", s"kept-swap<${m.rawTitle}>", label(m), label(family(other)), stage,
+      yield (Integer.bitCount(mask), Finding(name, "retention", s"kept-swap<${m.rawTitle}>", label(m), label(family(other)), stage,
         s"${before.get}=>${now.get}", family.indices.filter(i => (mask & (1 << i)) != 0).map(family(_).venue).mkString("{", ", ", "}"), Integer.bitCount(mask)))
       moved.groupBy(f => (f._2.listing, f._2.stage)).values.map(_.minBy(_._1)._2).toSeq
     }
@@ -270,7 +270,7 @@ object ArrivalFuzz {
     val os      = java.lang.management.ManagementFactory.getPlatformMXBean(classOf[com.sun.management.OperatingSystemMXBean])
     val lines   = new java.util.ArrayList[String]()
     def say(s: String): Unit = { println(s); lines.add(s); opt("--out").foreach(o => Files.write(Path.of(o), lines)) }
-    (if (dirs.isEmpty) known else dirs).foreach { dir =>
+    (if dirs.isEmpty then known else dirs).foreach { dir =>
       val cpu0 = os.getProcessCpuTime; val wall0 = System.nanoTime
       val result = Try(corpus.fuzz(dir, drop, maxFam, threads))
       val cpu  = (os.getProcessCpuTime - cpu0) / 1e9; val wall = (System.nanoTime - wall0) / 1e9

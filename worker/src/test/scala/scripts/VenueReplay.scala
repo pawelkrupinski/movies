@@ -1,5 +1,7 @@
 package scripts
 
+import scala.compiletime.asMatchable
+
 import models.StringPool
 
 import models.{ArchivedScrape, Cinema, CinemaMovie, Country, SourceData, VenueClock}
@@ -93,7 +95,7 @@ object VenueReplay {
 
   object NamingLeaf {
     /** A miss as the replay names it: a byte read is a GET of the page, and a POST is named by its URL. */
-    def shown(request: tools.RecordingGapLeaf.Request): String = s"${if (request.method == "BYTES") "GET" else request.method} ${request.url}"
+    def shown(request: tools.RecordingGapLeaf.Request): String = s"${if request.method == "BYTES" then "GET" else request.method} ${request.url}"
   }
 
 
@@ -139,7 +141,7 @@ object VenueReplay {
   private def ownDetailParse(scraper: CinemaScraper): Option[(String, String) => Option[CinemaMovie]] =
     Try(scraper.getClass.getMethod("parseDetail", classOf[String], classOf[String])).toOption.map { m =>
       (html: String, url: String) => m.invoke(scraper, html, url) match {
-        case o: Option[?] => o.collect { case cm: CinemaMovie => cm }
+        case o: Option[?] => o.flatMap(_.asMatchable match { case cm: CinemaMovie => Some(cm); case _ => None })
         case _            => None
       }
     }
@@ -176,7 +178,7 @@ object VenueReplay {
       val raw            = cm.movie.rawTitle.getOrElse(cm.movie.title)
       val (clean, peeled) = ScrapeListing.cleanTitle(cinema, cm.movie.title, normalizer)
       val built          = slots.build(cm, clean, None)
-      val (slot, detail) = if (rereadPages) reread(scraper, http, country, cm, built) else built -> "as scraped"
+      val (slot, detail) = if rereadPages then reread(scraper, http, country, cm, built) else built -> "as scraped"
       Read(cm, raw, clean, (peeled ++ cm.showtimes.flatMap(_.format)).distinct, slot, detail, built)
     }
   }
@@ -193,8 +195,8 @@ object VenueReplay {
   // ── Printing ─────────────────────────────────────────────────────────────────
 
   private def head(s: Option[String], n: Int): String =
-    s.map(_.replaceAll("\\s+", " ").trim).filter(_.nonEmpty).map(t => if (t.length <= n) t else t.take(n - 1) + "…").getOrElse("-")
-  private def list(xs: Seq[String]): String = if (xs.isEmpty) "-" else xs.mkString(", ")
+    s.map(_.replaceAll("\\s+", " ").trim).filter(_.nonEmpty).map(t => if t.length <= n then t else t.take(n - 1) + "…").getOrElse("-")
+  private def list(xs: Seq[String]): String = if xs.isEmpty then "-" else xs.mkString(", ")
 
   /** One listing's fields, named — what the text prints and the TSV carries. */
   def fieldsOf(r: Read, query: String, checks: Seq[String]): Seq[(String, String)] = Seq(
@@ -208,12 +210,12 @@ object VenueReplay {
     "original"  -> r.slot.originalTitle.getOrElse("-"),
     "countries" -> list(r.slot.countries),
     "synopsis"  -> head(r.slot.synopsis, 400),
-    "ids"       -> (if (r.cm.externalIds.isEmpty) "-" else r.cm.externalIds.toSeq.sorted.map((k, v) => s"$k:$v").mkString(" ")),
+    "ids"       -> (if r.cm.externalIds.isEmpty then "-" else r.cm.externalIds.toSeq.sorted.map((k, v) => s"$k:$v").mkString(" ")),
     "url"       -> r.cm.filmUrl.getOrElse("-"),
     "showtimes" -> r.cm.showtimes.size.toString,
     "detail"    -> r.detail,
-    "recorded"  -> (if (r.moved.isEmpty) "-" else r.moved.mkString(" | ")),
-    "checks"    -> (if (checks.isEmpty) "-" else checks.mkString(" | ")))
+    "recorded"  -> (if r.moved.isEmpty then "-" else r.moved.mkString(" | ")),
+    "checks"    -> (if checks.isEmpty then "-" else checks.mkString(" | ")))
 
   /** The `scripts/title-trace` line that shows every step `raw` takes to its clean title and searches at `venue`. */
   def traceCommand(country: Country, venue: String, raw: String): String = {
@@ -230,19 +232,19 @@ object VenueReplay {
     val sb = new StringBuilder(s"== $title: ${reads.size} listing(s)\n")
     rows.foreach { row =>
       val f = row.toMap
-      if (fields) {
+      if fields then {
         sb ++= s"- ${f("raw")}\n"
         row.tail.foreach((k, v) => sb ++= f"    $k%-10s $v%s\n")
       } else {
-        sb ++= s"- ${f("raw")}${if (f("clean") != f("raw")) s"  → ${f("clean")}" else ""}   [search: ${f("search")}]\n"
+        sb ++= s"- ${f("raw")}${if f("clean") != f("raw") then s"  → ${f("clean")}" else ""}   [search: ${f("search")}]\n"
         sb ++= s"    formats ${f("formats")} · year ${f("year")} · runtime ${f("runtime")} · director ${f("director")} · " +
           s"ids ${f("ids")} · showtimes ${f("showtimes")} · ${f("detail")}\n"
         sb ++= s"    url ${f("url")}\n"
         sb ++= s"    synopsis ${head(Some(f("synopsis")), 110)}\n"
-        if (f("recorded") != "-") f("recorded").split(" \\| ").foreach(m => sb ++= s"    RE-READ $m\n")
-        if (f("checks") != "-") f("checks").split(" \\| ").foreach(c => sb ++= s"    CHECK $c\n")
+        if f("recorded") != "-" then f("recorded").split(" \\| ").foreach(m => sb ++= s"    RE-READ $m\n")
+        if f("checks") != "-" then f("checks").split(" \\| ").foreach(c => sb ++= s"    CHECK $c\n")
         // the title's own steps, rule by rule, wherever a rule moved it or a check names it
-        if (f("checks") != "-" || f("clean") != f("raw")) sb ++= s"    trace ${f("trace")}\n"
+        if f("checks") != "-" || f("clean") != f("raw") then sb ++= s"    trace ${f("trace")}\n"
       }
     }
     (sb.toString, rows)
@@ -270,11 +272,11 @@ object VenueReplay {
     val row    = rows.find(_.cinema.displayName == venue)
     val cinema = scraper.map(_.cinema).orElse(row.map(_.cinema)).get
     def selected(films: Seq[CinemaMovie]) =
-      if (a.titles.isEmpty) films else films.filter(cm => a.titles.exists(t => folded(cm.movie.rawTitle.getOrElse(cm.movie.title)).contains(folded(t))))
+      if a.titles.isEmpty then films else films.filter(cm => a.titles.exists(t => folded(cm.movie.rawTitle.getOrElse(cm.movie.title)).contains(folded(t))))
     val client = scraper.fold("no scraper in this code's catalog")(s => s.getClass.getSimpleName)
     var scrapeFailure: Option[Throwable] = None
     val (title, films, reread) =
-      if (a.scrape) {
+      if a.scrape then {
         val s = scraper.getOrElse(sys.error(s"$venue has no scraper in this code's catalog"))
         val scraped = Try(s.fetch()).fold(e => { scrapeFailure = Some(e); Nil }, identity)
         (s"$venue — scraped again by ${s.getClass.getSimpleName} on $day, over the recorded trees", selected(scraped), false)
@@ -308,7 +310,7 @@ object VenueReplay {
       val pageLines = pr.flatMap(r => r.cm.filmUrl.flatMap(pages.get).map(l => s"  venue_pages ${r.raw}: $l\n")).mkString
       val scraped   = selected(p.films).map(_.movie.title).toSet
       val identity  = rows("identity_listings").headOption.map(l => selected(l.films).map(_.movie.title).toSet).fold("  identity_listings: no row\n") { l =>
-        if (l == scraped) s"  identity_listings: the same ${l.size} listing(s)\n"
+        if l == scraped then s"  identity_listings: the same ${l.size} listing(s)\n"
         else s"  identity_listings differ — only there: ${(l -- scraped).toSeq.sorted.mkString("; ")}; only in cinema_scrapes: " +
           s"${(scraped -- l).toSeq.sorted.mkString("; ")}\n"
       }
@@ -326,7 +328,7 @@ object VenueReplay {
     val o = run(a)
     print(o.text)
     a.out.foreach(p => Files.writeString(p, tsv(o.rows), UTF_8))
-    if (o.misses.nonEmpty) {
+    if o.misses.nonEmpty then {
       System.err.println(s"\nFAIL: the recorded trees lack ${o.misses.size} request(s) this code made — no listing above is a replay of them:")
       o.misses.foreach(m => System.err.println(s"  $m"))
       System.exit(3)

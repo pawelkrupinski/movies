@@ -10,7 +10,7 @@ import models.{AttemptOutcome, EnrichmentAttempt}
 import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 /** A film gone from the corpus kept its rating stamps and last attempts for good; the sweep deletes the

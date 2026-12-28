@@ -21,14 +21,14 @@ final class ExperimentCacheFetch(cache: Path,
     val cached = Seq(url, url.replace("%7C", "|")).map(u => cache.resolve(host).resolve(hex(s"$method $u $body"))).find(Files.exists(_))
       .getOrElse(cache.resolve(host).resolve(hex(s"$method $url $body")))
     val live   = Live.resolve(hex(s"$method $url $body"))
-    if (Files.exists(cached)) {
+    if Files.exists(cached) then {
       val js = play.api.libs.json.Json.parse(Files.readString(cached))
       (js \ "status").as[Int] match {
         case 200 => (js \ "body").as[String]
         case 204 => ""
         case code => throw new HttpStatusException(code, method, url, None)
       }
-    } else if (Files.exists(live)) Files.readString(live)
+    } else if Files.exists(live) then Files.readString(live)
     else {
       val text = pacing(url)(read)
       tools.AtomicFiles.writeString(live, text); text

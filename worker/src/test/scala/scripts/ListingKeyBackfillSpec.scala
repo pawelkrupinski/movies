@@ -5,7 +5,7 @@ import models.FilmId
 import models.{CinemaShowing, KinoMuranow, Kinoteka, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import scripts.ListingKeyBackfill._
+import scripts.ListingKeyBackfill.*
 import services.movies.SlotKeyed
 /**
  * The backfill's plan, pinned apart from the Mongo scan around it: which rows get which

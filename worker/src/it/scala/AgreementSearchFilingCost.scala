@@ -62,7 +62,7 @@ object AgreementSearchFilingCost {
     def handedOver(): Resolution = {
       val picked = (0 until 3).map(k => unmatched((turn * 3 + k) % unmatched.size)).toSet
       turn += 1
-      resolution.copy(decisions = resolution.decisions.zipWithIndex.map { case (d, i) => if (picked(i)) d.copy()(d.trace) else d })
+      resolution.copy(decisions = resolution.decisions.zipWithIndex.map { case (d, i) => if picked(i) then d.copy()(d.trace) else d })
     }
     def tick(moved: Int => Unit): Seq[(Long, Long)] = (1 to ticks).map { n =>
       moved(n)

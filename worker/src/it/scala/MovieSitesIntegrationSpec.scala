@@ -36,7 +36,7 @@ class MovieSitesIntegrationSpec extends AnyFlatSpec with Matchers with ParallelT
    *  tell a dropped page from one this runner alone was refused: Main #2865's "Moulin Rouge!" was None on CI while the
    *  page answered 200 everywhere else. */
   private def shouldBePage(found: Option[String], expected: String, asked: String): Unit =
-    if (!found.contains(expected)) {
+    if !found.contains(expected) then {
       val answered = scala.util.Try(new RealHttpFetch().get(asked))
         .fold(e => s"${e.getClass.getSimpleName}: ${e.getMessage}", body => s"${body.length} chars")
       fail(s"$found was not Some($expected); a GET of $asked from here answered: $answered")

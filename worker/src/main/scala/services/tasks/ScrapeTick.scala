@@ -30,7 +30,7 @@ import tools.{ScheduledTick, TickRecorder, TickRun}
  *                      tick itself, or — when it spreads its batch — by its last slice, never at the hand-off.
  * @param scheduler     runs the spread slices
  */
-class ScrapeTick(
+open class ScrapeTick(
   due:           DueScrapes,
   admission:     ScrapeAdmission,
   enqueuer:      ScrapeEnqueuer,

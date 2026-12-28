@@ -51,7 +51,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
                     backlog: () => Boolean = () => false): ProjectionWorld =
     new ProjectionWorld(repository, venues, clock, resolve = resolveOverride.fold(ProjectionWorld.unmatched)(resolve => read => resolve(read())),
       listingsRead = listingsRead, announceFails = announceFails, archive = archive, accepted = accepted, filmIds = filmIds,
-      fingerprints = fingerprints, scopedBetweenWhole = if (whole) 0 else IdentityProjection.ScopedBetweenWhole, backlog = backlog)
+      fingerprints = fingerprints, scopedBetweenWhole = if whole then 0 else IdentityProjection.ScopedBetweenWhole, backlog = backlog)
 
   /** The programme after Rialto and Multikino stop listing "Obcy": the film vanishes, a third of the site. */
   private def withoutObcy: Map[Cinema, Seq[CinemaMovie]] = Map(Rialto -> Seq(film(Rialto, "Diuna", Some(2021), 9)), Multikino -> programme(Multikino).take(1))
@@ -83,8 +83,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     ProjectionWorld.decidedBy { (_, d) =>
       val title = d.members.head.rawTitle
       val film  = takes()(title)
-      ResolverDecision(d.members, film.map(TmdbId(_)), if (film.isDefined) 0.9 else 0.4,
-        if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, because(title))()
+      ResolverDecision(d.members, film.map(TmdbId(_)), if film.isDefined then 0.9 else 0.4,
+        if film.isDefined then ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, because(title))()
     }
 
   /** The next tick is scoped to the scrape handed `w` and builds Kino Muza's slot alone: Helios is kept as last drafted, not even looked up. */
@@ -174,7 +174,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val flaky = new VenueSlotFingerprints {
       def all(): Set[Long] = inner.all()
       def update(add: Set[Long], remove: Set[Long]): Unit =
-        if (down) throw new IllegalStateException("fingerprints down") else inner.update(add, remove)
+        if down then throw new IllegalStateException("fingerprints down") else inner.update(add, remove)
     }
     val w = World(fingerprints = flaky)
     w.scrape(programme)
@@ -197,7 +197,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val slow = new InMemoryMovieRepository(normalizer = normalizer) {
       override def upsert(film: models.FilmId, key: CacheKey, e: models.MovieRecord): services.movies.WriteOutcome = {
         pair.countDown()
-        if (pair.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) met.set(true)
+        if pair.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) then met.set(true)
         super.upsert(film, key, e)
       }
     }
@@ -214,7 +214,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.scrape(programme)
     val first   = w.projection.tick().plan.get
     val stored  = w.repository.findAll()
-    val renamed = first.films.map(f => if (f.title == "Obcy") f.copy(id = models.FilmId("new-obcy")) else f)
+    val renamed = first.films.map(f => if f.title == "Obcy" then f.copy(id = models.FilmId("new-obcy")) else f)
     // Every film already stored: none is new. A fresh id under a key a stored film holds is not free either.
     ProjectionWrite.independent(first.films, first.films, stored, normalizer) shouldBe empty
     ProjectionWrite.independent(renamed, renamed, stored, normalizer) shouldBe empty
@@ -482,7 +482,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   it should "be written at once when the films leaving have no showtime still to come, as they are on no card" in {
     val w = World()
     // "Obcy" screened yesterday (start − 40 h is before the clock) and is listed nowhere now.
-    w.scrape(programme.map { case (c, fs) => c -> fs.map(f => if (f.movie.title == "Obcy") film(c, "Obcy", Some(1979), -40) else f) })
+    w.scrape(programme.map { case (c, fs) => c -> fs.map(f => if f.movie.title == "Obcy" then film(c, "Obcy", Some(1979), -40) else f) })
     w.projection.tick()
     w.scrape(withoutObcy)
     w.projection.tick().refused shouldBe None
@@ -566,7 +566,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       val decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
         val lalka = d.members.exists(_.rawTitle == "Lalka")
         ResolverDecision(d.members, Some(TmdbId(500 + i)), 0.9, ResolverDecision.Basis.OwnMatch, Nil,
-          awaits = if (lalka && pending) Set(Question.FilmRecord(TmdbId(500 + i))) else Set.empty)() }
+          awaits = if lalka && pending then Set(Question.FilmRecord(TmdbId(500 + i))) else Set.empty)() }
       r.copy(resolution = r.resolution.copy(decisions = decisions))
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
@@ -601,7 +601,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val runtimeVeto = "Learned(runtime.gap >= 36 AND title in {none,overlap})"
     val decide: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
       r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
-        if (d.members.head.rawTitle == "Lalka" && vetoed)
+        if d.members.head.rawTitle == "Lalka" && vetoed then
           ResolverDecision(d.members, None, 1.0, ResolverDecision.Basis.Vetoed, Seq(s"vetoed by $runtimeVeto"))(
             DecisionTrace(None, Some(DecisionTrace.Veto(runtimeVeto, Some("Lalka"))), Map.empty))
         else ResolverDecision(d.members, Some(TmdbId(500 + d.members.head.rawTitle.length)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match"))()
@@ -712,7 +712,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     var take    = Option(501)
     var waiting = false
     val matched = ProjectionWorld.decidedBy { (_, d) =>
-        val film = if (d.members.head.rawTitle == "Lalka") take else Some(d.members.head.rawTitle.length)
+        val film = if d.members.head.rawTitle == "Lalka" then take else Some(d.members.head.rawTitle.length)
         ResolverDecision(d.members, film.map(TmdbId(_)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("because"))()
     }
     val unsettled = (d: ResolverDecision) => waiting && d.members.head.rawTitle == "Lalka"
@@ -783,8 +783,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val matched = ProjectionWorld.decidedBy { (read, d) =>
       val helios = read().exists(l => l.key.venue == Helios.displayName && l.key.rawTitle == "Lalka")
         val title = d.members.head.rawTitle
-        val film  = if (title == "Lalka" && !helios) None else takes(title)
-        ResolverDecision(d.members, film.map(TmdbId(_)), 0.9, if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
+        val film  = if title == "Lalka" && !helios then None else takes(title)
+        ResolverDecision(d.members, film.map(TmdbId(_)), 0.9, if film.isDefined then ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
@@ -821,7 +821,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     }
     val store = new InMemoryMovieRepository(normalizer = normalizer) {
       override def upsert(film: models.FilmId, key: CacheKey, e: models.MovieRecord): services.movies.WriteOutcome =
-        if (decline && e.tmdbId.contains(TmdbId(602))) services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
+        if decline && e.tmdbId.contains(TmdbId(602)) then services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
     }
     val w = new ProjectionWorld(store, programme.keys.toSeq, clock, matched)
     w.scrape(programme)
@@ -853,7 +853,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     // Each fetch waits for another to be under way: fetched one at a time, the first never returns.
     val together = new java.util.concurrent.CyclicBarrier(2)
     val fetched  = services.identityprojection.ProjectionDrafter.detailed(drafts, (record, film) => {
-      if (film.value <= 102) together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      if film.value <= 102 then together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
       Some(record.copy(imdbId = Some(ImdbId(s"tt$film"))))
     })
     fetched.map(_.record.imdbId) shouldBe Seq(Some(ImdbId("tt101")), Some(ImdbId("tt102")), Some(ImdbId("tt103")), Some(ImdbId("tt104")), None)

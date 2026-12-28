@@ -1,7 +1,7 @@
 package tools
 
 import models.TmdbId
-import play.api.libs.json._
+import play.api.libs.json.*
 import services.identity.TakeJudgements
 
 import java.nio.file.{Files, Path, Paths}
@@ -37,7 +37,7 @@ object ProdFilm {
   }
 
   /** The wire shape of a [[ModelTake]]: `true`, `false` or no field (`null` read as none). */
-  private implicit val modelTakeFormat: Format[ModelTake] = Format(
+  private given modelTakeFormat: Format[ModelTake] = Format(
     Reads {
       case JsBoolean(true)  => JsSuccess(ModelTake.NamedByModel)
       case JsBoolean(false) => JsSuccess(ModelTake.TakenPastModel)
@@ -53,7 +53,7 @@ object ProdFilm {
   private val wire: OFormat[ProdFilm] = Json.using[Json.WithDefaultValues].format[ProdFilm]
 
   /** Recordings stay byte-compatible: an unrecorded `modelTook` is no field, as the optional it replaces was. */
-  implicit val format: OFormat[ProdFilm] = OFormat(wire, OWrites[ProdFilm](film => JsObject(wire.writes(film).fields.filter(_._2 != JsNull))))
+  given format: OFormat[ProdFilm] = OFormat(wire, OWrites[ProdFilm](film => JsObject(wire.writes(film).fields.filter(_._2 != JsNull))))
 }
 
 /** Production's screening films, recorded beside the corpus and its [[ProdCoverageBaseline]] (`RecordCorpusFixture`)

@@ -4,8 +4,8 @@ import play.api.Logging
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 import scala.util.{Try, Using}
 
 /**
@@ -67,7 +67,7 @@ class FileEnrichmentCacheStore(val root: Path, ttl: FiniteDuration = FileEnrichm
       logger.warn(s"Enrichment cache directory $root could not be read — the run will fetch live")
       Map.empty[String, CachedResponse]
     }
-    if (skipped > 0) logger.warn(s"Enrichment cache: skipped $skipped undecodable entr(ies) under $root")
+    if skipped > 0 then logger.warn(s"Enrichment cache: skipped $skipped undecodable entr(ies) under $root")
     entries
   }
 

@@ -231,8 +231,8 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val tmdbBody    = """{"id":693134,"title":"Dune: Part Two","release_date":"2024-02-27","alternative_titles":{"titles":[]}}"""
     val creditsBody = """{"id":693134,"crew":[{"job":"Director","name":"Denis Villeneuve"}]}"""
     val tmdb = new HttpTmdbClient(http = new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/693134?")) tmdbBody
-        else if (url.contains("/movie/693134/credits")) creditsBody
+        if url.contains("/movie/693134?") then tmdbBody
+        else if url.contains("/movie/693134/credits") then creditsBody
         else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")), bodies = new _root_.tools.JsonBodies)
 
     val repository = new InMemoryMovieRepository(Seq(
@@ -272,8 +272,8 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val tmdbBody    = """{"id":682507,"title":"Belle","release_date":"2021-07-16","alternative_titles":{"titles":[]}}"""
     val creditsBody = """{"id":682507,"crew":[{"job":"Director","name":"Mamoru Hosoda"}]}"""
     val tmdb = new HttpTmdbClient(http = new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/682507?")) tmdbBody
-        else if (url.contains("/movie/682507/credits")) creditsBody
+        if url.contains("/movie/682507?") then tmdbBody
+        else if url.contains("/movie/682507/credits") then creditsBody
         else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")), bodies = new _root_.tools.JsonBodies)
 
     val repository = new InMemoryMovieRepository(Seq(

@@ -14,7 +14,7 @@ class RetriedLookupSpec extends AnyFlatSpec with Matchers {
   "A retried lookup" should "stand in its fallback after a failed read and read again once the wait is over" in {
     val clock = new MutableClock(Instant.parse("2026-11-21T06:00:00Z"))
     var reads = 0
-    val lookup = new RetriedLookup[Int]("ids", () => { reads += 1; if (reads == 1) throw new java.io.IOException("reset") else 42 },
+    val lookup = new RetriedLookup[Int]("ids", () => { reads += 1; if reads == 1 then throw new java.io.IOException("reset") else 42 },
       fallback = 0, retryAfter = 10.minutes, clock)
 
     lookup.current shouldBe 0

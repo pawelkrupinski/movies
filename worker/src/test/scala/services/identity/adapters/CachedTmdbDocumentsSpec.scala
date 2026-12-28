@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.measures.Film
 import services.identity.vocabulary.{CandidateQuery, Hit, ObservationReads}
 import services.identity.vocabulary.Answer

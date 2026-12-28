@@ -22,8 +22,8 @@ object FlightRecorderChild {
     val file = recorder.record(10.minutes).fold(refused => sys.error(s"the first recording was refused: $refused"), Path.of(_))
     println(s"first=$file")
     println(s"second=${recorder.record(1.second)}")
-    jdk.jfr.FlightRecorder.getFlightRecorder.getRecordings.forEach(r => if (r.getName == "kinowo-worker-profile") r.stop())
+    jdk.jfr.FlightRecorder.getFlightRecorder.getRecordings.forEach(r => if r.getName == "kinowo-worker-profile" then r.stop())
     tools.Eventually.poll(pollMs = 200)(Files.exists(file) && Files.size(file) > 0)
-    println(s"size=${if (Files.exists(file)) Files.size(file) else 0L}")
+    println(s"size=${if Files.exists(file) then Files.size(file) else 0L}")
   }
 }

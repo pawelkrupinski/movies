@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class DetailPageReadLintSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan._
+  import ScalaSourceScan.*
 
   private val HandRolled = """transientToNone\(\s*HttpRead\.page\(""".r
 

@@ -48,7 +48,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
   "a movie_slots write with no movies or screenings change" should
     "reach the projector and emit the venue's web_screenings row" in {
     ProjectedMongoCorpus.withCorpus(mongoTarget, "slots_watch") { corpus =>
-      import corpus._
+      import corpus.*
       val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
       val when       = _root_.integration.UpcomingShowing.in(_root_.tools.SpecClock.Pinned, days = 3)
 
@@ -60,7 +60,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       // listener only counts deliveries, so liveness is established by DELIVERY, not by a nap.
       val dispatched = new AtomicInteger(0)
       val projecting = repository.watchUpserts(projector.onMovieUpsert)
-      val counting   = repository.watchChanges(r => if (r.record.tmdbId.contains(TmdbId(Tmdb))) dispatched.incrementAndGet(), _ => ())
+      val counting   = repository.watchChanges(r => if r.record.tmdbId.contains(TmdbId(Tmdb)) then dispatched.incrementAndGet(), _ => ())
       projecting should not be empty
       try {
         // The film at ONE venue, projected — the state every one of the prod pairs was in.

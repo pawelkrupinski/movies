@@ -153,12 +153,12 @@ class HttpFetchRoundTripSpec extends AnyFlatSpec with Matchers with ScratchDirec
     wrong shouldBe Nil
   }
 
-  for (c <- cases) {
+  for c <- cases do {
     "the replay chain" should s"answer ${c.name} as the recording saw it" in {
       val recorded = recording.seen(c)
       val replayed = replay.seen(c)
       replayed shouldBe recorded
-      if (c.outcome != Down) withClue(s"${c.name} named a gap: ")(gapFor(c) shouldBe false)
+      if c.outcome != Down then withClue(s"${c.name} named a gap: ")(gapFor(c) shouldBe false)
     }
   }
 

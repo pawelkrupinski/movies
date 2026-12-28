@@ -46,7 +46,7 @@ class NoUnguardedReadModifyWriteSpec extends AnyFlatSpec with Matchers {
   private def methods(src: String): Seq[(String, String)] = {
     val defs = Def.findAllMatchIn(src).toSeq
     defs.zipWithIndex.map { case (m, i) =>
-      m.group(1) -> src.substring(m.start, if (i + 1 < defs.size) defs(i + 1).start else src.length)
+      m.group(1) -> src.substring(m.start, if i + 1 < defs.size then defs(i + 1).start else src.length)
     }
   }
 
@@ -56,7 +56,7 @@ class NoUnguardedReadModifyWriteSpec extends AnyFlatSpec with Matchers {
 
   private lazy val found: Set[(String, String)] = scalaFiles(MainRoots).flatMap { p =>
     val src = codeOf(p)
-    if (src.contains("MongoCollection")) unguarded(src).map(p.toString -> _) else Nil
+    if src.contains("MongoCollection") then unguarded(src).map(p.toString -> _) else Nil
   }.toSet
 
   "A repository method that reads and then writes a row" should "guard the write on what it read, or say why not" in {

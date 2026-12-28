@@ -31,7 +31,7 @@ import org.mongodb.scala.{FindObservable, MongoCollection, MongoDatabase, Observ
  * side-record of a scrape that has already happened, so a failed write must
  * never break the scrape that produced it. The next scrape rewrites the row.
  */
-class MongoScrapeArchiveRepository(
+open class MongoScrapeArchiveRepository(
   sharedDb:   Option[MongoDatabase],
   // `cinema_scrapes`, unless the same rules keep another venue-keyed listing set (the identity
   // projection's accepted listings, `IdentityListingIntake.Collection`).

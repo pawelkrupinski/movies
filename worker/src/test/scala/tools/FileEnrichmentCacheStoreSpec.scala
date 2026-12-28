@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The on-disk enrichment cache. What it has to get right is survival ACROSS a

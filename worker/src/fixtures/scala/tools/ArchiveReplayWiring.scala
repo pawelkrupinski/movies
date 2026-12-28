@@ -22,7 +22,7 @@ import services.scrapes.ScrapeArchiveRepository
  * the composition root directly and mixes the test seams in on top. That is the
  * whole reason this type exists rather than a `FixtureTestWiring` subclass.
  */
-class ArchiveReplayWiring(
+open class ArchiveReplayWiring(
   replayCountry:    Country,
   archive:          ScrapeArchiveRepository,
   enrichmentCache:  Option[EnrichmentCache],
@@ -74,7 +74,7 @@ class ArchiveReplayWiring(
 
   // A wiring that reaches the real wire counts toward the run's report of what it asked each service (CiHttpCalls);
   // a hermetic one's "requests" are refusals its own leaf names, not calls.
-  if (hermetic.isEmpty) CiHttpCalls.track(workerMetrics.httpMetrics)
+  if hermetic.isEmpty then CiHttpCalls.track(workerMetrics.httpMetrics)
 
   /** The one seam a hermetic run changes. Every chain above the wire — fixtures first,
    *  remembered verdicts, recorder, throttles, breakers — is built exactly as the
@@ -94,7 +94,7 @@ class ArchiveReplayWiring(
    *  `TestWiring` refuses: that would put the proxy FIRST on the cinema routes, paying for what the wire answers. A
    *  hermetic run asks no wire, so builds none. */
   protected lazy val recordingProxy: Option[HttpFetch] =
-    if (hermetic.isDefined) None else MissingFixtureFill.residentialProxy(configuration, tlsContext)
+    if hermetic.isDefined then None else MissingFixtureFill.residentialProxy(configuration, tlsContext)
 
   /** Over a hermetic leaf no request goes out, so a paced host's slot guards nothing: the pacing
    *  layers still claim their slots and decide as production does — the fleet's aside ([[pacingFleet]]) — and only the
@@ -102,7 +102,7 @@ class ArchiveReplayWiring(
    *  Waited out, a page the tree lacks — asked again on every listing that names it — slept 251 s
    *  of a US boot in Flicks' 200 ms slots (run 37546591704). */
   override protected def pacingSleep: Long => Unit =
-    if (hermetic.isDefined) _ => () else super.pacingSleep
+    if hermetic.isDefined then _ => () else super.pacingSleep
 
   /** A RECORDING's requests go out over real time, so its pacers measure slots in it. On the
    *  harness's frozen clock no slot ever came round: the k-th request to a paced host waited k
@@ -110,19 +110,19 @@ class ArchiveReplayWiring(
    *  its step ceilings (run 37562532213). A hermetic replay keeps the frozen clock: its waits are
    *  skipped, and its pacing decisions stay independent of how fast the runner is. */
   override protected def pacingClock: java.time.Clock =
-    if (hermetic.isDefined) super.pacingClock else java.time.Clock.systemUTC()
+    if hermetic.isDefined then super.pacingClock else java.time.Clock.systemUTC()
 
   /** Over a hermetic leaf no request goes out, so no fleet slot is taken: the fleet pacer refuses a request whose slot is
    *  past its horizon, and on the frozen clock no slot ever came round, so from Wikidata's fifth request on it answered
    *  "circuit open" above the leaf, and the leg named none of the lookups its tree lacked (run 37656742608). */
   override protected def pacingFleet: FleetHostPace =
-    if (hermetic.isDefined) ArchiveReplayWiring.UnpacedFleet else super.pacingFleet
+    if hermetic.isDefined then ArchiveReplayWiring.UnpacedFleet else super.pacingFleet
 
   /** Over a hermetic leaf a retried IMDb-id lookup is answered exactly as its first ask was, so retrying it only made the
    *  outcome hang on the wall clock: a retry fired 30 s or more later, and a pass snapshotted before it landed held no
    *  imdbId where a pass snapshotted after held one (Verify scrape recording #2245). Concluded in the pass instead. */
   override protected def imdbIdFailedLookups: services.enrichment.FailedLookups =
-    if (hermetic.isEmpty) services.enrichment.FailedLookups.Retried else services.enrichment.FailedLookups.Abandoned
+    if hermetic.isEmpty then services.enrichment.FailedLookups.Retried else services.enrichment.FailedLookups.Abandoned
 
   /** A replay or a recording spends no part of prod's OMDb day ([[services.enrichment.OmdbBudget]]): a hermetic leaf
    *  asks no wire, and a recording asks with CI's own key. Metered, a run's frozen clock would also set how much of
@@ -416,7 +416,7 @@ object ArchiveReplayWiring {
     val tree     = java.nio.file.Paths.get(root.of(fixtureDirectory))
     new FallbackHttpFetch(Seq(
       fixturesLabel -> new clients.tools.FakeHttpFetch(fixtureDirectory, strict = true, foldYear = false, root = root),
-      liveLabel     -> (if (keepsExpiredOnFailure) new ExpiredFixtureFallback(recorded, EnrichmentFreshness.shelfOf(tree), tree)
+      liveLabel     -> (if keepsExpiredOnFailure then new ExpiredFixtureFallback(recorded, EnrichmentFreshness.shelfOf(tree), tree)
                         else recorded)), Stopwatch.System)
   }
 }

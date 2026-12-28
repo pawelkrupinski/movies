@@ -39,7 +39,7 @@ object FilmIdCounterSeed {
 
   def main(args: Array[String]): Unit = {
     val Run(apply, countries) = runOf(commandLine.parseOrExit(args))
-    println(if (apply) "APPLY — missing FilmId map entries will be WRITTEN." else "DRY RUN — nothing is written. Pass --apply to write.")
+    println(if apply then "APPLY — missing FilmId map entries will be WRITTEN." else "DRY RUN — nothing is written. Pass --apply to write.")
     countries.foreach(seed(_, apply))
     sys.exit(0)
   }
@@ -56,7 +56,7 @@ object FilmIdCounterSeed {
           s"map holds ${current.size} · ${additions.size} to add, counters ${additions.headOption.fold("-")(_.counter.toString)}" +
           s"..${additions.lastOption.fold("-")(_.counter.toString)}")
         additions.take(5).foreach(a => println(s"    ${a.counter} ← ${a.filmId}"))
-        if (apply) println(s"    wrote ${mapping.append(today).fold(why => s"nothing: $why", _.toString)} entr(ies)")
+        if apply then println(s"    wrote ${mapping.append(today).fold(why => s"nothing: $why", _.toString)} entr(ies)")
     }
     println(f"    ${started.seconds}%.1fs")
     connection.close()

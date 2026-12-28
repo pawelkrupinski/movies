@@ -49,7 +49,7 @@ import scala.util.{Try, Using}
  *  - What the janitor may delete is decided from the directory ITSELF, never from per-process
  *    counters, so every replica sees the same budget.
  */
-class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unlimited) {
+open class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unlimited) {
   import ShareCardStore.*
 
   // The in-JVM half of a film's lock (see `holding`): per store, because a directory has ONE store

@@ -49,8 +49,8 @@ class ChainListEgressSpec extends AnyFlatSpec with Matchers {
   it should "warm Multikino's session once, when the list asks for it" in {
     var listCalls = 0
     val proxy = recording(url =>
-      if (Multikino.warmUpUrl.contains(url)) ""
-      else { listCalls += 1; if (listCalls == 1) throw new HttpStatusException(401, "GET", url, None) else "{}" })
+      if Multikino.warmUpUrl.contains(url) then ""
+      else { listCalls += 1; if listCalls == 1 then throw new HttpStatusException(401, "GET", url, None) else "{}" })
     RosterSourceReader.readDirectory(new ChainListEgress(recording(blocked), Some(IndexedSeq(proxy)), SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen).fetchFor(Multikino),
       java.time.LocalDate.of(2026, 9, 24))(Multikino, Nil)
     proxy.gets.count(Multikino.warmUpUrl.contains) shouldBe 1

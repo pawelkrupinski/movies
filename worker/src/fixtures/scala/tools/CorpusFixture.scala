@@ -2,7 +2,7 @@ package tools
 
 import models.{ArchivedScrape, Movie, ScrapeAttempt, Showtime}
 import com.fasterxml.jackson.core.{JsonFactory, JsonParser, JsonToken}
-import play.api.libs.json._
+import play.api.libs.json.*
 import services.scrapes.{ArchivedFilmDto, BarrenAttemptDto, ScrapeArchiveRepository, StoredScrapeDto}
 
 import java.io.{BufferedInputStream, ByteArrayOutputStream, FileOutputStream}
@@ -41,14 +41,14 @@ import scala.util.Using
  */
 object CorpusFixture {
 
-  private implicit val instantFormat: Format[Instant] =
+  private given instantFormat: Format[Instant] =
     Format(Reads.DefaultInstantReads, Writes.DefaultInstantWrites)
 
-  private implicit val showtimeFormat: OFormat[Showtime]         = models.ShowtimeJson.format
-  private implicit val movieFormat: OFormat[Movie]               = Json.format[Movie]
-  private implicit val filmFormat: OFormat[ArchivedFilmDto]      = Json.format[ArchivedFilmDto]
-  private implicit val barrenFormat: OFormat[BarrenAttemptDto]   = Json.format[BarrenAttemptDto]
-  private implicit val storedFormat: OFormat[StoredScrapeDto]    = Json.format[StoredScrapeDto]
+  private given showtimeFormat: OFormat[Showtime]         = models.ShowtimeJson.format
+  private given movieFormat: OFormat[Movie]               = Json.format[Movie]
+  private given filmFormat: OFormat[ArchivedFilmDto]      = Json.format[ArchivedFilmDto]
+  private given barrenFormat: OFormat[BarrenAttemptDto]   = Json.format[BarrenAttemptDto]
+  private given storedFormat: OFormat[StoredScrapeDto]    = Json.format[StoredScrapeDto]
 
   /** Where a country's corpus lives. Repo-root-relative, like every other
    *  `test/resources/fixtures/…` load, so it resolves the same unforked from sbt
@@ -93,9 +93,9 @@ object CorpusFixture {
    *  corpus specs reading it side by side in e2eShared drove the test JVM to its ceiling (2026-10-19). */
   private def rowsOf(parser: JsonParser): Seq[ArchivedScrape] =
     Using.resource(parser) { parser =>
-      if (parser.nextToken() != JsonToken.START_ARRAY) throw new IllegalArgumentException("a corpus is one JSON array of scrape rows")
+      if parser.nextToken() != JsonToken.START_ARRAY then throw new IllegalArgumentException("a corpus is one JSON array of scrape rows")
       val rows = Vector.newBuilder[ArchivedScrape]
-      while (parser.nextToken() == JsonToken.START_OBJECT)
+      while parser.nextToken() == JsonToken.START_OBJECT do
         rows ++= StoredScrapeDto.toDomain(Json.parse(rowBytes(parser)).as[StoredScrapeDto])
       rows.result()
     }

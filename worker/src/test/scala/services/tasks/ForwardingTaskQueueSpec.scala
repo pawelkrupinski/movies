@@ -6,11 +6,11 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.EnqueueResult
 
 class ForwardingTaskQueueSpec extends AnyFlatSpec with Matchers {
-  import TaskType._
+  import TaskType.*
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 

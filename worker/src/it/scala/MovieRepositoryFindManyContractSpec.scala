@@ -61,7 +61,7 @@ class MovieRepositoryFindManyContractSpec extends AnyFlatSpec with Matchers with
     val listener   = tools.ListeningMongo.onStarted { event =>
       val command = event.getCommand
       val onMovies = event.getCommandName == "find" && command.getString("find").getValue == "movies"
-      if (onMovies && command.getDocument("filter").containsKey("_id")) { movieFinds.incrementAndGet(); () }
+      if onMovies && command.getDocument("filter").containsKey("_id") then { movieFinds.incrementAndGet(); () }
     }
     val client = tools.ListeningMongo.client(mongoTarget, listener)
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "find_many_chunks"))

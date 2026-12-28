@@ -2,7 +2,7 @@ package integration
 
 import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyResolveKeys, UnifiedEvidence}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Evidence, Listing, PosterEvidence, ResolverDecision}
 
 import services.identity.vocabulary.VoterFamily
@@ -12,7 +12,7 @@ import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.util.zip.GZIPOutputStream
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.Answer
 
 /**
@@ -55,7 +55,7 @@ object IdentityUnifiedDataset {
       wrong.toString) ++ UnifiedEvidence.Names.map(name => signals.get(name).fold("0")(number))).mkString("\t")
   }
   private def clean(text: String) = text.replace('\t', ' ').replace('\n', ' ')
-  private def number(x: Double) = if (x == math.rint(x)) x.toLong.toString else String.format(java.util.Locale.ROOT, "%.2f", Double.box(x))
+  private def number(x: Double) = if x == math.rint(x) then x.toLong.toString else String.format(java.util.Locale.ROOT, "%.2f", Double.box(x))
 
   val commandLine: CommandLine = CommandLine("IdentityUnifiedDataset", "Emits the unified evidence model's training rows over the recorded corpora.",
     CommandLine.Value("out", "dir", "where training.tsv.gz is written (required)"),
@@ -105,11 +105,11 @@ object IdentityUnifiedDataset {
     val weakOk = !fromFixture && taken.nonEmpty && judged.find(_.film == taken).exists(k =>
       k.wrong == 0 && !k.signals.contains("poster.otherMatches") && !k.signals.contains("family.dissent"))
     (judged.map { k =>
-      if (k.right > 0 && k.wrong == 0) ("1", "hand")
-      else if (k.wrong > 0 && k.right == 0) ("0", "hand")
-      else if (k.right > 0) ("", "conflict")
-      else if (handRight) ("0", "hand")
-      else if (weakOk) (if (k.film == taken) "1" else "0", "weak")
+      if k.right > 0 && k.wrong == 0 then ("1", "hand")
+      else if k.wrong > 0 && k.right == 0 then ("0", "hand")
+      else if k.right > 0 then ("", "conflict")
+      else if handRight then ("0", "hand")
+      else if weakOk then (if k.film == taken then "1" else "0", "weak")
       else ("", "")
     }, !fromFixture && taken.nonEmpty && !weakOk)
   }
@@ -170,13 +170,13 @@ object IdentityUnifiedDataset {
   /** The fixture's clusters, as the agreement stage took them, then the rest of the corpus as the model decided (each with whether
    *  it is the fixture's); and how many the fixture's are. */
   private def clustersOf(l: DecorationCorpora.Loaded, capture: Option[UnmatchedClusters.Capture], outcome: Option[UnmatchedClusters.Outcome]): (Seq[Cluster], Int) = {
-    val fixture: Seq[(Seq[Listing], ResolverDecision, ResolverDecision, IdentityLookups)] = (for {
+    val fixture: Seq[(Seq[Listing], ResolverDecision, ResolverDecision, IdentityLookups)] = (for
       cap <- capture.toSeq
       out <- outcome.toSeq
       replay = new UnmatchedClusters.Replay(cap)
       held   = cap.listings.map(x => x.key -> x).toMap
       (model, agreed) <- out.model.decisions.zip(out.agreed.decisions)
-    } yield (model.members.flatMap(held.get), model, agreed, replay: IdentityLookups))
+    yield (model.members.flatMap(held.get), model, agreed, replay: IdentityLookups))
     val covered = fixture.flatMap(_._2.members).toSet
     val corpus  = DecorationCorpora.beyond(covered, l.unpinned.decisions)
       .map(decision => (decision.members.flatMap(l.byKey.get), decision, decision, l.lookups: IdentityLookups))
@@ -192,17 +192,17 @@ object IdentityUnifiedDataset {
 
     def of(code: String, listings: Seq[Listing], model: ResolverDecision, today: ResolverDecision, venues: IdentityLookups,
            fromFixture: Boolean): Seq[Row] = {
-      if (listings.isEmpty) Nil else {
+      if listings.isEmpty then Nil else {
         val nodes    = model.members.flatMap(l.nodeOf.get).distinctBy(_.keys)
-        if (nodes.isEmpty) count("no-nodes")
+        if nodes.isEmpty then count("no-nodes")
         val verdicts = answers.flatMap { case (family, familyAnswers) =>
           new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(familyAnswers, venues)).answered
         }
-        if (verdicts.nonEmpty) count("with-families")
+        if verdicts.nonEmpty then count("with-families")
         val distances = posterDistances(listings, nodes, verdicts)
-        if (distances.nonEmpty) count("with-posters")
+        if distances.nonEmpty then count("with-posters")
         // the listings as their venues' pages state them, and as the model measures them — what the stage reads
-        def page(x: Listing) = if (venues.hasDetail(x)) venues.detail(x).answered.flatten else None
+        def page(x: Listing) = if venues.hasDetail(x) then venues.detail(x).answered.flatten else None
         val stated = listings.map(x => page(x).fold(x)(x.withPage))
         val contenders = UnifiedEvidence.contenders(UnifiedEvidence.ClusterEvidence(listings, model, nodes, verdicts, distances,
           imdb => finds.get(imdb).flatten, thisYear, stated, Some(x => Evidence.of(x, page(x)).measured)))
@@ -212,13 +212,13 @@ object IdentityUnifiedDataset {
           Judged(k.film, k.signals, verdict.count(_ == TakeJudgements.Verdict.Confirmed), verdict.count(_ == TakeJudgements.Verdict.Denied))
         }
         val (labelling, weakExcluded) = labelsOf(judged, taken, fromFixture)
-        if (weakExcluded) count("weak-excluded")
+        if weakExcluded then count("weak-excluded")
         val rawTitle = listings.map(_.rawTitle).groupBy(identity).toSeq.sortBy(t => (-t._2.size, t._1)).head._1
         val cluster  = model.members.map(ListingKey.serialised).min
         val venue    = listings.map(_.venue).min
-        val origin   = if (fromFixture) "fixture" else "corpus"
+        val origin   = if fromFixture then "fixture" else "corpus"
         contenders.lazyZip(judged).lazyZip(labelling).map { case (k, j, (label, source)) =>
-          Row(code, cluster, origin, venue, listings.size, rawTitle, k.film, k.title, if (k.film == taken && taken.nonEmpty) "1" else "0", label, source,
+          Row(code, cluster, origin, venue, listings.size, rawTitle, k.film, k.title, if k.film == taken && taken.nonEmpty then "1" else "0", label, source,
             j.right, j.wrong, k.signals)
         }.toSeq ++ Option.when(taken.nonEmpty && !contenders.exists(_.film == taken)) {
           count("today-not-a-contender")
@@ -232,14 +232,14 @@ object IdentityUnifiedDataset {
     private def posterDistances(listings: Seq[Listing], nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[services.identity.agreement.FamilyVerdict]):
         Seq[Map[TmdbId, Option[Int]]] = {
       val urls = PosterEvidence.urls(listings)
-      if (urls.isEmpty) Nil
+      if urls.isEmpty then Nil
       else {
         def answered[A](ask: => Answer[A], question: services.identity.vocabulary.PosterQuestion): Option[A] = ask.answered.orElse {
           posters.foreach(_.file(posterStore, Seq(question)))
           ask.answered
         }
         val shown = urls.flatMap(url => answered(posterStore.venue(url), services.identity.vocabulary.PosterQuestion.Venue(url)).flatten)
-        if (shown.isEmpty) Nil
+        if shown.isEmpty then Nil
         else scripts.PosterComparisons.distances(shown,
           scripts.PosterComparisons.filmsReached(nodes, verdicts, listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined))(finds.get(_).flatten))(
           film => answered(posterStore.film(film), services.identity.vocabulary.PosterQuestion.Film(film)).getOrElse(Nil))

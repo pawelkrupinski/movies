@@ -61,13 +61,13 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
   private def exempt(file: String, source: String): Boolean =
     Seams.contains(file) || file.contains("/src/main/scala/modules/") || definesMain(source)
 
-  private lazy val found: Seq[(String, Int, Rule, String)] = for {
+  private lazy val found: Seq[(String, Int, Rule, String)] = for
     path                 <- scalaFiles(MainRoots)
     file                  = path.toString
     source                = read(path)
     if !exempt(file, source)
     (line, rule, text)   <- offenses(source)
-  } yield (file, line, rule, text)
+  yield (file, line, rule, text)
 
   "Main sources" should "take their pools and their sleep from the composition root, outside the allowlist" in {
     val unexplained = found.filterNot { case (file, _, rule, _) => Allowlist.contains(file -> rule) }

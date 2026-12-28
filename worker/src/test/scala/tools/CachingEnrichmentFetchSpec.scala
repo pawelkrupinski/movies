@@ -114,7 +114,7 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
         s"  direct: HttpStatusException: HTTP 401 for GET $wrapped\n  proxy: IOException: WWW-Authenticate header missing"))))
     val (fetch, _, store) = cacheOver(delegate)
 
-    for (url <- Seq(omdb, wrapped, omdb, wrapped)) an [Exception] should be thrownBy fetch.get(url)
+    for url <- Seq(omdb, wrapped, omdb, wrapped) do an [Exception] should be thrownBy fetch.get(url)
 
     withClue("each refusal must have been asked again, not replayed: ") { delegate.calls shouldBe 4 }
     store.writes shouldBe 0
@@ -376,7 +376,7 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
   it should "not remember an open circuit's refusal, so the deferred retry reaches the host" in {
     var refuse = true
     val delegate = new ScriptedHttpFetch(Map("https://v3.sg.media-imdb.com/suggestion/d/dune.json" -> (() =>
-      if (refuse) throw new CircuitOpenException("v3.sg.media-imdb.com", 60000L, Some("HTTP 429")) else """{"d":[]}""")))
+      if refuse then throw new CircuitOpenException("v3.sg.media-imdb.com", 60000L, Some("HTTP 429")) else """{"d":[]}""")))
     val store = new InMemoryEnrichmentCacheStore()
     val fetch = new CachingEnrichmentFetch(
       new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Recorded), delegate)

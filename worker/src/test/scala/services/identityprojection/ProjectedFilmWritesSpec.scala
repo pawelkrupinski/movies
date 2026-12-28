@@ -19,7 +19,7 @@ class ProjectedFilmWritesSpec extends AnyFlatSpec with Matchers {
   "A retirement" should "remove the film the store deletes, and keep the one the store refuses to" in {
     given LatestTitleYear = LatestTitleYear.at(at)
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
-      override def delete(id: FilmId): WriteOutcome = if (id == FilmId("held")) WriteOutcome.Declined("held") else super.delete(id)
+      override def delete(id: FilmId): WriteOutcome = if id == FilmId("held") then WriteOutcome.Declined("held") else super.delete(id)
     }
     val cache  = HydratedMovieCache.over(repository)
     val writes = new ProjectedFilmWrites(cache, play.api.Logger("test.projected-film-writes"))

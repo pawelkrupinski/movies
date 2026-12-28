@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * `ScrapeFreshnessPolicy` on its own — `ScrapeTasksSpec` / `ChunkScrapeFlowSpec`

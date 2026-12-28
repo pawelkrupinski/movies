@@ -19,7 +19,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Success}
 import services.identity.measures.{FallbackIds, Film, Listing, ReleaseDating, TmdbFilmRecord, TmdbGenreId}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, PopularityBucket}
@@ -63,7 +63,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   private def fileSearches(w: World, titles: Seq[String])(ids: Int => Seq[Int]): Unit =
     titles.zipWithIndex.foreach { case (text, i) =>
       val hits = ids(i).map { id =>
-        val (year, popularity) = if (id < 200) ("2020", "5.0") else ("1990", "1.0")
+        val (year, popularity) = if id < 200 then ("2020", "5.0") else ("1990", "1.0")
         s"""{"id":$id,"title":"$text","original_title":"$text","release_date":"$year-01-01","popularity":$popularity}"""
       }
       w.normalizer.filed("GET", searchUrl(text), Success(s"""{"results":[${hits.mkString(",")}]}"""))
@@ -139,9 +139,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       val w        = new World
       val bodies   = new tools.JsonBodies
       val observed = new ReplyTap(new FakeHttpFetch("08-06-2026", strict = true),
-                                              if (shared) new TmdbNormalizer(w.store, bodies) else w.normalizer)
+                                              if shared then new TmdbNormalizer(w.store, bodies) else w.normalizer)
       val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")),
-                                    bodies = if (shared) bodies else new tools.JsonBodies)
+                                    bodies = if shared then bodies else new tools.JsonBodies)
       (client.identityRecord(TmdbId(film)), w.lookups.film(TmdbId(film)), w.docs.get(TmdbKind.Film, Seq(film.toString)))
     }
     read(shared = true) shouldBe read(shared = false)
@@ -301,7 +301,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val down = new java.util.concurrent.atomic.AtomicBoolean(true)
     val tmdb = new LiveTmdb(w, popularity = 12.4) {
       override def film(tmdbId: TmdbId): Answer[Option[Film]] =
-        if (down.get) Answer.Unknown
+        if down.get then Answer.Unknown
         else { records.filter(_._1.contains(s"/movie/$tmdbId?")).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }; w.lookups.film(tmdbId) }
     }
     val memory = new services.tmdb.QuestionMemory(new InMemoryTmdbDocuments, language)
@@ -508,7 +508,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val reading = new java.util.concurrent.CountDownLatch(1)
     val proceed = new java.util.concurrent.CountDownLatch(1)
     val paused  = new java.util.concurrent.atomic.AtomicBoolean(true)
-    def pauseOnce(ids: Seq[String]): Unit = if (ids.exists(_.startsWith("imdbtitles|")) && paused.getAndSet(false)) {
+    def pauseOnce(ids: Seq[String]): Unit = if ids.exists(_.startsWith("imdbtitles|")) && paused.getAndSet(false) then {
       reading.countDown()
       proceed.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     }
@@ -642,7 +642,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w = new World
     w.readRecordedFilm()
     val wholeFilmReads = new java.util.concurrent.atomic.AtomicInteger()
-    val docs = readingThrough(w.docs)(kind => if (kind == TmdbKind.Film) { wholeFilmReads.incrementAndGet(); () })
+    val docs = readingThrough(w.docs)(kind => if kind == TmdbKind.Film then { wholeFilmReads.incrementAndGet(); () })
     val lookups = new StoredTmdbLookups(new TmdbStore(docs, w.clock, feed = new services.tmdb.FiledAnswerFeed), language, UnansweredTmdbLookups, new ObservationReads)
     lookups.prefetch(Nil, Seq(TmdbId(film)), Nil)
     lookups.film(TmdbId(film)) shouldBe w.lookups.film(TmdbId(film))
@@ -911,8 +911,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   private final class CaminoFetch(val posted: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty[String])
       extends RecordedAnswersHttpFetch(
         url =>
-          if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) Some(FixtureFile.resource("fixtures/imdb/suggestion_camino_dla_opornych.json"))
-          else if (url.contains("/find/tt39814688")) Some(FixtureFile.resource("fixtures/tmdb/find_compostelle_by_imdb_id.json"))
+          if url.startsWith(services.enrichment.ImdbClient.SuggestionBase) then Some(FixtureFile.resource("fixtures/imdb/suggestion_camino_dla_opornych.json"))
+          else if url.contains("/find/tt39814688") then Some(FixtureFile.resource("fixtures/tmdb/find_compostelle_by_imdb_id.json"))
           else None,
         (_, body) => {
           posted += body
@@ -947,9 +947,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   private def snowLeopardFetch(post: (String, String) => Option[String] = snowLeopardPost): RecordedAnswersHttpFetch =
     new RecordedAnswersHttpFetch(
       url =>
-        if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) Some(FixtureFile.resource("fixtures/imdb/suggestion_snow_leopard.json"))
-        else if (url.contains("/find/tt21223152")) Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_2023.json"))
-        else if (url.contains("/find/tt13920372")) Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_none.json"))
+        if url.startsWith(services.enrichment.ImdbClient.SuggestionBase) then Some(FixtureFile.resource("fixtures/imdb/suggestion_snow_leopard.json"))
+        else if url.contains("/find/tt21223152") then Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_2023.json"))
+        else if url.contains("/find/tt13920372") then Some(FixtureFile.resource("fixtures/tmdb/find_snow_leopard_none.json"))
         else None,
       post)
 

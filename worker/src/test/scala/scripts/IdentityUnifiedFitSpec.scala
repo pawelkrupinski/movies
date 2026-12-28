@@ -8,7 +8,7 @@ import services.identity.agreement.UnifiedEvidence
 /** The unified evidence model's weights are DATA a refit regenerates: what [[IdentityUnifiedFit]] fits from the
  *  checked-in rows, every weight held to its signal's direction. */
 class IdentityUnifiedFitSpec extends AnyFlatSpec with Matchers {
-  import IdentityUnifiedFit._
+  import IdentityUnifiedFit.*
 
   private lazy val shipped = UnifiedWeights.fromResource().getOrElse(fail(s"${UnifiedWeights.ResourcePath} is not on the classpath"))
 

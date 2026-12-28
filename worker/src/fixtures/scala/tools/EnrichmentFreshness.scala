@@ -3,8 +3,8 @@ package tools
 import play.api.Logging
 
 import java.nio.file.{Files, Path, StandardCopyOption}
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 import scala.util.{Try, Using}
 
 /**
@@ -85,13 +85,13 @@ object EnrichmentFreshness extends Logging {
    *  source tree as it found it (`scripts/sbt-tree-guard`). */
   def discardShelf(root: Path): Unit = {
     val shelf = shelfOf(root)
-    if (Files.exists(shelf)) {
+    if Files.exists(shelf) then {
       val _ = Using(Files.walk(shelf))(_.iterator().asScala.toList.reverse.foreach(path => Try(Files.deleteIfExists(path))))
     }
   }
 
   def prune(root: Path, ttl: FiniteDuration = Ttl): Int =
-    if (!Files.isDirectory(root)) 0
+    if !Files.isDirectory(root) then 0
     else {
       val shelf = shelfOf(root)
       discardShelf(root)
@@ -113,7 +113,7 @@ object EnrichmentFreshness extends Logging {
         Try { Files.createDirectories(shelved.getParent); Files.move(path, shelved, StandardCopyOption.REPLACE_EXISTING) }.isSuccess &&
           { clients.tools.ReplySidecar.move(path, shelved); true }
       }
-      if (removed > 0)
+      if removed > 0 then
         logger.info(s"Expired $removed recorded enrichment response(s) past their lifetime (at most ${ttl.toDays}d) from $root — " +
           s"they will be re-fetched and recorded fresh, or kept from $shelf where the site fails the refetch")
       removed

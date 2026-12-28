@@ -7,7 +7,7 @@ import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, ScreeningDays, VoterFamily}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments}
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** What a fill round asks: every question a family's answers leave open, a venue's programme as much as a search. */
 class ModelTakeAnswersFillSpec extends AnyFlatSpec with Matchers {

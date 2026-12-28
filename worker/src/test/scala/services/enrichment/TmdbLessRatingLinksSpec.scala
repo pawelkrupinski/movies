@@ -82,7 +82,7 @@ class TmdbLessRatingLinksSpec extends AnyFlatSpec with Matchers {
         |<body><rt-text slot="criticsScore">77%</rt-text><script>{"releaseYear":"1999"}</script></body></html>""".stripMargin
     val (cache, key, _) = unmatched("Przekleństwa niewinności", Some(2026), Seq("Sofia Coppola"))
     cache.putIfPresent(key, _.copy(rottenTomatoesUrl = Some(url)))
-    val rt = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(u => if (u == url) page else UpstreamNotFound(u)))
+    val rt = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(u => if u == url then page else UpstreamNotFound(u)))
     SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, rt).refreshOneSync(key)
     cache.get(key).flatMap(_.rottenTomatoesUrl) shouldBe Some(url)
   }

@@ -2,7 +2,7 @@ package scripts
 
 import services.identity.agreement.{FamilyIdentification, FamilyResolveKeys, FamilyVerdict, SourceRecord, UnifiedEvidence, VenueListings}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Evidence, Film, Listing, PosterEvidence, ReleaseDating, ResolverDecision}
 
 import models.{ListingKey, TmdbId}
@@ -100,7 +100,7 @@ object IdentityConjunctionProbe {
     val replayed = new CountryReplay(country)
     replayed.outcome.model.decisions.zip(replayed.outcome.agreed.decisions).flatMap { case (model, agreed) =>
       val listings = model.members.flatMap(replayed.byKey.get)
-      if (listings.isEmpty || agreed.basis == ResolverDecision.Basis.Event) Nil
+      if listings.isEmpty || agreed.basis == ResolverDecision.Basis.Event then Nil
       else {
         val cluster = clusterOf(replayed, model, agreed, listings, today)
         cluster.contenders.map(contenderRow(replayed.capture, cluster, _, labels))
@@ -113,7 +113,7 @@ object IdentityConjunctionProbe {
     val nodes    = IdentityResolver.evidenceOf(listings, r.replay, r.normalizer)(_ => true)
     val verdicts = r.answers.flatMap { case (family, fa) =>
       new FamilyIdentification(r.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(fa, r.replay)).answered }
-    def page(x: Listing) = if (r.replay.hasDetail(x)) r.replay.detail(x).answered.flatten else None
+    def page(x: Listing) = if r.replay.hasDetail(x) then r.replay.detail(x).answered.flatten else None
     val stated = listings.map { x =>
       page(x).fold(x) { detail =>
         val e = Evidence.of(x, Some(detail))
@@ -122,7 +122,7 @@ object IdentityConjunctionProbe {
     }
     val distances = {
       val shown = PosterEvidence.urls(listings).flatMap(url => r.posterStore.venue(url).answered.flatten)
-      if (shown.isEmpty) Nil
+      if shown.isEmpty then Nil
       else PosterComparisons.distances(shown, PosterComparisons.filmsReached(nodes, verdicts, showing = Nil)(r.capture.finds.get(_).flatten))(
         film => r.posterStore.film(film).answered.getOrElse(Nil))
     }
@@ -148,7 +148,7 @@ object IdentityConjunctionProbe {
     Seq(c.code, ListingKey.serialised(c.model.members.minBy(ListingKey.serialised)), c.listings.map(_.venue).distinct.size.toString,
       c.listings.size.toString, c.rawTitle, k.film, k.title,
       verdict.count(_ == TakeJudgements.Verdict.Confirmed).toString, verdict.count(_ == TakeJudgements.Verdict.Denied).toString,
-      if (c.takenNow.isEmpty) "" else if (k.film == c.takenNow) "this" else "other", c.contenders.size.toString,
+      if c.takenNow.isEmpty then "" else if k.film == c.takenNow then "this" else "other", c.contenders.size.toString,
       film.flatMap(_.popularity).fold("")(p => f"$p%.2f"), film.flatMap(_.year).fold("")(_.toString),
       film.flatMap(_.runtime).fold("")(_.toString), film.flatMap(_.released).fold("")(_.toString),
       film.fold("")(_.releasedIn(c.code.toUpperCase(java.util.Locale.ROOT) match { case "UK" => "GB"; case cc => cc }) match {
@@ -156,11 +156,11 @@ object IdentityConjunctionProbe {
       film.flatMap(_.countries).fold("")(_.mkString(",")), bits.fold("")(_.toString),
       open.map(_.probability).maxOption.fold("")(p => f"$p%.4f"), open.flatMap(_.rank).minOption.fold("")(_.toString),
       c.stated.flatMap(_.year).distinct.mkString(","), c.stated.flatMap(_.runtime).distinct.mkString(","),
-      if (c.stated.exists(_.directors.nonEmpty)) "1" else "0", weighedBy.mkString(","),
-      c.listed.fold("")(r => if (k.imdb.exists(r.imdb.contains) || k.tmdb.exists(r.tmdb.contains) ||
-        k.familyIds.get("filmweb").exists(r.crossIds.get("filmweb").contains)) "this" else "other"),
+      if c.stated.exists(_.directors.nonEmpty) then "1" else "0", weighedBy.mkString(","),
+      c.listed.fold("")(r => if k.imdb.exists(r.imdb.contains) || k.tmdb.exists(r.tmdb.contains) ||
+        k.familyIds.get("filmweb").exists(r.crossIds.get("filmweb").contains) then "this" else "other"),
       UnifiedEvidence.vetoes(n => k.signals.getOrElse(n, 0.0)).mkString(","),
-      k.signals.toSeq.sortBy(_._1).map { case (n, x) => if (x == 1.0) n else f"$n=$x%.2f" }.mkString(";")
+      k.signals.toSeq.sortBy(_._1).map { case (n, x) => if x == 1.0 then n else f"$n=$x%.2f" }.mkString(";")
     ).map(_.replace('\t', ' ').replace('\n', ' ')).mkString("\t")
   }
 }

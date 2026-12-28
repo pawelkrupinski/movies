@@ -13,7 +13,7 @@ import java.nio.file.Path
 abstract class SlicePartSpec(part: Int) extends AnyFlatSpec with Matchers with tools.CountryScope {
 
   override protected def countriesOf(testName: String): Seq[String] =
-    if (testName.contains("slices/")) Seq(PopulationMonotonicitySpec.countryOf(Path.of(testName.split(' ').last))) else Nil
+    if testName.contains("slices/") then Seq(PopulationMonotonicitySpec.countryOf(Path.of(testName.split(' ').last))) else Nil
 
   // this part's slices ([[SliceParts]]): the spec is <Spec>Part<k>Spec, k = 1 to SliceParts.Count
   protected val slices: Seq[Path] = SliceParts.of(part, PopulationMonotonicitySpec.sliceDirs)

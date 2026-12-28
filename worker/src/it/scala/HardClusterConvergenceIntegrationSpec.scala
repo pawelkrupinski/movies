@@ -3,7 +3,7 @@ package integration
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools._
+import tools.*
 
 /**
  * The convergence legs' identity claims, over the HARD CLUSTERS only, in minutes rather than hours.
@@ -54,7 +54,7 @@ class HardClusterConvergenceIntegrationSpec extends AnyFlatSpec with Matchers wi
            s"${refFilms.count(_.tmdbId.isDefined)} resolved, ${refFilms.count(_.address.isDefined)} projected; " +
            s"${passes.responses(country).size} recorded responses, ${passes.responses(country).misses} unrecorded request(s)")
       refFilms should not be empty
-      if (harness.hardClusterDump.value)
+      if harness.hardClusterDump.value then
         all.foreach { case (p, fs) => println(s"[${country.code}] ${p.label}:\n  ${fs.mkString("\n  ")}") }
       val (divergences, fixed) = passes.divergences(country)
       withClue(s"$name: ${divergences.size} pass(es) diverged:\n${divergences.mkString("\n")}\n") {
@@ -75,7 +75,7 @@ class HardClusterConvergenceIntegrationSpec extends AnyFlatSpec with Matchers wi
      * RIGHT answer can be too. */
     it should "come out as the films checked in for them — the clusters' answer, not merely a consistent one" in {
       val path = HardClusters.expectedFilmsPath(country)
-      if (!java.nio.file.Files.exists(path)) {
+      if !java.nio.file.Files.exists(path) then {
         java.nio.file.Files.writeString(path, passes.actualFilms(country))
         fail(s"no expected films for $name — wrote $path. Review it, commit it, and re-run.")
       }
@@ -97,7 +97,7 @@ class HardClusterConvergenceIntegrationSpec extends AnyFlatSpec with Matchers wi
     it should "come out as the undisturbed boot's films once TMDB is back after an outage" in {
       val outage = passes.outages(country)
       withClue(s"$name: premise — the outage refused no TMDB request, so it tested nothing: ")(outage.refused should be > 0L)
-      if (outage.unmatched.nonEmpty)
+      if outage.unmatched.nonEmpty then
         info(s"$name: ${outage.unmatched.size} film(s) unmatched while TMDB failed (held open, not concluded):\n  " +
              outage.unmatched.take(12).mkString("\n  "))
       val drift = passes.outageDrift(country)

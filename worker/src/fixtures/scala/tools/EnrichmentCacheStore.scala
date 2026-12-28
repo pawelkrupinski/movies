@@ -87,7 +87,7 @@ class InMemoryEnrichmentCacheStore(initial: Map[String, CachedResponse] = Map.em
   def writes: Int = writeCount.get()
 
   override def loadAll(): Map[String, CachedResponse] = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     entries.asScala.toMap
   }
 
@@ -127,6 +127,6 @@ class IntermittentEnrichmentCacheStore(failFirst: Int) extends EnrichmentCacheSt
   override def loadAll(): Map[String, CachedResponse] = Map.empty
 
   override def put(key: String, response: CachedResponse): Unit =
-    if (attemptCount.incrementAndGet() <= failFirst) throw new RuntimeException("store not ready")
+    if attemptCount.incrementAndGet() <= failFirst then throw new RuntimeException("store not ready")
     else writeCount.incrementAndGet()
 }

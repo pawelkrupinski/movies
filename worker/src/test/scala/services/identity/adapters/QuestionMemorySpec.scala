@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.MutableClock
 
 import java.time.{Duration, Instant}
-import scala.jdk.DurationConverters._
+import scala.jdk.DurationConverters.*
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, Question}
 import tools.ThePoint.thePoint
 

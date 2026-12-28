@@ -16,8 +16,8 @@ object UntilQuiet {
   def apply(phase: String, maxRounds: Int)(round: Int => Int): Int = {
     var n    = 0
     var work = 1
-    while (work > 0) {
-      if (n == maxRounds)
+    while work > 0 do {
+      if n == maxRounds then
         throw new IllegalStateException(s"$phase did not go quiet within $maxRounds rounds (the last did $work " +
           "unit(s) of work) — a producer is re-asking for work already done, so the loop would never end")
       n += 1

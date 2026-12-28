@@ -3,7 +3,7 @@ package scripts
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity._
+import services.identity.*
 import services.identity.measures.DecisionTrace
 import services.identity.vocabulary.{Answer, CandidateQuery, Question}
 import services.lookupfill.{LiveAsks, StoredFirstLookups}

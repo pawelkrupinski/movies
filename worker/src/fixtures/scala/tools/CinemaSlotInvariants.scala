@@ -45,10 +45,10 @@ object CinemaSlotInvariants {
   /** Each shape rule `slot` breaks, as `rule: value`. */
   def violations(slot: SourceData): Seq[String] = {
     val people = (slot.director ++ slot.cast).map(_.trim).filter(_.nonEmpty).flatMap { person =>
-      if (Runtime.matches(person)) Some(s"person-is-runtime: $person")
-      else if (DateOrNumber.matches(person)) Some(s"person-is-date-or-number: $person")
-      else if (isCountry(person)) Some(s"person-is-country: $person")
-      else if (CreditLabel.findFirstIn(person).isDefined) Some(s"person-carries-credit-label: $person")
+      if Runtime.matches(person) then Some(s"person-is-runtime: $person")
+      else if DateOrNumber.matches(person) then Some(s"person-is-date-or-number: $person")
+      else if isCountry(person) then Some(s"person-is-country: $person")
+      else if CreditLabel.findFirstIn(person).isDefined then Some(s"person-carries-credit-label: $person")
       else Option.when(YearInName.findFirstIn(person).isDefined)(s"person-carries-year: $person")
     }
     val title = slot.title.map(_.trim).filter(t => DanglingEnd.findFirstIn(t).isDefined).map(t => s"title-ends-mid-phrase: $t")

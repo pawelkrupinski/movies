@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import modules.wiring.WorkerMetrics
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * EVERY WORKER METRIC EXISTS FROM BOOT: each `kinowo_worker_*` family carries a series for every country the moment

@@ -1,7 +1,7 @@
 package integration
 
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import models.ListingKey
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 

@@ -1,5 +1,7 @@
 package tools
 
+import scala.compiletime.asMatchable
+
 import scala.annotation.{nowarn, unused}
 
 /**
@@ -82,7 +84,7 @@ object OlderRefTypes {
   /** A take's judgement as the slice tools print it, from what the ref's `UnmatchedClusters.verdict` returns: a
    *  `TakeJudgements.Verdict` since 2026-12-07 (16810dfe43), an `Option[Boolean]` before (`Some(true)` right). The
    *  ref's type cannot be named in both, so the value is read by shape. */
-  def judgementWord(verdict: Any): String = verdict match {
+  def judgementWord(verdict: Any): String = verdict.asMatchable match {
     case Some(true)  => "RIGHT"
     case Some(false) => "WRONG"
     case None        => "UNJUDGED"

@@ -50,16 +50,16 @@ class NoUnboundedConcurrencyPrimitiveSpec extends AnyFlatSpec with Matchers {
         "replaced, made concurrent); a size bound would only recompute the forms of listings still held"))
 
   private[tools] def offenders(path: String, source: String): Seq[(Int, String, String)] =
-    if (Factories(path)) Nil
+    if Factories(path) then Nil
     else source.linesIterator.zipWithIndex.toSeq.flatMap { case (line, index) =>
       val live = code(line)
       Shapes.collectFirst { case (shape, fix) if shape.findFirstIn(live).isDefined => (index + 1, line.trim, fix) }
     }
 
-  private lazy val found: Seq[(String, Int, String, String)] = for {
+  private lazy val found: Seq[(String, Int, String, String)] = for
     file                <- scalaFiles(MainRoots)
     (line, text, fix)   <- offenders(file.toString, read(file))
-  } yield (file.toString, line, text, fix)
+  yield (file.toString, line, text, fix)
 
   "Main sources" should "build caches, queues and pools only through their bounded factories, outside the allowlist" in {
     withClue("every tree must exist (run from the repo root): ")(MainRoots.missing shouldBe empty)

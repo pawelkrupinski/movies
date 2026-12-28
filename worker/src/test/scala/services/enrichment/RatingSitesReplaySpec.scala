@@ -5,13 +5,13 @@ import clients.tools.{FixtureFile, ScriptedByMethodHttpFetch}
 import models.{Filmweb, Imdb, ImdbId, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.enrichment.RatingReplay._
+import services.enrichment.RatingReplay.*
 import services.movies.CaffeineMovieCache
 import services.tasks.BulkRefreshResult
 import tools.{HttpFetch, RoutingHttpFetch}
 
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Every rating site's whole enrichment flow -- the per-row refresh and the full-corpus walk -- replayed over the
@@ -36,8 +36,8 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   private def site(routes: Seq[(String, String)]): HttpFetch = {
     val pages = new RoutingHttpFetch(routes, unroutedIsNotFound = true)
     new ScriptedByMethodHttpFetch(
-      url => if (url.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.get(url),
-      (url, body) => if (body.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.post(url, body, "application/json"))
+      url => if url.contains("broken") then throw new RuntimeException(s"HTTP 503 $url") else pages.get(url),
+      (url, body) => if body.contains("broken") then throw new RuntimeException(s"HTTP 503 $url") else pages.post(url, body, "application/json"))
   }
 
   private val disabledTmdb = SiteRatingsOf.noTmdb
@@ -116,9 +116,9 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
 
   /** IMDb's GraphQL by the id in the request body: a rating for tt1/tt2, none for tt3, a failure for `broken`. */
   private val imdbHttp: HttpFetch = ScriptedByMethodHttpFetch.postOnly("ImdbClient") { (_, body) =>
-    if (body.contains("broken")) throw new RuntimeException("HTTP 503")
-    else if (body.contains("tt1")) """{"data":{"title":{"ratingsSummary":{"aggregateRating":7.43,"voteCount":1234}}}}"""
-    else if (body.contains("tt2")) """{"data":{"title":{"ratingsSummary":{"aggregateRating":6.0,"voteCount":12}}}}"""
+    if body.contains("broken") then throw new RuntimeException("HTTP 503")
+    else if body.contains("tt1") then """{"data":{"title":{"ratingsSummary":{"aggregateRating":7.43,"voteCount":1234}}}}"""
+    else if body.contains("tt2") then """{"data":{"title":{"ratingsSummary":{"aggregateRating":6.0,"voteCount":12}}}}"""
     else """{"data":{"title":{"ratingsSummary":{"aggregateRating":null,"voteCount":0}}}}"""
   }
   private val imdbRows = Seq(

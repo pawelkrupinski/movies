@@ -1,8 +1,8 @@
 package integration
 
 import play.api.libs.json.Json
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import models.{ListingKey, TmdbId}
 import services.titles.TitleContainment
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
@@ -82,13 +82,13 @@ object IdentityDecorationCandidates {
     val base = TitleDecorationsLearner.without(TitleDecorations.resolver, withheld.map(d => d.side -> d.decoration.split(" ").toSeq).toSet)
     LineFile.write(out.resolve("withheld.tsv"), "side\tdecoration\tfilms\tvenues", withheld.map(d => Seq[Any](d.side, d.decoration, d.films, d.venues).mkString("\t")))
     val baseline = corpora.resolveAll(base)
-    val reference = if (withheld.isEmpty) baseline else corpora.resolveAll(TitleDecorations.resolver)
+    val reference = if withheld.isEmpty then baseline else corpora.resolveAll(TitleDecorations.resolver)
     val proposed = proposeCandidates(corpora, run, base, baseline)
     val features = candidateFeatures(corpora, baseline, proposed)
     val score    = DecorationScore.fromResource()
     val rounds   = new Measuring(corpora, run, base, withheld, baseline, reference).rounds(proposed.candidates, features, score)
     val kept = writeOutcomes(run, proposed.candidates, features, score, rounds)
-    println(s"${if (rounds.settled) "settled" else "NOT settled"} after ${rounds.round} round(s): kept ${kept.size} decoration(s) → ${out.resolve("kept.json")}")
+    println(s"${if rounds.settled then "settled" else "NOT settled"} after ${rounds.round} round(s): kept ${kept.size} decoration(s) → ${out.resolve("kept.json")}")
     arguments.path("write").filter(_ => kept.nonEmpty).foreach { artefact =>
       val earlier = Json.parse(Files.readString(artefact)).as[TitleDecorations.Artefact]
       val merged  = earlier.copy(decorations = TitleDecorationsLearner.accumulate(earlier.decorations, kept, corpora.records))
@@ -152,8 +152,8 @@ object IdentityDecorationCandidates {
       val inners = carry.map(_._2).distinct
       val keys   = carry.map(_._1).distinct
       DecorationScore.Features(alignedFilms.getOrElse(keyOf(d), 0), recurringFilms.getOrElse(keyOf(d), 0), d.venues, d.side == "prefix", run.size,
-        run.count(formatWords).toDouble / run.size, if (inners.isEmpty) 0.0 else inners.count(matchedTitles).toDouble / inners.size,
-        if (keys.isEmpty) 0.0 else keys.count(k => baseline.get(k).exists(_.film.nonEmpty)).toDouble / keys.size)
+        run.count(formatWords).toDouble / run.size, if inners.isEmpty then 0.0 else inners.count(matchedTitles).toDouble / inners.size,
+        if keys.isEmpty then 0.0 else keys.count(k => baseline.get(k).exists(_.film.nonEmpty)).toDouble / keys.size)
     }
     proposed.candidates.map(d => keyOf(d) -> featuresOf(d)).toMap
   }
@@ -167,7 +167,7 @@ object IdentityDecorationCandidates {
       var judged   = Seq.empty[Judged]
       var round    = 0
       var settled  = false
-      while (!settled && round < run.rounds && alive.nonEmpty) {
+      while !settled && round < run.rounds && alive.nonEmpty do {
         round += 1
         val runs = alive.map(d => d.side -> d.decoration.split(" ").toSeq)
         val now  = corpora.resolveAll(base.copy(prefixes = base.prefixes ++ runs.collect { case ("prefix", r) => r }, suffixes = base.suffixes ++ runs.collect { case ("suffix", r) => r }))
@@ -194,7 +194,7 @@ object IdentityDecorationCandidates {
         val listing = corpora.byKey(k)
         def carried(x: Listing) = alive.filter(d => (Seq(x.title, x.rawTitle)).exists(title => TitleContainment.tokens(title).containsSlice(d.decoration.split(" ").toSeq)))
         val own = carried(listing)
-        val by  = if (own.nonEmpty) own else (before.getOrElse((cc, baseline.get(k).fold(-1)(_.cluster)), Nil) ++ after.getOrElse((cc, t.cluster), Nil))
+        val by  = if own.nonEmpty then own else (before.getOrElse((cc, baseline.get(k).fold(-1)(_.cluster)), Nil) ++ after.getOrElse((cc, t.cluster), Nil))
           .flatMap(corpora.byKey.get).flatMap(carried).distinct
         Judged(cc, key.venue, key.rawTitle, was, s"${t.film} ${t.title}".trim, verdictOf(k, listing, t), by.map(d => s"${d.side}:${d.decoration}"))
       }.sortBy(j => (j.country, j.venue, j.rawTitle))
@@ -203,10 +203,10 @@ object IdentityDecorationCandidates {
     private def verdictOf(k: Key, listing: Listing, t: DecorationCorpora.Taken): String = {
       val (cc, key) = k
       val was       = baseline.get(k).fold("")(_.film)
-      if (withheld.nonEmpty && t.film.nonEmpty && reference.get(k).exists(_.film == t.film)) "restored"
-      else if (was.nonEmpty) "move"
+      if withheld.nonEmpty && t.film.nonEmpty && reference.get(k).exists(_.film == t.film) then "restored"
+      else if was.nonEmpty then "move"
       // a double programme matches neither of its works: a stripped banner must not make it a single film's
-      else if (services.identity.measures.ListingShape.billsSeveral(listing) || MultiFilmBill.billsTwoWorks(MeasuredListing(listing.title, Some(listing.rawTitle), decorations = base))) "wrong"
+      else if services.identity.measures.ListingShape.billsSeveral(listing) || MultiFilmBill.billsTwoWorks(MeasuredListing(listing.title, Some(listing.rawTitle), decorations = base)) then "wrong"
       else UnmatchedClusters.verdict(UnmatchedClusters.Take(cc, key.venue, key.rawTitle, t.film.stripPrefix("tmdb:").toIntOption.filter(_ => t.film.startsWith("tmdb:")).map(TmdbId(_)),
         Option.when(t.film.startsWith("imdb:"))(t.film.stripPrefix("imdb:")), "", t.title), run.labels) match {
         case TakeJudgements.Verdict.Confirmed => "right"
@@ -233,7 +233,7 @@ object IdentityDecorationCandidates {
     }
     LineFile.write(out.resolve("measured.tsv"), "side\tdecoration\toutcome\tright\tunjudged\tscore\tfilms\tvenues\texamples",
       proposed.map { d =>
-        val outcome = if (badEver(keyOf(d))) "bad" else if (rightOf(d) > 0) "good" else "none"
+        val outcome = if badEver(keyOf(d)) then "bad" else if rightOf(d) > 0 then "good" else "none"
         Seq[Any](d.side, d.decoration, outcome, rightOf(d), unjudgedOf(d), score.fold("")(s => f"${s.probability(features(keyOf(d)))}%.3f"),
           d.films, d.venues, d.examples.mkString(" | ")).mkString("\t")
       })

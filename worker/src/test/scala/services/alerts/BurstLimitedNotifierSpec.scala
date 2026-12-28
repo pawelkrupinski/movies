@@ -6,7 +6,7 @@ import tools.MutableClock
 
 import java.time.{Duration, Instant}
 import scala.collection.mutable.ListBuffer
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A whole-aggregator outage hands every venue on it to its fallback at once —
  *  ~1,135 German venues on Filmstarts — and each would page ENTER, then RECOVERED. */

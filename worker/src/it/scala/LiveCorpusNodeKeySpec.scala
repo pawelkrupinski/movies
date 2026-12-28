@@ -18,10 +18,10 @@ class LiveCorpusNodeKeySpec extends AnyFlatSpec with Matchers {
   private val Titles     = 1000
   private val show       = Showtime(LocalDateTime.of(2099, 3, 1, 18, 0), None)
   "the live corpus" should "keep one node key per node, not one per listing" in {
-    val listings = for {
+    val listings = for
       n      <- 0 until Titles
       cinema <- Seq(Helios, KinoMuza, Kinoteka)
-    } yield Listing.of(cinema, CinemaMovie(Movie(s"Film $n"), cinema, None, None, None, Nil, Nil, Seq(show)), normalizer)
+    yield Listing.of(cinema, CinemaMovie(Movie(s"Film $n"), cinema, None, None, None, Nil, Nil, Seq(show)), normalizer)
     val live = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     live.seen(listings, NoFilmLookups)
     live.nodeCount shouldBe Titles

@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * A recording keeps a site's previous answer when the site fails it.

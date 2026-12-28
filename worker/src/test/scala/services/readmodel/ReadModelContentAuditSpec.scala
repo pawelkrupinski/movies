@@ -108,10 +108,10 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     val dropping = new AtomicBoolean(false)
     def enabled: Boolean = true
     def upsertMovie(m: ResolvedMovie): Unit =
-      if (!dropping.get) store.upsertMovie(m) else if (throwing) throw new RuntimeException("write failed")
+      if !dropping.get then store.upsertMovie(m) else if throwing then throw new RuntimeException("write failed")
     def deleteMovie(id: CardId): Unit = store.deleteMovie(id)
     def upsertScreening(s: CityScreening): Unit =
-      if (!dropping.get) store.upsertScreening(s) else if (throwing) throw new RuntimeException("write failed")
+      if !dropping.get then store.upsertScreening(s) else if throwing then throw new RuntimeException("write failed")
     def deleteScreening(id: ScreeningId): Unit = store.deleteScreening(id)
     def close(): Unit = ()
   }

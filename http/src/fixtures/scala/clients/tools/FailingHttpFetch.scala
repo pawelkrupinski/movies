@@ -20,7 +20,7 @@ import java.net.http.HttpTimeoutException
  *  GraphQL day query) needs the identical guard, and a fake that answered POST
  *  with a DIFFERENT exception type would let such a client's failure path pass
  *  its test while behaving differently in production. */
-class FailingHttpFetch(fault: (String, String) => Throwable) extends HttpFetch {
+open class FailingHttpFetch(fault: (String, String) => Throwable) extends HttpFetch {
 
   def this(status: Int) = this((method, url) => new HttpStatusException(status, method, url, retryAfter = None))
   def this() = this(503)

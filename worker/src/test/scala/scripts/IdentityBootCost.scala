@@ -84,10 +84,10 @@ object IdentityBootCost {
     val started = System.nanoTime
     slices.foreach(_.pass())   // the warm-up: classes loaded, the JIT's first tiers, each slice's lookups filled
     val passes = slices.map(s => s -> (1 to runs).map(_ => s.pass()))
-    val rows = for {
+    val rows = for
       phase       <- Phases
       (s, ofRuns) <- passes
-    } yield {
+    yield {
       val figures = ofRuns.map(_(phase))
       phase -> (s.name, Figure(figures.head.families, median(figures.map(_.bytes)), median(figures.map(_.nanos))))
     }

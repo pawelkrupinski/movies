@@ -19,11 +19,11 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
   private def poster(): BufferedImage = {
     val img = new BufferedImage(420, 630, BufferedImage.TYPE_INT_RGB)
     val rnd = new scala.util.Random(7)
-    for (x <- 0 until 420; y <- 0 until 630) img.setRGB(x, y, (rnd.nextInt(90) << 16) | ((80 + (x * y) % 120) << 8) | (y % 200))
+    for x <- 0 until 420; y <- 0 until 630 do img.setRGB(x, y, (rnd.nextInt(90) << 16) | ((80 + (x * y) % 120) << 8) | (y % 200))
     img
   }
 
-  private val synopsis = (1 to 30).map(i => if (i % 2 == 0) "podróż" else "Bohaterka").mkString(" ")
+  private val synopsis = (1 to 30).map(i => if i % 2 == 0 then "podróż" else "Bohaterka").mkString(" ")
   private val allFour  = OgCardRenderer.ratingBadges(Some(8.8), Some(74), Some(91), Some(7.9))
 
   private def base(title: String = "Diuna: Część pierwsza") =
@@ -39,9 +39,9 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
   private def ssim(a: BufferedImage, b: BufferedImage, x0: Int = 0, y0: Int = 0, w: Int = 1200, h: Int = 630): Double = {
     def lum(img: BufferedImage, x: Int, y: Int) = { val c = new Color(img.getRGB(x, y)); 0.299 * c.getRed + 0.587 * c.getGreen + 0.114 * c.getBlue }
     val (c1, c2) = (6.5025, 58.5225)
-    val scores = for (wx <- x0 until x0 + w - 7 by 8; wy <- y0 until y0 + h - 7 by 8) yield {
-      val pa = for (x <- wx until wx + 8; y <- wy until wy + 8) yield lum(a, x, y)
-      val pb = for (x <- wx until wx + 8; y <- wy until wy + 8) yield lum(b, x, y)
+    val scores = for wx <- x0 until x0 + w - 7 by 8; wy <- y0 until y0 + h - 7 by 8 yield {
+      val pa = for x <- wx until wx + 8; y <- wy until wy + 8 yield lum(a, x, y)
+      val pb = for x <- wx until wx + 8; y <- wy until wy + 8 yield lum(b, x, y)
       val (ma, mb) = (pa.sum / 64, pb.sum / 64)
       val va  = pa.map(v => (v - ma) * (v - ma)).sum / 63
       val vb  = pb.map(v => (v - mb) * (v - mb)).sum / 63
@@ -57,11 +57,11 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
     val g = img.createGraphics()
     g.setColor(new Color(0x00, 0xcc, 0xcc)); g.fillRect(0, 0, 1200, 630)
     g.setColor(new Color(0xfa, 0x32, 0x0a)); g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 28))
-    for (row <- 0 until 18) g.drawString("RT 91% IMDb 8.8 Metacritic 74 FW 7.9", 20, 40 + row * 34)
+    for row <- 0 until 18 do g.drawString("RT 91% IMDb 8.8 Metacritic 74 FW 7.9", 20, 40 + row * 34)
     g.dispose()
     def error(bytes: Array[Byte]): Double = {
       val back = ImageIO.read(new ByteArrayInputStream(bytes))
-      val diffs = for (x <- 0 until 1200 by 2; y <- 0 until 630 by 2) yield {
+      val diffs = for x <- 0 until 1200 by 2; y <- 0 until 630 by 2 yield {
         val (a, b) = (new Color(img.getRGB(x, y)), new Color(back.getRGB(x, y)))
         math.abs(a.getRed - b.getRed) + math.abs(a.getGreen - b.getGreen) + math.abs(a.getBlue - b.getBlue)
       }
@@ -88,7 +88,7 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
     val s = slot()
     val rated = OgCardRenderer.withBadges(base(), s, allFour)
     // Everything below the reserved badge rows is identical whatever the ratings are.
-    val moved = for (x <- 0 until 1200; y <- s.y + s.height until 630 if without.getRGB(x, y) != rated.getRGB(x, y)) yield (x, y)
+    val moved = for x <- 0 until 1200; y <- s.y + s.height until 630 if without.getRGB(x, y) != rated.getRGB(x, y) yield (x, y)
     moved shouldBe empty
   }
 

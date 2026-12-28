@@ -1,5 +1,7 @@
 package modules
 
+import scala.compiletime.asMatchable
+
 import models.{Cinema, CinemaCityChain, CineworldChain, City, Country, RegalChain}
 import org.scalatest.ParallelTestExecution
 import org.scalatest.flatspec.AnyFlatSpec
@@ -126,11 +128,11 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers with Parallel
           case l: Locale           => l
           case t: ScreeningTokens  => t.voiceover
         }
-        val foreignLocales = held.collect { case (path, l: Locale) if foreignLanguages(country)(l) => s"$path -> ${l.toLanguageTag}" }
+        val foreignLocales = held.map((path, value) => (path, value.asMatchable)).collect { case (path, l: Locale) if foreignLanguages(country)(l) => s"$path -> ${l.toLanguageTag}" }
         withClue(s"$code wiring holds a sibling deployment's language:\n${foreignLocales.mkString("\n")}\n") {
           foreignLocales shouldBe empty
         }
-        val tokens = held.collect { case (path, t: Option[?]) if t != country.voiceoverToken => s"$path -> $t" }
+        val tokens = held.map((path, value) => (path, value.asMatchable)).collect { case (path, t: Option[?]) if t != country.voiceoverToken => s"$path -> $t" }
         withClue(s"$code wiring holds another country's voice-over token:\n${tokens.mkString("\n")}\n") {
           tokens shouldBe empty
         }

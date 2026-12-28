@@ -4,7 +4,7 @@ import tools.SpecPool
 import tools.SliceHttp
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Success, Try}
 
 /**
@@ -44,7 +44,7 @@ object IdentitySliceCoverage {
 
   /** The slice directories under `paths`: each one holding `slice.json.gz`, or every one below it. */
   def slicesUnder(paths: Seq[Path]): Seq[Path] = paths.filter(Files.isDirectory(_)).flatMap { p =>
-    if (Files.exists(p.resolve("slice.json.gz"))) Seq(p)
+    if Files.exists(p.resolve("slice.json.gz")) then Seq(p)
     else {
       val walk = Files.walk(p)
       try walk.iterator().asScala.filter(d => Files.isDirectory(d) && Files.exists(d.resolve("slice.json.gz"))).toSeq finally walk.close()
@@ -88,12 +88,12 @@ object IdentitySliceCoverage {
     var lacking = Seq.empty[String]
     var round   = 0
     var closed  = false
-    while (!closed && round < rounds) {
+    while !closed && round < rounds do {
       round += 1
       val slice   = IdentitySlice.readSlice(dir)
       val (_, _, widened) = IdentitySlice.decidePinned(slice, Some(recordingOf(slice)))
       val added   = widened.widened
-      if (added.nonEmpty) SliceHttp.write(dir.resolve("http.jsonl.gz"), slice.http ++ added)
+      if added.nonEmpty then SliceHttp.write(dir.resolve("http.jsonl.gz"), slice.http ++ added)
       lacking = rendered(IdentitySlice.decidePinned(IdentitySlice.readSlice(dir))._3.lacking.asScala)
       closed = lacking.isEmpty || added.isEmpty
     }
@@ -133,8 +133,8 @@ object IdentitySliceCoverage {
       o.reportTo.foreach(f => Files.writeString(f, line + "\n", java.nio.file.StandardOpenOption.APPEND))
     }
     val started = tools.Stopwatch.start()
-    val dirs    = slicesUnder(if (o.slices.nonEmpty) o.slices else Roots)
-    if (dirs.isEmpty) throw Failed("no slice found")
+    val dirs    = slicesUnder(if o.slices.nonEmpty then o.slices else Roots)
+    if dirs.isEmpty then throw Failed("no slice found")
     val found   = coverage(dirs)
     val missing = found.filterNot(_.covered)
     println(f"identity-slice-coverage: ${dirs.size} slice(s) replayed in ${started.seconds}%.1fs; ${missing.size} lack answers or could not be decided " +
@@ -144,8 +144,8 @@ object IdentitySliceCoverage {
       val lines = missing.filter(_.failed.isEmpty).flatMap(c => recordingKey(c.recording).map(k => s"$k\t${c.country}")).distinct.sorted
       Files.writeString(file, lines.map(_ + "\n").mkString)
     }
-    if (missing.isEmpty) return
-    if (!o.repin) {
+    if missing.isEmpty then return
+    if !o.repin then {
       println("SLICE ANSWERS MISSING: the slices above ask requests their fixtures do not hold. Re-pin them all from their recordings: " +
         "scripts/identity-slice-coverage --repin")
       throw Failed(s"${missing.size} slice(s) lack answers")
@@ -153,18 +153,18 @@ object IdentitySliceCoverage {
     val recordings = o.recordings.getOrElse(throw Failed("--repin reads the recordings from --recordings DIR (the shared cache's recordings/)"))
     val left = missing.flatMap { c =>
       val recording = recordingKey(c.recording).map(k => recordings.resolve(k).resolve("pair/test/resources/fixtures"))
-      if (c.failed.nonEmpty) Some(s"${c.dir}: not re-pinned, ${c.failed.get}")
+      if c.failed.nonEmpty then Some(s"${c.dir}: not re-pinned, ${c.failed.get}")
       else recording.filter(r => Files.isDirectory(r.resolve("corpus"))) match {
         case None => Some(s"${c.dir}: not re-pinned, its recording ${c.recording} is not under $recordings (fetch it: " +
           s"scripts/identity-fetch-recording.sh ${recordingKey(c.recording).getOrElse("<run>")} <dir> ${c.country})")
         case Some(r) =>
           val still = repin(c.dir, recordingAt(r))
           println(s"  ${c.dir}: re-pinned from ${recordingKey(c.recording).get}, ${c.lacking.size} request(s) were lacking" +
-            (if (still.isEmpty) "" else s"; STILL lacks ${still.size}: ${still.take(5).mkString("; ")}"))
+            (if still.isEmpty then "" else s"; STILL lacks ${still.size}: ${still.take(5).mkString("; ")}"))
           Option.when(still.nonEmpty)(s"${c.dir}: still lacks ${still.size} request(s) after re-pinning")
       }
     }
-    if (left.nonEmpty) { left.foreach(l => println(s"NOT RE-PINNED: $l")); throw Failed(s"${left.size} slice(s) not re-pinned") }
+    if left.nonEmpty then { left.foreach(l => println(s"NOT RE-PINNED: $l")); throw Failed(s"${left.size} slice(s) not re-pinned") }
     println(s"identity-slice-coverage: ${missing.size} slice(s) re-pinned; commit their http.jsonl.gz")
   }
 }

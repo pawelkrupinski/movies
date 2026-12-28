@@ -31,7 +31,7 @@ class VenueDetailsSpec extends AnyFlatSpec with Matchers {
     val ownSite = new FakeDetailEnricher(Venue, "indy", Some(FilmDetail()))
     // the market's reader over the recording; the venue's own client is the only enricher, no venue reads Flicks
     val flicks  = new FlicksFilmPages(FlicksMarket.UnitedStates,
-      new ScriptedByUrlHttpFetch(url => if (url == FlicksPage) recorded else fail(s"asked $url")), LocalDate.of(2026, 10, 6))
+      new ScriptedByUrlHttpFetch(url => if url == FlicksPage then recorded else fail(s"asked $url")), LocalDate.of(2026, 10, 6))
     val details = new VenueDetails(Seq(flicks, ownSite), TmdbIdentityLookups.NoGaps)
   }
 

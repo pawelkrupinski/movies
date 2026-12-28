@@ -58,25 +58,25 @@ object IdentityCalibrationData {
     private val movieDirFiles: Map[Int, Seq[String]] = {
       val fromTrees = trees.flatMap { t =>
         val dir = t.resolve("api.themoviedb.org/3/movie")
-        if (!Files.isDirectory(dir)) Nil
+        if !Files.isDirectory(dir) then Nil
         else listed(dir).flatMap { p =>
           val name = p.getFileName.toString
           val id = Try(name.takeWhile(_ != '.').toInt).toOption
           id.toSeq.flatMap { i =>
-            if (Files.isDirectory(p)) listed(p).map(q => i -> q.toString)
+            if Files.isDirectory(p) then listed(p).map(q => i -> q.toString)
             else Seq(i -> p.toString)
           }
         }
       }
       val fromResponses = responses.keys.toSeq.flatMap { k =>
         val rest = k.stripPrefix("api.themoviedb.org/3/movie/")
-        if (rest == k) Nil else Try(rest.takeWhile(c => c != '.' && c != '/').toInt).toOption.map(_ -> s"response:$k").toSeq
+        if rest == k then Nil else Try(rest.takeWhile(c => c != '.' && c != '/').toInt).toOption.map(_ -> s"response:$k").toSeq
       }
       (fromTrees ++ fromResponses).groupMap(_._1)(_._2)
     }
 
     private def body(ref: String): Option[String] =
-      if (ref.startsWith("response:")) responses.get(ref.stripPrefix("response:"))
+      if ref.startsWith("response:") then responses.get(ref.stripPrefix("response:"))
       else Try(new String(Files.readAllBytes(Path.of(ref)), StandardCharsets.UTF_8)).toOption
 
     private def fixture(key: String): Option[String] =
@@ -99,7 +99,7 @@ object IdentityCalibrationData {
     /** The recorded answer to `TmdbClient`'s yearless title search, `None` when not recorded. */
     /** Every film `queries` returned, by TMDB id, with its best rank from 0. */
     def bestRanked(queries: Seq[String]): Map[Int, (Hit, Int)] =
-      queries.flatMap(search(_).toSeq.flatMap(_.zipWithIndex)).groupMapReduce(_._1.id)(identity)((a, b) => if (a._2 <= b._2) a else b)
+      queries.flatMap(search(_).toSeq.flatMap(_.zipWithIndex)).groupMapReduce(_._1.id)(identity)((a, b) => if a._2 <= b._2 then a else b)
 
     def search(query: String): Option[Seq[Hit]] = searchCache.getOrElseUpdate(query, {
       val url = s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=" +
@@ -121,7 +121,7 @@ object IdentityCalibrationData {
 
   /** A hard-cluster responses file (`"GET <url>" → {"text": body}`) keyed by fixture name. */
   def responsesFile(path: Path): Map[String, String] =
-    if (!Files.exists(path)) Map.empty
+    if !Files.exists(path) then Map.empty
     else Json.parse(readGz(path)).as[JsObject].fields.toMap.filter { case (k, _) => k.startsWith("GET https://api.themoviedb.org/") }.flatMap { case (k, v) =>
       val url = k.stripPrefix("GET ").trim
       (v \ "text").asOpt[String].orElse(v.asOpt[String]).map(FixtureTree.fixtureKey(url) -> _)
@@ -133,7 +133,7 @@ object IdentityCalibrationData {
 
   /** `prod-<db>.jsonl` as `scripts/identity-calibrate/extract-prod.js` wrote it. */
   def prodSnapshot(path: Path): ProdSnapshot =
-    if (!Files.exists(path)) ProdSnapshot(Map.empty, Nil)
+    if !Files.exists(path) then ProdSnapshot(Map.empty, Nil)
     else {
       val films = Map.newBuilder[String, ProdFilm]
       val slots = Seq.newBuilder[(String, String, JsObject)]
@@ -193,11 +193,11 @@ object IdentityCalibrationData {
         val cinema: Cinema = row.cinema
         row.films.foreach { cm =>
           val lk = ListingKey.of(cinema, cm).toString
-          if (seen.add(lk)) {
+          if seen.add(lk) then {
             val raw  = cm.movie.rawTitle.getOrElse(cm.movie.title)
             val slot = s"${cinema.displayName}$Separator${ScrapeListing.slotKey(cinema, cm.movie.title, normalizer)}"
             val film = bySlotKey.get(slot).orElse(byRaw.get((cinema.displayName, raw))).orElse(byRaw.get((cinema.displayName, cm.movie.title)))
-            if (film.isDefined) used += slot
+            if film.isDefined then used += slot
             out += Obs(idx, country.code, cinema.displayName, lk, listingOf(cm, decorations), cm.filmUrl.filter(_.trim.nonEmpty),
               cm.externalIds, source, film)
             idx += 1
@@ -214,7 +214,7 @@ object IdentityCalibrationData {
     val out = Seq.newBuilder[Obs]
     var idx = startIdx
     prod.slots.foreach { case (film, slotKey, slot) =>
-      if (!usedSlots.contains(slotKey)) {
+      if !usedSlots.contains(slotKey) then {
         val venue = slotKey.takeWhile(_ != Separator.head)
         val title = (slot \ "title").asOpt[String].getOrElse("")
         val raw   = (slot \ "rawTitle").asOpt[String]
@@ -223,7 +223,7 @@ object IdentityCalibrationData {
         val url   = (slot \ "filmUrl").asOpt[String].filter(_.trim.nonEmpty)
         val lk    = url.fold[ListingKey](ListingKey.Published(venue, raw.getOrElse(title), year, dirs.sorted))(
           u => ListingKey.Native(venue, u, raw.getOrElse(title))).toString
-        if (title.nonEmpty && seen.add(lk)) {
+        if title.nonEmpty && seen.add(lk) then {
           out += Obs(idx, country.code, venue, lk,
             MeasuredListing(title, raw, (slot \ "originalTitle").asOpt[String].filter(_.trim.nonEmpty), year,
               (slot \ "runtimeMinutes").asOpt[Int].filter(_ > 0), dirs, (slot \ "countries").asOpt[Seq[String]].getOrElse(Nil),
@@ -242,8 +242,8 @@ object IdentityCalibrationData {
   /** Do the two listings' chains publish an id in a common namespace, and is it the same? */
   def sharedChainId(a: Obs, b: Obs): IdentityMeasures.SharedChainId = {
     val common = a.chainIds.keySet intersect b.chainIds.keySet
-    if (common.isEmpty) IdentityMeasures.SharedChainId.Unshared
-    else if (common.exists(k => a.chainIds(k) == b.chainIds(k))) IdentityMeasures.SharedChainId.Same
+    if common.isEmpty then IdentityMeasures.SharedChainId.Unshared
+    else if common.exists(k => a.chainIds(k) == b.chainIds(k)) then IdentityMeasures.SharedChainId.Same
     else IdentityMeasures.SharedChainId.Different
   }
 

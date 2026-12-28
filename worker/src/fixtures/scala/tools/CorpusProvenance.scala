@@ -37,7 +37,7 @@ final case class CorpusDiff(
 
   /** One line, for a failure message. */
   def summary: String =
-    if (identical) "identical content"
+    if identical then "identical content"
     else {
       val drops = coverageDrops.map(c => s"${c.field} ${c.before.percent} → ${c.after.percent}")
       (Seq(s"+${venuesAdded.size}/−${venuesRemoved.size} venues",
@@ -45,8 +45,8 @@ final case class CorpusDiff(
     }
 
   def markdown: String = {
-    def names(ns: Seq[String]) = if (ns.isEmpty) "—" else ns.take(CorpusDiff.ListedVenues).mkString(", ") +
-      (if (ns.size > CorpusDiff.ListedVenues) s" … (+${ns.size - CorpusDiff.ListedVenues})" else "")
+    def names(ns: Seq[String]) = if ns.isEmpty then "—" else ns.take(CorpusDiff.ListedVenues).mkString(", ") +
+      (if ns.size > CorpusDiff.ListedVenues then s" … (+${ns.size - CorpusDiff.ListedVenues})" else "")
     val films = filmDeltas.map { case (t, b, a) => f"| $t | $b | $a | ${a - b}%+d |" }
     val fields = coverage.map(c => s"| ${c.field} | ${c.before.percent} | ${c.after.percent} |")
     (Seq(s"- venues added (${venuesAdded.size}): ${names(venuesAdded)}",
@@ -60,7 +60,7 @@ object CorpusDiff {
 
   /** How many listings carried a field, out of how many listings there were. */
   final case class Share(present: Int, of: Int) {
-    def share: Double      = if (of == 0) 0.0 else present.toDouble / of
+    def share: Double      = if of == 0 then 0.0 else present.toDouble / of
     def percent: String    = f"${share * 100}%.1f%% ($present/$of)"
   }
   final case class FieldCoverage(field: String, before: Share, after: Share)

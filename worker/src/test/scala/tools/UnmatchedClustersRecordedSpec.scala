@@ -4,7 +4,7 @@ import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import services.identity.measures._
+import services.identity.measures.*
 import java.nio.file.Files
 import services.identity.vocabulary.Answer
 

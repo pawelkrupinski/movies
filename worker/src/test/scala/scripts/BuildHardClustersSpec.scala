@@ -10,7 +10,7 @@ import java.nio.file.Files
 /** What the hard-cluster ratchet adds: the findings it reads, the ones it already holds, and the corpora it grows from. */
 class BuildHardClustersSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
-  import BuildHardClusters._
+  import BuildHardClusters.*
 
   private def finding(code: String, title: String) = Seed(code, title, Reason.Finding.label)
 

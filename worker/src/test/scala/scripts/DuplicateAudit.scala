@@ -40,7 +40,7 @@ object DuplicateAudit {
   def main(args: Array[String]): Unit = {
     val configuration = _root_.settings.ProcessConfiguration.resolve()
     val repository = AmbientMovieRepository.open(configuration, java.time.Clock.systemUTC())
-    if (!repository.enabled) { println("MONGODB_URI not set."); sys.exit(1) }
+    if !repository.enabled then { println("MONGODB_URI not set."); sys.exit(1) }
 
     val rows: Seq[StoredMovieRecord] = repository.findAll()
     println(s"@@ ${rows.size} rows read")
@@ -52,7 +52,7 @@ object DuplicateAudit {
     val titleNormalizer = repository.normalizer
     def titleKey(t: String): String = titleNormalizer.sanitize(t)
     def directorKey(d: Seq[String]): String =
-      if (d.nonEmpty) titleNormalizer.sanitize(d.mkString(", ")) else ""
+      if d.nonEmpty then titleNormalizer.sanitize(d.mkString(", ")) else ""
 
     auditStrategy("Strategy 1: by sanitized title alone (drop year)", rows)(r => titleKey(r.title))
     auditStrategy("Strategy 2: by (sanitized title, normalized director)", rows) { r =>
@@ -83,13 +83,13 @@ object DuplicateAudit {
   /** Title groups where merging is UNSAFE (different imdbIds → different films sharing a title key). */
   private def reportUnsafeCollapses(byTitle: Map[String, Seq[StoredMovieRecord]]): Unit = {
     val unsafe = byTitle.filter { case (_, group) => group.flatMap(_.record.imdbId).toSet.size > 1 }
-    if (unsafe.nonEmpty) {
+    if unsafe.nonEmpty then {
       println()
       println(s"════ Unsafe title-only collapses (different imdbIds — would corrupt) ════")
       unsafe.toSeq.sortBy(-_._2.size).foreach { case (key, group) =>
         println(s"  key='$key'  rows=${group.size}  imdbIds=${group.flatMap(_.record.imdbId).toSet.mkString(", ")}")
         group.foreach(r =>
-          println(s"    · '${r.title}' (${r.year.fold("?")(_.toString)})  imdb=${r.record.imdbId.fold("—")(_.toString)}  director=${if (r.record.director.nonEmpty) r.record.director.mkString(", ") else "—"}")
+          println(s"    · '${r.title}' (${r.year.fold("?")(_.toString)})  imdb=${r.record.imdbId.fold("—")(_.toString)}  director=${if r.record.director.nonEmpty then r.record.director.mkString(", ") else "—"}")
         )
       }
     }
@@ -109,7 +109,7 @@ object DuplicateAudit {
     var inconsistent = 0
     multi.foreach { case (_, group) =>
       val imdbIds = group.flatMap(_.record.imdbId).toSet
-      if (imdbIds.size <= 1) consistent += 1 else inconsistent += 1
+      if imdbIds.size <= 1 then consistent += 1 else inconsistent += 1
     }
 
     println(s"  total rows:                 ${rows.size}")

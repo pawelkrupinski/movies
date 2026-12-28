@@ -39,8 +39,8 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val scheduler = new ManualScheduler(clock)
     val broken = new AtomicBoolean(false)
     // Unreadable once, right after the first run: the read that picks the next run's delay.
-    def interval: FiniteDuration = if (broken.get) { broken.set(false); throw new IllegalStateException("config unreadable") } else 20.millis
-    val task = new ClaimedPeriodicTask("unread-interval", () => { if (runs.incrementAndGet() == 1) broken.set(true); TickRun.Completed },
+    def interval: FiniteDuration = if broken.get then { broken.set(false); throw new IllegalStateException("config unreadable") } else 20.millis
+    val task = new ClaimedPeriodicTask("unread-interval", () => { if runs.incrementAndGet() == 1 then broken.set(true); TickRun.Completed },
       interval, 20.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
     runOver(Duration.ofMillis(20 + tools.PeriodicLoop.MinimumFallbackDelay.toMillis), task, scheduler)
     runs.get() should be >= 2
@@ -55,8 +55,8 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val broken = new AtomicBoolean(false)
     // Readable again after 100 broken reads, so a spinning schedule ends and the count shows it.
     def interval: FiniteDuration =
-      if (!broken.get) 1.hour
-      else if (reads.incrementAndGet() >= 100) 1.hour
+      if !broken.get then 1.hour
+      else if reads.incrementAndGet() >= 100 then 1.hour
       else throw new IllegalStateException("config unreadable")
     val task = new ClaimedPeriodicTask("zero-initial-delay", () => TickRun.Completed, interval, 0.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
     task.start()
@@ -79,7 +79,7 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
       def now(): Instant = clock.instant()
     }
     val runs = new AtomicInteger
-    val task = new ClaimedPeriodicTask("recorded-job", () => { if (runs.incrementAndGet() == 2) throw new IllegalStateException("boom"); TickRun.Completed },
+    val task = new ClaimedPeriodicTask("recorded-job", () => { if runs.incrementAndGet() == 2 then throw new IllegalStateException("boom"); TickRun.Completed },
       20.millis, 5.millis, new InMemoryScheduledRunStore, clock, ticks, tools.SpecThreadPools.scheduling(scheduler))
     task.start()
     scheduler.advance(Duration.ofMillis(5 + 20 + 20)) // three runs: fine, throws, fine

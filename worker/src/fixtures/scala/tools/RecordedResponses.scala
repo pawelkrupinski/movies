@@ -1,6 +1,8 @@
 package tools
 
-import play.api.libs.json._
+import scala.compiletime.asMatchable
+
+import play.api.libs.json.*
 
 import java.io.FileOutputStream
 import java.net.URI
@@ -9,7 +11,7 @@ import java.nio.file.{Files, Path, Paths}
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 /**
@@ -41,7 +43,7 @@ final class RecordedResponses private (
   source:  Option[HttpFetch],
   refused: Set[String]
 ) extends HttpFetch {
-  import RecordedResponses._
+  import RecordedResponses.*
 
   private val missCount = new AtomicInteger(0)
   private val missed    = ConcurrentHashMap.newKeySet[String]()
@@ -63,7 +65,7 @@ final class RecordedResponses private (
   private def answer(method: String, url: String, body: Option[String],
                      ask: HttpFetch => Any, binary: Boolean = false): Array[Byte] = {
     val host = Option(new URI(url).getHost).getOrElse("")
-    if (clients.tools.FixtureTree.hostIn(refused, host))
+    if clients.tools.FixtureTree.hostIn(refused, host) then
       throw new HttpStatusException(404, method, url, None)
     val key = CachingEnrichmentFetch.keyOf(method, url, body)
     val entry = Option(entries.get(key)).getOrElse {
@@ -73,7 +75,7 @@ final class RecordedResponses private (
           throw new HttpStatusException(404, method, url, None)
         case Some(s) =>
           val recorded =
-            try ask(s) match {
+            try ask(s).asMatchable match {
               case bytes: Array[Byte] => CachedResponse.ofBytes(bytes)
               case text: String if binary => CachedResponse.ofBytes(text.getBytes(StandardCharsets.UTF_8))
               case text: String       => CachedResponse.Body(text)
@@ -129,7 +131,7 @@ object RecordedResponses {
 
   private def load(path: Path): ConcurrentHashMap[String, CachedResponse] = {
     val map = new ConcurrentHashMap[String, CachedResponse]()
-    if (Files.exists(path)) {
+    if Files.exists(path) then {
       val in = new GZIPInputStream(Files.newInputStream(path))
       val text = try new String(in.readAllBytes(), StandardCharsets.UTF_8) finally in.close()
       Json.parse(text).as[JsObject].fields.foreach { case (k, v) => map.put(k, entryOf(v)) }

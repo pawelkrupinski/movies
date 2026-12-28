@@ -74,11 +74,11 @@ object BackfillReadModel {
       expectedMovieIds.contains(filmId) && !filmsWithProjectedScreenings.contains(filmId)
 
     val staleMovies =
-      if (expectedMovieIds.isEmpty) Seq.empty
+      if expectedMovieIds.isEmpty then Seq.empty
       else readModel.findAllMovies().filterNot(m => expectedMovieIds.contains(m._id))
     staleMovies.foreach(m => readModel.deleteMovie(m._id))
     val staleScreenings =
-      if (expectedMovieIds.isEmpty) Seq.empty
+      if expectedMovieIds.isEmpty then Seq.empty
       else readModel.findAllScreenings().filter { s =>
         !expectedScreeningIds.contains(s._id) && !readLooksTruncatedFor(s.filmId)
       }
@@ -118,7 +118,7 @@ object BackfillReadModel {
       val (movies, screenings, prunedM, prunedS) = run(movieRepository, readModelRepository)
       val secs = started.seconds
       println(f"@@ done in $secs%.1fs — wrote web_movies=$movies, web_screenings=$screenings" +
-              s"${if (prunedM + prunedS > 0) s" (pruned $prunedM movie + $prunedS screening stale document(s))" else ""}")
+              s"${if prunedM + prunedS > 0 then s" (pruned $prunedM movie + $prunedS screening stale document(s))" else ""}")
     } finally conn.close()
   }
 }

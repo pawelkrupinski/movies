@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import org.slf4j.Logger.ROOT_LOGGER_NAME
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Guards that the worker's real `logback.xml` ships logs to a PERSISTENT file

@@ -36,7 +36,7 @@ import tools.KeysetScan
  * When `sharedDb` is `None` (Mongo disabled in local dev / tests without a
  * cluster) the repository is a silent no-op, mirroring `MongoMovieRepository`.
  */
-class MongoReadModelRepository(
+open class MongoReadModelRepository(
   sharedDb:             Option[MongoDatabase],
   // The composition root's monotonic clock: each change stream's decoder log throttle times on it.
   stopwatch:            tools.Stopwatch,

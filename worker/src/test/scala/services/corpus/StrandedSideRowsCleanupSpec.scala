@@ -86,7 +86,7 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     val (repository, _) = repositoryWithStrandedRow()
     val scheduler = new HeldScheduler
     val cleanup   = new StrandedSideRowsCleanup(repository,
-      () => if (retiredFails) throw new RuntimeException("mongo went away") else RetiredVenueRows.none, () => (), () => true,
+      () => if retiredFails then throw new RuntimeException("mongo went away") else RetiredVenueRows.none, () => (), () => true,
       scheduler, ticks)
     afterwards(cleanup.stop()) {
       cleanup.start()
@@ -182,7 +182,7 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     var swept      = 0
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
       override def deleteStrandedSideRows(): StrandedSideRows =
-        if (failures > 0) { failures -= 1; throw new RuntimeException("mongo went away") }
+        if failures > 0 then { failures -= 1; throw new RuntimeException("mongo went away") }
         else { swept += 1; super.deleteStrandedSideRows() }
     }
     // A Thursday, the backstop's day.

@@ -6,8 +6,8 @@ import org.bson.{BsonArray, BsonDocument, BsonDouble, BsonInt32, BsonNull, BsonS
 import org.bson.json.{JsonMode, JsonWriterSettings}
 
 import services.identity.agreement.{AgreementStage, AgreementStageComposition, FamilyAnswers, InMemoryAgreementVerdicts}
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import services.identity.vocabulary.VoterFamily
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, CatalogueLinkPages, CatalogueQuestion, DetailFacts, Hit, PosterAnswers, ProseWords, Question}
 
 /**
@@ -78,7 +78,7 @@ object UnmatchedClusters {
       .flatMap(id => castOf(id).map(cast => id -> Option(cast)))
     val films = capture.films.collect { case (id, Some(film)) if film.originalLanguage.isEmpty || film.genreBits == 0 =>
       recordOf(id).map(recorded => id -> Option(film.copy(originalLanguage = film.originalLanguage.orElse(recorded.originalLanguage),
-        genreBits = if (film.genreBits != 0) film.genreBits else recorded.genreBits)))
+        genreBits = if film.genreBits != 0 then film.genreBits else recorded.genreBits)))
     }.flatten.filter { case (id, film) => !capture.films.get(id).contains(film) }
     capture.copy(casts = capture.casts ++ casts, films = capture.films ++ films)
   }
@@ -158,7 +158,7 @@ object UnmatchedClusters {
     val docs = documents.getOrElse { val all = new InMemoryTmdbDocuments; all.put(TmdbKind.Family, capture.families.toSeq); all }
     val store = new FamilyAnswerStore(docs, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val lookups = new Replay(capture)
-    agree(if (decisions.isEmpty) capture.decisions else decisions, capture.listings, lookups,
+    agree(if decisions.isEmpty then capture.decisions else decisions, capture.listings, lookups,
       familiesOf(capture.country).map(f => f -> families(store.answers(f))).toMap, version = 1,
       imdb => capture.finds.get(imdb).fold[Answer[Option[TmdbId]]](Answer.Unknown)(Answer.Known(_)), normalizer.getOrElse(TitleNormalizer.forCountry(capture.country)),
       posters(new PosterAnswerStore(store, SpecClock.Pinned)), modules.wiring.AgreementWiring.identities(capture.country.code),
@@ -207,7 +207,7 @@ object UnmatchedClusters {
     /** Every id it is known by: TMDB's, IMDb's, the one it stands on, and each agreeing family's own ("filmweb:880000",
      *  "wikidata:Q1"). */
     def ids: Set[String] = tmdb.map(id => s"tmdb:$id").toSet ++ imdb.map(id => s"imdb:$id") ++ standsOn ++
-      agreed.map { case (family, id) => s"${if (family == "wiki") "wikidata" else family}:$id" }
+      agreed.map { case (family, id) => s"${if family == "wiki" then "wikidata" else family}:$id" }
     def film: String = tmdb.fold(imdb.fold(standsOn.getOrElse(""))(id => s"imdb:$id"))(id => s"tmdb:$id")
   }
 
@@ -246,7 +246,7 @@ object UnmatchedClusters {
     val now = takes.map(take => take -> verdict(take, labels)).map {
       case (take, TakeJudgements.Verdict.Denied)    => of("WRONG", take)
       case (take, TakeJudgements.Verdict.Unjudged)  => of("UNJUDGED", take)
-      case (take, TakeJudgements.Verdict.Confirmed) => of(if (expected(line(take))) "RIGHT" else "NEW", take)
+      case (take, TakeJudgements.Verdict.Confirmed) => of(if expected(line(take)) then "RIGHT" else "NEW", take)
     }
     val right  = takes.filter(take => verdict(take, labels) == TakeJudgements.Verdict.Confirmed).map(line).toSet
     val byLine = takes.groupBy(take => (take.country, take.venue, take.rawTitle))
@@ -297,7 +297,7 @@ object UnmatchedClusters {
 
   def takeLine(take: Take): String = Seq(take.country, take.venue, take.rawTitle, take.film, take.title).mkString("\t")
   def readTakeLines(path: Path): Set[(String, String, String, String)] =
-    if (!Files.exists(path)) Set.empty
+    if !Files.exists(path) then Set.empty
     else Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.drop(1).filter(_.nonEmpty).map(_.split("\t", -1)).map(a => (a(0), a(1), a(2), a(3))).toSet
 
   // ── the known-wrong takes: the WRONG takes no safe fix removes, a list that only shrinks ──
@@ -333,7 +333,7 @@ object UnmatchedClusters {
     val overviews  = new ConcurrentHashMap[TmdbId, Option[ProseWords]]()
     override def hasDetail(listing: Listing): Boolean = {
       val has = inner.hasDetail(listing)
-      if (has) withDetail.add(ListingKey.serialised(listing.key))
+      if has then withDetail.add(ListingKey.serialised(listing.key))
       has
     }
     override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
@@ -405,7 +405,7 @@ object UnmatchedClusters {
    *  code's model, as it is none to production's once it stops scraping it -- left out, and named. */
   private def placedListings(path: Path, listings: Seq[BsonDocument]): Seq[Listing] = {
     val (placed, retired) = listings.partition(ListingBson.placeable)
-    if (retired.nonEmpty) System.err.println(s"$path: ${retired.size} listing(s) of venue(s) this roster no longer has left out: " +
+    if retired.nonEmpty then System.err.println(s"$path: ${retired.size} listing(s) of venue(s) this roster no longer has left out: " +
       retired.map(_.getString("cinema").getValue).distinct.sorted.mkString(", "))
     placed.map(ListingBson.of)
   }
@@ -418,22 +418,22 @@ object UnmatchedClusters {
     Capture(country,
       placedListings(path, docs("listings")),
       docs("decisions").map(ResolverDecisionBson.decode),
-      (docs("queries") ++ (if (d.containsKey("titleCredits")) docs("titleCredits") else Nil))
+      (docs("queries") ++ (if d.containsKey("titleCredits") then docs("titleCredits") else Nil))
         .map(q => queryOf(q) -> q.getArray("hits").getValues.asScala.toSeq.map(h => hitOf(h.asDocument))).toMap,
       docs("films").map(f => TmdbId(f.getInt32("id").getValue) -> IdentityAnswerBson.filmOf(f.get("film"))).toMap,
       docs("details").map(x => x.getString("key").getValue -> Option(x.get("detail")).filterNot(_.isNull).map(v => detailOf(v.asDocument))).toMap,
       d.getArray("withDetail").getValues.asScala.map(_.asString.getValue).toSet,
       docs("families").map(f => f.getString("_id").getValue -> f.getDocument("doc")).toMap,
       docs("finds").map(f => ImdbId(f.getString("imdb").getValue) -> Option(f.get("tmdb")).filterNot(_.isNull).map(id => TmdbId(id.asNumber.intValue))).toMap,
-      (if (d.containsKey("casts")) docs("casts") else Nil).map(f => TmdbId(f.getInt32("id").getValue) -> Option(f.get("cast")).filterNot(_.isNull).map(_ => stringsOf(f, "cast"))).toMap,
-      (if (d.containsKey("unreachable")) docs("unreachable") else Nil).map { u =>
+      (if d.containsKey("casts") then docs("casts") else Nil).map(f => TmdbId(f.getInt32("id").getValue) -> Option(f.get("cast")).filterNot(_.isNull).map(_ => stringsOf(f, "cast"))).toMap,
+      (if d.containsKey("unreachable") then docs("unreachable") else Nil).map { u =>
         val label = u.getString("family").getValue
         VoterFamily.values.find(_.label == label).getOrElse(sys.error(s"no family $label in $path")) -> u.getString("question").getValue
       }.toSet,
-      (if (d.containsKey("live")) docs("live") else Nil).map(l => l.getString("request").getValue -> l.getString("body").getValue).toMap,
-      (if (d.containsKey("overviews")) docs("overviews") else Nil).map(f => TmdbId(f.getInt32("id").getValue) ->
+      (if d.containsKey("live") then docs("live") else Nil).map(l => l.getString("request").getValue -> l.getString("body").getValue).toMap,
+      (if d.containsKey("overviews") then docs("overviews") else Nil).map(f => TmdbId(f.getInt32("id").getValue) ->
         Option(f.get("words")).filterNot(_.isNull).map(w => ProseWords.ofHashes(w.asArray.getValues.asScala.toSeq.map(_.asNumber.intValue)))).toMap,
-      (if (d.containsKey("unreachableCatalogue")) d.getArray("unreachableCatalogue").getValues.asScala.toSeq else Nil)
+      (if d.containsKey("unreachableCatalogue") then d.getArray("unreachableCatalogue").getValues.asScala.toSeq else Nil)
         .flatMap(id => Question.parse(id.asString.getValue).collect { case Question.Catalogue(question) => question }).toSet)
   }
 
@@ -466,7 +466,7 @@ object UnmatchedClusters {
     Hit(TmdbId(d.getInt32("id").getValue), d.getString("title").getValue, opt(d, "originalTitle"), optInt(d, "year"), d.getNumber("popularity").doubleValue)
   private def detailDoc(f: DetailFacts): BsonDocument = {
     val d = new BsonDocument("directors", strings(f.directors)).append("countries", strings(f.countries))
-    if (f.cast.nonEmpty) d.append("cast", strings(f.cast))
+    if f.cast.nonEmpty then d.append("cast", strings(f.cast))
     putInt(d, "year", f.year); putInt(d, "runtime", f.runtime); put(d, "originalTitle", f.originalTitle); put(d, "synopsis", f.synopsis)
   }
   private def detailOf(d: BsonDocument): DetailFacts =

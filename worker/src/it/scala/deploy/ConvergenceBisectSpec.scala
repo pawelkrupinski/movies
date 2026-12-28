@@ -48,12 +48,12 @@ class ConvergenceBisectSpec extends AnyFlatSpec with Matchers with tools.SuiteCo
       s"""if [ "$${1:-}" = "+%s" ]; then cat "$clock"; else exec /bin/date "$$@"; fi
          |""".stripMargin)
     private val skipped =
-      if (untestable.isEmpty) "__none__" else untestable.map(n => s"\"pipeline change $n\"").mkString("|")
+      if untestable.isEmpty then "__none__" else untestable.map(n => s"\"pipeline change $n\"").mkString("|")
     val step: Path = repo.script("step.sh",
       s"""git log -1 --format=%s >> "$steps"
          |echo $$(( $$(cat "$clock") + $${STEP_MINUTES:-0} * 60 )) > "$clock"
          |case "$$(git log -1 --format=%s)" in $skipped) exit 125 ;; esac
-         |${if (redEverywhere) "exit 1" else ""}
+         |${if redEverywhere then "exit 1" else ""}
          |grep -q bad worker/src/main/State.scala && exit 1 || exit 0
          |""".stripMargin)
     def tested: Seq[String] = Files.readString(steps).linesIterator.toSeq
@@ -74,10 +74,10 @@ class ConvergenceBisectSpec extends AnyFlatSpec with Matchers with tools.SuiteCo
       val repo = new ScratchGitRepository(tempDirectory)
       val good = repo.commit("base", "worker/src/main/State.scala" -> "ok\n")
       val pipeline = (1 to 6).map { n =>
-        if (n == 3) repo.commit("ios: tweak", "ios/App.swift" -> "// app only\n")
-        if (n == 5) repo.commit("docs: note", "docs/note.md" -> "words\n")
+        if n == 3 then repo.commit("ios: tweak", "ios/App.swift" -> "// app only\n")
+        if n == 5 then repo.commit("docs: note", "docs/note.md" -> "words\n")
         repo.commit(s"pipeline change $n",
-          "worker/src/main/State.scala" -> (if (n >= badAt) "bad\n" else "ok\n"),
+          "worker/src/main/State.scala" -> (if n >= badAt then "bad\n" else "ok\n"),
           s"worker/src/main/Change$n.scala" -> s"// $n\n")
       }
       Mainline(repo, good, pipeline)
@@ -248,7 +248,7 @@ class ConvergenceBisectSpec extends AnyFlatSpec with Matchers with tools.SuiteCo
       val gh = history.repo.script("gh",
         s"""case "$$1 $$2" in
            |  "run list")  printf '20 ${history.firstBad}\\n10 ${history.good}\\n' ;;
-           |  "run view")  ${if (viewFails) "echo 'HTTP 502' >&2; exit 1" else "exit 0"} ;;
+           |  "run view")  ${if viewFails then "echo 'HTTP 502' >&2; exit 1" else "exit 0"} ;;
            |esac
            |exit 0
            |""".stripMargin)

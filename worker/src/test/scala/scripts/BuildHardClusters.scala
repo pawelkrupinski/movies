@@ -6,7 +6,7 @@ import tools.{CommandLine, CorpusFixture, HardClusters}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Builds and grows the hard-cluster fixture `HardClusterConvergenceIntegrationSpec`
@@ -81,12 +81,12 @@ object BuildHardClusters {
 
   private def extend(dir: String, titlesFile: String)(using LatestTitleYear): Unit = {
     val found = fresh(findings(Files.readAllLines(Paths.get(titlesFile), StandardCharsets.UTF_8).asScala.toSeq), HardClusters.readSeeds())
-    if (found.isEmpty) println("[hard-clusters] every finding is already in the fixture")
+    if found.isEmpty then println("[hard-clusters] every finding is already in the fixture")
     extensions(found, dir).foreach {
       case (code, None, seeds) => System.err.println(s"[hard-clusters] $code: no corpus in $dir — skipped ${seeds.size} finding(s)")
       case (code, Some((country, path)), seeds) =>
         val key      = HardClusters.corpusKey(country)
-        val existing = if (CorpusFixture.exists(key)) CorpusFixture.read(key) else Nil
+        val existing = if CorpusFixture.exists(key) then CorpusFixture.read(key) else Nil
         val before   = existing.map(_.films.size).sum
         val grown    = HardClusters.extend(country, existing, CorpusFixture.readFrom(path), seeds)
         val _ = CorpusFixture.write(key, grown)

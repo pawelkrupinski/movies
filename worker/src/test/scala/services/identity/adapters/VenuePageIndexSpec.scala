@@ -23,7 +23,7 @@ import services.venuepages.{InMemoryVenuePageStore, VenuePage, VenuePageKey}
 import tools.HttpStatusException
 
 import java.time.{Instant, LocalDateTime}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.ObservationReads
 import services.identity.vocabulary.Answer
 import services.identity.vocabulary.DetailFacts
@@ -86,7 +86,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val reported = scala.collection.mutable.ArrayBuffer.empty[String]
     var failing  = true
     val flaky = new services.venuepages.ForwardingVenuePageStore(pages) {
-      override def get(key: VenuePageKey) = if (failing) throw new IllegalStateException("timed out") else pages.get(key)
+      override def get(key: VenuePageKey) = if failing then throw new IllegalStateException("timed out") else pages.get(key)
     }
     val index    = new VenuePageIndex(flaky, reported += _)
     val enricher = new FakeDetailEnricher(KinoApollo, Group)
@@ -141,7 +141,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     var failNextScan = true
     new services.venuepages.ForwardingVenuePageStore(pages) {
       override def foreach(onPage: VenuePage => Unit): tools.ScanOutcome =
-        if (failNextScan) { failNextScan = false; pages.get(VenuePageKey(Group, "http://a")).foreach(onPage); tools.ScanOutcome.of(whole = false, "scan fails on purpose") }
+        if failNextScan then { failNextScan = false; pages.get(VenuePageKey(Group, "http://a")).foreach(onPage); tools.ScanOutcome.of(whole = false, "scan fails on purpose") }
         else pages.foreach(onPage)
     }
   }

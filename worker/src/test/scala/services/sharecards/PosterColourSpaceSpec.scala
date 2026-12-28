@@ -23,7 +23,7 @@ class PosterColourSpaceSpec extends AnyFlatSpec with Matchers with ScratchDirect
 
   import PosterColourSpaceSpec.{file, image, posters, rendersThrough, serviceRendering}
 
-  for ((what, poster) <- posters) {
+  for (what, poster) <- posters do {
     s"$what" should "render through the JDK decode" in rendersThrough(new VipsPosterShrinker(binary = None), poster)
   }
 
@@ -35,7 +35,7 @@ class PosterColourSpaceSpec extends AnyFlatSpec with Matchers with ScratchDirect
     }
     val shrinker = new PosterShrinker {
       def coverSlot(f: Path): Either[String, BufferedImage] =
-        if (new String(Files.readAllBytes(f), "UTF-8") == broken) throw new javax.imageio.IIOException("Bogus input colorspace")
+        if new String(Files.readAllBytes(f), "UTF-8") == broken then throw new javax.imageio.IIOException("Bogus input colorspace")
         else Right(image(BufferedImage.TYPE_INT_RGB, 420, 630))
     }
     val series = new ShareCardMetrics.Series(Seq("pl"), new io.prometheus.metrics.model.registry.PrometheusRegistry)

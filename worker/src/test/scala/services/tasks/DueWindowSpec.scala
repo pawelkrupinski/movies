@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.DueBoundary
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class DueWindowSpec extends AnyFlatSpec with Matchers {
 
@@ -30,7 +30,7 @@ class DueWindowSpec extends AnyFlatSpec with Matchers {
 
   it should "resolve the period PER KEY so an adaptive schedule backs some keys off" in {
     // A key on a long (4-day) period and one on the short base, both stamped at t0.
-    val dw = new DueWindow(key => if (key.contains("stable")) 4.days else 2.hours, 2.hours)
+    val dw = new DueWindow(key => if key.contains("stable") then 4.days else 2.hours, 2.hours)
     val day = t0.plusSeconds(24 * 3600)
     dw.isDue("mc|stable", Some(t0), day) shouldBe false   // long period → not due a day later
     dw.isDue("mc|fresh",  Some(t0), day) shouldBe true    // base period → long overdue

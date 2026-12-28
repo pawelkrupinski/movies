@@ -9,20 +9,20 @@ object LogisticFit {
     val n = xs.headOption.fold(0)(_.length)
     var w = Array.fill(n)(0.0)
     (1 to iterations).foreach { _ =>
-      val grad = Array.tabulate(n)(j => if (j == 0) 0.0 else l2 * w(j))
-      val hess = Array.tabulate(n, n)((i, j) => if (i == j && i > 0) l2 else 0.0)
+      val grad = Array.tabulate(n)(j => if j == 0 then 0.0 else l2 * w(j))
+      val hess = Array.tabulate(n, n)((i, j) => if i == j && i > 0 then l2 else 0.0)
       xs.indices.foreach { r =>
         val x = xs(r)
         val p = sigmoid(dot(w, x))
         val s = p * (1 - p)
         val e = p - ys(r)
         var i = 0
-        while (i < n) {
+        while i < n do {
           grad(i) += e * x(i)
           val sx = s * x(i)
           val row = hess(i)
           var j = 0
-          while (j < n) { row(j) += sx * x(j); j += 1 }
+          while j < n do { row(j) += sx * x(j); j += 1 }
           i += 1
         }
       }
@@ -35,7 +35,7 @@ object LogisticFit {
 
   /** [[fit]] over labelled rows: each row's features and whether it is a positive. */
   def fitLabelled(rows: Seq[(Array[Double], Boolean)], l2: Double, iterations: Int): Seq[Double] =
-    fit(rows.map(_._1).toArray, rows.map(row => if (row._2) 1.0 else 0.0).toArray, l2, iterations)
+    fit(rows.map(_._1).toArray, rows.map(row => if row._2 then 1.0 else 0.0).toArray, l2, iterations)
 
   /** [[fit]] with each weight held to the sign `signs` gives it — +1 never below 0, −1 never above, 0 free; the
    *  intercept always free — the MONOTONE fit a signal with a known direction gets: a signal that can only speak for a
@@ -51,11 +51,11 @@ object LogisticFit {
     var w     = Array.fill(n)(0.0)
     var done  = false
     var round = 0
-    while (!done && round < 4 * n + 4) {
+    while !done && round < 4 * n + 4 do {
       round += 1
       w = newton(xs, ys, counts, l2, iterations, free.toSeq.sorted, w)
       val broken = (1 until n).filter(j => free(j) && signs(j) * w(j) < 0)
-      if (broken.nonEmpty) { free --= broken; broken.foreach(w(_) = 0.0) }
+      if broken.nonEmpty then { free --= broken; broken.foreach(w(_) = 0.0) }
       else {
         val slope = gradient(xs, ys, counts, w)
         (1 until n).filter(j => !free(j) && signs(j) != 0 && -slope(j) * signs(j) > 1e-9).sortBy(j => (-math.abs(slope(j)), j)).headOption match {
@@ -73,7 +73,7 @@ object LogisticFit {
     xs.indices.foreach { r =>
       val e = counts(r) * (sigmoid(dot(w, xs(r))) - ys(r))
       var i = 0
-      while (i < w.length) { g(i) += e * xs(r)(i); i += 1 }
+      while i < w.length do { g(i) += e * xs(r)(i); i += 1 }
     }
     g
   }
@@ -85,23 +85,23 @@ object LogisticFit {
     val w = start.clone
     var it = 0
     var moving = true
-    while (moving && it < iterations) {
+    while moving && it < iterations do {
       it += 1
-      val grad = Array.tabulate(m)(a => if (cols(a) == 0) 0.0 else l2 * w(cols(a)))
-      val hess = Array.tabulate(m, m)((a, b) => if (a == b && cols(a) > 0) l2 else 0.0)
+      val grad = Array.tabulate(m)(a => if cols(a) == 0 then 0.0 else l2 * w(cols(a)))
+      val hess = Array.tabulate(m, m)((a, b) => if a == b && cols(a) > 0 then l2 else 0.0)
       xs.indices.foreach { r =>
         val x = xs(r)
         val p = sigmoid(dot(w, x))
         val s = counts(r) * p * (1 - p)
         val e = counts(r) * (p - ys(r))
         var a = 0
-        while (a < m) {
+        while a < m do {
           val xa = x(cols(a))
-          if (xa != 0.0) {
+          if xa != 0.0 then {
             grad(a) += e * xa
             val row = hess(a)
             var b = 0
-            while (b < m) { row(b) += s * xa * x(cols(b)); b += 1 }
+            while b < m do { row(b) += s * xa * x(cols(b)); b += 1 }
           }
           a += 1
         }
@@ -119,7 +119,7 @@ object LogisticFit {
   def sigmoid(z: Double): Double = 1.0 / (1.0 + math.exp(-z))
   def dot(w: collection.IndexedSeq[Double], x: collection.IndexedSeq[Double]): Double = {
     var s = 0.0; var i = 0
-    while (i < w.length) { s += w(i) * x(i); i += 1 }
+    while i < w.length do { s += w(i) * x(i); i += 1 }
     s
   }
 

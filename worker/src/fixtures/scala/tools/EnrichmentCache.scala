@@ -6,7 +6,7 @@ import play.api.Logging
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.util.control.NonFatal
 
 /**
@@ -72,7 +72,7 @@ class EnrichmentCache(
 
   def lookup(key: String): Option[CachedResponse] = {
     val found = Option(entries.get(key))
-    if (found.isDefined) hitCount.incrementAndGet()
+    if found.isDefined then hitCount.incrementAndGet()
     found
   }
 
@@ -106,8 +106,8 @@ class EnrichmentCache(
     // is written down for a hermetic replay. A success skipped because the fixture tree
     // holds it isn't "not remembered" in any lossy sense, and counting it here would read
     // as a coverage problem.
-    if (!EnrichmentCache.isDurable(response)) transientCount.incrementAndGet()
-    if (worthPersisting(response)) writeThrough(key, response)
+    if !EnrichmentCache.isDurable(response) then transientCount.incrementAndGet()
+    if worthPersisting(response) then writeThrough(key, response)
   }
 
   /** Whether this outcome earns a place in the store: a failure only when its status is
@@ -140,14 +140,14 @@ class EnrichmentCache(
    * report that it failed.
    */
   private def writeThrough(key: String, response: CachedResponse): Unit =
-    if (stopwatch.nanoTime() >= writesSuspendedUntil.get()) {
+    if stopwatch.nanoTime() >= writesSuspendedUntil.get() then {
       try {
         store.put(key, response)
-        if (consecutiveWriteFailures.getAndSet(0) > 0)
+        if consecutiveWriteFailures.getAndSet(0) > 0 then
           logger.info("Enrichment cache store answered again — resuming write-through")
       } catch {
         case NonFatal(failure) =>
-          if (consecutiveWriteFailures.incrementAndGet() >= EnrichmentCache.MaxConsecutiveWriteFailures) {
+          if consecutiveWriteFailures.incrementAndGet() >= EnrichmentCache.MaxConsecutiveWriteFailures then {
             writesSuspendedUntil.set(stopwatch.nanoTime() + EnrichmentCache.WriteSuspension.toNanos)
             logger.warn(s"Enrichment cache write failed ${EnrichmentCache.MaxConsecutiveWriteFailures} times in a " +
               s"row (last: $key — ${failure.getMessage}) — suspending write-through for " +

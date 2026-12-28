@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.MongoGuard
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** The guard a `tools.GuardedWrite` writes through, against real MongoDB: it lands over the row as
  *  read, misses one another writer moved or created, and never brings back a row deleted since. */

@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
  *  only with a corroborating year; a year-contradicting hit is refused. */
 class CinemetaClientSpec extends AnyFlatSpec with Matchers {
 
-  private def client(body: String) = new CinemetaClient(new ScriptedByUrlHttpFetch(url => if (url.contains("search=")) body else throw new RuntimeException(s"unstubbed: $url")))
+  private def client(body: String) = new CinemetaClient(new ScriptedByUrlHttpFetch(url => if url.contains("search=") then body else throw new RuntimeException(s"unstubbed: $url")))
 
   "CinemetaClient" should "bind the imdbId on an exact title match" in {
     client("""{"metas":[{"id":"tt31000001","name":"Cactus Pears","releaseInfo":"2026"}]}""")

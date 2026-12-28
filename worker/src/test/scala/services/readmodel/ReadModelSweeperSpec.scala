@@ -7,7 +7,7 @@ import tools.SpecClock.given
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.InMemoryMovieRepository
@@ -357,7 +357,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     var failing = true
     val rm = new InMemoryReadModelRepository {
       override def upsertMovie(movie: ResolvedMovie): Unit =
-        if (failing) throw new RuntimeException("read model unreachable") else super.upsertMovie(movie)
+        if failing then throw new RuntimeException("read model unreachable") else super.upsertMovie(movie)
     }
     val Swept(repository, _, _, _, sweeper) = sweptOver(repositoryOn(clock), rm)
     stalledCursorMissesFoo(repository, clock)

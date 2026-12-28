@@ -1,5 +1,7 @@
 package tools
 
+import scala.compiletime.asMatchable
+
 import models.StoredMovieRecord
 
 import services.evidence.LatestTitleYear
@@ -102,7 +104,7 @@ object ReadModelDerivationCorpus {
   def renderRows(rows: Seq[StoredMovieRecord]): String = {
     val standIns = rows.filter(_.record.readyToProject).map(row => row -> ("d" + sha(encode(row, "-"))))
     val unique = standIns.groupBy(_._2).toSeq.flatMap { case (standIn, same) =>
-      same.map(_._1).sortBy(encode(_, "-")).zipWithIndex.map { case (row, i) => (if (i == 0) standIn else s"$standIn-$i") -> row }
+      same.map(_._1).sortBy(encode(_, "-")).zipWithIndex.map { case (row, i) => (if i == 0 then standIn else s"$standIn-$i") -> row }
     }
     unique.sortBy(_._1).map { case (id, row) => encode(row, id) }.mkString("", "\n", "\n")
   }
@@ -151,7 +153,7 @@ object ReadModelDerivationCorpus {
 
   /** Cards alone when every move was to a part a card shows. */
   def scopeOf(moved: Seq[Moved]): DerivationScope =
-    if (moved.forall(_.parts.forall(part => CardParts.exists(_._1 == part)))) DerivationScope.Cards else DerivationScope.Full
+    if moved.forall(_.parts.forall(part => CardParts.exists(_._1 == part))) then DerivationScope.Cards else DerivationScope.Full
 
   /** The corpus to check in for `fresh` (the pipeline's rows now), given what is checked in: a new
    *  derivation exactly when the checked-in rows project differently under the current code, named
@@ -166,7 +168,7 @@ object ReadModelDerivationCorpus {
       case Some((oldRows, oldHashes)) =>
         val recorded = parseHashes(oldHashes)
         val moves    = moved(recorded, parseRows(oldRows, normalizer), normalizer)
-        if (moves.isEmpty) (recorded.derivation, false, Nil)
+        if moves.isEmpty then (recorded.derivation, false, Nil)
         else {
           val next = sha(recorded.derivation.version.value + "|" + moves.map(m => m.id + ":" + m.parts.mkString(",")).mkString(";"))
           (Derivation(DerivationVersion(next), scopeOf(moves)), true, moves)
@@ -192,7 +194,7 @@ object ReadModelDerivationCorpus {
 
   /** A rendering independent of map and set iteration order. Throws on a value whose `toString`
    *  is the default identity form, which would differ from one run to the next. */
-  private[tools] def canon(value: Any): String = value match {
+  private[tools] def canon(value: Any): String = value.asMatchable match {
     case null                        => "null"
     case s: String                   => "\"" + s + "\""
     case o: Option[?]                => o.fold("None")(v => "Some(" + canon(v) + ")")
@@ -205,7 +207,7 @@ object ReadModelDerivationCorpus {
       p.productPrefix + (0 until p.productArity).map(i => p.productElementName(i) + "=" + canon(p.productElement(i))).mkString("(", ",", ")")
     case other =>
       val rendered = other.toString
-      if (ObjectIdentity.findFirstIn(rendered).isDefined)
+      if ObjectIdentity.findFirstIn(rendered).isDefined then
         throw new IllegalStateException(s"no stable rendering of $rendered (${other.getClass.getName})")
       rendered
   }

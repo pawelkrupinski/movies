@@ -57,14 +57,14 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
       case Some(_)                   => Seq.empty
     }
 
-  private def localUses: Seq[(String, String)] = for {
+  private def localUses: Seq[(String, String)] = for
     path <- RepoFile.ciFiles()
     line <- RepoFile.withoutComments(RepoFile.read(path)).linesIterator.toSeq
     target <- line.trim.stripPrefix("- ").trim match {
       case s"uses: ./$local" => Some(local.trim)
       case _                 => None
     }
-  } yield path -> target
+  yield path -> target
 
   "every script CI and the hooks run" should "be in the index, executable, with a shebang" in {
     val all = ciScripts ++ hookScripts
@@ -107,7 +107,7 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
     builder.environment().keySet().removeIf(_.startsWith("GIT_"))
     val process = builder.start()
     val out     = new String(process.getInputStream.readAllBytes(), UTF_8)
-    if (process.waitFor() != 0) throw new AssertionError(s"git ls-files -s failed (exit ${process.exitValue()})")
+    if process.waitFor() != 0 then throw new AssertionError(s"git ls-files -s failed (exit ${process.exitValue()})")
     out.split('\u0000').toSeq.filter(_.nonEmpty).map { entry =>
       val (meta, path) = entry.span(_ != '\t')
       path.drop(1) -> meta.takeWhile(_ != ' ')

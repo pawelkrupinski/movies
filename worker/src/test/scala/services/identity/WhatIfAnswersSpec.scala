@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, CandidateQuery, PosterHash, PosterQuestion}
 import services.identity.measures.PosterEvidence
 import tools.ThePoint.thePoint
@@ -207,7 +207,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "a mirror read" should "be asked again when it times out, and the timeout thrown once it keeps timing out" in {
     val tries = new java.util.concurrent.atomic.AtomicInteger
     WhatIfAnswers.patient(() => (), times = 3) {
-      if (tries.incrementAndGet() < 2) throw new java.util.concurrent.TimeoutException("Future timed out after [30 seconds]"); "read"
+      if tries.incrementAndGet() < 2 then throw new java.util.concurrent.TimeoutException("Future timed out after [30 seconds]"); "read"
     } shouldBe "read"
     tries.set(0)
     thePoint {
@@ -220,7 +220,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "the throttle" should "halve a host's concurrency on a 429 and never ask it more at once than its limit" in {
     val refuse   = new java.util.concurrent.atomic.AtomicBoolean(true)
     val wire = new clients.tools.OverlapProbeFetch(url =>
-      if (refuse.getAndSet(false)) throw new tools.HttpStatusException(429, "GET", url, None) else "{}")
+      if refuse.getAndSet(false) then throw new tools.HttpStatusException(429, "GET", url, None) else "{}")
     val throttled = new Throttled(wire, start = 4)
     scala.util.Try(throttled.get("https://api.example.org/first"))
     wire.resetOverlap()
@@ -246,7 +246,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     // a host skipped twice then answering: asked three times, counted as one ask and no failure
     val paused = new java.util.concurrent.CopyOnWriteArrayList[Long]
     val tries  = new java.util.concurrent.atomic.AtomicInteger
-    val wire = new clients.tools.AnyMethodByUrlHttpFetch(_ => if (tries.incrementAndGet() <= 2) throw open else "{}")
+    val wire = new clients.tools.AnyMethodByUrlHttpFetch(_ => if tries.incrementAndGet() <= 2 then throw open else "{}")
     val throttled = new Throttled(wire, pause = paused.add(_))
     throttled.get("https://www.filmweb.pl/x") shouldBe "{}"
     paused.asScala.toSeq shouldBe Seq(31000L, 31000L)

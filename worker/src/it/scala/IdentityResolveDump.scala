@@ -3,11 +3,11 @@ package integration
 import services.identity.agreement.SuspectTakes
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments}
 import play.api.libs.json.{JsArray, JsNull, JsNumber, JsObject, JsString, JsValue, Json}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 
 import models.{ImdbId, ListingKey, TmdbId}
-import tools._
+import tools.*
 
 import java.nio.file.{Files, Path}
 import scala.collection.mutable
@@ -36,7 +36,7 @@ import services.identity.vocabulary.{Answer, CatalogueQuestion, Question}
  */
 object IdentityResolveDump {
 
-  import IdentityShadow._
+  import IdentityShadow.*
 
   val commandLine: CommandLine = CommandLine("IdentityResolveDump", "Writes every listing's decision of the resolver over recorded full corpora.",
     ((CommandLine.Value("out", "dir", "where decisions-<cc>.jsonl is written (required)") +:
@@ -51,7 +51,7 @@ object IdentityResolveDump {
     val arguments = commandLine.parseOrExit(args)
     // the whole run inside the trace, the corpora's opening and seeding too: a reading made before it could feed the resolve
     val failed = services.movies.NormalizerTrace.recording(arguments.path("trace"))(run(arguments))
-    if (failed) sys.exit(1)
+    if failed then sys.exit(1)
   }
 
   /** Every country named resolved and written; whether any could not be. */
@@ -90,11 +90,11 @@ object IdentityResolveDump {
       "suspect"     -> JsArray(suspects.getOrElse(l.key, Nil).map(JsString(_))),
       "rules"       -> JsArray((d.trace.rulesOf(l.key).map(_.value) ++ c.normalizer.firedRules(l.cinema, l.rawTitle)).map(JsString(_))),
       // why not: what stopped a listing left with no film, what it searched, what it weighed
-      "blocker"     -> (if (d.film.isDefined) JsNull else JsString(d.trace.nodes.get(l.key).flatMap(_.blocker).getOrElse("pooled:no-film"))),
+      "blocker"     -> (if d.film.isDefined then JsNull else JsString(d.trace.nodes.get(l.key).flatMap(_.blocker).getOrElse("pooled:no-film"))),
       "searched"    -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.searched).map(JsString(_))),
       "candidates"  -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.candidates).map(JsString(_))),
       "refusals"    -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.refusals).map(r =>
-        JsString(s"${r.rule}: ${r.why}${r.film.fold("")(id => s" [tmdb $id]")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))))))
+        JsString(s"${r.rule}: ${r.why}${r.film.fold("")(id => s" [tmdb $id]")}${if r.detail.nonEmpty then s" — ${r.detail}" else ""}"))))))
   
   }
 
@@ -160,7 +160,7 @@ object IdentityResolveDump {
     println(report.line(c.country.code))
     report.flipped.sortBy(f => (-f.flips.size, f.title)).take(25).foreach(f =>
       println(s"[population ${c.country.code}] ${f.title} (${f.listings} listings): " + f.flips.distinctBy(_.key).take(3).map(x =>
-        s"${x.key.venue}${if (f.bare(x.key)) " [bare]" else ""}: ${x.path}").mkString("; ")))
+        s"${x.key.venue}${if f.bare(x.key) then " [bare]" else ""}: ${x.path}").mkString("; ")))
   }
 
   /** The agreement stage over the resolution's no-matches, the families answered from the experiment's cache, else live —
@@ -234,8 +234,8 @@ object IdentityResolveDump {
     val clusters = taken.decisions.map(d => d -> d.members.flatMap(byKey.get)).filter(_._2.nonEmpty)
     var rounds = 0
     var open: Set[CatalogueQuestion] = Set.empty
-    while ({ open = clusters.flatMap { case (_, ls) => val asked = mutable.Set.empty[Question]; Catalogue.named(ls, catalogue.answers, asked)
-               asked.collect { case Question.Catalogue(q) => q } }.toSet; open.nonEmpty && rounds < 4 }) {
+    while { open = clusters.flatMap { case (_, ls) => val asked = mutable.Set.empty[Question]; Catalogue.named(ls, catalogue.answers, asked)
+               asked.collect { case Question.Catalogue(q) => q } }.toSet; open.nonEmpty && rounds < 4 } do {
       rounds += 1
       println(s"[${c.label}] catalogue report round $rounds: ${open.size} question(s)")
       catalogue.file(open)
@@ -257,7 +257,7 @@ object IdentityResolveDump {
           "fallback" -> orNull(d.fallback)(f => JsString(s"${f.source}:${f.id}")),
           "catalogue" -> orNull(mapped)(id => JsNumber(id.value)),
           "id" -> orNull(named)(n => JsString(s"${n.id.source}:${n.id.id}")),
-          "linked" -> JsString(named.fold("")(n => if (n.linked) "page" else "listing")),
+          "linked" -> JsString(named.fold("")(n => if n.linked then "page" else "listing")),
           "item" -> orNull(named.flatMap(_.item))(JsString(_)),
           "imdb" -> orNull(named.flatMap(_.imdb))(id => JsString(id.value)),
           "via" -> orNull(named)(n => JsString(n.hit.via)),

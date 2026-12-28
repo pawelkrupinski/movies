@@ -23,8 +23,8 @@ object CutoverProperties {
    *  Without ids, a key's twin disambiguator — the film's counter, so its history — is left out too. */
   def films(tick: ProjectionTick, withIds: Boolean): Set[String] =
     tick.plan.toSeq.flatMap(_.films).map { f =>
-      val key = if (withIds) f.key else f.key.replaceFirst("~\\d+\\|", "~|")
-      (if (withIds) s"${f.id} " else "") + s"${f.record.tmdbId.fold("—")(_.toString)} $key '${f.title}' " +
+      val key = if withIds then f.key else f.key.replaceFirst("~\\d+\\|", "~|")
+      (if withIds then s"${f.id} " else "") + s"${f.record.tmdbId.fold("—")(_.toString)} $key '${f.title}' " +
         f.members.map(ListingKey.serialised).sorted.mkString("[", ", ", "]")
     }.toSet
 
@@ -33,10 +33,10 @@ object CutoverProperties {
     val bySortKey = listings.map(l => l.sortKey -> l.key).toMap
     val filmOf    = tick.plan.toSeq.flatMap(_.films).flatMap(f => f.members.map(_ -> f.id)).toMap
     tick.resolution.toSeq.flatMap(_.edges).filterNot(_.must).flatMap { e =>
-      for {
+      for
         a <- bySortKey.get(e.a.value); b <- bySortKey.get(e.b.value)
         fa <- filmOf.get(a) if filmOf.get(b).contains(fa)
-      } yield s"$fa holds ${ListingKey.serialised(a)} and ${ListingKey.serialised(b)}, cannot-linked (${e.reason})"
+      yield s"$fa holds ${ListingKey.serialised(a)} and ${ListingKey.serialised(b)}, cannot-linked (${e.reason})"
     }
   }
 

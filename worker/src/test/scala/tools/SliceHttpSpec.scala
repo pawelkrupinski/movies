@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.Answer
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** An identity slice's HTTP answers ([[SliceHttp]]): noted as the recording answered them, replayed from the notes alone
  *  — a recording's gap read as unknown, a remembered failure thrown again — and a request the notes lack failing loudly. */
@@ -15,7 +15,7 @@ class SliceHttpSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private def recording() = {
     val leaf = new RecordedCorpus.GapLeaf(new MissingFixtures)
     val fetch = new ScriptedByMethodHttpFetch(
-      url => if (url.endsWith("/body")) "answer" else if (url.endsWith("/gone")) throw new HttpStatusException(404, "GET", url, None) else leaf.get(url),
+      url => if url.endsWith("/body") then "answer" else if url.endsWith("/gone") then throw new HttpStatusException(404, "GET", url, None) else leaf.get(url),
       (_, body) => s"posted $body") {
       override def getBytes(url: String): Array[Byte] = Array[Byte](1, 2, 3)
     }

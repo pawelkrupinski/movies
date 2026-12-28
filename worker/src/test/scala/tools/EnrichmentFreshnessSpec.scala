@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * Ageing the RECORDED responses, which nothing used to age at all.

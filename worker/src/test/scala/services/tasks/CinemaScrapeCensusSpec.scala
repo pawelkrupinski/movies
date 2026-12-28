@@ -10,7 +10,7 @@ import services.cinemas.StubCinemaScraper
 import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * Locks the roster-staleness signal the worker exposes for the Grafana panel:

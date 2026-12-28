@@ -67,7 +67,7 @@ class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
     val registry = new PrometheusRegistry()
     val _        = new TelegramNotificationMetrics(Seq("pl", "us"), registry)
     val text     = PrometheusExposition.render(registry)
-    for (c <- Seq("pl", "us"); k <- TelegramAlertKind.all; o <- TelegramOutcome.all)
+    for c <- Seq("pl", "us"); k <- TelegramAlertKind.all; o <- TelegramOutcome.all do
       text should include (s"""kinowo_worker_telegram_notifications_total{country="$c",kind="${k.value}",outcome="$o"} 0""")
   }
 }

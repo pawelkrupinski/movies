@@ -3,8 +3,8 @@ package tools
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ProseWords}
 
 /** A capture's recording gives every answer it noted again, never its live source asked anew: its rounds decide over
@@ -15,7 +15,7 @@ class UnmatchedClustersRecordingSpec extends AnyFlatSpec with Matchers {
   private final class AnswersOnce extends IdentityLookups {
     private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet[Any]()
     private def once[A](question: Any, answer: A): Answer[A] =
-      if (asked.add(question)) Answer.Known(answer) else Answer.Unknown
+      if asked.add(question) then Answer.Known(answer) else Answer.Unknown
     val overviewed: ProseWords = ProseWords.ofProse(Seq("A Digger in the Desert"))
     override def hasDetail(listing: Listing): Boolean                    = false
     override def detail(listing: Listing): Answer[Option[DetailFacts]]   = once(listing.key, None)
@@ -40,7 +40,7 @@ class UnmatchedClustersRecordingSpec extends AnyFlatSpec with Matchers {
       override def detail(listing: Listing): Answer[Option[DetailFacts]]   = Answer.Unknown
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]]     = Answer.Unknown
       override def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Unknown
-      override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]]       = { asks += 1; if (asks > 1) Answer.Known(None) else Answer.Unknown }
+      override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]]       = { asks += 1; if asks > 1 then Answer.Known(None) else Answer.Unknown }
     })
     Seq(recording.overview(TmdbId(7)), recording.overview(TmdbId(7)), recording.overview(TmdbId(7))) shouldBe Seq(Answer.Unknown, Answer.Known(None), Answer.Known(None))
   }

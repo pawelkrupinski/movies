@@ -37,10 +37,10 @@ class NoHandRolledAllocationMeasurementSpec extends AnyFlatSpec with Matchers {
       "this lint: its own self-test spells the shapes it bans",
   )
 
-  private def offenders: Seq[String] = for {
+  private def offenders: Seq[String] = for
     file <- scalaFiles(MainRoots ++ TestRoots)
     if CounterRead.findFirstIn(codeOf(file)).isDefined
-  } yield file.toString
+  yield file.toString
 
   "allocation" should "be read only through ThreadAllocation and AllocationMeter" in {
     withClue("every tree must exist (run from the repo root): ")((MainRoots ++ TestRoots).missing shouldBe empty)

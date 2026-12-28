@@ -5,7 +5,7 @@ import play.api.libs.json.{JsObject, JsString, JsNumber, Json}
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.nowarn
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * An identity slice's answers at the HTTP seam: every request a slice's replay made of its recording, with the
@@ -47,7 +47,7 @@ object SliceHttp {
       val before = misses()
       try {
         val answer = read
-        noted.put(request, if (metGap(request) || misses() != before) Outcome.Gap else answered(answer))
+        noted.put(request, if metGap(request) || misses() != before then Outcome.Gap else answered(answer))
         answer
       } catch {
         case e: Exception =>
@@ -90,7 +90,7 @@ object SliceHttp {
           // the recording's outcome, noted by `recording` whatever it was (a failure too), then replayed as a note
           case Some(recording) =>
             scala.util.Try(fromRecording(recording))
-            if (recording.noted.containsKey(request)) replay(request, empty)(_ => throw new SliceLacks(request))
+            if recording.noted.containsKey(request) then replay(request, empty)(_ => throw new SliceLacks(request))
             else { lacking.add(request); throw new SliceLacks(request) }
           case None => lacking.add(request); throw new SliceLacks(request)
         }

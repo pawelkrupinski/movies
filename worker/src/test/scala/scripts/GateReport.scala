@@ -2,7 +2,7 @@ package scripts
 
 import models.StoredMovieRecord
 
-import play.api.libs.json._
+import play.api.libs.json.*
 import services.enrichment.FilmwebClient
 import tools.{CommandLine, RealHttpFetch, TextNormalization}
 
@@ -49,15 +49,15 @@ object GateReport {
   /** One run: whether it evaluates the rating gaps (every evaluation emitted, accepted or abstained) or resolves the
    *  links (accepts only), where it writes, how many films per mode at most, and its modes. */
   final case class Run(ratings: Boolean, out: String, cap: Option[Int]) {
-    def modes: Seq[String] = if (ratings) Seq("imdb-eng", "filmweb-pl") else Modes
+    def modes: Seq[String] = if ratings then Seq("imdb-eng", "filmweb-pl") else Modes
   }
 
   def runOf(arguments: CommandLine.Arguments): Run = {
     val supplied = arguments.positionalsFrom("arguments")
     val ratings  = supplied.headOption.contains("ratings")
-    val rest     = if (ratings) supplied.drop(1) else supplied
-    if (rest.size > 2) arguments.fail(s"unexpected argument ${rest(2)}")
-    Run(ratings, rest.headOption.filter(_.nonEmpty).getOrElse(if (ratings) DefaultRatingsOut else DefaultOut),
+    val rest     = if ratings then supplied.drop(1) else supplied
+    if rest.size > 2 then arguments.fail(s"unexpected argument ${rest(2)}")
+    Run(ratings, rest.headOption.filter(_.nonEmpty).getOrElse(if ratings then DefaultRatingsOut else DefaultOut),
       rest.lift(1).map(cap => cap.toIntOption.getOrElse(arguments.fail(s"<capPerMode> wants a whole number, got $cap"))))
   }
 
@@ -90,19 +90,19 @@ object GateReport {
     def eligible: Boolean = !directorContradicts && !(yearContradicts && !exact) &&
       (exact || directors.nonEmpty || (sim >= Tau && (characters.nonEmpty || cast.size >= 2)))
     def corroborated: Boolean = exact || directors.nonEmpty
-    def via: String = if (directors.nonEmpty) "director" else if (exact) "exact-title" else if (characters.nonEmpty) "character-name" else "cast"
+    def via: String = if directors.nonEmpty then "director" else if exact then "exact-title" else if characters.nonEmpty then "character-name" else "cast"
   }
 
   /** `c` against the row known as `known`, its synopsis `ref`: in `tmdb-pl` the candidate's character names are looked
    *  for in the row's synopsis, otherwise the row's names in the candidate's. */
   def evaluate(mode: String, ref: String, sim: Double, known: Known, c: Cand): Evaluation = {
-    val chars     = if (mode == "tmdb-pl") c.characters else known.characters
-    val checkText = if (mode == "tmdb-pl") ref else c.text
+    val chars     = if mode == "tmdb-pl" then c.characters else known.characters
+    val checkText = if mode == "tmdb-pl" then ref else c.text
     val matchedDirs = matchedNames(known.directors, c.directors)
     val qset = known.queries.map(norm).toSet
     Evaluation(c, sim, chars.filter(ch => containsName(checkText, ch)).toSeq, matchedNames(known.cast, c.cast), matchedDirs,
       exact = qset.exists(q => q == norm(c.title) || (c.title.nonEmpty && norm(c.title).startsWith(q) && q.length >= 4)),
-      yearContradicts = (for { ry <- known.year; cy <- c.year } yield math.abs(ry - cy) > 1).getOrElse(false),
+      yearContradicts = (for  ry <- known.year; cy <- c.year  yield math.abs(ry - cy) > 1).getOrElse(false),
       directorContradicts = known.directors.nonEmpty && c.directors.nonEmpty && matchedDirs.isEmpty)
   }
 
@@ -110,7 +110,7 @@ object GateReport {
    *  most similar when none is, so an abstained row still shows its best synopsis match. */
   def decide(evaluations: Seq[Evaluation], emitAll: Boolean): Option[(Evaluation, Boolean)] =
     evaluations.filter(_.eligible).sortBy(e => (!e.corroborated, -e.sim)).headOption.map(_ -> true)
-      .orElse(if (emitAll) evaluations.sortBy(-_.sim).headOption.map(_ -> false) else None)
+      .orElse(if emitAll then evaluations.sortBy(-_.sim).headOption.map(_ -> false) else None)
 
   // ── signals + text ─────────────────────────────────────────────────────────
   def containsName(text: String, name: String): Boolean = {
@@ -124,11 +124,11 @@ object GateReport {
 
   private val StopPL = Set("i","w","na","z","ze","do","że","się","to","jest","są","nie","o","a","po","od","za","jako","który","która","które","przez","ich","jego","jej","ale","dla","gdy","czy","też","już","być","co","jak","ten","oraz","pod","nad","bez","przy")
   private val StopEN = Set("the","a","an","of","to","and","in","on","for","with","his","her","their","its","is","are","as","by","at","from","that","this","who","when","after","into","but","or","he","she","they","it","was","has","have","not","which")
-  private def stopwords(lang: String) = if (lang == "pl") StopPL else StopEN
+  private def stopwords(lang: String) = if lang == "pl" then StopPL else StopEN
   private val SufPL = Seq("iejszego","owania","ości","ami","ach","owi","ego","emu","iej","ych","ymi","owie","owa","owe","owy","nie","cie","ką","ek","ę","ą","y","i","a","e","u","o")
   private val SufEN = Seq("ization","ational","ation","ement","ments","able","ible","ing","ies","ied","ment","ness","tion","sion","ous","ive","ed","ly","es","s")
   private def stem(t: String, lang: String) = {
-    val sufs = if (lang == "pl") SufPL else SufEN
+    val sufs = if lang == "pl" then SufPL else SufEN
     sufs.find(s => t.length - s.length >= 3 && t.endsWith(s)).map(s => t.dropRight(s.length)).getOrElse(t)
   }
   def tokens(s: String, lang: String): Seq[String] =
@@ -140,14 +140,14 @@ object GateReport {
     df.iterator.map { case (t, c) => t -> math.log(n.toDouble / c) }.toMap
   }
   def vec(s: String, lang: String, idf: Map[String, Double]): Map[String, Double] = {
-    val maxIdf = if (idf.isEmpty) 1.0 else idf.valuesIterator.max
+    val maxIdf = if idf.isEmpty then 1.0 else idf.valuesIterator.max
     tokens(s, lang).groupMapReduce(identity)(_ => 1)(_ + _).map { case (t, c) => t -> c.toDouble * idf.getOrElse(t, maxIdf) }
   }
   def cosine(a: Map[String, Double], b: Map[String, Double]): Double = {
-    if (a.isEmpty || b.isEmpty) return 0.0
+    if a.isEmpty || b.isEmpty then return 0.0
     val dot = a.iterator.collect { case (k, v) if b.contains(k) => v * b(k) }.sum
     val na = math.sqrt(a.valuesIterator.map(v => v * v).sum); val nb = math.sqrt(b.valuesIterator.map(v => v * v).sum)
-    if (na == 0 || nb == 0) 0.0 else dot / (na * nb)
+    if na == 0 || nb == 0 then 0.0 else dot / (na * nb)
   }
 
   def norm(s: String): String = TextNormalization.deburr(s).toLowerCase(java.util.Locale.ROOT).trim.replaceAll("\\s+", " ")
@@ -155,7 +155,7 @@ object GateReport {
   def stripVariants(t: String): Seq[String] = {
     val noParen = t.replaceAll("\\s*\\([^)]*\\)", "").trim
     val pipe = t.split("[|]").map(_.trim).filter(_.nonEmpty).toSeq
-    val colon = if (t.contains(":")) Seq(t.substring(t.indexOf(":") + 1).trim) else Seq.empty
+    val colon = if t.contains(":") then Seq(t.substring(t.indexOf(":") + 1).trim) else Seq.empty
     (Seq(noParen) ++ pipe ++ colon).filter(_.nonEmpty)
   }
 }
@@ -182,13 +182,13 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
     val Run(ratings, out, cap) = run
 
     val repo = AmbientMovieRepository.open(configuration, java.time.Clock.systemUTC())
-    if (!repo.enabled) { println("MONGODB_URI not set — nothing to read."); sys.exit(1) }
+    if !repo.enabled then { println("MONGODB_URI not set — nothing to read."); sys.exit(1) }
     // Paginated read (200/batch) — far more robust over the flyctl proxy than a
     // single 736-doc `findAll`, which intermittently corrupts the BSON stream
     // (StackOverflow on decode) / blows the 60s cap.
     val buf = scala.collection.mutable.ArrayBuffer.empty[StoredMovieRecord]
     val scanned = repo.foreachRecord(buf += _)
-    if (!scanned.isComplete) { println(s"corpus read ${scanned.explain} — refusing to report on part of it."); sys.exit(1) }
+    if !scanned.isComplete then { println(s"corpus read ${scanned.explain} — refusing to report on part of it."); sys.exit(1) }
     val corpus = buf.toSeq
     println(s"\ncorpus: ${corpus.size} rows")
 
@@ -203,7 +203,7 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
 
   private def buildFilms(mode: String, corpus: Seq[StoredMovieRecord]): Seq[Film] = corpus.flatMap { r =>
     val rec = r.record
-    if (!selects(mode, rec)) None
+    if !selects(mode, rec) then None
     else {
       val search = rec.searchTitle.map(_.trim).filter(_.nonEmpty).getOrElse(r.title)
       Some(Film(
@@ -220,35 +220,35 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
     var films = buildFilms(mode, corpus)
     cap.foreach(c => films = films.take(c))
     println(s"\n=== GATE mode=$mode src=$src films=${films.size} ===")
-    if (films.isEmpty) return
+    if films.isEmpty then return
 
-    val rows = runPool(if (mode == "filmweb-pl") 3 else 6, films) { f => (f, fetchRowAndCands(mode, f)) }
+    val rows = runPool(if mode == "filmweb-pl" then 3 else 6, films) { f => (f, fetchRowAndCands(mode, f)) }
       .collect { case (f, Some((ref, cands))) if cands.nonEmpty => (f, ref, cands) }
 
-    val lang = if (mode.endsWith("-eng")) "en" else "pl"
+    val lang = if mode.endsWith("-eng") then "en" else "pl"
     val idf = buildIdf(rows.flatMap { case (_, ref, cs) => ref +: cs.map(_.text) }.filter(_.nonEmpty), lang)
 
     var accepted, corrob, domainOnly, abstained = 0
     val writer = new StringBuilder
     rows.foreach { case (f, ref, cands) =>
-      val rowMeta = if (mode == "tmdb-pl") None else f.tmdbId.flatMap(tmdbMeta)
-      val knownDirs = if (mode == "tmdb-pl") f.dirs else rowMeta.map(_.directors).filter(_.nonEmpty).getOrElse(f.dirs)
+      val rowMeta = if mode == "tmdb-pl" then None else f.tmdbId.flatMap(tmdbMeta)
+      val knownDirs = if mode == "tmdb-pl" then f.dirs else rowMeta.map(_.directors).filter(_.nonEmpty).getOrElse(f.dirs)
       val knownCast = rowMeta.map(_.cast).getOrElse(Set.empty)
       val knownChars = rowMeta.map(_.characters).getOrElse(Set.empty)
-      val knownYear = if (mode == "tmdb-pl") f.year else rowMeta.flatMap(_.year).orElse(f.year)
+      val knownYear = if mode == "tmdb-pl" then f.year else rowMeta.flatMap(_.year).orElse(f.year)
       val known = Known(knownDirs, knownCast, knownChars, knownYear, f.queries)
 
       val evals = cands.map(c => evaluate(mode, ref, cosine(vec(ref, lang, idf), vec(c.text, lang, idf)), known, c))
       val decided = decide(evals, emitAll)
       val isAccept = decided.exists(_._2)
-      if (isAccept) accepted += 1 else abstained += 1
+      if isAccept then accepted += 1 else abstained += 1
       decided.foreach { case (e, _) =>
         val c = e.candidate
-        if (isAccept) { if (e.corroborated) corrob += 1 else domainOnly += 1 }
-        val via = if (isAccept) e.via else "none" // abstained: best candidate failed the corroboration gate
-        val yearMatch = (for { ry <- knownYear; cy <- c.year } yield ry == cy).getOrElse(false)
+        if isAccept then { if e.corroborated then corrob += 1 else domainOnly += 1 }
+        val via = if isAccept then e.via else "none" // abstained: best candidate failed the corroboration gate
+        val yearMatch = (for  ry <- knownYear; cy <- c.year  yield ry == cy).getOrElse(false)
         writer.append(Json.stringify(Json.obj(
-          "src" -> src, "outcome" -> (if (isAccept) "accepted" else "abstained"),
+          "src" -> src, "outcome" -> (if isAccept then "accepted" else "abstained"),
           "filmId" -> f.id, "filmTitle" -> f.title, "filmYear" -> f.year.map(_.toString).getOrElse(""),
           "searchTitle" -> f.search, "extUrl" -> c.url, "extTitle" -> c.title, "extYear" -> c.year.map(_.toString).getOrElse(""),
           "via" -> via, "corroborated" -> e.corroborated, "sim" -> f"${e.sim}%.3f",
@@ -279,7 +279,7 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
       val ref = f.tmdbId.flatMap(tmdbMeta).map(_.overview).getOrElse("")
       val cands = f.queries.take(2).flatMap { q =>
         Try(filmweb.search(q)).getOrElse(Seq.empty).take(6).flatMap { hit =>
-          for { i <- Try(filmweb.filmInfo(hit.id)).toOption.flatten } yield {
+          for  i <- Try(filmweb.filmInfo(hit.id)).toOption.flatten  yield {
             val p = Try(filmweb.preview(hit.id)).toOption.flatten
             Cand(s"fw${hit.id}", models.FilmwebPages.url(hit.id, hit.kind, i.title, i.year),
               i.title, i.year, p.flatMap(_.plot).getOrElse(""), p.map(_.directors).getOrElse(Set.empty), Set.empty)
@@ -293,7 +293,7 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
       val qs = (enTitle.toSeq ++ f.queries).distinct.take(2)
       val cands = qs.flatMap(imdbSuggest).groupBy(_._1).map(_._2.head).toSeq.take(8).flatMap { case (tt, st, sy) =>
         imdbGraphql(tt).map { case (plot, t, y, dirs, cast) =>
-          Cand(tt, s"https://www.imdb.com/title/$tt/", if (t.nonEmpty) t else st, y.orElse(sy), plot, dirs, cast)
+          Cand(tt, s"https://www.imdb.com/title/$tt/", if t.nonEmpty then t else st, y.orElse(sy), plot, dirs, cast)
         }
       }.filter(_.text.nonEmpty)
       Some((ref, cands))
@@ -338,14 +338,14 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
   }
 
   private def imdbSuggest(title: String): Seq[(String, String, Option[Int])] = {
-    if (title.trim.isEmpty) return Seq.empty
+    if title.trim.isEmpty then return Seq.empty
     val prefix = title.trim.headOption.filter(c => c.isLetter && c.toInt < 128).map(_.toLower).getOrElse('x')
     Try {
       (Json.parse(http.get(s"https://v3.sg.media-imdb.com/suggestion/$prefix/${enc(title)}.json", Map.empty[String, String])) \ "d")
         .asOpt[JsArray].map(_.value).getOrElse(Nil).flatMap { js =>
         val id = (js \ "id").asOpt[String].filter(_.startsWith("tt"))
         val qid = (js \ "qid").asOpt[String].getOrElse("")
-        if (id.isDefined && (qid.contains("movie") || qid.isEmpty)) Some((id.get, (js \ "l").asOpt[String].getOrElse(""), (js \ "y").asOpt[Int])) else None
+        if id.isDefined && (qid.contains("movie") || qid.isEmpty) then Some((id.get, (js \ "l").asOpt[String].getOrElse(""), (js \ "y").asOpt[Int])) else None
       }.toSeq
     }.getOrElse(Seq.empty)
   }
@@ -365,9 +365,9 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
 
   private def enc(s: String) = URLEncoder.encode(s, StandardCharsets.UTF_8)
   private def runPool[A, B](workers: Int, items: Seq[A])(f: A => B): Seq[B] = {
-    val pool = Executors.newFixedThreadPool(workers); implicit val ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
+    val pool = Executors.newFixedThreadPool(workers); given ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
     val done = new AtomicInteger(0)
-    val out = ParallelTasks.all(items) { it => val r = f(it); val n = done.incrementAndGet(); if (n % 25 == 0) println(s"  ...$n/${items.size}"); r }
+    val out = ParallelTasks.all(items) { it => val r = f(it); val n = done.incrementAndGet(); if n % 25 == 0 then println(s"  ...$n/${items.size}"); r }
     pool.shutdown(); pool.awaitTermination(1, TimeUnit.MINUTES); out
   }
 }

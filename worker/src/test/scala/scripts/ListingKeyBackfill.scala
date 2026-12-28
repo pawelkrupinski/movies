@@ -11,7 +11,7 @@ import services.movies.{MovieCodecs, ScreeningsRepository, SlotsRepository}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * One-shot backfill for phase 4 of the identity migration (docs/design/identity-resolver.md):
@@ -109,11 +109,11 @@ object ListingKeyBackfill {
   def main(args: Array[String]): Unit = {
     val Arguments(apply, exportDir, requested) = arguments(commandLine.parseOrExit(args))
     val countries =
-      if (requested.isEmpty) Country.all
+      if requested.isEmpty then Country.all
       else requested.map(code => Country.byCode(code).getOrElse {
         println(s"Unknown country code '$code' — expected one of ${Country.all.map(_.code).mkString(", ")}."); sys.exit(1)
       })
-    println(if (apply) "APPLY — rows whose listingKey is missing or stale will be WRITTEN."
+    println(if apply then "APPLY — rows whose listingKey is missing or stale will be WRITTEN."
             else "DRY RUN — nothing is written. Pass --apply to write.")
     exportDir.foreach(Files.createDirectories(_))
     countries.foreach(backfill(_, apply, exportDir))
@@ -136,16 +136,16 @@ object ListingKeyBackfill {
       s"collisions ${p.collisions.size} (${across} across films, ${p.collisions.size - across} within one) · ${p.filmListings.size} films")
     p.screeningsWithoutListing.take(10).foreach(id => println(s"    screenings row with no keyed slot: ${readable(id)}"))
     p.collisions.sortBy(c => (!c.acrossFilms, c.listingKey)).take(20).foreach { c =>
-      println(s"    ${if (c.acrossFilms) "ACROSS" else "within"} ${readable(c.listingKey)}: ${c.rows.map { case (f, s) => s"$f @ $s" }.mkString("; ")}")
+      println(s"    ${if c.acrossFilms then "ACROSS" else "within"} ${readable(c.listingKey)}: ${c.rows.map { case (f, s) => s"$f @ $s" }.mkString("; ")}")
     }
     exportDir.foreach { dir =>
       val films = JsObject(p.filmListings.toSeq.sortBy(_._1).map { case (f, ks) => f -> JsArray(ks.toSeq.sorted.map(JsString(_))) })
       write(dir.resolve(s"films-${country.code}.json"), Json.stringify(JsObject(Seq("country" -> JsString(country.code), "films" -> films))))
       write(dir.resolve(s"collisions-${country.code}.txt"), p.collisions.map { c =>
-        s"${if (c.acrossFilms) "ACROSS" else "within"}\t${readable(c.listingKey)}\t${c.rows.map { case (f, s) => s"$f @ $s" }.mkString("; ")}"
+        s"${if c.acrossFilms then "ACROSS" else "within"}\t${readable(c.listingKey)}\t${c.rows.map { case (f, s) => s"$f @ $s" }.mkString("; ")}"
       }.mkString("", "\n", "\n"))
     }
-    if (apply) {
+    if apply then {
       val written = stamp(database, SlotsRepository.Collection, p.slotUpdates) + stamp(database, ScreeningsRepository.Collection, p.screeningUpdates)
       println(s"    wrote $written of ${p.slotUpdates.size + p.screeningUpdates.size} (the rest changed since the scan and were skipped)")
     }
@@ -184,7 +184,7 @@ object ListingKeyBackfill {
     val out = Vector.newBuilder[R]
     var after = Option.empty[String]
     var more  = true
-    while (more) {
+    while more do {
       val page = Await.result(c.find(after.fold(Filters.empty())(Filters.gt("_id", _))).projection(projection)
         .sort(Sorts.ascending("_id")).limit(ScanPage).toFuture(), 120.seconds).map(_.toBsonDocument)
       page.foreach(d => out += row(d))

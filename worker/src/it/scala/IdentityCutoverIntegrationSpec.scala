@@ -9,7 +9,7 @@ import services.cinemas.common.{CinemaScraper, PreScrapedCinemaScraper}
 import services.identity.measures.Listing
 import services.identityprojection.ProjectionTick
 import services.titles.TitleNormalizer
-import tools._
+import tools.*
 
 import scala.util.{Random, Try}
 import tools.SpecClock.given
@@ -86,7 +86,7 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val store = storage(country, label)
     val w = wiring(country, store)
     val scrapers = w.shuffledArrivals(new Random(seed))
-    if (halfFirst) {
+    if halfFirst then {
       publish(w, scrapers.map(s => PreScrapedCinemaScraper.replaying(s.cinema, w.archivedListings(s.cinema).take(
         math.max(1, w.archivedListings(s.cinema).size / 2)).toList)))
       w.projectIdentity()
@@ -101,7 +101,7 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   private def settled(w: ArchiveReplayWiring): ProjectionTick = {
     var tick = w.projectIdentity()
     var n    = 1
-    while (!tick.atRest && n < 5) { tick = w.projectIdentity(); n += 1 }
+    while !tick.atRest && n < 5 do { tick = w.projectIdentity(); n += 1 }
     w.identityProjection.tickWhole()
   }
 

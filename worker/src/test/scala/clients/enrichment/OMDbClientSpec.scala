@@ -87,9 +87,9 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "fall back to a director walk and accept the LONE director match" in {
     val omdb = client { url =>
-      if (url.contains("?t=")) """{"Title":"Unrelated","Year":"1990","Director":"Nobody","imdbID":"tt0000009","Response":"True"}"""
-      else if (url.contains("?s=")) """{"Search":[{"imdbID":"ttAAA"},{"imdbID":"ttBBB"}],"Response":"True"}"""
-      else if (url.contains("i=ttAAA")) """{"Title":"Other","Year":"2000","Director":"Other Person","imdbID":"ttAAA","Response":"True"}"""
+      if url.contains("?t=") then """{"Title":"Unrelated","Year":"1990","Director":"Nobody","imdbID":"tt0000009","Response":"True"}"""
+      else if url.contains("?s=") then """{"Search":[{"imdbID":"ttAAA"},{"imdbID":"ttBBB"}],"Response":"True"}"""
+      else if url.contains("i=ttAAA") then """{"Title":"Other","Year":"2000","Director":"Other Person","imdbID":"ttAAA","Response":"True"}"""
       else """{"Title":"Right Film","Year":"2024","Director":"Jane Director","imdbID":"ttBBB","Response":"True"}"""
     }
     omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director"), Now) shouldBe Some(ImdbId("ttBBB"))
@@ -97,16 +97,16 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "REFUSE the director walk when more than one candidate's director matches" in {
     val omdb = client { url =>
-      if (url.contains("?t=")) """{"Response":"False","Error":"Movie not found!"}"""
-      else if (url.contains("?s=")) """{"Search":[{"imdbID":"ttAAA"},{"imdbID":"ttBBB"}],"Response":"True"}"""
-      else if (url.contains("i=ttAAA")) """{"Title":"Dup A","Year":"2024","Director":"Jane Director","imdbID":"ttAAA","Response":"True"}"""
+      if url.contains("?t=") then """{"Response":"False","Error":"Movie not found!"}"""
+      else if url.contains("?s=") then """{"Search":[{"imdbID":"ttAAA"},{"imdbID":"ttBBB"}],"Response":"True"}"""
+      else if url.contains("i=ttAAA") then """{"Title":"Dup A","Year":"2024","Director":"Jane Director","imdbID":"ttAAA","Response":"True"}"""
       else """{"Title":"Dup B","Year":"2024","Director":"Jane Director","imdbID":"ttBBB","Response":"True"}"""
     }
     omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director"), Now) shouldBe None
   }
 
   it should "NOT walk (no ?s= call) when we have no director to corroborate with" in {
-    val fetch = fnFetch(url => if (url.contains("?s=")) fail("must not search without a director") else """{"Response":"False","Error":"Movie not found!"}""")
+    val fetch = fnFetch(url => if url.contains("?s=") then fail("must not search without a director") else """{"Response":"False","Error":"Movie not found!"}""")
     thePoint {
       new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k"))).findImdbId(Seq("Whatever"), None, Set.empty, Now) shouldBe None
     }
@@ -121,7 +121,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "try the next title spelling when the first abstains" in {
     val omdb = client { url =>
-      if (tParam(url).startsWith("Mawka")) """{"Response":"False","Error":"Movie not found!"}"""
+      if tParam(url).startsWith("Mawka") then """{"Response":"False","Error":"Movie not found!"}"""
       else """{"Title":"Mavka","Year":"2026","Director":"N/A","imdbID":"tt11808706","Response":"True"}"""
     }
     omdb.findImdbId(Seq("Mawka", "Mavka"), Some(2026), Set.empty, Now) shouldBe Some(ImdbId("tt11808706"))
@@ -134,10 +134,10 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   private def recorded(name: String): String = clients.tools.FixtureFile.read(s"test/resources/fixtures/omdb/$name")
 
   "an OMDb answer" should "read its recorded 'Movie not found!', 'Too many results.' and 'Incorrect IMDb ID.' as none" in {
-    client(url => if (url.contains("?t=")) recorded("title_not_found.json") else recorded("search_too_many_results.json"))
+    client(url => if url.contains("?t=") then recorded("title_not_found.json") else recorded("search_too_many_results.json"))
       .findImdbId(Seq("zzqqxxnotafilm"), None, Set("Somebody"), Now) shouldBe None
-    client(url => if (url.contains("?s=")) """{"Search":[{"imdbID":"tt0000000"}],"Response":"True"}""" else
-      if (url.contains("?i=")) recorded("id_incorrect.json") else recorded("title_not_found.json"))
+    client(url => if url.contains("?s=") then """{"Search":[{"imdbID":"tt0000000"}],"Response":"True"}""" else
+      if url.contains("?i=") then recorded("id_incorrect.json") else recorded("title_not_found.json"))
       .findImdbId(Seq("zzqqxxnotafilm"), None, Set("Somebody"), Now) shouldBe None
   }
 
@@ -196,7 +196,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   it should "ask once more after the pause, and keep asking once OMDb answers again" in {
     var refusing = true
     val (omdb, fetch, clock) = gated { url =>
-      if (refusing) throw new tools.HttpStatusException(401, "GET", url, None)
+      if refusing then throw new tools.HttpStatusException(401, "GET", url, None)
       """{"Title":"Aftersun","Year":"2022","Director":"Charlotte Wells","imdbID":"tt19770238","Response":"True"}"""
     }
     (1 to 10).foreach(_ => ask(omdb, clock.instant()))
@@ -221,7 +221,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
                                  val gets: java.util.concurrent.ConcurrentLinkedQueue[String] = new java.util.concurrent.ConcurrentLinkedQueue[String]())
       extends clients.tools.ScriptedByUrlHttpFetch(url => {
         gets.add(url)
-        if (Thread.currentThread.getName == "slow") { entered.countDown(); release.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        if Thread.currentThread.getName == "slow" then { entered.countDown(); release.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
         f(url)
       })
   private def slowAsk(omdb: OMDbClient, at: java.time.Instant = t0): (Thread, java.util.concurrent.atomic.AtomicReference[Option[Throwable]]) = {
@@ -235,7 +235,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "let only ONE read probe OMDb when the pause ends, the others failing fast meanwhile" in {
     val refusing = new AtomicBoolean(true)
-    val fetch = new GatedFetch(url => if (refusing.get) throw new tools.HttpStatusException(401, "GET", url, None) else aftersun)
+    val fetch = new GatedFetch(url => if refusing.get then throw new tools.HttpStatusException(401, "GET", url, None) else aftersun)
     val clock = new tools.MutableClock(t0)
     val omdb  = new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")))
     (1 to 10).foreach(_ => ask(omdb, clock.instant()))
@@ -258,7 +258,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   it should "lift the pause when a read already in flight is answered" in {
     val refusing = new AtomicBoolean(true)
     val fetch = new GatedFetch(url =>
-      if (refusing.get && Thread.currentThread.getName != "slow") throw new tools.HttpStatusException(401, "GET", url, None)
+      if refusing.get && Thread.currentThread.getName != "slow" then throw new tools.HttpStatusException(401, "GET", url, None)
       else aftersun)
     val omdb = new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")))
     val (slow, slowResult) = slowAsk(omdb)

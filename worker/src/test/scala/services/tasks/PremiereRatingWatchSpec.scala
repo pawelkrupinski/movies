@@ -10,7 +10,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.ThePoint.thePoint
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
@@ -53,7 +53,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val reads   = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
-      if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
+      if reads.incrementAndGet() > 1 then { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
       Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
     w.capFor(FwKey) shouldBe Fast                                        // the first build
@@ -72,7 +72,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
-      if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")
+      if reads.incrementAndGet() > 1 then throw new java.io.IOException("mongo down")
       Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
     w.capFor(FwKey) shouldBe Fast                                         // the first build

@@ -201,7 +201,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     // Serve the body ONLY for an en-GB detail request; anything Polish (or a
     // hardcoded `pl-PL`) throws, so the assertion fails if the language leaks.
     val fake = new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/42?language=en-GB")) english
+        if url.contains("/movie/42?language=en-GB") then english
         else throw new RuntimeException(s"expected an en-GB request, got: $url"))
     val ukClient = new HttpTmdbClient(http = fake, apiKey = Some(settings.TmdbApiKey("fake")),
       language = java.util.Locale.forLanguageTag("en-GB"), bodies = new _root_.tools.JsonBodies)

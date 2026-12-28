@@ -12,7 +12,7 @@ import tools.{SpecClock, SpecTimeouts}
 
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.Question
 import services.identity.vocabulary.Answer
 

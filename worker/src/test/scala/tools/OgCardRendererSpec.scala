@@ -26,7 +26,7 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   private def noisyPoster(): BufferedImage = {
     val p = new BufferedImage(400, 600, BufferedImage.TYPE_INT_RGB)
     val rnd = new java.util.Random(1)
-    for (y <- 0 until 600; x <- 0 until 400) p.setRGB(x, y, rnd.nextInt(0xFFFFFF))
+    for y <- 0 until 600; x <- 0 until 400 do p.setRGB(x, y, rnd.nextInt(0xFFFFFF))
     p
   }
 
@@ -38,13 +38,13 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   // these cases, so a match can only come from the badge itself.
   private def hasColourNear(img: BufferedImage, target: Color, tol: Int = 10): Boolean = {
     var x = 0
-    while (x < img.getWidth) {
+    while x < img.getWidth do {
       var y = 0
-      while (y < img.getHeight) {
+      while y < img.getHeight do {
         val c = new Color(img.getRGB(x, y))
-        if (math.abs(c.getRed - target.getRed) <= tol &&
+        if math.abs(c.getRed - target.getRed) <= tol &&
             math.abs(c.getGreen - target.getGreen) <= tol &&
-            math.abs(c.getBlue - target.getBlue) <= tol) return true
+            math.abs(c.getBlue - target.getBlue) <= tol then return true
         y += 2
       }
       x += 2
@@ -118,8 +118,8 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     // Scan the title band (right of the poster, near the top) for near-white
     // anti-aliased glyph pixels.
     var bright = 0
-    for (x <- 460 until 1140; y <- 70 until 150)
-      if (new Color(img.getRGB(x, y)).getRed > 200) bright += 1
+    for x <- 460 until 1140; y <- 70 until 150 do
+      if new Color(img.getRGB(x, y)).getRed > 200 then bright += 1
     bright should be > 50
   }
 
@@ -154,8 +154,8 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
   // poster — where the director + synopsis lines land.
   private def brightBodyPixels(img: BufferedImage): Int = {
     var bright = 0
-    for (x <- 460 until 1140; y <- 300 until 520)
-      if (new Color(img.getRGB(x, y)).getRed > 150) bright += 1
+    for x <- 460 until 1140; y <- 300 until 520 do
+      if new Color(img.getRGB(x, y)).getRed > 150 then bright += 1
     bright
   }
 
@@ -183,8 +183,8 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     // Band just above the footer baseline (Height-Margin = 574) must stay dark:
     // the body copy stops short of it.
     var bright = 0
-    for (x <- 60 until 1140; y <- 545 until 565)
-      if (new Color(img.getRGB(x, y)).getRed > 150) bright += 1
+    for x <- 60 until 1140; y <- 545 until 565 do
+      if new Color(img.getRGB(x, y)).getRed > 150 then bright += 1
     bright shouldBe 0
   }
 
@@ -198,9 +198,9 @@ class OgCardRendererSpec extends AnyFlatSpec with Matchers {
     def footerPixels(host: String): Int = {
       val img = (OgCards.renderImage("Film", "2026", Nil, None, host))
       var n = 0
-      for (x <- 600 until OgCardRenderer.Width; y <- 548 until 578) {
+      for x <- 600 until OgCardRenderer.Width; y <- 548 until 578 do {
         val c = new Color(img.getRGB(x, y))
-        if (c.getRed > 90 && c.getRed < 150 && c.getBlue > c.getRed) n += 1
+        if c.getRed > 90 && c.getRed < 150 && c.getBlue > c.getRed then n += 1
       }
       n
     }

@@ -12,7 +12,7 @@ import settings.{MongoDatabaseName, MongoUri}
 import tools.CommandLine
 
 import java.lang.management.ManagementFactory
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * What the corpus census costs, against a country's LOCAL prod mirror (scripts/local-mirror,

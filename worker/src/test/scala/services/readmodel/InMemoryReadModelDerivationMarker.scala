@@ -24,5 +24,5 @@ class InMemoryReadModelDerivationMarker(initial: Option[String] = None,
   def currentProgress: Option[DerivationProgress] = pass.get
 
   private def readable[A](value: A): Try[A] =
-    if (unreadable.get) Failure(new RuntimeException("derivation marker unreadable")) else Success(value)
+    if unreadable.get then Failure(new RuntimeException("derivation marker unreadable")) else Success(value)
 }

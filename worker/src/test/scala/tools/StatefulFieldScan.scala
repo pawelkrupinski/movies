@@ -39,7 +39,7 @@ object StatefulFieldScan {
         val rest  = lines(i).substring(decl.end)
         val found = Stateful.findFirstMatchIn(rest).orElse(Option.when(decl.group(1) == "var")(SwappedWhole.findFirstMatchIn(rest)).flatten)
         found.map { m =>
-          val typeArgs = if (m.group(1) != null) ScalaSourceScan.topLevelParts(bracketed(rest, m.end - 1)).map(_.trim) else Nil
+          val typeArgs = if m.group(1) != null then ScalaSourceScan.topLevelParts(bracketed(rest, m.end - 1)).map(_.trim) else Nil
           Field(path, decl.group(2), i + 1, keyOf(m.matched, typeArgs), typeArgs.lastOption.getOrElse("?"), lines(i).trim)
         }
       }
@@ -51,21 +51,21 @@ object StatefulFieldScan {
   /** What a collection is keyed by: its first type argument, the element of a set, `Long` for a LongMap, the film for a
    *  `LiveCorpus.FilmMap`. */
   private def keyOf(collection: String, typeArgs: Seq[String]): String =
-    if (collection.contains("LongMap")) "Long"
-    else if (collection.contains("FilmMap")) "TmdbId"
-    else if (collection.contains("BitSet")) "Int"
+    if collection.contains("LongMap") then "Long"
+    else if collection.contains("FilmMap") then "TmdbId"
+    else if collection.contains("BitSet") then "Int"
     else typeArgs.headOption.getOrElse("?")
 
   /** The text inside the `[` at `open`, up to its matching `]`. */
   private def bracketed(text: String, open: Int): String = {
     var depth = 0
     var i     = open
-    while (i < text.length) {
+    while i < text.length do {
       text(i) match {
         case '[' => depth += 1
         case ']' =>
           depth -= 1
-          if (depth == 0) return text.substring(open + 1, i)
+          if depth == 0 then return text.substring(open + 1, i)
         case _ =>
       }
       i += 1
@@ -80,15 +80,15 @@ object StatefulFieldScan {
     var from   = 0
     var line   = 0
     var i      = 0
-    while (i < src.length) {
-      while (line + 1 < starts.length && starts(line + 1) <= i) { line += 1; atLine(line) = stack.head }
+    while i < src.length do {
+      while line + 1 < starts.length && starts(line + 1) <= i do { line += 1; atLine(line) = stack.head }
       src(i) match {
         case '"' => i = skipString(src, i)
         case '{' =>
           stack = opensTemplate(src.substring(from, i)) :: stack
           from = i + 1
         case '}' =>
-          if (stack.tail.nonEmpty) stack = stack.tail
+          if stack.tail.nonEmpty then stack = stack.tail
           from = i + 1
         case _ =>
       }
@@ -100,10 +100,10 @@ object StatefulFieldScan {
 
   /** The index of the closing quote of the string starting at `open` (a `"""` one whole). */
   private def skipString(src: String, open: Int): Int =
-    if (src.startsWith("\"\"\"", open)) { val end = src.indexOf("\"\"\"", open + 3); if (end < 0) src.length else end + 2 }
+    if src.startsWith("\"\"\"", open) then { val end = src.indexOf("\"\"\"", open + 3); if end < 0 then src.length else end + 2 }
     else {
       var i = open + 1
-      while (i < src.length && src(i) != '"' && src(i) != '\n') { if (src(i) == '\\') i += 1; i += 1 }
+      while i < src.length && src(i) != '"' && src(i) != '\n' do { if src(i) == '\\' then i += 1; i += 1 }
       i
     }
 

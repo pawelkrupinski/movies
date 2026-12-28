@@ -1,15 +1,15 @@
 package integration
 
 import models.{ArchivedScrape, Country}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, ResolverDecision}
 import services.lookupfill.TmdbIdentityLookups
 import models.ListingKey
 import services.titles.TitleNormalizer
-import tools._
+import tools.*
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * The recorded corpora the whole-corpus [[IdentityResolver]] tools read (`IdentityResolveDump`, the
@@ -70,7 +70,7 @@ object IdentityShadow {
   final class LiveGapLeaf(key: settings.IdentityLiveGaps, gap: RecordedCorpus.GapLeaf,
                           perHost: settings.IdentityLivePerHost = settings.HarnessConfiguration.resolve().identityLivePerHost,
                           real: HttpFetch = new RealHttpFetch()) extends StringMemberDecorator(real) {
-    import LiveGapLeaf._
+    import LiveGapLeaf.*
     private val pacing = new tools.HostPacing(perHost.value, Retries, BackOff.toMillis)
     private val failed = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
     private val gave   = new java.util.concurrent.ConcurrentHashMap[String, String]()
@@ -80,13 +80,13 @@ object IdentityShadow {
     private def keyed(url: String) = url.replace(s"api_key=$StubTmdbKey", s"api_key=${key.tmdbKey}")
     private def stored(id: String)(read: => String): String = {
       val file = fileOf(id)
-      if (Files.exists(file)) Files.readString(file)
+      if Files.exists(file) then Files.readString(file)
       else { val answer = read; tools.AtomicFiles.writeString(file, answer); answer }
     }
     private def tried(url: String, id: String, read: => String, orGap: => String): String =
-      if (failed.contains(id) || (!answerable(url) && !Files.exists(fileOf(id)))) orGap
+      if failed.contains(id) || (!answerable(url) && !Files.exists(fileOf(id))) then orGap
       else scala.util.Try(stored(id)(pacing(url)(read))).fold(_ => { failed.add(id); orGap }, { body =>
-        if (answerable(url)) gave.put(id, body)
+        if answerable(url) then gave.put(id, body)
         body
       })
     override def get(url: String): String = tried(url, s"GET $url", real.get(keyed(url)), gap.get(url))
@@ -166,7 +166,7 @@ object IdentityShadow {
   def listingsOf(w: ArchiveReplayWiring, normalizer: TitleNormalizer): Seq[Listing] = {
     val billed = ModelRead.corpus(w.archivedListings, normalizer)
     val kept   = w.retainedListings(billed)
-    if (w.recordedRetained.nonEmpty)
+    if w.recordedRetained.nonEmpty then
       System.err.println(s"[identity] ${billed.size} listings billed, ${kept.size} kept for their facts alone (of ${w.recordedRetained.size} recorded)")
     billed ++ kept
   }
@@ -193,7 +193,7 @@ object IdentityShadow {
 
   // ── reporting ─────────────────────────────────────────────────────────────────────────
 
-  def pct(a: Long, b: Long): String = if (b == 0) "—" else f"${100.0 * a / b}%.1f%%"
+  def pct(a: Long, b: Long): String = if b == 0 then "—" else f"${100.0 * a / b}%.1f%%"
 
   def timed[A](body: => A): (A, Double) = { val t0 = System.nanoTime(); val a = body; (a, (System.nanoTime() - t0) / 1e9) }
 }

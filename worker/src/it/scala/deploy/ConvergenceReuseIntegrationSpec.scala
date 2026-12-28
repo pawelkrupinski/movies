@@ -32,7 +32,7 @@ class ConvergenceReuseIntegrationSpec extends AnyFlatSpec with Matchers with Scr
   private def jobs(names: Seq[String], failed: String): String = {
     val callers = names.map(n => "leg " + n.substring(n.indexOf('('))).distinct
     (Seq("preflight") ++ names ++ callers).map { n =>
-      s"""{"name": "$n", "status": "completed", "conclusion": "${if (n == failed) "failure" else "success"}"}"""
+      s"""{"name": "$n", "status": "completed", "conclusion": "${if n == failed then "failure" else "success"}"}"""
     }.mkString("[", ",", "]")
   }
 
@@ -40,13 +40,13 @@ class ConvergenceReuseIntegrationSpec extends AnyFlatSpec with Matchers with Scr
   private def judge(conclusion: String = "success", sourceKey: String = "k1", orderPhases: String = "both",
                     takesOnly: String = "false", ran: Seq[String] = rows ++ takesRows, failed: String = "",
                     suite: String = "convergence"): Seq[String] = {
-    val file  = if (suite == "takes") "identity-takes.yml" else "identity-model-convergence.yml"
+    val file  = if suite == "takes" then "identity-takes.yml" else "identity-model-convergence.yml"
     val run   = s"""{"id": 2821, "path": ".github/workflows/$file", "status": "completed",
                    |"conclusion": "$conclusion", "head_sha": "${"a" * 40}"}""".stripMargin
     val facts = s"""{"key": "$sourceKey", "pairs": {"pl": "573 x tree"}, "order_phases": "$orderPhases", "reused_from": "",
                    |"inputs": ${mainInputs.replace("\"takes-only\": \"false\"", s"\"takes-only\": \"$takesOnly\"")}}""".stripMargin
     val mine  = s"""{"key": "k1", "pairs": {"pl": "573 x tree"}, "order_phases": "both", "inputs": $mainInputs,
-                   |"suite": "$suite", "expected_rows": [${(if (suite == "takes") takesRows else rows).map(r => s"\"$r\"").mkString(",")}],
+                   |"suite": "$suite", "expected_rows": [${(if suite == "takes" then takesRows else rows).map(r => s"\"$r\"").mkString(",")}],
                    |"takes_bases": {"pl": ["${"b" * 40}", "${"b" * 40}", true]}}""".stripMargin
     Seq("python3", Script, "judge", "--run", json(run).toString, "--jobs", json(jobs(ran, failed)).toString,
       "--facts", json(facts).toString, "--mine", json(mine).toString).!!.linesIterator.filter(_.nonEmpty).toSeq

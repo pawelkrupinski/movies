@@ -9,7 +9,7 @@ import tools.TickRecorder
 
 import java.time.Clock
 import java.util.concurrent.ScheduledExecutorService
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A [[ScrapeReaper]] assembled from its parts the way the worker's wiring assembles it, every setting
  *  defaulted as the parts default it: what the specs build a reaper with. `scheduleSlice`, when given,

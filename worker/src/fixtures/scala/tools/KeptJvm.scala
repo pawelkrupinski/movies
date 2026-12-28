@@ -23,18 +23,18 @@ object KeptJvm {
     val idleSince = new java.util.concurrent.atomic.AtomicReference(Option(Stopwatch.start()))
     val idle = idleMinutes * 60000L
     val watchdog = DaemonExecutors.scheduler(s"$label-idle")
-    watchdog.scheduleAtFixedRate(() => if (idleSince.get.exists(_.millis > idle)) { Files.deleteIfExists(socket); server.close() },
+    watchdog.scheduleAtFixedRate(() => if idleSince.get.exists(_.millis > idle) then { Files.deleteIfExists(socket); server.close() },
       5, 5, java.util.concurrent.TimeUnit.SECONDS)
     System.err.println(s"[$label] serving on $socket, stopping after $idleMinutes idle minute(s)")
     val ownErr = System.err
-    try while (true) {
+    try while true do {
       val client = server.accept()
       idleSince.set(None)
       try {
         val in     = new java.io.DataInputStream(Channels.newInputStream(client))
         val args   = new String(in.readNBytes(in.readInt()), StandardCharsets.UTF_8).split('\u0000').toList.filter(_.nonEmpty)
         val answer = new java.io.PrintStream(Channels.newOutputStream(client), true, StandardCharsets.UTF_8)
-        if (errToClient) System.setErr(answer)
+        if errToClient then System.setErr(answer)
         val code = try Try(Console.withOut(answer)(request(args))).recover { case e =>
           e.printStackTrace(answer); answer.println(s"[$label] the request failed: $e"); 1 }.get
         finally System.setErr(ownErr)

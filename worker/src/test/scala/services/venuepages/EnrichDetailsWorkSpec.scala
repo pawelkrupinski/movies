@@ -22,7 +22,7 @@ import tools.HttpStatusException
 
 import java.time.{Instant, LocalDateTime}
 import java.time.temporal.ChronoUnit
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.ThePoint.thePoint
 
@@ -30,7 +30,7 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
 
   // Handlers and caches run at one fixed instant, so "two days on" is measured on it.
   private val specClock = java.time.Clock.fixed(Instant.parse("2026-06-01T10:00:00Z"), java.time.ZoneOffset.UTC)
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   // The shared schedule the reaper enqueues on and this handler re-gates on. A
   // just-fetched detail is not yet due, so the "skip when fresh" case still holds.

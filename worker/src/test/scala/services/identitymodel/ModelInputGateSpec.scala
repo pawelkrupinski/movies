@@ -25,7 +25,7 @@ class ModelInputGateSpec extends AnyFlatSpec with Matchers {
   /** A store of `rows` that counts its updates, or whose read fails. */
   private final class CountingStore(rows: Seq[Pending], failRead: Boolean = false) extends PendingListingStore {
     var updates = Seq.empty[(Seq[Pending], Seq[models.ListingKey])]
-    def read(): Seq[Pending] = if (failRead) throw new RuntimeException("store down") else rows
+    def read(): Seq[Pending] = if failRead then throw new RuntimeException("store down") else rows
     def update(pending: Seq[Pending], released: Iterable[models.ListingKey]): Unit = updates :+= (pending -> released.toSeq)
   }
 

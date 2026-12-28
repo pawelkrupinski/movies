@@ -9,7 +9,7 @@ import tools.contracts.RetryClassificationTable
 import tools.contracts.RetryClassificationTable.Verdict
 
 import java.time.{Duration, Instant}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The task queue's retry properties, each driven over every relevant input rather than one
@@ -45,10 +45,10 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
     val worker = TaskWorkers(queue, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(maxAttempts), clock = clock)
     var claims = 0
     var ticks  = 0
-    while (ticks < maxClaims && queue.countByState().nonEmpty) {
+    while ticks < maxClaims && queue.countByState().nonEmpty do {
       ticks += 1
       clock.advance(Duration.ofMillis(TaskWorker.MaxBackoff.toMillis + 1000))
-      if (worker.claimAndRun(WorkerId("w0")) != PollResult.Idle) claims += 1
+      if worker.claimAndRun(WorkerId("w0")) != PollResult.Idle then claims += 1
     }
     (queue, claims)
   }
@@ -81,7 +81,7 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
       taskRows.map(row => row.toString -> throwing(RetryClassificationFailures.of(row))) ++ Seq(
         "Reschedule" -> new CountingHandler(_ => HandlerOutcome.Reschedule(Some("still down"))),
         "Reschedule without an error" -> new CountingHandler(_ => HandlerOutcome.Reschedule()))
-    for (maxAttempts <- Seq(1, 3, TaskWorker.DefaultMaxAttempts); (name, handler) <- failing) {
+    for maxAttempts <- Seq(1, 3, TaskWorker.DefaultMaxAttempts); (name, handler) <- failing do {
       handler.runs = 0
       val (queue, claims) = drain(handler, maxAttempts)
       withClue(s"$name with maxAttempts=$maxAttempts: ") {
@@ -96,7 +96,7 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
   // is short — the clamp is what keeps a far-off instant from parking the task for good.
   "a Deferred task" should "stop within maxAttempts once its precondition clears and it fails" in {
     var calls = 0
-    val handler = new CountingHandler(_ => { calls += 1; if (calls <= 3) HandlerOutcome.Deferred(Some("circuit open")) else throw new RuntimeException("down") })
+    val handler = new CountingHandler(_ => { calls += 1; if calls <= 3 then HandlerOutcome.Deferred(Some("circuit open")) else throw new RuntimeException("down") })
     val (queue, _) = drain(handler, maxAttempts = 3)
     handler.runs shouldBe 3 + 3
     queue.countByState() shouldBe empty
@@ -109,7 +109,7 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
       "Deferred, no instant"  -> (_ => HandlerOutcome.Deferred(Some("circuit open"))),
       "Deferred, 6h away"     -> (now => HandlerOutcome.Deferred(Some("circuit open"), Some(now.plusSeconds(6 * 3600)))),
       "Deferred, a year away" -> (now => HandlerOutcome.Deferred(Some("circuit open"), Some(now.plusSeconds(365L * 86400)))))
-    for ((name, outcome) <- farOff; priorAttempts <- Seq(0, 5, 10)) {
+    for (name, outcome) <- farOff; priorAttempts <- Seq(0, 5, 10) do {
       val clock = new MutableClock(t0)
       val queue = new InMemoryTaskQueue
       queue.enqueue(TaskType.ResolveImdbId, "resolve-imdbid|x|2026", submittedAt = t0)

@@ -42,7 +42,7 @@ import tools.{BoundedParallel, HttpFetch, HttpRead}
  * block for pages that still publish it — RT removed the JSON-LD rating from
  * most pages, leaving the scorecard island as the reliable signal.
  */
-class RottenTomatoesClient(http: HttpFetch) {
+open class RottenTomatoesClient(http: HttpFetch) {
   import RottenTomatoesClient.*
 
   /** Canonical movie page (validated 200) or None. `year` is the FILM's

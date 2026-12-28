@@ -21,7 +21,7 @@ class PosterColourSpaceIntegrationSpec extends AnyFlatSpec with Matchers with Sc
     dir.resolve("cmyk.jpg")
   }
 
-  for ((what, poster) <- posters) {
+  for (what, poster) <- posters do {
     s"$what" should "render through vips" in {
       rendersThrough(new VipsPosterShrinker(binary = Some(installedVips())), poster)
     }

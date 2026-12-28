@@ -65,7 +65,7 @@ class UptimeTagWriteRollbackIntegrationSpec extends AnyFlatSpec with Matchers wi
     // reports as a suite-level abort, which reads exactly like a real failure and hides one. The
     // per-call timeouts are well inside the loop's budget so a single hung drop cannot overrun it.
     // Say so rather than leaving a stray database for someone to find by counting.
-    if (!isolatedDb.dropConfirmed()) info(s"could not confirm ${db.name} was dropped; sweep kinowo_isolated_* if it lingers")
+    if !isolatedDb.dropConfirmed() then info(s"could not confirm ${db.name} was dropped; sweep kinowo_isolated_* if it lingers")
     super.afterAll()
   }
 

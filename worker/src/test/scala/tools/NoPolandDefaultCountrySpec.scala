@@ -25,7 +25,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class NoPolandDefaultCountrySpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan._
+  import ScalaSourceScan.*
 
   /** What a Poland default looks like, directly or through a Polish constant. */
   private val PolandDefault =

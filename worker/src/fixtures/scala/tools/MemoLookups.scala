@@ -2,9 +2,9 @@ package tools
 
 import scala.annotation.nowarn
 
-import services.identity._
+import services.identity.*
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import OlderRefTypes.FilmIds.RefTmdbId
 import OlderRefTypes.TmdbFilm
 
@@ -45,7 +45,7 @@ final class MemoLookups(inner: IdentityLookups) extends IdentityLookups {
     val newQueries = qs.toSeq.distinct.filterNot(queries.containsKey)
     val newFilms   = ids.toSeq.distinct.filterNot(films.containsKey)
     val newPages   = pages.toSeq.filterNot(l => details.containsKey((l.venue, l.page.getOrElse(""))))
-    if (newQueries.nonEmpty || newFilms.nonEmpty || newPages.nonEmpty) {
+    if newQueries.nonEmpty || newFilms.nonEmpty || newPages.nonEmpty then {
       prefetching.acquire()
       try prefetchNew(newQueries, newFilms, newPages) finally prefetching.release()
     }

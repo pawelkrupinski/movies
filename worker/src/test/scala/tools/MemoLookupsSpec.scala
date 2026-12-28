@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import models.{CinemaMovie, Helios, Movie, Showtime, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity._
+import services.identity.*
 import services.identity.measures.Listing
 import services.movies.SingleCountryNormalizer
 
@@ -70,9 +70,9 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     val release    = new java.util.concurrent.CountDownLatch(1)
     val hold = new AtomicBoolean(false)
     override def prefetch(qs: Iterable[CandidateQuery], ids: Iterable[TmdbId], pages: Iterable[Listing]): Unit = {
-      if (inFlight.incrementAndGet() > 1) overlapped.set(true)
+      if inFlight.incrementAndGet() > 1 then overlapped.set(true)
       qs.foreach(asked.add)
-      if (hold.get) { entered.countDown(); release.await() }
+      if hold.get then { entered.countDown(); release.await() }
       inFlight.decrementAndGet(); ()
     }
   }
@@ -102,7 +102,7 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     memo.prefetch(Seq(CandidateQuery.Title("Film 1"), CandidateQuery.Title("Film 2")), Nil, Nil)
     memo.prefetch(Seq(CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3")), Nil, Nil)
     memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil)
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     inner.asked.asScala.toSeq shouldBe Seq(CandidateQuery.Title("Film 1"), CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3"))
   }
 }

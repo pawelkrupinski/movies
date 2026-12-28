@@ -132,7 +132,7 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     val held  = byCard
     memo.update(CardId("lalka|2026"), ids.zipWithIndex.map { case (id, n) => id -> written(n) }.toMap)
     assert(byCard eq held, "the card's rows were replaced though none moved")
-    memo.update(CardId("lalka|2026"), ids.zipWithIndex.map { case (id, n) => id -> written(if (n == 7) 99 else n) }.toMap.removed(ids(3)))
+    memo.update(CardId("lalka|2026"), ids.zipWithIndex.map { case (id, n) => id -> written(if n == 7 then 99 else n) }.toMap.removed(ids(3)))
     thePoint {
       memo.get(CardId("lalka|2026"), ids(7)) shouldBe Some(written(99))
       memo.get(CardId("lalka|2026"), ids(3)) shouldBe None

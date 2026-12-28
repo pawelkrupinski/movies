@@ -74,7 +74,7 @@ object IdentityExplain {
     val started = tools.Stopwatch.start()
     val capture = UnmatchedClusters.read(fixture)
     val chosen  = capture.listings.filter(selects(options))
-    if (chosen.isEmpty) {
+    if chosen.isEmpty then {
       println(s"no listing of $fixture matches — it holds the clusters the MODEL left unmatched; a listing the model took is " +
         "not captured (reproduce it over the full corpus: scripts/convergence-local.sh)")
       sys.exit(1)
@@ -83,14 +83,14 @@ object IdentityExplain {
     val byCluster = chosen.groupBy(l => replayed.agreedOf.get(l.key).orElse(replayed.modelOf.get(l.key)).map(_.members.toSet).getOrElse(Set(l.key)))
     println(s"# ${country.code}: ${chosen.size} listing(s) in ${byCluster.size} cluster(s) of $fixture (${capture.listings.size} listings captured)")
     byCluster.toSeq.sortBy(_._2.map(_.sortKey).min).take(options.limit).foreach { case (_, listings) => printCluster(replayed, listings) }
-    if (byCluster.size > options.limit) println(s"\n… ${byCluster.size - options.limit} more cluster(s); narrow with --venue/--title or raise --limit")
+    if byCluster.size > options.limit then println(s"\n… ${byCluster.size - options.limit} more cluster(s); narrow with --venue/--title or raise --limit")
     System.err.println(f"[identity-explain] ${started.seconds}%.1fs")
   }
 
   private def replay(capture: UnmatchedClusters.Capture, labels: Seq[UnmatchedClusters.Label], wanted: Set[ListingKey],
                      resolve: Boolean, country: Country): Replayed = {
     val outcome   = UnmatchedClusters.replay(capture)
-    val explained = if (resolve)
+    val explained = if resolve then
       OlderRefs.explanations(capture.listings, new UnmatchedClusters.Replay(capture), TitleNormalizer.forCountry(country))(wanted)
         .map { case (decision, lines) => decision.members.filter(wanted).toSet -> (decision, lines) }
     else Nil
@@ -106,7 +106,7 @@ object IdentityExplain {
     // Listings billed alike (a chain's 40 venues) print once, with how many.
     listings.groupBy(facts(replayed.capture)).toSeq.sortBy(_._2.map(_.sortKey).min).foreach { case (lines, alike) =>
       val shownOne = alike.minBy(_.sortKey)
-      println(s"listing ${shown(shownOne.key)}${if (alike.size > 1) s" (and ${alike.size - 1} more billed alike)" else ""}")
+      println(s"listing ${shown(shownOne.key)}${if alike.size > 1 then s" (and ${alike.size - 1} more billed alike)" else ""}")
       shownOne.page.foreach(page => println(s"  page: $page"))
       lines.foreach(println)
     }
@@ -136,15 +136,15 @@ object IdentityExplain {
   // One line per film taken and verdict: a chain's venues taking one film print once, with how many.
   private def printTakes(replayed: Replayed, listings: Seq[Listing]): Unit = {
     val judged = listings.sortBy(_.sortKey).flatMap(l => replayed.takes.getOrElse((l.venue, l.rawTitle), Nil)).distinctBy(t => (t.venue, t.rawTitle, t.film)).map { take =>
-      val about = replayed.labels.filter(_.covers(take)).map(l => s"${if (l.right) "right" else "wrong"} ${l.film} (${l.note})").distinct
+      val about = replayed.labels.filter(_.covers(take)).map(l => s"${if l.right then "right" else "wrong"} ${l.film} (${l.note})").distinct
       val verdict = tools.OlderRefTypes.judgementWord(UnmatchedClusters.verdict(take, replayed.labels))
-      (s"${take.film} '${take.title}' via ${take.basis} — $verdict${if (about.nonEmpty) about.mkString(" [", "; ", "]") else ""}", take.venue)
+      (s"${take.film} '${take.title}' via ${take.basis} — $verdict${if about.nonEmpty then about.mkString(" [", "; ", "]") else ""}", take.venue)
     }
     judged.groupBy(_._1).toSeq.sortBy(_._1).foreach { case (line, venues) =>
       val where = venues.map(_._2).distinct
-      println(s"TAKE ${if (where.size == 1) where.head else s"at ${where.size} venues"}: $line")
+      println(s"TAKE ${if where.size == 1 then where.head else s"at ${where.size} venues"}: $line")
     }
-    if (listings.forall(l => replayed.takes.get((l.venue, l.rawTitle)).isEmpty)) println("TAKE none: the cluster stays without a film")
+    if listings.forall(l => replayed.takes.get((l.venue, l.rawTitle)).isEmpty) then println("TAKE none: the cluster stays without a film")
   }
 
   /** A listing's key as one line: its fields' separators (NUL) as " · ". */
@@ -152,11 +152,11 @@ object IdentityExplain {
 
   /** What a listing bills and its venue page says, as printed: the same lines for listings billed alike. */
   def facts(capture: UnmatchedClusters.Capture)(l: Listing): Seq[String] = {
-    def names(people: Seq[String]) = if (people.isEmpty) "-" else people.mkString(", ")
+    def names(people: Seq[String]) = if people.isEmpty then "-" else people.mkString(", ")
     Seq(s"  billed: title '${l.title}', clean '${l.cleanTitle}'${l.searchTitle.fold("")(s => s", search '$s'")}${OlderRefs.optionalText(l, "properTitle").fold("")(s => s", proper '$s'")}" +
       s"${l.originalTitle.fold("")(o => s", original '$o'")}; year ${l.year.fold("-")(_.toString)}, runtime ${l.runtime.fold("-")(_.toString)}, " +
-      s"directors ${names(l.directors)}${if (l.countries.nonEmpty) s", countries ${l.countries.mkString(",")}" else ""}" +
-      s"${if (l.catalogueIds.nonEmpty) s", catalogue ${l.catalogueIds.map(c => s"${c.source}:${c.id}").mkString(",")}" else ""}") ++
+      s"directors ${names(l.directors)}${if l.countries.nonEmpty then s", countries ${l.countries.mkString(",")}" else ""}" +
+      s"${if l.catalogueIds.nonEmpty then s", catalogue ${l.catalogueIds.map(c => s"${c.source}:${c.id}").mkString(",")}" else ""}") ++
       capture.details.get(ListingKey.serialised(l.key)).map {
         case Some(d) => s"  venue page: year ${d.year.fold("-")(_.toString)}, runtime ${d.runtime.fold("-")(_.toString)}, directors ${names(d.directors)}" +
           s"${d.originalTitle.fold("")(o => s", original '$o'")}${d.synopsis.fold("")(s => s"\n    synopsis: ${s.take(240)}")}"

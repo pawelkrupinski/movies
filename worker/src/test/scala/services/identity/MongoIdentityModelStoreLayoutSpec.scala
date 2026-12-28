@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.ListingKey
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.ListingKeyBson
 
 /** How a family's listing-keyed arrays are laid out in its document: in hash buckets once large, so that a listing
@@ -19,7 +19,7 @@ class MongoIdentityModelStoreLayoutSpec extends AnyFlatSpec with Matchers {
     Seq(doc.getArray("listings"), doc.getArray("nodes")) ++ doc.getArray("decisions").asScala.map(_.asDocument.getArray("members"))
 
   private def flattened(value: BsonArray): BsonArray =
-    new BsonArray(value.asScala.toSeq.flatMap(v => if (v.isArray) v.asArray.asScala.toSeq else Seq(v)).asJava)
+    new BsonArray(value.asScala.toSeq.flatMap(v => if v.isArray then v.asArray.asScala.toSeq else Seq(v)).asJava)
 
   /** `doc` as the store wrote it before buckets: every listing-keyed array one flat, sorted array. */
   private def flat(doc: BsonDocument): BsonDocument = {

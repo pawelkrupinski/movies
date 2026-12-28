@@ -13,8 +13,8 @@ import java.time.Clock
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.Await
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 /**
@@ -110,7 +110,7 @@ object TmdbRecordBackfill {
     def refused(): Unit = {
       val now  = clock.millis()
       val last = halvedAt.get
-      if (gate.current > 1 && last.forall(now - _ >= quiet.toMillis) && halvedAt.compareAndSet(last, Some(now))) { gate.halve(); () }
+      if gate.current > 1 && last.forall(now - _ >= quiet.toMillis) && halvedAt.compareAndSet(last, Some(now)) then { gate.halve(); () }
     }
   }
 
@@ -124,7 +124,7 @@ object TmdbRecordBackfill {
         val at  = math.max(now, slot)
         (at + interval, at - now)
       }
-      if (wait >= 1) sleep(wait.toLong)
+      if wait >= 1 then sleep(wait.toLong)
     }
   }
 
@@ -143,7 +143,7 @@ object TmdbRecordBackfill {
     val failed      = new ConcurrentLinkedQueue[(TmdbId, String)]()
     def work(): Unit = {
       var next = Option(queue.poll())
-      while (next.isDefined) {
+      while next.isDefined do {
         val id = next.get
         concurrency.acquire()
         val refusal =
@@ -151,11 +151,11 @@ object TmdbRecordBackfill {
           catch {
             case e: HttpStatusException if Refusals(e.code) =>
               refusals.incrementAndGet(); concurrency.refused()
-              if (attempts.merge(id, 1, _ + _) < MaxAttempts) queue.add(id) else failed.add(id -> e.getMessage)
+              if attempts.merge(id, 1, _ + _) < MaxAttempts then queue.add(id) else failed.add(id -> e.getMessage)
               true
             case NonFatal(e) => failed.add(id -> e.toString); false
           } finally concurrency.release()
-        if (refusal) sleep(Backoff.toMillis)
+        if refusal then sleep(Backoff.toMillis)
         next = Option(queue.poll())
       }
     }
@@ -214,7 +214,7 @@ object TmdbRecordBackfill {
   def main(args: Array[String]): Unit = {
     val line    = commandLine.parseOrExit(args)
     val country = line.country("country").getOrElse(line.fail("<country> is required"))
-    if (line.flag("all") && line.flag("current-only")) line.fail("--all and --current-only exclude each other")
+    if line.flag("all") && line.flag("current-only") then line.fail("--all and --current-only exclude each other")
     val clock   = Clock.systemUTC()
     val (connection, database) = CountryDatabase.open(country)
     try run(country, database, clock, dryRun = line.flag("dry-run"), currentOnly = !line.flag("all"))
@@ -226,8 +226,8 @@ object TmdbRecordBackfill {
     val selection = select(new MongoStoredRecords(database).all(), scope)
     println(s"${country.code}: ${selection.records} records; ${selection.lackingCast} lack cast, ${selection.lackingLanguage} lack " +
       s"original_language, ${selection.lackingGenres} lack genres; ${scope.fold("every record in scope")(s => s"${s.size} current films, ${selection.inScope} of them recorded")}; " +
-      s"${selection.toRead.size} to read again${if (currentOnly) " (current only)" else " (all)"}")
-    if (dryRun) { println(s"first ids: ${selection.toRead.take(20).mkString(" ")}"); println("DRY RUN — nothing asked, nothing written."); return }
+      s"${selection.toRead.size} to read again${if currentOnly then " (current only)" else " (all)"}")
+    if dryRun then { println(s"first ids: ${selection.toRead.take(20).mkString(" ")}"); println("DRY RUN — nothing asked, nothing written."); return }
     val apiKey = _root_.settings.ProcessConfiguration.resolve().tmdbApiKey.getOrElse {
       println("TMDB_API_KEY is not set — run under `secrets run movies TMDB_API_KEY --`."); sys.exit(1)
     }
@@ -237,7 +237,7 @@ object TmdbRecordBackfill {
     val total  = selection.toRead.size
     val timer  = Stopwatch.start()
     val outcome = readAll(selection.toRead, client.readRecordAgain, clock, Sleep.BlockingMillis,
-      progress = n => if (n % 500 == 0) println(f"  $n / $total read, ${n / timer.seconds}%.1f req/s"))
+      progress = n => if n % 500 == 0 then println(f"  $n / $total read, ${n / timer.seconds}%.1f req/s"))
     outcome.failed.take(20).foreach { case (id, why) => println(s"  FAILED tmdb:$id — $why") }
     println(f"${country.code}: read ${outcome.read} of $total in ${timer.seconds}%.1fs, ~${outcome.read / math.max(timer.seconds, 0.001)}%.1f req/s; " +
       s"${outcome.refusals} refused (429/503), ${outcome.failed.size} failed, concurrency ended at ${outcome.finalConcurrency}")

@@ -63,7 +63,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // MATCHED BY imdbId, NOT BY id: a dispatched record's id is RE-DERIVED from the stitched slots (`stitchRow`), so a film
     // whose slots carry their own title part arrives under another id than it was written under, and an id match counts
     // nothing. `imdbId` is the stable handle.
-    val handle = repo.watchChanges(r => if (r.record.imdbId.contains(ImdbId(imdb))) { dispatched.incrementAndGet(); warmed.countDown() }, _ => ())
+    val handle = repo.watchChanges(r => if r.record.imdbId.contains(ImdbId(imdb)) then { dispatched.incrementAndGet(); warmed.countDown() }, _ => ())
     handle should not be empty
     Watching(dispatched, warmed, handle)
   }
@@ -292,7 +292,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         case `warmId` => gotWarm.countDown()
         case _        => ()
       },
-      onDelete = did => if (did.value == id) gotDelete.countDown()
+      onDelete = did => if did.value == id then gotDelete.countDown()
     )
     handle should not be empty // requires a replica set (a single-node RS counts)
 
@@ -367,8 +367,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val gotA  = new CountDownLatch(1)
     val gotB  = new CountDownLatch(1)
 
-    val handleA = repository.watchChanges(r => if (r.id.value == id) gotA.countDown(), _ => ())
-    val handleB = repository.watchChanges(r => if (r.id.value == id) gotB.countDown(), _ => ())
+    val handleA = repository.watchChanges(r => if r.id.value == id then gotA.countDown(), _ => ())
+    val handleB = repository.watchChanges(r => if r.id.value == id then gotB.countDown(), _ => ())
     handleA should not be empty
     handleB should not be empty
     repository.isWatchingChangeStream shouldBe true
@@ -380,7 +380,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val gotWarm   = new CountDownLatch(1)
       val warmId    = StoredMovieRecord.keyFor(warmTitle, year, titleNormalizer)
       val warmHandle = repository.watchChanges(
-        r => if (r.id.value == warmId) gotWarm.countDown(), _ => ())
+        r => if r.id.value == warmId then gotWarm.countDown(), _ => ())
       try awaitStreamLive("a warm-up upsert", gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
         repository.upsert(warmTitle, year, rated(f"tt902$pass%05d"))
       } finally { repository.delete(warmTitle, year); warmHandle.foreach(_.close()) }
@@ -403,7 +403,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // while nothing watches; a fresh repo2 resumes from the token and replays B and C.
   it should "resume the change stream from the persisted token, replaying events missed while down" in {
     import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, TimeUnit}
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
 
     // ITS OWN DATABASE. This is one of the few specs with a persistent `resumeTokens` store,
     // which watches the WHOLE `movies` collection and persists to the SHARED
@@ -425,7 +425,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         feed = ChangeFeedOptions(resumeTokens = ResumeTokenStore.in(Some(db))))
       val idA     = StoredMovieRecord.keyFor("__integration-test-resume-A__", Some(1909), titleNormalizer)
       val gotA    = new CountDownLatch(1)
-      val handle1 = repo1.watchChanges(r => if (r.id.value == idA) gotA.countDown(), _ => ())
+      val handle1 = repo1.watchChanges(r => if r.id.value == idA then gotA.countDown(), _ => ())
       handle1 should not be empty
       try {
         // A write that beats the cursor open is simply gone, and the resume assertion
@@ -434,7 +434,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         val warmId    = StoredMovieRecord.keyFor(warmTitle, Some(1909), titleNormalizer)
         val gotWarm   = new CountDownLatch(1)
         val warmHandle = repo1.watchChanges(
-          r => if (r.id.value == warmId) gotWarm.countDown(), _ => ())
+          r => if r.id.value == warmId then gotWarm.countDown(), _ => ())
         try awaitStreamLive("a warm-up upsert", gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
           repo1.upsert(warmTitle, Some(1909), rated(f"tt903$pass%05d"))
         } finally { repo1.delete(warmTitle, Some(1909)); warmHandle.foreach(_.close()) }
@@ -456,7 +456,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         val gotBC   = new CountDownLatch(2)
         val handle2 = repo2.watchChanges(r => {
           val id = r.id.value
-          if ((id == idB || id == idC) && seen.add(id)) gotBC.countDown()
+          if (id == idB || id == idC) && seen.add(id) then gotBC.countDown()
         }, _ => ())
         try {
           // No fresh write: B and C are delivered purely by resuming past the token.
@@ -533,7 +533,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         feed = ChangeFeedOptions(resumeTokens = ResumeTokenStore.in(Some(db))))
       val idD   = StoredMovieRecord.keyFor("__integration-test-dropped-D__", Some(1911), titleNormalizer)
       val gotD  = new CountDownLatch(1)
-      val handle2 = repo2.watchChanges(r => if (r.id.value == idD) gotD.countDown(), _ => ())
+      val handle2 = repo2.watchChanges(r => if r.id.value == idD then gotD.countDown(), _ => ())
       // Keep writing D while the cursor works its way through invalidate → clear → reopen,
       // so the assertion is "the stream came back", not "it came back within one write".
       // Each pass must CHANGE something. `upsert` skips a write that would store the
@@ -543,7 +543,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // The moving field is arbitrary; that it moves is the point.
       val tick = new java.util.concurrent.atomic.AtomicInteger(0)
       writer = java.util.concurrent.Executors.newSingleThreadExecutor()
-      writer.execute(() => try while (!Thread.currentThread().isInterrupted) {
+      writer.execute(() => try while !Thread.currentThread().isInterrupted do {
         repo2.upsert("__integration-test-dropped-D__", Some(1911),
           MovieRecord(imdbId = Some(ImdbId("tt0000025")), imdbRating = Some(tick.incrementAndGet() / 10.0)))
         Thread.sleep(2000)
@@ -569,7 +569,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, TimeUnit}
     import java.time.LocalDateTime
     import services.movies.MongoScreeningsRepository
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
 
     // ITS OWN DATABASE — see the "movies" resume test above for why: this is the
     // other spec with a persistent `resumeTokens` store, watching the WHOLE `screenings`
@@ -599,8 +599,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val gotA  = new CountDownLatch(1)
       val gotWarm = new CountDownLatch(1)
       val handle1 = repo1.watchApplied { (fid, applied) =>
-        if (fid == filmWarm) gotWarm.countDown()
-        if (fid == filmA) gotA.countDown()
+        if fid == filmWarm then gotWarm.countDown()
+        if fid == filmA then gotA.countDown()
         applied()
       }
       handle1 should not be empty
@@ -630,7 +630,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         val repo2   = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
         val seen    = ConcurrentHashMap.newKeySet[models.FilmId]()
         val gotBC   = new CountDownLatch(2)
-        val handle2 = repo2.watchApplied((fid, applied) => { if ((fid == filmB || fid == filmC) && seen.add(fid)) gotBC.countDown(); applied() })
+        val handle2 = repo2.watchApplied((fid, applied) => { if (fid == filmB || fid == filmC) && seen.add(fid) then gotBC.countDown(); applied() })
         try {
           // No fresh write: B and C are delivered purely by resuming past the token.
           gotBC.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -655,7 +655,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val filmD    = models.FilmId("__it-screenings-drop-D__")
       val repo1    = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
       val gotWarm  = new CountDownLatch(1)
-      val handle1  = repo1.watchApplied { (fid, applied) => if (fid == filmWarm) gotWarm.countDown(); applied() }
+      val handle1  = repo1.watchApplied { (fid, applied) => if fid == filmWarm then gotWarm.countDown(); applied() }
       handle1 shouldBe defined
       try {
         awaitStreamLive("a warm-up event", gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpSlot(repo1, filmWarm, at))
@@ -667,7 +667,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       val repo2   = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
       val gotD    = new CountDownLatch(1)
-      val handle2 = repo2.watchApplied { (fid, applied) => if (fid == filmD) gotD.countDown(); applied() }
+      val handle2 = repo2.watchApplied { (fid, applied) => if fid == filmD then gotD.countDown(); applied() }
       try {
         // A fresh hour each pass: the cursor works through invalidate → clear → reopen on its backoff,
         // and only a stream of real changes can catch it whenever it is back.
@@ -763,7 +763,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val repo   = new MongoScreeningsRepository(Some(db), metrics = sink, stopwatch = _root_.tools.Stopwatch.System)
     val film   = models.FilmId("__it-screenings-metrics__")
     val seen   = new CountDownLatch(1)
-    val handle = repo.watchApplied((fid, applied) => { if (fid == film) seen.countDown(); applied() })
+    val handle = repo.watchApplied((fid, applied) => { if fid == film then seen.countDown(); applied() })
     handle should not be empty
     try {
       // Write until one comes back rather than napping at the stream — the same
@@ -924,10 +924,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // before resetting, or a late warm-up delivery is miscounted as part of the real event.
       var lastSeen    = dispatched.get()
       var quietPasses = 0
-      while (quietPasses < 5) {
+      while quietPasses < 5 do {
         Thread.sleep(100)
         val now = dispatched.get()
-        if (now == lastSeen) quietPasses += 1 else { quietPasses = 0; lastSeen = now }
+        if now == lastSeen then quietPasses += 1 else { quietPasses = 0; lastSeen = now }
       }
       dispatched.set(0); movieSink.reset(); screeningsSink.reset()
 
@@ -1017,9 +1017,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // Both latches and the counter are fed from ONE watcher, so they see one cursor's
     // ordering. Nothing here reads Mongo — the callback runs on the driver's event loop.
     val handle   = repo.watchApplied { (fid, applied) =>
-      if (fid == film)  { rings.incrementAndGet(); warmed.countDown() }
-      if (fid == after) tripwire.countDown()
-      if (fid == drain) drained.countDown()
+      if fid == film then  { rings.incrementAndGet(); warmed.countDown() }
+      if fid == after then tripwire.countDown()
+      if fid == drain then drained.countDown()
       applied()
     }
     handle should not be empty
@@ -1167,7 +1167,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Race"))))
     var raced = false
     val racing = watchedBetweenDottedReadAndReplace() { (_, _, _) =>
-        if (!raced) {
+        if !raced then {
           raced = true
           repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
         }
@@ -1191,7 +1191,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     var raced  = false
     lazy val repo: MongoMovieRepository =
       watchedBetweenDottedReadAndReplace(oneMillisecond) { (_, _, _) =>
-        if (!raced) { raced = true; repo.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true }
+        if !raced then { raced = true; repo.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true }
       }
     try {
       repo.upsert(title, year, stored)
@@ -1213,7 +1213,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     var collided: Option[(java.time.Instant, java.time.Instant)] = None
     val repo: MongoMovieRepository =
       watchedBetweenDottedReadAndReplace(oneMillisecond) { (c, id, asRead) =>
-        if (collided.isEmpty) {
+        if collided.isEmpty then {
           val readStamp = java.time.Instant.ofEpochMilli(asRead.getOrElse(fail("row absent")).whole.getDateTime("updatedAt").getValue)
           val other = MongoMovies.watched(MongoMovieStores.sources(specDb, new tools.MutableClock(readStamp.minusMillis(1))))
           try {
@@ -1309,7 +1309,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // else the reconcile projects empty showtimes and prunes web_screenings for every
       // film not re-scraped since boot (the 2026-07-02 served-films drop).
       var seen = 0
-      repo.foreachRecord(r => if (r.id.value == id)
+      repo.foreachRecord(r => if r.id.value == id then
         seen = r.record.cinemaData.get(Multikino).map(_.showtimes.size).getOrElse(0)) shouldBe tools.ScanOutcome.Complete
       seen shouldBe 2
 
@@ -1322,7 +1322,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // untouched, then fit a fresh latch for the write that matters.
       val bell   = new java.util.concurrent.atomic.AtomicReference(new CountDownLatch(1))
       val handle = repo.watchChanges(
-        r => if (r.id.value == id) bell.get().countDown(), _ => ())
+        r => if r.id.value == id then bell.get().countDown(), _ => ())
       try {
         awaitStreamLive("a warm-up fanout for the split-reads film",
                         bell.get().await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
@@ -1439,7 +1439,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // (3) the corpus scan agrees with the per-film read — the divergence that once
       // dropped 129 films is exactly what a second stitch site can reintroduce
       var scanned: Option[String] = None
-      split.foreachRecord(r => if (r.id.value == id)
+      split.foreachRecord(r => if r.id.value == id then
         scanned = r.record.cinemaData.get(Multikino).flatMap(_.posterUrl)) shouldBe tools.ScanOutcome.Complete
       scanned shouldBe Some("https://poster/split.png")
     } finally { split.delete(title, year); slots.deleteFilm(FilmId(id)) }
@@ -1473,7 +1473,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       split.findById(FilmId(id)).map(_.title)                              shouldBe Some(title)
       split.findAll().find(r => r.id.value == id).map(_.title) shouldBe Some(title)
       var scanned: Option[String] = None
-      split.foreachRecord(r => if (r.id.value == id) scanned = Some(r.title)) shouldBe tools.ScanOutcome.Complete
+      split.foreachRecord(r => if r.id.value == id then scanned = Some(r.title)) shouldBe tools.ScanOutcome.Complete
       scanned shouldBe Some(title)
     } finally { split.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
@@ -1730,7 +1730,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val viaFindById   = slotsOf(split.findById(FilmId(id)))
       val viaFindAll    = slotsOf(split.findAll().find(r => r.id.value == id))
       var scanned: Option[StoredMovieRecord] = None
-      split.foreachRecord(r => if (r.id.value == id) scanned = Some(r)) shouldBe tools.ScanOutcome.Complete
+      split.foreachRecord(r => if r.id.value == id then scanned = Some(r)) shouldBe tools.ScanOutcome.Complete
       val viaForeach    = slotsOf(scanned)
       val viaListing    = slotsOf(new services.movies.MongoMovieListingReader(Some(db), Some(slots), titleNormalizer).findAllForListing().find(r => r.id.value == id))
 
@@ -1762,7 +1762,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val viaFindById = showtimesVia(repo.findById(FilmId(id)))
     val viaFindAll  = showtimesVia(repo.findAll().find(r => r.id.value == id))
     var viaForeach  = Seq.empty[Showtime]
-    repo.foreachRecord(r => if (r.id.value == id) viaForeach = r.record.cinemaData.get(Multikino).map(_.showtimes).getOrElse(Seq.empty)) shouldBe tools.ScanOutcome.Complete
+    repo.foreachRecord(r => if r.id.value == id then viaForeach = r.record.cinemaData.get(Multikino).map(_.showtimes).getOrElse(Seq.empty)) shouldBe tools.ScanOutcome.Complete
 
     viaFindById.size shouldBe 2
     viaFindAll  shouldBe viaFindById
@@ -1772,7 +1772,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // the screenings load. Contract guard so a future "fix" to stitch it (and re-add
     // the per-scan cost) is caught.
     var viaNoStitch = Seq.empty[Showtime]
-    repo.foreachRecordWithoutShowtimes(r => if (r.id.value == id) viaNoStitch = r.record.cinemaData.get(Multikino).map(_.showtimes).getOrElse(Seq.empty)) shouldBe tools.ScanOutcome.Complete
+    repo.foreachRecordWithoutShowtimes(r => if r.id.value == id then viaNoStitch = r.record.cinemaData.get(Multikino).map(_.showtimes).getOrElse(Seq.empty)) shouldBe tools.ScanOutcome.Complete
     viaNoStitch shouldBe empty
 
     repo.delete(title, year)
@@ -2255,7 +2255,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val showtimesOf = (r: StoredMovieRecord) => r.record.data.values.flatMap(_.showtimes).size
       // Positive control: the healthy scan delivers the film WITH its showtime.
       val healthy = scala.collection.mutable.ListBuffer.empty[StoredMovieRecord]
-      repo.foreachRecord(r => if (r.id.value == id) healthy += r) shouldBe tools.ScanOutcome.Complete
+      repo.foreachRecord(r => if r.id.value == id then healthy += r) shouldBe tools.ScanOutcome.Complete
       healthy.map(showtimesOf) shouldBe Seq(1)
 
       val blindRepo = stitching(db, new UnreadableScreeningsRepository(scr), slots)
@@ -2264,7 +2264,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         "foreachRecordUpdatedSince" -> blindRepo.foreachRecordUpdatedSince(java.time.Instant.EPOCH))
       scans.foreach { case (scan, run) =>
         val seen     = scala.collection.mutable.ListBuffer.empty[StoredMovieRecord]
-        val complete = run(r => if (r.id.value == id) seen += r)
+        val complete = run(r => if r.id.value == id then seen += r)
         withClue(s"$scan reported a scan whose screenings read failed as complete: ")(complete.isComplete shouldBe false)
         // Not delivered at all — NOT delivered with its cinema and no showtimes, which a
         // projection reads as "this film is no longer screening there".

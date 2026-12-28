@@ -51,7 +51,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   // stays Mongo-only and invisible. With retry enabled, boot waits Mongo out.
   private def flakeyRepository(row: StoredMovieRecord): MovieRepository & MovieChangeFeed = {
     val calls = new java.util.concurrent.atomic.AtomicInteger(0)
-    new StoredRowsRepository(if (calls.getAndIncrement() == 0) Seq.empty else Seq(row), titleNormalizer)
+    new StoredRowsRepository(if calls.getAndIncrement() == 0 then Seq.empty else Seq(row), titleNormalizer)
   }
 
   "boot hydrate" should "retry an empty findAll (Mongo not ready) so quiescent rows still load" in {
@@ -71,7 +71,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
     override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
       reads.incrementAndGet()
-      if (failing.get) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
+      if failing.get then tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
       else super.findAllChecked()
     }
   }
@@ -143,7 +143,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       extends StoredRowsRepository((0 until pages).map(page), rowNormalizer) {
     override def hasScreenings: Boolean = true
     override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
-      (0 until pages).foreach { i => if (i > 0) between(i); onPage(Seq(page(i))) }
+      (0 until pages).foreach { i => if i > 0 then between(i); onPage(Seq(page(i))) }
       tools.ScanOutcome.complete
     }
     override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
@@ -167,7 +167,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     var heldAtSecondPage = -1
     def page(i: Int): StoredMovieRecord = {
       val showtimes = (1 to 3).map(day => evening(day, s"https://book/$i/$day"))
-      if (i == 0) firstShowtimes ++= showtimes.map(new java.lang.ref.WeakReference(_))
+      if i == 0 then firstShowtimes ++= showtimes.map(new java.lang.ref.WeakReference(_))
       showingAt(s"Film $i", Multikino, showtimes)
     }
     def collected(): Int = firstShowtimes.count(_.get() != null)

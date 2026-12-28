@@ -13,7 +13,7 @@ import tools.HostCircuitBreakerHttpFetch.Transition
 import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpStatusException, MutableClock, SpecTimeouts}
 
 import java.time.{Duration, Instant}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.Question
 import tools.ThePoint.thePoint
 

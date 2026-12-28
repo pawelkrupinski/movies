@@ -4,7 +4,7 @@ import tools.{DaemonExecutors, HttpFetch, ProxyChain, RealHttpFetch, Residential
 import services.movies.InMemoryMovieRepository
 
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContextExecutorService, Future}
 
 /**
@@ -183,7 +183,7 @@ final class RecordAllDataToFixture(
     val total = rows.size
     println(s"Sync-pass: re-running enrichment for $total cache row(s) across $SyncPassWorkers worker(s)…")
     val startedAt = tools.Stopwatch.start()
-    implicit val syncPool: ExecutionContextExecutorService = DaemonExecutors.boundedEC("sync-pass", SyncPassWorkers)
+    given syncPool: ExecutionContextExecutorService = DaemonExecutors.boundedEC("sync-pass", SyncPassWorkers)
     val done = new AtomicInteger(0)
 
     val futures = rows.map { row =>

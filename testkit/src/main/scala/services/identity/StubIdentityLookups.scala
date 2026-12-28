@@ -52,7 +52,7 @@ final class KnownSearchesLookups(answers: Map[CandidateQuery, Seq[Hit]]) extends
  * what a fill has not filed yet. Each held question asked is noted ([[awaiting]]), as the worker's fill notes a gap and
  * files its answer later. A record's release day, cast and overview are never held.
  */
-class WithheldLookups(inner: IdentityLookups, held: Question => Boolean) extends InterceptedLookups(inner) {
+open class WithheldLookups(inner: IdentityLookups, held: Question => Boolean) extends InterceptedLookups(inner) {
   private val released = ConcurrentHashMap.newKeySet[Question]()
   private val asked    = ConcurrentHashMap.newKeySet[Question]()
 

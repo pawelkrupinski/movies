@@ -12,7 +12,7 @@ import services.cinemas.common.CinemaScraper
 import services.cinemas.common.{FallbackAfter, SourceFallbackScraper}
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValues {

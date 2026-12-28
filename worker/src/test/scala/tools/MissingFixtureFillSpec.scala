@@ -7,8 +7,8 @@ import org.scalatest.matchers.should.Matchers
 import java.nio.file.{Files, Path}
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 /**
  * The fetching half of "every convergence build publishes the missing data it found": what a hermetic
@@ -23,7 +23,7 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
   private class Live(answer: String => String = url => s"page $url",
                            val asked: ConcurrentLinkedQueue[String] = new ConcurrentLinkedQueue[String](),
                            val headers: ConcurrentLinkedQueue[Map[String, String]] = new ConcurrentLinkedQueue[Map[String, String]]())
-      extends HeadersByUrlHttpFetch((url, sent) => { if (sent.nonEmpty) headers.add(sent); asked.add(url); answer(url) })
+      extends HeadersByUrlHttpFetch((url, sent) => { if sent.nonEmpty then headers.add(sent); asked.add(url); answer(url) })
 
   private def withRoots(test: (settings.FixtureRoot, settings.FixtureRoot) => Unit): Unit = {
     val held = tempDirectory("fill-held")
@@ -48,7 +48,7 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
   it should "remember a durable verdict, and only a durable one" in withRoots { (held, out) =>
     val gone  = "https://drafthouse.com/s/mother/v2/schedule/presentation/gone"
     val flaky = "https://drafthouse.com/s/mother/v2/schedule/presentation/flaky"
-    val live  = new Live(url => throw new HttpStatusException(if (url == gone) 404 else 503, "GET", url, None))
+    val live  = new Live(url => throw new HttpStatusException(if url == gone then 404 else 503, "GET", url, None))
     val outcome = new MissingFixtureFill(MissingFixtureFill.heldIn(held, Tree), MissingFixtureFill.recordingInto(out, Tree, live), threads = 1)
       .fill(Seq(gap(gone), gap(flaky)), 1.minute)
 
@@ -167,7 +167,7 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
   "a fill's route" should "go through the proxy only for what the origin refused directly, and never without one" in {
     val refused = "https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?id=1"
     val gone    = "https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?id=2"
-    val direct  = new Live(url => throw new HttpStatusException(if (url == refused) 403 else 404, "GET", url, None))
+    val direct  = new Live(url => throw new HttpStatusException(if url == refused then 403 else 404, "GET", url, None))
     val proxy   = new Live(url => s"proxied $url")
     val route   = MissingFixtureFill.route(direct, Some(proxy))
     route.get(refused) shouldBe s"proxied $refused"

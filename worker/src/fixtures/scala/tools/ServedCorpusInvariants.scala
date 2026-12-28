@@ -107,9 +107,9 @@ object ServedCorpusInvariants {
     def holdersOf(cinema: String, key: String, cm: CinemaMovie)(using LatestTitleYear): Seq[String] = {
       val all = holders.getOrElse((cinema, key), Nil)
       def narrowed(from: Seq[Holder], by: Seq[Holder]) =
-        if (from.map(_.id).distinct.sizeIs > 1 && by.nonEmpty) by else from
+        if from.map(_.id).distinct.sizeIs > 1 && by.nonEmpty then by else from
       val byPage = cm.filmUrl.filter(_.trim.nonEmpty).fold(Seq.empty)(page => all.filter(_.page.contains(page)))
-      val byFacts = if (byPage.nonEmpty) narrowed(all, byPage) else narrowed(all, all.filter(_.year == ScrapeListing.yearOf(cm)))
+      val byFacts = if byPage.nonEmpty then narrowed(all, byPage) else narrowed(all, all.filter(_.year == ScrapeListing.yearOf(cm)))
       val times   = cm.showtimes.iterator.map(_.dateTime).toSet
       narrowed(byFacts, byFacts.filter(h => times.nonEmpty && times.subsetOf(h.times))).map(_.id).distinct
     }

@@ -55,7 +55,7 @@ object IdentityUnifiedStrategies {
 
   /** A change against today's stack on one cluster, judged by hand labels where they reach. */
   final case class Change(cluster: Cluster, from: Option[Row], to: Option[Row], by: String) {
-    def role: String = if (cluster.byModel) "correct" else "fill"
+    def role: String = if cluster.byModel then "correct" else "fill"
     def gainedRight: Int = to.map(_.right).getOrElse(0)
     def gainedWrong: Int = to.map(_.wrong).getOrElse(0)
     def lostRight: Int   = from.map(_.right).getOrElse(0)
@@ -79,7 +79,7 @@ object IdentityUnifiedStrategies {
     val fills    = all.filter(_.role == "fill")
     val corrects = all.filter(_.role == "correct")
     // the fixture as the ratchet counts it, the fills applied and the corrections not
-    val applied  = clusters.map(c => c.id -> (if (c.byModel) c.today else takes.getOrElse(c.id, c.today))).toMap
+    val applied  = clusters.map(c => c.id -> (if c.byModel then c.today else takes.getOrElse(c.id, c.today))).toMap
     val fixture  = clusters.filter(_.head.origin == "fixture").flatMap(c => applied(c.id))
     val perCountry = clusters.groupBy(_.head.country).view.mapValues { cs =>
       val ch = fills.filter(f => cs.exists(_.id == f.cluster.id))
@@ -108,7 +108,7 @@ object IdentityUnifiedStrategies {
     step.role match {
       case "fill" if now.isEmpty && !c.byModel && !guard => theOne.map(one => c.id -> Some(one))
       case "correct" if c.byModel && now.exists(modelTook) =>
-        if (guard) Option.when(now.exists(fires(_, step.signal)))(c.id -> None)
+        if guard then Option.when(now.exists(fires(_, step.signal)))(c.id -> None)
         else theOne.filter(one => now.exists(t => t.film != one.film && !fires(t, step.signal))).map(one => c.id -> Some(one))
       case _ => None
     }
@@ -124,7 +124,7 @@ object IdentityUnifiedStrategies {
     var remaining = candidates
     var last: Seq[Round] = Nil
     var going = true
-    while (going) {
+    while going do {
       val tried = remaining.map { step =>
         val next  = apply(step, clusters, state)
         val moved = clusters.flatMap { c =>
@@ -133,9 +133,9 @@ object IdentityUnifiedStrategies {
         }
         val gain     = moved.map(c => c.gainedRight + c.lostWrong - c.lostRight).sum
         val newWrong = moved.map(_.gainedWrong).sum
-        val why = if (moved.isEmpty) "changes nothing" else if (newWrong > 0) s"$newWrong new wrong listing(s)"
-                  else if (moved.exists(_.lostRight > 0)) s"drops ${moved.map(_.lostRight).sum} right listing(s)"
-                  else if (gain <= 0) "no labelled gain" else "gains"
+        val why = if moved.isEmpty then "changes nothing" else if newWrong > 0 then s"$newWrong new wrong listing(s)"
+                  else if moved.exists(_.lostRight > 0) then s"drops ${moved.map(_.lostRight).sum} right listing(s)"
+                  else if gain <= 0 then "no labelled gain" else "gains"
         (Round(step, gain, newWrong, moved.count(_.unlabelled), why == "gains", why), next, moved)
       }
       tried.filter(_._1.accepted).sortBy { case (r, _, _) => (-r.gain, r.unlabelled, r.step.name) }.headOption match {
@@ -210,7 +210,7 @@ object IdentityUnifiedStrategies {
         val firing = hand.filter(fires(_, s))
         s -> math.log((firing.count(_.label == PairLabel.Same) + 1.0) / (firing.count(_.label == PairLabel.Different) + 1.0))
       }.toMap
-      row => if (vetoed(row)) 0.0 else services.identity.LogisticFit.sigmoid(positive.filter(fires(row, _)).map(weight).sum - 1)
+      row => if vetoed(row) then 0.0 else services.identity.LogisticFit.sigmoid(positive.filter(fires(row, _)).map(weight).sum - 1)
     }
   }
 
@@ -220,7 +220,7 @@ object IdentityUnifiedStrategies {
     val name = "stacking (monotone logistic)"; val explainable = "yes (weighted contributions)"
     def train(rows: Seq[Row]): Row => Double = {
       val w = IdentityUnifiedFit.weightsOf(rows.filterNot(vetoed), keptOf(guards), HandWeight)
-      row => if (vetoed(row)) 0.0 else IdentityUnifiedFit.probability(w, row)
+      row => if vetoed(row) then 0.0 else IdentityUnifiedFit.probability(w, row)
     }
   }
 
@@ -235,7 +235,7 @@ object IdentityUnifiedStrategies {
         (s, (good + 1.0) / (firing.size + 2.0), firing.count(_.label == PairLabel.Different))
       }.sortBy { case (s, precision, _) => (-precision, s) }
       val kept = ranked.takeWhile(_._3 == 0).map(r => r._1 -> r._2).toMap
-      row => if (vetoed(row)) 0.0 else kept.collect { case (s, precision) if fires(row, s) => precision }.maxOption.getOrElse(0.0)
+      row => if vetoed(row) then 0.0 else kept.collect { case (s, precision) if fires(row, s) => precision }.maxOption.getOrElse(0.0)
     }
   }
 
@@ -245,7 +245,7 @@ object IdentityUnifiedStrategies {
     def train(rows: Seq[Row]): Row => Double = {
       val learner = IdentityUnifiedExperiments.Boosted(keptOf(guards), HandWeight, 3, label = "")
       val m = learner.model(rows.filterNot(vetoed))
-      row => if (vetoed(row)) 0.0 else m.probability(row.x)
+      row => if vetoed(row) then 0.0 else m.probability(row.x)
     }
   }
 
@@ -261,7 +261,7 @@ object IdentityUnifiedStrategies {
     val cut = cutOf(fillable)
     clusters.map { c =>
       val best = byCluster.getOrElse(c.id, Nil).sortBy { case (r, p) => (-p, r.film) }.headOption.filter(_._2 >= cut).map(_._1)
-      c.id -> (if (c.byModel) best.orElse(c.today) else best)
+      c.id -> (if c.byModel then best.orElse(c.today) else best)
     }.toMap
   }
 
@@ -292,11 +292,11 @@ object IdentityUnifiedStrategies {
     line("\n## Stable greedy, held out: the wrong listings\n")
     wrongListings(stableHeldOut(clusters), "stable")
     line("\n## Greedy forward selection: accepted, in order\n")
-    if (accepted.isEmpty) line("(none)")
+    if accepted.isEmpty then line("(none)")
     accepted.foreach(r => line(s"- ${r.step.name}: +${r.gain} labelled listings, 0 new wrong, ${r.unlabelled} unlabelled change(s) for review"))
     line("\n## Greedy: the rest, and why each was refused (last round)\n")
     rejected.filter(_.why != "changes nothing").sortBy(r => (r.why, r.step.name)).foreach(r =>
-      line(s"- ${r.step.name}: ${r.why}${if (r.unlabelled > 0) s"; ${r.unlabelled} unlabelled change(s)" else ""}"))
+      line(s"- ${r.step.name}: ${r.why}${if r.unlabelled > 0 then s"; ${r.unlabelled} unlabelled change(s)" else ""}"))
     line(s"\n(${rejected.count(_.why == "changes nothing")} (signal, role) pairs change nothing.)")
     b.toString
   }

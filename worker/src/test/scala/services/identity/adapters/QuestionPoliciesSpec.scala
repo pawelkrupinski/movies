@@ -13,7 +13,7 @@ import services.tmdb.QuestionPolicies.{NonAnswer, Renewal, Sweep}
 import models.{ImdbId, ListingKey, TmdbId, TmdbPersonId}
 import models.TaskType
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.{Question, QuestionKind}
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, CatalogueQuestion, PosterAnswers}
 import services.identity.vocabulary.{CatalogueId, QuestionSystem}

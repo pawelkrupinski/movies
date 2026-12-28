@@ -5,12 +5,12 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Path
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** `scripts/identity-capture.sh`'s decisions: what it reads from its arguments and the environment, what each country's
  *  JVM is handed, when a recording's corpus and tree are fetched again, and what it reports. */
 class IdentityCaptureSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
-  import IdentityCapture._
+  import IdentityCapture.*
 
   private val layout = Layout(Path.of("/repo"), Path.of("/repo/target/identity-capture"))
 
@@ -106,7 +106,7 @@ class IdentityCaptureSpec extends AnyFlatSpec with Matchers with ScratchDirector
     val runs  = new java.util.concurrent.ConcurrentHashMap[String, Integer]
     val (ok, said) = runOf(Seq("uk", "us"), { job =>
       val n = runs.merge(job.cc, 1, (a, b) => a + b)
-      if (job.cc == "us" || n < 3) captured(job.cc, again.replace("full-uk", s"full-${job.cc}")) else captured(job.cc)
+      if job.cc == "us" || n < 3 then captured(job.cc, again.replace("full-uk", s"full-${job.cc}")) else captured(job.cc)
     })
     ok shouldBe true
     runs.asScala.toMap shouldBe Map("uk" -> 3, "us" -> 4)
@@ -271,7 +271,7 @@ class IdentityCaptureSpec extends AnyFlatSpec with Matchers with ScratchDirector
     val (ok, said) = runOf(Seq("pl", "de"), { job =>
       commands.add(job.command)
       // a tool's exit is its verdict: a capture printed in full does not stand when it exited 1
-      if (job.cc == "de") Ran(1, captured("de").log :+ "[full-de] FAILED: the capture replays asking what it never answered") else captured(job.cc)
+      if job.cc == "de" then Ran(1, captured("de").log :+ "[full-de] FAILED: the capture replays asking what it never answered") else captured(job.cc)
     })
     commands.asScala.map(_.dropWhile(_ != "cp").drop(1).take(2)).toSet shouldBe Set(Seq(CaptureTool, "de"), Seq(CaptureTool, "pl"))
     commands.asScala.flatten should not contain "org.scalatest.tools.Runner"

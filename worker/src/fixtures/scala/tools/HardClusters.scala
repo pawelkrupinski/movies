@@ -71,7 +71,7 @@ object HardClusters {
   final case class Seed(country: String, title: String, reason: String)
 
   def readSeeds(path: Path = SeedsPath): Seq[Seed] =
-    if (!Files.exists(path)) Nil
+    if !Files.exists(path) then Nil
     else Files.readAllLines(path, StandardCharsets.UTF_8).toArray(Array.empty[String]).toSeq
       .map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#"))
       .flatMap(_.split("\t", -1) match {
@@ -83,9 +83,9 @@ object HardClusters {
   def appendSeeds(seeds: Seq[Seed], path: Path = SeedsPath): Unit = {
     val known = readSeeds(path).map(s => (s.country, s.title)).toSet
     val fresh = seeds.filterNot(s => known.contains((s.country, s.title))).distinctBy(s => (s.country, s.title))
-    if (fresh.nonEmpty) {
+    if fresh.nonEmpty then {
       Files.createDirectories(path.getParent)
-      val header = if (Files.exists(path)) "" else "# country\ttitle\treason — see tools.HardClusters\n"
+      val header = if Files.exists(path) then "" else "# country\ttitle\treason — see tools.HardClusters\n"
       Files.writeString(path, header + fresh.map(s => s"${s.country}\t${s.title}\t${s.reason}\n").mkString,
         StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)
     }
@@ -162,10 +162,10 @@ object HardClusters {
     // stays linear-ish on a 100k-listing corpus.
     val franchise = byBase.toSeq.groupBy(_._1.split(' ').take(2).mkString(" ")).values.toSeq.flatMap { bucket =>
       val sorted = bucket.sortBy(_._1)
-      for {
+      for
         (a, la) <- sorted
         (b, lb) <- sorted if a < b && SequelMarker(LatestTitleYear.current).differentInstalments(a.split(' ').toSeq, b.split(' ').toSeq)
-      } yield (s"$a | $b", la ++ lb)
+      yield (s"$a | $b", la ++ lb)
     }.sortBy { case (k, ls) => (-venues(ls), k) }
 
     val automatic: Seq[(Reason, Seq[(String, Seq[Listing])])] = Seq(
@@ -184,15 +184,15 @@ object HardClusters {
     // the first category eating all of it.
     val cursors = automatic.map(_._2.iterator).toArray
     var progress = true
-    while (taken.size < limit && progress) {
+    while taken.size < limit && progress do {
       progress = false
       automatic.indices.foreach { i =>
         val it = cursors(i)
         var added = false
-        while (!added && it.hasNext && taken.size < limit) {
+        while !added && it.hasNext && taken.size < limit do {
           val (key, ls) = it.next()
           val fresh = cap(ls).filterNot(taken.contains)
-          if (fresh.nonEmpty && taken.size + fresh.size <= limit + MaxListingsPerCluster / 2) {
+          if fresh.nonEmpty && taken.size + fresh.size <= limit + MaxListingsPerCluster / 2 then {
             taken ++= fresh
             picked += Seed(country.code, ls.map(_.film.movie.title).minOption.getOrElse(key), automatic(i)._1.label)
             added = true

@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Success, Try}
 
 /**

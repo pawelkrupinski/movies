@@ -1,6 +1,6 @@
 package tools
 
-import play.api.libs.json._
+import play.api.libs.json.*
 
 import java.nio.file.{Files, Path, Paths}
 
@@ -97,16 +97,16 @@ final case class ShadowCoverage(runAt: java.time.Instant, films: Int, tmdbId: In
 object ShadowCoverage {
   val Axes: Set[String] = Set("films", "tmdbId")
 
-  private implicit val instantFormat: Format[java.time.Instant] =
+  private given instantFormat: Format[java.time.Instant] =
     Format(Reads.DefaultInstantReads, Writes.DefaultInstantWrites)
-  implicit val format: OFormat[ShadowCoverage] = Json.format[ShadowCoverage]
+  given format: OFormat[ShadowCoverage] = Json.format[ShadowCoverage]
 }
 
 object ProdCoverageBaseline {
 
-  private implicit val instantFormat: Format[java.time.Instant] =
+  private given instantFormat: Format[java.time.Instant] =
     Format(Reads.DefaultInstantReads, Writes.DefaultInstantWrites)
-  implicit val format: OFormat[ProdCoverageBaseline] = Json.format[ProdCoverageBaseline]
+  given format: OFormat[ProdCoverageBaseline] = Json.format[ProdCoverageBaseline]
 
   /** Beside the corpus it was captured with, and shipped in the same archive — the
    *  two are only meaningful together, so they must not be able to arrive apart. */
@@ -185,13 +185,13 @@ object ProdCoverageBaseline {
   val NoiseSigmas = 1.5
 
   def noiseFloor(axis: String, prodCount: Int): Int =
-    if (axis == "films") NoiseFloorFilms
+    if axis == "films" then NoiseFloorFilms
     else math.min(NoiseFloorFilms, math.max(3, math.ceil(NoiseSigmas * math.sqrt(prodCount)).toInt))
 
   /** How far the run's share `a` sits from production's `b`, relative to `b`; any gap from a zero
    *  baseline is infinite — no share is within 5% of nothing. */
   private def relativeGap(a: Double, b: Double): Double =
-    if (b == 0.0) (if (a == 0.0) 0.0 else Double.PositiveInfinity) else math.abs(a - b) / b
+    if b == 0.0 then (if a == 0.0 then 0.0 else Double.PositiveInfinity) else math.abs(a - b) / b
 
   /**
    * Each axis as `(name, run share, prod share, run count, prod count)`.
@@ -208,11 +208,11 @@ object ProdCoverageBaseline {
    */
   private def axes(actual: ProdCoverageBaseline, prod: ProdCoverageBaseline, only: Set[String])
       : Seq[(String, Double, Double, Int, Int)] = {
-    def share(count: Int, of: Int): Double = if (of == 0) 0.0 else count.toDouble / of
+    def share(count: Int, of: Int): Double = if of == 0 then 0.0 else count.toDouble / of
     actual.metrics.zip(prod.metrics).filter { case ((name, _), _) => only(name) }.map { case ((name, mine), (_, theirs)) =>
       val (a, b) =
-        if (name == "films")       (actual.films.toDouble,        prod.films.toDouble)
-        else if (name == "tmdbId") (share(mine, actual.films),    share(theirs, prod.films))
+        if name == "films" then       (actual.films.toDouble,        prod.films.toDouble)
+        else if name == "tmdbId" then (share(mine, actual.films),    share(theirs, prod.films))
         else                       (share(mine, actual.tmdbId),   share(theirs, prod.tmdbId))
       (name, a, b, mine, theirs)
     }
@@ -237,8 +237,8 @@ object ProdCoverageBaseline {
       val off   = relativeGap(a, b)
       val apart = math.abs(mine - theirs)
       val note =
-        if (off > tolerance && apart > noiseFloor(name, theirs)) "OUT"
-        else if (off > tolerance * 0.8 && apart > noiseFloor(name, theirs)) "NEARING"
+        if off > tolerance && apart > noiseFloor(name, theirs) then "OUT"
+        else if off > tolerance * 0.8 && apart > noiseFloor(name, theirs) then "NEARING"
         else ""
       f"$name%-15s run=$mine%5d prod=$theirs%5d — ${100 * off}%5.1f%% of a ${100 * tolerance}%.0f%% band, " +
       f"$apart%3d film(s) apart $note"
@@ -270,8 +270,8 @@ object ProdCoverageBaseline {
       // meaningless on a large one.
       val filmsApart = math.abs(mine - theirs)
       Option.when(off > tolerance && filmsApart > noiseFloor(name, theirs))(
-        f"$name%-15s run=$mine%5d (${100 * a}%.1f${if (name == "films") "" else "%"}) " +
-        f"prod=$theirs%5d (${100 * b}%.1f${if (name == "films") "" else "%"}) " +
+        f"$name%-15s run=$mine%5d (${100 * a}%.1f${if name == "films" then "" else "%"}) " +
+        f"prod=$theirs%5d (${100 * b}%.1f${if name == "films" then "" else "%"}) " +
         f"— off by ${100 * off}%.1f%%, band is ${100 * tolerance}%.0f%%")
     }
   }

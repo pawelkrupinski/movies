@@ -12,7 +12,7 @@ import tools.ThePoint.thePoint
 
 /** The weekly rule refit: what it may move, how far, how it refits a signal's weights, and when it keeps a change. */
 class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
-  import IdentityRefit._
+  import IdentityRefit.*
 
   private val shipped = IdentityCalibration.resolver
 

@@ -25,8 +25,8 @@ import java.nio.file.Path
  */
 class RenderSafetyLintSpec extends AnyFlatSpec with Matchers {
 
-  import RenderSafetyLintSpec._
-  import ScalaSourceScan._
+  import RenderSafetyLintSpec.*
+  import ScalaSourceScan.*
 
   "the template scanner" should "find raw splices and JSON serialisation, but not inside a Twirl comment" in {
     rawSplices("""<p>@Html(film.synopsis)</p>""") shouldBe Seq("film.synopsis")
@@ -196,14 +196,14 @@ object RenderSafetyLintSpec {
   /** The Twirl expression starting at `from`: a `{…}` block, or a dotted chain whose
    *  segments may carry `(…)` arguments. */
   private def expressionAt(text: String, from: Int): String =
-    if (text(from) == '{') text.substring(from, closing(text, from, '{', '}') + 1)
+    if text(from) == '{' then text.substring(from, closing(text, from, '{', '}') + 1)
     else {
       var i = from
       var continue = true
-      while (continue && i < text.length) {
+      while continue && i < text.length do {
         val c = text(i)
-        if (c.isLetterOrDigit || c == '_' || c == '.') i += 1
-        else if (c == '(') i = closing(text, i, '(', ')') + 1
+        if c.isLetterOrDigit || c == '_' || c == '.' then i += 1
+        else if c == '(' then i = closing(text, i, '(', ')') + 1
         else continue = false
       }
       text.substring(from, i).stripSuffix(".")
@@ -212,10 +212,10 @@ object RenderSafetyLintSpec {
   private def closing(text: String, open: Int, opening: Char, closer: Char): Int = {
     var depth = 0
     var i     = open
-    while (i < text.length) {
+    while i < text.length do {
       val c = text(i)
-      if (c == opening) depth += 1
-      else if (c == closer) { depth -= 1; if (depth == 0) return i }
+      if c == opening then depth += 1
+      else if c == closer then { depth -= 1; if depth == 0 then return i }
       i += 1
     }
     text.length - 1

@@ -39,7 +39,7 @@ import java.nio.file.Path
  */
 class NoRealDependenciesInUnitSpecsSpec extends AnyFlatSpec with Matchers {
 
-  import NoRealDependenciesInUnitSpecsSpec._
+  import NoRealDependenciesInUnitSpecsSpec.*
 
   private lazy val sources: Seq[(Path, String)] = ScalaSourceScan.specCode(UnitRoots).filterNot(_._1.toString == Self)
 
@@ -106,7 +106,7 @@ object NoRealDependenciesInUnitSpecsSpec {
   /** `src` with every string literal's content blanked, offsets and line numbers preserved. */
   def withoutStrings(src: String): String =
     StringLiteral.replaceAllIn(src, m => java.util.regex.Matcher.quoteReplacement(
-      m.matched.zipWithIndex.map((c, i) => if (c == '\n' || c == '"' && (i < 3 || i >= m.matched.length - 3)) c else ' ').mkString))
+      m.matched.zipWithIndex.map((c, i) => if c == '\n' || c == '"' && (i < 3 || i >= m.matched.length - 3) then c else ' ').mkString))
 
   private def lineOf(src: String, at: Int) = src.substring(0, at).count(_ == '\n') + 1
 

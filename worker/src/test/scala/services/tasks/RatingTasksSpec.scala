@@ -15,7 +15,7 @@ import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class RatingTasksSpec extends AnyFlatSpec with Matchers {
 

@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tasks.LivenessWatchdog
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The multi-country fold behind `/health`. Every case puts the interesting country

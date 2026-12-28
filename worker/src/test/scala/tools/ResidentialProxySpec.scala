@@ -9,8 +9,8 @@ class ResidentialProxySpec extends AnyFlatSpec with Matchers {
 
   private def props(host: String, ports: String): Properties = {
     val p = new Properties()
-    if (host != null) p.setProperty("host", host)
-    if (ports != null) p.setProperty("ports", ports)
+    if host != null then p.setProperty("host", host)
+    if ports != null then p.setProperty("ports", ports)
     p
   }
 

@@ -43,7 +43,7 @@ object FilmwebUrlAudit {
   def main(args: Array[String]): Unit = {
     val configuration = _root_.settings.ProcessConfiguration.resolve()
     val repository = AmbientMovieRepository.open(configuration, clock)
-    if (!repository.enabled) {
+    if !repository.enabled then {
       println("MONGODB_URI not set — nothing to audit.")
       sys.exit(1)
     }
@@ -59,7 +59,7 @@ object FilmwebUrlAudit {
     val Workers = 3  // CLAUDE.md: Filmweb soft-blocks above ~5.
     println(s"${candidates.size} row(s) carry a filmwebUrl — auditing with $Workers workers.\n")
 
-    implicit val executionContext: ExecutionContextExecutorService = DaemonExecutors.boundedEC("fw-audit", Workers)
+    given executionContext: ExecutionContextExecutorService = DaemonExecutors.boundedEC("fw-audit", Workers)
     val done       = new AtomicInteger(0)
     val total      = candidates.size
     val startedAt  = tools.Stopwatch.start()
@@ -92,7 +92,7 @@ object FilmwebUrlAudit {
     val dropped   = outcomes.collect { case (t, y, d: SiteRatings.Dropped)   => (t, y, d) }
     val noUrl     = outcomes.collect { case (_, _, SiteRatings.NoUrl)        => () }
 
-    val rps        = if (elapsedSec > 0) f"${total / elapsedSec}%.1f" else "—"
+    val rps        = if elapsedSec > 0 then f"${total / elapsedSec}%.1f" else "—"
 
     println()
     println(s"════ Summary ════")
@@ -103,15 +103,15 @@ object FilmwebUrlAudit {
     println(f"  Done in $elapsedSec%.1fs, ~$rps rows/s across $workers workers.")
 
     val Sample = 10
-    if (dropped.nonEmpty) {
+    if dropped.nonEmpty then {
       println()
       println(s"════ Dropped rows (first $Sample) ════")
       dropped.take(Sample).foreach { case (t, y, d) =>
         println(s"  $t (${yearLabel(y)}) ← ${d.before}")
       }
-      if (dropped.size > Sample) println(s"  (+ ${dropped.size - Sample} more)")
+      if dropped.size > Sample then println(s"  (+ ${dropped.size - Sample} more)")
     }
-    if (corrected.nonEmpty) {
+    if corrected.nonEmpty then {
       println()
       println(s"════ Corrected rows (first $Sample) ════")
       corrected.take(Sample).foreach { case (t, y, c) =>
@@ -119,7 +119,7 @@ object FilmwebUrlAudit {
         println(s"    ${c.before}")
         println(s"    → ${c.after}")
       }
-      if (corrected.size > Sample) println(s"  (+ ${corrected.size - Sample} more)")
+      if corrected.size > Sample then println(s"  (+ ${corrected.size - Sample} more)")
     }
   
   }

@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import modules.wiring.WorkerMetrics
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import tools.ThePoint.thePoint
 
 /**

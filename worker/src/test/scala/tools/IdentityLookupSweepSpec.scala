@@ -1,10 +1,10 @@
 package tools
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
 
@@ -41,7 +41,7 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     override def hasDetail(l: Listing): Boolean = l.page.isDefined
     override def detail(l: Listing): Answer[Option[DetailFacts]] = {
       ask(s"detail ${l.page.get}")
-      if (l.page.exists(_.endsWith("/boom"))) Answer.Unknown else Answer.Known(Some(DetailFacts(Some(1995), Seq("Ang Lee"), Some(136), None)))
+      if l.page.exists(_.endsWith("/boom")) then Answer.Unknown else Answer.Known(Some(DetailFacts(Some(1995), Seq("Ang Lee"), Some(136), None)))
     }
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
       ask(q.sortKey)
@@ -65,7 +65,7 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     val listings = services.identity.measures.Listing.corpus(corpus, titleNormalizer)
     // What the resolver's own definitions say it must ask, derived from the SAME functions.
     val source = new Recording
-    val evidences = listings.map(l => Evidence.of(l, if (source.hasDetail(l)) source.detail(l).answered.flatten else None))
+    val evidences = listings.map(l => Evidence.of(l, if source.hasDetail(l) then source.detail(l).answered.flatten else None))
     val queries   = evidences.flatMap(CandidateQueries.of).distinct
     val films     = queries.flatMap(q => source.candidates(q).answered.getOrElse(Nil)).map(_.tmdbId).distinct
 

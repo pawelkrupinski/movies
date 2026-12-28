@@ -4,11 +4,11 @@ import models.{ArchivedScrape, CinemaMovie, Country, Movie, Showtime, Successful
 import org.bson.{BsonArray, BsonDateTime, BsonDocument, BsonInt32, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity._
+import services.identity.*
 import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, TmdbKind, TmdbStore}
 
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, Question}
 import tools.ThePoint.thePoint
 

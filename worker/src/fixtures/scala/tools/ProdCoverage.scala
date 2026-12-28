@@ -4,7 +4,7 @@ import org.mongodb.scala.{MongoDatabase, ObservableFuture}
 import org.mongodb.scala.model.{Accumulators, Aggregates, Filters, Projections}
 
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Reads a production database's enrichment coverage, restricted to the films that
@@ -110,7 +110,7 @@ object ProdCoverage {
     // stage made ([[ProdFilm.modelTook]]). By `_id`, the film alone projected.
     val modelFilmOf: Map[String, Option[Int]] = {
       val keys = screening.flatMap(listingsOf.getOrElse(_, Nil)).distinct
-      if (keys.isEmpty) Map.empty
+      if keys.isEmpty then Map.empty
       else Await.result(
         database.getCollection(services.identity.MongoIdentityTraceStore.Collection)
           .find(Filters.in("_id", keys*))

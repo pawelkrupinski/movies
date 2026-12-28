@@ -114,7 +114,7 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val batches = new java.util.concurrent.ConcurrentLinkedQueue[Set[String]]()
     val coalescer = new CoalescedTmdbDocuments.Coalescer[String, String](maxBatch = 8, inFlight = 1)({ batch =>
       batches.add(batch.toSet)
-      if (batch == Seq("first")) { running.countDown(); first.await(); batch.map(scala.util.Success(_)) }
+      if batch == Seq("first") then { running.countDown(); first.await(); batch.map(scala.util.Success(_)) }
       else throw new InterruptedException("shutting down")
     })
     val pool = Executors.newVirtualThreadPerTaskExecutor()

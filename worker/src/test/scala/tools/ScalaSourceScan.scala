@@ -70,7 +70,7 @@ object ScalaSourceScan {
   /** The line with any `//` comment dropped, or "" for a Scaladoc/block-comment line. */
   def code(line: String): String = {
     val trimmed = line.trim
-    if (trimmed.startsWith("*") || trimmed.startsWith("/*")) ""
+    if trimmed.startsWith("*") || trimmed.startsWith("/*") then ""
     else {
       val slashes = Iterator.iterate(line.indexOf("//"))(i => line.indexOf("//", i + 1))
         .takeWhile(_ >= 0)
@@ -84,7 +84,7 @@ object ScalaSourceScan {
 
   /** `path`'s lines numbered `lines` (1-based), each as `path:n: text` for a failure message. */
   def quoted(p: Path, lines: Seq[Int]): Seq[String] =
-    if (lines.isEmpty) Nil
+    if lines.isEmpty then Nil
     else { val raw = read(p).linesIterator.toIndexedSeq; lines.map(n => s"$p:$n: ${raw(n - 1).trim}") }
 
   /** The comment-free code of every file under `roots`, its runnable programs aside. */
@@ -98,12 +98,12 @@ object ScalaSourceScan {
   def closingParen(text: String, open: Int): Int = {
     var depth = 0
     var i     = open
-    while (i < text.length) {
+    while i < text.length do {
       text(i) match {
         case '(' => depth += 1
         case ')' =>
           depth -= 1
-          if (depth == 0) return i
+          if depth == 0 then return i
         case _ =>
       }
       i += 1

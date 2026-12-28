@@ -53,11 +53,11 @@ class OverdueIsNotRedSpec extends AnyFlatSpec with Matchers {
 
   private val Late = """(?i)untriaged|overdue|past (its|the) deadline|more than \S+ days""".r
 
-  private def lateErrors(files: Seq[(String, String)]): Seq[String] = for {
+  private def lateErrors(files: Seq[(String, String)]): Seq[String] = for
     (path, text)  <- files
     (line, index) <- text.linesIterator.zipWithIndex.toSeq
     if line.contains("::error") && Late.findFirstIn(line).nonEmpty
-  } yield s"$path:${index + 1}: $line"
+  yield s"$path:${index + 1}: $line"
 
   private def ciScripts: Seq[String] =
     RepoFile.listed("scripts/ci")(f =>

@@ -1,7 +1,9 @@
 package services.readmodel
 
+import scala.compiletime.asMatchable
 
-import models._
+
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{FilmWriteFence, InMemoryMovieRepository, InMemoryScreeningsRepository, VenueSlots, HydratedMovieCache}
@@ -26,7 +28,7 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
   private val titles  = Seq(Some("Foo"), Some("Foo"), Some("Foo"), None, Some("Foo (napisy)"), Some("Фу"))
   private val times   = (10 to 22 by 2).map(h => Showtime(LocalDateTime.of(2026, 6, 7, h, 0), Some(s"https://book/$h")))
 
-  private def showtimes(rng: Random): Seq[Showtime] = if (rng.nextInt(5) == 0) Nil else rng.shuffle(times).take(1 + rng.nextInt(4))
+  private def showtimes(rng: Random): Seq[Showtime] = if rng.nextInt(5) == 0 then Nil else rng.shuffle(times).take(1 + rng.nextInt(4))
 
   private def film(rng: Random): MovieRecord = {
     val slots = cinemas.flatMap { cinema =>
@@ -42,15 +44,15 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
   // `SourceData`'s equality is showtime-blind by design (and blind to its cache-only digests), so a
   // comparison of records proves nothing here: every field of every slot, arrays by content.
   private def everyField(record: MovieRecord) =
-    (record, record.data.toSeq.map { case (source, slot) => source.displayName -> slot.productIterator.map {
+    (record, record.data.toSeq.map { case (source, slot) => source.displayName -> slot.productIterator.map(_.asMatchable).map {
       case array: Array[?]       => array.toSeq
-      case Some(array: Array[?]) => Some(array.toSeq)
+      case some: Some[?]         => some.value.asMatchable match { case array: Array[?] => Some(array.toSeq); case _ => some }
       case other                 => other
     }.toList }.sortBy(_._1))
 
   /** Every field of every case class reached, arrays by content and maps in a stable order — the
    *  index's records and slots compare with the showtime-blind equalities otherwise. */
-  private def deep(value: Any): Any = value match {
+  private def deep(value: Any): Any = value.asMatchable match {
     case array: Array[?]                  => array.toSeq.map(deep)
     case map: scala.collection.Map[?, ?]  => map.toSeq.map { case (k, v) => (deep(k), deep(v)) }.sortBy(_._1.toString)
     case set: scala.collection.Set[?]     => set.toSeq.map(deep).sortBy(_.toString)
@@ -126,7 +128,7 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
         record = rescraped
         val now = stored(record)
         whole.mirroring.applyUpsert(now, FilmWriteFence.Unfenced)
-        if (venue.mirroring.applyVenueSlots(VenueSlots(FilmId(now.id.value), atCinemas), FilmWriteFence.Unfenced) == services.movies.VenueVerdict.Applied) accepted += 1
+        if venue.mirroring.applyVenueSlots(VenueSlots(FilmId(now.id.value), atCinemas), FilmWriteFence.Unfenced) == services.movies.VenueVerdict.Applied then accepted += 1
         else { declined += 1; venue.mirroring.applyUpsert(now, FilmWriteFence.Unfenced) }
         val key = now.cacheKey(titleNormalizer)
         withClue(s"round $round step $step: ") {
@@ -147,7 +149,7 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
     val (beforeRm, afterRm) = (new InMemoryReadModelRepository(), new InMemoryReadModelRepository())
     val rng    = new Random(seed)
     var record = film(rng)
-    while (!record.data.exists { case (CinemaShowing(_, _), slot) => slot.showtimes.nonEmpty; case _ => false }) record = film(rng)
+    while !record.data.exists { case (CinemaShowing(_, _), slot) => slot.showtimes.nonEmpty; case _ => false } do record = film(rng)
     repository.upsert("Foo", Some(2024), record)
     def row = repository.findAll().head
     // the process before the restart projected it, into both read models

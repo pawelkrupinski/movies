@@ -96,7 +96,7 @@ class LauncherJvmFlagsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   tiers.foreach { case (tier, manifest, expected) =>
     def tierFlags = productionOptions(manifest) ++ LauncherOptions.of(tier)
 
-    if (expected.nonEmpty) s"the $tier JVM" should "hold G1's heap-sizing ergonomics at JDK 25's values" in {
+    if expected.nonEmpty then s"the $tier JVM" should "hold G1's heap-sizing ergonomics at JDK 25's values" in {
       val flags = finalFlags(tierFlags)
       withClue(s"under $tier's JAVA_OPTS + ${LauncherOptions.files(tier).mkString(" + ")}: ") {
         expected.map { case (flag, _) => flag -> flags.getOrElse(flag, "<absent>") } shouldBe expected

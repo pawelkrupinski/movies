@@ -155,7 +155,7 @@ object PosterMemoryCapSpec {
     def u16(v: Int): Unit = { out.write(v >> 8); out.write(v & 0xff) }
     out.write(0xff); out.write(0xd8)                                   // SOI
     out.write(0xff); out.write(0xe0); u16(16); out.write("JFIF\u0000".getBytes("US-ASCII")); out.write(Array[Byte](1, 1, 0, 0, 1, 0, 1, 0, 0)) // APP0
-    out.write(0xff); out.write(if (progressive) 0xc2 else 0xc0)        // SOF2 / SOF0
+    out.write(0xff); out.write(if progressive then 0xc2 else 0xc0)        // SOF2 / SOF0
     u16(8 + 3 * sampling.size); out.write(8); u16(height); u16(width); out.write(sampling.size)
     sampling.zipWithIndex.foreach { case (s, i) => out.write(i + 1); out.write(s); out.write(0) }
     Files.write(TempDirectories.createFile("header-", ".jpg"), out.toByteArray)

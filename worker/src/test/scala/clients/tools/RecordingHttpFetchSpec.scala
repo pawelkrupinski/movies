@@ -17,7 +17,7 @@ class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirec
   // inherited default dropped them and recorded the page a header-less request gets instead.
   "RecordingHttpFetch" should "forward a GET's headers to the fetch it records, and record that answer" in {
     var seen = Option.empty[Map[String, String]]
-    val live = new HeadersByUrlHttpFetch((_, headers) => if (headers.isEmpty) "plain page" else { seen = Some(headers); "ajax page" })
+    val live = new HeadersByUrlHttpFetch((_, headers) => if headers.isEmpty then "plain page" else { seen = Some(headers); "ajax page" })
     val root      = tempDirectory("recording-spec")
     val recording = new RecordingHttpFetch("dir", live, root = FixtureRoot(root))
 
@@ -46,9 +46,9 @@ class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirec
     val reads  = new AtomicInteger
     val done   = new AtomicBoolean(false)
     // A read that throws (the file momentarily absent) is as torn as a short one.
-    val reader = DedicatedThreads.future(while (!done.get()) {
+    val reader = DedicatedThreads.future(while !done.get() do {
       val _ = reads.incrementAndGet()
-      if (!scala.util.Try(replay.getBytes(url).length).toOption.contains(body.length)) { val _ = torn.incrementAndGet() }
+      if !scala.util.Try(replay.getBytes(url).length).toOption.contains(body.length) then { val _ = torn.incrementAndGet() }
     })
     try (1 to 30).foreach(_ => recording.getBytes(url))
     finally { done.set(true); scala.concurrent.Await.ready(reader, SpecTimeouts.Io) }

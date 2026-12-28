@@ -2,7 +2,7 @@ package scripts
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import org.mongodb.scala.ObservableFuture
 import scala.util.Try
 
@@ -95,7 +95,7 @@ object IdentityCapture {
 
   def parse(args: Seq[String]): Either[String, Options] = {
     @scala.annotation.tailrec def go(rest: List[String], o: Options, named: List[String]): Either[String, Options] = rest match {
-      case Nil                     => Right(if (named.isEmpty) o else o.copy(countries = Countries.filter(named.contains)))
+      case Nil                     => Right(if named.isEmpty then o else o.copy(countries = Countries.filter(named.contains)))
       case "--dry-run" :: tail     => go(tail, o.copy(dryRun = true), named)
       case "--heap" :: heap :: tail if Try(heapGigabytes(heap)).isSuccess => go(tail, o.copy(heap = heap), named)
       case "--parallel" :: n :: tail if n.toIntOption.exists(_ >= 1) => go(tail, o.copy(parallel = n.toInt), named)
@@ -107,7 +107,7 @@ object IdentityCapture {
       case flag :: _ if flag.startsWith("-") => Left(s"unknown option $flag")
       case cc :: tail =>
         val code = cc.toLowerCase(java.util.Locale.ROOT)
-        if (Countries.contains(code)) go(tail, o, code :: named) else Left(s"no recorded corpus for country '$cc' (one of ${Countries.mkString(", ")})")
+        if Countries.contains(code) then go(tail, o, code :: named) else Left(s"no recorded corpus for country '$cc' (one of ${Countries.mkString(", ")})")
     }
     go(args.toList, Options(), Nil)
   }
@@ -128,7 +128,7 @@ object IdentityCapture {
   object Inputs {
     def parse(text: String): Option[Inputs] = {
       val fields = text.linesIterator.map(_.split("\t", 2)).collect { case Array(k, v) => k -> v.trim }.toMap
-      for (run <- fields.get("recording"); code <- fields.get("code")) yield Inputs(run, code)
+      for run <- fields.get("recording"); code <- fields.get("code") yield Inputs(run, code)
     }
   }
 
@@ -175,7 +175,7 @@ object IdentityCapture {
       input.foreach { text => p.getOutputStream.write(text.getBytes(StandardCharsets.UTF_8)) }
       p.getOutputStream.close()
       val out = new String(p.getInputStream.readAllBytes(), StandardCharsets.UTF_8)
-      if (p.waitFor() != 0) sys.error(s"git ${args.mkString(" ")} failed")
+      if p.waitFor() != 0 then sys.error(s"git ${args.mkString(" ")} failed")
       out
     }
     val paths = git(None, "ls-files", "-z", "-co", "--exclude-standard").split('\u0000').toSeq
@@ -251,13 +251,13 @@ object IdentityCapture {
   /** Why a country's JVM failed, if it did: it exited non-zero — the tool's own verdict (no corpus, a capture that does
    *  not replay, a question a fill left open), or killed (Spain's, hung on an IMDb body read on 2026-10-07). */
   def failure(ran: Ran): Option[String] =
-    Option.when(ran.exit != 0)(s"its JVM exited ${ran.exit}${if (ran.exit > 128) s" (killed by signal ${ran.exit - 128})" else ""}")
+    Option.when(ran.exit != 0)(s"its JVM exited ${ran.exit}${if ran.exit > 128 then s" (killed by signal ${ran.exit - 128})" else ""}")
 
   /** What a failed JVM said of its failure, for the run's own output: CI keeps the log only in an artifact, so without
    *  these the step says no more than an exit code. Its `FAILED:` verdicts and exception lines, else its last lines. */
   def failureLines(log: Seq[String], most: Int = 8): Seq[String] = {
     val said = log.filter(l => l.contains("FAILED:") || l.contains("Exception") || l.contains("Error:"))
-    (if (said.nonEmpty) said else log).takeRight(most)
+    (if said.nonEmpty then said else log).takeRight(most)
   }
 
   /** A capture that read venue pages the recorded tree lacks says so ("capture again"): the next run answers them from
@@ -277,8 +277,8 @@ object IdentityCapture {
 
   def duration(seconds: Double): String = {
     val s = math.round(seconds)
-    if (s >= 3600) "%dh%02dm".formatLocal(java.util.Locale.ROOT, s / 3600, s % 3600 / 60)
-    else if (s >= 60) "%dm%02ds".formatLocal(java.util.Locale.ROOT, s / 60, s % 60) else s"${s}s"
+    if s >= 3600 then "%dh%02dm".formatLocal(java.util.Locale.ROOT, s / 3600, s % 3600 / 60)
+    else if s >= 60 then "%dm%02ds".formatLocal(java.util.Locale.ROOT, s / 60, s % 60) else s"${s}s"
   }
 
   def report(phases: Seq[Phase], wall: Double): String = {
@@ -326,8 +326,8 @@ object IdentityCapture {
       out(s"would export $db.identity_family_answers read-only from prod into ${into.resolve(s"$db.jsonl")}"); 0L
     }
     def run(job: Job): Ran = {
-      val shown = job.env.map { case (k, v) => if (k.endsWith("_KEY")) s"$k=<from the vault>" else s"$k=$v" }.toSeq.sorted
-      val command = job.command.zip("" +: job.command).map { case (arg, before) => if (before == "-cp") s"<classpath: ${arg.split(java.io.File.pathSeparator).length} entries>" else arg }
+      val shown = job.env.map { case (k, v) => if k.endsWith("_KEY") then s"$k=<from the vault>" else s"$k=$v" }.toSeq.sorted
+      val command = job.command.zip("" +: job.command).map { case (arg, before) => if before == "-cp" then s"<classpath: ${arg.split(java.io.File.pathSeparator).length} entries>" else arg }
       out(s"would run ${job.cc}: ${command.mkString(" ")}\n      ${shown.mkString("\n      ")}\n      log ${job.log}")
       Ran(0, Nil)
     }
@@ -338,11 +338,11 @@ object IdentityCapture {
     private def gh(args: String*): String = {
       val p = new ProcessBuilder(("gh" +: args)*).directory(repo.toFile).redirectError(ProcessBuilder.Redirect.INHERIT).start()
       val out = new String(p.getInputStream.readAllBytes(), StandardCharsets.UTF_8)
-      if (p.waitFor() != 0) sys.error(s"gh ${args.mkString(" ")} failed")
+      if p.waitFor() != 0 then sys.error(s"gh ${args.mkString(" ")} failed")
       out.trim
     }
     private def sh(args: String*): Unit =
-      if (new ProcessBuilder(args*).directory(repo.toFile).inheritIO().start().waitFor() != 0) sys.error(s"${args.mkString(" ")} failed")
+      if new ProcessBuilder(args*).directory(repo.toFile).inheritIO().start().waitFor() != 0 then sys.error(s"${args.mkString(" ")} failed")
 
     def newestRecording(): Option[String] = env.get(NewestRecordingVariable).map(_.trim).filter(_.nonEmpty)
 
@@ -364,7 +364,7 @@ object IdentityCapture {
       deleteTree(stage)
       // the tree recorded WITH this run's corpus (the pair); the working tree only where the release no longer keeps it
       val pinned = Try(gh("release", "download", "convergence-fixtures", "--pattern", s"enrichment-$cc-$run.tar.*", "--dir", stage.toString))
-      if (pinned.isFailure) gh("release", "download", "convergence-fixtures", "--pattern", s"enrichment-$cc.tar.*", "--dir", stage.toString)
+      if pinned.isFailure then gh("release", "download", "convergence-fixtures", "--pattern", s"enrichment-$cc.tar.*", "--dir", stage.toString)
       val archive = Using(Files.list(stage))(_.iterator.asScala.toSeq.head)
       val bytes   = Files.size(archive)
       deleteTree(layout.fixtureRoot.resolve(s"enrichment-$cc"))
@@ -418,13 +418,13 @@ object IdentityCapture {
 
   private def Using[R <: AutoCloseable, A](r: R)(f: R => A): A = scala.util.Using.resource(r)(f)
 
-  private def deleteTree(dir: Path): Unit = if (Files.exists(dir))
+  private def deleteTree(dir: Path): Unit = if Files.exists(dir) then
     Using(Files.walk(dir))(_.iterator.asScala.toSeq.reverse.foreach(Files.delete))
 
   // ── the run ──────────────────────────────────────────────────────────────────────────────
 
   /** The family-answer export's database for a country (`kinowo` is Poland's). */
-  def database(cc: String): String = if (cc == "pl") "kinowo" else s"kinowo_$cc"
+  def database(cc: String): String = if cc == "pl" then "kinowo" else s"kinowo_$cc"
 
   /** The tool a fill runs. */
   val FillTool = "integration.UnmatchedClustersFill"
@@ -435,7 +435,7 @@ object IdentityCapture {
               jvmopts: Seq[String], code: String, memoryGb: Long, out: String => Unit): Boolean = {
     val started = tools.Stopwatch.start()
     val run     = new CaptureRun(options, env, layout, effects, code, out)
-    out(s"[identity-capture] countries ${options.countries.mkString(" ")}; work in ${layout.work}${if (options.dryRun) "; DRY RUN" else ""}")
+    out(s"[identity-capture] countries ${options.countries.mkString(" ")}; work in ${layout.work}${if options.dryRun then "; DRY RUN" else ""}")
     val plans    = run.plan()
     val captures = plans.collect { case (Choice(cc, Mode.Capture, _), recorded, _) => cc -> recorded }
     run.fetchRecordings(captures)
@@ -452,13 +452,13 @@ object IdentityCapture {
     val failed  = plans.zip(results).collect { case ((choice, _, _), (false, _)) => choice.cc }
     val countriesWall = countriesStarted.seconds
 
-    if (!options.dryRun) {
+    if !options.dryRun then {
       out(report(run.phases.toSeq, started.seconds))
       val summed = results.map(_._2).sum
       out("  %s of country time in %s, %d side by side: %.1fx".formatLocal(java.util.Locale.ROOT, duration(summed), duration(countriesWall),
         budgeted.parallel, summed / math.max(1e-9, countriesWall)))
     }
-    if (failed.nonEmpty) out(s"[identity-capture] FAILED: ${failed.sorted.mkString(", ")} — the run exits non-zero")
+    if failed.nonEmpty then out(s"[identity-capture] FAILED: ${failed.sorted.mkString(", ")} — the run exits non-zero")
     failed.isEmpty
   }
 
@@ -474,10 +474,10 @@ object IdentityCapture {
 
     /** Which recording each country's corpus would be, and with it capture or fill. */
     def plan(): Seq[(Choice, Currency, Option[String])] = {
-      val newest = if (managedCorpus(env) || managedTree(env)) timed("look up the newest recording")(effects.newestRecording())(_ => None) else None
+      val newest = if managedCorpus(env) || managedTree(env) then timed("look up the newest recording")(effects.newestRecording())(_ => None) else None
       options.countries.map { cc =>
         val present  = Some(layout.recorded(cc)).filter(Files.exists(_)).map(Files.readString(_).trim).filter(_.nonEmpty)
-        val recorded = if (managedCorpus(env)) currency(present, newest) else Keep(ownCorpus(env, cc).getOrElse(""), "the caller's own corpus")
+        val recorded = if managedCorpus(env) then currency(present, newest) else Keep(ownCorpus(env, cc).getOrElse(""), "the caller's own corpus")
         val run      = recorded match { case Fetch(r, _) => Some(r); case Keep(r, _) => Some(r).filter(_.nonEmpty); case Missing(_) => None }
         val stamped  = Some(fixtures.resolve(s"$cc.inputs")).filter(Files.exists(_)).flatMap(p => Inputs.parse(Files.readString(p)))
         val choice   = choose(cc, Files.exists(fixtures.resolve(s"$cc.json.gz")), stamped, run.map(Inputs(_, code)), options.forced)
@@ -493,14 +493,14 @@ object IdentityCapture {
       case (cc, Missing(why))                   => out(s"[identity-capture] $cc: $why")
       case (cc, Fetch(run, why)) =>
         out(s"[identity-capture] $cc: fetching recording $run — $why")
-        if (managedCorpus(env)) timed(s"download corpus $cc")(effects.fetchCorpus(run, cc, layout))(b => Some(b / 1e6 -> "MB"))
-        if (managedTree(env)) timed(s"download tree $cc")(effects.fetchTree(run, cc, layout))(b => Some(b / 1e6 -> "MB"))
-        if (!options.dryRun) { Files.createDirectories(layout.work); Files.writeString(layout.recorded(cc), run) }
+        if managedCorpus(env) then timed(s"download corpus $cc")(effects.fetchCorpus(run, cc, layout))(b => Some(b / 1e6 -> "MB"))
+        if managedTree(env) then timed(s"download tree $cc")(effects.fetchTree(run, cc, layout))(b => Some(b / 1e6 -> "MB"))
+        if !options.dryRun then { Files.createDirectories(layout.work); Files.writeString(layout.recorded(cc), run) }
     }
 
     /** Prod's family answers, read-only, for the captures, unless the caller handed a seed of their own. */
     def exportFamilies(captures: Seq[(String, Currency)]): Unit =
-      if (!env.contains("KINOWO_IDENTITY_FAMILY_SEED"))
+      if !env.contains("KINOWO_IDENTITY_FAMILY_SEED") then
         captures.map((cc, _) => database(cc)).distinct.foreach { db =>
           timed(s"export $db family answers")(effects.exportFamilies(db, layout.families))(n => Some(n.toDouble -> "docs"))
         }
@@ -511,13 +511,13 @@ object IdentityCapture {
       val verb = mode.toString.toLowerCase(java.util.Locale.ROOT)
       def job(again: Boolean, n: Int) = mode match {
         case Mode.Capture => Job(cc, (jvm :+ CaptureTool) ++ captureArguments(cc, env, layout), environment(cc, mode, env, perHost),
-          layout.logs.resolve(if (!again) s"$cc-capture.log" else if (n == 1) s"$cc-capture-again.log" else s"$cc-capture-again-$n.log"))
+          layout.logs.resolve(if !again then s"$cc-capture.log" else if n == 1 then s"$cc-capture-again.log" else s"$cc-capture-again-$n.log"))
         case Mode.Fill    => Job(cc, (jvm :+ FillTool) ++ fillArguments(cc, env, layout), environment(cc, mode, env, perHost),
           layout.logs.resolve(s"$cc-fill.log"))
       }
       def attempt(again: Boolean, n: Int): (Job, Ran) = {
         val j      = job(again, n)
-        val suffix = if (!again) "" else if (n == 1) " again" else s" again ($n)"
+        val suffix = if !again then "" else if n == 1 then " again" else s" again ($n)"
         out(s"[identity-capture] $cc: $verb$suffix (log ${j.log})")
         j -> timed(s"$verb $cc$suffix")(effects.run(j))(r => capturedListings(r.log).map(_.toDouble -> "listings"))
       }
@@ -525,21 +525,21 @@ object IdentityCapture {
       // a capture that read pages captures again to answer them; its answers can leave a new cluster whose page it then
       // reads, so again while each one reads, up to `MaxCaptures`
       @scala.annotation.tailrec def until(previous: (Job, Ran), n: Int): (Job, Ran) =
-        if (mode == Mode.Capture && !options.dryRun && n < MaxCaptures && failure(previous._2).isEmpty &&
-            capturesAgain(previous._2.log)) {
+        if mode == Mode.Capture && !options.dryRun && n < MaxCaptures && failure(previous._2).isEmpty &&
+            capturesAgain(previous._2.log) then {
           out(s"[identity-capture] $cc: its capture read venue pages the tree lacks — capturing once more to answer them")
           until(attempt(again = true, n), n + 1)
         } else previous
       val (last, ran) = until(attempt(again = false, 1), 1)
-      val failed = if (options.dryRun) None else failure(ran)
+      val failed = if options.dryRun then None else failure(ran)
       failed.foreach { why =>
         out(s"[identity-capture] $cc: FAILED — $why; see ${last.log}")
         failureLines(ran.log).foreach(l => out(s"  $l"))
       }
-      if (failed.isEmpty) {
+      if failed.isEmpty then {
         ran.log.filter(l => l.contains(s"[full-$cc]") || l.contains(s"[$cc]")).foreach(l => out(s"  $l"))
         // a capture's decisions are now those of this recording under this code: what the next run compares with
-        if (mode == Mode.Capture && !options.dryRun) recording.foreach(r => Files.writeString(fixtures.resolve(s"$cc.inputs"), Inputs(r, code).render))
+        if mode == Mode.Capture && !options.dryRun then recording.foreach(r => Files.writeString(fixtures.resolve(s"$cc.inputs"), Inputs(r, code).render))
       }
       (failed.isEmpty, t0.seconds)
     }
@@ -559,8 +559,8 @@ object IdentityCapture {
       val configuration = settings.ProcessConfiguration.resolve()
       val env     = Variables.flatMap(name => configuration.env.get(name).map(name -> _)).toMap
       val layout  = Layout(repo, env.get("KINOWO_IDENTITY_CAPTURE_WORK").map(Path.of(_).toAbsolutePath).getOrElse(repo.resolve("target/identity-capture")))
-      val effects = if (options.dryRun) new DryRun(println) else new Live(repo, env)
-      if (!options.dryRun && !env.contains("KINOWO_IDENTITY_LIVE_GAPS_TMDB_KEY")) {
+      val effects = if options.dryRun then new DryRun(println) else new Live(repo, env)
+      if !options.dryRun && !env.contains("KINOWO_IDENTITY_LIVE_GAPS_TMDB_KEY") then {
         System.err.println("[identity-capture] KINOWO_IDENTITY_LIVE_GAPS_TMDB_KEY is not set (scripts/identity-capture.sh reads it from the vault)")
         sys.exit(2)
       }
@@ -572,6 +572,6 @@ object IdentityCapture {
       val ok = Try(capture(options, env, layout, effects, java.lang.management.ManagementFactory.getRuntimeMXBean.getClassPath, jvmopts, decisionCode(repo), memoryGb,
         line => println(line)))
       ok.failed.foreach(e => System.err.println(s"[identity-capture] ${e.getMessage}"))
-      sys.exit(if (ok.getOrElse(false)) 0 else 1)
+      sys.exit(if ok.getOrElse(false) then 0 else 1)
   }
 }

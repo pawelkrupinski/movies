@@ -223,7 +223,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
       private var landed = false
       override def findByKeyChecked(key: models.CacheKey)(using services.evidence.LatestTitleYear) = {
         val read = super.findByKeyChecked(key)
-        if (!landed) { landed = true; cache.putSlotsIfPresent(key, Seq(Helios))((_, _) => cinemaSlot("Racing")) }
+        if !landed then { landed = true; cache.putSlotsIfPresent(key, Seq(Helios))((_, _) => cinemaSlot("Racing")) }
         read
       }
     }

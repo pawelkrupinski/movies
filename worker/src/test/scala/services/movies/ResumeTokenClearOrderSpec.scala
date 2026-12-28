@@ -29,8 +29,8 @@ class ResumeTokenClearOrderSpec extends AnyFlatSpec with Matchers {
     // The save lands once the clearing thread is waiting for it -- or never, if the clear does not wait.
     val clearing = Thread.currentThread()
     val lander = DedicatedThreads.unstarted(() => {
-      if (_root_.tools.Eventually.poll(_root_.tools.SpecTimeouts.Io.toMillis, pollMs = 5)(
-            landedAtClear.get.isDefined || clearing.getState == Thread.State.TIMED_WAITING))
+      if _root_.tools.Eventually.poll(_root_.tools.SpecTimeouts.Io.toMillis, pollMs = 5)(
+            landedAtClear.get.isDefined || clearing.getState == Thread.State.TIMED_WAITING) then
         inFlight.trySuccess(())
       ()
     })

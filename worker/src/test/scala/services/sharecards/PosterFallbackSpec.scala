@@ -86,7 +86,7 @@ class PosterFallbackSpec extends AnyFlatSpec with Matchers with ScratchDirectori
     val sent   = new java.util.concurrent.atomic.AtomicReference[String]()
     server.createContext("/file/get/id/1", exchange => {
       sent.set(exchange.getRequestHeaders.getFirst("Referer"))
-      val status = if (sent.get != null) 200 else 403
+      val status = if sent.get != null then 200 else 403
       exchange.sendResponseHeaders(status, jpeg.length.toLong); exchange.getResponseBody.write(jpeg); exchange.close()
     })
     server.start()

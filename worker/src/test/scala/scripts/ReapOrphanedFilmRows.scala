@@ -7,7 +7,7 @@ import services.movies.{MovieCodecs, MovieRepository, ScreeningsRepository, Slot
 import tools.KeysetScan
 
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * Reap `movie_slots` / `screenings` rows whose `movies` film is gone.
@@ -67,7 +67,7 @@ object ReapOrphanedFilmRows {
       onIncomplete   = e => println(s"  corpus scan failed: ${e.getClass.getSimpleName}: ${e.getMessage}")
     )(batch => { live ++= batch.map(_._id); liveCount += batch.size })
 
-    if (!complete.isComplete) {
+    if !complete.isComplete then {
       println("  ABORT: the corpus scan fell short, so the live-film set is partial and every film it")
       println("  missed would look orphaned. Refusing to delete anything on a partial view.")
       sys.exit(2)
@@ -79,7 +79,7 @@ object ReapOrphanedFilmRows {
     Seq(SlotsRepository.Collection, ScreeningsRepository.Collection).map { name =>
       val side    = db.getCollection(name)
       val orphans = orphanFilmIds(liveIds, Await.result(side.distinct[String]("filmId").toFuture(), 60.seconds))
-      val rows    = if (orphans.isEmpty) 0
+      val rows    = if orphans.isEmpty then 0
         else Await.result(side.countDocuments(Filters.in("filmId", orphans*)).toFuture(), 60.seconds).toInt
       println(s"  $name: ${orphans.size} orphaned film(s), $rows row(s)")
       orphans.take(5).foreach(f => println(s"    $f"))
@@ -88,7 +88,7 @@ object ReapOrphanedFilmRows {
 
   private def deleteOrphans(db: MongoDatabase, found: Seq[Orphans]): Unit =
     found.foreach { o =>
-      if (o.films.nonEmpty) {
+      if o.films.nonEmpty then {
         val side: MongoCollection[Document] = db.getCollection(o.collection)
         val deleted = Await.result(
           side.deleteMany(Filters.in("filmId", o.films*)).toFuture(), 120.seconds).getDeletedCount
@@ -104,18 +104,18 @@ object ReapOrphanedFilmRows {
     val dbName = db.name
     try {
       val (liveIds, liveCount) = liveFilmIds(db)
-      println(s"ReapOrphanedFilmRows: $dbName${if (apply) "" else " (dry run — pass --apply to delete)"}")
+      println(s"ReapOrphanedFilmRows: $dbName${if apply then "" else " (dry run — pass --apply to delete)"}")
       println(s"  live films: $liveCount")
 
       val found = findOrphans(db, liveIds)
 
       val total = found.map(_.rows).sum
-      if (total == 0) println("  nothing to reap.")
-      else if (total > max) {
+      if total == 0 then println("  nothing to reap.")
+      else if total > max then {
         println(s"  ABORT: $total row(s) exceeds --max $max. That is more than a merge-loser leak should")
         println("  produce — check the live set is right before raising the cap.")
         sys.exit(2)
-      } else if (!apply) println(s"  would delete $total row(s). Re-run with --apply.")
+      } else if !apply then println(s"  would delete $total row(s). Re-run with --apply.")
       else deleteOrphans(db, found)
     } finally conn.close()
   }

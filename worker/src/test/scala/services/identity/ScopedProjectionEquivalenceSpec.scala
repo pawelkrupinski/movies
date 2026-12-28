@@ -1,5 +1,7 @@
 package services.identity
 
+import scala.language.adhocExtensions // VenueSlotMemo is closed on purpose (identity main stays untouched): the spec extends it once
+
 import services.movies.ProjectedRows
 
 import models.{CacheKey, FilmId, TmdbId}
@@ -81,7 +83,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     var fullRows = false
     private var groups = 0
 
-    def newGroup(): Int = { groups += 1; filmOf(groups) = pickFilm(); if (linked) linkOf(groups) = pickLinks(); groups }
+    def newGroup(): Int = { groups += 1; filmOf(groups) = pickFilm(); if linked then linkOf(groups) = pickLinks(); groups }
     def pickLinks(): ResolverDecision => ResolverDecision = {
       val fallback = rng.nextInt(3) match {
         case 0 => Some(ResolverDecision.Fallback("imdb", s"tt00${1000 + rng.nextInt(3)}0", 0.4))
@@ -92,7 +94,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       val unanswered = rng.nextInt(2)
       d => d.copy(fallback = fallback, leaning = leaning, unanswered = unanswered)(DecisionTrace.Empty)
     }
-    def pickFilm(): Option[Int] = if (rng.nextInt(3) == 0) None else Some(1 + rng.nextInt(6))
+    def pickFilm(): Option[Int] = if rng.nextInt(3) == 0 then None else Some(1 + rng.nextInt(6))
     def group(l: Listing): Int = groupOf.getOrElse(l.key,
       defaultGroup.getOrElseUpdate(s"${normalizer.sanitize(l.cleanTitle)}|${l.year}|${l.directors.mkString}", newGroup()))
 
@@ -102,9 +104,9 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       val decisions = listings.distinctBy(_.key).groupBy(group).toSeq.map { case (g, ls) =>
         val film = filmOf(g)
         val decided = ResolverDecision(ls.map(_.key).sorted, film.map(TmdbId(_)), 0.9,
-          if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil,
-          awaits = if (pending(g)) Set(Question.FilmRecord(TmdbId(g))) else Set.empty)()
-        if (film.isEmpty) linkOf.get(g).fold(decided)(_(decided)) else decided
+          if film.isDefined then ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil,
+          awaits = if pending(g) then Set(Question.FilmRecord(TmdbId(g))) else Set.empty)()
+        if film.isEmpty then linkOf.get(g).fold(decided)(_(decided)) else decided
       }.sortBy(_.members.head)(using ListingKey.ordering)
       Some(IdentityProjection.Resolved(Resolution(decisions, listings.size, decisions.zipWithIndex.flatMap { case (d, i) => d.members.map(_ -> i) }.toMap,
         Nil, Nil, 0, 0, 0, 0, 0, Map.empty), listings.map(_.key).toSet))
@@ -117,7 +119,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       }
 
     def listing(cinema: Cinema): CinemaMovie = {
-      val printed = if (fullRows) titles.filter { case (_, year, director) => year.isDefined && director.isDefined } else titles
+      val printed = if fullRows then titles.filter { case (_, year, director) => year.isDefined && director.isDefined } else titles
       val (title, year, director) = printed(rng.nextInt(printed.size))
       val page  = Option.when(rng.nextBoolean())(s"https://${cinema.pillName.toLowerCase(java.util.Locale.ROOT)}/${normalizer.sanitize(title)}-${year.getOrElse(0)}")
       val hours = (0 until 1 + rng.nextInt(4)).map(_ => rng.nextInt(24 * 6)).distinct.sorted
@@ -137,7 +139,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     new ProjectionWorld(new InMemoryMovieRepository(screenings = Some(new services.movies.InMemoryScreeningsRepository()),
       slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer) {
         override def upsert(film: models.FilmId, key: CacheKey, e: MovieRecord): services.movies.WriteOutcome =
-          if (e.tmdbId.exists(s.declining)) services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
+          if e.tmdbId.exists(s.declining) then services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
       }, venues, clock, s.resolve, s.details, scopedBetweenWhole = scopedBetweenWhole, slotMemoOf = memo)
 
   /** Everything a world stores: every film's id, key, title, year and record, and every slot's showtimes. */
@@ -207,7 +209,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
         case Some(was) if was == now => None
         case Some(was) => Some(TakeChange(listing, Some(FilmId("film")), was, now).kind)
         case None      => Some(TakeChange(listing, None, None, now,
-          placing = if (clusterOf.getOrElse(listing, Set.empty).exists(before.contains)) TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster).kind)
+          placing = if clusterOf.getOrElse(listing, Set.empty).exists(before.contains) then TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster).kind)
       }
       kind.map(k => s"${k.label} ${ListingKey.serialised(listing)} ${before.get(listing).flatten} -> $now")
     }.sorted
@@ -239,7 +241,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     private val s   = new Scenario(rng)
     s.linked = fresh
     s.fullRows = fresh
-    if (fresh) s.failing = false
+    if fresh then s.failing = false
     // Each tick a minute on: a record must not hold when it was first drafted.
     private val ticking = new _root_.tools.MutableClock(clock.instant())
     private var scoped = world(s, IdentityProjection.ScopedBetweenWhole, ticking)
@@ -273,11 +275,11 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       scoped.takes.clear(); whole.takes.clear()
       val (scopedBefore, wholeBefore) = (placed(scoped, s)._1, placed(whole, s)._1)
       val (a, b) = projectBoth(t)
-      if (a.declined > 0 || b.declined > 0) declined += 1
+      if a.declined > 0 || b.declined > 0 then declined += 1
       withClue(s"seed $seed, tick $t (scoped: ${a.scoped}, refused: ${a.refused}; ${events.mkString(", ")}): ") {
-        if (!declines) storesAlike(a, b)
+        if !declines then storesAlike(a, b)
         // A refused projection leaves the store as it was, which a projection from scratch has nothing of.
-        if (fresh && a.refused.isEmpty) asFromScratch()
+        if fresh && a.refused.isEmpty then asFromScratch()
         // every listing's take transition in the change list exactly once: nothing dropped, nothing doubled — across a
         // declined write retried, a refusal and a restart
         Seq("scoped" -> (scoped, scopedBefore), "whole" -> (whole, wholeBefore)).foreach { case (name, (w, before)) =>
@@ -295,7 +297,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       events += s"op $op at ${cinema.pillName}"
       op match {
         case 0 | 1 =>
-          s.programme(cinema) = shown :+ (if (shown.nonEmpty && rng.nextInt(4) == 0) s.twin(shown(rng.nextInt(shown.size))) else s.listing(cinema))
+          s.programme(cinema) = shown :+ (if shown.nonEmpty && rng.nextInt(4) == 0 then s.twin(shown(rng.nextInt(shown.size))) else s.listing(cinema))
           touched += cinema
         case 2 if shown.nonEmpty => s.programme(cinema) = shown.patch(rng.nextInt(shown.size), Nil, 1); touched += cinema
         case 3 if shown.nonEmpty =>
@@ -304,20 +306,20 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
         case 4 if shown.nonEmpty =>
           // The resolver moves one listing: into another group (a merge) or a group of its own (a split).
           val key = Listing.of(cinema, shown(rng.nextInt(shown.size)), normalizer).key
-          s.groupOf(key) = if (rng.nextBoolean() && s.filmOf.nonEmpty) s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)) else s.newGroup()
+          s.groupOf(key) = if rng.nextBoolean() && s.filmOf.nonEmpty then s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)) else s.newGroup()
         case 5 if s.filmOf.nonEmpty =>
           // The resolver matches a group to another film, or to none.
           val g = s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)); s.filmOf(g) = s.pickFilm()
           // ... its take awaiting an answer, or decided (step 6: a film marked provisional while it awaits one)
-          s.pending = if (rng.nextBoolean()) s.pending + g else s.pending - g
-          if (s.linked) s.linkOf(g) = s.pickLinks()
+          s.pending = if rng.nextBoolean() then s.pending + g else s.pending - g
+          if s.linked then s.linkOf(g) = s.pickLinks()
         case 6 if !fresh => otherWriterChangesAFilm(t)
         case 9 if !fresh => otherWriterStoresOrDeletesAFilm(cinema, t)
         case 7 if rng.nextInt(3) == 0 => scoped = scoped.restarted; whole = whole.restarted
         case 10 if declines && rng.nextInt(3) == 0 =>
           // The store refuses one TMDB film's writes for a while, or takes them again.
           val film = 1 + rng.nextInt(6)
-          s.declining = if (s.declining(TmdbId(film))) s.declining - TmdbId(film) else s.declining + TmdbId(film)
+          s.declining = if s.declining(TmdbId(film)) then s.declining - TmdbId(film) else s.declining + TmdbId(film)
         case 10 if s.linked && s.filmOf.nonEmpty =>
           // The resolver decides a group matched to no film on other answers: another fallback, lean, or gap.
           s.linkOf(s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size))) = s.pickLinks()
@@ -331,7 +333,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
      *  year or director — which can move a same-title listing to the other film — TMDB's title, TMDB's details gone). */
     private def otherWriterChangesAFilm(t: Int): Unit = {
       val films = scoped.repository.findAll().sortBy(_.id.value)
-      if (films.nonEmpty) {
+      if films.nonEmpty then {
         val film   = films(rng.nextInt(films.size))
         val key    = CacheKey.stored(film.title, film.key(normalizer))
         val rating = 5.0 + rng.nextInt(40) / 10.0
@@ -360,7 +362,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
           scoped.cache.retireProjected(gone, _root_.tools.SpecClock.PinnedInstant); whole.cache.retireProjected(gone, _root_.tools.SpecClock.PinnedInstant)
         case n =>
           val shown = s.programme.getOrElse(cinema, Vector.empty)
-          val row   = if (n == 1 && shown.nonEmpty) shown(rng.nextInt(shown.size)) else s.listing(cinema)
+          val row   = if n == 1 && shown.nonEmpty then shown(rng.nextInt(shown.size)) else s.listing(cinema)
           val title = row.movie.title
           val stray = MovieRecord(data = Map(normalizer.slotKey(cinema, title) ->
             SourceData(title = Some(title), rawTitle = Some(title), releaseYear = row.movie.releaseYear, director = row.director,
@@ -388,12 +390,12 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     private def storesAlike(a: ProjectionTick, b: ProjectionTick): Unit = {
       a.refused shouldBe b.refused
       val (mine, theirs) = (stored(scoped), stored(whole))
-      if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the stores differ —\n  scoped only: ${mine.diff(theirs).map(render).mkString("\n    ")}\n  whole only: " +
+      if mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty then fail(s"the stores differ —\n  scoped only: ${mine.diff(theirs).map(render).mkString("\n    ")}\n  whole only: " +
         theirs.diff(mine).map(render).mkString("\n    "))
       scoped.filmIds.allChecked().required.sortBy(_.counter) shouldBe whole.filmIds.allChecked().required.sortBy(_.counter)
       scoped.announced.map(_.toString).sorted shouldBe whole.announced.map(_.toString).sorted
       scoped.reported shouldBe whole.reported   // the films they report
-      if (a.refused.isEmpty) indexAsBuilt(scoped, s)
+      if a.refused.isEmpty then indexAsBuilt(scoped, s)
       whole.drifts.filter(_ != 0) shouldBe empty
       scoped.drifts.filter(_ != 0) shouldBe empty
     }
@@ -403,7 +405,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       anew.scrape(scoped.intake.rowsOf(venues.toSet))
       anew.projection.tick()
       val (mine, theirs) = (records(scoped), records(anew))
-      if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the records differ from a projection from scratch —\n  incremental only: " +
+      if mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty then fail(s"the records differ from a projection from scratch —\n  incremental only: " +
         mine.diff(theirs).map(shown).mkString("\n    ") + "\n  from scratch only: " + theirs.diff(mine).map(shown).mkString("\n    "))
     }
   }
@@ -472,7 +474,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     var stale = false
     val w = world(s, IdentityProjection.ScopedBetweenWhole, memo = environment => new VenueSlotMemo(environment) {
       override private[identity] def lookup(key: VenueSlotMemo.Key, stored: => Option[Seq[(Source, SourceData)]]) =
-        super.lookup(key, stored).map(lean => if (!stale) lean else lean.map { case (source, slot) => source -> slot.copy(synopsis = Some("held")) })
+        super.lookup(key, stored).map(lean => if !stale then lean else lean.map { case (source, slot) => source -> slot.copy(synopsis = Some("held")) })
     })
     venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
     w.scrape(s.programme.toMap)
@@ -506,7 +508,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
         screenings = Some(new services.movies.InMemoryScreeningsRepository()),
         slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer), venues, clock,
         s.resolve, s.details, scopedBetweenWhole = between, pages = facts,
-        pagesMoved = () => { val taken = unread(between); unread(between) = Nil; if (taken.isEmpty) Some(Nil) else tell(taken) })
+        pagesMoved = () => { val taken = unread(between); unread(between) = Nil; if taken.isEmpty then Some(Nil) else tell(taken) })
       val (scoped, whole) = (pageWorld(IdentityProjection.ScopedBetweenWhole), pageWorld(0))
       def both[A](f: ProjectionWorld => A): (A, A) = (f(scoped), f(whole))
       both(_.scrape(Map(Rialto -> Vector(row))))
@@ -599,7 +601,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     var broken = false
     val w = new ProjectionWorld(new InMemoryMovieRepository(screenings = Some(new services.movies.InMemoryScreeningsRepository()),
       slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer), venues, clock,
-      read => if (broken) throw new IllegalStateException("model down") else s.resolve(read), details = (_, _) => None)
+      read => if broken then throw new IllegalStateException("model down") else s.resolve(read), details = (_, _) => None)
     venues.foreach(c => s.programme(c) = Vector.fill(3)(s.listing(c)))
     w.scrape(s.programme.toMap)
     val first = w.projection.tick()

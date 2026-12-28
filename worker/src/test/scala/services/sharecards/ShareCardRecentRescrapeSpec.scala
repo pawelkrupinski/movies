@@ -25,7 +25,7 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
     val movie = film()
     // The first card: the gate's (recording the publication) when there was one, else the backfill's.
     val first = new Rig(clock = clockAt(published.getOrElse(now)))
-    first.service.render(first.service.inputs(movie), Seq(ShareCardReason.NewFilm), if (published.isDefined) RenderMode.FirstCard else RenderMode.Ordinary)
+    first.service.render(first.service.inputs(movie), Seq(ShareCardReason.NewFilm), if published.isDefined then RenderMode.FirstCard else RenderMode.Ordinary)
     val rig = new Rig(store = first.store, clock = clockAt(now))
     (rig, movie)
   }

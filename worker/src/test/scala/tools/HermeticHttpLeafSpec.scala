@@ -32,7 +32,7 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   it should "name the exact file a recording of the same request writes" in {
     val tree = s"hermetic-leaf-spec-${java.util.UUID.randomUUID()}"
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of(tree))
-    afterwards(if (Files.exists(root)) Files.walk(root).sorted(java.util.Comparator.reverseOrder()).forEach(p => Files.deleteIfExists(p))) {
+    afterwards(if Files.exists(root) then Files.walk(root).sorted(java.util.Comparator.reverseOrder()).forEach(p => Files.deleteIfExists(p))) {
       val answering = new clients.tools.ScriptedByMethodHttpFetch(_ => "body", (_, _) => "posted")
       val recorder = new clients.tools.RecordingHttpFetch(tree, answering, foldYear = false)
       val get  = "https://api.themoviedb.org/3/search/movie?query=Dune&year=2021&api_key=k"

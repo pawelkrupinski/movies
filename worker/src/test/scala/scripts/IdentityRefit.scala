@@ -1,8 +1,8 @@
 package scripts
 
 import play.api.libs.json.{Format, Json}
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import services.identity.IdentityCalibration.{Bin, SignalWeights, Threshold}
 import tools.{CommandLine, UnmatchedClusters}
 
@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.util.concurrent.{Executors, TimeUnit}
 import scala.concurrent.ExecutionContext
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.hashing.MurmurHash3
 import services.identity.measures.Measure.{Category, Missing, Number}
 import services.identity.vocabulary.TitleDecorations
@@ -68,7 +68,7 @@ object IdentityRefit {
     def applyTo(c: IdentityCalibration): IdentityCalibration
   }
 
-  private def num(x: Double) = if (x == math.rint(x)) x.toLong.toString else f"$x%.4f"
+  private def num(x: Double) = if x == math.rint(x) then x.toLong.toString else f"$x%.4f"
 
   /** A scope's probability cut moved. */
   final case class CutChange(scope: String, threshold: String, was: Double, now: Double) extends Change {
@@ -87,15 +87,15 @@ object IdentityRefit {
     def parameter = s"$scope cannot-link '$rule' on $signal"
     def from = num(was); def to = num(now)
     def applyTo(c: IdentityCalibration): IdentityCalibration = c.copy(cannotLinks = c.cannotLinks.map { r =>
-      if (r.scope != scope || r.name != rule) r else {
+      if r.scope != scope || r.name != rule then r else {
         val all = r.all.map { cond =>
-          if (cond.signal != signal || cond.in.nonEmpty) cond
-          else if (cond.atLeast.contains(was)) cond.copy(atLeast = Some(now))
-          else if (cond.atMost.contains(was)) cond.copy(atMost = Some(now))
+          if cond.signal != signal || cond.in.nonEmpty then cond
+          else if cond.atLeast.contains(was) then cond.copy(atLeast = Some(now))
+          else if cond.atMost.contains(was) then cond.copy(atMost = Some(now))
           else cond
         }
         r.copy(name = all.map(cond => IdentityCalibrate.Atom(cond.signal, cond.in, cond.atLeast, cond.atMost).render).mkString(" AND "), all = all,
-          origin = if (r.origin.contains("refit")) r.origin else s"${r.origin}, refit")
+          origin = if r.origin.contains("refit") then r.origin else s"${r.origin}, refit")
       }
     })
   }
@@ -113,8 +113,8 @@ object IdentityRefit {
   /** A signal's weights in a line: `match +1.63 overlap -3.11` or `*..0.5 -4.70 0.5..2.5 -0.57`. */
   def render(w: SignalWeights): String = {
     def end(b: Option[Double]) = b.fold("*")(num)
-    val cells = if (w.kind == "numeric") w.bins.map(b => s"${end(b.atLeast)}..${end(b.atMost)}" -> b.weight) else w.categories.toSeq.sortBy(_._1)
-    (cells ++ w.missing.toSeq.sortBy(_._1).map { case (s, x) => s"missing:$s" -> x }).map { case (k, x) => f"$k ${if (x >= 0) "+" else ""}$x%.2f" }.mkString(" ")
+    val cells = if w.kind == "numeric" then w.bins.map(b => s"${end(b.atLeast)}..${end(b.atMost)}" -> b.weight) else w.categories.toSeq.sortBy(_._1)
+    (cells ++ w.missing.toSeq.sortBy(_._1).map { case (s, x) => s"missing:$s" -> x }).map { case (k, x) => f"$k ${if x >= 0 then "+" else ""}$x%.2f" }.mkString(" ")
   }
 
   /** The cut moves one bounded step each way, inside (0, 1). */
@@ -148,7 +148,7 @@ object IdentityRefit {
     val byTitle = labels.filter(_.country == code).groupBy(b => UnmatchedClusters.singleSpaced(b.rawTitle))
     val about  = capture.listings.map(l => l.key -> byTitle.getOrElse(UnmatchedClusters.singleSpaced(l.rawTitle), Nil).filter(b => b.venue == "*" || b.venue == l.venue)).toMap
     val judged = about.filter(_._2.nonEmpty)
-    if (judged.isEmpty) Nil else {
+    if judged.isEmpty then Nil else {
       val nodes = IdentityResolver.evidenceOf(capture.listings, new UnmatchedClusters.Replay(capture),
         services.titles.TitleNormalizer.forCountry(capture.country), calibration)(l => judged.contains(l.key))
       nodes.flatMap { node =>
@@ -157,11 +157,11 @@ object IdentityRefit {
         val wrong = said.filterNot(_.right).map(_.film).toSet
         val group = right.sorted.headOption.getOrElse(s"$code:${node.keys.map(models.ListingKey.serialised).min}")
         val name  = node.keys.map(models.ListingKey.serialised).min
-        if (right.size > 1) Nil // a node the labels give two films is no unit of either
+        if right.size > 1 then Nil // a node the labels give two films is no unit of either
         else node.candidates.flatMap { c =>
           val film = s"tmdb:${c.tmdbId}"
-          if (right.contains(film)) Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = true))
-          else if (right.nonEmpty || wrong(film)) Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = false))
+          if right.contains(film) then Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = true))
+          else if right.nonEmpty || wrong(film) then Some(LabelledUnit(code, name, c.tmdbId.value, group, c.measures, same = false))
           else None
         }
       }.distinctBy(u => (u.country, u.node, u.tmdbId))
@@ -175,7 +175,7 @@ object IdentityRefit {
    *  counts do not reproduce its weights (a table fitted otherwise is not refitted) or nothing moves. */
   def refitSignal(signal: String, weights: SignalWeights, units: Seq[(Option[Measure], Boolean)], fresh: Boolean = false): Option[(SignalWeights, Double)] =
     Option.when(reproduces(signal, weights))(()).flatMap { _ =>
-      val counted = added(if (fresh) cleared(weights) else weights, units)
+      val counted = added(if fresh then cleared(weights) else weights, units)
       val moved   = blended(weights, counted, fit(signal, counted))
       Option.when(render(moved._1) != render(weights))(moved)
     }
@@ -184,7 +184,7 @@ object IdentityRefit {
   def reproduces(signal: String, weights: SignalWeights): Boolean = {
     val again = fit(signal, weights)
     def close(a: Double, b: Double) = math.abs(a - b) < 1e-6
-    if (weights.kind == "numeric") again.bins.size == weights.bins.size && again.bins.zip(weights.bins).forall((a, b) => close(a.weight, b.weight)) &&
+    if weights.kind == "numeric" then again.bins.size == weights.bins.size && again.bins.zip(weights.bins).forall((a, b) => close(a.weight, b.weight)) &&
       weights.missing.forall { case (s, x) => again.missing.get(s).exists(close(_, x)) }
     else weights.categories.forall { case (k, x) => again.categories.get(k).exists(close(_, x)) } &&
       weights.missing.forall { case (s, x) => again.missing.get(s).exists(close(_, x)) }
@@ -197,11 +197,11 @@ object IdentityRefit {
   def added(w: SignalWeights, units: Seq[(Option[Measure], Boolean)]): SignalWeights = units.foldLeft(w) { case (acc, (m, same)) =>
     def bump(counts: Map[String, Seq[Int]], key: String) = {
       val Seq(p, n) = counts.getOrElse(key, Seq(0, 0))
-      counts.updated(key, if (same) Seq(p + 1, n) else Seq(p, n + 1))
+      counts.updated(key, if same then Seq(p + 1, n) else Seq(p, n + 1))
     }
     m match {
       case Some(Number(x)) if acc.kind == "numeric" =>
-        acc.copy(bins = acc.bins.map(b => if (b.contains(x)) (if (same) b.copy(positives = b.positives + 1) else b.copy(negatives = b.negatives + 1)) else b))
+        acc.copy(bins = acc.bins.map(b => if b.contains(x) then (if same then b.copy(positives = b.positives + 1) else b.copy(negatives = b.negatives + 1)) else b))
       case Some(Category(v)) if acc.kind != "numeric" => acc.copy(counts = bump(acc.counts, v))
       case Some(Missing(s)) => acc.copy(counts = bump(acc.counts, s"missing:$s"))
       case _ => acc
@@ -213,9 +213,9 @@ object IdentityRefit {
   def fit(signal: String, w: SignalWeights): SignalWeights = {
     val missing = w.counts.collect { case (k, Seq(p, n)) if k.startsWith("missing:") => k.stripPrefix("missing:") -> (p, n) }
     def missingWeights(totP: Int, totN: Int, cells: Int) =
-      w.missing.keySet.union(missing.keySet).toSeq.map(s => s -> (if (w.neutral.contains(s)) 0.0 else missing.get(s).fold(w.missing.getOrElse(s, 0.0))((p, n) =>
+      w.missing.keySet.union(missing.keySet).toSeq.map(s => s -> (if w.neutral.contains(s) then 0.0 else missing.get(s).fold(w.missing.getOrElse(s, 0.0))((p, n) =>
         IdentityCalibrate.llr(p, n, totP, totN, cells)))).toMap
-    if (w.kind == "numeric") {
+    if w.kind == "numeric" then {
       val totP  = w.bins.map(_.positives).sum + missing.values.map(_._1).sum
       val totN  = w.bins.map(_.negatives).sum + missing.values.map(_._2).sum
       val edges = w.bins.map(b => (b.atLeast.getOrElse(Double.NegativeInfinity), b.atMost.getOrElse(Double.PositiveInfinity), b.positives, b.negatives))
@@ -247,7 +247,7 @@ object IdentityRefit {
     val catDeltas  = (was.categories.keySet ++ fitted.categories.keySet).toSeq.sorted.map(k => k -> (fitted.categories.getOrElse(k, 0.0) - was.categories.getOrElse(k, 0.0)))
     val missDeltas = (was.missing.keySet ++ fitted.missing.keySet).toSeq.sorted.map(k => k -> (fitted.missing.getOrElse(k, 0.0) - was.missing.getOrElse(k, 0.0)))
     val largest = (binDeltas ++ catDeltas.map(_._2) ++ missDeltas.map(_._2)).map(math.abs).maxOption.getOrElse(0.0)
-    val share   = if (largest <= MaxWeightStep) 1.0 else MaxWeightStep / largest
+    val share   = if largest <= MaxWeightStep then 1.0 else MaxWeightStep / largest
     (was.copy(
       bins       = counted.bins.zip(binDeltas).zip(was.bins).map { case ((c, d), b) => c.copy(weight = b.weight + share * d) },
       categories = catDeltas.map((k, d) => k -> (was.categories.getOrElse(k, 0.0) + share * d)).toMap,
@@ -315,7 +315,7 @@ object IdentityRefit {
    *  differ several-fold in size, so a change per task left the pool idle behind its largest captures. In `changes`'
    *  order, each with its captures in `replays`' order. */
   def measureAll(replays: Seq[CaptureReplay], base: Baseline, changes: Seq[Change])(using ec: ExecutionContext): Seq[Seq[CaptureReplay.Measure]] = {
-    val tasks = for (change <- changes; calibration = change.applyTo(base.calibration); (r, b) <- replays.zip(base.captures))
+    val tasks = for change <- changes; calibration = change.applyTo(base.calibration); (r, b) <- replays.zip(base.captures)
       yield (r, b, calibration)
     ParallelTasks.all(tasks)((r, b, calibration) => r.measure(b.decisions, b.resolved, calibration))
       .grouped(math.max(1, replays.size)).toSeq.padTo(changes.size, Nil)
@@ -332,7 +332,7 @@ object IdentityRefit {
     val moved = (was.keySet ++ is.keySet).toSeq.sorted.flatMap { k =>
       val (before, after) = (was.get(k), is.get(k))
       DecorationDiscovery.judge(before.fold("")(_.film), after.fold("")(_.film), billsSeveral(k), after.fold[TakeJudgements.Verdict](TakeJudgements.Verdict.Unjudged)(UnmatchedClusters.verdict(_, labels))).map { v =>
-        val verdict = if (v == DecorationDiscovery.Lost && before.exists(UnmatchedClusters.verdict(_, labels) == TakeJudgements.Verdict.Confirmed)) LostRight else v
+        val verdict = if v == DecorationDiscovery.Lost && before.exists(UnmatchedClusters.verdict(_, labels) == TakeJudgements.Verdict.Confirmed) then LostRight else v
         Moved(k._1, k._2, k._3, DecorationDiscovery.shown(before), DecorationDiscovery.shown(after), verdict,
           after.orElse(before).fold(s"${k._1}:${k._3}")(group))
       }
@@ -395,15 +395,15 @@ object IdentityRefit {
     var kept   = Vector.empty[Measured]
     var rounds = Vector.empty[Seq[Measured]]
     var done   = false
-    while (!done && kept.size < maxChanges) {
+    while !done && kept.size < maxChanges do {
       val made     = kept.map(_.change.parameter).toSet
       val at       = base.fold(ground.start)(_.calibration)
       val proposed = ground.propose(at).filterNot(c => made(c.parameter))
       ground.log(s"round ${rounds.size + 1}: ${proposed.size} proposals")
       val measured = firstRound.filter(_ => rounds.isEmpty).fold(ground.measure(base.getOrElse(control), proposed))(_(proposed))
-      measured.filter(_.moved.nonEmpty).foreach(m => ground.log(f"  ${if (m.kept) "KEPT" else "    "} ${m.change.parameter}%-70s ${m.change.from} → ${m.change.to}: " +
+      measured.filter(_.moved.nonEmpty).foreach(m => ground.log(f"  ${if m.kept then "KEPT" else "    "} ${m.change.parameter}%-70s ${m.change.from} → ${m.change.to}: " +
         s"right ${m.right} (${m.supportFitting.size} films fitting, ${m.supportHeldOut.size} held out) wrong ${m.wrong} switched ${m.switched} " +
-        s"lost ${m.lost}+${m.lostRight} unjudged ${m.unjudged}${if (m.kept) "" else m.failures.mkString(" — ", ", ", "")}" +
+        s"lost ${m.lost}+${m.lostRight} unjudged ${m.unjudged}${if m.kept then "" else m.failures.mkString(" — ", ", ", "")}" +
         m.moved.filterNot(x => x.verdict == DecorationDiscovery.Right || x.verdict == DecorationDiscovery.Lost).take(5)
           .map(x => s"\n         ${x.verdict}: ${x.country} ${x.venue} '${x.rawTitle}' ${x.before} → ${x.after}").mkString))
       rounds :+= measured
@@ -413,7 +413,7 @@ object IdentityRefit {
           val from = base.getOrElse(control)
           val now  = m.change.applyTo(from.calibration)
           // a merged measure carries no captures: measured again on top of its control, as the shard measured it
-          base = Some(Baseline(now, if (m.after.nonEmpty) m.after else measureOn(ground.replays, from, now)))
+          base = Some(Baseline(now, if m.after.nonEmpty then m.after else measureOn(ground.replays, from, now)))
         case None => done = true
       }
     }
@@ -457,9 +457,9 @@ object IdentityRefit {
    *  parameter, from and to: a shard that proposed otherwise measured another refit), or a failure saying what is off. */
   def merged(proposed: Seq[Change], shards: Seq[ShardFile]): Seq[Measured] = {
     def fail(why: String) = throw new IllegalStateException(s"the shards' measures do not merge: $why")
-    if (shards.isEmpty) fail("no shard files")
+    if shards.isEmpty then fail("no shard files")
     val of = shards.map(_.of).distinct
-    if (of.size != 1 || shards.map(_.shard).sorted != (0 until of.head)) fail(s"shards ${shards.map(s => s"${s.shard}/${s.of}").sorted.mkString(", ")}, not one of each")
+    if of.size != 1 || shards.map(_.shard).sorted != (0 until of.head) then fail(s"shards ${shards.map(s => s"${s.shard}/${s.of}").sorted.mkString(", ")}, not one of each")
     shards.find(_.proposals != proposed.size).foreach(s => fail(s"shard ${s.shard} measured ${s.proposals} proposals, this refit proposes ${proposed.size}"))
     val byIndex = shards.flatMap(_.measured).groupBy(_.index)
     proposed.zipWithIndex.map { (c, i) =>
@@ -493,7 +493,7 @@ object IdentityRefit {
       s"no right or expected take lost, nothing unanswered, and at least $MinSupport labelled films of the fitting fold newly right; " +
       s"films hashed into fold 0 of $Folds are held out (never counted by a weight refit) and reported apart. Steps are capped " +
       s"(cuts ±$MaxCutStep, bounds ±${(BoundStepShare * 100).toInt}%, weights ±$MaxWeightStep log-odds).\n\n"
-    if (kept.isEmpty) sb ++= "**Nothing kept.**\n\n"
+    if kept.isEmpty then sb ++= "**Nothing kept.**\n\n"
     else {
       sb ++= "| # | parameter | old | new | right (fitting films / held-out films) | lost (not right) |\n|---|---|---|---|---|---|\n"
       kept.zipWithIndex.foreach { case (k, i) =>
@@ -501,20 +501,20 @@ object IdentityRefit {
       }
       kept.zipWithIndex.foreach { case (k, i) =>
         sb ++= s"\n### ${i + 1}. ${cell(k.change.parameter)}\n\n| country | venue | listing | before | after | verdict | fold |\n|---|---|---|---|---|---|---|\n"
-        k.moved.foreach(m => sb ++= s"| ${m.country} | ${cell(m.venue)} | ${cell(m.rawTitle)} | ${cell(m.before)} | ${cell(m.after)} | ${m.verdict} | ${if (m.heldOut) "held out" else "fitting"} |\n")
+        k.moved.foreach(m => sb ++= s"| ${m.country} | ${cell(m.venue)} | ${cell(m.rawTitle)} | ${cell(m.before)} | ${cell(m.after)} | ${m.verdict} | ${if m.heldOut then "held out" else "fitting"} |\n")
       }
     }
     sb ++= "\n### Every proposal that moved a take\n\n| round | parameter | old → new | right | fitting / held-out films | wrong | switched | lost | unjudged | outcome |\n|---|---|---|---|---|---|---|---|---|---|\n"
     rounds.zipWithIndex.foreach { case (ms, r) =>
       ms.filter(_.moved.nonEmpty).sortBy(m => (!m.kept, -m.right, m.change.parameter)).foreach { m =>
         sb ++= s"| ${r + 1} | ${cell(m.change.parameter)} | `${cell(m.change.from)}` → `${cell(m.change.to)}` | ${m.right} | ${m.supportFitting.size} / ${m.supportHeldOut.size} | " +
-          s"${m.wrong} | ${m.switched} | ${m.lost + m.lostRight} | ${m.unjudged} | ${if (m.kept) "kept" else m.failures.mkString(", ")} |\n"
+          s"${m.wrong} | ${m.switched} | ${m.lost + m.lostRight} | ${m.unjudged} | ${if m.kept then "kept" else m.failures.mkString(", ")} |\n"
       }
     }
     // a near miss — nothing wrong, switched or lost, only takes no label judges — waits on a judgement, not on data
     val toJudge = rounds.flatten.filter(m => m.wrong == 0 && m.switched == 0 && m.lostRight == 0 && m.unjudged > 0)
       .flatMap(_.moved.filter(_.verdict == DecorationDiscovery.Unjudged)).distinctBy(m => (m.country, m.venue, m.rawTitle, m.after))
-    if (toJudge.nonEmpty) {
+    if toJudge.nonEmpty then {
       sb ++= "\n### Takes to judge\n\nOnly unjudged takes held these proposals back: judged in `identity-judgements.tsv` (by the review page, then " +
         "`ReviewLabelsCli export`), the next run measures them.\n\n| country | venue | listing | would take |\n|---|---|---|---|\n"
       toJudge.foreach(m => sb ++= s"| ${m.country} | ${cell(m.venue)} | ${cell(m.rawTitle)} | ${cell(m.after)} |\n")
@@ -562,7 +562,7 @@ object IdentityRefit {
       Files.createDirectories(p.toAbsolutePath.getParent)
       Files.writeString(p, report(kept, rounds, units), StandardCharsets.UTF_8)
     }
-    if (run.apply && kept.nonEmpty) {
+    if run.apply && kept.nonEmpty then {
       Files.writeString(run.artefact, Json.prettyPrint(Json.toJson(versioned(refitted, start, kept))) + "\n", StandardCharsets.UTF_8)
       log(s"wrote ${run.artefact}")
     }
@@ -578,7 +578,7 @@ object IdentityRefit {
       case odd   => println(s"not refitted (their counts do not give their weights back): ${odd.mkString(", ")}")
     }
     val replays = CaptureReplay.all()
-    println(s"TMDB gaps: ${if (CaptureReplay.asksLive) "asked live" else "NOT asked (no TMDB_API_KEY) — a proposal asking one is unmeasured"}")
+    println(s"TMDB gaps: ${if CaptureReplay.asksLive then "asked live" else "NOT asked (no TMDB_API_KEY) — a proposal asking one is unmeasured"}")
     val ground = Ground(replays, labels, expected, start, run.relearn, println)
     run.shard match {
       case Some(shard) =>
@@ -592,7 +592,7 @@ object IdentityRefit {
           println(s"round 1 from ${files.size} shard file(s) in $dir")
           merged(_, files.map(f => Json.parse(Files.readString(f)).as[ShardFile]))
         }
-        val units = s"${labels.size} labels, ${expected.size} expected takes${if (run.relearn.isEmpty) "" else s"; relearned from fresh units: ${run.relearn.toSeq.sorted.mkString(", ")}"}"
+        val units = s"${labels.size} labels, ${expected.size} expected takes${if run.relearn.isEmpty then "" else s"; relearned from fresh units: ${run.relearn.toSeq.sorted.mkString(", ")}"}"
         refit(run, start, units, _ => search(ground, run.maxChanges, run.threads, firstRound), println)
     }
   }

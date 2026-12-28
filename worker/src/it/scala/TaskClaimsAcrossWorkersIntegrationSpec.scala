@@ -16,8 +16,8 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.LockSupport
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 /**
  * Two workers claiming from ONE task queue — each its own Mongo client, each with several claim
@@ -43,7 +43,7 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
         val work     = (0 until 64).map(_ => round.random.nextInt(300_000).toLong)   // seeded run times, ns
         def drain(queue: MongoTaskQueue, workerId: WorkerId): Unit =
           Iterator.continually(queue.claim(workerId, Lease, Now)).takeWhile(_.isDefined).flatten.foreach { task =>
-            if (!running.add(task.id)) overlaps.add(task.dedupKey)
+            if !running.add(task.id) then overlaps.add(task.dedupKey)
             runs.computeIfAbsent(task.dedupKey, _ => new AtomicInteger()).incrementAndGet()
             LockSupport.parkNanos(work(math.abs(task.dedupKey.hashCode) % work.size))
             running.remove(task.id)
@@ -51,7 +51,7 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
           }
         // Leases run to Now + 5min; a sweep at Now + 1min must re-queue nothing that is being worked.
         val reaper = () => { (1 to 20).foreach(_ => queues(0).reapExpiredLeases(Now.plusSeconds(60))); () }
-        val claimers = for { (queue, w) <- queues.zipWithIndex; thread <- 1 to 3 } yield () => drain(queue, WorkerId(s"worker-$w-$thread"))
+        val claimers = for  (queue, w) <- queues.zipWithIndex; thread <- 1 to 3  yield () => drain(queue, WorkerId(s"worker-$w-$thread"))
         successes(race(claimers :+ reaper, Some(round)))
 
         withClue("a task two claimers held at once: ") { overlaps.asScala shouldBe empty }

@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import services.freshness.InMemoryFreshnessStore
 import services.movies.RetriggerKind
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {

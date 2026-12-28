@@ -40,7 +40,7 @@ class DecorationLearnersSpec extends AnyFlatSpec with Matchers {
   }
 
   "A logistic fit" should "learn the separating feature, and give the same weights from any order of its rows" in {
-    val rows = (1 to 40).map(i => (Array(1.0, if (i % 2 == 0) 1.0 else 0.0, (i % 5) / 5.0), if (i % 2 == 0) 1.0 else 0.0))
+    val rows = (1 to 40).map(i => (Array(1.0, if i % 2 == 0 then 1.0 else 0.0, (i % 5) / 5.0), if i % 2 == 0 then 1.0 else 0.0))
     val w = LogisticFit.fit(rows.map(_._1).toArray, rows.map(_._2).toArray, 1.0, 25)
     w(1) should be > 1.0
     val shuffled = new scala.util.Random(3).shuffle(rows)

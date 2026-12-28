@@ -14,7 +14,7 @@ import testsupport.SourceTrees
  * every live spec needs for `LiveUpstream.orCancel` to tell a site that is down from a contract that changed.
  */
 class LiveSitesTaggedSpec extends AnyFlatSpec with Matchers {
-  import LiveSitesTaggedSpec._
+  import LiveSitesTaggedSpec.*
 
   "the matcher" should "ask the tag of a spec naming a live probe, and of no other" in {
     untagged("""class MovieSitesIntegrationSpec extends AnyFlatSpec { probe(LiveUpstream.Probes.Metacritic) }""") shouldBe true

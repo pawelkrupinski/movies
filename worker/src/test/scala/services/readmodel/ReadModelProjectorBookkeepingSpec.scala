@@ -77,7 +77,7 @@ class ReadModelProjectorBookkeepingSpec extends AnyFlatSpec with Matchers with R
                                         stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock, cpuClock = _root_.tools.ThreadCpuClock.threadMxBean)
     repository.upsert("Foo", Some(2024), foo(showtimes = showtimes))
     val id: CardId = ReadModelProjection.filmId(repository.findAll().head)
-    if (shareCardExists) ledger.cards = Map(id -> "card.jpg")   // its share card exists: published at once
+    if shareCardExists then ledger.cards = Map(id -> "card.jpg")   // its share card exists: published at once
     projector.onMovieUpsert(repository.findAll().head)
     def written: Seq[CardId] = rm.findAllMovies().map(_._id)
   }

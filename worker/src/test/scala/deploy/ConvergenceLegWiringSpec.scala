@@ -710,7 +710,7 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
       fields.get(key).exists(v => v.nonEmpty && v != "''")
     rows.foreach { fields =>
       withClue(s"${fields("country")}: ") {
-        if (declared(fields, "order")) {
+        if declared(fields, "order") then {
           fields.contains("order-job") shouldBe true
           fields.contains("order-suite") shouldBe true
         } else {

@@ -14,7 +14,7 @@ class AlongsideSpec extends AnyFlatSpec with Matchers {
     val secondStarted = new CountDownLatch(1)
     val (first, second) = Alongside {
       // Serially, the second never starts while this one waits for it.
-      if (secondStarted.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)) "corpus" else "the second waited for the first"
+      if secondStarted.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) then "corpus" else "the second waited for the first"
     } { secondStarted.countDown(); "coverage" }
     (first, second) shouldBe (("corpus", "coverage"))
   }

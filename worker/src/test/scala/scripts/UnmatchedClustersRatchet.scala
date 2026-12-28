@@ -86,7 +86,7 @@ object UnmatchedClustersRatchet {
       // one after another they were the ratchet spec's 342 s (CI, 2026-10-27)
       val replayed = eachCapture(capture => (capture, UnmatchedClusters.replay(capture)))
       val gaps     = replayed.flatMap { case (capture, outcome) => UnmatchedClusters.gaps(capture, outcome) }
-      val stale    = if (measure) { UnmatchedClusters.writeGaps(out.resolve("capture-gaps.tsv"), gaps); None }
+      val stale    = if measure then { UnmatchedClusters.writeGaps(out.resolve("capture-gaps.tsv"), gaps); None }
                      else captures.map(_.country.code).map(cc => cc -> gaps.filter(_.country == cc)).find(_._2.nonEmpty)
       // the final takes as the worker projects them: each a hand judgement calls wrong withdrawn from its own listing
       stale.toLeft(replayed.flatMap { case (capture, outcome) => UnmatchedClusters.takes(capture,
@@ -121,7 +121,7 @@ object UnmatchedClustersRatchet {
     lazy val lost: Either[String, Set[(String, String, String, String)]] = right.map { taken =>
       val had = expected
       val now = taken.map(take => (take.country, take.venue, take.rawTitle, take.film)).toSet
-      if (now != had && countries == Countries) {
+      if now != had && countries == Countries then {
         val candidate = out.resolve("expected-matches.tsv")
         Files.createDirectories(candidate.getParent)
         Files.writeString(candidate, taken.map(UnmatchedClusters.takeLine).mkString("country\tvenue\trawTitle\tfilm\ttitle\n", "\n", "\n"),
@@ -174,14 +174,14 @@ object UnmatchedClustersRatchet {
       (run, checks)
     }
     run.rightSummary.foreach(println)
-    checks.foreach { c => println(s"[ratchet] ${if (c.failure.isEmpty) "ok" else "FAILED"} — ${c.name}"); c.failure.foreach(println) }
+    checks.foreach { c => println(s"[ratchet] ${if c.failure.isEmpty then "ok" else "FAILED"} — ${c.name}"); c.failure.foreach(println) }
     val failed = checks.count(_.failure.nonEmpty)
-    if (measure) {
+    if measure then {
       // a measurement's verdict is the diff of its takes: it fails only when it wrote none
-      if (run.takes.isLeft) { println("[ratchet] no takes written"); sys.exit(1) }
-      if (arguments.flag("transient")) run.writeTransient()
+      if run.takes.isLeft then { println("[ratchet] no takes written"); sys.exit(1) }
+      if arguments.flag("transient") then run.writeTransient()
       println(s"[ratchet] measured: takes written to ${arguments.requiredPath("out").resolve("ratchet-takes.tsv")} ($failed check(s) failed, not judged here)")
-    } else if (failed > 0) {
+    } else if failed > 0 then {
       println(s"[ratchet] $failed of ${checks.size} check(s) FAILED")
       sys.exit(1)
     } else println(s"[ratchet] green: ${checks.size} check(s) passed")

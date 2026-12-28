@@ -39,7 +39,7 @@ object IdentityUnifiedExperiments {
   final case class Boosted(kept: Set[String], handWeight: Double, depth: Int, rounds: Int = 60, rate: Double = 0.3, label: String) extends Learner {
     def name = s"boosted depth $depth $label hand×$handWeight"
     private val columns = names.zipWithIndex.collect { case (n, i) if kept(n) => i }
-    def model(rows: Seq[Row]): Trees = Trees.fit(rows.flatMap(r => r.label.observed(y => (r.x, if (y) 1.0 else 0.0, if (r.hand) handWeight else 1.0))),
+    def model(rows: Seq[Row]): Trees = Trees.fit(rows.flatMap(r => r.label.observed(y => (r.x, if y then 1.0 else 0.0, if r.hand then handWeight else 1.0))),
       columns, depth, rounds, rate)
     def train(rows: Seq[Row]): Row => Double = { val m = model(rows); row => m.probability(row.x) }
   }
@@ -56,7 +56,7 @@ object IdentityUnifiedExperiments {
       def render(indent: String) = Seq(f"$indent→ $value%+.3f")
     }
     final case class Split(feature: Int, threshold: Double, low: Node, high: Node) extends Node {
-      def apply(x: IndexedSeq[Double]) = if (x(feature) <= threshold) low(x) else high(x)
+      def apply(x: IndexedSeq[Double]) = if x(feature) <= threshold then low(x) else high(x)
       def render(indent: String) = (s"$indent${names(feature)} <= $threshold:" +: low.render(indent + "  ")) ++
         (s"$indent${names(feature)} > $threshold:" +: high.render(indent + "  "))
     }
@@ -84,7 +84,7 @@ object IdentityUnifiedExperiments {
     private def grow(idx: Seq[Int], xs: Array[IndexedSeq[Double]], g: Array[Double], h: Array[Double], columns: Seq[Int], depth: Int, rate: Double): Node = {
       val (gs, hs) = (idx.map(g).sum, idx.map(h).sum)
       def leaf = Leaf(-gs / (hs + Lambda) * rate)
-      if (depth == 0) leaf
+      if depth == 0 then leaf
       else {
         val parent = gs * gs / (hs + Lambda)
         val candidates = columns.flatMap { c =>
@@ -119,13 +119,13 @@ object IdentityUnifiedExperiments {
     }
     // `unmatched`: the clusters the model's rules took keep today's take; the score decides the rest
     val took    = rows.filter(modelTook).map(_.cluster).toSet
-    val decided = if (scope == "unmatched") held.filterNot { case (row, _) => took(row.cluster) } else held
+    val decided = if scope == "unmatched" then held.filterNot { case (row, _) => took(row.cluster) } else held
     val cut     = cutOf(decided)
-    val kept    = if (scope == "unmatched") rows.filter(r => r.today && took(r.cluster)) else Nil
+    val kept    = if scope == "unmatched" then rows.filter(r => r.today && took(r.cluster)) else Nil
     val takes   = Measure.takes(decided, cut) ++ kept
     val fixture = Measure.outcome(rows, takes, Some("fixture"))
     val corpus  = Measure.outcome(rows, takes)
-    Result(s"${learner.name}${if (guards.nonEmpty) " guarded" else ""}", scope, cut, fixture.right, fixture.wrong, corpus.switched, corpus.lost,
+    Result(s"${learner.name}${if guards.nonEmpty then " guarded" else ""}", scope, cut, fixture.right, fixture.wrong, corpus.switched, corpus.lost,
       corpus.gained, metrics(held.filter(_._1.hand))._1)
   }
 

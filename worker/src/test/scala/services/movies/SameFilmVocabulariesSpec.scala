@@ -3,7 +3,7 @@ package services.movies
 import services.evidence.MixedFilmDetector
 import tools.SpecClock.given
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer

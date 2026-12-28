@@ -94,7 +94,7 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
       override def prefetchAnswered(): Unit = { calls += "answered"; held = Set.empty }
       // a film the prefetch did not hold is a read of its own
       override def film(id: TmdbId): Answer[Option[Film]] = {
-        if (!held(id.value)) calls += s"read $id"
+        if !held(id.value) then calls += s"read $id"
         Answer.Known(Option.when(id != TmdbId(2))(Film(s"film $id")))
       }
     }

@@ -1,5 +1,7 @@
 package services.corpus
 
+import scala.language.adhocExtensions
+
 import services.movies.ProjectedRows
 
 import models.{CacheKey, CitySlug, ImdbId, TmdbId}
@@ -231,7 +233,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     var failures = 1
     val cache = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = normalizer, clock = CorpusMetricsFixtures.clock, stringPool = new _root_.models.StringPool) {
       override def onResident(listener: (CacheKey, Option[models.StoredMovieRecord]) => Unit): Unit =
-        if (failures > 0) { failures -= 1; throw new IllegalStateException("cache busy") } else super.onResident(listener)
+        if failures > 0 then { failures -= 1; throw new IllegalStateException("cache busy") } else super.onResident(listener)
     }.bootHydrated()
     val census = censusOver(cache, registry, metrics = CorpusCensusMetrics.prometheus(counter, "pl"))
     an[IllegalStateException] should be thrownBy census.seed()
@@ -273,7 +275,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   /** `film` under a TMDB id, its derivation throwing while `broken`. */
   private def failing(film: StoredMovieRecord, broken: => Boolean): StoredMovieRecord =
     film.copy(record = new MovieRecord(tmdbId = Some(TmdbId(1)), data = film.record.data) {
-      override def readyToProject: Boolean = if (broken) throw new IllegalStateException("bug") else super.readyToProject
+      override def readyToProject: Boolean = if broken then throw new IllegalStateException("bug") else super.readyToProject
     })
 
   it should "derive again at the next reading a film it could not derive" in {

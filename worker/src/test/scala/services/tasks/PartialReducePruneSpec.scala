@@ -10,7 +10,7 @@ import services.scrapes.InMemoryScrapeGuardLedger
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, Instant, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -63,7 +63,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
    *  so a run whose chunk failed cannot complete on its own. */
   private def runEachOnce(h: ChunkScrapeHarness, at: Instant): Unit = {
     var next = h.queue.claim(WorkerId("w"), 30.seconds, at)
-    while (next.isDefined) {
+    while next.isDefined do {
       val t = next.get
       h.handlerFor(t).handle(t)
       h.queue.complete(t.id, WorkerId("w"))

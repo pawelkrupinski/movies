@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import scripts.IdentitySlice
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 /**
@@ -23,7 +23,7 @@ class IdentitySliceCasesSpec extends AnyFlatSpec with Matchers with tools.Countr
 
   private val root = Path.of("test", "resources", "fixtures", "identity-slices")
   private val cases: Seq[Path] =
-    if (!Files.isDirectory(root)) Nil
+    if !Files.isDirectory(root) then Nil
     else Files.list(root).iterator().asScala.filter(dir => Files.exists(dir.resolve("expected.tsv"))).toSeq.sortBy(_.getFileName.toString)
 
   /** Every case's takes, the cases side by side: each decides its own slice from its own answers and shares nothing with
@@ -43,7 +43,7 @@ class IdentitySliceCasesSpec extends AnyFlatSpec with Matchers with tools.Countr
         withClue(s"${expected.venue} | ${expected.rawTitle} (label: ${expected.note}): ") {
           val take = takes.get((expected.venue, expected.rawTitle))
           def check() = withClue(s"takes $take, expected ${expected.film}")(expected.holds(take) shouldBe true)
-          if (expected.pending) pendingUntilFixed(check()) else check()
+          if expected.pending then pendingUntilFixed(check()) else check()
         }
       }
     }

@@ -46,7 +46,7 @@ class PhaseTimerSpec extends AnyFlatSpec with Matchers {
         val threads = java.lang.management.ManagementFactory.getThreadMXBean
         val until   = threads.getCurrentThreadCpuTime + 300_000_000L
         var spins   = 0L
-        while (threads.getCurrentThreadCpuTime < until) spins += 1
+        while threads.getCurrentThreadCpuTime < until do spins += 1
         spins
       }
     }
@@ -68,9 +68,9 @@ class PhaseTimerSpec extends AnyFlatSpec with Matchers {
         val started = PhaseTimer.collectorMillis()
         var kept: List[Array[Byte]] = Nil
         var i       = 0
-        while (PhaseTimer.collectorMillis() - started < 150 && i < 200_000) {
+        while PhaseTimer.collectorMillis() - started < 150 && i < 200_000 do {
           kept = new Array[Byte](256 * 1024) :: kept.take(8)
-          if (i % 50 == 0) System.gc()
+          if i % 50 == 0 then System.gc()
           i += 1
         }
         kept.size

@@ -1,5 +1,7 @@
 package services.identity
 
+import scala.compiletime.asMatchable
+
 /**
  * Code newer than the oldest ref a tool may be pointed at, reached BY NAME. scripts/identity-slice and scripts/title-trace
  * drop this checkout's tool files (their TOOL_FILES, this one among them) into every ref they decide under — a deployed
@@ -59,7 +61,7 @@ object OlderRefs {
     record.productElementNames.zip(record.productIterator).collectFirst { case (`name`, value) => value }
 
   /** The text an optional (`Option[String]`) field holds: None where it holds none or the class has no such field. */
-  def optionalText(record: Product, name: String): Option[String] = field(record, name).collect { case Some(text: String) => text }
+  def optionalText(record: Product, name: String): Option[String] = field(record, name).flatMap(_.asMatchable match { case some: Some[?] => some.value.asMatchable match { case text: String => Some(text); case _ => None }; case _ => None })
 
   /** `on.member(args…)` (or a val's getter, with no args), where its class has such a public member. */
   def call(on: AnyRef, member: String, args: AnyRef*): Option[AnyRef] =
@@ -75,7 +77,7 @@ object OlderRefs {
         (wanted.asInstanceOf[Set[(VoterFamily, String)]], posters.asInstanceOf[Set[agreement.AgreementStage.PosterQuestion]],
           call(stage, "wantedCatalogue").get.asInstanceOf[Set[CatalogueQuestion]])
       case None =>
-        def of(kind: String): Set[Product] = wanted.collect { case q: Product if q.productPrefix == kind => q }
+        def of(kind: String): Set[Product] = wanted.map(_.asMatchable).collect { case q: Product if q.productPrefix == kind => q }
         (of("Family").map(q => (q.productElement(0).asInstanceOf[VoterFamily], q.productElement(1).asInstanceOf[String])),
           of("Poster").map(_.productElement(0).asInstanceOf[agreement.AgreementStage.PosterQuestion]),
           of("Catalogue").map(_.productElement(0).asInstanceOf[CatalogueQuestion]))
@@ -88,7 +90,7 @@ object OlderRefs {
    *  without it the name matches nothing. */
   def passing[T <: AnyRef](iface: Class[T], own: T, inner: T, members: Set[String]): T =
     java.lang.reflect.Proxy.newProxyInstance(iface.getClassLoader, Array[Class[?]](iface), (_, method, args) => {
-      val target = if (members(method.getName)) inner else own
+      val target = if members(method.getName) then inner else own
       try method.invoke(target, Option(args).getOrElse(Array.empty[AnyRef])*)
       catch { case e: java.lang.reflect.InvocationTargetException => throw e.getCause }
     }).asInstanceOf[T]
@@ -176,7 +178,7 @@ object OlderRefs {
     def arguments(types: Array[Class[?]], owner: AnyRef, defaultGetter: String): Array[AnyRef] = {
       val attemptedAt = types.indexWhere(_.getName.endsWith("AgreementStage$AskNow")) match { case -1 => -1; case askNow => askNow + 1 }
       Array.tabulate(types.length) { i =>
-        (if (i == attemptedAt) attempted else passed.get(i)).getOrElse(owner.getClass.getMethod(s"$defaultGetter${i + 1}").invoke(owner))
+        (if i == attemptedAt then attempted else passed.get(i)).getOrElse(owner.getClass.getMethod(s"$defaultGetter${i + 1}").invoke(owner))
       }
     }
     module("services.identity.agreement.AgreementStageFixture$") match {

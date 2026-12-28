@@ -14,7 +14,7 @@ class PaidEgressMetricsSpec extends AnyFlatSpec with Matchers {
     val registry = new PrometheusRegistry()
     val _ = new PaidEgressMetrics(Seq("pl", "uk"), registry)
     val text = render(registry)
-    for (c <- Seq("pl", "uk"); p <- PaidEgressMetrics.Provider.all; o <- HttpOutcome.all)
+    for c <- Seq("pl", "uk"); p <- PaidEgressMetrics.Provider.all; o <- HttpOutcome.all do
       text should include (s"""kinowo_worker_paid_egress_total{country="$c",outcome="$o",provider="$p"} 0""")
   }
 

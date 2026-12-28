@@ -11,8 +11,8 @@ import java.nio.file.{Files, Path}
 import java.time.{Clock, Instant}
 import scala.concurrent.Await
 import scala.annotation.nowarn
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 /**
  * ONE SIDE OF A WHAT-IF (`scripts/identity-what-if`): this checkout's model over the LOCAL prod mirror's corpus as its
@@ -69,7 +69,7 @@ object WhatIfResolve {
     var results   = Map.empty[Set[String], Seq[Resolved]]
     var rounds    = 0
     var changed   = true
-    while (changed) {
+    while changed do {
       rounds += 1
       val fresh = groups.filterNot(results.contains)
       results = results.filter(r => groups.contains(r._1)) ++ fresh.zip(resolve(fresh))
@@ -79,11 +79,11 @@ object WhatIfResolve {
       val merged  = scala.collection.mutable.ArrayBuffer.empty[Set[String]]
       val seen    = scala.collection.mutable.Set.empty[Set[String]]
       groups.foreach { start =>
-        if (!seen(start)) {
+        if !seen(start) then {
           var members = Set.empty[String]
           val queue   = scala.collection.mutable.Queue(start)
           seen += start
-          while (queue.nonEmpty) {
+          while queue.nonEmpty do {
             val g = queue.dequeue()
             members ++= g
             keysOf(g).foreach { key =>
@@ -186,7 +186,7 @@ object WhatIfResolve {
     ListingKey.serialised(key).replace('\u0000', '\u001e').replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
   private def clean(text: String): String = text.replaceAll("[\t\r\n]", " ")
   private def list(items: Iterable[String]): String = items.toSeq.sorted.map(clean).mkString("\u001f")
-  private def items(field: String): Set[String] = if (field.isEmpty) Set.empty else field.split('\u001f').toSet
+  private def items(field: String): Set[String] = if field.isEmpty then Set.empty else field.split('\u001f').toSet
   private def tsv(path: Path, header: String, rows: Iterable[Seq[String]]): Unit =
     Files.writeString(path, (header +: rows.map(_.mkString("\t")).toSeq).mkString("", "\n", "\n"), StandardCharsets.UTF_8)
 
@@ -232,7 +232,7 @@ object WhatIfResolve {
     private val turns = new tools.concurrent.SerialRunner // one corpus loaded at a time, the others wait for it
     def loaded(key: String)(load: => Loaded): (Loaded, Boolean) = turns.run {
       held.get(key).map(_ -> true).getOrElse {
-        if (held.size >= 2) held.remove(held.head._1)
+        if held.size >= 2 then held.remove(held.head._1)
         val fresh = load
         held.update(key, fresh)
         fresh -> false
@@ -293,7 +293,7 @@ object WhatIfResolve {
       inputs.pins, inputs.decorations, context)
     def all(): Seq[IdentityResolver.RegionFamily] = region(corpus.listings)
 
-    def finalOf(families: Seq[IdentityResolver.RegionFamily], file: String, phase: String): Unit = if (withFinal) {
+    def finalOf(families: Seq[IdentityResolver.RegionFamily], file: String, phase: String): Unit = if withFinal then {
       val members = families.flatMap(_.listings).toSet
       val listed  = corpus.listings.filter(l => members(l.key))
       val applies = new TakeFlips
@@ -339,7 +339,7 @@ object WhatIfResolve {
       tsv(out.resolve("region.tsv"), "selected\tre-resolved\tgroups\trounds",
         Seq(Seq(selected.size.toString, result.listings.size.toString, result.groups.size.toString, result.rounds.toString)))
       finalOf(result.groups.flatMap(g => decided.get(g)), "final.tsv", "settle-selected")
-      if (whole) {
+      if whole then {
         val families = timings.timed("resolve-all")(all())
         tsv(out.resolve("takes-whole.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", takeRows(families, byKey))
         finalOf(families, "final-whole.tsv", "settle-all")
@@ -361,14 +361,14 @@ object WhatIfResolve {
     val db         = kept.client.getDatabase(_root_.settings.MongoMirror.databaseFor(country.mongoDb))
     val normalizer = TitleNormalizer.forCountry(country)
     val (loaded, warm) = loadedCorpus(kept, opt, args.toSeq, country, at, db, normalizer, clock, timings)
-    if (warm) System.err.println(s"[what-if] ${country.code}: the corpus and its context kept from an earlier request")
+    if warm then System.err.println(s"[what-if] ${country.code}: the corpus and its context kept from an earlier request")
     val side = new SideResolve(loaded, normalizer, out, args.contains("--final"), timings)
     select.fold(side.base(kept.uri, country))(file => side.head(file, opt, threads, args.contains("--whole")))
     val corpus = loaded.corpus
     val asked  = corpus.answers.report()
-    if (asked.nonEmpty) System.err.println(s"[what-if] ${country.code} answers: $asked")
+    if asked.nonEmpty then System.err.println(s"[what-if] ${country.code} answers: $asked")
     Files.writeString(out.resolve("answers.txt"), asked + "\n", StandardCharsets.UTF_8)
     tsv(out.resolve("timings.tsv"), "phase\tseconds", timings.rows :+ Seq("listings", corpus.listings.size.toString) :+
-      Seq("warm", if (warm) "1" else "0"))
+      Seq("warm", if warm then "1" else "0"))
   }
 }

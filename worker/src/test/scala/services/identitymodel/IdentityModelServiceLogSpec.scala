@@ -51,7 +51,7 @@ class IdentityModelServiceLogSpec extends AnyFlatSpec with Matchers {
   "a take-up whose announcement fails" should "rebuild the model" in {
     val announced = new AtomicInteger()
     val metrics   = new Told
-    val world     = new Manual(() => engine(), metrics = metrics, takenUp = () => if (announced.incrementAndGet() == 1) throw new IllegalStateException("projection down"))
+    val world     = new Manual(() => engine(), metrics = metrics, takenUp = () => if announced.incrementAndGet() == 1 then throw new IllegalStateException("projection down"))
     world.service.takeUp()
     thePoint {
       (announced.get, metrics.rebuilds.get) shouldBe (2, 1)

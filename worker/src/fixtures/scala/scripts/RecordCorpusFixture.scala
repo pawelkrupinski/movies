@@ -68,7 +68,7 @@ object RecordCorpusFixture {
         ProdCoverage.films(database, now))
       val baseline = ProdCoverageBaseline.of(now, prodFilms)
       println(f"[corpus] read ${rows.size} venues and prod's coverage in ${read.seconds}%.1fs")
-      if (rows.isEmpty) {
+      if rows.isEmpty then {
         System.err.println(
           s"[corpus] ${country.displayName}: read came back empty across all ${known.size} catalogue cinemas. " +
           "The archive's reads are best-effort and discard an incomplete scan, so this is a failed or dropped " +

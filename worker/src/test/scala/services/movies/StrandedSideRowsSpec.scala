@@ -42,8 +42,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   /** Rows filed under an id no document holds — what a pre-cascade delete or merge left. */
   private def strand(screenings: ScreeningsRepository, slots: SlotsRepository, filmId: String,
                      inScreenings: Boolean = true, inSlots: Boolean = true): Unit = {
-    if (inScreenings) screenings.upsertSlot(FilmId(filmId), slotKey(filmId), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
-    if (inSlots)      slots.upsertSlot(FilmId(filmId), slotKey(filmId), SourceData(title = Some(filmId)), _root_.tools.SpecClock.PinnedInstant)
+    if inScreenings then screenings.upsertSlot(FilmId(filmId), slotKey(filmId), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+    if inSlots then      slots.upsertSlot(FilmId(filmId), slotKey(filmId), SourceData(title = Some(filmId)), _root_.tools.SpecClock.PinnedInstant)
   }
 
   "deleteStrandedSideRows" should "remove the rows of films with no document and leave a live film's rows alone" in {

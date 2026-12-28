@@ -22,7 +22,7 @@ import tools.Stoppable
  * are its [[ResidentCorpus]]'s; hydration and the change-stream mirror are its
  * [[CorpusMirror]]'s, which reaches the corpus only through those funnels.
  */
-class CaffeineMovieCache(
+open class CaffeineMovieCache(
   repository: MovieRepository & MovieChangeFeed,
   // Called after a merge whose inputs changed an enrichment's resolution, to
   // re-kick that enrichment as a worker task (per case). Default no-op for unit

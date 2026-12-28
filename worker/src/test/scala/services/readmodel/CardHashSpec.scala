@@ -1,5 +1,7 @@
 package services.readmodel
 
+import scala.compiletime.asMatchable
+
 import models.CardId
 
 import models.{ResolvedMovie, ResolvedRatings}
@@ -25,7 +27,7 @@ class CardHashSpec extends AnyFlatSpec with Matchers {
     shareCard = Some("film.jpg?v=1"), shareCardPending = false)
 
   /** `value` changed, whatever its type: the field's every other value is another card. */
-  private def changed(value: Any): Any = value match {
+  private def changed(value: Any): Any = value.asMatchable match {
     case s: String          => s + "·"
     case Some(_)            => None
     case None               => Some("·")

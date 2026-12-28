@@ -69,7 +69,7 @@ class MovieRepositoryUpdateContractSpec extends AnyFlatSpec with Matchers with B
     rows
   }
 
-  private implicit class Loner[A](xs: Seq[A]) { def loneElement: A = { xs should have size 1; xs.head } }
+  extension [A](xs: Seq[A]) private def loneElement: A = { xs should have size 1; xs.head }
 
   subjects.foreach { make =>
     val name = make().name

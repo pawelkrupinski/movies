@@ -21,7 +21,7 @@ import services.tasks.BulkRefreshResult
  * from the sites' in what it walks (rows with an id), keeps (a rating its read lacks), counts (a slot-only change) and
  * forgives (a failed details read).
  */
-class ImdbRatings(
+open class ImdbRatings(
   movieCache: MovieCache,
   imdb:  ImdbClient,
   // What a read writes, its country names in the deployment's language (`ImdbRowUpdates`).

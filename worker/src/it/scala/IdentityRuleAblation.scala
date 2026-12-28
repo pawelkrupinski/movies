@@ -1,12 +1,12 @@
 package integration
 
 import play.api.libs.json.{JsNull, JsNumber, JsObject, JsString, JsValue, Json}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, Resolution}
 import models.ListingKey
 import services.titles.TitleNormalizer
 import services.titles.rules.{ExtraTitleRules, TitleRuleSet, TitleRules}
-import tools._
+import tools.*
 
 import java.nio.file.{Files, Path}
 import scala.collection.mutable
@@ -34,7 +34,7 @@ import scala.collection.mutable
  */
 object IdentityRuleAblation {
 
-  import IdentityShadow._
+  import IdentityShadow.*
 
   val commandLine: CommandLine = CommandLine("IdentityRuleAblation", "Resolves recorded full corpora with rules switched off, writing the takes that moved.",
     CommandLine.Value("plan", "file", "the configurations to resolve (required)"),
@@ -64,7 +64,7 @@ object IdentityRuleAblation {
       s"${r.id}\t${r.scope}\t${r.countries.fold("*")(_.map(_.code).toSeq.sorted.mkString(","))}").mkString("", "\n", "\n"))
     val corpora   = IdentityShadow.full(countries.toSet, corpusDir, root, None)
     val failed    = eachCorpus(corpora)((c, storages) => ablate(configuration, target, root, c, plan, out, storages))
-    if (failed.nonEmpty || corpora.size < countries.size) sys.exit(1)
+    if failed.nonEmpty || corpora.size < countries.size then sys.exit(1)
   }
 
   private def readPlan(path: Path): Seq[Config] =
@@ -100,7 +100,7 @@ object IdentityRuleAblation {
     val mine = plan.filter(_.countries.forall(_.contains(cc))) :+ BaseAgain
     mine.foreach { config =>
       val dir = out.resolve(config.id)
-      if (Files.exists(dir.resolve(s"done-$cc"))) println(s"[ablation ${c.label}] ${config.id}: already resolved")
+      if Files.exists(dir.resolve(s"done-$cc")) then println(s"[ablation ${c.label}] ${config.id}: already resolved")
       else {
         val ((_, head, _), took) = timed(resolve(config))
         val moved = listings.flatMap { l =>
@@ -121,7 +121,7 @@ object IdentityRuleAblation {
 
   private def write(dir: Path, name: String, lines: Seq[String]): Unit = {
     Files.createDirectories(dir)
-    Files.writeString(dir.resolve(name), lines.mkString("", "\n", if (lines.isEmpty) "" else "\n"))
+    Files.writeString(dir.resolve(name), lines.mkString("", "\n", if lines.isEmpty then "" else "\n"))
   }
   private def done(dir: Path, cc: String): Unit = Files.writeString(dir.resolve(s"done-$cc"), "")
 }

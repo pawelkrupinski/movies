@@ -9,14 +9,14 @@ import services.agreementasks.AgreementReadiness
 import services.tmdb.{InMemoryTmdbDocuments, PendingListingStore, QuestionMemory, QuestionPolicies, RetainedListingStore}
 import tools.{SpecPool, SpecTimeouts}
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.LoneElement
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import java.time.LocalDateTime
 import java.util.concurrent.Executors
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 import services.identity.vocabulary.VoterFamily
 import tools.ThePoint.thePoint
@@ -97,7 +97,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     /** The venue posters not hashed yet: a listing showing one waits on it, as the stage's `questionsOf` has it. */
     var unhashed   = Set.empty[String]
     def awaiting(listing: Listing): Set[Question] =
-      (if (unanswered(listing.title)) Set(question(listing)) else Set.empty) ++ ledTo.getOrElse(listing.title, Set.empty) ++
+      (if unanswered(listing.title) then Set(question(listing)) else Set.empty) ++ ledTo.getOrElse(listing.title, Set.empty) ++
         listing.poster.filter(unhashed).map(url => Question.Poster(PosterQuestion.Venue(url)))
     def ask(listing: Listing, questions: Set[Question]): Unit = asked ++= questions
   }
@@ -590,7 +590,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     var failing = true
     var announced = 0
     val service = new IdentityModelService(
-      () => { if (failing) throw new IllegalStateException("store unreachable")
+      () => { if failing then throw new IllegalStateException("store unreachable")
               world.newResolver() },
       world.reads, () => Nil, normalizer, 1.hour, Executors.newSingleThreadScheduledExecutor(), clock = clock,
       takenUp = () => announced += 1)
@@ -617,7 +617,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val service   = new IdentityModelService(
       () => {
         attempts += java.time.Duration.between(started, clock.instant()).toMinutes
-        if (failing) throw new IllegalStateException("store unreachable")
+        if failing then throw new IllegalStateException("store unreachable")
         world.newResolver()
       },
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = clock,
@@ -687,7 +687,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val service   = new IdentityModelService(
       () => { built.incrementAndGet(); world.newResolver() },
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.hour, scheduler,
-      beforeDrain = () => { settles += 1; if (settles == 1) throw new IllegalStateException("venue_pages read timed out") }, clock = _root_.tools.SpecClock.Pinned)
+      beforeDrain = () => { settles += 1; if settles == 1 then throw new IllegalStateException("venue_pages read timed out") }, clock = _root_.tools.SpecClock.Pinned)
     SpecPool.shuttingDown(scheduler) {
       service.takeUp()
       world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Matilda")))
@@ -710,11 +710,11 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     var brokenAt  = Set.empty[Int]   // which take-ups (1-based) throw
     var drainFail = false
     val failingPages = new PageWait {
-      def awaiting(listing: Listing): Boolean = if (drainFail) { drainFail = false; throw new IllegalStateException("drain broke") } else false
+      def awaiting(listing: Listing): Boolean = if drainFail then { drainFail = false; throw new IllegalStateException("drain broke") } else false
       def request(listing: Listing): Unit = ()
     }
     val service = new IdentityModelService(
-      () => { val n = built.incrementAndGet(); if (brokenAt(n)) throw new IllegalStateException("store unreachable")
+      () => { val n = built.incrementAndGet(); if brokenAt(n) then throw new IllegalStateException("store unreachable")
               world.newResolver() },
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.hour, scheduler, pageWait = failingPages,
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = rebuilds += 1; def takeUpFailed(): Unit = downs += 1 },
@@ -903,7 +903,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val queued = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val readiness = new AgreementReadiness(
       listing => listing.poster.filterNot(filed).map(url => Question.Poster(PosterQuestion.Venue(url))).toSet,
-      memory.admits, questions => { val due = memory.due(questions, clock.instant()); if (due.nonEmpty) queued += due }, retrying = memory.attempted)
+      memory.admits, questions => { val due = memory.due(questions, clock.instant()); if due.nonEmpty then queued += due }, retrying = memory.attempted)
   }
 
   /** `world` gating on [[PosterAsks]], its clock movable, and Multikino's "Lalka" taken in with no poster, then re-published
@@ -1037,7 +1037,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       service.drain()
       val snapshot = service.peek(10.seconds).get
       val helios   = snapshot.resolution.decisions.filter(_.members.exists(_.venue == Helios.displayName))
-      if (choice == IdentityModelService.NewWhilePending.Shown) {
+      if choice == IdentityModelService.NewWhilePending.Shown then {
         helios.loneElement.members.loneElement.venue shouldBe Helios.displayName
         helios.loneElement.outcome shouldBe a[TakeOutcome.Pending]
       } else helios shouldBe empty
@@ -1076,7 +1076,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.pendingStore = new PendingListingStore {
       def read(): Seq[PendingListingStore.Pending] = store.read()
       def update(pending: Seq[PendingListingStore.Pending], released: Iterable[ListingKey]): Unit =
-        if (failNext.getAndSet(false)) throw new RuntimeException("write timed out") else store.update(pending, released)
+        if failNext.getAndSet(false) then throw new RuntimeException("write timed out") else store.update(pending, released)
     }
     val first = world.takenUp()
     world.scrape(first, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
@@ -1154,7 +1154,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       world.families.unanswered = Set("Lalka")
       world.scrape(first, Multikino, Seq(unpaged(Multikino, "Lalka", 2025)))        // re-keyed: no page now
       first.drain()
-      val service = if (restart) { val again = world.service(); again.takeUp(); again } else first
+      val service = if restart then { val again = world.service(); again.takeUp(); again } else first
       withClue(s"restart $restart") {
         service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).map(_.key) shouldBe Seq(paged)
         film(service) shouldBe took
@@ -1178,7 +1178,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       val first = world.takenUp()
       world.lalkaVersionHeld(first)
       clock.advance(ModelInputGate.MaxHold.plusSeconds(1))
-      if (atBoot) world.service().takeUp() else first.drain()
+      if atBoot then world.service().takeUp() else first.drain()
       withClue(s"at boot $atBoot") {
         world.gate.bounds.lastOption.map(_.size) shouldBe Some(1)
         world.gate.heldReports.last shouldBe (0 -> 0.0)

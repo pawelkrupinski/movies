@@ -16,7 +16,7 @@ class UnscreenedCleanupCostSpec extends AnyFlatSpec with Matchers {
 
   private def row(title: String, screened: Boolean): (String, Option[Int], MovieRecord) =
     (title, Some(2026), MovieRecord(imdbId = Some(ImdbId(s"tt-$title")),
-      data = if (screened) Map[Source, SourceData](Helios -> SourceData(title = Some(title))) else Map.empty))
+      data = if screened then Map[Source, SourceData](Helios -> SourceData(title = Some(title))) else Map.empty))
 
   /** Rows the cleanup reads from the store, over `corpus` screened films and three that are not. */
   private def storeReads(corpus: Int): Long = {

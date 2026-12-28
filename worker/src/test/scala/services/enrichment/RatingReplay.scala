@@ -8,7 +8,7 @@ import services.tasks.BulkRefreshResult
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 /**
@@ -37,7 +37,7 @@ private[enrichment] object RatingReplay {
 
   /** The per-row line's cadence suffix: empty when nothing was reported. */
   def cadenceSuffix(sink: ConcurrentLinkedQueue[String]): String =
-    if (sink.isEmpty) "" else s"; cadence=${sink.asScala.toSeq.sorted.mkString(",")}"
+    if sink.isEmpty then "" else s"; cadence=${sink.asScala.toSeq.sorted.mkString(",")}"
 
   /** A walk's cadence reports, one line each. */
   def cadenceLines(sink: ConcurrentLinkedQueue[String]): Seq[String] = sink.asScala.toSeq.sorted.map(c => s"  cadence $c")
@@ -62,7 +62,7 @@ private[enrichment] object RatingReplay {
   /** The checked-in text at `goldenPath`; when `actual` differs, `actual` is written to `actualPath` for a diff. */
   def golden(goldenPath: String, actualPath: String, actual: String): String = {
     val golden = Try(new String(Files.readAllBytes(Paths.get(goldenPath)), StandardCharsets.UTF_8)).getOrElse("")
-    if (actual != golden) {
+    if actual != golden then {
       val out = Paths.get(actualPath)
       Files.createDirectories(out.getParent)
       Files.write(out, actual.getBytes(StandardCharsets.UTF_8))

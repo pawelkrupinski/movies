@@ -53,7 +53,7 @@ object MirrorRecompute {
     var regions    = Seq.empty[IdentityResolver.RegionFamily]
     var rounds     = 0
     var widened    = true
-    while (widened) {
+    while widened do {
       rounds += 1
       regions = IdentityResolver.resolveRegion(affected.toSeq.map(byKey), to.lookups, normalizer, inputs.calibration, inputs.pins,
         inputs.decorations, generation.context)
@@ -149,7 +149,7 @@ object MirrorRecompute {
     println(s"  members moved, by field: ${fieldsMoved.take(8).map { case (k, n) => s"$k $n" }.mkString(", ")}")
     val kinds = result.why.values.flatten.map(_.takeWhile(_ != '|')).groupMapReduce(identity)(_ => 1)(_ + _).toSeq.sortBy(-_._2)
     println(s"  why re-resolved (by read kind, listings): ${kinds.take(8).map { case (k, n) => s"$k $n" }.mkString(", ")}")
-    val taken = result.takes.values.groupMapReduce(t => t.fold("pending")(f => if (f == TakeFlips.NoFilm) "none" else "film"))(_ => 1)(_ + _)
+    val taken = result.takes.values.groupMapReduce(t => t.fold("pending")(f => if f == TakeFlips.NoFilm then "none" else "film"))(_ => 1)(_ + _)
     println(s"  takes at --to: ${taken.toSeq.sorted.map { case (k, n) => s"$k $n" }.mkString(", ")}")
   }
 }

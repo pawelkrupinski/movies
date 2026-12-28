@@ -5,7 +5,7 @@ import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.metrics.worker.CorpusMetricsFixtures._
+import services.metrics.worker.CorpusMetricsFixtures.*
 import services.metrics.worker.WorkerSourceFilmsMetrics.Scope
 
 /**

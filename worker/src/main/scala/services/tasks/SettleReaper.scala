@@ -17,7 +17,7 @@ import tools.ThreadPools
  * Cluster-safe: a multi-machine worker gates each tick on a window occurrence claim ([[ScheduledRunStore]]) so one
  * machine projects per window.
  */
-class SettleReaper(
+open class SettleReaper(
   settle: () => Unit,
   // The period. BY-NAME so an `/admin/config` flip applies on the next cycle without a restart.
   interval:     => SettleInterval,

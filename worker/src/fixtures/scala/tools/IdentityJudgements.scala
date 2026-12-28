@@ -2,7 +2,7 @@ package tools
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * THE IDENTITY JUDGEMENTS (`test/resources/fixtures/identity-judgements.tsv`): the one file every gate reads a hand
@@ -45,7 +45,7 @@ object IdentityJudgements {
     val lines = Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filterNot(line => line.trim.isEmpty || line.startsWith("#"))
     val header = lines.headOption.map(_.split("\t", -1).toSeq).getOrElse(Nil)
     val body = lines.drop(1)
-    if (header == Columns) body.map { line =>
+    if header == Columns then body.map { line =>
       line.split("\t", -1) match {
         case Array(cc, venue, raw, film, verdict, state, scope, title, reason, judged, evidence) =>
           Row(cc, venue, raw, film, verdict, state, scope.split(",").filter(_.nonEmpty).toSet, title, reason, judged, evidence)
@@ -53,7 +53,7 @@ object IdentityJudgements {
       }
     }
     // a ref from before the judgements were one file judged by its own labels.tsv (scripts/identity-tools.sh)
-    else if (header == LegacyLabelColumns) body.map { line =>
+    else if header == LegacyLabelColumns then body.map { line =>
       line.split("\t", -1) match {
         case Array(cc, venue, raw, film, verdict, note) => Row(cc, venue, raw, film, verdict, "open", Set.empty, "", "", "", note)
         case _ => throw new IllegalArgumentException(s"$path: malformed label line: $line")

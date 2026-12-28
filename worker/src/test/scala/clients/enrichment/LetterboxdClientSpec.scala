@@ -39,7 +39,7 @@ class LetterboxdClientSpec extends AnyFlatSpec with Matchers {
   "bySlug" should "fetch the /film/{slug}/ page a venue links and read its ids" in {
     val fixture = FixtureFile.resource(InceptionFixture)
     val c = new LetterboxdClient(new ScriptedByUrlHttpFetch(url =>
-        if (url == "https://letterboxd.com/film/inception/") fixture
+        if url == "https://letterboxd.com/film/inception/" then fixture
         else throw new RuntimeException(s"unexpected URL: $url")))
     c.bySlug("inception") shouldBe Some(FilmIds(Some(TmdbId(27205)), Some(ImdbId("tt1375666"))))
     new LetterboxdClient(notFound).bySlug("no-such-film") shouldBe None

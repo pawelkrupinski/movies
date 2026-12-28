@@ -43,7 +43,7 @@ class ProxiedAfterDirectFetchSpec extends AnyFlatSpec with Matchers with BeforeA
 
   private lazy val harness = settings.HarnessConfiguration.resolve()
 
-  import ProxiedAfterDirectFetchSpec._
+  import ProxiedAfterDirectFetchSpec.*
 
   "a proxied RealHttpFetch" should "authenticate its CONNECT tunnel after a direct fetch when its main allowed Basic at boot" in {
     val run = directThenProxied(applied = Some(ProxyTunnelAuthentication.BasicAllowed))
@@ -183,24 +183,24 @@ object ProxiedAfterDirectFetchSpec {
     def port: Int         = server.getLocalPort
 
     private val acceptor = daemon { () =>
-      while (!server.isClosed) Try(server.accept()).foreach(client => daemon(() => serve(client)))
+      while !server.isClosed do Try(server.accept()).foreach(client => daemon(() => serve(client)))
     }
 
     private def serve(client: Socket): Unit = Using.resource(client) { client =>
       val in  = client.getInputStream
       val out = client.getOutputStream
       var open = true
-      while (open) {
+      while open do {
         val head = readHead(in)
-        if (head.isEmpty) open = false
+        if head.isEmpty then open = false
         else {
           val requestLine = head.head.split(" ")
           val headers     = head.tail.flatMap(line => line.split(":", 2) match {
             case Array(k, v) => Some(k.trim.toLowerCase(java.util.Locale.ROOT) -> v.trim)
             case _           => None
           }).toMap
-          if (requestLine(0) != "CONNECT") { write(out, "HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n"); open = false }
-          else if (!headers.get("proxy-authorization").contains(expected)) {
+          if requestLine(0) != "CONNECT" then { write(out, "HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n"); open = false }
+          else if !headers.get("proxy-authorization").contains(expected) then {
             challenged.incrementAndGet()
             write(out, "HTTP/1.1 407 Proxy Authentication Required\r\n" +
               "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\n\r\n")
@@ -225,11 +225,11 @@ object ProxiedAfterDirectFetchSpec {
       val bytes = new java.io.ByteArrayOutputStream
       var last4 = 0
       var b     = in.read()
-      while (b != -1 && last4 != 0x0d0a0d0a) {
+      while b != -1 && last4 != 0x0d0a0d0a do {
         bytes.write(b); last4 = (last4 << 8) | b
-        if (last4 != 0x0d0a0d0a) b = in.read()
+        if last4 != 0x0d0a0d0a then b = in.read()
       }
-      if (bytes.size == 0) Nil
+      if bytes.size == 0 then Nil
       else new String(bytes.toByteArray, ISO_8859_1).split("\r\n").toSeq.filter(_.nonEmpty)
     }
 
@@ -247,7 +247,7 @@ object ProxiedAfterDirectFetchSpec {
 object ProxiedAfterDirectFetchProbe {
   def main(args: Array[String]): Unit = {
     val Array(policy, directUrl, proxyPort, proxiedUrl, user, password) = args
-    if (policy != ProxiedAfterDirectFetchSpec.NoPolicy) ProxyTunnelAuthentication.valueOf(policy).applyToJvm()
+    if policy != ProxiedAfterDirectFetchSpec.NoPolicy then ProxyTunnelAuthentication.valueOf(policy).applyToJvm()
     val outcome = Try {
       println(s"direct: ${new RealHttpFetch().get(directUrl)}")
       val proxied = new RealHttpFetch(Some(ProxyConfig("127.0.0.1", Seq(proxyPort.toInt), tools.ProxyUser(user), tools.ProxyPassword(password))))
@@ -255,6 +255,6 @@ object ProxiedAfterDirectFetchProbe {
     }
     outcome.failed.foreach(_.printStackTrace(System.out))
     System.out.flush()
-    System.exit(if (outcome.isSuccess) 0 else 1)
+    System.exit(if outcome.isSuccess then 0 else 1)
   }
 }

@@ -1,7 +1,7 @@
 package scripts
 
 import models.Country
-import services.identity._
+import services.identity.*
 
 import services.identity.agreement.{AgreementStage, AgreementStageComposition}
 import tools.CatalogueFill
@@ -9,7 +9,7 @@ import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.nowarn
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import scala.util.control.NonFatal
 
@@ -21,7 +21,7 @@ import scala.util.control.NonFatal
  * and given up on here, as production's queue and memory do it.
  */
 @nowarn("msg=unused import")
-class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents, clock: java.time.Clock,
+open class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents, clock: java.time.Clock,
                    /** An IMDb id's TMDB film as a store holds its find, ahead of the sources' ([[IdentityDrift.WholeLookups.found]]). */
                    found: RefImdbId => Option[Option[RefTmdbId]]) {
   import services.identity.vocabulary.*
@@ -91,7 +91,7 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
       listedOn = services.identity.OlderRefs.call(services.identity.OlderRefs.projectionWiring, "listedOn", answering.country.code)
         .get.asInstanceOf[Option[VoterFamily]], changes = changes, posters = posters,
       catalogue = catalogue.answers, attempted = attempted, givenUp = givenUp, attemptsMarked = Some(() => marks.get), keys = keys),
-      AgreementStageComposition.Effects(askNow = askNow), overrides = if (budgets) Set.empty else Set(AgreementStageComposition.Override.Unbudgeted))
+      AgreementStageComposition.Effects(askNow = askNow), overrides = if budgets then Set.empty else Set(AgreementStageComposition.Override.Unbudgeted))
   /** The family questions the stage's last apply left open, none given up as unreachable. */
   def askable(stage: AgreementStage): Set[(VoterFamily, String)] =
     Question.families(stage.wanted) -- unreachable
@@ -117,7 +117,7 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
   def fileCatalogue(questions: Iterable[CatalogueQuestion]): Unit = {
     val failed = catalogue.failedOf(questions)
     failed.foreach(question => catalogueFailures.merge(question, 1, (a, b) => a + b))
-    if (failed.nonEmpty) { val _ = marks.incrementAndGet() }
+    if failed.nonEmpty then { val _ = marks.incrementAndGet() }
   }
   /** The family questions a stage asks INLINE ([[AgreementStage.AskNow]]): answered before its apply reads them again,
    *  as the worker's inline asks answer them ([[services.agreementasks.InlineFamilyAsks]]) — else a take the worker
@@ -135,7 +135,7 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
   /** One family question filed as a round files it, unless the store holds it already: what a sub-population's
    *  settle asked, read again alone ([[services.identity.agreement.FamilyFinalReads.AnswerOracle]]). */
   def fileOne(family: VoterFamily, asked: String): Unit =
-    if (store.wanted(FamilyAnswerStore.questionId(family, asked))) file(Seq(family -> asked))
+    if store.wanted(FamilyAnswerStore.questionId(family, asked)) then file(Seq(family -> asked))
   private def file(open: Seq[(VoterFamily, String)]): Unit =
     tools.ConcurrentAsks.inLanes(open.groupBy(_._1).values, 4) { case question @ (family, asked) =>
       try { FamilyAnswerFiling.file(store, family, answering.sources(family), asked); answered.add(question); () }
@@ -185,7 +185,7 @@ object StageAnswers {
            onReleased: ((VoterFamily, String)) => Unit = _ => ()): Seq[(VoterFamily, String)] =
     open.filter { case asked @ (family, question) =>
       val id = FamilyAnswerStore.questionId(family, question)
-      if (release(id)) { onReleased(asked); false } else store.wanted(id)
+      if release(id) then { onReleased(asked); false } else store.wanted(id)
     }
 
   /** Applies until the stage asks nothing and holds no backlog — answering between applies: what a round could not
@@ -195,12 +195,12 @@ object StageAnswers {
     var now = apply()
     var n   = 0
     def quiet = !answers.open(stage) && !stage.backlog
-    while (!quiet && n < rounds) {
+    while !quiet && n < rounds do {
       n += 1
-      if (log) System.err.println(s"[identity-drift] settle round $n: ${answers.described(stage)}")
+      if log then System.err.println(s"[identity-drift] settle round $n: ${answers.described(stage)}")
       answers.answer(stage, release); clock.advance(java.time.Duration.ofMinutes(1)); now = apply()
     }
-    if (!quiet) System.err.println(s"[identity-drift] the stage did not settle in $rounds rounds: ${answers.described(stage)}")
+    if !quiet then System.err.println(s"[identity-drift] the stage did not settle in $rounds rounds: ${answers.described(stage)}")
     now
   }
 

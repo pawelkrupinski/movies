@@ -13,7 +13,7 @@ import services.cinemas.common.{CinemaScraper, CinemaScrapeRunner, ListingLedger
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.Eventually.eventually
 import tools.ThePoint.thePoint
@@ -355,7 +355,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     def round(): Unit = {
       reaper.tick()
       var next = queue.claim(WorkerId("w"), 1.minute, now)
-      while (next.isDefined) {
+      while next.isDefined do {
         handler.handle(next.get)
         queue.complete(next.get.id, WorkerId("w"))
         next = queue.claim(WorkerId("w"), 1.minute, now)
@@ -584,7 +584,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "price each venue at its own cost, not the typical one" in {
     val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1))
-    estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if (s.cinema == Multikino) 18.0 else 1.0)).toMap)
+    estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if s.cinema == Multikino then 18.0 else 1.0)).toMap)
     val reaper = reaperOver(scrapers, new InMemoryTaskQueue, estimates)
 
     reaper.tick() should be < 5
@@ -651,7 +651,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1))
     // Median 1, mean 9: one chunked venue among four unchunked ones.
-    estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if (s.cinema == Multikino) 41.0 else 1.0)).toMap)
+    estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if s.cinema == Multikino then 41.0 else 1.0)).toMap)
     // 3 venues per tick over a 3-tick spread = 9 in flight: 9 tasks at the median, which
     // cannot take the 45 the five due venues cost; 81 at the mean, which can.
     val reaper = ScrapeReapers(scrapers, new InMemoryTaskQueue, new InMemoryFreshnessStore,
@@ -818,7 +818,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   private final class GatedFreshness(gate: scala.concurrent.Promise[Unit]) extends InMemoryFreshnessStore {
     val asked = new java.util.concurrent.atomic.AtomicInteger(0)
     override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] =
-      if (kind == FreshnessKind.CinemaScrape) { asked.incrementAndGet(); gate.future } else super.whenReady(kind)
+      if kind == FreshnessKind.CinemaScrape then { asked.incrementAndGet(); gate.future } else super.whenReady(kind)
   }
   private def gatedFreshness() = { val gate = scala.concurrent.Promise[Unit](); (gate, new GatedFreshness(gate)) }
 

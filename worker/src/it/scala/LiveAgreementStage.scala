@@ -66,7 +66,7 @@ final class LiveAgreementStage(db: MongoDatabase, country: Country, world: Mirro
   /** Applied until its backlog is read (at most `limit` applies): how many. */
   def settled(limit: Int = 500): Int = {
     var applies = 0
-    while ({ apply(); applies += 1; stage.backlog && applies < limit }) ()
+    while { apply(); applies += 1; stage.backlog && applies < limit } do ()
     applies
   }
 }

@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import models.ListingKey
 import scala.util.hashing.MurmurHash3
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import services.identity.vocabulary.{RuleId, RuleKind}
 import services.identity.measures.{Listing, Resolution}
@@ -42,7 +42,7 @@ import services.identity.measures.{Listing, Resolution}
  * too is main's, said and passed. Without the entry (Main's rows, a laptop run) the known rows judge as above.
  */
 abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part) {
-  import PopulationMonotonicitySpec._
+  import PopulationMonotonicitySpec.*
 
   // the landing check's candidates directory ([[CandidatesKey]]), read off each test's config map
   private val candidates = new AtomicReference[Option[Path]](None)
@@ -72,7 +72,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part)
     sideBySide(dirs)(dir => Try(walking(dir)))
   }
 
-  if (SliceParts.holdsWholeChecks(part)) {
+  if SliceParts.holdsWholeChecks(part) then {
     // A known row may name a slice another change brings (the #629 Keswick slices land beside this list): it is held once
     // its slice is committed, and said meanwhile, never failed.
     "The known population flips" should "name committed slices, or be said to wait for theirs" in {
@@ -87,7 +87,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part)
   }
 
   // The corpus report walks families on every core (IdentityResolveDump): side by side, the same findings as one by one.
-  if (flippingHere.nonEmpty)
+  if flippingHere.nonEmpty then
     "The population walk on several threads" should s"find what one thread finds, family for family (part $part)" in {
       flippingHere.foreach(dir => withClue(s"${relative(dir)}: ")(walk(dir, threads = 3) shouldBe found(dir).get.rows))
     }
@@ -95,7 +95,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part)
   slices.foreach { dir =>
     "A real family" should s"take no listing back to a value it left as its listings arrive: ${relative(dir)}" in {
       val (witnessed, rows) = found(dir).get.rows.partition(row => struck.exists(_.covers(countryOf(dir), row.venue, row.rawTitle)))
-      if (witnessed.nonEmpty) info(s"${witnessed.size} row(s) of struck listings, the slice their witness (identity-flips-struck.tsv)")
+      if witnessed.nonEmpty then info(s"${witnessed.size} row(s) of struck listings, the slice their witness (identity-flips-struck.tsv)")
       val name  = relative(dir)
       val fresh = rows.filterNot(row => known.exists(_.covers(name, row)))
       val fixed = known.filter(k => k.slice == name && !rows.exists(k.covers(name, _)))
@@ -103,7 +103,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part)
         val file = Candidate.write(dir, name, rows, known.filter(_.slice == name))
         info(s"${fresh.size} new and ${fixed.size} cured row(s) against the known list: judged against the change's base (${file.getFileName})")
       }
-      if (candidates.get.isEmpty) {
+      if candidates.get.isEmpty then {
         withClue("new A -> B -> A takes along an arrival chain (add a population row to identity-flip-backlog.tsv only with the owner's OK): ")(
           fresh.map(_.line) shouldBe empty)
         withClue("known rows whose listing no longer flips -- remove them from identity-flip-backlog.tsv: ")(
@@ -145,7 +145,7 @@ object PopulationMonotonicitySpec {
   def countryOf(dir: Path): String = {
     val parts = dir.iterator().asScala.map(_.toString).toSeq
     val at    = parts.indexOf("drift-slices")
-    if (at >= 0 && at + 1 < parts.size) parts(at + 1) else parts.last.takeWhile(_ != '-')
+    if at >= 0 && at + 1 < parts.size then parts(at + 1) else parts.last.takeWhile(_ != '-')
   }
 
   /** The config map entry naming the landing check's candidates directory (the class comment). */
@@ -180,8 +180,8 @@ object PopulationMonotonicitySpec {
     private def escape(s: String)   = s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
     private def unescape(s: String) = {
       val out = new StringBuilder; var i = 0
-      while (i < s.length) {
-        if (s.charAt(i) == '\\' && i + 1 < s.length) {
+      while i < s.length do {
+        if s.charAt(i) == '\\' && i + 1 < s.length then {
           out.append(s.charAt(i + 1) match { case 't' => '\t'; case 'n' => '\n'; case 'r' => '\r'; case c => c }); i += 2
         } else { out.append(s.charAt(i)); i += 1 }
       }
@@ -192,7 +192,7 @@ object PopulationMonotonicitySpec {
     def encode(walk: Walked): Seq[String] = Header +: (walk.rows.map(r =>
       Seq(r.venue, r.rawTitle, r.shape, r.path, r.stage, r.where).map(escape).mkString("\t")) ++ walk.breaches.map(b => s"breach\t${escape(b)}"))
     def decode(lines: Seq[String]): Option[Walked] =
-      if (lines.headOption.contains(Header)) {
+      if lines.headOption.contains(Header) then {
         val fields             = lines.tail.map(_.split("\t", -1).toSeq.map(unescape))
         val (breaches, rows)   = fields.partition(f => f.size == 2 && f.head == "breach")
         Option.when(rows.forall(_.size == 6))(Walked(rows.map { case Seq(v, t, sh, p, st, w) => Row(v, t, sh, p, st, w) }, breaches.map(_(1))))
@@ -243,7 +243,7 @@ object PopulationMonotonicitySpec {
   object Known {
     /** The backlog's `population` rows (scripts.IdentityDrift.backlog). */
     def read(file: Path): Seq[Known] = IdentityDrift.backlog(file, "population").map { r =>
-      if (r("slice").trim.isEmpty || r("note").trim.isEmpty)
+      if r("slice").trim.isEmpty || r("note").trim.isEmpty then
         sys.error(s"identity-flip-backlog: every population row names the slice, venue, raw title and a NOTE: ${r.values.mkString("|")}")
       Known(r("slice"), r("venue"), r("rawTitle"), r("note"))
     }
@@ -360,7 +360,7 @@ object PopulationMonotonicitySpec {
 
     // every family's subsets resolved, side by side on `threads` (each resolve builds its own scope and stage)
     private def resolved[A](jobs: Seq[A])(run: A => BothTakes): Map[A, BothTakes] =
-      if (threads <= 1) jobs.map(j => j -> run(j)).toMap
+      if threads <= 1 then jobs.map(j => j -> run(j)).toMap
       else {
         SpecPool.usingContext(threads) { ec =>
           jobs.zip(scripts.ParallelTasks.all(jobs)(run)(using ec)).toMap
@@ -390,11 +390,11 @@ object PopulationMonotonicitySpec {
   private def latticeRows(small: Seq[Seq[Listing]], takes: Map[LatticeJob, BothTakes]): Seq[Row] =
     small.zipWithIndex.flatMap { case (members, f) =>
       def label(mask: Int) = members.indices.filter(i => (mask & (1 << i)) != 0).map(members(_).venue).mkString("{", ", ", "}")
-      for {
+      for
         (stage, pick) <- Stages
         (member, own) <- members.zipWithIndex
         witness       <- PopulationMonotonicity.latticeFlip(members.size, own, mask => pick(takes((f, mask))).get(member.key).flatMap(_.take))
-      } yield {
+      yield {
         val flip = PopulationMonotonicity.Flip(member.key, -1, witness.map { case (m, t) => Integer.bitCount(m) -> Some(t) })
         Row(member.venue, member.rawTitle, flip.shape, witness.map { case (m, t) => s"$t@${label(m)}" }.mkString(" -> "), stage,
           s"lattice 2^${members.size}")
@@ -402,20 +402,20 @@ object PopulationMonotonicitySpec {
     }
 
   private def chainRows(large: Seq[Seq[Listing]], chains: Seq[Seq[Seq[Seq[Listing]]]], takes: Map[ChainJob, BothTakes]): Seq[Row] =
-    for {
+    for
       (stage, pick)  <- Stages
       f              <- large.indices
       (chain, c)     <- chains(f).zipWithIndex
       member         <- large(f)
       sequence        = chain.flatMap(prefix => pick(takes((f, c, prefix.size))).get(member.key).map(prefix.size -> _.take))
       if PopulationMonotonicity.returns(sequence.map(_._2))
-    } yield {
+    yield {
       val flip = PopulationMonotonicity.Flip(member.key, c, sequence)
       Row(member.venue, member.rawTitle, flip.shape, flip.path, stage, s"chain $c")
     }
 
   // the rule contract, over the same populations: every subset of a small family, every chain of a large one
-  private def latticeContract(small: Seq[Seq[Listing]], takes: Map[LatticeJob, BothTakes]): Seq[String] = for {
+  private def latticeContract(small: Seq[Seq[Listing]], takes: Map[LatticeJob, BothTakes]): Seq[String] = for
     (stage, pick) <- Stages
     (members, f)  <- small.zipWithIndex
     (member, own) <- members.zipWithIndex
@@ -424,16 +424,16 @@ object PopulationMonotonicitySpec {
                        val byMask = held.toMap
                        PopulationMonotonicity.latticeFlip(members.size, own, byMask.get).isDefined
                      })
-  } yield breach
+  yield breach
 
-  private def chainContract(large: Seq[Seq[Listing]], chains: Seq[Seq[Seq[Seq[Listing]]]], takes: Map[ChainJob, BothTakes]): Seq[String] = for {
+  private def chainContract(large: Seq[Seq[Listing]], chains: Seq[Seq[Seq[Seq[Listing]]]], takes: Map[ChainJob, BothTakes]): Seq[String] = for
     (stage, pick) <- Stages
     f             <- large.indices
     (chain, c)    <- chains(f).zipWithIndex
     member        <- large(f)
     breach        <- contractBreaches(s"${member.venue} | ${member.rawTitle}", stage, chain.flatMap(prefix => pick(takes((f, c, prefix.size))).get(member.key).map(prefix.size -> _)),
                        held => PopulationMonotonicity.returns(held.map(h => Some(h._2))))
-  } yield breach
+  yield breach
 
   /** `PopulationMonotonicitySpec [--cache <dir>] [slice dir...]`: each slice's flips as TSV rows of the known file (every
    *  slice without arguments) -- what a known row is written from. `--cache` is the walk's row cache ([[Cached]], the
@@ -448,7 +448,7 @@ object PopulationMonotonicitySpec {
       case _                       => (None, args)
     }
     val walk = cache.fold(walking)(at => (dir: Path) => Cached.walk(at, dir, walking))
-    val dirs = if (rest.isEmpty) sliceDirs else rest.map(Path.of(_))
+    val dirs = if rest.isEmpty then sliceDirs else rest.map(Path.of(_))
     def name(dir: Path) = Try(relative(dir)).getOrElse(dir.toString)
     dirs.flatMap { dir =>
       val started = System.nanoTime()

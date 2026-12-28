@@ -2,7 +2,7 @@ package tools
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** One offence a served-corpus check names: the check (`what`, the report's heading), the offender it names
  *  (`subject`: the film, venue and listing -- what stays the same while the same offence stands, never a count or a
@@ -79,7 +79,7 @@ object ServedFindings {
              baseDirectory: Path = BaseDirectory): Judged = {
     write(corpusKey, check, corpusRun, findings)
     val verdict = judge(findings, read(baseDirectory, corpusKey, check, corpusRun))
-    if (verdict.standing.nonEmpty)
+    if verdict.standing.nonEmpty then
       ConvergenceDiagnostics.summarise(fileOf(corpusKey, check) + "-standing",
         s"$corpusKey $check: ${verdict.standing.size} finding(s) the recording's own suite found too -- the data's, " +
           "reported in the Identity findings report, not failed", report(verdict.standing))
@@ -93,7 +93,7 @@ object ServedFindings {
     findings.map(_.what).distinct.map { what =>
       val lines = findings.filter(_.what == what).map(_.line).sorted
       s"${lines.size} $what:\n  ${lines.take(shown).mkString("\n  ")}" +
-        (if (lines.size > shown) s"\n  … and ${lines.size - shown} more" else "")
+        (if lines.size > shown then s"\n  … and ${lines.size - shown} more" else "")
     }
   }
 

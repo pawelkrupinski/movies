@@ -11,7 +11,7 @@ import services.MongoCachingDetailFetch
 import tools.Eventually.eventually
 
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 /**

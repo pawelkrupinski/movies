@@ -44,7 +44,7 @@ object TitleDecorationsLearner {
 
   /** A run worth proposing beside `known`: not known on its side already, and some letter in it. */
   private def proposable(known: TitleDecorations)(side: String, run: Seq[String]): Boolean =
-    !(if (side == "prefix") known.prefixes else known.suffixes)(run) && run.exists(_.exists(_.isLetter))
+    !(if side == "prefix" then known.prefixes else known.suffixes)(run) && run.exists(_.exists(_.isLetter))
 
   /** A decoration as learned: `run` on `side`, seen around the remainders `byRest` (to the venues billing each), of which
    *  `films` are different films. */
@@ -66,7 +66,7 @@ object TitleDecorationsLearner {
     val seen: Seen[(String, Seq[String])] = mutable.HashMap.empty
     byTokens.foreach { case (tokens, venues) =>
       (1 until tokens.size).foreach { k =>
-        edges(tokens, k).foreach { case (side, (run, rest)) => if (byTokens.contains(rest)) note(seen, (side, run), rest, venues) }
+        edges(tokens, k).foreach { case (side, (run, rest)) => if byTokens.contains(rest) then note(seen, (side, run), rest, venues) }
       }
     }
     val recordKeys = recordTitles.iterator.map(TitleContainment.tokens).filter(_.nonEmpty).toSet
@@ -79,8 +79,8 @@ object TitleDecorationsLearner {
      *  mam + Kocia Szajka", "Toddler Club: Tabby McTat + Room on the Broom"): a programme. */
     def aroundOneFilm(side: String, run: Seq[String], byRest: Map[Seq[String], Set[String]], rest: Seq[String]): Boolean = {
       val title  = decorated(side, run, rest)
-      val runsOn = (rest.size + 1 to title.size).exists(n => recordKeys(if (side == "prefix") title.takeRight(n) else title.take(n)))
-      val nextFilm = (1 to run.size).exists(n => recordKeys(if (side == "prefix") run.takeRight(n) else run.take(n)))
+      val runsOn = (rest.size + 1 to title.size).exists(n => recordKeys(if side == "prefix" then title.takeRight(n) else title.take(n)))
+      val nextFilm = (1 to run.size).exists(n => recordKeys(if side == "prefix" then run.takeRight(n) else run.take(n)))
       recordKeys(rest) && searchedEmpty(title) && byRest.values.flatten.toSet.size >= MinVenues && !runsOn && !nextFilm
     }
     def spelled(side: String, run: Seq[String], rest: Seq[String]) = spellings.getOrElse(decorated(side, run, rest), Set.empty)
@@ -134,7 +134,7 @@ object TitleDecorationsLearner {
       val plain  = titled.map(_._1).toSet
       titled.foreach { case (tokens, venue) =>
         (1 until math.min(tokens.size, CandidateRun + 1)).foreach { k =>
-          edges(tokens, k).foreach { case (side, (run, rest)) => if (plain(rest)) note(seen, (side, run), rest, Set(venue)) }
+          edges(tokens, k).foreach { case (side, (run, rest)) => if plain(rest) then note(seen, (side, run), rest, Set(venue)) }
         }
       }
     }
@@ -154,7 +154,7 @@ object TitleDecorationsLearner {
       LastBillJoin.findFirstMatchIn(title).foreach { m =>
         val first = TitleContainment.tokens(title.substring(0, m.start))
         val piece = TitleContainment.tokens(title.substring(m.end))
-        if (first.nonEmpty && titles(first)) (1 to math.min(piece.size, TailRun)).foreach(n => note(seen, piece.take(n), first, Set(venue)))
+        if first.nonEmpty && titles(first) then (1 to math.min(piece.size, TailRun)).foreach(n => note(seen, piece.take(n), first, Set(venue)))
       }
     }
     seen.toSeq.map { case (run, byFirst) => run -> (byFirst, distinctFilms(byFirst.keySet)) }.filter(_._2._2.size >= MinFilms)
@@ -180,14 +180,14 @@ object TitleDecorationsLearner {
   private def runOf(d: Learned): Seq[String] = d.decoration.split(" ").toSeq
 
   /** The words of a title billing `run` on `side` of `rest`. */
-  private def decorated(side: String, run: Seq[String], rest: Seq[String]): Seq[String] = if (side == "prefix") run ++ rest else rest ++ run
+  private def decorated(side: String, run: Seq[String], rest: Seq[String]): Seq[String] = if side == "prefix" then run ++ rest else rest ++ run
 
   /** Does the resolver cut `run` off `title` on `side` ([[TitleDecorations.strip]] holding it alone)? It never cuts one
    *  that takes off more than one piece of billing ([[TitleDecorations.onePiece]]): DE "Renoir und die Liebe (Exhibition
    *  On Screen)" bills "und die liebe exhibition on screen" around "renoir", and no title is ever cut so. A run the
    *  resolver refuses in every spelling it was seen in is no decoration it could use. */
   private def cuts(side: String, run: Seq[String])(title: String): Boolean =
-    (if (side == "prefix") TitleDecorations(Set(run), Set.empty) else TitleDecorations(Set.empty, Set(run))).strip(title).nonEmpty
+    (if side == "prefix" then TitleDecorations(Set(run), Set.empty) else TitleDecorations(Set.empty, Set(run))).strip(title).nonEmpty
 
   /** A run learned around ONE remainder that says too little to be a banner: the remainder is a single short word
    *  ("rise fly fishing film" around "tour"), or the run ends in a range of instalments ([[endsInRange]]: "teil 1 5"
@@ -222,7 +222,7 @@ object TitleDecorationsLearner {
    *  to cut ([[cuts]]). A run no listing bills now is not judged. */
   private def refusedWherever(listings: Iterable[(String, String)], decorations: Seq[Learned]): Set[(String, Seq[String])] = {
     val wanted = decorations.map(d => (d.side, runOf(d))).toSet
-    if (wanted.isEmpty) Set.empty
+    if wanted.isEmpty then Set.empty
     else {
       val longest = wanted.map(_._2.size).max
       val billed: Map[(String, Seq[String]), Set[String]] = listings.iterator.map(_._2).distinct.flatMap { title =>

@@ -50,7 +50,7 @@ object IdentityListingsBench {
     val baseline = usedAfterGc()
     var instant  = clock.instant()
     (1 to passes).foreach { n =>
-      if (n > 1) live.take(churn).foreach { cinema =>
+      if n > 1 then live.take(churn).foreach { cinema =>
         instant = instant.plusMillis(1)
         archive.find(cinema).flatMap(_.lastSuccess).foreach(s =>
           archive.record(ScrapeAttempt(cinema, Cinema.cityOf(cinema), instant, s.listingComplete, s.films)))

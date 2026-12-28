@@ -111,8 +111,8 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
     val moved = run(renew = true)((_, _) => new BsonDocument("v", BsonInt32(2)))
     moved.map(r => r.id -> r.moved) shouldBe Seq("a" -> true, "b" -> true)
         moved.head.document.getInt64(TmdbStore.ChangedAt).getValue shouldBe now
-    run(renew = true)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1))).map(r => r.id -> r.moved) shouldBe Seq("a" -> false, "b" -> true)
-    run(renew = false)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1))).map(r => r.id -> r.moved) shouldBe Seq("b" -> true)
+    run(renew = true)((id, before) => if id == "a" then before.get else new BsonDocument("v", BsonInt32(1))).map(r => r.id -> r.moved) shouldBe Seq("a" -> false, "b" -> true)
+    run(renew = false)((id, before) => if id == "a" then before.get else new BsonDocument("v", BsonInt32(1))).map(r => r.id -> r.moved) shouldBe Seq("b" -> true)
   }
 
   "A store's history entries" should "name only the values that moved, with what they replaced" in {

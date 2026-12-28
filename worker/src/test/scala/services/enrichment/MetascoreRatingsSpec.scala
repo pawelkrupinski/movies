@@ -258,7 +258,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
       ]}
     }"""
     val tmdb = new HttpTmdbClient(http = new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/movie/671?")) tmdbBody
+        if url.contains("/movie/671?") then tmdbBody
         else UpstreamNotFound(url)), apiKey = Some(settings.TmdbApiKey("stub")), bodies = new _root_.tools.JsonBodies)
 
     val repository = new InMemoryMovieRepository(Seq(
@@ -272,7 +272,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     // MC stub: 404 for both philosophers slug variants, 200 + JSON-LD for sorcerers.
     val mc = new MetacriticClient(new clients.tools.ScriptedByUrlHttpFetch(rawUrl => {
       val url = rawUrl.stripSuffix("/")
-      if (url == sorcerers)
+      if url == sorcerers then
         """<html><head><script type="application/ld+json">
           |{"@type":"Movie","aggregateRating":{"@type":"AggregateRating","ratingValue":64,"bestRating":100,"worstRating":0,"reviewCount":10}}
           |</script></head><body></body></html>""".stripMargin
@@ -326,7 +326,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   private def stingMc(gets: java.util.concurrent.atomic.AtomicInteger): MetacriticClient =
     new MetacriticClient(new ScriptedByUrlHttpFetch(url => {
         gets.incrementAndGet()
-        if (url.stripSuffix("/") == TheSting) UpstreamNotFound(url)
+        if url.stripSuffix("/") == TheSting then UpstreamNotFound(url)
         else scorePage(70)   // /movie/sting (and any score re-fetch of it)
       }))
 

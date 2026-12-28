@@ -12,7 +12,7 @@ import models.Country
 import services.cinemas.common.{CinemaScraper, PreScrapedCinemaScraper}
 import services.titles.TitleNormalizer
 import services.readmodel.FilmSlugs
-import tools._
+import tools.*
 
 import scala.collection.mutable
 import scala.concurrent.{ExecutionContext, Future}
@@ -29,7 +29,7 @@ import scala.util.{Random, Try}
 final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: settings.FixtureRoot, environment: Env,
                               val countries: Seq[Country], val recording: Boolean) extends AutoCloseable {
 
-  import HardClusterPasses._
+  import HardClusterPasses.*
 
   private val storages = new tools.Collected[ConvergenceStorage]
 
@@ -45,7 +45,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
   }
 
   private def responsesOf(country: Country): RecordedResponses = (
-      if (recording) RecordedResponses.recording(new FallbackHttpFetch(Seq(
+      if recording then RecordedResponses.recording(new FallbackHttpFetch(Seq(
         "tree"       -> new clients.tools.FakeHttpFetch(s"enrichment-${country.code}", strict = true, foldYear = false, root = fixtureRoot),
         "unrecorded" -> new clients.tools.FailingHttpFetch(404)), _root_.tools.Stopwatch.System), prior = Some(RecordedResponses.pathFor(country.code)))
       else RecordedResponses.replaying(RecordedResponses.pathFor(country.code)))
@@ -110,7 +110,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     val (w, _) = wiringFor(country, label, venuePages = venuePages)
     val rnd = new Random(seed)
     val scrapers = w.shuffledArrivals(rnd)
-    if (split) {
+    if split then {
       // Half the cinemas land, settle and project as a finished state; the rest arrive
       // on top of it — the corpus a worker holds after a partial tick, then the next.
       val (first, rest) = scrapers.splitAt(scrapers.size / 2)
@@ -130,7 +130,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
   // boot re-ran every pass of every country for each test after it.
   private lazy val bootAttempt: Try[(Map[Country, Seq[(Pass, Seq[Film])]], Map[Country, Try[OutageRun]])] = Try {
     SpecPool.usingContext(8) { context =>
-      implicit val ec: ExecutionContext = context
+      given ec: ExecutionContext = context
       val outageRuns = Future.traverse(countries)(c => Future(c -> Try(outageRun(c))))
       val jobs = countries.flatMap { c =>
         (0 until Permutations).map(i => c -> (() => boot(c, s"p$i", OrderSeed + i, split = false))) :+
@@ -172,7 +172,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
    */
   private def recordEachSpellingAlone(): Unit = {
     SpecPool.usingContext(8) { context =>
-      implicit val ec: ExecutionContext = context
+      given ec: ExecutionContext = context
       val jobs = countries.flatMap { country =>
         CorpusFixture.read(HardClusters.corpusKey(country))
           .flatMap(row => row.films.map(row.cinema -> _))
@@ -214,8 +214,8 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     def flaky(inner: HttpFetch): HttpFetch = new ForwardingHttpFetch {
       protected def next(url: String): HttpFetch = inner
       protected def around[T](url: String)(call: HttpFetch => T): T = {
-        if (drainingOn.get eq Thread.currentThread) wiring.foreach(_.identityModel.peek(SpecTimeouts.Run))
-        else if (down.get && url.contains("themoviedb.org") && (url.## & 1) == 0)
+        if drainingOn.get eq Thread.currentThread then wiring.foreach(_.identityModel.peek(SpecTimeouts.Run))
+        else if down.get && url.contains("themoviedb.org") && (url.## & 1) == 0 then
           { refused.incrementAndGet(); throw new HttpStatusException(503, "GET", url, retryAfter = None) }
         call(inner)
       }
@@ -271,7 +271,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     def isKnown(pass: Pass, key: String) = pass.label == "split" && known.contains(key)
     val diverging = passes.tail.flatMap { case (pass, fs) =>
       val d = diff(refFilms, fs, reference.label, pass.label).filterNot { case (key, _) => isKnown(pass, key) }
-      if (d.isEmpty) None
+      if d.isEmpty then None
       else Some(s"${reference.label} vs ${pass.label} (seed base 0x${OrderSeed.toHexString}):\n${d.map(_._2).take(15).mkString("\n")}")
     }
     val stillDiverging = passes.tail.flatMap { case (pass, fs) =>
@@ -340,25 +340,25 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     val settledKeys    = keys
 
     val again = w.projectIdentity()
-    if (!again.wroteNothing) problems += s"a projection over the settled corpus wrote ${again.written}, retired ${again.retired}"
+    if !again.wroteNothing then problems += s"a projection over the settled corpus wrote ${again.written}, retired ${again.retired}"
     val afterProjection = records
-    if (afterProjection != settledRecords)
+    if afterProjection != settledRecords then
       problems += s"a projection over the settled corpus changed records:\n${changed(settledRecords, afterProjection, normalizer)}"
 
     (1 to 2).foreach { tick =>
       val before    = records
       val rescraped = arrive(w, new Random(OrderSeed + 100 + tick).shuffle(pass.scrapers))
       // A rescrape that landed nothing would change nothing, and pass every check below.
-      if (rescraped != pass.scrapers.size)
+      if rescraped != pass.scrapers.size then
         problems += s"rescrape $tick landed only $rescraped of ${pass.scrapers.size} venues — the churn checks cover only those"
       val projected = w.projectIdentity()
-      if (!projected.wroteNothing) problems += s"rescrape $tick's projection wrote ${projected.written}, retired ${projected.retired}"
+      if !projected.wroteNothing then problems += s"rescrape $tick's projection wrote ${projected.written}, retired ${projected.retired}"
       val after = records
-      if (after != before) problems += s"rescrape $tick changed records:\n${changed(before, after, normalizer)}"
+      if after != before then problems += s"rescrape $tick changed records:\n${changed(before, after, normalizer)}"
       val drift = (keys -- settledKeys).map(k => s"+$k") ++ (settledKeys -- keys).map(k => s"-$k")
-      if (drift.nonEmpty) problems += s"rescrape $tick moved keys: ${drift.toSeq.sorted.take(10).mkString(", ")}"
+      if drift.nonEmpty then problems += s"rescrape $tick moved keys: ${drift.toSeq.sorted.take(10).mkString(", ")}"
     }
-    if (knownChurn.nonEmpty && knownRecords == knownBefore)
+    if knownChurn.nonEmpty && knownRecords == knownBefore then
       problems += s"${knownChurn.mkString(", ")} no longer churn(s) — delete the entry from HardClusterExemptions.RescrapeChurn " +
                   "so the exemption cannot hide the next regression"
     problems.toSeq
@@ -385,7 +385,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
         case (Some(x), Some(y)) =>
           val fields = x.record.productElementNames.zip(x.record.productIterator.zip(y.record.productIterator))
             .collect { case (n, (p, q)) if p != q => s"$n: $p -> $q" }.toSeq
-          val head = if (x.title != y.title || x.year != y.year) Seq(s"key ${x.title}/${x.year} -> ${y.title}/${y.year}") else Nil
+          val head = if x.title != y.title || x.year != y.year then Seq(s"key ${x.title}/${x.year} -> ${y.title}/${y.year}") else Nil
           Some(s"  ~ $k ${(head ++ fields).take(6).mkString("; ")}")
         case (Some(x), None) => Some(s"  - ${x.title} (${x.year.fold("—")(_.toString)})")
         case (None, Some(y)) => Some(s"  + ${y.title} (${y.year.fold("—")(_.toString)})")

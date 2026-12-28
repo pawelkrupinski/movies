@@ -37,7 +37,7 @@ class ShareCardJanitorSpec extends AnyFlatSpec with Matchers {
       putFilm(id, old)
     }
     val refreshed = collection.mutable.Buffer.empty[CardId]
-    val report = janitor(refresh = id => { refreshed += id; if (refreshed.size == 1) throw new java.io.IOException("row unreadable") }).prune()
+    val report = janitor(refresh = id => { refreshed += id; if refreshed.size == 1 then throw new java.io.IOException("row unreadable") }).prune()
     report.deleted shouldBe Map("retired" -> 6)
     refreshed.toSet shouldBe Set(CardId("fgone1"), CardId("fgone2"))
   }

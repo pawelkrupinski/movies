@@ -6,8 +6,8 @@ import models.{Country, ImdbId, TmdbId}
 import org.bson.BsonDocument
 
 import services.identity.agreement.AgreementStage
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import services.identity.vocabulary.VoterFamily
 import models.ListingKey
 import tools.{IdentityJudgements, MutableClock, UnmatchedClusters}
@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, AnswersChanged, Question}
 
 /**
@@ -136,7 +136,7 @@ object IdentityDrift {
         val (a, b) = (byKind.getOrElse(k, (0, 0)), other.byKind.getOrElse(k, (0, 0))); k -> (a._1 + b._1, a._2 + b._2) }.toMap,
       (all._1 + other.all._1, all._2 + other.all._2))
     def lines: Seq[String] = {
-      def row(name: String, n: (Int, Int)) = f"$name%-13s ${n._1}%8d ${n._2}%8d ${if (n._1 == 0) 0.0 else 100.0 * n._2 / n._1}%6.1f%%"
+      def row(name: String, n: (Int, Int)) = f"$name%-13s ${n._1}%8d ${n._2}%8d ${if n._1 == 0 then 0.0 else 100.0 * n._2 / n._1}%6.1f%%"
       f"${"kind"}%-13s ${"pending"}%8s ${"differ"}%8s ${"share"}%7s" +: (byKind.toSeq.sortBy(-_._2._1).map(row.tupled) :+ row("any", all))
     }
   }
@@ -147,7 +147,7 @@ object IdentityDrift {
       val byKind = scala.collection.mutable.HashMap.empty[String, (Int, Int)]
       var all = (0, 0)
       served.foreach { p =>
-        val differs = if (reference.get(p.key).fold(TakeFlips.NoFilm)(_.film) != p.film) 1 else 0
+        val differs = if reference.get(p.key).fold(TakeFlips.NoFilm)(_.film) != p.film then 1 else 0
         all = (all._1 + 1, all._2 + differs)
         p.kinds.foreach(k => byKind.updateWith(k)(n => Some(n.fold((1, differs))(n => (n._1 + 1, n._2 + differs)))))
       }
@@ -182,7 +182,7 @@ object IdentityDrift {
   }
   val VerdictPrefix = "## DRIFT VERDICT: "
   /** The replay's explicit verdict line: scripts/identity-slice reads it, never the exit status alone. */
-  def verdictLine(red: Boolean): String = s"$VerdictPrefix${if (red) "RED" else "CLEAN"}"
+  def verdictLine(red: Boolean): String = s"$VerdictPrefix${if red then "RED" else "CLEAN"}"
   val Header = "country\tseed\tcheckpoint\tvenue\trawTitle\twholeFilm\twholeBasis\tincrementalFilm\tincrementalBasis\twholeWhy\tincrementalWhy"
 
   /** An allow-list row: a divergence production's design keeps on purpose, with why. */
@@ -196,7 +196,7 @@ object IdentityDrift {
 
   /** A reviewed list's rows, its comments and header line passed over: `read` of each, a row it does not read refused with
    *  `refusal`; none where the list is absent. */
-  private def reviewed[A](path: Path, refusal: String)(read: PartialFunction[Array[String], A]): Seq[A] = if (!Files.exists(path)) Nil else
+  private def reviewed[A](path: Path, refusal: String)(read: PartialFunction[Array[String], A]): Seq[A] = if !Files.exists(path) then Nil else
     Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filter(l => l.nonEmpty && !l.startsWith("#")).drop(1).map(_.split("\t", -1))
       .map(row => read.applyOrElse(row, (unread: Array[String]) => sys.error(s"$refusal: ${unread.mkString("|")}")))
 
@@ -216,7 +216,7 @@ object IdentityDrift {
    *  or nothing moved at all -- a mechanism's, not the inputs'. */
   object Cause {
     def of(faithful: Boolean, answered: Boolean, listings: Boolean): String =
-      if (!faithful) "lag"
+      if !faithful then "lag"
       else (answered, listings) match {
         case (true, true)   => "answer+population"
         case (true, false)  => "answer"
@@ -233,10 +233,10 @@ object IdentityDrift {
    *  its header -- `kind` `drift` (a takes-drift seed found it) or `population` (PopulationMonotonicitySpec's walk did). */
   val BacklogFile: Path = Path.of("test", "resources", "fixtures", "identity-flip-backlog.tsv")
   val BacklogHeader     = Seq("kind", "country", "seed", "slice", "venue", "rawTitle", "takes", "firstSeen", "owner", "note")
-  def backlog(path: Path, kind: String): Seq[Map[String, String]] = if (!Files.exists(path)) Nil else {
+  def backlog(path: Path, kind: String): Seq[Map[String, String]] = if !Files.exists(path) then Nil else {
     val lines  = Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.filter(l => l.nonEmpty && !l.startsWith("#"))
     val header = lines.headOption.map(_.split("\t", -1).toSeq).getOrElse(Nil)
-    if (header.nonEmpty && !BacklogHeader.forall(header.contains))
+    if header.nonEmpty && !BacklogHeader.forall(header.contains) then
       sys.error(s"identity-flip-backlog: the header names ${BacklogHeader.mkString(", ")}: ${header.mkString("|")}")
     lines.drop(1).map(l => header.zipAll(l.split("\t", -1).toSeq, "", "").toMap).filter(_.getOrElse("kind", "") == kind)
   }
@@ -276,8 +276,8 @@ object IdentityDrift {
   }
   private val OwnerApproved = """^OWNER-APPROVED \d{4}-\d{2}-\d{2}: \S.*""".r
   def knownWrong(path: Path): Seq[KnownWrong] = backlog(path, "wrong").map { r =>
-    if (Seq("country", "slice", "venue", "rawTitle", "firstSeen", "owner").exists(c => r.getOrElse(c, "").trim.isEmpty) ||
-        !OwnerApproved.matches(r.getOrElse("note", "").trim))
+    if Seq("country", "slice", "venue", "rawTitle", "firstSeen", "owner").exists(c => r.getOrElse(c, "").trim.isEmpty) ||
+        !OwnerApproved.matches(r.getOrElse("note", "").trim) then
       sys.error("identity-flip-backlog: every wrong row names its country, slice, venue, raw title, first seen, an OWNER and the owner's " +
                 s"decision, `OWNER-APPROVED <YYYY-MM-DD>: <why>`: ${r.values.mkString("|")}")
     KnownWrong(r("country"), r("slice"), r("venue"), r("rawTitle"), r("note").trim)
@@ -291,7 +291,7 @@ object IdentityDrift {
   }
   def flipBaseline(path: Path): Seq[BaselineFlip] = backlog(path, "drift").map { r =>
     val seed = r("seed").toIntOption
-    if (seed.isEmpty || r("firstSeen").trim.isEmpty || r("owner").trim.isEmpty)
+    if seed.isEmpty || r("firstSeen").trim.isEmpty || r("owner").trim.isEmpty then
       sys.error(s"identity-flip-backlog: every drift row names its country, seed, venue, raw title, takes, first seen and an OWNER: ${r.values.mkString("|")}")
     BaselineFlip(r("country"), seed.get, r("venue"), r("rawTitle"), r("takes"), r("firstSeen"), r("owner"), r("note"))
   }
@@ -334,7 +334,7 @@ object IdentityDrift {
       Scenario.hash(fills.map { case (k, f) => s"$k=$f" })
     /** `scenario-<cc>.tsv`'s rows of this seed. */
     def rows(seed: Int): Seq[String] =
-      arrangement.map { case (part, h) => s"$seed\tarrangement\t$part\t$h" } ++ fills.map { case (k, f) => s"$seed\tfill\t$k\t${if (f) 1 else 0}" }
+      arrangement.map { case (part, h) => s"$seed\tarrangement\t$part\t$h" } ++ fills.map { case (k, f) => s"$seed\tfill\t$k\t${if f then 1 else 0}" }
   }
   object Scenario {
     val Header = "seed\tkind\tkey\tvalue"
@@ -377,7 +377,7 @@ object IdentityDrift {
       // searches, then records, then pages, each in its ids' order, each draw kept in the scenario (a fraction of 1 files every one: no draw)
       val filed = Seq("q:", "f:", "d:").flatMap(kind => asked.filter(_._1.startsWith(kind)).sortBy(_._1)).filter { case (id, _) =>
         val drawn = draw.filed(id, round, fraction)
-        if (fraction < 1.0) scenario.drew(round, id, drawn)
+        if fraction < 1.0 then scenario.drew(round, id, drawn)
         drawn
       }
       release(filed.map(_._2))
@@ -469,7 +469,7 @@ object IdentityDrift {
     /** `listing`'s questions: as read ahead for the pass under way, else asked (`ask`, the stage's) now. */
     def of(ask: Listing => Set[Question])(listing: Listing): Set[Question] = {
       val read = readAhead.get(listing)
-      if (read != null) read else { askedInPass.incrementAndGet(); ask(listing) }
+      if read != null then read else { askedInPass.incrementAndGet(); ask(listing) }
     }
     /** The gate `pass`, `listings`' questions read ahead of it (`ask`, the stage's). */
     def ahead[A](ask: Listing => Set[Question], listings: Seq[Listing])(pass: => A): A = {
@@ -529,7 +529,7 @@ object IdentityDrift {
     val stage    = answers.stage(lookups, new services.identity.agreement.InMemoryAgreementVerdicts, budgets = false)
     val byKey    = listings.map(l => l.key -> l).toMap
     val apply    = () => stage.apply(model, byKey.get, answers.store.version)
-    val settled  = if (ask) StageAnswers.settle(stage, apply, answers, clock, _ => false, log = log) else filedOnly(stage, apply)
+    val settled  = if ask then StageAnswers.settle(stage, apply, answers, clock, _ => false, log = log) else filedOnly(stage, apply)
     WholeTakes(settled, settled.decisions.iterator.filter(d => stage.waits.outcomeOf(d).isPending).flatMap(_.members).toSet)
   }
 
@@ -538,7 +538,7 @@ object IdentityDrift {
   def filedOnly(stage: AgreementStage, apply: () => Resolution, rounds: Int = 60): Resolution = {
     var now = apply()
     var n   = 0
-    while (stage.backlog && n < rounds) { n += 1; now = apply() }
+    while stage.backlog && n < rounds do { n += 1; now = apply() }
     now
   }
 
@@ -610,17 +610,17 @@ object IdentityDrift {
     private def promoted(): Seq[Listing] = {
       val taken = Seq.newBuilder[Listing]
       var rounds = 0
-      while ({
-        if (gateAsked.nonEmpty) { val asked = gateAsked.toSet; gateAsked.clear(); answers.fileNow(asked, releaseFamily) }
+      while {
+        if gateAsked.nonEmpty then { val asked = gateAsked.toSet; gateAsked.clear(); answers.fileNow(asked, releaseFamily) }
         taken ++= gateQuestions.ahead(stageQuestions, inputGate.heldVersions)(inputGate.admit(model, Nil, clock.millis()))._2
         rounds += 1
         gateAsked.nonEmpty && rounds < GateAskRounds
-      }) ()
+      } do ()
       // listings the gate takes in move the model's listings, as a scrape does (ListingEvents): a take they took away is
       // the population's, not a gap's (TakeFlips.wrongTakes; UK Kendal "Tosca": decided alone, reopened when Regent
       // Christchurch's and Regal Stowmarket's listings were taken in at the settle)
       val admitted = taken.result()
-      if (admitted.nonEmpty) event("admit")
+      if admitted.nonEmpty then event("admit")
       admitted
     }
     /** The venues of `listings` as the worker's drain hands the gate a scrape: each venue's listings billed now. */
@@ -669,14 +669,14 @@ object IdentityDrift {
       clock.advance(Duration.ofMinutes(5))
       val started = tools.Stopwatch.start()
       val decided = model.decisions
-      val r = stage.apply(UnmatchedClusters.resolutionOf(decided), model.held, answers.store.version, if (fresh) None else Some(republished))
+      val r = stage.apply(UnmatchedClusters.resolutionOf(decided), model.held, answers.store.version, if fresh then None else Some(republished))
       fresh = false
       projections += 1
       val applied  = started.seconds
       val now      = clustersOf(decided)
       val answered = events.exists(Answering)
       val scraped  = events.exists(ListingEvents)
-      val step     = s"$projections ${if (events.isEmpty) "re-apply" else events.distinct.mkString("+")}${if (checkpoint.isEmpty) "" else s" ($checkpoint)"}"
+      val step     = s"$projections ${if events.isEmpty then "re-apply" else events.distinct.mkString("+")}${if checkpoint.isEmpty then "" else s" ($checkpoint)"}"
       // the served take's outcome, typed (`AgreementStage.outcomeOf`): no film YET -- the model's or the stage's awaits
       // named -- is no take left (TakeFlips); never read off the explanation's prose
       val awaiting = awaitedKinds(r)
@@ -725,11 +725,11 @@ object IdentityDrift {
     /** Classifies each probed listing whose served take moved this step ([[Cause]]), then notes what it served. */
     private def classifyProbed(served: Map[ListingKey, Take], pending: Set[ListingKey], now: Map[ListingKey, ModelCluster], step: String,
                                answered: Boolean, scraped: Boolean): Unit = {
-      if (probed.nonEmpty) {
+      if probed.nonEmpty then {
         // a probed listing's served take moved: the whole resolve of the inputs as they are now, once a step, says whether
         // the model took what the inputs decide (then the step's events say which inputs), or lagged
         val changed = probed.filter(key => served.get(key).exists(t => lastServed.get(key).exists(_ != (t.film, pending(key)))))
-        if (changed.nonEmpty) {
+        if changed.nonEmpty then {
           val whole = IdentityResolver.resolve(model.listings, gate, reads.normalizer, inputs)
           changed.foreach { key =>
             val faithful = whole.decisionOf.get(key).map(filmOf).getOrElse(TakeFlips.NoFilm) == now.get(key).fold(TakeFlips.NoFilm)(_.film)
@@ -799,11 +799,11 @@ object IdentityDrift {
       filingKeys(changed, reads.country.language.getLanguage).foreach(answers.store.noteFiled)
       changed
     }
-    def answered(): Unit = { event("answer"); answers.answer(stage, releaseFamily); val ready = promoted(); if (ready.nonEmpty) retaining(ready, Nil) }
+    def answered(): Unit = { event("answer"); answers.answer(stage, releaseFamily); val ready = promoted(); if ready.nonEmpty then retaining(ready, Nil) }
     /** A deploy: the model and the stage made anew from their stores; `outrule` — a deploy changing the rules. */
     def deploy(outrule: Boolean): Unit = {
-      event(if (outrule) "deploy-rules" else "deploy")
-      if (outrule) { rules = s"$rules+"; verdicts.outrule() }
+      event(if outrule then "deploy-rules" else "deploy")
+      if outrule then { rules = s"$rules+"; verdicts.outrule() }
       model = newModel()
       stage = newStage()
       // the take-up resumes the gate's held listings from its store: the model reads their last ready versions
@@ -861,7 +861,7 @@ object IdentityDrift {
    *  moved by. The harness's key, not the model's: retention relates listings by the model's own title relation. */
   def titleOf(listing: Listing, normalizer: services.titles.TitleNormalizer): String = {
     val normalized = normalizer.sanitize(services.titles.SearchTitles.withoutTrailingParenthesis(normalizer.searchQuery(listing.title)))
-    if (normalized.nonEmpty) normalized else normalizer.sanitize(listing.title)
+    if normalized.nonEmpty then normalized else normalizer.sanitize(listing.title)
   }
 
   /** The share of the booted listings that leave and return: a venue's run ending. */
@@ -891,7 +891,7 @@ object IdentityDrift {
         val (from, since) = open.remove(key).get
         closed += ((projection - from, java.time.Duration.between(since, at).toMinutes))
       }
-      pending.foreach(key => if (!open.contains(key)) open(key) = (projection, at))
+      pending.foreach(key => if !open.contains(key) then open(key) = (projection, at))
       ever ++= pending
       counts += ((pending.size, listings))
       last = (projection, at)
@@ -904,9 +904,9 @@ object IdentityDrift {
      *  `open`: each still Pending at the last projection; `listings`: how many were ever Pending. */
     final case class Summary(counts: Seq[(Int, Int)], decided: Seq[(Int, Long)], open: Seq[(Int, Long)], listings: Int) {
       def line: String = {
-        def pct(xs: Seq[Long], p: Double) = if (xs.isEmpty) "-" else xs.sorted.apply(math.min(xs.size - 1, (xs.size * p).toInt)).toString
+        def pct(xs: Seq[Long], p: Double) = if xs.isEmpty then "-" else xs.sorted.apply(math.min(xs.size - 1, (xs.size * p).toInt)).toString
         val peak = counts.maxByOption(_._1).getOrElse((0, 0))
-        f"pending at projection: peak ${peak._1} of ${peak._2}, mean ${if (counts.isEmpty) 0.0 else counts.map(_._1).sum.toDouble / counts.size}%.1f, " +
+        f"pending at projection: peak ${peak._1} of ${peak._2}, mean ${if counts.isEmpty then 0.0 else counts.map(_._1).sum.toDouble / counts.size}%.1f, " +
           s"last ${counts.lastOption.fold(0)(_._1)}; $listings listing(s) ever Pending; ${decided.size} stretch(es) decided, " +
           s"projections p50 ${pct(decided.map(_._1.toLong), 0.5)} p90 ${pct(decided.map(_._1.toLong), 0.9)} max ${pct(decided.map(_._1.toLong), 1.0)}, " +
           s"minutes p50 ${pct(decided.map(_._2), 0.5)} p90 ${pct(decided.map(_._2), 0.9)} max ${pct(decided.map(_._2), 1.0)}; " +
@@ -949,7 +949,7 @@ object IdentityDrift {
     val arrivalVenues = later.grouped(math.max(1, later.size / schedule.waves + 1)).toSeq.padTo(schedule.waves, Nil)
     val initial  = of(first)
     val drawn    = initial.filter(_ => rng.nextDouble() < Leave)
-    val leaving  = if (drawn.isEmpty && leaveOne && initial.nonEmpty) Seq(initial(rng.nextInt(initial.size))) else drawn
+    val leaving  = if drawn.isEmpty && leaveOne && initial.nonEmpty then Seq(initial(rng.nextInt(initial.size))) else drawn
     scenario.arrange("venues", venues); scenario.arrange("boot", first)
     arrivalVenues.zipWithIndex.foreach { case (vs, i) => scenario.arrange(s"arrival-${i + 1}", vs) }
     scenario.arrange("leaving", leaving.map(l => ListingKey.serialised(l.key)))
@@ -1008,7 +1008,7 @@ object IdentityDrift {
     val checkpoints = Seq.newBuilder[(String, Resolution, Set[ListingKey])]
     // the re-scraped keys since the last projection: what it reads again
     var republished = Vector.empty[ListingKey] // single-threaded: the sequence driver alone plays
-    def checkpoint(name: String, r: Resolution): Unit = if (name.nonEmpty) checkpoints += ((name, r, w.lastPending))
+    def checkpoint(name: String, r: Resolution): Unit = if name.nonEmpty then checkpoints += ((name, r, w.lastPending))
     w.boot(plan.initial)
     steps.foreach { s =>
       s match {
@@ -1068,7 +1068,7 @@ object IdentityDrift {
       flips ++= flipped.map(seed -> _)
       scenarios += seed -> replay.scenario
       // each flip's cause: the seed's sequence again, the flipped listings' moves compared with a whole resolve at each
-      if (classify && flipped.nonEmpty) {
+      if classify && flipped.nonEmpty then {
         val again  = new MutableClock(recordedAt)
         val probed = sequence(readsAt(again), listings, seed.toLong, gate, again, filedDocs, leaveOne, probe = flipped.map(_.key).toSet, schedule = schedule)
         flipped.foreach(f => causes += (seed, f.key) -> Cause.ofFlip(f, probed.causes))
@@ -1188,7 +1188,7 @@ object IdentityDrift {
       val replayed = alone.run(seeds, gate)
       val flips    = latticeOf(alone)
       val verdict  = Cut(n, widened, replayed, alone.lacking, wideFlips, flips)
-      if (verdict.closed || n >= rounds) verdict else round(n + 1)
+      if verdict.closed || n >= rounds then verdict else round(n + 1)
     }
     round(1)
   }
@@ -1200,7 +1200,7 @@ object IdentityDrift {
     val allowed = o.allow.fold(Seq.empty[Allowed])(allowList).filter(_.country == country.code)
     val flipsAllowed = o.flipsAllow.fold(Seq.empty[FlipAllowed])(flipAllowList).filter(_.country == country.code)
     val baseline     = o.flipsBaseline.fold(Seq.empty[BaselineFlip])(flipBaseline).filter(_.country == country.code)
-    val seeds   = if (o.only.nonEmpty) o.only.distinct else 1 to o.seeds
+    val seeds   = if o.only.nonEmpty then o.only.distinct else 1 to o.seeds
     val started = tools.Stopwatch.start()
     val (listings, findings, lacking) = replayed(o, country, seeds)
     val divergences = findings.divergences
@@ -1221,14 +1221,14 @@ object IdentityDrift {
     val verdict = flipVerdict(country.code, open.flips, baseline, seeds)
     reportFlips(country, findings, open, verdict)
     val inBetween = reportUnsteady(country, findings)
-    if (lacking.nonEmpty) {
+    if lacking.nonEmpty then {
       println(s"## the slice lacks ${lacking.size} answer(s) — cut it again (scripts/identity-slice --emit-drift-slice): ${lacking.take(8).mkString("; ")}")
       sys.exit(3)
     }
     // the explicit verdict line scripts/identity-slice reads: a crash prints none, so it is never read as red or clean
     val red = open.divergences.nonEmpty || verdict.fresh.nonEmpty || inBetween.nonEmpty
     println(verdictLine(red))
-    if (red) sys.exit(1)
+    if red then sys.exit(1)
   }
 
   /** The listings, the findings and the requests a slice lacks: a slice's replay (cut closed when widened) or a recording's. */
@@ -1236,13 +1236,13 @@ object IdentityDrift {
     def filedOf(families: Option[Path]) = families.filter(Files.exists(_)).fold(tools.FiledAnswers.of(country))(tools.FiledAnswers.ofCapture)
     o.slice match {
       case Some(dir) =>
-        if (o.widen && o.recording.isEmpty) usage("--widen reads what the slice lacks from --recording DIR")
+        if o.widen && o.recording.isEmpty then usage("--widen reads what the slice lacks from --recording DIR")
         val run = new SliceRun(dir)
-        if (run.slice.country != country) usage(s"the slice $dir is ${run.slice.country.code}'s, not ${country.code}'s")
+        if run.slice.country != country then usage(s"the slice $dir is ${run.slice.country.code}'s, not ${country.code}'s")
         System.err.println(s"[identity-drift] ${country.code} slice $dir: ${run.listings.size} listings, ${run.slice.http.size} answers")
-        if (o.widen) {
+        if o.widen then {
           val verdict = cut(dir, seeds, o.gate, SliceRun.Widen.of(Recording(o.recording.get, country), filedOf(o.families)))
-          if (!verdict.closed) {
+          if !verdict.closed then {
             println(s"## CUT NOT CLOSED after ${verdict.rounds} round(s): the slice replayed alone lacks ${verdict.lacking.size} request(s) and " +
               s"finds ${verdict.differences.size} thing(s) otherwise than with the recording behind it -- its red or green would be the cut's")
             (verdict.lacking.take(20).map(l => s"  lacks $l") ++ verdict.differences.take(20).map(d => s"  $d")).foreach(println)

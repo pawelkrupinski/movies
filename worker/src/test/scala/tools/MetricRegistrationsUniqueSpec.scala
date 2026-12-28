@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class MetricRegistrationsUniqueSpec extends AnyFlatSpec with Matchers {
 
-  import MetricRegistrationsUniqueSpec._
+  import MetricRegistrationsUniqueSpec.*
 
   private lazy val registrations: Seq[Registration] = ScalaSourceScan.scalaFiles(ScalaSourceScan.MainRoots).flatMap { path =>
     val source = ScalaSourceScan.codeOf(path)

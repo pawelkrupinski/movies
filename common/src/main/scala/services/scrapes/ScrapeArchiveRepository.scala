@@ -152,7 +152,7 @@ object ScrapeArchiveRepository {
  *  content, barren markers applied only when newer than the stored listing. Each row
  *  is kept as written through the archive's codec to BSON and read back, with the version
  *  every write bumps ([[VersionedScrapeArchive]]). */
-class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
+open class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
 
   // Immutable rows changed by compare-and-set: each write is one atomic step, reads take the current value.
   private val byCinema = new tools.concurrent.AtomicState(Map.empty[String, Versioned[ArchivedScrape]])

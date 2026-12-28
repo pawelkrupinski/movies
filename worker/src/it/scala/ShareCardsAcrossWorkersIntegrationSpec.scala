@@ -10,7 +10,7 @@ import tools.SpecTimeouts
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.sharecards.ShareCardTestKit._
+import services.sharecards.ShareCardTestKit.*
 import services.sharecards.{RenderShareCardWork, ShareCardDrawing, ShareCardMetrics, ShareCardPosters, ShareCardRescrapes, ShareCardService, ShareCardStore}
 import services.tasks.MongoTaskQueue
 import tools.ConcurrentInstances
@@ -19,7 +19,7 @@ import tools.ConcurrentInstances.{race, rounds, successes}
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.util.Try
 
 /**
@@ -58,11 +58,11 @@ class ShareCardsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
         val samples  = new AtomicInteger()
         val torn     = new AtomicInteger()
         val sampler  = () => {
-          while (renders.getCount > 0) Try(Files.readAllBytes(card)).foreach { bytes =>
-            samples.incrementAndGet(); if (!whole(bytes)) torn.incrementAndGet()
+          while renders.getCount > 0 do Try(Files.readAllBytes(card)).foreach { bytes =>
+            samples.incrementAndGet(); if !whole(bytes) then torn.incrementAndGet()
           }
         }
-        val drainers = for { ((service, queue), w) <- services.zipWithIndex; thread <- 1 to 2 } yield () => {
+        val drainers = for  ((service, queue), w) <- services.zipWithIndex; thread <- 1 to 2  yield () => {
           try {
             val handler = new RenderShareCardWork(service)
             Iterator.continually(queue.claim(WorkerId(s"worker-$w-$thread"), 1.minute, T0.plusSeconds(365L * 86400)))

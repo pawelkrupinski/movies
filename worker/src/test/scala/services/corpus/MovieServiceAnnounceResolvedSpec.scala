@@ -20,7 +20,7 @@ import services.tasks.{DueWindow, RatingSources, InMemoryTaskQueue, RatingEnqueu
 
 import java.time.Instant
 import scala.collection.mutable.ListBuffer
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * `announceResolvedNewMovie` handles a film freshly PROMOTED out of staging (vs
@@ -69,7 +69,10 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
     service.announceResolvedNewMovie(
       CacheKey("Kumotry", Some(2026), titleNormalizer), MovieRecord(tmdbId = Some(TmdbId(1454157)), imdbId = None))
 
-    seen.toSeq should matchPattern { case Seq(ImdbIdMissing("Kumotry", Some(2026), _)) => }
+    seen.toSeq match {
+      case Seq(ImdbIdMissing("Kumotry", Some(2026), _)) => succeed
+      case other                                        => fail(s"expected one ImdbIdMissing for Kumotry, got $other")
+    }
     freshness.lastFetchedAt(RatingTasks.tmdbResolvedAtKey(TmdbId(1454157))) should not be empty
     waiting(queue) shouldBe 3L // rt + mc + fw now; IMDb waits for ImdbIdResolver to land the id
   }

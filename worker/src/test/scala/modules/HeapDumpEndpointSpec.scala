@@ -27,9 +27,9 @@ class HeapDumpEndpointSpec extends AnyFlatSpec with Matchers {
   private def call(url: String, method: String): (Int, String) = {
     val c = URI.create(url).toURL.openConnection().asInstanceOf[HttpURLConnection]
     c.setRequestMethod(method)
-    if (method == "POST") { c.setDoOutput(true); c.getOutputStream.close() }
+    if method == "POST" then { c.setDoOutput(true); c.getOutputStream.close() }
     val status = c.getResponseCode
-    val stream = if (status < 400) c.getInputStream else c.getErrorStream
+    val stream = if status < 400 then c.getInputStream else c.getErrorStream
     val text   = new String(stream.readAllBytes(), "UTF-8")
     (status, text)
   }

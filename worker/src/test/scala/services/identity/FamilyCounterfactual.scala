@@ -31,7 +31,7 @@ object FamilyCounterfactual {
   }
   val Header = "listingKey\ttakeAt\tcanFlip\tnPerturbationsFlipping\tfirstTrigger\tfamilySize\tnPerturbations"
 
-  def show(take: Option[String]): String = take.fold("pending")(t => if (t == TakeFlips.NoFilm) "none" else t)
+  def show(take: Option[String]): String = take.fold("pending")(t => if t == TakeFlips.NoFilm then "none" else t)
 
   def rows(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleNormalizer, inputs: ResolveInputs, threads: Int, maxAdds: Int): Seq[Row] = {
     val all        = listings.sorted.distinctBy(_.key)

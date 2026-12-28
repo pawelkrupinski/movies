@@ -2,7 +2,7 @@ package scripts
 
 import models.{Country, ListingKey}
 import play.api.libs.json.{JsObject, JsString, Json}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Resolution, ResolverDecision, WaitingOn}
 import services.movies.ScrapeListing
 import services.titles.TitleNormalizer
@@ -111,7 +111,7 @@ object IdentityLiveDrift {
   def compare(listings: Seq[(ListingKey, Seq[String])], live: Map[String, Option[Int]], whole: Map[ListingKey, ResolverDecision],
               waiting: Set[ListingKey]): Report = {
     val joined = listings.flatMap { case (key, slots) =>
-      for { slot <- slots.find(live.contains); decision <- whole.get(key) } yield (key, slot, decision)
+      for  slot <- slots.find(live.contains); decision <- whole.get(key)  yield (key, slot, decision)
     }
     val (settled, unsettled) = joined.partition(j => WaitingOn.model(j._3).settled && !waiting(j._1))
     val compared = settled.groupBy(_._2).values.filter(_.map(_._3.film).distinct.sizeIs == 1).flatten.toSeq
@@ -131,7 +131,7 @@ object IdentityLiveDrift {
    *  lines (`# …`) and the JSON's `inputs`, so a drift count never stands on an input difference nobody named. */
   final case class Differences(pins: Int, familyAnswers: Int, acceptedListings: Int, lookups: String, capture: String) {
     def inputs: String = s"prod's $pins pin(s), $familyAnswers family answer(s), $acceptedListings accepted listing(s) and $lookups as recorded, " +
-      s"the capture ${if (capture.isEmpty) "none" else capture} beneath"
+      s"the capture ${if capture.isEmpty then "none" else capture} beneath"
     def header: Seq[String] = s"# inputs: $inputs" +: Differences.Otherwise.map { case (input, why) => s"# differs: $input — $why" }
     def json: JsObject = Json.obj("pins" -> pins, "familyAnswers" -> familyAnswers, "acceptedListings" -> acceptedListings, "lookups" -> lookups,
       "capture" -> capture, "differs" -> JsObject(Differences.Otherwise.map { case (input, why) => input -> JsString(why) }))
@@ -167,7 +167,7 @@ object IdentityLiveDrift {
     val recording = Recording(arguments.requiredPath("recording"), country)
     val out       = arguments.requiredPath("out")
     val prodFilms = recording.root.resolve("corpus").resolve(s"prod-films-${country.code}.json.gz")
-    if (!Files.exists(prodFilms)) usage(s"no $prodFilms: the recording holds no prod films to compare with")
+    if !Files.exists(prodFilms) then usage(s"no $prodFilms: the recording holds no prod films to compare with")
     val capture   = filedOf(familiesAsked(arguments).getOrElse(usage("--families CAPTURE|none: the capture whose answers prod's do not hold")), country)
       .fold(usage, identity)
     val inputsDir = arguments.path("inputs").getOrElse(recording.root)
@@ -230,7 +230,7 @@ object IdentityLiveDrift {
       f"in $seconds%.0fs; ${report.drifted.count(_.waitsOnAsks)} of them prod's filed answers alone take as prod does")
     report.drifted.take(LinesPrinted).foreach { d =>
       println(s"      ${d.listing.venue} | ${d.listing.rawTitle}: ${d.kind}, live ${d.live.fold("none")(id => s"tmdb:$id")}, " +
-        s"whole ${d.whole.film.fold("none")(id => s"tmdb:$id")} (${d.whole.basis})" + (if (d.waitsOnAsks) ", waits on asks" else ""))
+        s"whole ${d.whole.film.fold("none")(id => s"tmdb:$id")} (${d.whole.basis})" + (if d.waitsOnAsks then ", waits on asks" else ""))
     }
   }
 

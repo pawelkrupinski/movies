@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import services.lookupfill.{LookupFill, LookupFillBudget, LookupFillChain, LookupFillLedger, LookupFillLiveFetch, LookupFillRound, LookupFillSchedule, StoredTmdbLookups, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies, QuestionRenewals, TmdbKind, TmdbStore}
 import clients.tools.{AnyMethodByUrlHttpFetch, ConstantHttpFetch, FailingHttpFetch}
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -14,7 +14,7 @@ import tools.{DaemonExecutors, HttpFetch, HttpStatusException, PacedHttpFetch, T
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, ObservationReads, Question}
 import services.identity.vocabulary.Answer
 import services.identity.measures.Listing
@@ -29,7 +29,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
   private def listing(venue: Cinema, title: String, year: Option[Int], director: Seq[String]): Listing =
     Listing(venue, ListingKey.Published(venue.displayName, title, year, director), title, title, title, year, director, None, None, None)
   // Forty films, each a title search and a director walk the store has never seen.
-  private val listings = (1 to 40).map(i => listing(if (i % 2 == 0) Multikino else Helios, s"Film number $i", Some(2026), Seq(s"Director $i")))
+  private val listings = (1 to 40).map(i => listing(if i % 2 == 0 then Multikino else Helios, s"Film number $i", Some(2026), Seq(s"Director $i")))
 
   /** The service: every request counted; `failWith` answers the given request numbers with an
    *  error. The body is an empty result set — this spec is about which questions are asked and
@@ -44,7 +44,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
         failHost.filter(h => url.contains(h) && requests.count(_.contains(h)) == 1)
           .foreach(h => throw new HttpStatusException(503, "GET", s"https://$h/", None))
         // IMDb's suggestions as IMDb answers a title it knows nothing by; TMDB's empty result set for the rest
-        if (url.startsWith(services.enrichment.ImdbClient.SuggestionBase)) """{"d":[],"q":"x","v":1}"""
+        if url.startsWith(services.enrichment.ImdbClient.SuggestionBase) then """{"d":[],"q":"x","v":1}"""
         else """{"results":[],"crew":[],"cast":[]}"""
       })
 
@@ -230,9 +230,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val Seq(absent, refused, failing) = Seq("Absent", "Refused", "Failing").map(CandidateQuery.Title(_))
     val service = new AnyMethodByUrlHttpFetch(url =>
-      if (url.contains("Failing")) throw new HttpStatusException(503, "GET", url, None)
-      else if (url.contains("Refused")) throw new HttpStatusException(403, "GET", url, None)
-      else if (url.contains("Absent")) throw new HttpStatusException(404, "GET", url, None)
+      if url.contains("Failing") then throw new HttpStatusException(503, "GET", url, None)
+      else if url.contains("Refused") then throw new HttpStatusException(403, "GET", url, None)
+      else if url.contains("Absent") then throw new HttpStatusException(404, "GET", url, None)
       else """{"results":[],"crew":[],"cast":[]}""")
     // Two rounds: the 503 backs the host off, which would defer anything asked after it.
     fill(store(), service, gaps = _ => AnswersChanged(Set(absent, refused), Set.empty), memory = Some(memory)).round()
@@ -255,8 +255,8 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val imdb    = "v3.sg.media-imdb.com"
     val imdbDown = new AtomicBoolean(true)
     val service = new AnyMethodByUrlHttpFetch(url =>
-      if (url.contains(imdb) && imdbDown.get) throw new java.net.http.HttpTimeoutException("request timed out")
-      else if (url.contains(imdb)) """{"d":[],"q":"x","v":1}"""
+      if url.contains(imdb) && imdbDown.get then throw new java.net.http.HttpTimeoutException("request timed out")
+      else if url.contains(imdb) then """{"d":[],"q":"x","v":1}"""
       else """{"results":[],"crew":[],"cast":[]}""")
     val down = (1 to 3).map(i => CandidateQuery.Imdb(s"Down $i"))
     fill(store(), service, gaps = _ => AnswersChanged(down.toSet + CandidateQuery.Title("Answered"), Set.empty), memory = Some(memory)).round()
@@ -275,7 +275,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     var interrupt = true
     val rounds    = mutable.Buffer.empty[LookupFillRound]
     val shadow    = fill(store(), new Service, rounds = rounds,
-      gaps = s => if (interrupt) throw new InterruptedException("sleep interrupted") else modelGaps(s))
+      gaps = s => if interrupt then throw new InterruptedException("sleep interrupted") else modelGaps(s))
     noException should be thrownBy shadow.start()
     Thread.interrupted() shouldBe true // re-asserted for the executor, and cleared for this test's thread
     rounds shouldBe empty
@@ -302,8 +302,8 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     var pipelineWait = 0L   // the longest any one pipeline request waited
     var shadowAsks   = 0
     events.foreach { case (t, who) =>
-      if (t > at) clock.setTo(Instant.ofEpochMilli(t))
-      if (who == "shadow") { if (scala.util.Try(live.get("https://paced.example/x")).isSuccess) shadowAsks += 1 }
+      if t > at then clock.setTo(Instant.ofEpochMilli(t))
+      if who == "shadow" then { if scala.util.Try(live.get("https://paced.example/x")).isSuccess then shadowAsks += 1 }
       else { val before = at; pacer.get("https://paced.example/y"); pipelineWait = pipelineWait.max(at - before) }
     }
     shadowAsks shouldBe rate.allowanceOver(10.minutes)
@@ -371,7 +371,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
     val service = new AnyMethodByUrlHttpFetch(url =>
-      if (url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
+      if url.contains("/movie/77?") then throw new HttpStatusException(500, "GET", url, None)
       else """{"results":[],"crew":[],"cast":[]}""")
     def model = new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads)
     def round(): Unit = roundAskingFilm77(tmdb, service, memory, clock)
@@ -399,7 +399,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     var failing = true
     val service = new AnyMethodByUrlHttpFetch(url =>
-      if (failing && url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
+      if failing && url.contains("/movie/77?") then throw new HttpStatusException(500, "GET", url, None)
       else """{"id":77,"title":"Seventy-Seven","results":[],"crew":[],"cast":[]}""")
     def round(): Unit = roundAskingFilm77(store(), service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
@@ -413,8 +413,8 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
     val service = new AnyMethodByUrlHttpFetch(url =>
-      if (url.contains("/movie/77?") && url.contains("language=en-US")) throw new HttpStatusException(500, "GET", url, None)
-      else if (url.contains("/movie/77?")) """{"id":77,"title":"Siedemdziesiąt siedem","original_title":"Seventy-Seven","release_date":"2026-01-02","credits":{"crew":[],"cast":[]}}"""
+      if url.contains("/movie/77?") && url.contains("language=en-US") then throw new HttpStatusException(500, "GET", url, None)
+      else if url.contains("/movie/77?") then """{"id":77,"title":"Siedemdziesiąt siedem","original_title":"Seventy-Seven","release_date":"2026-01-02","credits":{"crew":[],"cast":[]}}"""
       else """{"results":[],"crew":[],"cast":[]}""")
     (1 to QuestionPolicies.RecordGiveUpFailures).foreach { _ =>
       roundAskingFilm77(tmdb, service, memory, clock)

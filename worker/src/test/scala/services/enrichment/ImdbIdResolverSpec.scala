@@ -141,7 +141,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     val resolver = ImdbIdResolverOf(cache, new ImdbClient(http = new ScriptedByUrlHttpFetch(url =>
       // The banner never reaches IMDb: only the bare film title answers.
-      if (url.toLowerCase(java.util.Locale.ROOT).contains("kino") || url.toLowerCase(java.util.Locale.ROOT).contains("azji")) """{"d":[]}"""
+      if url.toLowerCase(java.util.Locale.ROOT).contains("kino") || url.toLowerCase(java.util.Locale.ROOT).contains("azji") then """{"d":[]}"""
       else FixtureFile.resource("/fixtures/imdb/suggestion_ghost_in_the_shell.json"))))
     bus.subscribe(resolver.onImdbIdMissing)
 
@@ -163,7 +163,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val cache = mortalKombat2Cache(mortalKombat2Seeking())
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
       asked.incrementAndGet()
-      if (down.get) throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
+      if down.get then throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
       FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json")
     }, retries = scheduler, random = () => 0.0)
     val bus = new InProcessEventBus()
@@ -237,7 +237,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "wait for a spent OMDb budget's reset, past the six-hour cap, when OMDb was the rung that could not ask" in {
-    import scala.concurrent.duration._
+    import scala.concurrent.duration.*
     val spent  = new OMDbClient.BudgetSpentException(OmdbAsk.NewFilm, java.time.Instant.EPOCH, 14.hours)
     val ladder = new RuntimeException("no rung answered")
     ladder.addSuppressed(spent)
@@ -256,7 +256,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), listed)),
       normalizer = titleNormalizer))
     val resolver = ImdbIdResolverOf(cache, imdbAnswering(url =>
-      if (java.net.URLDecoder.decode(url, java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT).contains("kombat ii"))
+      if java.net.URLDecoder.decode(url, java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT).contains("kombat ii") then
         FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json")
       else """{"d":[]}"""))
 
@@ -453,8 +453,8 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(Seq(("Matrix", Some(1999), record)), normalizer = titleNormalizer)
     val cache      = HydratedMovieCache.over(repository)
     val wikidataStub = new WikidataClient(new ScriptedByUrlHttpFetch(url =>
-      if (url.contains("haswbstatement")) """{"query":{"search":[{"title":"Q83495"}]}}"""
-      else if (url.contains("wbgetentities"))
+      if url.contains("haswbstatement") then """{"query":{"search":[{"title":"Q83495"}]}}"""
+      else if url.contains("wbgetentities") then
         """{"entities":{"Q83495":{"claims":{
           |"P345":[{"mainsnak":{"datavalue":{"value":"tt0133093"}}}],
           |"P1258":[{"mainsnak":{"datavalue":{"value":"m/the_matrix"}}}],

@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class NoDefaultLocaleCaseMappingSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan._
+  import ScalaSourceScan.*
 
   /** `.toLowerCase` / `.toUpperCase` with no argument (bare or `()`): the default-locale overloads. */
   private val DefaultLocaleCaseMapping = """\.to(?:Lower|Upper)Case\b(?!\s*\((?!\s*\)))""".r

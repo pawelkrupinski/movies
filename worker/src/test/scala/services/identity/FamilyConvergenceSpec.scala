@@ -68,7 +68,7 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     FamilyConvergence.check(FamilyConvergence.sliceCorpus(slices.resolve("pl/cinema-city-kinepolis-piesek-1d2222d6"), "rules-1"),
       run.verdicts.map(v => v.key -> v).toMap, options).walked shouldBe 0
     val one   = asked.head
-    val moved = one.copy(closure = one.closure.map(r => if (r.kind == "answer") r.copy(digest = r.digest + 1) else r))
+    val moved = one.copy(closure = one.closure.map(r => if r.kind == "answer" then r.copy(digest = r.digest + 1) else r))
     thePoint {
       FamilyConvergence.check(FamilyConvergence.sliceCorpus(slices.resolve("pl/cinema-city-kinepolis-piesek-1d2222d6"), "rules-1"),
         run.verdicts.map(v => v.key -> v).toMap.updated(one.key, moved), options).walked shouldBe 1
@@ -97,7 +97,7 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
   "An add/remove flip" should "be named only where listing 1's departure, kept as the worker keeps it, gives A back" in {
     val everyone = FamilyConvergence.Subset(0, 1)
     val subsets  = Seq(FamilyConvergence.Subset(0), everyone)
-    def take(m: FamilyConvergence.Subset) = Some(if (m(1)) "tmdb:2" else "tmdb:1")
+    def take(m: FamilyConvergence.Subset) = Some(if m(1) then "tmdb:2" else "tmdb:1")
     def label(m: FamilyConvergence.Subset) = m.toSeq.map(i => s"v$i").mkString("{", ", ", "}")
     // kept on departure, it decides as when billed: B stays, no flip
     FamilyConvergence.flipOf(0, everyone, subsets, take, (_, _) => Some("tmdb:2"), label) shouldBe None

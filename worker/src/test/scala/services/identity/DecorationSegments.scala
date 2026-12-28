@@ -40,12 +40,12 @@ object DecorationSegments {
   def segments(title: String): Option[IndexedSeq[Segment]] = {
     val cuts   = Split.findAllMatchIn(title).toIndexedSeq
     val pieces = (Seq(0) ++ cuts.map(_.end)).zip(cuts.map(_.start) ++ Seq(title.length)).zipWithIndex.map { case ((from, until), i) =>
-      (title.substring(from, math.max(from, until)), if (i == 0) "edge" else kind(cuts(i - 1).group(1)), if (i == cuts.size) "edge" else kind(cuts(i).group(1)))
+      (title.substring(from, math.max(from, until)), if i == 0 then "edge" else kind(cuts(i - 1).group(1)), if i == cuts.size then "edge" else kind(cuts(i).group(1)))
     }
     val kept = pieces.foldLeft(Vector.empty[Segment]) { case (acc, (text, before, after)) =>
       val tokens = TitleContainment.tokens(text)
-      if (tokens.isEmpty) acc.lastOption.fold(acc)(last => acc.init :+ last.copy(after = if (after == "edge") last.after else after))
-      else acc :+ Segment(text.trim, tokens, if (acc.isEmpty) "edge" else before, after)
+      if tokens.isEmpty then acc.lastOption.fold(acc)(last => acc.init :+ last.copy(after = if after == "edge" then last.after else after))
+      else acc :+ Segment(text.trim, tokens, if acc.isEmpty then "edge" else before, after)
     }
     Option.when(kept.nonEmpty && kept.flatMap(_.tokens) == TitleContainment.tokens(title))(kept)
   }
@@ -60,7 +60,7 @@ object DecorationSegments {
     val offsets  = segs.scanLeft(0)(_ + _.tokens.size)
     val labelled = segs.indices.map { i =>
       val flags = (offsets(i) until offsets(i + 1)).map(aligned.decoration)
-      if (flags.forall(identity)) Some(true) else if (flags.forall(!_)) Some(false) else None
+      if flags.forall(identity) then Some(true) else if flags.forall(!_) then Some(false) else None
     }
     Option.when(labelled.forall(_.isDefined))(labelled.flatten)
   }
@@ -131,7 +131,7 @@ object DecorationSegments {
 
   /** The place a venue prior is kept by: first, last or middle, and the delimiters either side. */
   def place(segs: IndexedSeq[Segment], i: Int): String =
-    s"${if (i == 0) "first" else if (i == segs.size - 1) "last" else "middle"}|${segs(i).before}|${segs(i).after}"
+    s"${if i == 0 then "first" else if i == segs.size - 1 then "last" else "middle"}|${segs(i).before}|${segs(i).after}"
 
   /** A fitted model over the named features it was fitted on (an ablation leaves a group out). */
   final case class Model(names: Seq[String], weights: Seq[Double], cut: Double = 0.5) {
@@ -141,7 +141,7 @@ object DecorationSegments {
     /** The words left once the edge segments the model reads as decoration are cut, from either end, one segment kept;
      *  a title billing several works is left whole. */
     def inner(segs: IndexedSeq[Segment], featuresOf: Int => Seq[Feature]): Seq[String] =
-      if (billsSeveral(segs)) segs.flatMap(_.tokens)
+      if billsSeveral(segs) then segs.flatMap(_.tokens)
       else withoutDecoratedEdges(segs, segs.indices.map(i => probability(featuresOf(i)) >= cut)).flatMap(_.tokens)
   }
 

@@ -38,7 +38,7 @@ import java.nio.file.Path
  * and the smallest schedule still diverging ([[IdentityDriftModelSpec.smallest]]).
  */
 class IdentityDriftModelSpec extends AnyFlatSpec with Matchers with SeededProperties {
-  import IdentityDriftModelSpec._
+  import IdentityDriftModelSpec.*
 
   override protected val Cases: Int = 96
 
@@ -47,7 +47,7 @@ class IdentityDriftModelSpec extends AnyFlatSpec with Matchers with SeededProper
   "the worker's incremental identity" should "hold, after every step of a random life, what a whole resolve of what it holds decides, and take at every settled point what a whole resolve of the same facts takes" in {
     forSeeded(Draw) { drawn =>
       val found = divergences(drawn, allowed)
-      if (found.nonEmpty) {
+      if found.nonEmpty then {
         val least = smallest(drawn, d => divergences(d, allowed).nonEmpty)
         withClue(s"smallest schedule still diverging: ${least.schedule.steps.mkString(", ")} (boot ${least.schedule.boot}, " +
           s"${least.schedule.waves} wave(s)), divergences ${divergences(least, allowed).mkString("; ")}: ")(found shouldBe empty)
@@ -99,14 +99,14 @@ object IdentityDriftModelSpec {
     3 -> Gen.const(Step.Project("")),
     1 -> Gen.const(Step.Settle("")))
 
-  val Draw: Gen[Drawn] = for {
+  val Draw: Gen[Drawn] = for
     slice <- Gen.oneOf(Slices)
     seed  <- Gen.choose(1, 1000000)
     boot  <- Gen.oneOf(0.5, 0.7, 0.9)
     waves <- Gen.choose(1, 4)
     n     <- Gen.choose(4, 18)
     raw   <- Gen.listOfN(n, step(waves))
-  } yield Drawn(slice, seed, boot, waves, raw)
+  yield Drawn(slice, seed, boot, waves, raw)
 
   /** Each step with how many waves arrived and whether the leavers are away before it. */
   def lifeOf(steps: Seq[Step]): Seq[(Step, Int, Boolean)] = {

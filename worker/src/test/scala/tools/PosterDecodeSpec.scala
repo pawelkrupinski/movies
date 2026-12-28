@@ -40,7 +40,7 @@ class PosterDecodeSpec extends AnyFlatSpec with Matchers with ScratchDirectories
     val counted = CountingReader.registered { reader =>
       val pool = Executors.newFixedThreadPool(8)
       try {
-        implicit val ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
+        given ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
         val decodes = (1 to 8).map(_ => Future(gate.withPermit(PosterDecode.fromFile(payload))))
         Await.result(Future.sequence(decodes), SpecTimeouts.Io).flatten should have size 8
       } finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
@@ -169,6 +169,6 @@ object CountingReaderRace {
     Seq(anotherSuite, thisSuite).foreach(_.start())
     go.countDown()
     Seq(anotherSuite, thisSuite).foreach(_.join())
-    println(if (visible.get) "VISIBLE" else "ORPHAN")
+    println(if visible.get then "VISIBLE" else "ORPHAN")
   }
 }

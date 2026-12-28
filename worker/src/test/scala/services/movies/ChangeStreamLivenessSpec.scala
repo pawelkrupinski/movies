@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.readmodel.StreamApplyWait
 
 import scala.concurrent.duration.FiniteDuration
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 /**

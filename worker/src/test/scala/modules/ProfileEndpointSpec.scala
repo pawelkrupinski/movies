@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.{HttpURLConnection, InetSocketAddress, URI}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** `/profile` starts a flight recording of the running worker — the one way to see a production
  *  worker's CPU and allocation, since its JRE-only image lets nothing attach from outside. The recorder itself records
@@ -25,7 +25,7 @@ class ProfileEndpointSpec extends AnyFlatSpec with Matchers {
       val c = URI.create(s"http://127.0.0.1:${server.getAddress.getPort}/profile$query").toURL.openConnection().asInstanceOf[HttpURLConnection]
       c.setRequestMethod(method)
       val status = c.getResponseCode
-      val stream = Option(if (status < 400) c.getInputStream else c.getErrorStream)
+      val stream = Option(if status < 400 then c.getInputStream else c.getErrorStream)
       (status, stream.map(s => new String(s.readAllBytes(), "UTF-8")).getOrElse(""))
     } finally server.stop(0)
   }

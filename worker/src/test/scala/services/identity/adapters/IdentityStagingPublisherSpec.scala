@@ -46,7 +46,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   private val feed = new ChangeFeed[StagingEvent](100)
   private def moved(listing: ListingKey, before: Option[Int], after: Option[Int]) = TakeChange(listing, Some(FilmId("film")), before.map(TmdbId(_)), after.map(TmdbId(_)))
   private def decidedOn(listing: ListingKey, film: Option[Int], joined: Boolean = false) = TakeChange(listing, None, None, film.map(TmdbId(_)),
-    placing = if (joined) TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster)
+    placing = if joined then TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster)
   private var projections = 0L
   /** One written projection's change list, told to the feed. */
   private def projected(changes: TakeChange*): Unit = {
@@ -379,7 +379,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   private def refusingWrites(docs: StagingDocuments, broken: => Boolean): StagingDocuments = new StagingDocuments {
     def index()                  = docs.index()
     def bodies(ids: Seq[String]) = docs.bodies(ids)
-    def put(ds: Seq[StagingDoc]) = if (broken) throw new IllegalStateException("mongo down") else docs.put(ds)
+    def put(ds: Seq[StagingDoc]) = if broken then throw new IllegalStateException("mongo down") else docs.put(ds)
     def remove(ids: Seq[String]) = docs.remove(ids)
   }
 

@@ -1,5 +1,7 @@
 package services.identity
 
+import scala.compiletime.asMatchable
+
 import models.{Cinema, CinemaMovie, Country, Movie, SourceData, UsCinema}
 import services.movies.ScrapeListing
 import services.titles.{TitleNormalizer, TitleText}
@@ -99,13 +101,13 @@ object TitleTrace {
     Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replace("ł", "l")
 
   private def q(s: String): String = s"'$s'"
-  private def moved(before: String, after: String): String = if (before == after) s"${q(before)} (unchanged)" else s"${q(before)} → ${q(after)}"
-  private def yesNo(b: Boolean): String = if (b) "YES" else "no"
+  private def moved(before: String, after: String): String = if before == after then s"${q(before)} (unchanged)" else s"${q(before)} → ${q(after)}"
+  private def yesNo(b: Boolean): String = if b then "YES" else "no"
   /** What a title's facts fill (`services.titles.TitleFacts.Facts`), each named — empty when it bills none. Read by name
    *  ([[OlderRefs]]): a ref from before TitleFacts (2026-10-18) has none, and the tracer must compile into it. */
   private def factsOf(f: Product): String = {
-    val directors = OlderRefs.field(f, "directors").collect { case d: Seq[?] if d.nonEmpty => s"director ${d.mkString(", ")}" }
-    val runtime   = OlderRefs.field(f, "runtimeMinutes").collect { case Some(m) => s"runtime $m min" }
+    val directors = OlderRefs.field(f, "directors").map(_.asMatchable).collect { case d: Seq[?] if d.nonEmpty => s"director ${d.mkString(", ")}" }
+    val runtime   = OlderRefs.field(f, "runtimeMinutes").map(_.asMatchable).collect { case Some(m) => s"runtime $m min" }
     (directors ++ OlderRefs.optionalText(f, "originalTitle").map(t => s"original title ${q(t)}") ++ runtime ++
       OlderRefs.optionalText(f, "ageRating").map(r => s"age rating $r")).map(", " + _).mkString
   }
@@ -119,7 +121,7 @@ object TitleTrace {
   private def billingParseModule: Option[AnyRef] =
     Seq("services.titles.billing.BillingParse$", "services.billing.BillingParse$").iterator
       .flatMap(name => scala.util.Try(Class.forName(name).getField("MODULE$").get(null)).toOption).nextOption()
-  extension (s: String) private def ifEmpty(other: String): String = if (s.isEmpty) other else s
+  extension (s: String) private def ifEmpty(other: String): String = if s.isEmpty then other else s
   private val baselineIds: Set[String] = TitleRules.all.map(_.id).toSet
 
   /** `fired` (ids, in fold order) applied one by one from `from`: each rule's name, where it is defined, before and after. */
@@ -128,7 +130,7 @@ object TitleTrace {
     fired.foldLeft((Vector.empty[String], from)) { case ((lines, at), id) =>
       val rule: Option[TitleRule] = byId.get(id).flatMap(_.headOption)
       val next = rule.fold(at)(_.apply(at))
-      val where = if (baselineIds(id)) "TitleRules" else "ExtraTitleRules"
+      val where = if baselineIds(id) then "TitleRules" else "ExtraTitleRules"
       val tag = rule.flatMap(_.tag).fold("")(t => s", $t")
       (lines :+ s"    $id [$where$tag]: ${moved(at, next)}", next)
     }
@@ -149,8 +151,8 @@ object TitleTrace {
   private def headerLines(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: OlderRefTypes.RuleKeys.RefTitleRuleKey): Seq[String] = {
     val ownRules = normalizer.rules.effectiveRules.count(r => r.cinemaId.contains(ruleKey))
     val venueLabel =
-      if (cinema.displayName == AnyVenue) "no venue (no venue rules)"
-      else if (Cinema.byDisplayName.contains(cinema.displayName)) s"venue '${cinema.displayName}' (rules key $ruleKey: $ownRules rule(s) of its own)"
+      if cinema.displayName == AnyVenue then "no venue (no venue rules)"
+      else if Cinema.byDisplayName.contains(cinema.displayName) then s"venue '${cinema.displayName}' (rules key $ruleKey: $ownRules rule(s) of its own)"
       else s"venue '${cinema.displayName}', not in the roster (no venue rules)"
     Seq(s"title-trace ${country.code.toUpperCase(Locale.ROOT)} · $venueLabel", s"raw ${q(raw)}")
   }
@@ -162,20 +164,20 @@ object TitleTrace {
     val tidied = TitleText.tidy(raw)
     out += s"  tidy (entities, sentence marks, filed article): ${moved(raw, tidied)}"
     val peeled: Option[Product] = OlderRefs.call(normalizer, "facts").flatMap(OlderRefs.call(_, "peel", tidied)).collect { case p: Product => p }
-    val peeledTitle = peeled.flatMap(OlderRefs.field(_, "title")).collect { case t: String => t }.getOrElse(tidied)
+    val peeledTitle = peeled.flatMap(OlderRefs.field(_, "title")).map(_.asMatchable).collect { case t: String => t }.getOrElse(tidied)
     out += peeled.fold("  title facts: none (this ref's code has no TitleFacts)")(p =>
       s"  title facts (TitleFacts, ${country.code}'s rules): ${moved(tidied, peeledTitle)}" +
-        OlderRefs.field(p, "facts").collect { case f: Product => factsOf(f) }.getOrElse(""))
+        OlderRefs.field(p, "facts").map(_.asMatchable).collect { case f: Product => factsOf(f) }.getOrElse(""))
     val venueFired = normalizer.rules.firedPerCinema(ruleKey, peeledTitle)
-    out += (if (cinema.displayName == AnyVenue) "  venue rules: none (no venue)"
-            else s"  venue rules ($ruleKey): ${if (venueFired.isEmpty) "none fired" else ""}")
+    out += (if cinema.displayName == AnyVenue then "  venue rules: none (no venue)"
+            else s"  venue rules ($ruleKey): ${if venueFired.isEmpty then "none fired" else ""}")
     val (venueLines, afterVenue) = steps(normalizer, venueFired, peeledTitle)
     out ++= venueLines
     val (clean, tags) = ScrapeListing.cleanTitle(cinema, raw, normalizer)
     require(normalizer.cinemaClean(ruleKey, raw) == afterVenue, s"the venue rules' trace ${q(afterVenue)} is not the fold's ${q(normalizer.cinemaClean(ruleKey, raw))}")
     out += s"  format peel (FormatTags.extractFormatTags): ${moved(afterVenue, clean)}" +
-      (if (tags.nonEmpty) s" tags ${tags.mkString("[", ", ", "]")}" else " no tags") +
-      (if (filedArticleFronted(afterVenue, clean)) ", filed article fronted" else "")
+      (if tags.nonEmpty then s" tags ${tags.mkString("[", ", ", "]")}" else " no tags") +
+      (if filedArticleFronted(afterVenue, clean) then ", filed article fronted" else "")
     out += s"  = slot title ${q(clean)}"
     val listingFacts = OlderRefs.call(normalizer, "titleFacts", cinema, raw).collect { case f: Product => factsOf(f) }.getOrElse("")
     out += s"  = listing facts${listingFacts.stripPrefix(",").ifEmpty(" none")}"
@@ -186,7 +188,7 @@ object TitleTrace {
   private def canonicalSection(normalizer: TitleNormalizer, clean: String): Seq[String] = {
     val (canonicalLines, _) = steps(normalizer, normalizer.rules.firedCanonical(clean), clean.trim)
     "2. canonical tier — the slot key (TitleNormalizer.sanitize)" +:
-      ((if (canonicalLines.isEmpty) Seq("    none fired") else canonicalLines) :+ s"  = slot key ${q(normalizer.sanitize(clean))}")
+      ((if canonicalLines.isEmpty then Seq("    none fired") else canonicalLines) :+ s"  = slot key ${q(normalizer.sanitize(clean))}")
   }
 
   /** 3. the search strip; also the lookup query it ends in. */
@@ -196,7 +198,7 @@ object TitleTrace {
     val recased = normalizer.recase(clean)
     out += s"  recase (banner-aware): ${moved(clean, recased)}"
     val (searchLines, folded) = steps(normalizer, normalizer.rules.firedSearch(recased), recased)
-    if (searchLines.isEmpty) out += "    no strip fired" else out ++= searchLines
+    if searchLines.isEmpty then out += "    no strip fired" else out ++= searchLines
     val apiQuery = normalizer.apiQuery(recased)
     // The fold reads the billing's work once the rules have folded (TitleRuleSet.query): a piece cut, they fold the rest again.
     val stripped = billingWork(folded.trim).filter(_ != folded.trim).fold(folded) { work =>
@@ -229,7 +231,7 @@ object TitleTrace {
         s", billsAHouse ${yesNo(ListingShape.billsAHouse(listing))}, relays ${yesNo(ListingShape.relays(listing, lower))}" +
         s", billsASilentFilm ${yesNo(ListingShape.billsASilentFilm(listing))}, programme slot ${billingReader[Option[String]]("programmeSlot", "ListingShape", "programmeSlotOf")(raw).fold("none")(q)}",
       s"  pieces ${IdentityMeasures.pieces(raw).map(q).mkString("[", ", ", "]")}",
-      s"  billedBeside a film titled as each search candidate: ${if (beside.isEmpty) "none" else ""}") ++
+      s"  billedBeside a film titled as each search candidate: ${if beside.isEmpty then "none" else ""}") ++
       beside.map { case (c, why) => s"    ${q(c)}: $why" }
   }
 
@@ -238,7 +240,7 @@ object TitleTrace {
     val queries = CandidateQueries.of(Evidence.of(listing, None))
     def of(kind: String)(pick: PartialFunction[CandidateQuery, String]): String = {
       val texts = queries.collect(pick)
-      s"  $kind ${if (texts.isEmpty) "none" else texts.map(q).mkString(", ")}"
+      s"  $kind ${if texts.isEmpty then "none" else texts.map(q).mkString(", ")}"
     }
     Seq("5. searches",
       of("identity title searches (IdentityMeasures.searchQueries):") { case CandidateQuery.Title(t) => t },
@@ -252,10 +254,10 @@ object TitleTrace {
     val violations = CinemaSlotInvariants.violations(SourceData(title = Some(clean)))
     Seq("6. corpus-shape findings (before any allowlist)",
       "  SearchQueryMarkersSpec: " + (
-        if (SearchQueryMarkers.billsSeveralFilms(raw)) "exempt (bills several films)"
-        else if (markers.isEmpty) "none"
+        if SearchQueryMarkers.billsSeveralFilms(raw) then "exempt (bills several films)"
+        else if markers.isEmpty then "none"
         else s"searches ${q(query)} (${markers.map(m => s"$m → ${SearchQueryMarkers.strippedBy(m)}").mkString(", ")})"),
-      s"  CinemaSlotInvariantsSpec (title): ${if (violations.isEmpty) "none" else violations.mkString(", ")}")
+      s"  CinemaSlotInvariantsSpec (title): ${if violations.isEmpty then "none" else violations.mkString(", ")}")
   }
 
   private val FiledArticle = """(?i)^(the|a|an|der|die|das|ein|eine|le|la|les|el|los|las|il|lo)\s""".r

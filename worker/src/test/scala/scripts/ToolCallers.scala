@@ -4,7 +4,7 @@ import tools.CommandLine
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import scala.util.matching.Regex
 
@@ -73,8 +73,8 @@ object ToolCallers {
     checked.collect { case (call, line) if line.accepts(call.args).isLeft => s"${call.file}: ${call.tool} ${call.args.mkString(" ")}" }
 
   /** The tool's declared command line (or commands), if it reads its arguments through one. */
-  def commandLineOf(tool: String): Option[CommandLine.Grammar] = for {
+  def commandLineOf(tool: String): Option[CommandLine.Grammar] = for
     module <- Try(Class.forName(s"$tool$$")).toOption
     method <- Try(module.getMethod("commandLine")).toOption
-  } yield method.invoke(module.getField("MODULE$").get(null)).asInstanceOf[CommandLine.Grammar]
+  yield method.invoke(module.getField("MODULE$").get(null)).asInstanceOf[CommandLine.Grammar]
 }

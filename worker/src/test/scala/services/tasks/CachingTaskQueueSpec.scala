@@ -6,11 +6,11 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.EnqueueResult
 
 class CachingTaskQueueSpec extends AnyFlatSpec with Matchers {
-  import TaskType._
+  import TaskType.*
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 
@@ -57,7 +57,7 @@ class CachingTaskQueueSpec extends AnyFlatSpec with Matchers {
     val delegate = new CountingQueue {
       var failNext = true
       override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant, notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =
-        if (failNext) { failNext = false; enqueueCalls += 1; EnqueueResult.Failed("mongo down") }
+        if failNext then { failNext = false; enqueueCalls += 1; EnqueueResult.Failed("mongo down") }
         else super.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
     }
     val q = new CachingTaskQueue(delegate)

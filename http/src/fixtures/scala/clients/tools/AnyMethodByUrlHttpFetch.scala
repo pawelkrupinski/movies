@@ -7,7 +7,7 @@ import tools.HttpFetch
  *  GET-only [[ScriptedByUrlHttpFetch]]'s twin for a subject that also POSTs (IMDb's GraphQL, a
  *  wiring whose leaf every client shares), where a refused POST would fail the spec for the
  *  wrong reason. Count or record inside `respond` to observe the traffic. */
-class AnyMethodByUrlHttpFetch(respond: String => String) extends HttpFetch {
+open class AnyMethodByUrlHttpFetch(respond: String => String) extends HttpFetch {
   override def get(url: String): String = respond(url)
   override def post(url: String, body: String, contentType: String): String = respond(url)
 }

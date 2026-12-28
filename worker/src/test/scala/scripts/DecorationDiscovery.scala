@@ -2,9 +2,9 @@ package scripts
 
 import testsupport.SourceTrees
 import models.Country
-import services.identity._
+import services.identity.*
 import services.identity.measures.ListingShape
-import services.identity.measures._
+import services.identity.measures.*
 import models.ListingKey
 import services.titles.{TitleContainment, TitleNormalizer}
 import services.titles.rules.{ExtraTitleRules, MatchReach, RuleScope, TitleRule, TitleRuleSet, TitleRules}
@@ -57,7 +57,7 @@ object DecorationDiscovery {
     def lost: Int = count(Lost); def unjudged: Int = count(Unjudged)
     def kept: Boolean = unanswered == 0 && right >= 1 && wrong == 0 && switched == 0
     def outcome: String =
-      if (unanswered > 0) s"unmeasured ($unanswered unanswered)" else if (kept) "kept" else if (wrong > 0 || switched > 0) "rejected" else "no gain"
+      if unanswered > 0 then s"unmeasured ($unanswered unanswered)" else if kept then "kept" else if wrong > 0 || switched > 0 then "rejected" else "no gain"
   }
 
   val Right = "right"; val Wrong = "wrong"; val Switched = "switched"; val Lost = "lost"; val Unjudged = "unjudged"
@@ -78,7 +78,7 @@ object DecorationDiscovery {
       .filterNot(c => edges.stripsRealTitle(c.side, c.run))
     // a run that only ever bills as part of a longer one ("dismember the" inside "dismember the alamo") is that run
     all.filterNot(c => all.exists(o => o.side == c.side && o.run.size > c.run.size && o.films == c.films && o.venues == c.venues &&
-      (if (c.side == "prefix") o.run.startsWith(c.run) else o.run.endsWith(c.run))))
+      (if c.side == "prefix" then o.run.startsWith(c.run) else o.run.endsWith(c.run))))
   }
 
   /** Every known title's leading and trailing token runs, up to [[TitleDecorationsLearner.CandidateRun]] words. */
@@ -91,13 +91,13 @@ object DecorationDiscovery {
     /** Whether a known title STARTS with `run` (a prefix) or ENDS with it (a suffix): stripping it there would cut
      *  that film's own title ("vol 2" off "Kill Bill: Vol. 2"). */
     def stripsRealTitle(side: String, run: Seq[String]): Boolean =
-      if (side == "prefix") prefixes(run) else suffixes(run)
+      if side == "prefix" then prefixes(run) else suffixes(run)
   }
 
   /** Whether `searched` bills `candidate`'s run at its edge, with words left beside it. */
   def carries(candidate: Candidate, searched: String): Boolean = {
     val ts = TitleContainment.tokens(searched)
-    ts.size > candidate.run.size && (if (candidate.side == "prefix") ts.startsWith(candidate.run) else ts.endsWith(candidate.run))
+    ts.size > candidate.run.size && (if candidate.side == "prefix" then ts.startsWith(candidate.run) else ts.endsWith(candidate.run))
   }
 
   // ── the rule ──────────────────────────────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ object DecorationDiscovery {
    *  when it does not strip the run off every carrier it was built on. */
   def ruleFor(candidate: Candidate, carriers: Seq[String]): Option[Proposal] = {
     val n = candidate.run.size
-    val spellings = carriers.flatMap(surfaceWords).filter(_.size > n).map(ws => if (candidate.side == "prefix") ws.take(n) else ws.takeRight(n))
+    val spellings = carriers.flatMap(surfaceWords).filter(_.size > n).map(ws => if candidate.side == "prefix" then ws.take(n) else ws.takeRight(n))
       .filter(_.map(w => TitleContainment.tokens(w).mkString) == candidate.run)
     Option.when(spellings.nonEmpty) {
       val words = candidate.run.indices.map { i =>
@@ -125,16 +125,16 @@ object DecorationDiscovery {
       }
       val body = words.mkString("""[^\p{L}\p{N}]+""")
       val pattern =
-        if (candidate.side == "prefix") s"""(?iu)^[\\s\\[(]*$body(?![\\p{L}\\p{N}])[\\s\\-–—:|/.,;)\\]]+(?=[\\p{L}\\p{N}„"“'(\\[])"""
+        if candidate.side == "prefix" then s"""(?iu)^[\\s\\[(]*$body(?![\\p{L}\\p{N}])[\\s\\-–—:|/.,;)\\]]+(?=[\\p{L}\\p{N}„"“'(\\[])"""
         else s"""(?iu)(?<=[\\p{L}\\p{N}\\p{M})\\]."'”!?])[\\s\\-–—:|/.,;(\\[]+$body[\\s)\\].!]*$$"""
       val id = s"xtra-discovered-${candidate.side}-${candidate.run.mkString("-")}"
       val rule = TitleRule(id, RuleScope.GlobalStructural, None, pattern, "", reach = MatchReach.FirstMatch, order = 0,
-        note = Some(s"'${if (candidate.side == "prefix") s"${candidate.text} <film>" else s"<film> ${candidate.text}"}' — discovered around " +
+        note = Some(s"'${if candidate.side == "prefix" then s"${candidate.text} <film>" else s"<film> ${candidate.text}"}' — discovered around " +
           s"${candidate.films} unmatched titles at ${candidate.venues} venue(s) (${candidate.examples.take(3).mkString(", ")})"))
       Proposal(candidate, rule, carriers.distinct.sorted.map(c => c -> rule(c).trim))
     }.filter(p => p.examples.forall { case (from, to) =>
       val ts = TitleContainment.tokens(from)
-      TitleContainment.tokens(to) == (if (candidate.side == "prefix") ts.drop(n) else ts.dropRight(n))
+      TitleContainment.tokens(to) == (if candidate.side == "prefix" then ts.drop(n) else ts.dropRight(n))
     })
   }
 
@@ -147,10 +147,10 @@ object DecorationDiscovery {
    *  there was none is right or wrong by `labelled` (a double programme's is wrong whatever the labels say), else
    *  unjudged; a lost take is lost; a different film is switched. */
   def judge(before: String, after: String, billsSeveral: => Boolean, labelled: => TakeJudgements.Verdict): Option[String] =
-    if (before == after) None
-    else if (after.isEmpty) Some(Lost)
-    else if (before.nonEmpty) Some(Switched)
-    else if (billsSeveral) Some(Wrong)
+    if before == after then None
+    else if after.isEmpty then Some(Lost)
+    else if before.nonEmpty then Some(Switched)
+    else if billsSeveral then Some(Wrong)
     else Some(labelled match {
       case TakeJudgements.Verdict.Confirmed => Right
       case TakeJudgements.Verdict.Denied    => Wrong
@@ -282,7 +282,7 @@ object DecorationDiscovery {
     val min    = arguments.requiredInt("min-remainders")
     val labels = tools.IdentityJudgements.labels()
     val benches = CaptureReplay.all().map(new Bench(_, labels))
-    println(s"TMDB gaps: ${if (CaptureReplay.asksLive) "asked live" else "NOT asked (no TMDB_API_KEY) — a proposal asking one is unmeasured"}")
+    println(s"TMDB gaps: ${if CaptureReplay.asksLive then "asked live" else "NOT asked (no TMDB_API_KEY) — a proposal asking one is unmeasured"}")
     val lexicon  = benches.flatMap(_.lexicon).distinct
     val titles   = benches.flatMap(_.unmatched)
     val every    = TitleRules.all ++ ExtraTitleRules.all
@@ -310,7 +310,7 @@ object DecorationDiscovery {
     val kept = evaluations.filter(_.kept).map(_.proposal)
     println(s"kept ${kept.size}: ${kept.map(_.rule.id).mkString(", ")}")
     arguments.path("report").foreach(p => Files.writeString(p, report(evaluations, "test/resources/fixtures/identity-unmatched"), StandardCharsets.UTF_8))
-    if (apply && kept.nonEmpty) {
+    if apply && kept.nonEmpty then {
       Files.writeString(RulesSource, splice(Files.readString(RulesSource, StandardCharsets.UTF_8), kept), StandardCharsets.UTF_8)
       println(s"wrote ${kept.size} rule(s) into $RulesSource")
     }

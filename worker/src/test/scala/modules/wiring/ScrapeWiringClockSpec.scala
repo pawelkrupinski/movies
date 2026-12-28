@@ -30,7 +30,7 @@ class ScrapeWiringClockSpec extends AnyFlatSpec with Matchers {
     def fetch()(using ListingLedger): Seq[CinemaMovie] = nextDay
   }
 
-  for (eligible <- Seq(false, true))
+  for eligible <- Seq(false, true) do
     s"recordingScraper (fallback-eligible = $eligible)" should "judge thinness on the wiring's clock" in {
       val wiring = new FixtureTestWiring("08-06-2026")
       wiring.recordingScraper(scraper, eligible).fetch()

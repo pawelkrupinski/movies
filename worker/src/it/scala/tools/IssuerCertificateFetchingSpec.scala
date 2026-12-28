@@ -34,7 +34,7 @@ class IssuerCertificateFetchingSpec extends AnyFlatSpec with Matchers with Befor
 
   private lazy val harness = settings.HarnessConfiguration.resolve()
 
-  import IssuerCertificateFetchingSpec._
+  import IssuerCertificateFetchingSpec.*
 
   "a fetch to a server that omits its intermediate" should "succeed when the process's main enabled issuer fetching" in {
     val (exit, output) = handshake(applied = Some(IssuerCertificateFetching.Enabled))
@@ -93,7 +93,7 @@ class IssuerCertificateFetchingSpec extends AnyFlatSpec with Matchers with Befor
   // Closing its stdin is the servers' JVM's signal to stop and delete what it minted.
   override def afterAll(): Unit = try lifecycle.run(started.foreach { serving =>
     serving.process.getOutputStream.close()
-    if (!serving.process.waitFor(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)) serving.process.destroyForcibly()
+    if !serving.process.waitFor(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) then serving.process.destroyForcibly()
   }) finally super.afterAll()
 
   private def handshake(applied: Option[IssuerCertificateFetching], jvmOptions: Seq[String] = Nil): (Int, String) =
@@ -214,11 +214,11 @@ object IssuerCertificateFetchingServers {
 object IssuerCertificateFetchingProbe {
   def main(args: Array[String]): Unit = {
     val Array(policy, url) = args
-    if (policy != IssuerCertificateFetchingSpec.NoPolicy) IssuerCertificateFetching.valueOf(policy).applyToJvm()
+    if policy != IssuerCertificateFetchingSpec.NoPolicy then IssuerCertificateFetching.valueOf(policy).applyToJvm()
     val budget  = java.time.Duration.ofMillis(SpecTimeouts.Run.toMillis)
     val outcome = Try(println(s"fetched: ${new RealHttpFetch(requestTimeoutFor = _ => budget, connectTimeoutFor = _ => budget).get(url)}"))
     outcome.failed.foreach(_.printStackTrace(System.out))
     System.out.flush()
-    System.exit(if (outcome.isSuccess) 0 else 1)
+    System.exit(if outcome.isSuccess then 0 else 1)
   }
 }

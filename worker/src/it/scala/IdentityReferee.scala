@@ -61,8 +61,8 @@ object IdentityReferee {
     val denials = Seq("year" -> yearFar, "director" -> deny("director"), "runtime" -> runtimeFar, "season" -> seasonAfter,
       "originalTitleYear" -> originalYearFar, "house" -> house, "titleNumber" -> titleNumber)
       .collect { case (name, true) => name }
-    if (house || denials.sizeIs >= 2) (Verdict.Wrong, denials)
-    else if (agree.nonEmpty && denials.isEmpty) (Verdict.Right, Nil)
+    if house || denials.sizeIs >= 2 then (Verdict.Wrong, denials)
+    else if agree.nonEmpty && denials.isEmpty then (Verdict.Right, Nil)
     else (Verdict.Unknown, denials)
   }
 }

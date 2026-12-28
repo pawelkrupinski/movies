@@ -32,12 +32,12 @@ final class CachedPosters(dir: Path, live: Option[TmdbClient], language: String,
       val kept = images.resolve(sha1(url))
       val err  = images.resolve(sha1(url) + ".err")
       def copy(from: Path) = { val to = TempDirectories.createFile("poster-", ".img"); Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING); to }
-      if (Files.exists(kept)) Right(copy(kept))
-      else if (Files.exists(err) || offline) Left(PosterFailure.Http4xx)
+      if Files.exists(kept) then Right(copy(kept))
+      else if Files.exists(err) || offline then Left(PosterFailure.Http4xx)
       else CachedPosters.this.fetch.fetch(url) match {
         case Right(file) => Files.createDirectories(images); Files.copy(file, kept, StandardCopyOption.REPLACE_EXISTING); Right(file)
         case Left(reason) =>
-          if (!PosterHashing.Passing(reason)) { Files.createDirectories(images); Files.writeString(err, reason) }
+          if !PosterHashing.Passing(reason) then { Files.createDirectories(images); Files.writeString(err, reason) }
           Left(reason)
       }
     }
@@ -46,7 +46,7 @@ final class CachedPosters(dir: Path, live: Option[TmdbClient], language: String,
   /** A film's TMDB posters in the languages production asks for (its country's, English, none), from the cache else live. */
   def posters(tmdbId: TmdbId): Seq[TmdbClient.PosterImage] = {
     val file = films.resolve(s"$tmdbId.json")
-    val all = if (Files.exists(file))
+    val all = if Files.exists(file) then
       (Json.parse(Files.readString(file)) \ "posters").asOpt[JsArray].toSeq.flatMap(_.value).map { p =>
         TmdbClient.PosterImage((p \ "p").as[String], (p \ "l").asOpt[String], 0.667, 0.0, 0, (p \ "v").asOpt[Int].getOrElse(0))
       }

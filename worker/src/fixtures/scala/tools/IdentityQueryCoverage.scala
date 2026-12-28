@@ -29,8 +29,8 @@ object IdentityQueryCoverage {
     /** Served, but only by a remembered failed read: replayable, and no evidence. */
     def failedReads: Seq[Request] = served.filter(_.failedRead)
 
-    def lookupShare: Double  = if (lookups == 0) 1.0 else answerableLookups.toDouble / lookups
-    def requestShare: Double = if (requests == 0) 1.0 else answeredRequests.toDouble / requests
+    def lookupShare: Double  = if lookups == 0 then 1.0 else answerableLookups.toDouble / lookups
+    def requestShare: Double = if requests == 0 then 1.0 else answeredRequests.toDouble / requests
     def met: Boolean         = gaps.isEmpty
 
     def gapsByHost: Seq[(String, Int)] = gaps.groupBy(_.host).view.mapValues(_.size).toSeq.sortBy { case (h, n) => (-n, h) }
@@ -42,8 +42,8 @@ object IdentityQueryCoverage {
         rs.groupBy(_.host).view.mapValues(_.size).toSeq.sortBy { case (h, c) => (-c, h) }.map { case (h, c) => s"$h $c" }.mkString(", ")
       f"$label%-8s lookups ${n(answerableLookups)}/${n(lookups)} answerable (${pct(lookupShare)}), " +
         s"requests ${n(answeredRequests)}/${n(requests)} served (${pct(requestShare)}" +
-        (if (failedReads.isEmpty) ")" else s", ${failedReads.size} of them by a remembered failed read: ${byHost(failedReads)})") +
-        (if (met) " — GATE MET" else s" — ${gaps.size} gap(s): ${byHost(gaps)}; e.g. " + gaps.take(3).map(_.query).mkString(" | "))
+        (if failedReads.isEmpty then ")" else s", ${failedReads.size} of them by a remembered failed read: ${byHost(failedReads)})") +
+        (if met then " — GATE MET" else s" — ${gaps.size} gap(s): ${byHost(gaps)}; e.g. " + gaps.take(3).map(_.query).mkString(" | "))
     }
   }
 

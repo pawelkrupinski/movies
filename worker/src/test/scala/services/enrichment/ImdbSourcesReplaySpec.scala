@@ -4,7 +4,7 @@ import clients.tools.FixtureFile
 import models.{Imdb, ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.enrichment.RatingReplay._
+import services.enrichment.RatingReplay.*
 import services.movies.CaffeineMovieCache
 import tools.{HttpFetch, HttpStatusException, RoutingHttpFetch}
 
@@ -39,7 +39,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
       val id      = """"id":"([^"]+)"""".r.findFirstMatchIn(body).map(_.group(1)).getOrElse("")
       val details = body.contains("TitleDetails")
       def refused = throw new HttpStatusException(403, "POST", url, None)
-      if (details) id match {
+      if details then id match {
         case "tt1" | "tt4" | "tt5" => fixture("imdb/identity_record_kuzma.json")
         case "tt2" | "tt7"         => fixture("imdb/identity_record_snow_leopard.json")
         case "tt3" | "tt6"         => refused
@@ -111,7 +111,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
     "?s="        -> fixture("omdb/search_too_many_results.json"),
     "?i="        -> fixture("omdb/id_incorrect.json")), getOnly = true)
   private val omdbHttp: HttpFetch = new clients.tools.ScriptedByUrlHttpFetch(url =>
-    if (url.contains("Broken")) throw new HttpStatusException(503, "GET", url, None) else omdbAnswers.get(url))
+    if url.contains("Broken") then throw new HttpStatusException(503, "GET", url, None) else omdbAnswers.get(url))
 
   private def omdbClient(budget: OmdbBudget = OmdbBudget.Unmetered) =
     new OMDbClient(omdbHttp, apiKey = Some(settings.OmdbApiKey("test-key")), budget = budget)

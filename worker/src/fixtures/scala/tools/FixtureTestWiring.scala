@@ -5,7 +5,7 @@ import clients.tools.FakeHttpFetch
 import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository}
 import services.readmodel.{InMemoryReadModelRepository, ReadModelReader, ReadModelWriter}
 
-class FixtureTestWiring(val fixture: String) extends TestWiring with RecordedWorld {
+open class FixtureTestWiring(val fixture: String) extends TestWiring with RecordedWorld {
   override lazy val httpFetch: HttpFetch = new FakeHttpFetch(fixture)
   // Enrichment (TMDB/IMDb/RT/…) now draws from a SEPARATE phase-labelled chain in
   // production; in fixture replay it must replay from the SAME `FakeHttpFetch`, or
@@ -105,7 +105,7 @@ class FixtureTestWiring(val fixture: String) extends TestWiring with RecordedWor
    *  correctness is guarded by `FilmScheduleEndToEndSpec` (boots the real
    *  pipeline and asserts it equals the file). See `ReadModelSnapshot`. */
   def bootFromSnapshotOrPipeline(): Unit =
-    if (ReadModelSnapshot.exists()) {
+    if ReadModelSnapshot.exists() then {
       ReadModelSnapshot.loadInto(readModelRepository, ReadModelSnapshot.read())
       webReadModel.reload()
     } else {

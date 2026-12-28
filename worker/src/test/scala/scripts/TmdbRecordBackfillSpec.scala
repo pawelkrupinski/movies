@@ -14,10 +14,10 @@ import tools.{HttpStatusException, MutableClock, ReplyTap, TestWiring}
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
-  import TmdbRecordBackfill._
+  import TmdbRecordBackfill.*
 
   private def clock = new MutableClock(TestWiring.FixedInstant)
   /** The film every fixture tree holds TMDB's localized record of: Mulholland Drive, cast and language in it. */

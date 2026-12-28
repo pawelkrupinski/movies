@@ -115,12 +115,12 @@ object IdentityGateImpact {
     val answers = gate.trees.map(t => new IdentityCalibrationData.TmdbAnswers(Seq(t.resolve(s"enrichment-$country")).filter(Files.isDirectory(_)),
       Map.empty, IdentityCalibrationData.languageOf(models.Country.byCode(country).get)))
     listed.flatMap { r =>
-      for {
+      for
         tmdbId <- (r \ "tmdbId").asOpt[Int]
         tmdb   <- (r \ "tmdb").asOpt[JsObject]
-      } yield (r \ "id").as[String] -> {
+      yield (r \ "id").as[String] -> {
         val stored = searches(tmdb)
-        if (stored.nonEmpty) stored
+        if stored.nonEmpty then stored
         else answers.fold(Seq.empty[TitleSearch]) { a =>
           val search = (q: String) => a.search(q).map(_.map(h => Hit(TmdbId(h.id), h.title, h.originalTitle, h.year, h.popularity)))
           (r \ "venues").as[Seq[JsValue]].map(v => StoredIdentityConfidence.listing(slot(v))).filter(_.title.trim.nonEmpty)
@@ -145,17 +145,17 @@ object IdentityGateImpact {
     rated.flatMap { r =>
       val venues = (r \ "venues").as[Seq[JsValue]].map(v => (v \ "venue").as[String] -> StoredIdentityConfidence.listing(slot(v)))
       val found  = measured.getOrElse((r \ "id").as[String], Nil)
-      for {
+      for
         tmdbId <- (r \ "tmdbId").asOpt[Int]
         tmdb   <- (r \ "tmdb").asOpt[JsObject]
         p      <- StoredIdentityConfidence.of(StoredIdentityConfidence.film(slot(tmdb)), venues, found, gate.calibration)
         if !gate.calibration.showsRatings(p)
-      } yield {
+      yield {
         val ls = venues.flatMap { case (venue, l) => gate.labelled.getOrElse((country, venue, IdentityMeasures.key(l.title)), Nil) }
           .filter(_.tmdbId.forall(_ == tmdbId))
         val verdict =
-          if (ls.exists(_.status == "contradicted")) "contradicted"
-          else if (ls.exists(_.status == "corroborated")) "corroborated"
+          if ls.exists(_.status == "contradicted") then "contradicted"
+          else if ls.exists(_.status == "corroborated") then "corroborated"
           else "unlabelled"
         Hidden(r, venues, tmdbId, p, verdict, found)
       }
@@ -168,6 +168,6 @@ object IdentityGateImpact {
     val facts = Seq(venues.flatMap(_._2.year).distinct.mkString("/"), venues.flatMap(_._2.runtime).distinct.mkString("/"),
       venues.flatMap(_._2.directors).distinct.take(2).mkString("/")).mkString(" · ")
     val search = hidden.found.find(_.titleKey == IdentityMeasures.key(l.title)).fold("no search")(s => s"rank ${s.rank.fold("-")(_.toString)} rivals ${s.rivals}")
-    f"- ${l.title} [$venue${if (venues.size > 1) s" +${venues.size - 1}" else ""}] · $facts · ${hidden.tmdbId} ${t.title.getOrElse("")} (${t.originalTitle.getOrElse("")}) ${t.releaseYear.fold("")(_.toString)} ${t.runtimeMinutes.fold("")(_.toString)}m ${t.director.take(1).mkString} · $search · ${hidden.probability}%.2f · ${hidden.verdict}"
+    f"- ${l.title} [$venue${if venues.size > 1 then s" +${venues.size - 1}" else ""}] · $facts · ${hidden.tmdbId} ${t.title.getOrElse("")} (${t.originalTitle.getOrElse("")}) ${t.releaseYear.fold("")(_.toString)} ${t.runtimeMinutes.fold("")(_.toString)}m ${t.director.take(1).mkString} · $search · ${hidden.probability}%.2f · ${hidden.verdict}"
   }
 }

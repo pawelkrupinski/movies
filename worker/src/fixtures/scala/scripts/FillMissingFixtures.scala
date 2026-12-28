@@ -4,8 +4,8 @@ import models.Country
 import tools.{HttpFetch, InMemoryFleetHostPace, MissingFixtureFill, MissingFixtures, RealHttpFetch, TlsTrust}
 
 import java.nio.file.{Files, Path}
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 /**
  * A hermetic leg's convergence row's pre-suite fill (country-convergence-leg.yml), or a `Convergence fill` row: fetch,
@@ -60,7 +60,7 @@ object FillMissingFixtures {
     val tree          = s"enrichment-${country.code}"
     val configuration = settings.ProcessConfiguration.resolve()
     val harness       = new settings.HarnessConfiguration(configuration.env)
-    val listed = if (Files.isRegularFile(list))
+    val listed = if Files.isRegularFile(list) then
       Files.readAllLines(list).asScala.toSeq.flatMap(MissingFixtures.Refetch.parse)
     else Nil
     val gaps = listed.map(_._2)

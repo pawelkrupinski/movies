@@ -8,7 +8,7 @@ import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMov
 
 import java.net.URLDecoder
 import java.time.{Clock, Instant, ZoneOffset}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.ThePoint.thePoint
 
@@ -30,10 +30,10 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
    *  tomatoURL for `?i=`, which must never reach the row. Key present so the calls fire. */
   private def omdbStub: OMDbClient = new OMDbClient(
     http = new clients.tools.ScriptedByUrlHttpFetch(url =>
-      if (url.contains("?t=")) {
+      if url.contains("?t=") then {
         val t = URLDecoder.decode(url.split("[?&]").find(_.startsWith("t=")).map(_.drop(2)).getOrElse(""), "UTF-8")
         s"""{"Title":"$t","imdbID":"tt0133093","Response":"True"}"""
-      } else if (url.contains("?i="))
+      } else if url.contains("?i=") then
         s"""{"tomatoURL":"$RtUrl","Response":"True"}"""
       else """{"Response":"False","Error":"Movie not found!"}"""),
     apiKey = Some(settings.OmdbApiKey("test-key"))

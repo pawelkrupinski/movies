@@ -49,7 +49,7 @@ import tools.MongoWriteErrors
  * `close()` in its shutdown hook; each repository's own `close()` becomes a
  * no-op when it borrowed the database from here.
  */
-class MongoConnection(
+open class MongoConnection(
     settings: MongoConnectionSettings,
     required: MongoRequirement,
     // An externally-owned `MongoClient` to bind this database view to, SHARED

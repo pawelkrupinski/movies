@@ -22,7 +22,7 @@ import services.cinemas.pl.FilmwebShowtimesClient
 import tools.{CachingDetailFetch, HttpStatusException}
 
 import java.time.{Instant, LocalDateTime}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecClock.given
 import tools.ThePoint.thePoint

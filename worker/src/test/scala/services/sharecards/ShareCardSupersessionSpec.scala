@@ -114,7 +114,7 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     val entered = new java.util.concurrent.CountDownLatch(1)
     val release = new java.util.concurrent.CountDownLatch(1)
     override def fetch(url: String): Either[String, java.nio.file.Path] = {
-      if (url == held) { entered.countDown(); release.await() }
+      if url == held then { entered.countDown(); release.await() }
       super.fetch(url)
     }
   }

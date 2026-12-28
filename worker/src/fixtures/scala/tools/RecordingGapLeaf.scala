@@ -12,7 +12,7 @@ import scala.jdk.CollectionConverters.*
  *
  *  A tool file of scripts/identity-slice (scripts/identity-slice-tool-files.txt): it is dropped into every ref the
  *  slice decides under, so it reads nothing newer than [[FailingHttpFetch]]'s no-argument constructor and [[HttpFetch]]'s four abstract-or-oldest members. */
-class RecordingGapLeaf(onMiss: RecordingGapLeaf.Miss => String) extends FailingHttpFetch() { // every member is overridden: the fake base only keeps the port's named-fake lineage
+open class RecordingGapLeaf(onMiss: RecordingGapLeaf.Miss => String) extends FailingHttpFetch() { // every member is overridden: the fake base only keeps the port's named-fake lineage
   import RecordingGapLeaf.{Miss, Request}
 
   private val count = new AtomicLong()
@@ -36,7 +36,7 @@ class RecordingGapLeaf(onMiss: RecordingGapLeaf.Miss => String) extends FailingH
 
   private def miss(miss: Miss): String = {
     count.incrementAndGet()
-    if (seen.add(miss.request)) order.add(miss.request)
+    if seen.add(miss.request) then order.add(miss.request)
     onMiss(miss)
   }
 }

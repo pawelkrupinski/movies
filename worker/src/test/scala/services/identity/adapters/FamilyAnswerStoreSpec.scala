@@ -10,7 +10,7 @@ import services.identity.vocabulary.VoterFamily
 import tools.MutableClock
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.{Answer, ScreeningDays}
 
 /** What another family answered is read back as filed — and a question never filed is a gap, never "no film"; a search

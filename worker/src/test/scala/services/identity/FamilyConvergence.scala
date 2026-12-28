@@ -8,7 +8,7 @@ import tools.UnmatchedClusters
 
 import java.nio.file.{Files, Path}
 import scala.collection.concurrent.TrieMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Random
 import services.identity.vocabulary.{ContentHash, Dependency}
 import services.identity.measures.Listing
@@ -61,7 +61,7 @@ object FamilyConvergence {
   /** The cost of each of `entries`: its recorded walk seconds, else the average a member costs in the recorded ones. */
   def costOf(entries: Seq[FamilyIndex.Entry], recorded: Map[String, Double]): Seq[Double] = {
     val known = entries.filter(e => recorded.contains(e.name))
-    val rate  = if (known.isEmpty) 1.0 else known.map(e => recorded(e.name)).sum / known.map(_.members.size).sum
+    val rate  = if known.isEmpty then 1.0 else known.map(e => recorded(e.name)).sum / known.map(_.members.size).sum
     entries.map(e => recorded.getOrElse(e.name, rate * e.members.size))
   }
 
@@ -87,9 +87,9 @@ object FamilyConvergence {
    *  subset's decisions fired (what a change must reach to move it, [[Options.reach]]) and the walk's seconds. */
   final case class Verdict(family: String, key: Long, tier: String, subsets: Int, flips: Seq[Flip], closure: Seq[Read],
                            rules: Seq[String] = Nil, seconds: Double = 0)
-  implicit val flipFormat: OFormat[Flip]       = Json.using[Json.WithDefaultValues].format[Flip]
-  implicit val readFormat: OFormat[Read]       = Json.format[Read]
-  implicit val verdictFormat: OFormat[Verdict] = Json.using[Json.WithDefaultValues].format[Verdict]
+  given flipFormat: OFormat[Flip]       = Json.using[Json.WithDefaultValues].format[Flip]
+  given readFormat: OFormat[Read]       = Json.format[Read]
+  given verdictFormat: OFormat[Verdict] = Json.using[Json.WithDefaultValues].format[Verdict]
 
   /** Whether any of `rules` matches any of `patterns` (`*` any run): scripts/identity_what_if.py's `matches`, the
    *  what-if's rule roots read the same way. */
@@ -99,7 +99,7 @@ object FamilyConvergence {
   }
 
   def load(path: Path): Map[Long, Verdict] =
-    if (!Files.exists(path)) Map.empty
+    if !Files.exists(path) then Map.empty
     else Json.parse(Files.readString(path)).as[Seq[Verdict]].map(v => v.key -> v).toMap
   def save(path: Path, verdicts: Seq[Verdict]): Unit = { val _ = Files.writeString(path, Json.prettyPrint(Json.toJson(verdicts.sortBy(_.family)))) }
 
@@ -143,7 +143,7 @@ object FamilyConvergence {
       // whole corpus's 375-listing family holds GBs per resolve) alone, its subsets side by side
       val (small, large) = entries.indices.partition(entries(_).members.sizeIs <= options.exhaustive)
       val walkedSmall =
-        if (options.threads <= 1) small.map(i => i -> verdictOf(cache, entries(i), 1))
+        if options.threads <= 1 then small.map(i => i -> verdictOf(cache, entries(i), 1))
         else {
           val pool = tools.DaemonExecutors.boundedEC("family-convergence", options.threads)
           try small.map(i => i -> pool.submit(() => verdictOf(cache, entries(i), 1))).map((i, f) => i -> f.get)
@@ -194,12 +194,12 @@ object FamilyConvergence {
     /** Every flip of a family's members, in either take, over the populations `lattice` resolved. */
     private def flipsOf(members: Seq[Listing], subsets: Seq[Subset], lattice: Lattice): Seq[Flip] = {
       def label(subset: Subset) = subset.toSeq.map(members(_).venue).mkString("{", ", ", "}")
-      for {
+      for
         (stage, pick) <- Seq[(String, ((Takes, Takes)) => Takes)]("model" -> (_._1), "final" -> (_._2))
         own           <- members.indices
         flip          <- flipOf(own, everyone(members), subsets, subset => pick(lattice.takes(subset)).get(members(own).key).flatten,
                            (subset, gone) => pick(lattice.takesWith(subset, Subset(gone))).get(members(own).key).flatten, label)
-      } yield Flip(stage, s"${members(own).venue} | ${members(own).rawTitle}", flip._1, flip._2, lattice.rulesOf(members(own).key))
+      yield Flip(stage, s"${members(own).venue} | ${members(own).rawTitle}", flip._1, flip._2, lattice.rulesOf(members(own).key))
     }
 
     /** One family's populations resolved, each once: its two takes, what the walk read (the closure) and the rules that fired. */
@@ -219,15 +219,15 @@ object FamilyConvergence {
 
       /** Every one of `subsets` resolved, on `inner` threads when it is more than one. */
       def takesOfAll(subsets: Seq[Subset], inner: Int): Unit =
-        if (inner <= 1) subsets.foreach(takes)
+        if inner <= 1 then subsets.foreach(takes)
         else SpecPool.using(inner) { pool => subsets.map(s => pool.submit(() => takes(s))).foreach(_.get) }
 
       // `subset` billed, and `gone` of the family departed: kept beside it as the worker keeps a departed listing
       // ([[ListingRetention.retained]], a billed listing relating to it by title), else absent
       def takesWith(subset: Subset, gone: Subset): (Takes, Takes) = {
         val billed = subset.toSeq.map(members)
-        val kept   = if (gone.isEmpty) Nil else ListingRetention.retained(gone.toSeq.map(members), billed, reads.normalizer)
-        if (gone.nonEmpty && kept.isEmpty) takes(subset)
+        val kept   = if gone.isEmpty then Nil else ListingRetention.retained(gone.toSeq.map(members), billed, reads.normalizer)
+        if gone.nonEmpty && kept.isEmpty then takes(subset)
         else memo.getOrElseUpdate((subset, Subset(kept.map(l => members.indexWhere(_.key == l.key))*)), resolvePresent(billed ++ kept))
       }
 
@@ -264,8 +264,8 @@ object FamilyConvergence {
    *  levels 0..k and n-k..n of a middling one, seeded arrival orders of a larger one. */
   private def subsetsOf(members: Seq[Listing], options: Options): (String, Seq[Subset]) = {
     val n = members.size
-    if (n <= options.exhaustive) (s"lattice 2^$n", (0 until (1 << n)).map(mask => Subset(members.indices.filter(i => (mask & (1 << i)) != 0)*)))
-    else if (n <= 63) {
+    if n <= options.exhaustive then (s"lattice 2^$n", (0 until (1 << n)).map(mask => Subset(members.indices.filter(i => (mask & (1 << i)) != 0)*)))
+    else if n <= 63 then {
       def choose(k: Int) = members.indices.combinations(k).map(Subset(_*)).toSeq
       (s"levels 0-${options.levels}", (0 to options.levels).flatMap(k => choose(k) ++ choose(k).map(everyone(members) -- _)).distinct)
     } else {
@@ -348,7 +348,7 @@ object FamilyConvergence {
     val (parsed, cachePath, rules, dirs, corpusArgs) = parse(args.toList, Options(), None, "head", Nil, CorpusArgs())
     val options = corpusArgs.costs.fold(parsed)(file => parsed.copy(costs = loadCosts(file, parsed.orders)))
     val cache   = cachePath.fold(Map.empty[Long, Verdict])(load)
-    if (corpusArgs.country.nonEmpty) checkRecording(corpusArgs, rules, cachePath, cache, options)
+    if corpusArgs.country.nonEmpty then checkRecording(corpusArgs, rules, cachePath, cache, options)
     else checkSlices(dirs, corpusArgs.out, rules, cachePath, cache, options)
   }
 
@@ -367,12 +367,12 @@ object FamilyConvergence {
     run.verdicts.groupBy(_.tier.takeWhile(_ != ' ')).toSeq.sortBy(_._1).foreach { case (tier, vs) =>
       println(s"## ${country.code} tier $tier: ${vs.size} families, ${vs.map(_.subsets).sum} subsets") }
     printFlips(run)
-    if (run.lacking.nonEmpty) println(s"## ${country.code} the recording lacks ${run.lacking.size} answer(s), read as unknown")
+    if run.lacking.nonEmpty then println(s"## ${country.code} the recording lacks ${run.lacking.size} answer(s), read as unknown")
   }
 
   private def shardNote(options: Options): String = options.shard.fold("")({ case (i, n) => s", shard $i/$n" })
   private def reachNote(options: Options): String =
-    options.reach.fold("")(p => s", reach ${if (p.contains("*")) "ALL" else p.size.toString + " rule pattern(s)"}")
+    options.reach.fold("")(p => s", reach ${if p.contains("*") then "ALL" else p.size.toString + " rule pattern(s)"}")
 
   /** Each family's walk: what a change reaching its rules costs (scripts/ci/family_reach.py prices a commit by it). */
   private def walksTsv(run: Run): String =
@@ -388,7 +388,7 @@ object FamilyConvergence {
       val started = tools.Stopwatch.start()
       val run     = check(sliceCorpus(dir, rules), cached, options)
       cached ++= run.verdicts.map(v => v.key -> v)
-      if (run.lacking.nonEmpty) println(s"# ${dir.getFileName}: LACKS ${run.lacking.size} answer(s), cut it again: ${run.lacking.take(5).mkString("; ")}")
+      if run.lacking.nonEmpty then println(s"# ${dir.getFileName}: LACKS ${run.lacking.size} answer(s), cut it again: ${run.lacking.take(5).mkString("; ")}")
       println(f"# ${dir.getFileName}: ${run.verdicts.size} families, ${run.walked} walked, ${run.reused} reused, ${run.flips.size} flip(s), " +
         f"${started.seconds}%.1fs")
       printFlips(run)
@@ -412,10 +412,10 @@ object FamilyConvergence {
       val (venue, raw) = listing.indexOf(" | ") match { case -1 => (listing, ""); case i => (listing.take(i), listing.drop(i + 3)) }
       val rules = fs.flatMap(_._2.rules).distinct.sorted
       val note = fs.map { case (_, f) => s"${f.stage} ${f.kind}" }.distinct.sorted.mkString(", ") + s" [${fs.head._1.tier}] ${fs.head._1.family}" +
-        (if (rules.isEmpty) "" else s" rules: ${rules.mkString(" ")}")
+        (if rules.isEmpty then "" else s" rules: ${rules.mkString(" ")}")
       Seq("family", country, "", slice, venue, raw, fs.head._2.witness, "", "", note).map(_.replace('\t', ' ').replace('\n', ' ')).mkString("\t")
     }
-    ((if (header) Seq(this.header) else Nil) ++ rows).map(_ + "\n").mkString
+    ((if header then Seq(this.header) else Nil) ++ rows).map(_ + "\n").mkString
   }
 
   /** A recording's whole corpus (a hermetic leg's pinned pair), prod's filed answers from the unmatched-cluster capture

@@ -3,7 +3,7 @@ package integration
 import org.scalatest.Assertions.cancel
 import tools.Sleep
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.util.{Failure, Success, Try}
 import scala.util.control.NonFatal
 

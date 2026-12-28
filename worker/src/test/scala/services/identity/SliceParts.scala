@@ -1,7 +1,7 @@
 package services.identity
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * THE REAL-FAMILY SPECS IN PARTS: [[TitleRelationSpec]], [[ReadSetClosureSpec]] and [[PopulationMonotonicitySpec]] each
@@ -28,7 +28,7 @@ object SliceParts {
   val UnmeasuredSeconds = 2.5
 
   lazy val costs: Map[String, Double] =
-    if (!Files.exists(CostsFile)) Map.empty
+    if !Files.exists(CostsFile) then Map.empty
     else Files.readAllLines(CostsFile).asScala.toSeq.map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#")).map { line =>
       val Array(name, seconds) = line.split("\t", 2)
       name -> seconds.trim.toDouble
@@ -55,7 +55,7 @@ object SliceParts {
   /** The slices of `dirs` that `part` checks. */
   def of(part: Int, dirs: Seq[Path]): Seq[Path] = {
     require(part == All || (1 to Count).contains(part), s"part $part: not 1 to $Count, nor All")
-    if (part == All) dirs else { val cut = parts(dirs); dirs.filter(cut(_) == part) }
+    if part == All then dirs else { val cut = parts(dirs); dirs.filter(cut(_) == part) }
   }
 
   /** Whether `part` holds the spec's checks of no single slice. */

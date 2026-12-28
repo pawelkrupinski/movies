@@ -27,9 +27,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     def over(requests: LiveAsks.Requests): IdentityLookups = new PagelessLookups {
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
         asked += 1
-        if (fail) {
+        if fail then {
           val read = () => scala.util.Try(new LiveAsks.Counted(new FailingHttpFetch((_, _) => new java.net.SocketTimeoutException("slow")), requests).get(failing))
-          if (elsewhere) { val thread = java.util.concurrent.Executors.newSingleThreadExecutor(); try thread.submit(() => read()).get() finally thread.shutdown() }
+          if elsewhere then { val thread = java.util.concurrent.Executors.newSingleThreadExecutor(); try thread.submit(() => read()).get() finally thread.shutdown() }
           else read()
         }
         answer

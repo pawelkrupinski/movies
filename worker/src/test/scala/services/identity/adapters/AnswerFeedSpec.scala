@@ -24,9 +24,9 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     private val filed   = new java.util.concurrent.atomic.AtomicLong()
     private val changes = new java.util.concurrent.ConcurrentSkipListMap[Long, String]()
     def version: Long = filed.get
-    def noteFiled(id: String): Unit = { changes.put(filed.incrementAndGet(), id); while (changes.size > kept) changes.pollFirstEntry(); () }
+    def noteFiled(id: String): Unit = { changes.put(filed.incrementAndGet(), id); while changes.size > kept do changes.pollFirstEntry(); () }
     def changedSince(version: Long): Option[Set[String]] = {
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       Option.when(changes.isEmpty || version >= changes.firstKey - 1 || version >= filed.get)(changes.tailMap(version, false).values.asScala.toSet)
     }
   }
@@ -44,7 +44,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     val tmdbHeard, venueHeard = mutable.ArrayBuffer.empty[String]
     val tmdbExpected, venueExpected = mutable.ArrayBuffer.empty[String]
     tmdb.onChanged(tmdbHeard += _)
-    feed.subscribe(key => if (VenuePageIndex.isKey(key)) venueHeard += key)
+    feed.subscribe(key => if VenuePageIndex.isKey(key) then venueHeard += key)
     val tmdbValues = mutable.Map.empty[String, Seq[Int]]
 
     val random = new scala.util.Random(20261024L)
@@ -62,7 +62,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
                   before.noteFiled(AgreementStage.recordReadId(TmdbId(film)))
         case 3 => val (imdbId, ids) = (s"tt${random.nextInt(4)}", Seq(random.nextInt(3) + 1))   // moves only when its films do
                   tmdb.question(TmdbStore.findId(ImdbId(imdbId)), ids.map(id => Hit(TmdbId(id), s"film $id", None, Some(2000), 1.0)))
-                  if (!tmdbValues.get(imdbId).contains(ids)) { tmdbValues(imdbId) = ids; tmdbExpected += TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(ImdbId(imdbId))) }
+                  if !tmdbValues.get(imdbId).contains(ids) then { tmdbValues(imdbId) = ids; tmdbExpected += TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(ImdbId(imdbId))) }
         case 4 => val key = VenuePageIndex.keyOf("kinoteka", s"https://kinoteka.pl/film/${random.nextInt(4)}|$step")
                   feed.publish(key)   // what the worker's VenuePageIndex `changed` does at a settle
                   venueExpected += key
@@ -142,7 +142,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
 
   it should "count a filing under every key it names, one version each" in {
     val feed  = new FiledAnswerFeed
-    val named = feed.view(key => if (key == "both") Seq("a", "b") else Nil)
+    val named = feed.view(key => if key == "both" then Seq("a", "b") else Nil)
     Seq("none", "both").foreach(feed.publish)
     named.version shouldBe 2
     named.changedSince(0) shouldBe Some(Set("a", "b"))

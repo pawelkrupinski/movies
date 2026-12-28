@@ -15,7 +15,7 @@ import scala.jdk.CollectionConverters.*
 class ShareCardStableFilesSpec extends AnyFlatSpec with Matchers {
 
   private def files(dir: Path): Seq[String] =
-    if (!Files.isDirectory(dir)) Nil else Files.list(dir).iterator.asScala.filter(Files.isRegularFile(_)).map(_.getFileName.toString).toSeq.sorted
+    if !Files.isDirectory(dir) then Nil else Files.list(dir).iterator.asScala.filter(Files.isRegularFile(_)).map(_.getFileName.toString).toSeq.sorted
 
   private def everything(rig: Rig): Seq[String] =
     Seq("" -> rig.store.root, ".base/" -> rig.store.root.resolve(ShareCardStore.BaseDir), ".posters/" -> rig.store.root.resolve(ShareCardStore.PosterDir))

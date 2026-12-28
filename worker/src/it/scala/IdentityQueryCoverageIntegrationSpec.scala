@@ -6,10 +6,10 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.ParallelReplays
 import services.titles.TitleNormalizer
-import tools._
+import tools.*
 
 import java.nio.file.Files
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.util.Try
 
 /**
@@ -102,7 +102,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
     val results = ParallelReplays(hardClusters ++ full, within = 60.minutes, parallelism = ParallelReplays.ManyReplays)(coverageOf(_)).map(reported)
     // Never vacuous: every corpus asked something.
     results.filter(_.requests == 0).map(_.label) shouldBe empty
-    if (strict) withClue(results.filterNot(_.met).map(_.line).mkString("\n", "\n", "\n")) {
+    if strict then withClue(results.filterNot(_.met).map(_.line).mkString("\n", "\n", "\n")) {
       results.filterNot(_.met).map(_.label) shouldBe empty
     }
   }
@@ -125,7 +125,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
     val before = measure(corpus, "-before")
 
     val wire = new RecordingGapLeaf(miss =>
-      throw new HttpStatusException(404, if (miss.request.body.isDefined) "POST" else "GET", miss.request.url, None))
+      throw new HttpStatusException(404, if miss.request.body.isDefined then "POST" else "GET", miss.request.url, None))
     val country = corpus.country
     val storage = ConvergenceStorage.mongo(mongoTarget, s"idq-${corpus.label}-record", TitleNormalizer.forCountry(country),
       services.movies.MovieChangeStream.Debounce.forCountry(country))

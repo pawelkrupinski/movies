@@ -1,14 +1,14 @@
 package scripts
 
-import services.identity._
-import services.identity.measures._
+import services.identity.*
+import services.identity.measures.*
 import services.lookupfill.TmdbIdentityLookups
 import models.{ListingKey, TmdbId}
 import services.titles.TitleNormalizer
 import tools.UnmatchedClusters
 
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{CandidateQuery, Hit}
 
 /**
@@ -18,7 +18,7 @@ import services.identity.vocabulary.{CandidateQuery, Hit}
  * measure), and counted as a gap otherwise: a measure with more gaps than its control is unmeasured, never guessed.
  */
 final class CaptureReplay(val capture: UnmatchedClusters.Capture, live: Option[IdentityLookups]) {
-  import CaptureReplay._
+  import CaptureReplay.*
 
   val normalizer: TitleNormalizer = TitleNormalizer.forCountry(capture.country)
   private val queries = new ConcurrentHashMap[CandidateQuery, Seq[Hit]](capture.queries.asJava)
@@ -33,7 +33,7 @@ final class CaptureReplay(val capture: UnmatchedClusters.Capture, live: Option[I
     var rounds = 0
     var result = (Seq.empty[UnmatchedClusters.Take], Int.MaxValue)
     var done   = false
-    while (!done) {
+    while !done do {
       val cap     = answered
       val lookups = new UnmatchedClusters.Replay(cap)
       val (takes, outcomeQueries, outcomeFilms) = measure(cap, lookups)
@@ -114,13 +114,13 @@ object CaptureReplay {
   def spliced(base: Seq[ResolverDecision], was: Seq[ResolverDecision], now: Seq[ResolverDecision]): Seq[ResolverDecision] = {
     val same    = was.map(outcome).toSet
     val changed = now.filterNot(d => same(outcome(d))).flatMap(_.members)
-    if (changed.isEmpty) base else {
+    if changed.isEmpty then base else {
       val parent = scala.collection.mutable.HashMap.empty[ListingKey, ListingKey]
       def find(key: ListingKey): ListingKey = {
         var root = parent.getOrElseUpdate(key, key)
-        while (parent(root) != root) root = parent(root)
+        while parent(root) != root do root = parent(root)
         var at = key
-        while (parent(at) != root) { val next = parent(at); parent(at) = root; at = next }
+        while parent(at) != root do { val next = parent(at); parent(at) = root; at = next }
         root
       }
       (base ++ was ++ now).foreach(d => d.members.headOption.foreach(first => d.members.foreach(key => parent(find(key)) = find(first))))

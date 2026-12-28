@@ -15,7 +15,7 @@ import FakeChunkedScraper.CircuitBlockMs
 
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.EmptyListing
 import models.Enqueued
 import tools.ThePoint.thePoint
@@ -27,7 +27,7 @@ import tools.ThePoint.thePoint
  * the supersession/conflict guard, and partial reduce on an abandoned run.
  */
 class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValues {
-  import HandlerOutcome._
+  import HandlerOutcome.*
 
   private val cinema = Multikino
   private val cinemaName    = cinema.displayName
@@ -61,8 +61,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       noSchedule += s.emptyListing == EmptyListing.NoScheduleListed
       val scraped = scala.util.Try(s.fetch())
       published += scraped.getOrElse(Seq.empty)
-      if (!fallbackServes) scraped.get
-      if (publishFails) throw new IllegalStateException("archive write failed")
+      if !fallbackServes then scraped.get
+      if publishFails then throw new IllegalStateException("archive write failed")
       ()
     }, clock, chunkStore, venueCadence = Some(venueCadence), staleAfter = stale)
     export stack.{queue, store, freshness, planner, chunkH, reduceH, coord, reaper}
@@ -492,7 +492,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
    *  not completed), returning how many were claimable. */
   private def claimAllWaiting(queue: InMemoryTaskQueue, at: Instant): Int = {
     var n = 0
-    while (queue.claim(WorkerId("probe"), 30.seconds, at).isDefined) n += 1
+    while queue.claim(WorkerId("probe"), 30.seconds, at).isDefined do n += 1
     n
   }
 
@@ -534,7 +534,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   private def failingWrites(key: String, times: Int) = new InMemoryChunkScrapeStore {
     private var left = times
     override def storeChunk(cinema: String, runId: ChunkRunId, k: String, chunk: StoredChunk, now: Instant): Unit =
-      if (k == key && left > 0) { left -= 1; throw new RuntimeException("mongo blip") }
+      if k == key && left > 0 then { left -= 1; throw new RuntimeException("mongo blip") }
       else super.storeChunk(cinema, runId, k, chunk, now)
   }
 

@@ -15,8 +15,8 @@ import tools.{ForwardingHttpFetch, HttpFetch, HttpStatusException, MutableClock,
 import java.time.temporal.ChronoUnit
 import java.time.{Duration, Instant, LocalDate}
 import scala.collection.mutable
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 import tools.ThePoint.thePoint
 
 /** TMDB's change lists keep the normalized store current: a held film whose edits touch its record,
@@ -24,7 +24,7 @@ import tools.ThePoint.thePoint
  *  across each country's day from its own phase, resumes across restarts, and skips no day. Over
  *  TMDB's own recorded change answers, and a synthetic change list of known films a day. */
 class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
-  import TmdbChangesSweepSpec._
+  import TmdbChangesSweepSpec.*
 
   private def fixture(name: String) = FixtureFile.read(s"test/resources/fixtures/tmdb/$name")
   private val changeList = fixture("movie_changes_2026-09-28_page1.json")
@@ -35,14 +35,14 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
    *  a record or credits for anything fetched again. */
   private final class Recorded(unreadable: Set[Int] = Set.empty) extends Tmdb {
     def answer(path: String, url: String): String =
-      if (path == "/3/movie/changes") changeListPage(url)
-      else if (path.endsWith("/changes")) editsOf(path.split('/')(3).toInt)
-      else if (path.startsWith("/3/movie/")) """{"id":1,"title":"Nowy tytuł","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
-      else if (path.startsWith("/3/person/")) """{"crew":[{"id":1782278,"title":"A","department":"Directing","release_date":"2026-01-01"}]}"""
+      if path == "/3/movie/changes" then changeListPage(url)
+      else if path.endsWith("/changes") then editsOf(path.split('/')(3).toInt)
+      else if path.startsWith("/3/movie/") then """{"id":1,"title":"Nowy tytuł","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
+      else if path.startsWith("/3/person/") then """{"crew":[{"id":1782278,"title":"A","department":"Directing","release_date":"2026-01-01"}]}"""
       else "{}"
 
     private def changeListPage(url: String): String =
-      if (url.contains("page=1&") || url.endsWith("page=1")) changeList else """{"results":[],"total_pages":57}"""
+      if url.contains("page=1&") || url.endsWith("page=1") then changeList else """{"results":[],"total_pages":57}"""
 
     private def editsOf(filmId: Int): String = filmId match {
       case id if unreadable(id) => throw new IllegalStateException("unparseable")
@@ -71,7 +71,7 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     /** A tick a minute, as the schedule runs them, until `until`: when each ran and what it asked. */
     def tickUntil(until: String): Seq[(Instant, Int)] = {
       val ticks = mutable.Buffer.empty[(Instant, Int)]
-      while (clock.instant().isBefore(Instant.parse(until))) {
+      while clock.instant().isBefore(Instant.parse(until)) do {
         ticks += clock.instant() -> current.tick().asked
         clock.advance(Duration.ofMinutes(1))
       }
@@ -214,7 +214,7 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     val recorded = new Recorded
     val w = new World(new Tmdb {
       def answer(path: String, url: String): String =
-        if (down.get) throw new tools.HttpStatusException(503, "GET", url, None) else recorded.answer(path, url)
+        if down.get then throw new tools.HttpStatusException(503, "GET", url, None) else recorded.answer(path, url)
     })
     w.current.tick().run shouldBe tools.TickRun.Incomplete
     down.set(false)
@@ -243,19 +243,19 @@ object TmdbChangesSweepSpec {
     def of(day: LocalDate): Seq[Int] = (0 until perDay).map(day.toEpochDay.toInt * 100000 + _)
     private val Window = "start_date=([0-9-]+)&end_date=([0-9-]+)&page=([0-9]+)".r.unanchored
     def answer(path: String, url: String): String =
-      if (path == "/3/movie/changes") url match {
+      if path == "/3/movie/changes" then url match {
         case Window(_, _, page) if page.toInt > TmdbChangesSweep.LastListPage =>
           throw new HttpStatusException(400, "GET", url, None)
         case Window(from, to, page) =>
-          if (page == "1") windows += from -> to
+          if page == "1" then windows += from -> to
           val films = LocalDate.parse(from).datesUntil(LocalDate.parse(to).plusDays(1)).iterator().asScala.toSeq.flatMap(of)
           val slice = films.slice((page.toInt - 1) * 100, page.toInt * 100)
           s"""{"results":[${slice.map(id => s"""{"id":$id}""").mkString(",")}],"total_pages":${((films.size + 99) / 100).max(1)}}"""
         case _ => throw new IllegalArgumentException(url)
       }
-      else if (path.endsWith("/changes")) {
+      else if path.endsWith("/changes") then {
         val id = path.split('/')(3).toInt
-        if (refusals.getOrElse(id, 0) < refuse.getOrElse(id, 0)) {
+        if refusals.getOrElse(id, 0) < refuse.getOrElse(id, 0) then {
           refusals(id) = refusals.getOrElse(id, 0) + 1
           throw new HttpStatusException(429, "GET", url, None)
         }

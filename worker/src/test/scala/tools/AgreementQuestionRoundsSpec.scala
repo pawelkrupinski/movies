@@ -27,8 +27,8 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     val family: VoterFamily = VoterFamily.Wiki
     def titled(text: String): Seq[SourceHit] = Nil
     def directedBy(name: String): Seq[SourceHit] =
-      if (s"director|$name" == Blackholed._2) { blackholedAsks.incrementAndGet(); throw new java.net.SocketTimeoutException("timed out after 30s") }
-      else if (answeringAsks.incrementAndGet() <= failFirst) throw new java.net.SocketTimeoutException("timed out after 30s")
+      if s"director|$name" == Blackholed._2 then { blackholedAsks.incrementAndGet(); throw new java.net.SocketTimeoutException("timed out after 30s") }
+      else if answeringAsks.incrementAndGet() <= failFirst then throw new java.net.SocketTimeoutException("timed out after 30s")
       else Seq(SourceHit("Q1", "A film", None, Some(2025)))
     def record(id: String): Option[SourceRecord] = None
   }
@@ -84,8 +84,8 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
   private final class Held(val family: VoterFamily, release: CountDownLatch, counts: String => Boolean, holds: String => Boolean) extends FamilySource {
     def titled(text: String): Seq[SourceHit] = Nil
     def directedBy(name: String): Seq[SourceHit] = {
-      if (counts(name)) release.countDown()
-      if (holds(name) && !release.await(SpecTimeouts.Settle.toMillis, TimeUnit.MILLISECONDS))
+      if counts(name) then release.countDown()
+      if holds(name) && !release.await(SpecTimeouts.Settle.toMillis, TimeUnit.MILLISECONDS) then
         throw new java.net.SocketTimeoutException(s"'$name' held past ${SpecTimeouts.Settle}")
       Seq(SourceHit("Q1", "A film", None, Some(2025)))
     }
@@ -98,7 +98,7 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     val perFamily = 4
     val families  = VoterFamily.values.toSeq
     val inFlight  = new CountDownLatch(families.size * perFamily)
-    val questions = for { family <- families; n <- 1 to perFamily } yield family -> s"director|Director $n"
+    val questions = for  family <- families; n <- 1 to perFamily  yield family -> s"director|Director $n"
     val store     = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned, feed = new services.tmdb.FiledAnswerFeed)
     val sources   = families.map(f => f -> new Held(f, inFlight, counts = _ => true, holds = _ => true)).toMap
     val asked     = new AgreementQuestionRounds(store, sources, "spec", perFamily = perFamily).run(openOf(store, questions.toSet))(identity)

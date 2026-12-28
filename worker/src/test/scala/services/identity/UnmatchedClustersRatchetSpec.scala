@@ -25,7 +25,7 @@ class UnmatchedClustersRatchetSpec extends AnyFlatSpec with Matchers with tools.
   names.foreach { name =>
     "the unmatched-cluster ratchet" should name in {
       assumeInScope(UnmatchedClustersRatchet.Countries.toSeq*)
-      if (name == names.last) run.rightSummary.foreach(info(_))
+      if name == names.last then run.rightSummary.foreach(info(_))
       run.checks.find(_.name == name).getOrElse(fail(s"no check $name")).failure.foreach(fail(_))
     }
   }

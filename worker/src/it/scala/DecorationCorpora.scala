@@ -1,7 +1,7 @@
 package integration
 
 import scripts.IdentityCalibrationData.{TmdbAnswers, languageOf}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import models.ListingKey
 import tools.{ConvergenceStorage, IntegrationMongoTarget}
@@ -13,7 +13,7 @@ import services.identity.vocabulary.TitleDecorations
  *  `IdentityDecorationTokens`): every country's listings with memoised lookups (the recording, its gaps asked live with
  *  the live-gaps key), the recorded film records' titles, and a resolve of them all under a decoration set. */
 final class DecorationCorpora(configuration: settings.ProcessConfiguration, storages: tools.Collected[ConvergenceStorage]) {
-  import DecorationCorpora._
+  import DecorationCorpora.*
 
   private val harness = new settings.HarnessConfiguration(configuration.env)
 

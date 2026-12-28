@@ -107,10 +107,10 @@ object IdentityDecorationTokens {
     val counts = mutable.Map.empty[(String, String), Int].withDefaultValue(0)
     val examples = corpora.byKey.toSeq.filter { case (k, _) => taken(k).film.startsWith("tmdb:") }
       .map { case (k @ (cc, _), x) => (cc, x.venue, x.rawTitle) -> (k, x) }.toMap.toSeq.sortBy(_._1).flatMap { case ((cc, venue, raw), (k, x)) =>
-        val example = if (double(base, x)) { counts((cc, "double")) += 1; None }
+        val example = if double(base, x) then { counts((cc, "double")) += 1; None }
         else DecorationTokens.words(raw).zip(DecorationTokens.align(raw, taken(k).titles)).map { case (ws, a) => Example(cc, venue, raw, ws, a) }
-        if (example.isEmpty && !double(base, x)) counts((cc, "unaligned or ambiguous")) += 1
-        example.foreach(e => counts((cc, if (e.aligned.clean) "clean" else "decorated")) += 1)
+        if example.isEmpty && !double(base, x) then counts((cc, "unaligned or ambiguous")) += 1
+        example.foreach(e => counts((cc, if e.aligned.clean then "clean" else "decorated")) += 1)
         example
       }
     (examples, counts)
@@ -125,7 +125,7 @@ object IdentityDecorationTokens {
     def exact(e: Example, inner: Seq[String]) = inner == e.aligned.inner
     test.groupBy(_.cc).toSeq.sortBy(_._1).map { case (cc, es) =>
       val dec = es.filterNot(_.aligned.clean)
-      def rate(xs: Seq[Example], f: Example => Boolean) = if (xs.isEmpty) "-" else f"${xs.count(f)}/${xs.size}"
+      def rate(xs: Seq[Example], f: Example => Boolean) = if xs.isEmpty then "-" else f"${xs.count(f)}/${xs.size}"
       s"$cc: model ${rate(es, e => exact(e, model.inner(e.words, spread)))} (decorated ${rate(dec, e => exact(e, model.inner(e.words, spread)))}), " +
         s"no strip ${rate(es, e => exact(e, e.words.map(_.token)))}, learned decorations ${rate(es, learnedExact(base, _))} (decorated ${rate(dec, learnedExact(base, _))})"
     }
@@ -133,12 +133,12 @@ object IdentityDecorationTokens {
 
   /** The edge runs a model strips off the unmatched listings, as proposals for the detector: (side, run, films, venues, listings), most films first. */
   private def proposals(base: TitleDecorations, unmatched: Seq[(Key, Listing)])(innerOf: (Key, Listing) => Option[Seq[String]]) = {
-    val known = (r: (String, Seq[String])) => (if (r._1 == "prefix") base.prefixes else base.suffixes)(r._2)
+    val known = (r: (String, Seq[String])) => (if r._1 == "prefix" then base.prefixes else base.suffixes)(r._2)
     unmatched.flatMap { case (k, x) =>
       innerOf(k, x).toSeq.flatMap { inner =>
         val tokens = TitleContainment.tokens(x.rawTitle)
         val start  = tokens.indexOfSlice(inner)
-        if (start < 0) Nil
+        if start < 0 then Nil
         else Seq("prefix" -> tokens.take(start), "suffix" -> tokens.drop(start + inner.size)).filter(_._2.nonEmpty).filterNot(known).map(run => run -> (x.venue, inner))
       }
     }.groupMap(_._1)(_._2).toSeq.map { case ((side, run), seen) => (side, run.mkString(" "), seen.map(_._2).distinct.size, seen.map(_._1).distinct.size, seen.size) }
@@ -172,7 +172,7 @@ object IdentityDecorationTokens {
     private val priorCounts = mutable.HashMap.empty[(String, String), (Int, Int)].withDefaultValue((0, 0))
     segTrainExamples.foreach(x => x.segs.indices.foreach { i =>
       val p = (x.e.venue, DecorationSegments.place(x.segs, i)); val (d, n) = priorCounts(p)
-      priorCounts(p) = (d + (if (x.labels(i)) 1 else 0), n + 1)
+      priorCounts(p) = (d + (if x.labels(i) then 1 else 0), n + 1)
     })
     private val searchOf: (String, String) => Option[Seq[Seq[String]]] = (cc, text) => corpora.answers.get(cc).flatMap(_.search(text))
       .map(_.map(h => TitleContainment.tokens(h.title)))
@@ -198,7 +198,7 @@ object IdentityDecorationTokens {
         def recordWordShare(tokens: Seq[String]) = tokens.count(recordWords).toDouble / math.max(1, tokens.size)
         def venuePrior(place: String) = {
           val (d, n) = priorCounts((x.venue, place))
-          val (dd, nn) = own.filter(_._1 == place).fold((d, n)) { case (_, dec) => (d - (if (dec) 1 else 0), n - 1) }
+          val (dd, nn) = own.filter(_._1 == place).fold((d, n)) { case (_, dec) => (d - (if dec then 1 else 0), n - 1) }
           (dd + 1.0) / (nn + 2.0)
         }
         val directorWords = x.directors.flatMap(TitleContainment.tokens).filter(_.length >= 3).toSet
@@ -230,7 +230,7 @@ object IdentityDecorationTokens {
         val dec = accDec.count { case (x, fs) => m.inner(x.segs, fs) == x.e.aligned.inner }
         val props = proposalsOf((k, _) => unmatchedSegs.get(k).map(pairs => m.inner(pairs.map(_._2).toIndexedSeq, i => pairs(i)._1)))
         LineFile.write(out.resolve(s"proposals-segments$name.tsv"), "side\tdecoration\tfilms\tvenues\ttitles", props.map(_.productIterator.mkString("\t")))
-        if (name == "all") Files.writeString(out.resolve("segment-model.json"), Json.prettyPrint(Json.obj("names" -> m.names, "weights" -> m.weights)) + "\n")
+        if name == "all" then Files.writeString(out.resolve("segment-model.json"), Json.prettyPrint(Json.obj("names" -> m.names, "weights" -> m.weights)) + "\n")
         (name, s"segments $name: held-out exact $acc/${testFeatures.size} (decorated $dec/${accDec.size}); ${props.size} proposal runs", m)
       }
     }

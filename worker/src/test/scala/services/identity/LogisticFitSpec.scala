@@ -8,12 +8,12 @@ class LogisticFitSpec extends AnyFlatSpec with Matchers {
   // y follows feature 1; feature 2 is noise that, by construction, leans NEGATIVE on these rows (it fires on a positive
   // row less often than on a negative one), so an unconstrained fit gives it a negative weight
   private val rows: Seq[(Array[Double], Double)] = {
-    val base = for {
+    val base = for
       i <- 0 until 200
-      f1 = if (i % 2 == 0) 1.0 else 0.0
-      y  = if ((i % 2 == 0 && i % 10 != 0) || (i % 2 == 1 && i % 9 == 0)) 1.0 else 0.0
-      f2 = if ((y == 1.0 && i % 7 == 0) || (y == 0.0 && i % 3 == 0)) 1.0 else 0.0
-    } yield (Array(1.0, f1, f2), y)
+      f1 = if i % 2 == 0 then 1.0 else 0.0
+      y  = if (i % 2 == 0 && i % 10 != 0) || (i % 2 == 1 && i % 9 == 0) then 1.0 else 0.0
+      f2 = if (y == 1.0 && i % 7 == 0) || (y == 0.0 && i % 3 == 0) then 1.0 else 0.0
+    yield (Array(1.0, f1, f2), y)
     base
   }
   private val xs = rows.map(_._1).toArray

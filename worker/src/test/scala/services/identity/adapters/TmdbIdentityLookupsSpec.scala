@@ -91,13 +91,13 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
       "/find/tt29703523"      -> fixture("test/resources/fixtures/tmdb/find_tt29703523.json"),
       "/find/tt0080491"       -> fixture("test/resources/fixtures/tmdb/find_tt0080491.json")))
     def answer(reading: Int => Unit, reads: java.util.concurrent.atomic.AtomicInteger): String => String =
-      url => { if (url.contains("suggestion/")) reading(reads.incrementAndGet()); routes.get(url) }
+      url => { if url.contains("suggestion/") then reading(reads.incrementAndGet()); routes.get(url) }
   }
   private val Caligula = "Caligula: The Ultimate Cut"
 
   "a title's IMDb suggestions" should "be read anew by a question asked after the last read returned — a failed read kept for none" in {
     // QuestionMemory remembers a question left unanswered; the lookups themselves keep no answer, nor its absence.
-    val fetch   = new SuggestionReads(n => if (n == 1) throw new java.io.IOException("HTTP 503"))
+    val fetch   = new SuggestionReads(n => if n == 1 then throw new java.io.IOException("HTTP 503"))
     val lookups = fetch.lookups
     lookups.candidates(CandidateQuery.Imdb(Caligula)) shouldBe Answer.Unknown
     lookups.candidates(CandidateQuery.Imdb(Caligula)).answered.get.map(_.tmdbId) shouldBe Seq(TmdbId(1774981), TmdbId(9453))
@@ -117,7 +117,7 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
       // the second question parks — on the first one's read, or (were reads not shared) on a read of its own
       val until = System.nanoTime() + SpecTimeouts.Io.toNanos
       def parked = Option(waiter.get).exists(t => Set(Thread.State.WAITING, Thread.State.TIMED_WAITING)(t.getState))
-      while (!parked && System.nanoTime() < until) Thread.onSpinWait()
+      while !parked && System.nanoTime() < until do Thread.onSpinWait()
       release.countDown()
       first.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS).answered.get.map(_.tmdbId) shouldBe Seq(TmdbId(1774981), TmdbId(9453))
       second.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe Answer.Known(Nil)

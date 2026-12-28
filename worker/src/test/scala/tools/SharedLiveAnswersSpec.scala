@@ -36,7 +36,7 @@ class SharedLiveAnswersSpec extends AnyFlatSpec with Matchers {
   it should "share a failure as it shares an answer, and keep different requests apart" in {
     var n = 0
     val live = new ScriptedByMethodHttpFetch(
-      url => { n += 1; if (url.endsWith("gone")) throw new java.io.IOException(s"down $n") else s"$url $n" },
+      url => { n += 1; if url.endsWith("gone") then throw new java.io.IOException(s"down $n") else s"$url $n" },
       (_, body) => s"post $body ${ { n += 1; n } }")
     val shared = new SharedLiveAnswers
     val (a, b) = (shared.over(live), shared.over(live))
@@ -51,7 +51,7 @@ class SharedLiveAnswersSpec extends AnyFlatSpec with Matchers {
   // that asked for the page was interrupted by it.
   it should "ask again for a page whose first fetch was interrupted" in {
     val calls = new AtomicInteger()
-    val live  = new AnyMethodByUrlHttpFetch(_ => if (calls.incrementAndGet() == 1) throw new InterruptedException("stopped") else "page")
+    val live  = new AnyMethodByUrlHttpFetch(_ => if calls.incrementAndGet() == 1 then throw new InterruptedException("stopped") else "page")
     val shared = new SharedLiveAnswers
 
     an[InterruptedException] should be thrownBy shared.over(live).get("x/minotaur")

@@ -63,7 +63,7 @@ object GenreLanguageAudit {
     // a Polish key can outlive correctly-localized slots, so print both.
     println(f"    ${"SLOT"}%-45s ${"TITLE"}%-40s GENRES")
     r.data.toSeq.sortBy(_._1.displayName).foreach { case (slot, sd) =>
-      if (sd.genres.nonEmpty || sd.title.nonEmpty)
+      if sd.genres.nonEmpty || sd.title.nonEmpty then
         println(f"    ${slot.displayName}%-45s ${sd.title.getOrElse("-")}%-40s ${sd.genres.mkString(", ")}")
     }
     println()
@@ -71,9 +71,9 @@ object GenreLanguageAudit {
 
   // Which slot is the effective genres list actually coming from?
   def winningSlot(r: models.MovieRecord): String =
-    if (r.genres.isEmpty) "(none)"
-    else if (r.data.get(Tmdb).exists(_.genres.nonEmpty)) "Tmdb"
-    else if (r.data.get(Filmweb).exists(_.genres.nonEmpty)) "Filmweb"
+    if r.genres.isEmpty then "(none)"
+    else if r.data.get(Tmdb).exists(_.genres.nonEmpty) then "Tmdb"
+    else if r.data.get(Filmweb).exists(_.genres.nonEmpty) then "Filmweb"
     else "cinema"
 
   /** The Tmdb slots' enrichment-language stamps, each marked stale when it is not the deployment's own tag. */
@@ -97,7 +97,7 @@ object GenreLanguageAudit {
   byTag.foreach { case (tag, n) =>
     // Only a stamped-but-wrong or unstamped-WITH-text slot is stale.
     val due = tag == "(unstamped → pl-PL)" || (!tag.startsWith("(") && !tag.startsWith(expected))
-    println(f"  $tag%-32s $n${if (due) "   ← stale" else ""}")
+    println(f"  $tag%-32s $n${if due then "   ← stale" else ""}")
   }
   }
 
@@ -113,7 +113,7 @@ object GenreLanguageAudit {
 
     println(s"${country.displayName} ($dbName): ${all.size} rows, ${rows.size} matched\n")
 
-    if (filter.isDefined) rows.foreach(printRow(_, titleNormalizer))
+    if filter.isDefined then rows.foreach(printRow(_, titleNormalizer))
 
     val bySource = rows.map(s => winningSlot(s.record))
       .groupBy(identity).view.mapValues(_.size).toSeq.sortBy(-_._2)

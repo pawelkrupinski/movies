@@ -20,8 +20,8 @@ object DecorationTokens {
   def words(title: String): Option[IndexedSeq[Word]] = TitleDecorations.words(title).map { ws =>
     ws.indices.map { i =>
       val (token, start, end) = ws(i)
-      val before = title.substring(if (i == 0) 0 else ws(i - 1)._3, start)
-      val after  = title.substring(end, if (i == ws.size - 1) title.length else ws(i + 1)._2)
+      val before = title.substring(if i == 0 then 0 else ws(i - 1)._3, start)
+      val after  = title.substring(end, if i == ws.size - 1 then title.length else ws(i + 1)._2)
       val text   = title.substring(start, end)
       Word(token, before, after, allCaps(text))
     }
@@ -56,7 +56,7 @@ object DecorationTokens {
   /** What the text and the corpus say of word `i` of `ws`. */
   final case class Features(edgeDistance: Int, relative: Double, separatorBefore: Boolean, separatorAfter: Boolean, digits: Boolean,
                             year: Boolean, format: Boolean, allCaps: Boolean, spread: Spread, length: Int) {
-    def vector: Array[Double] = Array(1.0, math.min(edgeDistance, 5) / 5.0, if (edgeDistance == 0) 1.0 else 0.0, relative,
+    def vector: Array[Double] = Array(1.0, math.min(edgeDistance, 5) / 5.0, if edgeDistance == 0 then 1.0 else 0.0, relative,
       flag(separatorBefore), flag(separatorAfter), flag(digits), flag(year), flag(format), flag(allCaps),
       math.log1p(spread.venues.toDouble), math.log1p(spread.films.toDouble), math.log1p(spread.records.toDouble), math.min(length, 12) / 12.0)
   }
@@ -68,7 +68,7 @@ object DecorationTokens {
 
   def features(ws: IndexedSeq[Word], i: Int, spread: String => Spread): Features = {
     val w = ws(i)
-    Features(math.min(i, ws.size - 1 - i), if (ws.size == 1) 0.0 else i.toDouble / (ws.size - 1),
+    Features(math.min(i, ws.size - 1 - i), if ws.size == 1 then 0.0 else i.toDouble / (ws.size - 1),
       i > 0 && Separator.findFirstIn(w.before).isDefined, i < ws.size - 1 && Separator.findFirstIn(w.after).isDefined,
       w.token.exists(_.isDigit), Year.matches(w.token), FormatTags.FormatToken.contains(w.token), w.allCaps, spread(w.token), ws.size)
   }
@@ -95,11 +95,11 @@ object DecorationTokens {
   private[identity] def withoutDecoratedEdges[A](items: IndexedSeq[A], decoration: IndexedSeq[Boolean]): IndexedSeq[A] = {
     val from  = decoration.indexWhere(!_) match { case -1 => items.size; case k => k }
     val until = decoration.lastIndexWhere(!_) + 1
-    if (from >= until) items else items.slice(from, until)
+    if from >= until then items else items.slice(from, until)
   }
 
   /** A learner's feature value for a yes/no signal. */
-  private[identity] def flag(b: Boolean): Double = if (b) 1.0 else 0.0
+  private[identity] def flag(b: Boolean): Double = if b then 1.0 else 0.0
 
   /** Is `text` written in capitals: some letter, and every letter upper case? */
   private[identity] def allCaps(text: String): Boolean = text.exists(_.isLetter) && text.filter(_.isLetter).forall(_.isUpper)

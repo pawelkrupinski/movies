@@ -116,7 +116,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val store     = world()
     val programme = Seq(services.identity.agreement.Showing("10085635", ScreeningDays.of(Seq(java.time.LocalDate.parse("2026-10-07")))))
     val filmweb   = new FilmwebFamily(new services.enrichment.FilmwebClient(new clients.tools.FakeHttpFetch("filmweb-programmes", strict = true)),
-      venue => if (venue == "Kozienicki Dom Kultury") programme else Nil)
+      venue => if venue == "Kozienicki Dom Kultury" then programme else Nil)
     asker(store, Map(VoterFamily.Filmweb -> filmweb))
       .handle(task(VoterFamily.Filmweb, "showing|Kozienicki Dom Kultury")) shouldBe HandlerOutcome.Done
     store.answers(VoterFamily.Filmweb).showing("Kozienicki Dom Kultury") shouldBe Answer.Known(programme)
@@ -165,7 +165,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
       val family: VoterFamily = VoterFamily.Metacritic
       def titled(text: String): Seq[SourceHit] = {
         asked.incrementAndGet()
-        if (fails) throw new HttpStatusException(503, "GET", "https://www.metacritic.com/search/x", None) else Seq(SourceHit("m1", text, None, Some(2021)))
+        if fails then throw new HttpStatusException(503, "GET", "https://www.metacritic.com/search/x", None) else Seq(SourceHit("m1", text, None, Some(2021)))
       }
       def directedBy(name: String): Seq[SourceHit] = Nil
       def record(id: String): Option[SourceRecord] = None
@@ -227,8 +227,8 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     handler.handle(task(VoterFamily.Imdb, "title|Klondike")); handler.handle(task(VoterFamily.Imdb, "title|Klondike"))
     handler.handle(task(VoterFamily.Metacritic, "title|Dune")); handler.handle(task(VoterFamily.Filmweb, "title|Dune"))
     handler.handle(task(VoterFamily.RottenTomatoes, "title|Dune"))
-    val finds = AgreementAskers.over(store, clock)(find = id => if (id == ImdbId("tt2")) throw new CircuitOpenException("api.themoviedb.org", 60000L) else
-      if (id == ImdbId("tt3")) throw new java.io.IOException("reset") else (), metrics = metrics)
+    val finds = AgreementAskers.over(store, clock)(find = id => if id == ImdbId("tt2") then throw new CircuitOpenException("api.themoviedb.org", 60000L) else
+      if id == ImdbId("tt3") then throw new java.io.IOException("reset") else (), metrics = metrics)
     Seq("tt1", "tt2", "tt3").foreach(id => finds.handle(AgreementAskers.task(Question.Find(ImdbId(id)))()))
     thePoint {
       metrics.outcomes.toSeq shouldBe Seq("imdb" -> "answered", "imdb" -> "fresh", "metacritic" -> "failed", "filmweb" -> "nothing",

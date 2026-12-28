@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 /**
@@ -19,7 +19,7 @@ import scala.util.Try
  * on the laptop. A drift or flip red is not closed until its slice is committed here (docs/landing-process.md).
  */
 abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Matchers {
-  import IdentityDriftSlicesSpec._
+  import IdentityDriftSlicesSpec.*
 
   protected val fixtures = Fixtures
   private val allowed  = IdentityDrift.allowList(fixtures.resolve("identity-drift-allow.tsv"))
@@ -47,13 +47,13 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
   parts.foreach { part =>
     val dir = part.dir
     "A drift slice" should s"replay incremental = whole with no divergence nor flip beyond the allow-lists: ${fixtures.relativize(dir)}" +
-      (if (part.whole) "" else s" (seeds ${part.seeds.mkString(",")})") in {
+      (if part.whole then "" else s" (seeds ${part.seeds.mkString(",")})") in {
       val outcome = found(part).get
       // what the part costs, for drift-slice-costs.tsv (a slice's cost is its parts' sum): its replay thread's CPU, and wall
       info(f"cost: ${sliceKey(dir)}%s ${outcome.cpuSeconds}%.1f s CPU, ${outcome.wallSeconds}%.1f s wall, seeds ${part.seeds.mkString(",")}%s")
       // a request the slice does not hold is read as unknown, as a leg reads a gap of its recording: code that asks
       // something new still replays the slice, deterministically; cutting it again brings the answer in
-      if (outcome.lacking.nonEmpty) info(s"${outcome.lacking.size} request(s) the slice lacks, read as unknown (scripts/identity-slice --emit-drift-slice cuts it again)")
+      if outcome.lacking.nonEmpty then info(s"${outcome.lacking.size} request(s) the slice lacks, read as unknown (scripts/identity-slice --emit-drift-slice cuts it again)")
       val open = outcome.findings.open(outcome.country, allowed, flipsOk)
       // each red names its slice and seed, and the one line that replays just that (seconds)
       def again(seed: Long) = s"reproduce: ${reproducer(outcome.country, fixtures.relativize(dir), seed)}"
@@ -68,14 +68,14 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
       withClue("temporary wrong takes (R1): ")(wrongs.map { case (seed, w) => s"${w.line} [seed $seed; ${again(seed.toLong)}]" }
         .distinct shouldBe empty)
       // a known wrong take its slice, replayed on every seed, no longer makes is fixed: its row is struck
-      if (part.whole) withClue("known wrong takes no longer made (strike their `wrong` rows of identity-flip-backlog.tsv): ")(
+      if part.whole then withClue("known wrong takes no longer made (strike their `wrong` rows of identity-flip-backlog.tsv): ")(
         knownWrong.filter(k => k.country == outcome.country && IdentityDrift.KnownWrong.sameSlice(k.slice, slice) &&
           !knownWrongs.exists { case (_, w) => k.covers(outcome.country, slice, w) }).map(k => s"${k.venue} | ${k.rawTitle}") shouldBe empty)
       // the served value changes at most once, straight to the settled take, with no value in between (TakeFlips.unsteady,
       // the one rule the what-if's cold start judges too): held, a deploy's included (BlankHolds), but for a cluster's
       // settled film standing while it waits (TakeFlips.Unsteady.inBetween), counted
       val (inBetween, standing) = outcome.findings.unsteady.partition(_._2.inBetween)
-      if (standing.nonEmpty) info(s"standing films: ${standing.size} served film(s) changed more than once only by those")
+      if standing.nonEmpty then info(s"standing films: ${standing.size} served film(s) changed more than once only by those")
       withClue("values served in between: ")(inBetween.map { case (seed, u) => s"${u.line} [seed $seed; ${again(seed.toLong)}]" }
         .distinct shouldBe empty)
     }
@@ -92,7 +92,7 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
  * slice is replayed by exactly one shard, on the same seeds: the coverage of the one suite it was.
  */
 class IdentityDriftSlicesSpec extends IdentityDriftSlicesShard(0) {
-  import IdentityDriftSlicesSpec._
+  import IdentityDriftSlicesSpec.*
 
   "the drift slices" should "be there: one per listing that ever diverged or flipped" in {
     AllSlices should not be empty
@@ -156,7 +156,7 @@ object IdentityDriftSlicesSpec {
 
   /** `file`'s costs, `<cc>/<name>` tab seconds a line (`#` comments); none when it is absent. */
   def costs(file: Path): Map[String, Double] =
-    if (!Files.exists(file)) Map.empty
+    if !Files.exists(file) then Map.empty
     else Files.readAllLines(file).asScala.toSeq.map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#")).map { line =>
       val Array(key, seconds) = line.split("\\s+", 2)
       key -> seconds.trim.toDouble
@@ -165,7 +165,7 @@ object IdentityDriftSlicesSpec {
   /** Each of `dirs`' cost: its measured one, else the median of the measured ones (1 when none are). */
   def costOf(dirs: Seq[Path], cost: Map[String, Double]): Path => Double = {
     val known  = dirs.flatMap(d => cost.get(sliceKey(d))).sorted
-    val median = if (known.isEmpty) 1.0 else known(known.size / 2)
+    val median = if known.isEmpty then 1.0 else known(known.size / 2)
     d => cost.getOrElse(sliceKey(d), median)
   }
 
@@ -211,7 +211,7 @@ object IdentityDriftSlicesSpec {
 
   /** Every directory under `root` holding a slice. */
   def sliceDirs(root: Path): Seq[Path] =
-    if (!Files.isDirectory(root)) Nil
+    if !Files.isDirectory(root) then Nil
     else Files.walk(root).iterator().asScala.filter(d => Files.exists(d.resolve("slice.json.gz"))).toSeq.sortBy(_.toString)
 
   def replayed(dir: Path, seeds: Seq[Int]): Outcome = {
@@ -227,7 +227,7 @@ object IdentityDriftSlicesSpec {
    *  file (a rotating seed of the convergence legs runs to 64): a red seed stays held once its slice is committed. */
   def seedsOf(dir: Path): Seq[Int] = {
     val file  = dir.resolve("seeds")
-    val extra = if (!Files.exists(file)) Nil
+    val extra = if !Files.exists(file) then Nil
                 else Files.readAllLines(file).asScala.toSeq.map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#")).map(_.toInt)
     (Seeds ++ extra).distinct
   }

@@ -34,7 +34,7 @@ object HardClusterRecord {
       Country.byCode(code).getOrElse(arguments.fail(s"no country $code (one of ${Country.all.map(_.code).mkString(", ")})"))).toSet)
     val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "run the passes in")
     val countries = HardClusterPasses.countries(only)
-    if (countries.isEmpty) arguments.fail("no hard clusters checked in for the countries named")
+    if countries.isEmpty then arguments.fail("no hard clusters checked in for the countries named")
     val passes = new HardClusterPasses(target, root, configuration.env, countries, recording = true)
     val recorded = try Try(record(passes)) finally passes.close()
     recorded.failed.foreach { e => System.err.println(s"[hard-clusters] the recording FAILED: $e"); e.printStackTrace(); sys.exit(1) }

@@ -7,7 +7,7 @@ import tools.UnmatchedClusters
 import tools.UnmatchedClusters.{Capture, Outcome}
 
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * A capture's COLD START (the owner, 2026-12-04: the in-between values a listing is served while answers settle must not
@@ -27,7 +27,7 @@ object CaptureColdStart {
 
     def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
       val found = visible.get(kind, ids)
-      if (kind == TmdbKind.Family) ids.filterNot(found.contains).filter(captured.contains).foreach(id => { asked.add(id); () })
+      if kind == TmdbKind.Family then ids.filterNot(found.contains).filter(captured.contains).foreach(id => { asked.add(id); () })
       found
     }
 
@@ -52,7 +52,7 @@ object CaptureColdStart {
       outcome
     }
     def applied(outcome: Outcome, round: Int): Outcome =
-      if (round < rounds && answers.arrive()) applied(record(outcome.copy(agreed = outcome.stage.apply(outcome.model, byKey.get, (round + 1).toLong))), round + 1)
+      if round < rounds && answers.arrive() then applied(record(outcome.copy(agreed = outcome.stage.apply(outcome.model, byKey.get, (round + 1).toLong))), round + 1)
       else outcome
     val settled = applied(record(UnmatchedClusters.replay(capture, documents = Some(answers))), 1)
     (settled, applies)

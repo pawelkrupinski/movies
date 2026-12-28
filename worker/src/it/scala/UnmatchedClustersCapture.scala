@@ -2,15 +2,15 @@ package integration
 
 import models.{ImdbId, TmdbId}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import services.identity._
+import services.identity.*
 import services.identity.measures.Listing
 
 import services.identity.agreement.FamilyAnswers
 import services.identity.vocabulary.VoterFamily
-import tools._
+import tools.*
 
 import java.nio.file.Path
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import services.identity.vocabulary.{Answer, Question}
 
@@ -36,7 +36,7 @@ import services.identity.vocabulary.{Answer, Question}
  */
 object UnmatchedClustersCapture {
 
-  import IdentityShadow._
+  import IdentityShadow.*
 
   val commandLine: CommandLine = CommandLine("UnmatchedClustersCapture",
     "Captures one country's unmatched clusters and every answer the agreement stage reads for them.",
@@ -56,7 +56,7 @@ object UnmatchedClustersCapture {
 
   /** A capture that cannot stand: why, said whole. */
   final class Refused(why: String) extends RuntimeException(why)
-  def check(holds: Boolean, why: => String): Unit = if (!holds) throw new Refused(why)
+  def check(holds: Boolean, why: => String): Unit = if !holds then throw new Refused(why)
 
   def main(args: Array[String]): Unit = {
     val arguments     = commandLine.parseOrExit(args)
@@ -69,9 +69,9 @@ object UnmatchedClustersCapture {
     val done = try IdentityShadow.full(Set(country), corpusDir, root, harness.identityLiveGaps).headOption match {
       case None    => System.err.println(s"[UnmatchedClustersCapture] no cinema-scrapes-${country.code}.json.gz in $corpusDir"); false
       case Some(c) => Try(capture(configuration, target, root, c, out, cache, arguments.path("family-seed"), arguments.path("poster-cache"), storages))
-        .fold({ e => System.err.println(s"[${c.label}] FAILED: ${e.getMessage}"); if (!e.isInstanceOf[Refused]) e.printStackTrace(); false }, _ => true)
+        .fold({ e => System.err.println(s"[${c.label}] FAILED: ${e.getMessage}"); if !e.isInstanceOf[Refused] then e.printStackTrace(); false }, _ => true)
     } finally storages.foreach(s => Try(s.close()))
-    if (!done) sys.exit(1)
+    if !done then sys.exit(1)
   }
 
   private def capture(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus,
@@ -179,9 +179,9 @@ object UnmatchedClustersCapture {
     val unreadDetail = (l: Listing) => lookups.hasDetail(l) && lookups.unreadDetail(l)
     val ahead = reads(LiveGapLeaf.readAhead(whole.decisions, unmatched, listings, unreadDetail))
     println(s"[${c.label}] unread venue pages: ${ahead.size} read(s) ahead; every unread page of the corpus ${reads(listings.filter(unreadDetail)).size}")
-    if (ahead.nonEmpty && harness.identityLiveGaps.isDefined) {
+    if ahead.nonEmpty && harness.identityLiveGaps.isDefined then {
       val read = LiveGapLeaf.readPages(ahead)
-      println(s"[${c.label}] read $read of ${ahead.size} venue page(s) the tree lacks live" + (if (read > 0) " — capture again to read them" else ""))
+      println(s"[${c.label}] read $read of ${ahead.size} venue page(s) the tree lacks live" + (if read > 0 then " — capture again to read them" else ""))
     }
   }
 }

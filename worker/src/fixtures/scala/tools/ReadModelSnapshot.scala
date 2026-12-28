@@ -1,7 +1,7 @@
 package tools
 
 import models.{CityScreening, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
-import play.api.libs.json._
+import play.api.libs.json.*
 import services.readmodel.{ReadModelReader, ReadModelWriter}
 
 import java.nio.file.{Files, Path, Paths}
@@ -30,16 +30,16 @@ object ReadModelSnapshot {
   // play-json is already on worker's classpath (TmdbClient et al.). Pin the
   // LocalDateTime codec explicitly so the macros don't depend on whichever
   // temporal default happens to be in implicit scope.
-  private implicit val localDateTimeFormat: Format[LocalDateTime] =
+  private given localDateTimeFormat: Format[LocalDateTime] =
     Format(Reads.DefaultLocalDateTimeReads, Writes.DefaultLocalDateTimeWrites)
 
-  private implicit val showtimeFormat: OFormat[Showtime]       = models.ShowtimeJson.format
-  private implicit val ratingsFormat: OFormat[ResolvedRatings] = Json.format[ResolvedRatings]
-  private implicit val movieFormat: OFormat[ResolvedMovie]     = Json.format[ResolvedMovie]
-  private implicit val screeningFormat: OFormat[CityScreening] = Json.format[CityScreening]
+  private given showtimeFormat: OFormat[Showtime]       = models.ShowtimeJson.format
+  private given ratingsFormat: OFormat[ResolvedRatings] = Json.format[ResolvedRatings]
+  private given movieFormat: OFormat[ResolvedMovie]     = Json.format[ResolvedMovie]
+  private given screeningFormat: OFormat[CityScreening] = Json.format[CityScreening]
 
   final case class Snapshot(movies: Seq[ResolvedMovie], screenings: Seq[CityScreening])
-  private implicit val snapshotFormat: OFormat[Snapshot] = Json.format[Snapshot]
+  private given snapshotFormat: OFormat[Snapshot] = Json.format[Snapshot]
 
   /** Repo-root-relative — the page specs + FixtureServerMain run unforked with
    *  CWD = repo root, exactly like the other `test/resources/fixtures/…` loads. */
@@ -78,7 +78,7 @@ object ReadModelSnapshot {
       case Array(film, variant) => s"${rewriteFilm(film)}~$variant"
       case _                    => rewriteFilm(id.value)
     })
-    def rewriteFilm(film: String): String = if (collisions(film)) film else stable.getOrElse(film, film)
+    def rewriteFilm(film: String): String = if collisions(film) then film else stable.getOrElse(film, film)
     Snapshot(
       snapshot.movies.map(m => m.copy(_id = rewrite(m._id))).sortBy(_._id),
       snapshot.screenings.map { s =>

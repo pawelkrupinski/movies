@@ -26,7 +26,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val asked = mutable.Buffer.empty[Seq[String]]
     def refresh(keys: Seq[String]): BulkRefreshResult = {
       asked += keys
-      if (fails) throw new IllegalStateException("TMDB down")
+      if fails then throw new IllegalStateException("TMDB down")
       BulkRefreshResult.message(s"${keys.size} refreshed")
     }
   }
@@ -85,7 +85,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     protected def sourceName: String = "RT"
     protected def refreshOne(key: CacheKey): Option[String] = {
       refreshed += key.cleanTitle
-      if (failing(key.cleanTitle.toLowerCase(java.util.Locale.ROOT))) throw new IllegalStateException("RT answered 503")
+      if failing(key.cleanTitle.toLowerCase(java.util.Locale.ROOT)) then throw new IllegalStateException("RT answered 503")
       Some("91%")
     }
     private[services] def refreshAll(): BulkRefreshResult = BulkRefreshResult.message("unused")

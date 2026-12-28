@@ -12,7 +12,7 @@ import tools.{ManualScheduler, MutableClock, TestWiring}
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicLong
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.identity.vocabulary.ObservationReads
 import services.identity.measures.Listing
 import tools.ThePoint.thePoint
@@ -83,7 +83,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
       HistoryEntry(HistoryEntry.Listing, s"L$listing", 100L * step + listing, Some(doc(step)), Some(doc(step + 1)), "b1")
     history.append(Seq(change(0, 0)))   // the writer holds this one while the store waits
     store.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-    for (step <- 1 to 30; listing <- 1 to 5) history.append(Seq(change(listing, step)))   // 150 entries, 5 listings
+    for step <- 1 to 30; listing <- 1 to 5 do history.append(Seq(change(listing, step)))   // 150 entries, 5 listings
     history.queued shouldBe 5
     dropped.get shouldBe 0L
     store.open.countDown()
@@ -116,7 +116,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val stalled = new CountDownLatch(1)
     val store   = new IdentityHistory {
       def append(entries: Seq[HistoryEntry]): Unit =
-        if (entries.exists(_.kind == HistoryEntry.Listing)) stalled.await() else durable.append(entries)
+        if entries.exists(_.kind == HistoryEntry.Listing) then stalled.await() else durable.append(entries)
     }
     def take(i: Int) = HistoryEntry(HistoryEntry.Take, s"N|Kino|page|Film $i", 1000L + i, None,
       Some(new org.bson.BsonDocument("tmdb_after", new org.bson.BsonString(s"$i"))), "b1")
@@ -136,8 +136,8 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val onCaller = new AtomicLong
     val down = new AtomicBoolean(false)
     def append(entries: Seq[HistoryEntry]): Unit =
-      if (Thread.currentThread.getName == "identity-history-writer") { writerOpen.await(); written.append(entries) }
-      else { onCaller.incrementAndGet(); if (down.get) throw new RuntimeException("mongo down") else written.append(entries) }
+      if Thread.currentThread.getName == "identity-history-writer" then { writerOpen.await(); written.append(entries) }
+      else { onCaller.incrementAndGet(); if down.get then throw new RuntimeException("mongo down") else written.append(entries) }
   }
   private def takeEntry(i: Int) = HistoryEntry(HistoryEntry.Take, s"N|Kino|page|Film $i", 1000L + i, None, None, "b1")
 
@@ -165,7 +165,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     store.down.set(false)
     writerOpen.countDown()
     val deadline = System.nanoTime() + tools.SpecTimeouts.Io.toNanos
-    while (!history.takesOnCaller && System.nanoTime() < deadline) Thread.onSpinWait()
+    while !history.takesOnCaller && System.nanoTime() < deadline do Thread.onSpinWait()
     history.takesOnCaller shouldBe true
     history.append((401 to 450).map(takeEntry))                      // the writer wrote: the takes are the caller's again
     store.onCaller.get shouldBe 2L

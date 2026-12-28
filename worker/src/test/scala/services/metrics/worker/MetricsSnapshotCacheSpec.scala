@@ -39,7 +39,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
   it should "keep serving the last good snapshot when a refresh fails" in {
     val fail = new AtomicBoolean(false)
     val cache = new MetricsSnapshotCache(render = _ =>
-      if (fail.get) throw new RuntimeException("mongo timeout") else "good", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
+      if fail.get then throw new RuntimeException("mongo timeout") else "good", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
 
     cache.refresh()
     new String(cache.current(), "UTF-8") shouldBe "good"
@@ -56,7 +56,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val inRender = new CountDownLatch(1)
     val calls    = new AtomicInteger(0)
     val cache = new MetricsSnapshotCache(render = _ =>
-      if (calls.incrementAndGet() == 1) "first"
+      if calls.incrementAndGet() == 1 then "first"
       else { inRender.countDown(); release.await(); "second" }, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
 
     cache.refresh() // first render → "first"
@@ -129,7 +129,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val renders  = new AtomicInteger(0)
     val clock    = new tools.MutableClock(java.time.Instant.EPOCH)
     val cache    = new MetricsSnapshotCache(render = _ =>
-      if (renders.incrementAndGet() == 1) "first" else { inRender.countDown(); release.await(); "slow" },
+      if renders.incrementAndGet() == 1 then "first" else { inRender.countDown(); release.await(); "slow" },
       minRefresh = scala.concurrent.duration.Duration.Zero, scheduler = java.util.concurrent.Executors.newScheduledThreadPool(2), clock = clock)
     afterwards(cache.stop()) {
       cache.start()

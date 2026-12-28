@@ -44,7 +44,7 @@ class HttpBreakerMetricsSpec extends AnyFlatSpec with Matchers {
     val metrics  = new HttpBreakerMetrics(Seq("pl"), registry)
     var healthy  = false
     val flaky: HttpFetch = new AnyMethodByUrlHttpFetch(url =>
-      if (healthy) "ok" else throw new HttpStatusException(503, "GET", url, None))
+      if healthy then "ok" else throw new HttpStatusException(503, "GET", url, None))
     val breaker = new HostCircuitBreakerHttpFetch(flaky, failureThreshold = 2, clock = clock, report = Some(_ => ()),
       meter = metrics.meterFor("pl", HttpBreakerMetrics.Leg.Scrape))
 

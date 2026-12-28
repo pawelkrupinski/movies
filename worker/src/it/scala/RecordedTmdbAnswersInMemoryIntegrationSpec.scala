@@ -10,7 +10,7 @@ import tools.{SliceHttp, SpecTimeouts}
 
 import java.nio.file.{Files, Path, Paths}
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Success
 import tools.ThePoint.thePoint
 
@@ -63,7 +63,7 @@ class RecordedTmdbAnswersInMemoryIntegrationSpec extends AnyFlatSpec with Matche
               memory.get(kind, ids) shouldBe mongo.get(kind, ids)
               memory.answers(kind, ids) shouldBe mongo.answers(kind, ids)
               memory.answersReadThrough(kind, ids) shouldBe mongo.answersReadThrough(kind, ids)
-              if (kind == TmdbKind.Film) memory.filmHits(ids) shouldBe mongo.filmHits(ids)
+              if kind == TmdbKind.Film then memory.filmHits(ids) shouldBe mongo.filmHits(ids)
             }
           }
         }

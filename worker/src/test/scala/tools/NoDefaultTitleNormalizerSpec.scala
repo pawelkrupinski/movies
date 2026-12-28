@@ -21,7 +21,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class NoDefaultTitleNormalizerSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan._
+  import ScalaSourceScan.*
 
   private val NormalizerDefault = """\b(?:TitleNormalizer|SingleCountryNormalizer)\.|\.deployment\b""".r
 

@@ -2,12 +2,12 @@ package integration
 
 import models.{ImdbId, TmdbId}
 import services.lookupfill.TmdbIdentityLookups, services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import services.identity._
+import services.identity.*
 
-import services.identity.measures._
-import tools._
+import services.identity.measures.*
+import tools.*
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import services.identity.vocabulary.{Answer, Question}
 
@@ -53,13 +53,13 @@ object UnmatchedClustersFill {
     val country   = UnmatchedClustersCapture.countryOf(arguments)
     val path      = arguments.requiredPath("capture").resolve(s"${country.code}.json.gz")
     val cache     = arguments.requiredPath("agreement-cache")
-    if (!java.nio.file.Files.exists(path)) { System.err.println(s"[UnmatchedClustersFill] no $path to fill — capture it first"); sys.exit(1) }
+    if !java.nio.file.Files.exists(path) then { System.err.println(s"[UnmatchedClustersFill] no $path to fill — capture it first"); sys.exit(1) }
     val recording = arguments.path("recording")
-    if (arguments.flag("listing-words") && recording.isEmpty) arguments.fail("--listing-words reads --recording's corpus")
+    if arguments.flag("listing-words") && recording.isEmpty then arguments.fail("--listing-words reads --recording's corpus")
     Try(fill(settings.ProcessConfiguration.resolve(), country, path, cache, arguments.path("poster-cache"), recording,
       arguments.flag("listing-words"))).failed.foreach { e =>
       System.err.println(s"[${country.code}] fill FAILED: ${e.getMessage}")
-      if (!e.isInstanceOf[UnmatchedClustersCapture.Refused]) e.printStackTrace()
+      if !e.isInstanceOf[UnmatchedClustersCapture.Refused] then e.printStackTrace()
       sys.exit(1)
     }
   }
@@ -69,10 +69,10 @@ object UnmatchedClustersFill {
     val harness = new settings.HarnessConfiguration(configuration.env)
     val original = UnmatchedClusters.read(path)
     // what the capture's replay already left unanswered: only a live fill answers those, and only it is held to
-    val unansweredBefore = if (harness.identityLiveGaps.isDefined) Set.empty[String] else UnmatchedClusters.replay(original).unanswered
+    val unansweredBefore = if harness.identityLiveGaps.isDefined then Set.empty[String] else UnmatchedClusters.replay(original).unanswered
     val recorded = recording.map(dir => RecordedCorpus.open(country, dir.resolve("corpus").resolve(s"cinema-scrapes-${country.code}.json.gz"),
       settings.FixtureRoot(dir)))
-    val withWords = if (listingWords) recorded.fold(original)(withListingWords(original, country, _, recording)) else original
+    val withWords = if listingWords then recorded.fold(original)(withListingWords(original, country, _, recording)) else original
     // the overviews the synopsis evidence asks, off the recording's TMDB tree
     val overviewsOf = recorded.map { opened =>
       val client = new clients.HttpTmdbClient(opened.fetch, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),

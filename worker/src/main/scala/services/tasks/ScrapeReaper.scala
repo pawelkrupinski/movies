@@ -44,7 +44,7 @@ import tools.{ScheduledTick, Stoppable, TickRecorder}
  * claim ([[ScheduledRunStore]]) keyed by the tick's minute, so a given minute's
  * stale-cinema enqueue runs on one machine, rotating — not on every machine.
  */
-class ScrapeReaper(
+open class ScrapeReaper(
   // The due set (its roster and its readiness) and the tick that does the work of each wake.
   scrapes:   ScrapeReaper.Scrapes,
   timing:    ScrapeReaper.Timing = ScrapeReaper.Timing(),

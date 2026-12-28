@@ -28,15 +28,15 @@ class SiblingReachedRunnerUpSpec extends AnyFlatSpec with Matchers {
   private val Schamoni1966 = 133035
 
   "Every population of the Es family" should "take the 2017 film for every 'Es' listing, and Schamoni's for Caligari's" in {
-    val wrong = for {
+    val wrong = for
       mask    <- (1 until (1 << all.size)).toSeq
       present  = all.indices.filter(i => (mask & (1 << i)) != 0).map(all(_))
       resolved = IdentityResolver.resolve(present, lookups, reads.normalizer, ResolveInputs.Unpinned)
       listing <- present
-      expected = if (listing.venue.startsWith("Caligari")) Schamoni1966 else It2017
+      expected = if listing.venue.startsWith("Caligari") then Schamoni1966 else It2017
       film     = resolved.decisionOf(listing.key).film
       if !film.contains(TmdbId(expected))
-    } yield s"${listing.venue} | ${listing.rawTitle} took ${film.fold("none")("tmdb:" + _)} beside ${present.map(_.venue).mkString("{", ", ", "}")}"
+    yield s"${listing.venue} | ${listing.rawTitle} took ${film.fold("none")("tmdb:" + _)} beside ${present.map(_.venue).mkString("{", ", ", "}")}"
     withClue(s"${wrong.size} take(s) off their film:\n${wrong.take(10).mkString("\n")}\n")(wrong shouldBe empty)
   }
 }

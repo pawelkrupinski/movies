@@ -18,7 +18,7 @@ import services.metrics.PrometheusExposition
 import services.metrics.worker.WorkerHttpMetrics
 import tools.{ExecutionBudget, HttpFetch, SharedExecutionBudget, TestWiring}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
@@ -313,9 +313,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "the IMDb-id ladder" should "ask Letterboxd no id redirect, and settle a film no source knows as no match" in {
     val unknownFilm = "Nieznany film"
     val requests    = new tools.RequestJournal(new AnyMethodByUrlHttpFetch(url =>
-      if (url.contains("letterboxd.com")) throw new tools.HttpStatusException(403, "GET", url, None)
-      else if (url.contains("wikidata.org")) """{"query":{"search":[]}}"""
-      else if (url.contains("cinemeta")) """{"metas":[]}"""
+      if url.contains("letterboxd.com") then throw new tools.HttpStatusException(403, "GET", url, None)
+      else if url.contains("wikidata.org") then """{"query":{"search":[]}}"""
+      else if url.contains("cinemeta") then """{"metas":[]}"""
       else """{"d":[]}"""))
     val wiring = new SpyWiring {
       override lazy val enrichmentFetch: HttpFetch = requests
@@ -568,7 +568,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       // every family answers that it knows no such film, so the families agree on nothing and the fill reads the cluster
       var rounds = 0
       def asked = services.identity.vocabulary.Question.families(wiring.agreementStage.wanted)
-      while (asked.nonEmpty && rounds < 5) {
+      while asked.nonEmpty && rounds < 5 do {
         rounds += 1
         asked.foreach { case (family: VoterFamily, question) => question.split("\\|", 2) match {
           case Array("title", text)    => wiring.familyAnswerStore.fileTitled(family, text, Nil)
@@ -652,7 +652,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   }
 
   "the rating gate, switched on," should "withhold a title-only match no venue's facts back — scored from the row alone" in {
-    import models._
+    import models.*
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
     val relay = "Samson i dalila | metropolitan opera: live in hd 2026/27"
     val stored = models.StoredMovieRecord.synthesised(relay, None, MovieRecord(
@@ -697,7 +697,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val host    = "films.example.org"
     val down = new AtomicBoolean(true)
     val leaf: HttpFetch = new AnyMethodByUrlHttpFetch(_ =>
-      if (down.get) throw new java.net.http.HttpTimeoutException("request timed out") else "{}")
+      if down.get then throw new java.net.http.HttpTimeoutException("request timed out") else "{}")
     val wiring = new Probe(Country.Spain, new SharedExecutionBudget(4)) {
       override protected def realHttpLeaf: HttpFetch = leaf
       override protected lazy val identityHostRecoveryExecutor: java.util.concurrent.ExecutorService = tools.DaemonExecutors.directExecutor()

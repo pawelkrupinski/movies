@@ -14,7 +14,7 @@ class WorkerResolutionMetricsSpec extends AnyFlatSpec with Matchers {
     val registry = new PrometheusRegistry()
     val _ = new WorkerResolutionMetrics(Seq("de", "pl"), registry)
     val text = render(registry)
-    for (c <- Seq("de", "pl"); s <- WorkerResolutionMetrics.Sources; o <- ResolutionOutcome.all)
+    for c <- Seq("de", "pl"); s <- WorkerResolutionMetrics.Sources; o <- ResolutionOutcome.all do
       text should include (s"""kinowo_worker_resolution_total{country="$c",outcome="$o",source="$s"} 0""")
   }
 

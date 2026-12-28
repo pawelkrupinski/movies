@@ -1,6 +1,6 @@
 package services.movies
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.SpecClock.given

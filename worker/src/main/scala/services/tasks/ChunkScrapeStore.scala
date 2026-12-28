@@ -109,7 +109,7 @@ trait ChunkScrapeStore {
  * the Mongo store uses UUIDs. Each run and chunk is kept as the Mongo store writes it,
  * to BSON and read back.
  */
-class InMemoryChunkScrapeStore extends ChunkScrapeStore {
+open class InMemoryChunkScrapeStore extends ChunkScrapeStore {
   private case class State(run: ChunkRun, chunks: Map[String, StoredChunk])
   private val byCinema = new java.util.concurrent.ConcurrentHashMap[String, State]()
   private val counter  = new java.util.concurrent.atomic.AtomicLong(0L)

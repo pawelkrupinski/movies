@@ -33,7 +33,7 @@ class RuleFiringCountSpec extends AnyFlatSpec with Matchers {
 
   "the count" should "count each rule once per listing: its title rules, the model's rules and a later stage's" in {
     val counts = RuleFiringCount.count(resolution(accepted, filled), Seq(programme, lalka, obcy, undecided),
-      l => if (l eq programme) Seq(RuleId("title:a"), RuleId("title:a"), RuleId("format:3d")) else Nil)
+      l => if l eq programme then Seq(RuleId("title:a"), RuleId("title:a"), RuleId("format:3d")) else Nil)
     counts shouldBe Map("title:a" -> 1, "format:3d" -> 1, "accept:sole-work" -> 2, "join:same-title" -> 2,
       "apart:learned-year-delta-3" -> 1, "refused:sole-work:below-the-cut" -> 1, "stage:fill:venues.current" -> 1).map((rule, count) => RuleId(rule) -> count)
   }

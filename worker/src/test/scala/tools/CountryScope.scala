@@ -21,7 +21,7 @@ trait CountryScope extends TestSuite {
   abstract override def withFixture(test: NoArgTest): Outcome = {
     scope.set(test.configMap.getOptional[String](CountryScope.Key).map(CountryScope.parse))
     val countries = countriesOf(test.name)
-    if (countries.isEmpty || countries.exists(countriesInScope)) super.withFixture(test) else Canceled(outOfScope)
+    if countries.isEmpty || countries.exists(countriesInScope) then super.withFixture(test) else Canceled(outOfScope)
   }
 
   /** The countries a test checks, by its name, when the suite knows them before the test runs: the test cancels without

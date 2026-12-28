@@ -25,7 +25,7 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
   /** The row names a `rowSettings(variable, …)` call in build.sbt selects explicitly, plus its catch-all `rest`; the worker's
    *  rows are the `workerRows` list that call and `rowForks` share. */
   private def rowsOf(variable: String): Set[String] = {
-    val anchor = if (variable == "WORKER_ROW") "lazy val workerRows" else s"""rowSettings("$variable""""
+    val anchor = if variable == "WORKER_ROW" then "lazy val workerRows" else s"""rowSettings("$variable""""
     val at     = buildSbt.indexOf(anchor)
     withClue(s"build.sbt has no `$anchor`: ")(at should be >= 0)
     val call = buildSbt.substring(at).split("\n\n").head   // the call runs to the next blank line

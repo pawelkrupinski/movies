@@ -4,7 +4,7 @@ import tools.SpecPool
 import org.scalatest.concurrent.{Signaler, ThreadSignaler, TimeLimits}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.time.SpanSugar._
+import org.scalatest.time.SpanSugar.*
 
 import java.util.concurrent.ExecutionException
 import scala.concurrent.ExecutionContext
@@ -28,7 +28,7 @@ class ParallelTasksSpec extends AnyFlatSpec with Matchers with TimeLimits {
   // Future never completes on a fatal error, so the unit run sat idle behind Await.result(..., Duration.Inf) for 50 min.
   they should "fail, not hang, when a task throws a fatal error" in {
     val thrown = failAfter(30.seconds) {
-      the[ExecutionException] thrownBy onPool(ParallelTasks.all(Seq(1, 2))(i => if (i == 2) throw new NoClassDefFoundError("gone") else i))
+      the[ExecutionException] thrownBy onPool(ParallelTasks.all(Seq(1, 2))(i => if i == 2 then throw new NoClassDefFoundError("gone") else i))
     }
     thrown.getCause shouldBe a[NoClassDefFoundError]
   }

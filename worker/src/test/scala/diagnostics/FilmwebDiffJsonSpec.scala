@@ -2,7 +2,7 @@ package diagnostics
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json._
+import play.api.libs.json.*
 
 import java.time.LocalDateTime
 import services.cinemas.pl.FilmwebCinemaId

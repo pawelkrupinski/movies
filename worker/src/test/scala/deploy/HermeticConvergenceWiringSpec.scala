@@ -284,7 +284,7 @@ class HermeticConvergenceWiringSpec extends AnyFlatSpec with Matchers {
     leg.indexOf("Lay the recording's own findings as this verify's base") should be < leg.indexOf("- name: Run the ${{ inputs.country }} ${{ matrix.phase }} suite")
     RepoFile.read("worker/src/fixtures/scala/tools/ServedFindings.scala") should include("""Paths.get("target", "convergence-base-findings")""")
     RepoFile.read(".github/workflows/verify-scrape-recording.yml") should include("base-findings-run:             ${{ needs.preflight.outputs.recording }}")
-    for (gate <- Seq(".github/workflows/identity-model-convergence.yml", ".github/workflows/identity-takes.yml"))
+    for gate <- Seq(".github/workflows/identity-model-convergence.yml", ".github/workflows/identity-takes.yml") do
       withClue(s"$gate: ")(RepoFile.read(gate) should not include "base-findings-run")
   }
 }

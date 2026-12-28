@@ -1,6 +1,6 @@
 package tools
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Live phase timing for the long replay harnesses.

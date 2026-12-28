@@ -7,12 +7,12 @@ import org.scalatest.matchers.should.Matchers
 /** The phase-1 gate's arithmetic: a lookup is answerable only when EVERY request it made was
  *  served, a request shared by two lookups is one request, and the gate is met only at zero gaps. */
 class IdentityQueryCoverageSpec extends AnyFlatSpec with Matchers {
-  import IdentityQueryCoverage._
+  import IdentityQueryCoverage.*
 
   private object Answers extends ScriptedByMethodHttpFetch(
     url =>
-      if (url.contains("blocked")) throw new HttpStatusException(403, "GET", url, None)
-      else if (url.contains("gone")) throw new HttpStatusException(404, "GET", url, None)
+      if url.contains("blocked") then throw new HttpStatusException(403, "GET", url, None)
+      else if url.contains("gone") then throw new HttpStatusException(404, "GET", url, None)
       else s"ok $url",
     (_, _) => "ok")
 

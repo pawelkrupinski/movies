@@ -102,7 +102,7 @@ object IdentityUnifiedFit {
    *  `handWeight` times. */
   def weightsOf(rows: Seq[Row], kept: Set[String] = UnifiedEvidence.Names.toSet, handWeight: Double = 1.0): Seq[Double] = {
     val columns = 0 +: UnifiedEvidence.Names.zipWithIndex.collect { case (name, i) if kept(name) => i + 1 }
-    val folded  = rows.flatMap(row => row.label.observed(y => ((if (y) 1.0 else 0.0, columns.drop(1).map(i => row.x(i - 1))), if (row.hand) handWeight else 1.0)))
+    val folded  = rows.flatMap(row => row.label.observed(y => ((if y then 1.0 else 0.0, columns.drop(1).map(i => row.x(i - 1))), if row.hand then handWeight else 1.0)))
       .groupMapReduce(_._1)(_._2)(_ + _).toSeq.sortBy { case ((y, x), _) => (y, x.mkString(",")) }
     val fitted = LogisticFit.fitSigned(folded.map { case ((_, x), _) => (1.0 +: x).toArray }.toArray, folded.map(_._1._1).toArray,
       folded.map(_._2).toArray, columns.map(signs), L2)
@@ -144,8 +144,8 @@ object IdentityUnifiedFit {
   /** Log-loss and accuracy (at 0.5) of the labelled rows among `scored`. */
   def metrics(scored: Seq[(Row, Double)]): (Double, Double, Int) = {
     val labelled = scored.flatMap { case (row, p) => row.label.observed(y => (y, math.min(1 - 1e-12, math.max(1e-12, p)))) }
-    if (labelled.isEmpty) (0.0, 0.0, 0)
-    else (labelled.map { case (y, p) => if (y) -math.log(p) else -math.log(1 - p) }.sum / labelled.size,
+    if labelled.isEmpty then (0.0, 0.0, 0)
+    else (labelled.map { case (y, p) => if y then -math.log(p) else -math.log(1 - p) }.sum / labelled.size,
       labelled.count { case (y, p) => y == (p >= 0.5) }.toDouble / labelled.size, labelled.size)
   }
 
@@ -196,8 +196,8 @@ object IdentityUnifiedFit {
         val take  = taken.get(cluster)
         val n     = members.head.listings
         Outcome(take.map(_.right).getOrElse(0), take.map(_.wrong).getOrElse(0), take.fold(0)(t => n - t.right - t.wrong),
-          if (today.isDefined && take.isDefined && today.map(_.film) != take.map(_.film)) n else 0,
-          if (today.isDefined && take.isEmpty) n else 0, if (today.isEmpty && take.isDefined) n else 0)
+          if today.isDefined && take.isDefined && today.map(_.film) != take.map(_.film) then n else 0,
+          if today.isDefined && take.isEmpty then n else 0, if today.isEmpty && take.isDefined then n else 0)
       }.foldLeft(Outcome(0, 0, 0, 0, 0, 0)) { (a, b) =>
         Outcome(a.right + b.right, a.wrong + b.wrong, a.unjudged + b.unjudged, a.switched + b.switched, a.lost + b.lost, a.gained + b.gained)
       }
@@ -219,7 +219,7 @@ object IdentityUnifiedFit {
     }
 
     private def overview(rows: Seq[Row], scoredRows: Seq[Row], weights: UnifiedWeights): Seq[String] =
-      Seq(s"# ${if (weights.guards.isEmpty) "Unified" else "Hybrid"} evidence model ${weights.version}") ++
+      Seq(s"# ${if weights.guards.isEmpty then "Unified" else "Hybrid"} evidence model ${weights.version}") ++
         Option.when(weights.guards.nonEmpty)(s"\nHard guards (a contender tripping one is never scored): ${weights.guards.mkString(", ")}; " +
           s"${rows.size - scoredRows.size} of ${rows.size} contenders vetoed.") ++
         Seq(s"\n${rows.size} contender rows, ${rows.map(_.cluster).distinct.size} clusters; labelled ${weights.rows} " +
@@ -296,8 +296,8 @@ object IdentityUnifiedFit {
         p >= 0.9 && r.hand && r.label == PairLabel.Different && !r.today && !todays.get(r.cluster).exists(_.film != r.film) }
       ("\n## The unified model's held-out wrong takes >= 0.90, under the hybrid\n" +: wrong.sortBy(-_._2).map { case (r, p) =>
         val tripped = vetoes(r, UnifiedEvidence.FittedGuards)
-        val now = if (tripped.nonEmpty) s"vetoed by ${tripped.mkString(", ")}"
-          else hybridP.get((r.cluster, r.film)).fold("not scored")(q => f"scored $q%.4f, ${if (hybridTakes((r.cluster, r.film))) "TAKEN" else "not taken"}")
+        val now = if tripped.nonEmpty then s"vetoed by ${tripped.mkString(", ")}"
+          else hybridP.get((r.cluster, r.film)).fold("not scored")(q => f"scored $q%.4f, ${if hybridTakes((r.cluster, r.film)) then "TAKEN" else "not taken"}")
         f"- ${r.country} ${r.rawTitle}: ${r.film} ${r.filmTitle} unified $p%.4f -> hybrid $now"
       }).mkString("\n") + "\n"
     }

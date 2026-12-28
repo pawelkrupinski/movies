@@ -2,7 +2,7 @@ package integration
 
 import models.{ImdbId, TmdbId}
 import services.agreementasks.{FamilyAnswerFiling, FamilySource, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
-import services.identity._
+import services.identity.*
 import services.identity.measures.{Listing, PosterEvidence, ResolverDecision}
 
 import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyKeys, FamilyResolveKeys, FamilyVerdict, ForwardingFamilyAnswers}
@@ -10,7 +10,7 @@ import services.identity.vocabulary.VoterFamily
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import services.identity.vocabulary.Answer
 
@@ -64,7 +64,7 @@ object ModelTakeAnswersFill {
   private[integration] final class OpenNoting(inner: FamilyAnswers, open: java.util.Set[(VoterFamily, String)]) extends ForwardingFamilyAnswers(inner) {
     override protected def around[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = {
       val answer = super.around(key)
-      if (answer == Answer.Unknown) open.add(family -> key.question)
+      if answer == Answer.Unknown then open.add(family -> key.question)
       answer
     }
   }
@@ -79,7 +79,7 @@ object ModelTakeAnswersFill {
     def name(listings: Seq[Listing]) = listings.map(x => models.ListingKey.serialised(x.key)).min
     // the clusters families are asked of: those named, and a fixed random sample of the rest
     val sampled = sample.fold(Set.empty[String])(n => new scala.util.Random(code.hashCode).shuffle(clusters.map(name)).take(n).toSet)
-    val asking  = if (!askFamilies) Nil else if (only.isEmpty && sample.isEmpty) clusters
+    val asking  = if !askFamilies then Nil else if only.isEmpty && sample.isEmpty then clusters
       else clusters.filter(ls => only.exists(_(code + "\t" + name(ls))) || sampled(name(ls)))
     Files.writeString(out.resolve(s"asked-$code.tsv"), asking.map(ls => s"$code\t${name(ls)}").sorted.mkString("", "\n", "\n"))
 
@@ -97,7 +97,7 @@ object ModelTakeAnswersFill {
     println(s"[$code] families: ${asking.size} of ${clusters.size} model takes, ${rounded.asked} question(s) asked in ${rounded.rounds} round(s), ${rounded.stillOpen} still open")
 
     val finds = findsOf(fill, harness, out, rounded.verdicts)
-    if (askPosters) askPosterQuestions(fill, harness, clusters, rounded.verdicts, finds)
+    if askPosters then askPosterQuestions(fill, harness, clusters, rounded.verdicts, finds)
     println(f"[$code] done in ${started.seconds}%.0fs")
   }
 
@@ -125,7 +125,7 @@ object ModelTakeAnswersFill {
     var open     = java.util.concurrent.ConcurrentHashMap.newKeySet[(VoterFamily, String)]()
     var verdicts = _root_.tools.AnyThrowable.rethrownAfter(verdictsOf(open))(_ => pool.shutdown())
     try {
-      while (!open.isEmpty && round < rounds) {
+      while !open.isEmpty && round < rounds do {
         round += 1
         val roundStart = tools.Stopwatch.start()
         val questions = open.asScala.toSeq
@@ -151,7 +151,7 @@ object ModelTakeAnswersFill {
       language = c.country.language, bodies = new _root_.tools.JsonBodies))
     val findsFile = out.resolve(s"finds-${fill.code}.tsv")
     val finds = new java.util.concurrent.ConcurrentHashMap[String, String]()
-    if (Files.exists(findsFile)) Files.readAllLines(findsFile).asScala.map(_.split('\t')).foreach(a => finds.put(a(0), a.lift(1).getOrElse("")))
+    if Files.exists(findsFile) then Files.readAllLines(findsFile).asScala.map(_.split('\t')).foreach(a => finds.put(a(0), a.lift(1).getOrElse("")))
     val imdbs = verdicts.flatten.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(_.crossIds.get("imdb")).distinct.filterNot(finds.containsKey)
     tools.ConcurrentAsks.each(imdbs, atOnce = 8)(imdb =>
       tmdb.flatMap(client => Try(client.findByImdbId(ImdbId(imdb)).map(_.id)).toOption).foreach(found => finds.put(imdb, found.fold("")(_.toString))))
@@ -166,12 +166,12 @@ object ModelTakeAnswersFill {
     val verdictOf = fill.asking.zip(verdicts).toMap
     val questions = clusters.map(ls => ls -> verdictOf.getOrElse(ls, Nil)).flatMap { case (listings, vs) =>
       val urls = PosterEvidence.urls(listings)
-      if (urls.isEmpty) Nil
+      if urls.isEmpty then Nil
       else {
         // a poster names another film against the take only where the evidence reaches two films or more
         val films = scripts.PosterComparisons.filmsReached(listings.flatMap(x => l.nodeOf.get(x.key)).distinctBy(_.keys), vs,
           listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined))(imdb => Option(finds.get(imdb.value)).flatMap(_.toIntOption).map(TmdbId(_)))
-        if (films.size < 2) Nil
+        if films.size < 2 then Nil
         else urls.map(services.identity.vocabulary.PosterQuestion.Venue(_)) ++ films.map(services.identity.vocabulary.PosterQuestion.Film(_))
       }
     }.distinct

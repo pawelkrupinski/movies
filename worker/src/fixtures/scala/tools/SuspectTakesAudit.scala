@@ -20,7 +20,7 @@ object SuspectTakesAudit {
     def key: (String, String, String) = (country, clean(rawTitle), film)
     def signals: Seq[SuspectTakes.Signal] = reasons.map(_.signal).distinct
     def line: String = Seq(country, rawTitle, film, title, reasons.map(_.render).distinct.mkString("; ")).map(clean).mkString("\t")
-    def render: String = s"$country\t$rawTitle\t$film $title\t(${venues.size} venue(s): ${venues.take(3).mkString(", ")}${if (venues.size > 3) ", …" else ""})" +
+    def render: String = s"$country\t$rawTitle\t$film $title\t(${venues.size} venue(s): ${venues.take(3).mkString(", ")}${if venues.size > 3 then ", …" else ""})" +
       s"\n    ${reasons.map(_.render).distinct.mkString("\n    ")}"
   }
   private def clean(text: String) = UnmatchedClusters.singleSpaced(text)

@@ -83,7 +83,7 @@ trait FreshnessStore {
 
 /** In-memory `FreshnessStore` for tests and Mongo-less local dev: each stamp kept as [[MongoFreshnessStore]] stores it,
  *  written to BSON and read back. */
-class InMemoryFreshnessStore extends FreshnessStore {
+open class InMemoryFreshnessStore extends FreshnessStore {
   private val stamps = new ConcurrentHashMap[String, Instant]()
   override def lastFetchedAt(key: String): Option[Instant] = Option(stamps.get(key))
   override def markFresh(key: String, kind: FreshnessKind, at: Instant): Unit = {
