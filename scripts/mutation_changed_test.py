@@ -90,8 +90,21 @@ class PlanTest(unittest.TestCase):
         planned = self.plan(head, "--base", self.root)
         self.assertEqual(planned["run"], "true")
         self.assertEqual(planned["range"], f"{self.root}..{head}")
-        self.assertEqual(json.loads(planned["selection"]), {"base": [BASE_FILE], "identity": [IDENTITY_FILE]})
+        self.assertEqual(json.loads(planned["selection"]), {"base": [f"{BASE_FILE}:1-1"], "identity": [IDENTITY_FILE]})
         self.assertEqual(planned["integration"], "true")  # identity mutates under its integration suites: Mongo
+
+    def test_a_modified_file_is_mutated_at_its_added_and_modified_line_ranges_alone_a_new_one_whole_a_deletion_only_not_at_all(self) -> None:
+        lines = [f"l{i}" for i in range(1, 31)]
+        edited = [*lines[:4], "CHANGED", *lines[5:19], "ADDED A", "ADDED B", *lines[19:25], *lines[26:]]
+        trimmed = [*lines[:10], *lines[12:]]
+        root = self.git.commit({BASE_FILE: "\n".join(lines), "http/src/main/scala/Trim.scala": "\n".join(lines)}, "base")
+        head = self.git.commit({BASE_FILE: "\n".join(edited), "http/src/main/scala/Trim.scala": "\n".join(trimmed),
+                                IDENTITY_FILE: "a\nb"}, "edit")
+        planned = self.plan(head, "--base", root)
+        # lines 5; 20-21 (added); the deleted line 26 of the old file adds none
+        self.assertEqual(json.loads(planned["selection"]), {"base": [f"{BASE_FILE}:5-5", f"{BASE_FILE}:20-21"],
+                                                            "identity": [IDENTITY_FILE]})
+        self.assertEqual(planned["why"], "2 changed production Scala file(s)")
 
     def test_no_production_scala_changed_runs_nothing(self) -> None:
         head = self.git.commit({"docs/x.md": "d2", "base/src/test/scala/TextSpec.scala": "t2"}, "docs")
@@ -104,7 +117,7 @@ class PlanTest(unittest.TestCase):
         head = self.git.commit({**many, BASE_FILE: "b"}, "many")
         planned = self.plan(head, "--base", self.root, "--max-files", "3")
         self.assertEqual(json.loads(planned["selection"]),
-                         {"base": [BASE_FILE], "http": ["http/src/main/scala/F0.scala", "http/src/main/scala/F1.scala"]})
+                         {"base": [f"{BASE_FILE}:1-1"], "http": ["http/src/main/scala/F0.scala", "http/src/main/scala/F1.scala"]})
         self.assertEqual(planned["integration"], "false")
         self.assertIn("2 more left to the weekly run: http/src/main/scala/F2.scala http/src/main/scala/F3.scala",
                       planned["why"])
@@ -204,6 +217,11 @@ class RunTest(unittest.TestCase):
         self.assertFalse([line for line in lines if "old.scala" in line])
         self.assertEqual(self.files.read_text("out/survivors.tsv"),
                          f"{BASE_FILE}\t4\tNoCoverage\tBooleanLiteral\tfalse\n{BASE_FILE}\t9\tSurvived\tEqualityOperator\t!=\n")
+
+    def test_a_range_entry_goes_to_the_fork_as_the_mutate_entry(self) -> None:
+        runner = Stryker(self.files, [report({})])
+        self.assertEqual(self.run_selection(runner, {"base": [f"{BASE_FILE}:5-5", f"{BASE_FILE}:20-21"]})[0], 0)
+        self.assertIn(f'set base/strykerMutate := Seq("{BASE_FILE}:5-5", "{BASE_FILE}:20-21")', runner.stryker_runs()[0])
 
     def test_a_failed_module_exits_1_and_the_others_still_report(self) -> None:
         runner = Stryker(self.files, [report({IDENTITY_FILE: [mutant("Killed", 2)]})], fail=["base"])

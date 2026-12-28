@@ -12,7 +12,7 @@ the same excluded specs, the integration suites of common, identity, web and wor
       the workflow's plan: which range, which files. The base is --base when given (a dispatch's), else the head of the
       newest SUCCESSFUL run of the workflow on main that is an ancestor of SHA (every commit since it is covered, so
       pushes queued behind a run collapse into one run over all of them), else --fallback (a push's `before`). Prints
-      GITHUB_OUTPUT lines: `run=true|false`, `range=<base>..<head>`, `selection=<json>` ({module: [paths]}, at most
+      GITHUB_OUTPUT lines: `run=true|false`, `range=<base>..<head>`, `selection=<json>` ({module: [mutate entries: a path, or `path:first-last` a changed line range]}, at most
       --max-files files, default 12; the rest are left to the weekly run and named in `why`), `integration=true|false`
       (a selected module mutates under its integration suites too: the job starts Mongo), `why=<one line>`,
       `previous=<json>` ({module: {name, run}}: with --repository O/R and --run ID, the weekly run's lookup
@@ -27,13 +27,15 @@ the same excluded specs, the integration suites of common, identity, web and wor
       wrote no report for a module: survivors alone never fail it.
 
 THE SELECTION is pure (`selected`): a changed, added or renamed `<module>/src/main/scala/**.scala` of a module the weekly
-run mutates (code_reports.PRODUCTION_MODULES: geodata, the kits and the test trees never). Each `Target` is a whole file
-today; once the stryker4s fork takes line ranges (1.1.2-bitcashier.9, maybe), a Target gains the ranges git's hunks give
-and the run hands them on -- nothing else changes.
+run mutates (code_reports.PRODUCTION_MODULES: geodata, the kits and the test trees never). A `Target` is the changed
+LINE RANGES of its file (the stryker4s fork's `path:10-20` entries, 1.1.2-bitcashier.10: only the mutants overlapping a
+range are made): the lines the range added or modified, hunks merged by the diff (`changed_ranges`); a file new in the
+range is mutated whole, and one whose range only deleted lines is left out (nothing of it to mutate).
 """
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import sys
@@ -59,10 +61,18 @@ PREVIOUS_DIRECTORY = os.path.join("target", "previous-mutation-report", "{}")
 Runs = Callable[[], Optional[List[Dict[str, Any]]]]
 
 
+Range = Tuple[int, int]  # first and last line (from 1) of a run of added or modified lines
+
+
 class Target(NamedTuple):
-    """One source to mutate: its module and its repository-relative path (the whole file)."""
+    """One source to mutate: its module, its repository-relative path and the line ranges to mutate (none: the whole file)."""
     module: str
     path: str
+    ranges: Tuple[Range, ...] = ()
+
+    def entries(self) -> List[str]:
+        """The fork's `mutate` entries: the path alone for the whole file, else `path:first-last` a range."""
+        return [f"{self.path}:{first}-{last}" for first, last in self.ranges] or [self.path]
 
 
 class Survivor(NamedTuple):
@@ -74,25 +84,35 @@ class Survivor(NamedTuple):
 
 
 # ── the selection (pure) ─────────────────────────────────────────────────────────────────────────────────────────
-def target_of(path: str) -> Optional[Target]:
-    """The Target a changed path is, None when the weekly run never mutates it."""
+def target_of(path: str, ranges: Mapping[str, Tuple[Range, ...]]) -> Optional[Target]:
+    """The Target a changed path is (its line ranges from `ranges`, none: whole), None when the weekly run never mutates it."""
     module, _, rest = path.partition("/")
     if module in code_reports.PRODUCTION_MODULES and rest.startswith("src/main/scala/") and path.endswith(".scala"):
-        return Target(module, path)
+        return Target(module, path, ranges.get(path, ()))
     return None
 
 
-def selected(changed: Sequence[str], most: int) -> Tuple[List[Target], List[Target]]:
+def selected(changed: Sequence[str], most: int, ranges: Mapping[str, Tuple[Range, ...]] = {}
+             ) -> Tuple[List[Target], List[Target]]:
     """(the Targets to mutate, those past `most` left to the weekly run): the weekly run's module order, then path."""
-    targets = sorted({t for t in map(target_of, changed) if t is not None},
+    targets = sorted({t for t in (target_of(p, ranges) for p in changed) if t is not None},
                      key=lambda t: (code_reports.PRODUCTION_MODULES.index(t.module), t.path))
     return targets[:most], targets[most:]
+
+
+def changed_ranges(before: Optional[str], after: str) -> Tuple[Range, ...]:
+    """The runs of `after`'s lines (from 1) that are added or modified against `before`; empty when it only deleted lines
+    or changed none; `before` None (a new file): empty too, the whole file. A diff's hunks, as `git diff -U0` gives them."""
+    if before is None:
+        return ()
+    ops = difflib.SequenceMatcher(None, before.splitlines(), after.splitlines(), autojunk=False).get_opcodes()
+    return tuple((j1 + 1, j2) for tag, _, _, j1, j2 in ops if tag in ("insert", "replace"))
 
 
 def by_module(targets: Sequence[Target]) -> Dict[str, List[str]]:
     grouped: Dict[str, List[str]] = {}
     for target in targets:
-        grouped.setdefault(target.module, []).append(target.path)
+        grouped.setdefault(target.module, []).extend(target.entries())
     return grouped
 
 
@@ -110,13 +130,14 @@ def why_line(chosen: Sequence[Target], left: Sequence[Target]) -> str:
 
 
 def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int,
-               previous: Optional[Callable[[Mapping[str, List[str]]], Mapping[str, Mapping[str, str]]]] = None) -> List[str]:
+               previous: Optional[Callable[[Mapping[str, List[str]]], Mapping[str, Mapping[str, str]]]] = None,
+               ranges: Mapping[str, Tuple[Range, ...]] = {}) -> List[str]:
     """The plan's GITHUB_OUTPUT lines over the range's changed paths (`base` None: no range to read); `previous` answers
     each selected module's earlier report ({module: {name, run}}) from the selection."""
     if not base:
         return ["run=false", f"range=..{head}", "selection={}", "integration=false", "previous={}",
                 "why=no base to diff against"]
-    chosen, left = selected(changed, most)
+    chosen, left = selected(changed, most, ranges)
     integration = any(t.module in code_reports.INTEGRATION_MODULES for t in chosen)
     grouped = by_module(chosen)
     return [f"run={str(bool(chosen)).lower()}", f"range={base}..{head}",
@@ -133,7 +154,7 @@ def previous_row(files: Files, module: str, paths: Sequence[str]) -> str:
     if not count:
         return module
     pinned = code_reports.pinned_shards(files.read_text(code_reports.SHARD_FILE), module) if files.is_file(code_reports.SHARD_FILE) else {}
-    held = Counter(pinned[p] for p in paths if p in pinned)
+    held = Counter(pinned[p] for p in (e.split(":")[0] for e in paths) if p in pinned)
     return f"{module}-{min(range(1, count + 1), key=lambda i: (-held[i], i))}of{count}"
 
 
@@ -205,6 +226,11 @@ def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[s
     return answer if isinstance(answer, list) else None
 
 
+def modified_ranges(git: GitRepo, base: str, head: str) -> Dict[str, Tuple[Range, ...]]:
+    """The added or modified line ranges of each file the range modified (an added file is no entry: it is mutated whole)."""
+    return {p: changed_ranges(git.show(base, p), git.show(head, p) or "") for p in git.changed(base, head, "M")}
+
+
 def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Runner, env: Mapping[str, str]) -> int:
     parser = argparse.ArgumentParser(prog="mutation-changed plan")
     parser.add_argument("--head", required=True)
@@ -218,8 +244,9 @@ def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Ru
     previous = (lambda selection: previous_of(files, gh, args.repository, args.run, selection)) if args.repository else None
     base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head)) or args.fallback
     valid = base if base and git.resolve(base) else None
-    changed = git.changed(valid, args.head, "ACMR") if valid else []
-    print("\n".join(plan_lines(valid, args.head, changed, args.max_files, previous)))
+    ranged = modified_ranges(git, valid, args.head) if valid else {}
+    changed = [p for p in git.changed(valid, args.head, "ACMR") if ranged.get(p, True)] if valid else []  # () is a deletion only
+    print("\n".join(plan_lines(valid, args.head, changed, args.max_files, previous, ranged)))
     return 0
 
 
