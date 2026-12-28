@@ -52,7 +52,7 @@ KEEP = error, WARN = shown, not counted by the ratchet (it counts severity error
 | rule | count | verdict | why, with an example |
 |---|---|---|---|
 | reportUnknownVariableType | 4,010 | WARN | Pure cascade. One untyped parameter or `json.load` makes every variable derived from it unknown; 0 real bugs. `infra/bin/nix-update:312` is unknown only because `drvs` is an untyped parameter. |
-| reportUnknownArgumentType | 3,908 | WARN | Same cascade; fixing the source removes it (`scripts/claude-hooks/masked-exit-guard:214`). |
+| reportUnknownArgumentType | 3,908 | WARN | Same cascade; fixing the source removes it (then the masked-exit guard, line 214; now agentctl's `~/bin/lib/agentctl/maskedexit.py`). |
 | reportUnknownMemberType | 3,096 | WARN | `x.append` unknown because `x = []` has no element type (`scripts/ci/fix_replay_exemptions.py:62`). Typing the root removes it. |
 | reportUnknownParameterType | 2,238 | KEEP | Duplicates reportMissingParameterType on the same parameter, but also names unknown RETURN types (`scripts/adopt_ci_budgets.py:104`), which are roots. Counts are doubled; keep one of the pair. |
 | reportMissingParameterType | 1,792 | KEEP | The root of the cascade: one annotation (`scripts/claude-hooks/gh-run-guard:39`) erases dozens of Unknown rows below it. This is the row to ratchet and to fix "when visiting". |
