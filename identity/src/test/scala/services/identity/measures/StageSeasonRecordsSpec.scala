@@ -43,8 +43,9 @@ class StageSeasonRecordsSpec extends AnyFlatSpec with Matchers {
     StageSeasonRecords.bareWorksSeasonRecord(bare(Some(2026)), Film("Royal Ballet & Opera 2026/27", year = Some(2027))) shouldBe false
   }
 
-  "a bare billing" should "be one when any of its own titles is a stage work alone" in {
-    StageSeasonRecords.barelyTimed(MeasuredListing("Romeo and Juliet", originalTitle = Some("Lord Of The Rings: The Fellowship Of The Ring"))) shouldBe true
+  "a bare billing" should "be one when any of its own titles, its title or its raw one, is a stage work alone" in {
+    StageSeasonRecords.barelyTimed(MeasuredListing("Lord Of The Rings: The Fellowship Of The Ring", rawTitle = Some("Romeo and Juliet"))) shouldBe true
+    StageSeasonRecords.barelyTimed(MeasuredListing("Lord Of The Rings: The Fellowship Of The Ring")) shouldBe false
   }
 
   "a relay's banner year" should "be the year of the piece beside the work, never the work's own" in {
