@@ -78,4 +78,9 @@ class CertificatesSpec extends AnyFlatSpec with Matchers {
     val scraped = CinemaMovie(Movie("Obsession"), cinema, None, None, None, Nil, Nil, Nil, ageRating = Some("PG"))
     Listing.of(cinema, scraped, services.titles.TitleNormalizer.forCountry(Country.UnitedKingdom)).certificate shouldBe Some("PG")
   }
+
+  "a certificate" should "be read as the ladders spell it: its board's word gone, no space left, upper case" in {
+    Certificates.normalised(" BBFC 12 a ") shouldBe "12A"
+    Certificates.normalised("FSK 16") shouldBe "16"
+  }
 }
