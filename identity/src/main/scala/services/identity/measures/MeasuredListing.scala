@@ -146,7 +146,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   /** The shapes only the learned decorations leave, once per listing (usually none): a relation's scoring reads them
    *  per candidate, and each read derived the undecorated copy's shapes again. */
   private[identity] lazy val decoratedOnlyShapes: Seq[String] =
-    if decorations == TitleDecorations.None then Nil else (shapes.toSet -- copy(decorations = TitleDecorations.None).shapes).toSeq.sorted
+    (shapes.toSet -- copy(decorations = TitleDecorations.None).shapes).toSeq.sorted
   /** The title with a learned programme decoration stripped ("Horror Season 2026 …"), as words:
    *  what the venue's banner leaves of it. Empty when no learned decoration applies. */
   private[identity] lazy val undecoratedWords: Seq[Seq[String]] =
