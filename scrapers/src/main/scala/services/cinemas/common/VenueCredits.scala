@@ -1,5 +1,6 @@
 package services.cinemas.common
 
+import tools.Spaces.withPlainSpaces
 import java.util.Locale
 
 import scala.util.matching.Regex
@@ -122,7 +123,7 @@ object VenueCredits {
   }
 
   private def clean(line: String): String =
-    TrailingStars.replaceFirstIn(line.collapsedSpaces, "")
+    TrailingStars.replaceFirstIn(line.withPlainSpaces.collapsedSpaces, "")
 
   private def factsOf(line: String): Seq[Fact] = {
     val segments = Separator.split(line).iterator.map(_.trim).filter(_.nonEmpty).toSeq

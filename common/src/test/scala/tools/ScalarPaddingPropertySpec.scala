@@ -25,11 +25,12 @@ class ScalarPaddingPropertySpec extends AnyFlatSpec with Matchers with SeededPro
     }
   }
 
-  "Whitespace.collapsedSpaces" should "fold a run of any spaces, no-break ones included, to one space" in {
+  "withPlainSpaces then collapsedSpaces" should "fold a run of any spaces, no-break ones included, to one space" in {
+    import Spaces.withPlainSpaces
     import Whitespace.collapsedSpaces
     forSeeded(Gen.zip(genPadding, genCore, genPadding, genCore, genPadding)) { case (before, left, between, right, after) =>
       val gap = if between.isEmpty then " " else between
-      (before + left + gap + right + after).collapsedSpaces shouldBe s"$left $right"
+      (before + left + gap + right + after).withPlainSpaces.collapsedSpaces shouldBe s"$left $right"
     }
   }
 

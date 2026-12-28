@@ -1,5 +1,6 @@
 package services.cinemas.us
 
+import tools.Spaces.withPlainSpaces
 import tools.Whitespace.collapsedSpaces
 import java.time.temporal.ChronoUnit
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
@@ -137,5 +138,5 @@ object SquarespaceEventsClient {
   /** Squarespace HTML-escapes titles ("Comedy &amp; Dark Humor") and spaces them with
    *  `&nbsp;`; both become plain text and single spaces. */
   private def clean(s: String): String =
-    Parser.unescapeEntities(s, false).collapsedSpaces
+    Parser.unescapeEntities(s, false).withPlainSpaces.collapsedSpaces
 }
