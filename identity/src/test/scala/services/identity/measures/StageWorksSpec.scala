@@ -32,4 +32,12 @@ class StageWorksSpec extends AnyFlatSpec with Matchers {
       Map(nutcracker -> Seq("Der Nutcracker Suite", "the nutcracker", "Щелкунчик", "Escamillo")))
     table.searchNames(nutcracker) shouldBe Seq("The Nutcracker", "Der Nutcracker Suite")
   }
+
+  it should "share a word of four letters, and never add a name of no letter" in {
+    val swanLake = StageWorkId("W3")
+    val table = new StageWorks(Map.empty, Map(swanLake -> "Swan Lake", carmen -> "1812 Overture"),
+      Map(swanLake -> Seq("Der Swan Ballett"), carmen -> Seq("1812", "1812!")))
+    table.searchNames(swanLake) shouldBe Seq("Swan Lake", "Der Swan Ballett")
+    table.searchNames(carmen) shouldBe Seq("1812 Overture")
+  }
 }
