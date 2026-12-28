@@ -303,7 +303,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
 
     // The District of Columbia has one page, Washington: the picker links straight
     // there rather than offering a heading you open to find one row.
-    group(Country.UnitedStates, "district-of-columbia").soleCity.map(_.slug) shouldBe Some("washington")
+    group(Country.UnitedStates, "district-of-columbia").soleCity.map(_.slug) shouldBe Some(CitySlug("washington"))
 
     // California is a way to FIND a place, never a place — even though one of
     // its towns carries its name (California, Maryland), it holds many.
@@ -319,8 +319,8 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // called — a heading you open to find a single row is a tap that buys
     // nothing. That is what keeps a two-level list readable.
     thePoint {
-      county("Greater London").soleCity.map(_.slug) shouldBe Some("london")
-      county("Bristol").soleCity.map(_.slug)        shouldBe Some("bristol")
+      county("Greater London").soleCity.map(_.slug) shouldBe Some(CitySlug("london"))
+      county("Bristol").soleCity.map(_.slug)        shouldBe Some(CitySlug("bristol"))
       county("West Midlands").soleCity              shouldBe None   // Birmingham, Coventry, Dudley…
 
       // A collapsed county's own name is kept as a search alias where it differs,
@@ -334,8 +334,8 @@ class CountrySpec extends AnyFlatSpec with Matchers {
       Country.UnitedKingdom.cityGroups.flatMap(_.soleCity) shouldBe empty
       // The same rule reaches Germany: a Land holding one page collapses onto it —
       // the city-states Hamburg and Berlin, which share their page's name.
-      group(Country.Germany, "hamburg").soleCity.map(_.slug)  shouldBe Some("hamburg")
-      group(Country.Germany, "berlin").soleCity.map(_.slug)   shouldBe Some("berlin")
+      group(Country.Germany, "hamburg").soleCity.map(_.slug)  shouldBe Some(CitySlug("hamburg"))
+      group(Country.Germany, "berlin").soleCity.map(_.slug)   shouldBe Some(CitySlug("berlin"))
       group(Country.Germany, "hamburg").collapsedAlias        shouldBe None
       Country.Germany.cityGroups.count(_.soleCity.isDefined)  shouldBe 2
       group(Country.Germany, "saarland").soleCity shouldBe None
@@ -367,7 +367,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // namespace; that URL is published, so it 301s to the bare one.
     Country.Spain.bySlug(CitySlug("toledo")).labels.nominative shouldBe "Toledo y alrededores"
     Country.UnitedStates.bySlug(CitySlug("toledo")).country shouldBe Country.UnitedStates
-    Country.Spain.renamedSlugs.get(CitySlug("toledo-castilla-la-mancha")) shouldBe Some("toledo")
+    Country.Spain.renamedSlugs.get(CitySlug("toledo-castilla-la-mancha")) shouldBe Some(CitySlug("toledo"))
   }
 
   "Spanish pages" should "carry their own time zone, so the Canaries are not on peninsular time" in {
@@ -446,7 +446,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   // clustering filed its CineStar under Frankfurt am Main, 450 km from the cinema.
   it should "list CineStar Frankfurt (Oder) under Frankfurt an der Oder, not Frankfurt am Main" in {
     val cinestar = Cinema.byDisplayName("CineStar Frankfurt (Oder)")
-    City.forCinema(cinestar).map(_.slug) shouldBe Some("frankfurt-an-der-oder")
+    City.forCinema(cinestar).map(_.slug) shouldBe Some(CitySlug("frankfurt-an-der-oder"))
   }
 
   // data/<country>/retired.json is the one list of venues a country has retired

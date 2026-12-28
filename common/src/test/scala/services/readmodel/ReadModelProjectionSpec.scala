@@ -304,7 +304,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val (m, ss) = ReadModelProjection.project(stored, titleNormalizer)
     m._id.value shouldBe "f0123456789abcdef"
     m.releaseYear shouldBe Some(2026)
-    ss.map(_.filmId).distinct shouldBe Seq("f0123456789abcdef")
+    ss.map(_.filmId).distinct shouldBe Seq(CardId("f0123456789abcdef"))
     // A row created before ids existed carries its old key as its id — still opaque here.
     ReadModelProjection.filmId(StoredMovieDto.fromStorage("kumotry|2025", record, titleNormalizer)).value shouldBe "kumotry|2025"
   }
@@ -356,7 +356,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val german = TitleNormalizer.forCountry(Country.Germany)
     val stored = StoredMovieDto.fromStorage("thekiller|1989", record, german)
     german.sanitize("Killer, The (1989)") should not be german.sanitize("The Killer")
-    ReadModelProjection.filmIds(stored, german) shouldBe Seq("thekiller|1989")
+    ReadModelProjection.filmIds(stored, german) shouldBe Seq(CardId("thekiller|1989"))
     val cards = ReadModelProjection.projectAll(stored, german)
     thePoint {
       cards.map(_._1.title) shouldBe Seq("The Killer")

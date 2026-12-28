@@ -1,5 +1,6 @@
 package services.cadence
 
+import models.TmdbId
 import models.{RatingChange, RatingChangeStats}
 import org.scalatest.LoneElement._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +25,7 @@ class CadenceReportSpec extends AnyFlatSpec with Matchers {
   }
 
   "parseKey" should "split a tmdbId-keyed dedup key and fall back for a legacy title key" in {
-    CadenceReport.parseKey("mc|tmdb:42")        shouldBe ("mc", Some(42))
+    CadenceReport.parseKey("mc|tmdb:42")        shouldBe ("mc", Some(TmdbId(42)))
     CadenceReport.parseKey("imdb|Dune|2024")    shouldBe ("imdb", None)
   }
 

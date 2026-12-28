@@ -49,9 +49,9 @@ class CitySpec extends AnyFlatSpec with Matchers {
     // be `/birmingham-alabama/` for is `/us/birmingham/`, the old slug its 301.
     Country.UnitedStates.bySlug(CitySlug("birmingham")).country shouldBe Country.UnitedStates
     Country.UnitedKingdom.bySlug(CitySlug("birmingham")).country shouldBe Country.UnitedKingdom
-    Country.UnitedStates.redirectFor(CitySlug("birmingham-alabama")) shouldBe Some("birmingham")
+    Country.UnitedStates.redirectFor(CitySlug("birmingham-alabama")) shouldBe Some(CitySlug("birmingham"))
     Country.Spain.bySlug(CitySlug("toledo")).country shouldBe Country.Spain
-    Country.Spain.redirectFor(CitySlug("toledo-castilla-la-mancha")) shouldBe Some("toledo")
+    Country.Spain.redirectFor(CitySlug("toledo-castilla-la-mancha")) shouldBe Some(CitySlug("toledo"))
   }
 
   it should "carry the Polish label inflections the templates render" in {
@@ -77,7 +77,7 @@ class CitySpec extends AnyFlatSpec with Matchers {
 
     // The Polish cities keep their exact Polish-collation order regardless of the
     // foreign (UK/DE) cities now interleaved among them by their own names.
-    City.allSorted.filter(City.polishCities.contains).map(_.slug) shouldBe Seq(
+    City.allSorted.filter(City.polishCities.contains).map(_.slug.value) shouldBe Seq(
       "augustow", "belchatow", "biala-podlaska", "bialystok", "bielsko-biala", "bielsk-podlaski",
       "bilgoraj", "bochnia", "boleslawiec", "braniewo", "brzeg", "brzeg-dolny",
       "busko-zdroj", "bydgoszcz", "bytom", "chelm", "chojnice", "choszczno",
@@ -118,7 +118,7 @@ class CitySpec extends AnyFlatSpec with Matchers {
   it should "collate Ł after L (Łódź follows Lublin), not dump it at the end" in {
     // The Polish-collation discriminator: a naive code-point sort puts "Łódź"
     // (Ł = U+0141) after every ASCII-initial name, i.e. near the very end.
-    val slugs = City.allSorted.map(_.slug)
+    val slugs = City.allSorted.map(_.slug.value)
     // Ł collates within the L-group, AFTER Lublin (naive code-point sort would push
     // it past every ASCII-initial name). Not `+1` anymore: German L-cities (Lübeck,
     // Lüneburg, Luckenwalde…) now interleave between Lublin and Łódź.

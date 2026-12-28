@@ -259,7 +259,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       gotA.map(_.id) shouldBe Seq(FilmId("film|2024"))
       gotB.map(_.id) shouldBe Seq(FilmId("film|2024"))
-      gotA.head.record.imdbId shouldBe Some("tt0000001") // re-read through the injected reread, once
+      gotA.head.record.imdbId shouldBe Some(ImdbId("tt0000001")) // re-read through the injected reread, once
     } finally { handleA.close(); handleB.close(); under.close() }
 
     thePoint {
@@ -399,7 +399,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       reread shouldBe Seq("film|2024")                // the film was re-read by id, once
       got.map(_.id) shouldBe Seq(FilmId("film|2024")) // and fanned out as an upsert
-      got.head.record.imdbId shouldBe Some("tt0000002")
+      got.head.record.imdbId shouldBe Some(ImdbId("tt0000002"))
     }
   }
 
@@ -720,7 +720,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       gate.countDown()
 
       drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      got.filter(_.id == FilmId("film|2024")).map(_.record.imdbId) shouldBe Seq(Some("tt0000002")) // not lost, and not the stale first write
+      got.filter(_.id == FilmId("film|2024")).map(_.record.imdbId) shouldBe Seq(Some(ImdbId("tt0000002"))) // not lost, and not the stale first write
     }
   }
 

@@ -78,7 +78,10 @@ class ShowtimeCodecPropertySpec extends AnyFlatSpec with Matchers with SeededPro
         urls.foreach(_ should startWith(prefix))
         showtimeDocuments(document).foreach(s => s.containsKey("bookingUrl") shouldBe false)
         showtimeDocuments(document).count(_.containsKey("bookingUrlRest")) shouldBe urls.size
-      } else showtimeDocuments(document).foreach(s => s.containsKey("bookingUrlRest") shouldBe false)
+      } else {
+        showtimeDocuments(document).foreach(s => s.containsKey("bookingUrlRest") shouldBe false)
+        succeed
+      }
     }
   }
 

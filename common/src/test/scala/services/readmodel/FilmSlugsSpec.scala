@@ -73,8 +73,8 @@ class FilmSlugsSpec extends AnyFlatSpec with Matchers {
   it should "resolve each of those addresses back to its own film" in {
     val slugs = FilmSlugs(Seq(invite, jakubowska))
 
-    slugs.idFor("zaproszenie")      shouldBe Some("zaproszenie|2026")
-    slugs.idFor("zaproszenie-1986") shouldBe Some("zaproszenie|1986")
+    slugs.idFor("zaproszenie")      shouldBe Some(CardId("zaproszenie|2026"))
+    slugs.idFor("zaproszenie-1986") shouldBe Some(CardId("zaproszenie|1986"))
     slugs.idFor("nie-ma-takiego")   shouldBe None
   }
 

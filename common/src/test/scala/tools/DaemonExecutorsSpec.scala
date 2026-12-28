@@ -46,7 +46,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       third.join(SpecTimeouts.Io.toMillis)
       thePoint {
         pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-        order.toArray.toSeq shouldBe Seq(0, 1, 2)
+        scala.jdk.CollectionConverters.IterableHasAsScala(order).asScala.toSeq shouldBe Seq(0, 1, 2)
       }
     }
   }

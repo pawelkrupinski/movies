@@ -29,7 +29,7 @@ class TitleRuleTableSpec extends AnyFlatSpec with Matchers {
     key.note shouldBe Some("Polish 'and'")
     name.writesProperName shouldBe true
     venue.scope shouldBe RuleScope.PerCinema
-    venue.cinemaId shouldBe Some("helios")
+    venue.cinemaId shouldBe Some(TitleRuleKey("helios"))
   }
 
   "the table's order" should "be the order each tier folds its rows in" in {

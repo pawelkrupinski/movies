@@ -1,5 +1,6 @@
 package services.readmodel
 
+import models.CardId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -13,12 +14,12 @@ class FilmTitlesSpec extends AnyFlatSpec with Matchers {
 
   "FilmTitles" should "match a Roman-numeral spelling to the Arabic display title" in {
     val titles = FilmTitles(Seq(rocky))
-    titles.idsFor("Rocky II") shouldBe Seq("rocky2|1979")
-    titles.idsFor("Rocky 2")  shouldBe Seq("rocky2|1979")
+    titles.idsFor("Rocky II") shouldBe Seq(CardId("rocky2|1979"))
+    titles.idsFor("Rocky 2")  shouldBe Seq(CardId("rocky2|1979"))
   }
 
   it should "list a same-title pair newest first, the order the bare slug goes by" in {
-    FilmTitles(Seq(jakubowska, invite)).idsFor("Zaproszenie") shouldBe Seq("zaproszenie|2026", "zaproszenie|1986")
+    FilmTitles(Seq(jakubowska, invite)).idsFor("Zaproszenie") shouldBe Seq(CardId("zaproszenie|2026"), CardId("zaproszenie|1986"))
   }
 
   it should "know nothing about a title the corpus does not hold" in {

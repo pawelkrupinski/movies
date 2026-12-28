@@ -78,7 +78,7 @@ class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues with C
   "a German page" should "keep its own name, whatever another country calls a town" in {
     // Each country owns its slugs; a page's Land-qualified slug 301s to it.
     Country.Germany.bySlug(CitySlug("potsdam")).country shouldBe Country.Germany
-    Country.Germany.redirectFor(CitySlug("koeln-nordrhein-westfalen")) shouldBe Some("koeln")
+    Country.Germany.redirectFor(CitySlug("koeln-nordrhein-westfalen")) shouldBe Some(CitySlug("koeln"))
   }
 
   "a region that is no longer a page" should "redirect to the page holding the town it was named after" in {

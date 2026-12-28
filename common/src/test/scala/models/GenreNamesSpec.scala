@@ -34,10 +34,10 @@ class GenreNamesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "give one id to every spelling of a genre, in every language" in {
-    Seq("przygoda", "Przygodowy", "Adventure", "Abenteuer", "aventura").flatMap(GenreNames.idOf).distinct shouldBe Seq("adventure")
-    Seq("Dla Dzieci", "Familijny", "Family", "Familie", "Kids & Family").flatMap(GenreNames.idOf).distinct shouldBe Seq("family")
-    Seq("Opera", "Oper", "Ópera").flatMap(GenreNames.idOf).distinct shouldBe Seq("opera")
-    Seq("Science Fiction", "Sci-Fi", "Ciencia ficción").flatMap(GenreNames.idOf).distinct shouldBe Seq("scifi")
+    Seq("przygoda", "Przygodowy", "Adventure", "Abenteuer", "aventura").flatMap(GenreNames.idOf).distinct shouldBe Seq(GenreId("adventure"))
+    Seq("Dla Dzieci", "Familijny", "Family", "Familie", "Kids & Family").flatMap(GenreNames.idOf).distinct shouldBe Seq(GenreId("family"))
+    Seq("Opera", "Oper", "Ópera").flatMap(GenreNames.idOf).distinct shouldBe Seq(GenreId("opera"))
+    Seq("Science Fiction", "Sci-Fi", "Ciencia ficción").flatMap(GenreNames.idOf).distinct shouldBe Seq(GenreId("scifi"))
     GenreNames.idOf("Warszataty") shouldBe None
   }
 
@@ -58,7 +58,7 @@ class GenreNamesSpec extends AnyFlatSpec with Matchers {
     spellings.foreach(s => s shouldBe s.toLowerCase(java.util.Locale.ROOT))
     val names = GenreNames.All.flatMap(g => Seq(g.pl, g.en, g.de, g.es)).map(_.toLowerCase(java.util.Locale.ROOT)).toSet
     spellings.filter(names) shouldBe empty
-    GenreNames.AliasRows.map(_._2).toSet -- GenreNames.All.map(_.id) shouldBe empty
+    GenreNames.AliasRows.map(_._2).toSet -- GenreNames.All.map(_.id.value) shouldBe empty
   }
 
   "a placeholder" should "not be a genre" in {

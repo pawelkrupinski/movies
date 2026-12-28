@@ -53,7 +53,7 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
       codec.decode(new BsonDocumentReader(bad), DecoderContext.builder().build())
 
     skipped.clear()
-    repo.decodeTolerant(Seq(good1, bad, good2), codec, "test", "web_movies").map(_._id) shouldBe Seq("a|1", "c|3")
+    repo.decodeTolerant(Seq(good1, bad, good2), codec, "test", "web_movies").map(_._id) shouldBe Seq(CardId("a|1"), CardId("c|3"))
     // …and the skip is COUNTED, by collection: a WARN line alone let skipped films go unnoticed.
     skipped.toSeq shouldBe Seq("web_movies")
   }
@@ -65,7 +65,7 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
     val older = encode(movie("b|2"))
     older.remove("ratings")
 
-    repo.decodeTolerant(Seq(older), codec, "test", "web_movies").map(_._id) shouldBe Seq("b|2")
+    repo.decodeTolerant(Seq(older), codec, "test", "web_movies").map(_._id) shouldBe Seq(CardId("b|2"))
   }
 
   // `DefaultingCodec` fills the fields of the document it is handed and nothing deeper, so
@@ -79,7 +79,7 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
     val older = encode(movie("b|2"))
     older.getDocument("ratings").remove("filmwebUrl")
 
-    repo.decodeTolerant(Seq(older), codec, "test", "web_movies").map(_._id) shouldBe Seq("b|2")
+    repo.decodeTolerant(Seq(older), codec, "test", "web_movies").map(_._id) shouldBe Seq(CardId("b|2"))
   }
 
   it should "restore the missing nested field from the empty template, not invent one" in {

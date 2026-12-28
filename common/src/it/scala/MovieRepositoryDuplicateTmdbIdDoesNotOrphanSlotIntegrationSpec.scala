@@ -53,7 +53,7 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
       // Film A claims the tmdbId first.
       repository.upsert(titleA, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId))))
       withClue("film A's own resolution must land: ") {
-        repository.findByIdChecked(FilmId(idA)).answered.flatMap(_.record.tmdbId) shouldBe Some(sharedTmdbId)
+        repository.findByIdChecked(FilmId(idA)).answered.flatMap(_.record.tmdbId) shouldBe Some(TmdbId(sharedTmdbId))
       }
 
       // Film B exists, unresolved — every scraped film starts this way.

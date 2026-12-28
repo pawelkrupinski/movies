@@ -43,11 +43,11 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
   "union" should "keep all enrichment fields from canonical" in {
     val merged = MovieRecordMerge.union(canonical, victim)
-    merged.imdbId        shouldBe Some("tt1")
+    merged.imdbId        shouldBe Some(ImdbId("tt1"))
     merged.imdbRating    shouldBe Some(8.0)
     merged.metascore     shouldBe Some(75)
     merged.originalTitle shouldBe Some("Canonical")
-    merged.tmdbId        shouldBe Some(42)
+    merged.tmdbId        shouldBe Some(TmdbId(42))
   }
 
   // The cross-language flap: the union base (canonical) is the lowest-canonicalRank
@@ -68,7 +68,7 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
       data = Map[Source, SourceData](Multikino -> slot("m.jpg").copy(title = Some("Dzień objawienia")))
     )
     val merged = MovieRecordMerge.union(unratedBase, rated)
-    merged.imdbId            shouldBe Some("tt15047880")
+    merged.imdbId            shouldBe Some(ImdbId("tt15047880"))
     merged.imdbRating        shouldBe Some(6.8)
     merged.metascore         shouldBe Some(74)
     merged.rottenTomatoes    shouldBe Some(80)
@@ -76,7 +76,7 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     merged.filmwebUrl        shouldBe Some("fw")
     merged.metacriticUrl     shouldBe Some("mc")
     merged.rottenTomatoesUrl shouldBe Some("rt")
-    merged.wikidataId        shouldBe Some("Q117736936")
+    merged.wikidataId        shouldBe Some(WikidataId("Q117736936"))
   }
 
   it should "preserve each row's per-cinema title and release year on the merged record" in {

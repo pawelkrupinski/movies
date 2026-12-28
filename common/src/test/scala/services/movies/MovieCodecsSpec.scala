@@ -89,7 +89,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val before = MovieRecord(tmdbId = Some(TmdbId(1)))
     val after  = before.copy(wikidataId = Some(WikidataId("Q42")))
 
-    MovieRecordPatch.diff(before, after).applyTo(before).wikidataId shouldBe Some("Q42")
+    MovieRecordPatch.diff(before, after).applyTo(before).wikidataId shouldBe Some(WikidataId("Q42"))
     MovieRecordPatch.diff(after, before).applyTo(after).wikidataId  shouldBe None
   }
 
@@ -99,7 +99,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
     val back = StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer)
     back.year                      shouldBe None
-    back.record.imdbId             shouldBe Some("tt0000002")
+    back.record.imdbId             shouldBe Some(ImdbId("tt0000002"))
     back.record.imdbRating         shouldBe None
     back.record.metascore          shouldBe None
     back.record.filmwebUrl         shouldBe None
@@ -346,7 +346,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
     back.record.data   shouldBe Map.empty
-    back.record.imdbId shouldBe Some("tt0000099")
+    back.record.imdbId shouldBe Some(ImdbId("tt0000099"))
   }
 
   it should "drop a retainedSynopses key for an unknown (legacy) Source displayName on decode" in {

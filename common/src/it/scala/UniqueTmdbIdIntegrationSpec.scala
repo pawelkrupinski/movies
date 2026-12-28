@@ -42,7 +42,7 @@ class UniqueTmdbIdIntegrationSpec extends AnyFlatSpec with Matchers with tools.I
       repository.upsert("__unique-probe-a__", Some(2026), row("__unique-probe-a__"))
       repository.upsert("__unique-probe-b__", Some(2026), row("__unique-probe-b__"))   // same film, second document
 
-      val stored = repository.findAll().filter(_.record.tmdbId.contains(4242))
+      val stored = repository.findAll().filter(_.record.tmdbId.contains(TmdbId(4242)))
       withClue(s"stored: ${stored.map(r => (r.id, r.title))}\n")(stored.map(_.title) shouldBe Seq("__unique-probe-a__"))
 
       // Unresolved rows carry no tmdbId and are not constrained (sparse).

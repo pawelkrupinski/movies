@@ -51,7 +51,7 @@ class MongoEnvRegistryStoreSpec extends AnyFlatSpec with Matchers {
   it should "upsert a newly added knob and delete a key no longer read" in {
     val knobC = RegisteredKnob("worker", "KINOWO_C", Env.Kind.Long, Some("60"), Some("60"))
     val plan  = reconcile(Seq(knobA, knobB), Seq(knobA, knobC)) // B dropped, C added, A unchanged
-    plan.deleteIds shouldBe Seq("worker|KINOWO_B")
+    plan.deleteIds shouldBe Seq(KnobId("worker|KINOWO_B"))
     plan.upserts   shouldBe Seq(knobC)
   }
 }
