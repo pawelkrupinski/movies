@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+# Purpose: Mutation testing of only the production Scala files a range of main changed (Stryker4s on CI after landing; a report, never a gate)
+"""Mutation testing of only the production Scala files a range of main changed (Stryker4s on CI after landing; a report)
+THE CHEAP PASS (the owner, 2026-12-28, "Mutation testing: cheap passes first, the full run decides"): after a landing,
+Stryker4s mutates only the production Scala sources the landed range changed, on CI, one module after another in ONE
+job (.github/workflows/mutation-changed.yml), and reports each changed file's surviving mutants. It never gates: the
+weekly whole-module run (code-reports.yml, scripts/mutation-report) and its surviving-mutants gate stay the gate and the
+cross-check. The settings are the weekly run's (code_reports.mutation_commands: the base directory the repository root,
+the same excluded specs, the integration suites of common, identity, web and worker), over the selected files only.
+
+  scripts/mutation-changed plan --head SHA [--base SHA] [--fallback SHA] [--max-files N]
+      the workflow's plan: which range, which files. The base is --base when given (a dispatch's), else the head of the
+      newest SUCCESSFUL run of the workflow on main that is an ancestor of SHA (every commit since it is covered, so
+      pushes queued behind a run collapse into one run over all of them), else --fallback (a push's `before`). Prints
+      GITHUB_OUTPUT lines: `run=true|false`, `range=<base>..<head>`, `selection=<json>` ({module: [paths]}, at most
+      --max-files files, default 12; the rest are left to the weekly run and named in `why`), `integration=true|false`
+      (a selected module mutates under its integration suites too: the job starts Mongo), `why=<one line>`.
+  scripts/mutation-changed run --selection JSON [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE] [--out DIR]
+      Stryker over each module's selected files, a module at a time; then the survivors (Survived and NoCoverage) per
+      file: GitHub `::warning` annotations (one a surviving file) and a Markdown summary on stdout, and `survivors.tsv`
+      (path, line, status, mutator, replacement) in --out (default target/mutation-changed). Exit 1 when sbt failed or
+      wrote no report for a module: survivors alone never fail it.
+
+THE SELECTION is pure (`selected`): a changed, added or renamed `<module>/src/main/scala/**.scala` of a module the weekly
+run mutates (code_reports.PRODUCTION_MODULES: geodata, the kits and the test trees never). Each `Target` is a whole file
+today; once the stryker4s fork takes line ranges (1.1.2-bitcashier.9, maybe), a Target gains the ranges git's hunks give
+and the run hands them on -- nothing else changes.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "lib"), os.path.join(HERE, "ci")]
+import code_reports  # noqa: E402
+import run_debounce  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+from tool_git import Git, GitRepo, SubprocessGitRepo  # noqa: E402
+from tool_process import Runner, SubprocessRunner  # noqa: E402
+from vcs import tool_github  # noqa: E402
+
+WORKFLOW = "mutation-changed.yml"
+# The files one run mutates at most (probe: this workflow's dispatch over a recent identity range, base: not yet measured).
+MAX_FILES = 12
+SURVIVING = ("Survived", "NoCoverage")
+OUT = os.path.join("target", "mutation-changed")
+Runs = Callable[[], Optional[List[Dict[str, Any]]]]
+
+
+class Target(NamedTuple):
+    """One source to mutate: its module and its repository-relative path (the whole file)."""
+    module: str
+    path: str
+
+
+class Survivor(NamedTuple):
+    path: str
+    line: int
+    status: str
+    mutator: str
+    replacement: str
+
+
+# ── the selection (pure) ─────────────────────────────────────────────────────────────────────────────────────────
+def target_of(path: str) -> Optional[Target]:
+    """The Target a changed path is, None when the weekly run never mutates it."""
+    module, _, rest = path.partition("/")
+    if module in code_reports.PRODUCTION_MODULES and rest.startswith("src/main/scala/") and path.endswith(".scala"):
+        return Target(module, path)
+    return None
+
+
+def selected(changed: Sequence[str], most: int) -> Tuple[List[Target], List[Target]]:
+    """(the Targets to mutate, those past `most` left to the weekly run): the weekly run's module order, then path."""
+    targets = sorted({t for t in map(target_of, changed) if t is not None},
+                     key=lambda t: (code_reports.PRODUCTION_MODULES.index(t.module), t.path))
+    return targets[:most], targets[most:]
+
+
+def by_module(targets: Sequence[Target]) -> Dict[str, List[str]]:
+    grouped: Dict[str, List[str]] = {}
+    for target in targets:
+        grouped.setdefault(target.module, []).append(target.path)
+    return grouped
+
+
+def newest_covered(runs: Optional[Sequence[Mapping[str, Any]]], is_ancestor: Callable[[str], bool]) -> Optional[str]:
+    """The head of the newest successful run (`runs` newest first) that is an ancestor of the head; None when none is."""
+    heads = [str(r.get("headSha") or "") for r in runs or () if r.get("conclusion") == "success"]
+    return next((h for h in heads if h and is_ancestor(h)), None)
+
+
+def why_line(chosen: Sequence[Target], left: Sequence[Target]) -> str:
+    if not chosen:
+        return "no production Scala changed"
+    rest = f", {len(left)} more left to the weekly run: {' '.join(t.path for t in left)}" if left else ""
+    return f"{len(chosen)} changed production Scala file(s){rest}"
+
+
+def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int) -> List[str]:
+    """The plan's GITHUB_OUTPUT lines over the range's changed paths (`base` None: no range to read)."""
+    if not base:
+        return ["run=false", f"range=..{head}", "selection={}", "integration=false", "why=no base to diff against"]
+    chosen, left = selected(changed, most)
+    integration = any(t.module in code_reports.INTEGRATION_MODULES for t in chosen)
+    return [f"run={str(bool(chosen)).lower()}", f"range={base}..{head}",
+            f"selection={json.dumps(by_module(chosen), separators=(',', ':'))}",
+            f"integration={str(integration).lower()}", f"why={why_line(chosen, left)}"]
+
+
+# ── the report (pure) ────────────────────────────────────────────────────────────────────────────────────────────
+def survivor_of(path: str, mutant: Mapping[str, Any]) -> Survivor:
+    line = int(mutant.get("location", {}).get("start", {}).get("line", 0))
+    return Survivor(path, line, str(mutant.get("status")), str(mutant.get("mutatorName", "")),
+                    str(mutant.get("replacement", "")))
+
+
+def survivors(report: str) -> Tuple[List[Survivor], Counter[str]]:
+    """A stryker4s report.json's surviving mutants (by path, then line) and every mutant counted by status."""
+    files: Mapping[str, Mapping[str, List[Mapping[str, Any]]]] = json.loads(report).get("files", {})
+    mutants = [(path, m) for path, entry in files.items() for m in entry.get("mutants", [])]
+    counts = Counter(str(m.get("status", "?")) for _, m in mutants)
+    return sorted(survivor_of(p, m) for p, m in mutants if m.get("status") in SURVIVING), counts
+
+
+def summary(found: Sequence[Survivor], counts: Counter[str], failed: Sequence[str]) -> List[str]:
+    """The Markdown job summary: the totals, a failed module's line, then the survivors a file and each survivor."""
+    totals = ", ".join(f"{s} {counts[s]}" for s in sorted(counts)) or "none"
+    lines = ["### Mutation testing of the changed files (a report: the weekly run is the gate)", "", f"mutants: {totals}"]
+    if failed:
+        lines.append(f"**sbt failed or wrote no report for: {' '.join(failed)}**")
+    if not found:
+        return [*lines, "", "no surviving mutants"]
+    per_file = Counter(s.path for s in found)
+    return [*lines, "", "| file | surviving |", "|---|---|", *(f"| {p} | {n} |" for p, n in sorted(per_file.items())),
+            "", "```", *(f"{s.path}:{s.line}\t{s.status}\t{s.mutator}\t{s.replacement}" for s in found), "```"]
+
+
+def annotations(found: Sequence[Survivor]) -> List[str]:
+    """A GitHub warning a surviving file, at its first survivor's line."""
+    first: Dict[str, Survivor] = {}
+    for s in found:
+        first.setdefault(s.path, s)
+    counts = Counter(s.path for s in found)
+    return [f"::warning file={p},line={s.line},title=surviving mutants::{counts[p]} surviving mutant(s), first: "
+            f"{s.mutator} -> {s.replacement}" for p, s in sorted(first.items())]
+
+
+def tsv(found: Sequence[Survivor]) -> str:
+    return "".join(f"{s.path}\t{s.line}\t{s.status}\t{s.mutator}\t{s.replacement}\n" for s in found)
+
+
+# ── the edges ────────────────────────────────────────────────────────────────────────────────────────────────────
+def cmd_plan(argv: List[str], git: GitRepo, runs: Runs) -> int:
+    parser = argparse.ArgumentParser(prog="mutation-changed plan")
+    parser.add_argument("--head", required=True)
+    parser.add_argument("--base", default="")
+    parser.add_argument("--fallback", default="")
+    parser.add_argument("--max-files", type=int, default=MAX_FILES)
+    args = parser.parse_args(argv)
+    base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head)) or args.fallback
+    valid = base if base and git.resolve(base) else None
+    changed = git.changed(valid, args.head, "ACMR") if valid else []
+    print("\n".join(plan_lines(valid, args.head, changed, args.max_files)))
+    return 0
+
+
+def reports_in(files: Files) -> Set[str]:
+    found = files.under(code_reports.REPORTS) if files.is_dir(code_reports.REPORTS) else []
+    return {p for p in found if os.path.basename(p) == "report.json"}
+
+
+def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
+    parser = argparse.ArgumentParser(prog="mutation-changed run")
+    parser.add_argument("--selection", required=True)
+    parser.add_argument("--concurrency", type=int, default=2)
+    parser.add_argument("--sbt", default="")
+    parser.add_argument("--cores", type=int, default=0)
+    parser.add_argument("--log", default=os.path.join(code_reports.TOOLS, "target", "mutation-changed.log"))
+    parser.add_argument("--out", default=OUT)
+    args = parser.parse_args(argv)
+    chosen: Mapping[str, List[str]] = json.loads(args.selection)
+    sbt = [args.sbt] if args.sbt else [os.path.join(code_reports.TOOLS, "scripts", "sbt-warm"), "--local"]
+    jvm_env = code_reports.capped(env, args.cores)
+    failed: List[str] = []
+    texts: List[str] = []
+    for module in (m for m in code_reports.PRODUCTION_MODULES if chosen.get(m)):
+        before = reports_in(files)
+        commands = code_reports.mutation_commands(module, str(args.concurrency), chosen[module])
+        status = code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
+        written = sorted(reports_in(files) - before)
+        failed += [module] if status != 0 or not written else []
+        texts += [files.read_text(p) for p in written]
+    read = [survivors(text) for text in texts]
+    found = sorted(s for more, _ in read for s in more)
+    counts = sum((c for _, c in read), Counter[str]())
+    files.write_text(os.path.join(args.out, "survivors.tsv"), tsv(found))
+    print("\n".join([*annotations(found), *summary(found, counts, failed)]))
+    return 1 if failed else 0
+
+
+def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs, env: Mapping[str, str]) -> int:
+    commands: Dict[str, Callable[[], int]] = {"plan": lambda: cmd_plan(argv[1:], git, runs),
+                                              "run": lambda: cmd_run(argv[1:], files, runner, env)}
+    if argv[:1] and argv[0] in commands:
+        return commands[argv[0]]()
+    print("usage: mutation-changed plan --head SHA [...] | run --selection JSON [...]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    environment = dict(machine.environment())
+    disk = Files(LocalDisk(), code_reports.TOOLS)
+    forge = run_debounce.Forge(tool_github.GitHub.here(disk), environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies"),
+                               WORKFLOW)
+    sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)), forge.runs,
+                  environment))

@@ -1,0 +1,157 @@
+# Purpose: After a landing, mutation testing (Stryker4s) of only the production Scala files main's new commits changed, in one job on ci-runner; a report, never a gate
+name: Mutation of changed files
+
+# THE CHEAP MUTATION PASS (the owner, 2026-12-28: "cheap passes first, the full run decides"). A push to main that changes
+# production Scala runs Stryker4s over just the changed files (scripts/mutation-changed: the weekly run's settings and
+# stryker4s fork, a module at a time, in ONE job -- never parallel mutation jobs), and reports each file's surviving
+# mutants as the job summary, warning annotations and the `mutation-changed` artifact. It is not THE GATE (no row of
+# .github/gating-checks.tsv) and nothing reads its conclusion: the weekly code-reports.yml run and its surviving-mutants
+# gate stay the gate and the cross-check.
+#
+# DEBOUNCED by its concurrency group: one run at a time, and pushes landing while it runs collapse into ONE queued run
+# (GitHub keeps only the newest pending run of a group); that run's range starts at the head of the newest successful run
+# (scripts/mutation-changed plan), so it covers every commit since.
+#
+# By hand: `gh workflow run mutation-changed.yml -f base=<sha> -f head=<sha>` (head empty: main's head).
+on:
+    push:
+        branches: [main]
+        paths:
+            - '*/src/main/scala/**.scala'
+    workflow_dispatch:
+        inputs:
+            base:
+                description: The range's base (empty -- the newest successful run's head)
+                required: false
+                type: string
+                default: ''
+            head:
+                description: The range's head (empty -- the commit the run is on)
+                required: false
+                type: string
+                default: ''
+
+concurrency:
+    group: mutation-changed
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+    actions: read
+
+env:
+    # ci-runner's job image sets no locale where a hosted VM sets C.UTF-8 (SelfHostedRunnersSpec).
+    LANG: C.UTF-8
+
+jobs:
+    plan:
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 5
+        outputs:
+            run: ${{ steps.plan.outputs.run }}
+            range: ${{ steps.plan.outputs.range }}
+            selection: ${{ steps.plan.outputs.selection }}
+            integration: ${{ steps.plan.outputs.integration }}
+            lane: ${{ steps.lane.outputs.label }}
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  # The range's trees (no blobs): the changed paths are read from git.
+                  fetch-depth: 0
+                  filter: blob:none
+                  sparse-checkout: |
+                      scripts
+                      .github/actions/job-telemetry
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            - name: Which changed files, since which run?
+              id: plan
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  BASE: ${{ inputs.base }}
+                  HEAD: ${{ inputs.head || github.sha }}
+                  BEFORE: ${{ github.event.before }}
+              run: |
+                  scripts/mutation-changed plan --head "$HEAD" --base "$BASE" --fallback "$BEFORE" > "$RUNNER_TEMP/plan.txt"
+                  cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+                  { echo '```'; cat "$RUNNER_TEMP/plan.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            - name: Which measure lane does the run queue in?
+              id: lane
+              run: scripts/ci/measure-lane.sh explore >> "$GITHUB_OUTPUT"
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+
+    mutation:
+        needs: [plan]
+        if: needs.plan.outputs.run == 'true'
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
+        # At most 12 files (mutation_changed.MAX_FILES); lower to about twice the measured run once runs have measured it.
+        timeout-minutes: 300
+        steps:
+            - uses: actions/checkout@v5
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            # The deploy specs read the GitOps manifests at their old path (ci.yml's `test` job says why).
+            - name: Check out the gitops manifests (movies-gitops main, anonymously)
+              run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/pawelkrupinski/movies-gitops" infra/kubernetes
+            # common, identity, web and worker mutate under their integration suites too, as the weekly run's rows do.
+            - name: Start MongoDB (single-node replica set, for change streams)
+              if: needs.plan.outputs.integration == 'true'
+              uses: ./.github/actions/pull-pinned-image
+              with:
+                  image: mongo
+                  then: scripts/ci/start-mongo-replset.sh
+                  background: mongo-start
+                  dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+              env:
+                  MONGO_MAJORITY_JOURNAL: 'false'
+            - uses: ./.github/actions/setup-sbt-build
+              with:
+                  target-cache-restore-only: 'true'
+            - name: Wait for MongoDB, started in the background above
+              if: needs.plan.outputs.integration == 'true'
+              run: scripts/ci/in-background.sh wait mongo-start 240
+            - name: Mutation testing of ${{ needs.plan.outputs.range }}'s changed files
+              env:
+                  SELECTION: ${{ needs.plan.outputs.selection }}
+                  TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+                  MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
+                  MONGODB_DB: kinowo
+                  STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
+              run: |
+                  # The weekly run's stryker4s fork (.github/stryker4s-fork/), laid in for this step alone.
+                  cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt
+                  cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
+                  mkdir -p target
+                  status=0
+                  scripts/mutation-changed run --selection "$SELECTION" --concurrency 2 --sbt sbt --cores 4 > target/mutation-changed.md || status=$?
+                  grep -v '^::' target/mutation-changed.md >> "$GITHUB_STEP_SUMMARY" || true
+                  grep '^::' target/mutation-changed.md || true
+                  exit "$status"
+            - uses: actions/upload-artifact@v6
+              if: ${{ !cancelled() }}
+              with:
+                  name: mutation-changed
+                  overwrite: true
+                  path: |
+                      target/stryker4s-report/
+                      target/mutation-changed/
+                      target/mutation-changed.md
+                      target/mutation-changed.log
+                  if-no-files-found: ignore
+                  retention-days: 30
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
