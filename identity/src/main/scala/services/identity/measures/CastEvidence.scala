@@ -59,9 +59,9 @@ object CastEvidence {
   def onScreenCast(film: Film): Boolean = film.genreBits != 0 && !VoiceOrContributorGenres.exists(film.hasGenre)
 
   /** Is what the listings' cast fields list the film's cast — none billing a stage work, a relay, a performance or
-   *  several works ([[mismatch]])? */
+   *  several works ([[mismatch]])? A stage work is a relay's ([[ListingShape.relays]] reads it too). */
   def castIsTheFilms(listings: Seq[Listing]): Boolean = !listings.exists { l =>
-    ListingShape.stagesAWork(l) || ListingShape.relays(l, l.rawTitle.toLowerCase(java.util.Locale.ROOT)) || ListingShape.billsSeveral(l) ||
+    ListingShape.relays(l, l.rawTitle.toLowerCase(java.util.Locale.ROOT)) || ListingShape.billsSeveral(l) ||
       services.titles.NonMovieEventClassifier.isPerformance(l.rawTitle)
   }
 }
