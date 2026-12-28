@@ -33,9 +33,12 @@ Scenario = tuple[dict[str, str], dict[str, str]]  # (arrangement {part: digest},
 
 
 def _scenario_lines(files: Files, path: str) -> Optional[list[str]]:
-    """The lines of a scenario TSV, header checked; None when the file is absent or empty."""
+    """The lines of a scenario TSV, header checked; None when the file is absent or empty. Split on newline alone, the
+    writer's separator: a key keeps any other line break (str.splitlines also breaks on U+2028, U+2029, U+0085 ...: a
+    TMDB search's text holding U+2029 made DE's scenario unreadable, Identity takes #1310)."""
     try:
-        lines = files.read_text(path).splitlines()
+        text = files.read_text(path)
+        lines = text[:-1].split("\n") if text.endswith("\n") else (text.split("\n") if text else [])
     except FileNotFoundError:
         return None
     if lines and lines[0].split("\t") != ["seed", "kind", "key", "value"]:

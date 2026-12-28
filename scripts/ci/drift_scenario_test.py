@@ -21,7 +21,7 @@ ARRANGEMENT = {"inputs": "aa11", "venues": "bb22", "boot": "cc33", "half-1": "dd
 
 def tsv(rows, header=HEADER):
     path = os.path.join(tempfile.mkdtemp(), "scenario-de.tsv")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(header + "".join("\t".join(r) + "\n" for r in rows))
     return path
 
@@ -89,6 +89,14 @@ class ScenarioTest(unittest.TestCase):
     def test_only_the_seed_asked_is_compared(self):
         code, out = self.compare(tsv(scenario(self.asked, seed=9, coupled=True)), tsv(scenario(self.asked)), seed="8")
         self.assertEqual(code, 0, out)
+
+    def test_a_key_holding_a_unicode_line_separator_is_one_row(self):
+        # the harness cleans only tab and newline out of a key: a TMDB search for a title whose text holds U+2029 (DE's
+        # "Geschichte des 3-D-Films: 1953-2020\u2029Vom Festival of Britain ...", Identity takes #1310) is one row of the TSV
+        asked = self.asked + ["q:i\x00Geschichte des 3-D-Films: 1953-2020\u2029Vom Festival of Britain\u2028und IMAX\x85"]
+        code, out = self.compare(tsv(scenario(asked)), tsv(scenario(asked)))
+        self.assertEqual(code, 0, out)
+        self.assertIn("scenario: the same on seed 8", out)
 
     def test_an_unreadable_scenario_is_no_verdict(self):
         code, out = self.compare(tsv([["8", "fill"]]), tsv(scenario(self.asked)))
