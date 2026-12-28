@@ -858,6 +858,8 @@ object IdentityCalibrate {
     def heldOutRecall: Double = testShown.count(x => x._2 && x._1 >= cut).toDouble / math.max(1, testSame)
   }
 
+  private def edge(bound: Option[Double]): String = bound.fold("")(_.toString)
+
   private def wrongAt(ds: Seq[(Double, Boolean)], t: Double) = { val acc = ds.filter(_._1 >= t); (acc.count(!_._2), acc.size) }
 
   /** One calibration run over `prepared`: fits every model, writes the report (markdown and JSON), the artefact and the labels,
@@ -1180,7 +1182,7 @@ object IdentityCalibrate {
         val diffs = a.tables.flatMap { t =>
           val o = b.tables.find(_.signal == t.signal).get.weights
           def point(ws: SignalWeights, x: Double) = ws.weight(Some(Number(x)))
-          val numeric = t.weights.bins.map(bin => (s"${t.signal}[${bin.atLeast.fold("")(_.toString)}..${bin.atMost.fold("")(_.toString)}]", bin.weight,
+          val numeric = t.weights.bins.map(bin => (s"${t.signal}[${edge(bin.atLeast)}..${edge(bin.atMost)}]", bin.weight,
             point(o, bin.atLeast.orElse(bin.atMost).getOrElse(0.0)), bin.positives + bin.negatives))
           val cats = t.weights.categories.toSeq.map { case (v, w) => (s"${t.signal}=$v", w, o.categories.getOrElse(v, 0.0),
             t.weights.counts.get(v).map(_.sum).getOrElse(0)) }
@@ -1188,7 +1190,7 @@ object IdentityCalibrate {
         }.filter(_._4 >= 30).filter { d =>
           // Only weights the stricter fit also measured on at least 30 units.
           val t = b.tables.find(tb => d._1.startsWith(tb.signal + "[") || d._1.startsWith(tb.signal + "=")).get.weights
-          t.bins.exists(bin => d._1.endsWith(s"[${bin.atLeast.fold("")(_.toString)}..${bin.atMost.fold("")(_.toString)}]") && bin.positives + bin.negatives >= 30) ||
+          t.bins.exists(bin => d._1.endsWith(s"[${edge(bin.atLeast)}..${edge(bin.atMost)}]") && bin.positives + bin.negatives >= 30) ||
             t.counts.get(d._1.dropWhile(_ != '=').drop(1)).exists(_.sum >= 30) || d._1.contains("[")
         }
         if (diffs.sizeIs < 3) { line(s"- $name: fewer than 3 comparable weights"); return }
