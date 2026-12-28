@@ -12,6 +12,9 @@ TOOL = cli_harness.tool_path("scripts/ci/move_deployed_marker.py")
 # FAKE_ANSWERS: one word per call: `ok`, `403`, `404`, `502`; the last repeats.
 GH = """
 import os
+if any("/compare/" in word for word in argv):  # FAKE_COMPARE: the workflow files main has that the target lacks
+    out(env.get("FAKE_COMPARE", ""))
+    exit(0)
 answers = env["FAKE_ANSWERS"].split()
 n = int(open("calls").read()) if os.path.exists("calls") else 0
 open("calls", "w").write(str(n + 1))
@@ -31,9 +34,24 @@ ENV = {"MARKER_BACKOFF_SECONDS": "0"}
 class MoveDeployedMarkerTest(cli_harness.ToolCase):
     TOOL = TOOL
 
-    def move(self, answers: str):
+    def move(self, answers: str, compare: str = ""):
         self.fakes.program("gh", GH)
-        return self.run_tool("o/r", "refs/tags/deployed-web", "abcdef1234567", env={**ENV, "FAKE_ANSWERS": answers})
+        return self.run_tool("o/r", "refs/tags/deployed-web", "abcdef1234567",
+                             env={**ENV, "FAKE_ANSWERS": answers, "FAKE_COMPARE": compare})
+
+    def patches(self):
+        return [call for call in self.fakes.calls("gh") if "PATCH" in call]
+
+    def test_a_403_while_main_is_ahead_in_workflow_files_leaves_the_marker_behind(self) -> None:
+        # Main #4223: main's tip held a code-reports.yml edit the target lacked; GitHub wanted workflows=write
+        done = self.move("403", compare=".github/workflows/code-reports.yml\n")
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual(1, len(self.patches()))  # no retry: the refusal holds until the marker's next move
+        self.assertIn(["api", "/repos/o/r/compare/abcdef1234567...main", "--jq",
+                       '.files[].filename | select(startswith(".github/workflows/"))'], self.fakes.calls("gh"))
+        self.assertIn("::warning::deployed-web stays behind abcdef1234: main is ahead in .github/workflows/code-reports.yml",
+                      done.stdout)
+        self.assertNotIn("::error::", done.stdout)
 
     def test_a_patch_that_works_is_the_only_call(self) -> None:
         done = self.move("ok")
@@ -50,8 +68,8 @@ class MoveDeployedMarkerTest(cli_harness.ToolCase):
     def test_a_403_on_both_calls_is_tried_again_and_the_retry_is_said(self) -> None:
         done = self.move("403 403 ok")  # Main #4166 / #4172: refused twice, the third PATCH moved it
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual(3, len(self.fakes.calls("gh")))
-        self.assertTrue(all("PATCH" in call for call in self.fakes.calls("gh")))
+        self.assertEqual(3, len(self.patches()))
+        self.assertFalse(any("POST" in call for call in self.fakes.calls("gh")))
         self.assertIn("::warning::moving deployed-web to abcdef1234 failed (attempt 1 of 4, HTTP 403 x-github-request-id=C0DE:1234", done.stdout)
 
     def test_a_5xx_is_tried_again(self) -> None:
@@ -60,7 +78,8 @@ class MoveDeployedMarkerTest(cli_harness.ToolCase):
     def test_a_refusal_that_persists_fails_the_step_after_the_attempts(self) -> None:
         done = self.move("403")
         self.assertEqual(1, done.code, done.output)
-        self.assertEqual(4, len(self.fakes.calls("gh")))  # 4 PATCHes: a refused PATCH is no missing ref, so no POST
+        self.assertEqual(4, len(self.patches()))  # a refused PATCH is no missing ref, so no POST
+        self.assertFalse(any("POST" in call for call in self.fakes.calls("gh")))
         self.assertIn("::error::could not move deployed-web to abcdef1234", done.stdout)
 
     def test_a_refusal_names_what_github_said_about_it(self) -> None:

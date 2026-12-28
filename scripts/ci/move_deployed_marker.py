@@ -20,6 +20,15 @@ GitHub says the endpoint accepts, and the rate-limit state, so the next refusal 
 or 422 "Reference does not exist") is created by POST: a refused PATCH is not retried as a POST, whose own 403 used to
 replace the PATCH's answer in the log.
 
+WHY A MARKER MAY STAY BEHIND. Main #4223 (2026-12-28 23:17Z): those headers named the cause, `X-Accepted-Github-Permissions:
+contents=write; contents=write,workflows=write`, refused on all four attempts. In every refused write of 60 Main runs, main's
+tip already held a .github/workflows edit the target commit lacked: GitHub then reads the move as changing workflow files,
+which needs `workflows=write`, a permission no GITHUB_TOKEN can hold. (It is necessary, not sufficient: four such writes
+passed.) So on a 403 the move asks GitHub's compare which workflow files main has that the target lacks, and when there are
+any it leaves the marker where it is: a warning naming them, exit 0, no retry. A marker behind is main.yml's documented safe
+state, the same as a cancelled run's: the change stays inside the tier gate's interval and the next push covers it. A 403
+with no such file is still retried and still fails the step.
+
 Stdlib only: the publish jobs check out .github and scripts/ci, nothing else. Tested by move_deployed_marker_test.py."""
 from __future__ import annotations
 
@@ -62,6 +71,23 @@ def what_github_said(said: str) -> str:
     return " ".join(words)
 
 
+def workflows_main_has(github: Github, repository: str, sha: str) -> List[str]:
+    """The .github/workflows files that differ between `sha` and main's tip; none when the compare cannot be read."""
+    status, said = github.api([f"/repos/{repository}/compare/{sha}...main", "--jq",
+                               '.files[].filename | select(startswith(".github/workflows/"))'])
+    return said.split() if status == 0 else []
+
+
+def stays_behind(github: Github, repository: str, tag: str, sha: str, said: str) -> bool:
+    """A 403 while main is ahead in workflow files: say so, and leave the marker where it is (WHY A MARKER MAY STAY BEHIND)."""
+    ahead = workflows_main_has(github, repository, sha) if "HTTP 403" in said else []
+    if ahead:
+        print(f"::warning::{tag} stays behind {sha[:10]}: main is ahead in {', '.join(ahead)}, and GitHub refuses a "
+              f"GITHUB_TOKEN ref move that would read as a workflow change ({what_github_said(said)}); the next "
+              f"marker move covers it")
+    return bool(ahead)
+
+
 def move_once(github: Github, repository: str, tag: str, sha: str) -> Tuple[int, str]:
     """PATCH the tag; create it only when the PATCH found no ref. The verdict of the last call and what each said."""
     patched, said = github.api(["--method", "PATCH", "-i", f"/repos/{repository}/git/refs/tags/{tag}",
@@ -87,6 +113,8 @@ def main(argv: List[str], github: Github) -> int:
         status, said = move_once(github, repository, tag, sha)
         sys.stdout.write(said)
         if status == 0:
+            return 0
+        if stays_behind(github, repository, tag, sha, said):
             return 0
         refusal = TRANSIENT.search(said)
         if attempt == attempts or refusal is None:
