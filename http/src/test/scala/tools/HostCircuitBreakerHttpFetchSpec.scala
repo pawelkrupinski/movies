@@ -405,7 +405,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
       a[HttpTimeoutException] should be thrownBy cb.get(urlA) // the probe fails
       window
     }
-    windows shouldBe Seq(60, 120, 240, 300, 300)
+    windows shouldBe Seq(60L, 120L, 240L, 300L, 300L)
 
     clock.advanceSeconds(301)
     delegate.respond = _ => "ok"
