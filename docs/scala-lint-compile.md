@@ -66,11 +66,13 @@ are not checked.
 
 ### web and Play's generated routes (2026-12-28)
 
-The routes compiler's generated sources (`Routes.scala`, `ReverseRoutes.scala`: `if(c) a else b`, `import a._`, an `implicit lazy val`) are old
-syntax and regenerate on every build, so `-source:future` refused them (96 errors, then 83 more under them). The routes task's own output is
-rewritten after it runs (`project/RoutesNewSyntax.scala`, held by `RoutesNewSyntaxSpec`), the one place a generated file is touched. Chosen over
-a module of the routes alone, which cannot be one: the router names every controller, so it would need all of `web` below it. A new construct the
-generator emits fails the build naming the route; add its rewrite there.
+The routes compiler's and Twirl's generated sources (`Routes.scala`, `ReverseRoutes.scala`, every `*.template.scala`: `if(c) a else b`, `import a._`,
+`(implicit ...)` parameter lists, an `implicit lazy val`) are old syntax and regenerate on every build, so `-source:future` refused them. Each
+generating task's own output is rewritten after it runs (`project/GeneratedNewSyntax.scala`, held by `GeneratedNewSyntaxSpec`), the one place a generated
+file is touched. Chosen over a module of the routes alone, which cannot be one: the router names every controller, so it would need all of `web`
+below it. A new construct the generator emits fails the build naming the line; add its rewrite there. Check a conversion from a cold `twirl/` and
+`routes/` directory under `web/target/scala-3.10.1/`: an incremental build keeps the generated files of the last run. A template's own `@import x._` is
+written `@import x.*` (Twirl copies it as it is).
 
 Hand-written web code: CspFilter takes plain parameters plus a private `given ExecutionContext` (a constructor `using` list cannot follow
 `@Inject()`); `withCity(...) { implicit c => ...` is `{ c => given City = c ...`; every `implicit val` is a `given`; Play's `Html` and

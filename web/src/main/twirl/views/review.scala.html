@@ -1,4 +1,4 @@
-@import services.review._
+@import services.review.*
 @(view: controllers.ReviewView)
 @pct(p: Double) = @{ f"${p * 100}%.1f%%" }
 @isOn(card: ReviewCard, verdict: String) = @{ card.answer.exists(_.verdict.code == verdict) }
