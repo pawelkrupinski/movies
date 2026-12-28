@@ -15,7 +15,8 @@ that module's reaching specs (`strykerTestFilter`; Stryker's own coverage pass t
 that executed it). The report counts each touched method's mutants -- killed, survived, not covered -- and names every
 survivor (line, mutator, replacement); mutants of the same files outside the touched methods are counted apart, not
 reported. A spec of ANOTHER module (a worker spec over a common class) cannot kill a mutant: Stryker runs a module's
-own specs. The mutated compile drops -Werror (a mutant may warn) and never reaches the normal build. Stryker's base
+own specs. The mutated compile drops -Werror (a mutant may warn) and -source:future (scalameta prints a mutated `if` in the
+old syntax it refuses) and never reaches the normal build. Stryker's base
 directory is the repository root, which its test JVMs run in: specs read `test/resources/...` by a root-relative path
 (project/ForkedTests.scala).
 
@@ -113,6 +114,9 @@ def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrenc
             f"set {module}/strykerConcurrency := {concurrency}",
             f"set {module}/strykerOpenReport := false",
             f'set {module}/scalacOptions ~= (_.filterNot(_ == "-Werror"))',
+            # Compile's own (build.sbt sourceFuture): it refuses the old `if (c) a else b` scalameta prints every mutated
+            # `if` in (Code reports 52275865594); a filter of the unscoped key above never reaches a Compile-scoped `+=`
+            f'set {module}/Compile/scalacOptions ~= (_.filterNot(_ == "-source:future"))',
             f"{module}/stryker"]
 
 

@@ -17,8 +17,8 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
   scripts/mutation-report <module> [--shard I/N] [--previous-report DIR] [--concurrency N] [--sbt PROGRAM] [--cores N]
                           [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
-      settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
-      compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
+      settings, widened to the whole module: the base directory the repository root, -Werror and -source:future dropped
+      from the mutated compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
       mutants by status. --shard I/N: only the I-th of N size-balanced groups of the module's sources (SHARDED_MODULES: the
       identity module outgrew one 6 h job), every spec still run but MUTATION_EXCLUDED_SPECS' (identity's three
       whole-resolve harnesses, paid once a mutant); the shards' reports name disjoint files, which the surviving-mutants gate

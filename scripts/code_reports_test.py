@@ -285,6 +285,16 @@ class MutatedSourcesTest(unittest.TestCase):
         self.assertIn("name: mutated-sources-${{ matrix.name }}", text)
         self.assertIn("path: target/stryker4s-*/**/src/main/scala/", text)
 
+    def test_the_mutated_compile_drops_source_future_whose_syntax_stryker_s_printed_mutants_break(self) -> None:
+        # Code reports 52275865594 (identity-2of12, 2026-12-28): identity's -source:future (732e9d8366) refused all 331
+        # printed mutants' `if (c) a else b` ("not allowed under -new-syntax") and the row died in its first compile.
+        for commands in (code_reports.mutation_commands("identity", "2"),
+                         code_reports.mutation_commands("base", "2", ["base/src/main/scala/A.scala"])):
+            module = commands[-1].split("/", 1)[0]
+            self.assertIn(f'set {module}/scalacOptions ~= (_.filterNot(_ == "-Werror"))', commands)
+            # Compile-scoped: build.sbt's sourceFuture adds it there, past the unscoped key's reach
+            self.assertIn(f'set {module}/Compile/scalacOptions ~= (_.filterNot(_ == "-source:future"))', commands)
+
     def test_the_mutation_run_keeps_its_mutated_copy_and_starts_without_old_ones(self) -> None:
         commands = code_reports.mutation_commands("identity", "2")
         self.assertIn("set identity/strykerCleanTmpDir := false", commands)
