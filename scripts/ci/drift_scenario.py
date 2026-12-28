@@ -27,18 +27,17 @@ from typing import Iterator, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from seams.tool_files import Files  # noqa: E402
+from data_records import records  # noqa: E402
 
 
 Scenario = tuple[dict[str, str], dict[str, str]]  # (arrangement {part: digest}, fills {key: value}) of one seed
 
 
 def _scenario_lines(files: Files, path: str) -> Optional[list[str]]:
-    """The lines of a scenario TSV, header checked; None when the file is absent or empty. Split on newline alone, the
-    writer's separator: a key keeps any other line break (str.splitlines also breaks on U+2028, U+2029, U+0085 ...: a
-    TMDB search's text holding U+2029 made DE's scenario unreadable, Identity takes #1310)."""
+    """The lines of a scenario TSV (a key keeps any line break but newline: `records`), header checked; None when the file
+    is absent or empty."""
     try:
-        text = files.read_text(path)
-        lines = text[:-1].split("\n") if text.endswith("\n") else (text.split("\n") if text else [])
+        lines = records(files.read_text(path))
     except FileNotFoundError:
         return None
     if lines and lines[0].split("\t") != ["seed", "kind", "key", "value"]:

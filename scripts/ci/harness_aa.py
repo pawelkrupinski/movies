@@ -49,6 +49,7 @@ from typing import Any, Callable, Mapping, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from data_records import records  # noqa: E402
 
 PATHS = ".github/harness-aa-paths.txt"
 
@@ -133,7 +134,7 @@ def judgement(cc: str, code: int, verdict: str) -> tuple[str, int]:
 
 def takes_of(files: Files, side: str, cc: str) -> tuple[dict[str, Any], dict[Tuple[str, str, str], Tuple[Any, Any]]]:
     """A side's takes: the model's {listing key: film} and the final {(country, venue, raw title): (status, film)}."""
-    decisions = files.read_text(os.path.join(side, f"decisions-{cc}.jsonl")).splitlines()
+    decisions = records(files.read_text(os.path.join(side, f"decisions-{cc}.jsonl")))
     model = {d["key"]: d.get("film") for d in map(json.loads, filter(str.strip, decisions))}
     ratchet = io.StringIO(files.read_text(os.path.join(side, "ratchet-takes.tsv")), newline="")
     final = {(r["country"], r["venue"], r["rawTitle"]): (r.get("status"), r.get("film"))

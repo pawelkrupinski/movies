@@ -71,6 +71,15 @@ class TakesDiffTest(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertIn("lost 0, changed 0, gained 0", md)
 
+    def test_a_title_holding_a_unicode_line_separator_is_one_listing(self):
+        # the worker writes JSON with U+2029 / U+2028 / U+0085 unescaped inside a string, as DE's "Geschichte des
+        # 3-D-Films: 1953-2020\u2029Vom Festival ..." (Identity takes #1313): one line of the JSONL, never two
+        odd = row("Babylon", "Geschichte des 3-D-Films: 1953-2020\u2029Vom Festival\u2028of Britain\x85", 503)
+        side = self.BASE + [json.dumps(odd, ensure_ascii=False) + "\n"]
+        code, md = self.run_diff(side, side)
+        self.assertEqual(0, code, md)
+        self.assertIn("lost 0, changed 0, gained 0", md)
+
     def test_a_lost_and_a_changed_take_fail_naming_venue_title_films_and_both_reasons(self):
         head = [row("Helios", "Lalka", None, why="refused: year"), row("Rialto", "Obcy", 602, title_of="Alien: Romulus (2024)"),
                 row("Muza", "Diuna", None)]

@@ -52,6 +52,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import tool_git  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from data_records import records  # noqa: E402
 
 T = TypeVar("T")
 FIXTURES = "test/resources/fixtures"
@@ -144,7 +145,7 @@ def backlog_row(slice_name: str, venue: str, raw_title: str, note: str, first_se
 
 def population_rows(text: Optional[str]) -> Dict[str, List[Key]]:
     """{slice: [(venue, raw title), ...]} of the backlog's `population` rows (by its header)."""
-    rows = [ln.split("\t") for ln in (text or "").splitlines() if ln and not ln.startswith("#")]
+    rows = [ln.split("\t") for ln in records(text or "") if ln and not ln.startswith("#")]
     if not rows:
         return {}
     head = rows[0]
@@ -375,7 +376,7 @@ def _row_key(row: str) -> Optional[Tuple[str, str, str, str]]:
 
 def rows_to_add(text: str, new_rows: Sequence[str]) -> List[str]:
     """The `new_rows` whose (kind, slice, venue, raw title) no row of the backlog `text` holds, once each."""
-    held = {_row_key(ln) for ln in text.splitlines() if ln and not ln.startswith("#")}
+    held = {_row_key(ln) for ln in records(text) if ln and not ln.startswith("#")}
     added: List[str] = []
     for r in new_rows:
         if _row_key(r) not in held:

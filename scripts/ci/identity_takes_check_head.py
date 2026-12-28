@@ -13,6 +13,7 @@ import identity_takes_check_context as ctx_module
 import identity_takes_check_runs as runs
 import identity_takes_check_sides as sides
 import tool_process
+from data_records import records
 
 Context = ctx_module.Context
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -219,7 +220,7 @@ class Head:
 
 def gaps_of(ctx: Context, side: str) -> None:
     """This country's gaps the side's final takes read as unknown, said with what they were (up to 400 characters)."""
-    rows = [line.split("\t") for line in ctx.files.read_text_or(ctx.path(side, "capture-gaps.tsv"), "", "replace").splitlines()[1:]]
+    rows = [line.split("\t") for line in records(ctx.files.read_text_or(ctx.path(side, "capture-gaps.tsv"), "", "replace"))[1:]]
     mine = [r for r in rows if r and r[0] == ctx.cc]
     if not mine:
         return

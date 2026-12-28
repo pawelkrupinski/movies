@@ -37,6 +37,7 @@ scripts/ci/identity_takes.py
 scripts/ci/report_fields.py
 scripts/lib/atomic.py
 scripts/lib/cli/tool_actions.py
+scripts/lib/data_records.py
 scripts/lib/identity_tooling/ci/identity_jvm.py
 scripts/lib/processes/machine.py
 scripts/lib/seams/in_memory_disk.py

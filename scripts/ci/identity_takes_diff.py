@@ -55,10 +55,11 @@ from identity_judgements import judgements_of, label_of, normalise  # noqa: E402
 from identity_takes import moved, table  # noqa: E402
 from report_fields import cell  # noqa: E402
 from seams.tool_files import Files  # noqa: E402  (identity_judgements put scripts/lib on the path)
+from data_records import records  # noqa: E402
 
 
 def load(files: Files, path: str) -> List[Dict[str, Any]]:
-    return [json.loads(line) for line in files.read_text(path).splitlines() if line.strip()]
+    return [json.loads(line) for line in records(files.read_text(path)) if line.strip()]
 
 
 def take(row: Dict[str, Any]) -> Optional[int]:
