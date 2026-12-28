@@ -61,6 +61,18 @@ class InUseTest(SbtWarmCase):
         self.assertTrue(self.text(self.path("sbt-env")).splitlines()[-1].startswith(f"-Djava.io.tmpdir={temporary} "))
         self.assertTrue(os.path.isdir(temporary))
 
+    def test_a_cache_volume_that_takes_no_directory_is_left_unused_not_a_crash(self) -> None:
+        # the Linux container of `run-script-tests --linux` mounts the checkout at its own path under /Volumes/kinowo-cache:
+        # the volume is there, read-only, and making its tmp raised PermissionError before the sbt call (2026-12-28)
+        volume = self.path("read-only-volume")
+        os.makedirs(volume)
+        os.chmod(volume, 0o555)
+        self.addCleanup(os.chmod, volume, 0o755)
+        done = self.warm(self.worktree("unwritable"), "compile", env={"KINOWO_CACHE_VOLUME": volume})
+        self.assertEqual(0, done.code, done.output)
+        self.assertNotIn("java.io.tmpdir", self.text(self.path("sbt-env")).splitlines()[-1])
+        self.assertFalse(os.path.exists(os.path.join(volume, "tmp")))
+
 class KeeperSlotTest(SbtWarmCase):
     def test_a_live_server_holds_one_slot_through_its_keeper_until_it_is_gone(self) -> None:
         counted = self.worktree("counted")

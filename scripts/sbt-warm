@@ -196,6 +196,16 @@ def temporary_directory(env: Mapping[str, str], directory: str) -> Dict[str, str
     return {"TMPDIR": directory, "SBT_OPTS": f"{env.get('SBT_OPTS', '')} -Djava.io.tmpdir={directory}".strip()}
 
 
+def made_directory(files: Files, directory: str) -> bool:
+    """Whether `directory` is there now: a volume that takes none (the Linux self-test container mounts the checkout
+    under /Volumes/kinowo-cache, read-only) leaves temporary files where they were, as a laptop with no volume does."""
+    try:
+        files.make_directories(directory)
+    except OSError:
+        return False
+    return True
+
+
 def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     """THE COMPOSITION ROOT: every collaborator a call (or the keeper) uses."""
     home = os.path.expanduser("~")
@@ -204,9 +214,8 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     files = Files(LocalDisk(), "/")
     files.make_directories(state)
     volume = env.get("KINOWO_CACHE_VOLUME") or CACHE_VOLUME
-    if files.is_dir(volume):
-        temporary = os.path.join(volume, "tmp")
-        files.make_directories(temporary)
+    temporary = os.path.join(volume, "tmp")
+    if files.is_dir(volume) and made_directory(files, temporary):
         env.update(temporary_directory(env, temporary))
     root = checkout_root()
     checkout = Checkout(root, hashlib.sha1(root.encode()).hexdigest()[:12], state)
