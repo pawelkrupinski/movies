@@ -1145,12 +1145,14 @@ incidents:
       Order independence's two scala legs took 103-109 min of their 105-min timeout whenever ci-runner was full, against
       75-79 min otherwise: runs #143 (12-14 04:20Z), #145 and #146 (18:29Z, 20:20Z; the timeout cancelled three legs)
       and #148 (22:47Z). 401b6592b0 (12-14 21:32Z) bounds their unit step at 145 min inside a 160-min job, and no leg
-      has come within 80% of that since. The Identity drift explorer's uk takes-drift row (#78, 12-14 21:14Z) ran into its
+      has come within 80% of that since. The alert kept firing on #148 to #153 (79-112 min) to 12-16 04:05Z, this end:
+      the timings poller read the timeout off monitoring-1's last deployed checkout and still reported 105; it now reads
+      it at the run's commit (Alert backtest #151). The Identity drift explorer's uk takes-drift row (#78, 12-14 21:14Z) ran into its
       75-min step bound on three slow seeds; 38a083a1cb (12-15) gives it two, and #84 took 35 min. CiJobNearTimeout holds
-      a job's last run for a day, so both fired to the 12-15 20:00Z snapshot's end, this end.
-    source: gh run view --json jobs of runs 49210990078, 49354159343, 49383075827, 49409517399, 49390735920, 49645364201; ALERTS{alertname="CiJobNearTimeout"} workflow="Order independence" 12-14T18:00Z..12-15T20:00Z, workflow="Identity drift explorer" 12-14T21:00Z..12-15T20:00Z; commits 401b6592b0, 38a083a1cb (Alert backtest #101)
+      a job's last run for a day, so that row's fired to 12-15 20:00Z.
+    source: gh run view --json jobs of runs 49210990078, 49354159343, 49383075827, 49409517399, 49390735920, 49645364201; ALERTS{alertname="CiJobNearTimeout"} workflow="Order independence" 12-14T18:00Z..12-15T20:00Z, workflow="Identity drift explorer" 12-14T21:00Z..12-15T20:00Z; commits 401b6592b0, 38a083a1cb (Alert backtest #101); kinowo_ci_job_timeout_seconds{workflow="Order independence",ci_job=~"scala.*"} 6300 on runs #148-#153 and 9600 from 12-21, ALERTS{alertname="CiJobNearTimeout"} both legs to 12-16T04:05Z (Alert backtest #151)
     start: 2026-12-14T18:00:00Z
-    end: 2026-12-15T20:00:00Z
+    end: 2026-12-16T04:05:00Z
     grace: 10m
     expect_firing: [CiJobNearTimeout]
 
@@ -1637,3 +1639,49 @@ incidents:
     end: 2026-12-25T07:56:00Z
     grace: 10m
     expect_firing: [WorkerErrorLogRate]
+
+  - id: ci-runner-jobs-near-timeout-2026-12-14-night
+    description: >-
+      Two ci-runner jobs ran side by side in the night of 12-14 and came within 80% of their timeouts: Order
+      independence #143's scala (reverse) leg took 103 of its 105 min (04:20Z..06:03Z), Alert backtest #92 56 of its 60
+      (04:39Z..05:35Z). The next runs of each, #144 (75 min) and #93 (32 min), cleared them. The legs' ceiling is the
+      order-independence incident of the same day; the backtest has taken 13-38 min since 12-23.
+    source: gh run view --json jobs of runs 49210990078, 49213808548, 49212688894, 49217931675; kinowo_ci_job_seconds and ALERTS{alertname="CiJobNearTimeout"} 12-14T04:20Z..05:10Z (Alert backtest #151)
+    start: 2026-12-14T04:15:00Z
+    end: 2026-12-14T05:10:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: alert-backtest-near-timeout-2026-12-17
+    description: >-
+      Alert backtest #106 took 49 of its 60 min (13:27Z..14:17Z) on a ci-runner that ran four Main runs, five pre-commit
+      checks and three build caches in the same 50 min; #105 before it took 29 and #107 and #108 after it 37 and 29, which
+      cleared it.
+    source: gh run view --json jobs of run 50063829603; the runs listed between 12-17T12:20Z and 14:17Z; kinowo_ci_job_seconds{workflow="Alert backtest"} (Alert backtest #151)
+    start: 2026-12-17T13:27:00Z
+    end: 2026-12-17T14:40:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: code-reports-identity-mutation-past-its-timeout-2026-12-26
+    description: >-
+      Code reports #13's mutation row over the whole identity module, its first run to get past the compile (stryker4s
+      fork .6), was cut off at its 360 min (14:30Z..20:30Z). a8f9a00213 cut the module into shards the same evening, and
+      6a6722239c (12-27) into twelve without its whole-resolve harnesses: the first three took 150, 86 and 195 min. The
+      row's name ended with the cut, so the alert held its last run for the whole day after it.
+    source: gh run view --json jobs of runs 51959643455 and 52103777386; kinowo_ci_job_seconds{workflow="Code reports",ci_job="mutation (identity)"} 21600; commits a8f9a00213, 6a6722239c (Alert backtest #151)
+    start: 2026-12-26T14:14:00Z
+    end: 2026-12-27T14:15:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: main-worker-identity-2-slow-checkout-2026-12-27
+    description: >-
+      Main #4154's `ci / test (worker-identity-2)` took 34 of its 40 min on a hosted runner whose `actions/checkout` step
+      alone took 905 s, against 15 s in the run before; its specs took 1065 s against 827 s. The next run (22 min)
+      cleared it, and the row has taken 10-21 min since.
+    source: gh run view --json jobs of runs 52032618724, 52024798582 and 52038267759 (steps' times); ALERTS{alertname="CiJobNearTimeout",workflow="Main"} 12-27T00:40Z..01:30Z (Alert backtest #151)
+    start: 2026-12-27T00:38:00Z
+    end: 2026-12-27T01:30:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
