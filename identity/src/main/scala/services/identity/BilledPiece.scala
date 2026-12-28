@@ -63,9 +63,9 @@ private[identity] object BilledPiece {
          answered: CandidateQuery => Seq[Hit], keeps: Keeps = Keeps.All): Option[Piece] = {
     val read = new Reading(evidence, listings, country, film, tmdbId, measures, recurs, answered)
     // a pantomime's OWN record ([[ListingShape.showsOwnRecord]]) is the show's, an event's: no film the venue screens
-    if (ListingShape.showsOwnRecord(evidence.rawTitle, film, read.venues)) Some(OwnRecord)
-    else if (read.stated) None
-    else if (corroborated >= PieceCorroboration || read.keepsWhatIsAround(keeps)) read.staged
+    if ListingShape.showsOwnRecord(evidence.rawTitle, film, read.venues) then Some(OwnRecord)
+    else if read.stated then None
+    else if corroborated >= PieceCorroboration || read.keepsWhatIsAround(keeps) then read.staged
     else read.staged.orElse(read.besideTheFilm(keeps))
   }
 
@@ -140,13 +140,13 @@ private[identity] object BilledPiece {
     /** The piece beside the film naming a staging of its work, if one does. */
     lazy val staged: Option[Piece] = Option.when(staging(tokens(evidence.rawTitle).filterNot(filmWords)))(
       ListingShape.billedBeside(listing, Seq(film), piece => !staging(piece),
-        if (tokens(evidence.rawTitle).exists(ListingShape.ShowWords)) ListingShape.BannerSlot.AsItReads else ListingShape.BannerSlot.TheVenues)).flatten
+        if tokens(evidence.rawTitle).exists(ListingShape.ShowWords) then ListingShape.BannerSlot.AsItReads else ListingShape.BannerSlot.TheVenues)).flatten
       .map(Piece(_, staging = true))
 
     /** The piece billed beside the film ([[ListingShape.billedBeside]]); for [[Keeps.All]], none the venue's own
      *  wording around a film ([[aroundAFilm]]). */
     def besideTheFilm(keeps: Keeps): Option[Piece] =
-      ListingShape.billedBeside(listing, Seq(film), if (keeps == Keeps.All) aroundAFilm else _ => false).map(Piece(_, staging = false))
+      ListingShape.billedBeside(listing, Seq(film), if keeps == Keeps.All then aroundAFilm else _ => false).map(Piece(_, staging = false))
 
     private lazy val banners = evidence.published.shapes.filter(recurs).map(tokens)
     private lazy val tags    = IdentityMeasures.capitalisedTags(evidence.published).map(tokens).filter(_.sizeIs == 1)

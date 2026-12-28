@@ -37,7 +37,7 @@ final class InMemoryVenueSlotFingerprints extends VenueSlotFingerprints {
 
 /** One document per fingerprint, the fingerprint its `_id`: a projection writes only the ones that moved. */
 final class MongoVenueSlotFingerprints(db: MongoDatabase) extends VenueSlotFingerprints {
-  import MongoVenueSlotFingerprints._
+  import MongoVenueSlotFingerprints.*
   private lazy val collection: MongoCollection[Document] = db.getCollection[Document](Collection)
 
   def all(): Set[Long] =

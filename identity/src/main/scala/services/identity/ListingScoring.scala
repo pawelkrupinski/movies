@@ -28,7 +28,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
       !pool.candidates.exists(other => other.tmdbId != id &&
         IdentityMeasures.TitlesItsOwn(pool.relate(untranslated, other.film).value))).map(_ -> titles.toSeq.sorted) }
   private val scoredPool = titledBy.fold(pool.candidates) { case (titled, titles) => pool.candidates.map(candidate =>
-    if (candidate.tmdbId == titled.tmdbId) candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film, titles)) else candidate) }
+    if candidate.tmdbId == titled.tmdbId then candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film, titles)) else candidate) }
   private val relationOf = titledBy.fold(related) { case (titled, titles) =>
     related.updated(titled.tmdbId, pool.relate(listing, IdentityMeasures.withVenueTitles(titled.film, titles))) }
   private val relation   = relationOf.view.mapValues(_.value).toMap
@@ -49,15 +49,15 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
       backing.corroborating((groups ++ IdentityMeasures.searchGroups(listing, candidate.film)).distinct, candidate.film, venue, source),
       relationOf(candidate.tmdbId), country)
     val stated = of(listing)
-    if (copiedFrom.isEmpty || copiedFrom(candidate.tmdbId)) stated
+    if copiedFrom.isEmpty || copiedFrom(candidate.tmdbId) then stated
     else of(untranslated) ++ stated.get("originalTitle").filterNot(_ == Measure.Category("match")).map("originalTitle" -> _)
   }
   private val measured  = reachable.map(measure)
 
   private def measure(candidate: Candidate): Scored = {
-    val rivals   = close - (if (rivalling(candidate.tmdbId)) 1 else 0)
+    val rivals   = close - (if rivalling(candidate.tmdbId) then 1 else 0)
     val measures = IdentityMeasures.creditedByText(candidate.film, textNamed, IdentityMeasures.creditedByTitle(listing, candidate.film,
-      if (directedBy(candidate.tmdbId)) IdentityMeasures.creditedBySearch(titled(candidate, rivals)) else titled(candidate, rivals)))
+      if directedBy(candidate.tmdbId) then IdentityMeasures.creditedBySearch(titled(candidate, rivals)) else titled(candidate, rivals)))
     val probability = calibration.probability(ListingFilm, measures)
     val byNode = acceptance.ablation.live(deniedByNode(candidate.tmdbId))
     Scored(candidate, probability, measures, byNode.orElse(acceptance.ablation.live(evidenceDenial(listing, candidate.film, measures, country))), listing, ranks.get(candidate.tmdbId),
@@ -73,10 +73,10 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
     scored => scored.number("venues.corroborating").exists(_ > 0) || acceptance.weights.factsSupport(scored))) ++
     country.fold(Map.empty[TmdbId, Denial])(ReleaseVeto.ofCurrent(_, listing.dating.screeningsSeason, measured, namesake,
       scored => source == venue && acceptance.weights.factsSupport(scored)))
-  private val candidates = if (vetoed.isEmpty) measured else measured.map { scored =>
+  private val candidates = if vetoed.isEmpty then measured else measured.map { scored =>
     val id = scored.candidate.tmdbId
-    if (vetoed.contains(id)) scored.copy(denial = scored.denial.orElse(acceptance.ablation.live(vetoed.get(id))))
-    else if (rivalling(id)) scored.copy(vetoedRivals = vetoed.size)
+    if vetoed.contains(id) then scored.copy(denial = scored.denial.orElse(acceptance.ablation.live(vetoed.get(id))))
+    else if rivalling(id) then scored.copy(vetoedRivals = vetoed.size)
     else scored
   }
 
@@ -114,7 +114,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   // Sleeping Beauty" {Ross MacGibbon} ×22 is ENB's 2026 record, not the Royal Ballet's 2017 one he also filmed. Only
   // beside its own house's: UK's "RBO Cinema Season" relays the Met's productions, which RBO never staged.
   // Its own house's by a banner word the other record lacks: "OPERA- SILENT NIGHT" names no house by "silent".
-  private val housed = if (listing.billsAStageHouse) candidates.filterNot(_.denied) else Nil
+  private val housed = if listing.billsAStageHouse then candidates.filterNot(_.denied) else Nil
   private def besideItsOwnHouse(other: Scored) = !other.denied && StageRelays.billsAnotherHouse(listing, other.candidate.film) &&
     housed.exists(own => own.candidate.tmdbId != other.candidate.tmdbId &&
       StageRelays.billsItsHouse(listing, own.candidate.film, other.candidate.film.titleWords))
@@ -134,7 +134,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
     IdentityMeasures.TitlesItsOwn(relation(scored.candidate.tmdbId)))
   private val creditedFeature = features.exists(scored => IdentityMeasures.sameDirector(scored.measures))
   private def shortUntaken(scored: Scored) =
-    if (scored.denied || (IdentityMeasures.sameDirector(scored.measures) && !creditedFeature) || !featuresNamesake(scored)) None
+    if scored.denied || (IdentityMeasures.sameDirector(scored.measures) && !creditedFeature) || !featuresNamesake(scored) then None
     else ShortFilms.untaken(listing, scored.candidate.tmdbId, scored.candidate.film, linked)
   /** Whether a short is a feature's namesake: its title names a feature-length film of the pool, or the billing goes on past it. */
   private def featuresNamesake(scored: Scored) =

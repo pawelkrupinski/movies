@@ -44,14 +44,14 @@ object PinnedGateMeasures {
    *  transliteration), nobody in common, or incomparable (one side not in Latin script). */
   def directorRelation(a: Seq[String], b: Seq[String]): Measure = {
     val (pa, pb) = (people(a), people(b))
-    if (pa.isEmpty) MissingListing
-    else if (pb.isEmpty) MissingFilm
-    else if ((pa intersect pb).nonEmpty) Category("same_person")
-    else if (a.exists(tools.LatinScript.hasLetter) != b.exists(tools.LatinScript.hasLetter)) Category("incomparable")
+    if pa.isEmpty then MissingListing
+    else if pb.isEmpty then MissingFilm
+    else if (pa intersect pb).nonEmpty then Category("same_person")
+    else if a.exists(tools.LatinScript.hasLetter) != b.exists(tools.LatinScript.hasLetter) then Category("incomparable")
     else {
       val wa = pa.flatMap(_.split(" ")).filter(_.length >= 3)
       val wb = pb.flatMap(_.split(" ")).filter(_.length >= 3)
-      if ((wa intersect wb).nonEmpty) Category("shared_name") else Category("different")
+      if (wa intersect wb).nonEmpty then Category("shared_name") else Category("different")
     }
   }
 
@@ -62,7 +62,7 @@ object PinnedGateMeasures {
       l.rawTitle.toSeq.flatMap(SearchTitles.candidates(_, None))).map(_.trim).filter(_.nonEmpty).distinct
 
   private def jaccard(a: Set[String], b: Set[String]): Double =
-    if (a.isEmpty || b.isEmpty) 0.0 else (a intersect b).size.toDouble / (a union b).size
+    if a.isEmpty || b.isEmpty then 0.0 else (a intersect b).size.toDouble / (a union b).size
 
   /** How the listing's title names the film: its localised title exactly, its original title,
    *  an alternative title, one whole banner segment, a token run along one edge (a decoration),
@@ -74,16 +74,16 @@ object PinnedGateMeasures {
     val original = f.originalTitle.map(key).filter(_.nonEmpty).toSet
     val alts     = f.alternativeTitles.map(key).filter(_.nonEmpty).toSet
     val all      = original ++ alts + primary
-    if (own.contains(primary)) Category("exact")
-    else if (own.exists(original.contains)) Category("original")
-    else if (own.exists(alts.contains)) Category("alternative")
-    else if (shapes.exists(all.contains)) Category("segment")
+    if own.contains(primary) then Category("exact")
+    else if own.exists(original.contains) then Category("original")
+    else if own.exists(alts.contains) then Category("alternative")
+    else if shapes.exists(all.contains) then Category("segment")
     else {
       val ls = (Seq(l.title) ++ l.rawTitle).map(words).filter(_.nonEmpty)
       val fs = (Seq(f.title) ++ f.originalTitle ++ f.alternativeTitles).map(words).filter(_.nonEmpty)
-      if (ls.exists(a => fs.exists(b => TitleContainment.isTokenRun(b, a) || TitleContainment.isTokenRun(a, b))))
+      if ls.exists(a => fs.exists(b => TitleContainment.isTokenRun(b, a) || TitleContainment.isTokenRun(a, b))) then
         Category("contains")
-      else if (ls.exists(a => fs.exists(b => jaccard(a.toSet, b.toSet) > 0))) Category("overlap")
+      else if ls.exists(a => fs.exists(b => jaccard(a.toSet, b.toSet) > 0)) then Category("overlap")
       else Category("none")
     }
   }
@@ -94,11 +94,11 @@ object PinnedGateMeasures {
       case None => MissingListing
       case Some(o) =>
         val others = otherTitles.map(_.trim).filter(_.nonEmpty)
-        if (others.isEmpty) MissingFilm
-        else if (others.map(key).contains(key(o))) Category("match")
+        if others.isEmpty then MissingFilm
+        else if others.map(key).contains(key(o)) then Category("match")
         else {
           val ow = words(o).filter(_.length >= 4).toSet
-          if (others.exists(t => (words(t).filter(_.length >= 4).toSet intersect ow).nonEmpty)) Category("overlap")
+          if others.exists(t => (words(t).filter(_.length >= 4).toSet intersect ow).nonEmpty) then Category("overlap")
           else Category("disjoint")
         }
     }
@@ -138,7 +138,7 @@ object PinnedGateMeasures {
   def titleSearch(l: MeasuredListing, film: TmdbId, search: String => Option[Seq[Hit]]): Option[models.TitleSearch] = {
     val answers = searchQueries(l).flatMap(q => search(q).toSeq)
     Option.when(answers.nonEmpty) {
-      val ranked = answers.flatMap(_.zipWithIndex).groupMapReduce(_._1.tmdbId)(h => h)((a, b) => if (a._2 <= b._2) a else b)
+      val ranked = answers.flatMap(_.zipWithIndex).groupMapReduce(_._1.tmdbId)(h => h)((a, b) => if a._2 <= b._2 then a else b)
       val pool = ranked.map { case (id, (h, _)) => id -> Film(h.title, h.originalTitle, Nil, h.year, popularity = Some(h.popularity)) }
       val rivals = pool.iterator.count { case (id, f) => id != film && RivalRelations(titleRelation(l, f).value) }
       models.TitleSearch(key(l.title), ranked.get(film).map(_._2 + 1), rivals)
@@ -176,7 +176,7 @@ object PinnedGateMeasures {
       "originalTitle"  -> originalTitleRelation(l.originalTitle, Seq(f.title) ++ f.originalTitle ++ f.alternativeTitles),
       "year.delta"     -> delta(statedYear(l), f.year),
       "year.distance"  -> absDelta(statedYear(l), f.year),
-      "director"       -> f.directors.fold[Measure](if (l.directors.exists(_.trim.nonEmpty)) MissingFilm else MissingListing)(
+      "director"       -> f.directors.fold[Measure](if l.directors.exists(_.trim.nonEmpty) then MissingFilm else MissingListing)(
                             directorRelation(l.directors, _)),
       "runtime.delta"  -> absDelta(l.runtime.filter(_ > 0), f.runtime.filter(_ > 0)),
       "country"        -> countryRelation(l.countries, f.countries),

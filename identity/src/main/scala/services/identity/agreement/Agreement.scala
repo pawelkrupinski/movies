@@ -73,7 +73,7 @@ object Agreement {
               thisYear: Option[Int] = None, stated: Seq[Listing] = Nil): Weighed = {
     // what the venues' own pages add to the listings votes and names films; it never rules one out — a page's year is
     // often its re-release's (PL Kinoteka "Ghost in the shell": 2026 on the page of the 1995 film)
-    val asStated = if (stated.nonEmpty) stated else listings
+    val asStated = if stated.nonEmpty then stated else listings
     val picks = verdicts.flatMap(_.pick).sortBy(_.family.ordinal)
     // a family taking a film the listing's title does not name is no evidence on the listing's (US "A Night at the
     // Opera": Wikidata's "The Old Maid", by the director the venue credits)
@@ -137,7 +137,7 @@ object Agreement {
    *  read as Failed too (docs/design/identity-structural-fixes.md, fix 4; fix 1 removes it). The caller notes the
    *  question asked all the same, so it is asked on every pass and read again once answered. */
   def settledBy[A](attempted: Question => Boolean)(question: Question, answer: Answer[A]): Answer[A] =
-    if (answer == Answer.Unknown && attempted(question)) Answer.Failed else answer
+    if answer == Answer.Unknown && attempted(question) then Answer.Failed else answer
 
   /** The TMDB film TMDB finds by the IMDb id `tt`, the find noted in `finding` while it is not answered yet — `Unknown`
    *  until it was `attempted` (the settle rule, docs/design/identity-questions.md step 4), then none. */
@@ -146,7 +146,7 @@ object Agreement {
     val answer = tmdbOf(tt)
     // asked every pass; once attempted and not answered, Failed: read as TMDB holding none where it is decided on
     // (Answer.failedAs), the take decided without it
-    if (answer == Answer.Unknown) finding += Question.Find(tt)
+    if answer == Answer.Unknown then finding += Question.Find(tt)
     settledBy(attempted)(Question.Find(tt), answer)
   }
 
@@ -185,14 +185,14 @@ object Agreement {
     val runs       = runsAsTheListing(listings, records)
     val undirected = runs && records.forall(_.film.directors.forall(_.isEmpty))
     val dated      = listings.filter(listing => listing.year.isDefined && (listing.directors.nonEmpty || undirected))
-    if (dated.isEmpty || !dated.forall(creditedBy(records, runs, undirected))) Set.empty
+    if dated.isEmpty || !dated.forall(creditedBy(records, runs, undirected)) then Set.empty
     else Set(ListingFacts) ++ Option.when(runs)(ListingRuntime)
   }
 
   /** Does one of `records` credit `listing` ([[listingVotes]]): by its year alone where they are `undirected`, else by
    *  its director within a year -- a record dating the film nowhere credited too where the running times agree (`runs`)? */
   private def creditedBy(records: Seq[SourceRecord], runs: Boolean, undirected: Boolean)(listing: Listing): Boolean =
-    if (undirected) records.exists(_.film.year.exists(listing.year.contains))
+    if undirected then records.exists(_.film.year.exists(listing.year.contains))
     else records.exists { record =>
       (FactRelations.yearsAgree(record.film.year, listing.year) || (runs && record.film.year.isEmpty)) &&
         FactRelations.samePerson(listing.directors, record.film.directors.getOrElse(Nil))
@@ -205,14 +205,14 @@ object Agreement {
    *  2014 short, the one Filmstarts' feed copied its facts from). */
   private[identity] def factVotes(listings: Seq[Listing], records: Seq[SourceRecord]): Set[String] = {
     val own = listingVotes(listings.map(SourceReliability.stated(_, Trust.Decide)), records)
-    if (own.nonEmpty) own else if (listingVotes(listings.map(SourceReliability.stated(_, Trust.Support)), records).nonEmpty) Set(FeedFacts) else Set.empty
+    if own.nonEmpty then own else if listingVotes(listings.map(SourceReliability.stated(_, Trust.Support)), records).nonEmpty then Set(FeedFacts) else Set.empty
   }
 
   /** Every running time a record states — one per translation fetched ([[Film.runtimes]]) — and its billed
    *  cuts' ([[FilmCuts]]): the film's IMDb number is its own, else its IMDb cross-id. */
   private def recordRuntimes(record: SourceRecord): Seq[Int] =
     record.film.runtimes.toSeq ++ services.identity.measures.FilmCuts.of(
-      if (record.film.imdbNumber != 0) record.film.imdbNumber else record.imdb.fold(0)(IdentityMeasures.imdbNumber)).map(_.runtime)
+      if record.film.imdbNumber != 0 then record.film.imdbNumber else record.imdb.fold(0)(IdentityMeasures.imdbNumber)).map(_.runtime)
 
   /** Does every listing stating a running time run within [[RuntimeSlack]] minutes of one of a record's ([[recordRuntimes]])
    *  — and one state it? */
@@ -258,7 +258,7 @@ object Agreement {
    *  (a half before an intermission), screens a part of it. The agreement's guard, and the fill's `listing.runsShort`
    *  ([[services.identity.agreement.UnifiedEvidence]]); no lean's dissent reads it. */
   private[identity] def runsShort(listings: Seq[Listing], record: SourceRecord, thisYear: Option[Int]): Option[(Int, Int)] =
-    if (!record.film.year.exists(released => released > ListingShape.SilentEraEnd && thisYear.forall(released < _))) None
+    if !record.film.year.exists(released => released > ListingShape.SilentEraEnd && thisYear.forall(released < _)) then None
     else {
       val runs = recordRuntimes(record)
       runs.maxOption.flatMap { longest =>
@@ -331,7 +331,7 @@ object Agreement {
    *  film of its own -- a near-spelling of the billing ([[copiesItsSearchHit]]), or a TMDB-keyed feed's copy of the
    *  record it links beside ANOTHER film's records ([[copiesAnothersTitle]]). */
   private def namingAs(listing: Listing, records: Seq[SourceRecord]): Listing =
-    if (copiesItsSearchHit(listing) || copiesAnothersTitle(listing, records)) listing.copy(originalTitle = None) else listing
+    if copiesItsSearchHit(listing) || copiesAnothersTitle(listing, records) then listing.copy(originalTitle = None) else listing
 
   /** Is the listing's original title a TMDB-keyed feed's copy of the film it links ([[SourceReliability.tmdbLinked]]:
    *  Cineamo copies that record's English title), weighed beside `records` of another film -- a TMDB id among them, never
@@ -360,7 +360,7 @@ object Agreement {
   private def stands(listings: Seq[Listing], film: Supported, taken: Seq[SourceRecord], dissent: Int, verdicts: Seq[FamilyVerdict]): Boolean = {
     // a feed catalogue's facts ruling the film out are its claim, one vote against it, not a veto (DE "To The Bone":
     // Filmstarts' feed credits Erin Li's 2014 short to a venue billing Noxon's 2017 feature)
-    val catalogueDissent = if (taken.exists(contradictedByTheCatalogue(listings, _))) 1 else 0
+    val catalogueDissent = if taken.exists(contradictedByTheCatalogue(listings, _)) then 1 else 0
     film.support >= Quorum + dissent + film.turnedDown + catalogueDissent && !(film.completed && anothersOwnTitle(listings, film.records, verdicts)) &&
       !billsAnothersDirector(listings, film.records, verdicts) &&
       !taken.exists(contradictedByTheListing(listings, _)) &&

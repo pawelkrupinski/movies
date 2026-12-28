@@ -43,7 +43,7 @@ object TmdbFilmRecord {
         year              = RecordValues.number(clients.TmdbJson.releaseYear(localized.releaseDate)),
         runtime           = RecordValues.number(runtimes.headOption),
         directors         = Option.when(hasCrew)(directors),
-        countries         = if (countries.isEmpty) None else RecordValues.countriesOf(countries),
+        countries         = if countries.isEmpty then None else RecordValues.countriesOf(countries),
         popularity        = main.flatMap(_.popularity).headOption,
         imdbNumber        = imdbId.fold(0)(IdentityMeasures.imdbNumber),
         released          = clients.TmdbJson.releaseDate(localized.releaseDate),
@@ -117,7 +117,7 @@ object TmdbFilmRecord {
   /** One dated cinema release of a film: its country (ISO-3166-1), its year, and whether its note names an edition. */
   final case class Release(country: String, year: Int, kind: Release.Kind) {
     def edition: Boolean = kind == Release.Kind.Edition
-    def code: String     = s"$country$year${if (edition) 'E' else '-'}"
+    def code: String     = s"$country$year${if edition then 'E' else '-'}"
   }
   object Release {
     /** What a release's note says it is: an ordinary screening, or an edition (a cut, a restoration). */
@@ -125,7 +125,7 @@ object TmdbFilmRecord {
 
     /** The releases [[TmdbReleaseDates.releases]] ran together. */
     def all(codes: String): Seq[Release] = codes.grouped(7).filter(_.length == 7).flatMap(code =>
-      code.substring(2, 6).toIntOption.map(Release(code.take(2), _, (if (code(6) == 'E') Release.Kind.Edition else Release.Kind.Screening)))).toSeq
+      code.substring(2, 6).toIntOption.map(Release(code.take(2), _, (if code(6) == 'E' then Release.Kind.Edition else Release.Kind.Screening)))).toSeq
   }
 
   /** The crew jobs a film's record reads as its directors — and so the jobs the normalized store's

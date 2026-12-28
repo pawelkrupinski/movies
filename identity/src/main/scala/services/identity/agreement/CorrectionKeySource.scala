@@ -8,7 +8,7 @@ import services.identity.vocabulary.{Answer, Question, VoterFamily}
  *  ones, of `evidence` ([[KeySource]]), the cluster's candidates ([[CorrectionKeySource.Candidates]]), of `candidates`'
  *  ([[ClusterCandidates]]), and the families' verdicts on its listings ([[CorrectionKeySource.Verdict]]). The take's own
  *  keys besides are read of its [[CorrectionSource]]. */
-private[agreement] class CorrectionKeySource(evidence: AgreementEvidence, candidates: AgreementCandidates) extends KeySource {
+private[agreement] open class CorrectionKeySource(evidence: AgreementEvidence, candidates: AgreementCandidates) extends KeySource {
   def answers: AgreementSnapshot  = evidence.answers
   def venues: IdentityLookups     = evidence.venues
   def tmdbReads: TmdbReadTracking = evidence.tmdbReads

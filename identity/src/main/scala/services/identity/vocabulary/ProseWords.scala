@@ -35,7 +35,7 @@ object ProseWords {
   /** Words as [[ProseWords.hashes]] gave them. */
   def ofHashes(hashes: Seq[Int]): ProseWords = held(SortedHashes.of(hashes))
 
-  private def held(stems: Array[Int]): ProseWords = if (stems.isEmpty) None else new ProseWords(stems)
+  private def held(stems: Array[Int]): ProseWords = if stems.isEmpty then None else new ProseWords(stems)
 
   /** A character ending a sentence: the next word is its first. */
   private def endsASentence(c: Char): Boolean = c == '.' || c == '!' || c == '?' || c == ':' || c == ';' || c == '\n' || c == '\r'
@@ -51,7 +51,7 @@ object ProseWords {
     private var found = new Array[Int](16)
     private var count = 0
     def add(hash: Int): Unit = {
-      if (count == found.length) found = java.util.Arrays.copyOf(found, count * 2)
+      if count == found.length then found = java.util.Arrays.copyOf(found, count * 2)
       found(count) = hash; count += 1
     }
     def sortedDistinct: Array[Int] = SortedHashes.sortedDistinct(found, count)
@@ -59,7 +59,7 @@ object ProseWords {
 
   /** Where the word of `text` starting at `start` ends: the first index past its letters. */
   private def wordEnd(text: String, start: Int): Int = {
-    @scala.annotation.tailrec def past(j: Int): Int = if (j < text.length && Character.isLetter(text.charAt(j))) past(j + 1) else j
+    @scala.annotation.tailrec def past(j: Int): Int = if j < text.length && Character.isLetter(text.charAt(j)) then past(j + 1) else j
     past(start)
   }
 
@@ -70,11 +70,11 @@ object ProseWords {
   /** [[collectStems]] from index `i` on; `first`: the next word opens a sentence. */
   @scala.annotation.tailrec
   private def collectFrom(text: String, i: Int, first: Boolean, capitalisedOnly: Boolean, sentenceFirst: Boolean, stems: Stems): Unit =
-    if (i < text.length) {
+    if i < text.length then {
       val c = text.charAt(i)
-      if (Character.isLetter(c)) {
+      if Character.isLetter(c) then {
         val j = wordEnd(text, i)
-        if (isCounted(j - i, c, first, capitalisedOnly, sentenceFirst)) stems.add(stemHash(text, i, j))
+        if isCounted(j - i, c, first, capitalisedOnly, sentenceFirst) then stems.add(stemHash(text, i, j))
         collectFrom(text, j, first = false, capitalisedOnly, sentenceFirst, stems)
       } else collectFrom(text, i + 1, first || endsASentence(c), capitalisedOnly, sentenceFirst, stems)
     }
@@ -86,7 +86,7 @@ object ProseWords {
   /** The folded stem's hash of the word `text(from until to)`, as its String's would be, built char by char: no word is
    *  copied. */
   private def stemHash(text: String, from: Int, to: Int): Int = {
-    @scala.annotation.tailrec def hashed(k: Int, h: Int): Int = if (k < from + Stem && k < to) hashed(k + 1, 31 * h + VenueNames.fold(text.charAt(k))) else h
+    @scala.annotation.tailrec def hashed(k: Int, h: Int): Int = if k < from + Stem && k < to then hashed(k + 1, 31 * h + VenueNames.fold(text.charAt(k))) else h
     hashed(from, 0)
   }
 }

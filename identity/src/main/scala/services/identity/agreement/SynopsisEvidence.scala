@@ -29,13 +29,13 @@ object SynopsisEvidence {
    *  shares, or no namesake shares [[Words]] the agreed film does not. */
   def veto(venue: ProseWords, description: ProseWords, people: ProseWords, namesakes: Seq[(TmdbId, ProseWords)],
            titles: ProseWords): Option[(TmdbId, Int)] =
-    if (venue.isEmpty || description.isEmpty || namesakes.isEmpty) None
+    if venue.isEmpty || description.isEmpty || namesakes.isEmpty then None
     else {
       val said   = venue -- titles
       val own    = (description ++ people) -- titles
       val theirs = namesakes.map { case (film, words) => film -> (words -- titles) }
       val anyOfTheirs = theirs.foldLeft(ProseWords.None)(_ ++ _._2)
-      if ((said & (own -- anyOfTheirs)).nonEmpty) None else namedOver(said, own, theirs)
+      if (said & (own -- anyOfTheirs)).nonEmpty then None else namedOver(said, own, theirs)
     }
 
   /** The namesake of `theirs` the synopsis's words `said` name most, sharing [[Words]] or more the agreed film's `own`

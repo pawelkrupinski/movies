@@ -56,7 +56,7 @@ final class TakeChangeLines(country: Country, build: CommitSha, titleRules: List
       prior.fold("")(p => s"; before ${p.basis} (${ResolverDecision.percent(p.confidence)})${p.reason.fold("")(r => s": $r")}") +
       take.cause.fold("")(c => s"; cause ${c.label}") + s"; explain: $repro"
     Line(message, moveFields(take, was, now) ++ decisionFields(key, decision, published) ++
-      historyFields(take, if (pinned) Some("review") else take.trigger) ++ listingFields(published) ++ Seq(
+      historyFields(take, if pinned then Some("review") else take.trigger) ++ listingFields(published) ++ Seq(
       "repro"                  -> repro,
       "members"                -> decision.map(_.members.size),
       "reads"                  -> published.map(reads).filter(_.nonEmpty).map(_.take(ReadsLogged).mkString("; "))))
@@ -140,7 +140,7 @@ final class TakeChangeLines(country: Country, build: CommitSha, titleRules: List
     def render(counts: Map[String, Int]) = counts.toSeq.sorted.map { case (k, n) => s"$k $n" }.mkString(", ")
     val unlogged = takes.size - logged
     Line(s"identity take change: summary ${takes.size} take changes (${render(byKind)}); by basis ${render(byBasis)}" +
-      (if (unlogged > 0) s"; $unlogged more not logged" else ""),
+      (if unlogged > 0 then s"; $unlogged more not logged" else ""),
       Seq("take_changes" -> takes.size, "logged" -> logged, "by_basis" -> render(byBasis)) ++
         TakeChange.Kind.Moves.map(kind => kind.label -> byKind.getOrElse(kind.label, 0)))
   }

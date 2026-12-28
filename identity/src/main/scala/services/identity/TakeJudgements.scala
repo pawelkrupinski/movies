@@ -21,7 +21,7 @@ object TakeJudgements {
 
   /** A billing as every judgement keys it: runs of whitespace one space, none at the ends. */
   def normalise(raw: String): String =
-    if (raw.isEmpty || (!space(raw.charAt(0)) && !space(raw.charAt(raw.length - 1)) && !hasOtherSpace(raw))) raw
+    if raw.isEmpty || (!space(raw.charAt(0)) && !space(raw.charAt(raw.length - 1)) && !hasOtherSpace(raw)) then raw
     else raw.replaceAll("(?U)\\s+", " ").stripPrefix(" ").stripSuffix(" ")
 
   /** What `(?U)\s` matches: a no-break space too. */
@@ -49,9 +49,9 @@ object TakeJudgements {
     val rightHere = rightAtTheVenue(covering)
     val about     = covering.filterNot(j => j.venue == "*" && !j.right && rightHere(j.film))
     val databases = ids.map(_.takeWhile(_ != ':'))
-    if (about.exists(j => !j.right && ids(j.film))) Verdict.Denied
-    else if (about.exists(j => j.right && ids(j.film))) Verdict.Confirmed
-    else if (about.exists(j => j.right && databases(j.film.takeWhile(_ != ':')))) Verdict.Denied
+    if about.exists(j => !j.right && ids(j.film)) then Verdict.Denied
+    else if about.exists(j => j.right && ids(j.film)) then Verdict.Confirmed
+    else if about.exists(j => j.right && databases(j.film.takeWhile(_ != ':'))) then Verdict.Denied
     else Verdict.Unjudged
   }
 
@@ -77,7 +77,7 @@ object TakeJudgements {
     /** The TMDB films a judgement calls wrong for `rawTitle` at `venue`: its venue's or every venue's, unless its venue's
      *  calls the film right ([[decide]]'s precedence). */
     def denied(venue: String, rawTitle: String): Set[TmdbId] =
-      if (judgements.isEmpty) Set.empty
+      if judgements.isEmpty then Set.empty
       else covering(venue, rawTitle).fold(Set.empty[TmdbId]) { rows =>
         val rightHere = rightAtTheVenue(rows)
         rows.iterator.filter(j => !j.right && !rightHere(j.film) && j.film.startsWith("tmdb:")).flatMap(_.film.stripPrefix("tmdb:").toIntOption).map(TmdbId(_)).toSet
@@ -93,12 +93,12 @@ object TakeJudgements {
    *  title pooled to — Münster's "Transit", Ilkley's "Fallen Angels"). A pure function of the resolution and the
    *  judgements, applied whole to every projection: no stickiness. */
   def withdraw(resolution: Resolution, index: Index): Resolution =
-    if (index.size == 0) resolution
+    if index.size == 0 then resolution
     else {
       val outcomes = resolution.decisions.map { d =>
         d.film.fold((Seq(d), false)) { film =>
           val (judged, kept) = d.members.partition(k => index.denied(k.venue, k.rawTitle)(film))
-          if (judged.isEmpty) (Seq(d), false)
+          if judged.isEmpty then (Seq(d), false)
           else {
             val line = s"withdrawn: a hand judgement calls tmdb:$film wrong for this billing (identity-judgements.tsv)"
             (Option.when(kept.nonEmpty)(d.copy(members = kept)(d.trace)).toSeq :+
@@ -109,7 +109,7 @@ object TakeJudgements {
       }
       val decisions = outcomes.flatMap(_._1)
       val moved     = outcomes.exists(_._2)
-      if (moved) resolution.copy(decisions = decisions) else resolution
+      if moved then resolution.copy(decisions = decisions) else resolution
     }
 
   /** The rule a judged listing's withdrawal is traced under. */

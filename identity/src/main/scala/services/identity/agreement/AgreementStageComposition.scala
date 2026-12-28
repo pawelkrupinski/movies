@@ -43,10 +43,10 @@ object AgreementStageComposition {
     val pipeline   = new AgreementPipeline(sources, sources.identities,
       services.identity.agreement.UnifiedRules.resolver, sources.listedOn, effects.askNow, sources.clock, new TmdbReadTracking).loaded()
     new AgreementStage(pipeline, ask = effects.ask, metrics = effects.metrics,
-      correctionPostersAtOnce = if (unbudgeted) Int.MaxValue else AgreementStage.CorrectionPostersAtOnce,
+      correctionPostersAtOnce = if unbudgeted then Int.MaxValue else AgreementStage.CorrectionPostersAtOnce,
       correctionsPerApply = overrides.collectFirst { case Override.CorrectionsPerApply(n) => n }
-        .getOrElse(if (unbudgeted) Int.MaxValue else AgreementStage.CorrectionsPerApply),
-      backfillPerApply = if (unbudgeted) Int.MaxValue else AgreementStage.BackfillPerApply,
+        .getOrElse(if unbudgeted then Int.MaxValue else AgreementStage.CorrectionsPerApply),
+      backfillPerApply = if unbudgeted then Int.MaxValue else AgreementStage.BackfillPerApply,
       givenUp = sources.givenUp, attemptsMarked = sources.attemptsMarked,
       staging = effects.staging, clusterKeys = new ClusterKeys(sources.keys), pressed = effects.pressed)
   }

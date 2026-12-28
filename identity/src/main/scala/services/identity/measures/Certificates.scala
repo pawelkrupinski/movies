@@ -64,7 +64,7 @@ object Certificates {
    *  [[StepsBelow]] steps or more below the one TMDB records for it in the venue's country — `None` when either is
    *  missing or the country's scale reads neither. */
   def below(certificate: Option[String], country: Option[String], film: Film): Option[String] =
-    for {
+    for
       venue   <- certificate
       country <- country
       ladder  <- Ladders.get(country)
@@ -72,5 +72,5 @@ object Certificates {
       rated   <- in(film.certificates, country)
       step    <- ladder.step(rated)
       if step - own >= StepsBelow
-    } yield s"the venue rates it ${venue.trim}, ${step - own} steps below ${film.titled}'s $country certificate $rated"
+    yield s"the venue rates it ${venue.trim}, ${step - own} steps below ${film.titled}'s $country certificate $rated"
 }

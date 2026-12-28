@@ -78,7 +78,7 @@ object PosterEvidence {
   /** The numbers a title writes (a year as its last two digits, "2026" as 26; "Worlds25" as 25) — one too long for an
    *  int numbers no edition ("Pi 3.14159265358"). */
   private def numbersOf(title: String): Set[Int] =
-    Digits.findAllIn(title).flatMap(_.toIntOption).map(n => if (n >= 1900 && n <= 2099) n % 100 else n).toSet
+    Digits.findAllIn(title).flatMap(_.toIntOption).map(n => if n >= 1900 && n <= 2099 then n % 100 else n).toSet
 
   /** Do the listing's title and the film's number themselves apart — both carry a number, none in common: another
    *  edition of an event, another instalment ("League of Legends Worlds 26" against "… Worlds25")? Where the film's
@@ -87,7 +87,7 @@ object PosterEvidence {
    *  name ("Siostry (1972)" against the 2005 "Siostry"). */
   def editionsApart(listing: Listing, film: Film): Boolean = billsAnEpisode(listing, film) || {
     val filed = film.titles.flatMap(numbersOf).toSet
-    if (filed.nonEmpty) {
+    if filed.nonEmpty then {
       val billed = numbersOf(listing.rawTitle) ++ numbersOf(listing.title)
       billed.nonEmpty && (billed intersect filed).isEmpty
     } else numbersAnInstalment(listing, film) || film.year.exists { released =>
@@ -111,7 +111,7 @@ object PosterEvidence {
     lazy val anniversary = IdentityMeasures.anniversaryOf(Seq(listing.rawTitle, listing.title) ++ listing.originalTitle)
     val billed = Seq(listing.rawTitle, listing.title).distinct.flatMap { title =>
       val pieces = BillingPieces.pieces(title)
-      (if (pieces.sizeIs <= 1) pieces else pieces.filter(piece => named.exists(TitleContainment.tokens(piece).containsSlice(_)))).flatMap(yearsOf)
+      (if pieces.sizeIs <= 1 then pieces else pieces.filter(piece => named.exists(TitleContainment.tokens(piece).containsSlice(_)))).flatMap(yearsOf)
     }.toSet.filterNot(year => anniversary.exists(years => FactRelations.yearsNear(year - years, released)))
     billed.minOption.filter(_ => billed.forall(year => !FactRelations.yearsNear(year, released)) &&
       !film.titles.exists(yearsOf(_).exists(billed)))

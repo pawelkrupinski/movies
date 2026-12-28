@@ -38,7 +38,7 @@ object ResolverDecisionBson {
     .append("awaits", BsonArray.fromIterable(decision.awaits.toSeq.flatMap(awaitedId).sorted.map(BsonString(_))))
     .append("agreed", new BsonDocument(decision.agreed.toSeq.sorted.map { case (family, id) => new org.bson.BsonElement(family, BsonString(id)) }.asJava))
     .append("trace", traceOf(decision))
-    .pipe(d => if (decision.filmTitled.isEmpty) d
+    .pipe(d => if decision.filmTitled.isEmpty then d
       else d.append("filmTitled", BsonArray.fromIterable(decision.filmTitled.toSeq.map(models.ListingKey.serialised).sorted.map(BsonString(_)))))
 
   /** A question a decision awaits, as stored: the model's own -- a search (`q|` its sort key), a film's record (`f|`), a
@@ -61,7 +61,7 @@ object ResolverDecisionBson {
    *  accepted rule and candidate, by the member's place among the decision's members sorted. */
   private def traceOf(decision: ResolverDecision): BsonValue = {
     val kept = DecisionTrace.kept(decision)
-    if (kept == DecisionTrace.Empty) BsonNull()
+    if kept == DecisionTrace.Empty then BsonNull()
     else {
       val sorted = decision.members.sorted(using models.ListingKey.ordering)
       val d = new BsonDocument("nodes", BsonArray.fromIterable(sorted.zipWithIndex.flatMap { case (key, at) =>
@@ -137,13 +137,13 @@ object ResolverDecisionBson {
 
   private def readMembers(reader: org.bson.BsonReader): Seq[models.ListingKey] = {
     val all = Vector.newBuilder[models.ListingKey]
-    if (BsonFields.bucketed(reader)(all += ListingKeyBson.read(reader))) all.result().sorted(using models.ListingKey.ordering)
+    if BsonFields.bucketed(reader)(all += ListingKeyBson.read(reader)) then all.result().sorted(using models.ListingKey.ordering)
     else all.result()
   }
   private def readAwaits(reader: org.bson.BsonReader): Set[Question] = {
     val all = Set.newBuilder[Question]
     reader.readStartArray()
-    while (reader.readBsonType() != org.bson.BsonType.END_OF_DOCUMENT) awaitedOf(reader.readString()).foreach(all += _)
+    while reader.readBsonType() != org.bson.BsonType.END_OF_DOCUMENT do awaitedOf(reader.readString()).foreach(all += _)
     reader.readEndArray()
     all.result()
   }

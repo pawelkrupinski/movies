@@ -47,7 +47,7 @@ object ProjectionGuard {
     val cards = leaving.size
     Option.when(films > 0 && cards > films * MaxVanishedShare)(
       s"$cards of $films films would vanish (more than ${percent(MaxVanishedShare)}): " +
-        leaving.map(_.title).sorted.take(NamedFilms).mkString(", ") + (if (cards > NamedFilms) ", …" else ""))
+        leaving.map(_.title).sorted.take(NamedFilms).mkString(", ") + (if cards > NamedFilms then ", …" else ""))
   }
 
   /** The upcoming showtimes falling by more than [[MaxShowtimeLossShare]], `before` to `after`. */

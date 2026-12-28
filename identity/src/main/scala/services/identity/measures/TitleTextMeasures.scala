@@ -15,7 +15,7 @@ private[identity] object TitleTextMeasures {
   /** The runs of `billed` -- billings read into their words -- the films' titles are, each as its words, articles aside:
    *  each billing must hold the run (`agreement.Agreement.billedSpans` reads them off a cluster's listings). */
   def spansIn(billed: Seq[Seq[String]], films: Seq[Film]): Seq[Seq[String]] =
-    if (billed.isEmpty) Nil
+    if billed.isEmpty then Nil
     else {
       val bare = billed.map(withoutArticles)
       films.flatMap(_.titles).map(title => withoutArticles(TitleContainment.tokens(title)))
@@ -119,7 +119,7 @@ private[identity] object TitleTextMeasures {
       val whole = yearlessTokens(title)
       titleShapes.map(yearlessTokens).filter(p => TitleContainment.isTokenRun(p, whole)).flatMap { p =>
         val trails = !whole.startsWith(p)
-        val rest   = if (trails) whole.dropRight(p.length) else whole.drop(p.length)
+        val rest   = if trails then whole.dropRight(p.length) else whole.drop(p.length)
         Seq((p, rest, trails), (rest, p, !trails))
       }.distinct
     }
@@ -183,14 +183,14 @@ private[identity] object TitleTextMeasures {
     case first =>
       val possessives = Possessive.matcher(s).region(first, s.length).useTransparentBounds(true)
       val kept        = new java.lang.StringBuilder(s.length)
-      while (possessives.find()) possessives.appendReplacement(kept, ""): Unit
+      while possessives.find() do possessives.appendReplacement(kept, ""): Unit
       possessives.appendTail(kept).toString
   }
   private val Possessive = java.util.regex.Pattern.compile("(?<=\\p{L})['\u2019][sS]\\b")
   /** Where `s`'s first apostrophe, straight or curly, stands; -1 when it has none. */
   private def firstApostrophe(s: String): Int = {
     val (straight, curly) = (s.indexOf('\''), s.indexOf('\u2019'))
-    if (straight < 0) curly else if (curly < 0) straight else math.min(straight, curly)
+    if straight < 0 then curly else if curly < 0 then straight else math.min(straight, curly)
   }
 
   /** [[key]] of the title spelt in Latin letters: Cyrillic transliterated letter by letter, as
@@ -204,7 +204,7 @@ private[identity] object TitleTextMeasures {
    *  the "&" ([[TitleForm.ampersand]]): a billing spelling out a record's "&" is read as before. */
   def spellingKey(s: String): String =
     TitleContainment.tokens(withoutPossessives(s.toLowerCase(Locale.ROOT).replace("ß", "ss").replace("&", " and ")))
-      .map(word => if (Conjunctions(word)) "and" else word).mkString
+      .map(word => if Conjunctions(word) then "and" else word).mkString
   /** [[key]] with only the "ß" read as "ss": a record's "ß" folds no "und" of a billing into its "&" — DE "… Agnes und
    *  Amir" ×56 is no exact billing of Hufnagel's "… außergewöhnliche Freundschaft von Agnes & Amir" (measure 41347266388:
    *  named so, it was kept apart from the bare "Lieblingsmenschen" ×30 their feed link held to that film). */
@@ -238,7 +238,7 @@ private[identity] object TitleTextMeasures {
      *  trzecia", as "Diuna: część 3" bills it ([[services.titles.billing.NumberedTitles.spelledPartNumbers]]); empty for a title
      *  numbering no part, whose [[key]] says all. */
     lazy val partKey: String        =
-      if (!words.exists(services.titles.billing.NumberedTitles.PartWordTokens)) "" else services.titles.billing.NumberedTitles.spelledPartNumbers(words).mkString
+      if !words.exists(services.titles.billing.NumberedTitles.PartWordTokens) then "" else services.titles.billing.NumberedTitles.spelledPartNumbers(words).mkString
     /** Its words after a leading article ([[LeadingArticles]]), when it has one — what a venue that drops the article lists. */
     lazy val afterArticle: Option[Seq[String]] = Some(withoutLeadingArticle(words)).filter(_.sizeIs < words.size)
     /** The title before a trailing bracketed gloss, keyed — "TKT (T'inquiète)" is "TKT" too. */

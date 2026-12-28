@@ -21,7 +21,7 @@ final class BillingReversals(capacity: Int = BillingReversals.Capacity) {
     val reversed  = reversals.map(change => BillingReversals.billing(change.listing.rawTitle)).filter(_.nonEmpty).distinct
     reversed.foreach(held.put(_, ()))
     val forgotten = Seq.newBuilder[String]
-    while (held.size > capacity) {
+    while held.size > capacity do {
       val eldest = held.keySet.iterator.next()
       held.remove(eldest)
       forgotten += eldest

@@ -44,7 +44,7 @@ private[identity] object SearchMeasures {
    *  listing-listing cut kept Penrith apart and it takes none. Alone it takes the record (IdentityResolverCasesSpec's
    *  short-season case): the follow-up is the corpus-level join. */
   private[identity] def stageWorkQueries(l: MeasuredListing): Seq[String] =
-    if (l.seasonYear.isDefined) Nil
+    if l.seasonYear.isDefined then Nil
     // the year as the relay's record reads it ([[RelayStage]]): its field, its title's bracket, its banner ("RBO live 2027: Tosca"), else its
     // broadcast season -- or nothing searched "Tosca 2027", and the house's 2026/27 record could stay out of the pool
     else (l.statedYear.orElse(StageSeasonRecords.bannerYear(l)).orElse(l.dating.broadcastSeason).toSeq ++

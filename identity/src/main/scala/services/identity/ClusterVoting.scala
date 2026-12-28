@@ -117,14 +117,14 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
                 titleEdges: Seq[ResolverEdge]): Seq[(models.ListingKey, Map[TmdbId, Set[String]])] =
     unaccepted.flatMap { cluster =>
       val backed = ownBacked(cluster, members, accepted, titleEdges)
-      if (backed.sizeIs < 2) Nil else cluster.flatMap(_.listings.map(_.key -> backed))
+      if backed.sizeIs < 2 then Nil else cluster.flatMap(_.listings.map(_.key -> backed))
     }
 
 
   /** The nodes outside `cluster` that a title edge links one of its members to. */
   private def titleLinkedOutside(cluster: Seq[EvidenceNode], titleEdges: Seq[ResolverEdge]): Set[NodeId] = {
     val inside = cluster.map(_.id).toSet
-    titleEdges.flatMap(edge => if (inside(edge.a)) Seq(edge.b) else if (inside(edge.b)) Seq(edge.a) else Nil).toSet -- inside
+    titleEdges.flatMap(edge => if inside(edge.a) then Seq(edge.b) else if inside(edge.b) then Seq(edge.a) else Nil).toSet -- inside
   }
 
   /** The films a facts-free cluster's TITLE FAMILY backs by OWN statements, each with the venues backing it: the siblings a
@@ -135,7 +135,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  majority. Read by the population report only ([[Resolution.contested]]); no take reads it yet. */
   def ownBacked(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
                 titleEdges: Seq[ResolverEdge]): Map[TmdbId, Set[String]] =
-    if (cluster.exists(_.evidence.measured.publishesAFact)) Map.empty
+    if cluster.exists(_.evidence.measured.publishesAFact) then Map.empty
     else {
       val linked = titleLinkedOutside(cluster, titleEdges)
       members.filter(sibling => linked(sibling.id) && accepted.contains(sibling.id) && sibling.evidence.measured.publishesAFact &&

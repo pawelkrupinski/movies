@@ -86,12 +86,12 @@ private[identity] object TitleLinks {
     import cut.{blocked, catalogued, droppedPieces, isWhole, pinned, reasonToDrop, whole}
     val searchForm = normalizer.searchQuery(node.evidence.cleanTitle)
     def why(key: String): String =
-      if (key == "t:" + whole) "its title"
-      else if (key.startsWith("r:")) "the stage house's relay of a work in a season it bills"
-      else if (key == "q:" + searchForm) "its title's search form"
-      else if (node.evidence.originalTitle.exists(original => key == "t:" + normalizer.sanitize(original) || key == "q:" + normalizer.searchQuery(original)))
+      if key == "t:" + whole then "its title"
+      else if key.startsWith("r:") then "the stage house's relay of a work in a season it bills"
+      else if key == "q:" + searchForm then "its title's search form"
+      else if node.evidence.originalTitle.exists(original => key == "t:" + normalizer.sanitize(original) || key == "q:" + normalizer.searchQuery(original)) then
         "its original title"
-      else if (isWhole(key.drop(2))) "a piece of its title that a listing carries whole"
+      else if isWhole(key.drop(2)) then "a piece of its title that a listing carries whole"
       else "a piece of its title beside no work (kept as the work)"
     Keyed(blocked.toSeq.sorted.map(key => key -> why(key)) ++ pinned.map(_ -> "a curation pin") ++ catalogued.map(_ -> "its chain's catalogue id"),
       droppedPieces.flatMap { case (segment, key) => reasonToDrop(key).map(reason => s"'$segment'" -> reason) }.distinctBy(_._1))

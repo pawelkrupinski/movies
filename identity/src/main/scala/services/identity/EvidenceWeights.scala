@@ -63,7 +63,7 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
   def against(scored: Scored): Seq[String] = {
     val names = calibration.contributions(ListingFilm, scored.measures).collect { case (name, weight)
       if !NotOwn(name) && weight < 0 && !scored.measures.get(name).exists(_.isMissing) => name }.toSet
-    if (names.isEmpty) Nil else calibration.evidence(ListingFilm, scored.measures).filter(line => names(line.takeWhile(_ != '=')))
+    if names.isEmpty then Nil else calibration.evidence(ListingFilm, scored.measures).filter(line => names(line.takeWhile(_ != '=')))
   }
 
   /** Do the listing's own facts favour `best` over `other`? Its own evidence — without the title
@@ -71,7 +71,7 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
    *  (Dolly)"), since it then names both alike and how each piece spells its film is no fact
    *  about which film the listing is. */
   def favours(best: Scored, other: Scored): Boolean =
-    if (IdentityMeasures.namedApart(best.listing, best.candidate.film, other.candidate.film)) facts(best) > facts(other)
+    if IdentityMeasures.namedApart(best.listing, best.candidate.film, other.candidate.film) then facts(best) > facts(other)
     else own(best) > own(other)
 
   /** Does the listing's own evidence fit `rival` better than `top`, its exact top hit? A rival the
@@ -84,14 +84,14 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
    *  195). A rival the title names as well — a namesake, an edition — is weighed on everything:
    *  there the facts are what tells the two apart. */
   def fitsBetter(rival: Scored, top: Scored): Boolean =
-    if (rival.titleNamesIt) own(rival) > own(top)
+    if rival.titleNamesIt then own(rival) > own(top)
     else {
       // `ownContributions` of the measures `top` answers: a measure it leaves unanswered weighs nothing, as one taken out of
       // the map would — summed in place, `top`'s unanswered measures worked out once, not a filtered map per side and
       // the set again per entry.
       val unanswered = unansweredBy(top)
       def answered(scored: Scored) = calibration.contributionSumWhere(ListingFilm, scored.measures, (name, _) => !NotOwn(name),
-        (name, weight) => if (unanswered(name)) 0.0 else weight)
+        (name, weight) => if unanswered(name) then 0.0 else weight)
       answered(rival) > answered(top)
     }
 
@@ -99,7 +99,7 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
   private def unansweredBy(record: Scored): Set[String] = {
     // Entry by entry, never a tuple per measure per rival compared (worker-pl's identity model, JFR 2026-10-05).
     val missing = Set.newBuilder[String]
-    record.measures.foreachEntry((name, measure) => if (measure == IdentityMeasures.MissingFilm) missing += name)
+    record.measures.foreachEntry((name, measure) => if measure == IdentityMeasures.MissingFilm then missing += name)
     missing.result()
   }
 
@@ -116,12 +116,12 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
    *  calibrated probability: a namesake the facts fit alike is told apart only by the ranking,
    *  which then keeps its full weight. */
   def priorsLent(best: Scored, eligible: Seq[Scored]): Double =
-    if (!IdentityMeasures.comparesAFact(ListingFilm, best.measures) || speaksAgainst(best) ||
-        eligible.exists(rival => (rival ne best) && own(rival) >= own(best))) best.probability
+    if !IdentityMeasures.comparesAFact(ListingFilm, best.measures) || speaksAgainst(best) ||
+        eligible.exists(rival => (rival ne best) && own(rival) >= own(best)) then best.probability
     else {
       val scope = calibration.scopes(ListingFilm)
       val lent  = calibration.contributionSumWhere(ListingFilm, best.measures, (_, _) => true,
-        (name, weight) => if (Priors(name)) math.max(0.0, weight) else weight)
+        (name, weight) => if Priors(name) then math.max(0.0, weight) else weight)
       math.max(best.probability, scope.calibration(scope.prior + lent))
     }
 

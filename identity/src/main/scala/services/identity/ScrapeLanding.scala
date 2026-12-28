@@ -65,7 +65,7 @@ final class ScrapeLanding(
    *  when the intake kept none of its own. Unrecorded, that is still the listing just read: read again only when the
    *  archive's own rules decided what landed. */
   def published(cinema: Cinema, landed: ScrapeLanding.Landed): Option[Seq[CinemaMovie]] =
-    landed.filed.map(landing => if (landing.listing.isDefined) listingOf(cinema) else landing.known)
+    landed.filed.map(landing => if landing.listing.isDefined then listingOf(cinema) else landing.known)
 
   private def report(cinema: Cinema, landed: ScrapeLanding.Landed): Unit = landed match {
     case ScrapeLanding.Landed.Filed(landing) => landing.verdict.guarded.foreach(g => metrics.recordGuardVerdict(g.guard, g.verdict))

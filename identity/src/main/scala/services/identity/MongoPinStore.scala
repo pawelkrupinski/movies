@@ -22,7 +22,7 @@ abstract class KeyedPinStore(documents: Option[tools.StoreDocuments]) extends Pi
   def all(): Seq[Pin] = pins.all().map(_._2)
 
   def insert(pin: Pin): Unit = {
-    if (documents.isEmpty) throw new IllegalStateException("identity_pins: no database")
+    if documents.isEmpty then throw new IllegalStateException("identity_pins: no database")
     pins.put(pin.id, pin)
   }
 

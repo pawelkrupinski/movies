@@ -1,5 +1,7 @@
 package services.identity
 
+import scala.compiletime.asMatchable
+
 import models.{Cinema, CinemaMovie, ListingKey, MovieRecord, Source, SourceData, TmdbId}
 import models.FilmId
 import services.identity.measures.Listing
@@ -22,7 +24,7 @@ object ProjectedListing {
    *  the worker ([[VenueSlotFingerprints]]) — so its venue is read by name: a roster venue (`UsCinema`) is an
    *  instance, hashed by identity. */
   def rowDigest(row: CinemaMovie): Int =
-    row.copy(showtimes = Nil).productIterator.map { case cinema: Cinema => cinema.displayName; case field => field }.toSeq.##
+    row.copy(showtimes = Nil).productIterator.map(_.asMatchable match { case cinema: Cinema => cinema.displayName; case field => field }).toSeq.##
 }
 
 /** How the films moved between two projections: previous films absorbed into another (`merges`),
@@ -130,21 +132,21 @@ private[identity] final case class FilmShape(members: Set[ListingKey], keys: Seq
   /** This shape over `now`, its members as other key objects (listings read again): each key as `canonical` holds it, so
    *  a shape kept for the next projection holds no key object the index has let go. */
   def over(now: Set[ListingKey], canonical: ListingKey => ListingKey): FilmShape =
-    if (now eq members) this
+    if now eq members then this
     else {
       // Only what holds another key object is copied: a film's listings read again are mostly the same objects, and a
       // light projection put every film of its scope over its members anew — copying every venue of a wide film each
       // time (worker-us: ~35k venue shapes a projection, each kept until the next, so promoted and left to die old).
       val moved = venues.filter { case (_, venue) => venue.keys.exists(k => canonical(k) ne k) }
       FilmShape(now, FilmShape.canonicalised(keys, canonical), titles,
-        if (moved.isEmpty) venues else venues ++ moved.map { case (cinema, venue) => cinema -> venue.copy(keys = venue.keys.map(canonical)) })
+        if moved.isEmpty then venues else venues ++ moved.map { case (cinema, venue) => cinema -> venue.copy(keys = venue.keys.map(canonical)) })
     }
 }
 
 private[identity] object FilmShape {
   /** `keys` as `canonical` holds them: `keys` itself when it holds each one already. */
   def canonicalised(keys: Seq[ListingKey], canonical: ListingKey => ListingKey): Seq[ListingKey] =
-    if (keys.forall(k => canonical(k) eq k)) keys else keys.map(canonical)
+    if keys.forall(k => canonical(k) eq k) then keys else keys.map(canonical)
 
   /** `drafted` — a venue as this projection drafted it — or `kept`, the one the last projection drafted, when they are
    *  alike: kept, so a venue drafted again the same is the object already held, not a copy promoted and left to die. */
@@ -164,8 +166,8 @@ final class FilmShapes private (keeping: Boolean) {
   private var kept    = Map.empty[Long, FilmShape]
   private val drafted = scala.collection.mutable.HashMap.empty[Long, FilmShape]
 
-  private[identity] def get(counter: Long): Option[FilmShape] = if (keeping) kept.get(counter) else None
-  private[identity] def put(counter: Long, shape: FilmShape): Unit = if (keeping) drafted(counter) = shape
+  private[identity] def get(counter: Long): Option[FilmShape] = if keeping then kept.get(counter) else None
+  private[identity] def put(counter: Long, shape: FilmShape): Unit = if keeping then drafted(counter) = shape
 
   // Each stored film's prior slots by venue, as the slot memo's key reads them: worked out once per record — a film
   // stored the same is read the same — not once per draft of every film it lends a listing to. A film written again is
@@ -186,7 +188,7 @@ final class FilmShapes private (keeping: Boolean) {
 
   /** The last drafts, of `scope`, were written: keep them — and, after a scoped projection, every film it did not draft. */
   def commit(scope: ProjectionScope): Unit = {
-    kept = if (scope.whole) drafted.toMap else kept ++ drafted
+    kept = if scope.whole then drafted.toMap else kept ++ drafted
     drafted.clear()
     endPriors()
   }
@@ -202,8 +204,8 @@ object FilmShapes {
   /** `now` as `held` with only what differs moved — a value `alike` the held one kept as held: `held` itself when nothing
    *  differs, else a map sharing all but the moved entries with it. */
   private[identity] def sharing[K, V](held: Map[K, V], now: Map[K, V], alike: (V, V) => Boolean): Map[K, V] = {
-    val kept = if (held.keysIterator.forall(now.contains)) held else held.filter { case (k, _) => now.contains(k) }
-    now.foldLeft(kept) { case (map, (k, v)) => if (map.get(k).exists(alike(_, v))) map else map.updated(k, v) }
+    val kept = if held.keysIterator.forall(now.contains) then held else held.filter { case (k, _) => now.contains(k) }
+    now.foldLeft(kept) { case (map, (k, v)) => if map.get(k).exists(alike(_, v)) then map else map.updated(k, v) }
   }
 
   def apply(): FilmShapes = new FilmShapes(keeping = true)

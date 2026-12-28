@@ -146,7 +146,7 @@ final class IdentityStaging(docs: StagingDocuments) {
   /** Every cluster `country` holds staging, as last published: what its worker resumes from after a restart. */
   def ofCountry(country: String): Seq[StagedCluster] = {
     val ids = clusterIdsOf(docs.index(), country)
-    if (ids.isEmpty) Nil else docs.bodies(ids).values.toSeq.flatMap(body => Json.parse(body).asOpt[StagedCluster])
+    if ids.isEmpty then Nil else docs.bodies(ids).values.toSeq.flatMap(body => Json.parse(body).asOpt[StagedCluster])
   }
 
   /** `country`'s staging clusters written or rewritten (`upserts`), those it holds no more (`removed`, by key), the
@@ -155,7 +155,7 @@ final class IdentityStaging(docs: StagingDocuments) {
   def publish(country: String, upserts: Seq[StagedCluster], removed: Iterable[String], beat: StagingBeat,
               resolved: Seq[StagedCluster] = Nil, keptFor: java.time.Duration = java.time.Duration.ZERO): Unit = {
     val now = Instant.ofEpochMilli(beat.at)
-    if (removed.nonEmpty) docs.remove(removed.iterator.map(clusterId(country, _)).toSeq)
+    if removed.nonEmpty then docs.remove(removed.iterator.map(clusterId(country, _)).toSeq)
     docs.put(upserts.map(c => StagingDoc(clusterId(country, c.key), country, ClusterKind, now, Json.stringify(Json.toJson(c)))) ++
       resolved.map(c => StagingDoc(resolvedId(country, c.key), country, ResolvedKind, now, Json.stringify(Json.toJson(c)),
         expireAt = Some(Instant.ofEpochMilli(c.resolvedAt.getOrElse(now.toEpochMilli)).plus(keptFor)))) :+
@@ -167,7 +167,7 @@ final class IdentityStaging(docs: StagingDocuments) {
   def read(since: Map[String, Instant]): Seq[StagingCountry] = {
     val byCountry = docs.index().groupBy(_.country)
     val wanted    = wantedIds(byCountry, since)
-    partsOf(byCountry, if (wanted.isEmpty) Map.empty[String, String] else docs.bodies(wanted), since)
+    partsOf(byCountry, if wanted.isEmpty then Map.empty[String, String] else docs.bodies(wanted), since)
   }
 }
 
@@ -214,18 +214,18 @@ final class MongoStagingDocuments(collection: MongoCollection[Document]) extends
 
   def index(): Seq[StagingEntry] =
     Await.result(collection.find().projection(Projections.exclude(Body)).batchSize(tools.MongoReplies.Default).toFuture(), Timeout)
-      .flatMap(d => for {
+      .flatMap(d => for
         id      <- d.get("_id").map(_.asString.getValue)
         country <- d.get(Country).map(_.asString.getValue)
         kind    <- d.get(Kind).map(_.asString.getValue)
         at      <- d.get(UpdatedAt).map(v => Instant.ofEpochMilli(v.asDateTime.getValue))
-      } yield StagingEntry(id, country, kind, at))
+      yield StagingEntry(id, country, kind, at))
 
   def bodies(ids: Seq[String]): Map[String, String] =
     ids.distinct.grouped(Batch).flatMap { batch =>
       Await.result(collection.find(Filters.in("_id", batch*)).projection(Projections.include(Body))
         .batchSize(tools.MongoReplies.Default).toFuture(), Timeout)
-        .flatMap(d => for { id <- d.get("_id"); body <- d.get(Body) } yield id.asString.getValue -> body.asString.getValue)
+        .flatMap(d => for  id <- d.get("_id"); body <- d.get(Body)  yield id.asString.getValue -> body.asString.getValue)
     }.toMap
 
   /** The TTL index that deletes a resolved cluster at its `expireAt`: made by the first write, so only a writer makes it. */

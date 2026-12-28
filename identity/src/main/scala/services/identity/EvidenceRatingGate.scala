@@ -12,7 +12,7 @@ object EvidenceRatingGate {
    *  nothing to measure (no TMDB record, no venue listing) keeps its card. */
   def apply(calibration: IdentityCalibration): RatingGate = new RatingGate {
     def apply(stored: StoredMovieRecord, movie: ResolvedMovie): ResolvedMovie =
-      if (StoredIdentityConfidence.of(stored.record, calibration).exists(p => !calibration.showsRatings(p))) RatingGate.withheld(movie)
+      if StoredIdentityConfidence.of(stored.record, calibration).exists(p => !calibration.showsRatings(p)) then RatingGate.withheld(movie)
       else movie
     val version = calibration.## | 1
   }

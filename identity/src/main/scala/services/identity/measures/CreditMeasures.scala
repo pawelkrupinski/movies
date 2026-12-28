@@ -20,14 +20,14 @@ private[identity] object CreditMeasures {
    *  scripts and no transliteration joins them, but the person TMDB finds by the listing's OWN spelling directed
    *  (or wrote) the film: "Wong Kar Wai" is TMDB's 王家衛, whose pinyin reads "Wang Jiawei" (film 843). */
   def creditedBySearch(measures: Map[String, Measure]): Map[String, Measure] =
-    if (measures.get("director").exists(m => m == Category("different_script") || m == Category("incomparable")))
+    if measures.get("director").exists(m => m == Category("different_script") || m == Category("incomparable")) then
       measures + ("director" -> SamePersonMeasure)
     else measures
 
   /** `measures`, the director read as credited when the listing credits nobody but its title bills the film under a
    *  banner naming one of its directors ([[bannerNamesItsDirector]]). */
   def creditedByTitle(l: MeasuredListing, f: Film, measures: Map[String, Measure]): Map[String, Measure] =
-    if (!measures.get("director").contains(MissingListing) || !bannerNamesItsDirector(l, f)) measures
+    if !measures.get("director").contains(MissingListing) || !bannerNamesItsDirector(l, f) then measures
     else measures + ("director" -> SamePersonMeasure)
 
   /** `measures`, the director read from the venue's OWN text ([[VenueNames]]: its synopsis, its cast field) where the
@@ -39,7 +39,7 @@ private[identity] object CreditMeasures {
    *  director says nothing of this one — measured 2026-11-02 (docs/identity-experiments/2026-11-02-text-director-against.md),
    *  it denied UK Riverside Woodbridge's "Rocky 50th Anniversary" its 1976 film for naming Stallone, Rocky II's director. */
   def creditedByText(f: Film, named: Set[String], measures: Map[String, Measure]): Map[String, Measure] =
-    if (measures.get("director").contains(MissingListing) && f.directors.exists(_.exists(named))) measures + ("director" -> SamePersonMeasure)
+    if measures.get("director").contains(MissingListing) && f.directors.exists(_.exists(named)) then measures + ("director" -> SamePersonMeasure)
     else measures
 
   /** Does the venue's own text (`names`: [[VenueNames.names]], two words at least, never a surname alone) name one of the
@@ -51,7 +51,7 @@ private[identity] object CreditMeasures {
    *  text names as such, not as its director — UK Forum Northallerton's "NURSE GEORGIE CARROLL: INFECTIOUS" describes the
    *  comedian, whom IMDb credits as the director of an earlier special of hers, not of this one. */
   def textNamedDirectors(l: MeasuredListing, names: String => Boolean, films: Iterable[Film]): Set[String] =
-    if (l.directors.nonEmpty) Set.empty
+    if l.directors.nonEmpty then Set.empty
     else {
       val billed = (l.title +: l.rawTitle.toSeq).flatMap(TitleContainment.tokens).toSet
       films.iterator.flatMap(_.directors.getOrElse(Nil)).filter(director => names(director) && !TitleContainment.tokens(director).forall(billed)).toSet

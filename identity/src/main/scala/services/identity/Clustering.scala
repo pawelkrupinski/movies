@@ -24,7 +24,7 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
   // bare venues, dated only by the re-release, had taken a two-minute 2026 short.
   private val contested: Set[NodeId] =
     nodes.flatMap(node => edges.catalogueKeys(node).map(_ -> node.id)).groupMap(_._1)(_._2).values
-      .flatMap(ids => if (ids.distinct.flatMap(ownFilms.get).distinct.sizeIs > 1) ids else Nil).toSet
+      .flatMap(ids => if ids.distinct.flatMap(ownFilms.get).distinct.sizeIs > 1 then ids else Nil).toSet
   private val acceptedAll: Map[NodeId, TmdbId] = ownFilms.filterNot { case (id, _) => contested(id) } ++ families.pinnedFilm
   // Round A's edges over EVERY pair of nodes sharing a block key, then the family check: an
   // edge between two families means the scoping would silently drop it, so the resolve stops.
@@ -53,12 +53,12 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
   private def solve(members: Seq[EvidenceNode], edges: Seq[ResolverEdge], filmOf: NodeId => Option[TmdbId],
                     ambiguous: ConstraintSolver.Ambiguous = ConstraintSolver.Ambiguous.Apart): Seq[Seq[EvidenceNode]] = {
     val constraints = edges.map(edge => ConstraintSolver.Constraint(edge.a, edge.b, edge.must, edge.tier, edge.reason))
-    val presentation = if (mutation == Mutation.FirstWins) ConstraintSolver.Presentation.AsGiven else ConstraintSolver.Presentation.Canonical
-    val presented = if (mutation == Mutation.FirstWins) {
+    val presentation = if mutation == Mutation.FirstWins then ConstraintSolver.Presentation.AsGiven else ConstraintSolver.Presentation.Canonical
+    val presented = if mutation == Mutation.FirstWins then {
       val position = ordered.zipWithIndex.map { case (listing, index) => listing.sortKey -> index }.toMap
       members.sortBy(node => node.listings.map(listing => position(listing.sortKey)).minOption.getOrElse(Int.MaxValue))
     } else members
-    val orderedConstraints = if (mutation == Mutation.FirstWins) {
+    val orderedConstraints = if mutation == Mutation.FirstWins then {
       val position = presented.zipWithIndex.map { case (node, index) => node.id -> index }.toMap
       constraints.sortBy(constraint => (math.min(position(constraint.a), position(constraint.b)), math.max(position(constraint.a), position(constraint.b))))
     } else constraints

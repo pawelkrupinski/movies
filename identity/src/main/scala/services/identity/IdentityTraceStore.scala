@@ -41,7 +41,7 @@ object ListingTrace {
           calibration.zip(node).fold(Seq.empty[String]) { case (c, n) => c.evidence(IdentityMeasures.ListingFilm, n.measures) },
           node.flatMap(_.candidate), node.fold(Seq.empty[DecisionTrace.Refusal])(_.refusals),
           node.fold(Seq.empty[String])(_.searched), node.fold(Seq.empty[String])(_.candidates),
-          if (decision.film.isDefined) None else node.flatMap(_.blocker).orElse(Some("pooled:no-film")))
+          if decision.film.isDefined then None else node.flatMap(_.blocker).orElse(Some("pooled:no-film")))
       }
     }
 }
@@ -78,7 +78,7 @@ object IdentityTraceStore {
 /** The traces in `identity_traces`: one document per listing, `_id` its serialised key, indexed on its rule ids
  *  (a rule's listings), its film (a film's listings' rules) and its family (what a family's replace drops). */
 final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.ThreadPools) extends IdentityTraceStore {
-  import MongoIdentityTraceStore._
+  import MongoIdentityTraceStore.*
   private val Timeout = 60.seconds
   private val logger  = play.api.Logger(getClass)
   private val documentsWritten = new java.util.concurrent.atomic.AtomicLong
@@ -114,7 +114,7 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
   // the next boot, and rewrote all ~165k traces as a delete and an upsert each, 500-1,100 Mongo writes a second for
   // minutes, for decisions that had not changed (`IncrementalResolver.restore` drops only what it did not decide again).
   private def write(removed: Set[StoredFamilyId], added: IterableOnce[ListingTrace]): Unit = {
-    val before = if (removed.isEmpty) Set.empty[String] else
+    val before = if removed.isEmpty then Set.empty[String] else
       Await.result(collection.find(Filters.in("family", removed.toSeq.map(_.value)*)).projection(Projections.include("_id"))
         .batchSize(tools.MongoReplies.Default).toFuture(), Timeout)
         .flatMap(_.get("_id").collect { case id if id.isString => id.asString.getValue }).toSet
@@ -156,10 +156,10 @@ private[identity] final class CoalescedTraceWrites(write: (Set[StoredFamilyId], 
   // writer's queue holds at most a drain and the flushes' markers.
   private val scheduled = new java.util.concurrent.atomic.AtomicBoolean(false)
 
-  def replace(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = if (held.modify(_.handedOver(gone, added))) wake()
+  def replace(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = if held.modify(_.handedOver(gone, added)) then wake()
 
   /** A drain queued on the writer, unless one is queued or running already. */
-  private def wake(): Unit = if (scheduled.compareAndSet(false, true)) writer.execute(() => drain())
+  private def wake(): Unit = if scheduled.compareAndSet(false, true) then writer.execute(() => drain())
 
   /** How many families' traces wait to be built and written. */
   def waiting: Int = held.get.pending.size
@@ -183,12 +183,12 @@ private[identity] final class CoalescedTraceWrites(write: (Set[StoredFamilyId], 
   @scala.annotation.tailrec
   private def drain(): Unit = {
     val (gone, builds) = held.modify(w => (w.taken, (w.removed, w.pending.values.toList)))
-    if (gone.nonEmpty || builds.nonEmpty)
+    if gone.nonEmpty || builds.nonEmpty then
       try write(gone, builds.iterator.flatMap(_())) catch { case scala.util.control.NonFatal(e) => failed(gone, e) }
-    if (gone.isEmpty && builds.isEmpty) {
+    if gone.isEmpty && builds.isEmpty then {
       scheduled.set(false)
       // handed over between the take and the flag's reset: this drain goes on, unless another took over
-      if (!held.get.isEmpty && scheduled.compareAndSet(false, true)) drain()
+      if !held.get.isEmpty && scheduled.compareAndSet(false, true) then drain()
     } else drain()
   }
 }
@@ -214,7 +214,7 @@ private[identity] object CoalescedTraceWrites {
     }
     /** [[handed]], and whether it was taken: closed, a drain racing the stop keeps nothing, and builds nothing. */
     def handedOver(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): (Waiting, Boolean) =
-      if (closed) (this, false) else (handed(gone, added), true)
+      if closed then (this, false) else (handed(gone, added), true)
     /** Nothing waiting: what a drain leaves when it takes everything. */
     def taken: Waiting = copy(removed = Set.empty, pending = scala.collection.immutable.VectorMap.empty)
   }

@@ -178,7 +178,7 @@ object SourceReliability {
   /** Is the original title a listing's evidence carries a feed's copy — its own field's source, else its page's (an
    *  original title its evidence takes from the page it links, as [[Evidence.of]] merges it in) — only Support? */
   def copiesOriginalTitle(listing: Listing): Boolean =
-    !decides(if (listing.originalTitle.isDefined) listing else listing.copy(facts = Listing.Facts.WithPage), Fact.OriginalTitle)
+    !decides(if listing.originalTitle.isDefined then listing else listing.copy(facts = Listing.Facts.WithPage), Fact.OriginalTitle)
   def decides(listing: Listing, fact: Fact): Boolean = trust(listing, fact) == Trust.Decide
 
   /** Are the facts a feed's claim — its id or its page on the listing — whether or not they were read
@@ -228,8 +228,8 @@ object SourceReliability {
   def stated(listing: Listing, trust: Trust): Listing = {
     val source = factsOf(listing)
     def keeps(fact: Fact) = source.trust(fact) == trust
-    if (Seq(Fact.Year, Fact.Directors, Fact.Runtime, Fact.OriginalTitle).forall(keeps)) listing
-    else listing.copy(year = listing.year.filter(_ => keeps(Fact.Year)), directors = if (keeps(Fact.Directors)) listing.directors else Nil,
+    if Seq(Fact.Year, Fact.Directors, Fact.Runtime, Fact.OriginalTitle).forall(keeps) then listing
+    else listing.copy(year = listing.year.filter(_ => keeps(Fact.Year)), directors = if keeps(Fact.Directors) then listing.directors else Nil,
       runtime = listing.runtime.filter(_ => keeps(Fact.Runtime)), originalTitle = listing.originalTitle.filter(_ => keeps(Fact.OriginalTitle)))
   }
 }

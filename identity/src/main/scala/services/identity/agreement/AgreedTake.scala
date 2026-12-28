@@ -33,7 +33,7 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
     verdict.agreed.flatMap { agreed =>
       val film = agreed.record.film
       BilledPiece.ofFamilies(listings, film, agreed.record.tmdb)
-        .map(piece => s"no film: the families agree on '${film.title}', one piece of the billing${if (piece.staging) " beside a staging" else ""} — ${piece.why}")
+        .map(piece => s"no film: the families agree on '${film.title}', one piece of the billing${if piece.staging then " beside a staging" else ""} — ${piece.why}")
     }
 
   /** The decision with the agreed film taken — pending while TMDB was not asked about its IMDb id yet or the venue posters
@@ -51,7 +51,7 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
     val ids  = agreed.ids.map { case (family, id) => family.label -> id }
     // a film only review sites take — their pages name no film a card stands on, and match an event's namesake (DE "André
     // Rieus Weihnachtskonzert 2026: Let it Snow": Metacritic's and RT's 2019 "Let It Snow", the model's best candidate)
-    if (!agreed.families.exists(_.namesFilms)) Take.Untaken
+    if !agreed.families.exists(_.namesFilms) then Take.Untaken
     else tmdb.failedAs(None) match {
       case Answer.Unknown | Answer.Failed => Take.Pending // failedAs leaves no Failed
       case Answer.Known(Some(film)) => Take.screened(Some(film), distances, synopsis)(taking(decision)(ResolverDecision.Basis.Agreed, line, film = Some(film), agreed = ids))

@@ -97,8 +97,8 @@ object Question {
   }
   /** A family question's kind, as the family store ages them (`FamilyAnswerStore.wanted`): by the stored id. */
   private def familyKind(id: String): QuestionKind =
-    if (id.contains("|record|")) QuestionKind.FamilyRecord
-    else if (id.contains("|showing|")) QuestionKind.FamilyShowing
+    if id.contains("|record|") then QuestionKind.FamilyRecord
+    else if id.contains("|showing|") then QuestionKind.FamilyShowing
     else QuestionKind.FamilySearch
 
   /** The families' questions among `questions`, as the family store and its askers name them. */

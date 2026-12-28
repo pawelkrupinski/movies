@@ -16,7 +16,7 @@ private[agreement] trait KeySource {
   def wasTried(question: Question): Boolean
   /** The lookups `via` names: TMDB's as the apply's answers hold them, or the venues'. */
   final def lookups(via: Dependency.Via): IdentityLookups =
-    if (via == Dependency.Via.Tmdb) answers.tmdb.getOrElse(venues) else venues
+    if via == Dependency.Via.Tmdb then answers.tmdb.getOrElse(venues) else venues
 }
 
 private[agreement] object KeySource {

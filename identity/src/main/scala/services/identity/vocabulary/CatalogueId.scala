@@ -21,6 +21,6 @@ object CatalogueId {
   def of(cinema: Cinema, cm: CinemaMovie): Seq[CatalogueId] =
     cm.externalIds.toSeq.collect { case (source, id) if source.trim.nonEmpty && id.trim.nonEmpty =>
       val own = id.trim
-      CatalogueId(source.trim, if (CatalogueSources.BoxOfficeOwn(source.trim)) s"${cinema.displayName}/$own" else own)
+      CatalogueId(source.trim, if CatalogueSources.BoxOfficeOwn(source.trim) then s"${cinema.displayName}/$own" else own)
     }.sorted
 }

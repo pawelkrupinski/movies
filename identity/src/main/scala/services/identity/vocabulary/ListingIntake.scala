@@ -61,9 +61,9 @@ object ListingIntake {
     // (Kino Parczew's closed-day notice "Kino 01.11.2026/ nieczynne", a page with no run). The scrape is judged
     // without it.
     val offer = scraped.copy(films = scraped.films.filter(_.showtimes.nonEmpty))
-    if (offer.films.isEmpty) Verdict(known, guard, Outcome.Kept)
-    else if (offer.viaFallback) Verdict(union(cinema, known, offer.films), guard, Outcome.Added)
-    else if (known.nonEmpty && ScrapeHealth.isRewire(guard.sourceKey, offer.sourceKey)) Verdict(offer.films, landedGuard(offer, guard), Outcome.Replaced)
+    if offer.films.isEmpty then Verdict(known, guard, Outcome.Kept)
+    else if offer.viaFallback then Verdict(union(cinema, known, offer.films), guard, Outcome.Added)
+    else if known.nonEmpty && ScrapeHealth.isRewire(guard.sourceKey, offer.sourceKey) then Verdict(offer.films, landedGuard(offer, guard), Outcome.Replaced)
     else judgedByGuards(cinema, known, offer, guard, now, maxRejections, normalizer)
   }
 
@@ -77,7 +77,7 @@ object ListingIntake {
       case depth =>
         val deep = depth match { case ScrapeHealth.Depth.AcceptDegraded(_) => Seq(Guarded.DepthAccept); case _ => Nil }
         val breadth =
-          if (offer.listingIsComplete) ScrapeHealth.breadth(slotCount(cinema, known, normalizer), slotCount(cinema, offer.films, normalizer), guard.breadthRejections, maxRejections, depth)
+          if offer.listingIsComplete then ScrapeHealth.breadth(slotCount(cinema, known, normalizer), slotCount(cinema, offer.films, normalizer), guard.breadthRejections, maxRejections, depth)
           else ScrapeHealth.shortListing(guard.breadthRejections)
         breadth match {
           case ScrapeHealth.Breadth.Reject(consecutive) =>

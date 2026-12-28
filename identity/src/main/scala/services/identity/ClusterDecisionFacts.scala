@@ -24,20 +24,20 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
     cluster.flatMap(node => votes.get(node.id)).filter(vote => vote.majority.isDefined && vote.film == filmId).map(_.probability).minOption)
 
   val confidence =
-    if (pinned) 1.0
+    if pinned then 1.0
     else film.fold(eligible.map(1 - _.probability).product)(filmId => math.max(acceptance.confidenceOf(scored, filmId), familyBound.getOrElse(0.0)))
 
   val basis =
-    if (pinned) ResolverDecision.Basis.Pinned
-    else if (film.isDefined) (if (ownMatch) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.PooledMatch)
+    if pinned then ResolverDecision.Basis.Pinned
+    else if film.isDefined then (if ownMatch then ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.PooledMatch)
     else noFilmBasis
 
   /** Why a cluster takes no film: nothing to weigh (a search still unanswered, or none naming a candidate), its best
    *  candidate denied, or none rated high enough. */
   private def noFilmBasis =
     scored.headOption match {
-      case None       => if (unknown > 0) ResolverDecision.Basis.NoEvidence else ResolverDecision.Basis.NoCandidate
-      case Some(best) => if (best.denied) ResolverDecision.Basis.Vetoed else ResolverDecision.Basis.BelowThreshold
+      case None       => if unknown > 0 then ResolverDecision.Basis.NoEvidence else ResolverDecision.Basis.NoCandidate
+      case Some(best) => if best.denied then ResolverDecision.Basis.Vetoed else ResolverDecision.Basis.BelowThreshold
     }
 
   // the family's fallback-source scope, built only for a cluster no TMDB film was taken for
@@ -46,11 +46,11 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
   // hits meanwhile, its record's facts unknown (FamilyScope, step 6), so the take is provisional until they are filed, and
   // a fallback rests on its IMDb record. Told only: no take moves by it. US "Parkway Drive: Home" x123 (drift 3991) held no film while its
   // fallback's record was pending, read as Vetoed with nothing waited on, and took tt47657111 once it was filed
-  val awaited = (if (film.isDefined) scope.pool else scope.pool ++ fallbacks.pool).filter(_.awaitingRecord).map(_.tmdbId).distinct.sorted
+  val awaited = (if film.isDefined then scope.pool else scope.pool ++ fallbacks.pool).filter(_.awaitingRecord).map(_.tmdbId).distinct.sorted
   // a cluster no TMDB film was taken for: the one fallback film its members take -- a search unanswered too, decided on
   // the inputs as they stand and Pending on it (step 6, the owner 2026-10-31: no take withheld while a question is open;
   // it waited for every search before)
-  val fallback = if (film.isDefined) None else fallbackOf(cluster, scope, fallbacks)
+  val fallback = if film.isDefined then None else fallbackOf(cluster, scope, fallbacks)
 
   // what a cluster taking no film still waits on (ResolverDecision.awaits: its outcome Pending, not NoFilm): its searches
   // unanswered, the records its family's pools await, its listings' venue pages not read yet
@@ -80,7 +80,7 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
 
   /** The one TMDB film the members lean to, none of them denying it. */
   val leaning: Option[ResolverDecision.Leaning] = {
-    val leaned = if (film.isDefined) Nil else cluster.flatMap(node => acceptance.leaning(scope.of(node))).map(_.candidate).distinctBy(_.tmdbId)
+    val leaned = if film.isDefined then Nil else cluster.flatMap(node => acceptance.leaning(scope.of(node))).map(_.candidate).distinctBy(_.tmdbId)
     leaned match {
       case Seq(lean) if lean.film.imdbNumber > 0 && !deniedByMember(lean.tmdbId) && !copiedOnly(lean.tmdbId) =>
         Some(ResolverDecision.Leaning(lean.tmdbId, lean.film.imdbNumber))
@@ -93,7 +93,7 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
    *  ([[ReleaseVeto]]: PL "Stan wyjątkowy", Brešan's 2018 film best only once Hřebejk's 2024 one was vetoed), nor a
    *  reused page's copied record. */
   def candidate: Option[ResolverDecision.Leaning] =
-    if (film.isDefined || scored.takeWhile(_.denied).exists(_.denial.exists(_.isReleaseVeto))) None
+    if film.isDefined || scored.takeWhile(_.denied).exists(_.denial.exists(_.isReleaseVeto)) then None
     else eligible.headOption.filter(best => best.untaken.isEmpty && !copiedOnly(best.candidate.tmdbId)).map(_.candidate)
       .filterNot(best => deniedByMember(best.tmdbId))
       .map(best => ResolverDecision.Leaning(best.tmdbId, best.film.imdbNumber))
@@ -106,7 +106,7 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
   private def fallbackOf(cluster: Seq[EvidenceNode], scope: FamilyScope, fallbacks: FamilyScope): Option[ResolverDecision.Fallback] = {
     lazy val tmdbNamesake = cluster.exists(node => scope.of(node).exists(scored =>
       !scored.denied && (scored.titleNamesIt || IdentityMeasures.sameDirector(scored.measures))))
-    if (fallbacks.pool.isEmpty) None
+    if fallbacks.pool.isEmpty then None
     else cluster.flatMap(node => acceptance.fallback(fallbacks.of(node))).distinctBy(_.candidate.tmdbId) match {
       case Seq(taken) if !tmdbNamesake && !cluster.exists(node => families.denies(node, taken.candidate.tmdbId)) =>
         taken.candidate.fallbackRecord.map { case (source, imdbId) => ResolverDecision.Fallback(source, imdbId, taken.probability) }

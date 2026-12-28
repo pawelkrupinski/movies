@@ -70,9 +70,9 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
   def moved(kind: Dependency => Boolean, now: Dependency => Option[Long]): Int = {
     val reached = scala.collection.mutable.HashSet.empty[K]
     pushedReaders.foreachEntry { (read, keys) =>
-      if (kind(read)) {
+      if kind(read) then {
         val digest = now(read)
-        keys.foreach(key => if (entries.get(key).exists(value => !digest.exists(dependenciesOf(value).get(read).contains))) reached += key)
+        keys.foreach(key => if entries.get(key).exists(value => !digest.exists(dependenciesOf(value).get(read).contains)) then reached += key)
       }
     }
     reached.foreach(checks -= _)
@@ -120,13 +120,13 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
   private def unpushed(key: K, value: V): Unit =
     dependenciesOf(value).keysIterator.filter(pushed).foreach(read => pushedReaders.get(read).foreach { keys =>
       keys -= key
-      if (keys.isEmpty) pushedReaders -= read
+      if keys.isEmpty then pushedReaders -= read
     })
 
   private def counted(value: V, by: Int): Unit =
     dependenciesOf(value).keysIterator.filter(indexed).map(_.filing).toSet.foreach { (filing: String) =>
-      val now = readers.merge(filing, by, (a, b) => { val n = a + b; if (n == 0) null else n })
-      if (now == null) released(filing) else if (by > 0 && now == by) held(filing)
+      val now = readers.merge(filing, by, (a, b) => { val n = a + b; if n == 0 then null else n })
+      if now == null then released(filing) else if by > 0 && now == by then held(filing)
     }
 }
 

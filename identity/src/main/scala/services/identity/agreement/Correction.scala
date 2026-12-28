@@ -48,8 +48,8 @@ object Correction {
       case line                   => line.split(" — ", 2).lift(1).getOrElse("")
     }
     val named    = Seq(Families, Filmweb, Poster).filter(kind => says.contains(s"$kind: "))
-    val evidence = if (says.startsWith("relay: ")) Seq("relay") else if (named.nonEmpty) named else Seq("broadcast")
-    s"${if (outcome.film.isDefined) "correction" else "withdrawal"}:${evidence.mkString("+")}"
+    val evidence = if says.startsWith("relay: ") then Seq("relay") else if named.nonEmpty then named else Seq("broadcast")
+    s"${if outcome.film.isDefined then "correction" else "withdrawal"}:${evidence.mkString("+")}"
   }
 
   /** What a correction's line says after the take it names ([[Film.titled]], or `tmdb <id>` for a record unread) and the
@@ -84,7 +84,7 @@ object Correction {
   /** Do two films' credited directors share one — the same person, or a shared name's stem ("Simona Risi", "Simona
    *  Lina Risi")? `None` where either credits none. */
   def shareDirector(a: Seq[String], b: Seq[String]): DirectorOverlap =
-    if (a.nonEmpty && b.nonEmpty) { if (FactRelations.otherPeople(a, b)) DirectorOverlap.Apart else DirectorOverlap.Shared }
+    if a.nonEmpty && b.nonEmpty then { if FactRelations.otherPeople(a, b) then DirectorOverlap.Apart else DirectorOverlap.Shared }
     else DirectorOverlap.Unknown
 
 }

@@ -26,7 +26,7 @@ object TmdbReleaseDates {
     datedByCountry(block).filter(_._1.length == 2).flatMap { case (country, dates) =>
       dates.filter(_.releaseType.exists(CinemaReleaseTypes))
         .flatMap(release => release.releaseDate.flatMap(_.take(4).toIntOption).map { year =>
-          TmdbFilmRecord.Release(country, year, (if (release.note.exists(note => DecorationWords.billsAnEdition(Seq(note), Nil))) TmdbFilmRecord.Release.Kind.Edition else TmdbFilmRecord.Release.Kind.Screening))
+          TmdbFilmRecord.Release(country, year, (if release.note.exists(note => DecorationWords.billsAnEdition(Seq(note), Nil)) then TmdbFilmRecord.Release.Kind.Edition else TmdbFilmRecord.Release.Kind.Screening))
         })
     }.distinct.sortBy(r => (r.country, r.year, r.kind.ordinal)).map(_.code).mkString
 

@@ -67,7 +67,7 @@ object StoredIdentityConfidence {
     val search   = searches.find(_.titleKey == titleKey)
     val measured = PinnedGateMeasures.listingFilm(listing, film, search.flatMap(_.rank), search.fold(0)(_.rivals),
       corroborating) - "popularity.log2"
-    if (search.isDefined) measured else measured -- PinnedGateMeasures.RankingPriors
+    if search.isDefined then measured else measured -- PinnedGateMeasures.RankingPriors
   }
 
   /** The film's confidence: its best-evidenced listing's calibrated probability. The ratings are

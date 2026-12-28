@@ -36,7 +36,7 @@ final case class IdentityCalibration(version: String,
 
   private def model(scope: String): ScopeModel = {
     val m = scopes.getOrElse(scope, null)   // no closure over `scope` per call: every score asks
-    if (m == null) throw new NoSuchElementException(s"identity-weights.json has no scope '$scope'")
+    if m == null then throw new NoSuchElementException(s"identity-weights.json has no scope '$scope'")
     m
   }
 
@@ -56,11 +56,11 @@ final case class IdentityCalibration(version: String,
     val m = model(scope)
     val names   = m.signalNames
     val weights = m.signalWeights
-    if (names.isEmpty) 0.0
+    if names.isEmpty then 0.0
     else {
       var sum = weights(0).weightOf(measures.getOrElse(names(0), null))
       var i   = 1
-      while (i < names.length) { sum += weights(i).weightOf(measures.getOrElse(names(i), null)); i += 1 }
+      while i < names.length do { sum += weights(i).weightOf(measures.getOrElse(names(i), null)); i += 1 }
       sum
     }
   }
@@ -75,12 +75,12 @@ final case class IdentityCalibration(version: String,
     var sum   = 0.0
     var first = true
     var i     = 0
-    while (i < names.length) {
+    while i < names.length do {
       val name   = names(i)
       val weight = weights(i).weightOf(measures.getOrElse(name, null))
-      if (counts(name, weight)) {
+      if counts(name, weight) then {
         val w = worth(name, weight)
-        if (first) { sum = w; first = false } else sum += w
+        if first then { sum = w; first = false } else sum += w
       }
       i += 1
     }
@@ -94,7 +94,7 @@ final case class IdentityCalibration(version: String,
   /** The signals that moved the score most, for a stored explanation. */
   def explain(scope: String, measures: Map[String, Measure], top: Int = 5): String =
     contributions(scope, measures).filter(_._2 != 0).sortBy(c => (-math.abs(c._2), c._1)).take(top)
-      .map { case (s, w) => f"$s=${render(measures.get(s))}%s(${if (w >= 0) "+" else ""}$w%.2f)" }.mkString(" ")
+      .map { case (s, w) => f"$s=${render(measures.get(s))}%s(${if w >= 0 then "+" else ""}$w%.2f)" }.mkString(" ")
 
   /** Every measure that moved `measures`' probability, with its weight, largest first: `director=same_person +4.22`.
    *  A number is named by the bin its weight comes from (`venues.corroborating=300..* +5.06`), never its raw
@@ -103,13 +103,13 @@ final case class IdentityCalibration(version: String,
   def evidence(scope: String, measures: Map[String, Measure]): Seq[String] = {
     val signals = model(scope).signals
     contributions(scope, measures).filter(_._2 != 0).sortBy(c => (-math.abs(c._2), c._1))
-      .map { case (s, w) => f"$s=${binned(signals.get(s), measures.get(s))}%s ${if (w >= 0) "+" else ""}$w%.2f" }
+      .map { case (s, w) => f"$s=${binned(signals.get(s), measures.get(s))}%s ${if w >= 0 then "+" else ""}$w%.2f" }
   }
 
   /** A number as the bin of `weights` it falls in (`a..b`, `*` for an open end); anything else as [[render]]. */
   private def binned(weights: Option[SignalWeights], m: Option[Measure]): String = m match {
     case Some(Number(x)) =>
-      def end(bound: Option[Double]) = bound.fold("*")(b => if (b == math.rint(b)) b.toLong.toString else f"$b%.2f")
+      def end(bound: Option[Double]) = bound.fold("*")(b => if b == math.rint(b) then b.toLong.toString else f"$b%.2f")
       weights.flatMap(_.bins.find(_.contains(x))).fold(render(m))(bin => s"${end(bin.atLeast)}..${end(bin.atMost)}")
     case _ => render(m)
   }
@@ -118,10 +118,10 @@ final case class IdentityCalibration(version: String,
    *  about each one's positives-weighted mean weight: ×1.5 trusts where a source's search ranks the film more, ×0.5
    *  less, while the score's scale stays put. Another film database's search is not TMDB's, and the signal-combination
    *  experiment (2026-10-04, REPORT §10) chose each source's scale by cross-validation ([[VoterFamily]]). */
-  def withPriorSpread(scale: Double): IdentityCalibration = if (scale == 1.0) this else {
+  def withPriorSpread(scale: Double): IdentityCalibration = if scale == 1.0 then this else {
     val listingFilm = model(IdentityMeasures.ListingFilm)
     val spread = listingFilm.signals.map { case (name, weights) =>
-      name -> (if (!PriorSignals(name) || weights.bins.isEmpty) weights else spreadAboutItsCentre(weights, scale))
+      name -> (if !PriorSignals(name) || weights.bins.isEmpty then weights else spreadAboutItsCentre(weights, scale))
     }
     copy(version = s"$version-spread$scale", scopes = scopes.updated(IdentityMeasures.ListingFilm, listingFilm.copy(signals = spread)))
   }
@@ -180,8 +180,8 @@ object IdentityCalibration {
       case Category(v) => SignalWeights.weightIn(byCategory, v)
       case Number(x)   =>
         var i = 0
-        while (i < binArray.length && !binArray(i).contains(x)) i += 1
-        if (i < binArray.length) binArray(i).weight else 0.0
+        while i < binArray.length && !binArray(i).contains(x) do i += 1
+        if i < binArray.length then binArray(i).weight else 0.0
       case Missing(s)  => SignalWeights.weightIn(byMissing, s)
       case null        => 0.0
     }
@@ -205,7 +205,7 @@ object IdentityCalibration {
     }
     private[IdentityCalibration] def weightIn(weights: java.util.HashMap[String, java.lang.Double], key: String): Double = {
       val w = weights.get(key)
-      if (w == null) 0.0 else w.doubleValue
+      if w == null then 0.0 else w.doubleValue
     }
   }
 
@@ -215,14 +215,14 @@ object IdentityCalibration {
     private lazy val ps = probabilities.toArray
 
     def apply(x: Double): Double =
-      if (xs.isEmpty) 1.0 / (1.0 + math.exp(-x))
-      else if (x <= xs(0)) ps(0)
-      else if (x >= xs(xs.length - 1)) ps(ps.length - 1)
+      if xs.isEmpty then 1.0 / (1.0 + math.exp(-x))
+      else if x <= xs(0) then ps(0)
+      else if x >= xs(xs.length - 1) then ps(ps.length - 1)
       else {
         val found = java.util.Arrays.binarySearch(xs, x)
-        val i = if (found >= 0) found else -found - 1 // the first knot >= x
+        val i = if found >= 0 then found else -found - 1 // the first knot >= x
         val (x0, x1, p0, p1) = (xs(i - 1), xs(i), ps(i - 1), ps(i))
-        if (x1 == x0) p1 else p0 + (p1 - p0) * (x - x0) / (x1 - x0)
+        if x1 == x0 then p1 else p0 + (p1 - p0) * (x - x0) / (x1 - x0)
       }
   }
 
@@ -269,20 +269,20 @@ object IdentityCalibration {
 
   private def render(m: Option[Measure]): String = m match {
     case Some(Category(v)) => v
-    case Some(Number(x))   => if (x == math.rint(x)) x.toLong.toString else f"$x%.2f"
+    case Some(Number(x))   => if x == math.rint(x) then x.toLong.toString else f"$x%.2f"
     case Some(Missing(s))  => s"missing:$s"
     case None              => "absent"
   }
 
-  implicit val binFormat: OFormat[Bin]                   = Json.format[Bin]
-  implicit val signalFormat: OFormat[SignalWeights]      = Json.using[Json.WithDefaultValues].format[SignalWeights]
-  implicit val calibrationFormat: OFormat[Calibration]   = Json.format[Calibration]
-  implicit val thresholdFormat: OFormat[Threshold]       = Json.using[Json.WithDefaultValues].format[Threshold]
-  implicit val scopeFormat: OFormat[ScopeModel]          = Json.using[Json.WithDefaultValues].format[ScopeModel]
-  implicit val conditionFormat: OFormat[Condition]       = Json.using[Json.WithDefaultValues].format[Condition]
-  implicit val ruleFormat: OFormat[CannotLinkRule]       = Json.using[Json.WithDefaultValues].format[CannotLinkRule]
-  implicit val classFormat: OFormat[EvidenceClass]       = Json.using[Json.WithDefaultValues].format[EvidenceClass]
-  implicit val format: OFormat[IdentityCalibration]      = Json.using[Json.WithDefaultValues].format[IdentityCalibration]
+  given binFormat: OFormat[Bin]                   = Json.format[Bin]
+  given signalFormat: OFormat[SignalWeights]      = Json.using[Json.WithDefaultValues].format[SignalWeights]
+  given calibrationFormat: OFormat[Calibration]   = Json.format[Calibration]
+  given thresholdFormat: OFormat[Threshold]       = Json.using[Json.WithDefaultValues].format[Threshold]
+  given scopeFormat: OFormat[ScopeModel]          = Json.using[Json.WithDefaultValues].format[ScopeModel]
+  given conditionFormat: OFormat[Condition]       = Json.using[Json.WithDefaultValues].format[Condition]
+  given ruleFormat: OFormat[CannotLinkRule]       = Json.using[Json.WithDefaultValues].format[CannotLinkRule]
+  given classFormat: OFormat[EvidenceClass]       = Json.using[Json.WithDefaultValues].format[EvidenceClass]
+  given format: OFormat[IdentityCalibration]      = Json.using[Json.WithDefaultValues].format[IdentityCalibration]
 
   /** The RESOLVER's artefact on the classpath (common/src/main/resources): what
    *  `scripts/identity-calibrate.sh` writes, refitted as the resolver improves. */

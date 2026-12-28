@@ -26,7 +26,7 @@ private[agreement] object Take {
     // a poster given up on (Failed) is no evidence for or against: as no distance found
     distances(film).failedAs(Nil) match {
       case Answer.Known(found) =>
-        if (PosterEvidence.veto(film, found).nonEmpty) Take.Vetoed
+        if PosterEvidence.veto(film, found).nonEmpty then Take.Vetoed
         else film.flatMap(synopsis).fold[Take[A]](Take.Taken(take))(Take.Refused(_))
       case Answer.Unknown | Answer.Failed => Take.Pending // failedAs leaves no Failed
     }

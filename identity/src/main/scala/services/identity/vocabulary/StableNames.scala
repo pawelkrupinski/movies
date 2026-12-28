@@ -43,7 +43,7 @@ object StableNames {
     val ordered  = inOfferOrder(overlaps(previous, next), smallest, tieBreak)
     val taken = mutable.Set.empty[Long]
     val names = Array.fill(next.size)(-1L)
-    ordered.foreach { case (name, n, _) => if (!taken(name) && names(n) < 0) { taken += name; names(n) = name } }
+    ordered.foreach { case (name, n, _) => if !taken(name) && names(n) < 0 then { taken += name; names(n) = name } }
     // a retired name's first pair is the next cluster holding most of its listings: every one it overlaps took an older name
     val absorbed = ordered.iterator.filterNot { case (name, _, _) => taken(name) }.distinctBy(_._1).map { case (name, n, _) => name -> n }.toSeq
     val fresh    = next.indices.filter(names(_) < 0).sortBy(smallest)(using ListingKey.ordering)

@@ -62,10 +62,10 @@ final class TakeReversals(horizon: FiniteDuration = TakeReversals.Horizon, maxHe
       val stage    = holding.map(DecidedBy.stage(_, change.listing))
       val together = holding.fold(Set.empty[ListingKey])(_.members.toSet).hashCode
       held.put(change.listing, Held(change.before, change.after, stage, deployed(change), together, now, projection))
-      if (held.size > maxHeld) forget(now)
+      if held.size > maxHeld then forget(now)
       last.filter(h => h.before == change.after && h.after == change.before)
         .map(h => Reversal(change, stage, h, (now - h.at) / 1000.0, projection - h.projection,
-          if (together != h.members) Reversal.Holding.Regrouped else Reversal.Holding.Same))
+          if together != h.members then Reversal.Holding.Regrouped else Reversal.Holding.Same))
     }
   }
 
@@ -73,10 +73,10 @@ final class TakeReversals(horizon: FiniteDuration = TakeReversals.Horizon, maxHe
   private def forget(now: Long): Unit = {
     val eldest = held.values.iterator
     @scala.annotation.tailrec def drop(): Unit =
-      if (eldest.hasNext) {
+      if eldest.hasNext then {
         val h     = eldest.next()
         val stale = held.size > maxHeld || now - h.at > horizon.toMillis
-        if (stale) { eldest.remove(); drop() }
+        if stale then { eldest.remove(); drop() }
       }
     drop()
   }
@@ -119,9 +119,9 @@ object TakeReversals {
      *  `SIBLING/POPULATION` (the two decisions hold other listings; the timeline also counts a member re-published
      *  between them, which here is a `RULE`) or `RULE` (the same inputs, decided otherwise). */
     def cause: String =
-      if (!flip) "DEPLOY/RESTART"
-      else if (reportedTrigger(change).exists(_.split('+').contains("answer"))) "LATE-ANSWER"
-      else if (regrouped) "SIBLING/POPULATION"
+      if !flip then "DEPLOY/RESTART"
+      else if reportedTrigger(change).exists(_.split('+').contains("answer")) then "LATE-ANSWER"
+      else if regrouped then "SIBLING/POPULATION"
       else "RULE"
     /** `film-none-film` (a take lost and regained), `none-film-none` (gained and lost again) or `film-film-film` (moved to
      *  another film and back). */
@@ -134,13 +134,13 @@ object TakeReversals {
     def droppedBy: String  = undone.stage.getOrElse(NoStage)
     def restoredBy: String = stage.getOrElse(NoStage)
     /** How long the undone change stood, as a bucket: `1m` (under a minute), `1h` (a minute to an hour), `24h` (longer). */
-    def lasted: String = if (seconds < 60) "1m" else if (seconds < 3600) "1h" else "24h"
+    def lasted: String = if seconds < 60 then "1m" else if seconds < 3600 then "1h" else "24h"
   }
 
   /** What set `change` off as its take-change line and the history report it ([[TakeChangeLines]]): `review` when a pin
    *  decided either side. */
   private def reportedTrigger(change: TakeChange): Option[String] =
-    if (change.basisAfter.contains(ResolverDecision.Basis.Pinned) || change.basisBefore.contains(ResolverDecision.Basis.Pinned)) Some("review")
+    if change.basisAfter.contains(ResolverDecision.Basis.Pinned) || change.basisBefore.contains(ResolverDecision.Basis.Pinned) then Some("review")
     else change.trigger
   object Reversal {
     enum Holding derives CanEqual { case Same, Regrouped }

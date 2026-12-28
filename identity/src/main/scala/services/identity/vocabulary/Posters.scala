@@ -20,19 +20,19 @@ object PosterHash {
 
   /** The DCT-II basis, orthonormal: `C(k)(i)`. */
   private val Basis: Array[Array[Double]] = Array.tabulate(Side, Side) { (k, i) =>
-    math.cos(math.Pi * k * (2 * i + 1) / (2.0 * Side)) * (if (k == 0) math.sqrt(1.0 / Side) else math.sqrt(2.0 / Side))
+    math.cos(math.Pi * k * (2 * i + 1) / (2.0 * Side)) * (if k == 0 then math.sqrt(1.0 / Side) else math.sqrt(2.0 / Side))
   }
 
   /** `image`'s hash: grey by luma, a landscape image centre-cut to a 2:3 portrait first (a venue's banner of the
    *  poster), area-averaged down to 32×32. */
   def of(image: BufferedImage): PosterHash = {
     val (w, h) = (image.getWidth, image.getHeight)
-    val (x0, cut) = if (w > h) { val portrait = math.max(1, h * 2 / 3); ((w - portrait) / 2, portrait) } else (0, w)
+    val (x0, cut) = if w > h then { val portrait = math.max(1, h * 2 / 3); ((w - portrait) / 2, portrait) } else (0, w)
     val grey = Array.ofDim[Double](h, cut)
     val row  = new Array[Int](cut)
-    for (y <- 0 until h) {
+    for y <- 0 until h do {
       image.getRGB(x0, y, cut, 1, row, 0, cut)
-      for (x <- 0 until cut) {
+      for x <- 0 until cut do {
         val p = row(x)
         grey(y)(x) = 0.299 * ((p >> 16) & 0xff) + 0.587 * ((p >> 8) & 0xff) + 0.114 * (p & 0xff)
       }
@@ -49,7 +49,7 @@ object PosterHash {
     }
     val (xs, ys) = (spans(w), spans(h))
     Array.tabulate(Side, Side) { (ty, tx) =>
-      val (sum, weight) = (for ((y, wy) <- ys(ty); (x, wx) <- xs(tx)) yield (y, wy, x, wx))
+      val (sum, weight) = (for (y, wy) <- ys(ty); (x, wx) <- xs(tx) yield (y, wy, x, wx))
         .foldLeft((0.0, 0.0)) { case ((sum, weight), (y, wy, x, wx)) => (sum + grey(y)(x) * wy * wx, weight + wy * wx) }
       sum / weight
     }
@@ -61,7 +61,7 @@ object PosterHash {
     val rows = Array.tabulate(Low, Side)((k, j) => (0 until Side).map(i => Basis(k)(i) * a(i)(j)).sum)
     val low  = Array.tabulate(Low, Low)((k, l) => (0 until Side).map(j => rows(k)(j) * Basis(l)(j)).sum).flatten.drop(1)
     val median = low.sorted.apply(low.length / 2)
-    PosterHash(low.zipWithIndex.foldLeft(0L) { case (bits, (v, i)) => if (v > median) bits | (1L << i) else bits })
+    PosterHash(low.zipWithIndex.foldLeft(0L) { case (bits, (v, i)) => if v > median then bits | (1L << i) else bits })
   }
 }
 
@@ -106,7 +106,7 @@ object PosterAnswers {
   /** The TMDB poster paths filed in a poster document, in its hashes' order; none for a venue's, or one filed before
    *  them. Read as filed now ([[pathsValue]]), or as an array, as they were filed before 2026-11-11. */
   def pathsOf(d: org.bson.BsonDocument): Seq[String] = d.get(Paths) match {
-    case s: org.bson.BsonString => s.getValue.split(' ').toSeq.filter(_.nonEmpty).map(token => if (token.startsWith("/")) token else s"/$token.jpg")
+    case s: org.bson.BsonString => s.getValue.split(' ').toSeq.filter(_.nonEmpty).map(token => if token.startsWith("/") then token else s"/$token.jpg")
     case _                      => BsonFields.elementsOf(d, Paths).collect { case v if v.isString => v.asString.getValue }
   }
 

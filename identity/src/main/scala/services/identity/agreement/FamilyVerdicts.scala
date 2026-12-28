@@ -1,5 +1,7 @@
 package services.identity.agreement
 
+import scala.compiletime.asMatchable
+
 import scala.collection.mutable
 
 import models.ListingKey
@@ -91,7 +93,7 @@ private[agreement] object FamilyVerdicts {
   private[agreement] def notedAs(family: VoterFamily, question: String, digest: Long, asking: Boolean, asked: mutable.Set[Question],
                                  reads: mutable.Map[Dependency, Long]): Unit = {
     reads(Dependency.Answer(Question.Family(family, question))) = digest
-    if (asking) asked += Question.Family(family, question)
+    if asking then asked += Question.Family(family, question)
   }
 
   /** How many applies a verdict no apply used is kept for. */
@@ -118,9 +120,9 @@ private[agreement] object FamilyVerdicts {
 
   /** What was read, as a receipt digests it: an answer by [[Dependency.digest]], a page's
    *  presence by whether it is there. */
-  private def digestOf(read: Any): Long = read match {
+  private def digestOf(read: Any): Long = read.asMatchable match {
     case answer: Answer[?] => Dependency.digest(answer)
-    case has: Boolean      => if (has) 1L else 0L
+    case has: Boolean      => if has then 1L else 0L
     case other             => throw new IllegalArgumentException(s"no resolve read $other")
   }
 }

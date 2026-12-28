@@ -170,7 +170,7 @@ object ListingShape {
     // a box office's certificate note is the showing's, never a piece of what it bills (UK "Family Cinema: Paddington - Cert PG")
     val raw = BillingParse(listing.rawTitle).uncertified
     // a silent film's billing is its programme's: an accompanist, an anniversary ("Dni Kina Niemego - 100 lat temu: …")
-    if (films.isEmpty || billsASilentFilm(listing) || Quote.findFirstIn(raw).exists(_ => quotesAFilm(raw, films))) None
+    if films.isEmpty || billsASilentFilm(listing) || Quote.findFirstIn(raw).exists(_ => quotesAFilm(raw, films)) then None
     else new BilledBeside(raw, listing, films, venues, bannerSlot).piece
   }
 

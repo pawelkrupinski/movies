@@ -18,7 +18,7 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
 
   override def get(key: Dependency): Option[Long] = {
     val at = positionOf(key)
-    if (at < 0) None else Some(digests(at))
+    if at < 0 then None else Some(digests(at))
   }
   override def contains(key: Dependency): Boolean = positionOf(key) >= 0
 
@@ -26,7 +26,7 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
   override def keysIterator: Iterator[Dependency]     = dependencies.iterator
   override def valuesIterator: Iterator[Long]         = digests.iterator
   override def foreachEntry[U](f: (Dependency, Long) => U): Unit = {
-    @scala.annotation.tailrec def each(i: Int): Unit = if (i < dependencies.length) { f(dependencies(i), digests(i)): Unit; each(i + 1) }
+    @scala.annotation.tailrec def each(i: Int): Unit = if i < dependencies.length then { f(dependencies(i), digests(i)): Unit; each(i + 1) }
     each(0)
   }
 
@@ -39,21 +39,21 @@ final class Receipt private (dependencies: Array[Dependency], digests: Array[Lon
 
   /** Where `key` is among the arrays, -1 for none. */
   private def positionOf(key: Dependency): Int =
-    if (table.length == 0) scanned(key)
+    if table.length == 0 then scanned(key)
     else {
       probe(key, Receipt.spread(key.hashCode) & (table.length - 1))
     }
 
   /** Where `key` is from table slot `slot` on, probing linearly: -1 at the first empty slot. */
   @scala.annotation.tailrec private def probe(key: Dependency, slot: Int): Int =
-    if (table(slot) == 0) -1
+    if table(slot) == 0 then -1
     else {
       val at = table(slot) - 1
-      if (dependencies(at) == key) at else probe(key, (slot + 1) & (table.length - 1))
+      if dependencies(at) == key then at else probe(key, (slot + 1) & (table.length - 1))
     }
 
   private def scanned(key: Dependency): Int = {
-    @scala.annotation.tailrec def at(i: Int): Int = if (i >= dependencies.length) -1 else if (dependencies(i) == key) i else at(i + 1)
+    @scala.annotation.tailrec def at(i: Int): Int = if i >= dependencies.length then -1 else if dependencies(i) == key then i else at(i + 1)
     at(0)
   }
 }
@@ -77,12 +77,12 @@ object Receipt {
 
   /** The positions of `dependencies` by hash, each as position + 1 (0 an empty slot), at most half full; none for a receipt to scan. */
   private def tableOf(dependencies: Array[Dependency]): Array[Int] =
-    if (dependencies.length <= ScanUpTo) Array.emptyIntArray
+    if dependencies.length <= ScanUpTo then Array.emptyIntArray
     else {
       val table = new Array[Int](Integer.highestOneBit(dependencies.length * 2 - 1) << 1)
       val mask  = table.length - 1
       dependencies.indices.foreach { at =>
-        @scala.annotation.tailrec def free(slot: Int): Int = if (table(slot) != 0) free((slot + 1) & mask) else slot
+        @scala.annotation.tailrec def free(slot: Int): Int = if table(slot) != 0 then free((slot + 1) & mask) else slot
         table(free(spread(dependencies(at).hashCode) & mask)) = at + 1
       }
       table

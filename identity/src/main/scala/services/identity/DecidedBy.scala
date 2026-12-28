@@ -28,7 +28,7 @@ object DecidedBy {
     Basis.Event -> "event")
 
   def stage(decision: ResolverDecision, key: ListingKey): String = StageOf.getOrElse(decision.basis,
-    if (accepted(decision, Some(key)).exists(RelayRules) || decision.trace.pooled.exists(RelayRules)) "relay" else "model")
+    if accepted(decision, Some(key)).exists(RelayRules) || decision.trace.pooled.exists(RelayRules) then "relay" else "model")
 
   /** The rule of each basis that names one alone. */
   private val RuleOf: Map[Basis, String] = Map(
@@ -51,7 +51,7 @@ object DecidedBy {
       case Basis.OwnMatch    => accepted(decision, Some(key)).fold("accept:joined")("accept:" + _)
       case Basis.PooledMatch => "pooled:" + trace.pooled.getOrElse("unnamed")
       case Basis.Vetoed      => "veto:" + trace.vetoed.fold("denied")(v => DecisionTrace.id(v.reason))
-      case Basis.Agreed      => "agreed:" + (if (decision.agreed.isEmpty) "families" else decision.agreed.keys.toSeq.sorted.mkString("+"))
+      case Basis.Agreed      => "agreed:" + (if decision.agreed.isEmpty then "families" else decision.agreed.keys.toSeq.sorted.mkString("+"))
       case _                 => trace.nodes.get(key).flatMap(_.blocker).getOrElse("pooled:no-film")
     }
   }

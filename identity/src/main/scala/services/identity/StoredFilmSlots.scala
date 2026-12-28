@@ -65,7 +65,7 @@ object StoredFilmSlots {
         ((year, slotYear) match { case (Some(stated), Some(slotted)) => math.abs(stated - slotted) <= YearWindow.ProductionToRelease; case _ => true }) &&
           ListingConstraints.venueCreditsApart(listing.directors, sd.director, normalizer).isEmpty
       }
-      (if (fits.nonEmpty) fits else several).map(_._1).minOption
+      (if fits.nonEmpty then fits else several).map(_._1).minOption
   }
 
   /** The venue slots of a stored film row. */

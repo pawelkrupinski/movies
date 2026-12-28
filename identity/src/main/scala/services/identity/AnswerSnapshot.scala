@@ -22,7 +22,7 @@ final case class AnswerSnapshot(searches: Map[CandidateQuery, Answer[Seq[Hit]]],
   /** `listing`'s page: `Some(None)` where its venue publishes none, `None` where the rounds never asked (`detailed`
    *  holds whether each asked listing's venue publishes a page the source answers for). */
   def page(listing: Listing): Option[Option[Answer[Option[DetailFacts]]]] =
-    detailed.get(listing.key).flatMap(has => if (has) pages.get(AnswerSnapshot.Page.of(listing)).map(Some(_)) else Some(None))
+    detailed.get(listing.key).flatMap(has => if has then pages.get(AnswerSnapshot.Page.of(listing)).map(Some(_)) else Some(None))
   /** Both snapshots' answers; a question both hold keeps `later`'s (a later round's fetch of it). */
   def ++(later: AnswerSnapshot): AnswerSnapshot =
     AnswerSnapshot(searches ++ later.searches, records ++ later.records, pages ++ later.pages, detailed ++ later.detailed)

@@ -23,7 +23,7 @@ private[identity] final class EvidenceNode(val evidence: Evidence, val listings:
   lazy val castIsTheFilms: Boolean = CastEvidence.castIsTheFilms(listings)
   /** The evidence as text: title, stated year, directors. */
   def name: String        = s"'${evidence.title}'${evidence.statedYear.fold("")(year => s" [$year]")}" +
-    (if (evidence.directors.nonEmpty) s" {${evidence.directors.mkString(", ")}}" else "")
+    (if evidence.directors.nonEmpty then s" {${evidence.directors.mkString(", ")}}" else "")
   /** [[name]] and how many listings share it — for a log line, never a stored trace (the count drifts tick to tick). */
   def label: String       = s"$name ×$weight"
 }

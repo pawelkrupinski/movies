@@ -26,9 +26,9 @@ object ListingReadiness {
   /** A listing's venue page as one of its questions ([[PageWait]]): the evidence its own facts are read from. */
   def ofPage(pages: PageWait): ListingReadiness = new ListingReadiness {
     def awaiting(listing: Listing): Set[Question] =
-      if (pages.unattempted(listing)) Set(Question.VenuePage(listing.key)) else Set.empty
+      if pages.unattempted(listing) then Set(Question.VenuePage(listing.key)) else Set.empty
     def ask(listing: Listing, questions: Set[Question]): Unit =
-      if (questions.contains(Question.VenuePage(listing.key))) pages.request(listing)
+      if questions.contains(Question.VenuePage(listing.key)) then pages.request(listing)
   }
 
   /** Every question each of `parts` names: a listing ready once it is ready by all of them. */

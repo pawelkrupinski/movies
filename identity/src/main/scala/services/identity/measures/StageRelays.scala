@@ -26,7 +26,7 @@ object StageRelays {
   /** Which of one broadcast's records ([[sameBroadcast]]) every listing of it takes, first in this order: the one dating
    *  its season (the series the house files its season under), then one IMDb also holds, then the lower id — so all of
    *  a broadcast's listings land on one card, whichever record each one's evidence reaches first. */
-  def broadcastRecordOrder(id: TmdbId, f: Film): (Int, Int, TmdbId) = (if (f.season.isDefined) 0 else 1, if (f.imdbNumber > 0) 0 else 1, id)
+  def broadcastRecordOrder(id: TmdbId, f: Film): (Int, Int, TmdbId) = (if f.season.isDefined then 0 else 1, if f.imdbNumber > 0 then 0 else 1, id)
 
   /** Does the film's own title name the listing's SEASON PRODUCTION: both name the same season,
    *  and they share a whole title segment outside it — the work. "Met Opera 2026-27: Samson et
@@ -53,7 +53,7 @@ object StageRelays {
       .flatMap(TitleContainment.tokens).filter(word => word.length >= 4 && !word.forall(_.isDigit)).toSet
     val listing    = bannerWords(listingTitles)
     val particular = listing.filterNot(HouseCommonWords)
-    ((if (particular.nonEmpty) particular else listing) intersect bannerWords(filmTitles)).nonEmpty
+    ((if particular.nonEmpty then particular else listing) intersect bannerWords(filmTitles)).nonEmpty
   }
 
   /** The (work, season) pairs a listing's title names: each whole segment outside its season, keyed,
@@ -96,7 +96,7 @@ object StageRelays {
    *  [[billing]]'s order: a record carrying its broadcast title beside an alternative streaming
    *  title ("National Theatre at Home: …") bills the work under both. */
   def billings(listing: MeasuredListing, film: Film): Seq[Billing] =
-    if (listing.banneredWorks.isEmpty) Nil   // no work of its own under a banner: it bills none, against any film
+    if listing.banneredWorks.isEmpty then Nil   // no work of its own under a banner: it bills none, against any film
     else {
       val works = listing.banneredWorks.filter(film.billedWorks).filterNot(broadcastLabel).toSeq.sortBy(work => (-work.length, work))
       works.iterator.map(work => billedUnder(listing, work, film, work, work.mkString)).find(_.nonEmpty).getOrElse(Nil)
@@ -120,15 +120,15 @@ object StageRelays {
   /** The banners a title puts on a work it carries — its words before or after the work. */
   private def bannerOf(title: Seq[String], work: Seq[String]): Option[Seq[String]] =
     Option.when(title.lengthIs > work.length)(
-      if (title.endsWith(work)) Some(title.dropRight(work.length)) else if (title.startsWith(work)) Some(title.drop(work.length)) else None
+      if title.endsWith(work) then Some(title.dropRight(work.length)) else if title.startsWith(work) then Some(title.drop(work.length)) else None
     ).flatten
 
   /** Every way the listing bills `listingWork` and the film `filmWork` under banners, as the one work `work`. */
   private def billedUnder(listing: MeasuredListing, listingWork: Seq[String], film: Film, filmWork: Seq[String], work: String): Seq[Billing] =
-    (for {
+    (for
       listingHouse <- listing.billedTitles.flatMap(bannerOf(_, listingWork))
       filmHouse    <- film.billedTitles.flatMap(bannerOf(_, filmWork))
-    } yield Billing(listingHouse, filmHouse, work))
+    yield Billing(listingHouse, filmHouse, work))
       .sortBy(billed => (billed.listingHouse, billed.filmHouse, billed.listingWords, billed.filmWords))
 
   /** How the listing and the film bill one STAGE WORK under banners, each in its own language ([[StageWorks]]), when no
@@ -265,7 +265,7 @@ object StageRelays {
   def anotherProduction(listing: MeasuredListing, film: Film, country: Option[String]): Boolean =
     listing.billsAStageHouse && (anotherHousesRelay(listing, film, country) || listing.dating.screenedSeason.exists(season =>
       anotherSeasonsRelay(film, season) || billsAnotherHouse(listing, film) && (
-        if (billsAHouseInParticular(listing)) services.evidence.ListingConstraints.seasonsApart(Some(season), film.season, film.year).isDefined
+        if billsAHouseInParticular(listing) then services.evidence.ListingConstraints.seasonsApart(Some(season), film.season, film.year).isDefined
         else listing.year.isEmpty && listing.relay.workIds.nonEmpty && datedAway(film, season))))
   /** Does the listing's banner name a house in particular ([[namesAHouseInParticular]])? */
   private def billsAHouseInParticular(listing: MeasuredListing): Boolean = listing.relay.houses.exists(namesAHouseInParticular)
@@ -409,8 +409,8 @@ object StageRelays {
   private[identity] def billedIn(piece: String, seasonNamed: Boolean, housed: Boolean): Set[StageWorkId] = {
     val tokens = IdentityMeasures.words(piece).toIndexedSeq
       .reverse.dropWhile(token => token.length == 2 && token.forall(_.isDigit)).reverse
-    val ends   = if (housed) tokens.indices.map(tokens.drop) else Seq(tokens)
-    val runs   = ends ++ (if (seasonNamed) (1 until tokens.size).map(tokens.take) else Nil)
+    val ends   = if housed then tokens.indices.map(tokens.drop) else Seq(tokens)
+    val runs   = ends ++ (if seasonNamed then (1 until tokens.size).map(tokens.take) else Nil)
     runs.flatMap(run => StageWorks.resolver.named(run.mkString)).toSet
   }
 
@@ -431,7 +431,7 @@ object StageRelays {
   /** [[bannerNamesItsHouse]] with the listing's side read once, for a rule weighing every candidate against it. */
   def bannerNamesItsHouse(l: MeasuredListing): Film => Boolean = {
     val particular = l.ownTitles.map(billable).flatMap(fragments).map(houseWords).map(particularWords).filter(_.nonEmpty)
-    if (particular.nonEmpty) f => particular.exists(banner => f.houseNames.exists(namesOneHouse(banner, _)))
+    if particular.nonEmpty then f => particular.exists(banner => f.houseNames.exists(namesOneHouse(banner, _)))
     else { val namesByItsWork = l.billsAStageHouse && ofItsArt(l, l.billedStageWorks).sizeIs == 1; _ => namesByItsWork }
   }
 
@@ -462,8 +462,8 @@ object StageRelays {
     val words  = l.ownTitles.flatMap(TitleContainment.tokens).toSet
     val opera  = words.exists(OperaWords)
     val ballet = words.exists(BalletWords)
-    val ofArt  = if (opera == ballet) works else works.filter(work => StageWorks.resolver.dance(work) == ballet)
-    if (ofArt.nonEmpty) ofArt else works
+    val ofArt  = if opera == ballet then works else works.filter(work => StageWorks.resolver.dance(work) == ballet)
+    if ofArt.nonEmpty then ofArt else works
   }
   /** The words a billing names its art by: an opera's, a ballet's ([[ofItsArt]]). */
   private val OperaWords  = Set("opera", "operas", "oper", "opern", "opery", "operze", "opere")

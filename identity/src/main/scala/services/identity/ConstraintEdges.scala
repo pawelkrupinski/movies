@@ -24,7 +24,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
     val index = members.zipWithIndex.flatMap { case (node, position) => families.blockKeysOf(node.id).map(_ -> position) }.groupMap(_._1)(_._2)
     index.values.iterator.flatMap { positions =>
       val sorted = positions.distinct.sorted
-      for (first <- sorted.iterator; second <- sorted.iterator if first < second) yield (first, second)
+      for first <- sorted.iterator; second <- sorted.iterator if first < second yield (first, second)
     }.toSeq.distinct.sorted.map { case (position, otherPosition) => (members(position), members(otherPosition)) }
   }
 
@@ -56,7 +56,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
    *  and can link two venues' different films to one (Filmstarts' placeholder 51988 "Film Program"), so its id joins
    *  only listings whose titles already agree. */
   private def catalogueKey(id: CatalogueId, node: EvidenceNode): String =
-    if (!SourceReliability.linkDecides(id)) s"${id.key}\u0000${sanitized(node.evidence.cleanTitle)}" else id.key
+    if !SourceReliability.linkDecides(id) then s"${id.key}\u0000${sanitized(node.evidence.cleanTitle)}" else id.key
 
   /** The keys `node`'s catalogue ids bind it by ([[catalogueKey]]). */
   def catalogueKeys(node: EvidenceNode): Seq[String] = node.listings.flatMap(_.catalogueIds).distinct.map(catalogueKey(_, node))
@@ -80,7 +80,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
    *  apart, as a pin's group is never kept apart. The cluster's pooled evidence then names the film. */
   private def cannotLinks(pair: ConstraintEdges.Pair): Seq[String] = {
     import pair.{first, second, firstFilm, secondFilm}
-    if (pair.sameFilm || sharesCatalogueId(first, second)) Nil
+    if pair.sameFilm || sharesCatalogueId(first, second) then Nil
     else Seq(
       Option.when(firstFilm.isDefined && secondFilm.isDefined)("different-films"),
       Option.when(firstFilm.exists(families.denies(second, _)) || secondFilm.exists(families.denies(first, _)))("denies-film"),

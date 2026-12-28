@@ -76,7 +76,7 @@ private[identity] trait CorpusContext {
    *  its own did not (`CandidateGeneration.sharedOf`). */
   def sharedOf(node: EvidenceNode): Set[TmdbId] = {
     val sameTitled = reachedBy(CorpusContext.titleOf(node))
-    if (sameTitled.sizeIs < 2) Set.empty
+    if sameTitled.sizeIs < 2 then Set.empty
     else {
       val own = sameTitled.collectFirst { case (id, reached) if id == node.id => reached }.getOrElse(Set.empty)
       sameTitled.collect { case (id, reached) if id != node.id => reached }.flatten.toSet -- own

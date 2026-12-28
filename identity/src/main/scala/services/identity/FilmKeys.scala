@@ -21,7 +21,7 @@ object FilmKeys {
     val firstHolder = titled.groupBy { case (d, _, _) => plainKey(d.counter) }.map { case (k, ds) => k -> ds.map(_._1.counter).min }
     val minted = scala.collection.mutable.Set.empty[FilmId]
     val films = titled.map { case (d, title, year) =>
-      val key = if (firstHolder(plainKey(d.counter)) == d.counter) plainKey(d.counter)
+      val key = if firstHolder(plainKey(d.counter)) == d.counter then plainKey(d.counter)
                 else s"${normalizer.sanitize(title)}~${d.counter}|${year.fold("")(_.toString)}"
       val id = d.inherited.getOrElse {
         val fresh = FilmId.fresh(CacheKey.stored(title, key), id => taken(id) || minted(id) || draft.counters.counterOf(id).isDefined)

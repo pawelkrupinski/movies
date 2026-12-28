@@ -19,12 +19,12 @@ private[identity] final class ResolveStages(listings: Iterable[Listing], lookups
   private val arrival = mutation == Mutation.FirstWins
   // One listing per key, the smallest by the total order — never the first to arrive.
   private val all     = listings.toSeq.sorted.distinctBy(_.key)
-  val ordered: Seq[Listing] = if (arrival) listings.toSeq.distinctBy(_.sortKey).filter(all.toSet) else all
+  val ordered: Seq[Listing] = if arrival then listings.toSeq.distinctBy(_.sortKey).filter(all.toSet) else all
   val generation = CandidateGeneration.gathered(ordered, lookups, normalizer, pins, decorations, corpus)
   val acceptance = new Acceptance(calibration, ablation)
   val scoring    = new CandidateScoring(generation, calibration, ListingDenials.of(generation.context.houses, acceptance), pins)
   val links      = new TitleLinks(normalizer, pins, generation.context.wholeTitle, generation.context.bannerSegment)
-  val families   = new Families(scoring, acceptance, links, normalizer, if (mutation == Mutation.NarrowFamilies) Families.Blocking.TitleOnly else Families.Blocking.ByLinks)
+  val families   = new Families(scoring, acceptance, links, normalizer, if mutation == Mutation.NarrowFamilies then Families.Blocking.TitleOnly else Families.Blocking.ByLinks)
 }
 
 private[identity] object ResolveStages {

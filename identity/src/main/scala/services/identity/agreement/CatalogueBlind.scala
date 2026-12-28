@@ -8,5 +8,5 @@ import services.identity.vocabulary.{Answer, DetailFacts}
 private[agreement] final class CatalogueBlind(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
   private def entry(listing: Listing) = listing.page.exists(services.identity.measures.SourceReliability.listingsSiteEntry)
   override def hasDetail(listing: Listing): Boolean                  = !entry(listing) && inner.hasDetail(listing)
-  override def detail(listing: Listing): Answer[Option[DetailFacts]] = if (entry(listing)) Answer.Known(None) else inner.detail(listing)
+  override def detail(listing: Listing): Answer[Option[DetailFacts]] = if entry(listing) then Answer.Known(None) else inner.detail(listing)
 }

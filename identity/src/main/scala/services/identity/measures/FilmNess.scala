@@ -33,17 +33,17 @@ private[identity] object FilmNess {
    *  `None` when the billing attaches a screening to it ([[FilmAttached]]): the film is the evening then, the event its
    *  companion. */
   private[identity] def eventBilled(raw: String): Option[String] =
-    if (FilmAttached.findFirstIn(raw.toLowerCase(java.util.Locale.ROOT)).isEmpty) JoinedWith.split(raw).headOption else None
+    if FilmAttached.findFirstIn(raw.toLowerCase(java.util.Locale.ROOT)).isEmpty then JoinedWith.split(raw).headOption else None
 
   /** The billing's event words — none when it states a fact of a film, names a relay or attaches a screening. */
   def eventWords(listing: MeasuredListing): Seq[String] = {
     val raw = listing.rawTitle.getOrElse(listing.title)
     // V3c: no fact condition — a feed's page copies the found record's year and running time onto a gig's listing
     // (kinoheld's "Tanzwut - Live Tour 2026" carries the Number_i film's 108 minutes), so a stated fact proves nothing here
-    if (eventBilled(raw).isEmpty ||
+    if eventBilled(raw).isEmpty ||
         // a relay by its broadcast's name or its stage work — never by a year alone, which a gig's "Tour 2026" bills too
         services.titles.NonMovieEventClassifier.isNamedBroadcast(raw) ||
-        StageRelays.billsStageWork(listing.ownTitles.distinct, raw)) Nil
+        StageRelays.billsStageWork(listing.ownTitles.distinct, raw) then Nil
     // V3e: an event word inside a bracketed decoration decorates a film billed before it ("ELF (Pyjama Party)")
     else IdentityMeasures.countedWords(Bracketed.replaceAllIn(raw, " ")).filter(isEventWord)
   }

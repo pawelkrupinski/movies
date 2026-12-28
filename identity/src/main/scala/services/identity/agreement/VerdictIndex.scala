@@ -88,12 +88,12 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
 
   /** The filing `filing`'s search, if it is one's own id, handed to the search index by `tell`. */
   private def searched(filing: String)(tell: SearchFilings => CandidateQuery => Unit): Unit =
-    if (filing.startsWith(Dependency.SearchPrefix)) searchFilings.foreach(index => Dependency.searchOf(filing).foreach(tell(index)))
+    if filing.startsWith(Dependency.SearchPrefix) then searchFilings.foreach(index => Dependency.searchOf(filing).foreach(tell(index)))
 
   /** The verdict held of a cluster (or, `correction`, of a model take's correction) whose listings digest to `digest`,
    *  under whichever key it was filed. */
   def byListings(digest: Long, of: VerdictIndex.Verdicts): Option[StoredVerdict] =
-    (if (of == VerdictIndex.Verdicts.Corrections) byDigest._2 else byDigest._1).get(digest).filter(_.listings == digest)
+    (if of == VerdictIndex.Verdicts.Corrections then byDigest._2 else byDigest._1).get(digest).filter(_.listings == digest)
 
   /** The verdict held for the cluster `key` names with listings digesting to `digest` — under its key, else under
    *  whichever key it was filed by (a restart's keys lost or numbered otherwise, a pre-key verdict under its first
@@ -101,7 +101,7 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
    *  never on the key it was filed by. */
   def heldFor(key: String, digest: Long, moved: StoredVerdict => Unit): Option[StoredVerdict] =
     memo.get(key).filter(_.listings == digest).orElse {
-      byListings(digest, if (key.startsWith(VerdictIndex.CorrectionPrefix)) VerdictIndex.Verdicts.Corrections else VerdictIndex.Verdicts.Takes).map { found =>
+      byListings(digest, if key.startsWith(VerdictIndex.CorrectionPrefix) then VerdictIndex.Verdicts.Corrections else VerdictIndex.Verdicts.Takes).map { found =>
         val under = found.copy(id = key)
         file(under); moved(under)
         // checked as it was under the key it was filed by (a boot's every standing verdict)
@@ -132,11 +132,11 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   }
 
   private def indexed(index: (mutable.LongMap[StoredVerdict], mutable.LongMap[StoredVerdict]), verdict: StoredVerdict): Unit =
-    (if (verdict.correction.isDefined) index._2 else index._1)(verdict.listings) = verdict
+    (if verdict.correction.isDefined then index._2 else index._1)(verdict.listings) = verdict
 
   private def dropped(verdict: StoredVerdict): Unit = {
-    val index = if (verdict.correction.isDefined) byDigest._2 else byDigest._1
-    if (index.get(verdict.listings).exists(_ eq verdict)) index -= verdict.listings
+    val index = if verdict.correction.isDefined then byDigest._2 else byDigest._1
+    if index.get(verdict.listings).exists(_ eq verdict) then index -= verdict.listings
   }
 }
 

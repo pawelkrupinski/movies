@@ -23,7 +23,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
       val listings = digested.listings
       // the TMDB films the take's evidence reaches besides it: what a family's or the programme's record is matched to
       lazy val reached = (vetoed.map(_._1).toSeq ++ records.candidatesOf(digested)).distinct.filter(_ != model)
-      val against = if (programme.isEmpty && !questioned) None
+      val against = if programme.isEmpty && !questioned then None
         // beside the programmes, the family whose site lists them is no second kind of evidence: its take is not counted
         else familiesAgainst(listings, model, modelRecord, families, reached, programme.flatMap(_ => listedOn), notes).answered.flatten
       val contradictions = programme.toSeq.map { record =>
@@ -53,11 +53,11 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
     val (verdicts, gaps) = (read.value, read.asked)
     notes.reads ++= read.reads
     notes.asked ++= gaps
-    if (verdicts.contains(Answer.Unknown) && !records.held.allTried(gaps)) Answer.Unknown
+    if verdicts.contains(Answer.Unknown) && !records.held.allTried(gaps) then Answer.Unknown
     else {
       val mapped = verdicts.flatMap(_.answered).flatMap(_.pick).filterNot(pick => uncounted.contains(pick.family))
         .map(pick => pick -> pickedFilm(pick, reached, notes.asked))
-      if (mapped.exists(_._2 == Answer.Unknown)) Answer.Unknown
+      if mapped.exists(_._2 == Answer.Unknown) then Answer.Unknown
       else Answer.Known(outvoting(mapped, model, modelRecord))
     }
   }
@@ -81,7 +81,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
     others.headOption.filter { case (_, takers) => takers.size > forModel.size && !others.drop(1).exists(_._2.size == takers.size) }
       .map { case (id, takers) =>
         id -> (s"${takers.map(_.label).sorted.mkString(", ")} take tmdb $id" +
-          (if (forModel.isEmpty) ", none the take" else s", ${forModel.map(_.label).sorted.mkString(", ")} the take"))
+          (if forModel.isEmpty then ", none the take" else s", ${forModel.map(_.label).sorted.mkString(", ")} the take"))
       }
   }
 

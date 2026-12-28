@@ -41,8 +41,8 @@ import services.identity.vocabulary.CatalogueId
  *  film (`venueFact`: its year, director or running time — [[FeedLink.contradiction]]). */
 private[identity] final case class FeedLink(id: CatalogueId, film: TmdbId, rival: TmdbId, sources: Int, venues: Int = 0, venueFact: Option[String] = None) {
   private def because: String =
-    if (sources == FeedLink.TitledRival) s"its title names $rival exactly and $film not at all"
-    else if (venues > 0) s"$sources other source(s) back $rival, a current release, at $venues venues against an older film's link"
+    if sources == FeedLink.TitledRival then s"its title names $rival exactly and $film not at all"
+    else if venues > 0 then s"$sources other source(s) back $rival, a current release, at $venues venues against an older film's link"
     else s"$sources other source(s) back $rival"
   /** What the decision's explanation says of it. */
   def explanation: String = venueFact.fold(
@@ -75,8 +75,8 @@ private[identity] object FeedLink {
    *  construction, so a disagreement is the venue's own (UK Grosvenor's "Nuisance Bear" [89′], linked to the 14-minute
    *  2021 short). */
   def contradiction(listing: MeasuredListing, record: Film): Option[String] =
-    if (FactRelations.yearsApart(record.year, listing.statedYear)) listing.statedYear.map(year => s"year $year")
-    else if (FactRelations.otherPeople(listing.directors, record.directors.getOrElse(Nil))) Some(s"director ${listing.directors.mkString(", ")}")
+    if FactRelations.yearsApart(record.year, listing.statedYear) then listing.statedYear.map(year => s"year $year")
+    else if FactRelations.otherPeople(listing.directors, record.directors.getOrElse(Nil)) then Some(s"director ${listing.directors.mkString(", ")}")
     else listing.statedRuntime.filter(ShortFilms.featureLengthFor(record, _)).map(stated => s"running time $stated′")
 
   /** The one TMDB film the TMDB-keyed feeds link `listings` to, with the id that links it — the one definition every

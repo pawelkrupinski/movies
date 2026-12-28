@@ -16,11 +16,11 @@ final case class RuleAblation(off: Set[String]) {
 
   /** Is the rule the trace names `ruleId` switched off? */
   def disables(ruleId: RuleId): Boolean =
-    off.nonEmpty && off.exists(name => if (name.endsWith("*")) ruleId.value.startsWith(name.dropRight(1)) else name == ruleId.value)
+    off.nonEmpty && off.exists(name => if name.endsWith("*") then ruleId.value.startsWith(name.dropRight(1)) else name == ruleId.value)
 
   /** `denial`, unless the veto it is (`veto:<id of its why>`) is switched off. */
   private[identity] def live(denial: Option[Denial]): Option[Denial] =
-    if (denial.isEmpty || off.isEmpty) denial else denial.filterNot(d => disables(RuleId("veto:" + DecisionTrace.id(d.why))))
+    if denial.isEmpty || off.isEmpty then denial else denial.filterNot(d => disables(RuleId("veto:" + DecisionTrace.id(d.why))))
 }
 
 object RuleAblation {

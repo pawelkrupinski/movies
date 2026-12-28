@@ -63,8 +63,8 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
     val changes = outcome.changes
     pass.asked ++= changes.asked
     pass.validated += changes.validated
-    if (changes.cleanMet) pass.cleanMet()
-    if (changes.backfill && pass.backfill()) pass.backfilled += id
+    if changes.cleanMet then pass.cleanMet()
+    if changes.backfill && pass.backfill() then pass.backfilled += id
     pass.resolves += changes.resolves
     changes.waiting.foreach(_.fold { waiting -= id; () }(waiting(id) = _))
     indexed(id, digest, changes.index, pass)
@@ -133,7 +133,7 @@ private[agreement] object ClusterVerdicts {
   def decided(held: HeldAnswers, cluster: Cluster, weighing: Weighing): Outcome = {
     import cluster.{found, decidedUnder}
     // settled without some families: their questions asked on every pass — one answered reads the verdict again
-    val unreached = if (found.isDefined) held(ReceiptKeys.Unreached) else Set.empty[Question]
+    val unreached = if found.isDefined then held(ReceiptKeys.Unreached) else Set.empty[Question]
     val kept      = found.filter(_.rules == decidedUnder).map(_ => stands(held, cluster))
     kept.filter(_._1).map { case (_, changes) => Outcome(found, changes.asking(unreached)) }
       // decided under other rules (a deploy's, or before receipts were whole): decided again while the apply's backfill
@@ -144,7 +144,7 @@ private[agreement] object ClusterVerdicts {
       .getOrElse {
         val other   = found.filter(_.rules != decidedUnder)
         val changes = kept.fold(Changes(cleanMet = false, backfill = other.isDefined))(_._2).asking(unreached)
-        if (other.isDefined && !cluster.backfillLeft) Outcome(other, changes)
+        if other.isDefined && !cluster.backfillLeft then Outcome(other, changes)
         else waitedOrResolved(held, cluster, weighing, changes)
       }
   }
@@ -166,17 +166,17 @@ private[agreement] object ClusterVerdicts {
     // standing — when every TMDB search was filed under one id, any search filed anywhere read every verdict that read
     // one whole (DE 2026-10-27: ~4 s, 1.5 GB an apply); each search has its own since (docs/design/search-filing-ids.md)
     val cleaned = held(ReceiptKeys.Clean)
-    if (cleaned.clean) {
+    if cleaned.clean then {
       // read again because an answer was filed: a stale one among its reads is asked again too — a quiet tick reads none
-      val stale = if (cleaned.reread) held(ReceiptKeys.Stale) else Set.empty[Question]
-      if (cluster.validates) {
+      val stale = if cleaned.reread then held(ReceiptKeys.Stale) else Set.empty[Question]
+      if cluster.validates then {
         // the full validation's: read again whole, though the index calls it standing — a drift is decided again
         val checked = held(ReceiptKeys.Verified)
         (checked.drifted == 0, Changes(stale, checked, cleanMet = true, backfill = false))
       }
       else (true, Changes(stale, cleanMet = true, backfill = false))
     }
-    else if (held(ReceiptKeys.Stands)) (true, Changes(held(ReceiptKeys.Stale), cleanMet = false, backfill = false, index = Some(IndexChange.Checked)))
+    else if held(ReceiptKeys.Stands) then (true, Changes(held(ReceiptKeys.Stale), cleanMet = false, backfill = false, index = Some(IndexChange.Checked)))
     else (false, Changes(cleanMet = false, backfill = false))
   }
 
@@ -187,19 +187,19 @@ private[agreement] object ClusterVerdicts {
   private def resolved(held: HeldAnswers, cluster: Cluster, weighing: Weighing, before: Changes): Outcome = {
     val first         = familiesOf(held, weighing.families)
     val (read, after) =
-      if (first.value.contains(Answer.Unknown) && held(ResolveKeys.NewShape))
+      if first.value.contains(Answer.Unknown) && held(ResolveKeys.NewShape) then
         InlineAsker.decided(held, InlineAsker.Rounds(first, first.asked))(familiesOf(_, weighing.families), (_, now, asked) => stillAsking(now, asked))
       else (first, held)
     val changes  = before.asking(read.asked).copy(resolves = 1)
     val unknown  = read.value.contains(Answer.Unknown)
-    if (unknown && !after(HeldAnswers.AllTried(read.asked))) Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
+    if unknown && !after(HeldAnswers.AllTried(read.asked)) then Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
     else weighed(after, cluster, weighing, read, changes)
   }
 
   /** What an inline ask's next round asks after reading `now`, given everything `asked` so far: the gaps left, while a
    *  family's verdict is one. */
   private def stillAsking(now: Noted[Seq[Answer[FamilyVerdict]]], asked: Set[Question]): Set[Question] =
-    if (now.value.contains(Answer.Unknown)) now.asked -- asked else Set.empty
+    if now.value.contains(Answer.Unknown) then now.asked -- asked else Set.empty
 
   /** Every family's verdict on the cluster, in the families' order, read in one round ([[ResolveKeys.Verdict]]): their
    *  values, and the gaps they met and what they read together. */
@@ -225,7 +225,7 @@ private[agreement] object ClusterVerdicts {
     val vote    = weighing.vote(held)
     val weighed = Agreement.weighed(cluster.listings, known, vote.value, Some(cluster.thisYear), stated)
     // an agreement only review sites make is taken as nothing ([[taken]]): the fill reads the cluster as one none agreed on
-    val fill    = if (weighed.agreed.exists(_.families.exists(_.namesFilms))) Noted[Answer[Option[StoredFill]]](Answer.Known(None))
+    val fill    = if weighed.agreed.exists(_.families.exists(_.namesFilms)) then Noted[Answer[Option[StoredFill]]](Answer.Known(None))
       else weighing.fill(held, FillTake.Unfilled(cluster.listings, known, stated, cluster.thisYear, weighing.families))
     // settled: what none answered is in the receipt as unanswered ([[Recording]]), so its answer, once filed, reads
     // the verdict again
@@ -240,7 +240,7 @@ private[agreement] object ClusterVerdicts {
     // take, the next filing flipped it back (UK Cineworld's "RBO Cinema Season 2026-27: La Fanciulla Del West" ×73).
     // It names those questions, so the one retry and give-up path ends it (R1: every wait ends); one given up on whole
     // keeps the verdict with no fill, its receipt holding the searches unanswered: their filing reads it again
-    if (fill.value == Answer.Unknown && !held(ResolveKeys.AllGivenUp(fill.asked))) Outcome(Some(verdict), changes.copy(index = Some(IndexChange.Unchecked),
+    if fill.value == Answer.Unknown && !held(ResolveKeys.AllGivenUp(fill.asked)) then Outcome(Some(verdict), changes.copy(index = Some(IndexChange.Unchecked),
       waiting = Some(Some(ClusterWait(cluster.digest, fill.asked, blindAt = Some(cluster.version), read = Some(verdict))))))
     else Outcome(Some(verdict), changes.copy(index = Some(IndexChange.Decided(verdict)), waiting = Some(None)))
   }

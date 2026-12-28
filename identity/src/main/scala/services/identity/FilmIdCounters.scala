@@ -40,7 +40,7 @@ final class FilmIdCounters private (val entries: Seq[FilmIdCounter]) {
   /** The first counter no entry holds: one past the largest ever handed out. Computed once: a
    *  projection asks it of every film it drafts, and a walk of the whole map each time was seconds
    *  of every US projection. */
-  lazy val nextCounter: Long = if (entries.isEmpty) 1L else entries.iterator.map(_.counter).max + 1L
+  lazy val nextCounter: Long = if entries.isEmpty then 1L else entries.iterator.map(_.counter).max + 1L
 
   /** The entries mapping each of `films` not mapped yet, numbered by the rule above. Films already
    *  mapped add nothing, whatever their size today. */
@@ -59,7 +59,7 @@ final class FilmIdCounters private (val entries: Seq[FilmIdCounter]) {
   /** [[covering]], and the entries it extends this map by: this map itself and none when every film is mapped already. */
   def cover(films: Seq[IdSeeding.Film]): (FilmIdCounters, Seq[FilmIdCounter]) = {
     val additions = additionsFor(films)
-    if (additions.isEmpty) (this, Nil) else (new FilmIdCounters(entries ++ additions), additions)
+    if additions.isEmpty then (this, Nil) else (new FilmIdCounters(entries ++ additions), additions)
   }
 
   override def toString: String = s"FilmIdCounters(${entries.size} entries, next ${nextCounter})"
@@ -75,9 +75,9 @@ object FilmIdCounters {
     val films    = twice(_.filmId).map(_.value).sorted
     val counters = twice(_.counter).sorted
     val invalid  = entries.filter(_.counter < 1).map(_.filmId).sorted
-    if (films.nonEmpty) Left(s"film ids mapped twice: ${films.take(5).mkString(", ")}")
-    else if (counters.nonEmpty) Left(s"counters mapped twice: ${counters.take(5).mkString(", ")}")
-    else if (invalid.nonEmpty) Left(s"counters below 1: ${invalid.take(5).mkString(", ")}")
+    if films.nonEmpty then Left(s"film ids mapped twice: ${films.take(5).mkString(", ")}")
+    else if counters.nonEmpty then Left(s"counters mapped twice: ${counters.take(5).mkString(", ")}")
+    else if invalid.nonEmpty then Left(s"counters below 1: ${invalid.take(5).mkString(", ")}")
     else Right(new FilmIdCounters(entries.sortBy(_.counter)))
   }
 }
@@ -101,7 +101,7 @@ trait FilmIdCounterStore {
 abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[FilmId, Long]) extends FilmIdCounterStore with Logging {
   def allChecked(): tools.ReadOutcome[Seq[FilmIdCounter]] = {
     val read = tools.ReadOutcome.of(entries.all().map { case (filmId, counter) => FilmIdCounter(filmId, counter) })
-    if (read.isFailed) logger.warn(s"${MongoFilmIdCounterStore.Collection}: read ${read.explain}")
+    if read.isFailed then logger.warn(s"${MongoFilmIdCounterStore.Collection}: read ${read.explain}")
     read
   }
 
@@ -109,7 +109,7 @@ abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[FilmId, Long]) 
    *  Any other failure throws — the seeding tool must not read it as "nothing to add". */
   def insert(counters: Seq[FilmIdCounter]): Int = {
     val landed = entries.insertAll(counters.map(e => e.filmId -> e.counter))
-    if (landed < counters.size) logger.error(s"${MongoFilmIdCounterStore.Collection}: ${counters.size - landed} entr(ies) refused as already mapped")
+    if landed < counters.size then logger.error(s"${MongoFilmIdCounterStore.Collection}: ${counters.size - landed} entr(ies) refused as already mapped")
     landed
   }
 }
@@ -123,7 +123,7 @@ object KeyedFilmIdCounterStore {
   val Keys: tools.KeyCodec[FilmId] = new tools.KeyCodec[FilmId] {
     def id(filmId: FilmId): org.bson.BsonValue = new org.bson.BsonString(filmId.value)
     def key(id: org.bson.BsonValue): Option[FilmId] =
-      Some(FilmId(if (id.isString) id.asString.getValue else s"${MongoFilmIdCounterStore.UndecodedPrefix}$id"))
+      Some(FilmId(if id.isString then id.asString.getValue else s"${MongoFilmIdCounterStore.UndecodedPrefix}$id"))
   }
 
   /** The counter beside the `_id`; a document with none that decodes (below 1, or no number) is skipped and logged. */
@@ -197,11 +197,11 @@ final class FilmIdMapping(store: FilmIdCounterStore) {
 
   /** What appending `films` would add — the dry run. */
   def plan(films: Seq[IdSeeding.Film]): Either[String, (FilmIdCounters, Seq[FilmIdCounter])] =
-    for {
+    for
       current   <- load()
       additions  = current.additionsFor(films)
       _         <- current.appended(additions)
-    } yield (current, additions)
+    yield (current, additions)
 
   /** Append the entries `films` owes, returning those that landed. A store that refused some (a
    *  concurrent seeder took the counter) leaves them for the next run, which renumbers from the

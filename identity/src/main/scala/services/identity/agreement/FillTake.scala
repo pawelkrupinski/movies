@@ -18,7 +18,7 @@ private[agreement] final class FillTake(evidence: AgreementEvidence, rules: serv
    *  what `held` holds -- TMDB's lookups ([[HeldLookups]], [[FillAnswers]]), the venues' pages, the families' answers, the question
    *  memory's attempts -- a function of what it reads, with the receipt it noted (the verdict's) and the gaps it met. */
   def filled(decision: ResolverDecision)(held: HeldAnswers, unfilled: FillTake.Unfilled): Noted[Answer[Option[StoredFill]]] =
-    if (rules.fill.isEmpty || !evidence.hasTmdb) Noted(Answer.Known(None))
+    if rules.fill.isEmpty || !evidence.hasTmdb then Noted(Answer.Known(None))
     else {
       val nodes = held(ResolveKeys.Nodes)
       nodes.value.fold(nodes.copy(value = Answer.Unknown: Answer[Option[StoredFill]]))(filledOver(decision, held, unfilled, _, nodes.reads))

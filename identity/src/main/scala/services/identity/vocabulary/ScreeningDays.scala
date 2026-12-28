@@ -1,4 +1,6 @@
 package services.identity.vocabulary
+
+import scala.compiletime.asMatchable
 import tools.LibraryEquality.given
 
 /** The days a listing screens on, each once, in order — held as epoch days: a corpus holds a listing per film and
@@ -12,7 +14,7 @@ final class ScreeningDays private (private val epochDays: Array[Int], private va
   def isEmpty: Boolean = epochDays.isEmpty
   /** The days could not be read. */
   def isUnknown: Boolean = this eq ScreeningDays.Unknown
-  def days: Seq[java.time.LocalDate] = if (isUnknown) Nil else epochDays.toSeq.map(day => java.time.LocalDate.ofEpochDay(day.toLong))
+  def days: Seq[java.time.LocalDate] = if isUnknown then Nil else epochDays.toSeq.map(day => java.time.LocalDate.ofEpochDay(day.toLong))
   def contains(day: java.time.LocalDate): Boolean = !isUnknown && java.util.Arrays.binarySearch(epochDays, day.toEpochDay.toInt) >= 0
   def first: Option[java.time.LocalDate] = days.headOption
   def lastDay: Option[java.time.LocalDate] = days.lastOption
@@ -25,18 +27,18 @@ final class ScreeningDays private (private val epochDays: Array[Int], private va
   def firstYear: Option[Int] = first.map(_.getYear).orElse(firstYearOnly)
   /** `other`'s days beside these — unknown when either is. */
   def ++(other: ScreeningDays): ScreeningDays =
-    if (isUnknown || other.isUnknown) ScreeningDays.Unknown
-    else if (isEmpty && other.isEmpty) (seasonOnly ++ other.seasonOnly).minOption.fold(ScreeningDays.None)(season =>
+    if isUnknown || other.isUnknown then ScreeningDays.Unknown
+    else if isEmpty && other.isEmpty then (seasonOnly ++ other.seasonOnly).minOption.fold(ScreeningDays.None)(season =>
       new ScreeningDays(Array.emptyIntArray, Some(season), (firstYearOnly ++ other.firstYearOnly).minOption))
     // days date the season themselves: a season alone beside them adds nothing
-    else if (other.isEmpty) this else if (isEmpty) other else new ScreeningDays((epochDays ++ other.epochDays).distinct.sorted)
-  override def equals(other: Any): Boolean = other match {
+    else if other.isEmpty then this else if isEmpty then other else new ScreeningDays((epochDays ++ other.epochDays).distinct.sorted)
+  override def equals(other: Any): Boolean = other.asMatchable match {
     case that: ScreeningDays => java.util.Arrays.equals(epochDays, that.epochDays) && seasonOnly == that.seasonOnly
     case _ => false
   }
   override def hashCode: Int = java.util.Arrays.hashCode(epochDays) * 31 + seasonOnly.##
   override def toString: String =
-    if (isUnknown) "ScreeningDays(unknown)" else seasonOnly.fold(days.mkString("ScreeningDays(", ", ", ")"))(s => s"ScreeningDays(season $s)")
+    if isUnknown then "ScreeningDays(unknown)" else seasonOnly.fold(days.mkString("ScreeningDays(", ", ", ")"))(s => s"ScreeningDays(season $s)")
 }
 
 object ScreeningDays {
@@ -53,14 +55,14 @@ object ScreeningDays {
   /** The month a performing season opens in. */
   val SeasonOpens = 7
   def of(days: Iterable[java.time.LocalDate]): ScreeningDays =
-    if (days.isEmpty) None
-    else if (days.exists(_ == UnreadDay)) Unknown
-    else if (days.exists(_ == SeasonOnlyDay)) days.filter(_ != SeasonOnlyDay).minOption.fold(None)(ofSeason)
+    if days.isEmpty then None
+    else if days.exists(_ == UnreadDay) then Unknown
+    else if days.exists(_ == SeasonOnlyDay) then days.filter(_ != SeasonOnlyDay).minOption.fold(None)(ofSeason)
     else new ScreeningDays(days.iterator.map(_.toEpochDay.toInt).toArray.distinct.sorted)
   /** No day, only the season `firstDay` falls in (and its year, [[ScreeningDays.firstYear]]): what a lean read knows of a
    *  film billing no stage work. Two films screening in one season are equal however their first days move — the year is
    *  outside equality and hash — so a day passing moves no listing. */
   def ofSeason(firstDay: java.time.LocalDate): ScreeningDays =
     new ScreeningDays(Array.emptyIntArray, Some(seasonOf(firstDay)), Some(firstDay.getYear))
-  private def seasonOf(day: java.time.LocalDate): Int = if (day.getMonthValue >= SeasonOpens) day.getYear else day.getYear - 1
+  private def seasonOf(day: java.time.LocalDate): Int = if day.getMonthValue >= SeasonOpens then day.getYear else day.getYear - 1
 }

@@ -113,7 +113,7 @@ private[identity] object FilmRecordDrafts {
    *  is Filmweb's own search's (`TmdbLessRatingLinks`), which keeps or drops it. */
   def heldLinks(cluster: Cluster, base: MovieRecord, anchor: String): MovieRecord = {
     val imdb = cluster.fallback.filter(_.source == "imdb").map(fallback => ImdbId(fallback.id))
-    val linked = (if (imdb == base.imdbId) base else base.copy(imdbId = imdb, imdbRating = None, data = base.data - Imdb))
+    val linked = (if imdb == base.imdbId then base else base.copy(imdbId = imdb, imdbRating = None, data = base.data - Imdb))
       .copy(wikidataId = cluster.fallback.collect { case ResolverDecision.Fallback("wikidata", id, _, _, _) => WikidataId(id) })
     cluster.fallback match {
       case Some(ResolverDecision.Fallback("filmweb", id, _, title, year))

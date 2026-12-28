@@ -45,7 +45,7 @@ object FamilyClosure {
 
   /** Each listing's family, numbered 0, 1, … in the order of each family's smallest listing —
    *  a function of the key set alone, never of the order `blockKeys` is given in. */
-  def families[K](blockKeys: Map[K, Set[String]])(implicit ord: Ordering[K]): Map[K, Int] = {
+  def families[K](blockKeys: Map[K, Set[String]])(using ord: Ordering[K]): Map[K, Int] = {
     val parent = scala.collection.mutable.HashMap.empty[String, String]
     def find(x: String): String = rootOf(parent, x)
     val listings = blockKeys.keys.toSeq.sorted
@@ -57,8 +57,8 @@ object FamilyClosure {
 
   /** The root of `x`'s set in the union-find `parent` (`x` its own set when new), the path to it compressed. */
   private def rootOf(parent: scala.collection.mutable.HashMap[String, String], x: String): String = {
-    @scala.annotation.tailrec def top(r: String): String = if (parent(r) == r) r else top(parent(r))
-    @scala.annotation.tailrec def compress(c: String, r: String): Unit = if (parent(c) != r) { val n = parent(c); parent(c) = r; compress(n, r) }
+    @scala.annotation.tailrec def top(r: String): String = if parent(r) == r then r else top(parent(r))
+    @scala.annotation.tailrec def compress(c: String, r: String): Unit = if parent(c) != r then { val n = parent(c); parent(c) = r; compress(n, r) }
     val r = top(parent.getOrElseUpdate(x, x))
     compress(x, r)
     r
@@ -67,7 +67,7 @@ object FamilyClosure {
   /** `x`'s and `y`'s sets in the union-find `parent` made one, under the smaller root. */
   private def union(parent: scala.collection.mutable.HashMap[String, String], x: String, y: String): Unit = {
     val (a, b) = (rootOf(parent, x), rootOf(parent, y))
-    if (a != b) { if (a < b) parent(b) = a else parent(a) = b }
+    if a != b then { if a < b then parent(b) = a else parent(a) = b }
   }
 
   /** Every edge that crosses a family boundary, in the edges' own order. O(edges). */

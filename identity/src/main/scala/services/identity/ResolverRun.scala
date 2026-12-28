@@ -49,7 +49,7 @@ private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutat
     private val roundA     = clustering.roundA(family, members, accepted)
     private val unaccepted = roundA.clusters.filter(_.forall(node => !accepted.contains(node.id)))
     private val votes: Map[NodeId, ResolverDecisions.Vote] =
-      if (mutation == Mutation.NoVoting) Map.empty else voting.votes(unaccepted, members, accepted, roundA.titleEdges, scope)
+      if mutation == Mutation.NoVoting then Map.empty else voting.votes(unaccepted, members, accepted, roundA.titleEdges, scope)
     /** Each listing of a facts-free cluster whose title family backs two films or more by its siblings' own statements
      *  ([[ClusterVoting.contested]]), with those films and their venues: report only. */
     def contested: Seq[(ListingKey, Map[TmdbId, Set[String]])] = voting.contested(unaccepted, members, accepted, roundA.titleEdges)

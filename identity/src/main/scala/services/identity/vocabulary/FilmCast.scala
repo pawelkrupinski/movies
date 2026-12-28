@@ -1,5 +1,7 @@
 package services.identity.vocabulary
 
+import scala.compiletime.asMatchable
+
 /** A film's top-billed cast as the cast MISMATCH reads it: each name of two words or more in
  *  Latin letters as its unordered pairs ([[ListedCast.pairsOf]]). Held as ONE array, each name its count of pairs and
  *  then the pairs (`[2, a, b, 1, c]` for the names `a b` and `c`): a model holds one record per candidate film, and an
@@ -9,24 +11,24 @@ final class FilmCast private (private val held: Array[Int]) {
   def namedBy(listed: ListedCast): Int = {
     // a walk of the array itself, no collection per call: every listing of a family asks it of every candidate's cast
     @scala.annotation.tailrec def count(at: Int, named: Int): Int =
-      if (at >= held.length) named
+      if at >= held.length then named
       else {
         val until = at + 1 + held(at)
-        count(until, if (listed.namesPairs(held, at + 1, until)) named + 1 else named)
+        count(until, if listed.namesPairs(held, at + 1, until) then named + 1 else named)
       }
     count(0, 0)
   }
   /** Each name's pairs, as a stored record keeps them ([[FilmCast.ofPairs]]). */
   def pairs: Seq[Seq[Int]] = names.map((from, until) => held.slice(from, until).toSeq)
-  override def equals(other: Any): Boolean = other match {
+  override def equals(other: Any): Boolean = other.asMatchable match {
     case that: FilmCast => java.util.Arrays.equals(held, that.held)
     case _              => false
   }
   /** What `java.util.Arrays.deepHashCode` gave the cast held as an array per name: the hash any map of records had. */
   override def hashCode: Int = {
-    @scala.annotation.tailrec def ownHash(pair: Int, until: Int, own: Int): Int = if (pair < until) ownHash(pair + 1, until, 31 * own + held(pair)) else own
+    @scala.annotation.tailrec def ownHash(pair: Int, until: Int, own: Int): Int = if pair < until then ownHash(pair + 1, until, 31 * own + held(pair)) else own
     @scala.annotation.tailrec def hashed(at: Int, hash: Int): Int =
-      if (at >= held.length) hash
+      if at >= held.length then hash
       else {
         val until = at + 1 + held(at)
         hashed(until, 31 * hash + ownHash(at + 1, until, 1))

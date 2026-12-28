@@ -30,7 +30,7 @@ object LargestFamilies {
 
   /** Each title key with the inputs the segment rule read: its spread and whether it is a whole title. */
   private def explained(key: String, context: CorpusContext): String =
-    if (key.startsWith("t:")) s"$key(spread ${context.segmentSpread(key.drop(2))}${if (context.wholeTitle(key.drop(2))) ", whole" else ""})" else key
+    if key.startsWith("t:") then s"$key(spread ${context.segmentSpread(key.drop(2))}${if context.wholeTitle(key.drop(2)) then ", whole" else ""})" else key
 
   /** The nodes of the family's largest piece once only the keys `kept` holds join it. */
   private def largestPieceKeeping(keysOf: Map[NodeId, Set[String]], kept: String => Boolean): Int =

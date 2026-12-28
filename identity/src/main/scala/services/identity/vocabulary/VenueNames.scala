@@ -12,7 +12,7 @@ import scala.util.hashing.MurmurHash3
  * listing, and a synopsis names a handful of people among hundreds of words.
  */
 final class VenueNames private (pairs: Array[Int]) extends SortedHashes[VenueNames](pairs) derives CanEqual {
-  protected def holding(sorted: Array[Int]): VenueNames = if (sorted.isEmpty) VenueNames.None else new VenueNames(sorted)
+  protected def holding(sorted: Array[Int]): VenueNames = if sorted.isEmpty then VenueNames.None else new VenueNames(sorted)
   protected def unit: String = "pairs"
 
   /** Does the text name `name` WHOLE: two words at least, every pair of its neighbouring words held — never a surname
@@ -29,11 +29,11 @@ object VenueNames {
     texts.foreach(text => collect(text, Words.Capitalised, found))
     cast.foreach(name => collect(name, Words.All, found))
     val all = found.result()
-    if (all.isEmpty) None else new VenueNames(SortedHashes.sortedDistinct(all, all.length))
+    if all.isEmpty then None else new VenueNames(SortedHashes.sortedDistinct(all, all.length))
   }
 
   /** Names as [[VenueNames.hashes]] gave them. */
-  def ofHashes(hashes: Seq[Int]): VenueNames = if (hashes.isEmpty) None else new VenueNames(SortedHashes.of(hashes))
+  def ofHashes(hashes: Seq[Int]): VenueNames = if hashes.isEmpty then None else new VenueNames(SortedHashes.of(hashes))
 
   /** The hashed pairs of `name`'s neighbouring words, case aside: a name of one word has none. */
   private[identity] def pairsOf(name: String): Array[Int] = {
@@ -44,7 +44,7 @@ object VenueNames {
 
   /** A letter folded as `TextNormalization.deburr` and lower case fold it — accents off, `ł` as `l` — looked up for the
    *  Latin letters, which is every name a venue in these countries prints; any other only lower-cased. */
-  private[identity] def fold(c: Char): Char = if (c < Folded.length) Folded(c) else Character.toLowerCase(c)
+  private[identity] def fold(c: Char): Char = if c < Folded.length then Folded(c) else Character.toLowerCase(c)
   // every code below U+0250 folds to exactly one char (VenueNamesSpec holds it)
   private val Folded: Array[Char] = Array.tabulate(0x0250)(code =>
     tools.TextNormalization.deburr(code.toChar.toString).toLowerCase(java.util.Locale.ROOT).charAt(0))
@@ -63,13 +63,13 @@ object VenueNames {
 
   /** The end of the word of letters and digits starting at `from` in `text`. */
   private[identity] def wordEnd(text: String, from: Int): Int = {
-    @scala.annotation.tailrec def past(end: Int): Int = if (end < text.length && Character.isLetterOrDigit(text.charAt(end))) past(end + 1) else end
+    @scala.annotation.tailrec def past(end: Int): Int = if end < text.length && Character.isLetterOrDigit(text.charAt(end)) then past(end + 1) else end
     past(from)
   }
 
   /** The folded word `text(from until to)`'s hash, as its String's would be, built char by char: no word is copied. */
   private[identity] def foldedHash(text: String, from: Int, to: Int): Int = {
-    @scala.annotation.tailrec def hashed(i: Int, h: Int): Int = if (i < to) hashed(i + 1, 31 * h + fold(text.charAt(i))) else h
+    @scala.annotation.tailrec def hashed(i: Int, h: Int): Int = if i < to then hashed(i + 1, 31 * h + fold(text.charAt(i))) else h
     hashed(from, 0)
   }
 
@@ -80,9 +80,9 @@ object VenueNames {
 
     def read(text: String): Unit = {
       @scala.annotation.tailrec def from(i: Int): Unit =
-        if (i < text.length) {
+        if i < text.length then {
           val c = text.charAt(i)
-          if (Character.isLetterOrDigit(c)) from(word(text, i))
+          if Character.isLetterOrDigit(c) then from(word(text, i))
           else { between(c); from(i + 1) }
         }
       from(0)
@@ -94,15 +94,15 @@ object VenueNames {
       // the run's last word ended at a hyphen: a name's lower-case part follows it ("Bong Joon-ho")
       val hyphened = from > 0 && text.charAt(from - 1) == '-'
       // prose: skipped unread, and it ends the run
-      if (words == Words.Capitalised && !Character.isUpperCase(text.charAt(from)) && !(inRun && hyphened)) inRun = false
+      if words == Words.Capitalised && !Character.isUpperCase(text.charAt(from)) && !(inRun && hyphened) then inRun = false
       else {
         val h = foldedHash(text, from, end)
-        if (inRun) into += pairHash(previous, h)
+        if inRun then into += pairHash(previous, h)
         previous = h; inRun = true
       }
       end
     }
 
-    private def between(c: Char): Unit = if (!joins(c)) inRun = false
+    private def between(c: Char): Unit = if !joins(c) then inRun = false
   }
 }

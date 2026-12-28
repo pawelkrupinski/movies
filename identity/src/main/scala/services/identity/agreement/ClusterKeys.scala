@@ -39,10 +39,10 @@ final class ClusterKeys(store: AgreementKeys) {
   def keyOf(decision: ResolverDecision): String = {
     val held = published.get()   // both generations from one read: a publish cannot land between them
     val now  = held.keyed.get(decision)
-    if (now != null) now
+    if now != null then now
     else {
       val before = held.before.get(decision)
-      if (before != null) before else StoredFamily.idOf(decision.members).value
+      if before != null then before else StoredFamily.idOf(decision.members).value
     }
   }
 

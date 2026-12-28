@@ -1,5 +1,7 @@
 package services.identity.vocabulary
 
+import scala.compiletime.asMatchable
+
 import scala.util.hashing.MurmurHash3
 
 /**
@@ -14,13 +16,13 @@ import scala.util.hashing.MurmurHash3
  */
 private[identity] object ContentHash {
 
-  def of(value: Any): Long = value match {
+  def of(value: Any): Long = value.asMatchable match {
     case absent if java.util.Objects.isNull(absent) => 0x9e3779b97f4a7c15L
     // The corpus-wide learned decorations every listing carries: the rules version's already
     // (`IncrementalResolver.rulesVersion`), so a change rebuilds every family. Walked per listing,
     // they were 9.5 s of a US take-up's digests.
     case _: TitleDecorations => 0xdL
-    case None                => 0x7L
+    case _: None.type       => 0x7L
     case Some(x)             => mix(of(x) + 0x8L)
     case c: Iterable[?]      => ofCollection(c)
     case p: Product          => p.productIterator.foldLeft(of(p.productPrefix))((acc, e) => mix(acc * 31 + of(e)))
@@ -38,12 +40,12 @@ private[identity] object ContentHash {
 
   /** A value neither an option, a collection nor a product: strings and numbers by value, anything else by its hash.
    *  None of these is a product or a collection, so [[of]] reaching them last is the order they were matched in. */
-  private def ofScalar(value: Any): Long = value match {
+  private def ofScalar(value: Any): Long = value.asMatchable match {
     case s: String           => (MurmurHash3.stringHash(s, 0x1b873593).toLong << 32) ^ (MurmurHash3.stringHash(s, 0x5bd1e995) & 0xffffffffL)
     case i: Int              => mix(i.toLong ^ 0x1L)
     case l: Long             => mix(l ^ 0x2L)
     case d: Double           => mix(java.lang.Double.doubleToLongBits(d) ^ 0x3L)
-    case b: Boolean          => if (b) 0x4L else 0x5L
+    case b: Boolean          => if b then 0x4L else 0x5L
     case c: Char             => mix(c.toLong ^ 0x6L)
     case other               => mix(other.hashCode.toLong ^ 0xcL)
   }

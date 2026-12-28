@@ -34,7 +34,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
     decision.film.isDefined && decision.members.nonEmpty &&
       (decision.basis == ResolverDecision.Basis.OwnMatch || decision.basis == ResolverDecision.Basis.PooledMatch)
   def correctability(decision: ResolverDecision): AgreementCorrections.Correctable =
-    if (correctable(decision)) AgreementCorrections.Correctable.Yes else AgreementCorrections.Correctable.No
+    if correctable(decision) then AgreementCorrections.Correctable.Yes else AgreementCorrections.Correctable.No
 
   /** The model's take, withdrawn or switched where the evidence against it says so ([[Correction.decide]]): the stored
    *  correction while its listings and rules stand and none of the answers it read was filed again since it was checked
@@ -58,7 +58,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
   /** `outcome`'s changes made, in the apply `pass`, the index and the waits — what the take waits on now noted in `pass`
    *  to ask: the families' questions, the IMDb ids, the posters; its correction. */
   private def applied(take: CorrectionRounds.ModelTake, outcome: CorrectionRounds.Outcome, pass: AgreementPass): Option[StoredCorrection] = {
-    if (outcome.spendsFresh) { pass.fresh(): Unit } // spending one from the budget is the work; its grant was decided with the outcome
+    if outcome.spendsFresh then { pass.fresh(): Unit } // spending one from the budget is the work; its grant was decided with the outcome
     outcome.afresh.foreach(filed(take, _, pass))
     correctionWaits.get(take.key).foreach(wait => pass.waitedOn(wait))
     outcome.correction
@@ -68,7 +68,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
   private def filed(take: CorrectionRounds.ModelTake, afresh: CorrectionFiling, pass: AgreementPass): Unit = {
     import take.{key, digest}
     val verdict = afresh.verdict(key, digest, decidedUnder)
-    if (!verdicts.get(key).contains(verdict)) { pass.moved += verdict; verdicts.file(verdict) }
+    if !verdicts.get(key).contains(verdict) then { pass.moved += verdict; verdicts.file(verdict) }
     verdicts.check(key, digest, pass.version)
     afresh.waiting.fold(correctionWaits -= key: Unit)(correctionWaits(key) = _)
   }

@@ -39,7 +39,7 @@ private[identity] final class AcceptanceStageRules(factRules: AcceptanceFactRule
     val relay   = relayOf(weighing)
     val records = weighing.eligible.filter(scored => RelayStage.recordOf(relay, scored.candidate.film))
     val aired   = records.filter(scored => relay.airedOn(scored.candidate.film))
-    if (aired.nonEmpty) aired
+    if aired.nonEmpty then aired
     else Some(records.filter(scored => relay.year.exists(scored.candidate.film.year.contains))).filter(_.sizeIs == 1).getOrElse(records)
   }
   /** The eligible records billing a relay under the banner the listing opens with ([[StageRelays.opensUnderItsBanner]]) that credit the

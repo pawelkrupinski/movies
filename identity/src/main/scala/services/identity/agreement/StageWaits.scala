@@ -23,7 +23,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
    *  its cluster's family questions or its fill's TMDB answers (`waiting`), and its take's correction's questions
    *  (`correctionWaits`). Read off the kept waits: a decision the stage does not wait on allocates nothing past its own. */
   def waitingOn(decision: ResolverDecision): WaitingOn =
-    if (decision.members.isEmpty) WaitingOn.model(decision)
+    if decision.members.isEmpty then WaitingOn.model(decision)
     else {
       val id = keyOf(decision)
       // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]], `triedNow`), never the apply's under way
@@ -49,7 +49,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
     // without an answer whose ask failed (`tried`), but a failure in its backoff is still pending, not absent (P1). Served as
     // the stage serves it; typed as what it is. A film taken while its correction still waits is Pending too: the
     // correction may move it (the property "refine each take as answers are only filed": Lalka 1001 -> 1002)
-    val stage = if (decision.members.isEmpty) Set.empty[Question] else stageWaits(keyOf(decision), decision, evidence.snapshot())
+    val stage = if decision.members.isEmpty then Set.empty[Question] else stageWaits(keyOf(decision), decision, evidence.snapshot())
     StageWaits.typed(decision, stage)
   }
 
@@ -95,7 +95,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
     val key = AgreementStage.correctionId(id)
     held(key).fold(Set.empty[Question]) { correction =>
       val asked = correction.asked.filterNot(givenUp)
-      if (checkedNow(key)) asked
+      if checkedNow(key) then asked
       else asked ++ correction.reads.iterator.collect {
         case (read, was) if evidence.readNow(read, now).exists(_ != was) => read
       }.flatMap(_.readQuestion)
@@ -124,20 +124,20 @@ object StageWaits {
    *  asked still, the take decided without it. */
   private[agreement] def waitingOf(decision: ResolverDecision, cluster: Option[ClusterWait], correction: Option[ClusterWait],
                                    hold: Option[StandingTakes.Hold], tried: => Question => Boolean): WaitingOn =
-    if (cluster.isEmpty && correction.isEmpty && hold.isEmpty) WaitingOn.model(decision)
+    if cluster.isEmpty && correction.isEmpty && hold.isEmpty then WaitingOn.model(decision)
     else
       WaitingOn(
         decision.unanswered,
         (cluster.fold(Set.empty[Question])(_.gaps) ++ correction.fold(Set.empty[Question])(_.gaps) ++
           hold.fold(Set.empty[Question])(_.waits)).filterNot(tried),
-        tmdb = if (cluster.exists(_.blindAt.isDefined)) WaitingOn.TmdbWait.Waiting else WaitingOn.TmdbWait.NotWaiting)
+        tmdb = if cluster.exists(_.blindAt.isDefined) then WaitingOn.TmdbWait.Waiting else WaitingOn.TmdbWait.NotWaiting)
 
   /** `decision`'s outcome with the questions the stage holds it pending on: as it stands when none, else Pending on them
    *  (a model's own awaited ones beside, for a take the model did not make). Pure: [[StageWaits.outcomeOf]] reads, this decides. */
   private def typed(decision: ResolverDecision, stage: Set[Question]): services.identity.measures.TakeOutcome =
     decision.outcome match {
-      case taken: services.identity.measures.TakeOutcome.Taken => if (stage.isEmpty) taken else services.identity.measures.TakeOutcome.Pending(stage)
-      case model                                  => if (stage.isEmpty) model else services.identity.measures.TakeOutcome.Pending(decision.awaits ++ stage)
+      case taken: services.identity.measures.TakeOutcome.Taken => if stage.isEmpty then taken else services.identity.measures.TakeOutcome.Pending(stage)
+      case model                                  => if stage.isEmpty then model else services.identity.measures.TakeOutcome.Pending(decision.awaits ++ stage)
     }
 
   /** A cluster (or a take's correction) waiting on answers: its listings' digest and the questions it waits on — where

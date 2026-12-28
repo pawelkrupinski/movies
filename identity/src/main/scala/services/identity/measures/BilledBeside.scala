@@ -27,7 +27,7 @@ private[identity] final class BilledBeside(raw: String, listing: Listing, films:
   // scenarzysta – reżyser"): the whole billing is the venue's programme of the director's films
   private val names    = films.flatMap(_.directors.getOrElse(Nil)).flatMap(TitleContainment.tokens).filter(_.length >= ListingShape.DirectorStem)
   /** The film's run of whole pieces, the first one: `(from, to)`, `to` exclusive. */
-  private val run      = (for { from <- words.indices.iterator; to <- (from + 1 to words.size).iterator if runsAsATitle(from, to) }
+  private val run      = (for  from <- words.indices.iterator; to <- (from + 1 to words.size).iterator if runsAsATitle(from, to) 
                             yield (from, to)).nextOption()
   /** The banner segment each piece is in: a colon or a pipe closes one. */
   private val segment  = segments.parts.indices.map(k => breaks.take(k).count(closesABanner))
@@ -133,8 +133,8 @@ private object BilledBeside {
    *  ("Living - Einma wirklich leben" of "Living - Einmal wirklich leben")? */
   private def spells(word: String, theirs: String): Boolean =
     word == theirs || (word.length >= 4 && theirs.length >= 4 && math.abs(word.length - theirs.length) <= 1 && {
-      val (short, long) = if (word.length <= theirs.length) (word, theirs) else (theirs, word)
-      if (short.length == long.length) short.indices.count(i => short(i) != long(i)) <= 1
+      val (short, long) = if word.length <= theirs.length then (word, theirs) else (theirs, word)
+      if short.length == long.length then short.indices.count(i => short(i) != long(i)) <= 1
       else { val at = short.indices.find(i => short(i) != long(i)).getOrElse(short.length); short.substring(at) == long.substring(at + 1) }
     })
 

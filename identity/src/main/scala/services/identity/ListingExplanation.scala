@@ -18,7 +18,7 @@ final case class ListingExplanation(node: String, family: Int, familyListings: I
         s"  decision: ${decision.render}") ++
       keys.map { case (key, why) => s"  key $key — $why" } ++
       dropped.map { case (piece, why) => s"  not a key: $piece — $why" } ++
-      (if (chain.isEmpty) Seq("  the family's heaviest node itself") else s"  in this family by:" +: chain.map { case (key, next) => s"    —$key→ $next" }) ++
+      (if chain.isEmpty then Seq("  the family's heaviest node itself") else s"  in this family by:" +: chain.map { case (key, next) => s"    —$key→ $next" }) ++
       candidates.take(8).map(candidate => s"  candidate ${candidate.render}")
 }
 
@@ -41,7 +41,7 @@ object ListingExplanation {
       val anchor   = members.minByOption(member => (-member.weight, member.id)).getOrElse(node)
       val decision = resolution.decisionOf(listing)
       ListingExplanation(node.label, familyOf(node.id), members.map(_.weight).sum, keyed.kept ++ accepted, keyed.dropped,
-        if (anchor eq node) Nil else chain(node, anchor, members, blockKeysOf), decision, scoredOf(node).map(NodeCandidates.CandidateScore.of(_, calibration)))
+        if anchor eq node then Nil else chain(node, anchor, members, blockKeysOf), decision, scoredOf(node).map(NodeCandidates.CandidateScore.of(_, calibration)))
     }
   }
 
@@ -52,10 +52,10 @@ object ListingExplanation {
     val byKey = members.flatMap(member => keysOf(member.id).map(_ -> member)).groupMap(_._1)(_._2)
     val via   = scala.collection.mutable.HashMap(node.id -> Option.empty[(String, EvidenceNode)])
     val queue = scala.collection.mutable.Queue(node)
-    while (queue.nonEmpty && !via.contains(anchor.id)) {
+    while queue.nonEmpty && !via.contains(anchor.id) do {
       val current = queue.dequeue()
       keysOf(current.id).toSeq.sorted.foreach(key => byKey.getOrElse(key, Nil).foreach { next =>
-        if (!via.contains(next.id)) { via(next.id) = Some(key -> current); queue.enqueue(next) } })
+        if !via.contains(next.id) then { via(next.id) = Some(key -> current); queue.enqueue(next) } })
     }
     // walked back from the anchor, each step prepended: the path comes out in order, node to anchor
     @scala.annotation.tailrec

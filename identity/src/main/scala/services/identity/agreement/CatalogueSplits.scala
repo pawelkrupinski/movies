@@ -25,7 +25,7 @@ object CatalogueSplits {
       s"${id.source} ${id.id} also names ${others.map((f, n) => s"$f (${listings(n)})").mkString(", ")}; this film ${listings(takes.size)}"
   }
 
-  private def listings(n: Int) = if (n == 1) "1 listing" else s"$n listings"
+  private def listings(n: Int) = if n == 1 then "1 listing" else s"$n listings"
 
   /** Every film a catalogue id's listings were taken as, where they were taken as at least two: one [[Split]] per (id,
    *  film), each listing counted once. */
@@ -37,7 +37,7 @@ object CatalogueSplits {
    *  as one film. */
   private def splitsOf(id: CatalogueId, carrying: Seq[Take]): Seq[Split] = {
     val byFilm = carrying.groupBy(_.film)
-    if (byFilm.sizeIs < 2) Nil
+    if byFilm.sizeIs < 2 then Nil
     else byFilm.toSeq.sortBy { case (film, ts) => (-ts.size, film) }.collect { case (film, ts @ (first +: _)) =>
       Split(id, film, first.record.title + first.record.year.fold("")(y => s" ($y)"), ts,
         byFilm.removed(film).toSeq.map((f, o) => f -> o.size).sortBy { case (f, n) => (-n, f) })

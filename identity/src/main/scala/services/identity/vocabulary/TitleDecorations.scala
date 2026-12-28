@@ -42,7 +42,7 @@ final case class TitleDecorations(prefixes: Set[Seq[String]], suffixes: Set[Seq[
    *  "Shrek" — or with a learned event TAIL it bills last cut off: "Punku + spotkanie z reżyserem" → "Punku".
    *  `MeasuredListing.shapes` repeats it to a fixpoint. */
   def strip(title: String): Seq[String] =
-    if (prefixes.isEmpty && suffixes.isEmpty && tails.isEmpty) Nil
+    if prefixes.isEmpty && suffixes.isEmpty && tails.isEmpty then Nil
     else (TitleDecorations.words(title).toSeq.flatMap { ws =>
       val tokens = ws.map(_._1)
       val n = tokens.size
@@ -56,7 +56,7 @@ final case class TitleDecorations(prefixes: Set[Seq[String]], suffixes: Set[Seq[
   /** `title` with every learned event tail it bills last cut off, with its join: "Punku + spotkanie z reżyserem +
    *  PJM" → "Punku". What a talk or a signed screening follows is one work, not a double bill. */
   def withoutTail(title: String): String =
-    if (tails.isEmpty) title
+    if tails.isEmpty then title
     else TitleDecorations.LastBillJoin.findFirstMatchIn(title).filter { m =>
       val piece = TitleContainment.tokens(title.substring(m.end))
       (1 to math.min(piece.size, TitleDecorations.TailRun)).exists(n => tails(piece.take(n)))
@@ -80,8 +80,8 @@ object TitleDecorations {
       TitleDecorations(of("prefix"), of("suffix"), of(Tail))
     }
   }
-  implicit val learnedFormat: OFormat[Learned]   = Json.format[Learned]
-  implicit val artefactFormat: OFormat[Artefact] = Json.format[Artefact]
+  given learnedFormat: OFormat[Learned]   = Json.format[Learned]
+  given artefactFormat: OFormat[Artefact] = Json.format[Artefact]
 
   val ResourcePath = "identity-decorations.json"
 

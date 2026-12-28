@@ -175,7 +175,7 @@ final class AgreementStage private[agreement] (
     last = last.filterNot(_ => turned)
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
-    if (waited) uncheckAttempted()
+    if waited then uncheckAttempted()
     AgreementStage.reused(AgreementStage.standing(last, reread, waited, unread.get()), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
@@ -215,7 +215,7 @@ final class AgreementStage private[agreement] (
     val pass = new AgreementPass(version, correctionsPerApply, backfillPerApply, startedAt)
     val apply = AgreementStage.Apply.of(loadedAt)
     clusterKeys.assign(resolution, apply, pass.keys, pass.merged)
-    if (apply == AgreementStage.Apply.First) loadedAt = Some(version)
+    if apply == AgreementStage.Apply.First then loadedAt = Some(version)
     pipeline.opened(version, apply)
     tmdbReads.begin()
     validating(pass)
@@ -261,9 +261,9 @@ final class AgreementStage private[agreement] (
    *  zero. A correction stands on its filings alone, and is not read. */
   private[agreement] def validating(pass: AgreementPass): Unit = {
     appliesSinceValidation += 1
-    if (appliesSinceValidation >= fullValidationEvery && !pressed()) {
+    if appliesSinceValidation >= fullValidationEvery && !pressed() then {
       appliesSinceValidation = 0
-      if (validatedFrom >= pipeline.heldCount) validatedFrom = 0
+      if validatedFrom >= pipeline.heldCount then validatedFrom = 0
       pass.validateFrom(validatedFrom, fullValidationBudget)
       validatedFrom += fullValidationBudget
     }
@@ -277,7 +277,7 @@ final class AgreementStage private[agreement] (
   // seconds included -- which it reports and nothing decides on; the decisions read only the apply's one reading.
   private def tellWaits(tell: Seq[services.identity.staging.StagingEvent] => Unit, before: Set[String], pass: AgreementPass): Unit = {
     val told = AgreementStage.waitEvents(before, waits.waitingClusters, pass, clock.millis(), waits.questionsOf)
-    if (told.nonEmpty) tell(told)
+    if told.nonEmpty then tell(told)
   }
 
   /** What the apply came to, for [[metrics]]. */
@@ -291,7 +291,7 @@ object AgreementStage {
   /** Which apply of the stage's life: its `First` (the boot's, which meets every cluster) or a later one. */
   enum Apply derives CanEqual { case First, Later }
   object Apply {
-    def of(loadedAt: Option[?]): Apply = if (loadedAt.isEmpty) First else Later
+    def of(loadedAt: Option[?]): Apply = if loadedAt.isEmpty then First else Later
   }
 
   /** The `last` apply, when nothing since asks to read again though the model hand over the same decisions: listings
@@ -320,7 +320,7 @@ object AgreementStage {
     val events = Vector.newBuilder[StagingEvent]
     (after -- before).toSeq.sorted.foreach(id => events += StagingEvent.Waiting(id, pass.inline.get(id).fold(now)(_._1), questionsOf(id)))
     pass.inline.toSeq.sortBy(_._1).foreach { case (id, (at, asked)) =>
-      if (!after(id) && !before(id)) { events += StagingEvent.Waiting(id, at, asked); events += StagingEvent.Settled(id, now) }
+      if !after(id) && !before(id) then { events += StagingEvent.Waiting(id, at, asked); events += StagingEvent.Settled(id, now) }
     }
     (before -- after).toSeq.sorted.filter(id => pass.seen(id) || pass.correcting(AgreementStage.correctionId(id)))
       .foreach(id => events += StagingEvent.Settled(id, now))

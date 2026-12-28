@@ -79,7 +79,7 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
   /** Is `family`'s answer to `question` still fresh? [[AgreementSnapshot.Freshness.NotAsked]] for a family not asked. */
   def freshOf(family: VoterFamily, question: String): AgreementSnapshot.Freshness =
     families.get(family).fold[AgreementSnapshot.Freshness](AgreementSnapshot.Freshness.NotAsked)(answers =>
-      if (answers.fresh(question)) AgreementSnapshot.Freshness.Fresh else AgreementSnapshot.Freshness.Stale)
+      if answers.fresh(question) then AgreementSnapshot.Freshness.Fresh else AgreementSnapshot.Freshness.Stale)
 
   /** `questions` were just asked ([[InlineAsker]]): each is read again from its source by the next reader. */
   def refetched(questions: Iterable[Question]): Unit = questions.foreach { question =>

@@ -14,19 +14,19 @@ object Backer {
   /** Leads the key of a KEPT listing's entry ([[Listing.isKept]]): it backs a film as any other does, but never toward
    *  overruling a present listing's feed link ([[VenueBacking.sources]]). */
   val Kept = '\u0002'
-  def apply(venue: String, source: String): String = if (source == venue) venue else s"$venue$Join$source"
+  def apply(venue: String, source: String): String = if source == venue then venue else s"$venue$Join$source"
   /** `listing`'s entry: its venue and whose claim its facts are, marked when it is kept. */
   def of(listing: services.identity.measures.Listing): String = {
     val key = apply(listing.venue, SourceReliability.claimOf(listing))
-    if (listing.isKept) s"$Kept$key" else key
+    if listing.isKept then s"$Kept$key" else key
   }
   def kept(key: String): Boolean = key.nonEmpty && key.charAt(0) == Kept
-  private def unmarked(key: String): String = if (kept(key)) key.substring(1) else key
-  def venue(marked: String): String  = { val key = unmarked(marked); val at = key.indexOf(Join); if (at < 0) key else key.substring(0, at) }
-  def source(marked: String): String = { val key = unmarked(marked); val at = key.indexOf(Join); if (at < 0) key else key.substring(at + 1) }
+  private def unmarked(key: String): String = if kept(key) then key.substring(1) else key
+  def venue(marked: String): String  = { val key = unmarked(marked); val at = key.indexOf(Join); if at < 0 then key else key.substring(0, at) }
+  def source(marked: String): String = { val key = unmarked(marked); val at = key.indexOf(Join); if at < 0 then key else key.substring(at + 1) }
   /** Whose statement a backer's facts are for counting venues: the page a listings site serves every venue it lists
    *  ([[SourceReliability.claimOf]]'s "p:" claim), else its venue. */
-  def origin(key: String): String = { val claim = source(key); if (claim.startsWith(SourceReliability.PageClaim)) claim else venue(key) }
+  def origin(key: String): String = { val claim = source(key); if claim.startsWith(SourceReliability.PageClaim) then claim else venue(key) }
 }
 
 /** The venues backing a film for every asker of the same title groups, each group's backing venues
@@ -66,7 +66,7 @@ final class VenueBacking(groups: Map[String, Seq[(String, MeasuredListing)]]) {
   private def readOf(group: String, f: Film, act: Authority.Act, as: Read): Set[String] =
     read.getOrElseUpdate((group, act, as), new java.util.IdentityHashMap[Film, Set[String]]()).computeIfAbsent(f, film => {
       reads += 1
-      backing(Seq(group), film).filter(Authority.counts(_, act)).map(if (as == Read.Origin) Backer.origin else Backer.source).toSet
+      backing(Seq(group), film).filter(Authority.counts(_, act)).map(if as == Read.Origin then Backer.origin else Backer.source).toSet
     })
   private var reads = 0
   /** How many (group, film, act, reading) backings were read: the cost the counts are paid, whoever asks how often. */
@@ -78,7 +78,7 @@ final class VenueBacking(groups: Map[String, Seq[(String, MeasuredListing)]]) {
       case Seq(only) => only
       case _         => sets.foldLeft(Set.empty[String])(_ ++ _)
     }
-    all.size - (if (all(but)) 1 else 0) - (if (besides != but && all(besides)) 1 else 0)
+    all.size - (if all(but) then 1 else 0) - (if besides != but && all(besides) then 1 else 0)
   }
 }
 

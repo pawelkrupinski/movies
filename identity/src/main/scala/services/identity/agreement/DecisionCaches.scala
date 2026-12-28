@@ -25,7 +25,7 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
   /** `now`, what the model's `decision` is taken as — `decision` itself while it is taken as it stands, else the object
    *  it was last taken as while the two are equal ([[takenAs]]). */
   def reused(decision: ResolverDecision, now: ResolverDecision): ResolverDecision =
-    if (now eq decision) decision
+    if now eq decision then decision
     else Option(takenAs.get(decision)).filter(_ == now).getOrElse { takenAs.put(decision, now); now }
 
   /** Why the decision's cluster is an event no film database holds, or `None` — read once per decision object. */
@@ -51,7 +51,7 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
   /** The listings as published, the people their own text names, and the venue detail page the picks read of each. */
   private def digestOf(listings: Seq[Listing]): Long =
     AgreementStage.digest(listings.map(l => l.sortKey + l.screenedSeason.fold("")(season => s"\u0002$season") +
-      (if (l.names.isEmpty) "" else s"\u0003${l.names.##}") +
+      (if l.names.isEmpty then "" else s"\u0003${l.names.##}") +
       evidence.detailMark(l)))
 
   /** Each model decision's billing piece ([[AgreementTakes.pieceOf]]), with the verdict and listings it was read of — a

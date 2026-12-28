@@ -42,10 +42,10 @@ object TakeCauses {
       val stoodOn = slots.iterator.flatMap(_.key) ++ reading.members(take.listing).iterator ++ Iterator(take.listing)
       val moved   = reading.republished.exists(again => stoodOn.exists(again))
       val asked   = reading.trigger.split('+').exists(EvidenceTriggers)
-      if (left || moved) TakeChange.Cause.Evidence
-      else if (!reading.ownTakes) TakeChange.Cause.Code
-      else if (asked) TakeChange.Cause.Evidence
-      else if (take.prior.isDefined) TakeChange.Cause.Code
+      if left || moved then TakeChange.Cause.Evidence
+      else if !reading.ownTakes then TakeChange.Cause.Code
+      else if asked then TakeChange.Cause.Evidence
+      else if take.prior.isDefined then TakeChange.Cause.Code
       else TakeChange.Cause.Regrouped
     }
 }

@@ -27,8 +27,8 @@ object Candidate {
     val best = Hit.best(hits)
     // A record that carries its popularity is the candidate's film itself: a copy restating it was a second Film per
     // recorded film beside the corpus's `records` (30k on worker-uk, 2026-10-07).
-    Candidate(tmdbId, record.answered.flatten.map(f => if (f.popularity.isDefined) f else f.copy(popularity = popularity)).getOrElse(
+    Candidate(tmdbId, record.answered.flatten.map(f => if f.popularity.isDefined then f else f.copy(popularity = popularity)).getOrElse(
       Film(best.fold("")(_.title), best.flatMap(_.originalTitle), Nil, best.flatMap(_.year),
-        popularity = popularity)), if (record.isAwaited) Record.Awaited else Record.Settled)
+        popularity = popularity)), if record.isAwaited then Record.Awaited else Record.Settled)
   }
 }

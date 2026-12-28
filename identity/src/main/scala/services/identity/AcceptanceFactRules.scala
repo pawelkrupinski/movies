@@ -149,7 +149,7 @@ private[identity] final class AcceptanceFactRules(weights: EvidenceWeights, titl
       !contradicted(candidate) && !candidate.category("director").contains("different"))
   /** Why no candidate is dated by the title: none, or the title dates no year. */
   private[identity] def undated(weighing: Weighing): String =
-    if (weighing.ranked.exists(_.number("titleYear.delta").isDefined)) "" else "the title dates no year"
+    if weighing.ranked.exists(_.number("titleYear.delta").isDefined) then "" else "the title dates no year"
 
   /** Is the listing's title, years aside, the candidate's own title or original title — or that
    *  title decorated along one edge ("La Fanciulla del West Encore" of the Met's "… 2026/27: La
@@ -186,7 +186,7 @@ private[identity] final class AcceptanceFactRules(weights: EvidenceWeights, titl
    *  "Innerspace", however its 120 minutes fit, beside the Gremlins it names. A translation the facts single out stands
    *  (PL "Fach" is Rossi's "Il Mestiere"). */
   private[identity] def anotherOfItsDirector(best: Scored, eligible: Seq[Scored]): Option[Scored] =
-    if (!best.category("title").contains("none") || !IdentityMeasures.sameDirector(best.measures) || inflects(best)) None
+    if !best.category("title").contains("none") || !IdentityMeasures.sameDirector(best.measures) || inflects(best) then None
     else eligible.find(other => (other ne best) && IdentityMeasures.sameDirector(other.measures) &&
       (other.titleNamesIt || (best.number("year.delta").isDefined && other.number("year.delta") == best.number("year.delta"))))
   /** Does a word of the billing inflect a word of the record's title ("Osobliwy świat Hieronymusa Boscha" of "The

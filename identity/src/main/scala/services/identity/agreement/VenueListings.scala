@@ -32,9 +32,9 @@ object VenueListings {
     // listings naming `film` so far
     @scala.annotation.tailrec
     def from(unknown: Boolean, film: Option[SourceRecord], naming: Int): Answer[Option[SourceRecord]] =
-      if (!each.hasNext)
+      if !each.hasNext then
         // half of them at least: one venue's programme speaks for no cluster of many
-        if (unknown) Answer.Unknown else Answer.Known(film.filter(_ => naming * 2 >= listings.size))
+        if unknown then Answer.Unknown else Answer.Known(film.filter(_ => naming * 2 >= listings.size))
       // a programme given up on (Failed) names nothing
       else named(each.next(), family, programme, record).failedAs(None) match {
         case Answer.Unknown                                                    => from(unknown = true, film, naming)
@@ -55,7 +55,7 @@ object VenueListings {
     val showings = programme(listing.venue)
     showings.flatMap { _ =>
       val records = onItsDays(listing, showings).map(film => film -> record(film))
-      if (records.exists(_._2 == Answer.Unknown)) Answer.Unknown
+      if records.exists(_._2 == Answer.Unknown) then Answer.Unknown
       else {
         val own = titleKeys(listing)
         records.collect { case (id, Answer.Known(Some(found))) if recordKeys(found.film).exists(own) =>

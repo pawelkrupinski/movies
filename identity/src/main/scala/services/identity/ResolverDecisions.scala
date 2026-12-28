@@ -55,7 +55,7 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
 
   private def keptApart(edges: Seq[ResolverEdge], ids: Set[NodeId], clusterIndex: Map[NodeId, Int]): Seq[String] =
     edges.filter(edge => !edge.must && (ids(edge.a) ^ ids(edge.b))).map { edge =>
-      val other = if (ids(edge.a)) edge.b else edge.a
+      val other = if ids(edge.a) then edge.b else edge.a
       s"kept apart from ${nodeById(other).label} (cluster ${clusterIndex(other)}): ${edge.reason}"
     }.distinct.sorted
 
@@ -67,8 +67,8 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
 
   private def bestRejected(read: ClusterDecisionFacts): Option[String] =
     read.scored.headOption.filter(scored => !read.film.contains(scored.candidate.tmdbId)).map { scored =>
-      val why = scored.denial.map(_.toString).orElse(scored.untaken).fold("")(reason => s", ${if (scored.denied) "denied" else "untaken"}: $reason,")
-      s"best ${if (scored.denied) "vetoed" else "rejected"} candidate ${scored.candidate.tmdbId} at ${ResolverDecision.percent(scored.probability)}$why (${calibration.explain(ListingFilm, scored.measures)})"
+      val why = scored.denial.map(_.toString).orElse(scored.untaken).fold("")(reason => s", ${if scored.denied then "denied" else "untaken"}: $reason,")
+      s"best ${if scored.denied then "vetoed" else "rejected"} candidate ${scored.candidate.tmdbId} at ${ResolverDecision.percent(scored.probability)}$why (${calibration.explain(ListingFilm, scored.measures)})"
     }
 
   /** The rules behind a cluster's decision ([[DecisionTrace]]): each node's own accepting rule, joins and cannot-links,
@@ -95,14 +95,14 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
     // A node a rule took is traced by its take; one none took, by what withheld a take: a sibling's withdrawal, the
     // refusals, the searches.
     val withheld: (Option[DecisionTrace.Refusal], Seq[DecisionTrace.Refusal], Seq[String]) =
-      if (accepted.isDefined) (None, Nil, Nil)
+      if accepted.isDefined then (None, Nil, Nil)
       else {
         val withdrawn = withdrawnOf(node)
         (withdrawn, withdrawn.toSeq ++ acceptance.refusals(own), searchedBy(node))
       }
     val (withdrawn, refusals, searched) = withheld
     // What it weighed: for a node no rule took, its five best candidates; for one a rule took, the runner-up it beat.
-    val shown    = if (accepted.isDefined) own.filterNot(scored => weighed.exists(_ eq scored)).take(1) else own.take(5)
+    val shown    = if accepted.isDefined then own.filterNot(scored => weighed.exists(_ eq scored)).take(1) else own.take(5)
     val blocker  = Option.when(accepted.isEmpty)(withdrawn.map(_ => "withdrawn:sibling-denies-film")
       .getOrElse(DecisionTrace.blockerOf(own, searched.exists(_.endsWith(": unanswered")), refusals)))
     // the best other film it weighed, by probability: what the take beat (or, taking none, its next best)

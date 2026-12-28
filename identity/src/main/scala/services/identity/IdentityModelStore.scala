@@ -63,7 +63,7 @@ final class InMemoryIdentityModelStore extends IdentityModelStore {
 /** The families in `identity_model_families` (one document per family, `_id` its [[StoredFamily.id]])
  *  and the rules version in `identity_model_meta`. Every call is awaited and lets a failure propagate. */
 final class MongoIdentityModelStore(db: MongoDatabase) extends IdentityModelStore {
-  import MongoIdentityModelStore._
+  import MongoIdentityModelStore.*
   private val Timeout = 60.seconds
   private lazy val collection: MongoCollection[Document] = db.getCollection[Document](FamiliesCollection)
   private lazy val meta: MongoCollection[Document]       = db.getCollection[Document](MetaCollection)
@@ -93,7 +93,7 @@ final class MongoIdentityModelStore(db: MongoDatabase) extends IdentityModelStor
    *  whole, each such move was its whole document in the oplog, ~230 MB/h across the countries — the oplog's largest
    *  source. The arrays a listing joins are [[bucketed]] so that the diff stays the size of what moved. */
   def replace(removed: Set[StoredFamilyId], added: Seq[StoredFamily]): Unit = {
-    if (removed.nonEmpty) { Await.result(collection.deleteMany(Filters.in("_id", removed.toSeq.map(_.value)*)).toFuture(), Timeout): Unit }
+    if removed.nonEmpty then { Await.result(collection.deleteMany(Filters.in("_id", removed.toSeq.map(_.value)*)).toFuture(), Timeout): Unit }
     added.grouped(WriteBatch).foreach { batch =>
       val docs    = batch.map(family => family.id.value -> DocumentDigest.of(encode(family), ContentField))
       val written = DocumentDigest.writeMoved(collection, docs, ContentField, Timeout) { (id, doc) =>
@@ -145,7 +145,7 @@ object MongoIdentityModelStore {
   /** [[bucketed]], each entry's bucket by the hash of `name`. */
   private def bucketedBy[A](entries: Seq[A])(name: A => String, encode: A => BsonValue): BsonArray = {
     val count = Integer.highestOneBit(math.max(1, entries.size / ListingsPerBucket))
-    if (count == 1) BsonArray.fromIterable(entries.map(encode))
+    if count == 1 then BsonArray.fromIterable(entries.map(encode))
     else {
       val buckets = Array.fill(count)(new BsonArray())
       entries.foreach(entry => buckets(Math.floorMod(name(entry).hashCode, count)).add(encode(entry)))
@@ -163,7 +163,7 @@ object MongoIdentityModelStore {
   /** A decision's members, bucketed when they are in the sorted order a reader of buckets restores; else as they
    *  stand. */
   private def members(keys: Seq[ListingKey]): BsonValue =
-    if (keys.lazyZip(keys.drop(1)).forall(ListingKey.ordering.lteq)) bucketed(keys)(identity, ListingKeyBson.encode)
+    if keys.lazyZip(keys.drop(1)).forall(ListingKey.ordering.lteq) then bucketed(keys)(identity, ListingKeyBson.encode)
     else ListingKeyBson.encodeAll(keys)
 
   private def strings(values: Iterable[String]) = BsonArray.fromIterable(values.toSeq.sorted.map(BsonString(_)))
@@ -247,7 +247,7 @@ object MongoIdentityModelStore {
       case "members"       => members = Some(reader.readInt64())
       case _               => reader.skipValue()
     }
-    def inputs: Option[TitleFormInputs] = for (k <- keys; s <- searches) yield TitleFormInputs(k, s)
+    def inputs: Option[TitleFormInputs] = for k <- keys; s <- searches yield TitleFormInputs(k, s)
   }
 
   /** One instance of each listing key and each node text per family: the `nodes` pairs repeat the `listings` keys

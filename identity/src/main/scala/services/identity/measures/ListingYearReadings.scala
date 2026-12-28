@@ -27,7 +27,7 @@ private[identity] object ListingYearReadings {
   private def anniversaryFilmDated(l: MeasuredListing, f: Film, m: Map[String, Measure]): Map[String, Measure] =
     l.anniversaryFilmYear match {
       case Some(dated) if m("year.delta") == MissingListing && f.year.exists(FactRelations.yearsNear(dated, _)) =>
-        val anniversary = if (f.year.contains(dated - 1)) dated - 1 else dated
+        val anniversary = if f.year.contains(dated - 1) then dated - 1 else dated
         m ++ Map("year.delta" -> delta(Some(anniversary), f.year), "year.distance" -> absDelta(Some(anniversary), f.year))
       case _ => m
     }
@@ -48,9 +48,9 @@ private[identity] object ListingYearReadings {
   private def yearBound(l: MeasuredListing, f: Film, country: Option[String], corroboratingVenues: Int, m: Map[String, Measure]): Map[String, Measure] =
     l.dating.yearUpperBound.filter(_ => l.year.isEmpty && corroboratingVenues == 0) match {
       case Some(bound) =>
-        val released = if (f.releases.isEmpty) f.year else f.closestYear(bound, country)
-        if (released.exists(_ - bound > YearWindow.PublishedAdjacency)) m ++ Map("year.delta" -> delta(Some(bound), released), "year.distance" -> absDelta(Some(bound), released))
-        else if (f.year.contains(bound)) m ++ Map("year.delta" -> delta(Some(bound), f.year), "year.distance" -> absDelta(Some(bound), f.year))
+        val released = if f.releases.isEmpty then f.year else f.closestYear(bound, country)
+        if released.exists(_ - bound > YearWindow.PublishedAdjacency) then m ++ Map("year.delta" -> delta(Some(bound), released), "year.distance" -> absDelta(Some(bound), released))
+        else if f.year.contains(bound) then m ++ Map("year.delta" -> delta(Some(bound), f.year), "year.distance" -> absDelta(Some(bound), f.year))
         else m
       case None => m
     }
@@ -62,7 +62,7 @@ private[identity] object ListingYearReadings {
    *  overlap, it was denied, and the denial withdrew the record from every relay title-linked to it. Against any other
    *  record — the 2021/22 season's, the house's 2013 recording — the year stays the venue's fact. */
   private def premiereYear(l: MeasuredListing, f: Film, m: Map[String, Measure]): Map[String, Measure] =
-    if (l.year.isDefined && StageSeasonRecords.screenedSeasonRecord(l, f)) m ++ PublishedYear.map(_ -> MissingListing) else m
+    if l.year.isDefined && StageSeasonRecords.screenedSeasonRecord(l, f) then m ++ PublishedYear.map(_ -> MissingListing) else m
 
   /** `m` with the published year absent when it is the year of an ANNIVERSARY the title bills: ES "Drácula. 30
    *  Aniversario" (original title "Bram Stoker's Dracula 30th Anniversary"), dated 2022, is Coppola's 1992 film — its
@@ -99,8 +99,8 @@ private[identity] object ListingYearReadings {
    *  Live im Kino: Manon" at 264 minutes is the Met's revival of Laurent Pelly's staging, not his
    *  232-minute 2019 recording. */
   private def screeningYearAbsent(l: MeasuredListing, f: Film, title: Category, m: Map[String, Measure]): Map[String, Measure] =
-    if (TitledRelations(title.value) && ownAgreement(m)._2("year") && !runtimeContradicts(m) &&
-        f.directorCredits.exists(CreditRelation.onePerson(l.creditsBesideYear, _)))
+    if TitledRelations(title.value) && ownAgreement(m)._2("year") && !runtimeContradicts(m) &&
+        f.directorCredits.exists(CreditRelation.onePerson(l.creditsBesideYear, _)) then
       m ++ PublishedYear.map(_ -> MissingListing)
     else m
 }

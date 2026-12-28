@@ -25,7 +25,7 @@ private[identity] object ReleaseVeto {
    *  pools have no namesake TMDB dates no release of there: they are told so without building anything. */
   def of(country: String, scored: Seq[Scored], namesake: Scored => Boolean, backed: Scored => Boolean): Map[TmdbId, Denial] = {
     def released(s: Scored, in: Boolean) = s.candidate.film.knownReleasedIn(country, in)
-    if (!scored.exists(s => released(s, in = false) && namesake(s))) Map.empty
+    if !scored.exists(s => released(s, in = false) && namesake(s)) then Map.empty
     else scored.find(s => released(s, in = true) && namesake(s)).fold(Map.empty[TmdbId, Denial]) { shown =>
       scored.iterator.filter(s => released(s, in = false) && namesake(s) && !backed(s))
         .map(s => s.candidate.tmdbId -> why(country, shown.candidate.tmdbId)).toMap
@@ -43,7 +43,7 @@ private[identity] object ReleaseVeto {
    *  and only a digital German release of the remake. */
   def ofCurrent(country: String, season: Option[Int], scored: Seq[Scored], namesake: Scored => Boolean,
                 ownBacked: Scored => Boolean): Map[TmdbId, Denial] = season.fold(Map.empty[TmdbId, Denial]) { season =>
-    if (!scored.exists(s => namesake(s) && streamedOnly(s, country, season))) Map.empty
+    if !scored.exists(s => namesake(s) && streamedOnly(s, country, season)) then Map.empty
     else scored.find(s => namesake(s) && cinemaReleases(s, country).exists(r => r.year == season || r.year == season + 1)).fold(Map.empty[TmdbId, Denial]) { shown =>
       scored.iterator.filter(s => s.candidate.tmdbId != shown.candidate.tmdbId && namesake(s) && streamedOnly(s, country, season) && !ownBacked(s))
         .map(s => s.candidate.tmdbId -> why(country, shown.candidate.tmdbId)).toMap

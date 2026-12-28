@@ -33,10 +33,10 @@ final class FamilyIdentification(normalizer: TitleNormalizer, calibration: Ident
    *  with what it leans to. */
   private def verdictOf(scored: IdentityResolver.Scored, lookups: FamilyLookups, held: FamilyResolveKeys.Held): Answer[FamilyVerdict] = {
     val resolution = scored.resolution
-    if (resolution.unknownQueries > 0 || resolution.unknownFilms > 0) Answer.Unknown
+    if resolution.unknownQueries > 0 || resolution.unknownFilms > 0 then Answer.Unknown
     else resolution.decisions.flatMap(_.film).distinct match {
       case Seq(number) =>
-        (for { id <- lookups.idOf(number); answered <- held.record(id).answered; record <- answered }
+        (for  id <- lookups.idOf(number); answered <- held.record(id).answered; record <- answered 
           yield FamilyVerdict(held.family, Some(FamilyPick(held.family, id, record)), lookups.weighed))
           .toAnswer
       case _ => // none, or the family splits the cluster: no one film

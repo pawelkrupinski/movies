@@ -144,11 +144,11 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val heldUnindexed = mutable.HashSet.empty[ListingKey]
     held.foreach { k =>
       entries.get(k) match {
-        case Some(e) => e.heldAt = heldMark; if (e.listing == null) { keys += k; () }
+        case Some(e) => e.heldAt = heldMark; if e.listing == null then { keys += k; () }
         case None    => heldUnindexed += k; keys += k; ()
       }
     }
-    entries.valuesIterator.foreach(e => if (e.listing != null && e.heldAt != heldMark) keys += e.key)
+    entries.valuesIterator.foreach(e => if e.listing != null && e.heldAt != heldMark then keys += e.key)
     heldUnindexed
   }
 
@@ -165,7 +165,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
                          byKeyAt: mutable.HashMap[String, Map[ListingKey, ProjectedListing]], outside: mutable.HashSet[ListingKey]): Unit = {
     val live = venues.iterator.map(_._1).toSet
     venues.foreach { case (venue, listings) =>
-      if (!venueListings.get(venue).exists(_ eq listings)) readVenue(venue, listings, keys, byKeyAt, outside)
+      if !venueListings.get(venue).exists(_ eq listings) then readVenue(venue, listings, keys, byKeyAt, outside)
     }
     venueListings.keys.filterNot(live).toSeq.foreach { venue =>
       keys ++= at(venue, byKeyAt).keys
@@ -179,8 +179,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
                         byKeyAt: mutable.HashMap[String, Map[ListingKey, ProjectedListing]], outside: mutable.HashSet[ListingKey]): Unit = {
     val was = at(venue, byKeyAt)
     val now = oneByKey(listings)
-    was.foreach { case (k, l) => if (!now.get(k).exists(n => (n eq l) || n == l)) keys += k }
-    now.keysIterator.foreach(k => if (!was.contains(k)) keys += k)   // new to its venue
+    was.foreach { case (k, l) => if !now.get(k).exists(n => (n eq l) || n == l) then keys += k }
+    now.keysIterator.foreach(k => if !was.contains(k) then keys += k)   // new to its venue
     now.foreach { case (k, n) => entries.listingAt(k).foreach(rereadUnmoved(k, _, n, outside)) }
     venueListings(venue) = listings
     byKeyAt(venue) = now
@@ -189,8 +189,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   /** An unmoved listing read again is a new object of the same value: index that one, so the old read is not kept — its
    *  key added to `outside` when it moved where the model's equality does not look. */
   private def rereadUnmoved(k: ListingKey, l: ProjectedListing, n: ProjectedListing, outside: mutable.HashSet[ListingKey]): Unit =
-    if ((l ne n) && l == n) {
-      if (Listing.movedOutsideEquality(l.listing, n.listing)) outside += k
+    if (l ne n) && l == n then {
+      if Listing.movedOutsideEquality(l.listing, n.listing) then outside += k
       rekey(l, n)
     }
 
@@ -200,11 +200,11 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
                         heldUnindexed: mutable.HashSet[ListingKey]): mutable.HashSet[ListingKey] = {
     val republished = mutable.HashSet.empty[ListingKey]   // whose published listing moved
     keys.foreach { k =>
-      val listing = (if (venueListings.contains(k.venue)) at(k.venue, byKeyAt).get(k) else None).filter(_ => isHeld(k, heldUnindexed))
+      val listing = (if venueListings.contains(k.venue) then at(k.venue, byKeyAt).get(k) else None).filter(_ => isHeld(k, heldUnindexed))
       val was = entries.listingAt(k)
-      if (listing != was) {
+      if listing != was then {
         republished += k
-        for (old <- was; now <- listing) keepFormer(k, old, now)
+        for old <- was; now <- listing do keepFormer(k, old, now)
         was.foreach(unslot(k, _))
         listing.fold(entries.unpublish(k))(place(k, _))
       }
@@ -216,7 +216,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  another poster. */
   private def keepFormer(k: ListingKey, old: ProjectedListing, now: ProjectedListing): Unit = {
     val before = Listing.factsAlone(old.listing)
-    if (before != Listing.factsAlone(now.listing) || old.listing.poster != now.listing.poster) { former.put(k, before): Unit }
+    if before != Listing.factsAlone(now.listing) || old.listing.poster != now.listing.poster then { former.put(k, before): Unit }
   }
 
   /** `k` out of the slot its `old` listing was at. */
@@ -243,13 +243,13 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val reslot  = mutable.HashSet.empty[ListingKey]      // whose previous film may have moved
     val now     = stored.iterator.map(r => r.id -> r).toMap
     storedById.foreach { case (id, was) =>
-      if (!restoredAsWas(id, was, now.get(id))) {
+      if !restoredAsWas(id, was, now.get(id)) then {
         films += id
         freed += ProjectionScope.plainKey(was.key(normalizer))
         now.get(id).fold(unstore(id, reslot))(is => restore(is, reslot))
       }
     }
-    now.foreach { case (id, is) => if (!storedById.contains(id)) restore(is, reslot) }
+    now.foreach { case (id, is) => if !storedById.contains(id) then restore(is, reslot) }
     (films, freed, reslot)
   }
 
@@ -269,7 +269,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val touched = mutable.HashSet.empty[ClusterId]
     val gone    = dropGone(resolved, touched)
     fileResolved(resolved, touched)
-    replaced = if (gone.isEmpty) Map.empty else gone.iterator.flatMap { d =>
+    replaced = if gone.isEmpty then Map.empty else gone.iterator.flatMap { d =>
       d.members.iterator.filter(k => entries.get(k).exists(e => e.decision != null && e.decision.film != d.film))
         .map(k => k -> TakeChange.Prior.of(d, k))
     }.toMap
@@ -282,7 +282,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val current = new java.util.IdentityHashMap[ResolverDecision, java.lang.Boolean](resolved.size * 2)
     resolved.foreach(d => current.put(d, java.lang.Boolean.TRUE))
     val gone    = mutable.ArrayBuffer.empty[ResolverDecision]
-    decisions.forEach((d, _) => if (!current.containsKey(d)) gone += d)
+    decisions.forEach((d, _) => if !current.containsKey(d) then gone += d)
     gone.foreach { d =>
       val id = decisions.remove(d)
       touched += id
@@ -295,7 +295,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   /** Every decision of `resolved` new to the index filed, its cluster added to `touched`. */
   private def fileResolved(resolved: Seq[ResolverDecision], touched: mutable.HashSet[ClusterId]): Unit =
     resolved.foreach { d =>
-      if (!decisions.containsKey(d)) {
+      if !decisions.containsKey(d) then {
         val id = ClusterId.of(d)
         decisions.put(d, id)
         touched += id
@@ -310,11 +310,11 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     touched.foreach { id =>
       val was  = clusters.get(id)
       val next = Cluster.of(id, decisionsOf.getOrElse(id, Nil), entries.isPublished).map(c => c.copy(members = c.members.map(canonical)))
-      if (next != was) {
+      if next != was then {
         refile(id, was, next)
         next.foreach(regrouped ++= _.members)
       }
-      if (decisionsOf.get(id).exists(_.isEmpty)) { decisionsOf.remove(id): Unit }
+      if decisionsOf.get(id).exists(_.isEmpty) then { decisionsOf.remove(id): Unit }
     }
     regrouped
   }
@@ -322,7 +322,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   /** Cluster `id` moved from `was` to `next`: its listings re-filed. A listing that left it is gone, or in a cluster
    *  that moved too: the clusters partition. */
   private def refile(id: ClusterId, was: Option[Cluster], next: Option[Cluster]): Unit = {
-    was.foreach(_.members.foreach(k => if (entries.get(k).exists(_.cluster == id)) entries.uncluster(k)))
+    was.foreach(_.members.foreach(k => if entries.get(k).exists(_.cluster == id) then entries.uncluster(k)))
     next match {
       case Some(c) => clusters = clusters.updated(id, c); c.members.foreach(entries.cluster(_, id))
       case None    => clusters = clusters - id
@@ -368,7 +368,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
             val joined = entries.get(k).flatMap(e => Option(e.cluster)).exists { id =>
               clusterPlaced.getOrElseUpdate(id, clusters.get(id).exists(_.members.exists(wasPlaced)))
             }
-            Some(TakeChange(k, None, None, now.tmdbId, placing = if (joined) TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster))
+            Some(TakeChange(k, None, None, now.tmdbId, placing = if joined then TakeChange.Placing.JoinedPlaced else TakeChange.Placing.NewCluster))
         }
       }
     }.toSeq.sortBy(_.listing)
@@ -384,7 +384,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   private def rekey(was: ProjectedListing, now: ProjectedListing): Unit = {
     val k = now.listing.key
     entries.publish(now)
-    if (k ne was.listing.key) {
+    if k ne was.listing.key then {
       entries.previousAt(k).foreach(ref => listingsOf = listingsOf.updatedWith(ref.id)(_.map(_ - k + k)))
       slots.get(StoredFilmSlots.slotOf(now.listing, normalizer)).filter(_.keys.contains(k)).foreach(slot => slot.keys = slot.keys - k + k)
       entries.get(k).flatMap(e => Option(e.cluster)).foreach { id =>
@@ -409,7 +409,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
             at.films.values.toSeq.flatMap { case (ref, source) => storedById.get(ref.id).flatMap(_.record.data.get(source)).map(ref -> _) }, normalizer, latestYear)))
       }
       val was = entries.previousAt(k)
-      if (next != was) {
+      if next != was then {
         moved += k
         before.foreach(_.getOrElseUpdate(k, was))
         was.foreach(r => listingsOf = listingsOf.updatedWith(r.id)(_.map(_ - k).filter(_.nonEmpty)))
@@ -458,8 +458,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     // slots) re-pointed every listing at every slot of theirs for nothing. Of a film written as patched from its last
     // draft, only the `touched` sources can differ from the record held (the written one, as nothing else wrote it since:
     // [[ProjectedFilm.touched]]), and only they are compared — the same on them, the same everywhere.
-    if (storedById.get(id).exists(was => was.record.tmdbId == r.record.tmdbId && pickedAlike(was, r, touched) &&
-        layoutOf(was, touched).toSet == layoutOf(r, touched).toSet)) {
+    if storedById.get(id).exists(was => was.record.tmdbId == r.record.tmdbId && pickedAlike(was, r, touched) &&
+        layoutOf(was, touched).toSet == layoutOf(r, touched).toSet) then {
       storedById = storedById.updated(id, r)
     } else {
       val slots  = r.record.data.toSeq.map { case (source, sd) => source -> StoredSlots.slotOf(source, sd) }

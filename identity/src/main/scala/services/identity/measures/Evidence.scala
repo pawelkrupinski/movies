@@ -28,7 +28,7 @@ final case class Evidence(title: String, cleanTitle: String, rawTitle: String, y
       screeningsSeason.filter(season => TitleSeason.of(Seq(title, rawTitle)) != TitleSeason.of(Seq(title, rawTitle), screeningsSeason) ||
         (!broadcastSeason.contains(season) && !screenedSeason.contains(season) && StageSeasonRecords.readsItsScreeningsSeason(measured)))
         .fold("")(season => s"\u0000screenings:$season") +
-      (if (airDays.isEmpty) "" else airDays.mkString("\u0000aired:", ",", "")) +
+      (if airDays.isEmpty then "" else airDays.mkString("\u0000aired:", ",", "")) +
       // only where a venue bills one, so every other listing keeps its key
       certificate.fold("")(c => s"\u0000certificate:$c") +
       // only where a source bounds the year, so every other listing keeps its key
@@ -69,11 +69,11 @@ object Evidence {
     cleanTitle    = listing.cleanTitle,
     rawTitle      = listing.rawTitle,
     year          = listing.year.orElse(detail.flatMap(_.year)),
-    directors     = (if (listing.directors.nonEmpty) listing.directors
+    directors     = (if listing.directors.nonEmpty then listing.directors
                      else detail.map(_.directors.flatMap(Listing.credited).filter(_.nonEmpty).distinct).getOrElse(Nil)).sorted,
     runtime       = listing.runtime.filter(models.FilmRuntime.plausible).orElse(detail.flatMap(_.runtime).filter(models.FilmRuntime.plausible)),
     originalTitle = listing.originalTitle.orElse(detail.flatMap(_.originalTitle)),
-    countries     = (if (listing.countries.nonEmpty) listing.countries else detail.map(_.countries).getOrElse(Nil)).distinct.sorted,
+    countries     = (if listing.countries.nonEmpty then listing.countries else detail.map(_.countries).getOrElse(Nil)).distinct.sorted,
     decorations   = decorations,
     searchTitle   = listing.searchTitle,
     properTitle   = listing.properTitle,

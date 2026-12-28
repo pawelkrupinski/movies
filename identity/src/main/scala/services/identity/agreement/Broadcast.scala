@@ -46,7 +46,7 @@ object Broadcast {
   def take(listings: Seq[Listing], measured: Listing => MeasuredListing, records: Seq[(TmdbId, Film)],
            productions: () => Answer[Seq[Film]] = () => Answer.Known(Nil))(
       undated: TmdbId => Boolean = _ => false): Either[Seq[TmdbId], Option[Taken]] =
-    if (listings.exists(_.screenings.isUnknown)) Left(Nil)
+    if listings.exists(_.screenings.isUnknown) then Left(Nil)
     else billed(listings, measured).fold[Either[Seq[TmdbId], Option[Taken]]](Right(None)) { (days, billing) =>
       credited(billing, records, productions).failedAs(Nil) match {
         case Answer.Unknown | Answer.Failed => Left(Nil) // failedAs leaves no Failed
@@ -61,7 +61,7 @@ object Broadcast {
 
   /** The films databases' productions, read only for a record every listing's `billing` fits but by its banner. */
   private def credited(billing: Seq[Billing], records: Seq[(TmdbId, Film)], productions: () => Answer[Seq[Film]]): Answer[Seq[Film]] =
-    if (!records.exists { case (_, film) => billing.forall(_.fitsButTheHouse(film)) && !billing.forall(_.fits(film, Nil)) })
+    if !records.exists { case (_, film) => billing.forall(_.fitsButTheHouse(film)) && !billing.forall(_.fits(film, Nil)) } then
       Answer.Known(Nil) else productions()
 
   /** How long a relay's encores run after TMDB dates its broadcast. */
@@ -90,14 +90,14 @@ object Broadcast {
     def tiedToTaken(listing: Listing) =
       IdentityMeasures.titleYearOf(Seq(listing.title, listing.rawTitle).distinct).exists(taken.year.contains) ||
         ListingShape.venueStated(listing) && (listing.year.exists(taken.year.contains) || FactRelations.samePerson(listing.directors, taken.directors.getOrElse(Nil)))
-    for {
+    for
       first <- days.first
       last  <- days.lastDay
       aired <- taken.released.filter(_.isBefore(run(first)))
       if listings.forall(listing => ListingShape.billsAHouse(listing) && StageRelays.billing(measured(listing), taken).isDefined &&
         !tiedToTaken(listing))
       (newerOn, newer) <- newerOf(others, taken, aired, run(first), last)
-    } yield s"it screens from $first, over a year after its record was broadcast ($aired), and ${newer.titled} was broadcast $newerOn"
+    yield s"it screens from $first, over a year after its record was broadcast ($aired), and ${newer.titled} was broadcast $newerOn"
   }
 
   /** The latest of `others` carrying `taken`'s very title, broadcast after it (`aired`) within the relay's run (`from`,
@@ -147,7 +147,7 @@ object Broadcast {
       val own      = listings.map(listing => Billing.of(listing, measured(listing)))
       // a listing crediting nobody is credited as its cluster's listings credit the production: the model joined it to them
       val credited = own.flatMap(_.listing.directors).distinct
-      days -> own.map(b => if (b.listing.directors.isEmpty) b.copy(credited = credited) else b)
+      days -> own.map(b => if b.listing.directors.isEmpty then b.copy(credited = credited) else b)
     }
   }
 
@@ -200,8 +200,8 @@ object Broadcast {
     def of(listing: Listing, measured: MeasuredListing): Billing = {
       val titles = Seq(listing.title, listing.rawTitle).distinct.map(tagApart)
       val named  = measured.seasonYear.isDefined
-      val stated = if (ListingShape.venueStated(listing)) measured else services.identity.measures.Evidence.of(listing, None).measured
-      Billing(if (named) StageRelays.stageWorksBilledInSeason(titles) else StageRelays.stageWorksBilled(titles), measured.seasonYear, bannerOf(titles, StageRelays.billedIn(_, named, housed = true).nonEmpty), measured,
+      val stated = if ListingShape.venueStated(listing) then measured else services.identity.measures.Evidence.of(listing, None).measured
+      Billing(if named then StageRelays.stageWorksBilledInSeason(titles) else StageRelays.stageWorksBilled(titles), measured.seasonYear, bannerOf(titles, StageRelays.billedIn(_, named, housed = true).nonEmpty), measured,
         stated, measured.directors)
     }
 

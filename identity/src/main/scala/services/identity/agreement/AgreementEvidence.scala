@@ -50,7 +50,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   val venues: IdentityLookups = new VenuePageLookups(sources.venuePages)
 
   /** `listing`'s venue detail page as a cluster's digest reads it ([[AgreementPipeline]]): none without one. */
-  def detailMark(listing: Listing): String = if (venues.hasDetail(listing)) "\u0001" + venues.detail(listing) else ""
+  def detailMark(listing: Listing): String = if venues.hasDetail(listing) then "\u0001" + venues.detail(listing) else ""
   /** The listing with the year, directors, running time, original title and countries its venue's own page states where
    *  the listing does not ([[services.identity.Evidence.of]], as the model reads it): what the agreement's listing votes
    *  and title check read, never what rules a film out ([[Agreement.agreed]]). PL "The Taxidermist | Splat!FilmFest" bills no director; its page credits Paulo Nascimento.
@@ -60,7 +60,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** Is there a TMDB to read at all? A harness without one reads no poster and no candidate. */
   def hasTmdb: Boolean = sources.tmdbLookups.isDefined
-  def tmdb: AgreementEvidence.Tmdb = if (hasTmdb) AgreementEvidence.Tmdb.Present else AgreementEvidence.Tmdb.Absent
+  def tmdb: AgreementEvidence.Tmdb = if hasTmdb then AgreementEvidence.Tmdb.Present else AgreementEvidence.Tmdb.Absent
 
   /** TMDB's lookups as the apply under way reads them, its [[answers]]' ([[lookedIn]]). */
   def looked: Option[IdentityLookups] = lookedIn(answers)
@@ -172,7 +172,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def wasAttempted(question: Question): Boolean = attempted(question)
   /** Whether `question` was attempted, as an [[Dependency.Attempted]] read reads it. */
   private def attemptRead(question: Question): Answer[String] =
-    if (attempted(question)) Dependency.AttemptMade else Dependency.AttemptNotMade
+    if attempted(question) then Dependency.AttemptMade else Dependency.AttemptNotMade
   def wasTried(question: Question): Boolean     = tried(question)
   /** The keys every decision shares as `now` holds them -- a unit of work's own snapshot ([[snapshot]]) -- rather than the
    *  apply's: what that unit's decisions read their keys of. */

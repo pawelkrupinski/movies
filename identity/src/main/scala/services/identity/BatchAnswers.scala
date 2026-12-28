@@ -32,7 +32,7 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
     Option(prior) match {
       case None => asked(question, mine)(ask)
       case Some(other) =>
-        if ((other.asker eq Thread.currentThread) && !other.answer.isDone) ask
+        if (other.asker eq Thread.currentThread) && !other.answer.isDone then ask
         else BatchAnswers.joined(other)
     }
   }
@@ -56,7 +56,7 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
       questions.pages.filter(listing => claimed(Question.VenuePage(listing.key))),
       questions.searches.filter(query => claimed(Question.Candidate(query))),
       questions.records.filter(id => claimed(Question.FilmRecord(id))))
-    tools.AnyThrowable.rethrownAfter(claimed.completed(if (fresh.isEmpty) AnswerSnapshot.Empty else inner.fetch(fresh), fresh))(claimed.failed)
+    tools.AnyThrowable.rethrownAfter(claimed.completed(if fresh.isEmpty then AnswerSnapshot.Empty else inner.fetch(fresh), fresh))(claimed.failed)
     IdentityLookups.fetched(questions, inner, IdentityLookups.Held)(detail, candidates, film)
   }
 
@@ -82,7 +82,7 @@ private object BatchAnswers {
     def apply(question: Question): Boolean = {
       val asking = new Asking(thread)
       val claimed = Option(held.putIfAbsent(question, asking)).isEmpty
-      if (claimed) mine(question) = asking
+      if claimed then mine(question) = asking
       claimed
     }
     /** Every claimed question answered from `fetched`. */
@@ -95,7 +95,7 @@ private object BatchAnswers {
     private def complete(question: Question, answer: Answer[?]): Unit = mine.get(question).foreach(_.answer.complete(answer))
     /** The fetch failed: nothing claimed and not answered is held, and every reader waiting on one is told. */
     def failed(e: Throwable): Unit = mine.foreach { case (question, asking) =>
-      if (asking.answer.completeExceptionally(e)) { val _ = held.remove(question, asking) }
+      if asking.answer.completeExceptionally(e) then { val _ = held.remove(question, asking) }
     }
   }
 }

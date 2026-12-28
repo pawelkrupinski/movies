@@ -65,28 +65,28 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
   private[identity] def releasesIn(country: Option[String]): Seq[TmdbFilmRecord.Release] = releases.fold(Seq.empty[TmdbFilmRecord.Release]) { codes =>
     val all  = TmdbFilmRecord.Release.all(codes)
     val here = country.fold(Seq.empty[TmdbFilmRecord.Release])(c => all.filter(_.country == c))
-    if (here.nonEmpty) here else all
+    if here.nonEmpty then here else all
   }
   /** The year of the film's — its original [[year]], or a dated cinema release's ([[releasesIn]]): a re-release's, an
    *  edition's — closest to `stated`, the original on a tie. "Apocalypse Now" billed 2019 is TMDB's 1979 record, through
    *  its 2019 Final Cut release. */
   private[identity] def closestYear(stated: Int, country: Option[String]): Option[Int] =
     year.map(original => releasesIn(country).iterator.map(_.year).foldLeft(original)((best, y) =>
-      if (math.abs(stated - y) < math.abs(stated - best)) y else best))
+      if math.abs(stated - y) < math.abs(stated - best) then y else best))
   /** Is `stated` the year of a release of the film whose note names an EDITION ("Final Cut", "Redux") — and not its
    *  original year: a listing of that year screens the edition, which can run longer than any runtime TMDB states. */
   private[identity] def editionYear(stated: Int, country: Option[String]): Boolean =
     !year.contains(stated) && releasesIn(country).exists(release => release.edition && release.year == stated)
   /** Does TMDB date a release of the film in `country` (ISO-3166-1)? [[ReleaseDating.Unknown]] when its release dates are unknown. */
   def releasedIn(country: String): ReleaseDating =
-    if (releaseCountries.isEmpty) ReleaseDating.Unknown
-    else if (knownReleasedIn(country, dated = true)) ReleaseDating.Dated
+    if releaseCountries.isEmpty then ReleaseDating.Unknown
+    else if knownReleasedIn(country, dated = true) then ReleaseDating.Dated
     else ReleaseDating.Undated
   /** Are the film's release dates known, and does TMDB date (`dated`) — or not date — a release in `country`? What
    *  [[releasedIn]] answers, read by the resolver per candidate without the unknown case. */
   private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries match {
     case Some(codes) =>
-      @scala.annotation.tailrec def firstAt(i: Int): Int = if (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) firstAt(i + 2) else i
+      @scala.annotation.tailrec def firstAt(i: Int): Int = if i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2) then firstAt(i + 2) else i
       (firstAt(0) + 1 < codes.length) == dated
     case None => false
   }
@@ -168,10 +168,10 @@ object Film {
   }
 
   private def sharing(hit: Hit, film: Film): Hit = {
-    val title    = if (hit.title == film.title) film.title else hit.title
-    val original = if (hit.originalTitle == film.originalTitle) film.originalTitle else hit.originalTitle
-    val year     = if (hit.year == film.year) film.year else hit.year
-    if ((title eq hit.title) && (original eq hit.originalTitle) && (year eq hit.year)) hit
+    val title    = if hit.title == film.title then film.title else hit.title
+    val original = if hit.originalTitle == film.originalTitle then film.originalTitle else hit.originalTitle
+    val year     = if hit.year == film.year then film.year else hit.year
+    if (title eq hit.title) && (original eq hit.originalTitle) && (year eq hit.year) then hit
     else hit.copy(title = title, originalTitle = original, year = year)
   }
 
@@ -196,6 +196,6 @@ object Film {
   /** A tagline's (or a billing piece's) words as one key: [[Film.taglineKey]]; 0 for none. */
   def taglineKeyOf(text: String): Int = {
     val words = services.titles.TitleContainment.tokens(text)
-    if (words.isEmpty) 0 else words.mkString(" ").hashCode
+    if words.isEmpty then 0 else words.mkString(" ").hashCode
   }
 }

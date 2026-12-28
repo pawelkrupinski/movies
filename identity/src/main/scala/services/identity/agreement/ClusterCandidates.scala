@@ -33,7 +33,7 @@ private[agreement] final class ClusterCandidates(evidence: AgreementEvidence, ch
     kept.getOrElse {
       // read blind — a search with no answer — it is kept only while nothing is filed: the digest does not move when TMDB
       // answers, so kept for good, "none" stood for good; kept for no pass, every pass searched live TMDB again
-      val fresh = if (!evidence.hasTmdb) CandidateFilms(digest, Nil, None, Map.empty) else {
+      val fresh = if !evidence.hasTmdb then CandidateFilms(digest, Nil, None, Map.empty) else {
         val read = HeldLookups.knownRead(evidence)(tmdb => ClusterCandidates.filmsOf(evidence.nodesOf(listings, tmdb)))
         CandidateFilms(digest, read.value.getOrElse(Nil), Option.when(read.value.isEmpty)(applying), read.reads)
       }

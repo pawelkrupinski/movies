@@ -18,7 +18,7 @@ private[identity] final case class Scored(candidate: Candidate, probability: Dou
    *  `rivals` count -- never below none: the veto counts every namesake it took away, which can be more than `rivals`
    *  ranked against the film. */
   def unvetoed(measures: Map[String, Measure]): Map[String, Measure] =
-    if (vetoedRivals == 0) measures
+    if vetoedRivals == 0 then measures
     else measures.get("rivals").collect { case Measure.Number(rivals) => measures.updated("rivals", Measure.Number(math.max(0.0, rivals - vetoedRivals))) }
       .getOrElse(measures)
 

@@ -73,7 +73,7 @@ object ListingRetention {
     val billed = present.iterator.map(_.key).toSet
     val twins  = returnedUnderAnotherKey(departed, present).iterator.map(_.key).toSet
     val gone   = departed.filterNot(listing => billed(listing.key) || twins(listing.key))
-    if (gone.isEmpty || present.isEmpty) Nil
+    if gone.isEmpty || present.isEmpty then Nil
     else {
       val showing = new TitleRelation.Showing(present.map(forms), gone.map(forms), normalizer)
       gone.filter(listing => showing.relates(forms(listing))).map(kept)
@@ -107,7 +107,7 @@ object ListingRetention {
   /** Of `departed`, those `present` bills again under another key ([[returned]]): the same listings back, never kept --
    *  and, as their twins are billed, no input left to hold: the worker deletes them from its store. */
   def returnedUnderAnotherKey(departed: Seq[Listing], present: Seq[Listing]): Seq[Listing] =
-    if (departed.isEmpty || present.isEmpty) Nil
+    if departed.isEmpty || present.isEmpty then Nil
     else {
       val billed = present.iterator.map(_.key).toSet
       val back   = present.groupBy(Billing.of)

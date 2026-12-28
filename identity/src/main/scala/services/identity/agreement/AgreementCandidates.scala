@@ -42,7 +42,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  2018–19 page). None for a cluster whose listings bill no stage work or link no such page, nor while a search the
    *  read asks has no answer. */
   private[agreement] def uncatalogued(listings: Seq[Listing], lookups: IdentityLookups): Seq[TmdbId] =
-    if (!AgreementCandidates.catalogueLinkedRelay(listings)) Nil
+    if !AgreementCandidates.catalogueLinkedRelay(listings) then Nil
     // the catalogue-blind resolve's answers are read up front, in its rounds: a gap among them reads no film
     else evidence.knownNodesOf(listings, new CatalogueBlind(lookups)).fold(Seq.empty[TmdbId])(ClusterCandidates.filmsOf)
 
@@ -56,7 +56,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
     val answers = evidence.answers
     val found   = AgreementCandidates.productionsIn(queries, answers.familiesInOrder.map(_._1),
       [A] => (keys: Seq[FamilyKeys.FamilyKey[A]]) => keys.map(_.readFrom(answers)), asked, receipt)
-    if (found.gaps.exists(gap => settled(gap, Answer.Unknown).isAwaited)) Answer.Unknown else Answer.Known(found.films)
+    if found.gaps.exists(gap => settled(gap, Answer.Unknown).isAwaited) then Answer.Unknown else Answer.Known(found.films)
   }
 
   /** Does the take still wait on a record's day: its read again not attempted yet — the question memory's say (an answer
@@ -106,7 +106,7 @@ private[agreement] object AgreementCandidates {
    *  one of the searches has no answer, and whether one had none. */
   def titledFilms(search: CandidateQuery => Answer[Seq[services.identity.vocabulary.Hit]], listings: Seq[Listing]): Titled = {
     val titled = answeredTitledFilms(search, listings)
-    if (titled.blind) Titled(Nil, titled.blind) else titled
+    if titled.blind then Titled(Nil, titled.blind) else titled
   }
 
   /** [[titledFilms]], the films the answered searches find even where another has no answer (the synopsis evidence's

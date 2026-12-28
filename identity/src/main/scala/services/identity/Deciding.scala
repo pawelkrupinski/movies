@@ -45,7 +45,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
       // a member nothing of its own corroborates the film by, whose take a fact or an evidenced namesake speaks against
       val weak   = film.filterNot(_ => pinned).toSeq.flatMap(Corroboration.refused(placed, _, scope.of, linked, edges, backed)).toMap
       val rest   = placed.filterNot(weak.contains)
-      if ((bills.isEmpty && piecesOf.isEmpty && weak.isEmpty) || film.isEmpty)
+      if (bills.isEmpty && piecesOf.isEmpty && weak.isEmpty) || film.isEmpty then
         Seq(decisions.of(cluster, scope, accepted, votes, family.round))
       else
         restDecided(rest, film) ++
@@ -73,7 +73,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
       val pooledOnly = rest.exists(node => votes.contains(node.id)) && rest.forall(node => !accepted.contains(node.id) &&
         !families.pinnedFilm.contains(node.id) && votes.get(node.id).forall(_.majority.isEmpty))
       val restVotes =
-        if (!pooledOnly) votes
+        if !pooledOnly then votes
         else votes -- rest.map(_.id) ++ voting.vote(rest, scope).collect {
           case (id, (taken, probability)) if film.contains(taken) => id -> ResolverDecisions.Vote(taken, probability, None)
         }

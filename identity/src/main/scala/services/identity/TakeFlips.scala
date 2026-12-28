@@ -33,7 +33,7 @@ import models.ListingKey
  * Only changes are kept, so recording a step costs one look-up a listing.
  */
 final class TakeFlips {
-  import TakeFlips._
+  import TakeFlips.*
 
   private val steps   = mutable.ArrayBuffer.empty[String]
   private val last    = mutable.HashMap.empty[ListingKey, Seen]
@@ -82,7 +82,7 @@ final class TakeFlips {
       // "The Ladykillers": decided 2004's alone, the 1955 one once Keighley's "(1955)" listing joined it; DE Filmwelt
       // Grünstadt's "Titans": decided alone, put to wait with its film standing when Luxor Heidelberg's was admitted)
       def endOf(i: Int) =
-        if (!takes(i).served.pending) Option.when(i + 1 < takes.size)(i + 1)
+        if !takes(i).served.pending then Option.when(i + 1 < takes.size)(i + 1)
         else takes.indices.find(j => j > i && films(j) != films(i) && !(films(j) == NoFilm && takes(j).served.pending))
       def wrong(i: Int) = films(i) != NoFilm && !takes(i).served.standing && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
         endOf(i).forall(j => byAnswers(takes(j).step))
@@ -104,7 +104,7 @@ final class TakeFlips {
       val seen   = changes.getOrElse(key, Vector(only))
       val starts = seen.indices.filter(i => i == 0 || (seen(i - 1).step + 1 to seen(i).step).exists(moving))
       starts.zip(starts.drop(1) :+ seen.size).flatMap { case (from, until) =>
-        val before = if (from == 0) Taken("start", Served(NoFilm, "nothing served yet"), moved = true) else taken(seen(from - 1))
+        val before = if from == 0 then Taken("start", Served(NoFilm, "nothing served yet"), moved = true) else taken(seen(from - 1))
         val takes  = before +: seen.slice(from, until).map(taken)
         Option.when(Unsteady.films(takes).size > 2)(Unsteady(key, takes))
       }
@@ -119,7 +119,7 @@ final class TakeFlips {
       val seen      = last.get(key).fold(Vector.empty[Seen])(only => changes.getOrElse(key, Vector(only)))
       val stretches = (0 -> NoFilm) +: seen.map(s => s.step -> s.served.film)
       stretches.zip(stretches.drop(1).map(_._1) :+ steps.size).foreach { case ((from, film), until) =>
-        if (film == NoFilm && until > from) { delta(from) += 1; delta(until) -= 1 }
+        if film == NoFilm && until > from then { delta(from) += 1; delta(until) -= 1 }
       }
     }
     delta.toVector.scanLeft(0)(_ + _).slice(1, steps.size + 1)
@@ -145,13 +145,13 @@ object TakeFlips {
 
   /** One take a listing was served from `step` on; `moved` — whether its deciding inputs changed at that step. */
   final case class Taken(step: String, served: Served, moved: Boolean) {
-    def line: String = s"${served.film} [$step${if (moved) "" else ", inputs unchanged"}: ${served.path}]"
+    def line: String = s"${served.film} [$step${if moved then "" else ", inputs unchanged"}: ${served.path}]"
   }
 
   /** A take served against R1 ([[TakeFlips.wrongTakes]]): `take`, after `before`, where the full data takes `finalFilm`. */
   final case class Wrong(key: ListingKey, before: Option[Taken], take: Taken, finalFilm: String) {
     def line: String = s"${key.venue} | ${key.rawTitle}: ${before.fold("first take")(_.line)} -> ${take.line}" +
-      s"${if (take.served.pending) " (Pending)" else ""}; the full data takes $finalFilm"
+      s"${if take.served.pending then " (Pending)" else ""}; the full data takes $finalFilm"
   }
 
   /** A listing whose served film changed more than once in one stretch of answers coming in ([[TakeFlips.unsteady]]):
@@ -176,7 +176,7 @@ object TakeFlips {
 
   /** `films` with each film that repeats the one before it dropped. */
   def withoutRepeats(films: Seq[String]): Vector[String] =
-    films.foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
+    films.foldLeft(Vector.empty[String])((seen, film) => if seen.lastOption.contains(film) then seen else seen :+ film)
 
   object Unsteady {
     /** The films served one after another, a repeat of the one before dropped. */

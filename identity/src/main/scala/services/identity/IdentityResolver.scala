@@ -179,7 +179,7 @@ object IdentityResolver {
       val keysShared  = listings.forall(key => keyOf(key) eq key)
       val decided     = decisions.forall(_.members.forall(key => keyOf(key) eq key))
       val nodesShared = nodeKeys.forall { case (key, text) => (keyOf(key) eq key) && (textOf(key, text) eq text) }
-      if (keysShared && decided && nodesShared) this
+      if keysShared && decided && nodesShared then this
       else copy(
         listings  = RegionFamily.keptOr(keysShared, listings)(listings.map(keyOf)),
         decisions = RegionFamily.keptOr(decided, decisions)(decisions.map(decision => decision.copy(members = decision.members.map(keyOf))(decision.trace))),
@@ -188,7 +188,7 @@ object IdentityResolver {
   }
   private[identity] object RegionFamily {
     /** `kept` where it already shares the corpus's objects, else `rebuilt`. */
-    private def keptOr[A](shared: Boolean, kept: A)(rebuilt: => A): A = if (shared) kept else rebuilt
+    private def keptOr[A](shared: Boolean, kept: A)(rebuilt: => A): A = if shared then kept else rebuilt
   }
 
   /** Resolve `listings` — a union of whole families — against the corpus's `corpus` context, family

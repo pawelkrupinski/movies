@@ -47,12 +47,12 @@ private[identity] object YearRuntimeMeasures {
   def countryRelation(listing: Seq[String], film: Option[Seq[String]], code: String => Option[String] = countryCode,
                       share: (Set[String], Set[String]) => Boolean = CountryLineage.share): Measure = {
     val own = listing.flatMap(code).toSet
-    if (listing.isEmpty) MissingListing
-    else if (own.isEmpty) Missing("unmapped")
+    if listing.isEmpty then MissingListing
+    else if own.isEmpty then Missing("unmapped")
     else film.map(_.toSet) match {
       case None                => MissingFilm
       case Some(fc) if fc.isEmpty => MissingFilm
-      case Some(fc)            => Category(if (share(own, fc)) "match" else "mismatch")
+      case Some(fc)            => Category(if share(own, fc) then "match" else "mismatch")
     }
   }
 
@@ -87,10 +87,10 @@ private[identity] object YearRuntimeMeasures {
     case None => MissingListing
     case Some(stated) =>
       val longest = longestRuntime(f)
-      if (longest == 0) MissingFilm
+      if longest == 0 then MissingFilm
       else {
         val off = closestOff(stated, f)
-        if (stated > longest && runsPastTheRecord(l, f, country, title, off)) MissingListing
+        if stated > longest && runsPastTheRecord(l, f, country, title, off) then MissingListing
         else Number(off.toDouble)
       }
   }
@@ -179,8 +179,8 @@ private[identity] object YearRuntimeMeasures {
       MonthNames(word) || DecorationWords.EventWords.exists(event => event.length >= 5 && word.contains(event))
   /** Every locale's month names, as title words. */
   private lazy val MonthNames: Set[String] =
-    (for { locale <- java.util.Locale.getAvailableLocales.iterator; month <- java.time.Month.values.iterator
-           style <- Iterator(java.time.format.TextStyle.FULL, java.time.format.TextStyle.FULL_STANDALONE) }
+    (for  locale <- java.util.Locale.getAvailableLocales.iterator; month <- java.time.Month.values.iterator
+           style <- Iterator(java.time.format.TextStyle.FULL, java.time.format.TextStyle.FULL_STANDALONE) 
       yield TitleContainment.tokens(month.getDisplayName(style, locale))).flatten.filter(_.length >= 3).toSet
   private val LabelledYear = """[(\[]\s*(\p{L}[\p{L}'’.&-]*(?:\s+\p{L}[\p{L}'’.&-]*)?)\s+((?:18|19|20)\d{2})\s*[)\]]""".r
 }

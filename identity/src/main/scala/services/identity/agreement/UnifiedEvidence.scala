@@ -106,7 +106,7 @@ object UnifiedEvidence {
 
   /** The guards `features` trips: none for a film the model's rules took. */
   def vetoes(features: String => Double): Seq[String] =
-    if (ModelRules.exists(features(_) > 0)) Nil else Guards.filter(features(_) != 0)
+    if ModelRules.exists(features(_) > 0) then Nil else Guards.filter(features(_) != 0)
 
   /** The rule groups an acceptance rule's name falls in ([[Acceptance]]'s rules, by the name a trace gives them). */
   val RuleGroups: Map[String, String] = Map(
@@ -195,9 +195,9 @@ object UnifiedEvidence {
     private val modelVote = c.decision.leaning.orElse(c.decision.candidate).map(lean =>
       filmOf.get(lean.film).map(film => SourceRecord.ofTmdb(lean.film, film)).getOrElse(SourceRecord.ofLeaning(lean)))
     // as the stage reads it: the listings as their venues' own pages state them, and a film only review sites take is none
-    private val agreed    = (if (c.decision.film.isDefined) None else Agreement.agreed(c.listings, c.verdicts, modelVote, Some(c.thisYear), c.stated))
+    private val agreed    = (if c.decision.film.isDefined then None else Agreement.agreed(c.listings, c.verdicts, modelVote, Some(c.thisYear), c.stated))
       .filter(_.families.exists(_.namesFilms))
-    private val asStated  = if (c.stated.nonEmpty) c.stated else c.listings
+    private val asStated  = if c.stated.nonEmpty then c.stated else c.listings
     // the stage relay's broadcast date: the one record of the cluster's undenied candidates its screening days name, as
     // the stage's take reads it (the productions credited, none while it waits on a record's day)
     private val broadcastTake = c.measured.filter(_ => c.listings.exists(!_.screenings.isEmpty)).flatMap(measured =>
@@ -211,7 +211,7 @@ object UnifiedEvidence {
     // the rules the model's nodes accepted a film by alone — none where the model decided its members apart as none of
     // that film: its own no-film, which no rule it overruled lifts a guard against (UK "CBeebies Panto: Treasure Island",
     // a pantomime's own TMDB record, which a title rule took and [[BilledPiece]] refused)
-    private val traced      = if (c.decision.trace.decidedApart) Nil else c.decision.trace.nodes.values.toSeq
+    private val traced      = if c.decision.trace.decidedApart then Nil else c.decision.trace.nodes.values.toSeq
     // the one TMDB film the listings' TMDB-keyed feeds link, where they link one ([[PinnedSignals]]' family.feedLink)
     private val feedLinked = FeedLink.linked(c.listings).map(_._2)
     // the CURRENT film (released this year or last) TMDB's search ranked first for a title naming it, which a node denied
@@ -220,7 +220,7 @@ object UnifiedEvidence {
     // family.feedLink). DE Astor's "ATMOS: Michael": Cineamo links Dreyer's 1924 film and copies its year, which denied the
     // 2026 biopic sixteen venues bill; Filmweb's family took the 1924 film by that year. Not a link to the current film
     // over an older namesake (DE Gröben-Lichtspiele's "Camouflage OmU": Cineamo and Filmweb on the 2026 Ukrainian film).
-    private val copiedYearDenied = if (c.listings.isEmpty || c.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year))) Map.empty[TmdbId, Int]
+    private val copiedYearDenied = if c.listings.isEmpty || c.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year)) then Map.empty[TmdbId, Int]
       else c.nodes.flatMap(_.candidates).filter(first => first.rank.contains(1) && first.denied && first.titleNamesIt &&
         first.measures.get("year.delta").exists(!_.isMissing))
         .flatMap(first => first.film.year.filter(_ >= c.thisYear - 1).map(first.tmdbId -> _)).toMap
@@ -234,7 +234,7 @@ object UnifiedEvidence {
     // director (where one does, the director decides: cast repeats it for 1,053 of 1,147 listings) nor several works (a
     // double bill names both films' casts)
     private val castTake =
-      if (c.venueNames.isEmpty || c.listings.exists(_.directors.nonEmpty) || c.listings.exists(ListingShape.billsSeveral)) None
+      if c.venueNames.isEmpty || c.listings.exists(_.directors.nonEmpty) || c.listings.exists(ListingShape.billsSeveral) then None
       else {
         def billed(films: Seq[Film]) = c.listings.forall(Agreement.namesIt(_, films))
         val denied = deniedFilms.collect { case (id, film) if billed(Seq(film)) => Option.empty[Building] -> c.cast(id) }
@@ -342,7 +342,7 @@ object UnifiedEvidence {
 
       private val takers  = VoterFamily.values.count(took).toDouble
       private val leaning = VoterFamily.values.count(leans).toDouble
-      private def and(on: Boolean) = if (on) takers else 0.0
+      private def and(on: Boolean) = if on then takers else 0.0
       private val castNamed = castTake.collect { case (b, named) if b eq contender => named }.getOrElse(Nil)
 
       private def counts: Seq[(String, Double)] =
@@ -354,7 +354,7 @@ object UnifiedEvidence {
           familyFlags.map { case (name, on) => name -> one(on) } ++
           Seq("cast.venue" -> castNamed.size.toDouble)).filter(_._2 != 0.0)
 
-      private def one(on: Boolean): Double = if (on) 1.0 else 0.0
+      private def one(on: Boolean): Double = if on then 1.0 else 0.0
 
       /** [[PinnedSignals]]' families.current and family.* signals, and the model's and the film's own. */
       private def familyFlags: Seq[(String, Boolean)] = {
@@ -416,16 +416,16 @@ final case class UnifiedRules(version: String, guards: Seq[String], fill: Seq[St
   /** A fill as its decision explains it: the rule, the guards it passed, and every signal firing on the film. */
   def explain(contender: UnifiedEvidence.Contender, rule: String): String =
     s"filled by $rule: '${contender.title}' ${contender.film} — guards passed: ${guards.mkString(", ")}; signals: " +
-      contender.signals.toSeq.sortBy(_._1).map { case (name, x) => if (x == 1.0) name else f"$name=$x%.2f" }.mkString(", ") +
-      (if (contender.castNamed.isEmpty) "" else s"; the venue's own text names its cast ${contender.castNamed.mkString(", ")}")
+      contender.signals.toSeq.sortBy(_._1).map { case (name, x) => if x == 1.0 then name else f"$name=$x%.2f" }.mkString(", ") +
+      (if contender.castNamed.isEmpty then "" else s"; the venue's own text names its cast ${contender.castNamed.mkString(", ")}")
 }
 
 object UnifiedRules {
-  implicit val format: OFormat[UnifiedRules] = Json.using[Json.WithDefaultValues].format[UnifiedRules]
+  given format: OFormat[UnifiedRules] = Json.using[Json.WithDefaultValues].format[UnifiedRules]
   /** Does the rule `signal` fire on a contender's `features`: every `&`-joined term does — a signal above 0, or, written
    *  `!signal`, one that is 0 ("family.feedLink&!model.unscored"). */
   def fires(signal: String, features: String => Double): Boolean =
-    signal.split('&').forall(term => if (term.startsWith("!")) features(term.drop(1)) == 0.0 else features(term) > 0.0)
+    signal.split('&').forall(term => if term.startsWith("!") then features(term.drop(1)) == 0.0 else features(term) > 0.0)
   val ResourcePath = "identity-unified-rules.json"
   def fromResource(path: String = ResourcePath): Option[UnifiedRules] =
     ClasspathResource.json[UnifiedRules](path)

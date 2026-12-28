@@ -51,14 +51,14 @@ object PopulationMonotonicity {
   final case class Flip(key: ListingKey, chain: Int, takes: Seq[(Int, Option[String])]) {
     /** The decided takes, each with the prefix size it was first taken at. */
     def path: String = takes.collect { case (n, Some(take)) => (n, take) }
-      .foldLeft(Vector.empty[(Int, String)])((seen, step) => if (seen.lastOption.exists(_._2 == step._2)) seen else seen :+ step)
+      .foldLeft(Vector.empty[(Int, String)])((seen, step) => if seen.lastOption.exists(_._2 == step._2) then seen else seen :+ step)
       .map { case (n, take) => s"$take@$n" }.mkString(" -> ")
     /** Its shape: between two films, or a film dropped to none and given back, or none taken a film and dropped again. */
     def shape: String = {
       val decided = TakeFlips.withoutRepeats(takes.flatMap(_._2))
       val back    = decided.indices.find(i => decided.indexOf(decided(i)) < i).map(decided)
-      if (back.contains(TakeFlips.NoFilm)) "none-film-none"
-      else if (decided.contains(TakeFlips.NoFilm)) "film-none-film"
+      if back.contains(TakeFlips.NoFilm) then "none-film-none"
+      else if decided.contains(TakeFlips.NoFilm) then "film-none-film"
       else "film-film-film"
     }
   }
@@ -95,11 +95,11 @@ object PopulationMonotonicity {
   def latticeFlip(n: Int, own: Int, takes: Int => Option[String]): Option[Seq[(Int, String)]] = {
     val vals = subsets(n).filter(m => (m & (1 << own)) != 0).flatMap(m => takes(m).map(m -> _))
     def within(a: Int, b: Int) = a != b && (a & ~b) == 0
-    val flips = for {
+    val flips = for
       (m2, b) <- vals.iterator
       (m1, a) <- vals.iterator if a != b && within(m1, m2)
       (m3, _) <- vals.find { case (m3, c) => c == a && within(m2, m3) }
-    } yield Seq(m1 -> a, m2 -> b, m3 -> a)
+    yield Seq(m1 -> a, m2 -> b, m3 -> a)
     flips.nextOption()
   }
 
@@ -230,7 +230,7 @@ object PopulationMonotonicity {
         generation.nodes.flatMap(node => node.listings.map(l => CorpusContext.titleOf(node) -> (l.key, Backer.of(l) -> node.evidence.measured))).groupMap(_._1)(_._2)
       private[PopulationMonotonicity] val nodeOf: Map[ListingKey, EvidenceNode] = generation.nodeOfListing
       def apply(context: CorpusContext, absent: Set[ListingKey]): CorpusContext =
-        if (absent.isEmpty) context else new Without(context, absent, this)
+        if absent.isEmpty then context else new Without(context, absent, this)
     }
   }
 

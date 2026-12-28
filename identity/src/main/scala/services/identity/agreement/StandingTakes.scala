@@ -58,7 +58,7 @@ final class StandingTakes {
       Option(pass.keys.get(model)).filter(_ => model.members.nonEmpty).fold(take) { id =>
         live += id
         val waits = take.awaits ++ waitsOf(id, take)
-        if (waits.isEmpty) settled(id, take) else standing(id, take, waits, pass)
+        if waits.isEmpty then settled(id, take) else standing(id, take, waits, pass)
       }
     }.toVector
     settledTakes.filterInPlace((id, _) => live(id))
@@ -73,7 +73,7 @@ final class StandingTakes {
   private def settled(id: String, take: ResolverDecision): ResolverDecision = {
     holds -= id
     settledOnce.add(id)
-    if (!filmed(take)) settledTakes -= id else if (!settledTakes.get(id).exists(_ eq take)) settledTakes(id) = take
+    if !filmed(take) then settledTakes -= id else if !settledTakes.get(id).exists(_ eq take) then settledTakes(id) = take
     take
   }
 
@@ -84,7 +84,7 @@ final class StandingTakes {
    *  are in. */
   private def standing(id: String, take: ResolverDecision, waits: Set[Question], pass: AgreementPass): ResolverDecision = {
     val before = standingOver(id, take.members)
-    if (before.fold(!filmed(take) || keepsSettledFilm(id, take))(sameFilm(_, take))) { holds -= id; take }
+    if before.fold(!filmed(take) || keepsSettledFilm(id, take))(sameFilm(_, take)) then { holds -= id; take }
     else before match {
       case None         => holds -= id; undecided(id, take, pass)
       case Some(before) =>
@@ -114,8 +114,8 @@ final class StandingTakes {
    *  over them all, now its settled one, unless a joiner is another cluster's with another film settled. */
   private def standingOver(id: String, members: Seq[models.ListingKey]): Option[ResolverDecision] =
     settledTakes.get(id).flatMap { before =>
-      if (members.forall(before.listings)) Option.when(before.members == members)(before)
-      else if (!before.members.forall(members.contains) || joinsAnotherFilm(id, before, members)) None
+      if members.forall(before.listings) then Option.when(before.members == members)(before)
+      else if !before.members.forall(members.contains) || joinsAnotherFilm(id, before, members) then None
       else {
         val grown = before.copy(members = members)(before.trace)
         settledTakes(id) = grown
@@ -126,7 +126,7 @@ final class StandingTakes {
   /** `take` with no film, keyed as its cluster: what a cluster waiting on answers is served when no settled take can stand
    *  for it -- Pending on what it waits ([[StageWaits.outcomeOf]]), never a film the full data may not take. */
   private def undecided(id: String, take: ResolverDecision, pass: AgreementPass): ResolverDecision =
-    if (!filmed(take)) take
+    if !filmed(take) then take
     else {
       val none = take.copy(film = None, fallback = None)(take.trace)
       pass.keys.put(none, id)

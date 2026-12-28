@@ -67,7 +67,7 @@ object SuspectTakes {
    *  film's, which the model never decided) — and what `listings` bill ([[Billings]]). */
   def corpus(resolution: Resolution, listings: Seq[Listing], venues: IdentityLookups, recordOf: TmdbId => Option[Film]): Corpus = {
     val byKey  = listings.iterator.map(l => l.key -> l).toMap
-    val stated = (key: ListingKey) => byKey.get(key).map(l => if (venues.hasDetail(l)) venues.detail(l).answered.flatten.fold(l)(l.withPage) else l)
+    val stated = (key: ListingKey) => byKey.get(key).map(l => if venues.hasDetail(l) then venues.detail(l).answered.flatten.fold(l)(l.withPage) else l)
     val taken = takes(resolution.decisions, stated, id => resolution.films.get(id).orElse(recordOf(id)))
     Corpus(taken, Billings.of(listings, taken))
   }
@@ -157,7 +157,7 @@ object SuspectTakes {
         val (_, words, keys) = works.getOrElseUpdate(film.getOrElse(titleKey(l)), (film.isDefined, mutable.HashSet.empty, mutable.HashSet.empty))
         pieces.foreach(p => words ++= p.words)
         // a banner is billed beside FILMS: a show no film was taken for, billed with and without "AUSVERKAUFT", is one work
-        if (film.isDefined && pieces.sizeIs >= 2) keys ++= pieces.map(_.key)
+        if film.isDefined && pieces.sizeIs >= 2 then keys ++= pieces.map(_.key)
       }
       def counted(of: ((Boolean, mutable.HashSet[String], mutable.HashSet[String])) => Iterable[String]) = {
         val n = mutable.HashMap.empty[String, Int]
@@ -199,11 +199,11 @@ object SuspectTakes {
 
   private[identity] def fragment(listing: Listing, pieces: Seq[Piece], film: Film, screens: Int,
                                  billings: Billings): Option[Suspicion] =
-    if (ListingShape.billsSeveralBeside(listing, film)) Some(Suspicion(Signal.Fragment, s"the billing bills several works beside '${film.title}'"))
-    else if (namesNone(listing, pieces, film, billings)) Some(Suspicion(Signal.Fragment, s"no title of '${film.title}' is in the billing"))
+    if ListingShape.billsSeveralBeside(listing, film) then Some(Suspicion(Signal.Fragment, s"the billing bills several works beside '${film.title}'"))
+    else if namesNone(listing, pieces, film, billings) then Some(Suspicion(Signal.Fragment, s"no title of '${film.title}' is in the billing"))
     // a current release billed with words of its own beside its title is its subtitle, its local title, its event: a
     // namesake a fragment names is an older film ("World Premiere" 1941, "Follow the Sun" 1951, "Out of Office" 2022)
-    else if (film.year.forall(_ >= screens - 1)) None
+    else if film.year.forall(_ >= screens - 1) then None
     else billsAnotherWork(pieces, film, billings)
 
   /** Does the billing name another work beside the film's title: words of no decoration, banner, credit or title of the
@@ -289,11 +289,11 @@ object SuspectTakes {
     // a short several venues bill at once: no programme of shorts is a wide release
     lazy val venues = billings.venuesBilling(listing)
     val longest = runs.maxOption
-    if (stated.isEmpty && ShortFilms.isShort(film) && venues >= Agreement.WidelyBilled)
+    if stated.isEmpty && ShortFilms.isShort(film) && venues >= Agreement.WidelyBilled then
       longest.map(run => Suspicion(Signal.Runtime, s"a $run-minute short taken for a title $venues venues bill"))
     else longest.flatMap(run => stated.flatMap { stated =>
-      if (stated <= ShortFilms.MaxMinutes) None // a venue billing a short: its programme, not the film's running time
-      else if (ShortFilms.featureLengthFor(film, stated))
+      if stated <= ShortFilms.MaxMinutes then None // a venue billing a short: its programme, not the film's running time
+      else if ShortFilms.featureLengthFor(film, stated) then
         Some(Suspicion(Signal.Runtime, s"a $run-minute short taken for a listing running $stated minutes"))
       // only a listing running SHORTER than every cut: a longer one is the venue's slot — the film with its wine, its Q&A,
       // its adverts ("Psycho with wine" 170 minutes), right on every judged take (2026-10-28: 17 of 17, none wrong)
@@ -317,7 +317,7 @@ object SuspectTakes {
   /** A TMDB-keyed feed's link the stage after the model overrode: the model's own takes overrule a link on its evidence
    *  ([[FeedLink]]); a take on the agreement's or a fill's weaker evidence against the feed's is a question. */
   private[identity] def feed(listing: Listing, tmdb: Option[TmdbId], decision: ResolverDecision): Option[Suspicion] =
-    if (ModelBases(decision.basis)) None
+    if ModelBases(decision.basis) then None
     else tmdb.flatMap(taken => SourceReliability.tmdbLinked(listing).filter(_._2 != taken)).map { case (id, linked) =>
       Suspicion(Signal.FeedId, s"${id.source} links the listing to tmdb:$linked")
     }

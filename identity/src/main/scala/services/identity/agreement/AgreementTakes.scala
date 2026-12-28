@@ -68,7 +68,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   def applied(id: String, took: AgreementTakes.Took, pass: AgreementPass): ResolverDecision = {
     took.waiting.fold(takeWaits -= id: Unit)(takeWaits(id) = _)
     pass.asked ++= took.asked
-    if (took.vetoed) pass.posterVetoed += 1
+    if took.vetoed then pass.posterVetoed += 1
     took.decision
   }
 
@@ -82,7 +82,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) =>
-        Took(if (this.agreed.yieldsToBroadcast(listings)) ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed) else agreed, vetoed = false)
+        Took(if this.agreed.yieldsToBroadcast(listings) then ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed) else agreed, vetoed = false)
       case Take.Pending       => Took(decision, waiting = Some(ClusterWait(digest, asking.toSet)), vetoed = false)
       case Take.Vetoed        => fellWaiting(cluster).copy(vetoed = true)
       // the venue's synopsis naming a namesake's description says why, where nothing else takes one

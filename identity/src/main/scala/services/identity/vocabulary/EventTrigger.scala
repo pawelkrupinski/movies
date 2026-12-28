@@ -72,8 +72,8 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
   /** The run `change` asked for, due in `inMillis`, made the pending one unless a later change's already is. */
   private def schedule(change: Long, inMillis: Long): Unit = {
     val mine   = Pending(change, submit(inMillis)(fire(change)))
-    val before = pending.getAndAccumulate(mine, (held, offered) => if (held.change > offered.change) held else offered)
-    (if (before.change > change) mine else before).future.foreach(_.cancel(false))
+    val before = pending.getAndAccumulate(mine, (held, offered) => if held.change > offered.change then held else offered)
+    (if before.change > change then mine else before).future.foreach(_.cancel(false))
   }
 
   /** Nothing, once `scheduler` has shut down: the worker is stopping, and a drain's last batch asking for a run
@@ -86,11 +86,11 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
    *  logged and tried again as one that did not settle: thrown into the scheduler, nothing would ever run it again. */
   private def fire(change: Long): Unit = {
     state.update(_.copy(bursts = Map.empty))
-    pending.updateAndGet(p => if (p.change == change) p.copy(future = None) else p)
+    pending.updateAndGet(p => if p.change == change then p.copy(future = None) else p)
     val settled =
       try run()
       catch { case scala.util.control.NonFatal(e) => logger.warn("event trigger: the run failed; trying it again", e); false }
-    if (settled) state.update(_.copy(backoff = RetryAfter)) else retry()
+    if settled then state.update(_.copy(backoff = RetryAfter)) else retry()
   }
 }
 

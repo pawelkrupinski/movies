@@ -56,13 +56,13 @@ final class SearchFilings(val reads: ObservationReads, prime: CandidateQuery => 
    *  not: the receipts are trusted as of the boot, and the process before filed what its last apply never read. */
   def primed(apply: AgreementStage.Apply): Unit = drained(toPrime) { query =>
     val unknown = !reads.tracks(Question.Candidate(query))
-    if (unknown) prime(query)
-    if (unknown || apply == AgreementStage.Apply.First) file(query)
+    if unknown then prime(query)
+    if unknown || apply == AgreementStage.Apply.First then file(query)
   }
 
   /** An apply ends: each search released or no longer read, dropped from the index unless `stillRead`. */
   def pruned(stillRead: CandidateQuery => Boolean): Unit =
-    drained(toRelease)(query => if (!stillRead(query)) reads.forget(Question.Candidate(query)))
+    drained(toRelease)(query => if !stillRead(query) then reads.forget(Question.Candidate(query)))
 
   private def drained(queue: ConcurrentLinkedQueue[CandidateQuery])(each: CandidateQuery => Unit): Unit = {
     Iterator.continually(Option(queue.poll())).takeWhile(_.isDefined).flatten.foreach(each)

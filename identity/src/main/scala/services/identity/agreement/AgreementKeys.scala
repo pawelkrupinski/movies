@@ -37,7 +37,7 @@ final class InMemoryAgreementKeys extends AgreementKeys {
  *  one holding the counter (`_id` "next"). Every call is awaited and lets a failure propagate; the stage writes only
  *  keys that moved. */
 final class MongoAgreementKeys(db: MongoDatabase) extends AgreementKeys {
-  import AgreementKeys._
+  import AgreementKeys.*
   private val Timeout = 60.seconds
   private lazy val collection: MongoCollection[Document] = db.getCollection[Document](Collection)
 

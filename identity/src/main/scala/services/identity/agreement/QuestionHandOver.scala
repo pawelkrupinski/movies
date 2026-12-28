@@ -34,9 +34,9 @@ final class QuestionHandOver(ask: Set[Question] => Unit, attemptsMarked: Option[
    *  at `version` yet, and what of it is not settled -- `tried` and given up on -- is awaited. */
   def handOver(wanted: Set[Question], version: Long, tried: Question => Boolean): Unit = {
     wantedNow.set(wanted)
-    if (handedAt != version) { handed = Set.empty; handedAt = version }
+    if handedAt != version then { handed = Set.empty; handedAt = version }
     val open = wanted -- handed
-    if (open.nonEmpty) { ask(open); handed = handed ++ open }
+    if open.nonEmpty then { ask(open); handed = handed ++ open }
     // read before the questions are: a mark landing while they are read moves it, and the next apply reads them again
     awaitingMarks = attemptsMarked.map(_())
     awaitingNow = wanted.iterator.map(question => question -> tried(question)).filterNot((question, attempted) => attempted && givenUp(question)).toMap
@@ -47,8 +47,8 @@ final class QuestionHandOver(ask: Set[Question] => Unit, attemptsMarked: Option[
   def attemptedSince(tried: Question => Boolean): Boolean = awaitingNow.nonEmpty && {
     val marks = attemptsMarked.map(_())
     (marks.isEmpty || marks != awaitingMarks) && {
-      val since = awaitingNow.exists((question, attempted) => if (attempted) givenUp(question) else tried(question))
-      if (!since) awaitingMarks = marks   // marked since, but none of these: not read again until the next mark
+      val since = awaitingNow.exists((question, attempted) => if attempted then givenUp(question) else tried(question))
+      if !since then awaitingMarks = marks   // marked since, but none of these: not read again until the next mark
       since
     }
   }

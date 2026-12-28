@@ -30,8 +30,8 @@ final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any], asked: Int)
   /** Each of `keys` held: those not held yet end the round together, read in one round -- a round of questions the
    *  decision knows it reads before it reads any of them (a resolve's searches, then its records). */
   def hold(keys: Iterable[HeldAnswers.Key[?]]): Unit = {
-    val unheld = (if (asked == 0) keys.iterator else keys.iterator.map(after)).filterNot(held.contains).distinct.toSeq
-    if (unheld.nonEmpty) throw HeldAnswers.Unheld(unheld)
+    val unheld = (if asked == 0 then keys.iterator else keys.iterator.map(after)).filterNot(held.contains).distinct.toSeq
+    if unheld.nonEmpty then throw HeldAnswers.Unheld(unheld)
   }
 
   /** Has each of `questions` been tried ([[HeldAnswers.Tried]]), all read in one round? A question each: a reading asks

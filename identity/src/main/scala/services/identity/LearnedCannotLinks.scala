@@ -52,7 +52,7 @@ object LearnedCannotLinks {
     import IdentityMeasures.{ListingFilm, comparedFacts, comparesAFact}
     // The cut on a probability the film's own facts do not pull down is the title's, or the screening's length's, alone.
     lazy val factsAgree = calibration.contributionSum(ListingFilm, comparedFacts(ListingFilm, measures) - "runtime.delta") >= 0
-    if (!comparesAFact(ListingFilm, measures)) None
+    if !comparesAFact(ListingFilm, measures) then None
     else calibration.cannotLink(ListingFilm, measures).map(r => CannotLink.Learned(r.name) -> Denial.Kind.Evidence)
       .orElse(Option.when(!factsAgree && calibration.forbidsLink(ListingFilm, probability))(
         CannotLink.Learned(s"$ListingFilm probability below the cannot-link cut") -> Denial.Kind.ProbabilityCut))
@@ -73,13 +73,13 @@ object LearnedCannotLinks {
     import IdentityMeasures.{ContainingRelations, ListingListing, comparedFacts}
     val onlyNamesDiffer = measures.get("title").exists { case Category(c) => ContainingRelations(c); case _ => false } &&
       calibration.contributionSum(ListingListing, comparedFacts(ListingListing, measures)) >= 0
-    if (onlyNamesDiffer) None
+    if onlyNamesDiffer then None
     else learnedOnFacts(calibration, ListingListing, measures, calibration.probability(ListingListing, measures))
   }
 
   private def learnedOnFacts(calibration: IdentityCalibration, scope: String,
                              measures: Map[String, Measure],
                              probability: => Double): Option[CannotLink] =
-    if (!IdentityMeasures.comparesAFact(scope, measures)) None
+    if !IdentityMeasures.comparesAFact(scope, measures) then None
     else learned(calibration, scope, measures, probability)
 }

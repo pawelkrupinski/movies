@@ -10,8 +10,8 @@ private[identity] object Regions {
 
   /** The root of `i`'s set in the union-find `parent`, the path to it compressed. */
   private def rootOf(parent: Array[Int], i: Int): Int = {
-    @scala.annotation.tailrec def top(r: Int): Int = if (parent(r) == r) r else top(parent(r))
-    @scala.annotation.tailrec def compress(j: Int, r: Int): Unit = if (parent(j) != r) { val up = parent(j); parent(j) = r; compress(up, r) }
+    @scala.annotation.tailrec def top(r: Int): Int = if parent(r) == r then r else top(parent(r))
+    @scala.annotation.tailrec def compress(j: Int, r: Int): Unit = if parent(j) != r then { val up = parent(j); parent(j) = r; compress(up, r) }
     val r = top(i)
     compress(i, r)
     r

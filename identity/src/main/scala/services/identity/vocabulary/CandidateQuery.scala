@@ -35,7 +35,7 @@ enum CandidateQuery {
 }
 
 object CandidateQuery {
-  implicit val ordering: Ordering[CandidateQuery] = Ordering.by(_.sortKey)
+  given ordering: Ordering[CandidateQuery] = Ordering.by(_.sortKey)
 
   /** The query a [[CandidateQuery.sortKey]] names. */
   def fromSortKey(key: String): Option[CandidateQuery] = key.split("\u0000", 2) match {

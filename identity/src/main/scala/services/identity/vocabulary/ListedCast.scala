@@ -10,7 +10,7 @@ import scala.util.hashing.MurmurHash3
  * ("Paul Marque (Romeo)") no pair can name. A part between commas, semicolons, slashes or brackets is an entry.
  */
 final class ListedCast private (pairs: Array[Int]) extends SortedHashes[ListedCast](pairs) derives CanEqual {
-  protected def holding(sorted: Array[Int]): ListedCast = if (sorted.isEmpty) ListedCast.None else new ListedCast(sorted)
+  protected def holding(sorted: Array[Int]): ListedCast = if sorted.isEmpty then ListedCast.None else new ListedCast(sorted)
   protected def unit: String = "pairs"
 
   /** Does the field name a name given as its unordered pairs, `pairs` from `from` until `until` ([[FilmCast]]'s)? */
@@ -20,7 +20,7 @@ final class ListedCast private (pairs: Array[Int]) extends SortedHashes[ListedCa
 object ListedCast {
   val None: ListedCast = new ListedCast(Array.emptyIntArray)
   /** The field as its [[SortedHashes.hashes]] stored it ([[ListingBson]]). */
-  def ofHashes(hashes: Seq[Int]): ListedCast = if (hashes.isEmpty) None else new ListedCast(SortedHashes.of(hashes))
+  def ofHashes(hashes: Seq[Int]): ListedCast = if hashes.isEmpty then None else new ListedCast(SortedHashes.of(hashes))
   /** The names a field must list for its silence about a film's cast to count. */
   val Names = 2
 
@@ -29,8 +29,8 @@ object ListedCast {
   def of(cast: Seq[String]): ListedCast = {
     val field = new Field
     val it = cast.iterator
-    while (it.hasNext && !field.oneWord) field.entries(it.next())
-    if (field.oneWord || field.names < Names) None else new ListedCast(SortedHashes.sortedDistinct(field.found, field.count))
+    while it.hasNext && !field.oneWord do field.entries(it.next())
+    if field.oneWord || field.names < Names then None else new ListedCast(SortedHashes.sortedDistinct(field.found, field.count))
   }
   private val EntryEnds = ",;/|()[]\r\n"
 
@@ -48,16 +48,16 @@ object ListedCast {
     def entries(text: String): Unit = {
       words = 0; previous = 0
       val n = text.length
-      @scala.annotation.tailrec def from(i: Int): Unit = if (i <= n && !oneWord) from(step(text, i, n))
+      @scala.annotation.tailrec def from(i: Int): Unit = if i <= n && !oneWord then from(step(text, i, n))
       from(0)
     }
 
     /** Reads what starts at `i` -- a word, an entry's end or a separator -- and returns where the next read starts. */
     private def step(text: String, i: Int, n: Int): Int = {
-      val c = if (i < n) text.charAt(i) else '\n'
-      if (Character.isLetterOrDigit(c)) word(text, i)
+      val c = if i < n then text.charAt(i) else '\n'
+      if Character.isLetterOrDigit(c) then word(text, i)
       else {
-        if (EntryEnds.indexOf(c) >= 0) entryEnds()
+        if EntryEnds.indexOf(c) >= 0 then entryEnds()
         i + 1
       }
     }
@@ -65,18 +65,18 @@ object ListedCast {
     private def word(text: String, from: Int): Int = {
       val end = VenueNames.wordEnd(text, from)
       val h   = VenueNames.foldedHash(text, from, end)
-      if (words > 0) add(pair(previous, h))
+      if words > 0 then add(pair(previous, h))
       previous = h; words += 1
       end
     }
 
     private def add(hash: Int): Unit = {
-      if (count == found.length) found = java.util.Arrays.copyOf(found, count * 2)
+      if count == found.length then found = java.util.Arrays.copyOf(found, count * 2)
       found(count) = hash; count += 1
     }
 
     private def entryEnds(): Unit = {
-      if (words == 1) oneWord = true else if (words >= 2) names += 1
+      if words == 1 then oneWord = true else if words >= 2 then names += 1
       words = 0
     }
   }
@@ -85,8 +85,8 @@ object ListedCast {
   private[identity] def wordsOf(name: String): Array[Int] = {
     val found = scala.collection.mutable.ArrayBuilder.make[Int]
     @scala.annotation.tailrec def from(i: Int): Unit =
-      if (i < name.length) {
-        if (Character.isLetterOrDigit(name.charAt(i))) {
+      if i < name.length then {
+        if Character.isLetterOrDigit(name.charAt(i)) then {
           val end = VenueNames.wordEnd(name, i)
           found += VenueNames.foldedHash(name, i, end)
           from(end)

@@ -25,7 +25,7 @@ object CastEvidence {
    *  decide. Nothing while fewer than two candidates tie, or one's cast is not known: it might be the one named. */
   def tieBreak[K](venue: VenueNames, sameTitled: Seq[(K, Option[Seq[String]])]): Option[(K, Seq[String])] = {
     val known = sameTitled.flatMap { case (candidate, names) => names.map(cast => candidate -> cast.filter(venue.names).distinct) }
-    if (venue.isEmpty || sameTitled.sizeIs < 2 || known.sizeIs < sameTitled.size) Option.empty
+    if venue.isEmpty || sameTitled.sizeIs < 2 || known.sizeIs < sameTitled.size then Option.empty
     else known.filter(_._2.sizeIs >= Names) match {
       case Seq(only) => Some(only)
       case _         => Option.empty
@@ -42,7 +42,7 @@ object CastEvidence {
    *  "La maleta" ×14 cured (Objetos 2022 → Therón's 2026 film), 9 right gained, nothing else moved. */
   def mismatch(listings: Seq[Listing], film: Film, language: Option[String], castIsTheFilms: => Boolean): Option[String] = {
     val listing = listings.filter(_.listedCast.nonEmpty)
-    if (listing.isEmpty || film.cast.isEmpty || language.isEmpty || film.originalLanguage != language || !onScreenCast(film) || !castIsTheFilms) None
+    if listing.isEmpty || film.cast.isEmpty || language.isEmpty || film.originalLanguage != language || !onScreenCast(film) || !castIsTheFilms then None
     else film.cast.flatMap { filmCast =>
       def ownFact(l: Listing) = l.year.exists(y => film.year.exists(f => math.abs(f - y) <= 1)) ||
         (l.directors.nonEmpty && FactRelations.samePerson(l.directors, film.directors.getOrElse(Nil)))

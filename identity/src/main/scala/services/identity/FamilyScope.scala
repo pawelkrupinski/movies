@@ -24,7 +24,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   import scoring.generation.{candidateById, candidateOf, fallbackOf, sharedOf}
 
   val pool: Seq[Candidate] =
-    if (poolOf == FamilyScope.PoolOf.Fallback) members.flatMap(member => fallbackOf(member.id)).distinct.sorted.flatMap(candidateOf)
+    if poolOf == FamilyScope.PoolOf.Fallback then members.flatMap(member => fallbackOf(member.id)).distinct.sorted.flatMap(candidateOf)
     else members.flatMap(member => scoring.generation.reached(member)).distinct.sorted.map(candidateById)
 
   /** The pool as the members' titles relate to it: its records' qualifiers among them ([[FamilyPool.qualifiers]]). */
@@ -58,7 +58,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  whose evidence was overruled to its titles ([[evidenceOf]])? What [[CreditMeasures.creditedByText]] credits by. */
   private def textNames(nodes: Seq[EvidenceNode]): String => Boolean = {
     val texts = nodes.filter(overruled(_).isEmpty).flatMap(_.listings.map(_.names)).filter(_.nonEmpty).distinct
-    if (texts.isEmpty) _ => false else name => texts.exists(_.names(name))
+    if texts.isEmpty then _ => false else name => texts.exists(_.names(name))
   }
 
   /** What `node`'s own queries reached, as this scope reads its evidence ([[evidenceOf]]): an overruled link's node only
@@ -67,7 +67,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  ranked Kiselyov's 2022 film first and let IMDb's suggestion take it. Its pool stays the family's: a candidate the
    *  link alone reached is scored as any other the title names, with no rank. */
   private[identity] def reach(node: EvidenceNode): CandidateGeneration.Reach =
-    if (overruled(node).isEmpty) scoring.generation.reach(node.id)
+    if overruled(node).isEmpty then scoring.generation.reach(node.id)
     else reachMemo.getOrElseUpdate(node.id, scoring.generation.reachOf(CandidateQueries.of(node.evidence.titlesOnly)))
   private val reachMemo = mutable.HashMap.empty[NodeId, CandidateGeneration.Reach]
 
@@ -81,7 +81,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   private def copiedFrom(cluster: Seq[EvidenceNode]): Set[TmdbId] = {
     val stating = cluster.filter(node => evidenceOf(node).measured.originalTitle.nonEmpty)
     val copied  = stating.filter(node => FeedLink.copiesAnotherTitle(evidenceOf(node).measured)).map(links.copyingLink)
-    if (stating.nonEmpty && copied.size == stating.size && copied.forall(_.isDefined)) copied.flatten.map(_._2).toSet else Set.empty
+    if stating.nonEmpty && copied.size == stating.size && copied.forall(_.isDefined) then copied.flatten.map(_._2).toSet else Set.empty
   }
 
   /** Whose claim `node`'s facts are, for the sources backing a film ([[SourceReliability.claimOf]]). */
@@ -96,7 +96,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
       ranks = reached.search, walked = reached.walk, shared = sharedOf(node), suggested = reached.imdbOnly,
       directedBy = reached.directed, imdbTitles = reached.imdbTitled, linked = feedLinked(node).map(_._2).toSet)
     score(subject, id => denials.of(node, id), textNames(Seq(node))).map(placedByImdb(Seq(node)))
-      .map(scored => if (soles(scored.candidate.tmdbId)) scored.copy(soleResult = true) else scored)
+      .map(scored => if soles(scored.candidate.tmdbId) then scored.copy(soleResult = true) else scored)
       .map(scored => reached.imdbTitled.get(scored.candidate.tmdbId).fold(scored)(titles => scored.copy(imdbTitled = titles)))
   }
 
@@ -107,10 +107,10 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  [215′] and Riverside Woodbridge's "Carmen (2026)" screen the RBO 2026/27 relay on its day, 10 November 2026; "Carmen
    *  de Bizet 2026" found only Salzburg's festival Carmen, which they took. */
   private def soleResultsOf(listing: MeasuredListing, reached: CandidateGeneration.Reach): Set[TmdbId] =
-    if (RelayStage.searchedInItsSeason(listing)) reached.soleResults
+    if RelayStage.searchedInItsSeason(listing) then reached.soleResults
     else {
       val seasonSearches = SearchMeasures.stageWorkQueries(listing).map(_.trim).toSet
-      if (seasonSearches.isEmpty) reached.soleResults else reached.soleResultsBeside(seasonSearches)
+      if seasonSearches.isEmpty then reached.soleResults else reached.soleResultsBeside(seasonSearches)
     }
 
   /** What `node` is taken by ALONE, with the rule ([[Acceptance.aloneNamed]]) — once per node for this scope's life:
@@ -178,7 +178,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
 
   /** A pooled candidate a member's own evidence rules out is denied the cluster too. */
   private def deniedByAMember(cluster: Seq[EvidenceNode])(scored: Scored): Scored =
-    if (scored.denied || cluster.forall(node => !of(node).exists(other => other.candidate.tmdbId == scored.candidate.tmdbId && other.denied))) scored
+    if scored.denied || cluster.forall(node => !of(node).exists(other => other.candidate.tmdbId == scored.candidate.tmdbId && other.denied)) then scored
     else scored.copy(denial = acceptance.ablation.live(Some(Denial("a member's own evidence rules it out"))))
 }
 

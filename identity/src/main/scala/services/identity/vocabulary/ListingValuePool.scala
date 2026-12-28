@@ -23,8 +23,8 @@ private[identity] final class ListingValuePool {
   private val instants = table[LocalDateTime]
 
   private def held[A <: AnyRef](in: java.util.HashMap[A, A], value: A): A = in.computeIfAbsent(value, v => v)
-  private def text(value: Option[String]): Option[String] = if (value.isEmpty) None else held(texts, value)
-  private def list(value: Seq[String]): Seq[String] = if (value.isEmpty) value else held(lists, value)
+  private def text(value: Option[String]): Option[String] = if value.isEmpty then None else held(texts, value)
+  private def list(value: Seq[String]): Seq[String] = if value.isEmpty then value else held(lists, value)
 
   def film(cm: CinemaMovie): CinemaMovie = cm.copy(
     movie       = held(movies, cm.movie),
@@ -34,7 +34,7 @@ private[identity] final class ListingValuePool {
     cast        = list(cm.cast),
     director    = list(cm.director),
     showtimes   = cm.showtimes.map(showtime),
-    externalIds = if (cm.externalIds.isEmpty) cm.externalIds else held(ids, cm.externalIds),
+    externalIds = if cm.externalIds.isEmpty then cm.externalIds else held(ids, cm.externalIds),
     trailerUrl  = text(cm.trailerUrl),
     ageRating   = text(cm.ageRating),
     synopsisExcerpt = text(cm.synopsisExcerpt))
@@ -42,7 +42,7 @@ private[identity] final class ListingValuePool {
   private def showtime(s: Showtime): Showtime = {
     val at     = held(instants, s.dateTime)
     val room   = text(s.room)
-    val format = if (s.format.isEmpty) s.format else held(formats, s.format)
-    if ((at eq s.dateTime) && (room eq s.room) && (format eq s.format)) s else s.copy(dateTime = at, room = room, format = format)
+    val format = if s.format.isEmpty then s.format else held(formats, s.format)
+    if (at eq s.dateTime) && (room eq s.room) && (format eq s.format) then s else s.copy(dateTime = at, room = room, format = format)
   }
 }

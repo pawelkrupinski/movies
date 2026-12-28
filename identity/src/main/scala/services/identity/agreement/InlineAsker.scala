@@ -28,7 +28,7 @@ private[agreement] final class InlineAsker(askNow: AgreementStage.AskNow, refetc
   def asking(begin: Set[Question] => Unit): InlineAsker.Source = new InlineAsker.Source {
     private var elapsed: () => Long = () => 0L
     def askedInline(count: Int, next: Set[Question]): Boolean = {
-      if (count == 0) { begin(next); elapsed = started() }
+      if count == 0 then { begin(next); elapsed = started() }
       round(count, next, elapsed())
     }
   }
@@ -73,7 +73,7 @@ private[agreement] object InlineAsker {
   @tailrec def decided[A](held: HeldAnswers, rounds: Rounds[A])(read: HeldAnswers => A,
                                                                asking: (HeldAnswers, A, Set[Question]) => Set[Question]): (A, HeldAnswers) =
     // nothing left to ask makes no round past the first (the first, made, notes its shape as asked inline)
-    if ((rounds.count > 0 && rounds.next.isEmpty) || !held(Asked(rounds.count, rounds.next))) (rounds.now, held)
+    if (rounds.count > 0 && rounds.next.isEmpty) || !held(Asked(rounds.count, rounds.next)) then (rounds.now, held)
     else {
       val after = held.afterAsking(rounds.count + 1)
       decided(after, rounds.read(read(after), asking(after, _, _)))(read, asking)

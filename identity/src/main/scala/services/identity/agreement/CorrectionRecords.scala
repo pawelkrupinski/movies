@@ -60,7 +60,7 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
   /** TMDB's record of `id` ([[record]]) — one not answered yet met [[blind]]. */
   def named(id: TmdbId): Option[Film] = {
     val found = record(id)
-    if (found.isEmpty && tmdb.getOrElse(venues).film(id) == Answer.Unknown) blindRead = true
+    if found.isEmpty && tmdb.getOrElse(venues).film(id) == Answer.Unknown then blindRead = true
     found
   }
 
@@ -87,7 +87,7 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
   def titledFilms(listings: Seq[Listing]): Seq[TmdbId] = tmdb.fold(Seq.empty[TmdbId]) { lookups =>
     lookups.prefetch(AgreementCandidates.titleQueries(listings), Nil, Nil)
     val titled = AgreementCandidates.titledFilms(lookups.candidates, listings)
-    if (titled.blind) blindRead = true
+    if titled.blind then blindRead = true
     titled.films
   }
 
@@ -96,7 +96,7 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
   def candidatesOf(cluster: AgreementEvidence.Cluster): Seq[TmdbId] = {
     val read = held(CorrectionKeySource.Candidates(cluster))
     receipt ++= read.reads
-    if (read.blindAt.isDefined) blindRead = true
+    if read.blindAt.isDefined then blindRead = true
     read.films
   }
 }

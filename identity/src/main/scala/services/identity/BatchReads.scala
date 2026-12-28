@@ -35,7 +35,7 @@ final class BatchReads(trackedQuestions: Int = BatchReads.TrackedQuestions) {
   /** `body` as one batch, handed the batch's [[Reading]]: only what is read through it, and through the resolves it
    *  opens ([[Reading.inResolve]]), is counted -- so another reader of the same lookups (a projection, the agreement
    *  stage) never reads as one of the batch's. Its counts are [[lastFinished]] once it ends. */
-  def inBatch[A](body: Reading => A): A = if (trackedQuestions <= 0) body(Reading.Uncounted) else {
+  def inBatch[A](body: Reading => A): A = if trackedQuestions <= 0 then body(Reading.Uncounted) else {
     val batch = new Open(trackedQuestions)
     try body(new Reading(Some(batch), None)) finally closed.set(batch.counts)
   }
@@ -70,7 +70,7 @@ object BatchReads {
       questions.pages.foreach(listing => snapshot.page(listing).flatten.foreach(answer => read(Question.VenuePage(listing.key), answer, Served.Prefetched)))
     }
     /** One resolve of this batch: its repeats are its own. */
-    def inResolve: Reading = if (batch.isEmpty) this else new Reading(batch, Some(ConcurrentHashMap.newKeySet[Question]()))
+    def inResolve: Reading = if batch.isEmpty then this else new Reading(batch, Some(ConcurrentHashMap.newKeySet[Question]()))
   }
   object Reading {
     /** No batch's: counts nothing. */
@@ -80,7 +80,7 @@ object BatchReads {
   // What a question's latest read was: its answer's hash in the low 32 bits, then whether it was inside a resolve and
   // whether a prefetch served it.
   private def packed(hash: Int, inResolve: Boolean, served: Served): java.lang.Long =
-    (hash.toLong & 0xFFFFFFFFL) | (if (inResolve) 1L << 32 else 0L) | (if (served == Served.Prefetched) 1L << 33 else 0L)
+    (hash.toLong & 0xFFFFFFFFL) | (if inResolve then 1L << 32 else 0L) | (if served == Served.Prefetched then 1L << 33 else 0L)
 
   private def hashOf(read: java.lang.Long): Long    = read.longValue & 0xFFFFFFFFL
   private def inResolveRead(read: java.lang.Long)   = (read.longValue & (1L << 32)) != 0
@@ -94,9 +94,9 @@ object BatchReads {
     def read(question: => Question, answer: Answer[?], served: Served, resolve: Option[java.util.Set[Question]]): Unit = {
       val asked = question
       asks.incrementAndGet()
-      resolve.foreach(set => if (!set.add(asked)) { repeats.incrementAndGet(): Unit })
+      resolve.foreach(set => if !set.add(asked) then { repeats.incrementAndGet(): Unit })
       val now   = packed(answer.hashCode, resolve.isDefined, served)
-      val first = if (held.get < room) latest.putIfAbsent(asked, now) else latest.get(asked)
+      val first = if held.get < room then latest.putIfAbsent(asked, now) else latest.get(asked)
       Option(first).fold(remembered())(moved(asked, _, now))
     }
 
@@ -104,20 +104,20 @@ object BatchReads {
      *  the same change at once count it once (a put after a compare counted it twice). */
     @scala.annotation.tailrec
     private def moved(asked: Question, seen: java.lang.Long, now: java.lang.Long): Unit =
-      if (hashOf(seen) != hashOf(now)) {
+      if hashOf(seen) != hashOf(now) then {
         // a question once held is never removed (`latest` only takes puts and replaces): a lost swap re-reads its value
-        if (latest.replace(asked, seen, now)) { versionOf(seen, now).incrementAndGet(); () }
+        if latest.replace(asked, seen, now) then { versionOf(seen, now).incrementAndGet(); () }
         else moved(asked, latest.get(asked), now)
       }
 
     /** A question read for the first time: kept while there is room, else counted as not compared. */
-    private def remembered(): Unit = if (held.get < room) { held.incrementAndGet(); () } else { untracked.incrementAndGet(); () }
+    private def remembered(): Unit = if held.get < room then { held.incrementAndGet(); () } else { untracked.incrementAndGet(); () }
 
     /** The counter for an answer that differs from the one read `before`: by what the two reads were. */
     private def versionOf(before: java.lang.Long, now: java.lang.Long): AtomicLong =
-      if (inResolveRead(before) != inResolveRead(now)) contextRegion
-      else if (servedRead(before) != servedRead(now)) prefetchSingle
-      else if (inResolveRead(now)) inResolve
+      if inResolveRead(before) != inResolveRead(now) then contextRegion
+      else if servedRead(before) != servedRead(now) then prefetchSingle
+      else if inResolveRead(now) then inResolve
       else outside
 
     def counts: Counts = Counts(asks.get, repeats.get, contextRegion.get, prefetchSingle.get, inResolve.get, outside.get, untracked.get)

@@ -17,7 +17,7 @@ final class ChangeFeed[A](capacity: Int) {
   /** `changes` appended, the oldest let go past the capacity. */
   def offer(changes: Iterable[A]): Unit = changes.foreach { change =>
     held.addLast(change)
-    if (size.incrementAndGet() > capacity && Option(held.pollFirst()).isDefined) { size.decrementAndGet(); dropped.increment() }
+    if size.incrementAndGet() > capacity && Option(held.pollFirst()).isDefined then { size.decrementAndGet(); dropped.increment() }
   }
 
   /** Everything held, oldest first, and how many were let go since the last drain; the feed empty after. */

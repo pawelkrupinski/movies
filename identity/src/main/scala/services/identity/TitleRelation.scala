@@ -46,7 +46,7 @@ object TitleRelation {
      *  or original title; this whole a segment of its title, or its whole one of these segments; one title filed in a group
      *  the other's backing reads. */
     def probes: Iterator[String] =
-      Iterator(s"w:$whole", s"q:$searchForm", s"o:$whole", s"g:$groupKey").filter(_.length > 2) ++ (if (whole.isEmpty) Iterator.empty else Iterator(s"s:$whole")) ++
+      Iterator(s"w:$whole", s"q:$searchForm", s"o:$whole", s"g:$groupKey").filter(_.length > 2) ++ (if whole.isEmpty then Iterator.empty else Iterator(s"s:$whole")) ++
         originals.iterator.flatMap(o => Iterator(s"w:$o", s"o:$o")) ++ segments.iterator.map("w:" + _) ++ groups.iterator.map("k:" + _)
   }
 
@@ -93,10 +93,10 @@ object TitleRelation {
    *  rest of a title naming a film of its own, reads the candidates and stays with [[ConstraintEdges]]. */
   def tier(a: Forms, b: Forms, besideA: String => Boolean, besideB: String => Boolean,
            sharedOriginal: SharedOriginal = SharedOriginal.Links): Option[(Int, String)] =
-    if (a.whole.nonEmpty && a.whole == b.whole) Some((2, ConstraintEdges.SameTitle))
-    else if (sameSearchForm(a, b, besideA, besideB)) Some((3, ConstraintEdges.SameSearchForm))
-    else if (sameOriginal(a, b, sharedOriginal)) Some((3, ConstraintEdges.OriginalTitle))
-    else if (segmentOf(a, b) || segmentOf(b, a)) Some((4, ConstraintEdges.TitleSegment))
+    if a.whole.nonEmpty && a.whole == b.whole then Some((2, ConstraintEdges.SameTitle))
+    else if sameSearchForm(a, b, besideA, besideB) then Some((3, ConstraintEdges.SameSearchForm))
+    else if sameOriginal(a, b, sharedOriginal) then Some((3, ConstraintEdges.OriginalTitle))
+    else if segmentOf(a, b) || segmentOf(b, a) then Some((4, ConstraintEdges.TitleSegment))
     else None
 
   /** Do two titles search as one form, beside neither's own film? */
@@ -157,7 +157,7 @@ object TitleRelation {
     private val form = normalizer.sanitize(normalizer.searchQuery(forms.cleanTitle))
     private def besideTheForm(key: String): Boolean = form.nonEmpty && form != whole && !key.contains(form) && !form.contains(key)
     def reasonToDrop(key: String): Option[String] =
-      if (isWhole(key) || key == whole) None
+      if isWhole(key) || key == whole then None
       else isWhole.find(_ != key).map(work => s"banner beside the work '$work', which a listing carries whole")
         .orElse(Option.when(besideTheForm(key))(s"banner beside the work '$form', its title's search form"))
         .orElse(Option.when(bannerSegment(key))("banner: no listing's whole title, and carried by many titles"))

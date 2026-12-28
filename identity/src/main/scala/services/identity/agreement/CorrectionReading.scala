@@ -28,7 +28,7 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
     // kept, a take decided while the model's own record or its candidates' searches were gaps stood uncorrected until its
     // listings moved or a deploy read it again (UK Chichester's "The Ties That Bind Us", identity-slice --drift on 573)
     val outcome =
-      if (!records.known(model)) None
+      if !records.known(model) then None
       else new RelayCorrection(records).against(digested, model, asked).orElse(againstTake(digested, model, records, families, notes))
     // asked on every pass, the attempted ones too; waiting only on what was not attempted yet (the settle rule)
     val waits = Option.when(asked.nonEmpty)(asked.toSet)

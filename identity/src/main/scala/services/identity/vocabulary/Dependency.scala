@@ -112,7 +112,7 @@ object Dependency {
    *  receipt's searches are named so on each apply that files anything (DE 2026-12-03: a fifth of a quiet tick). */
   private def replacedFirst(text: String, from: Char, to: Char): String = {
     val at = text.indexOf(from.toInt)
-    if (at < 0) text else { val chars = text.toCharArray; chars(at) = to; new String(chars) }
+    if at < 0 then text else { val chars = text.toCharArray; chars(at) = to; new String(chars) }
   }
 
   private val YearId    = "clock"

@@ -47,7 +47,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
 
   /** Why each rule a node may be taken by alone refused it: `(rule, the first condition that stopped it)`. */
   def refusals(ranked: Seq[Scored]): Seq[DecisionTrace.Refusal] =
-    if (billsSeveralWorks(ranked)) Seq(DecisionTrace.Refusal("alone", "bills several works"))
+    if billsSeveralWorks(ranked) then Seq(DecisionTrace.Refusal("alone", "bills several works"))
     else {
       val weighed = weighing(ranked)
       aloneRules.flatMap(rule => rule.accepts(weighed, Vetoes).left.toOption.map(refused =>
@@ -107,7 +107,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
     takenBy(ranked) {
       val weighed = weighing(ranked)
       broadcastSeasonRecord(weighed).map(_ -> "season-record").filterNot(_ => ablated("season-record"))
-        .orElse(if (Acceptance.tiedAtTop(ranked)) None else firstOf(weighed, pooledRules))
+        .orElse(if Acceptance.tiedAtTop(ranked) then None else firstOf(weighed, pooledRules))
     }
 
   /** What both ways of taking a film share: nothing for a bill of several works; the season's production when there is
@@ -116,7 +116,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
    *  ([[takesNoBill]]). */
   private[identity] def takenBy(ranked: Seq[Scored], keep: ((Accepted, String)) => Boolean = _ => true)
                      (rules: => Option[(Accepted, String)]): Option[(Accepted, String)] =
-    if (billsSeveralWorks(ranked)) None
+    if billsSeveralWorks(ranked) then None
     else seasonProduction(ranked).filterNot(_ => ablated("season-production")).map(_.map(_ -> "season-production")).getOrElse(rules).filter(keep).filter(_._1._1.untaken.isEmpty)
       .map { case (accepted, rule) => editionNamed(ranked)(accepted) -> rule }.filter(takesNoBill(ranked))
 
@@ -134,10 +134,10 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
    *  class, or the ranking priors lending ([[EvidenceWeights.priorsLent]]) — naming each rival the release veto took
    *  out of the class it was accepted by ([[ReleaseVeto]]). */
   def liftedBy(ranked: Seq[Scored], scored: Scored, confidence: Double): String =
-    if (confidence <= scored.probability) ""
-    else (if (topHit(ranked).exists(_._1.candidate.tmdbId == scored.candidate.tmdbId)) " as its exact top hit"
+    if confidence <= scored.probability then ""
+    else (if topHit(ranked).exists(_._1.candidate.tmdbId == scored.candidate.tmdbId) then " as its exact top hit"
       else " with the ranking priors lending, never withdrawing") +
-      (if (scored.vetoedRivals == 0) "" else ranked.flatMap(rival => rival.denial.filter(_.isReleaseVeto)
+      (if scored.vetoedRivals == 0 then "" else ranked.flatMap(rival => rival.denial.filter(_.isReleaseVeto)
         .map(why => s"rival ${rival.candidate.tmdbId} $why")).mkString(" (", "; ", ")"))
 
   /** Is the listing a bill of several works, which no rule takes a film of ([[AcceptanceTitleRules.billsSeveralWorks]])? */
@@ -201,7 +201,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
     val (work, confidence) = accepted
     val named = Acceptance.namedAs(work.category("title"))
     // The listing's own original title naming the work whole names it too ("Die Puppe", "Lalka").
-    if (named == Acceptance.NamedAsItsOwn || work.category("originalTitle").contains("match")) accepted
+    if named == Acceptance.NamedAsItsOwn || work.category("originalTitle").contains("match") then accepted
     else ranked.filter(edition => (edition ne work) && edition.deniedBy != Scored.DeniedBy.Pin && namesTheEdition(work, named)(edition)) match {
       case Seq(edition) => edition -> confidence
       case _            => accepted
@@ -217,7 +217,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
   private def namesTheEdition(work: Scored, named: Int)(edition: Scored): Boolean =
     Acceptance.namedAs(edition.category("title")) > named && {
       val billed = Acceptance.billedAs(work.listing, edition.candidate.film)
-      if (named == 0) IdentityMeasures.editionOf(billed, work.candidate.film)
+      if named == 0 then IdentityMeasures.editionOf(billed, work.candidate.film)
       else IdentityMeasures.editionOf(billed, work.candidate.film.copy(alternativeTitles = Nil)) &&
         !edition.category("director").contains("different")
     }

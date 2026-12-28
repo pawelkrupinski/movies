@@ -18,7 +18,7 @@ object ListingBson {
       .append("directors", strings(l.directors)).append("countries", strings(l.countries))
       .append("catalogueIds", array(l.catalogueIds.map(c => new BsonDocument("source", new BsonString(c.source)).append("id", new BsonString(c.id)))))
     putInt(d, "year", l.year); putInt(d, "runtime", l.runtime); put(d, "page", l.page); put(d, "originalTitle", l.originalTitle)
-    if (!l.screenings.isEmpty) { d.append("screenings", strings(l.screenings.days.map(_.toString))): Unit }
+    if !l.screenings.isEmpty then { d.append("screenings", strings(l.screenings.days.map(_.toString))): Unit }
     // a lean read's season alone (`ModelRead`): no day, but the season the rules read, and the year of its first day,
     // which a rule dating a film against its screenings reads (`ScreeningDays.firstYear`): read back as the season's
     // opening year, a listing first screening in January 2027 replayed as one of 2026 -- current for a 2025 film it was
@@ -26,13 +26,13 @@ object ListingBson {
     else l.screenings.season.foreach { season =>
       d.append("season", new BsonInt32(season)); putInt(d, "firstYear", l.screenings.firstYear)
     }
-    if (!l.names.isEmpty) { d.append("names", array(l.names.hashes.map(new BsonInt32(_)))): Unit }
-    if (!l.words.isEmpty) { d.append("words", array(l.words.hashes.map(new BsonInt32(_)))): Unit }
-    if (!l.listedCast.isEmpty) { d.append("listedCast", array(l.listedCast.hashes.map(new BsonInt32(_)))): Unit }
+    if !l.names.isEmpty then { d.append("names", array(l.names.hashes.map(new BsonInt32(_)))): Unit }
+    if !l.words.isEmpty then { d.append("words", array(l.words.hashes.map(new BsonInt32(_)))): Unit }
+    if !l.listedCast.isEmpty then { d.append("listedCast", array(l.listedCast.hashes.map(new BsonInt32(_)))): Unit }
     put(d, "searchTitle", l.searchTitle); put(d, "properTitle", l.properTitle); put(d, "poster", l.poster); put(d, "certificate", l.certificate)
     putInt(d, "yearUpperBound", l.yearUpperBound)
     putInt(d, "performanceYear", l.performanceYear)
-    if (l.isKept) { d.append("kept", org.bson.BsonBoolean.TRUE): Unit }
+    if l.isKept then { d.append("kept", org.bson.BsonBoolean.TRUE): Unit }
     d
   }
 
@@ -52,7 +52,7 @@ object ListingBson {
       VenueNames.ofHashes(ints(d, "names")), properTitle = opt(d, "properTitle"),
       certificate = opt(d, "certificate"), listedCast = ListedCast.ofHashes(ints(d, "listedCast")), yearUpperBound = optInt(d, "yearUpperBound"),
       performanceYear = optInt(d, "performanceYear"), words = ProseWords.ofHashes(ints(d, "words")),
-      standing = if (Option(d.get("kept")).exists(v => v.isBoolean && v.asBoolean.getValue)) Listing.Standing.Kept else Listing.Standing.Billed)
+      standing = if Option(d.get("kept")).exists(v => v.isBoolean && v.asBoolean.getValue) then Listing.Standing.Kept else Listing.Standing.Billed)
   }
 
   /** A day of `season` in `firstYear` (its opening year when the document names none, as one written before it kept the

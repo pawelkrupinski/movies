@@ -32,9 +32,9 @@ final case class PinConstraints(pins: Seq[Pin]) {
     val parent = scala.collection.mutable.HashMap.empty[Either[TmdbId, ListingKey], Either[TmdbId, ListingKey]]
     def find(x: Either[TmdbId, ListingKey]): Either[TmdbId, ListingKey] = {
       val p = parent.getOrElseUpdate(x, x)
-      if (p == x) x else { val r = find(p); parent(x) = r; r }
+      if p == x then x else { val r = find(p); parent(x) = r; r }
     }
-    def union(a: Either[TmdbId, ListingKey], b: Either[TmdbId, ListingKey]): Unit = { val (ra, rb) = (find(a), find(b)); if (ra != rb) parent(ra) = rb }
+    def union(a: Either[TmdbId, ListingKey], b: Either[TmdbId, ListingKey]): Unit = { val (ra, rb) = (find(a), find(b)); if ra != rb then parent(ra) = rb }
     pins.foreach { pin =>
       val keys = pin.listings.map(Right(_))
       keys.foreach(find)
@@ -88,15 +88,15 @@ final case class PinConstraints(pins: Seq[Pin]) {
    *  (`filmOf`, the resolver's per-listing answer, pins applied) is X. */
   def cannotLinks(keys: Seq[ListingKey], filmOf: ListingKey => Option[TmdbId]): Seq[Edge[ListingKey]] = {
     val sorted = keys.distinct.sorted
-    for {
+    for
       k    <- sorted if deniedFilms(k).nonEmpty
       j    <- sorted if j != k && filmOf(j).exists(deniedFilms(k))
-    } yield Edge(k, j, must = false, reason = CannotLink.PinnedNotFilm.toString)
+    yield Edge(k, j, must = false, reason = CannotLink.PinnedNotFilm.toString)
   }
 
   /** Whether a DERIVED edge survives the pins. */
   def admits(edge: Edge[ListingKey]): Boolean =
-    if (!edge.must) !(groupOf.contains(edge.a) && groupOf.get(edge.a) == groupOf.get(edge.b))
+    if !edge.must then !(groupOf.contains(edge.a) && groupOf.get(edge.a) == groupOf.get(edge.b))
     else {
       val (fa, fb) = (filmOf(edge.a), filmOf(edge.b))
       !(fa.isDefined && fb.isDefined && fa != fb) &&

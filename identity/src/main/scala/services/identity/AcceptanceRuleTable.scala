@@ -55,7 +55,7 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
     (weighing, scored) => {
       val read    = weighed(scored)
       val weights = weighing.weights
-      if (weights.speaksAgainst(read)) Left(Refused("a published fact weighs against it", Some(scored.candidate.tmdbId), weights.against(read).mkString(" ")))
+      if weights.speaksAgainst(read) then Left(Refused("a published fact weighs against it", Some(scored.candidate.tmdbId), weights.against(read).mkString(" ")))
       else among(weighing).find(rival => (rival ne scored) && weights.fitsBetter(rival, read))
         .fold(classAccepted(weighing, scored, read.measures))(rival => Left(Refused("a rival fits its facts better", Some(scored.candidate.tmdbId), Acceptance.named(rival))))
     }
@@ -93,7 +93,7 @@ private[identity] final class AcceptanceRuleTable(titleRules: AcceptanceTitleRul
   private[identity] def withoutHollow(found: Seq[Scored]): Seq[Scored] = {
     def hollow(scored: Scored) = scored.candidate.film.year.isEmpty && scored.candidate.film.runtime.forall(_ <= 0)
     val full = found.filterNot(hollow)
-    if (full.nonEmpty && full.size < found.size) full else found
+    if full.nonEmpty && full.size < found.size then full else found
   }
 
   // ── steps several rules share ───────────────────────────────────────────────────────────────

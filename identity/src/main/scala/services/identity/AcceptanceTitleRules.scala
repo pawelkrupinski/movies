@@ -334,10 +334,10 @@ private[identity] final class AcceptanceTitleRules {
    *  its accompaniment (PL Kino Wisła's "PANTEON - Gabinet Doktora Caligari | muzyka na żywo", Wiene's 1920 film). */
   private[identity] def performedBeside(scored: Scored): Option[String] = {
     val film      = scored.candidate.film
-    val pieces    = if (film.year.exists(_ <= ListingShape.SilentEraEnd)) Nil else scored.listing.performancePieces
+    val pieces    = if film.year.exists(_ <= ListingShape.SilentEraEnd) then Nil else scored.listing.performancePieces
     lazy val filmWords = film.titles.flatMap(IdentityMeasures.countedWords).toSet
     val performed =
-      if (pieces.isEmpty || !pieces.exists(_._2.forall(filmWords))) Nil
+      if pieces.isEmpty || !pieces.exists(_._2.forall(filmWords)) then Nil
       else pieces.collect { case (piece, words, true) if !words.exists(filmWords) => piece }
     Option.when(performed.nonEmpty && !film.titles.exists(NonMovieEventClassifier.isPerformance(_)))(
       s"${Acceptance.named(scored)} beside: ${performed.mkString(", ")}")
@@ -424,7 +424,7 @@ private[identity] final class AcceptanceTitleRules {
     val listing   = scored.listing
     val filmWords = scored.candidate.film.titles.flatMap(IdentityMeasures.countedWords).toSet
     val pieces    = IdentityMeasures.shapes(listing.ownTitles ++ listing.searchTitles, listing.decorations).map(IdentityMeasures.countedWords).filter(_.nonEmpty)
-    if (pieces.exists(_.forall(filmWords))) Nil else IdentityMeasures.countedWords(listing.title).filterNot(filmWords)
+    if pieces.exists(_.forall(filmWords)) then Nil else IdentityMeasures.countedWords(listing.title).filterNot(filmWords)
   }
 }
 

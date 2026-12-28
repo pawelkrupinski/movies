@@ -28,7 +28,7 @@ final class PosterReading(val held: HeldAnswers) {
    *  stale answer is read, and asked again; one attempted and not answered is read as `absent` (the settle rule, then
    *  [[Answer.failedAs]]). */
   def read[A](question: PosterQuestion, answer: Answer[A], absent: => A, asked: mutable.Set[Question]): Answer[A] = {
-    if (answer == Answer.Unknown || !fresh(question)) asked += Question.Poster(question)
+    if answer == Answer.Unknown || !fresh(question) then asked += Question.Poster(question)
     settled(Question.Poster(question), answer).failedAs(absent)
   }
 
@@ -41,14 +41,14 @@ final class PosterReading(val held: HeldAnswers) {
   def distances(tmdb: AgreementEvidence.Tmdb, records: Seq[TmdbId] => TmdbId => Option[services.identity.measures.Film])(
       showing: Seq[Listing], also: Option[TmdbId], asked: mutable.Set[Question], candidates: => Seq[TmdbId]): Answer[Seq[Map[TmdbId, Option[Int]]]] = {
     val urls = PosterEvidence.urlsShown(showing)
-    if (urls.isEmpty || tmdb == AgreementEvidence.Tmdb.Absent) Answer.Known(Nil)
+    if urls.isEmpty || tmdb == AgreementEvidence.Tmdb.Absent then Answer.Known(Nil)
     else {
       hold(urls.map(PosterQuestion.Venue(_)))
       val venue = urls.map(url => url -> read(PosterQuestion.Venue(url), this.venue(url), None, asked))
-      if (venue.exists(_._2 == Answer.Unknown)) Answer.Unknown
+      if venue.exists(_._2 == Answer.Unknown) then Answer.Unknown
       else {
         val shown: Seq[PosterHash] = venue.flatMap(_._2.answered.flatten)
-        if (shown.isEmpty) Answer.Known(Nil)
+        if shown.isEmpty then Answer.Known(Nil)
         else filmDistances(showing, also, shown, asked, candidates, records)
       }
     }
@@ -65,7 +65,7 @@ final class PosterReading(val held: HeldAnswers) {
     val films  = (candidates.filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
     hold(films.map(PosterQuestion.Film(_)))
     val filmHashes = films.map(film => film -> read(PosterQuestion.Film(film), this.film(film), Nil, asked))
-    if (filmHashes.exists(_._2 == Answer.Unknown)) Answer.Unknown
+    if filmHashes.exists(_._2 == Answer.Unknown) then Answer.Unknown
     else Answer.Known(shown.map(poster => filmHashes.map { case (film, answer) => film -> PosterEvidence.nearest(Seq(poster), answer.answered.getOrElse(Nil)) }.toMap))
   }
 

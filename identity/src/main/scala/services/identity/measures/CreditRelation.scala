@@ -24,7 +24,7 @@ object CreditRelation {
    *  name, was 297 of 5268 MB sampled over the agreement's first apply of 100 clusters (2026-12-03), every name of it
    *  ASCII. */
   private[identity] val toLatin = new tools.InstancePool(() => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII"))
-  private[identity] def latinized(name: String): String = if (isAscii(name)) name else toLatin.use(_.transliterate(name))
+  private[identity] def latinized(name: String): String = if isAscii(name) then name else toLatin.use(_.transliterate(name))
   private[identity] def isAscii(s: String): Boolean = s.forall(_ < 0x80)
 
   /** Credit lists as the director relation compares them, each written form found once. */
@@ -35,7 +35,7 @@ object CreditRelation {
     lazy val isLatin: Boolean               = names.exists(tools.LatinScript.hasLetter)
     // ASCII names are their own Latin form ([[latinized]]): the credits themselves, no copy -- ICU's transliteration, per
     // name, was ~150 MB of a PL hard-cluster run's resolve allocation, most of it on the Latin side.
-    lazy val inLatin: Credits               = if (names.forall(isAscii)) this else new Credits(names.map(latinized))
+    lazy val inLatin: Credits               = if names.forall(isAscii) then this else new Credits(names.map(latinized))
     def isEmpty: Boolean = keys.isEmpty
 
     /** Some credit names the same person as some credit of `other`: the same words in any order
@@ -74,9 +74,9 @@ object CreditRelation {
   private def transliterationKey(word: String): String = {
     val out = new java.lang.StringBuilder(word.length)
     word.foreach { c =>
-      val previous = if (out.length == 0) '\u0000' else out.charAt(out.length - 1)
-      if (c == 'h' && Aspirated.indexOf(previous) >= 0) ()
-      else if (c != previous) { out.append(c): Unit }
+      val previous = if out.length == 0 then '\u0000' else out.charAt(out.length - 1)
+      if c == 'h' && Aspirated.indexOf(previous) >= 0 then ()
+      else if c != previous then { out.append(c): Unit }
     }
     out.toString
   }
@@ -95,22 +95,22 @@ object CreditRelation {
     }
 
   private def byName(a: Credits, b: Credits, disagree: String): Category =
-    if (a.samePerson(b)) SamePersonMeasure
+    if a.samePerson(b) then SamePersonMeasure
     else {
       val wa = a.keys.flatMap(_.split(" ")).filter(_.length >= 3)
       val wb = b.keys.flatMap(_.split(" ")).filter(_.length >= 3)
-      Category(if ((wa intersect wb).nonEmpty) "shared_name" else disagree)
+      Category(if (wa intersect wb).nonEmpty then "shared_name" else disagree)
     }
 
   /** [[directorRelation]] over credits parsed once: a listing's and a record's directors meet every
    *  pair of a family's pool, and re-parsing both per pair allocated the names again each time. */
   def of(ca: Credits, cb: Credits): Measure = {
-    if (ca.isEmpty) MissingListing
-    else if (cb.isEmpty) MissingFilm
-    else if (ca.isLatin == cb.isLatin) byName(ca, cb, "different")
+    if ca.isEmpty then MissingListing
+    else if cb.isEmpty then MissingFilm
+    else if ca.isLatin == cb.isLatin then byName(ca, cb, "different")
     else {
       val (la, lb) = (ca.inLatin, cb.inLatin)
-      if (la.isEmpty || lb.isEmpty) Category("incomparable") else byName(la, lb, "different_script")
+      if la.isEmpty || lb.isEmpty then Category("incomparable") else byName(la, lb, "different_script")
     }
   }
   /** Do the two credit lists name one person ([[of]]'s `same_person`)? */

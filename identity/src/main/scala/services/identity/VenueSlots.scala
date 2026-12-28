@@ -54,7 +54,7 @@ class VenueSlotMemo(environment: Long = 0L) {
    *  none, unless that run's slots were made under this memo's `environment` (its mark is among them): then no
    *  stored slot can match, and finding that out a venue at a time was most of a US first tick's allocation. */
   def seed(fingerprints: Set[Long]): Unit =
-    recorded = if (fingerprints(VenueSlotMemo.mark(environment))) fingerprints else Set.empty
+    recorded = if fingerprints(VenueSlotMemo.mark(environment)) then fingerprints else Set.empty
 
   /** The lean slots the last projection built for `key`, if any — or, before this memo's first projection
    *  closes, the slots stored at the venue (`stored`) if a previous run recorded them as built from `key`; kept
@@ -80,7 +80,7 @@ class VenueSlotMemo(environment: Long = 0L) {
    *  ([[VenueSlotMemo.written]]), which the next projection would otherwise build again only to get `lean` back. */
   private[identity] def store(key: VenueSlotMemo.Key, lean: Seq[(Source, SourceData)], keep: Boolean,
                               writtenAs: Option[Long] = None): Unit = {
-    if (keep) (key +: writtenAs.map(VenueSlotMemo.written(key, lean, _)).toSeq).foreach { under =>
+    if keep then (key +: writtenAs.map(VenueSlotMemo.written(key, lean, _)).toSeq).foreach { under =>
       current(under.id) = VenueSlotMemo.Entry(lean, fingerprint(under, lean))
     }
     builds += 1
@@ -92,7 +92,7 @@ class VenueSlotMemo(environment: Long = 0L) {
    *  only the slots it used; one of a `scope` short of the whole corpus also keeps every other film's, which it did not look at,
    *  dropping only the slots of a venue's listings it built anew from other rows. */
   def endTick(scope: ProjectionScope = ProjectionScope.Whole): (Int, Int) = {
-    if (!scope.whole) {
+    if !scope.whole then {
       val moved = scala.collection.mutable.HashSet.empty[Long]
       seenNow.foreach { case (listings, key) => seenBefore.get(listings).filter(_ != key).foreach(moved += _.id) }
       previous = previous.merged(current, moved)
@@ -283,7 +283,7 @@ object VenueSlots {
     rows.groupBy(cm => ScrapeListing.slotKey(cinema, cm, normalizer)).valuesIterator.flatMap { ofTitle =>
       // a title of one page has no two reads to tell apart
       val paged = ofTitle.flatMap(VenueRows.page).distinct
-      if (anyTwoFilms(paged.flatMap(venue.pages.get), normalizer)) paged else Nil
+      if anyTwoFilms(paged.flatMap(venue.pages.get), normalizer) then paged else Nil
     }.toSet
   }
 

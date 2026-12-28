@@ -40,7 +40,7 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
   private def correctionPosters(digested: AgreementEvidence.Cluster, model: TmdbId, notes: ReadingNotes,
                                 hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
     val urls = PosterEvidence.urls(digested.listings)
-    if (urls.isEmpty || records.tmdb.isEmpty) Answer.Known(None)
+    if urls.isEmpty || records.tmdb.isEmpty then Answer.Known(None)
     else {
       hashes.hold(urls.map(PosterQuestion.Venue(_)) :+ PosterQuestion.Film(model))
       val venue = urls.map(url => url -> posterNoted(PosterQuestion.Venue(url), hashes.venue(url), None, notes, hashes))
@@ -49,7 +49,7 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
       // names a nearer film — the correction is read again once it is in (the poster asked: [[StoredCorrection.waiting]])
       // — else a listing joining a corrected take, its poster not hashed yet, took the whole cluster back to the model's
       // film until it was (PL "Ktoś całkiem obcy", 2026-10-25)
-      if (own == Answer.Unknown || venue.forall(_._2 == Answer.Unknown)) Answer.Unknown
+      if own == Answer.Unknown || venue.forall(_._2 == Answer.Unknown) then Answer.Unknown
       else farVeto(digested, model, venue, own.answered.getOrElse(Nil), notes, hashes)
     }
   }
@@ -69,7 +69,7 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
     val pending = venue.exists(_._2 == Answer.Unknown)
     // the venue posters none of the take's own comes near: only they can name another film against it
     val far  = venue.collect { case (url, Answer.Known(Some(poster))) if !PosterEvidence.nearest(Seq(poster), held).exists(_ <= PosterEvidence.VetoBits) => url }.toSet
-    if (far.isEmpty) if (pending) Answer.Unknown else Answer.Known(None)
+    if far.isEmpty then if pending then Answer.Unknown else Answer.Known(None)
     else {
       // the films one listing showing each such poster is searched by: a cluster billed at hundreds of venues is not
       // searched again whole for the few posters that might veto its take

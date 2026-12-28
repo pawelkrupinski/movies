@@ -23,13 +23,13 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   def productions(listings: Seq[Listing], families: Seq[VoterFamily], asked: mutable.Set[Question]): Answer[Seq[Film]] = {
     val found = AgreementCandidates.productionsIn(queriesOf(listings), families,
       [A] => (keys: Seq[FamilyKeys.FamilyKey[A]]) => { held.hold(keys); keys.map(held(_)) }, asked, Some(receipt))
-    if (found.gaps.exists(!attempted(_))) Answer.Unknown else Answer.Known(found.films)
+    if found.gaps.exists(!attempted(_)) then Answer.Unknown else Answer.Known(found.films)
   }
   /** Is a record of the billed work dated by its year alone, its day still to be read before the broadcast join
    *  decides ([[AgreementCandidates.undatedOf]])? Its attempt noted in the receipt. */
   def undated(film: TmdbId): Boolean = {
     val tried = attempted(Question.Record(film))
-    receipt(Dependency.Attempted(Question.Record(film))) = Dependency.digest(if (tried) Dependency.AttemptMade else Dependency.AttemptNotMade)
+    receipt(Dependency.Attempted(Question.Record(film))) = Dependency.digest(if tried then Dependency.AttemptMade else Dependency.AttemptNotMade)
     tmdb.dayOf(film).isAwaited && !tried
   }
 

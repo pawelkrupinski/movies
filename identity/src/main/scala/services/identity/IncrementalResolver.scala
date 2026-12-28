@@ -95,7 +95,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     // held in its place, under the held key object its families name: the stages after the model read those fields
     // off the model's listings (`listings`, which the projection's own listings adopt).
     arriving.foreach(listing => byKey.get(listing.key).foreach { keyed =>
-      if (keyed.listing != null) Listing.republishedAs(keyed.listing, listing).foreach(keyed.listing = _)
+      if keyed.listing != null then Listing.republishedAs(keyed.listing, listing).foreach(keyed.listing = _)
     })
     val freshKeys  = fresh.iterator.map(_.key).toSet
     val arrived    = fresh ++ redetailed.filterNot(listing => freshKeys(listing.key))
@@ -246,7 +246,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   /** A family reading none of the keys the event moved reads what it read before; one that does is stale only if the
    *  values it reads changed. */
   private def staleOf(moved: CorpusContext.Changed, context: CorpusContext): Set[Int] =
-    if (mutation == Mutation.IgnoreContext) Set.empty[Int]
+    if mutation == Mutation.IgnoreContext then Set.empty[Int]
     else clock.slices(moved.keys.flatMap(readersOf.getOrElse(_, Set.empty)).filter(id => context.slice(families(id).resolved.reads).digest != families(id).digest))
 
   /** One update's resolve: the units, packed into batches of at most `regionBatch` listings; a family a result now
@@ -264,7 +264,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
 
     def resolve(first: Seq[Set[ListingKey]]): Unit = {
       var units = first
-      while (units.nonEmpty) units = round(units)
+      while units.nonEmpty do units = round(units)
     }
 
     /** One round: its regions, and the units the next round resolves again. A round's regions read the context, the
@@ -286,12 +286,12 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     /** Settles `family`, or — sharing a block key with a family left alone or one settled already — the unit to resolve
      *  again with them. */
     private def fold(family: RegionFamily, titles: TitleFormInputs): Option[Set[ListingKey]] = {
-      val joined = if (mutation == Mutation.NoExpansion) Set.empty[Int]
+      val joined = if mutation == Mutation.NoExpansion then Set.empty[Int]
                    else family.blockKeys.flatMap(key => familiesOfKey.getOrElse(key, Set.empty)) -- replaced
-      val back   = if (mutation == Mutation.NoExpansion) Seq.empty[RegionFamily]
+      val back   = if mutation == Mutation.NoExpansion then Seq.empty[RegionFamily]
                    else family.blockKeys.iterator.flatMap(settledOfKey.getOrElse(_, Nil)).distinct.flatMap(settled.get)
                      .filter(_.blockKeys.exists(family.blockKeys)).toSeq
-      if (joined.isEmpty && back.isEmpty) {
+      if joined.isEmpty && back.isEmpty then {
         settled(family.listings) = family
         titlesOf(family.listings) = titles
         family.blockKeys.foreach(key => settledOfKey.getOrElseUpdate(key, mutable.HashSet.empty) += family.listings)
@@ -339,7 +339,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
 
   /** The store's families are this model's: record the rules they are decided under, once. */
   private var rulesRecorded = false
-  private def ruled(): Unit = if (!rulesRecorded) { store.recordRulesVersion(rules); store.recordTitleRules(titleRules); rulesRecorded = true }
+  private def ruled(): Unit = if !rulesRecorded then { store.recordRulesVersion(rules); store.recordTitleRules(titleRules); rulesRecorded = true }
 
   // A listing is filed under its OWN key object — the one its families, decisions and node maps are made to name
   // ([[remember]]), and the corpus files it under: a listing re-published with other fields comes with a new one,
@@ -353,14 +353,14 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
         byKey(listing.key) = entry
         entry
     }
-    if (keyed.listing == null) heldListings += 1
+    if keyed.listing == null then heldListings += 1
     keyed.listing = listing
     atVenue.updateWith(listing.venue)(keys => Some(keys.getOrElse(Set.empty) - listing.key + listing.key)): Unit
   }
   private def release(key: ListingKey): Unit = heldListing(key).foreach { listing =>
     val keyed = byKey(key)
     keyed.listing = null; heldListings -= 1
-    if (keyed.family < 0) { byKey.remove(key): Unit }
+    if keyed.family < 0 then { byKey.remove(key): Unit }
     atVenue.removeValue(listing.venue, key)
   }
 
@@ -375,7 +375,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     freedIds += id
     family.resolved.listings.foreach(key => byKey.get(key).filter(_.family == id).foreach { keyed =>
       keyed.family = -1
-      if (keyed.listing == null) { byKey.remove(key): Unit }
+      if keyed.listing == null then { byKey.remove(key): Unit }
     })
     family.resolved.blockKeys.foreach(familiesOfKey.removeValue(_, id))
     family.resolved.reads.keys.foreach(readersOf.removeValue(_, id))
@@ -405,7 +405,7 @@ object IncrementalResolver {
   /** `listings` with one listing per key, the one a whole resolve keeps ([[Listing.distinct]]), in their order: as given
    *  when no key repeats, the common case. */
   private[identity] def onePerKey(listings: Seq[Listing]): Seq[Listing] =
-    if (listings.iterator.map(_.key).distinct.size == listings.size) listings
+    if listings.iterator.map(_.key).distinct.size == listings.size then listings
     else { val kept = Listing.distinct(listings).toSet; listings.filter(kept).distinctBy(_.key) }
   /** One listing key's entry: the listing held (null once released) and its family (-1 for none). */
   private final class Keyed { var listing: Listing = null; var family: Int = -1 }
@@ -437,7 +437,7 @@ object IncrementalResolver {
    *  larger than one region (the model's `regionBatch` listings). */
   final case class FamilySizes(largest: Seq[FamilySize], largestNodes: Int, large: Int, regionBatch: Int) {
     def largestListings: Int = largest.headOption.fold(0)(_.listings)
-    def render: String = s"$large families over $regionBatch listings; largest ${if (largest.isEmpty) "none" else largest.map(_.render).mkString("; ")}"
+    def render: String = s"$large families over $regionBatch listings; largest ${if largest.isEmpty then "none" else largest.map(_.render).mkString("; ")}"
   }
 
   /** Seconds spent in each part of the model's work. */

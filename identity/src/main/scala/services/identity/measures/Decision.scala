@@ -54,7 +54,7 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[TmdbId]
   /** What it comes to, typed: [[TakeOutcome.Pending]] while it awaits anything, naming what -- its film, if it took one,
    *  served all the same, but interim (P1) -- else a film taken (TMDB's or a fallback's), or no film ([[TakeOutcome.NoFilm]]). */
   def outcome: TakeOutcome =
-    if (awaits.nonEmpty) TakeOutcome.Pending(awaits)
+    if awaits.nonEmpty then TakeOutcome.Pending(awaits)
     else served.map(TakeOutcome.Taken(_)).getOrElse(TakeOutcome.NoFilm(basis))
   /** The film it serves as `source:id`: its TMDB film (`tmdb:<id>`), else its fallback's, none when it took neither. */
   def served: Option[String] = film.map(id => s"tmdb:$id").orElse(fallback.map(f => s"${f.source}:${f.id}"))
@@ -66,7 +66,7 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[TmdbId]
   /** The first `max` lines of `explanation` — the evidence the verdict rests on, most telling first — and, when some are
    *  left out, a last line saying how many: what a screen with no room for the whole of it shows. */
   def explanationShown(max: Int): Seq[String] =
-    if (explanation.size <= max) explanation else explanation.take(max) :+ s"… and ${explanation.size - max} more"
+    if explanation.size <= max then explanation else explanation.take(max) :+ s"… and ${explanation.size - max} more"
   def render: String = s"$headline — ${members.size} listing(s)\n    " + explanation.mkString("\n    ")
 }
 
@@ -220,10 +220,10 @@ object DecisionTrace {
    *  model kept no trace, so prod's fill never read a `rule.*` signal a whole resolve's did). Of members the model decided
    *  apart, nothing either: the rules their nodes accepted the film by are the model's own overruled ([[decidedApart]]). */
   def kept(decision: ResolverDecision): DecisionTrace =
-    if (decision.film.isDefined || decision.trace.decidedApart) Empty
+    if decision.film.isDefined || decision.trace.decidedApart then Empty
     else {
       val nodes = decision.trace.nodes.collect { case (key, node) if node.accepted.isDefined => key -> Node(node.accepted, Nil, Nil, candidate = node.candidate) }
-      if (nodes.isEmpty && decision.trace.pooled.isEmpty) Empty else DecisionTrace(decision.trace.pooled, None, nodes)
+      if nodes.isEmpty && decision.trace.pooled.isEmpty then Empty else DecisionTrace(decision.trace.pooled, None, nodes)
     }
 
   /** A query as a trace shows it: `title "Manon (Ballet Live)"`, `director Polly Findlay`, `imdb "Manon"`. */
@@ -244,8 +244,8 @@ object DecisionTrace {
    *  was vetoed (`veto:<the best one's veto>`), or one stood and no rule took it (`rule:<why the calibrated rule
    *  refused it>` — below the cut, a runner-up its facts do not beat, a closer record). */
   private[identity] def blockerOf(own: Seq[Scored], unanswered: Boolean, refusals: Seq[Refusal]): String =
-    if (own.isEmpty) if (unanswered) "search:unanswered" else "search:found-nothing"
-    else if (own.forall(scored => scored.denied || scored.suggestedOnly))
+    if own.isEmpty then if unanswered then "search:unanswered" else "search:found-nothing"
+    else if own.forall(scored => scored.denied || scored.suggestedOnly) then
       s"veto:${id(own.flatMap(_.denial).headOption.fold("imdb-suggested only")(_.why))}"
     else refusals.find(_.rule == "favoured-calibrated").orElse(refusals.headOption).fold("rule:none")(refusal => s"rule:${id(refusal.why)}")
   /** A reason as a rule id: "Learned(runtime.delta >= 11 AND title in {none,overlap})" → "learned-runtime-delta-11-and-title-in-none-overlap".

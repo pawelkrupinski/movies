@@ -67,7 +67,7 @@ private[identity] object TitleShapeMeasures {
   def datesAnotherEdition(l: MeasuredListing, f: Film): Boolean = {
     lazy val filed = f.ownTitles.flatMap(editionOf).distinct.filter { case (_, edition) => f.year.forall(FactRelations.yearsNear(edition, _)) }
     val closed = l.ownTitles.flatMap(editionOf).distinct
-    if (closed.nonEmpty) closed.forall { case (series, year) => filed.exists(_._1 == series) && !filed.contains(series -> year) }
+    if closed.nonEmpty then closed.forall { case (series, year) => filed.exists(_._1 == series) && !filed.contains(series -> year) }
     else l.year.exists(year => statesALaterEdition(l.ownTitles.map(key).toSet, year, filed))
   }
 
@@ -93,7 +93,7 @@ private[identity] object TitleShapeMeasures {
    *  billed all in capitals ("BEZ KOŃCA 2D PL LOLO"): its case says nothing. */
   def capitalisedTags(l: MeasuredListing): Seq[String] = {
     val billed = l.rawTitle.getOrElse(l.title)
-    if (!billed.exists(_.isLower)) Nil
+    if !billed.exists(_.isLower) then Nil
     else l.shapesOfOwn(billed).filter(piece => piece != billed.trim && piece.exists(_.isLetter) && !piece.exists(_.isLower))
   }
 
@@ -154,7 +154,7 @@ private[identity] object TitleShapeMeasures {
     val quotesOne = !first.exists(title => Quoted.findAllMatchIn(title).size >= 2)
     held ++= first
     @scala.annotation.tailrec def widen(frontier: Seq[String]): Unit =
-      if (frontier.nonEmpty) {
+      if frontier.nonEmpty then {
         // a learned decoration never cuts into an author's credit: its name is no film's title ("… by Noël Coward")
         val next = (frontier.flatMap(SearchTitles.candidates(_, None)) ++ frontier.flatMap(t => decorations.strip(creditedWork(t).getOrElse(t))) ++ frontier.flatMap(beforeItsYear) ++
           frontier.flatMap(delimitedPieces(_, quotesOne))).map(_.trim).filter(shape => shape.nonEmpty && !held(shape)).distinct
@@ -179,9 +179,9 @@ private[identity] object TitleShapeMeasures {
   private def delimitedPieces(title: String, quotesOne: Boolean): Seq[String] = {
     val slashed = Seq(SpacedSlash, HalfSpacedDash).flatMap(_.split(title).toSeq.map(_.trim))
     val coded   = CodeBeforeColon.findFirstMatchIn(title).map(m => title.substring(m.end)).toSeq
-    val undated = (if (endsInScreeningYear(title)) ScreeningYearSuffix.findFirstMatchIn(title).map(_.group(1)) else None).toSeq
-    val format  = (if (endsIn(title, _ == ']')) TrailingSquareBracket.findFirstMatchIn(title).map(_.group(1)) else None).toSeq
-    val quoted  = (if (quotesOne && Quoted.findAllMatchIn(title).size == 1)
+    val undated = (if endsInScreeningYear(title) then ScreeningYearSuffix.findFirstMatchIn(title).map(_.group(1)) else None).toSeq
+    val format  = (if endsIn(title, _ == ']') then TrailingSquareBracket.findFirstMatchIn(title).map(_.group(1)) else None).toSeq
+    val quoted  = (if quotesOne && Quoted.findAllMatchIn(title).size == 1 then
       LeadingQuoted.findFirstMatchIn(title).orElse(TrailingQuoted.findFirstMatchIn(title)).map(_.group(1)) else None).toSeq
     val banner  = BannerBeforeColon.findFirstMatchIn(title).map(m => title.substring(m.end)).toSeq
     (slashed ++ coded ++ undated ++ format ++ quoted ++ banner ++ editionHead(title) ++ caseSplit(title) ++ beforeCertificate(title) ++
@@ -265,7 +265,7 @@ private[identity] object TitleShapeMeasures {
    *  the run in capitals and a word of the rest): every bracket the head opens closed, the tail starting with a capital or
    *  a digit, and no stops inside the half in capitals ([[partsInCapitals]])? */
   private def halvesSplit(head: String, tail: String, capitalsHead: Boolean): Boolean =
-    bracketsClosed(head) && (tail.charAt(0).isUpper || tail.charAt(0).isDigit) && !partsInCapitals(if (capitalsHead) head else tail)
+    bracketsClosed(head) && (tail.charAt(0).isUpper || tail.charAt(0).isDigit) && !partsInCapitals(if capitalsHead then head else tail)
   /** Does the half in capitals hold stops of its own — a programme of parts, PL "24. Festiwal TERRA - BANGLADESZ -
    *  NIEZNOŚNY CIĘŻAR ŻYCIA", whose pieces the searches would read alone ("TERRA" took Terra, 2007)? No case change
    *  splits such a billing. */
@@ -297,7 +297,7 @@ private[identity] object TitleShapeMeasures {
    *  (DE "Mystery-Vorfilm als Warm-up zu „Miles Davis – Birth of The Cool“", 6 words: a short before the feature it
    *  quotes), a long one an announcement of the film it quotes. */
   private def quotedWithin(title: String, quotesOne: Boolean): Seq[String] =
-    if (!quotesOne || Quoted.findAllMatchIn(title).size != 1) Nil
+    if !quotesOne || Quoted.findAllMatchIn(title).size != 1 then Nil
     else QuotedTitle.findFirstMatchIn(title).filter(m =>
       TitleContainment.tokens(title.substring(0, m.start) + " " + title.substring(m.end)).count(_.length > 1) >= AnnouncementWords)
       .map(_.group(1)).toSeq
@@ -348,8 +348,8 @@ private[identity] object TitleShapeMeasures {
   /** [[onlyDifferingWord]] from word `i` on: `at` the last index found differing, `n` how many so far. */
   @scala.annotation.tailrec
   private def differingFrom(a: Seq[String], b: Seq[String], i: Int, at: Int, n: Int): Int = {
-    if (i < a.size) { if (a(i) != b(i)) differingFrom(a, b, i + 1, i, n + 1) else differingFrom(a, b, i + 1, at, n) }
-    else if (n == 1) at else -1
+    if i < a.size then { if a(i) != b(i) then differingFrom(a, b, i + 1, i, n + 1) else differingFrom(a, b, i + 1, at, n) }
+    else if n == 1 then at else -1
   }
   /** Are two words a typo apart: five letters or more each, neither a number nor a Roman numeral, one edit between them? */
   private def typoApart(x: String, y: String): Boolean =

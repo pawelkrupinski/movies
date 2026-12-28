@@ -1,5 +1,7 @@
 package services.identity.measures
 
+import scala.compiletime.asMatchable
+
 import services.identity.vocabulary.{ListingDating, TitleDecorations}
 import services.titles.billing.{BillingParse, BillingPieces, DecorationWords}
 import services.titles.{TitleContainment, TitleSeason}
@@ -55,7 +57,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
       .filter(_._2.nonEmpty)
   /** The billing's event words and its other words ([[FilmNess]]), once per listing. */
   private[identity] lazy val eventWords: Seq[String] = FilmNess.eventWords(this)
-  private[identity] lazy val nonEventWords: Set[String] = if (eventWords.isEmpty) Set.empty else FilmNess.otherWords(this)
+  private[identity] lazy val nonEventWords: Set[String] = if eventWords.isEmpty then Set.empty else FilmNess.otherWords(this)
   /** How many words the billing shares with `title` at most, over its titles ([[IdentityMeasures.sharedWords]]). */
   private[identity] def wordsBilledOf(title: String): Int = titles.map(IdentityMeasures.sharedWords(title, _)).maxOption.getOrElse(0)
   /** The directors credited beside the published `year` — one listing's own, unless a pooled
@@ -115,7 +117,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
    *  2006 film. Of the matched anniversary billings stating no year in prod (2026-11-15), 1238 of 1239 took a film within
    *  a year of it. */
   private[identity] lazy val anniversaryFilmYear: Option[Int] =
-    if (statedYear.isDefined) None else anniversary.zip(dating.anniversaryScreeningYear).map((years, screened) => screened - years)
+    if statedYear.isDefined then None else anniversary.zip(dating.anniversaryScreeningYear).map((years, screened) => screened - years)
   /** The stage works its titles bill ([[StageRelays.stageWorksBilled]]), no season named, once per listing: its searches,
    *  its key and every candidate's season rules ask. */
   private[identity] lazy val billedStageWorks: Set[StageWorkId] = StageRelays.stageWorksBilled(titles)
@@ -123,7 +125,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   private[identity] lazy val billsAStageHouse: Boolean = StageRelays.billsAStageHouse(titles)
   /** Its title read as a stage house's relay ([[StageRelays.Relay]]), once per listing: every candidate asks. */
   private[identity] lazy val relay: StageRelays.Relay =
-    if (billsAStageHouse) StageRelays.Relay.of(titles) else StageRelays.Relay.Unbilled
+    if billsAStageHouse then StageRelays.Relay.of(titles) else StageRelays.Relay.Unbilled
   /** Its title read as a house's relay of a work in a season ([[RelayStage.of]]), once per listing: every candidate asks. */
   private[identity] lazy val relayBilled: Option[RelayStage.Billed] = RelayStage.of(this)
   /** The production its title bills, read as data ([[RelayStage.production]]: house, work, season, encore, live), once per
@@ -144,7 +146,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   /** The shapes only the learned decorations leave, once per listing (usually none): a relation's scoring reads them
    *  per candidate, and each read derived the undecorated copy's shapes again. */
   private[identity] lazy val decoratedOnlyShapes: Seq[String] =
-    if (decorations == TitleDecorations.None) Nil else (shapes.toSet -- copy(decorations = TitleDecorations.None).shapes).toSeq.sorted
+    if decorations == TitleDecorations.None then Nil else (shapes.toSet -- copy(decorations = TitleDecorations.None).shapes).toSeq.sorted
   /** The title with a learned programme decoration stripped ("Horror Season 2026 …"), as words:
    *  what the venue's banner leaves of it. Empty when no learned decoration applies. */
   private[identity] lazy val undecoratedWords: Seq[Seq[String]] =
@@ -169,7 +171,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   /** The shapes of the BILLING alone, as series and numbers: without an original title that is but a spelling of it
    *  ([[originalStandsApart]]), the copy whose number `numeralRelation` never takes over the billing's own. */
   private[identity] lazy val numberedBilledShapes: Seq[IdentityMeasures.Numbered] =
-    if (originalStandsApart) numberedShapes else copy(originalTitle = None).numberedShapes
+    if originalStandsApart then numberedShapes else copy(originalTitle = None).numberedShapes
   /** The directors, and those credited beside the year, parsed once per listing (`directorRelation`). */
   private[identity] lazy val directorCredits: CreditRelation.Credits   = new CreditRelation.Credits(directors)
   /** The credits of `kept`, the directors left once some are taken out: the listing's own parsed credits when none is,
@@ -181,7 +183,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   /** Each credited director's name as title tokens, in order. */
   private[identity] lazy val directorTokens: Seq[Seq[String]] = directors.map(TitleContainment.tokens)
   private[identity] lazy val creditsBesideYear: CreditRelation.Credits =
-    if (yearCredits.isEmpty) directorCredits else new CreditRelation.Credits(creditedBesideYear)
+    if yearCredits.isEmpty then directorCredits else new CreditRelation.Credits(creditedBesideYear)
   /** The original title as the `originalTitle` measures read it: without the screen-format and language-version tags
    *  a feed bills in it -- the tags that are a showing's badge ([[services.titles.FormatTags.extractFormatTags]]'s
    *  tokens: OmU, OmeU, OV, 3D, IMAX, …), read off as the title's own are. DE Moviemento's "Die Blutgräfin - The Blood
@@ -215,7 +217,7 @@ object MeasuredListing {
     private val searchTitles  = listing.searchTitles
     private val decorations   = listing.decorations
     override val hashCode: Int = (title, rawTitle, originalTitle, searchTitles).## * 31 + System.identityHashCode(decorations)
-    override def equals(other: Any): Boolean = other match {
+    override def equals(other: Any): Boolean = other.asMatchable match {
       case that: TitleInputs => (that.decorations eq decorations) && that.title == title && that.rawTitle == rawTitle &&
         that.originalTitle == originalTitle && that.searchTitles == searchTitles
       case _ => false

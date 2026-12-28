@@ -100,7 +100,7 @@ object FullVenueSlots {
       }
     }
     wanted.map { case (film, differing) =>
-      if (differing.isEmpty) film
+      if differing.isEmpty then film
       else film.copy(record = film.record.copy(data = film.record.data ++ differing.toSeq.flatMap(cinema => built((film.counter, cinema)))))
     }
   }

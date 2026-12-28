@@ -1,5 +1,7 @@
 package services.identity.measures
 
+import scala.compiletime.asMatchable
+
 import models.SlotFields
 import models.{Cinema, CinemaMovie, ListingKey}
 import services.identity.vocabulary.{CatalogueId, DetailFacts, ListedCast, ProseWords, ScreeningDays, VenueNames}
@@ -130,7 +132,7 @@ final case class Listing(
    *  screening on 25 May 2027, the day the RBO's 2026/27 relay of it airs ([[StageSeasonRecords.screenedSeasonRecord]]).
    *  A year within or after the season is the venue's dating of the broadcast, and stays the only one read. */
   lazy val screenedSeason: Option[Int] =
-    if (screenings.isEmpty) None
+    if screenings.isEmpty then None
     else {
       val titles = Seq(title, rawTitle)
       Option.when(TitleSeason.of(titles, screenings.season).isEmpty && IdentityMeasures.titleYearOf(titles).isEmpty &&
@@ -179,7 +181,7 @@ final case class Listing(
       StageRelays.stageWorksBilledInSeason(titles).nonEmpty)
   }
 
-  override def equals(other: Any): Boolean = other match {
+  override def equals(other: Any): Boolean = other.asMatchable match {
     case that: Listing => (this eq that) || (sameTitles(that) && sameFacts(that) && sameDating(that))
     case _ => false
   }
@@ -291,7 +293,7 @@ object Listing {
       words         = venueWords(cinema, cm),
       properTitle   = properTitle,
       certificate   = cm.ageRating.map(_.trim).filter(_.nonEmpty),
-      listedCast    = if (cm.cast.isEmpty || !namesAreVenues(cinema, cm)) ListedCast.None else ListedCast.of(cm.cast),
+      listedCast    = if cm.cast.isEmpty || !namesAreVenues(cinema, cm) then ListedCast.None else ListedCast.of(cm.cast),
       yearUpperBound = cm.movie.releaseYearUpperBound,
       performanceYear = synopsisOf(cm).filter(_ => namesAreVenues(cinema, cm)).flatMap(StageSeasonRecords.performanceYear))
   }
@@ -315,7 +317,7 @@ object Listing {
   /** What `cm`'s own synopsis and cast field name — none where a feed copied them from its catalogue entry. */
   private def venueNames(cinema: Cinema, cm: CinemaMovie): VenueNames = {
     val text = synopsisOf(cm)
-    if ((text.isEmpty && cm.cast.isEmpty) || !namesAreVenues(cinema, cm)) VenueNames.None
+    if (text.isEmpty && cm.cast.isEmpty) || !namesAreVenues(cinema, cm) then VenueNames.None
     else VenueNames.of(text, cm.cast)
   }
 
@@ -337,7 +339,7 @@ object Listing {
   private[identity] def credited(credit: String): Seq[String] = {
     val whole = credit.trim
     val parts = CreditJoin.split(whole).toSeq.map(_.trim)
-    if (parts.sizeIs >= 2 && parts.forall(part => !part.contains(':') && part.split("\\s+").lengthIs >= 2)) parts else Seq(whole)
+    if parts.sizeIs >= 2 && parts.forall(part => !part.contains(':') && part.split("\\s+").lengthIs >= 2) then parts else Seq(whole)
   }
   private val CreditJoin = java.util.regex.Pattern.compile("\\s+(?:&|and|i)\\s+|\\s*,\\s+")
 
@@ -351,9 +353,9 @@ object Listing {
    *  Two listings the key ties — one key published twice, its countries apart — are ordered by their
    *  countries last, so the one a set keeps per key ([[distinct]]) never depends on arrival order. The
    *  countries stay out of the key itself: it names a node ([[EvidenceNode.id]]). */
-  implicit val ordering: Ordering[Listing] = (a, b) => {
+  given ordering: Ordering[Listing] = (a, b) => {
     val c = SortFields.iterator.map(field => field(a).compareTo(field(b))).find(_ != 0).getOrElse(0)
-    if (c == 0) a.countries.mkString(",").compareTo(b.countries.mkString(",")) else c
+    if c == 0 then a.countries.mkString(",").compareTo(b.countries.mkString(",")) else c
   }
 
   /** Every raw listing of `byCinema`, one per key (the smallest by the total order) —

@@ -75,10 +75,10 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
   def gap: Boolean = Iterator(snapshot.searches, snapshot.records, snapshot.pages).exists(_.valuesIterator.contains(Answer.Unknown))
   /** A whole resolve's lookup counts ([[Resolution]]): the film records it looked up, and the questions, venue pages and
    *  records it asked that went unanswered -- a region's records are its corpus's, none looked up here. */
-  def filmLookups: Int    = if (partOfCorpus) 0 else records.size
+  def filmLookups: Int    = if partOfCorpus then 0 else records.size
   def unknownQueries: Int = answers.count(!_._2.isAnswered)
   def unknownDetails: Int = snapshot.pages.count(!_._2.isAnswered)
-  def unknownFilms: Int   = if (partOfCorpus) 0 else records.count(!_._2.isAnswered)
+  def unknownFilms: Int   = if partOfCorpus then 0 else records.count(!_._2.isAnswered)
   /** Every candidate a node's own evidence reached: its searches' and its walks'. */
   def reached(node: EvidenceNode): Seq[TmdbId] = CandidateGeneration.reached(reach(node.id).search, reach(node.id).walk)
 
@@ -91,7 +91,7 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
   private val held = mutable.HashMap.empty[TmdbId, Option[Candidate]]
   /** A record with the titles the venues publish for it (`IdentityMeasures.venueTitles`): the context's, else -- a
    *  region's own hit filed since the context last heard of it -- this resolve's own ([[recorded]]). */
-  def candidateOf(id: TmdbId): Option[Candidate] = held.getOrElseUpdate(id, context.candidate(id).orElse(if (partOfCorpus) recorded.get(id) else None))
+  def candidateOf(id: TmdbId): Option[Candidate] = held.getOrElseUpdate(id, context.candidate(id).orElse(if partOfCorpus then recorded.get(id) else None))
   /** A record some node reached: every one is known to the context, or filed since it last heard. */
   def candidateById(id: TmdbId): Candidate = candidateOf(id).getOrElse(throw new NoSuchElementException(s"no candidate $id in the corpus context"))
   /** The candidates the nodes of a node's IDENTICAL title (`IdentityMeasures.key`) reached by their
@@ -158,5 +158,5 @@ private[identity] object CandidateGeneration {
   /** A node's key as text: its evidence's, and its pins'. */
   def nodeKeyText(key: (String, Set[String])): String =
     // No pin (the usual case): the evidence's own key, the one instance every listing of the node shares.
-    if (key._2.isEmpty) key._1 else (key._1 +: key._2.toSeq.sorted).mkString("\u0000")
+    if key._2.isEmpty then key._1 else (key._1 +: key._2.toSeq.sorted).mkString("\u0000")
 }

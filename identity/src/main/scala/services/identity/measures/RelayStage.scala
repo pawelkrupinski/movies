@@ -47,11 +47,11 @@ private[identity] object RelayStage {
     val l = camelSplit(listing)
     // a relay series' banner beside its work bills the house as a house word does ([[searchedInItsSeason]]): UK The
     // Beehive Honiton's "The Met: La Fanciulla del West 27" is the Met's relay, whose record TMDB titles with no season
-    if (!searchedInItsSeason(l)) None
+    if !searchedInItsSeason(l) then None
     else {
       val works   = unencored(unclosed(l)).billedStageWorks
       val stated  = l.year.orElse(StageSeasonRecords.bannerYear(l)).orElse(closingYear(l)).filter(year => l.dating.screeningsSeason.forall(year >= _))
-      val dated   = if (billsAnEncore(l)) l.dating.performanceYear else l.titleYear.orElse(stated)
+      val dated   = if billsAnEncore(l) then l.dating.performanceYear else l.titleYear.orElse(stated)
       // an encore dating no performance airs one of its screenings' season or the season before, as a season's record is
       // encored the next season at most: US Showcase's "The Metropolitan Opera: Samson et Dalila ENCORE (2026)" (9 December
       // 2026) is the Met's 2026/27 broadcast of 5 December
@@ -143,7 +143,7 @@ private[identity] object RelayStage {
    *  a house and its art. Read for the relay alone: the search and every other rule read the billing as billed. */
   private def camelSplit(l: MeasuredListing): MeasuredListing = {
     def split(title: String) = CamelSeam.replaceAllIn(title, " ")
-    if (l.ownTitles.forall(title => split(title) == title)) l else l.retitled(split)
+    if l.ownTitles.forall(title => split(title) == title) then l else l.retitled(split)
   }
 
   /** Is `f` the record of the relay `l` bills ([[of]]), naming a house in particular: what no learned veto denies, and no
@@ -164,7 +164,7 @@ private[identity] object RelayStage {
    *  in. */
   private[identity] def seasonsOf(f: Film): Set[Int] =
     f.season.map(Set(_))
-      .orElse(f.released.map(day => Set(if (day.getMonthValue >= ScreeningDays.SeasonOpens) day.getYear else day.getYear - 1)))
+      .orElse(f.released.map(day => Set(if day.getMonthValue >= ScreeningDays.SeasonOpens then day.getYear else day.getYear - 1)))
       .orElse(f.year.map(year => Set(year - 1, year))).getOrElse(Set.empty)
 
   /** A year a title closes on: four digits, or the two a box office shortens it to after a space ("Tosca 27", "Tosca '27")
@@ -174,14 +174,14 @@ private[identity] object RelayStage {
    *  NUTCRACKER". */
   private def unclosed(l: MeasuredListing): MeasuredListing = {
     def cut(title: String) = ClosingYear.replaceFirstIn(title.trim, "").trim
-    if (closingYear(l).isEmpty) l else l.retitled(cut)
+    if closingYear(l).isEmpty then l else l.retitled(cut)
   }
   /** The titles of a relay ([[of]]) closing on a year shortened to two digits, searched without it: UK The Beehive
    *  Honiton's "The Met: La Fanciulla del West 27" reaches the Met's 2026/27 record, which TMDB titles with no season, only
    *  by "La Fanciulla del West" — neither "La Fanciulla del West 27" nor "… 2026" finds it. A title naming no relay keeps
    *  its digits ("Apollo 13"). */
   def shortYearCut(l: MeasuredListing): Seq[String] =
-    if (l.relayBilled.isEmpty) Nil
+    if l.relayBilled.isEmpty then Nil
     else l.ownTitles.flatMap(title => ShortClosingYear.findFirstMatchIn(title.trim)
       .filter(m => inItsSeason(l, 2000 + m.group(1).toInt)).map(m => title.trim.take(m.start).trim)).filter(_.exists(_.isLetter))
   private val ShortClosingYear = """(?<=\s)['’]?(\d{2})\s*$""".r
@@ -206,7 +206,7 @@ private[identity] object RelayStage {
    *  "Samson et Dalila". */
   private def unencored(l: MeasuredListing): MeasuredListing = {
     def cut(title: String) = Encore.replaceAllIn(title, " ").replaceAll("""\s+""", " ").trim
-    if (!billsAnEncore(l)) l else l.retitled(cut)
+    if !billsAnEncore(l) then l else l.retitled(cut)
   }
   /** Does the billing bill an ENCORE ("… ENCORE (2026)", "(2026 ENCORE)")? Its year is the encore's. */
   private[identity] def billsAnEncore(l: MeasuredListing): Boolean = l.ownTitles.exists(Encore.findFirstIn(_).isDefined)

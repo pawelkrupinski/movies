@@ -100,7 +100,7 @@ object IdentityLookups {
   /** `read` for a TMDB film's own facts (its cast, its overview): a fallback source's film has no TMDB record to read, so
    *  it answers `Known(None)` without asking. */
   def ofTmdbFilm[A](tmdbId: TmdbId)(read: => Answer[Option[A]]): Answer[Option[A]] =
-    if (measures.FallbackIds.isFallback(tmdbId)) Answer.Known(None) else read
+    if measures.FallbackIds.isFallback(tmdbId) then Answer.Known(None) else read
 
   /** The answer a lookup dependency's `question` names (a receipt's read, [[vocabulary.Dependency.Lookup]]), read from `lookups`
    *  now: a venue's detail page of the listing `listingOf` names (one it does not reads as moved, `None`), a search, or one
@@ -138,13 +138,13 @@ object IdentityLookups {
 
   private def announcedThenAsked(pool: Option[java.util.concurrent.ExecutorService]): Round =
     [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
-      if (questions.isEmpty) Map.empty[Q, A] else { announce(questions); onPool(pool, questions)(ask) }
+      if questions.isEmpty then Map.empty[Q, A] else { announce(questions); onPool(pool, questions)(ask) }
 
   /** `ask` of each of `questions`, side by side on `pool` (one after another without one, or for one question), a
    *  failed ask's error thrown here. */
   def onPool[Q, A](pool: Option[java.util.concurrent.ExecutorService], questions: Seq[Q])(ask: Q => A): Map[Q, A] =
     pool.filter(_ => questions.size > 1).fold(questions.map(question => question -> ask(question)).toMap) { threads =>
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       val tasks = questions.map(question => (() => ask(question)): java.util.concurrent.Callable[A])
       questions.zip(threads.invokeAll(tasks.asJava).asScala).map { case (question, future) =>
         question -> (try future.get() catch { case e: java.util.concurrent.ExecutionException => throw Option(e.getCause).getOrElse(e) })

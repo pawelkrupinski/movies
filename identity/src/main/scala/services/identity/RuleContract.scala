@@ -37,7 +37,7 @@ object RuleContract {
   final case class Declared(pattern: String, why: String) {
     val exact: Boolean = !pattern.contains('*')
     private val regex  = pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*").r
-    def matches(ruleId: RuleId): Boolean = if (exact) pattern == ruleId.value else regex.matches(ruleId.value)
+    def matches(ruleId: RuleId): Boolean = if exact then pattern == ruleId.value else regex.matches(ruleId.value)
   }
 
   /** A refusal's declaration: the why Decision.scala names a rule's refusal by (`rule:<DecisionTrace.id(why)>`), and why

@@ -46,7 +46,7 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
    *  read beginning now): what it read before is forgotten, a change announced after `at` wakes it, and every key its
    *  answer reads is named through the [[Reading]] returned. A question this index does not keep reads into nothing. */
   def reading(question: Question, at: Long = ticks.incrementAndGet()): Reading =
-    if (!keeps.keeps(question)) ObservationReads.Ignored
+    if !keeps.keeps(question) then ObservationReads.Ignored
     else {
       forget(question)
       keysOf.put(question, new Asked(at, Set.empty))
@@ -62,7 +62,7 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
    *  the question is filed, its entries swapped by compute. */
   private def read(question: Question, key: String): Unit = {
     val asked = keysOf.get(question)
-    if (asked == null || !asked.reads(key)) filed(question, key)
+    if asked == null || !asked.reads(key) then filed(question, key)
   }
 
   // No closure per filing: each holder's set swapped by compare-and-set, the maps' entries made by shared functions. A
@@ -78,13 +78,13 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   @scala.annotation.tailrec private def filedInto(question: Question, key: String): Readers = {
     val held = readers.computeIfAbsent(key, ObservationReads.NewReaders)
     held.add(question)
-    if (readers.get(key) eq held) held else filedInto(question, key)
+    if readers.get(key) eq held then held else filedInto(question, key)
   }
 
   @scala.annotation.tailrec private def askedOf(question: Question, key: String): Unit = {
     val asked = keysOf.computeIfAbsent(question, ObservationReads.NewAsked)
     asked.add(key)
-    if (keysOf.get(question) ne asked) askedOf(question, key)
+    if keysOf.get(question) ne asked then askedOf(question, key)
   }
 
   /** Drop what `question` read: it is being asked anew. */
@@ -132,14 +132,14 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
 
   /** How many distinct string objects its index holds its keys in: one a key, whichever questions read it. */
   private[identity] def keyObjects: Int = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     val held = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap[String, java.lang.Boolean]())
     readers.keySet.asScala.foreach(held.add); keysOf.values.asScala.foreach(_.keys.foreach(held.add))
     held.size
   }
 
   /** Every key some question reads now — what the store's sweep must keep (`TmdbStoreSweep`). */
-  def trackedKeys: Set[String] = { import scala.jdk.CollectionConverters._; readers.keySet.asScala.toSet }
+  def trackedKeys: Set[String] = { import scala.jdk.CollectionConverters.*; readers.keySet.asScala.toSet }
 }
 
 object ObservationReads {
@@ -148,12 +148,12 @@ object ObservationReads {
   private final class Readers(val key: String) {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[Question]](Set.empty)
     def questions: Set[Question] = held.get
-    def add(question: Question): Unit = { held.updateAndGet(was => if (was(question)) was else was + question); () }
-    def remove(question: Question): Unit = { held.updateAndGet(was => if (was(question)) was - question else was); () }
+    def add(question: Question): Unit = { held.updateAndGet(was => if was(question) then was else was + question); () }
+    def remove(question: Question): Unit = { held.updateAndGet(was => if was(question) then was - question else was); () }
   }
   private val NewReaders: java.util.function.Function[String, Readers] = key => new Readers(key)
   /** A key's holder dropped once no question reads it. */
-  private val DropEmpty: java.util.function.BiFunction[String, Readers, Readers] = (_, held) => if (held.questions.isEmpty) null else held
+  private val DropEmpty: java.util.function.BiFunction[String, Readers, Readers] = (_, held) => if held.questions.isEmpty then null else held
 
   private val NewAsked: java.util.function.Function[Question, Asked] = _ => new Asked(0L, Set.empty)
 
@@ -162,7 +162,7 @@ object ObservationReads {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[String]](initial)
     def keys: Set[String] = held.get
     def reads(key: String): Boolean = held.get.contains(key)
-    def add(key: String): Unit = { held.updateAndGet(was => if (was(key)) was else was + key); () }
+    def add(key: String): Unit = { held.updateAndGet(was => if was(key) then was else was + key); () }
   }
 
   /** One question's reading ([[ObservationReads.reading]]): names each store key its answer reads. */

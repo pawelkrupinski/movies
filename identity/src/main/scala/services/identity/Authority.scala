@@ -62,13 +62,13 @@ private[identity] object Authority {
   def may(provenance: Provenance, act: Act): Boolean = Table(provenance)(act)
 
   /** A sibling listing's provenance: kept, or present. */
-  def of(listing: Listing): Provenance = if (listing.isKept) Kept else Present
+  def of(listing: Listing): Provenance = if listing.isKept then Kept else Present
 
   /** A node's provenance as a sibling: kept when every listing of it is kept, else present. */
-  def of(node: EvidenceNode): Provenance = if (node.listings.forall(_.isKept)) Kept else Present
+  def of(node: EvidenceNode): Provenance = if node.listings.forall(_.isKept) then Kept else Present
 
   /** A backing entry's provenance ([[Backer]]): kept when it is a kept listing's. */
-  def ofBacker(key: String): Provenance = if (Backer.kept(key)) Kept else Present
+  def ofBacker(key: String): Provenance = if Backer.kept(key) then Kept else Present
 
   /** May a backing entry count for `act`? */
   def counts(key: String, act: Act): Boolean = may(ofBacker(key), act)

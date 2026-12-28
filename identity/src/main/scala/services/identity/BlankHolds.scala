@@ -34,12 +34,12 @@ object BlankHolds {
    *  film keep it, the rest stay as decided. Every other decision is the object it was. */
   def held(decisions: Seq[ResolverDecision], unsettled: ResolverDecision => Boolean,
            shown: ListingKey => Option[Shown]): Seq[ResolverDecision] =
-    decisions.flatMap(d => if (d.film.isDefined || d.fallback.isDefined || !unsettled(d)) Seq(d) else splitByShown(d, shown))
+    decisions.flatMap(d => if d.film.isDefined || d.fallback.isDefined || !unsettled(d) then Seq(d) else splitByShown(d, shown))
 
   private def splitByShown(d: ResolverDecision, shown: ListingKey => Option[Shown]): Seq[ResolverDecision] =
     d.members.groupBy(shown).toSeq.collect { case (film, members @ (first +: _)) => (first, film, members) }
       .sortBy(_._1)(using ListingKey.ordering).map {
-      case (_, None, members)       => if (members.size == d.members.size) d else d.copy(members = members)(d.trace)
+      case (_, None, members)       => if members.size == d.members.size then d else d.copy(members = members)(d.trace)
       case (_, Some(film), members) => d.copy(members = members, film = film.film, fallback = film.fallback)(d.trace)
     }
 }

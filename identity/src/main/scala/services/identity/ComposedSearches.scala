@@ -50,7 +50,7 @@ object ComposedSearches {
   /** The films IMDb suggests for the title (its first [[ImdbSuggestion.Followed]]), each found in TMDB by its IMDb id. */
   private def imdbSuggested(database: FilmDatabase, title: String): Answer[Seq[Hit]] =
     database.suggestedMovies(title).flatMap { movies =>
-      val ids = if (title.trim.isEmpty) Nil else ImdbSuggestion.followed(movies)
+      val ids = if title.trim.isEmpty then Nil else ImdbSuggestion.followed(movies)
       Answer.sequence(ids.map(database.found)).map(_.flatten.distinctBy(_.tmdbId))
     }
 
@@ -70,8 +70,8 @@ object ComposedSearches {
     val wanted = IdentityMeasures.key(title)
     val first  = movies.distinctBy(_.id).take(ImdbSuggestion.Followed)
     val named  = first.map { s =>
-      if (wanted.isEmpty) Some(false)
-      else if (s.title.exists(IdentityMeasures.key(_) == wanted)) Some(true)
+      if wanted.isEmpty then Some(false)
+      else if s.title.exists(IdentityMeasures.key(_) == wanted) then Some(true)
       else titlesOf(s.id).map(_.exists(IdentityMeasures.key(_) == wanted))
     }
     Option.when(named.forall(_.isDefined))(first.zip(named.flatten).collect { case (s, true) => s.id })
@@ -80,7 +80,7 @@ object ComposedSearches {
   /** The films IMDb lists under a title, each found in TMDB by its IMDb id — none at all when one of them is not:
    *  the title then names a film TMDB has no record of beside the one it has (Hayakawa's 2025 "Renoir" beside
    *  Bourdos's 2012 one), and the one found is not the ONE film IMDb lists under it. */
-  private def everyTitled(found: Seq[Seq[Hit]]): Seq[Hit] = if (found.exists(_.isEmpty)) Nil else found.flatten.distinctBy(_.tmdbId)
+  private def everyTitled(found: Seq[Seq[Hit]]): Seq[Hit] = if found.exists(_.isEmpty) then Nil else found.flatten.distinctBy(_.tmdbId)
 
   /** An IMDb-titled answer: the TMDB films found ([[everyTitled]]), and the ones TMDB holds no record of as fallback
    *  candidates ([[fallbackHits]]) — which no TMDB rule weighs. */

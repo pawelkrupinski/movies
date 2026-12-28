@@ -29,7 +29,7 @@ private[agreement] object CorrectionRounds {
     // later apply's budget reached it, then corrected at an apply where none of its inputs moved: an interim take
     val standing = take.found.flatMap(_.correction).filterNot(_.waiting)
     kept(held, take).map(kept => Outcome(Some(kept), spendsFresh = false)).getOrElse {
-      if (standing.isEmpty || take.freshLeft) afresh(held, take, read).copy(spendsFresh = standing.isDefined)
+      if standing.isEmpty || take.freshLeft then afresh(held, take, read).copy(spendsFresh = standing.isDefined)
       // not read afresh this apply — its budget spent, a deploy's new rules having made every stored verdict stale — it
       // stands as last decided over the same listings, never as the model took it: else the boot's whole projection put
       // the model's take back and a later apply corrected it again, a flip per deploy (UK Chichester's "The Ties That Bind
@@ -54,7 +54,7 @@ private[agreement] object CorrectionRounds {
     val first  = read(held)
     val asking = CorrectionKeys.unasked(held, first, Set.empty)
     val now    =
-      if (asking.isEmpty || !held(CorrectionKeys.NewShape)) first
+      if asking.isEmpty || !held(CorrectionKeys.NewShape) then first
       else InlineAsker.decided(held, InlineAsker.Rounds(first, asking))(read, CorrectionKeys.unasked)._1
     val filing = CorrectionFiling.of(now, take.digest)
     Outcome(Some(filing.correction), spendsFresh = false, afresh = Some(filing))

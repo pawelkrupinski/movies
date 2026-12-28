@@ -32,7 +32,7 @@ object Cluster {
     val members     = decisions.iterator.flatMap(_.members).filter(published).toSet
     // a decision of its published listings Pending: the take served provisionally (step 6)
     val take =
-      if (decisions.exists(d => d.awaits.nonEmpty && d.members.exists(published))) models.TmdbTake.Provisional else models.TmdbTake.Decided
+      if decisions.exists(d => d.awaits.nonEmpty && d.members.exists(published)) then models.TmdbTake.Provisional else models.TmdbTake.Decided
     Option.when(members.nonEmpty)(id match {
       case ClusterId.Matched(film) => Cluster(members, Some(film), take = take)
       case _                       => Cluster(members, None, decisions.iterator.flatMap(_.fallback).nextOption(), take)
@@ -63,7 +63,7 @@ final case class ProjectionIndex(byKey: Map[ListingKey, ProjectedListing], store
   /** What of this index `scope` drafts: its listings' previous films, its stored films' listings, its clusters and its
    *  stored films — all of them for the whole corpus. */
   def within(scope: ProjectionScope): ProjectionIndex.Within =
-    if (scope.whole) ProjectionIndex.Within(previousOf, listingsOf.toSeq, clusters.values.toSeq, storedById.values.toSeq)
+    if scope.whole then ProjectionIndex.Within(previousOf, listingsOf.toSeq, clusters.values.toSeq, storedById.values.toSeq)
     else ProjectionIndex.Within(previousOf.filter { case (k, _) => scope.listings(k) },
       scope.films.toSeq.flatMap(id => listingsOf.get(id).map(id -> _)), scope.clusters.toSeq.map(clusters),
       scope.films.toSeq.flatMap(storedById.get))
@@ -126,16 +126,16 @@ object ProjectionScope {
     val clusters = new Worklist[ClusterId]
     changes.listings.foreach(listings.add)
     changes.films.foreach(films.add)
-    while (listings.pending || films.pending || clusters.pending) {
-      while (listings.pending) {
+    while listings.pending || films.pending || clusters.pending do {
+      while listings.pending do {
         val k = listings.next()
         now.previousOf.get(k).foreach(r => films.add(r.id))
         now.clusterOf.get(k).foreach(clusters.add)
       }
-      while (films.pending) now.listingsOf.getOrElse(films.next(), Set.empty).foreach(listings.add)
+      while films.pending do now.listingsOf.getOrElse(films.next(), Set.empty).foreach(listings.add)
       // A cluster is every listing of its TMDB film (the index joins them), so a film's TMDB id couples it to nothing
       // its listings do not already lead to.
-      while (clusters.pending) now.clusters(clusters.next()).members.foreach(listings.add)
+      while clusters.pending do now.clusters(clusters.next()).members.foreach(listings.add)
     }
     // Only stored films are films of the scope: a listing's previous film is always one.
     ProjectionScope(whole = false, films.seen.iterator.filter(now.storedById.contains).toSet, clusters.seen.toSet, listings.seen.toSet)
@@ -145,7 +145,7 @@ object ProjectionScope {
   private final class Worklist[A] {
     val seen: scala.collection.mutable.HashSet[A] = scala.collection.mutable.HashSet.empty[A]
     private val stack = scala.collection.mutable.Stack.empty[A]
-    def add(a: A): Unit = if (seen.add(a)) stack.push(a)
+    def add(a: A): Unit = if seen.add(a) then stack.push(a)
     def pending: Boolean = stack.nonEmpty
     def next(): A = stack.pop()
   }
@@ -154,7 +154,7 @@ object ProjectionScope {
    *  (`filmKeys`) or stored under, or one its changes `freed` — their keys are decided with the scope's films' — or none
    *  when no stored film outside it holds one -- as for the whole corpus, which has nothing outside it. */
   def widened(now: ProjectionIndex, scope: ProjectionScope, filmKeys: Iterable[String], freed: Set[String],
-              normalizer: TitleNormalizer): Option[ProjectionScope] = if (scope.whole) None else {
+              normalizer: TitleNormalizer): Option[ProjectionScope] = if scope.whole then None else {
     val keys    = filmKeys.iterator.map(plainKey).toSet ++
       scope.films.iterator.flatMap(now.storedById.get).map(r => plainKey(r.key(normalizer))) ++ freed
     val holders = keys.flatMap(now.storedByPlainKey.getOrElse(_, Nil)).filterNot(scope.films)

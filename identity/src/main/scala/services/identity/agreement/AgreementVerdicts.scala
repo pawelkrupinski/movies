@@ -67,7 +67,7 @@ object StoredCorrection {
   /** [[digestOf]] over the keys `each` has left, `members` and `facts` summed so far: no box nor closure a key. */
   @scala.annotation.tailrec
   private def digestFrom(film: Int, each: Iterator[ListingKey], listingOf: ListingKey => Option[Listing], members: Int, facts: Int): Long =
-    if (!each.hasNext) (film.toLong << 32) ^ (members.toLong << 16) ^ (facts.toLong & 0xffffffffL)
+    if !each.hasNext then (film.toLong << 32) ^ (members.toLong << 16) ^ (facts.toLong & 0xffffffffL)
     else {
       val key = each.next()
       val withListing = listingOf(key) match {
@@ -105,7 +105,7 @@ final class InMemoryAgreementVerdicts extends AgreementVerdicts {
  *  take's correction under `correction|<key>`). Every call is awaited
  *  and lets a failure propagate; the stage writes only verdicts that moved. */
 final class MongoAgreementVerdicts(db: MongoDatabase) extends AgreementVerdicts {
-  import AgreementVerdicts._
+  import AgreementVerdicts.*
   private val Timeout = 60.seconds
   private lazy val collection: MongoCollection[Document] = db.getCollection[Document](Collection)
 
@@ -113,7 +113,7 @@ final class MongoAgreementVerdicts(db: MongoDatabase) extends AgreementVerdicts 
     Await.result(collection.find().batchSize(tools.MongoReplies.Default).map(d => decode(d.toBsonDocument)).toFuture(), Timeout)
 
   def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = tools.MongoWriteErrors.counted(collection) {
-    if (removed.nonEmpty) removed.toSeq.grouped(WriteBatch).foreach(ids => Await.result(collection.deleteMany(Filters.in("_id", ids*)).toFuture(), Timeout))
+    if removed.nonEmpty then removed.toSeq.grouped(WriteBatch).foreach(ids => Await.result(collection.deleteMany(Filters.in("_id", ids*)).toFuture(), Timeout))
     added.grouped(WriteBatch).foreach(batch => Await.result(collection.bulkWrite(batch.map(verdict =>
       ReplaceOneModel(Filters.equal("_id", verdict.id), Document(encode(verdict)), ReplaceOptions().upsert(true)))).toFuture(), Timeout))
   }
@@ -139,8 +139,8 @@ object AgreementVerdicts {
         .append("ids", strings(film.ids.map { case (family, id) => family.label -> id }))
         .append("crossIds", strings(film.record.crossIds))
         .append("title", BsonString(film.record.film.title))
-      if (film.leaning.nonEmpty) { d.append("leaning", BsonArray.fromIterable(film.leaning.toSeq.map(_.label).sorted.map(BsonString(_)))): Unit }
-      if (film.corroborated.nonEmpty) { d.append("corroborated", BsonArray.fromIterable(film.corroborated.toSeq.sorted.map(BsonString(_)))): Unit }
+      if film.leaning.nonEmpty then { d.append("leaning", BsonArray.fromIterable(film.leaning.toSeq.map(_.label).sorted.map(BsonString(_)))): Unit }
+      if film.corroborated.nonEmpty then { d.append("corroborated", BsonArray.fromIterable(film.corroborated.toSeq.sorted.map(BsonString(_)))): Unit }
       film.record.film.year.foreach(year => d.append("year", BsonInt32(year)))
       // every fact of the record: the take reads them again from a verdict a restart loads (its title and year above
       // for the readers of the stored documents)

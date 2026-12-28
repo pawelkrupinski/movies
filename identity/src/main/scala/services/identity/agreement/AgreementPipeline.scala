@@ -100,7 +100,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  "Hadoota" x14 and ES "DUNE" x6 on their own venue posters; US "Parkway Drive: Home" x83 and UK "Touché" x5 on a
    *  candidate film's). */
   def questionsOf(listing: Listing): Set[Question] =
-    if (NonFilmEvents.of(listing).isDefined) Set.empty
+    if NonFilmEvents.of(listing).isDefined then Set.empty
     else {
       candidates.questionsOf(listing)
     }
@@ -169,7 +169,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
     evidence.answersAfresh()
     verdicts.newPass(apply); candidates.newPass()
     inline.firstPass = first
-    if (first) verdicts.trustStored(decidedUnder, evidence)
+    if first then verdicts.trustStored(decidedUnder, evidence)
     evidence.version = version
   }
 
@@ -202,8 +202,8 @@ private[agreement] object AgreementPipeline {
    *  unanswered questions, a fallback or no members stands; any other is an event (read from `event`, which only a
    *  decision that is neither of the above reads) or a no-match. */
   def routeOf(decision: ResolverDecision, correctable: AgreementCorrections.Correctable, event: => Option[String]): Route =
-    if (correctable == AgreementCorrections.Correctable.Yes) (if (event.isEmpty) Route.Correct else Route.Keep)
-    else if (decision.film.isDefined || decision.unanswered > 0 || decision.fallback.isDefined || decision.members.isEmpty) Route.Keep
+    if correctable == AgreementCorrections.Correctable.Yes then (if event.isEmpty then Route.Correct else Route.Keep)
+    else if decision.film.isDefined || decision.unanswered > 0 || decision.fallback.isDefined || decision.members.isEmpty then Route.Keep
     else event.fold(Route.Unmatched)(Route.Event(_))
 
   /** What the apply `pass` stores of the verdicts: those `held` it no longer reads -- clusters and model takes it did not

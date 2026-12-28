@@ -61,10 +61,10 @@ object Catalogue {
       known(held.linked(page), Question.Catalogue(CatalogueQuestion.Page(page))).getOrElse(Nil).map(_ -> true)
     }).filter { case (id, _) => CatalogueSources.mappable(id) }.distinctBy(_._1)
     val hits: Seq[(CatalogueId, Boolean, CatalogueHit)] = ids.flatMap { case (id, linked) =>
-      if (id.source == CatalogueSources.Imdb) Seq((id, linked, CatalogueHit(None, None, Some(ImdbId(id.id)), "TMDB's find")))
+      if id.source == CatalogueSources.Imdb then Seq((id, linked, CatalogueHit(None, None, Some(ImdbId(id.id)), "TMDB's find")))
       else known(held.mapped(id), Question.Catalogue(CatalogueQuestion.Id(id))).getOrElse(Nil).map(hit => (id, linked, hit))
     }
-    if (open) Answer.Unknown else Answer.Known(namedBy(hits))
+    if open then Answer.Unknown else Answer.Known(namedBy(hits))
   }
 
   /** The one film `hits` name, by the hit naming its item where one does; none where they name none, or two. */
@@ -85,7 +85,7 @@ object Catalogue {
   def take(listings: Seq[Listing], stated: Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[TmdbId],
            asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
     // a feed's ids alone, and nothing that could corroborate the film they name: no question worth asking
-    if (uncorroborable(listings, stated, titlePicks)) Answer.Known(None)
+    if uncorroborable(listings, stated, titlePicks) then Answer.Known(None)
     else namedIn(listings, held, asked, attempted).flatMap {
       case None => Answer.Known(None)
       case Some(_) if listings.exists(ListingShape.billsSeveral) => Answer.Known(None)
@@ -116,7 +116,7 @@ object Catalogue {
       case tmdbFilm =>
         val stands = tmdbFilm.fold(imdb.map(VoterFamily.Imdb.database -> _.value).orElse(film.item.map(VoterFamily.Wiki.database -> _)))(_ => None)
         val as     = tmdbFilm.map(tmdbId => s"TMDB $tmdbId").orElse(stands.map((source, at) => s"$source $at"))
-        def line(as: String) = s"catalogue id ${film.id.source}:${film.id.id}${if (film.linked) " (linked from the venue's page)" else ""} → $as via ${film.hit.via}" +
+        def line(as: String) = s"catalogue id ${film.id.source}:${film.id.id}${if film.linked then " (linked from the venue's page)" else ""} → $as via ${film.hit.via}" +
           film.hit.item.fold("")(q => s" ($q)") + s" ${facts.film.titled}"
         as.map(named => Taken(tmdbFilm, stands, Some(facts.film.title), facts.film.year, line(named)))
     }
@@ -155,7 +155,7 @@ object Catalogue {
   private def noted(family: VoterFamily, id: String, held: CatalogueKeys.Held, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[SourceRecord]] = {
     val answer   = held.record(family, id)
     val question = Question.Family(family, s"record|$id")
-    if (answer == Answer.Unknown || !held.fresh(family, s"record|$id")) asked += question
+    if answer == Answer.Unknown || !held.fresh(family, s"record|$id") then asked += question
     Agreement.settledBy(attempted)(question, answer).failedAs(None)
   }
 }

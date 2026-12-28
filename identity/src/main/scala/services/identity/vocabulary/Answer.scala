@@ -45,14 +45,14 @@ enum Answer[+A] derives CanEqual {
     case other  => other
   }
   /** This answer, or -- the source not answering it -- `other`'s. */
-  def orElse[B >: A](other: => Answer[B]): Answer[B] = if (isAnswered) this else other
+  def orElse[B >: A](other: => Answer[B]): Answer[B] = if isAnswered then this else other
 }
 
 object Answer {
   /** Every answer's value; else Unknown when any one is still awaited, else Failed. */
   def sequence[A](answers: Seq[Answer[A]]): Answer[Seq[A]] =
-    if (answers.forall(_.isAnswered)) Known(answers.flatMap(_.answered))
-    else if (answers.contains(Unknown)) Unknown
+    if answers.forall(_.isAnswered) then Known(answers.flatMap(_.answered))
+    else if answers.contains(Unknown) then Unknown
     else Failed
 }
 

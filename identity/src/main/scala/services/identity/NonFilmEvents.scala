@@ -97,7 +97,7 @@ object NonFilmEvents {
    *  every one of them is. */
   def of(listings: Seq[Listing]): Option[String] = of(listings, NoneTitled)
   def of(listings: Seq[Listing], titled: FilmTitled): Option[String] =
-    if (listings.isEmpty) None
+    if listings.isEmpty then None
     else {
       val reasons = listings.iterator.map(of(_, titled))
       val first   = reasons.next()
@@ -200,11 +200,11 @@ object NonFilmEvents {
   /** Why `listing` is an event no film database holds, or `None`. `titled`: whether the model's own searches found a
    *  film of its very title ([[FilmTitled]]). */
   def of(listing: Listing, titled: FilmTitled = NoneTitled): Option[String] =
-    if (listing.directors.exists(_.trim.nonEmpty) && listing.year.isDefined) None
+    if listing.directors.exists(_.trim.nonEmpty) && listing.year.isDefined then None
     else {
       val raw   = listing.rawTitle.trim
       val title = raw.toLowerCase(Locale.ROOT)
-      if (ListingShape.relays(listing, title)) liveShow(listing, title)
+      if ListingShape.relays(listing, title) then liveShow(listing, title)
       else marked(listing, raw, title, titled)
         .orElse(FilmNess.eventBilled(raw).filter(NonMovieEventClassifier.isPerformance(_)).map(_ => "live event"))
         // what the feeds' own filter reads in any language: a reading, a slam, a cabaret, a stand-up night billed as one

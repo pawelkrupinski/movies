@@ -31,7 +31,7 @@ private[identity] final class NoFilmMembers(scope: FamilyScope, generation: Cand
     def words(listing: Listing) = services.titles.TitleContainment.tokens(listing.rawTitle).toSet
     val programmes = members.filter(node => bills(node.id)).flatMap(_.listings)
       .filter(listing => MultiFilmBill.marker(Seq(listing.rawTitle, listing.title)).isDefined).map(words)
-    if (programmes.isEmpty) Set.empty
+    if programmes.isEmpty then Set.empty
     else members.filterNot(node => bills(node.id)).flatMap { node =>
       filmOf(node.id).flatMap(film => scored(node).find(_.candidate.tmdbId == film)).map(_.candidate.film).filter { film =>
         val titled = film.titles.flatMap(services.titles.TitleContainment.tokens).toSet
@@ -47,7 +47,7 @@ private[identity] final class NoFilmMembers(scope: FamilyScope, generation: Cand
                             recurs: String => Boolean, answered: CandidateQuery => Seq[Hit]): Option[String] = {
     val film = scored.candidate.film
     BilledPiece.of(node.evidence, node.listings, node.country, film, Some(scored.candidate.tmdbId), scored.measures, corroborated, recurs, answered)
-      .map(piece => s"no film: one piece of the billing names '${film.title}'${if (piece.staging) " beside a staging" else ""} — ${piece.why}")
+      .map(piece => s"no film: one piece of the billing names '${film.title}'${if piece.staging then " beside a staging" else ""} — ${piece.why}")
   }
   /** The members QUOTING their cluster's film within words of their own, at a venue another member of the cluster bills
    *  the film by itself at — that very title, unquoted, no bill: what that venue screens beside the film — a warm-up, a talk — not the film. The quotes name

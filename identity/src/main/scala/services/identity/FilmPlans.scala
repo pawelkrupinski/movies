@@ -36,7 +36,7 @@ private[identity] final class FilmPlans(index: ProjectionIndex, scope: Projectio
   // whose listings, or whose listings' previous films' stored slots, moved since ([[FilmShapes]]).
   private val reuse   = !scope.whole
   private lazy val placedAt: Map[ListingKey, Long] = assigned.idOfListing
-  private val dirtyAt = if (!reuse) Map.empty[Long, Set[ListingKey]]
+  private val dirtyAt = if !reuse then Map.empty[Long, Set[ListingKey]]
                         else changed.iterator.filter(byKey.contains).flatMap(k => placedAt.get(k).map(_ -> k)).toSeq.groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap
 
   /** Each film's plan: its venues' groups, kept from its last draft where nothing they are built from moved. */
@@ -58,7 +58,7 @@ private[identity] final class FilmPlans(index: ProjectionIndex, scope: Projectio
       // what one's page said.
       val moved = dirtyVenues(cinema) || { val previous = previousAt(venue.keys)
         VenueShape.inputs(previous, priorsAt(cinema, previous), pagesAt(cinema, venue.keys)) != venue.inputs }
-      if (!moved) cinema -> Left(venue)
+      if !moved then cinema -> Left(venue)
       else cinema -> Right(groupOf(cinema, venue.keys.map(byKey), counter))
     }
     Planned(counter, members, was.keys, was.titles, groups, Some(was))

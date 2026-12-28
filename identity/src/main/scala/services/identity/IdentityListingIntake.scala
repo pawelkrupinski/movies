@@ -54,8 +54,8 @@ final class IdentityListingIntake(
     // projection's archive reads. Taken after the projection's first read, it finds `calls` moved and seeds nothing.
     val boot = calls.get == 0
     val (accepted, archived) = (Vector.newBuilder[LeanListing], Vector.newBuilder[LeanListing])
-    val listings = read(live, lean = true, onAccepted = if (boot) accepted += _ else _ => (), onArchived = if (boot) archived += _ else _ => ())
-    if (boot && listings.nonEmpty) {
+    val listings = read(live, lean = true, onAccepted = if boot then accepted += _ else _ => (), onArchived = if boot then archived += _ else _ => ())
+    if boot && listings.nonEmpty then {
       def projectAll(rows: Seq[LeanListing]) = rows.map(row => row.cinema -> (row.at, project(row.cinema, row.films)))
       seeded.set(Some((projectAll(accepted.result()), projectAll(archived.result()))))
     }
@@ -78,14 +78,14 @@ final class IdentityListingIntake(
    *  (`LiveProjectionIndex`). */
   def projectedByVenue(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = {
     takeSeed()
-    val read = if (calls.getAndIncrement() % IdentityListingIntake.WholeReadEvery == 0) IdentityListingIntake.Read.Whole else IdentityListingIntake.Read.Stamped
+    val read = if calls.getAndIncrement() % IdentityListingIntake.WholeReadEvery == 0 then IdentityListingIntake.Read.Whole else IdentityListingIntake.Read.Stamped
     projectedBy(live, read)
   }
 
   /** The boot's seed, taken by the projection's first read: held as a whole read would have held it, unless a read came
    *  first -- then the seed is of rows the projection has read for itself, and dropped. */
   private def takeSeed(): Unit = seeded.getAndSet(None).foreach { case (acceptedRows, archivedRows) =>
-    if (calls.get == 0) {
+    if calls.get == 0 then {
       heldAccepted.seed(acceptedRows)
       heldArchived.seed(archivedRows)
       calls.set(1)
@@ -124,7 +124,7 @@ final class IdentityListingIntake(
     // Only the venues not yet holding the model's objects throughout — those read since, and those with a listing the
     // model had not taken in — look the model's listings up: on a quiet tick, a few dozen keys, not a 100k-entry map.
     val wanted = (heldAccepted.unadopted ++ heldArchived.unadopted).toSet
-    if (wanted.nonEmpty) {
+    if wanted.nonEmpty then {
       val modelled = held.iterator.filter(l => wanted(l.key)).map(l => l.key -> l).toMap
       heldAccepted.adopt(modelled)
       heldArchived.adopt(modelled)
@@ -163,7 +163,7 @@ final class IdentityListingIntake(
     // Read the venue again at the next projection, whatever was recorded: a scrape archived at the instant of the
     // one before it — a pinned clock — moves no stamp, and the archive's copy is what a venue with no accepted
     // listing publishes.
-    if (landed.decided) { dirty.add(cinema.displayName): Unit }
+    if landed.decided then { dirty.add(cinema.displayName): Unit }
     // What the venue is taken to publish now, to whoever keeps a model of it (the identity model).
     landings.published(cinema, landed).foreach(published(cinema, _))
   }
@@ -195,12 +195,12 @@ object IdentityListingIntake {
       // Nothing to read again — the usual tick — is no scan at all: even one that fetches no row first reads every
       // venue's id to pick the rows (`scanLean`), half of a quiet read's documents.
       val complete =
-        if (!wanted.valuesIterator.exists(reread)) tools.ScanOutcome.complete
+        if !wanted.valuesIterator.exists(reread) then tools.ScanOutcome.complete
         else repository.scanLean(reread, LeanStageWorks.billsStageWork)(_.foreach { row =>
           val name = row.cinema.displayName
           fresh += name -> heldAgain(entries.get(name), Entry(row.cinema, Some(row.at), Option.when(row.films.nonEmpty)(project(row.cinema, row.films)), adopted = false))
         })
-      entries = if (complete.isComplete) keep ++ fresh.result() else Map.empty
+      entries = if complete.isComplete then keep ++ fresh.result() else Map.empty
       entries.map { case (name, entry) => name -> entry.listings }
     }
 
@@ -219,7 +219,7 @@ object IdentityListingIntake {
      *  stamps is a read that failed or an empty archive: either way read it whole, which answers both. */
     private def stampedRead(repository: ScrapeArchiveReader, wanted: Map[String, Cinema], written: Set[String]): (Map[String, Entry], Cinema => Boolean) = {
       val stamps = repository.contentStamps()
-      if (stamps.isEmpty) (Map.empty[String, Entry], isWanted(wanted))
+      if stamps.isEmpty then (Map.empty[String, Entry], isWanted(wanted))
       else {
         val present = stamps.collect { case (name, models.ContentStamp(Some(at), _)) if wanted.contains(name) => name -> at }
         val keep = entries.filter { case (name, entry) =>
@@ -240,7 +240,7 @@ object IdentityListingIntake {
         case (Some(was), Some(now)) =>
           val byKey = was.groupBy(_.listing.key)
           val kept  = now.map(p => byKey.get(p.listing.key).flatMap(_.find(h => sameRead(h, p))).getOrElse(p))
-          if (kept.corresponds(was)(_ eq _)) read.copy(listings = Some(was), adopted = held.exists(_.adopted))
+          if kept.corresponds(was)(_ eq _) then read.copy(listings = Some(was), adopted = held.exists(_.adopted))
           else read.copy(listings = Some(kept))
         case _ => read
       }
@@ -265,7 +265,7 @@ object IdentityListingIntake {
         val taken = entry.listings.filter(_.exists(p => modelledAs(modelled, p.listing) ne p.listing))
         val now   = taken.fold(entry)(ls => entry.copy(listings = Some(ls.map { p =>
           val listing = modelledAs(modelled, p.listing)
-          if (listing eq p.listing) p else p.copy(listing = listing)
+          if listing eq p.listing then p else p.copy(listing = listing)
         })))
         name -> now.copy(adopted = now.listings.forall(_.forall(p => modelled.get(p.listing.key).exists(_ eq p.listing))))
       }
@@ -314,11 +314,11 @@ object IdentityListingIntake {
       pooled
     }
     val complete =
-      if (lean) repository.scanLean(keep, LeanStageWorks.billsStageWork)(_.foreach { row =>
+      if lean then repository.scanLean(keep, LeanStageWorks.billsStageWork)(_.foreach { row =>
         val pooled = add(row.cinema, row.films.map(_._1))
         onRow(LeanListing(row.cinema, row.at, pooled.zip(row.films.map(_._2))))
       })
       else repository.scanVenues(keep)(_.foreach(row => row.lastSuccess.foreach(s => add(row.cinema, s.films))))
-    if (complete.isComplete) byVenue.result() else Map.empty
+    if complete.isComplete then byVenue.result() else Map.empty
   }
 }

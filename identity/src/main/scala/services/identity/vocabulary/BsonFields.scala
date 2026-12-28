@@ -15,14 +15,14 @@ private[services] object BsonFields {
   /** The fields of the document the reader is at: `field` reads each value by name, or skips it. */
   def document(reader: BsonReader)(field: String => Unit): Unit = {
     reader.readStartDocument()
-    while (reader.readBsonType() != BsonType.END_OF_DOCUMENT) field(reader.readName())
+    while reader.readBsonType() != BsonType.END_OF_DOCUMENT do field(reader.readName())
     reader.readEndDocument()
   }
 
   /** The elements of the array the reader is at, each read by `element`. */
   def array(reader: BsonReader)(element: => Unit): Unit = {
     reader.readStartArray()
-    while (reader.readBsonType() != BsonType.END_OF_DOCUMENT) element
+    while reader.readBsonType() != BsonType.END_OF_DOCUMENT do element
     reader.readEndArray()
   }
 
@@ -38,8 +38,8 @@ private[services] object BsonFields {
   /** The rest of [[bucketed]]'s array, each element or bucket read by `element`: true when a bucket was met, or `split`. */
   @scala.annotation.tailrec
   private def bucketsFrom(reader: BsonReader, element: => Unit, split: Boolean): Boolean =
-    if (reader.readBsonType() == BsonType.END_OF_DOCUMENT) split
-    else if (reader.getCurrentBsonType == BsonType.ARRAY) { array(reader)(element); bucketsFrom(reader, element, split = true) }
+    if reader.readBsonType() == BsonType.END_OF_DOCUMENT then split
+    else if reader.getCurrentBsonType == BsonType.ARRAY then { array(reader)(element); bucketsFrom(reader, element, split = true) }
     else { element; bucketsFrom(reader, element, split) }
 
   def strings(reader: BsonReader): Vector[String] = { val all = Vector.newBuilder[String]; array(reader)(all += reader.readString()); all.result() }
@@ -58,7 +58,7 @@ private[services] object BsonFields {
 
   /** The value when it is of `kind`, else none — the value skipped. */
   def when[A](reader: BsonReader, kind: BsonType)(read: => A): Option[A] =
-    if (reader.getCurrentBsonType == kind) Some(read) else { reader.skipValue(); None }
+    if reader.getCurrentBsonType == kind then Some(read) else { reader.skipValue(); None }
 
   /** `value`, which a document must hold: absent, it is no document of this kind. */
   def required[A](value: Option[A], name: String): A =

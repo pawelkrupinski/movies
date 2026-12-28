@@ -26,7 +26,7 @@ private[identity] final class ListingEntries {
   /** `k`'s entry, a new one when it has none. */
   def entry(k: ListingKey): Entry = entries.getOrElseUpdate(k, new Entry(k))
   /** `e` gone, when it holds nothing. */
-  def tidy(e: Entry): Unit = if (e.holdsNothing) { entries.remove(e.key): Unit }
+  def tidy(e: Entry): Unit = if e.holdsNothing then { entries.remove(e.key): Unit }
 
   def listingAt(k: ListingKey): Option[ProjectedListing] = entries.get(k).flatMap(e => Option(e.listing))
   def isPublished(k: ListingKey): Boolean = entries.get(k).exists(_.listing != null)
@@ -46,17 +46,17 @@ private[identity] final class ListingEntries {
       case Some(e)               => e
       case None                  => val e = new Entry(k); entries(k) = e; e
     }
-    if (e.listing == null) published += 1
+    if e.listing == null then published += 1
     e.listing = l
   }
   def unpublish(k: ListingKey): Unit = entries.get(k).filter(_.listing != null).foreach { e =>
     e.listing = null; published -= 1; tidy(e)
   }
-  def place(k: ListingKey, ref: StoredFilmRef): Unit = { val e = entry(k); if (e.previous == null) placed += 1; e.previous = ref }
+  def place(k: ListingKey, ref: StoredFilmRef): Unit = { val e = entry(k); if e.previous == null then placed += 1; e.previous = ref }
   def unplace(k: ListingKey): Unit = entries.get(k).filter(_.previous != null).foreach { e =>
     e.previous = null; placed -= 1; tidy(e)
   }
-  def cluster(k: ListingKey, id: ClusterId): Unit = { val e = entry(k); if (e.cluster == null) clustered += 1; e.cluster = id }
+  def cluster(k: ListingKey, id: ClusterId): Unit = { val e = entry(k); if e.cluster == null then clustered += 1; e.cluster = id }
   def uncluster(k: ListingKey): Unit = entries.get(k).filter(_.cluster != null).foreach { e =>
     e.cluster = null; clustered -= 1; tidy(e)
   }

@@ -28,7 +28,7 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
   }
   private def gapNoted[A](key: NotedKey[A]): Answer[A] = {
     val answer = noted(key)
-    if (answer == Answer.Unknown) gaps += key.question
+    if answer == Answer.Unknown then gaps += key.question
     answer
   }
   /** `id`'s record, release day and cast as held: what a decision reads of them, by name ([[film]], [[releaseDay]], [[cast]]). */
@@ -122,7 +122,7 @@ private[agreement] object HeldLookups {
   def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = Round.of(keys).foreach(fetchedRound(_, source))
 
   private def fetchedRound(round: Round, source: KeySource): Unit = {
-    if (!round.tmdb.isEmpty) { source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb): Unit }
+    if !round.tmdb.isEmpty then { source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb): Unit }
     round.searches.foreach(source.tmdbReads.queried)
     round.records.foreach(source.tmdbReads.record)
     round.finds.foreach(source.tmdbReads.find)

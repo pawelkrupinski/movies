@@ -39,7 +39,7 @@ private[identity] object NumeralMeasures {
   /** `tokens` without a print's gauge ("70 mm", "35 mm"): its number is the film stock's, no instalment's — DE Schauburg
    *  Karlsruhe's "Dune: Part Two 70 mm" numbered 2 and 70, and was denied Part Two as another instalment. */
   private def withoutGauges(tokens: Seq[String]): Seq[String] =
-    if (!tokens.contains("mm")) tokens
+    if !tokens.contains("mm") then tokens
     else tokens.indices.filterNot(at => tokens(at) == "mm" && at > 0 && tokens(at - 1).forall(_.isDigit) ||
       tokens.lift(at + 1).contains("mm") && tokens(at).nonEmpty && tokens(at).forall(_.isDigit)).map(tokens)
   private[identity] def numbered(title: String): Numbered = {
@@ -74,20 +74,20 @@ private[identity] object NumeralMeasures {
    *  Finals in Cinema" carried "League of Legends Worlds25 - Finals in Cinema", the 2025 final's record. */
   def numeralRelation(l: MeasuredListing, f: Film): Measure = {
     val relation = numeralRelation(l.numberedShapes, f)
-    if (relation == Category("same") && (l.numberedBilledShapes ne l.numberedShapes)) {
+    if relation == Category("same") && (l.numberedBilledShapes ne l.numberedShapes) then {
       val billed = numeralRelation(l.numberedBilledShapes, f)
-      if (billed == Category("different")) billed else relation
+      if billed == Category("different") then billed else relation
     } else relation
   }
   private def numeralRelation(shapes: Seq[Numbered], f: Film): Measure =
-    if (f.season.isDefined) Missing("season")
-    else seriesNumbersRelation(for (a <- shapes; b <- f.numberedTitles if sameSeries(a, b)) yield (a.numbers, b.numbers))
+    if f.season.isDefined then Missing("season")
+    else seriesNumbersRelation(for a <- shapes; b <- f.numberedTitles if sameSeries(a, b) yield (a.numbers, b.numbers))
   /** How the numbers of each pair of one series' titles — the listing's, the film's — relate: the first pair decides
    *  which side alone numbers it, unless some pair numbers alike or neither numbers. */
   private def seriesNumbersRelation(related: Seq[(Set[Int], Set[Int])]): Measure =
-    if (related.isEmpty) Missing("unrelated")
-    else if (related.exists { case (a, b) => a.nonEmpty && a == b }) Category("same")
-    else if (related.exists { case (a, b) => a.isEmpty && b.isEmpty }) Missing("none")
+    if related.isEmpty then Missing("unrelated")
+    else if related.exists { case (a, b) => a.nonEmpty && a == b } then Category("same")
+    else if related.exists { case (a, b) => a.isEmpty && b.isEmpty } then Missing("none")
     else related.headOption.fold[Measure](Missing("unrelated"))(onlyOneNumbers)
   /** Which side alone numbers a pair of one series' titles, or `different` numbers on both. */
   private def onlyOneNumbers(pair: (Set[Int], Set[Int])): Measure = pair match {
