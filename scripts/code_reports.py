@@ -243,23 +243,34 @@ def refuse_unknown(reports: str, modules: Sequence[str]) -> None:
                          f"identity-1of{SHARDED_MODULES['identity']})")
 
 
+def refuse_level(reports: str, level: str) -> None:
+    """ValueError on an unknown level, or the method level asked with a coverage report: it is a mutation report alone."""
+    if level not in LEVELS or (level == "method" and reports not in ("", "mutation")):
+        raise ValueError(f"unknown level {level!r} or the method level asked with {reports!r} (levels: {' '.join(LEVELS)}; "
+                         f"the method level is a mutation report alone)")
+
+
 def plan(reports: str, modules: Sequence[str], previous: Optional[Mapping[str, str]] = None, level: str = "operator"
          ) -> List[str]:
     """The plan job's output lines; ValueError on an unknown report, module, row or level. The method level is a mutation
     report alone (empty reports: mutation), never gated and handed no previous report."""
     refuse_unknown(reports, modules)
+    refuse_level(reports, level)
     method = level == "method"
-    if level not in LEVELS or (method and reports not in ("", "mutation")):
-        raise ValueError(f"unknown level {level!r} or the method level asked with {reports!r} (levels: {' '.join(LEVELS)}; "
-                         f"the method level is a mutation report alone)")
-    rows = [{**row, "previous": "" if method else (previous or {}).get(row["name"], "")} for row in chosen_rows(modules)]
+    rows = planned_rows(modules, {} if method else previous or {})
     chosen = [m for m in PRODUCTION_MODULES if m in {row["module"] for row in rows}]
-    # a gate judges a whole report: a narrowed one (a module, or a row of one, left out) would read as files gone
-    every = len(rows) == len(mutation_rows(PRODUCTION_MODULES))
+    # a gate judges a whole report: a narrowed one (a module, or a row of one, left out) would read as files gone; the
+    # method level is never judged
+    every = len(rows) == len(mutation_rows(PRODUCTION_MODULES)) and not method
     coverage, mutation = "coverage" in PLANNED[reports] and not method, "mutation" in PLANNED[reports]
     return [f"coverage={str(coverage).lower()}", f"mutation={str(mutation).lower()}",
             f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(rows)}", f"mutation-level={level}",
-            f"coverage-gate={str(coverage and every).lower()}", f"mutation-gate={str(mutation and every and not method).lower()}"]
+            f"coverage-gate={str(coverage and every).lower()}", f"mutation-gate={str(mutation and every).lower()}"]
+
+
+def planned_rows(modules: Sequence[str], previous: Mapping[str, str]) -> List[Mapping[str, str]]:
+    """The rows `modules` names, each with its run keeping its previous report (empty for none)."""
+    return [{**row, "previous": previous.get(row["name"], "")} for row in chosen_rows(modules)]
 
 
 def newest_other_run(listed: object, run: str) -> str:
@@ -369,6 +380,11 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
     if report == "coverage":
         modules = [m for m in args.modules.split(",") if m]
         return (1, []) if run(coverage_commands(modules, not args.no_integration)) != 0 else (0, coverage_summary(files, modules))
+    return mutation_text(args, run, files)
+
+
+def mutation_text(args: argparse.Namespace, run: Callable[[Sequence[str]], int], files: Files) -> Tuple[int, List[str]]:
+    """(status, the lines to print) of one mutation report; the method level's moved off the gate's reports first."""
     method = args.level == "method"
     previous = newest_report(files, args.previous_report) if args.previous_report and not method else None
     status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard),
@@ -378,11 +394,16 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
         return 1, []
     if not method:
         return 0, [f"report: {files.path(found)}", *mutation_counts(files.read_text(found))]
+    report = moved_off_the_gate(files, found)
+    return 0, [METHOD_LEVEL_NOTE, f"report: {files.path(report)}", *mutation_counts(files.read_text(report))]
+
+
+def moved_off_the_gate(files: Files, found: str) -> str:
+    """The method level's report.json moved, with its timestamp directory, from REPORTS to METHOD_REPORTS: its new path."""
     moved = os.path.join(METHOD_REPORTS, os.path.basename(os.path.dirname(found)))
     files.make_directories(METHOD_REPORTS)
     files.move(os.path.dirname(found), moved)
-    report = os.path.join(moved, "report.json")
-    return 0, [METHOD_LEVEL_NOTE, f"report: {files.path(report)}", *mutation_counts(files.read_text(report))]
+    return os.path.join(moved, "report.json")
 
 
 def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
