@@ -42,7 +42,7 @@ object BannerHouses {
   final case class Contender(house: String, spelt: Int, works: Int, named: Int = 1) {
     /** Does the banner NAME the house — two of its words, or a one-word house's one? One word of more
      *  ("maastricht" of "Love in Maastricht") is a coincidence of vocabulary, as one work is of billing. */
-    def spells: Boolean = spelt >= 2 || (spelt >= 1 && spelt == named)
+    def spells: Boolean = spelt >= 2 || (spelt == 1 && named == 1)
     def render: String = s"$house (words $spelt, works $works)"
   }
 
