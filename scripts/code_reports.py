@@ -219,23 +219,27 @@ def chosen_rows(modules: Sequence[str]) -> List[Mapping[str, str]]:
             if not modules or row["module"] in modules or row["name"] in modules]
 
 
-def plan(reports: str, modules: Sequence[str], previous: Optional[Mapping[str, str]] = None) -> List[str]:
-    """The plan job's output lines; ValueError on an unknown report, module or row."""
-    names = {row["name"] for row in mutation_rows(PRODUCTION_MODULES)}
-    unknown = [m for m in modules if m not in PRODUCTION_MODULES and m not in names]
+def refuse_unknown(reports: str, modules: Sequence[str]) -> None:
+    """ValueError on an unknown report, or a name that is neither a module nor one of its rows."""
+    names = set(PRODUCTION_MODULES) | {row["name"] for row in mutation_rows(PRODUCTION_MODULES)}
+    unknown = [m for m in modules if m not in names]
     if reports not in PLANNED or unknown:
         raise ValueError(f"unknown report {reports!r} or module(s) {' '.join(unknown)} "
                          f"(reports: coverage mutation both; modules: {' '.join(PRODUCTION_MODULES)}, or a row: "
                          f"identity-1of{SHARDED_MODULES['identity']})")
+
+
+def plan(reports: str, modules: Sequence[str], previous: Optional[Mapping[str, str]] = None) -> List[str]:
+    """The plan job's output lines; ValueError on an unknown report, module or row."""
+    refuse_unknown(reports, modules)
     rows = [{**row, "previous": (previous or {}).get(row["name"], "")} for row in chosen_rows(modules)]
-    chosen = [m for m in PRODUCTION_MODULES if any(row["module"] == m for row in rows)]
+    chosen = [m for m in PRODUCTION_MODULES if m in {row["module"] for row in rows}]
     # a gate judges a whole report: a narrowed one (a module, or a row of one, left out) would read as files gone
     every = len(rows) == len(mutation_rows(PRODUCTION_MODULES))
-    return [f"coverage={str('coverage' in PLANNED[reports]).lower()}",
-            f"mutation={str('mutation' in PLANNED[reports]).lower()}",
+    coverage, mutation = "coverage" in PLANNED[reports], "mutation" in PLANNED[reports]
+    return [f"coverage={str(coverage).lower()}", f"mutation={str(mutation).lower()}",
             f"coverage-modules={','.join(chosen)}", f"mutation-rows={json.dumps(rows)}",
-            f"coverage-gate={str('coverage' in PLANNED[reports] and every).lower()}",
-            f"mutation-gate={str('mutation' in PLANNED[reports] and every).lower()}"]
+            f"coverage-gate={str(coverage and every).lower()}", f"mutation-gate={str(mutation and every).lower()}"]
 
 
 def newest_other_run(listed: object, run: str) -> str:
