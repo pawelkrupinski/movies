@@ -77,9 +77,11 @@ jobs:
                   scripts/mutation-changed plan --head "$HEAD" --base "$BASE" --fallback "$BEFORE" > "$RUNNER_TEMP/plan.txt"
                   cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
                   { echo '```'; cat "$RUNNER_TEMP/plan.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            # movies-measure, as the weekly code reports (the owner, 2026-12-28, "Run on movies-measure"): the explorer
+            # lane is admitted last, and run 52293816875 sat queued there 5 h.
             - name: Which measure lane does the run queue in?
               id: lane
-              run: scripts/ci/measure-lane.sh explore >> "$GITHUB_OUTPUT"
+              run: scripts/ci/measure-lane.sh measure >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

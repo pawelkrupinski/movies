@@ -168,5 +168,15 @@ class RunTest(unittest.TestCase):
         self.assertEqual(run_tool([], self.files, RecordingRunner(), InMemoryGitRepo())[0], 2)
 
 
+class WorkflowTest(unittest.TestCase):
+    def test_the_run_queues_in_the_measure_lane_as_the_weekly_reports_do(self) -> None:
+        # The owner, 2026-12-28 ("Run on movies-measure"): run 52293816875 sat 5 h queued on the explorer lane.
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, ".github", "workflows", "mutation-changed.yml"), encoding="utf-8") as workflow:
+            text = workflow.read()
+        self.assertIn('run: scripts/ci/measure-lane.sh measure >> "$GITHUB_OUTPUT"', text)
+        self.assertNotIn("measure-lane.sh explore", text)
+
+
 if __name__ == "__main__":
     unittest.main()

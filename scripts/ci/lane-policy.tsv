@@ -13,7 +13,8 @@
 #   landing-check         any other landing check's rows
 #   deploy-feeding        work that feeds a deploy or a gate (the staging closures)
 #   optional-measurement  identity measurements, the weekly code reports (coverage, mutation; the owner, 2026-12-28,
-#                         "Run on movies-measure": last, they almost never got a runner) and other optional runs
+#                         "Run on movies-measure": last, they almost never got a runner), the changed-files mutation run
+#                         (mutation-changed.yml) and other optional runs
 #   consumer              a producer's consumer: JUST BELOW its producer's lane (`producer`), never above it
 #   exploration           the nightly explorers: last, and none starts while a landing check waits
 # NO PRIORITY INVERSION: a consumer never ranks in a lane that cannot start while its producer's priority class runs --
