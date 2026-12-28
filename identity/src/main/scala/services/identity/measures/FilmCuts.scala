@@ -29,6 +29,6 @@ object FilmCuts {
   /** The table on the classpath, by IMDb number. */
   lazy val table: Map[Int, Seq[Cut]] = parse(ClasspathResource.lines(Resource).iterator)
 
-  /** The cuts the table names of the film IMDb numbers `imdbNumber` (0: none). */
-  def of(imdbNumber: Int): Seq[Cut] = if imdbNumber == 0 then Nil else table.getOrElse(imdbNumber, Nil)
+  /** The cuts the table names of the film IMDb numbers `imdbNumber` (0, no IMDb id: none, the table keeping only positive numbers). */
+  def of(imdbNumber: Int): Seq[Cut] = table.getOrElse(imdbNumber, Nil)
 }
