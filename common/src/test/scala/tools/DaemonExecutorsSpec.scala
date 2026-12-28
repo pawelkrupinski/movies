@@ -273,8 +273,11 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     val permits = new java.util.concurrent.Semaphore(1)
     val gated   = DaemonExecutors.semaphoreGated(DaemonExecutors.virtualThreadExecutor("gated-run"), permits)
     gated.submit(() => 1).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe 1
-    permits.availablePermits shouldBe 1
+    // The task's future completes inside its run, and the gate releases the permit after it, in a `finally`: the
+    // release is seen once the gated task has ended, not once `get` returns (Order independence #158 read 0 between).
     gated.shutdown()
+    gated.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    permits.availablePermits shouldBe 1
   }
 
   "the direct executor" should "run a task inline, and report its own shutdown" in {
