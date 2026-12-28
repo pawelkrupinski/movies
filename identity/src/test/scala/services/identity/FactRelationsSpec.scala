@@ -42,4 +42,13 @@ class FactRelationsSpec extends AnyFlatSpec with Matchers {
     FactRelations.samePersonInAnySpelling("Agnieszka Holland", "Andrzej Wajda") shouldBe false
     FactRelations.spellingKey("Kontschalowski") shouldBe FactRelations.spellingKey("Konchalovsky")
   }
+
+  "a name's spelling key" should "drop its apostrophes and soft signs" in {
+    FactRelations.spellingKey("O'Brien") shouldBe "obrien"
+    FactRelations.spellingKey("Olʹga") shouldBe "olga"
+  }
+
+  "a credit's name stems" should "be its words of four letters or more, cut to four" in {
+    FactRelations.namePrefixes(Seq("Wong Kar Wai", "Andrzej Wajda")) shouldBe Set("wong", "andr", "wajd")
+  }
 }
