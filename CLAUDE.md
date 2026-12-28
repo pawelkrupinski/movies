@@ -165,7 +165,9 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
   own detached worktree.
 - **Landing:** all relevant layers green → `~/bin/agentctl land` from your own worktree (it rebases; the hook runs
   the basic tests; no pre-merge CI) → remove the worktree and delete your own
-  merged branch with `git branch -d` (refuses an unmerged branch; never `-D`).
+  merged or discarded branch without asking (the owner, 2026-12-28; global rule, ~/.claude/CLAUDE.md "Git, worktrees, branches":
+  merged = `git merge-base --is-ancestor <tip> origin/main`, or `git cherry origin/main <branch>` empty for a rebased lane;
+  `-D` is fine once that proves it; name each deleted ref + SHA in the report).
 - **Subagents** land with `agentctl land` in the background and act on its watch verdict (`WATCH RED` → fix forward);
   they never wait on a branch CI run.
 - **Never finish or yield with a dirty tree you own:** commit, or `git stash push -u -m "<what + why>"`. An
@@ -403,10 +405,9 @@ ran, `test/resources/uncovered-baseline.tsv`) and `ratchets.mutants_gate` (Survi
 MUTANTS are frozen per module, then cut to ZERO module by module (the owner's 5a/6a): a test kills them. **No exception rows, no excluded
 files** (the owner, 2026-12-26): `test/resources/mutants-exceptions.tsv` stays empty (`scripts/code_reports_test.py` refuses a row) -- an
 equivalent mutant is made catchable: inject the clock or randomness so a test hits the exact boundary, delete the redundant code (verified
-from every caller, in its own commit), or rewrite it; behaviour is pinned by a test first and never changes. **A log call at ANY level is
-Ignored** (the owner, 2026-12-27: "don't test logs, exempt them from all stats unless it's really important"; it widened 2026-12-26's
-below-ERROR rule): the mutation job's fork overlay sets `strykerMacroCalls := Seq("trace", "debug", "info", "warn", "error")`, matched by
-method NAME alone, so no production method of ours carries one of those names (a test holds it). Logs are not tested. A rise needs a test, or its baseline row raised under `Coverage:` / `Mutation:` -- record a fall with `PYTHONPATH=vendor/ratchets/python
+from every caller, in its own commit), or rewrite it; behaviour is pinned by a test first and never changes. **A log call BELOW ERROR is
+Ignored and untested** (the owner, 2026-12-28 "1b": ERROR and alert texts stay mutated and asserted -- someone acts on them; it narrowed 2026-12-27's all-levels rule, which had widened 2026-12-26's below-ERROR rule): the mutation job's fork overlay sets `strykerMacroCalls := Seq("trace", "debug", "info", "warn")`, matched by
+method NAME alone, so no production method of ours carries one of those names (a test holds it). A rise needs a test, or its baseline row raised under `Coverage:` / `Mutation:` -- record a fall with `PYTHONPATH=vendor/ratchets/python
 python3 -m ratchets.<gate> update` over the run's artifacts (the gate reads them at their repository paths). Both go highest-value code first -- movies has no money path, so: the identity
 resolver, the scrapers' parsing, the read-model projection. Never on a push: the reports take hours, so a red is the weekly run's issue, not THE GATE.
 
@@ -948,9 +949,9 @@ language: the Scala worker and web, and the Python tools where they log.
   last good value until the next tick.
 - INFO and DEBUG are unchanged. Decide the level where the OUTCOME is known: a per-attempt line stays WARN or DEBUG, the
   call's final failure is the ERROR (`RetryWithBackoff.giveUp`, `TaskSettlement`'s exhausted drop).
-- Logs are not tested, and are exempt from mutation (above) and coverage stats at every level (the owner, 2026-12-27). A log
-  assertion stays only where it is really important, such as an ERROR a production alert depends on (below), says why in the
-  spec, and uses `testkit`'s `tools.LogCapture` (never a second appender).
+- Logs BELOW ERROR are not tested and are Ignored by mutation (above); ERROR and alert texts stay mutated and asserted (the owner,
+  2026-12-28 "1b", superseding 2026-12-27's all-levels rule). An asserted log uses `testkit`'s `tools.LogCapture` (never a second
+  appender), and says in the spec which alert or action depends on it.
 - Prod's app ERROR rate is alerted (`infra/`'s `WorkerErrorLogRate` / `WebErrorLogRate` rules): a new ERROR site is a page, so raise it only for
   what someone must act on.
 

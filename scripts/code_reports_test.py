@@ -402,10 +402,11 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))
         self.assertNotIn("sbt-stryker4s\" %", tool_file("project/refactor-tools.sbt"))
 
-    def test_log_calls_at_every_level_are_ignored_by_name_so_no_production_method_of_ours_has_one(self) -> None:
-        self.assertIn('ThisBuild / strykerMacroCalls := Seq("trace", "debug", "info", "warn", "error")',
-                      tool_file(".github/stryker4s-fork/resolvers.sbt"))
-        clashes = production_defs_named(("trace", "debug", "info", "warn", "error"))
+    def test_log_calls_below_error_are_ignored_by_name_so_no_production_method_of_ours_has_one(self) -> None:
+        overlay = tool_file(".github/stryker4s-fork/resolvers.sbt")
+        self.assertIn('ThisBuild / strykerMacroCalls := Seq("trace", "debug", "info", "warn")', overlay)  # ERROR texts stay mutated and asserted
+        self.assertNotIn('"error"', overlay.split("strykerMacroCalls", 1)[1].splitlines()[0])
+        clashes = production_defs_named(("trace", "debug", "info", "warn"))
         self.assertEqual(clashes, [])
 
     def test_each_row_hands_the_fork_its_previous_run_s_report(self) -> None:
