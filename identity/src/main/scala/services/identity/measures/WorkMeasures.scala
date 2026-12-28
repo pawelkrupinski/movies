@@ -35,19 +35,17 @@ private[identity] object WorkMeasures {
     }
   }
 
-  /** A film's titles as the work measures read them: each title's work before a subtitle dash keyed, in order, "" for a
-   *  title with none ([[billsWorksOfTwoTitles]]); its own titles' ([[sharesWork]]); and its own titles' works before a
-   *  first comma, colon or dash, keyed beside their word count ([[workNamedBy]]). */
-  final case class FilmWorks(subtitledKeys: Seq[String], ownSubtitledKeys: Set[String], leading: Seq[(String, Int)]) {
-    /** Are `first` and `second` the works of two different titles of the film? */
-    def worksOfTwoTitles(first: String, second: String): Boolean = {
-      val (a, b) = (subtitledKeys.indexOf(first), subtitledKeys.indexOf(second))
-      a >= 0 && b >= 0 && a != b
-    }
+  /** A film's titles as the work measures read them: its titles' works before a subtitle dash, keyed
+   *  ([[billsWorksOfTwoTitles]]); its own titles' ([[sharesWork]]); and its own titles' works before a first comma, colon
+   *  or dash, keyed beside their word count ([[workNamedBy]]). */
+  final case class FilmWorks(subtitledKeys: Set[String], ownSubtitledKeys: Set[String], leading: Seq[(String, Int)]) {
+    /** Are `first` and `second`, two different works (a [[ListingWorks]] dash pair's), the works of two of the film's
+     *  titles? Two different keys are two titles' works whenever the film names both. */
+    def worksOfTwoTitles(first: String, second: String): Boolean = subtitledKeys(first) && subtitledKeys(second)
   }
   object FilmWorks {
     def of(titles: Seq[String], ownTitles: Seq[String]): FilmWorks =
-      FilmWorks(titles.map(title => workOf(title).map(key).getOrElse("")), ownTitles.flatMap(workOf).map(key).toSet,
+      FilmWorks(titles.flatMap(workOf).map(key).toSet, ownTitles.flatMap(workOf).map(key).toSet,
         ownTitles.flatMap(leadingWork).map(work => key(work) -> TitleContainment.tokens(work).size))
   }
 
