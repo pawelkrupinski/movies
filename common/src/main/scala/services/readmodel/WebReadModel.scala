@@ -28,7 +28,7 @@ import tools.TickRun
  * is simply skipped by `MovieControllerService` until it does, so the
  * movie-before-screenings write order is preferred but not required.
  */
-class WebReadModel(
+open class WebReadModel(
     reader: ReadModelReader,
     // What the change stamps are read from; the system clock outside specs.
     clock:             java.time.Clock,

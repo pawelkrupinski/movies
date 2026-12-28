@@ -35,18 +35,18 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
         case "getMore"            => Option(command.getString("collection", null)).map(_.getValue)
         case _                    => None
       }
-      if (collection.contains(MongoReadModelRepository.ScreeningsCollection)) { onScreenings.add(event.getRequestId); () }
+      if collection.contains(MongoReadModelRepository.ScreeningsCollection) then { onScreenings.add(event.getRequestId); () }
     }
-    override def commandSucceeded(event: CommandSucceededEvent): Unit = if (onScreenings.remove(event.getRequestId)) {
+    override def commandSucceeded(event: CommandSucceededEvent): Unit = if onScreenings.remove(event.getRequestId) then {
       val cursor = event.getResponse.getDocument("cursor", new BsonDocument())
-      val batch  = if (cursor.containsKey("firstBatch")) cursor.getArray("firstBatch") else cursor.getArray("nextBatch", new BsonArray())
+      val batch  = if cursor.containsKey("firstBatch") then cursor.getArray("firstBatch") else cursor.getArray("nextBatch", new BsonArray())
       batch.forEach { value =>
         val document = value.asDocument
         // A change event carries the row as its `fullDocument`; a scan page carries it bare.
-        val row = if (document.containsKey("fullDocument")) document.getDocument("fullDocument") else document
+        val row = if document.containsKey("fullDocument") then document.getDocument("fullDocument") else document
         rows.incrementAndGet()
         bytes.addAndGet(new org.bson.RawBsonDocument(row, new org.bson.codecs.BsonDocumentCodec()).getByteBuffer.remaining().toLong)
-        if (row.containsKey("listingKeys")) withListingKeys.incrementAndGet()
+        if row.containsKey("listingKeys") then withListingKeys.incrementAndGet()
       }
     }
   }

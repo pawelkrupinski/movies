@@ -50,7 +50,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
 
   private val now = LocalDateTime.of(2026, 6, 8, 0, 0)
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
   private val cityPrefix = s"/${city.slug}"
 
   // One Chrome + one TestHttpServer for the whole spec. Each individual
@@ -61,7 +61,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // what the speculation-rules test reads. Written on the server's handler thread, read on the test's.
   private val prefetchedPaths = new java.util.concurrent.ConcurrentLinkedQueue[String]()
   private def recordPrefetch(exchange: HttpExchange): Unit =
-    if (Option(exchange.getRequestHeaders.getFirst("Sec-Purpose")).exists(_.contains("prefetch")))
+    if Option(exchange.getRequestHeaders.getFirst("Sec-Purpose")).exists(_.contains("prefetch")) then
       prefetchedPaths.add(exchange.getRequestURI.getRawPath)
 
   // `/api/me/state`'s served body — an `AtomicReference`, not a plain var: the
@@ -922,7 +922,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // anything the app said, and dropping the pick on one lost it for good
   // (78a6c72a2). Every status is the retry-classification table's row: a
   // permanent one stops owing the pick, anything else keeps it pending.
-  for (row <- RetryClassificationTable.load.rowsFor("user-state:language-push")) {
+  for row <- RetryClassificationTable.load.rowsFor("user-state:language-push") do {
     it should s"settle a language push as the retry-classification table says: $row" in {
       onLoggedInIndex { page =>
         awaitOwnReconcile(page)
@@ -931,7 +931,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
           page.eval("onLanguageChange('es')")
           page.waitFor("__userState.pushHandled === true")
           val pending = page.eval("localStorage.getItem('kinowo_lang_pending')").asOpt[String]
-          pending shouldBe (if (row.verdict == RetryClassificationTable.Verdict.Permanent) None else Some("es"))
+          pending shouldBe (if row.verdict == RetryClassificationTable.Verdict.Permanent then None else Some("es"))
         } finally {
           page.eval("__userState.restore(); localStorage.removeItem('kinowo_lang'); localStorage.removeItem('kinowo_lang_pending')")
         }
@@ -952,7 +952,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       verdict("languagePushOutcome({ok: false, status: 503}, 'es', 'es')") shouldBe "\"owed\""
       // The account's pick against this device's own: every case of language-settlement.json, which iOS and Android
       // read too, so the three clients settle alike.
-      for (settle <- (vectorFile("language-settlement.json") \ "cases").as[Seq[JsObject]]) {
+      for settle <- (vectorFile("language-settlement.json") \ "cases").as[Seq[JsObject]] do {
         val arguments = Seq("account", "local", "adoptOnly", "pending").map(field => Json.stringify(settle(field))).mkString(", ")
         withClue((settle \ "why").as[String]) {
           verdict(s"languageSettlement($arguments)") shouldBe Json.stringify(settle("settlement"))
@@ -1919,7 +1919,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     Seq("/", s"/movie/${tools.Slugify(firstFixtureTitle)}", "/filmy?country=Polska", "/li")
 
   "the shared scripts" should "define every function the pages' inline handlers and scripts call, on every page" in {
-    for (path <- pagesLoadingTheSharedScripts) onPath(path) { page =>
+    for path <- pagesLoadingTheSharedScripts do onPath(path) { page =>
       withClue(path) {
         page.evalString(s"JSON.stringify(__sharedScripts.missingFunctions(${Json.toJson(FunctionsThePagesCall)}))") shouldBe "[]"
       }
@@ -1946,11 +1946,11 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   private lazy val exportedNames: Seq[String] = {
     val assets = testsupport.SourceTrees("web/src/main/assets")
     val Exported = """(?s)/\*\s*exported\b(.*?)\*/""".r
-    for {
+    for
       script <- bundleOrder
       block  <- Exported.findAllMatchIn(java.nio.file.Files.readString(assets.file(script))).map(_.group(1)).toSeq
       name   <- block.split("[\\s,]+").toSeq if name.nonEmpty
-    } yield name
+    yield name
   }
 
   it should "be listed, every one of them, in the bundle every page loads" in {
@@ -1959,7 +1959,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   }
 
   it should "reach every page as `language-store.js`, `i18n.js` and the one bundle, its scripts in the order it lists" in {
-    for (path <- pagesLoadingTheSharedScripts) onPath(path) { page =>
+    for path <- pagesLoadingTheSharedScripts do onPath(path) { page =>
       withClue(path) {
         Json.parse(page.evalString(
           "JSON.stringify([...document.scripts].map(s => s.src && new URL(s.src).pathname).filter(p => p && p.includes('/assets/js/')).map(p => p.slice(p.indexOf('/assets/js/') + '/assets/js/'.length)))"
@@ -1979,7 +1979,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   it should "define every name each bundled script exports, on every page" in {
     exportedNames.size should be > 100
     val names = Json.toJson(exportedNames)
-    for (path <- pagesLoadingTheSharedScripts) onPath(path) { page =>
+    for path <- pagesLoadingTheSharedScripts do onPath(path) { page =>
       withClue(path) {
         page.evalString(s"JSON.stringify($names.filter(name => (0, eval)('typeof ' + name) === 'undefined'))") shouldBe "[]"
       }
@@ -1990,7 +1990,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // raises an error the page's own handlers never see. The recorder is installed
   // ahead of every script, then the page is loaded again under it.
   it should "load and boot on every page without a script error" in {
-    for (path <- pagesLoadingTheSharedScripts :+ "/many-showtimes") onPath(path) { page =>
+    for path <- pagesLoadingTheSharedScripts :+ "/many-showtimes" do onPath(path) { page =>
       page.reload()
       withClue(path) {
         page.evalString("JSON.stringify(__sharedScripts.errors())") shouldBe "[]"
@@ -2398,7 +2398,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       page.evalString("document.querySelector('.day-pill.active').dataset.day") shouldBe "anytime"
 
       // 大红灯笼高高挂, Zhang Yimou's original title, typed as itself and as ICU's pinyin.
-      for (query <- Seq("大红灯笼", "gao gao gua")) {
+      for query <- Seq("大红灯笼", "gao gao gua") do {
         page.eval(s"__grid.search('$query')")
         withClue(s"searching '$query': ") {
           page.evalString("__grid.titleOrder()").split('|') should contain ("Zawieście czerwone latarnie")
@@ -2749,7 +2749,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // share the one row.
   private val MobileViewports = Seq(320, 360, 375, 390, 412, 430, 540, 575)
 
-  for (path <- Seq("/")) {
+  for path <- Seq("/") do {
     s"the mobile navbar on $path" should "stay on one row with zero horizontal overflow at every common phone width" in {
       onPath(path) { page =>
         pinDeterministicFont(page)
@@ -2836,7 +2836,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
           val probeOk = measured.forall { r =>
             r.scale > 0 && r.scale <= 1.01 && math.abs(r.scale - r.width / 1000.0) > 0.05
           }
-          if (probeOk) {
+          if probeOk then {
             measured.last.scale shouldBe (1.0 +- 0.001)
             measured.map(_.scale) shouldBe sorted
           } else {
@@ -3313,7 +3313,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // desktop browser does, and the `--mobile-scale` clamps stay at 1.0.
   private val DesktopViewports = Seq(1280, 1440, 1920)
 
-  for (path <- Seq("/")) {
+  for path <- Seq("/") do {
     s"the desktop navbar on $path" should "fit in one row with zero horizontal overflow at every common desktop width" in {
       onPath(path) { page =>
         pinDeterministicFont(page)
@@ -6179,7 +6179,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     page.onEvent("Fetch.requestPaused") { params =>
       val go: Runnable = () => page.send("Fetch.continueRequest", Json.obj("requestId" -> (params \ "requestId").as[String]))
       val read = (params \ "request" \ "method").asOpt[String].contains("GET")
-      later.schedule(go, if (read) delayMs else 0L, java.util.concurrent.TimeUnit.MILLISECONDS)
+      later.schedule(go, if read then delayMs else 0L, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
     page.send("Fetch.enable", Json.obj("patterns" -> Json.arr(Json.obj("urlPattern" -> "*/api/me/state"))))
   }
@@ -6295,7 +6295,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     Seq("keyDown", "keyUp").foreach { kind =>
       page.send("Input.dispatchKeyEvent", play.api.libs.json.Json.obj(
         "type" -> kind, "key" -> key, "code" -> key, "windowsVirtualKeyCode" -> keyCode,
-        "text" -> (if (kind == "keyDown") text else "")))
+        "text" -> (if kind == "keyDown" then text else "")))
     }
 
   private def pressEscape(page: CdpPage): Unit = pressKey(page, "Escape", 27)
@@ -6805,12 +6805,12 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     onPath("/movie-tags") { page =>
       val vectors  = vectorFile("format-tag-pills.json")
       val implied  = (vectors \ "impliedVersions").as[Map[String, String]]
-      for (tagCase <- (vectors \ "cases").as[Seq[JsObject]]) {
+      for tagCase <- (vectors \ "cases").as[Seq[JsObject]] do {
         val impliedVersion = Json.stringify(Json.toJson((tagCase \ "country").asOpt[String].flatMap(implied.get)))
         val kindOf = (tagCase \ "rows").as[Seq[JsObject]]
           .flatMap(row => (row \ "tokens").as[Seq[String]].map(_ -> (row \ "kind").as[String])).toMap
         val formats = (tagCase \ "formats").as[Seq[String]]
-        for (selection <- (tagCase \ "selections").as[Seq[JsObject]]) {
+        for selection <- (tagCase \ "selections").as[Seq[JsObject]] do {
           val picked = (selection \ "selected").as[Seq[String]]
           val byKind = Json.stringify(Json.toJson(picked.groupBy(kindOf)))
           val shown  = page.eval(s"${Json.stringify(Json.toJson(formats))}.map(f => slotShows(slotTokensOf(f, $impliedVersion), $byKind))")
@@ -6823,13 +6823,13 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   }
 
   "the search's day" should "move the listing as search-day-transitions.json says, step by step" in {
-    for (searchCase <- (vectorFile("search-day-transitions.json") \ "cases").as[Seq[JsObject]]) {
+    for searchCase <- (vectorFile("search-day-transitions.json") \ "cases").as[Seq[JsObject]] do {
       onPath("/") { page =>
         page.eval("__vectors.resetSearch()")
-        for ((step, i) <- (searchCase \ "steps").as[Seq[JsObject]].zipWithIndex) {
+        for (step, i) <- (searchCase \ "steps").as[Seq[JsObject]].zipWithIndex do {
           val answer = Json.parse(page.evalString(s"__vectors.searchDayStep(${Json.stringify(step)})"))
           withClue(s"${(searchCase \ "name").as[String]}, step $i: ") {
-            if (!(step \ "pick").asOpt[Boolean].contains(true)) (answer \ "moveTo").asOpt[String] shouldBe (step \ "moveTo").asOpt[String]
+            if !(step \ "pick").asOpt[Boolean].contains(true) then (answer \ "moveTo").asOpt[String] shouldBe (step \ "moveTo").asOpt[String]
             (answer \ "outsideOf").asOpt[String] shouldBe (step \ "outsideOf").asOpt[String]
           }
         }
@@ -6841,19 +6841,19 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     val vectors  = vectorFile("cinema-filter-section.json")
     val catalogs = (vectors \ "catalogs").as[JsObject]
     onPath("/") { page =>
-      for (check <- (vectors \ "checks").as[Seq[JsObject]]) {
+      for check <- (vectors \ "checks").as[Seq[JsObject]] do {
         val catalog = (catalogs \ (check \ "catalog").as[String]).get
         val answer  = Json.parse(page.evalString(
           s"__vectors.cinemaChecks(${Json.stringify(catalog)}, ${Json.stringify((check \ "disabled").get)})"))
         withClue(s"${(check \ "name").as[String]}: ") {
           (answer \ "all").as[String] shouldBe (check \ "all").as[String]
-          for ((cinema, state) <- (check \ "cinemas").asOpt[Map[String, String]].getOrElse(Map.empty))
+          for (cinema, state) <- (check \ "cinemas").asOpt[Map[String, String]].getOrElse(Map.empty) do
             (answer \ "cinemas" \ cinema).as[String] shouldBe state
-          for ((slug, state) <- (check \ "areas").asOpt[Map[String, String]].getOrElse(Map.empty))
+          for (slug, state) <- (check \ "areas").asOpt[Map[String, String]].getOrElse(Map.empty) do
             (answer \ "areas" \ slug).as[String] shouldBe state
         }
       }
-      for (toggle <- (vectors \ "toggles").as[Seq[JsObject]]) {
+      for toggle <- (vectors \ "toggles").as[Seq[JsObject]] do {
         val catalog = (catalogs \ (toggle \ "catalog").as[String]).get
         val target  = (toggle \ "target").asOpt[String].fold("null")(t => Json.stringify(JsString(t)))
         val result  = page.evalString(
@@ -6871,7 +6871,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     val currentYear = (vectors \ "currentYear").as[Int]
     onPath("/") { page =>
       try
-        for (c <- (vectors \ "cases").as[Seq[JsObject]]; (language, label) <- (c \ "labels").as[Map[String, String]]) {
+        for c <- (vectors \ "cases").as[Seq[JsObject]]; (language, label) <- (c \ "labels").as[Map[String, String]] do {
           val date = (c \ "date").as[String]
           withClue(s"$date in $language: ") {
             page.evalString(s"__vectors.dateLabel('$date', '$language', $currentYear)") shouldBe label
@@ -6885,7 +6885,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     val vectors = vectorFile("date-label.json")
     onPath("/") { page =>
       try
-        for (c <- (vectors \ "cases").as[Seq[JsObject]]; (language, label) <- (c \ "short").as[Map[String, String]]) {
+        for c <- (vectors \ "cases").as[Seq[JsObject]]; (language, label) <- (c \ "short").as[Map[String, String]] do {
           val date = (c \ "date").as[String]
           withClue(s"$date in $language: ") {
             page.evalString(s"__vectors.dateLabelShort('$date', '$language')") shouldBe label
@@ -6899,14 +6899,14 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     val vectors = vectorFile("film-listing.json")
     val today   = (vectors \ "now").as[String].take(10)
     onPath("/") { page =>
-      for (c <- (vectors \ "cases").as[Seq[JsObject]]) {
+      for c <- (vectors \ "cases").as[Seq[JsObject]] do {
         val name   = (c \ "name").as[String]
         val answer = Json.parse(page.evalString(
           s"__vectors.listing(${Json.stringify((c \ "filter").get)}, ${Json.stringify((c \ "films").get)}, '$today')")).as[Seq[JsObject]]
         val expect = (c \ "expect").as[Seq[JsObject]]
         withClue(s"$name: ") {
           answer.map(f => (f \ "title").as[String]) shouldBe expect.map(f => (f \ "title").as[String])
-          for ((shown, wanted) <- answer.zip(expect); slots <- (wanted \ "slots").asOpt[Seq[String]])
+          for (shown, wanted) <- answer.zip(expect); slots <- (wanted \ "slots").asOpt[Seq[String]] do
             (shown \ "slots").as[Seq[String]] shouldBe slots
         }
       }

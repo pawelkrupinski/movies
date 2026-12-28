@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
 import play.api.test.{FakeRequest, Helpers}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.UptimeMonitor
 
 /** `POST /uptime/img-event`: the browser-reported poster telemetry, as the uptime monitor's `img:` rows. */

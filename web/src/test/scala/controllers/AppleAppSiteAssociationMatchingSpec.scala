@@ -3,7 +3,7 @@ package controllers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsObject, Json}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 
 /**
@@ -19,7 +19,7 @@ import play.api.test.{FakeRequest, Helpers}
  * no match at all means the browser.
  */
 class AppleAppSiteAssociationMatchingSpec extends AnyFlatSpec with Matchers {
-  import AppleAppSiteAssociationMatchingSpec._
+  import AppleAppSiteAssociationMatchingSpec.*
 
   private val components: Seq[JsObject] = {
     val body = contentAsString(new WellKnownController(Helpers.stubControllerComponents()).appleAppSiteAssociation(FakeRequest()))
@@ -49,7 +49,7 @@ class AppleAppSiteAssociationMatchingSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "open city listings in the app" in {
-    for (path <- Seq("/poznan/", "/uk/london/", "/de/berlin/"))
+    for path <- Seq("/poznan/", "/uk/london/", "/de/berlin/") do
       withClue(path)(opensApp(path) shouldBe true)
   }
 
@@ -86,9 +86,9 @@ object AppleAppSiteAssociationMatchingSpec {
     // dp(i)(j): p.take(i) matches s.take(j)
     val dp = Array.ofDim[Boolean](p.length + 1, s.length + 1)
     dp(0)(0) = true
-    for (i <- 1 to p.length) {
-      if (p(i - 1) == '*') dp(i)(0) = dp(i - 1)(0)
-      for (j <- 1 to s.length)
+    for i <- 1 to p.length do {
+      if p(i - 1) == '*' then dp(i)(0) = dp(i - 1)(0)
+      for j <- 1 to s.length do
         dp(i)(j) = p(i - 1) match {
           case '*' => dp(i - 1)(j) || dp(i)(j - 1)
           case '?' => dp(i - 1)(j - 1)

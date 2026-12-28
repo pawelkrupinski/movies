@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -100,8 +100,8 @@ class ApiRepertoireUsWireSpec extends AnyFlatSpec with Matchers {
   fixtures.foreach { rel =>
     "A US city's /api/repertoire body" should s"be what the decoder fixture $rel holds" in {
       val file    = testsupport.RepoRoot.file(rel)   // not "../": the mutation runners run the specs from the repository root
-      val current = if (file.exists()) new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8) else null
-      if (current != body) {
+      val current = if file.exists() then new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8) else null
+      if current != body then {
         Files.write(file.toPath, body.getBytes(StandardCharsets.UTF_8))
         fail(s"Decoder fixture $rel was missing/stale — rewrote it. Re-run to confirm, then commit it.")
       }

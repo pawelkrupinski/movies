@@ -5,7 +5,7 @@ import models.Country
 import org.apache.pekko.stream.Materializer
 import play.api.mvc.{EssentialAction, RequestHeader, Result, Results}
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.metrics.web.{LegacyAddressMetrics, SpecLegacyAddressMetrics}
 import tools.SpecTimeouts
 
@@ -56,7 +56,7 @@ final class CityRoutesDeployment(country: Country,
   def get(path: String, host: String = "localhost", headers: Seq[(String, String)] = Nil): Result =
     Await.result(chain(FakeRequest(GET, path).withHeaders(("Host" -> host) +: headers*)), SpecTimeouts.Io)
 
-  def path(slug: String, slash: Boolean): String = s"$mount/$slug${if (slash) "/" else ""}"
+  def path(slug: String, slash: Boolean): String = s"$mount/$slug${if slash then "/" else ""}"
 
   /** Where `path` lands — itself on a 200, the `Location` of up to `hops` 301s that
    *  ends in a 200 — or what went wrong instead. */

@@ -6,16 +6,16 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
 import play.api.libs.json.Json
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
-import services.review._
+import services.review.*
 import tools.SpecTimeouts
 
 import java.nio.file.Files
 import java.time.{Clock, Instant, ZoneOffset}
 
 class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirectories {
-  import ReviewFixtures._
+  import ReviewFixtures.*
 
   private val now   = Instant.parse("2026-10-06T10:00:00Z")
   private val clock = Clock.fixed(now, ZoneOffset.UTC)
@@ -166,7 +166,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   it should "say how many takes lie beyond its limit, the least sure first, with links to show more and all" in {
     val labels = tempDirectory("agent-judged-limit").resolve("identity-judgements.tsv")
     LabelsTsv.write(labels, (1 to 5).map(i => LabelRow("pl", "Kino Opalenica", s"Film $i", s"tmdb:$i", "right",
-      s"AGENT-JUDGED 2026-11-13 (test, confidence ${if (i == 5) "medium" else "high"}): x", judged = "2026-11-13")))
+      s"AGENT-JUDGED 2026-11-13 (test, confidence ${if i == 5 then "medium" else "high"}): x", judged = "2026-11-13")))
     val html = contentAsString(controller(Mode.Dev, labels = labels).agentJudged(Some("pl"), None, 2, AnsweredCards.Hidden)(FakeRequest()))
     html should include("2 shown of 5")
     html should include("3 more beyond the limit")

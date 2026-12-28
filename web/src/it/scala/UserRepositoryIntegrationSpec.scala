@@ -5,7 +5,7 @@ import models.UserId
 import tools.SpecTimeouts
 
 import models.{User, UserState}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import org.mongodb.scala.model.Filters
 import org.scalatest.BeforeAndAfterAll

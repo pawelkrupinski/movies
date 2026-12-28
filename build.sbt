@@ -837,6 +837,7 @@ lazy val worker = (project in file("worker"))
 
 lazy val web = (project in file("web"))
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .enablePlugins(PlayScala, SbtWeb)
   // Disable Play's app/ + conf/ + public/ layout so it falls back to the
   // standard sbt layout — src/main/scala, src/main/resources (routes +

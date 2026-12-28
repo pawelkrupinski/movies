@@ -3,10 +3,10 @@ package controllers
 import models.UserId
 
 import java.util.concurrent.atomic.AtomicBoolean
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore, OauthProfile, OauthProvider}
 import services.users.InMemoryUserRepository
@@ -93,7 +93,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
 
   it should "flag the session as a mobile client for platform=ios and platform=android" in {
     val (ctl, _, _) = fixture(new FakeProvider("google", Profile))
-    for (platform <- Seq("ios", "android")) {
+    for platform <- Seq("ios", "android") do {
       val result = ctl.web.start("google")(FakeRequest("GET", s"/auth/google/start?platform=$platform"))
       session(result).get("mobileClient").value shouldBe "1"
     }
@@ -508,7 +508,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
       val revokeOnNextRead = new AtomicBoolean(false)
       override def findById(id: models.UserId): Option[models.User] = {
         val read = super.findById(id)
-        if (revokeOnNextRead.get) { revokeOnNextRead.set(false); revokeSessions(id): Unit }
+        if revokeOnNextRead.get then { revokeOnNextRead.set(false); revokeSessions(id): Unit }
         read
       }
     }
@@ -566,7 +566,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
         "oauthStateTimestamp" -> (NowMs - 600001).toString)
                                                      -> "OAuth state expired (issued 600s ago, max 10min)"
     )
-    for ((result, reason) <- reasons) {
+    for (result, reason) <- reasons do {
       status(result) shouldBe BAD_REQUEST
       contentAsString(result) shouldBe s"OAuth callback failed: $reason"
     }
@@ -593,7 +593,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
       exchange(play.api.libs.json.Json.obj("code" -> codes.mint(UserId("nobody@example.com"), Now, challenge = None)))
                                                                    -> (UNAUTHORIZED, "user not found")
     )
-    for ((result, (expectedStatus, error)) <- answers) {
+    for (result, (expectedStatus, error)) <- answers do {
       status(result) shouldBe expectedStatus
       contentAsJson(result) shouldBe play.api.libs.json.Json.obj("error" -> error)
     }

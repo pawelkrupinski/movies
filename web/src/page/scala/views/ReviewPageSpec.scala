@@ -9,7 +9,7 @@ import play.api.Mode
 import play.api.libs.json.Json
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
-import services.review._
+import services.review.*
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.nio.charset.StandardCharsets
@@ -211,7 +211,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with
     val failed = new java.util.concurrent.CountDownLatch(1)
     page.onEvent("Fetch.requestPaused") { p =>
       val id = (p \ "requestId").as[String]
-      if (!(p \ "request" \ "url").as[String].contains("filmRef")) {
+      if !(p \ "request" \ "url").as[String].contains("filmRef") then {
         page.send("Fetch.fulfillRequest", Json.obj("requestId" -> id, "responseCode" -> 404))
         failed.countDown()
       } else try {
@@ -528,7 +528,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with
       page.eval(s"$fishing.querySelector('details.why').open = true")
       page.waitFor(s"!!$fishing.querySelector('details.why .trace')")
       val text = page.evalString(s"$fishing.querySelector('details.why').innerText")
-      for (line <- trace.evidence) text should include(line)
+      for line <- trace.evidence do text should include(line)
       text should include("best denied: Learned(runtime.delta >= 11 AND title in {none,overlap})")
       page.evalString(s"getComputedStyle($fishing.querySelector('details.why .for li')).color") shouldBe
         page.evalString("getComputedStyle(document.documentElement).getPropertyValue('--ok').trim() && getComputedStyle(document.querySelector('.btn.yes')).color")

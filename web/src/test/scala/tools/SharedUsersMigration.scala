@@ -5,7 +5,7 @@ import org.mongodb.scala.{MongoClient, MongoDatabase, ObservableFuture}
 import services.users.{MongoUserRepository, UserCodecs, UserRepository, UserStateRepository, UserStateRows}
 
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * One-shot: fold every country's `users` and `userStates` into the ONE database
@@ -76,7 +76,7 @@ object SharedUsersMigration {
       userId          = a.userId,
       hiddenFilms     = a.hiddenFilms     ++ b.hiddenFilms,
       disabledCinemas = a.disabledCinemas ++ b.disabledCinemas,
-      updatedAt       = if (a.updatedAt.isAfter(b.updatedAt)) a.updatedAt else b.updatedAt,
+      updatedAt       = if a.updatedAt.isAfter(b.updatedAt) then a.updatedAt else b.updatedAt,
 ))
 
   /** The users `store` cannot be read back to hold, of the ones just handed to
@@ -136,7 +136,7 @@ object SharedUsersMigration {
     userStore.close()
     stateStore.close()
 
-    if (missingUsers.isEmpty && missingStates.isEmpty)
+    if missingUsers.isEmpty && missingStates.isEmpty then
       println(s"\nWrote and verified ${users.size} users and ${states.size} states into $target. " +
         "Source collections untouched — unset MONGODB_USERS_DB to roll back.")
     else {
@@ -183,7 +183,7 @@ object SharedUsersMigration {
       println(s"\n→ $target: ${users.size} users, ${states.size} states after merge " +
         s"(${sourced.map(_._1.size).sum - users.size} user rows were the same person on more than one country)")
 
-      if (!write) println("\nDry run — nothing written. Re-run with --write.")
+      if !write then println("\nDry run — nothing written. Re-run with --write.")
       else writeAndVerify(client, target, users, states)
     } finally client.close()
   }

@@ -42,7 +42,7 @@ class ResponseBodySpec extends AnyFlatSpec with Matchers {
   // across many flushes, with a multi-byte char straddling them.
   it should "write a streamed fragment's bytes exactly, across flushes" in {
     val streamed = new StreamedHtml((out, flush) =>
-      for (i <- 0 until 5000) { out.append("<i>").append(i).append(" Łódź ↗</i>"); flush() })
+      for i <- 0 until 5000 do { out.append("<i>").append(i).append(" Łódź ↗</i>"); flush() })
     val page = new Html(Seq(Html("<ul>"), new Html(List(streamed)), Html("</ul>")))
     val expected = ByteString(page.body, StandardCharsets.UTF_8)
     expected.length should be > 64 * 1024
@@ -73,7 +73,7 @@ class ResponseBodySpec extends AnyFlatSpec with Matchers {
     val expected = ByteString(page.body, StandardCharsets.UTF_8)
     ResponseBody.html(page).plain shouldBe expected
     gunzip(ResponseBody.html(page).gzipped) shouldBe expected
-    for (_ <- 1 to 3) ResponseBody.html(page).gzipped                       // warm
+    for _ <- 1 to 3 do ResponseBody.html(page).gzipped                       // warm
     val allocated = AllocationMeter.once(ResponseBody.html(page).gzipped)
     withClue(s"card ${card.length / 1024} K chars, writing it allocated ${allocated / 1024} KB: ")(
       allocated should be < card.length.toLong)
@@ -107,7 +107,7 @@ class ResponseBodySpec extends AnyFlatSpec with Matchers {
     // A fresh tree per measurement: `Html.body` is a lazy val, so a tree whose body was
     // already flattened would make the old route look free.
     val size = bigPage.body.getBytes(StandardCharsets.UTF_8).length.toLong
-    for (_ <- 1 to 3) { oldRoute(bigPage); ResponseBody.html(bigPage).plain; ResponseBody.html(bigPage).gzipped }   // warm the JIT
+    for _ <- 1 to 3 do { oldRoute(bigPage); ResponseBody.html(bigPage).plain; ResponseBody.html(bigPage).gzipped }   // warm the JIT
     val (p1, p2, p3) = (bigPage, bigPage, bigPage)
     val flattened = AllocationMeter.once(oldRoute(p1))
     val streamed  = AllocationMeter.once(ResponseBody.html(p2).gzipped)

@@ -19,7 +19,7 @@ class FilmFormatSpec extends AnyFlatSpec with Matchers {
     FilmFormat.ImpliedDimension shouldBe (table \ "impliedDimension").as[String]
   }
 
-  for (row <- (table \ "cases").as[Seq[JsObject]]) {
+  for row <- (table \ "cases").as[Seq[JsObject]] do {
     val name = (row \ "name").as[String]
     it should s"strip as the shared vectors say: $name" in {
       FilmFormat.tokensToStrip(film((row \ "formats").as[Seq[String]])) shouldBe (row \ "strip").as[Set[String]]

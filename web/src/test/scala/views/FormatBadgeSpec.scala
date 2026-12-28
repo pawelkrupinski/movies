@@ -18,7 +18,7 @@ import models.Poznan
 // .mkString("/") which leaked "2D/NAP/ATMOS" into the DOM.
 class FormatBadgeSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   private def schedule(showtimes: Seq[Showtime], ageRating: Option[String] = None): FilmSchedule = {
     val record = MovieRecord(

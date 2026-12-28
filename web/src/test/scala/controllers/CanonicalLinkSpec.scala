@@ -3,7 +3,7 @@ package controllers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 
 /** rel=canonical contract: the city index consolidates its `/movies` alias and

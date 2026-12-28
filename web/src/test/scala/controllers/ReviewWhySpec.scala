@@ -4,9 +4,9 @@ import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
-import services.review._
+import services.review.*
 
 import java.time.{Clock, ZoneOffset}
 
@@ -27,10 +27,10 @@ class ReviewWhySpec extends AnyFlatSpec with Matchers with tools.ScratchDirector
     status(result) shouldBe OK
     val html = play.twirl.api.HtmlFormat.raw(contentAsString(result)).body
     trace.evidence should not be empty
-    for (line <- trace.evidence) html should include(play.twirl.api.HtmlFormat.escape(line).body)
+    for line <- trace.evidence do html should include(play.twirl.api.HtmlFormat.escape(line).body)
     html should include("""<ul class="for">""")
     html should include("""<ul class="against">""")
-    for (r <- trace.refusals) html should include(play.twirl.api.HtmlFormat.escape(s"${r.rule}: ${r.why}").body)
+    for r <- trace.refusals do html should include(play.twirl.api.HtmlFormat.escape(s"${r.rule}: ${r.why}").body)
     html should include(play.twirl.api.HtmlFormat.escape("best denied: Learned(runtime.delta >= 11 AND title in {none,overlap})").body)
     html should include("""<li class="veto">vetoed by""")
   }

@@ -5,7 +5,7 @@ import models.UserId
 
 import tools.SpecTimeouts
 
-import controllers._
+import controllers.*
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.util.ByteString
 import org.scalatest.BeforeAndAfterAll
@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.http.HeaderNames.{LOCATION, SET_COOKIE}
 import play.api.http.Status.SEE_OTHER
 import play.api.libs.streams.Accumulator
-import play.api.mvc._
+import play.api.mvc.*
 import play.api.routing.Router
 import play.api.test.{FakeRequest, Helpers}
 import play.api.{ApplicationLoader, BuiltInComponentsFromContext, Environment, Mode}
@@ -58,7 +58,7 @@ import scala.util.Try
  * so a refusal is the guard's doing and not a broken fixture.
  */
 class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
-  import RouteProtectionMatrixSpec._
+  import RouteProtectionMatrixSpec.*
 
   // ── The declared matrix ────────────────────────────────────────────────────
 
@@ -178,9 +178,9 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
         .map { p => val Array(name, tpe) = p.split(":", 2); name.trim -> tpe.trim }
       val query  = params.collect {
         case (name, tpe) if !path.contains(s":$name") && !path.contains(s"*$name") && !tpe.startsWith("Option") =>
-          s"$name=${if (tpe == "Int") "1" else "x"}"
+          s"$name=${if tpe == "Int" then "1" else "x"}"
       }
-      (verb, path) -> (if (query.isEmpty) "" else query.mkString("?", "&", ""))
+      (verb, path) -> (if query.isEmpty then "" else query.mkString("?", "&", ""))
     }.toMap
 
   private val writes: Seq[(String, String)] = served.filterNot { case (verb, _) => verb == "GET" }
@@ -235,7 +235,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
       val request   = write(verb, path)
       val (tagged, _) = Handler.applyStages(request, routes.handlerFor(request).get)
       val modifiers = tagged.attrs.get(Router.Attrs.HandlerDef).map(_.modifiers).getOrElse(Nil)
-      val declared  = if (Matrix((verb, path)).csrf == Csrf.CrossSiteFilter) Seq("nocsrf") else Nil
+      val declared  = if Matrix((verb, path)).csrf == Csrf.CrossSiteFilter then Seq("nocsrf") else Nil
       withClue(s"$verb $path: ") { modifiers.filter(_ == "nocsrf") shouldBe declared }
     }
   }
@@ -265,7 +265,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
         outcome.reachedController shouldBe true
         // Signed in for real: no identity class refuses an admin (dev-only
         // routes aside, which production 404s for everybody).
-        if (Matrix((verb, path)).auth != Auth.DevOnly && Matrix((verb, path)).auth != Auth.Public)
+        if Matrix((verb, path)).auth != Auth.DevOnly && Matrix((verb, path)).auth != Auth.Public then
           Seq(401, 403) should not contain outcome.status
       }
     }

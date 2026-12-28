@@ -61,7 +61,7 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
   private final class UnreachableAtFirst extends FacebookFetches {
     val down    = new AtomicBoolean(true)
     val reached = new InMemoryFacebookFetches
-    def record(fetched: Map[String, Instant]): Unit = if (down.get) throw new IllegalStateException("fleet database unreachable") else reached.record(fetched)
+    def record(fetched: Map[String, Instant]): Unit = if down.get then throw new IllegalStateException("fleet database unreachable") else reached.record(fetched)
     def fetchedSince(urls: Seq[String], since: Instant): Set[String] = reached.fetchedSince(urls, since)
   }
 

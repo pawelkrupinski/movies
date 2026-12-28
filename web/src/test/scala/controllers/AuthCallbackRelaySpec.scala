@@ -3,10 +3,10 @@ package controllers
 import models.UserId
 
 import models.{Country, DeploymentOrigins}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore, OauthProfile, OauthProvider}
 import services.users.InMemoryUserRepository
@@ -263,7 +263,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
    *  rather than about the shape of the hop that gets them there. */
   private def landingAfter(result: scala.concurrent.Future[play.api.mvc.Result]): String = {
     val location = redirectLocation(result).value
-    if (location.contains("/auth/sso/finish?") || location.contains("/auth/sso/logout?"))
+    if location.contains("/auth/sso/finish?") || location.contains("/auth/sso/logout?") then
       java.net.URLDecoder.decode(location.split("next=")(1).takeWhile(_ != '&'), "UTF-8")
     else location
   }

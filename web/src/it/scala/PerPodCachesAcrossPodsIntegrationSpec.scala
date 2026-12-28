@@ -4,7 +4,7 @@ import tools.SpecTimeouts
 import models.{CardId, CityScreening, CitySlug, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.readmodel.{MongoReadModelRepository, TestReadModel}
 import services.users.InMemoryUserRepository
 import tools.ConcurrentInstances
@@ -31,7 +31,7 @@ class PerPodCachesAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers wi
 
   private def hiddenAfter(pod: UserStatePod, userId: String, ifModifiedSince: String): (Int, String) = {
     val result = pod.hiddenFilms(userId, Some(ifModifiedSince))
-    (status(result), if (status(result) == OK) contentAsString(result) else "")
+    (status(result), if status(result) == OK then contentAsString(result) else "")
   }
 
   // No pod caches the user state any more: an `If-Modified-Since` is answered from the shared row, so

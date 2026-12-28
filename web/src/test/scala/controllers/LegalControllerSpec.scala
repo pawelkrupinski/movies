@@ -3,7 +3,7 @@ package controllers
 import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 
 /** `/privacy-policy?lang=…` serves the policy in the language the LINK asks for,
@@ -54,11 +54,11 @@ class LegalControllerSpec extends AnyFlatSpec with Matchers {
   // stub that said "the full text is Polish only", which is not something an
   // app store will accept as a privacy policy.
   it should "carry the full policy in every language the site offers, not a stub or a fallback" in {
-    for (lang <- LanguageNames.Codes) withClue(s"lang=$lang: ") {
+    for lang <- LanguageNames.Codes do withClue(s"lang=$lang: ") {
       val html = policy(Some(lang))
       html should include (s"""<html lang="$lang"""")
       // 8 numbered sections, a contact address and a last-updated date.
-      for (section <- 1 to 8) html should include (s">$section.")
+      for section <- 1 to 8 do html should include (s">$section.")
       html should include ("pawel.krupinski@gmail.com")
       html should not include "Polish only"
     }

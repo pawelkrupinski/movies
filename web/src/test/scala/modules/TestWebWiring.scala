@@ -18,7 +18,7 @@ import play.api.test.Helpers.stubControllerComponents
  *  `country` is the deployment it boots as — handed in as `AppLoader` hands in the
  *  production one, never set in the environment. Override any member by name for what
  *  a spec needs to pin (the clock, a provider). */
-class TestWebWiring(
+open class TestWebWiring(
     seed: Seq[(String, Option[Int], MovieRecord)] = Seq.empty,
     val country: Country = Country.default) extends Wiring {
   // No knob set, whatever the shell running the specs holds (unit specs read no process environment:
@@ -53,7 +53,7 @@ class TestWebWiring(
   val controllerComponents = stubControllerComponents(messagesApi = testsupport.TestMessages.messagesApi)
   def environmentMode       = play.api.Mode.Test
   def messagesApi           = testsupport.TestMessages.messagesApi
-  implicit def materializer: org.apache.pekko.stream.Materializer = null
+  given materializer: org.apache.pekko.stream.Materializer = null
 
   /** Expose the protected data-layer start so a spec can drive it. */
   def boot(): Unit = start()

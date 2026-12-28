@@ -3,7 +3,7 @@ package controllers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import tools.Env
 
 /** The third-party page tags (`fb:app_id`, GA4, Sentry) come from the deployment's

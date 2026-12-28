@@ -25,8 +25,9 @@ import scala.concurrent.Await
  */
 class GzipFilterSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val sys: ActorSystem     = ActorSystem("gzip-filter-spec")
-  private implicit val mat: Materializer    = Materializer(sys)
+  private val sys: ActorSystem = ActorSystem("gzip-filter-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
 
   private val gzip = new GzipFilter(GzipFilterConfig())
 

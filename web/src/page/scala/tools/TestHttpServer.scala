@@ -78,7 +78,7 @@ class TestHttpServer(
         // `/movie/{slug}`) don't come through with a query attached, so they keep
         // matching on the bare path — `routeKey` is the path verbatim when
         // there's no query at all.
-        val routeKey = if (rawQ == null) path else s"$path?$rawQ"
+        val routeKey = if rawQ == null then path else s"$path?$rawQ"
         // `/assets/*` is served from the web app's assets directory on disk
         // (`web/src/main/assets/*`, the same source Play's Assets controller
         // serves in prod) so the rendered page can load `js/shared/` + the
@@ -92,13 +92,13 @@ class TestHttpServer(
         // CDP-driven spec assert on what header a real browser navigation
         // actually sent, e.g. that `Chrome.tryStart`'s `spoofHeadlessUserAgent`
         // strips "Headless" on the wire (see `CdpUserAgentSpec`).
-        if (dynamicRoute(exception)) {
+        if dynamicRoute(exception) then {
           // handled — dynamicRoute already wrote the response and closed nothing;
           // `finally exception.close()` below still runs.
-        } else if (path == "/__echo-user-agent") {
+        } else if path == "/__echo-user-agent" then {
           val header = Option(exception.getRequestHeaders.getFirst("User-Agent")).getOrElse("")
           TestHttpServer.respond(exception, 200, header.getBytes(StandardCharsets.UTF_8), Some("text/plain; charset=UTF-8")): Unit
-        } else if (path.startsWith("/assets/")) {
+        } else if path.startsWith("/assets/") then {
           serveAsset(exception, path)
         } else {
           routes.lift(routeKey) match {
@@ -143,23 +143,23 @@ class TestHttpServer(
     // An asset the build generates (the shared scripts' bundle, `project/JsBundle.scala`) has no
     // source file: PageTest's resources carry the build's copy (`generated-assets/`, build.sbt).
     val content: Option[Array[Byte]] =
-      if (!file.startsWith(publicRoot) || rel.contains("..")) None
-      else if (Files.exists(file)) Some(Files.readAllBytes(file))
+      if !file.startsWith(publicRoot) || rel.contains("..") then None
+      else if Files.exists(file) then Some(Files.readAllBytes(file))
       else Option(ownerLoader.getResourceAsStream(s"generated-assets/$rel")).map(in => try in.readAllBytes() finally in.close())
-    if (content.isEmpty) {
+    if content.isEmpty then {
       exchange.sendResponseHeaders(404, -1)
     } else {
       val bytes = content.get
-      val ct = if (path.endsWith(".css"))  "text/css; charset=UTF-8"
-               else if (path.endsWith(".js"))  "application/javascript; charset=UTF-8"
+      val ct = if path.endsWith(".css") then  "text/css; charset=UTF-8"
+               else if path.endsWith(".js") then  "application/javascript; charset=UTF-8"
                // Images need their real type: an <img> pointed at one of
                // these is how the img-tracker's direct-origin probe is
                // exercised, and Chrome refuses an SVG served as
                // octet-stream outright.
-               else if (path.endsWith(".png")) "image/png"
-               else if (path.endsWith(".svg")) "image/svg+xml"
-               else if (path.endsWith(".webp")) "image/webp"
-               else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) "image/jpeg"
+               else if path.endsWith(".png") then "image/png"
+               else if path.endsWith(".svg") then "image/svg+xml"
+               else if path.endsWith(".webp") then "image/webp"
+               else if path.endsWith(".jpg") || path.endsWith(".jpeg") then "image/jpeg"
                else "application/octet-stream"
       TestHttpServer.respond(exchange, 200, bytes, Some(ct)): Unit
     }
@@ -183,7 +183,7 @@ object TestHttpServer {
   def respond(exchange: HttpExchange, status: Int, body: Array[Byte], contentType: Option[String],
               headers: Seq[(String, String)] = Nil): Boolean = {
     headers.foreach { case (name, value) => exchange.getResponseHeaders.add(name, value) }
-    if (status == 304 || body.isEmpty) exchange.sendResponseHeaders(status, -1)
+    if status == 304 || body.isEmpty then exchange.sendResponseHeaders(status, -1)
     else {
       contentType.foreach(exchange.getResponseHeaders.add("Content-Type", _))
       exchange.sendResponseHeaders(status, body.length.toLong)

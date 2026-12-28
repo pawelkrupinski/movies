@@ -5,7 +5,7 @@ import models.UserId
 import models.{User, UserState}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.auth.FacebookSignedRequestFixture
 import services.users.{AccountDeletion, InMemoryUserRepository, InMemoryUserStateRepository}

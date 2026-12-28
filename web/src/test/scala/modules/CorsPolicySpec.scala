@@ -32,8 +32,9 @@ import scala.concurrent.Await
  */
 class CorsPolicySpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
-  private implicit val sys: ActorSystem  = ActorSystem("cors-policy-spec")
-  private implicit val mat: Materializer = Materializer(sys)
+  private val sys: ActorSystem = ActorSystem("cors-policy-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
 
   override def afterAll(): Unit = sys.terminate()
 

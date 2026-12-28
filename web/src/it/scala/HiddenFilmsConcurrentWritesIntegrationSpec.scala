@@ -5,16 +5,16 @@ import models.UserId
 import tools.SpecTimeouts
 
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.FakeRequest
 import services.users.{InMemoryUserRepository, UserStateWriteOutcomes}
 import tools.IsolatedMongoDatabase
 
 import java.util.concurrent.{ConcurrentLinkedQueue, Executors}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.concurrent.{Await, ExecutionContext, Future}
 
 /** The per-country hidden-films writes against REAL Mongo, many requests for one
@@ -38,7 +38,8 @@ class HiddenFilmsConcurrentWritesIntegrationSpec extends AnyFlatSpec with Matche
   private val states = new services.users.MongoUserStateRepository(Some(database), writeOutcomes = (endpoint: String, outcome: String) => { outcomes.add(endpoint -> outcome); () })
   private val users  = new InMemoryUserRepository
   private val pool   = Executors.newFixedThreadPool(32)
-  private implicit val ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
+  private val ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
+  private given ExecutionContext = ec
 
   override protected def afterAll(): Unit = try {
     states.close()
@@ -85,7 +86,7 @@ class HiddenFilmsConcurrentWritesIntegrationSpec extends AnyFlatSpec with Matche
   "language PUTs racing per-title hides for one user" should "all succeed, and neither erases the other" in {
     val userId = signedIn("language-put")
     val titles = (1 to 30).map(i => s"Film $i")
-    val puts   = (1 to 30).map(i => if (i % 2 == 0) "en" else "pl")
+    val puts   = (1 to 30).map(i => if i % 2 == 0 then "en" else "pl")
     def put(language: String) = controller.put()(FakeRequest("PUT", "/api/me/state").withSession("userId" -> userId)
       .withBody(play.api.libs.json.Json.obj("language" -> language)))
 

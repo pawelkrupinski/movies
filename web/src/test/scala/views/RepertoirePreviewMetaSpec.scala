@@ -13,7 +13,7 @@ import testsupport.TestMessages.given
 class RepertoirePreviewMetaSpec extends AnyFlatSpec with Matchers {
 
   private def render(city: models.City, pinnedToday: Option[java.time.LocalDate] = None): String = {
-    implicit val c: models.City = city
+    given c: models.City = city
     views.html.repertoire(
       films = Nil, allCinemas = Nil, cinemaPills = Map.empty,
       devMode = false, minifier = tools.Minify, oauthProviders = Set.empty,

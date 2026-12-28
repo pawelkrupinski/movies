@@ -8,7 +8,7 @@ import controllers.MirrorFreshness
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * Every `/debug` page reads the local read-mirror, and a mirror whose sync has
@@ -20,7 +20,7 @@ import scala.concurrent.duration._
  */
 class DebugViewMirrorFreshnessSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = models.Poznan
+  private given city: models.City = models.Poznan
 
   private def age(behind: FiniteDuration) =
     MirrorFreshness.describe(Some(Instant.EPOCH), Instant.EPOCH.plusMillis(behind.toMillis))

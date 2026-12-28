@@ -6,13 +6,13 @@ import tools.SpecTimeouts
 
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{Document, ObservableFuture, SingleObservableFuture, ToSingleObservableUnit}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.auth.{MongoAuthExchangeCodeStore, PendingExchangeCode}
 import tools.{DedicatedThreads, Eventually, MongoTtlSpecClock}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.concurrent.{Await, Promise}
 import scala.util.Try
 import tools.ThePoint.thePoint

@@ -16,9 +16,9 @@ class CspFilterSpec extends AnyFlatSpec with Matchers {
   // One shared actor system / materializer for the whole spec — Play's
   // Filter trait needs a Materializer in scope; we never push enough
   // traffic to care about isolating it.
-  private implicit val sys: ActorSystem     = ActorSystem("csp-filter-spec")
-  private implicit val mat: Materializer    = Materializer(sys)
-  private implicit val executionContext: ExecutionContext = sys.dispatcher
+  private val sys: ActorSystem = ActorSystem("csp-filter-spec")
+  private val mat: Materializer = Materializer(sys)
+  private val executionContext: ExecutionContext = sys.dispatcher
 
   private val filter = new CspFilter(mat, executionContext)
 

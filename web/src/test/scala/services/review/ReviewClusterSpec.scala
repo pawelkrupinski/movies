@@ -9,7 +9,7 @@ import models.ListingKey
 import java.time.Instant
 
 class ReviewClusterSpec extends AnyFlatSpec with Matchers {
-  import ReviewFixtures._
+  import ReviewFixtures.*
 
   private val clusters = Seq(heldDecision, vetoedDecision, nothingDecision, matchedDecision).map(ReviewCluster.of(Country.Poland, _))
   private def titles(cs: Seq[ReviewCluster]) = cs.map(_.title)

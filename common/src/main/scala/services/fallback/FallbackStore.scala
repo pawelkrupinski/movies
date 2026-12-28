@@ -30,7 +30,7 @@ trait FallbackStore {
 }
 
 /** The states as [[MongoFallbackStore]] would hold them: each written as its document to BSON and read back. */
-class InMemoryFallbackStore extends FallbackStore {
+open class InMemoryFallbackStore extends FallbackStore {
   private val map = new ConcurrentHashMap[String, FallbackState]()
   def get(cinema: String): Option[FallbackState] = Option(map.get(cinema))
   def findAll(): Seq[FallbackState] = map.values().asScala.toSeq

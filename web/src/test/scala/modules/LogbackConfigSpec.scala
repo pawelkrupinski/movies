@@ -11,7 +11,7 @@ class LogbackConfigSpec extends AnyFlatSpec with Matchers {
   private def appenderNames: Seq[String] = {
     val it = root.iteratorForAppenders()
     val buf = collection.mutable.Buffer.empty[String]
-    while (it.hasNext) buf += it.next().getName
+    while it.hasNext do buf += it.next().getName
     buf.toSeq
   }
 

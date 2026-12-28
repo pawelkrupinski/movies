@@ -2,11 +2,11 @@ package controllers
 
 import models.UserId
 
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.mvc.Session
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore}
 import services.users.{InMemoryUserRepository, InMemoryUserStateRepository}

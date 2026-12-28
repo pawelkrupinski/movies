@@ -16,7 +16,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class DebugViewCountrySwitchSpec extends AnyFlatSpec with Matchers {
 
   // The debug page under test is served under Poznań (a Polish city).
-  private implicit val city: models.City = models.Poznan
+  private given city: models.City = models.Poznan
 
   "debug navbar" should "offer a switch to another country's debug page on that country's host" in {
     val html = views.html.debugCorpus(controllers.DebugCorpusTable.of(Seq.empty, titleNormalizer), titleNormalizer, current = models.Country.Poland).body

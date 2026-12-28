@@ -18,7 +18,7 @@ import tools.contracts.FailsOnPurpose
  * Writes and watches delegate to the real in-memory store, so a spec can seed a corpus, fail
  * only the reads, and then restore them with [[healReads]].
  */
-class UnreadableReadModelRepository extends InMemoryReadModelRepository with FailsOnPurpose {
+open class UnreadableReadModelRepository extends InMemoryReadModelRepository with FailsOnPurpose {
   val failingReads = new AtomicBoolean(true)
 
   /** Fail only the `web_movies` reads, leaving `web_screenings` readable — the one-sided

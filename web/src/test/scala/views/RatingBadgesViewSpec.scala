@@ -56,7 +56,7 @@ class RatingBadgesViewSpec extends AnyFlatSpec with Matchers {
       "de" -> ("IMDb – noch keine Bewertung", "Filmweb – noch keine Bewertung"),
       "en" -> ("IMDb, no rating yet", "Filmweb, no rating yet"),
       "es" -> ("IMDb – sin valoración todavía", "Filmweb – sin valoración todavía"))
-    for ((lang, (imdb, filmweb)) <- expected) {
+    for (lang, (imdb, filmweb)) <- expected do {
       val messages = testsupport.TestMessages.forLang(lang)
       val ratings  = TestReadModel.ratings("Some Film", MovieRecord(imdbId = Some(ImdbId("tt1")), filmwebUrl = Some("https://www.filmweb.pl/film/X-1")))
       val rendered = views.html._ratingBadges(Some(ratings), key => messages(key)).body

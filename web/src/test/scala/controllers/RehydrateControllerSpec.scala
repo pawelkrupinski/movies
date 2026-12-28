@@ -4,7 +4,7 @@ import models.{CinemaCityWroclavia, MovieRecord, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 /** `POST /{city}/debug/rehydrate`: the read-model reload, the one /debug endpoint that runs in prod. */
 class RehydrateControllerSpec extends AnyFlatSpec with Matchers {

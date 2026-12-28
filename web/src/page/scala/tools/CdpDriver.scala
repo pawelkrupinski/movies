@@ -113,7 +113,7 @@ object Chrome {
       val in = new java.io.BufferedReader(new java.io.InputStreamReader(process.getInputStream))
       try {
         var line = in.readLine()
-        while (line != null) { output.add(line); line = in.readLine() }
+        while line != null do { output.add(line); line = in.readLine() }
       } catch { case NonFatal(_) => () }
     }
     activePort(process, userDirectory) match {
@@ -127,7 +127,7 @@ object Chrome {
         val info = httpGet(s"http://$Loopback:$port/json/version")
         val version = """"Browser":\s*"([^"]+)"""".r.findFirstMatchIn(info).map(_.group(1)).getOrElse("unknown")
         System.err.println(s"[CdpDriver] Chrome=$version path=$exe")
-        if (spoofHeadlessUserAgent)
+        if spoofHeadlessUserAgent then
           userAgentOverride = """"User-Agent":\s*"([^"]+)"""".r.findFirstMatchIn(info)
             .map(_.group(1).replace("HeadlessChrome", "Chrome"))
       } catch { case NonFatal(_) => () }
@@ -139,14 +139,14 @@ object Chrome {
       // What Chrome printed is why it died: an exit 133 (its own CHECK crash) once failed Main #2146 with no word.
       // Read to its EOF BEFORE `destroyForcibly`, which closes the process's stdout even when it has already exited:
       // whatever the drain had not read yet was lost, and the failure quoted nothing (Main #2155, #2164).
-      if (exited.isDefined) scala.util.Try(scala.concurrent.Await.ready(drain, SpecTimeouts.Io))
+      if exited.isDefined then scala.util.Try(scala.concurrent.Await.ready(drain, SpecTimeouts.Io))
       process.destroyForcibly()
       deleteProfile(userDirectory)
       val printed = output.text
       throw new IllegalStateException(
         s"Chrome at $exe did not open its DevTools port within ${LaunchTimeoutMs / 1000}s" +
           exited.fold("")(code => s" (exited with $code)") +
-          (if (printed.isEmpty) "" else s"; its last output:\n$printed"))
+          (if printed.isEmpty then "" else s"; its last output:\n$printed"))
     }
   }
 
@@ -190,7 +190,7 @@ object Chrome {
     private val writer = new SerialRunner
     def add(line: String): Unit = writer.run {
       lines.addLast(line)
-      if (lines.size > size) lines.removeFirst()
+      if lines.size > size then lines.removeFirst()
     }
     def text: String = writer.run(String.join("\n", lines))
   }
@@ -228,12 +228,12 @@ object Chrome {
     val file     = profile.resolve("DevToolsActivePort")
     val deadline = System.nanoTime() / 1000000 + LaunchTimeoutMs
     var port     = Option.empty[(Int, String)]
-    while (port.isEmpty && process.isAlive && System.nanoTime() / 1000000 < deadline) {
+    while port.isEmpty && process.isAlive && System.nanoTime() / 1000000 < deadline do {
       port = scala.util.Try(Files.readAllLines(file)).toOption.collect {
         case lines if lines.size >= 2 && lines.get(0).trim.forall(_.isDigit) && lines.get(0).trim.nonEmpty =>
           (lines.get(0).trim.toInt, lines.get(1).trim)
       }
-      if (port.isEmpty) Thread.sleep(50)
+      if port.isEmpty then Thread.sleep(50)
     }
     // Answering, and as the browser that wrote the file: its own browser endpoint.
     port.filter { case (p, browserPath) =>
@@ -247,7 +247,7 @@ object Chrome {
   private[tools] def originOf(url: String): Option[String] = {
     val uri = URI.create(url)
     Option(uri.getHost).map { host =>
-      val port = if (uri.getPort == -1) "" else s":${uri.getPort}"
+      val port = if uri.getPort == -1 then "" else s":${uri.getPort}"
       s"${uri.getScheme}://$host$port"
     }
   }
@@ -369,7 +369,7 @@ class Chrome private[tools] (
       val requestId = (params \ "requestId").as[String]
       val isProxy   = (params \ "authChallenge" \ "source").asOpt[String].contains("Proxy")
       val response  =
-        if (isProxy) Json.obj("response" -> "ProvideCredentials", "username" -> p.user, "password" -> p.pass)
+        if isProxy then Json.obj("response" -> "ProvideCredentials", "username" -> p.user, "password" -> p.pass)
         else Json.obj("response" -> "Default")
       page.send("Fetch.continueWithAuth", Json.obj("requestId" -> requestId, "authChallengeResponse" -> response))
     }
@@ -382,13 +382,13 @@ class Chrome private[tools] (
     val printed = output.text
     new IllegalStateException(
       s"Chrome (pid ${process.pid()}) exited with ${process.exitValue()} mid-suite: not an assertion about the page." +
-        (if (printed.isEmpty) "" else s" Its last output:\n$printed"),
+        (if printed.isEmpty then "" else s" Its last output:\n$printed"),
       cause)
   }
 
   override def close(): Unit = {
     try process.destroy() catch { case NonFatal(_) => () }
-    if (!process.waitFor(3, TimeUnit.SECONDS)) process.destroyForcibly()
+    if !process.waitFor(3, TimeUnit.SECONDS) then process.destroyForcibly()
     // Best-effort cleanup of the temp user-data directory. Don't fail the
     // spec if a lock file lingers — Chrome occasionally holds one open
     // for a tick after the process exits.
@@ -411,13 +411,13 @@ object CdpPage {
    *  closed fails the next check on its lost connection instead. */
   private[tools] def pollUntil(waitingFor: String, timeoutMs: Int, pollMs: Int)(check: () => Boolean): Unit = {
     var chargedMs = 0L
-    while (true) {
+    while true do {
       val pollStart = System.nanoTime()
       val met =
         try check()
         catch { case e: RuntimeException if Option(e.getMessage).exists(_.contains(NavigatedMidEvaluate)) => false }
-      if (met) return
-      if (chargedMs >= timeoutMs)
+      if met then return
+      if chargedMs >= timeoutMs then
         throw new RuntimeException(s"Timed out after ${timeoutMs}ms waiting for: $waitingFor")
       val evalMs = (System.nanoTime() - pollStart) / 1000000
       Thread.sleep(pollMs)
@@ -478,7 +478,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
         connectionLost(s"${error.getClass.getSimpleName}: ${error.getMessage}")
       override def onText(ws: WebSocket, data: CharSequence, last: Boolean): java.util.concurrent.CompletionStage[?] = {
         buffer.append(data)
-        if (last) {
+        if last then {
           val text = buffer.toString
           buffer.setLength(0)
           val message = Json.parse(text)
@@ -490,10 +490,10 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
             case None if (message \ "method").asOpt[String].contains("Inspector.detached") =>
               connectionLost(s"Inspector.detached: ${(message \ "params" \ "reason").asOpt[String].getOrElse("?")}")
             case None     =>
-              for {
+              for
                 method  <- (message \ "method").asOpt[String]
                 handler <- Option(eventHandlers.get(method))
-              } {
+              do {
                 val params = (message \ "params").getOrElse(Json.obj())
                 // MUST run off this thread: java.net.http's WebSocket listener
                 // delivers messages one at a time and won't invoke onText again
@@ -555,7 +555,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
   }
 
   private def connectionLost(why: String): Unit = {
-    if (lostBecause.get.isEmpty) lostBecause.set(Some(why))
+    if lostBecause.get.isEmpty then lostBecause.set(Some(why))
     // Every call still waiting on a reply fails now, not at its 30s timeout.
     pending.values.forEach(_.completeExceptionally(new java.io.IOException(why)))
     pending.clear()

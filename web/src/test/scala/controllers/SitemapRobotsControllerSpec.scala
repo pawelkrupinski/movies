@@ -5,7 +5,7 @@ import models.{CardId, CitySlug, ScreeningId}
 import models.{CityScreening, Multikino, MultikinoPasazGrunwaldzki, ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.readmodel.{InMemoryReadModelRepository, WebReadModel}
 
 import java.time.Instant

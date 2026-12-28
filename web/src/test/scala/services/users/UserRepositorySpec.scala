@@ -101,9 +101,9 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
     } }
     val reader = DedicatedThreads.future {
       start.await()
-      while (!writers.forall(_.isCompleted)) done.forEach { user =>
-        if (!repository.findById(user.id).contains(user)) missed.add(s"id ${user.id}")
-        if (!repository.findByProviderSub(user.provider, user.providerSub).contains(user)) missed.add(s"sub ${user.providerSub}")
+      while !writers.forall(_.isCompleted) do done.forEach { user =>
+        if !repository.findById(user.id).contains(user) then missed.add(s"id ${user.id}")
+        if !repository.findByProviderSub(user.provider, user.providerSub).contains(user) then missed.add(s"sub ${user.providerSub}")
       }
     }
     (writers :+ reader).foreach(scala.concurrent.Await.result(_, SpecTimeouts.Io))

@@ -1,6 +1,6 @@
 package controllers
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -15,7 +15,7 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
   private def count(haystack: String, needle: String): Int = {
     @annotation.tailrec def go(from: Int, acc: Int): Int = {
       val i = haystack.indexOf(needle, from)
-      if (i < 0) acc else go(i + needle.length, acc + 1)
+      if i < 0 then acc else go(i + needle.length, acc + 1)
     }
     go(0, 0)
   }
@@ -160,7 +160,7 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
 
   it should "stamp each city's URLs with the date THAT city's function returns" in {
     val xml = SitemapBuilder.build(Origin, Country.Poland, entries,
-      lastmod = city => if (city == Poznan) Some("2026-01-01") else Some("2026-06-15"))
+      lastmod = city => if city == Poznan then Some("2026-01-01") else Some("2026-06-15"))
 
     xml.linesIterator.find(_.contains(s"<loc>$Origin/poznan/</loc>")).get should include("<lastmod>2026-01-01</lastmod>")
     xml.linesIterator.find(_.contains(s"<loc>$Origin/poznan/movie/belle</loc>")).get should include("<lastmod>2026-01-01</lastmod>")
@@ -169,7 +169,7 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
 
   it should "leave a city's URLs unstamped when its function returns None, independent of its neighbours" in {
     val xml = SitemapBuilder.build(Origin, Country.Poland, entries,
-      lastmod = city => if (city == Poznan) None else Some("2026-06-15"))
+      lastmod = city => if city == Poznan then None else Some("2026-06-15"))
 
     xml.linesIterator.find(_.contains(s"<loc>$Origin/poznan/</loc>")).get should not include "<lastmod>"
     xml.linesIterator.find(_.contains(s"<loc>$Origin/wroclaw/</loc>")).get should include("<lastmod>2026-06-15</lastmod>")

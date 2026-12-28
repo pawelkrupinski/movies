@@ -36,9 +36,11 @@ import scala.concurrent.{Await, ExecutionContext, Future}
  */
 class HttpMetricsFilterSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val sys: ActorSystem  = ActorSystem("http-metrics-filter-spec")
-  private implicit val mat: Materializer = Materializer(sys)
-  private implicit val executionContext: ExecutionContext = sys.dispatcher
+  private val sys: ActorSystem = ActorSystem("http-metrics-filter-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
+  private val executionContext: ExecutionContext = sys.dispatcher
+  private given ExecutionContext = executionContext
 
   private val Counter   = "kinowo_web_http_requests_total"
   private val Histogram = "kinowo_web_http_request_duration_seconds"

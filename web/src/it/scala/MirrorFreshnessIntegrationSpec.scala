@@ -3,7 +3,7 @@ package integration
 import tools.SpecTimeouts
 
 import org.mongodb.scala.{Document, SingleObservableFuture}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import controllers.MongoMirrorFreshness

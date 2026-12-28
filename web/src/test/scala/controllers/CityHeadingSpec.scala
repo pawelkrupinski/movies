@@ -2,7 +2,7 @@ package controllers
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 
 /** The city listing's `<h1>`. The page had none at all — the city was marked up

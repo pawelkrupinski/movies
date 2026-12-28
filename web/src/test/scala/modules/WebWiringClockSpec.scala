@@ -4,11 +4,11 @@ import models.UserId
 
 import controllers.{DebugCountries, DebugStack, TestAdminAction}
 import models.{Helios, MovieRecord, Source, SourceData}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.UptimeMonitor
 import services.auth.{AppleTokenValidator, OauthProfile, OauthProvider}
 import tools.{HttpFetch, MutableClock}

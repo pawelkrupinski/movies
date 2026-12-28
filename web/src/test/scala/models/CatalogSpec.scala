@@ -229,7 +229,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     cities.map(_.slug).distinct.size shouldBe cities.size
     // Current builds key on (country, pageSlug), every city's own slug on its country.
     cities.map(c => c.country -> c.pageSlug) shouldBe
-      Country.switchable.flatMap(c => (if (c.cityGroups.nonEmpty) c.cityGroups.flatMap(_.allCities) else c.allSorted).map(city => c.code -> city.slug.value))
+      Country.switchable.flatMap(c => (if c.cityGroups.nonEmpty then c.cityGroups.flatMap(_.allCities) else c.allSorted).map(city => c.code -> city.slug.value))
   }
 
   it should "keep a slug two countries share bare for its old owner, and qualify the other's" in {

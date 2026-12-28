@@ -17,7 +17,7 @@ class NamesakeLinksSpec extends AnyFlatSpec with Matchers {
   private val title  = "Pada śnieg"
   private def row(year: Int, live: Boolean) = {
     val (t, y, record) = TestCityControllers.showing(title, Some(year))
-    val at             = if (live) TestCityControllers.now.plusHours(2) else TestCityControllers.now.minusDays(2)
+    val at             = if live then TestCityControllers.now.plusHours(2) else TestCityControllers.now.minusDays(2)
     (t, y, record.copy(data = record.data.view.mapValues(_.copy(showtimes = Seq(Showtime(at, bookingUrl = None)))).toMap))
   }
 

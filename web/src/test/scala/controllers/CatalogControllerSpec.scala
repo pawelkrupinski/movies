@@ -4,7 +4,7 @@ import models.Catalog
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 /**
  * `GET /api/catalog` is the catalog JSON under the ETag the apps' bundled seed

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
 import play.api.mvc.{Action, AnyContent}
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import tools.ObjectGraph
 
 import java.time.{Instant, LocalDateTime, ZoneOffset}
@@ -62,7 +62,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
    *  controller that still asked the environment would render the decoy's brand, host or
    *  language, which every check below then catches. */
   private def decoy(country: Country): Country =
-    if (country == Country.Poland) Country.UnitedKingdom else Country.Poland
+    if country == Country.Poland then Country.UnitedKingdom else Country.Poland
 
   /** Run `body` as `country`'s deployment, over an environment whose `KINOWO_COUNTRY`
    *  names [[decoy]] — the wiring's own `Env`, not the process's, so no other suite in
@@ -132,7 +132,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
     val lang  = country.language.getLanguage
     val words = bundles.keys.filterNot(_ == lang).toSeq.flatMap(l => uniqueLiterals(l).filter(w => asWord(w).findFirstIn(text).isDefined).map(w => s"$l literal: $w"))
     val polish =
-      if (lang == "pl") Nil
+      if lang == "pl" then Nil
       else PolishLetters.findAllMatchIn(text).map(m => s"Polish letter: …${text.substring(math.max(0, m.start - 40), math.min(text.length, m.end + 20))}…").take(3).toSeq
     val hosts = Country.all.filterNot(_ == country).flatMap(_.webUrl).map(DeploymentOrigins.withoutScheme)
       .filter(host => s"""\\Q$host\\E(?![\\w-])""".r.findFirstIn(text).isDefined).map(h => s"host: $h")

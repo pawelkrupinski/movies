@@ -11,7 +11,7 @@ import java.time.{Clock, Instant}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.ExecutionContext
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.{Eventually, MutableClock}
 
 /**
@@ -29,7 +29,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val failNext = new AtomicBoolean(false)
     def apply(): Int = {
       gate.get.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
-      if (failNext.get) { failNext.set(false); throw new IllegalStateException("mirror went away") }
+      if failNext.get then { failNext.set(false); throw new IllegalStateException("mirror went away") }
       reads.incrementAndGet()
     }
   }
@@ -182,7 +182,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val refusals = new AtomicInteger(1)
     val refusing = new ExecutionContext {
       def execute(task: Runnable): Unit =
-        if (refusals.getAndDecrement() > 0) throw new java.util.concurrent.RejectedExecutionException("busy") else task.run()
+        if refusals.getAndDecrement() > 0 then throw new java.util.concurrent.RejectedExecutionException("busy") else task.run()
       def reportFailure(cause: Throwable): Unit = ()
     }
     val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, new MutableClock(Start), tools.SpecStopwatch.Frozen, store = SnapshotStore.none)(
@@ -198,7 +198,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val clock = new MutableClock(Start)
     val store = new MapStore
     val tasks = scala.collection.mutable.ArrayBuffer.empty[Runnable]
-    def runAll(): Unit = while (tasks.nonEmpty) { val t = tasks.remove(0); t.run() }
+    def runAll(): Unit = while tasks.nonEmpty do { val t = tasks.remove(0); t.run() }
     val queued   = new ExecutionContext {
       def execute(task: Runnable): Unit = tasks += task
       def reportFailure(cause: Throwable): Unit = throw cause
@@ -241,7 +241,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val store = new SnapshotStore {
       def load[A](key: String): Option[DebugSnapshot[A]] = None
       def save[A](key: String, snapshot: DebugSnapshot[A]): Unit = {
-        if (writing.incrementAndGet() > 1) overlap.incrementAndGet()
+        if writing.incrementAndGet() > 1 then overlap.incrementAndGet()
         firstIn.countDown()
         release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
         savedAt.add(snapshot.value.asInstanceOf[Int])

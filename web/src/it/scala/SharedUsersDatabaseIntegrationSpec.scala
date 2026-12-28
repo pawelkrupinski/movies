@@ -8,7 +8,7 @@ import models.{Country, User, UserState}
 import settings.UsersDatabase
 import org.mongodb.scala.{MongoClient, MongoDatabase, SingleObservableFuture}
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.users.{MongoUserRepository, UserStateRows}

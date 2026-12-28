@@ -8,7 +8,7 @@ import org.mongodb.scala.MongoDatabase
 import play.api.libs.json.Json
 import play.api.mvc.Result
 import play.api.test.{FakeRequest, Helpers}
-import services.users._
+import services.users.*
 
 import java.time.{Clock, Instant}
 import scala.concurrent.Future

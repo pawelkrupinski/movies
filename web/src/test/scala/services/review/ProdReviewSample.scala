@@ -6,7 +6,7 @@ import org.mongodb.scala.bson.BsonDocument
 import services.identity.ResolverDecisionBson
 import services.identity.measures.ResolverDecision
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * A REAL sample of prod's review inputs, recorded 2026-10-06 (`resources/review/prod-review-sample.json`, Mongo
@@ -38,11 +38,11 @@ object ProdReviewSample {
   /** One country database of the sample as a review source: its decisions, and its slot rows by listing key. */
   def source(db: String): InMemoryReviewSource = {
     val slots = documents(db, "movie_slots").flatMap { d =>
-      for {
+      for
         key  <- Option(d.get("listingKey")).filter(_.isString).flatMap(v => models.ListingKey.parse(v.asString.getValue))
         slot <- Option(d.get("slot")).filter(_.isDocument).map(_.asDocument)
         at   <- Option(d.get("updatedAt")).filter(_.isDateTime).map(v => java.time.Instant.ofEpochMilli(v.asDateTime.getValue))
-      } yield key -> SlotFacts(ReviewBson.facts(slot, poster = "posterUrl"), at)
+      yield key -> SlotFacts(ReviewBson.facts(slot, poster = "posterUrl"), at)
     }.toMap
     val pages = documents(db, "venue_pages").flatMap { d =>
       Option(d.get("page")).filter(_.isString).map(_.asString.getValue -> ReviewBson.facts(d, poster = "posterUrl"))
@@ -65,7 +65,7 @@ object ProdReviewSample {
       val movie = film.getDocument("movie")
       val times = Option(film.get("showtimes")).filter(_.isArray).toSeq.flatMap(_.asArray.getValues.asScala)
         .flatMap(s => Option(s.asDocument.get("dateTime")).filter(_.isDateTime)).map(local).sorted
-      for { venue <- text(d, "_id"); raw <- text(movie, "rawTitle").orElse(text(movie, "title")) }
+      for  venue <- text(d, "_id"); raw <- text(movie, "rawTitle").orElse(text(movie, "title")) 
         yield (venue, raw) -> ListingFeed(ListingFeed.catalogueIdsOf(film.get("externalIds")), times.size, times.headOption, times.lastOption,
           text(film, "posterUrl"))
     }.toMap

@@ -1,6 +1,6 @@
 package services.auth
 
-import org.scalatest.EitherValues._
+import org.scalatest.EitherValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json

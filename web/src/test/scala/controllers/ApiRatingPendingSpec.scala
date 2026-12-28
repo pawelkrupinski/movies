@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 /**
  * A source we link but cannot rate yet (a new release) reaches the apps additively: `imdbURL` is
@@ -53,8 +53,8 @@ class ApiRatingPendingSpec extends AnyFlatSpec with Matchers {
     it should s"be what the decoder fixture $rel holds" in {
       val body    = bodyOf(pendingRecord)
       val file    = testsupport.RepoRoot.file(rel)   // not "../": the mutation runners run the specs from the repository root
-      val current = if (file.exists()) new String(java.nio.file.Files.readAllBytes(file.toPath), java.nio.charset.StandardCharsets.UTF_8) else null
-      if (current != body) {
+      val current = if file.exists() then new String(java.nio.file.Files.readAllBytes(file.toPath), java.nio.charset.StandardCharsets.UTF_8) else null
+      if current != body then {
         java.nio.file.Files.write(file.toPath, body.getBytes(java.nio.charset.StandardCharsets.UTF_8))
         fail(s"Decoder fixture $rel was missing/stale — rewrote it. Re-run to confirm, then commit it.")
       }

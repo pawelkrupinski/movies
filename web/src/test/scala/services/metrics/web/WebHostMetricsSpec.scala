@@ -64,8 +64,8 @@ class WebHostMetricsSpec extends AnyFlatSpec with Matchers with ScratchDirectori
    *  for either writes no file at all, which is the not-containerised shape. */
   private def cgroupDir(max: String, current: String): Path = {
     val dir = tempDirectory("cgroup")
-    if (max != null) Files.writeString(dir.resolve("memory.max"), max + "\n")
-    if (current != null) Files.writeString(dir.resolve("memory.current"), current + "\n")
+    if max != null then Files.writeString(dir.resolve("memory.max"), max + "\n")
+    if current != null then Files.writeString(dir.resolve("memory.current"), current + "\n")
     dir
   }
 

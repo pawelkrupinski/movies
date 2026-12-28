@@ -27,7 +27,7 @@ import scala.concurrent.duration.{Duration, DurationInt, FiniteDuration}
 class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   // `be >` / `sorted` on the validator stamps.
-  private implicit val instantOrdering: Ordering[java.time.Instant] = _.compareTo(_)
+  private given instantOrdering: Ordering[java.time.Instant] = _.compareTo(_)
 
   private def ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
   private def inSanFrancisco(id: String, film: String, slug: String, venue: String) =
@@ -53,7 +53,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   /** Streamed like `MongoReadModelRepository`'s: partway through, and reporting it, while `fails` is set. */
   private class ScreeningsScanFailingPartway(fails: AtomicBoolean) extends InMemoryReadModelRepository {
     override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-      if (!fails.get) super.foreachScreening(f)
+      if !fails.get then super.foreachScreening(f)
       else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
   }
 
@@ -180,7 +180,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
       private var pending = true
       override def findAllScreenings(): Seq[CityScreening] = {
         val snapshot = super.findAllScreenings()
-        if (pending) { pending = false; write(this) }
+        if pending then { pending = false; write(this) }
         snapshot
       }
     }
@@ -401,7 +401,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
       }
       override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
         val opened = super.watchMovies(onUpsert, onDelete, from)
-        if (dying.get) failMovieStream()   // a flapping Mongo: the stream dies as soon as it opens
+        if dying.get then failMovieStream()   // a flapping Mongo: the stream dies as soon as it opens
         opened
       }
     }
@@ -446,7 +446,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val counts = new java.util.concurrent.atomic.AtomicInteger(0)
     val repository = new InMemoryReadModelRepository {
       override def countScreenings(): tools.ReadOutcome[Long] =
-        super.countScreenings().map(_ + (if (counts.getAndIncrement() == 0) 1 else 0))
+        super.countScreenings().map(_ + (if counts.getAndIncrement() == 0 then 1 else 0))
     }
     seedBelle(repository, "wroclaw")
     val rm = started(repository)
@@ -629,7 +629,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     // the streamed one partway through and reporting it.
     val repository = new ScreeningsScanFailingPartway(screeningsFail) {
       override def findAllScreenings(): Seq[CityScreening] =
-        if (screeningsFail.get) Seq.empty else super.findAllScreenings()
+        if screeningsFail.get then Seq.empty else super.findAllScreenings()
     }
     seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "krakow"))
@@ -710,7 +710,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val screeningsFail = new AtomicBoolean(true)
     val repository = new InMemoryReadModelRepository {
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-        if (screeningsFail.get) tools.ScanOutcome.of(whole = false, "screenings fail on purpose") else super.foreachScreening(f)
+        if screeningsFail.get then tools.ScanOutcome.of(whole = false, "screenings fail on purpose") else super.foreachScreening(f)
     }
     seedBelle(repository, "wroclaw")
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
@@ -868,14 +868,14 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val backwards = new java.util.concurrent.atomic.AtomicReference[Option[(java.time.Instant, java.time.Instant)]](None)
     val requests = DedicatedThreads.future {
       var seen = rm.lastModifiedFor(CitySlug("warszawa"))
-      while (racing.get && backwards.get.isEmpty) {
+      while racing.get && backwards.get.isEmpty do {
         val now = rm.lastModifiedFor(CitySlug("warszawa"))
-        if (now.isBefore(seen)) backwards.set(Some(seen -> now)) else seen = now
+        if now.isBefore(seen) then backwards.set(Some(seen -> now)) else seen = now
       }
     }
     val deadline = System.nanoTime() + 2_000_000_000L
     var n = 0
-    try while (System.nanoTime() < deadline && backwards.get.isEmpty) {
+    try while System.nanoTime() < deadline && backwards.get.isEmpty do {
       repository.upsertScreening(screening(s"s-waw-$n", "belle|2021", "warszawa"))
       rm.reload()
       n += 1
@@ -1067,9 +1067,9 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     // sees is the model's own doing.
     val sampler = DedicatedThreads.future {
       var previous = rm.lastModified
-      while (!stop.get()) {
+      while !stop.get() do {
         val now = rm.lastModified
-        if (now.isBefore(previous)) regressions.incrementAndGet()
+        if now.isBefore(previous) then regressions.incrementAndGet()
         previous = now
       }
     }
@@ -1077,10 +1077,10 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val workers = (1 to threads).map { t =>
       DedicatedThreads.future {
         var i = 0
-        while (i < perThread) {
+        while i < perThread do {
           // Alternate the two streams and mix floor-bumping with city-scoped
           // changes, so both mutated fields are contended.
-          if ((i + t) % 2 == 0)
+          if (i + t) % 2 == 0 then
             repository.upsertMovie(titled(s"film-$t-$i|2021", s"Film $t $i", Some(2021)))
           else
             repository.upsertScreening(screening(s"s-$t-$i", "belle|2021", "warszawa"))
@@ -1253,7 +1253,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned, servingCountry = Some(models.Country.UnitedStates))
     rm.reload()
 
-    for (films <- Seq(Set("dune|2021"), Set("alien|1979"), Set("dune|2021", "alien|1979"), Set("nope")).map(_.map(CardId(_))))
+    for films <- Seq(Set("dune|2021"), Set("alien|1979"), Set("dune|2021", "alien|1979"), Set("nope")).map(_.map(CardId(_))) do
       rm.screeningsOfFilms(CitySlug("san-francisco"), films).map(_._id) should contain theSameElementsAs
         rm.screeningsForCity(CitySlug("san-francisco")).filter(s => films(s.filmId)).map(_._id)
     rm.screeningsOfFilms(CitySlug("san-francisco"), Set(CardId("dune|2021"))).map(_._id) should contain theSameElementsAs Seq("new", "fill")
@@ -1267,7 +1267,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val overlapped       = new java.util.concurrent.atomic.AtomicInteger
     val repository = new InMemoryReadModelRepository {
       override def findAllMoviesChecked(): _root_.tools.ReadOutcome[Seq[ResolvedMovie]] = {
-        if (active.incrementAndGet() > 1) overlapped.incrementAndGet()
+        if active.incrementAndGet() > 1 then overlapped.incrementAndGet()
         reading.countDown()
         release.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
         active.decrementAndGet()

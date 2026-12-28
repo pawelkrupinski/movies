@@ -47,7 +47,7 @@ class NavbarVersionFilterSpec extends AnyFlatSpec with Matchers {
   // normalise to `SUB`/`DUB` — 13,341 subtitled screenings across the two on
   // 2026-09-02, so the row belongs there too.
   it should "filter on SUB/DUB in the English-speaking countries" in {
-    for (country <- Seq(models.Country.UnitedKingdom, models.Country.UnitedStates)) {
+    for country <- Seq(models.Country.UnitedKingdom, models.Country.UnitedStates) do {
       val html = render(cityIn(country))
       withClue(s"${country.code}: ") {
         html should include ("""name="format-lang" value="SUB"""")

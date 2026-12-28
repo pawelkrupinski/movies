@@ -18,7 +18,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  */
 class DebugViewCinemaCountSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = models.Poznan
+  private given city: models.City = models.Poznan
 
   private def rowWith(data: Map[models.Source, SourceData]) =
     StoredMovieRecord.synthesised(title = "Belle", year = Some(2021), record = MovieRecord(data = data), services.movies.SingleCountryNormalizer.titleNormalizer)

@@ -3,7 +3,7 @@ package controllers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 /** The film and browse pages are written fragment by fragment (`ResponseBody.html`)
  *  rather than through Play's `Writeable[Html]`; they must still answer as UTF-8 HTML,

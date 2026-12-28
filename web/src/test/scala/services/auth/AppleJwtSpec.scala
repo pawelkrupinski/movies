@@ -49,7 +49,7 @@ class AppleJwtSpec extends AnyFlatSpec with Matchers with EitherValues {
 
   it should "refuse a token missing a claim or carrying a mistyped one" in {
     val bundle = AppleBundleId("app.bundle")
-    for (missing <- Seq("iss", "aud", "exp", "sub"))
+    for missing <- Seq("iss", "aud", "exp", "sub") do
       AppleJwt.profile(token(claims() - missing), bundle, Now, None).isLeft shouldBe true
     AppleJwt.profile(token(claims() ++ Json.obj("exp" -> "soon")), bundle, Now, None).isLeft shouldBe true
     AppleJwt.profile(token(claims() ++ Json.obj("sub" -> 7)), bundle, Now, None).isLeft shouldBe true

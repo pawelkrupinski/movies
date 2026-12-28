@@ -52,8 +52,8 @@ class WebI18nSpec extends AnyFlatSpec with Matchers {
     pl("landing.noNearby")     shouldBe "Brak obsługiwanego miasta w pobliżu — wybierz z listy."
     en("landing.chooseCity")   shouldBe "Choose your city"
     TestMessages.forLang("de")("landing.chooseCity") shouldBe "Wähle deine Stadt"
-    for (messages <- Seq(pl, en, TestMessages.forLang("de"));
-         key <- Seq("landing.chooseCity.state", "areas.chooseArea", "areas.cinemaCount")) {
+    for messages <- Seq(pl, en, TestMessages.forLang("de"));
+         key <- Seq("landing.chooseCity.state", "areas.chooseArea", "areas.cinemaCount") do {
       withClue(s"${messages.lang.code} / $key: ")(messages(key) shouldBe key)
     }
   }
@@ -95,7 +95,7 @@ class WebI18nSpec extends AnyFlatSpec with Matchers {
   // deployment's language after a visitor picks a different one.
   "JsLocale's locales map" should "carry every deployed language's own weekday/month arrays" in {
     val json = JsLocale.json(pl) // the deployment's own language shouldn't matter
-    for (lang <- Seq("pl", "en", "de", "es")) withClue(s"$lang: ")(json should include(s""""$lang":{"""))
+    for lang <- Seq("pl", "en", "de", "es") do withClue(s"$lang: ")(json should include(s""""$lang":{"""))
     json should include("\"daysFull\":[\"Poniedziałek\"")
     json should include("\"daysFull\":[\"Monday\"")
     json should include("\"daysFull\":[\"Montag\"")
@@ -119,8 +119,8 @@ class WebI18nSpec extends AnyFlatSpec with Matchers {
   // drives it.
   private def plCategory(n: Int): String = {
     val mod10 = n % 10; val mod100 = n % 100
-    if (n == 1) "one"
-    else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) "few"
+    if n == 1 then "one"
+    else if mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) then "few"
     else "many"
   }
 
@@ -146,7 +146,7 @@ class WebI18nSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "carry a store-badge line pair in every bundle, none of it hardcoded caps" in {
-    for (messages <- Seq(pl, en, TestMessages.forLang("de"), TestMessages.forLang("es"))) withClue(s"${messages.lang.code}: ") {
+    for messages <- Seq(pl, en, TestMessages.forLang("de"), TestMessages.forLang("es")) do withClue(s"${messages.lang.code}: ") {
       val appStoreLine1 = messages("appBanner.appStoreLine1")
       val playLine1     = messages("appBanner.playLine1")
       appStoreLine1 should not be "appBanner.appStoreLine1"   // key actually resolved

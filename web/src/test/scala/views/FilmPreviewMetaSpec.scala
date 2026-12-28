@@ -20,7 +20,7 @@ import java.time.{LocalDate, LocalDateTime}
 // tags.
 class FilmPreviewMetaSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   private val ogImageUrl = "https://kinowo.net/share-cards/pl/f0123456789abcd.jpg"
 

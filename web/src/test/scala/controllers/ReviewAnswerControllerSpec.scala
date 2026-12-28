@@ -20,7 +20,7 @@ class ReviewAnswerControllerSpec extends AnyFlatSpec with Matchers with ScratchD
     val store = new ReviewAnswerStore {
       def append(answer: ReviewAnswer): Unit = ()
       def all(): Seq[ReviewAnswer] = {
-        if (active.incrementAndGet() > 1) overlapped.incrementAndGet()
+        if active.incrementAndGet() > 1 then overlapped.incrementAndGet()
         reading.countDown()
         release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
         active.decrementAndGet(); Seq.empty

@@ -2,7 +2,7 @@ package testsupport
 
 import com.typesafe.config.ConfigFactory
 import play.api.http.HttpConfiguration
-import play.api.i18n._
+import play.api.i18n.*
 import play.api.{Configuration, Environment, Mode}
 
 /**

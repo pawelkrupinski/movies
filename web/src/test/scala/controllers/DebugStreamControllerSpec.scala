@@ -18,7 +18,7 @@ import play.api.Mode
 import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.movies.InMemoryMovieRepository
 
 import scala.concurrent.Await
@@ -34,8 +34,9 @@ import tools.SpecClock.given
  */
 class DebugStreamControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
-  private implicit val sys: ActorSystem  = ActorSystem("debug-stream-spec")
-  private implicit val mat: Materializer = Materializer(sys)
+  private val sys: ActorSystem = ActorSystem("debug-stream-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
 
   override def afterAll(): Unit = Await.result(sys.terminate(), SpecTimeouts.Io)
 

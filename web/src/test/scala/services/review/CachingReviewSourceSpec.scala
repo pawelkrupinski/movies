@@ -6,10 +6,10 @@ import services.identity.measures.ResolverDecision
 import models.{ListingKey, TmdbId}
 
 import java.time.{Duration, Instant}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
-  import ReviewFixtures._
+  import ReviewFixtures.*
 
   private val now = Instant.parse("2026-10-06T10:00:00Z")
 
@@ -25,10 +25,10 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
     var failing = false
     var lastSince: Option[Instant] = None
     def decisions(scope: services.review.DecisionScope): Seq[ResolverDecision] = {
-      decisionReads += 1; if (failing) throw new IllegalStateException("mirror down")
+      decisionReads += 1; if failing then throw new IllegalStateException("mirror down")
       new InMemoryReviewSource(held).decisions(scope) }
     def updatedSince(since: Instant): Map[String, Instant] = {
-      slotReads += 1; lastSince = Some(since); if (failing) throw new IllegalStateException("mirror down"); source.updatedSince(since) }
+      slotReads += 1; lastSince = Some(since); if failing then throw new IllegalStateException("mirror down"); source.updatedSince(since) }
   }
 
   /** The re-reads queued behind the answers, run when a case says so. */

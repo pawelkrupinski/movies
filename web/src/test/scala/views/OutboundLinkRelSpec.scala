@@ -28,7 +28,7 @@ import java.time.{LocalDate, LocalDateTime}
  */
 class OutboundLinkRelSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   private val baseTime = LocalDateTime.of(2026, 5, 13, 18, 0)
 

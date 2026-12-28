@@ -8,7 +8,7 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsObject, Json}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import tools.SpecTimeouts
 
@@ -81,7 +81,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
       val city = uri.getScheme match {
         case "https" | "http" if webHosts(uri.getHost) =>
           val raw      = uri.getPath.split("/").filter(_.nonEmpty).toSeq
-          val segments = if (raw.headOption.exists(s => countrySegments(s) && !known(s))) raw.drop(1) else raw
+          val segments = if raw.headOption.exists(s => countrySegments(s) && !known(s)) then raw.drop(1) else raw
           segments.headOption
         case "kinowo" => Option(uri.getHost)
         case _        => None
@@ -119,16 +119,16 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
   }
 
   it should "put every city in its own country, on its own zone" in {
-    val failures = for {
+    val failures = for
       (slug, (country, city)) <- serverCity.toSeq.sortBy(_._1)
       found = Old.countryOf(slug) -> Old.zoneOf(slug, Old.country(country.code).timezone)
       if found != (Some(country.code) -> city.zoneId.getId)
-    } yield s"$slug: $found, not ${country.code} on ${city.zoneId}"
+    yield s"$slug: $found, not ${country.code} on ${city.zoneId}"
     withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }
   }
 
   it should "land every API URL it builds on its city's page, on its country" in {
-    val failures = for {
+    val failures = for
       old      <- oldCities
       (country, city) = serverCity(old.slug)
       endpoint <- endpoints
@@ -137,13 +137,13 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
                     case Right(landed) => Option.when(landed != s"${country.pathPrefix}/${city.slug}/api/$endpoint")(s"$url → $landed")
                     case Left(problem) => Some(problem)
                   }).toSeq
-    } yield problem
+    yield problem
     withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }
   }
 
   "A city an installed build saved before slugs were per country" should "still mean the city it meant" in {
     before.size shouldBe 2939
-    val failures = for {
+    val failures = for
       (code, slug) <- before
       country       = Country.byCode(code).getOrElse(fail(code))
       problem      <- (country.resolve(CitySlug(slug)) match {
@@ -152,26 +152,26 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
           val url = Old.apiUrl(code, slug, "repertoire")
           val landed = fetch(url)
           val row = oldCities.find(_.slug == slug)
-          if (landed != Right(s"${country.pathPrefix}/${meant.slug}/api/repertoire")) Some(s"$url → $landed, not ${meant.slug}")
+          if landed != Right(s"${country.pathPrefix}/${meant.slug}/api/repertoire") then Some(s"$url → $landed, not ${meant.slug}")
           // The catalog still names it: the same page, so the zone and a link to it agree.
-          else if (row.exists(r => serverCity(r.slug) != (country -> meant))) Some(s"$code/$slug names ${row.map(r => serverCity(r.slug))} now, not ${meant.slug}")
-          else if (row.exists(_ => Old.zoneOf(slug, Old.country(code).timezone) != meant.zoneId.getId)) Some(s"$code/$slug on the wrong zone")
+          else if row.exists(r => serverCity(r.slug) != (country -> meant)) then Some(s"$code/$slug names ${row.map(r => serverCity(r.slug))} now, not ${meant.slug}")
+          else if row.exists(_ => Old.zoneOf(slug, Old.country(code).timezone) != meant.zoneId.getId) then Some(s"$code/$slug on the wrong zone")
           // It does not: a page retired since, which the build reads on its country's
           // zone and the server 301s onto its successor (checked above).
           else Option.when(row.isEmpty && !country.renamedSlugs.contains(CitySlug(slug)))(s"$code/$slug left the catalog without being renamed")
       }).toSeq
-    } yield problem
+    yield problem
     withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }
   }
 
   /** Every city segment a country's links carry — a page's slug, a renamed one, an
    *  alias (the last two are the catalog's `otherSlugs`, `formerSlugs` among them) —
    *  with the page the web sends it to. */
-  private val everySegment: Seq[(Country, String, City)] = for {
+  private val everySegment: Seq[(Country, String, City)] = for
     country <- Country.switchable
     segment <- (country.cities.map(_.slug) ++ country.renamedSlugs.keys ++ country.slugAliases.keys).distinct.sorted
     page    <- country.resolve(segment).toSeq
-  } yield (country, segment.value, page)
+  yield (country, segment.value, page)
 
   /** The served association file's excluded paths. */
   private lazy val aasaExcludes: Set[String] = {
@@ -184,11 +184,11 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
   "A deep link to any page or other name of one" should "open its city, or be left to Safari by the AASA" in {
     // What a 2.0.11 build opens for each: a city other than the web's page is wrong,
     // and so is nothing at all for a link that names a page.
-    val wrong = for {
+    val wrong = for
       (country, segment, page) <- everySegment
       opened = Old.open(s"${country.webUrl.get}/$segment/movie/dune").map { case (_, slug) => serverCity(slug) }
       if opened.fold(country.bySlug.contains(CitySlug(segment)))(_ != (country -> page))
-    } yield (country, segment)
+    yield (country, segment)
     // iOS: every one excluded, listing and everything under it, so it opens in Safari.
     val notExcluded = wrong.filterNot { case (c, segment) =>
       aasaExcludes(s"${c.pathPrefix}/$segment/") && aasaExcludes(s"${c.pathPrefix}/$segment/*")
@@ -239,11 +239,11 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
   }
 
   "A link naming no country" should "open the city of the slug's old owner" in {
-    val failures = for {
+    val failures = for
       old    <- oldCities
       target <- Country.bareSlugTarget(CitySlug(old.slug)).toSeq
       if Old.open(s"kinowo://${old.slug}") != Some(target.country.code -> InstalledBuildSlugs.of(target.country, target.city))
-    } yield s"kinowo://${old.slug} → ${Old.open(s"kinowo://${old.slug}")}, not ${target.country.code}/${target.city.slug}"
+    yield s"kinowo://${old.slug} → ${Old.open(s"kinowo://${old.slug}")}, not ${target.country.code}/${target.city.slug}"
     withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }
   }
 }

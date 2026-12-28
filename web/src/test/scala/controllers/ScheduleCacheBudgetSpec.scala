@@ -28,11 +28,11 @@ class ScheduleCacheBudgetSpec extends AnyFlatSpec with Matchers with OptionValue
   private val clock    = java.time.Clock.fixed(cityTime.atZone(city.zoneId).toInstant, java.time.ZoneOffset.UTC)
 
   /** 40 films at each venue, each with a show that has begun on the city's clock but not on the venue's. */
-  private val records = for {
+  private val records = for
     venue <- Seq(ahead, onTime)
     n     <- 1 to 40
     title  = s"${venue.displayName} film $n"
-  } yield (title, Some(2026), MovieRecord(data = Map(venue -> SourceData(title = Some(title), releaseYear = Some(2026),
+  yield (title, Some(2026), MovieRecord(data = Map(venue -> SourceData(title = Some(title), releaseYear = Some(2026),
     showtimes = Seq(20, 22).map(hour => Showtime(LocalDateTime.parse(f"2026-06-10T$hour%02d:30"), None)) ++
       (1 to 20).map(day => Showtime(LocalDateTime.parse("2026-06-10T19:00").plusDays(day.toLong), None))))))
 

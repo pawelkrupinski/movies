@@ -9,7 +9,7 @@ class MemoisedMessagesSpec extends AnyFlatSpec with Matchers {
   private val api = testsupport.TestMessages.messagesApi
 
   "MemoisedMessages" should "answer every key exactly as the messages it wraps, with and without arguments" in {
-    for (lang <- Seq("pl", "en", "de")) {
+    for lang <- Seq("pl", "en", "de") do {
       val underlying = api.preferred(Seq(Lang(lang)))
       val memoised   = new MemoisedMessages(underlying)
       val keys       = api.messages.getOrElse(lang, Map.empty).keys.toSeq :+ "no.such.key"

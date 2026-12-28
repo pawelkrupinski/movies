@@ -5,10 +5,10 @@ import models.{CardId, CitySlug, ImdbId, ScreeningId}
 
 import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.readmodel.WebReadModel
 
 import java.time.LocalDateTime

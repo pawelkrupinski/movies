@@ -159,7 +159,7 @@ object MongoUserRepository {
  * starts with a fresh empty store. Each user is kept as `users` stores it: written
  * through its codec to BSON and read back.
  */
-class InMemoryUserRepository extends UserRepository {
+open class InMemoryUserRepository extends UserRepository {
   /** Both indexes as one immutable value, swapped atomically: a reader sees a state that was whole, never a write half done. */
   private final case class State(byId: Map[UserId, User], bySub: Map[(String, String), UserId])
   private val state  = new java.util.concurrent.atomic.AtomicReference(State(Map.empty, Map.empty))

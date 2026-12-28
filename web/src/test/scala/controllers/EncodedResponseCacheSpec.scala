@@ -119,7 +119,7 @@ class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
     val random = new scala.util.Random(bytes)
     val chars = new Array[Char](bytes)
     var i = 0
-    while (i < bytes) { chars(i) = (32 + random.nextInt(95)).toChar; i += 1 }
+    while i < bytes do { chars(i) = (32 + random.nextInt(95)).toChar; i += 1 }
     new String(chars)
   }
 

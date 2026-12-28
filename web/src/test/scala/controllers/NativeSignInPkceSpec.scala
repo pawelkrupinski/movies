@@ -1,10 +1,10 @@
 package controllers
 
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore, OauthProfile, OauthProvider}
 import services.users.InMemoryUserRepository
@@ -114,7 +114,7 @@ class NativeSignInPkceSpec extends AnyFlatSpec with Matchers {
 
   it should "refuse a challenge that is not a base64url SHA-256" in {
     val ctl = controller()
-    for (bad <- Seq("short", "=" * 43, "a" * 44))
+    for bad <- Seq("short", "=" * 43, "a" * 44) do
       status(ctl.web.start("google")(FakeRequest("GET", s"/auth/google/start?platform=android&challenge=$bad"))) shouldBe BAD_REQUEST
   }
 }

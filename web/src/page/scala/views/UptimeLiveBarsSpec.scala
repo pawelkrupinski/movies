@@ -39,8 +39,8 @@ class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with ServedPageSuite 
   // payload states them once per slot, for every row.
   private def bar(service: String, ts: Long, status: String = "green", failures: Int = 0,
                   errors: Seq[String] = Seq.empty, thin: Boolean = false): BarData = {
-    val (from, to) = if (ts == activeTs) ("09:30", "09:45") else if (ts == idleTs) ("09:45", "10:00") else ("12:00", "12:15")
-    BarData(service, ts, from, to, "13 Jul", status, if (status == "empty") 0 else 1 - failures.sign, failures, 0, errors, fallback = false, thin = thin)
+    val (from, to) = if ts == activeTs then ("09:30", "09:45") else if ts == idleTs then ("09:45", "10:00") else ("12:00", "12:15")
+    BarData(service, ts, from, to, "13 Jul", status, if status == "empty" then 0 else 1 - failures.sign, failures, 0, errors, fallback = false, thin = thin)
   }
 
   // One dense, contiguous row of 6 green 15-min bars ending at `lastTs`.
@@ -71,7 +71,7 @@ class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with ServedPageSuite 
     Json.stringify(Json.obj("service" -> service, "bucketTs" -> ts, "status" -> status, "fallback" -> false,
       "successes" -> successes, "failures" -> failures, "zeroes" -> 0, "errors" -> Json.arr(),
       "timeFrom" -> timeFrom, "timeTo" -> timeTo, "dateLabel" -> dateLabel) ++
-      (if (thin) Json.obj("thin" -> true) else Json.obj()))
+      (if thin then Json.obj("thin" -> true) else Json.obj()))
 
   "the /uptime live bar append" should
     "backfill empty bars for slots a service was idle so the tail keeps the 15-min grid" in {
@@ -88,7 +88,7 @@ class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with ServedPageSuite 
       page.evalString(s"${barSel(newTs)}.className") should include ("green")
 
       // …and the 3 skipped slots are present as empty bars (not collapsed away).
-      for (i <- 1 to 3) {
+      for i <- 1 to 3 do {
         val ts = lastTs + i * step
         withClue(s"missing empty backfill bar at +$i slot ($ts): ") {
           page.evalBool(s"${barSel(ts)} !== null") shouldBe true

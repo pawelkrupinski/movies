@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsObject, Json}
 import play.api.test.{FakeRequest, Helpers}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.tasks.InMemoryTaskQueue
 import models.TaskType
 
@@ -13,7 +13,7 @@ import java.time.Instant
 /** `POST /tasks/run/:job`: the `/tasks` page's run buttons, enqueueing a corpus-wide run through the real
  *  `InMemoryTaskQueue`. */
 class TaskRunControllerSpec extends AnyFlatSpec with Matchers {
-  import TaskType._
+  import TaskType.*
 
   private def controller(queue: InMemoryTaskQueue, gate: AdminAction = TestAdminAction()) =
     new TaskRunController(Helpers.stubControllerComponents(), gate, queue,

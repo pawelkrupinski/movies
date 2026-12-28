@@ -2,12 +2,12 @@ package controllers
 
 import models.UserId
 
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.prop.TableDrivenPropertyChecks._
+import org.scalatest.prop.TableDrivenPropertyChecks.*
 import play.api.libs.json.Json
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.auth.{AuthExchangeCodes, InMemoryAuthExchangeCodeStore}
 import models.User
@@ -72,7 +72,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       .withSession(sessionBinding.map(SsoController.SsoBindingKey -> _).toSeq*))
 
   private val finishCases = Table(("code binding", "session binding", "code challenge"),
-    (for { c <- Bindings; s <- Bindings; ch <- Challenges.take(2) } yield (c, s, ch))*)
+    (for  c <- Bindings; s <- Bindings; ch <- Challenges.take(2)  yield (c, s, ch))*)
 
   "ssoFinish" should "sign in exactly when the code and the session hold the same, non-empty binding" in {
     forAll(finishCases) { (codeBinding, sessionBinding, challenge) =>
@@ -87,7 +87,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       }
 
       withClue(s"code=$codeBinding session=$sessionBinding challenge=$challenge: ") {
-        signedInAs(finish(ctl, code, sessionBinding)) shouldBe (if (expected) Some(Alice) else None)
+        signedInAs(finish(ctl, code, sessionBinding)) shouldBe (if expected then Some(Alice) else None)
         // Spent by the first attempt: the matching browser cannot come back for it.
         signedInAs(finish(ctl, code, codeBinding)) shouldBe None
       }
@@ -121,7 +121,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       .withBody(Json.obj("code" -> code) ++ verifier.fold(Json.obj())(v => Json.obj("verifier" -> v)))))
 
   private val exchangeCases = Table(("code binding", "code challenge", "verifier"),
-    (for { b <- Bindings.take(2); c <- Challenges; v <- Verifiers } yield (b, c, v))*)
+    (for  b <- Bindings.take(2); c <- Challenges; v <- Verifiers  yield (b, c, v))*)
 
   "exchange" should "spend a code exactly when it is unbound and the verifier answers its challenge" in {
     forAll(exchangeCases) { (binding, challenge, verifier) =>
@@ -131,7 +131,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       val expected = binding.isEmpty && verifierAnswers(challenge, verifier)
 
       withClue(s"binding=$binding challenge=$challenge verifier=$verifier: ") {
-        exchange(ctl, code, verifier) shouldBe (if (expected) OK else UNAUTHORIZED)
+        exchange(ctl, code, verifier) shouldBe (if expected then OK else UNAUTHORIZED)
         exchange(ctl, code, verifier) shouldBe UNAUTHORIZED
       }
     }
@@ -146,7 +146,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       def exchangeCode(code: String, redirectUri: String) =
         services.auth.OauthProfile(sub = "G-1", email = Some(Alice), displayName = None, avatarUrl = None)
     }
-    forAll(Table(("challenge", "verifier"), (for { c <- Challenges; v <- Verifiers } yield (c, v))*)) { (challenge, verifier) =>
+    forAll(Table(("challenge", "verifier"), (for  c <- Challenges; v <- Verifiers  yield (c, v))*)) { (challenge, verifier) =>
       val ctl = AuthControllerFixture(Helpers.stubControllerComponents(), Map("google" -> google), new InMemoryUserRepository,
         new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(_root_.tools.SpecClock.Pinned), _root_.tools.SpecClock.Pinned), models.Country.Poland, clock = _root_.tools.SpecClock.Pinned)
       val start = ctl.web.start("google")(FakeRequest("GET",
@@ -158,7 +158,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       val expected = verifierAnswers(challenge, verifier)
 
       withClue(s"challenge=$challenge verifier=$verifier: ") {
-        exchange(ctl, code, verifier) shouldBe (if (expected) OK else UNAUTHORIZED)
+        exchange(ctl, code, verifier) shouldBe (if expected then OK else UNAUTHORIZED)
       }
     }
   }

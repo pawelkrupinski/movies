@@ -19,8 +19,9 @@ import scala.concurrent.{Await, Future}
  *  refused before it reaches a controller. */
 class CrossSiteWriteFilterSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
-  private implicit val sys: ActorSystem  = ActorSystem("cross-site-write-filter-spec")
-  private implicit val mat: Materializer = Materializer(sys)
+  private val sys: ActorSystem = ActorSystem("cross-site-write-filter-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
 
   override def afterAll(): Unit = sys.terminate()
 

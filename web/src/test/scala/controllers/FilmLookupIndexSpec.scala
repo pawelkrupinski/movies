@@ -2,7 +2,7 @@ package controllers
 
 import models.CardId
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.{InMemoryReadModelRepository, TestReadModel, WebReadModel}

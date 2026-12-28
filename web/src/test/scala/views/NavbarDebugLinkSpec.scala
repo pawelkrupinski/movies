@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class NavbarDebugLinkSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = models.Poznan
+  private given city: models.City = models.Poznan
 
   private def render(devMode: Boolean): String =
     views.html._navbar(devMode = devMode,

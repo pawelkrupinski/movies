@@ -87,10 +87,10 @@ object OgCardGenerator {
    *  launch Chrome against the proxy with empty credentials and fail every card
    *  on a 407 instead of falling back as documented above. */
   private[tools] def proxyConfigFor(port: Int, configuration: ProcessConfiguration): Option[Chrome.ProxyConfig] =
-    for {
+    for
       user <- configuration.proxyUser
       pass <- configuration.proxyPassword
-    } yield Chrome.ProxyConfig(
+    yield Chrome.ProxyConfig(
       host = new HarnessConfiguration(configuration.env).ogCardProxyHost.value,
       port = port,
       user = user.value,
@@ -118,7 +118,7 @@ object OgCardGenerator {
     val written =
       try writeCard(chrome, country, s"$baseUrl/${city.slug}/", HomeCard.heading(country), outDir.resolve(country.homeOgImage), "home")
       finally chrome.close()
-    if (!written) sys.exit(1)
+    if !written then sys.exit(1)
   }
 
   /** Screenshot `screenshotUrl`, compose the card for `country` with `tagline`,
@@ -130,7 +130,7 @@ object OgCardGenerator {
     val t0 = tools.Stopwatch.start()
     val Attempts = 3
     var attempt  = 0
-    while (attempt < Attempts) {
+    while attempt < Attempts do {
       attempt += 1
       try {
         val bg   = screenshotCity(chrome, screenshotUrl)
@@ -140,7 +140,7 @@ object OgCardGenerator {
         return true
       } catch {
         case NonFatal(e) =>
-          if (attempt < Attempts) {
+          if attempt < Attempts then {
             System.err.println(s"… $label: ${e.getMessage} (attempt $attempt/$Attempts, retrying)")
             Thread.sleep(1500)
           } else System.err.println(s"✗ $label: ${e.getMessage} (gave up after $Attempts attempts)")
@@ -211,13 +211,13 @@ object OgCardGenerator {
         math.abs(pixel.getBlue - background.getBlue) <= BackgroundTolerance
     }
     boxes.filter { box =>
-      val samples = for {
+      val samples = for
         row    <- 0 until Grid
         column <- 0 until Grid
         px = ((box.x + box.width * (column + 0.5) / Grid) * deviceScale).toInt
         py = ((box.y + box.height * (row + 0.5) / Grid) * deviceScale).toInt
         if px < screenshot.getWidth && py < screenshot.getHeight
-      } yield matchesBackground(screenshot.getRGB(px, py), box.background)
+      yield matchesBackground(screenshot.getRGB(px, py), box.background)
       samples.nonEmpty && samples.count(identity) > samples.size * MaxBackgroundShare
     }
   }
@@ -315,7 +315,7 @@ object OgCardGenerator {
         case NonFatal(_) =>
           throw new RuntimeException(s"posters did not load within ${postersTimeoutMs}ms")
       }
-      if (!page.evalBool(postersPaintedJs(postersTimeoutMs)))
+      if !page.evalBool(postersPaintedJs(postersTimeoutMs)) then
         throw new RuntimeException(s"posters did not decode within ${postersTimeoutMs}ms")
       screenshotOncePainted(page, postersTimeoutMs)
     }
@@ -328,7 +328,7 @@ object OgCardGenerator {
     val shots = math.max(2, postersTimeoutMs / 1000)
     var blank = ""
     (1 to shots).iterator.map { shot =>
-      Thread.sleep(if (shot == 1) 400 else 1000) // layout + paint settle
+      Thread.sleep(if shot == 1 then 400 else 1000) // layout + paint settle
       // Read per shot, alongside the screenshot it is checked against: boxes
       // read once would go stale if the layout moved in between.
       val boxes = posterBoxes(page)
@@ -415,7 +415,7 @@ object OgCardGenerator {
    *  `country`; only the city line and background screenshot vary otherwise. */
   private def cardHtml(backgroundPng: String, cityLine: String, country: Country): String = {
     val urlText     = country.ogOrigin.stripPrefix("https://").stripPrefix("http://")
-    val filmwebPill = if (country.filmwebEnabled) """<span class="r fw"><span class="lab">FW</span><span class="val">7.4</span></span>""" else ""
+    val filmwebPill = if country.filmwebEnabled then """<span class="r fw"><span class="lab">FW</span><span class="val">7.4</span></span>""" else ""
     s"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
        |*{margin:0;padding:0;box-sizing:border-box}
        |html,body{width:1200px;height:630px}

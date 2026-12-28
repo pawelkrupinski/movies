@@ -9,7 +9,7 @@ import services.identity.measures.ResolverDecision.Basis
 import models.ListingKey
 
 class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
-  import ReviewFixtures._
+  import ReviewFixtures.*
 
   private def cluster(d: ResolverDecision) = ReviewCluster.of(Country.Poland, d)
   private def queue(ds: Seq[ResolverDecision], served: Map[ListingKey, Option[TmdbId]] = Map.empty, labels: Seq[LabelRow] = Nil) =

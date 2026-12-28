@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 /** `/health` answers whether the process is up (liveness — never wait on data, or a slow Mongo
  *  restarts a healthy pod); `/ready` whether it may take traffic (readiness — a rolling deploy

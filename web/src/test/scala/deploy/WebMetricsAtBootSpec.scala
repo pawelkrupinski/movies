@@ -4,7 +4,7 @@ import testsupport.SourceTrees
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * EVERY WEB METRIC EXISTS FROM BOOT: once the wiring has started and `metricsAtBoot` has run — what `AppComponents`

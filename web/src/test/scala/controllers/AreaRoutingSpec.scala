@@ -3,7 +3,7 @@ package controllers
 import models.{Cinema, City, Country, ImdbId, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 
 /**

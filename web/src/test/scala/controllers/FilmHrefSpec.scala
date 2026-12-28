@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 class FilmHrefSpec extends AnyFlatSpec with Matchers {
 
   // The link is city-scoped; Poznań is the implicit city under test.
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   "FilmHref" should "produce a /{city}/movie/{slug} URL" in {
     FilmHref("Belle") shouldBe "/poznan/movie/belle"

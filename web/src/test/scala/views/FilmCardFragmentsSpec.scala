@@ -19,7 +19,7 @@ import java.time.LocalDate
  */
 class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: City = models.Country.Poland.bySlug.get(CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
+  private given city: City = models.Country.Poland.bySlug.get(CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
   private val day = LocalDate.of(2026, 5, 13)
   private val cinemas = Cinema.all.distinct.filter(c => City.forCinema(c).contains(city)).take(6)
 
@@ -80,7 +80,7 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
   it should "write an unchanged film's card for a fraction of what rendering it costs" in {
     val films = (0 until 150).map(film(_))
     val cache = new CaffeineFilmCardFragments(CaffeineFilmCardFragments.DefaultMaxBytes)
-    for (_ <- 1 to 3) { cardsBody(films, FilmCardFragments.Uncached); cardsBody(films, cache) }   // warm, and fill
+    for _ <- 1 to 3 do { cardsBody(films, FilmCardFragments.Uncached); cardsBody(films, cache) }   // warm, and fill
     val rendered = AllocationMeter.once(cardsBody(films, FilmCardFragments.Uncached))
     val reused   = AllocationMeter.once(cardsBody(films, cache))
     withClue(s"rendered ${rendered / 1024} KB, from the cache ${reused / 1024} KB: ")(reused should be < rendered / 4)

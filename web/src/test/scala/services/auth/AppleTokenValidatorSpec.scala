@@ -48,7 +48,7 @@ class AppleTokenValidatorSpec extends AnyFlatSpec with Matchers with EitherValue
     val fetches    = new AtomicInteger
     val refetching, release = new CountDownLatch(1)
     val validator = new AppleTokenValidator(new clients.tools.ScriptedByUrlHttpFetch(_ => {
-      if (fetches.incrementAndGet() > 1) { refetching.countDown(); release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
+      if fetches.incrementAndGet() > 1 then { refetching.countDown(); release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
       jwks
     }), AppleBundleId("dev.kinowo.Kinowo"), clock)
     validator.validate(token, None).value                      // loads the keys

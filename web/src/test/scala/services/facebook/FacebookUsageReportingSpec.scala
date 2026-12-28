@@ -18,13 +18,13 @@ class FacebookUsageReportingSpec extends AnyFlatSpec with Matchers {
 
   /** A fetch answering every GET with `status`, `body` and `headers`: a 2xx as a reply, anything else as the refusal. */
   private def answering(status: Int, body: String, headers: Map[String, List[String]]): HttpFetch =
-    if (status / 100 == 2) new FixedReplyHttpFetch(HttpReply(body, headers = headers))
+    if status / 100 == 2 then new FixedReplyHttpFetch(HttpReply(body, headers = headers))
     else new FailingHttpFetch((method, url) => new HttpStatusException(status, method, url, None, headers))
 
   private final class Fixture(status: Int, body: String, headers: Map[String, List[String]], failing: Boolean = false) {
     val held = collection.mutable.Buffer.empty[Instant]
     val fetch = new FacebookUsageReporting(answering(status, body, headers), new FacebookUsageBrake(new FacebookSlots {
-      def holdSlots(until: Instant): Unit = if (failing) throw new IllegalStateException("fleet database down") else held += until
+      def holdSlots(until: Instant): Unit = if failing then throw new IllegalStateException("fleet database down") else held += until
     }, Clock.fixed(Now, ZoneOffset.UTC)))
   }
 

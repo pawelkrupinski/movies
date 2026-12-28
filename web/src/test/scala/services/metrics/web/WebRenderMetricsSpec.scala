@@ -5,7 +5,7 @@ import io.prometheus.metrics.model.snapshots.HistogramSnapshot
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** One page render's allocation lands in `kinowo_web_page_render_allocated_bytes`, under
  *  the country and the page it was — what separates a render's own cost from the rest

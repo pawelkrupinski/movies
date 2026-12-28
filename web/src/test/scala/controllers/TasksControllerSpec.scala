@@ -7,12 +7,12 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
 import play.api.test.{FakeRequest, Helpers}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.tasks.{BulkTaskResult, BulkTaskResultStore, InMemoryBulkTaskResultStore, InMemoryTaskQueue, TaskState}
 import models.TaskType
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The /tasks monitor page serves a static shell and exposes the live queue via
@@ -22,7 +22,7 @@ import scala.concurrent.duration._
  * `InMemoryTaskQueue` so the controller↔queue contract is exercised end to end.
  */
 class TasksControllerSpec extends AnyFlatSpec with Matchers {
-  import TaskType._
+  import TaskType.*
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 

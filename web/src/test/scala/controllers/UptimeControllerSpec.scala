@@ -9,7 +9,7 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.{FakeRequest, Helpers}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.UptimeMonitor
 import services.fallback.{FallbackEvent, FallbackState, InMemoryFallbackStore}
 
@@ -23,8 +23,9 @@ import scala.concurrent.Await
  */
 class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
-  private implicit val sys: ActorSystem  = ActorSystem("uptime-controller-spec")
-  private implicit val mat: Materializer = Materializer(sys)
+  private val sys: ActorSystem = ActorSystem("uptime-controller-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
   override def afterAll(): Unit = Await.result(sys.terminate(), SpecTimeouts.Io)
 
   private val fallbackStore = new InMemoryFallbackStore
@@ -55,9 +56,9 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
   private def fallbackState(name: String, active: Boolean) = FallbackState(
     cinema = name, active = active, fallbackSource = "Filmweb", fallbackRef = Some("2180"),
     since = Some(Instant.ofEpochMilli(1_700_000_000_000L)), lastReason = Some("RuntimeException: down"),
-    consecutiveFailures = if (active) 2 else 0,
+    consecutiveFailures = if active then 2 else 0,
     lastPrimaryProbeAt = Some(Instant.ofEpochMilli(1_700_000_100_000L)),
-    nextPrimaryProbeAt = if (active) Some(Instant.ofEpochMilli(1_700_001_000_000L)) else None,
+    nextPrimaryProbeAt = if active then Some(Instant.ofEpochMilli(1_700_001_000_000L)) else None,
     updatedAt = Instant.ofEpochMilli(1_700_000_200_000L),
     history = List(FallbackEvent(Instant.ofEpochMilli(1_700_000_000_000L), FallbackEvent.Enter, "down"))
   )
@@ -290,7 +291,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
     val venues = us.cities.flatMap(_.cinemas).map(_.displayName)
     val broken = venues.head
     val sections = new UptimeTriage(us).groupRows(
-      venues.toSet, n => if (n == broken) Seq("red", "red", "red") else Seq.empty, noErrors, fakeRow)
+      venues.toSet, n => if n == broken then Seq("red", "red", "red") else Seq.empty, noErrors, fakeRow)
     val failing = sections.failing
     failing.map(_.row.name) should contain(broken)
   }

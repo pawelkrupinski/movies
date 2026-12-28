@@ -16,7 +16,7 @@ class FilmListingVectorsSpec extends AnyFlatSpec with Matchers {
   "MovieRecord.weightedRating" should "be the weighted rating of every film of the shared vectors" in {
     val films = (vectors \ "cases").as[Seq[JsObject]].flatMap(c => (c \ "films").as[Seq[JsObject]]).filter(f => (f \ "weighted").isDefined)
     films should not be empty
-    for (film <- films) {
+    for film <- films do {
       val ratings = (film \ "ratings").asOpt[JsObject].getOrElse(Json.obj())
       val record  = MovieRecord(
         imdbRating     = (ratings \ "imdb").asOpt[Double],

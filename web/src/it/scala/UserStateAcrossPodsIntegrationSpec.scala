@@ -7,17 +7,17 @@ import tools.SpecTimeouts
 
 import org.mongodb.scala.model.{Filters, IndexOptions, Indexes}
 import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObservableFuture, ToSingleObservableUnit}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.users.{InMemoryUserRepository, UserStateRepository}
 import tools.{ConcurrentInstances, DedicatedThreads}
 import tools.ConcurrentInstances.{matchesSomeSerialOrder, race, rounds, successes}
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * Two web pods writing ONE user's state at the same moment — the old and the new pod of a
@@ -91,7 +91,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
   /** Boot a pod's store on every instance at once, each reporting its index health, and
    *  return what each reported and how many indexes each DROPPED on `userStates` while booting. */
   private def bootTogether(instances: Seq[ConcurrentInstances.Instance], round: ConcurrentInstances.Round): (Seq[List[Boolean]], Seq[Int]) = {
-    import scala.jdk.CollectionConverters._
+    import scala.jdk.CollectionConverters.*
     def drops(instance: ConcurrentInstances.Instance) =
       instance.indexCommands(UserStateRepository.Collection).count(_.name == "dropIndexes")
     val before   = instances.map(drops)
@@ -129,7 +129,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
     await(instance.database.getCollection[Document](UserStateRepository.Collection)
       .insertOne(session, Document("userId" -> "held-by-a-neighbour")).toFuture())
     val released = new java.util.concurrent.atomic.AtomicBoolean(false)
-    val hold: AutoCloseable = () => if (released.compareAndSet(false, true)) {
+    val hold: AutoCloseable = () => if released.compareAndSet(false, true) then {
       try await(ToSingleObservableUnit(session.abortTransaction()).toFuture()) finally session.close()
     }
     DedicatedThreads.execute(() => { Thread.sleep(duration.toMillis); hold.close() })

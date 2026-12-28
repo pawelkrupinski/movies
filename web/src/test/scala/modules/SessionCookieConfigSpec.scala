@@ -4,7 +4,7 @@ import com.typesafe.config.{ConfigFactory, ConfigResolveOptions}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** The session cookie's `Secure` flag follows `KINOWO_SESSION_SECURE`: off by
  *  default (localhost, the page-test servers and Playwright's WebKit all run

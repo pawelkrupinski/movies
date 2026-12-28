@@ -19,7 +19,7 @@ import java.time.{LocalDate, LocalDateTime}
  */
 class NavbarImaxFilterSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   private val today = LocalDate.of(2026, 6, 8)
 

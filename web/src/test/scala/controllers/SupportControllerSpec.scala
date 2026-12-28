@@ -2,7 +2,7 @@ package controllers
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 
 /** `/support?lang=…` is the App Store's required support URL — one per listing
@@ -52,7 +52,7 @@ class SupportControllerSpec extends AnyFlatSpec with Matchers {
   // The whole point of the page: a reviewer (and a user) must find a way to
   // reach a human on it, in the language they opened it in.
   it should "carry a reachable contact address in every language" in {
-    for (lang <- published) withClue(s"lang=$lang: ") {
+    for lang <- published do withClue(s"lang=$lang: ") {
       val html = support(Some(lang))
       html should include (s"""<html lang="$lang"""")
       html should include (s"mailto:${LegalContact.Email}")
@@ -63,14 +63,14 @@ class SupportControllerSpec extends AnyFlatSpec with Matchers {
   // Apple's support URL is checked by a human who expects answers, not a link
   // back to the listing. Every language carries the same question set.
   it should "answer the common questions in every language, not just link out" in {
-    for (lang <- published) withClue(s"lang=$lang: ") {
+    for lang <- published do withClue(s"lang=$lang: ") {
       val html = support(Some(lang))
-      for (section <- 1 to 6) html should include (s">$section.")
+      for section <- 1 to 6 do html should include (s">$section.")
     }
   }
 
   it should "point every language at the privacy policy in that same language" in {
-    for (lang <- published) withClue(s"lang=$lang: ") {
+    for lang <- published do withClue(s"lang=$lang: ") {
       support(Some(lang)) should include (s"/privacy-policy?lang=$lang")
     }
   }

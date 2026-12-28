@@ -19,7 +19,7 @@ import java.time.{LocalDate, LocalDateTime}
  */
 class FilmShowingsMarkupSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   private def schedule(showings: (LocalDate, Seq[Showtime])*): FilmSchedule = scheduleWith(Nil, showings*)
 
@@ -45,7 +45,7 @@ class FilmShowingsMarkupSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "give a pill's expiry exactly as its day's base plus its clock time" in {
-    for (at <- Seq(day.atTime(0, 5), day.atTime(18, 0), day.atTime(23, 59)))
+    for at <- Seq(day.atTime(0, 5), day.atTime(18, 0), day.atTime(23, 59)) do
       ShowingsMarkup.expiresFrom(day, city.zoneId) + (at.getHour * 60L + at.getMinute) * 60000L shouldBe expiresAt(at)
   }
 

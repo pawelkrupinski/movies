@@ -13,7 +13,7 @@ import play.api.test.Helpers
 import services.UptimeMonitor
 
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The `/uptime/stream` SSE feed must NOT degrade as the cinema roster grows. A
@@ -25,8 +25,9 @@ import scala.concurrent.duration._
  */
 class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
-  private implicit val sys: ActorSystem  = ActorSystem("uptime-stream-spec")
-  private implicit val mat: Materializer = Materializer(sys)
+  private val sys: ActorSystem = ActorSystem("uptime-stream-spec")
+  private val mat: Materializer = Materializer(sys)
+  private given Materializer = mat
 
   override def afterAll(): Unit = Await.result(sys.terminate(), SpecTimeouts.Io)
 

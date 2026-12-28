@@ -5,7 +5,7 @@ import models.{Helios, MovieRecord, Showtime, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 /**
  * Scraped text and URLs reach every public page type neutralised.
@@ -62,6 +62,6 @@ class UntrustedDataNeutralisedSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "never emit a javascript: or data: URL it was handed" in {
-    for ((name, html) <- pages; url <- Hostile) withClue(s"$name, $url: ")(html should not include url.trim)
+    for (name, html) <- pages; url <- Hostile do withClue(s"$name, $url: ")(html should not include url.trim)
   }
 }

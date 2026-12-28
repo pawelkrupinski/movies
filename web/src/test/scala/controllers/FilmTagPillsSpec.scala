@@ -29,7 +29,7 @@ class FilmTagPillsSpec extends AnyFlatSpec with Matchers {
       (table \ "impliedVersions").as[Map[String, String]]
   }
 
-  for (row <- (table \ "cases").as[Seq[JsObject]]) {
+  for row <- (table \ "cases").as[Seq[JsObject]] do {
     val name = (row \ "name").as[String]
     it should s"offer the rows the shared vectors say: $name" in {
       val expected = (row \ "rows").as[Seq[JsObject]].map(r => ((r \ "kind").as[String], (r \ "tokens").as[List[String]]))

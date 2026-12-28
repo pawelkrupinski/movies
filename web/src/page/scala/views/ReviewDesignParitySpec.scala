@@ -12,7 +12,7 @@ import play.api.Mode
 import play.api.libs.json.{JsObject, Json}
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
 import play.api.test.{FakeRequest, Helpers}
-import services.review._
+import services.review.*
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.nio.charset.StandardCharsets
@@ -33,9 +33,12 @@ import scala.concurrent.{Await, ExecutionContext}
  */
 class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with ServedPageSuite with tools.ScratchDirectories {
 
-  private implicit val system: ActorSystem             = ActorSystem("review-design-parity")
-  private implicit val materializer: Materializer      = Materializer(system)
-  private implicit val executionContext: ExecutionContext = system.dispatcher
+  private val system: ActorSystem = ActorSystem("review-design-parity")
+  private given ActorSystem = system
+  private val materializer: Materializer = Materializer(system)
+  private given Materializer = materializer
+  private val executionContext: ExecutionContext = system.dispatcher
+  private given ExecutionContext = executionContext
 
   private val now        = Instant.parse("2026-10-06T10:00:00Z")
   private val labels     = tempFile("labels", ".tsv")
@@ -113,7 +116,7 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with ServedPageSu
   private def measure(page: CdpPage, name: String): Map[String, (Map[String, Map[String, String]], Set[String])] = {
     page.useScript("review/computed-styles.js")
     Viewports.map { case (label, width, height, mobile) =>
-      if (mobile) page.setViewport(width, height) else page.setDesktopViewport(width, height)
+      if mobile then page.setViewport(width, height) else page.setDesktopViewport(width, height)
       page.awaitRenderedFrame()
       val families = loadedFamilies(page)
       val computed = styles(page)
@@ -131,15 +134,15 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with ServedPageSu
       measure(page, "reference")
     }
     val ours = openPage("/local")(measure(_, "local"))
-    for (label <- Viewports.map(_._1)) {
+    for label <- Viewports.map(_._1) do {
       val (want, wantFonts) = published(label)
       val (got, gotFonts)   = ours(label)
       withClue(s"[$label] ") {
-        val differing = for {
+        val differing = for
           sel      <- Selectors
           property <- (want(sel).keySet ++ got(sel).keySet).toSeq.sorted
           if want(sel).get(property) != got(sel).get(property)
-        } yield s"$sel $property: published ${want(sel).getOrElse(property, "-")}, local ${got(sel).getOrElse(property, "-")}"
+        yield s"$sel $property: published ${want(sel).getOrElse(property, "-")}, local ${got(sel).getOrElse(property, "-")}"
         differing shouldBe empty
         // the reference loads them from Google; where it cannot (no network) there is nothing to match
         assume(Families.subsetOf(wantFonts), s"the published template loaded only $wantFonts — no network to Google Fonts?")

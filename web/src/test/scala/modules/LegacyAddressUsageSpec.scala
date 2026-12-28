@@ -45,7 +45,7 @@ class LegacyAddressUsageSpec extends AnyFlatSpec with Matchers with BeforeAndAft
       val frontDoor = new FrontDoorRedirectFilter(country, legacy, controllers.FrontDoorMessages(testsupport.TestMessages.messagesApi))
       val router: RequestHeader => Future[Result] = rh =>
         Future.successful(
-          if (rh.path.count(_ == '/') == 1 && rh.path.length > 1) Results.MovedPermanently(rh.path + "/")
+          if rh.path.count(_ == '/') == 1 && rh.path.length > 1 then Results.MovedPermanently(rh.path + "/")
           else Results.Ok)
       frontDoor(renamed(router))
     }

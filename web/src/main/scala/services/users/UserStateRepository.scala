@@ -241,7 +241,7 @@ object MongoUserStateRepository {
 }
 
 /** The states as `userStates` would hold them: each written through its codec to BSON and read back. */
-class InMemoryUserStateRepository extends UserStateRepository {
+open class InMemoryUserStateRepository extends UserStateRepository {
   // Immutable states changed by compare-and-set: each write is one atomic step over the whole map.
   private val store = new tools.concurrent.AtomicState(Map.empty[UserId, UserState])
   private val stored = tools.BsonRoundTrip.throughCodec(UserCodecs.registry.get(classOf[UserState]))

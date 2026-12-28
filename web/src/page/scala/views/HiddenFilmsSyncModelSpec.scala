@@ -1,5 +1,6 @@
 package views
 
+import scala.util.boundary
 import java.util.concurrent.atomic.AtomicBoolean
 import com.sun.net.httpserver.HttpExchange
 import org.scalatest.BeforeAndAfterAll
@@ -51,7 +52,7 @@ import scala.util.Random
  * sequence as a regression below.
  */
 class HiddenFilmsSyncModelSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
-  import HiddenFilmsSyncModelSpec._
+  import HiddenFilmsSyncModelSpec.*
 
   private var chrome: Option[Chrome] = None
 
@@ -200,7 +201,7 @@ object HiddenFilmsSyncModelSpec {
     def minimise(chrome: Chrome, events: Seq[SyncEvent]): Seq[SyncEvent] = {
       var current = events
       var shrunk  = true
-      while (shrunk) {
+      while shrunk do {
         shrunk = false
         current.indices.reverseIterator.find { i =>
           violationOf(chrome, current.patch(i, Nil, 1)).isDefined
@@ -265,7 +266,7 @@ object HiddenFilmsSyncModelSpec {
     def route(exchange: HttpExchange): Boolean = {
       // In transit, before the account sees it: a lagging whole-bucket clear
       // arrives after whatever was sent just behind it.
-      if (lagging.get && exchange.getRequestMethod == "DELETE" && exchange.getRequestURI.getPath.endsWith("/hidden-films"))
+      if lagging.get && exchange.getRequestMethod == "DELETE" && exchange.getRequestURI.getPath.endsWith("/hidden-films") then
         Thread.sleep(400)
       serve(exchange)
     }
@@ -282,9 +283,9 @@ object HiddenFilmsSyncModelSpec {
         reply(200, Json.stringify(Json.obj("hiddenFilms" -> buckets(country).toSeq.sorted)),
           Seq("ETag" -> etag(country)))
 
-      if (!path.startsWith("/api/me")) false
-      else if (offline.get) reply(503)
-      else if (!signedIn.get) reply(401, """{"error":"not logged in"}""")
+      if !path.startsWith("/api/me") then false
+      else if offline.get then reply(503)
+      else if !signedIn.get then reply(401, """{"error":"not logged in"}""")
       else (method, path) match {
         case ("GET", "/api/me") =>
           reply(200, """{"displayName":"Model","email":"model@example.com","avatarUrl":null,"provider":"google"}""")
@@ -296,7 +297,7 @@ object HiddenFilmsSyncModelSpec {
           (body \ "language").asOpt[String].foreach(l => language = Some(l))
           reply(200, Json.stringify(Json.obj("language" -> language)))
         case ("GET", Bucket(country, null)) =>
-          if (Option(exchange.getRequestHeaders.getFirst("If-None-Match")).contains(etag(country)))
+          if Option(exchange.getRequestHeaders.getFirst("If-None-Match")).contains(etag(country)) then
             reply(304, headers = Seq("ETag" -> etag(country)))
           else films(country)
         case ("PUT", Bucket(_, title)) if title != null && title.length > MaxTitleLength =>
@@ -341,12 +342,12 @@ object HiddenFilmsSyncModelSpec {
       Json.parse(page.evalString(s"JSON.stringify(_pendingHiddenFilms('$c'))")).as[Seq[Seq[JsValue]]]
         .map(op => op.head.as[String] -> op(1).asOpt[String])
 
-    def play(events: Seq[SyncEvent]): Option[String] = {
+    def play(events: Seq[SyncEvent]): Option[String] = boundary[Option[String]] {
       load()
       events.zipWithIndex.foreach { case (event, index) =>
         apply(event)
         quiesce()
-        isolationViolation().foreach(v => return Some(s"after event #$index $event: $v"))
+        isolationViolation().foreach(v => boundary.break(Some(s"after event #$index $event: $v")))
       }
       settle()
     }
@@ -357,7 +358,7 @@ object HiddenFilmsSyncModelSpec {
         minted += 1
         val title = s"$country-$minted"
         hideFilm(title)
-        if (signedIn) expect(country, title, hidden = true)
+        if signedIn then expect(country, title, hidden = true)
       case HideRefused =>
         // The server never stores it, so it must end up nowhere.
         minted += 1
@@ -384,7 +385,7 @@ object HiddenFilmsSyncModelSpec {
         val title = s"$c-r$minted"
         account.update(c)(_ + title)
         // A clear this device still owes the account lands after it.
-        if (!pending(c).exists(_._2.isEmpty)) expect(c, title, hidden = true)
+        if !pending(c).exists(_._2.isEmpty) then expect(c, title, hidden = true)
       case RemoteUnhide(c, pick) => remoteUnhide(c, pick)
       case NetworkDown => account.offline.set(true)
       case Reconnect   => account.offline.set(false); load()
@@ -393,22 +394,22 @@ object HiddenFilmsSyncModelSpec {
         // A pick this device still owes the account is newer.
         val owed = expectedLanguage.exists(p => !account.accountLanguage.contains(p))
         account.setAccountLanguage(l)
-        expectedLanguage = if (owed) None else Some(l)
+        expectedLanguage = if owed then None else Some(l)
     }
 
     private def unhide(pick: Int): Unit = {
       val list = local
-      if (list.nonEmpty) {
+      if list.nonEmpty then {
         val title = list(pick % list.size)
         page.eval(s"restoreFilm(${JsString(title)})")
-        if (signedIn) expect(country, title, hidden = false)
+        if signedIn then expect(country, title, hidden = false)
       }
     }
 
     private def clear(): Unit = {
       val list = local
       page.eval("showAllFilms()")
-      if (signedIn) {
+      if signedIn then {
         mustNotHave(country) = mustNotHave(country) ++ list ++ mustHave(country)
         mustHave(country) = Set.empty
       }
@@ -416,19 +417,19 @@ object HiddenFilmsSyncModelSpec {
 
     /** What the account is still owed is forgotten with the session. */
     private def forgetWhatTheAccountIsOwed(): Unit =
-      if (signedIn) {
+      if signedIn then {
         Countries.foreach { c =>
           pending(c).foreach {
             case (_, Some(title)) => unconstrain(c, title)
             case (_, None)        => mustHave(c) = Set.empty; mustNotHave(c) = Set.empty
           }
         }
-        if (expectedLanguage.exists(l => !account.accountLanguage.contains(l))) expectedLanguage = None
+        if expectedLanguage.exists(l => !account.accountLanguage.contains(l)) then expectedLanguage = None
       }
 
     private def remoteUnhide(c: String, pick: Int): Unit = {
       val remote = account.bucket(c).toSeq.sorted
-      if (remote.nonEmpty) {
+      if remote.nonEmpty then {
         val title = remote(pick % remote.size)
         account.update(c)(_ - title)
         // A first sync's union may legitimately bring it back.
@@ -438,10 +439,10 @@ object HiddenFilmsSyncModelSpec {
 
     private def pickLanguage(l: String): Unit =
       // Picking the language already on screen changes nothing.
-      if (page.evalString("localStorage.getItem('kinowo_lang') || document.documentElement.lang") != l) {
+      if page.evalString("localStorage.getItem('kinowo_lang') || document.documentElement.lang") != l then {
         page.eval(s"onLanguageChange(${JsString(l)})")
         // Signed out, the account's own pick wins at the next login.
-        expectedLanguage = if (signedIn) Some(l) else None
+        expectedLanguage = if signedIn then Some(l) else None
       }
 
     /** The card button's own handler, on a card carrying the title. */
@@ -449,7 +450,7 @@ object HiddenFilmsSyncModelSpec {
       page.eval(s"__syncModel.hideFilm(${JsString(title)})")
 
     private def expect(c: String, title: String, hidden: Boolean): Unit =
-      if (hidden) { mustHave(c) = mustHave(c) + title; mustNotHave(c) = mustNotHave(c) - title }
+      if hidden then { mustHave(c) = mustHave(c) + title; mustNotHave(c) = mustNotHave(c) - title }
       else { mustNotHave(c) = mustNotHave(c) + title; mustHave(c) = mustHave(c) - title }
 
     private def unconstrain(c: String, title: String): Unit = {
@@ -475,25 +476,25 @@ object HiddenFilmsSyncModelSpec {
 
     /** Network up, signed in, every country's page reconciled — twice, so a
      *  first sync's union pushes have landed — then compare, page by page. */
-    private def settle(): Option[String] = {
+    private def settle(): Option[String] = boundary[Option[String]] {
       account.offline.set(false)
       account.lagging.set(false)
       load()
-      if (!signedIn) apply(Login)
+      if !signedIn then apply(Login)
       (1 to 2).foreach(_ => Countries.foreach(c => apply(SwitchCountry(c))))
       Countries.foreach { c =>
         apply(SwitchCountry(c))
         val list   = local.toSet
         val remote = account.bucket(c)
         val v =
-          if (foreign(c, list).nonEmpty) Some(s"after settling, the '$c' page shows another country's titles ${foreign(c, list)}")
-          else if (foreign(c, remote).nonEmpty) Some(s"after settling, server bucket '$c' holds ${foreign(c, remote)}")
-          else if (list != remote) Some(s"after settling, '$c' local ${list.toSeq.sorted} != server ${remote.toSeq.sorted}")
-          else if ((mustHave(c) -- remote).nonEmpty) Some(s"after settling, '$c' lost hides ${(mustHave(c) -- remote).toSeq.sorted}")
-          else if ((mustNotHave(c) intersect remote).nonEmpty)
+          if foreign(c, list).nonEmpty then Some(s"after settling, the '$c' page shows another country's titles ${foreign(c, list)}")
+          else if foreign(c, remote).nonEmpty then Some(s"after settling, server bucket '$c' holds ${foreign(c, remote)}")
+          else if list != remote then Some(s"after settling, '$c' local ${list.toSeq.sorted} != server ${remote.toSeq.sorted}")
+          else if (mustHave(c) -- remote).nonEmpty then Some(s"after settling, '$c' lost hides ${(mustHave(c) -- remote).toSeq.sorted}")
+          else if (mustNotHave(c) intersect remote).nonEmpty then
             Some(s"after settling, '$c' resurrected unhidden ${(mustNotHave(c) intersect remote).toSeq.sorted}")
           else None
-        if (v.isDefined) return v
+        if v.isDefined then boundary.break(v)
       }
       val localLanguage = page.eval("localStorage.getItem('kinowo_lang')").asOpt[String]
       account.accountLanguage.filterNot(localLanguage.contains).map(a =>

@@ -4,7 +4,7 @@ import controllers.GzipExchange.{gunzip, gzipRequest}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 
 /** The plain `/{city}/` page is served as a pre-rendered, pre-gzipped blob to

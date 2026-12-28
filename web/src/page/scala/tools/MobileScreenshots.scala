@@ -43,7 +43,7 @@ object MobileScreenshots {
   /** The fixture corpus rendered as the two pages captured: the Poznań index, and one well-populated film's page. */
   private def renderedPages(wiring: FixtureTestWiring): (String, String, String) = {
     val service = new controllers.MovieControllerService(wiring.webReadModel, wiring.clock)
-    implicit val city: models.City = Poznan
+    given city: models.City = Poznan
     val cinemas  = city.cinemaDisplayNames
     val schedules       = service.toSchedules(city, now)
     val noOauth = Set.empty[String]
@@ -73,7 +73,7 @@ object MobileScreenshots {
   /** One PNG per (page, viewport width) into `outDirectory`; how many were written. */
   private def capture(chrome: Chrome, server: TestHttpServer, outDirectory: Path, pages: Seq[(String, String)]): Int = {
     var count = 0
-    for ((slug, path) <- pages) {
+    for (slug, path) <- pages do {
       chrome.openPage(server.baseUrl + path) { page =>
         // Inject the Zaloguj-się pill so the screenshot matches the
         // production anonymous-user navbar (the fixture renders with
@@ -82,7 +82,7 @@ object MobileScreenshots {
         // no-op there.
         page.useScript("layout/navbar.js")
         page.eval("__navbar.addLoginButton()")
-        for (w <- Viewports) {
+        for w <- Viewports do {
           page.setViewport(w, ViewportHeight)
           // setDeviceMetricsOverride is synchronous, but a beat lets
           // resize-listeners + flex reflow settle before the capture.
@@ -101,7 +101,7 @@ object MobileScreenshots {
   }
 
   def main(args: Array[String]): Unit = {
-    val outDirectory: Path = if (args.nonEmpty) Paths.get(args(0))
+    val outDirectory: Path = if args.nonEmpty then Paths.get(args(0))
                       else Paths.get("page/screenshots")
     Files.createDirectories(outDirectory)
 

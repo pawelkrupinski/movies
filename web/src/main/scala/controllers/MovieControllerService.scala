@@ -83,7 +83,7 @@ final case class ServedFilm(resolved: ResolvedMovie, slug: Option[String], shows
  * never touches the `movies` collection or a MovieRecord — the merge already
  * happened at projection time.
  */
-class MovieControllerService(
+open class MovieControllerService(
   readModel: WebReadModel,
   // What "now" is when a caller does not say: which showtimes are still upcoming.
   clock: java.time.Clock

@@ -32,7 +32,7 @@ object CatalogSeed {
   /** The seed's text, or null when the file is missing. */
   def current(rel: String): String = {
     val seed = file(rel)
-    if (seed.exists()) new String(Files.readAllBytes(seed.toPath), StandardCharsets.UTF_8) else null
+    if seed.exists() then new String(Files.readAllBytes(seed.toPath), StandardCharsets.UTF_8) else null
   }
 
   def main(args: Array[String]): Unit =

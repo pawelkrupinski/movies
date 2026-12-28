@@ -11,7 +11,7 @@ import services.readmodel.TestReadModel
 
 class MovieCardSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: models.City = models.Poznan
+  private given city: models.City = models.Poznan
   private val movie = Movie("Karuppu", Some(120))
   private val emptyResolved = TestReadModel.resolved("Karuppu", None, MovieRecord())
 

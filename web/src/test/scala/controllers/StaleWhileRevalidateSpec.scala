@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.mvc.Result
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 
 import java.time.{Duration, Instant, ZoneId, ZonedDateTime}
 import scala.concurrent.Future
@@ -49,7 +49,7 @@ class StaleWhileRevalidateSpec extends AnyFlatSpec with Matchers with OptionValu
         FakeRequest("GET", "/poznan/").withHeaders((("Accept-Encoding" -> "gzip") +: ("Host" -> "kinowo.net") +: headers)*),
         "text/html", CachePolicy.RevalidatedAnywhere, city = Some(city)) {
         renders += 1
-        if (failNext) { failNext = false; throw new IllegalStateException("render failed") }
+        if failNext then { failNext = false; throw new IllegalStateException("render failed") }
         s"<p>$content</p>"
       })
 

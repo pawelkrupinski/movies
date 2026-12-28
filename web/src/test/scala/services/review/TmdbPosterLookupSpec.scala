@@ -10,7 +10,7 @@ import java.util.Locale
 
 /** A review card's TMDB poster looked up live (dev only), over TMDB's recorded answer for "Howl's Moving Castle" (4935). */
 class TmdbPosterLookupSpec extends AnyFlatSpec with Matchers {
-  import TmdbPosterLookupSpec._
+  import TmdbPosterLookupSpec.*
 
   "a film's TMDB poster" should "be its poster_path at the size the review cards show, asked of TMDB once" in {
     val fetch  = http
@@ -27,7 +27,7 @@ class TmdbPosterLookupSpec extends AnyFlatSpec with Matchers {
   it should "be none while TMDB fails for the moment, and asked again the next time" in {
     var failing = true
     val fetch = new clients.tools.ScriptedByUrlHttpFetch(url =>
-      if (failing) throw new tools.HttpStatusException(429, "GET", url, None) else HowlsAnswer)
+      if failing then throw new tools.HttpStatusException(429, "GET", url, None) else HowlsAnswer)
     val lookup = new TmdbPosterLookup(fetch, settings.TmdbApiKey("k"))
     lookup.poster(TmdbId(4935), Locale.UK) shouldBe None
     failing = false

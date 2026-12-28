@@ -8,7 +8,7 @@ import services.cadence.CadenceReport
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * JS-behaviour regression for the /debug/cadence title filter (the inline
@@ -22,7 +22,7 @@ import scala.concurrent.duration._
  */
 class CadenceFilterSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
   private val now = Instant.parse("2026-07-21T00:00:00Z")
 
   private def entry(site: String, title: String, interval: FiniteDuration) =

@@ -18,7 +18,7 @@ import java.time.LocalDateTime
  */
 class RepertoireMinifierMemoSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: City = models.Country.Poland.bySlug.get(models.CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
+  private given city: City = models.Country.Poland.bySlug.get(models.CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
   private val films = new controllers.MovieControllerService(
     TestReadModel.fromRecords(Seq(("Film", Some(2026), MovieRecord()))), clock = controllers.TestCityControllers.clock
   ).toSchedules(city)
@@ -37,7 +37,7 @@ class RepertoireMinifierMemoSpec extends AnyFlatSpec with Matchers {
   // constant, every render after the first is a hit, and the entry count stays put.
   it should "report its blocks and a hit ratio that climbs with every render" in {
     val minifier = new tools.MemoisingMinifier
-    for (minute <- 0 until 10) views.html._repertoireView(films, minifier, LocalDateTime.of(2026, 6, 10, 9, minute)).body
+    for minute <- 0 until 10 do views.html._repertoireView(films, minifier, LocalDateTime.of(2026, 6, 10, 9, minute)).body
     val occupancy = minifier.occupancy
     occupancy.entries shouldBe minifier.cachedBlocks.toLong
     occupancy.hitRatio.get should be >= 0.9

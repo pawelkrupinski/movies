@@ -20,7 +20,7 @@ class PageSnapshotSpec extends AnyFlatSpec with Matchers {
 
   private val now = LocalDateTime.of(2026, 6, 8, 0, 0)
 
-  private implicit val city: models.City = Poznan
+  private given city: models.City = Poznan
 
   private val noOauthProviders = Set.empty[String]
 
@@ -76,7 +76,7 @@ class PageSnapshotSpec extends AnyFlatSpec with Matchers {
   // control. Nothing left here to assert on the repertoire page's own markup.
 
   private def assertSnapshot(expectedPath: Path, actual: String): Unit = {
-    if (!Files.exists(expectedPath)) {
+    if !Files.exists(expectedPath) then {
       Files.write(expectedPath, actual.getBytes(StandardCharsets.UTF_8))
       fail(s"Snapshot didn't exist — wrote $expectedPath. Review the contents, commit, and re-run.")
     }

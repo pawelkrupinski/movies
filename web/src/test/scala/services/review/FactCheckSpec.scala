@@ -24,7 +24,7 @@ class FactCheckSpec extends AnyFlatSpec with Matchers {
 
   "a film directed by a company" should "raise no director conflict" in {
     val members = Seq(ReviewMember("Kino X", "Kandydaci śmierci", None, directors = Seq("Richard Jones")))
-    for (house <- Seq("The Metropolitan Opera", "National Theatre Live", "Royal Opera House", "Berliner Philharmoniker"))
+    for house <- Seq("The Metropolitan Opera", "National Theatre Live", "Royal Opera House", "Berliner Philharmoniker") do
       withClue(house)(FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Fanciulla"), None, Seq(house))) shouldBe empty)
     FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Fanciulla"), None, Seq("Gary Halvorson"))) should not be empty
   }

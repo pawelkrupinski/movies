@@ -35,7 +35,7 @@ object UsSizedCorpus {
   def records(films: Int, venuesPerFilm: Int): Seq[(String, Option[Int], MovieRecord)] =
     (0 until films).map { film =>
       // Two films whose titles fold to no slug, sharing that title: the poster census keys them by title.
-      val title = if (film < 2) "!!!" else s"Film $film"
+      val title = if film < 2 then "!!!" else s"Film $film"
       val data: Map[Source, SourceData] = (0 until venuesPerFilm).map { j =>
         val venue = venues((film * 7 + j * 131) % venues.size)
         val times = localTimes.zipWithIndex.collect { case (t, i) if (film + j + i) % 3 != 0 => Showtime(t, bookingUrl = None) }

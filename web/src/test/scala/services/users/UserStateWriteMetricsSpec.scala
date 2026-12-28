@@ -12,7 +12,7 @@ class UserStateWriteMetricsSpec extends AnyFlatSpec with Matchers {
     val registry = new PrometheusRegistry()
     val _ = new UserStateWriteMetrics(registry, "pl")
     val text = PrometheusExposition.render(registry)
-    for (e <- Endpoint.all; o <- Outcome.all)
+    for e <- Endpoint.all; o <- Outcome.all do
       text should include (s"""kinowo_web_user_state_writes_total{country="pl",endpoint="$e",outcome="$o"} 0""")
   }
 

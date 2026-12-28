@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
 import play.api.test.{FakeRequest, Helpers}
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import services.config.{EnvConfigAdmin, EnvOverrideStore, InMemoryEnvOverrideStore, InMemoryEnvRegistryStore, MongoEnvOverrideStore, RegisteredKnob}
 import tools.Env
 
@@ -36,7 +36,7 @@ class EnvConfigControllerSpec extends AnyFlatSpec with Matchers {
 
   private val adminSession = FakeRequest().withSession("userId" -> TestAdminAction.AdminUserId)
   private def jsonReq(body: JsObject, session: Boolean = true) =
-    (if (session) adminSession else FakeRequest()).withBody(body).withHeaders("Content-Type" -> "application/json")
+    (if session then adminSession else FakeRequest()).withBody(body).withHeaders("Content-Type" -> "application/json")
 
   "GET /admin/config" should "render the page shell that polls the data feed" in {
     val (over, reg) = fixture()

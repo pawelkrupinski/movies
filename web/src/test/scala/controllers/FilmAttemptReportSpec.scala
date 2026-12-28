@@ -76,7 +76,7 @@ class FilmAttemptReportSpec extends AnyFlatSpec with Matchers {
     val bothEntered = new java.util.concurrent.CountDownLatch(2)
     def gate(): Unit = {
       bothEntered.countDown()
-      if (!bothEntered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+      if !bothEntered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) then
         fail("the two store reads ran serially — the second never started while the first was in flight")
     }
     val attemptReader = new EnrichmentAttemptReader {

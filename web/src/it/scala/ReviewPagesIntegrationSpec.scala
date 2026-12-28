@@ -10,13 +10,13 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
 import play.api.libs.json.Json
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import services.identity.{MongoIdentityModelStore, ResolverDecisionBson}
 import models.ListingKey
-import services.review._
+import services.review.*
 import tools.IsolatedMongoDatabase
-import services.{DebugMirror => DebugMirrorCollections}
+import services.{DebugMirror as DebugMirrorCollections}
 
 import java.nio.file.Files
 import java.time.{Clock, Instant, ZoneOffset}
@@ -29,7 +29,7 @@ import scala.concurrent.Await
  * leaves the queue, and stays out after a fresh store reads the history back.
  */
 class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite with tools.ScratchDirectories {
-  import ReviewFixtures._
+  import ReviewFixtures.*
 
   private val mirror  = IsolatedMongoDatabase.open(mongoTarget, "review-mirror")
   private val review  = IsolatedMongoDatabase.open(mongoTarget, "review-answers")

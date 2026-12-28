@@ -80,7 +80,7 @@ object FixtureServerMain {
       val slug = segment(path)
       country.bySlug.get(CitySlug(slug)).map { c =>
         val prefix = "/" + slug
-        (c, if (path == prefix) "/" else path.stripPrefix(prefix))
+        (c, if path == prefix then "/" else path.stripPrefix(prefix))
       }
     }
     val first = segment(p)
@@ -100,18 +100,18 @@ object FixtureServerMain {
     def schedulesFor(c: City) = service.toSchedules(c, now)
 
     def indexPageFor(c: City): String = {
-      implicit val ci: City = c
+      given ci: City = c
       views.html.repertoire(schedulesFor(c), c.cinemaDisplayNames, c.cinemaPillMap, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
         oauthProviders = oauthConfigured, renderedAt = now).body
     }
     def browsePageFor(c: City): String = {
-      implicit val ci: City = c
+      given ci: City = c
       views.html.browse(schedulesFor(c), "Filmy", minifier = tools.Minify, pinnedToday = wiring.pinnedToday, oauthProviders = oauthConfigured).body
     }
     // Mirrors `MovieController.filmBySlug`: re-slug the corpus's titles and
     // match, since the slug fold is lossy and can't be reversed.
     def filmPageFor(c: City, slug: String): String = {
-      implicit val ci: City = c
+      given ci: City = c
       schedulesFor(c).find(s => tools.Slugify(s.movie.title) == slug) match {
         case Some(s) =>
           views.html.film(s, s"http://test.local/${c.slug}/movie/$slug",
@@ -129,7 +129,7 @@ object FixtureServerMain {
     // carries a corpus here, so no film is ever showing anywhere else.
     def shapedFilmPageFor(c: City, path: String, shape: controllers.FilmSchedule => controllers.FilmSchedule,
                           otherCities: Seq[(City, String)] = Nil): String = {
-      implicit val ci: City = c
+      given ci: City = c
       // Only Poznań carries a corpus in this harness; the other cities render
       // the same empty-handed page a real unpopulated city would.
       schedulesFor(c).headOption match {
@@ -146,7 +146,7 @@ object FixtureServerMain {
     // carousel's instant-swap path (`day-carousel.js` `usesInstantDayChange`). No
     // corpus city in this fixture is remotely that size on its own.
     def manyShowtimesPageFor(c: City): String = {
-      implicit val ci: City = c
+      given ci: City = c
       val base    = schedulesFor(c)
       val bumped  = ManyShowtimesCity(base, now)
       val isLarge = controllers.MovieControllerService.totalShowtimes(bumped) >
@@ -159,7 +159,7 @@ object FixtureServerMain {
     // US city's 12-hour clock ("7:30 PM", `ClockStyle.TwelveHour`), so the browser suite can
     // drive the pills and the from-hour picker a US visitor gets. Only Poland carries a corpus.
     def usClockPageFor(c: City): String = {
-      implicit val ci: City = models.Country.UnitedStates.cities.find(_.zoneId == models.TimeZones.UsEastern)
+      given ci: City = models.Country.UnitedStates.cities.find(_.zoneId == models.TimeZones.UsEastern)
         .getOrElse(sys.error("no Eastern US city"))
       views.html.repertoire(schedulesFor(c), c.cinemaDisplayNames, c.cinemaPillMap, devMode = false, minifier = tools.Minify,
         pinnedToday = wiring.pinnedToday, oauthProviders = oauthConfigured, renderedAt = now).body
@@ -213,8 +213,8 @@ object FixtureServerMain {
         Seq("If-Modified-Since", "If-None-Match").flatMap(name => Option(exchange.getRequestHeaders.getFirst(name)).map(name -> _))*)
       val path    = exchange.getRequestURI.getPath
       val action  =
-        if (path.startsWith("/api/picker/")) Some(pickerApi.fragment(path.stripPrefix("/api/picker/"), request.getQueryString("v")))
-        else if (path == "/api/client-support") Some(clientSupportApi.clientSupport())
+        if path.startsWith("/api/picker/") then Some(pickerApi.fragment(path.stripPrefix("/api/picker/"), request.getQueryString("v")))
+        else if path == "/api/client-support" then Some(clientSupportApi.clientSupport())
         else resolve(path).flatMap { case (c, sub) => apiAction(c, sub, request) }
       action match {
         case None         => false

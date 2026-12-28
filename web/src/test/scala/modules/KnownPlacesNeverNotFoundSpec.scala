@@ -6,7 +6,7 @@ import org.apache.pekko.stream.Materializer
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import tools.SpecTimeouts
 
 import scala.concurrent.Await
@@ -43,11 +43,11 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
     ((country.cities.map(_.slug) ++ country.renamedSlugs.keys ++ country.slugAliases.keys).distinct.sorted).map(_.value)
 
   private def walk(d: CityRoutesDeployment, slugs: Seq[String]): Seq[String] =
-    for {
+    for
       slug    <- slugs
       slash   <- Seq(true, false)
       problem <- d.landsOnOk(d.path(slug, slash)).left.toSeq
-    } yield problem
+    yield problem
 
   Country.switchable.foreach { country =>
     s"Every known slug of ${country.code}" should "answer 200, or 301 onto a page that answers 200" in {
@@ -63,7 +63,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
     s"Every catalog slug of ${country.code}" should "land its listing and every API endpoint on its OWN page with a 200" in {
       val d = new CityRoutesDeployment(country)
       val mount = country.mountPath.stripSuffix("/")
-      val failures = for {
+      val failures = for
         city    <- country.cities
         slug     = InstalledBuildSlugs.of(country, city)
         sub     <- appSubPaths
@@ -71,7 +71,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
                      case Right(landed) => Option.when(landed != s"$mount/${city.slug}$sub")(s"$mount/$slug$sub → $landed")
                      case Left(problem) => Some(problem)
                    }
-      } yield problem
+      yield problem
       withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }
     }
   }
@@ -163,14 +163,14 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
 
   it should "send every slug any country answers to where the table and its fallback say, and 404 Poland's" in {
     val front = new CityRoutesDeployment(Country.Poland)
-    val failures = for {
+    val failures = for
       country <- Country.switchable
       slug    <- everySlug(country)
       owner   <- expectedOwner(slug).toSeq
       result   = front.get(s"/$slug/", host = DeploymentOrigins.apexHost)
       location = result.header.headers.get(LOCATION)
       problem <- (
-        if (owner == Country.Poland)
+        if owner == Country.Poland then
           // Poland's own: not a showtimes.cc address at all.
           Option.when(result.header.status != NOT_FOUND || location.isDefined)(
             s"/$slug/ -> ${result.header.status} $location, not a 404")
@@ -179,7 +179,7 @@ class KnownPlacesNeverNotFoundSpec extends AnyFlatSpec with Matchers with Before
           Option.when(expected.isEmpty || location != expected)(
             s"/$slug/ -> ${result.header.status} $location, not $expected")
         }).toSeq
-    } yield problem
+    yield problem
     withClue(failures.take(20).mkString("\n")) { failures.distinct shouldBe empty }
   }
 }

@@ -4,12 +4,12 @@ import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
 import play.api.test.{FakeRequest, Helpers}
 import play.twirl.api.HtmlFormat
 import services.identity.measures.ResolverDecision
 import models.ListingKey
-import services.review._
+import services.review.*
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
@@ -43,11 +43,11 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
     html should include("<h1>Rise Fly Fishing Film Tour</h1>")
     html should include(s"""<span class="tag">${cluster.basis}</span>""")
     html should include(s"<tr><th>stage</th><td>${rise.basis}")
-    for (rule <- rise.rules) html should include(esc(rule.value))
+    for rule <- rise.rules do html should include(esc(rule.value))
     html should include(s"<tr><th>runner-up</th><td>${esc(rise.candidates.head)}</td></tr>")
     html should include(s"<tr><th>vetoed by</th><td>${esc(rise.vetoedBy.get)}</td></tr>")
-    for (line <- rise.evidence) html should include(esc(line))               // the Why fold-out's trace, whole
-    for (r <- rise.refusals) html should include(esc(s"${r.rule}: ${r.why}"))
+    for line <- rise.evidence do html should include(esc(line))               // the Why fold-out's trace, whole
+    for r <- rise.refusals do html should include(esc(s"${r.rule}: ${r.why}"))
     html should include(esc(s"/debug/review/why?country=uk&cluster=${cluster.id}"))
     html should include("no row in identity-judgements.tsv")
   }
@@ -59,7 +59,7 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
     Seq("trigger", "stage", "decided_by", "score", "runner_up_tmdb", "runner_up_score", "margin", "runner_up_won", "title_rules",
       "previous_decided_by").foreach(field => query should include(s", $field"))
     query should startWith(s"""_time:30d "identity take change" country:uk venue:="${rise.listing.venue}" listing:="Rise Fly Fishing Film Tour"""")
-    for (field <- Seq("_time", "build", "kind", "tmdb_before", "tmdb_after", "basis", "rules", "runner_up")) query should include(field)
+    for field <- Seq("_time", "build", "kind", "tmdb_before", "tmdb_after", "basis", "rules", "runner_up") do query should include(field)
     html should include(s"""<pre class="logsql">${esc(query)}</pre>""")
     html should include(esc(TakeHistory(Country.UnitedKingdom, rise.listing).link))
     TakeHistory(Country.UnitedKingdom, rise.listing).link should startWith("https://logs.kinowo.net/select/vmui/#/?query=_time%3A30d%20")

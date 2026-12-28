@@ -24,7 +24,7 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
   val port: Int = serverSocket.getLocalPort
 
   DedicatedThreads.execute(() => {
-    while (running.get()) {
+    while running.get() do {
       try {
         val client = serverSocket.accept()
         DedicatedThreads.execute(() => handle(client))
@@ -36,18 +36,18 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
     try {
       val in = new BufferedReader(new InputStreamReader(client.getInputStream, StandardCharsets.UTF_8))
       val requestLine = in.readLine()
-      if (requestLine == null) return
+      if requestLine == null then return
       val headers = Iterator.continually(in.readLine()).takeWhile(l => l != null && l.nonEmpty).toList
       val out = client.getOutputStream
       val authOk = headers.exists(h =>
         h.toLowerCase(java.util.Locale.ROOT).startsWith("proxy-authorization:") && h.split(":", 2)(1).trim == expectedAuth)
-      if (!authOk) {
+      if !authOk then {
         rejectUnauthorised(out)
         return
       }
       val parts  = requestLine.split(" ")
       val method = parts(0)
-      if (method == "CONNECT") {
+      if method == "CONNECT" then {
         // The path taken for an HTTPS navigation (real prod traffic is always
         // TLS) — auth happens at the CONNECT itself, before any TLS byte is
         // exchanged with the tunnel's far end, so answering it needs no real
@@ -76,7 +76,7 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
 
   /** A plain-HTTP request relayed to its target, minus the proxy's own headers, the answer streamed back. */
   private def forward(method: String, uri: URI, headers: List[String], out: java.io.OutputStream): Unit = {
-    val targetPort = if (uri.getPort > 0) uri.getPort else 80
+    val targetPort = if uri.getPort > 0 then uri.getPort else 80
     val target = new Socket(uri.getHost, targetPort)
     try {
       val path = Option(uri.getRawQuery).fold(uri.getRawPath)(q => s"${uri.getRawPath}?$q")
@@ -89,7 +89,7 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
       val buf = new Array[Byte](8192)
       val targetIn = target.getInputStream
       var n = targetIn.read(buf)
-      while (n != -1) { out.write(buf, 0, n); n = targetIn.read(buf) }
+      while n != -1 do { out.write(buf, 0, n); n = targetIn.read(buf) }
     } finally target.close()
   }
 

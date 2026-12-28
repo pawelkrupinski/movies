@@ -9,7 +9,7 @@ import services.users.{UserStateIndexMetrics, UserStateWriteMetrics}
 import tools.CacheOccupancy
 
 import java.io.File
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Every `kinowo_web_*` family this tier REGISTERS must be drawn on a dashboard —
