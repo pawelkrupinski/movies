@@ -157,6 +157,13 @@ def launcherOptions(files: String*) = Seq(
 // worker and web modules attach the `it` config.
 lazy val IntegrationTest = config("it") extend Test
 lazy val PageTest = config("page") extend Test
+
+// What a module's `it` classpath takes beside its dependencies' and Test's own. A key of its own because stryker4s' mutation run
+// adds the integration suites to Test (scripts/code_reports.py integration_widening) and cannot read the whole
+// `IntegrationTest / unmanagedClasspath`, which holds Test's: an entry added there alone is missing from that run.
+lazy val integrationOnlyClasspath = taskKey[Classpath]("Entries of the it classpath that neither its dependencies nor Test's classpath give")
+Global / integrationOnlyClasspath := Nil
+
 // The handful of classes (TestWiring, FixtureTestWiring, ReadModelSnapshot, the
 // SameThread* determinism helpers) that e2e and web's PageTest need from worker's
 // test tree to boot the fixture pipeline — but NOT worker's other ~320 unit specs.
@@ -766,7 +773,8 @@ lazy val worker = (project in file("worker"))
     // real dependency (a script, git, a child JVM: itkit) keeps the helpers it was written with.
     IntegrationTest / unmanagedClasspath ++= (Test / fullClasspath).value,
     // …and identity's: ResolverAllocationIntegrationSpec runs identity's ResolverAllocationSpec in a child JVM.
-    IntegrationTest / unmanagedClasspath ++= (identity / Test / exportedProducts).value,
+    integrationOnlyClasspath := (identity / Test / exportedProducts).value,
+    IntegrationTest / unmanagedClasspath ++= integrationOnlyClasspath.value,
     // A handful of enrichment specs (MetacriticClientSpec, RottenTomatoesClientSpec,
     // ImdbClientSpec, ImdbIdResolverSpec) read fixtures off the CLASSPATH via
     // `getResourceAsStream("/fixtures/…")`, but those HTML captures live in the

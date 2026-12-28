@@ -140,11 +140,21 @@ class MutationReportTest(CodeReportsCase):
         widened = [a for a in argv if a.startswith("set worker / Test / ")]
         self.assertEqual([a.split(" ")[5] for a in widened], ["fullClasspath", "testGrouping", "envVars", "testOptions"])
         self.assertIn("IntegrationTest / classDirectory", widened[0])
+        self.assertIn("(worker / integrationOnlyClasspath).value", widened[0])
         self.assertIn("IntegrationTest / testGrouping", widened[1])
         self.assertIn('"TEST_DATABASE_PER_JVM" -> "true"', widened[2])
         self.assertIn('"-l", "integration.LiveSites"', widened[3])
         self.assertEqual(argv[-1], "worker/stryker")
         self.assertEqual(argv[-5:-1], widened)
+
+    def test_the_it_classpath_takes_nothing_the_widened_test_run_would_miss(self) -> None:
+        """Mutation of changed files #5: identity's test classes were on worker's `it` classpath alone, so the widened run's
+        ResolverAllocationIntegrationSpec could not load ResolverAllocationSpec and every worker mutation run failed."""
+        with open(os.path.join(code_reports.TOOLS, "build.sbt"), encoding="utf-8") as build:
+            added = re.findall(r"^ *IntegrationTest / unmanagedClasspath \++=(.*?),?$", build.read(), re.M)
+        on_test_too = {"(Test / fullClasspath).value", "(Fixtures / exportedProducts).value"}
+        self.assertTrue(added)
+        self.assertEqual({"integrationOnlyClasspath.value"}, {a.strip() for a in added} - on_test_too)
 
     def test_a_module_without_them_is_mutated_under_its_unit_specs_alone(self) -> None:
         self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
