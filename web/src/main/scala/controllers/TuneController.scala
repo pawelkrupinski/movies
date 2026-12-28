@@ -15,24 +15,19 @@ class TuneController(cc: ControllerComponents, environment: Mode, cityRequests: 
 
   /** The card tuning page: the real `_movieCard` partial(s) inside a `.tune-scope` wrapper. */
   def tune(city: String): Action[AnyContent] = Action { request =>
-    // The dev gate first: in production the page does not exist for ANY city, so
-    // the slug is not worth looking up (nor an "unknown city" answer worth giving).
-    DevMode.gate(environment) {
-      cityRequests.withCity(city, request) { c =>
-        given City = c
-        Ok(views.html.tune(TuneSamples.films))
-      }
-    }
+    tunePage(city, request)(Ok(views.html.tune(TuneSamples.films)))
   }
 
   /** The film-detail tuning page — live sliders over the real `_filmDetailContent`
    *  for the title / meta / Seanse typography. */
   def tuneFilm(city: String): Action[AnyContent] = Action { request =>
-    DevMode.gate(environment) {
-      cityRequests.withCity(city, request) { c =>
-        given City = c
-        Ok(views.html.tuneFilm(TuneSamples.film))
-      }
-    }
+    tunePage(city, request)(Ok(views.html.tuneFilm(TuneSamples.film)))
   }
+
+  /** The dev gate first: in production the page does not exist for ANY city, so the slug is not worth
+   *  looking up (nor an "unknown city" answer worth giving). */
+  private def tunePage(city: String, request: RequestHeader)(render: City ?=> Result): Result =
+    DevMode.gate(environment) {
+      cityRequests.withCity(city, request)(c => render(using c))
+    }
 }
