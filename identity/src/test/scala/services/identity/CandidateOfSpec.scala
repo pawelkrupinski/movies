@@ -34,4 +34,8 @@ class CandidateOfSpec extends AnyFlatSpec with Matchers {
     awaiting.awaitingRecord shouldBe true
     Candidate.of(TmdbId(7), hits, Answer.Known(None)).awaitingRecord shouldBe false
   }
+
+  "a candidate of no record and no hit" should "be a film of no title, nothing else stated" in {
+    Candidate.of(TmdbId(7), Nil, Answer.Failed).film shouldBe Film("", None, Nil, None, popularity = None)
+  }
 }
