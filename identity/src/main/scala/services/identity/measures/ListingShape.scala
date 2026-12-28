@@ -181,7 +181,8 @@ object ListingShape {
    *  DOOMED BEAUTY": its subject, then the film)? */
   def titledAfterPiece(raw: String, film: Film): Boolean = BillingPieces.dashedPair(raw) && {
     val titles = film.titles.map(t => withoutLeadingArticle(TitleContainment.tokens(t))).toSet
-    BillingPieces.SegmentBreak.split(raw).lastOption.exists(piece => titles.contains(withoutLeadingArticle(TitleContainment.tokens(piece))))
+    // a dashed pair has two pieces, so the last is always there
+    BillingPieces.SegmentBreak.split(raw).takeRight(1).map(piece => withoutLeadingArticle(TitleContainment.tokens(piece))).toSet.subsetOf(titles)
   }
   /** Any quotation mark a title may carry. */
   private[identity] val Quote = """[„”"“«»]""".r
