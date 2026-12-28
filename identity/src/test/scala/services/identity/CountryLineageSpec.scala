@@ -16,4 +16,10 @@ class CountryLineageSpec extends AnyFlatSpec with Matchers {
       state.spellings.foreach(name => withClue(name)(PinnedGateMeasures.countryCode(name) shouldBe None))
     }
   }
+
+  "a listing's countries" should "share a film's when ANY of them is the film's, its predecessor or its successor" in {
+    CountryLineage.share(Set("FR", "CZ"), Set("XC")) shouldBe true
+    CountryLineage.share(Set("FR", "PL"), Set("PL")) shouldBe true
+    CountryLineage.share(Set("CZ"), Set("SK")) shouldBe false
+  }
 }
