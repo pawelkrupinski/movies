@@ -57,13 +57,15 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   /** The film `imdb` is watched for: its dispatches counted, `warmed` released by the first, and the watch handle (open or the case fails). */
   private final case class Watching(dispatched: java.util.concurrent.atomic.AtomicInteger, warmed: java.util.concurrent.CountDownLatch, handle: Option[AutoCloseable])
-  private def watchingDispatchesOf(repo: services.movies.MovieChangeFeed, imdb: String): Watching = {
+  private def watchingDispatchesOf(repo: services.movies.MovieChangeFeed, imdb: String): Watching = watchingDispatchesOf(repo, imdb, () => ())
+  /** `onDispatch` runs on the feed's one apply thread, after the dispatch is counted: while it blocks, no other re-read starts. */
+  private def watchingDispatchesOf(repo: services.movies.MovieChangeFeed, imdb: String, onDispatch: () => Unit): Watching = {
     val dispatched = new java.util.concurrent.atomic.AtomicInteger(0)
     val warmed     = new java.util.concurrent.CountDownLatch(1)
     // MATCHED BY imdbId, NOT BY id: a dispatched record's id is RE-DERIVED from the stitched slots (`stitchRow`), so a film
     // whose slots carry their own title part arrives under another id than it was written under, and an id match counts
     // nothing. `imdbId` is the stable handle.
-    val handle = repo.watchChanges(r => if r.record.imdbId.contains(ImdbId(imdb)) then { dispatched.incrementAndGet(); warmed.countDown() }, _ => ())
+    val handle = repo.watchChanges(r => if r.record.imdbId.contains(ImdbId(imdb)) then { dispatched.incrementAndGet(); warmed.countDown(); onDispatch() }, _ => ())
     handle should not be empty
     Watching(dispatched, warmed, handle)
   }
@@ -795,11 +797,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // SAME FILM. Dropping the redundant WRITES cannot help here: these rows really did move.
   // The apply re-reads the film's CURRENT state, so one read after a burst sees all of it.
   //
-  // WHY THIS CANNOT REASONABLY FLAKE THE OTHER WAY. Each apply is a stitch read — a round
-  // trip strictly heavier than the single-document write that triggered it — and the burst
-  // is 80 writes deep before the stream has even delivered its first event. For the
-  // assertion below to fail, the apply thread would have to complete 80 stitch reads in
-  // less time than 80 sequential writes on the same connection took to land.
+  // THE FIRST RE-READ IS HELD until an event has ridden another one. Unheld, the burst raced the apply thread: on a loaded
+  // machine 80 sequential writes were slower than 80 re-reads, so each event found nothing pending and none coalesced
+  // (2026-12-29). Held, the second event queues a re-read and the third has to ride it, however slow the writes.
   it should "coalesce a burst of slot changes on one film into far fewer re-projections" in {
     import java.util.concurrent.TimeUnit
     import java.time.LocalDateTime
@@ -817,7 +817,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val Burst  = 80
     val Imdb   = "tt0000301"
 
-    val Watching(dispatched, warmed, handle) = watchingDispatchesOf(repo, Imdb)
+    val holdNext = new java.util.concurrent.atomic.AtomicBoolean(false)
+    val Watching(dispatched, warmed, handle) = watchingDispatchesOf(repo, Imdb, () =>
+      if holdNext.getAndSet(false) then { val _ = Eventually.poll(SpecTimeouts.Pace.toMillis, pollMs = 10)(sink.coalescedCount > 0) })
     handle should not be empty
     try {
       // The film has to EXIST for the apply's `findById` to fan anything out, and the stream
@@ -826,7 +828,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       awaitStreamLive("a warm-up event, so a low projection count below would mean nothing " +
                       "was arriving rather than that it was being coalesced",
                       warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpWrite(scr, FilmId(id)))
-      dispatched.set(0); sink.reset()
+      dispatched.set(0); sink.reset(); holdNext.set(true)
 
       // THE BURST: one film, 80 different venues, every one a genuine change.
       //
