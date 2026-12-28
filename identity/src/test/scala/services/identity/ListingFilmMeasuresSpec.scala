@@ -26,6 +26,9 @@ class ListingFilmMeasuresSpec extends AnyFlatSpec with Matchers {
   it should "change one key into another such map, any other change into an ordinary one, and leave itself alone" in {
     val moved = measures.updated("title", Measure.Category("match"))
     moved shouldBe a[ListingFilmMeasures]
+    val last = measures.updated(keys.last, Measure.Category("match"))   // every slot's key, not only the first
+    last shouldBe a[ListingFilmMeasures]
+    last(keys.last) shouldBe Measure.Category("match")
     (moved("title"), measures("title")) shouldBe (Measure.Category("match"), Measure.Number(0.0))
     val widened = measures.updated("extra", Measure.Category("x"))
     widened.size shouldBe keys.length + 1
