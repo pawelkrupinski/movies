@@ -13,9 +13,13 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from typing import Any, Dict, List, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from harness.cli_harness import commit_all, scratch_git, scratch_repo  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SETTINGS = os.path.join(REPO, ".claude", "settings.json")
@@ -40,13 +44,6 @@ def command_of(event: str, matcher: str, guard: str, mode: str = "") -> str:
     if len(found) != 1:
         raise AssertionError(f"{event} {matcher}: expected one {guard} {mode} hook, found {found}")
     return found[0]
-
-
-def git(cwd: str, *args: str) -> None:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="Spec",
-               GIT_AUTHOR_EMAIL="spec@example.test", GIT_COMMITTER_NAME="Spec", GIT_COMMITTER_EMAIL="spec@example.test")
-    subprocess.run(["git", "-C", cwd, *args], env=env, check=True, capture_output=True)
 
 
 class Wiring(unittest.TestCase):
@@ -86,14 +83,13 @@ class InstalledGuardsFire(unittest.TestCase):
         self.work = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.work, True)
         self.root, self.worktree = os.path.join(self.work, "clone"), os.path.join(self.work, "wt")
+        scratch_repo(self.root, "-b", "main")
         os.makedirs(os.path.join(self.root, ".claude"))
         shutil.copy(TABLE, os.path.join(self.root, ".claude", "guards.tsv"))
         with open(os.path.join(self.root, "a.txt"), "w") as handle:
             handle.write("a\n")
-        git(self.work, "init", "-q", "-b", "main", self.root)
-        git(self.root, "add", "-A")
-        git(self.root, "commit", "-qm", "base")
-        git(self.root, "worktree", "add", "-q", "-b", "feature", self.worktree)
+        commit_all(self.root, "base")
+        scratch_git(self.root, "worktree", "add", "-q", "-b", "feature", self.worktree)
 
     def run_hook(self, command: str, event: Dict[str, Any]) -> Tuple[int, str]:
         env = {**os.environ, "HOME": os.path.expanduser("~"), "CLAUDE_PROJECT_DIR": self.worktree,
