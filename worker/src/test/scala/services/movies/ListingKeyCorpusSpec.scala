@@ -156,8 +156,8 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
             case Seq(a, b) if publishedAsDifferentFilms(a, b) &&
               !(held.exists(s => carries(s, a) && !carries(s, b)) && held.exists(s => carries(s, b) && !carries(s, a))) =>
               s"${c.label}: ${cinema.displayName} [$key] folds \"${a.movie.title}\" " +
-                s"(${ScrapeListing.yearOf(a).getOrElse("—")}, ${a.director.mkString("/")}) with \"${b.movie.title}\" " +
-                s"(${ScrapeListing.yearOf(b).getOrElse("—")}, ${b.director.mkString("/")})"
+                s"(${ScrapeListing.yearOf(a).fold("—")(_.toString)}, ${a.director.mkString("/")}) with \"${b.movie.title}\" " +
+                s"(${ScrapeListing.yearOf(b).fold("—")(_.toString)}, ${b.director.mkString("/")})"
           }
         }
       }

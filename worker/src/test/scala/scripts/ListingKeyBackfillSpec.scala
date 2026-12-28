@@ -32,7 +32,7 @@ class ListingKeyBackfillSpec extends AnyFlatSpec with Matchers {
   it should "leave rows that already carry the right key alone, and correct one that carries a stale key" in {
     val p = plan(Seq(slotRow("a", belle, stored = Some(belleKey)), slotRow("b", belle, stored = Some("stale"))),
                  Seq(screeningRow("a", belle, stored = Some(belleKey)), screeningRow("b", belle, stored = Some("stale"))))
-    p.slotUpdates.map(_.id) shouldBe Seq(SlotKeyed.idOf(FilmId("b"), belle))
+    p.slotUpdates.map(_.id) shouldBe Seq(SlotKeyed.idOf(FilmId("b"), belle).value)
     p.screeningUpdates shouldBe Seq(Update(SlotKeyed.idOf(FilmId("b"), belle).value, Some("stale"), belleKey))
   }
 
@@ -42,7 +42,7 @@ class ListingKeyBackfillSpec extends AnyFlatSpec with Matchers {
     p.slotUpdates shouldBe empty
     p.screeningUpdates shouldBe empty
     p.slotsWithoutListing shouldBe 2
-    p.screeningsWithoutListing shouldBe Seq(SlotKeyed.idOf(FilmId("a"), "Kino Gone␟belle"), SlotKeyed.idOf(FilmId("z"), belle))
+    p.screeningsWithoutListing shouldBe Seq(SlotKeyed.idOf(FilmId("a"), "Kino Gone␟belle").value, SlotKeyed.idOf(FilmId("z"), belle).value)
   }
 
   "collisions" should "name every listing key more than one slot row claims, across films and within one" in {

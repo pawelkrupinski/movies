@@ -79,7 +79,7 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     val served = IdentityLiveDrift.asServed(resolved, judged)
     served(cadiz).film shouldBe None
     served(ingenio).basis shouldBe ResolverDecision.Basis.Withdrawn
-    served(muza).film shouldBe Some(238)
+    served(muza).film shouldBe Some(TmdbId(238))
     val slots = Seq(cadiz -> Seq("cadiz|pavarotti"), ingenio -> Seq("ingenio|pavarotti"), muza -> Seq("muza|oc"))
     val prod  = Map("cadiz|pavarotti" -> None, "ingenio|pavarotti" -> None, "muza|oc" -> Some(238))
     thePoint {

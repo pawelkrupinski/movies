@@ -152,7 +152,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     }
     (1 to 10).foreach(i => wiring.httpFetch.get(s"https://www.flicks.us/movie/paced-$i/"))
     leaf.calls shouldBe 10
-    withClue("a frozen clock asks 40, 80, 120 … ms: ") { waits.toArray.toSeq.distinct shouldBe Seq(40L) }
+    withClue("a frozen clock asks 40, 80, 120 … ms: ") { scala.jdk.CollectionConverters.IterableHasAsScala(waits).asScala.toSeq.distinct shouldBe Seq(40L) }
   }
 
   "a replay's page readers" should "read a recorded Flicks page whichever venue of the roster is on Flicks" in {
@@ -876,6 +876,6 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     replay.identityTmdbNormalizer.filed("GET", "https://api.themoviedb.org/3/search/movie?query=Dziki&language=pl-PL",
       scala.util.Success("""{"results":[{"id":1184918,"title":"Dziki robot","original_title":"The Wild Robot","release_date":"2024-09-12","popularity":23.0},""" +
         """{"id":1536001,"title":"Dziki","original_title":"Dziki","release_date":"2026-01-01","popularity":1.0}]}"""))
-    replay.storedLookups().candidates(services.identity.vocabulary.CandidateQuery.Title("Dziki")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1536001))
+    replay.storedLookups().candidates(services.identity.vocabulary.CandidateQuery.Title("Dziki")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(1536001)))
   }
 }

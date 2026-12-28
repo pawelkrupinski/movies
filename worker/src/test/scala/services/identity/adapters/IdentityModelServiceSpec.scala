@@ -232,14 +232,14 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
     world.scrape(service, Helios, Seq(movie(Helios, "Lalka")))
     service.drain()
-    filmOf(Helios) shouldBe Some(2)                                              // the dated listing's 2025 film
+    filmOf(Helios) shouldBe Some(TmdbId(2))                                              // the dated listing's 2025 film
     world.scrape(service, Multikino, Nil)                                        // Multikino's run ends; Helios bills it still
     service.drain()
     held(Multikino) should not be empty                                          // its facts kept, its showings dropped
-    filmOf(Helios) shouldBe Some(2)
+    filmOf(Helios) shouldBe Some(TmdbId(2))
     world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(1968))))  // back, its details changed
     service.drain()
-    filmOf(Multikino) shouldBe Some(1)                                           // the current data wins, never the kept copy
+    filmOf(Multikino) shouldBe Some(TmdbId(1))                                           // the current data wins, never the kept copy
     world.scrape(service, Multikino, Nil)
     world.scrape(service, Helios, Nil)                                           // no venue bills it: every fact goes
     service.drain()
@@ -260,7 +260,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     again.takeUp()
     def held(service: IdentityModelService) = service.peek(10.seconds).get.listings.map(_.key)
         held(again) should contain(keptLalka)                                                // Helios bills "Lalka": its facts stay
-    again.peek(10.seconds).get.resolution.decisions.find(_.listings.exists(_.venue == Helios.displayName)).flatMap(_.film) shouldBe Some(2)
+    again.peek(10.seconds).get.resolution.decisions.find(_.listings.exists(_.venue == Helios.displayName)).flatMap(_.film) shouldBe Some(TmdbId(2))
     world.scrape(again, Helios, Nil)                                                // no venue bills it any more
     again.drain()
     thePoint {

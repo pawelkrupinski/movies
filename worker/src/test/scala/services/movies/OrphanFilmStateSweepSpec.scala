@@ -68,7 +68,7 @@ class OrphanFilmStateSweepSpec extends AnyFlatSpec with Matchers {
   }
 
   "the key reader" should "name a film only by a TMDB key" in {
-    OrphanFilmStateSweep.tmdbIdOf("rt|tmdb:603") shouldBe Some(603)
+    OrphanFilmStateSweep.tmdbIdOf("rt|tmdb:603") shouldBe Some(TmdbId(603))
     OrphanFilmStateSweep.tmdbIdOf("rt|Matrix|1999") shouldBe None
     OrphanFilmStateSweep.tmdbIdOf("detail-page|x|tmdb:1") shouldBe None
   }

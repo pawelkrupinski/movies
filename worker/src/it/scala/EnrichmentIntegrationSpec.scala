@@ -84,7 +84,7 @@ class EnrichmentIntegrationSpec extends AnyFlatSpec with Matchers with ParallelT
 
   "TMDB resolution" should "find a TMDB id for each known Polish title" in viaTmdb {
     knownFilms.foreach { case (title, year) =>
-      withClue(s"$title (${year.getOrElse("?")}): ") {
+      withClue(s"$title (${year.fold("?")(_.toString)}): ") {
         val hit = resolve(title, year)
         hit       should not be empty
         info(s"  TMDB id for $title = ${hit.get.id}")
@@ -94,7 +94,7 @@ class EnrichmentIntegrationSpec extends AnyFlatSpec with Matchers with ParallelT
 
   "TmdbClient.imdbId" should "follow a TMDB id to a valid IMDb id" in viaTmdb {
     knownFilms.foreach { case (title, year) =>
-      withClue(s"$title (${year.getOrElse("?")}): ") {
+      withClue(s"$title (${year.fold("?")(_.toString)}): ") {
         val imdbId = resolve(title, year).map(_.id).flatMap(tmdb.imdbId)
         imdbId                       should not be empty
         imdbId.get.value             should startWith ("tt")

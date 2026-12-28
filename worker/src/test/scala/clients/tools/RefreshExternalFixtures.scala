@@ -59,8 +59,8 @@ final class RefreshExternalFixtures extends tools.FixtureTestWiring("08-06-2026"
     val done = new java.util.concurrent.atomic.AtomicInteger(0)
     rows.foreach { row =>
       Try(fullySyncOne(row.title, row.year)) match {
-        case scala.util.Success(_)  => done.incrementAndGet()
-        case scala.util.Failure(ex) => println(s"  FAIL '${row.title}' (${row.year.getOrElse("?")}): ${ex.getMessage}")
+        case scala.util.Success(_)  => { done.incrementAndGet(); () }
+        case scala.util.Failure(ex) => println(s"  FAIL '${row.title}' (${row.year.fold("?")(_.toString)}): ${ex.getMessage}")
       }
     }
     println(s"Refresh: done — ${done.get}/${rows.size} rows enriched.")

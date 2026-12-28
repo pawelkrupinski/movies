@@ -60,7 +60,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       // listener only counts deliveries, so liveness is established by DELIVERY, not by a nap.
       val dispatched = new AtomicInteger(0)
       val projecting = repository.watchUpserts(projector.onMovieUpsert)
-      val counting   = repository.watchChanges(r => if (r.record.tmdbId.contains(Tmdb)) dispatched.incrementAndGet(), _ => ())
+      val counting   = repository.watchChanges(r => if (r.record.tmdbId.contains(TmdbId(Tmdb))) dispatched.incrementAndGet(), _ => ())
       projecting should not be empty
       try {
         // The film at ONE venue, projected — the state every one of the prod pairs was in.

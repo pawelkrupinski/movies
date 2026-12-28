@@ -34,7 +34,7 @@ class ProdDriftProofSpec extends AnyFlatSpec with Matchers {
     val rows = ReadModelProjection.screenings(stored)
 
     withClue(s"computed rows: $rows: ") {
-      rows.map(_._id) shouldBe Seq("troy|2004|london|Prince Charles London")
+      rows.map(_._id) shouldBe Seq(ScreeningId("troy|2004|london|Prince Charles London"))
       rows.head.showtimes.map(_.dateTime.toString) shouldBe Seq("2026-11-14T11:45")
     }
     // The phantom Riverside Studios row is simply absent from a fresh projection —
@@ -53,7 +53,7 @@ class ProdDriftProofSpec extends AnyFlatSpec with Matchers {
 
     val rows = ReadModelProjection.screenings(stored)
 
-    rows.map(_._id) shouldBe Seq("2046|2004|london|Prince Charles London")
+    rows.map(_._id) shouldBe Seq(ScreeningId("2046|2004|london|Prince Charles London"))
     rows.head.showtimes.map(_.dateTime.toString) shouldBe Seq("2026-11-29T14:35")
   }
 
@@ -69,7 +69,7 @@ class ProdDriftProofSpec extends AnyFlatSpec with Matchers {
 
     val rows = ReadModelProjection.screenings(stored)
 
-    rows.map(_._id) shouldBe Seq("glastonbury|2006|portsmouth|Southsea Cinema & Arts Centre")
+    rows.map(_._id) shouldBe Seq(ScreeningId("glastonbury|2006|portsmouth|Southsea Cinema & Arts Centre"))
     rows.head.showtimes.map(_.dateTime.toString) shouldBe Seq("2026-09-23T19:00")
   }
 

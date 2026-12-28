@@ -221,7 +221,7 @@ object UnmatchedClusters {
       val imdb = d.fallback.filter(_.source == "imdb").map(_.id)
         .orElse(record.filter(_.imdbNumber > 0).map(f => f"tt${f.imdbNumber}%07d"))
         .orElse(d.explanation.lastOption.collect { case NamedImdb(id) => id })
-      val title = record.map(f => s"${f.title} (${f.year.getOrElse("?")})").getOrElse(d.explanation.lastOption.getOrElse(""))
+      val title = record.map(f => s"${f.title} (${f.year.fold("?")(_.toString)})").getOrElse(d.explanation.lastOption.getOrElse(""))
       val standsOn = d.fallback.filter(_.source != "imdb").map(taken => s"${taken.source}:${taken.id}")
       d.members.flatMap(byKey.get).map(l => Take(capture.country.code, l.venue, l.rawTitle, d.film, imdb, d.basis.toString, title, d.agreed, standsOn,
         d.explanation))

@@ -138,17 +138,17 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   private val sites = Seq(
     Site("Metacritic", mcRows,
       (cache, cadence) => SiteRatingsOf.metacritic(cache, disabledTmdb, new MetacriticClient(site(mcRoutes)), cadenceRecorder = cadence),
-      r => s"url=${r.metacriticUrl.getOrElse("-")} score=${r.metascore.getOrElse("-")}"),
+      r => s"url=${r.metacriticUrl.getOrElse("-")} score=${r.metascore.fold("-")(_.toString)}"),
     Site("RT", rtRows,
       (cache, cadence) => SiteRatingsOf.rottenTomatoes(cache, disabledTmdb, new RottenTomatoesClient(site(rtRoutes)), cadenceRecorder = cadence),
-      r => s"url=${r.rottenTomatoesUrl.getOrElse("-")} score=${r.rottenTomatoes.getOrElse("-")}"),
+      r => s"url=${r.rottenTomatoesUrl.getOrElse("-")} score=${r.rottenTomatoes.fold("-")(_.toString)}"),
     Site("Filmweb", fwRows,
       (cache, cadence) => SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(site(fwRoutes)),
-        onImdbIdMissing = (title, year, search) => imdbMissing.add(s"$title|${year.getOrElse("-")}|$search"), cadenceRecorder = cadence),
-      r => s"url=${r.filmwebUrl.getOrElse("-")} rating=${r.filmwebRating.getOrElse("-")} slot=${r.data.get(Filmweb).getOrElse("-")}"),
+        onImdbIdMissing = (title, year, search) => imdbMissing.add(s"$title|${year.fold("-")(_.toString)}|$search"), cadenceRecorder = cadence),
+      r => s"url=${r.filmwebUrl.getOrElse("-")} rating=${r.filmwebRating.fold("-")(_.toString)} slot=${r.data.get(Filmweb).fold("-")(_.toString)}"),
     Site("IMDb", imdbRows,
       (cache, cadence) => ImdbSourcesOf.ratings(cache, new ImdbClient(http = imdbHttp), cadence),
-      r => s"id=${r.imdbId.getOrElse("-")} rating=${r.imdbRating.getOrElse("-")} slot=${r.data.get(Imdb).getOrElse("-")}"))
+      r => s"id=${r.imdbId.fold("-")(_.toString)} rating=${r.imdbRating.fold("-")(_.toString)} slot=${r.data.get(Imdb).fold("-")(_.toString)}"))
 
   private val imdbMissing = new ConcurrentLinkedQueue[String]
 
@@ -165,7 +165,7 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
       val refresher = site.build(cache, cadenceInto(cadence))
       val key = cache.keyOf(row.title, row.year)
       val answered = answer(refresher.refreshOneSync(key))
-      Seq(s"${site.name} row '${row.title}' (${row.year.getOrElse("-")}): $answered; " +
+      Seq(s"${site.name} row '${row.title}' (${row.year.fold("-")(_.toString)}): $answered; " +
         s"${cache.get(key).fold("gone")(site.owned)}; writes=${repository.upserts.size}" + cadenceSuffix(cadence)) ++
         drainMissing().map(m => s"  imdb-missing $m")
     }

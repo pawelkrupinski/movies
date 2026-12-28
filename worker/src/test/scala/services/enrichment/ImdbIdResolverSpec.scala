@@ -79,7 +79,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
 
     eventually {
-      cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt17490712")
+      cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId) shouldBe Some(ImdbId("tt17490712"))
     }
   }
 
@@ -90,7 +90,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(
       Seq(("Mortal Kombat", Some(1995), holder), ("Mortal Kombat 2", Some(2026), seeking)), normalizer = titleNormalizer))
     mortalKombat2IdAfterMissing(cache) shouldBe None
-    cache.get(cache.keyOf("Mortal Kombat", Some(1995))).flatMap(_.imdbId) shouldBe Some("tt17490712")
+    cache.get(cache.keyOf("Mortal Kombat", Some(1995))).flatMap(_.imdbId) shouldBe Some(ImdbId("tt17490712"))
   }
 
   it should "leave a row with no TMDB id to the identity resolver's fallback source, and a TMDB-linked row's id as it is" in {
@@ -118,7 +118,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     bus.subscribe(resolver.onImdbIdMissing)
     bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
     resolver.drain()
-    cache.get(key).flatMap(_.imdbId) shouldBe Some("tt0000001")
+    cache.get(key).flatMap(_.imdbId) shouldBe Some(ImdbId("tt0000001"))
   }
 
   /**
@@ -150,7 +150,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
     eventually {
       cache.get(cache.keyOf("Ghost in the Shell | Kino Azji", Some(1995))).flatMap(_.imdbId) shouldBe
-        Some("tt0113568")
+        Some(ImdbId("tt0113568"))
     }
   }
 
@@ -184,7 +184,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     down.set(false)
     scheduler.advance(java.time.Duration.ofHours(1)); resolver.drain()
     thePoint {
-      cache.get(key).flatMap(_.imdbId) shouldBe Some("tt17490712")
+      cache.get(key).flatMap(_.imdbId) shouldBe Some(ImdbId("tt17490712"))
     }
   }
 
@@ -261,7 +261,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       else """{"d":[]}"""))
 
     resolver.resolveSync("Mortal Kombat 2", Some(2026), "Mortal Kombat 2")
-    cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt17490712")
+    cache.get(cache.keyOf("Mortal Kombat 2", Some(2026))).flatMap(_.imdbId) shouldBe Some(ImdbId("tt17490712"))
   }
 
   it should "no-op when the suggestion endpoint returns nothing usable" in {
@@ -434,7 +434,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     bus.publish(ImdbIdMissing("Popiół i diament", Some(1958), "Ashes and Diamonds"))
 
     eventually {
-      cache.get(cache.keyOf("Popiół i diament", Some(1958))).flatMap(_.imdbId) shouldBe Some("tt0052080")
+      cache.get(cache.keyOf("Popiół i diament", Some(1958))).flatMap(_.imdbId) shouldBe Some(ImdbId("tt0052080"))
     }
   }
 
@@ -469,7 +469,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
     eventually {
       val row = cache.get(cache.keyOf("Matrix", Some(1999)))
-      row.flatMap(_.imdbId) shouldBe Some("tt0133093")
+      row.flatMap(_.imdbId) shouldBe Some(ImdbId("tt0133093"))
     }
     val row = cache.get(cache.keyOf("Matrix", Some(1999)))
     row.flatMap(_.rottenTomatoesUrl) shouldBe None
@@ -533,7 +533,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     bus.subscribe(resolver.onImdbIdMissing)
     bus.publish(ImdbIdMissing("Nasz Film", Some(2026), "Nasz Film"))
     eventually {
-      cache.get(cache.keyOf("Nasz Film", Some(2026))).flatMap(_.imdbId) shouldBe Some("tt9999999")
+      cache.get(cache.keyOf("Nasz Film", Some(2026))).flatMap(_.imdbId) shouldBe Some(ImdbId("tt9999999"))
     }
   }
 }

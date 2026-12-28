@@ -376,7 +376,7 @@ object FamilyConvergence {
 
   /** Each family's walk: what a change reaching its rules costs (scripts/ci/family_reach.py prices a commit by it). */
   private def walksTsv(run: Run): String =
-    ("family\ttier\tsubsets\tseconds\tflips\trules" +: run.verdicts.map(v => Seq(v.family, v.tier, v.subsets, "%.2f".formatLocal(java.util.Locale.ROOT, v.seconds), v.flips.size,
+    ("family\ttier\tsubsets\tseconds\tflips\trules" +: run.verdicts.map(v => Seq[Any](v.family, v.tier, v.subsets, "%.2f".formatLocal(java.util.Locale.ROOT, v.seconds), v.flips.size,
       v.rules.mkString(" ")).map(_.toString.replace('\t', ' ').replace('\n', ' ')).mkString("\t"))).mkString("", "\n", "\n")
 
   /** Each committed slice's families checked in turn (a verdict cached for the next), the slices' flips written as

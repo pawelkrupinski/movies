@@ -29,6 +29,6 @@ class ShareCardEvictionSpec extends AnyFlatSpec with Matchers {
     val live = LiveShareCards.Films(
       refs = Seq(ShareCardRef(CardId("on"), Some("x")), ShareCardRef(CardId("off"), Some("y")), ShareCardRef(CardId("offKept"), Some("z")), ShareCardRef(CardId("offNone"), None)),
       screened = Set(CardId("on")), complete = true, tokens = Set.empty)
-    ShareCardJanitor.dangling(live, Set("on", "off", "offNone")) shouldBe Seq("off")
+    ShareCardJanitor.dangling(live, Set(CardId("on"), CardId("off"), CardId("offNone"))) shouldBe Seq(CardId("off"))
   }
 }

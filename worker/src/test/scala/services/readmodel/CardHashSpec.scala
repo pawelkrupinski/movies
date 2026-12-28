@@ -30,7 +30,7 @@ class CardHashSpec extends AnyFlatSpec with Matchers {
     case Some(_)            => None
     case None               => Some("·")
     case m: Map[?, ?]       => m.asInstanceOf[Map[Any, Any]] + ("·" -> "·")
-    case s: Seq[?]          => s :+ "·"
+    case s: Seq[?]          => s.appended[Any]("·")
     case d: Double          => d + 1
     case i: Int             => i + 1
     case b: Boolean         => !b

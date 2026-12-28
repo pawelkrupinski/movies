@@ -72,7 +72,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     val body = FixtureFile.resource(MortalKombatFixture)
     // Mortal Kombat II (2026, movie) is the obvious hit; two video-game
     // entries share the title but must be filtered by qid.
-    client.parseSuggestions(body, "Mortal Kombat II", Some(2026)) shouldBe Some("tt17490712")
+    client.parseSuggestions(body, "Mortal Kombat II", Some(2026)) shouldBe Some(ImdbId("tt17490712"))
   }
 
   /** This reached production. `Bodyguard` — screening across ~20 Helios venues in August
@@ -91,7 +91,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
   it should "pick the article-variant when the year says which film it is" in {
     val body = FixtureFile.resource(BodyguardFixture)
     // "The Bodyguard" (1992) is the Polish "Bodyguard"; the bare-title movie here is 2011.
-    client.parseSuggestions(body, "Bodyguard", Some(1992)) shouldBe Some("tt0103855")
+    client.parseSuggestions(body, "Bodyguard", Some(1992)) shouldBe Some(ImdbId("tt0103855"))
   }
 
   /** The guard on the refusal: widening what counts as a match must not make the client
@@ -102,7 +102,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
          {"id":"tt14883538","l":"Arco","q":"feature","qid":"movie","rank":1,"y":2025},
          {"id":"nm0215336","l":"Jonathan Del Arco","q":"actor","qid":"name"}
        ]}"""
-    client.parseSuggestions(body, "Arco", None) shouldBe Some("tt14883538")
+    client.parseSuggestions(body, "Arco", None) shouldBe Some(ImdbId("tt14883538"))
   }
 
   /** The PL hard cluster "Opętanie | klasyka w 4k" (Kino 1410, no year, no director):
@@ -115,7 +115,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     val body = FixtureFile.resource("/fixtures/imdb/suggestion_opetanie.json")
     client.parseSuggestions(body, "Opętanie", None) shouldBe None
     // With a year the ranking is evidence again, and it still binds.
-    client.parseSuggestions(body, "Opętanie", Some(1973)) shouldBe Some("tt0070486")
+    client.parseSuggestions(body, "Opętanie", Some(1973)) shouldBe Some(ImdbId("tt0070486"))
   }
 
   /** The UK hard clusters: an RBO Cinema Season 2026-27 relay, its banner stripped to the work's
@@ -132,9 +132,9 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     // something else: "It (1990)" answers the 1990 miniseries first, then "Strike It Rich" (1990).
     client.parseSuggestions(FixtureFile.resource("/fixtures/imdb/suggestion_it_1990.json"), "It (1990)", Some(1990)) shouldBe None
     // A near year still binds: production vs release year.
-    client.parseSuggestions(FixtureFile.resource("/fixtures/imdb/suggestion_it.json"), "It", Some(2018)) shouldBe Some("tt1396484")
+    client.parseSuggestions(FixtureFile.resource("/fixtures/imdb/suggestion_it.json"), "It", Some(2018)) shouldBe Some(ImdbId("tt1396484"))
     client.parseSuggestions(FixtureFile.resource("/fixtures/imdb/suggestion_alices_adventures_in_wonderland.json"),
-      "Alice's Adventures in Wonderland", Some(1972)) shouldBe Some("tt0068190")
+      "Alice's Adventures in Wonderland", Some(1972)) shouldBe Some(ImdbId("tt0068190"))
   }
 
   it should "filter out non-movie entries (video games, TV series) even when the title matches" in {
@@ -143,7 +143,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
          {"id":"tt0203703","l":"Mortal Kombat II","q":"video game","qid":"videoGame","rank":21499,"y":1993},
          {"id":"tt17490712","l":"Mortal Kombat II","q":"feature","qid":"movie","rank":3,"y":2026}
        ]}"""
-    client.parseSuggestions(body, "Mortal Kombat II", None) shouldBe Some("tt17490712")
+    client.parseSuggestions(body, "Mortal Kombat II", None) shouldBe Some(ImdbId("tt17490712"))
   }
 
   it should "filter out non-tt ids (imdbpicks / lists / persons) even when the title matches" in {
@@ -163,8 +163,8 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
          {"id":"tt2026","l":"Same Title","q":"feature","qid":"movie","rank":50,"y":2026},
          {"id":"tt1995","l":"Same Title","q":"feature","qid":"movie","rank":100,"y":1995}
        ]}"""
-    client.parseSuggestions(body, "Same Title", Some(2026)) shouldBe Some("tt2026")
-    client.parseSuggestions(body, "Same Title", Some(1995)) shouldBe Some("tt1995")
+    client.parseSuggestions(body, "Same Title", Some(2026)) shouldBe Some(ImdbId("tt2026"))
+    client.parseSuggestions(body, "Same Title", Some(1995)) shouldBe Some(ImdbId("tt1995"))
   }
 
   it should "return None when nothing exact-matches the query (no wild guessing)" in {
@@ -180,7 +180,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     // "Kumotry" (PL, 2025) has no exact-title entry — IMDb lists it as
     // "Double Trouble". It is the top movie suggestion and its year matches,
     // so we bind to it rather than dropping the IMDb rating entirely.
-    client.parseSuggestions(body, "Kumotry", Some(2025)) shouldBe Some("tt36396038")
+    client.parseSuggestions(body, "Kumotry", Some(2025)) shouldBe Some(ImdbId("tt36396038"))
   }
 
   it should "NOT take the #1 hit when its year contradicts the query year" in {
@@ -205,13 +205,13 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
          {"id":"tt0001","l":"Some Other Title","q":"feature","qid":"movie","rank":5,"y":2025},
          {"id":"tt0002","l":"Exact","q":"feature","qid":"movie","rank":900,"y":2025}
        ]}"""
-    client.parseSuggestions(body, "Exact", Some(2025)) shouldBe Some("tt0002")
+    client.parseSuggestions(body, "Exact", Some(2025)) shouldBe Some(ImdbId("tt0002"))
   }
 
   it should "tolerate entries missing optional fields (rank, year)" in {
     val body =
       """{"d":[{"id":"tt2026","l":"Same Title","q":"feature","qid":"movie"}]}"""
-    client.parseSuggestions(body, "Same Title", None) shouldBe Some("tt2026")
+    client.parseSuggestions(body, "Same Title", None) shouldBe Some(ImdbId("tt2026"))
   }
 
   it should "return None for bodies with no suggestions" in {
@@ -241,14 +241,14 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
   it should "fold dash variants so an en-dash query matches a hyphen IMDb title" in {
     val body =
       """{"d":[{"id":"tt0145487","l":"Spider-Man","q":"feature","qid":"movie","rank":3,"y":2002}]}"""
-    client.parseSuggestions(body, "Spider–Man", None) shouldBe Some("tt0145487")
+    client.parseSuggestions(body, "Spider–Man", None) shouldBe Some(ImdbId("tt0145487"))
   }
 
   "suggestedIds" should "follow IMDb's movie suggestions whatever title it displays them under" in {
     // Captured from https://v3.sg.media-imdb.com/suggestion/s/Super+futrzak+i+złośliwa+wiewiórka.json (recording
     // 36807940234): IMDb matched the Polish title and displays the Finnish original, "Supermarsu ja suuri huijaus".
     val c = new ImdbClient(http = RoutingHttpFetch.getOnly(Seq("v3.sg.media-imdb.com/suggestion/" -> FixtureFile.resource("/fixtures/imdb/suggestion_superfutrzak.json"))))
-    c.suggestedIds("Super futrzak i złośliwa wiewiórka") shouldBe Seq("tt35166699")
+    c.suggestedIds("Super futrzak i złośliwa wiewiórka") shouldBe Seq(ImdbId("tt35166699"))
     c.suggestedIds("  ") shouldBe Nil
   }
 
@@ -264,7 +264,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
   "findId" should "hit the suggestion endpoint and return the parsed tt-id" in {
     val fixture = FixtureFile.resource(MortalKombatFixture)
     val c = new ImdbClient(http = RoutingHttpFetch.getOnly(Seq("v3.sg.media-imdb.com/suggestion/" -> fixture)))
-    c.findId("Mortal Kombat II", Some(2026)) shouldBe Some("tt17490712")
+    c.findId("Mortal Kombat II", Some(2026)) shouldBe Some(ImdbId("tt17490712"))
   }
 
   // Was "swallow network / HTTP failures and return None" — the behaviour the
@@ -287,7 +287,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     val body =
       """{"d":[{"id":"tt39637392","l":"Chlopiec na krancach swiata","q":"feature","qid":"movie","rank":1,"y":2025}]}"""
     // year=2026 but IMDb says 2025 — distance 1, still the best candidate
-    client.parseSuggestions(body, "Chłopiec na krańcach świata", Some(2026)) shouldBe Some("tt39637392")
+    client.parseSuggestions(body, "Chłopiec na krańcach świata", Some(2026)) shouldBe Some(ImdbId("tt39637392"))
   }
 
   it should "deburr suggestion titles when applying the exact-match filter" in {
@@ -296,7 +296,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
          {"id":"tt111","l":"Basia. Radze sobie!","q":"feature","qid":"movie","rank":1,"y":2025},
          {"id":"tt222","l":"Unrelated Film","q":"feature","qid":"movie","rank":2,"y":2025}
        ]}"""
-    client.parseSuggestions(body, "Basia. Radzę sobie!", Some(2025)) shouldBe Some("tt111")
+    client.parseSuggestions(body, "Basia. Radzę sobie!", Some(2025)) shouldBe Some(ImdbId("tt111"))
   }
 
   // ── Director disambiguation ────────────────────────────────────────────────
@@ -339,13 +339,13 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "use director to identify a film listed under a different title on IMDb" in {
     val found = akaFilmDirectedBy("Jakub Pączek").findId("Nasz Film", Some(2026), Set("Jakub Pączek"))
-    found shouldBe Some("tt9999999")
+    found shouldBe Some(ImdbId("tt9999999"))
   }
 
   it should "deburr director names on both sides when disambiguating" in {
     // IMDb stores director name without diacritics; our record has Polish diacritics
     val found = akaFilmDirectedBy("Jakub Paczek").findId("Nasz Film", Some(2026), Set("Jakub Pączek"))
-    found shouldBe Some("tt9999999")
+    found shouldBe Some(ImdbId("tt9999999"))
   }
 
   it should "match a director written surname-first, or misspelt by a letter, when disambiguating" in {
@@ -354,8 +354,8 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     // folded strings saw a different person both times and refused the film.
     def resolving(imdbDirector: String, ours: String) =
       akaFilmDirectedBy(imdbDirector).findId("Nasz Film", Some(2026), Set(ours))
-    resolving("Ildikó Enyedi", "Enyedi Ildikó")  shouldBe Some("tt9999999")
-    resolving("Paul Verhoeven", "Paul Verhoven") shouldBe Some("tt9999999")
+    resolving("Ildikó Enyedi", "Enyedi Ildikó")  shouldBe Some(ImdbId("tt9999999"))
+    resolving("Paul Verhoeven", "Paul Verhoven") shouldBe Some(ImdbId("tt9999999"))
   }
 
   it should "return None when no candidate's director matches" in {
@@ -441,7 +441,7 @@ class ImdbClientSpec extends AnyFlatSpec with Matchers {
     val film = ImdbClient.identityRecordIn(play.api.libs.json.Json.parse(body))
     film.map(f => (f.title, f.originalTitle, f.year, f.runtime, f.directors, f.countries)) shouldBe
       Some(("Kuzma", Some("Kuzma"), Some(2026), None, Some(Seq("Artem Hryhorian")), Some(Seq("UA"))))
-    ImdbClient.identityRecordId(ImdbClient.identityRecordBody(ImdbId("tt43338336"))) shouldBe Some("tt43338336")
+    ImdbClient.identityRecordId(ImdbClient.identityRecordBody(ImdbId("tt43338336"))) shouldBe Some(ImdbId("tt43338336"))
     ImdbClient.identityRecordId(ImdbClient.titlesQueryBody(ImdbId("tt43338336"))) shouldBe None
   }
 

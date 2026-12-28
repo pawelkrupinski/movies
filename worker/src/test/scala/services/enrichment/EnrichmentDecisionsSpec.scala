@@ -24,8 +24,8 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
   "ImdbIdRecovery.decide" should "resolve a found id into a write that keeps an id another writer landed" in {
     val outcome = ImdbIdRecovery.decide(Some(ImdbId("tt9")), key("A"), searching, Nil, "a")
     outcome.refused shouldBe false
-    outcome.write.map(_(searching).imdbId) shouldBe Some(Some("tt9"))
-    outcome.write.map(_(searching.copy(imdbId = Some(ImdbId("tt1")))).imdbId) shouldBe Some(Some("tt1"))
+    outcome.write.map(_(searching).imdbId) shouldBe Some(Some(ImdbId("tt9")))
+    outcome.write.map(_(searching.copy(imdbId = Some(ImdbId("tt1")))).imdbId) shouldBe Some(Some(ImdbId("tt1")))
   }
 
   it should "refuse an id another film holds, but not the same TMDB film's own row" in {

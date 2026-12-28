@@ -379,7 +379,7 @@ trait TestWiring extends WorkerWiring {
     val handled = new java.util.concurrent.atomic.AtomicInteger(0)
     drainQueue("rating-sync") { task =>
       ratingHandlerByType.get(task.taskType).map { h =>
-        try { lastRatingRound.add(task -> h.handle(task).toString); handled.incrementAndGet() }
+        try { lastRatingRound.add(task -> h.handle(task).toString); handled.incrementAndGet(); () }
         catch { case e: Exception => lastRatingRound.add(task -> s"threw ${e.getClass.getSimpleName}: ${e.getMessage}"); () }
       }.isDefined
     }

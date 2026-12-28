@@ -432,7 +432,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val hosts  = Map(QuestionMemory.TmdbHost -> (3, 1, 0), "imdb" -> (0, 4, 0))
     thePoint {
       LookupFillLedger.givenUp(Seq((a, None, giveUp), (b, None, giveUp - 1), (c, Some("imdb"), giveUp), (d, None, giveUp)), hosts) shouldBe
-        Seq(1 -> giveUp)
+        Seq(TmdbId(1) -> giveUp)
     }
   }
 }

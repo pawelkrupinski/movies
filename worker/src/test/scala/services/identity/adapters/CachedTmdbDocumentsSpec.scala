@@ -70,9 +70,9 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val w = new World
     (1 to 20).foreach(i => w.store.question(TmdbStore.titleSearchId(language, s"Film $i"), Seq(hit(100 + i, s"Film $i"))))
     val queries = (1 to 20).map(i => CandidateQuery.Title(s"Film $i")) :+ CandidateQuery.Title("Never asked TMDB")
-    w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(100 + i))) :+ None
+    w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(TmdbId(100 + i)))) :+ None
     w.backend.drain() should not be empty
-    w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(100 + i))) :+ None
+    w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(TmdbId(100 + i)))) :+ None
     w.backend.drain() shouldBe empty
   }
 
@@ -81,13 +81,13 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val search = TmdbStore.titleSearchId(language, "Lalka")
     w.store.question(search, Seq(hit(1018, "Lalka")))
     val queries = Seq(CandidateQuery.Title("Lalka"), CandidateQuery.Title("Nowa"))
-    w.tick(queries) shouldBe Seq(Some(Seq(1018)), None)
+    w.tick(queries) shouldBe Seq(Some(Seq(TmdbId(1018))), None)
     w.backend.drain()
     // The refresh: the search now names a second film, and a question never answered gets its answer.
     w.store.question(search, Seq(hit(1018, "Lalka"), hit(2001, "Lalka 2")))
     w.store.question(TmdbStore.titleSearchId(language, "Nowa"), Seq(hit(3003, "Nowa")))
     thePoint {
-      w.tick(queries) shouldBe Seq(Some(Seq(1018, 2001)), Some(Seq(3003)))
+      w.tick(queries) shouldBe Seq(Some(Seq(TmdbId(1018), TmdbId(2001))), Some(Seq(TmdbId(3003))))
       w.backend.drain().toSet shouldBe Set(search, TmdbStore.titleSearchId(language, "Nowa"), "2001", "3003")
     }
   }
@@ -115,7 +115,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     w.heldNoAnswer(TmdbKind.Film, "1018")
     w.backend.drain()
     thePoint {
-      w.tick(Seq(q)) shouldBe Seq(Some(Seq(1018)))
+      w.tick(Seq(q)) shouldBe Seq(Some(Seq(TmdbId(1018))))
       w.backend.drain() shouldBe empty                                  // the hit is held, so nothing is read again
     }
   }

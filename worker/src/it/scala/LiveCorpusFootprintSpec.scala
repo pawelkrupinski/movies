@@ -37,7 +37,7 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
     (0 until Films).filterNot(n => live.candidate(TmdbId(FirstId + n)).isDefined) shouldBe empty
     // Counted from the corpus itself, not as a heap-wide delta: `itAll` runs suites in parallel in
     // one JVM, and their Integers landed in a heap-wide count (21,242 for this 12,000 once).
-    val kept  = Reachable.count(live, outside = Seq(Lookups, normalizer))
+    val kept  = Reachable.count(live, outside = Seq[AnyRef](Lookups, normalizer))
     val boxed = kept.getOrElse("java.lang.Integer", 0L)
     // Ten per film before (six film-keyed maps, the nodes' reached films, the queries' named films,
     // the small per-key Sets); four now — only the per-key Sets, which need set semantics, box still.

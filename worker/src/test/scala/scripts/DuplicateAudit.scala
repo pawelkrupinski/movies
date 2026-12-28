@@ -89,7 +89,7 @@ object DuplicateAudit {
       unsafe.toSeq.sortBy(-_._2.size).foreach { case (key, group) =>
         println(s"  key='$key'  rows=${group.size}  imdbIds=${group.flatMap(_.record.imdbId).toSet.mkString(", ")}")
         group.foreach(r =>
-          println(s"    · '${r.title}' (${r.year.getOrElse("?")})  imdb=${r.record.imdbId.getOrElse("—")}  director=${if (r.record.director.nonEmpty) r.record.director.mkString(", ") else "—"}")
+          println(s"    · '${r.title}' (${r.year.fold("?")(_.toString)})  imdb=${r.record.imdbId.fold("—")(_.toString)}  director=${if (r.record.director.nonEmpty) r.record.director.mkString(", ") else "—"}")
         )
       }
     }

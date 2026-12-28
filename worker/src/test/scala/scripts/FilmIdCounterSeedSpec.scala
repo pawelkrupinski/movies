@@ -19,8 +19,8 @@ class FilmIdCounterSeedSpec extends AnyFlatSpec with Matchers {
       Seq(row("belle|2013", belle), row("belle|2013", Tmdb.displayName), row("orphan|2020", Tmdb.displayName)),
       movieIds = Seq("belle|2013", "slotless|2021"))
     films.map(f => f.id -> f.listings) shouldBe Seq(
-      "belle|2013"    -> ListingKey.ofSlotRow(belle, slot).toSet,
-      "orphan|2020"   -> Set.empty,
-      "slotless|2021" -> Set.empty)
+      FilmId("belle|2013")    -> ListingKey.ofSlotRow(belle, slot).toSet,
+      FilmId("orphan|2020")   -> Set.empty,
+      FilmId("slotless|2021") -> Set.empty)
   }
 }

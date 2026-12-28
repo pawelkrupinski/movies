@@ -68,7 +68,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val (repository, written) = InMemoryMovieRepository.afterFirstScan(titleNormalizer) { repository =>
       repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
       projectorOver(repository, rm)
-        .onMovieUpsert(repository.findAll().find(_.record.tmdbId.contains(2)).get)
+        .onMovieUpsert(repository.findAll().find(_.record.tmdbId.contains(TmdbId(2))).get)
     }
     seedFoo(repository)
     val projector = projectorOver(repository, rm)
@@ -121,7 +121,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     paused.repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     val projector = projectorOver(paused.repository, rm)
-    val bar       = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
+    val bar       = paused.repository.findAll().find(_.record.tmdbId.contains(TmdbId(2))).get
     paused.repository.findAll().foreach(projector.onMovieUpsert)
     paused.repository.delete(bar.id)                                     // gone when the sweep reads, its card still served
     val sweeping  = startedPruneSweepOf(projector)
@@ -129,7 +129,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
       paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       // Bar is back, and the stream applies it while the sweep is past its read: the sweep's scan never saw it.
       paused.repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
-      val back = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
+      val back = paused.repository.findAll().find(_.record.tmdbId.contains(TmdbId(2))).get
       val applying = DedicatedThreads.unstarted("stream-apply", () => projector.onMovieUpsert(back))
       applying.start()
       applying.join(paused.bound)
@@ -157,7 +157,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
     thePoint {
       rm.findAllScreenings().map(_._id) shouldBe ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
-      rm.findAllMovies().map(_._id) shouldBe Seq(fid)
+      rm.findAllMovies().map(_._id) shouldBe Seq(CardId(fid))
     }
   }
 

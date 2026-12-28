@@ -33,9 +33,9 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   "the worker's lookups over a capture" should "answer from prod's store ahead of the recording's live answer, and the recording's on a gap" in {
     val live    = new KnownSearchesLookups(Map(CandidateQuery.Title("Der kleine Prinz") -> Seq(prinz2015), CandidateQuery.Title("Neu") -> Seq(Hit(TmdbId(5), "Neu", None, None, 1.0))))
     val lookups = lookupsOver(new ProdLookupInputs.Held(prod), live)
-    lookups.candidates(CandidateQuery.Title("Der kleine Prinz")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1001))
+    lookups.candidates(CandidateQuery.Title("Der kleine Prinz")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(1001)))
     live.asked.get shouldBe 0
-    lookups.candidates(CandidateQuery.Title("Neu")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(5))
+    lookups.candidates(CandidateQuery.Title("Neu")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(5)))
   }
 
   it should "leave a gap prod's question memory holds back a gap, never asking the recording" in {

@@ -19,7 +19,7 @@ class IncrementalResolverFootprintSpec extends AnyFlatSpec with Matchers {
     val model = new IncrementalResolver(NoFilmLookups, normalizer, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)
     model.batch(seen = listings)
     model.familyOf.size shouldBe Listings
-    val kept  = Reachable.count(model, outside = Seq(NoFilmLookups, normalizer))
+    val kept  = Reachable.count(model, outside = Seq[AnyRef](NoFilmLookups, normalizer))
     val nodes = kept.getOrElse("scala.collection.mutable.HashMap$Node", 0L)
     val boxed = kept.getOrElse("java.lang.Integer", 0L)
     info(s"per listing: ${nodes.toDouble / Listings} hash nodes, ${boxed.toDouble / Listings} boxed Integers")

@@ -49,7 +49,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       "haswbstatement"  -> FixtureFile.resource("/fixtures/wikidata/search_filmwebid_1118.json"),
       "wbgetentities"   -> FixtureFile.resource("/fixtures/wikidata/entities_Q722281.json"),
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some(ImdbId("tt0052080"))
   }
 
   it should "send the User-Agent it is configured with (WIKIDATA_USER_AGENT) on every request" in {
@@ -59,7 +59,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     val sent = scala.collection.mutable.ListBuffer.empty[Map[String, String]]
     val recording = new clients.tools.HeadersByUrlHttpFetch((url, headers) => { sent += headers; routed.get(url) })
     val agent = settings.WikidataUserAgent("kinowo-test/1.0 (+https://example.test)")
-    new WikidataClient(recording, agent).findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    new WikidataClient(recording, agent).findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some(ImdbId("tt0052080"))
     sent.toSeq.distinct shouldBe Seq(Map("User-Agent" -> agent.value))
   }
 
@@ -115,7 +115,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
           |"Q2":{"claims":{"P345":[{"mainsnak":{"datavalue":{"value":"tt0052080"}}}]}}
           |}}""".stripMargin,
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some(ImdbId("tt0052080"))
   }
 
   // ── direct-title lookup (the TMDB-less / no-Filmweb-page rung) ────────────────
@@ -131,7 +131,7 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     val client = wikidataStub(Map(
       "list=search"    -> titleSearchHit,
       "wbgetentities"  -> entitiesBody("Cactus Pears", "tt31000001", 2026)))
-    client.findImdbIdByTitle("Cactus Pears", Some(2026)) shouldBe Some("tt31000001")
+    client.findImdbIdByTitle("Cactus Pears", Some(2026)) shouldBe Some(ImdbId("tt31000001"))
   }
 
   it should "refuse a year-contradicting hit (a different same-named film)" in {

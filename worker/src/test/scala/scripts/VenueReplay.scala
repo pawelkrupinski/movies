@@ -280,7 +280,7 @@ object VenueReplay {
         (s"$venue — scraped again by ${s.getClass.getSimpleName} on $day, over the recorded trees", selected(scraped), false)
       } else {
         val r = row.getOrElse(sys.error(s"the recording holds no row for $venue"))
-        (s"$venue — the recording's row (prod's scrape of ${r.contentAt.getOrElse("?")}), read by this code ($client)", selected(r.films), true)
+        (s"$venue — the recording's row (prod's scrape of ${r.contentAt.fold("?")(_.toString)}), read by this code ($client)", selected(r.films), true)
       }
     val reads  = read(a.country, cinema, films, scraper, http, reread)
     val (text, out) = render(title, reads, a.country, a.fields)
@@ -303,7 +303,7 @@ object VenueReplay {
     }.toMap
     rows("cinema_scrapes").headOption.fold(s"\n== PROD now — the mirror holds no cinema_scrapes row for $venue\n") { p =>
       val pr = read(a.country, cinema, selected(p.films), None, new NamingLeaf, rereadPages = false)
-      val (text, _) = render(s"PROD now — $venue, the mirror's cinema_scrapes (scraped ${p.contentAt.getOrElse("?")})", pr,
+      val (text, _) = render(s"PROD now — $venue, the mirror's cinema_scrapes (scraped ${p.contentAt.fold("?")(_.toString)})", pr,
         a.country, a.fields)
       val pageLines = pr.flatMap(r => r.cm.filmUrl.flatMap(pages.get).map(l => s"  venue_pages ${r.raw}: $l\n")).mkString
       val scraped   = selected(p.films).map(_.movie.title).toSet

@@ -42,7 +42,7 @@ class IdentityTraceRetentionSpec extends AnyFlatSpec with Matchers {
     new IncrementalResolver(Namesakes, normalizer, IdentityCalibration.resolver, traces = held, store = new InMemoryIdentityModelStore).batch(seen = listings)
     val handOver = pending.getOrElse(fail("no trace hand-over"))
     handOver.iterator.flatMap(_.build()).flatMap(_.rules).count(_.value.startsWith("refused:")) should be > 0
-    val kept = Reachable.count(handOver, outside = Seq(Namesakes, normalizer, IdentityCalibration.resolver))
+    val kept = Reachable.count(handOver, outside = Seq[AnyRef](Namesakes, normalizer, IdentityCalibration.resolver))
     thePoint {
       withClue("scored candidates the pending hand-over keeps: ")(kept.getOrElse("services.identity.measures.Scored", 0L) shouldBe 0L)
     }

@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,12 +13,12 @@ class CinemetaClientSpec extends AnyFlatSpec with Matchers {
 
   "CinemetaClient" should "bind the imdbId on an exact title match" in {
     client("""{"metas":[{"id":"tt31000001","name":"Cactus Pears","releaseInfo":"2026"}]}""")
-      .findImdbId(Seq("Cactus Pears"), Some(2026)) shouldBe Some("tt31000001")
+      .findImdbId(Seq("Cactus Pears"), Some(2026)) shouldBe Some(ImdbId("tt31000001"))
   }
 
   it should "bind a contains-match only when the year corroborates" in {
     val body = """{"metas":[{"id":"tt42","name":"Varavu: The Beginning","releaseInfo":"2026"}]}"""
-    client(body).findImdbId(Seq("Varavu"), Some(2026)) shouldBe Some("tt42")
+    client(body).findImdbId(Seq("Varavu"), Some(2026)) shouldBe Some(ImdbId("tt42"))
   }
 
   it should "refuse a year-contradicting match (avoid binding a same-name wrong film)" in {
@@ -39,7 +40,7 @@ class CinemetaClientSpec extends AnyFlatSpec with Matchers {
   private def recorded(name: String): String = clients.tools.FixtureFile.read(s"test/resources/fixtures/cinemeta/$name")
 
   it should "bind the recorded Aftersun search and read the recorded empty search as none" in {
-    client(recorded("search_aftersun.json")).findImdbId(Seq("Aftersun"), Some(2022)) shouldBe Some("tt19770238")
+    client(recorded("search_aftersun.json")).findImdbId(Seq("Aftersun"), Some(2022)) shouldBe Some(ImdbId("tt19770238"))
     client(recorded("search_no_results.json")).findImdbId(Seq("zzqqxxnotafilmqq"), None) shouldBe None
   }
 

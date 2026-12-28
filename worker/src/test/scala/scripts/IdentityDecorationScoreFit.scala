@@ -53,7 +53,7 @@ object IdentityDecorationScoreFit {
   def line(row: DecorationScore.Row): String = {
     val f = row.features
     def fixed(x: Double) = String.format(java.util.Locale.ROOT, "%.4f", Double.box(x))
-    Seq(row.key, f.aligned, f.recurring, f.venues, f.prefix, f.tokens, fixed(f.formatShare), fixed(f.innerResolved), fixed(f.matchedShare),
+    Seq[Any](row.key, f.aligned, f.recurring, f.venues, f.prefix, f.tokens, fixed(f.formatShare), fixed(f.innerResolved), fixed(f.matchedShare),
       row.good, row.bad).mkString("\t")
   }
 }

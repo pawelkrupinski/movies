@@ -27,7 +27,7 @@ object FamilyCounterfactual {
   /** One listing's row. `firstTrigger`: the perturbation (`-venue|title` removed, `+venue|title` added) and the take it gives. */
   final case class Row(listing: ListingKey, takeAt: Option[String], flipping: Int, firstTrigger: Option[String], familySize: Int, perturbations: Int) {
     def canFlip: Boolean = flipping > 0
-    def tsv: String = Seq(s"${listing.venue}|${listing.rawTitle}", show(takeAt), canFlip, flipping, firstTrigger.getOrElse("-"), familySize, perturbations).mkString("\t")
+    def tsv: String = Seq[Any](s"${listing.venue}|${listing.rawTitle}", show(takeAt), canFlip, flipping, firstTrigger.getOrElse("-"), familySize, perturbations).mkString("\t")
   }
   val Header = "listingKey\ttakeAt\tcanFlip\tnPerturbationsFlipping\tfirstTrigger\tfamilySize\tnPerturbations"
 

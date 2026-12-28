@@ -167,7 +167,7 @@ object IdentityGateImpact {
     val t = slot((hidden.row \ "tmdb").get)
     val facts = Seq(venues.flatMap(_._2.year).distinct.mkString("/"), venues.flatMap(_._2.runtime).distinct.mkString("/"),
       venues.flatMap(_._2.directors).distinct.take(2).mkString("/")).mkString(" · ")
-    val search = hidden.found.find(_.titleKey == IdentityMeasures.key(l.title)).fold("no search")(s => s"rank ${s.rank.getOrElse("-")} rivals ${s.rivals}")
-    f"- ${l.title} [$venue${if (venues.size > 1) s" +${venues.size - 1}" else ""}] · $facts · ${hidden.tmdbId} ${t.title.getOrElse("")} (${t.originalTitle.getOrElse("")}) ${t.releaseYear.getOrElse("")} ${t.runtimeMinutes.getOrElse("")}m ${t.director.take(1).mkString} · $search · ${hidden.probability}%.2f · ${hidden.verdict}"
+    val search = hidden.found.find(_.titleKey == IdentityMeasures.key(l.title)).fold("no search")(s => s"rank ${s.rank.fold("-")(_.toString)} rivals ${s.rivals}")
+    f"- ${l.title} [$venue${if (venues.size > 1) s" +${venues.size - 1}" else ""}] · $facts · ${hidden.tmdbId} ${t.title.getOrElse("")} (${t.originalTitle.getOrElse("")}) ${t.releaseYear.fold("")(_.toString)} ${t.runtimeMinutes.fold("")(_.toString)}m ${t.director.take(1).mkString} · $search · ${hidden.probability}%.2f · ${hidden.verdict}"
   }
 }

@@ -48,7 +48,7 @@ final class DecorationCorpora(configuration: settings.ProcessConfiguration, stor
       val d = r.decisionOf(x.key)
       val film = d.film.map(id => s"tmdb:$id").orElse(d.fallback.filter(_.source == "imdb").map(f => s"imdb:${f.id}")).getOrElse("")
       val record = d.film.flatMap(r.films.get)
-      (l.c.country.code, x.key) -> Taken(film, clusterOf.getOrElse(x.key, -1), record.fold("")(f => s"${f.title} (${f.year.getOrElse("?")})"),
+      (l.c.country.code, x.key) -> Taken(film, clusterOf.getOrElse(x.key, -1), record.fold("")(f => s"${f.title} (${f.year.fold("?")(_.toString)})"),
         record.toSeq.flatMap(f => Seq(f.title) ++ f.originalTitle ++ f.alternativeTitles))
     }
   }.toMap

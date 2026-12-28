@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.ImdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.ImdbSearch
@@ -25,8 +26,8 @@ class ImdbSearchSpec extends AnyFlatSpec with Matchers {
     // and two series, which a cinema listing never is.
     val (imdb, asked) = graphQlAnswering("TitleSearch" -> fixture("title_search_diuna_films_and_series.json"))
     imdb.searchTitles("Diuna").map(t => (t.id, t.title, t.year, t.titleType)).take(4) shouldBe Seq(
-      ("tt1160419", "Dune", Some(2021), "movie"), ("tt15239678", "Dune: Part Two", Some(2024), "movie"),
-      ("tt31378509", "Dune: Part Three", Some(2026), "movie"), ("tt0087182", "Dune", Some(1984), "movie"))
+      (ImdbId("tt1160419"), "Dune", Some(2021), "movie"), (ImdbId("tt15239678"), "Dune: Part Two", Some(2024), "movie"),
+      (ImdbId("tt31378509"), "Dune: Part Three", Some(2026), "movie"), (ImdbId("tt0087182"), "Dune", Some(1984), "movie"))
     imdb.searchTitles("Diuna").map(_.id) should contain noneOf ("tt10466872", "tt0142032")
     asked.head should include ("\"text\":\"Diuna\"")
     imdb.searchTitles("  ") shouldBe Nil

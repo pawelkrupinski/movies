@@ -123,7 +123,7 @@ object StatefulFieldScan {
     text.foreach {
       case '(' | '[' => depth += 1
       case ')' | ']' => depth -= 1
-      case c if depth == 0 => out += c
+      case c if depth == 0 => { out += c; () }
       case _ =>
     }
     out.toString

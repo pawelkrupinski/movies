@@ -75,7 +75,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers with Parallel
         withClue(s"members the walk cannot see because they failed to build: ${unbuilt.map { case (n, e) => s"$n: $e" }.mkString("; ")}\n") {
           unbuilt shouldBe empty
         }
-        val graph = ObjectGraph.collect(wiring, opaque = _.isInstanceOf[CinemaScraperCatalog]) {
+        val graph = ObjectGraph.collect[AnyRef](wiring, opaque = _.isInstanceOf[CinemaScraperCatalog]) {
           case c: Country => c
           case c: City    => c
           case c: Cinema  => c
@@ -122,7 +122,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers with Parallel
         wiring.forceBoot()
         wiring.tmdbClient.language shouldBe country.language
         wiring.screeningTokens.voiceover shouldBe country.voiceoverToken
-        val held = ObjectGraph.collect(wiring, opaque = _.isInstanceOf[CinemaScraperCatalog]) {
+        val held = ObjectGraph.collect[Any](wiring, opaque = _.isInstanceOf[CinemaScraperCatalog]) {
           case l: Locale           => l
           case t: ScreeningTokens  => t.voiceover
         }

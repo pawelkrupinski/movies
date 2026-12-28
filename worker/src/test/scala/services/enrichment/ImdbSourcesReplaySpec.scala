@@ -70,7 +70,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
       data = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Pema Tseden"))))))
 
   private def imdbOwned(r: MovieRecord): String =
-    s"id=${r.imdbId.getOrElse("-")} rating=${r.imdbRating.getOrElse("-")} slot=${r.data.get(Imdb).getOrElse("-")}"
+    s"id=${r.imdbId.fold("-")(_.toString)} rating=${r.imdbRating.fold("-")(_.toString)} slot=${r.data.get(Imdb).fold("-")(_.toString)}"
 
   private def imdbRatings(cache: CaffeineMovieCache, cadence: Cadence) =
     ImdbSourcesOf.ratings(cache, new ImdbClient(http = imdbHttp), cadence)
@@ -84,7 +84,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
       val first = answer(ratings.refreshOneSync(key))
       val writes = repository.upserts.size
       val second = answer(ratings.refreshOneSync(key))
-      s"IMDb row '${row.title}' (${row.year.getOrElse("-")}): $first; ${cache.get(key).fold("gone")(imdbOwned)}; " +
+      s"IMDb row '${row.title}' (${row.year.fold("-")(_.toString)}): $first; ${cache.get(key).fold("gone")(imdbOwned)}; " +
         s"writes=$writes; again $second, writes=${repository.upserts.size - writes}" + cadenceSuffix(cadence)
     }
     perRow ++ imdbWalk("walk", (ratings, _) => ratings.refreshAllNow()) ++
@@ -125,7 +125,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
     Row("No Tmdb", Some(2022), MovieRecord()),
     Row("Broken", Some(2022), MovieRecord(tmdbId = Some(TmdbId(7)))))
 
-  private def omdbOwned(r: MovieRecord): String = s"id=${r.imdbId.getOrElse("-")}"
+  private def omdbOwned(r: MovieRecord): String = s"id=${r.imdbId.fold("-")(_.toString)}"
 
   private def attemptsOf(store: InMemoryOmdbAttemptStore): String =
     store.all().toSeq.sortBy(_._1).map { case (film, a) => s"$film@${a.level}" }.mkString("[", ",", "]")
@@ -139,7 +139,7 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
       val first = answer(backfill.refreshOneSync(key))
       val writes = repository.upserts.size
       val second = answer(backfill.refreshOneSync(key))
-      s"OMDb row '${row.title}' (${row.year.getOrElse("-")}): $first; ${cache.get(key).fold("gone")(omdbOwned)}; " +
+      s"OMDb row '${row.title}' (${row.year.fold("-")(_.toString)}): $first; ${cache.get(key).fold("gone")(omdbOwned)}; " +
         s"writes=$writes; attempts=${attemptsOf(attempts)}; again $second, writes=${repository.upserts.size - writes}"
     }
     perRow ++ omdbWalk("walk", omdbRows, OmdbBudget.Unmetered) ++

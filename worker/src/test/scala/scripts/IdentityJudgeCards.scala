@@ -210,7 +210,7 @@ object JudgeEvidence {
 
   /** One side's facts: the listing's (billing and venue page) or the record's. */
   final case class Side(title: String, original: Option[String], year: Option[Int], runtime: Option[Int], directors: Seq[String]) {
-    def line: String = s"'$title'${original.fold("")(o => s" / '$o'")} (${year.getOrElse("?")}, ${runtime.fold("?")(r => s"$r min")}" +
+    def line: String = s"'$title'${original.fold("")(o => s" / '$o'")} (${year.fold("?")(_.toString)}, ${runtime.fold("?")(r => s"$r min")}" +
       s"${if (directors.nonEmpty) s", ${directors.mkString(", ")}" else ""})"
   }
 
@@ -253,7 +253,7 @@ object JudgeEvidence {
       if (ids(id)) for_ += s"the venue's catalogue id $id names it"
       else if (databases(id.takeWhile(_ != ':'))) against += s"the venue's catalogue id $id names another film"
     }
-    record.foreach { r =>
+    record.foreach[Unit] { r =>
       (listing.runtime, r.runtime) match {
         case (Some(l), Some(t)) if l > 0 && t > 0 =>
           if (math.min(l, t) < Short && math.max(l, t) >= Feature) against += s"a short against a feature: runtime $l vs $t min"

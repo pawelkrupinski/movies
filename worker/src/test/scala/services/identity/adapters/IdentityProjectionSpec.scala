@@ -637,13 +637,13 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Obcy", Some(1979), 9, 10))))
     w.projection.tick().refused shouldBe None
     w.takes.filter(_.moved).map(t => (t.kind, t.listing.venue, t.listing.rawTitle, t.before, t.after)).sortBy(t => (t._3, t._2)) shouldBe Seq(
-      (TakeChange.Kind.Lost, Helios.displayName, "Lalka", Some(501), None), (TakeChange.Kind.Lost, KinoApollo.displayName, "Lalka", Some(501), None),
-      (TakeChange.Kind.Lost, Multikino.displayName, "Lalka", Some(501), None),
-      (TakeChange.Kind.Changed, Rialto.displayName, "Obcy", Some(502), Some(602)),
-      (TakeChange.Kind.Changed, Multikino.displayName, "Obcy", Some(502), Some(602)))
+      (TakeChange.Kind.Lost, Helios.displayName, "Lalka", Some(TmdbId(501)), None), (TakeChange.Kind.Lost, KinoApollo.displayName, "Lalka", Some(TmdbId(501)), None),
+      (TakeChange.Kind.Lost, Multikino.displayName, "Lalka", Some(TmdbId(501)), None),
+      (TakeChange.Kind.Changed, Rialto.displayName, "Obcy", Some(TmdbId(502)), Some(TmdbId(602))),
+      (TakeChange.Kind.Changed, Multikino.displayName, "Obcy", Some(TmdbId(502)), Some(TmdbId(602))))
     // KinoMuza's Obcy is new to the films: joined to the match its cluster already was; every change carries its bases
     w.takes.filterNot(_.moved).map(t => (t.kind, t.listing.venue, t.listing.rawTitle, t.after, t.basisAfter)) shouldBe Seq(
-      (TakeChange.Kind.Joined, KinoMuza.displayName, "Obcy", Some(602), Some(ResolverDecision.Basis.OwnMatch)))
+      (TakeChange.Kind.Joined, KinoMuza.displayName, "Obcy", Some(TmdbId(602)), Some(ResolverDecision.Basis.OwnMatch)))
     w.takes.find(t => t.listing.venue == Helios.displayName).map(t => (t.basisBefore, t.basisAfter)) shouldBe
       Some((Some(ResolverDecision.Basis.OwnMatch), Some(ResolverDecision.Basis.BelowThreshold)))
     w.takes.clear()
@@ -756,7 +756,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     again.projection.tick()
     again.projection.tick()
     shown(again) shouldBe lalka.map(_ -> Seq(Some(601)))
-    lalkaTakeMovesOf(again) shouldBe lalka.map((_, Some(501), Some(601)))
+    lalkaTakeMovesOf(again) shouldBe lalka.map((_, Some(TmdbId(501)), Some(TmdbId(601))))
 
     // and one more settles it on no film at all: a real withdrawal, written once the cluster settled
     val last = again.restarted
@@ -769,7 +769,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     last.projection.tick()
     thePoint {
       shown(last).flatMap(_._2).flatten shouldBe empty
-      lalkaTakeMovesOf(last) shouldBe lalka.map((_, Some(601), None))
+      lalkaTakeMovesOf(last) shouldBe lalka.map((_, Some(TmdbId(601)), None))
     }
   }
 
@@ -821,7 +821,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     }
     val store = new InMemoryMovieRepository(normalizer = normalizer) {
       override def upsert(film: models.FilmId, key: CacheKey, e: models.MovieRecord): services.movies.WriteOutcome =
-        if (decline && e.tmdbId.contains(602)) services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
+        if (decline && e.tmdbId.contains(TmdbId(602))) services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
     }
     val w = new ProjectionWorld(store, programme.keys.toSeq, clock, matched)
     w.scrape(programme)
@@ -831,7 +831,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     decline = true
     w.projection.tick()
     // declined: the store holds the film parked, without its TMDB id — what the site shows, its two listings lost, once
-    w.takes.map(t => (t.kind, t.listing.rawTitle, t.before, t.after)).distinct shouldBe Seq((TakeChange.Kind.Lost, "Obcy", Some(502), None))
+    w.takes.map(t => (t.kind, t.listing.rawTitle, t.before, t.after)).distinct shouldBe Seq((TakeChange.Kind.Lost, "Obcy", Some(TmdbId(502)), None))
     w.takes should have size 2
     w.takes.clear()
     w.projection.tick()
@@ -840,7 +840,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.projection.tick()
     w.projection.tick()
     thePoint {
-      w.takes.map(t => (t.kind, t.listing.rawTitle, t.before, t.after)).distinct shouldBe Seq((TakeChange.Kind.Gained, "Obcy", None, Some(602)))
+      w.takes.map(t => (t.kind, t.listing.rawTitle, t.before, t.after)).distinct shouldBe Seq((TakeChange.Kind.Gained, "Obcy", None, Some(TmdbId(602))))
       w.takes should have size 2 // its two listings, once
     }
   }
@@ -856,7 +856,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       if (film.value <= 102) together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
       Some(record.copy(imdbId = Some(ImdbId(s"tt$film"))))
     })
-    fetched.map(_.record.imdbId) shouldBe Seq(Some("tt101"), Some("tt102"), Some("tt103"), Some("tt104"), None)
+    fetched.map(_.record.imdbId) shouldBe Seq(Some(ImdbId("tt101")), Some(ImdbId("tt102")), Some(ImdbId("tt103")), Some(ImdbId("tt104")), None)
     fetched.map(_.anchor) shouldBe drafts.map(_.anchor)
   }
 }

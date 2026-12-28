@@ -66,7 +66,7 @@ object IdentityResolveDump {
   private def orNull[A](value: Option[A])(json: A => JsValue): JsValue = value.fold[JsValue](JsNull)(json)
   private def filmOf(d: ResolverDecision): JsValue = orNull(d.film)(id => JsNumber(id.value))
   private def filmTitleOf(d: ResolverDecision, resolution: Resolution): JsValue =
-    orNull(d.film.flatMap(resolution.films.get))(f => JsString(s"${f.title} (${f.year.getOrElse("?")})"))
+    orNull(d.film.flatMap(resolution.films.get))(f => JsString(s"${f.title} (${f.year.fold("?")(_.toString)})"))
 
   /** A JSON line a listing of `decisions`: its venue and raw title, then `fields` of it and its decision. */
   private def listingLines(decisions: Seq[ResolverDecision], byKey: Map[ListingKey, Listing])(

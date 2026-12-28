@@ -215,7 +215,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
   it should "say what a moved take was before and why — its film titled, basis, confidence, reason, rule and runner-up" in {
     val docs = new InMemoryStagingDocuments
-    val live = publisher(docs, storedFilm = Map(1 -> Film("Belle (2013)"), 2 -> Film("Belle (2021)")).get)
+    val live = publisher(docs, storedFilm = Map(TmdbId(1) -> Film("Belle (2013)"), TmdbId(2) -> Film("Belle (2021)")).get)
     publishBelleOf2013(live)
     taken = Some(resolution(decision(Seq(belle), Some(2), ResolverDecision.Basis.Agreed)))
     projected(moved(belle, Some(1), Some(2)).copy(basisAfter = Some(ResolverDecision.Basis.Agreed), prior = Some(TakeChange.Prior(
@@ -223,10 +223,10 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     projected(decidedOn(dune, Some(438631)))
     live.publish()
     val changed = shown(docs).find(_.resolution.contains(StagedCluster.Changed)).get
-    changed.before.map(b => (b.film, b.title, b.basis, b.confidence)) shouldBe Some((Some(1), Some("Belle (2013)"), "OwnMatch", 0.71))
+    changed.before.map(b => (b.film, b.title, b.basis, b.confidence)) shouldBe Some((Some(TmdbId(1)), Some("Belle (2013)"), "OwnMatch", 0.71))
     changed.before.get.explanation shouldBe Seq("best tmdb 1 at 71.0%", "decided by resolver:title-year",
       "runner-up then: tmdb 2 Belle (2021) — the film taken now")
-    (changed.take.film, changed.take.title, changed.take.basis) shouldBe ((Some(2), Some("Belle (2021)"), "Agreed"))
+    (changed.take.film, changed.take.title, changed.take.basis) shouldBe ((Some(TmdbId(2)), Some("Belle (2021)"), "Agreed"))
     shown(docs).find(_.resolution.contains(StagedCluster.Decided)).get.before shouldBe None   // a new listing held nothing
   }
 
@@ -357,7 +357,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   // compares films, and as "tmdb 17281": the film only the agreement took is not in the model's resolution.
   it should "list a cluster that stopped waiting and whose film moved as that move, after its wait, titled from the TMDB store" in {
     val docs = new InMemoryStagingDocuments
-    val live = publisher(docs, storedFilm = Map(17281 -> Film("Gigi")).get)
+    val live = publisher(docs, storedFilm = Map(TmdbId(17281) -> Film("Gigi")).get)
     val gigi = key("ZOO PALAST Berlin", "Gigi")
     waits = Map(Set(gigi) -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting))
     taken = Some(resolution(decision(Seq(gigi), None, ResolverDecision.Basis.Vetoed)))
@@ -394,7 +394,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     broken = false
     live.publish()
     thePoint {
-      shown(docs).map(c => (c.resolution, c.was)) shouldBe Seq((Some(StagedCluster.Changed), Some(1)))
+      shown(docs).map(c => (c.resolution, c.was)) shouldBe Seq((Some(StagedCluster.Changed), Some(TmdbId(1))))
     }
   }
 
@@ -552,7 +552,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val suffixes = shown(docs).map(c => c.key.dropWhile(_ != '@') -> c).toMap
     suffixes.keySet shouldBe Set(s"@$projections/changed/1", s"@$projections/decided", s"@${clock.millis()}")
     val listingOutsideTheResolution = suffixes(s"@$projections/decided")
-    (listingOutsideTheResolution.take.basis, listingOutsideTheResolution.take.film, listingOutsideTheResolution.onTmdb) shouldBe (("none", Some(3), false))
+    (listingOutsideTheResolution.take.basis, listingOutsideTheResolution.take.film, listingOutsideTheResolution.onTmdb) shouldBe (("none", Some(TmdbId(3)), false))
     suffixes(s"@$projections/changed/1").onTmdb shouldBe false
   }
 

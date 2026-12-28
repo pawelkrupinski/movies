@@ -130,7 +130,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
       prunePass(backfill)
       waiting(rig) shouldBe 0
       prunePass(backfill, PruneShareCardsWork.Daily)
-      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(unseen._id)
+      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(unseen._id.value)
       series.coverageFor("pl") shouldBe 2.0 / 3
     }
   }
@@ -143,7 +143,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val arrived = film(id = "farrived")
     ledger.onProjected(arrived)                          // the projection asks for its render
     series.coverageFor("pl") shouldBe 2.0 / 3
-    renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
+    renderWaiting(rig, backfill) shouldBe Seq(arrived._id.value)
     series.coverageFor("pl") shouldBe 1.0
   }
 
@@ -154,15 +154,15 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val backfill = backfillOn(rig, series, maxBacklog = 1)
     val ledger   = new BackfilledShareCardLedger(rig.service, backfill)
     prunePass(backfill)                                                   // the sweep: all three missing
-    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(0)._id)
+    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(0)._id.value)
     // The second film's rating moved after the sweep, and the projection asked for its card for the
     // new inputs. The sweep's inputs for it are stale: rendering them would overwrite that card
     // with an older picture, under a URL whose version names the newer one.
     val moved = films(1).copy(ratings = films(1).ratings.copy(imdb = Some(8.4)))
     ledger.onProjected(moved)
     thePoint {
-      renderWaiting(rig, backfill) shouldBe Seq(moved._id)
-      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(2)._id)
+      renderWaiting(rig, backfill) shouldBe Seq(moved._id.value)
+      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(2)._id.value)
       series.coverageFor("pl") shouldBe 1.0 / 3
     }
   }
@@ -225,7 +225,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val backfill = backfillOn(rig)
     duringRead = () => backfill.onRetired(films(0)._id)                   // retired after the read began
     prunePass(backfill)
-    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(1)._id)
+    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(1)._id.value)
   }
 
   "A finished render" should "re-project its film, or end a first card's hold when no card could be made" in {

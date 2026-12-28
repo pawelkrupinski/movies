@@ -62,7 +62,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   it should "recover a missing imdbId by title and write no Rotten Tomatoes link" in {
     val e = backfilled(MovieRecord(tmdbId = Some(TmdbId(603))))
-    e.imdbId            shouldBe Some("tt0133093")
+    e.imdbId            shouldBe Some(ImdbId("tt0133093"))
     // The RT link is RottenTomatoesRatings' to find and verify: a second writer raced it.
     e.rottenTomatoesUrl shouldBe None
     // Nor any rating value — those stay for the canonical writers.
@@ -82,14 +82,14 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
     val e = cache.get(keyOf(cache)).get
     thePoint {
-      e.imdbId            shouldBe Some("tt7654321")
+      e.imdbId            shouldBe Some(ImdbId("tt7654321"))
       e.rottenTomatoesUrl shouldBe None
     }
   }
 
   it should "recover imdbId via title search when only the rottenTomatoesUrl is already set" in {
     val e = backfilled(MovieRecord(tmdbId = Some(TmdbId(603)), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
-    e.imdbId            shouldBe Some("tt0133093")                                  // recovered
+    e.imdbId            shouldBe Some(ImdbId("tt0133093"))                                  // recovered
     e.rottenTomatoesUrl shouldBe Some("https://www.rottentomatoes.com/m/existing")  // untouched
   }
 
@@ -164,9 +164,9 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshAll()
 
-    cache.get(cache.keyOf("A", None)).get.imdbId            shouldBe Some("tt0133093") // recovered
+    cache.get(cache.keyOf("A", None)).get.imdbId            shouldBe Some(ImdbId("tt0133093")) // recovered
     cache.get(cache.keyOf("A", None)).get.rottenTomatoesUrl shouldBe None
-    cache.get(cache.keyOf("B", None)).get.imdbId            shouldBe Some("tt0002")    // untouched
+    cache.get(cache.keyOf("B", None)).get.imdbId            shouldBe Some(ImdbId("tt0002"))    // untouched
     cache.get(cache.keyOf("B", None)).get.rottenTomatoesUrl shouldBe None              // not OMDb's to write
     cache.get(cache.keyOf("C", None)).get.rottenTomatoesUrl shouldBe Some(RtUrl)       // unchanged
   }
@@ -256,7 +256,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val clock = Clock.fixed(T0.plusMillis(3.days.toMillis), ZoneOffset.UTC) // past the window
 
     ImdbSourcesOf.backfill(cache, omdbStub, attempts, clock).refreshOneSync(keyOf(cache))
-    cache.get(keyOf(cache)).get.imdbId shouldBe Some("tt0133093") // re-probed + recovered
+    cache.get(keyOf(cache)).get.imdbId shouldBe Some(ImdbId("tt0133093")) // re-probed + recovered
   }
 
   "OmdbBackoff.window" should "double per consecutive miss and cap at 30 days" in {

@@ -457,7 +457,7 @@ object IdentitySlice {
       decided.agreed.decisionOf.get(key).map { d =>
         val node   = d.trace.nodes.get(key).orElse(model.decisionOf.get(key).flatMap(_.trace.nodes.get(key)))
         val record = d.film.flatMap(id => decided.agreed.films.get(id).orElse(films(id)))
-        val title  = record.map(f => s"${f.title} (${f.year.getOrElse("?")})").orElse(d.fallback.flatMap(f => f.title.map(t => s"$t (${f.year.getOrElse("?")})"))).getOrElse("")
+        val title  = record.map(f => s"${f.title} (${f.year.fold("?")(_.toString)})").orElse(d.fallback.flatMap(f => f.title.map(t => s"$t (${f.year.fold("?")(_.toString)})"))).getOrElse("")
         val take   = UnmatchedClusters.Take(country.code, key.venue, key.rawTitle, d.film, record.filter(_.imdbNumber > 0).map(f => f"tt${f.imdbNumber}%07d")
           .orElse(d.fallback.filter(_.source == "imdb").map(_.id)), d.basis.toString, title, d.agreed, d.fallback.filter(_.source != "imdb").map(f => s"${f.source}:${f.id}"))
         val verdict = if (d.film.isEmpty && d.fallback.isEmpty) "-" else tools.OlderRefTypes.judgementWord(UnmatchedClusters.verdict(take, labels))
@@ -509,10 +509,10 @@ object IdentitySlice {
   /** What a listing bills and its stated facts — per listing, never merged by raw title. */
   def facts(l: Listing): String = {
     def names(people: Seq[String]) = if (people.isEmpty) "-" else people.mkString(", ")
-    s"  billed: title '${l.title}'${l.originalTitle.fold("")(o => s", original '$o'")}${l.searchTitle.fold("")(s => s", search '$s'")}${OlderRefs.optionalText(l, "properTitle").fold("")(s => s", proper '$s'")}; year ${l.year.getOrElse("-")}, " +
-      s"runtime ${l.runtime.getOrElse("-")}, directors ${names(l.directors)}${l.page.fold("")(p => s", page $p")}" +
+    s"  billed: title '${l.title}'${l.originalTitle.fold("")(o => s", original '$o'")}${l.searchTitle.fold("")(s => s", search '$s'")}${OlderRefs.optionalText(l, "properTitle").fold("")(s => s", proper '$s'")}; year ${l.year.fold("-")(_.toString)}, " +
+      s"runtime ${l.runtime.fold("-")(_.toString)}, directors ${names(l.directors)}${l.page.fold("")(p => s", page $p")}" +
       s"${if (l.catalogueIds.nonEmpty) s", ids ${l.catalogueIds.map(c => s"${c.source}:${c.id}").mkString(",")}" else ""}" +
-      s"${if (!l.screenings.isEmpty) s", screens ${l.screenings.days.headOption.getOrElse("")}…${l.screenings.days.lastOption.getOrElse("")}" else ""}"
+      s"${if (!l.screenings.isEmpty) s", screens ${l.screenings.days.headOption.fold("")(_.toString)}…${l.screenings.days.lastOption.fold("")(_.toString)}" else ""}"
   }
 
   // ── main ─────────────────────────────────────────────────────────────────────────────────
@@ -678,7 +678,7 @@ object IdentitySlice {
   def resultKey(selector: Selector, seeds: Set[ListingKey], o: Options, labels: Seq[UnmatchedClusters.Label], country: Country): String = {
     val titles = seeds.map(k => IdentityJudgements.normalise(k.rawTitle))
     val about  = labels.filter(l => l.country == country.code && titles(IdentityJudgements.normalise(l.rawTitle)))
-      .map(l => Seq(l.venue, l.rawTitle, l.film, l.right, l.note).mkString("\t")).sorted
+      .map(l => Seq[Any](l.venue, l.rawTitle, l.film, l.right, l.note).mkString("\t")).sorted
     val text = (Seq(selector.label, s"widen ${o.widen} orders ${o.orders} modes ${o.modes}") ++ seeds.toSeq.map(ListingKey.serialised).sorted ++ about)
       .mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))
@@ -696,7 +696,7 @@ object IdentitySlice {
     Files.writeString(part.resolve("report.txt"), result.report)
     Files.write(part.resolve("takes.tsv"), result.takes.asJava)
     Files.write(part.resolve("lacked.txt"), result.lacked.asJava)
-    Try(Files.move(part, dir, java.nio.file.StandardCopyOption.ATOMIC_MOVE))
+    Try { Files.move(part, dir, java.nio.file.StandardCopyOption.ATOMIC_MOVE); () }
       .recover { case _ => deleteTree(part) }
   }
 

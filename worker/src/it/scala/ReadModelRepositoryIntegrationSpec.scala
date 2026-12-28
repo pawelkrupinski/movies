@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import models.{CitySlug, ScreeningId}
 import tools.ScratchDirectories
 import org.mongodb.scala.{MongoClient, ObservableFuture, SingleObservableFuture}
@@ -180,7 +181,7 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
     try {
       docs.foreach(paged.upsertScreening)
       val got = paged.findAllScreenings().filter(_._id.value.startsWith("__it-rm-page-")).map(_._id)
-      got shouldBe ids            // all 5, _id-sorted, no dup or skip across the 3 keyset pages
+      got shouldBe ids.map(ScreeningId(_))            // all 5, _id-sorted, no dup or skip across the 3 keyset pages
     } finally ids.foreach(id => paged.deleteScreening(ScreeningId(id)))
   }
 
@@ -199,8 +200,8 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
     try {
       docs.foreach(paged.upsertScreening)
       val refs = paged.findAllScreeningRefsChecked().required.filter(_._id.value.startsWith("__it-rm-ref-"))
-      refs.map(_._id) shouldBe ids
-      refs.map(_.filmId).distinct shouldBe Seq("__it-rm-ref-film__")
+      refs.map(_._id) shouldBe ids.map(ScreeningId(_))
+      refs.map(_.filmId).distinct shouldBe Seq(CardId("__it-rm-ref-film__"))
     } finally ids.foreach(id => paged.deleteScreening(ScreeningId(id)))
   }
 

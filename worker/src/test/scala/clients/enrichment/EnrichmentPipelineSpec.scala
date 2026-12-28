@@ -1,5 +1,7 @@
 package clients.enrichment
 
+import models.TmdbId
+import models.ImdbId
 import clients.{HttpTmdbClient, TmdbClient}
 import models.{MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -104,11 +106,11 @@ class EnrichmentPipelineSpec extends AnyFlatSpec with Matchers {
     }
 
     val e = run(tmdb, filmweb, imdb, metacritic, rt, "Mortal Kombat II", Some(2026)).get
-    e.imdbId            shouldBe Some("tt17490712")
+    e.imdbId            shouldBe Some(ImdbId("tt17490712"))
     e.imdbRating        shouldBe Some(7.0)        // IMDb GraphQL scrape
     e.metascore         shouldBe None             // not sourced anymore
     e.rottenTomatoes    shouldBe None             // not sourced anymore
-    e.tmdbId            shouldBe Some(931285)
+    e.tmdbId            shouldBe Some(TmdbId(931285))
     e.filmwebRating     shouldBe Some(6.72)
     e.metacriticUrl     shouldBe None             // probes failed; no search URL persisted
     e.rottenTomatoesUrl shouldBe None

@@ -80,7 +80,7 @@ object IdentityDecorationCandidates {
     val (arguments, out) = (run.arguments, run.out)
     val withheld = withheldRuns(arguments)
     val base = TitleDecorationsLearner.without(TitleDecorations.resolver, withheld.map(d => d.side -> d.decoration.split(" ").toSeq).toSet)
-    LineFile.write(out.resolve("withheld.tsv"), "side\tdecoration\tfilms\tvenues", withheld.map(d => Seq(d.side, d.decoration, d.films, d.venues).mkString("\t")))
+    LineFile.write(out.resolve("withheld.tsv"), "side\tdecoration\tfilms\tvenues", withheld.map(d => Seq[Any](d.side, d.decoration, d.films, d.venues).mkString("\t")))
     val baseline = corpora.resolveAll(base)
     val reference = if (withheld.isEmpty) baseline else corpora.resolveAll(TitleDecorations.resolver)
     val proposed = proposeCandidates(corpora, run, base, baseline)
@@ -129,7 +129,7 @@ object IdentityDecorationCandidates {
     println(s"proposed ${proposed.size} candidate decoration(s) (${recurring.size} recurring, ${aligned.size} aligned) from ${titled.size} listing titles, " +
       s"${corpora.records.size} record titles")
     LineFile.write(run.out.resolve("candidates.tsv"), "side\tdecoration\tsignal\tfilms\tvenues\ttitles\texamples",
-      proposed.map(d => Seq(d.side, d.decoration, d.measured.getOrElse(""), d.films, d.venues, d.titles, d.examples.mkString(" | ")).mkString("\t")))
+      proposed.map(d => Seq[Any](d.side, d.decoration, d.measured.getOrElse(""), d.films, d.venues, d.titles, d.examples.mkString(" | ")).mkString("\t")))
     Proposed(proposed, recurring, aligned)
   }
 
@@ -234,7 +234,7 @@ object IdentityDecorationCandidates {
     LineFile.write(out.resolve("measured.tsv"), "side\tdecoration\toutcome\tright\tunjudged\tscore\tfilms\tvenues\texamples",
       proposed.map { d =>
         val outcome = if (badEver(keyOf(d))) "bad" else if (rightOf(d) > 0) "good" else "none"
-        Seq(d.side, d.decoration, outcome, rightOf(d), unjudgedOf(d), score.fold("")(s => f"${s.probability(features(keyOf(d)))}%.3f"),
+        Seq[Any](d.side, d.decoration, outcome, rightOf(d), unjudgedOf(d), score.fold("")(s => f"${s.probability(features(keyOf(d)))}%.3f"),
           d.films, d.venues, d.examples.mkString(" | ")).mkString("\t")
       })
     Files.writeString(out.resolve("kept.json"), Json.prettyPrint(Json.toJson(kept)) + "\n")

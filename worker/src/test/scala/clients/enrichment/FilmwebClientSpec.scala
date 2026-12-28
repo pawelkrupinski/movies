@@ -22,7 +22,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
   /** "La Dolce Vita - Re-Release" (2020) is the best match for "La Dolce Vita" (1960): a modifier-suffixed re-release re-dates by design. */
   private def reReleaseOfLaDolceVitaIsPicked(): Unit = {
     val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
-    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   "the API reads" should "read Filmweb's 204-empty answer for an unknown film id (recorded) as no film" in {
@@ -230,12 +230,12 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   "pickBest" should "accept an exact title match (case-insensitive)" in {
     val hits = Seq(candidate(id = 1, title = "Wartość sentymentalna", year = Some(2025)))
-    client.pickBest(hits, "wartość sentymentalna", Some(2025), Set.empty).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "wartość sentymentalna", Some(2025), Set.empty).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "accept an exact match on originalTitle when title differs" in {
     val hits = Seq(candidate(id = 2, title = "Pulp Fiction", originalTitle = Some("Pulp Fiction"), year = Some(1994)))
-    client.pickBest(hits, "Pulp Fiction", Some(1994), Set.empty).map(_.id) shouldBe Some(2)
+    client.pickBest(hits, "Pulp Fiction", Some(1994), Set.empty).map(_.id) shouldBe Some(FilmwebId(2))
   }
 
   it should "accept a Polish title match when originalTitle differs" in {
@@ -245,7 +245,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
       id = 779836, title = "Diuna: Część druga",
       originalTitle = Some("Dune: Part Two"), year = Some(2024)
     ))
-    client.pickBest(hits, "Diuna: Część druga", Some(2024), Set.empty).map(_.id) shouldBe Some(779836)
+    client.pickBest(hits, "Diuna: Część druga", Some(2024), Set.empty).map(_.id) shouldBe Some(FilmwebId(779836))
   }
 
   it should "REJECT a candidate whose title doesn't match the query at all" in {
@@ -276,7 +276,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // bar fails (and isModifierSuffix needs a prefix match, which the dash also
     // breaks), so the film is missed despite being identical.
     val hits = Seq(candidate(id = 1, title = "Chainsaw Man - The Movie: Reze Arc", year = Some(2025)))
-    client.pickBest(hits, "Chainsaw Man – The Movie: Reze Arc", Some(2025), Set.empty).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Chainsaw Man – The Movie: Reze Arc", Some(2025), Set.empty).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   // ── pickBest: year disambiguation ───────────────────────────────────────────
@@ -287,7 +287,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
       candidate(id = 2, title = "Belle", year = Some(2021)),
       candidate(id = 3, title = "Belle", year = Some(2013))
     )
-    client.pickBest(hits, "Belle", Some(2022), Set.empty).map(_.id) shouldBe Some(2)
+    client.pickBest(hits, "Belle", Some(2022), Set.empty).map(_.id) shouldBe Some(FilmwebId(2))
   }
 
   it should "DROP an ambiguous tie when no year and no director can disambiguate" in {
@@ -317,14 +317,14 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // The exemption the gate exists for: an overlapping director IS the
     // disambiguation, so a legitimate re-date survives.
     val hits = Seq(candidate(id = 1, title = "Zaproszenie", year = Some(2026), directors = Set("Olivia Wilde")))
-    client.pickBest(hits, "Zaproszenie", Some(2026), Set("Olivia Wilde")).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Zaproszenie", Some(2026), Set("Olivia Wilde")).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "keep a UNIQUE exact-title match even with no year and no director" in {
     // A distinctive title with a single Filmweb match is unambiguous — resolve it
     // (the drop-gate is only for genuine ties).
     val hits = Seq(candidate(id = 7, title = "Ostatni konsjerż", year = Some(2025)))
-    client.pickBest(hits, "Ostatni konsjerż", None, Set.empty).map(_.id) shouldBe Some(7)
+    client.pickBest(hits, "Ostatni konsjerż", None, Set.empty).map(_.id) shouldBe Some(FilmwebId(7))
   }
 
   it should "keep the stable head of a same-YEAR tie (a year narrows it, so not dropped)" in {
@@ -334,7 +334,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
       candidate(id = 1, title = "Belle", year = Some(2021)),
       candidate(id = 2, title = "Belle", year = Some(2021))
     )
-    client.pickBest(hits, "Belle", Some(2021), Set.empty).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Belle", Some(2021), Set.empty).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   // ── pickBest: no-director exact-title year gate (false-positive guard) ───────
@@ -355,7 +355,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   it should "accept an exact-title candidate within ±1 of the supplied year with no director" in {
     val hits = Seq(candidate(id = 1, title = "Lawa", year = Some(1989)))
-    client.pickBest(hits, "Lawa", Some(1989), Set.empty).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Lawa", Some(1989), Set.empty).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "still accept a modifier-suffix candidate whose year is far off (re-release exemption)" in {
@@ -368,7 +368,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // A director-verified match is already disambiguated; the year gate is a
     // no-director fallback and must not fire here.
     val hits = Seq(candidate(id = 1, title = "Lawa", year = Some(2014), directors = Set("Tadeusz Konwicki")))
-    client.pickBest(hits, "Lawa", Some(1989), Set("Tadeusz Konwicki")).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Lawa", Some(1989), Set("Tadeusz Konwicki")).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   // ── pickBest: prefer film over serial ────────────────────────────────────────
@@ -381,14 +381,14 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
       candidate(id = 1073,   title = "Ziemia obiecana", year = Some(1974), kind = "film"),
       candidate(id = 105396, title = "Ziemia obiecana", year = Some(1975), kind = "serial")
     )
-    client.pickBest(hits, "Ziemia obiecana", Some(1975), Set.empty).map(_.id) shouldBe Some(1073)
+    client.pickBest(hits, "Ziemia obiecana", Some(1975), Set.empty).map(_.id) shouldBe Some(FilmwebId(1073))
   }
 
   it should "still use a serial when it is the only match (legit children's serial)" in {
     // Kicia Kocia / Basia / Pucio exist on Filmweb ONLY as a /serial/ — no film
     // entry — so dropping serials would lose their rating; we keep them.
     val hits = Seq(candidate(id = 10113677, title = "Kicia Kocia w podróży", year = Some(2026), kind = "serial"))
-    client.pickBest(hits, "Kicia Kocia w podróży", Some(2025), Set.empty).map(_.id) shouldBe Some(10113677)
+    client.pickBest(hits, "Kicia Kocia w podróży", Some(2025), Set.empty).map(_.id) shouldBe Some(FilmwebId(10113677))
   }
 
   // ── pickBest: director verification ─────────────────────────────────────────
@@ -399,7 +399,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     candidate(id = 2, title = "Belle", year = Some(2021), directors = Set("Mamoru Hosoda")))
 
   it should "require director overlap when caller AND candidate both have directors" in {
-    client.pickBest(belles, "Belle", None, Set("Mamoru Hosoda")).map(_.id) shouldBe Some(2)
+    client.pickBest(belles, "Belle", None, Set("Mamoru Hosoda")).map(_.id) shouldBe Some(FilmwebId(2))
   }
 
   it should "reject every candidate when the caller's director matches none of them" in {
@@ -410,17 +410,17 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // Cinema reports "Malgorzata Szumowska" without diacritics; Filmweb has
     // "Małgorzata Szumowska". They should match.
     val hits = Seq(candidate(id = 1, title = "Bodysnatchers", directors = Set("Małgorzata Szumowska")))
-    client.pickBest(hits, "Bodysnatchers", None, Set("malgorzata szumowska")).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Bodysnatchers", None, Set("malgorzata szumowska")).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "match a director written surname-first, or with an initial for a middle name" in {
     // TMDB writes Hungarian credits surname-first ("Enyedi Ildikó") where Filmweb
     // writes them given-name-first; a substring test saw two different people.
     val enyedi = Seq(candidate(id = 1, title = "Testről és lélekről", directors = Set("Ildikó Enyedi")))
-    client.pickBest(enyedi, "Testről és lélekről", None, Set("Enyedi Ildikó")).map(_.id) shouldBe Some(1)
+    client.pickBest(enyedi, "Testről és lélekről", None, Set("Enyedi Ildikó")).map(_.id) shouldBe Some(FilmwebId(1))
     val inarritu = Seq(candidate(id = 2, title = "Birdman", directors = Set("Alejandro González Iñárritu")))
     thePoint {
-      client.pickBest(inarritu, "Birdman", None, Set("Alejandro G. Iñárritu")).map(_.id) shouldBe Some(2)
+      client.pickBest(inarritu, "Birdman", None, Set("Alejandro G. Iñárritu")).map(_.id) shouldBe Some(FilmwebId(2))
     }
   }
 
@@ -428,12 +428,12 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     // FW row with empty directors → can't verify; don't reject, fall back to
     // title+year. This protects against missing /preview data.
     val hits = Seq(candidate(id = 1, title = "Foo", year = Some(2024), directors = Set.empty))
-    client.pickBest(hits, "Foo", Some(2024), Set("Anyone")).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Foo", Some(2024), Set("Anyone")).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "skip director verification when the caller passes no directors" in {
     val hits = Seq(candidate(id = 1, title = "Foo", year = Some(2024), directors = Set("Someone")))
-    client.pickBest(hits, "Foo", Some(2024), Set.empty).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Foo", Some(2024), Set.empty).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   // ── pickBest: director + year override for transliterated titles ────────────
@@ -448,7 +448,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
       id = 1, title = "Mavka. Spravzhnij mif", year = Some(2026),
       directors = Set("Katya Tsarik")
     ))
-    client.pickBest(hits, "Mawka. Prawdziwy mit", Some(2026), Set("Katya Tsarik")).map(_.id) shouldBe Some(1)
+    client.pickBest(hits, "Mawka. Prawdziwy mit", Some(2026), Set("Katya Tsarik")).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "NOT override on director alone when the year disagrees (precision)" in {
@@ -491,7 +491,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     client.pickBest(
       hits, "Miasta na równinie", Some(2025), Set("Francesco Sossai"),
       aliases = Seq("Cinema Italia Oggi: Miasta na równinie", "Le città di pianura")
-    ).map(_.id) shouldBe Some(1)
+    ).map(_.id) shouldBe Some(FilmwebId(1))
   }
 
   it should "NOT override a title-mismatched candidate whose director differs (precision)" in {
@@ -812,16 +812,16 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     "Dokument o matczynej niedźwiedzicy, która w Tatrach prowadzi swoje młode przez pierwszy rok życia, ucząc je przetrwania w dzikich górach."
 
   it should "keep the first same-year same-title candidate without a reference synopsis (regression guard)" in {
-    client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty).map(_.id) shouldBe Some(100)
+    client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty).map(_.id) shouldBe Some(FilmwebId(100))
   }
 
   it should "break a same-year same-title tie toward the plot-matching film when a reference is given" in {
-    client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty, Some(bearReference)).map(_.id) shouldBe Some(200)
+    client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty, Some(bearReference)).map(_.id) shouldBe Some(FilmwebId(200))
   }
 
   it should "keep the legacy pick when the reference matches neither plot" in {
     val unrelated = "Komedia o grupie przyjaciół otwierających food truck nad morzem."
-    client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty, Some(unrelated)).map(_.id) shouldBe Some(100)
+    client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty, Some(unrelated)).map(_.id) shouldBe Some(FilmwebId(100))
   }
 
   "Candidate.bare" should "hold until a director, a genre or a plot is on it" in {

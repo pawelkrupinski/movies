@@ -88,7 +88,7 @@ object ServedCorpusInvariants {
     def upcoming(times: Iterable[Showtime]): Set[LocalDateTime] = times.iterator.map(_.dateTime).filterNot(_.isBefore(from)).toSet
     def base(cardId: models.CardId): String = cardId.film.value
     val label: Map[String, String] = records.map(r =>
-      r.id.value -> s"'${r.title}' (${r.year.getOrElse("—")}) [${r.key(normalizer)}]").toMap
+      r.id.value -> s"'${r.title}' (${r.year.fold("—")(_.toString)}) [${r.key(normalizer)}]").toMap
     def film(id: String): String = label.getOrElse(id, s"<no stored film $id>")
 
     // (cinema display name, slot key) -> the stored films holding that slot.
@@ -222,10 +222,10 @@ object ServedCorpusInvariants {
         r.record.cinemaSlots.collect {
           case (source, sd) if services.evidence.ListingConstraints.slotDeniesFilm(sd, film, normalizer).isDefined =>
             r.key(normalizer) ->
-              (s"'${r.title}' (${r.year.getOrElse("—")}) [${r.key(normalizer)}] tmdb=${r.record.tmdbId.get} " +
-               s"(${film.releaseYear.getOrElse("—")}, ${film.director.mkString("/")}) at " +
+              (s"'${r.title}' (${r.year.fold("—")(_.toString)}) [${r.key(normalizer)}] tmdb=${r.record.tmdbId.get} " +
+               s"(${film.releaseYear.fold("—")(_.toString)}, ${film.director.mkString("/")}) at " +
                s"${models.Source.cinemaOf(source).fold(source.displayName)(_.displayName)}: '${sd.title.getOrElse("—")}' " +
-               s"${sd.releaseYear.orElse(models.EmbeddedYear.ofAll(sd.rawTitle ++ sd.title, services.evidence.LatestTitleYear.current)).getOrElse("—")}, " +
+               s"${sd.releaseYear.orElse(models.EmbeddedYear.ofAll(sd.rawTitle ++ sd.title, services.evidence.LatestTitleYear.current)).fold("—")(_.toString)}, " +
                sd.director.mkString("/"))
         }
       }

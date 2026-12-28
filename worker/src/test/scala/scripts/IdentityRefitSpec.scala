@@ -48,7 +48,7 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val units = Seq.fill(40)(Some(Number(6.0)) -> true)
     val (now, _) = refitSignal("search.rank", was, units).get
     now.bins.map(b => (b.atLeast, b.atMost)) shouldBe was.bins.map(b => (b.atLeast, b.atMost))
-    now.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => a should be >= b; case _ => () }
+    now.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => a should be >= b; case _ => succeed }
     now.bins.find(_.contains(6.0)).get.positives shouldBe was.bins.find(_.contains(6.0)).get.positives + 40
     now.bins.find(_.contains(6.0)).get.weight should be > was.bins.find(_.contains(6.0)).get.weight
   }

@@ -25,7 +25,7 @@ object OlderRefs {
     val constructor = family.getConstructors.maxBy(_.getParameterCount)
     val search      = Option.when(constructor.getParameterCount == 2)(
       Class.forName("services.enrichment.ImdbSearch").getConstructor(classOf[tools.HttpFetch]).newInstance(fetch))
-    constructor.newInstance((new services.enrichment.ImdbClient(fetch) +: search.toSeq)*).asInstanceOf[F]
+    constructor.newInstance((Seq[AnyRef](new services.enrichment.ImdbClient(fetch)) ++ search.toSeq)*).asInstanceOf[F]
   }
 
   /** `fetch`, each reply it gives filed into `normalizer` (the ref's `TmdbNormalizer`): a `tools.ReplyTap` since

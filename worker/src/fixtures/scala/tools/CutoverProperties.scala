@@ -24,7 +24,7 @@ object CutoverProperties {
   def films(tick: ProjectionTick, withIds: Boolean): Set[String] =
     tick.plan.toSeq.flatMap(_.films).map { f =>
       val key = if (withIds) f.key else f.key.replaceFirst("~\\d+\\|", "~|")
-      (if (withIds) s"${f.id} " else "") + s"${f.record.tmdbId.getOrElse("—")} $key '${f.title}' " +
+      (if (withIds) s"${f.id} " else "") + s"${f.record.tmdbId.fold("—")(_.toString)} $key '${f.title}' " +
         f.members.map(ListingKey.serialised).sorted.mkString("[", ", ", "]")
     }.toSet
 

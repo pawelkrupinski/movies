@@ -31,7 +31,7 @@ class FilmwebIntegrationSpec extends AnyFlatSpec with Matchers with ParallelTest
     fw.get.url should include ("filmweb.pl/film/")
     fw.get.url should include ("10058855")
     fw.get.rating.foreach(r => r should (be > 0.0 and be <= 10.0))
-    info(s"  Filmweb → ${fw.get.url} (rate=${fw.get.rating.getOrElse("—")})")
+    info(s"  Filmweb → ${fw.get.url} (rate=${fw.get.rating.fold("—")(_.toString)})")
   }
 
   it should "disambiguate by year when given one" in viaFilmweb {

@@ -104,7 +104,7 @@ object IdentityHistoricalChecks {
       case Expect.Report(s) =>
         val ls = pick(s)
         if (ls.isEmpty) Verdict.NotApplicable
-        else Verdict.Reported(ls.map(l => answer.filmOf(l).fold("no film")(f => s"${f._1}/${f._2.getOrElse("?")}")).distinct.mkString(", "))
+        else Verdict.Reported(ls.map(l => answer.filmOf(l).fold("no film")(f => s"${f._1}/${f._2.fold("?")(_.toString)}")).distinct.mkString(", "))
     }
   }
 }

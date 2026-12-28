@@ -68,7 +68,7 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
   "The landing of a pending film's card" should "queue each film once in the fleet's queue" in {
     val rig = new Rig
     rig.service.onPendingCardLanded(CardId("fa")); rig.service.onPendingCardLanded(CardId("fb")); rig.service.onPendingCardLanded(CardId("fa"))
-    rescrapes(rig).map(_._1) shouldBe Seq("fa", "fb")
+    rescrapes(rig).map(_._1) shouldBe Seq(CardId("fa"), CardId("fb"))
     drain(rig.queue) shouldBe empty
   }
 

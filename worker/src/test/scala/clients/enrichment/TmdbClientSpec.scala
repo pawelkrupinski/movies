@@ -38,7 +38,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"id":2, "title":"b", "release_date":"2024-01-01", "popularity":50.0},
         |  {"id":3, "title":"c", "release_date":"2024-01-01", "popularity":12.0}
         |]}""".stripMargin
-    TmdbResponses.popularFirst(json).map(_.id) shouldBe Seq(2, 3, 1)
+    TmdbResponses.popularFirst(json).map(_.id) shouldBe Seq(TmdbId(2), TmdbId(3), TmdbId(1))
   }
 
   it should "handle a response with no results" in {
@@ -91,7 +91,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |}""".stripMargin
     val client = fakeClient(Map("/find/tt36437006" -> findBody))
     val hit = client.findByImdbId(ImdbId("tt36437006"))
-    hit.map(_.id)            shouldBe Some(1461058)
+    hit.map(_.id)            shouldBe Some(TmdbId(1461058))
     hit.map(_.title)         shouldBe Some("Girl Climber")
     hit.flatMap(_.releaseYear) shouldBe Some(2025)
   }
@@ -473,6 +473,6 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
   "TmdbResponses.findMovieResults" should "leave a malformed release_date's year unknown rather than throw" in {
     val body = """{"movie_results":[{"id":7,"title":"Draft","release_date":"20xx-01-01","popularity":1.0},
                  |{"id":8,"title":"Dated","release_date":"2019-05-01","popularity":0.5}]}""".stripMargin
-    TmdbResponses.findMovieResults(body).map(r => r.id -> r.releaseYear) shouldBe Seq(7 -> None, 8 -> Some(2019))
+    TmdbResponses.findMovieResults(body).map(r => r.id -> r.releaseYear) shouldBe Seq(TmdbId(7) -> None, TmdbId(8) -> Some(2019))
   }
 }

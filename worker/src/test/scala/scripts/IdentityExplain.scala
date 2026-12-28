@@ -154,11 +154,11 @@ object IdentityExplain {
   def facts(capture: UnmatchedClusters.Capture)(l: Listing): Seq[String] = {
     def names(people: Seq[String]) = if (people.isEmpty) "-" else people.mkString(", ")
     Seq(s"  billed: title '${l.title}', clean '${l.cleanTitle}'${l.searchTitle.fold("")(s => s", search '$s'")}${OlderRefs.optionalText(l, "properTitle").fold("")(s => s", proper '$s'")}" +
-      s"${l.originalTitle.fold("")(o => s", original '$o'")}; year ${l.year.getOrElse("-")}, runtime ${l.runtime.getOrElse("-")}, " +
+      s"${l.originalTitle.fold("")(o => s", original '$o'")}; year ${l.year.fold("-")(_.toString)}, runtime ${l.runtime.fold("-")(_.toString)}, " +
       s"directors ${names(l.directors)}${if (l.countries.nonEmpty) s", countries ${l.countries.mkString(",")}" else ""}" +
       s"${if (l.catalogueIds.nonEmpty) s", catalogue ${l.catalogueIds.map(c => s"${c.source}:${c.id}").mkString(",")}" else ""}") ++
       capture.details.get(ListingKey.serialised(l.key)).map {
-        case Some(d) => s"  venue page: year ${d.year.getOrElse("-")}, runtime ${d.runtime.getOrElse("-")}, directors ${names(d.directors)}" +
+        case Some(d) => s"  venue page: year ${d.year.fold("-")(_.toString)}, runtime ${d.runtime.fold("-")(_.toString)}, directors ${names(d.directors)}" +
           s"${d.originalTitle.fold("")(o => s", original '$o'")}${d.synopsis.fold("")(s => s"\n    synopsis: ${s.take(240)}")}"
         case None    => "  venue page: read, no facts"
       }

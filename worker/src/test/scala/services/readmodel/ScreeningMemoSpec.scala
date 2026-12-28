@@ -41,7 +41,7 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     memo.update(CardId("lalka|2026"), Map(ScreeningId("lalka|2026|poznan|Kino Muza") -> written(1), ScreeningId("lalka|2026|poznan|Rialto") -> written(2)))
     memo.update(CardId("vincent|2026"), Map(ScreeningId("vincent|2026|poznan|Rialto") -> written(3)))
     memo.forget(CardId("lalka|2026"), ScreeningId("lalka|2026|poznan|Kino Muza"))
-    memo.ids(CardId("lalka|2026")) shouldBe Seq("lalka|2026|poznan|Rialto")
+    memo.ids(CardId("lalka|2026")) shouldBe Seq(ScreeningId("lalka|2026|poznan|Rialto"))
     memo.forget(ScreeningId("vincent|2026|poznan|Rialto"))
     memo.holdsAny(CardId("vincent|2026")) shouldBe false
     memo.update(CardId("lalka|2026"), Map.empty)

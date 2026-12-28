@@ -65,7 +65,7 @@ object LeanWholeGuard {
     val moved = found.filter(_.takeMoved)
     Seq(s"[$label] $listings listings: ${moved.size} take(s) differ lean vs whole, ${found.size - moved.size} more differ in rules alone") ++
       (if (moved.isEmpty) Nil else "takes differing (lean → whole):" +: moved.take(40).map(d =>
-        s"  ${d.key.venue}: '${d.key.rawTitle}' ${d.lean.film.getOrElse("-")} → ${d.whole.film.getOrElse("-")}  whole only: ${d.wholeOnly.toSeq.sorted.mkString(", ")}")) ++
+        s"  ${d.key.venue}: '${d.key.rawTitle}' ${d.lean.film.fold("-")(_.toString)} → ${d.whole.film.fold("-")(_.toString)}  whole only: ${d.wholeOnly.toSeq.sorted.mkString(", ")}")) ++
       (tally(_.wholeOnly) match {
         case Nil  => Seq("no rule fires on whole data only")
         case some => "rules firing on WHOLE data only (dead in prod): rule, listings, of them take moved" +: some.map { case (r, n, m) => s"  $r\t$n\t$m" }

@@ -56,7 +56,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
   final case class Film(key: String, title: String, year: Option[Int], tmdbId: Option[Int],
                         imdbId: Option[String], cinemas: Seq[String], address: Option[String]) {
     override def toString: String =
-      s"$title (${year.getOrElse("—")}) tmdb=${tmdbId.getOrElse("—")} imdb=${imdbId.getOrElse("—")} " +
+      s"$title (${year.fold("—")(_.toString)}) tmdb=${tmdbId.fold("—")(_.toString)} imdb=${imdbId.getOrElse("—")} " +
       s"address=${address.getOrElse("unprojected")} cinemas=${cinemas.mkString("[", ", ", "]")}"
   }
 
@@ -387,8 +387,8 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
             .collect { case (n, (p, q)) if p != q => s"$n: $p -> $q" }.toSeq
           val head = if (x.title != y.title || x.year != y.year) Seq(s"key ${x.title}/${x.year} -> ${y.title}/${y.year}") else Nil
           Some(s"  ~ $k ${(head ++ fields).take(6).mkString("; ")}")
-        case (Some(x), None) => Some(s"  - ${x.title} (${x.year.getOrElse("—")})")
-        case (None, Some(y)) => Some(s"  + ${y.title} (${y.year.getOrElse("—")})")
+        case (Some(x), None) => Some(s"  - ${x.title} (${x.year.fold("—")(_.toString)})")
+        case (None, Some(y)) => Some(s"  + ${y.title} (${y.year.fold("—")(_.toString)})")
         case _               => None
       }
     }.take(12).mkString("\n")

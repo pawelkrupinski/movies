@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.ImdbId
 import clients.tools.RecordedAnswersHttpFetch
 import services.agreementasks.{FilmwebFamily, ImdbFamily, MetacriticFamily, RottenTomatoesFamily, WikiFamily}
 import clients.tools.FixtureFile
@@ -16,7 +17,7 @@ class FamilySourcesSpec extends AnyFlatSpec with Matchers {
   /** IMDb's GraphQL answers, routed by the query a body asks: one URL serves them all. */
   private final class ImdbFetch extends RecordedAnswersHttpFetch(_ => None, (_, body) =>
     if (body == ImdbSearch.titleSearchBody("Diuna")) Some(FixtureFile.resource("fixtures/imdb/title_search_diuna_films_and_series.json"))
-    else if (ImdbClient.identityRecordId(body).contains("tt43338336")) Some(FixtureFile.resource("fixtures/imdb/identity_record_kuzma.json"))
+    else if (ImdbClient.identityRecordId(body).contains(ImdbId("tt43338336"))) Some(FixtureFile.resource("fixtures/imdb/identity_record_kuzma.json"))
     else None)
 
   "IMDb as a family" should "find films by any language's title, never a series, and link its record by IMDb id" in {

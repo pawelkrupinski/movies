@@ -92,7 +92,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
     svc.withFilmDetails(MovieRecord(), TmdbId(1018)) shouldBe None
     failing.set(false)
     thePoint {
-      svc.withFilmDetails(MovieRecord(), TmdbId(1018)).flatMap(_.imdbId) shouldBe Some("tt0166924")
+      svc.withFilmDetails(MovieRecord(), TmdbId(1018)).flatMap(_.imdbId) shouldBe Some(ImdbId("tt0166924"))
     }
   }
 
@@ -144,14 +144,14 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   // regardless of which form is asked for.
   "get" should "find a row regardless of Arabic vs Roman variant of the title" in {
     val s = service(("Diabeł ubiera się u Prady 2", Some(2026), pradyEnrichment))
-    s.get("Diabeł ubiera się u Prady II", Some(2026)).flatMap(_.imdbId) shouldBe Some("tt33612209")
-    s.get("Diabeł ubiera się u Prady 2",  Some(2026)).flatMap(_.imdbId) shouldBe Some("tt33612209")
+    s.get("Diabeł ubiera się u Prady II", Some(2026)).flatMap(_.imdbId) shouldBe Some(ImdbId("tt33612209"))
+    s.get("Diabeł ubiera się u Prady 2",  Some(2026)).flatMap(_.imdbId) shouldBe Some(ImdbId("tt33612209"))
   }
 
   it should "find a row regardless of colon-or-not punctuation" in {
     val s = service(("Top Gun Maverick", Some(2022), pradyEnrichment.copy(imdbId = Some(ImdbId("tt1745960")))))
-    s.get("Top Gun: Maverick", Some(2022)).flatMap(_.imdbId) shouldBe Some("tt1745960")
-    s.get("Top Gun Maverick",  Some(2022)).flatMap(_.imdbId) shouldBe Some("tt1745960")
+    s.get("Top Gun: Maverick", Some(2022)).flatMap(_.imdbId) shouldBe Some(ImdbId("tt1745960"))
+    s.get("Top Gun Maverick",  Some(2022)).flatMap(_.imdbId) shouldBe Some(ImdbId("tt1745960"))
   }
 
   "apiQuery" should "strip a Kino Apollo Cykl prefix with straight quotes" in {

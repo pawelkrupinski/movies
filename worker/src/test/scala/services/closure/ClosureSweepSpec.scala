@@ -355,7 +355,7 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
 
   // Freiluftkino Kreuzberg's page answers 404 every winter: that is the season ending, not the venue.
   it should "never retire a seasonal venue on its off-season silence" in {
-    val freiluftkino = GermanRoster.theaterIdByCinema.map(_.swap)("A2198")
+    val freiluftkino = GermanRoster.theaterIdByCinema.map(_.swap)(models.WebediaTheaterId("A2198"))
     val h = new Harness(Seq(ClosureCandidate(freiluftkino, cover = ListingCover.Fallback)))
     h.clock = Instant.parse("2026-12-01T09:00:00Z")
     h.gone(freiluftkino, h.clock.minus(60, DAYS)); h.emptyFallback(freiluftkino, h.clock.minus(60, DAYS))

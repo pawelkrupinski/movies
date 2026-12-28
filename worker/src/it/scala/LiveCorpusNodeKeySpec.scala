@@ -25,7 +25,7 @@ class LiveCorpusNodeKeySpec extends AnyFlatSpec with Matchers {
     val live = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
     live.seen(listings, NoFilmLookups)
     live.nodeCount shouldBe Titles
-    val tuples = Reachable.count(live, outside = Seq(NoFilmLookups, normalizer)).getOrElse("scala.Tuple2", 0L)
+    val tuples = Reachable.count(live, outside = Seq[AnyRef](NoFilmLookups, normalizer)).getOrElse("scala.Tuple2", 0L)
     // Per node its key and its head; per listing its (venue, listing) group entry. 7,000 before: a
     // node key per LISTING.
     withClue(s"tuples the corpus reaches for ${listings.size} listings over $Titles nodes: ")(tuples should be <= 2L * Titles + listings.size + 10)

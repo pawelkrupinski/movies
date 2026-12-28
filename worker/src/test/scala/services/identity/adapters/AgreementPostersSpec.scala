@@ -61,7 +61,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     PosterEvidence.nearest(venue, broken).get should be <= PosterEvidence.VetoMatchBits
     PosterEvidence.nearest(venue, wajda).get should be > PosterEvidence.VetoBits
     PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> PosterEvidence.nearest(venue, wajda), TmdbId(1483477) -> PosterEvidence.nearest(venue, broken))))
-      .map(_._1) shouldBe Some(1483477)
+      .map(_._1) shouldBe Some(TmdbId(1483477))
   }
 
   // prod 2026-10-05: TMDB films since deleted answered /images with 404 and their tasks were asked again 11 times
@@ -169,7 +169,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   it should "want a film released within the young window hashed again a week on, an older film only a year on" in {
     val premiere = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC).plusDays(30)
     val store    = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock, feed = new services.tmdb.FiledAnswerFeed), clock,
-      released = Map(1 -> premiere, 2 -> premiere.minusYears(3)).get)
+      released = Map(TmdbId(1) -> premiere, TmdbId(2) -> premiere.minusYears(3)).get)
     Seq(1, 2, 3).foreach(film => store.file(PosterQuestion.Film(TmdbId(film)), Seq(HashedPoster(s"/$film.jpg", PosterHash(film.toLong)))))
     clock.advanceSeconds(QuestionPolicies.YoungPosterAge.toSeconds - 60)
     Seq(1, 2, 3).map(film => store.wanted(PosterQuestion.Film(TmdbId(film)))) shouldBe Seq(false, false, false)

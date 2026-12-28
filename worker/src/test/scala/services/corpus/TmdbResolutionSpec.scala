@@ -24,7 +24,7 @@ class TmdbResolutionSpec extends AnyFlatSpec with Matchers {
   "resolved" should "carry the ratings of the same film forward and take the fetched details" in {
     val built = TmdbResolution.resolved(fetched(1, None), rated, polish)
     built.imdbRating shouldBe Some(8.0)
-    built.imdbId shouldBe Some("tt0")                       // TMDB momentarily dropped it
+    built.imdbId shouldBe Some(ImdbId("tt0"))                       // TMDB momentarily dropped it
     built.data(Tmdb).title shouldBe Some("Film")
     built.data(Tmdb).englishTitle shouldBe Some("The Film")
     built.data(Tmdb).language shouldBe Some("pl-PL")
@@ -32,7 +32,7 @@ class TmdbResolutionSpec extends AnyFlatSpec with Matchers {
 
   it should "give a row that is another film than the one fetched for none of that row's ratings or ids" in {
     val built = TmdbResolution.resolved(fetched(2, None), rated, polish)   // the row was re-resolved to film 1 meanwhile
-    built.tmdbId shouldBe Some(2)
+    built.tmdbId shouldBe Some(TmdbId(2))
     (built.imdbRating, built.metascore, built.imdbId) shouldBe ((None, None, None))
   }
 

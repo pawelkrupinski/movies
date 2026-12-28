@@ -610,8 +610,8 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     projectorBoot.start(sweeper)
     // Bar healed (the helper's slot title is "Foo" for every row, so compare ids — a
     // key-addressed upsert files a new row under its legacy id), Foo untouched.
-    rm.movieUpserts.drop(before).map(_._id) shouldBe Seq("bar|2024")
-    rm.screeningUpserts.drop(before).map(_.filmId).distinct shouldBe Seq("bar|2024")
+    rm.movieUpserts.drop(before).map(_._id) shouldBe Seq(CardId("bar|2024"))
+    rm.screeningUpserts.drop(before).map(_.filmId).distinct shouldBe Seq(CardId("bar|2024"))
     projectorBoot.stop()
 
     val (steady, repository2, rm2) = fixture()
@@ -765,7 +765,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       bootedBoot.prepare(bootedSweeper)
 
       scans.get() shouldBe 0
-      rm.movieUpserts.drop(before).map(_._id) shouldBe Seq("bar|2024")                     // the uncarded row healed
+      rm.movieUpserts.drop(before).map(_._id) shouldBe Seq(CardId("bar|2024"))                     // the uncarded row healed
       // Every row learned: a change at a film the projector does not know is re-read whole.
       assertUnknownRowReReadWhole(booted)
     }
@@ -783,7 +783,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       study.bootReadEnded(services.movies.BootReadEnd.GaveUp)
       bootedBoot.prepare(bootedSweeper)
       scans.get() shouldBe 1
-      rm.movieUpserts.map(_._id) shouldBe Seq("bar|2024")
+      rm.movieUpserts.map(_._id) shouldBe Seq(CardId("bar|2024"))
       // No later pass teaches it a row: one it does not know is re-read whole at once, not waited for.
       assertUnknownRowReReadWhole(booted)
     }
@@ -1660,7 +1660,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.delete("Foo", Some(2024))
 
     noException should be thrownBy sweeper.pruneOrphans()
-    flaky.findAllMovieIds() shouldBe Seq("bar|2024")          // only the refused one is left
+    flaky.findAllMovieIds() shouldBe Seq(CardId("bar|2024"))          // only the refused one is left
     m.sweeps.last shouldBe (ReconcileKind.Prune -> true)
   }
 
@@ -1685,7 +1685,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
 
     projector.onMovieUpsert(row)                              // the same row, unchanged
     thePoint {
-      flaky.findAllMovieIds() shouldBe Seq(fid)
+      flaky.findAllMovieIds() shouldBe Seq(CardId(fid))
     }
   }
 
@@ -1699,7 +1699,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       projectorBoot.start(ReadModelSweeper(projector.projection))
 
       fakeScheduler.scheduled shouldBe empty
-      rm.findAllMovieIds() shouldBe Seq(fid)         // the sweeper's boot heal ran: Foo had no card
+      rm.findAllMovieIds() shouldBe Seq(CardId(fid))         // the sweeper's boot heal ran: Foo had no card
     }
   }
 

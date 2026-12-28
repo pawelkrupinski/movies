@@ -40,7 +40,7 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
   private def indexes(collection: String): Set[String] =
     Await.result(db.getCollection[Document](collection).listIndexes().toFuture(), SpecTimeouts.Io)
       .filterNot(_.getString("name") == "_id_")
-      .map(i => s"${i.getString("name")} ${i.get("key").map(_.asDocument.toJson).getOrElse("")} ${i.get("expireAfterSeconds").map(_.asNumber.longValue).getOrElse("")}")
+      .map(i => s"${i.getString("name")} ${i.get("key").map(_.asDocument.toJson).getOrElse("")} ${i.get("expireAfterSeconds").map(_.asNumber.longValue).fold("")(_.toString)}")
       .toSet
 
   // The two `$set`-upserted stores wrote their fields in the order Mongo's `$set` adds new fields: by name.

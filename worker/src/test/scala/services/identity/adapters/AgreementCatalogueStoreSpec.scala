@@ -135,7 +135,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     val ids         = AgreementAskers.task(Seq("325279", "144766").map(id => Question.Catalogue(CatalogueQuestion.Id(CatalogueId("webedia", id))))*)()
     handler.handle(ids) shouldBe HandlerOutcome.Done
     (s.mapped(CatalogueId("webedia", "325279")).answered.map(_.flatMap(_.tmdb)), s.mapped(CatalogueId("webedia", "144766"))) shouldBe
-      ((Some(Seq(1318829)), Answer.Known(Nil)))
+      ((Some(Seq(TmdbId(1318829))), Answer.Known(Nil)))
     val page = AgreementAskers.task(Question.Catalogue(CatalogueQuestion.Page(empire)))()
     thePoint {
       handler.handle(page) shouldBe HandlerOutcome.Done

@@ -198,7 +198,7 @@ object WhatIfResolve {
       family.listings.toSeq.sortBy(keyOf).filter(byKey.contains).map { key =>
         val decision = decided.get(key)
         Seq(keyOf(key), clean(key.venue), clean(key.rawTitle), id, decision.flatMap(takeOf).getOrElse("pending"),
-          list(decision.toSeq.flatMap(d => d.trace.rulesOf(key) ++ d.trace.stage).map(_.toString).distinct))
+          list(decision.toSeq.flatMap(d => d.trace.rulesOf(key).map(_.toString) ++ d.trace.stage).map(_.toString).distinct))
       }
     }
 

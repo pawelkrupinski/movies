@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.ImdbId
 import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +27,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   "findImdbId" should "accept OMDb's best movie match on an exact (diacritic-folded) title" in {
     val omdb = client(_ => """{"Title":"Sirat","Year":"2025","Director":"Oliver Laxe","imdbID":"tt32298285","Response":"True"}""")
-    omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, Now) shouldBe Some("tt32298285")
+    omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, Now) shouldBe Some(ImdbId("tt32298285"))
   }
 
   it should "REJECT a same-title-different-film match with no corroboration" in {
@@ -58,7 +59,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   it should "accept a non-exact title when the director overlaps and the year agrees" in {
     // Polish "Mawka" → OMDb "Mavka", same director + year → corroborated.
     val omdb = client(_ => """{"Title":"Mavka","Year":"2026","Director":"Katya Tsarik","imdbID":"tt11808706","Response":"True"}""")
-    omdb.findImdbId(Seq("Mawka"), Some(2026), Set("Katya Tsarik"), Now) shouldBe Some("tt11808706")
+    omdb.findImdbId(Seq("Mawka"), Some(2026), Set("Katya Tsarik"), Now) shouldBe Some(ImdbId("tt11808706"))
   }
 
   it should "REJECT a candidate whose year contradicts ours when the title isn't exact" in {
@@ -70,10 +71,10 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     // OMDb credits "Alejandro G. Iñárritu" where TMDB writes the name in full; a
     // substring test called that a different director and refused an exact title.
     val omdb = client(_ => """{"Title":"Birdman","Year":"2014","Director":"Alejandro G. Iñárritu","imdbID":"tt2562232","Response":"True"}""")
-    omdb.findImdbId(Seq("Birdman"), Some(2014), Set("Alejandro González Iñárritu"), Now) shouldBe Some("tt2562232")
+    omdb.findImdbId(Seq("Birdman"), Some(2014), Set("Alejandro González Iñárritu"), Now) shouldBe Some(ImdbId("tt2562232"))
     val enyedi = client(_ => """{"Title":"On Body and Soul","Year":"2017","Director":"Ildikó Enyedi","imdbID":"tt5607714","Response":"True"}""")
     thePoint {
-      enyedi.findImdbId(Seq("On Body and Soul"), Some(2017), Set("Enyedi Ildikó"), Now) shouldBe Some("tt5607714")
+      enyedi.findImdbId(Seq("On Body and Soul"), Some(2017), Set("Enyedi Ildikó"), Now) shouldBe Some(ImdbId("tt5607714"))
     }
   }
 
@@ -91,7 +92,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
       else if (url.contains("i=ttAAA")) """{"Title":"Other","Year":"2000","Director":"Other Person","imdbID":"ttAAA","Response":"True"}"""
       else """{"Title":"Right Film","Year":"2024","Director":"Jane Director","imdbID":"ttBBB","Response":"True"}"""
     }
-    omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director"), Now) shouldBe Some("ttBBB")
+    omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director"), Now) shouldBe Some(ImdbId("ttBBB"))
   }
 
   it should "REFUSE the director walk when more than one candidate's director matches" in {
@@ -123,7 +124,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
       if (tParam(url).startsWith("Mawka")) """{"Response":"False","Error":"Movie not found!"}"""
       else """{"Title":"Mavka","Year":"2026","Director":"N/A","imdbID":"tt11808706","Response":"True"}"""
     }
-    omdb.findImdbId(Seq("Mawka", "Mavka"), Some(2026), Set.empty, Now) shouldBe Some("tt11808706")
+    omdb.findImdbId(Seq("Mawka", "Mavka"), Some(2026), Set.empty, Now) shouldBe Some(ImdbId("tt11808706"))
   }
 
   // ── a failed read is not a miss ──────────────────────────────────────────────
@@ -141,7 +142,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "accept the recorded Aftersun record" in {
-    client(_ => recorded("title_aftersun_2022.json")).findImdbId(Seq("Aftersun"), Some(2022), Set("Charlotte Wells"), Now) shouldBe Some("tt19770238")
+    client(_ => recorded("title_aftersun_2022.json")).findImdbId(Seq("Aftersun"), Some(2022), Set("Charlotte Wells"), Now) shouldBe Some(ImdbId("tt19770238"))
   }
 
   it should "THROW on an OMDb error document rather than answer none" in {
@@ -287,7 +288,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     val fetch  = fnFetch(_ => """{"Title":"Sirat","Year":"2025","Director":"Oliver Laxe","imdbID":"tt32298285","Response":"True"}""")
     val budget = new InMemoryOmdbBudget(limit = 1)
     val omdb   = new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), budget = budget)
-    omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, Now, OmdbAsk.NewFilm) shouldBe Some("tt32298285")
+    omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, Now, OmdbAsk.NewFilm) shouldBe Some(ImdbId("tt32298285"))
     val spent = the [OMDbClient.BudgetSpentException] thrownBy omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, Now, OmdbAsk.NewFilm)
     thePoint {
       spent.retryAt shouldBe OmdbBudget.nextReset(tools.SpecClock.Pinned.instant())

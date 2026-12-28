@@ -255,7 +255,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
     fill(popularity = 12.4)
     service.drain() shouldBe defined
-    model().decisions.flatMap(_.film) shouldBe Seq(2)
+    model().decisions.flatMap(_.film) shouldBe Seq(TmdbId(2))
     fill(popularity = 13.1)                                                    // tomorrow's re-fetch: same bucket
     thePoint {
       service.drain() shouldBe None
@@ -286,7 +286,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     service.drain()
     thePoint {
       model().gaps.films shouldBe empty
-      model().decisions.flatMap(_.film) shouldBe Seq(2)
+      model().decisions.flatMap(_.film) shouldBe Seq(TmdbId(2))
     }
   }
 
@@ -315,7 +315,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     thePoint {
       service.drain() shouldBe defined
       model().gaps.films shouldBe empty
-      model().decisions.flatMap(_.film) shouldBe Seq(2)
+      model().decisions.flatMap(_.film) shouldBe Seq(TmdbId(2))
     }
   }
 
@@ -370,7 +370,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       Success("""{"results":[{"id":77,"name":"Ulrich Schamoni","known_for_department":"Directing"}]}"""))
     w.normalizer.filed("GET", "https://api.themoviedb.org/3/person/77/movie_credits",
       Success("""{"crew":[{"id":133035,"title":"Es","original_title":"Es","release_date":"1966-03-17","popularity":0.76,"department":"Directing","job":"Director"}]}"""))
-    w.lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+    w.lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(133035)))
     // a bracket naming nobody IMDb suggests as a director walks nothing
     w.normalizer.filed("GET", services.enrichment.ImdbClient.suggestionUrl("ES (ULRIKA MOUYEMA)"), Success(suggestions))
     thePoint {
@@ -401,7 +401,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val unread  = new java.util.concurrent.atomic.AtomicLong()
     val lookups = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, new ObservationReads, n => { unread.addAndGet(n); () })
     val query   = CandidateQuery.Director("Ulrich Schamoni")
-    lookups.fetch(AnswerSource.Questions(searches = Seq(query))).searches(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+    lookups.fetch(AnswerSource.Questions(searches = Seq(query))).searches(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(133035)))
     unread.get shouldBe 1                                                     // the written film's hit
   }
 
@@ -434,7 +434,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val query   = CandidateQuery.TitleCredit("ES (ULRICH SCHAMONI)")
     lookups.prefetch(Seq(query), Nil, Nil)
     val prefetched = gets.get
-    lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+    lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(133035)))
     gets.get shouldBe prefetched
   }
 
@@ -456,8 +456,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
     val lookups = new StoredFirstLookups(w.lookups, _ => live, w.clock)
     thePoint {
-      lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
-      lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+      lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(133035)))
+      lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(133035)))
       asked.get shouldBe 1
     }
   }
@@ -472,7 +472,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     stored.candidates(query) shouldBe Answer.Unknown
     lalka(popularity = 12.4).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }
     thePoint {
-      stored.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(2, 1))
+      stored.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(2), TmdbId(1)))
     }
   }
 
@@ -552,7 +552,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val live = new LiveTmdb(w, popularity = 12.4)
     val (service, model) = storedFirstModelOver(w, reads, listings, live)
     service.takeUp()
-    model().decisions.flatMap(_.film) shouldBe Seq(2)
+    model().decisions.flatMap(_.film) shouldBe Seq(TmdbId(2))
     service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
   }
 
@@ -579,7 +579,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
     val (service, model) = storedFirstModelOver(w, reads, listings, live)
     service.takeUp()
-    model().decisions.flatMap(_.film).distinct shouldBe Seq(2)
+    model().decisions.flatMap(_.film).distinct shouldBe Seq(TmdbId(2))
     service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
   }
 
@@ -631,7 +631,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       withClue(s"the store reads that answer $query again: ")(gets.get should be > 0)
     }
     thePoint {
-      queries.map(lookups.candidates).map(_.answered.map(_.map(_.tmdbId))) shouldBe titles.indices.map(i => Some(Seq(100 + i)))
+      queries.map(lookups.candidates).map(_.answered.map(_.map(_.tmdbId))) shouldBe titles.indices.map(i => Some(Seq(TmdbId(100 + i))))
     }
   }
 
@@ -930,8 +930,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       new services.enrichment.ImdbClient(fetch), Nil)
     val query    = CandidateQuery.ImdbTitled("Camino dla opornych")
     val answered = live.candidates(query)
-    answered.answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1404604))
-    w.lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1404604))
+    answered.answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(1404604)))
+    w.lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(TmdbId(1404604)))
   }
 
   it should "be unknown to the store until IMDb's titles of a suggestion it does not display under the title are filed" in {
@@ -1008,7 +1008,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   "IMDb's films under a title" should "be none when one of them has no TMDB record: the one found is not the only one" in {
     ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(134673), "Renoir", None, Some(2012), 3.0)), Nil), Nil) shouldBe empty
-    ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(1404604), "Compostelle", None, Some(2026), 2.0))), Nil).map(_.tmdbId) shouldBe Seq(1404604)
+    ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(1404604), "Compostelle", None, Some(2026), 2.0))), Nil).map(_.tmdbId) shouldBe Seq(TmdbId(1404604))
   }
 
   "A title's IMDb suggestions" should "be a gap to both questions they answer when their read met one" in {
@@ -1029,7 +1029,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     w.store.question(TmdbStore.findId(ImdbId("tt0166924")), Seq(Hit(TmdbId(film), "Mulholland Drive", None, Some(2001), 8.9), Hit(TmdbId(7), "Other", None, None, 1.0)))
     w.store.question(TmdbStore.findId(ImdbId("tt0000001")), Nil)
     thePoint {
-      w.store.foundFirst(ImdbId("tt0166924")) shouldBe Some(Some(film))
+      w.store.foundFirst(ImdbId("tt0166924")) shouldBe Some(Some(TmdbId(film)))
       w.store.foundFirst(ImdbId("tt0000001")) shouldBe Some(None)
     }
   }

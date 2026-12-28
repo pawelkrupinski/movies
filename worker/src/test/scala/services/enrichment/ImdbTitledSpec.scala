@@ -21,13 +21,13 @@ class ImdbTitledSpec extends AnyFlatSpec with Matchers {
   "The suggestions IMDb lists under a title" should "keep one displayed under it, accents aside, without asking its titles" in {
     // "Kuźma" (PL): IMDb displays tt43338336 as "Kuzma", which IS the title once accents are off.
     val movies = ImdbClient.movieSuggestions(Json.parse(FixtureFile.resource("/fixtures/imdb/suggestion_kuzma.json")))
-    ComposedSearches.listedUnder("Kuźma", movies, _ => fail("asked titles of a suggestion displayed under the title")) shouldBe Some(Seq("tt43338336"))
+    ComposedSearches.listedUnder("Kuźma", movies, _ => fail("asked titles of a suggestion displayed under the title")) shouldBe Some(Seq(ImdbId("tt43338336")))
   }
 
   it should "keep one whose AKA is the title, drop one whose titles are not, and be unknown while titles are" in {
     val movies = ImdbClient.movieSuggestions(Json.parse(FixtureFile.resource("/fixtures/imdb/suggestion_camino_dla_opornych.json")))
     val akas   = ImdbClient.titlesIn(Json.parse(FixtureFile.resource("/fixtures/imdb/akas_compostelle_polish_title.json")))
-    ComposedSearches.listedUnder("Camino dla opornych", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Seq("Something Else"))) shouldBe Some(Seq("tt39814688"))
+    ComposedSearches.listedUnder("Camino dla opornych", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Seq("Something Else"))) shouldBe Some(Seq(ImdbId("tt39814688")))
     ComposedSearches.listedUnder("Camino dla opornych", movies, _ => None) shouldBe None
     ComposedSearches.listedUnder("Camino", movies, id => Some(if (id == ImdbId("tt39814688")) akas else Nil)) shouldBe Some(Nil)
   }

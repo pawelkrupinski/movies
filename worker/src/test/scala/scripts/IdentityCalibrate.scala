@@ -1180,7 +1180,7 @@ object IdentityCalibrate {
         val diffs = a.tables.flatMap { t =>
           val o = b.tables.find(_.signal == t.signal).get.weights
           def point(ws: SignalWeights, x: Double) = ws.weight(Some(Number(x)))
-          val numeric = t.weights.bins.map(bin => (s"${t.signal}[${bin.atLeast.getOrElse("")}..${bin.atMost.getOrElse("")}]", bin.weight,
+          val numeric = t.weights.bins.map(bin => (s"${t.signal}[${bin.atLeast.fold("")(_.toString)}..${bin.atMost.fold("")(_.toString)}]", bin.weight,
             point(o, bin.atLeast.orElse(bin.atMost).getOrElse(0.0)), bin.positives + bin.negatives))
           val cats = t.weights.categories.toSeq.map { case (v, w) => (s"${t.signal}=$v", w, o.categories.getOrElse(v, 0.0),
             t.weights.counts.get(v).map(_.sum).getOrElse(0)) }
@@ -1188,7 +1188,7 @@ object IdentityCalibrate {
         }.filter(_._4 >= 30).filter { d =>
           // Only weights the stricter fit also measured on at least 30 units.
           val t = b.tables.find(tb => d._1.startsWith(tb.signal + "[") || d._1.startsWith(tb.signal + "=")).get.weights
-          t.bins.exists(bin => d._1.endsWith(s"[${bin.atLeast.getOrElse("")}..${bin.atMost.getOrElse("")}]") && bin.positives + bin.negatives >= 30) ||
+          t.bins.exists(bin => d._1.endsWith(s"[${bin.atLeast.fold("")(_.toString)}..${bin.atMost.fold("")(_.toString)}]") && bin.positives + bin.negatives >= 30) ||
             t.counts.get(d._1.dropWhile(_ != '=').drop(1)).exists(_.sum >= 30) || d._1.contains("[")
         }
         if (diffs.sizeIs < 3) { line(s"- $name: fewer than 3 comparable weights"); return }
@@ -1236,11 +1236,11 @@ object IdentityCalibrate {
         d.prodFilms.values.toSeq.sortBy(_.id).foreach { f =>
           f.tmdbId.flatMap(d.details).foreach { det =>
             if (f.imdbId.isDefined && det.imdbId.isDefined && f.imdbId != det.imdbId)
-              crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.getOrElse("")}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
+              crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.fold("")(_.toString)}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
             f.ratingUrls.foreach { u =>
               val slugYear = """[-_](\d{4})/?$""".r.findFirstMatchIn(u).map(_.group(1).toInt)
               if (slugYear.exists(y => det.film.year.exists(ty => math.abs(ty - y) > 1)))
-                crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.getOrElse("")}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
+                crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.fold("")(_.toString)}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
             }
           }
         }

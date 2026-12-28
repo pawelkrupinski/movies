@@ -63,7 +63,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // MATCHED BY imdbId, NOT BY id: a dispatched record's id is RE-DERIVED from the stitched slots (`stitchRow`), so a film
     // whose slots carry their own title part arrives under another id than it was written under, and an id match counts
     // nothing. `imdbId` is the stable handle.
-    val handle = repo.watchChanges(r => if (r.record.imdbId.contains(imdb)) { dispatched.incrementAndGet(); warmed.countDown() }, _ => ())
+    val handle = repo.watchChanges(r => if (r.record.imdbId.contains(ImdbId(imdb))) { dispatched.incrementAndGet(); warmed.countDown() }, _ => ())
     handle should not be empty
     Watching(dispatched, warmed, handle)
   }
@@ -90,7 +90,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   /** The stored film `imdbId` kept the rating another writer's refresh landed in between (8.8), and the slot change landed over it. */
   private def assertRefreshedRatingKeptAndSlotLanded(imdbId: String): Unit = {
-    val e = repository.findAll().find(_.record.imdbId.contains(imdbId)).getOrElse(fail("film gone")).record
+    val e = repository.findAll().find(_.record.imdbId.contains(ImdbId(imdbId))).getOrElse(fail("film gone")).record
     e.imdbRating shouldBe Some(8.8)
     e.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów")
   }
@@ -173,17 +173,17 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // record has no cinema slot so the derived title is the sanitized _id, not
     // the raw sentinel. imdbId is the stable round-trip handle.
     val all   = repository.findAll()
-    val found = all.find(r => r.record.imdbId.contains("tt0000001"))
+    val found = all.find(r => r.record.imdbId.contains(ImdbId("tt0000001")))
     found should not be empty
     val e = found.get.record
-    e.imdbId         shouldBe Some("tt0000001")
+    e.imdbId         shouldBe Some(ImdbId("tt0000001"))
     e.imdbRating     shouldBe Some(7.5)
     e.metascore      shouldBe Some(80)
     e.originalTitle  shouldBe Some("Integration Test")
     e.filmwebUrl     shouldBe Some("https://www.filmweb.pl/film/Test-1900-1")
     e.filmwebRating  shouldBe Some(7.2)
     e.rottenTomatoes shouldBe Some(91)
-    e.tmdbId            shouldBe Some(424242)
+    e.tmdbId            shouldBe Some(TmdbId(424242))
     e.metacriticUrl     shouldBe Some("https://www.metacritic.com/movie/integration-test")
     e.rottenTomatoesUrl shouldBe Some("https://www.rottentomatoes.com/m/integration_test")
   }
@@ -207,7 +207,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
           org.mongodb.scala.model.Updates.unset("sourceData")).toFuture(),
       SpecTimeouts.Io)
 
-    val found = repository.findAll().find(_.record.imdbId.contains("tt0000078"))
+    val found = repository.findAll().find(_.record.imdbId.contains(ImdbId("tt0000078")))
     found should not be empty
     found.get.record.data shouldBe Map.empty  // slots live in `movie_slots` now
   }
@@ -257,7 +257,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     repository.upsert(title, year, MovieRecord(imdbId = Some(ImdbId("tt0000011")), data = Map[Source, SourceData](Multikino -> slot)))
 
     val listing = new services.movies.MongoMovieListingReader(Some(specDb), None, titleNormalizer)
-    val listed = listing.findAllForListing().find(_.record.imdbId.contains("tt0000011"))
+    val listed = listing.findAllForListing().find(_.record.imdbId.contains(ImdbId("tt0000011")))
     listed should not be empty
     val lslot = listed.get.record.cinemaData(Multikino)
     lslot.showtimes shouldBe empty                 // stripped server-side…
@@ -1070,10 +1070,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       imdbId         = Some(ImdbId("tt0000002"))
     )
     repository.upsert(title, None, toStore)
-    val found = repository.findAll().find(r => r.record.imdbId.contains("tt0000002"))
+    val found = repository.findAll().find(r => r.record.imdbId.contains(ImdbId("tt0000002")))
     found should not be empty
     val e = found.get.record
-    e.imdbId         shouldBe Some("tt0000002")
+    e.imdbId         shouldBe Some(ImdbId("tt0000002"))
     e.imdbRating     shouldBe None
     e.metascore      shouldBe None
     e.originalTitle  shouldBe None
@@ -1124,7 +1124,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
     repository.updateIfPresent(title, year, before, after) shouldBe true
 
-    val found = repository.findAll().find(r => r.record.imdbId.contains("tt0000004"))
+    val found = repository.findAll().find(r => r.record.imdbId.contains(ImdbId("tt0000004")))
     found should not be empty
     found.get.record.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów")
   }
@@ -1149,7 +1149,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val after  = withHeliosSynopsis(before, "Dotted")
     repository.updateIfPresent(title, year, before, after) shouldBe true
 
-    val found = repository.findAll().find(r => r.record.imdbId.contains("tt0000006"))
+    val found = repository.findAll().find(r => r.record.imdbId.contains(ImdbId("tt0000006")))
     found should not be empty
     val e = found.get.record
     e.imdbRating shouldBe Some(7.5) // survived the dotted-name full replace…
@@ -1252,7 +1252,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       racing.updateIfPresent(title, year, stored, after) shouldBe false
 
       races shouldBe services.movies.MovieRepository.DottedReplaceAttempts
-      val e = repository.findAll().find(_.record.imdbId.contains("tt0000150")).getOrElse(fail("film gone")).record
+      val e = repository.findAll().find(_.record.imdbId.contains(ImdbId("tt0000150"))).getOrElse(fail("film gone")).record
       e.imdbRating shouldBe Some(7.0 + races)            // the last racing write stands…
       e.cinemaData.get(HeliosOstrowWlkp) shouldBe None   // …and the patch never landed over it
     } finally racing.close()
@@ -1267,7 +1267,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val after  = withHeliosSynopsis(before, "Absent")
 
     repository.updateIfPresent(title, year, before, after) shouldBe false
-    repository.findAll().find(_.record.imdbId.contains("tt0000151")) shouldBe None
+    repository.findAll().find(_.record.imdbId.contains(ImdbId("tt0000151"))) shouldBe None
   }
 
   // The split is on whenever a screenings repo is wired: `movies` is written WITHOUT
@@ -1864,7 +1864,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       imdbId = Some(ImdbId("tt0000005")),
       data   = Map[Source, SourceData](Multikino -> slot)
     ))
-    val found = repository.findAll().find(r => r.record.imdbId.contains("tt0000005"))
+    val found = repository.findAll().find(r => r.record.imdbId.contains(ImdbId("tt0000005")))
     found should not be empty
     found.get.record.cinemaData(Multikino).countries shouldBe Seq.empty
     found.get.record.countries shouldBe Seq.empty
@@ -1898,7 +1898,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     repository.upsert(titleCaps, Some(2025), withUrls)
     repository.upsert(titleLow,  Some(2025), withoutUrls)
 
-    val rows = repository.findAll().filter(_.record.imdbId.contains("tt0000010"))
+    val rows = repository.findAll().filter(_.record.imdbId.contains(ImdbId("tt0000010")))
     rows                                  should have size 1
     // Second upsert wins: URLs nulled, which is exactly what made the
     // production case observable.

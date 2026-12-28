@@ -18,8 +18,8 @@ class SuspectTakesMeasureSpec extends AnyFlatSpec with Matchers {
     Graded("pl", Label("pl", "*", title, "tmdb:913760", right, note), signals, signals.toSeq.map(_.label), today = true)
 
   "A label's film" should "name its record by TMDB id, or by the IMDb number a record carries, under the TMDB key" in {
-    SuspectTakesMeasure.recordOf("tmdb:913760", films) shouldBe Some(("tmdb:913760", Some(TmdbId(913760)), lalka))
-    SuspectTakesMeasure.recordOf("imdb:tt0064570", films) shouldBe Some(("tmdb:913760", Some(TmdbId(913760)), lalka))
+    SuspectTakesMeasure.recordOf("tmdb:913760", films) shouldBe Some(("tmdb:913760", Some(913760), lalka))
+    SuspectTakesMeasure.recordOf("imdb:tt0064570", films) shouldBe Some(("tmdb:913760", Some(913760), lalka))
     SuspectTakesMeasure.recordOf("imdb:tt0000000", films) shouldBe None   // a record naming no IMDb id is no match for one
     SuspectTakesMeasure.recordOf("tmdb:1", films) shouldBe None
     SuspectTakesMeasure.recordOf("tmdb:x", films) shouldBe None

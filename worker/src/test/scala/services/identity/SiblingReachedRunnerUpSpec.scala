@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -34,7 +35,7 @@ class SiblingReachedRunnerUpSpec extends AnyFlatSpec with Matchers {
       listing <- present
       expected = if (listing.venue.startsWith("Caligari")) Schamoni1966 else It2017
       film     = resolved.decisionOf(listing.key).film
-      if !film.contains(expected)
+      if !film.contains(TmdbId(expected))
     } yield s"${listing.venue} | ${listing.rawTitle} took ${film.fold("none")("tmdb:" + _)} beside ${present.map(_.venue).mkString("{", ", ", "}")}"
     withClue(s"${wrong.size} take(s) off their film:\n${wrong.take(10).mkString("\n")}\n")(wrong shouldBe empty)
   }

@@ -90,7 +90,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val t = IdentityCalibrate.fitSignal("venues.corroborating", rows, _ => Set.empty)
     val ws = t.weights.bins.map(_.weight)
     withClue(t.weights.bins.mkString("\n")) {
-      ws.sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => }
+      ws.sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => succeed }
       t.weights.weight(Some(Measure.Number(153))) should be >= t.weights.weight(Some(Measure.Number(108)))
     }
   }
@@ -102,7 +102,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val refit   = IdentityCalibrate.monotoneOnly(shipped)
     val venues  = refit.scopes(IdentityMeasures.ListingFilm).signals("venues.corroborating")
     withClue(venues.bins.mkString("\n")) {
-      venues.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => }
+      venues.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => succeed }
       venues.weight(Some(Measure.Number(153))) should be >= venues.weight(Some(Measure.Number(108)))
     }
     // Every other signal, and every other scope, is the shipped one.
@@ -121,12 +121,12 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val rank = IdentityCalibrate.fitSignal("search.rank",
       numbers("search.rank", 1, 500, 50) ++ numbers("search.rank", 5, 20, 200) ++ numbers("search.rank", 12, 0, 300) ++
         numbers("search.rank", 20, 6, 40), _ => Set.empty).weights.bins.map(_.weight)
-    rank.sliding(2).foreach { case Seq(a, b) => b should be <= a; case _ => }
+    rank.sliding(2).foreach { case Seq(a, b) => b should be <= a; case _ => succeed }
     val runtime = IdentityCalibrate.fitSignal("runtime.delta",
       numbers("runtime.delta", 0, 800, 40) ++ numbers("runtime.delta", 15, 30, 120) ++ numbers("runtime.delta", 40, 0, 90) ++
         numbers("runtime.delta", 60, 12, 30), _ => Set.empty).weights.bins.map(_.weight)
     thePoint {
-      runtime.sliding(2).foreach { case Seq(a, b) => b should be <= a; case _ => }
+      runtime.sliding(2).foreach { case Seq(a, b) => b should be <= a; case _ => succeed }
     }
   }
 

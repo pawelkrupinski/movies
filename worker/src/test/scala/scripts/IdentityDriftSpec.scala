@@ -604,8 +604,8 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       withFind, tools.ProdState.none)
     val clock   = new MutableClock(Instant.parse("2026-10-20T13:36:30Z"))
     val answers = new IdentityDrift.Answers(reads, new InMemoryTmdbDocuments, clock, _ => None)
-    answers.tmdbOf(ImdbId("tt0048561")) shouldBe Answer.Known(Some(18148))
-    reads.findsRead.get(ImdbId("tt0048561")) shouldBe Some(18148)
+    answers.tmdbOf(ImdbId("tt0048561")) shouldBe Answer.Known(Some(TmdbId(18148)))
+    reads.findsRead.get(ImdbId("tt0048561")) shouldBe Some(TmdbId(18148))
   }
 
   /** DE "Geister" at Bali-Kino (drift seed 8): the slice's run on a clock at its recording, its core listings (the arriving ones) and the rest (the booted). */

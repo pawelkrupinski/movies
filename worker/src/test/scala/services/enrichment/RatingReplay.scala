@@ -33,7 +33,7 @@ private[enrichment] object RatingReplay {
 
   /** A cadence recorder writing each report into `sink` as `title|tmdbId|badge`. */
   def cadenceInto(sink: ConcurrentLinkedQueue[String]): Cadence =
-    (k, id, v) => { sink.add(s"${k.cleanTitle}|${id.getOrElse("-")}|${v.getOrElse("-")}"); () }
+    (k, id, v) => { sink.add(s"${k.cleanTitle}|${id.fold("-")(_.toString)}|${v.getOrElse("-")}"); () }
 
   /** The per-row line's cadence suffix: empty when nothing was reported. */
   def cadenceSuffix(sink: ConcurrentLinkedQueue[String]): String =
@@ -57,7 +57,7 @@ private[enrichment] object RatingReplay {
 
   /** What each of `rows` holds after a walk, by `owned`, one line each. */
   def rowLines(cache: CaffeineMovieCache, rows: Seq[Row], owned: MovieRecord => String): Seq[String] =
-    rows.map(row => s"  ${row.title} (${row.year.getOrElse("-")}): " + cache.get(cache.keyOf(row.title, row.year)).fold("gone")(owned))
+    rows.map(row => s"  ${row.title} (${row.year.fold("-")(_.toString)}): " + cache.get(cache.keyOf(row.title, row.year)).fold("gone")(owned))
 
   /** The checked-in text at `goldenPath`; when `actual` differs, `actual` is written to `actualPath` for a diff. */
   def golden(goldenPath: String, actualPath: String, actual: String): String = {

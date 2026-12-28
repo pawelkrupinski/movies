@@ -193,7 +193,7 @@ final class RecordAllDataToFixture(
         val elapsed  = t0.millis
         val n        = done.incrementAndGet()
         val label    = f"  [$n%3d/$total%3d]"
-        val title    = s"'${row.title}' (${row.year.getOrElse("?")})"
+        val title    = s"'${row.title}' (${row.year.fold("?")(_.toString)})"
         outcome match {
           case scala.util.Success(_)  => println(f"$label done in $elapsed%5d ms · $title")
           case scala.util.Failure(exception) => println(f"$label FAIL  in $elapsed%5d ms · $title — ${exception.getMessage}")

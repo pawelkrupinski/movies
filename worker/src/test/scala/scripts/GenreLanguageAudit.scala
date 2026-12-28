@@ -48,7 +48,7 @@ object GenreLanguageAudit {
   /** One row as the audit sees it: the effective genres, the Tmdb stamp, the display logic's answer and every slot's title. */
   private def printRow(s: StoredMovieRecord, titleNormalizer: TitleNormalizer): Unit = {
     val r = s.record
-    println(s"=== row key: '${s.title}' (${s.year.getOrElse("-")})  tmdbId=${r.tmdbId.getOrElse("-")}")
+    println(s"=== row key: '${s.title}' (${s.year.fold("-")(_.toString)})  tmdbId=${r.tmdbId.fold("-")(_.toString)}")
     println(s"    EFFECTIVE genres: ${r.genres.mkString(", ")}")
     println(s"    Tmdb slot language stamp: ${r.data.get(Tmdb).flatMap(_.language).getOrElse("(unstamped)")}")
     // Run the REAL display logic over the REAL stored record: if this already

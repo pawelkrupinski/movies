@@ -66,7 +66,7 @@ object ReadModelSnapshot {
   def orderIndependent(snapshot: Snapshot): Snapshot = {
     def standIn(movie: ResolvedMovie): String = {
       val base = movie.title.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "")
-      s"$base|${movie.releaseYear.getOrElse("")}"
+      s"$base|${movie.releaseYear.fold("")(_.toString)}"
     }
     // The stand-in comes from the film's PLAIN card (its own title); a split row whose
     // plain card is absent takes the first variant's, which is as stable as it gets.
