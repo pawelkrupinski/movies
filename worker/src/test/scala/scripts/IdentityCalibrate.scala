@@ -858,7 +858,7 @@ object IdentityCalibrate {
     def heldOutRecall: Double = testShown.count(x => x._2 && x._1 >= cut).toDouble / math.max(1, testSame)
   }
 
-  private def edge(bound: Option[Double]): String = bound.fold("")(_.toString)
+  private def edge(bound: Option[Any]): String = bound.fold("")(_.toString)
 
   private def wrongAt(ds: Seq[(Double, Boolean)], t: Double) = { val acc = ds.filter(_._1 >= t); (acc.count(!_._2), acc.size) }
 
@@ -1238,11 +1238,11 @@ object IdentityCalibrate {
         d.prodFilms.values.toSeq.sortBy(_.id).foreach { f =>
           f.tmdbId.flatMap(d.details).foreach { det =>
             if (f.imdbId.isDefined && det.imdbId.isDefined && f.imdbId != det.imdbId)
-              crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.fold("")(_.toString)}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
+              crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${edge(det.film.year)}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
             f.ratingUrls.foreach { u =>
               val slugYear = """[-_](\d{4})/?$""".r.findFirstMatchIn(u).map(_.group(1).toInt)
               if (slugYear.exists(y => det.film.year.exists(ty => math.abs(ty - y) > 1)))
-                crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.fold("")(_.toString)}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
+                crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${edge(det.film.year)}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
             }
           }
         }
