@@ -28,10 +28,11 @@ private[identity] object WorkMeasures {
       ListingWorks(keySet(ownTitles), keySet(originalTitle.toSeq), keySet(ownTitles.flatMap(leadingWork)),
         ownTitles.flatMap(own => dashPair(SubtitleDash.split(own).toSeq.map(key))), ownTitles.flatMap(workOf).map(key))
     private def keySet(titles: Seq[String]): Set[String] = titles.map(key).filter(_.nonEmpty).toSet
-    /** A title's two pieces a dash parts, keyed, when it has exactly two, neither empty and not the same. */
+    /** A title's two pieces a dash parts, keyed, when it has exactly two and they differ. A piece of no word keys empty and
+     *  names no film's work (a work is two words at least, [[workOf]]). */
     private def dashPair(pieces: Seq[String]): Option[(String, String)] = pieces match {
-      case Seq(first, second) if first.nonEmpty && second.nonEmpty && first != second => Some((first, second))
-      case _                                                                           => None
+      case Seq(first, second) if first != second => Some((first, second))
+      case _                                      => None
     }
   }
 
