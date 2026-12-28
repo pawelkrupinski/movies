@@ -62,7 +62,7 @@ jobs:
                   filter: blob:none
                   sparse-checkout: |
                       scripts
-                      test/resources/mutation-shards.tsv
+                      test/resources
                       .github/actions/job-telemetry
             - uses: ./.github/actions/job-telemetry
               with:

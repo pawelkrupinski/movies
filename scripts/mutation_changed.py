@@ -55,6 +55,7 @@ WORKFLOW = "mutation-changed.yml"
 MAX_FILES = 12
 SURVIVING = ("Survived", "NoCoverage")
 OUT = os.path.join("target", "mutation-changed")
+PREVIOUS_DIRECTORY = os.path.join("target", "previous-mutation-report", "{}")
 Runs = Callable[[], Optional[List[Dict[str, Any]]]]
 
 
@@ -238,7 +239,7 @@ def run_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def module_runs(selection: str, concurrency: int, previous: Mapping[str, str]) -> List[Tuple[str, List[str]]]:
+def module_runs(selection: str, concurrency: int, previous: Mapping[str, Optional[str]]) -> List[Tuple[str, List[str]]]:
     """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings;
     `previous` each module's earlier report.json, handed to the fork."""
     chosen: Mapping[str, List[str]] = json.loads(selection)
@@ -246,19 +247,27 @@ def module_runs(selection: str, concurrency: int, previous: Mapping[str, str]) -
             for m in code_reports.PRODUCTION_MODULES if chosen.get(m)]
 
 
+def download_commands(wanted: str, repository: str, env: Mapping[str, str]) -> Dict[str, Command]:
+    """Each module's `gh run download` of the earlier report `wanted` ({module: {name, run}}) names, into its directory."""
+    return {module: Command(["gh", "run", "download", entry["run"], "--repo", repository, "-n",
+                             f"mutation-report-{entry['name']}", "-D", PREVIOUS_DIRECTORY.format(module)], env)
+            for module, entry in json.loads(wanted).items()}
+
+
+def newest_path(files: Files, directory: str) -> Optional[str]:
+    """The path of the newest report.json under `directory`, None for none."""
+    report = newest_report(files, directory)
+    return files.path(report) if report else None
+
+
 def downloaded_reports(files: Files, runner: Runner, env: Mapping[str, str], repository: str, wanted: str
-                       ) -> Dict[str, str]:
-    """Each module's earlier report.json (path), its artifact downloaded from the run `wanted` ({module: {name, run}}) names;
-    a module whose download failed or held none is left out: it only loses the order."""
-    found: Dict[str, str] = {}
-    for module, entry in json.loads(wanted).items():
-        directory = os.path.join("target", "previous-mutation-report", module)
-        runner.run(Command(["gh", "run", "download", entry["run"], "--repo", repository, "-n",
-                            f"mutation-report-{entry['name']}", "-D", directory], env))
-        report = newest_report(files, directory)
-        if report:
-            found[module] = files.path(report)
-    return found
+                       ) -> Dict[str, Optional[str]]:
+    """Each module's earlier report.json (path), its artifact downloaded; None where the download failed or held none:
+    that module only loses the order."""
+    commands = download_commands(wanted, repository, env)
+    for command in commands.values():
+        runner.run(command)
+    return {module: newest_path(files, PREVIOUS_DIRECTORY.format(module)) for module in commands}
 
 
 def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequence[str]) -> Optional[List[str]]:

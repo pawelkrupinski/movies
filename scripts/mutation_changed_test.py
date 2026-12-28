@@ -230,7 +230,7 @@ class WorkflowTest(unittest.TestCase):
         with open(os.path.join(root, ".github", "workflows", "mutation-changed.yml"), encoding="utf-8") as workflow:
             text = workflow.read()
         self.assertIn('--repository "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID"', text)
-        self.assertIn("test/resources/mutation-shards.tsv", text)
+        self.assertIn("                      test/resources\n", text)
         self.assertIn("previous: ${{ steps.plan.outputs.previous }}", text)
         self.assertIn('--previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY"', text)
 
