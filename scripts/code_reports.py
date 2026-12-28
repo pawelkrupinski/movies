@@ -27,7 +27,8 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       setting, so only the workflow passes it; none found sets nothing). --level method: the fork's method level (extreme
       mutation: one mutant a method, its body replaced by a default of its result type), a cheap first pass, NOT the
       operator run: no previous report, its report moved to `target/method-level-report/<timestamp>/report.json`, where the
-      surviving-mutants gate never reads, and its summary's first line says so. --concurrency: test runners (default 2). The
+      surviving-mutants gate never reads, and its summary's first line says so. Beside it `worklist.tsv` (METHOD_WORKLIST): `file<TAB>line<TAB>status<TAB>method` of each method
+      whose replacement Survived or had NoCoverage. The scheduled run does this pass first, then the operator run. --concurrency: test runners (default 2). The
       weekly workflow runs it under the stryker4s fork
       (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.9, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
@@ -68,7 +69,7 @@ import os
 import sys
 import xml.etree.ElementTree as ElementTree
 from collections import Counter
-from typing import Callable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from mutation_check import newest_report, settings  # noqa: E402
@@ -117,6 +118,8 @@ REPORTS = os.path.join("target", "stryker4s-report")
 # REPORTS (ratchets.tsv `mutants-reports` reads target/stryker4s-report/*/report.json) to here, so no gate ever reads it.
 LEVELS = ("operator", "method")
 METHOD_REPORTS = os.path.join("target", "method-level-report")
+METHOD_WORKLIST = os.path.join(METHOD_REPORTS, "worklist.tsv")
+SURVIVING = ("Survived", "NoCoverage")
 METHOD_LEVEL_NOTE = ("level: method -- extreme mutation, one mutant a method body: NOT the operator run, never read by the "
                      "surviving-mutants gate")
 
@@ -417,7 +420,21 @@ def mutation_text(args: argparse.Namespace, run: Callable[[Sequence[str]], int],
     if not method:
         return 0, [f"report: {files.path(found)}", *mutation_counts(files.read_text(found))]
     report = moved_off_the_gate(files, found)
-    return 0, [METHOD_LEVEL_NOTE, f"report: {files.path(report)}", *mutation_counts(files.read_text(report))]
+    worklist = method_worklist(files.read_text(report))
+    files.write_text(METHOD_WORKLIST, "".join(f"{line}\n" for line in worklist))
+    return 0, [METHOD_LEVEL_NOTE, f"report: {files.path(report)}", *mutation_counts(files.read_text(report)),
+               f"worklist: {files.path(METHOD_WORKLIST)} ({len(worklist)} methods)"]
+
+
+def method_worklist(report: str) -> List[str]:
+    """THE WORKLIST of a method-level report.json: a line `file<TAB>line<TAB>status<TAB>method` for each method body whose
+    replacement Survived or had NoCoverage -- a method no test pins -- by file, then line. `method` is the report's own
+    description of the mutant (the fork's: what was replaced), else its mutator and replacement."""
+    files: Mapping[str, Mapping[str, List[Mapping[str, Any]]]] = json.loads(report).get("files", {})
+    rows = sorted((path, int(m.get("location", {}).get("start", {}).get("line", 0)), str(m.get("status")),
+                   str(m.get("description") or f"{m.get('mutatorName', '')} -> {m.get('replacement', '')}"))
+                  for path, entry in files.items() for m in entry.get("mutants", []) if m.get("status") in SURVIVING)
+    return [f"{path}\t{line}\t{status}\t{method}" for path, line, status, method in rows]
 
 
 def moved_off_the_gate(files: Files, found: str) -> str:

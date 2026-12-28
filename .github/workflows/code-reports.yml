@@ -266,6 +266,30 @@ jobs:
                   run-id: ${{ matrix.previous }}
                   github-token: ${{ github.token }}
                   path: target/previous-mutation-report
+            # The stryker4s fork (.github/stryker4s-fork/), laid in for both mutation steps below; its token reaches them alone.
+            - name: Lay in the stryker4s fork
+              run: |
+                  cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt
+                  cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
+            # THE METHOD-LEVEL FIRST PASS of an operator run (the owner, 2026-12-28, "cheap passes first"): the fork's method level, one
+            # mutant a method body, ~13 min a shard, in the same job before the operator run: its WORKLIST (the methods no test
+            # pins) is the job summary and the artifact `method-level-report-<name>`, apart from the gate's and the previous report's.
+            # Never gated, no previous report; a failure of it never stops the operator run.
+            - name: Method-level first pass of ${{ matrix.module }}
+              if: needs.plan.outputs.mutation-level == 'operator'
+              continue-on-error: true
+              env:
+                  MODULE: ${{ matrix.module }}
+                  SHARD: ${{ matrix.shard }}
+                  TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+                  MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
+                  MONGODB_DB: kinowo
+                  STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
+              run: |
+                  mkdir -p target
+                  rm -rf target/stryker4s-[0-9]*
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency 2 --sbt sbt --cores 4 > target/method-level.tsv
+                  { echo "### ${{ matrix.name }} method-level worklist"; echo '```'; cat target/method-level.tsv; head -200 target/method-level-report/worklist.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - name: Mutation testing of ${{ matrix.module }}
               env:
                   MODULE: ${{ matrix.module }}
@@ -276,24 +300,33 @@ jobs:
                   MONGODB_DB: kinowo
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
               run: |
-                  cp .github/stryker4s-fork/plugins.sbt project/stryker4s.sbt
-                  cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
                   scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### ${{ matrix.name }} ($LEVEL level)"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             # The method level's artifact is named apart: the gate's `mutation-report-*` and the plan's previous-report
-            # lookup never read it.
+            # lookup never read it, and the operator artifact holds none of it (a dispatch of the method level alone writes
+            # its counts to mutation-report.tsv).
             - uses: actions/upload-artifact@v6
-              if: ${{ !cancelled() }}
+              if: ${{ !cancelled() && needs.plan.outputs.mutation-level == 'operator' }}
               with:
-                  name: ${{ needs.plan.outputs.mutation-level == 'method' && 'method-level-report' || 'mutation-report' }}-${{ matrix.name }}
+                  name: mutation-report-${{ matrix.name }}
                   overwrite: true
                   path: |
                       target/stryker4s-report/
-                      target/method-level-report/
                       target/mutation-report.tsv
                       target/mutation-report.log
+                  if-no-files-found: ignore
+                  retention-days: 90
+            - uses: actions/upload-artifact@v6
+              if: ${{ !cancelled() }}
+              with:
+                  name: method-level-report-${{ matrix.name }}
+                  overwrite: true
+                  path: |
+                      target/method-level-report/
+                      target/method-level.tsv
+                      ${{ needs.plan.outputs.mutation-level == 'method' && 'target/mutation-report.tsv' || '' }}
                   if-no-files-found: ignore
                   retention-days: 90
             # A failed mutation run keeps stryker4s' mutated copy of the module's sources, which it leaves in

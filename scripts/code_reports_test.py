@@ -277,6 +277,41 @@ class MethodLevelTest(CodeReportsCase):
         self.assertIn("setting\tmutants-reports\ttarget/stryker4s-report/*/report.json", tool_file("ratchets.tsv"))
         self.assertFalse(code_reports.METHOD_REPORTS.startswith(code_reports.REPORTS))
 
+    def test_the_method_level_writes_a_worklist_of_its_surviving_methods_beside_its_report(self) -> None:
+        method = {"files": {
+            "base/src/main/scala/B.scala": {"mutants": [
+                {"status": "Survived", "mutatorName": "MethodBody", "replacement": "Nil", "description": "def b: List[Int]",
+                 "location": {"start": {"line": 30}}},
+                {"status": "Killed", "location": {"start": {"line": 5}}},
+                {"status": "NoCoverage", "mutatorName": "MethodBody", "replacement": "0", "location": {"start": {"line": 9}}}]},
+            "base/src/main/scala/A.scala": {"mutants": [
+                {"status": "Survived", "mutatorName": "MethodBody", "replacement": "\"\"", "location": {"start": {"line": 2}}}]}}}
+        self.files.write_text("target/stryker4s-report/2026-12-28/report.json", json.dumps(method))
+        code, lines = self.run_tool(Scripted(self.files, []), "mutation", "base", "--level", "method")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.files.read_text(code_reports.METHOD_WORKLIST).splitlines(), [
+            'base/src/main/scala/A.scala\t2\tSurvived\tMethodBody -> ""',
+            "base/src/main/scala/B.scala\t9\tNoCoverage\tMethodBody -> 0",
+            "base/src/main/scala/B.scala\t30\tSurvived\tdef b: List[Int]"])
+        self.assertIn("worklist: /work/target/method-level-report/worklist.tsv (3 methods)", lines)
+        self.assertFalse(code_reports.METHOD_WORKLIST.startswith(code_reports.REPORTS))
+
+    def test_the_scheduled_run_does_the_method_pass_first_then_the_operator_pass_and_keeps_the_method_report_apart(self) -> None:
+        mutation = workflow_text().split("\n    mutation:\n", 1)[1].split("\n    mutants-gate:\n", 1)[0]
+        first, second = mutation.index("name: Method-level first pass of"), mutation.index("name: Mutation testing of")
+        self.assertLess(first, second)
+        method_step = mutation[first:second]
+        self.assertIn("if: needs.plan.outputs.mutation-level == 'operator'", method_step)
+        self.assertIn("continue-on-error: true", method_step)
+        self.assertIn("--level method", method_step)
+        self.assertNotIn("--previous-report", method_step)
+        self.assertIn("target/method-level-report/worklist.tsv", method_step)
+        # its artifact is its own, so the operator artifact (the gate's, the next run's previous report) holds none of it
+        self.assertIn("name: method-level-report-${{ matrix.name }}", mutation)
+        self.assertIn("name: mutation-report-${{ matrix.name }}\n                  overwrite", mutation)
+        operator_upload = mutation.split("name: mutation-report-${{ matrix.name }}\n                  overwrite", 1)[1].split("- uses:", 1)[0]
+        self.assertNotIn("method-level-report", operator_upload)
+
     def test_the_operator_level_is_the_default_and_sets_no_level(self) -> None:
         self.files.write_text("target/stryker4s-report/2026-12-28/report.json", report("Killed"))
         runner = Scripted(self.files, [])
@@ -301,8 +336,6 @@ class MethodLevelTest(CodeReportsCase):
     def test_the_workflow_names_the_method_level_s_artifact_apart_from_the_gate_s_pattern(self) -> None:
         workflow = workflow_text()
         mutation = workflow.split("\n    mutation:\n", 1)[1].split("\n    mutants-gate:\n", 1)[0]
-        self.assertIn("name: ${{ needs.plan.outputs.mutation-level == 'method' && 'method-level-report' || 'mutation-report' }}-${{ matrix.name }}",
-                      mutation)
         self.assertIn('--level "$LEVEL"', mutation)
         self.assertIn("pattern: mutation-report-*", workflow)
         self.assertFalse(fnmatch.fnmatch("method-level-report-identity-2of12", "mutation-report-*"))
