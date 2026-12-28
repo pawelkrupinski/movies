@@ -1,6 +1,5 @@
 package services.cinemas.uk
 
-import tools.Spaces.withPlainSpaces
 import tools.Spaces.trimmed
 import java.time.LocalDate
 import java.util.Locale
@@ -124,7 +123,7 @@ object EventsCalendarCinemaParser {
   private def labelledValues(description: Element): Map[String, String] =
     description.select("strong").asScala.flatMap { label =>
       val following = ScraperParse.nodesAfter(label).takeWhile(n => !n.nodeName.matches("br|strong"))
-        .map { case t: TextNode => t.text; case e: Element => e.text; case _ => "" }.mkString.withPlainSpaces.collapsedSpaces
+        .map { case t: TextNode => t.text; case e: Element => e.text; case _ => "" }.mkString.collapsedSpaces
       val typed = label.text.trimmed
       val (name, value) = if following.nonEmpty then (typed, following) else typed.span(_ != ':') match { case (before, after) => (before, after.stripPrefix(":").trim) }
       Option.when(value.nonEmpty)(name.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)

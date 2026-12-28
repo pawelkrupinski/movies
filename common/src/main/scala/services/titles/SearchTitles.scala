@@ -1,5 +1,7 @@
 package services.titles
 
+import tools.Spaces.trimmed
+
 /**
  * The title strings a film is searched for under, expanded from what the cinemas
  * printed. Pure — no normaliser, no lookups — so the same candidate set is built
@@ -26,7 +28,7 @@ object SearchTitles {
    *  of these derived fragments — they are shorter, more generic strings than any
    *  title a cinema printed (see [[wholeCandidates]]). */
   def candidates(title: String, originalTitle: Option[String], extraTitles: Iterable[String] = Nil): Seq[String] =
-    wholeCandidates(title, originalTitle, extraTitles).flatMap(deDecorated).map(_.trim).filter(_.nonEmpty).distinct
+    wholeCandidates(title, originalTitle, extraTitles).flatMap(deDecorated).map(_.trimmed).filter(_.nonEmpty).distinct
 
   /** One of the row's own titles and its de-decorated forms ([[candidates]]). */
   private def deDecorated(certified: String): Seq[String] = {
@@ -88,5 +90,5 @@ object SearchTitles {
    *  "Посіпаки і Монстряки" for "Minionki i straszydła", which is exactly why one
    *  must not be asked of it). */
   def wholeCandidates(title: String, originalTitle: Option[String], extraTitles: Iterable[String] = Nil): Seq[String] =
-    (Seq(title) ++ originalTitle.toSeq ++ extraTitles).map(_.trim).filter(_.nonEmpty).distinct
+    (Seq(title) ++ originalTitle.toSeq ++ extraTitles).map(_.trimmed).filter(_.nonEmpty).distinct
 }
