@@ -104,7 +104,7 @@ object ListingKey {
       case None    => Published(cinema.displayName, raw, year, directors.map(_.trim).filter(_.nonEmpty).distinct.sorted)
     }
 
-  given Ordering[ListingKey] = ordering
+  given ordering.type = ordering
 
   /** By venue, a page's listing before a published one, then the page (native) or the title, year as text and the
    *  directors (published) — the order of the tuple `(venue, kind, page, raw, year as text, directors joined by NUL)`,
