@@ -30,10 +30,9 @@ class GeneratedNewSyntaxSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "add `do` after a while's condition and drop a for's parentheses, with `do` where no yield follows" in {
+  it should "add `do` after a while's condition and leave a for alone" in {
     GeneratedNewSyntax.thenAdded("while (i < f(n)) { i += 1 }") shouldBe "while (i < f(n)) do { i += 1 }"
-    GeneratedNewSyntax.thenAdded("for (a <- xs; b <- ys if a != b) yield a -> b") shouldBe "for a <- xs; b <- ys if a != b yield a -> b"
-    GeneratedNewSyntax.thenAdded("for (a <- xs) println(a)") shouldBe "for a <- xs do println(a)"
+    GeneratedNewSyntax.thenAdded("for((k, v) <- xs) yield k") shouldBe "for((k, v) <- xs) yield k"
     GeneratedNewSyntax.thenAdded("xs.forall(f); val format = (1)") shouldBe "xs.forall(f); val format = (1)"
   }
 

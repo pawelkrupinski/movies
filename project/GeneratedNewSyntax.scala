@@ -43,8 +43,8 @@ object GeneratedNewSyntax {
       .replace("implicit lazy val _rrc = ", "given _rrc: play.core.routing.ReverseRouteContext = ")
 
   /**
-   * `text` with every `if (cond)` (spaced or not) followed by `then`, every `while (cond)` by `do`, and every `for (enumerators)` written without its
-   * parentheses (`for a <- b yield c`, or `for a <- b do c` where no `yield` follows); each condition's parentheses matched around any literal, comment or nested `if(`.
+   * `text` with every `if (cond)` (spaced or not) followed by `then` and every `while (cond)` by `do`, each condition's parentheses matched around any
+   * literal, comment or nested `if(`. A `for (..)` is left alone: Twirl writes tuple patterns in it, which the parentheses of the new form would swallow.
    */
   def thenAdded(text: String): String = {
     val out = new StringBuilder
@@ -55,15 +55,9 @@ object GeneratedNewSyntax {
       if (open >= 0) {
         val close = closing(text, open)
         val inner = thenAdded(text.substring(open + 1, close))
-        keyword match {
-          case "for" =>
-            out ++= text.substring(i, open).stripSuffix(" ") ++= " " ++= inner
-            if (!text.substring(close + 1).dropWhile(c => c == ' ' || c == '\n').startsWith("yield")) out ++= " do"
-          case _ =>
-            out ++= text.substring(i, open + 1) ++= inner ++= ")"
-            val introducer = if (keyword == "if") " then" else " do"
-            if (!text.startsWith(introducer, close + 1) && !guardsCase(text, close + 1)) out ++= introducer
-        }
+        out ++= text.substring(i, open + 1) ++= inner ++= ")"
+        val introducer = if (keyword == "if") " then" else " do"
+        if (!text.startsWith(introducer, close + 1) && !guardsCase(text, close + 1)) out ++= introducer
         i = close + 1
       } else {
         val end = literalEnd(text, i)
@@ -77,10 +71,10 @@ object GeneratedNewSyntax {
   /** Whether the text from `at` goes on with `=>`: the parenthesised condition just closed is a `case` guard, which takes no `then`. */
   private def guardsCase(text: String, at: Int): Boolean = text.substring(at).dropWhile(_ == ' ').startsWith("=>")
 
-  /** The control keyword (`if`, `while`, `for`) starting a word at `at`, or "" where none does. */
+  /** The control keyword (`if`, `while`) starting a word at `at`, or "" where none does. */
   private def keywordAt(text: String, at: Int): String = {
     val word = at == 0 || !(text.charAt(at - 1).isLetterOrDigit || text.charAt(at - 1) == '_')
-    if (!word) "" else Seq("if", "while", "for").find(k => text.startsWith(k, at)).getOrElse("")
+    if (!word) "" else Seq("if", "while").find(k => text.startsWith(k, at)).getOrElse("")
   }
 
   /** The index of the `(` that follows `from` after spaces, or -1 where something else does. */
