@@ -14,7 +14,7 @@ import java.util.Locale
  *  in every spelling the pages use, and text that is no clock, date or runtime reads as none, never as a throw. */
 class ScrapeParsePropertySpec extends AnyFlatSpec with Matchers with SeededProperties {
 
-  private val genTime: Gen[LocalTime] = for { h <- Gen.choose(0, 23); m <- Gen.choose(0, 59) } yield LocalTime.of(h, m)
+  private val genTime: Gen[LocalTime] = for  h <- Gen.choose(0, 23); m <- Gen.choose(0, 59)  yield LocalTime.of(h, m)
   // 2020..2035 holds leap days and both DST changes of every zone.
   private val genDate: Gen[LocalDate] = Gen.choose(LocalDate.of(2020, 1, 1).toEpochDay, LocalDate.of(2035, 12, 31).toEpochDay).map(LocalDate.ofEpochDay)
   private val genMinutes: Gen[Int]    = Gen.choose(1, 599)
@@ -58,7 +58,7 @@ class ScrapeParsePropertySpec extends AnyFlatSpec with Matchers with SeededPrope
   it should "read no date where the calendar has none, and never throw" in {
     forSeeded(Gen.zip(Gen.choose(1, 99), Gen.choose(1, 99), Gen.choose(1000, 2999))) { (day, month, year) =>
       val valid = scala.util.Try(LocalDate.of(year, month, day)).isSuccess
-      ScrapeDates.parseDate(f"$day%02d.$month%02d.$year") shouldBe (if (valid) Some(LocalDate.of(year, month, day)) else None)
+      ScrapeDates.parseDate(f"$day%02d.$month%02d.$year") shouldBe (if valid then Some(LocalDate.of(year, month, day)) else None)
     }
   }
 
@@ -77,7 +77,7 @@ class ScrapeParsePropertySpec extends AnyFlatSpec with Matchers with SeededPrope
   it should "read back the venue-local time of an instant in every zone, across both DST changes and the repeated hour" in {
     // an instant every 30 minutes around the Europe (25 Oct 2026) and US (1 Nov 2026) fall-backs and the spring forwards
     val changes = Seq("2026-03-29T01:00:00Z", "2026-10-25T01:00:00Z", "2026-03-08T07:00:00Z", "2026-11-01T06:00:00Z").map(Instant.parse)
-    val genInstant = for { change <- Gen.oneOf(changes); halfHours <- Gen.choose(-8, 8) } yield change.plusSeconds(halfHours * 1800L)
+    val genInstant = for  change <- Gen.oneOf(changes); halfHours <- Gen.choose(-8, 8)  yield change.plusSeconds(halfHours * 1800L)
     val zones = Seq(TimeZones.Poland, TimeZones.UnitedKingdom, TimeZones.Germany, TimeZones.Spain, TimeZones.Canary, TimeZones.UsEastern, TimeZones.UsCentral)
     forSeeded(Gen.zip(genInstant, Gen.oneOf(zones))) { (instant, zone) =>
       val local = instant.atZone(zone).toLocalDateTime
@@ -106,7 +106,7 @@ class ScrapeParsePropertySpec extends AnyFlatSpec with Matchers with SeededPrope
   "the runtime readers" should "read the minutes a page printed, in each spelling" in {
     forSeeded(genMinutes) { total =>
       val (h, m) = (total / 60, total % 60)
-      if (h > 0 && m > 0) {
+      if h > 0 && m > 0 then {
         ScrapeRuntime.isoDurationMinutes(s"PT${h}H${m}M") shouldBe Some(total)
         ScrapeRuntime.hoursMinutesRuntime(s"$h godz. ${pad(m)} min.") shouldBe Some(total)
         ScrapeRuntime.hoursMinutesRuntime(s"${h}h ${m}m") shouldBe Some(total)
@@ -122,7 +122,7 @@ class ScrapeParsePropertySpec extends AnyFlatSpec with Matchers with SeededPrope
 
   it should "hold a duration to the caller's inclusive bounds" in {
     // totals drawn on and either side of each bound, where an off-by-one lives
-    val genCase = for { low <- Gen.choose(1, 300); span <- Gen.choose(0, 300); total <- Gen.oneOf(low - 1, low, low + 1, low + span - 1, low + span, low + span + 1, 150) }
+    val genCase = for  low <- Gen.choose(1, 300); span <- Gen.choose(0, 300); total <- Gen.oneOf(low - 1, low, low + 1, low + span - 1, low + span, low + span + 1, 150) 
       yield (math.max(total, 1), low, span)
     forSeeded(genCase) { (total, low, span) =>
       val high = low + span

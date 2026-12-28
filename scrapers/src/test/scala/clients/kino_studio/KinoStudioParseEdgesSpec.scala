@@ -38,7 +38,7 @@ class KinoStudioParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "read the times under any of the words that announce them" in {
-    for (announced <- Seq("seansów:", "godziny:", "seansow:")) {
+    for announced <- Seq("seansów:", "godziny:", "seansow:") do {
       val films = read(_.replace("godziny seansów:", announced))
       films.size shouldBe 14
       all(films.map(_.showtimes.size)) shouldBe 2

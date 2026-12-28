@@ -4,7 +4,7 @@ import models.GermanCinema
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{KinoheldCinemaId, KinoheldClient, KinoheldVenue}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** Record a handful of venues' kinoheld.de programmes — every `programShows` page the
  *  client walks — under test/resources/fixtures/kinoheld/ for KinoheldClientSpec. Each

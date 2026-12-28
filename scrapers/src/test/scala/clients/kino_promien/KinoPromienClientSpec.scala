@@ -43,7 +43,7 @@ class KinoPromienClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   it should "report a detail page that failed, so the listing is incomplete rather than its film silently gone" in {
     val recorded = new FakeHttpFetch("kino-promien")
     val failing  = new ScriptedByUrlHttpFetch(url =>
-      if (url.contains("/movie/toy-story-5")) throw new java.io.IOException("detail down") else recorded.get(url))
+      if url.contains("/movie/toy-story-5") then throw new java.io.IOException("detail down") else recorded.get(url))
     val (listed, reads) = services.cinemas.common.ListingReads.during(new KinoPromienClient(failing, today = today).fetch())
     listed.exists(_.movie.title == "Toy Story 5") shouldBe false
     listed should not be empty

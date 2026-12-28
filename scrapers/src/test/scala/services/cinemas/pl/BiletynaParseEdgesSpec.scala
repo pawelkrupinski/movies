@@ -96,7 +96,7 @@ class BiletynaParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValues
     val extra    = events.value.values.head
     val over     = feedPage + ("events" -> (events + ("999999999" -> extra)))
     val asked    = new CopyOnWriteArrayList[String]()
-    val http = new ScriptedByUrlHttpFetch(url => { asked.add(url); if (url.endsWith("page=1")) Json.stringify(over) else LenFeed })
+    val http = new ScriptedByUrlHttpFetch(url => { asked.add(url); if url.endsWith("page=1") then Json.stringify(over) else LenFeed })
     BiletynaClient.remainingEvents(http, LenPage, lenHtml).size should be > 101
     asked.size shouldBe 2
 

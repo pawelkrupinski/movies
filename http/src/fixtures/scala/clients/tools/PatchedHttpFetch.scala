@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets.UTF_8
  *  defined at gets `patch(url)`, and a POST whose `(url, body)` `postPatch` is defined at gets `postPatch(url -> body)` --
  *  a doctored page, or a throw modelling that one request failing. Every other request goes to the delegate unchanged,
  *  its headers, reply and notes included. For "the recorded venue, but this one day is down". */
-class PatchedHttpFetch(delegate: HttpFetch)(patch: PartialFunction[String, String],
+open class PatchedHttpFetch(delegate: HttpFetch)(patch: PartialFunction[String, String],
                                             postPatch: PartialFunction[(String, String), String] = PartialFunction.empty)
     extends ForwardingHttpFetch {
   protected def next(url: String): HttpFetch = delegate

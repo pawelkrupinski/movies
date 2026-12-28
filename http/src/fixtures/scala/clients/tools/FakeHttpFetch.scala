@@ -24,7 +24,7 @@ import java.util.concurrent.CompletableFuture
  * @param root the directory holding `fixtureDirectory` ([[FixtureRoot]]). The
  *        repository-relative default unless the run's root hands in another.
  */
-class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear: Boolean = true,
+open class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, foldYear: Boolean = true,
     root: FixtureRoot = FixtureRoot.RepositoryRelative) extends HttpFetch {
   // The tree's REAL path: the case-exact check below compares each candidate with its
   // `toRealPath`, so a root reached through a symlink would otherwise differ in every component

@@ -1,7 +1,7 @@
 package clients.bilety24
 
 import clients.tools.FakeHttpFetch
-import models._
+import models.*
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

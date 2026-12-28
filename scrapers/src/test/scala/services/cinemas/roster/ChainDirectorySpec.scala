@@ -5,10 +5,10 @@ import models.{CitySlug, Country, GeoPoint}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.CinemaScraperCatalog
-import services.cinemas.roster.ChainDirectory._
-import services.cinemas.roster.RosterAuditFixtures._
-import services.cinemas.roster.RosterFinding._
-import services.cinemas.roster.SourceReading._
+import services.cinemas.roster.ChainDirectory.*
+import services.cinemas.roster.RosterAuditFixtures.*
+import services.cinemas.roster.RosterFinding.*
+import services.cinemas.roster.SourceReading.*
 import tools.{FetchedPage, HttpStatusException}
 
 import java.time.LocalDate
@@ -59,8 +59,9 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   it should "note a list it could not read, once for all its venues, without failing the run" in {
     val blocked: String => FetchedPage = url => throw new HttpStatusException(403, "GET", url, None)
     val venues = Seq("0044", "0031").map(id => ChainVenueId(id) -> AuditedVenue(CitySlug("leszno"), s"M$id", "https://www.multikino.pl", Seq("Leszno")))
-    RosterSourceReader.readDirectory(blocked, Today)(Multikino, venues) should matchPattern {
-      case Left(DirectoryNotRead("Multikino", 2, _, false)) =>
+    RosterSourceReader.readDirectory(blocked, Today)(Multikino, venues) match {
+      case Left(DirectoryNotRead("Multikino", 2, _, false)) => succeed
+      case other                                            => fail(s"expected a Multikino directory not read, got $other")
     }
     DirectoryNotRead("Multikino", 2, "HTTP 403", failing = false).failing shouldBe false
   }

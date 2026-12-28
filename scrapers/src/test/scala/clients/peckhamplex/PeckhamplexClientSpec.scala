@@ -54,7 +54,7 @@ class PeckhamplexClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   }
 
   it should "fail the scrape on a home page without its film slider" in {
-    val shell = new FakeHttpFetch("peckhamplex") { override def get(url: String): String = if (url.endsWith("/")) "<html></html>" else super.get(url) }
+    val shell = new FakeHttpFetch("peckhamplex") { override def get(url: String): String = if url.endsWith("/") then "<html></html>" else super.get(url) }
     an[IllegalArgumentException] should be thrownBy new PeckhamplexClient(shell, "https://www.peckhamplex.london", UkRoster("Peckhamplex"), () => at).fetch()
   }
 

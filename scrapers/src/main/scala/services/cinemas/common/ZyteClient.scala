@@ -19,7 +19,7 @@ import tools.{EgressProviderException, HttpFetch, HttpStatusException}
  * Errors bubble as `RuntimeException`. Callers (`ZyteFetch` →
  * `FallbackHttpFetch`) catch and fall through to the next backend.
  */
-class ZyteClient(zyteApi: HttpFetch, apiKey: settings.ZyteApiKey) extends Logging {
+open class ZyteClient(zyteApi: HttpFetch, apiKey: settings.ZyteApiKey) extends Logging {
   import ZyteClient.*
 
   /** GET `targetUrl` via Zyte in a single extract call. One credit.

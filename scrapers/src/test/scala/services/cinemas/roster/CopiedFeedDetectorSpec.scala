@@ -282,7 +282,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
       "https://h.x?q=", "https://a.b/c.d/", "https://www.a.co.uk/b?", "https://t.mirror.cdn.example.com/s/")
     val films = (1 to 400).map { f =>
       val showtimes = (0 until rnd.nextInt(9)).map { s =>
-        val url = Option.when(rnd.nextInt(8) > 0)(links(rnd.nextInt(links.size)) + (if (rnd.nextBoolean()) s"$f-${rnd.nextInt(4)}" else "x" * rnd.nextInt(3)))
+        val url = Option.when(rnd.nextInt(8) > 0)(links(rnd.nextInt(links.size)) + (if rnd.nextBoolean() then s"$f-${rnd.nextInt(4)}" else "x" * rnd.nextInt(3)))
         Showtime(start.plusMinutes(s.toLong), url)
       }
       CinemaMovie(Movie(s"Film $f"), pickwick, None, None, None, Nil, Nil, showtimes)

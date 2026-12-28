@@ -5,7 +5,7 @@ import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{ListingFeed, SiteFilmId}
 import clients.tools.{FailingHttpFetch, FakeHttpFetch, ScriptedByUrlHttpFetch, WebediaVenues}
 import models.FreshnessKind
-import models._
+import models.*
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +13,7 @@ import services.cinemas.{CinemaEgress, CinemaScraperCatalog}
 import services.cinemas.de.{GermanFeed, GermanSources}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
-import services.cinemas.pl._
+import services.cinemas.pl.*
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
 import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiCinemasClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
@@ -22,7 +22,7 @@ import _root_.tools.ThePoint.thePoint
 import services.freshness.Freshness
 
 import java.time.{LocalDate, LocalDateTime}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.io.Codec
 import scala.util.Using
 import java.util.concurrent.ForkJoinPool
@@ -204,7 +204,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     (KinoGrojeckiOsrodekKultury, "zapomniana wyspa", java.time.LocalDateTime.of(2026, 11, 4, 17, 0),
       "https://biletyna.pl/film/Zapomniana-wyspa?eid=717422#opis"),
   )
-  for ((cinema, title, when, booking) <- desyncedFilmwebVenues)
+  for (cinema, title, when, booking) <- desyncedFilmwebVenues do
     it should s"route ${cinema.displayName} through its biletyna place page, not Filmweb" in {
       val movies = catalog(biletyna = "biletyna-filmweb-desynced").all.find(_.cinema == cinema).value.fetch()
       movies.map(_.cinema).toSet shouldBe Set(cinema)
@@ -224,7 +224,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     (KinoDomKulturyGrajewo, "Niebo nad Normandią", java.time.LocalDateTime.of(2026, 10, 11, 19, 0),
       "https://biletyna.pl/film/Niebo-nad-Normandia?eid=706160#opis"),
   )
-  for ((cinema, title, when, booking) <- emptyFilmwebVenues)
+  for (cinema, title, when, booking) <- emptyFilmwebVenues do
     it should s"route ${cinema.displayName} through its biletyna place page, not an empty Filmweb" in {
       val movies = catalog(biletyna = "biletyna-filmweb-empty").all.find(_.cinema == cinema).value.fetch()
       movies.map(_.cinema).toSet shouldBe Set(cinema)
@@ -300,7 +300,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val fixtures = new FakeHttpFetch("filmweb-only-switch")
     catalog(biletyna = "filmweb-only-switch", direct = fixtures, today = LocalDate.of(2026, 9, 27))
   }
-  for ((cinema, (films, showtimes)) <- switchedOffFilmweb)
+  for (cinema, (films, showtimes)) <- switchedOffFilmweb do
     it should s"scrape ${cinema.displayName} off its own box office, not Filmweb" in {
       val movies = switchedCatalog.all.find(_.cinema == cinema).value.fetch()
       movies.map(_.cinema).toSet shouldBe Set(cinema)
@@ -329,7 +329,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     KinoRemus              -> classOf[KinoRemusClient],
     KinoWCK                -> classOf[IksorisCalendarClient],
   )
-  for ((cinema, scraper) <- ownSiteScrapers)
+  for (cinema, scraper) <- ownSiteScrapers do
     it should s"scrape ${cinema.displayName} off its own site with ${scraper.getSimpleName}" in {
       catalog().all.find(_.cinema == cinema).value.getClass shouldBe scraper
     }
@@ -1179,7 +1179,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     copies.map(c => (c \ "venue").as[String]) should contain ("A2700")
     copies.foreach { copy =>
       val (venue, source, handle) = ((copy \ "venue").as[String], (copy \ "source").as[String], (copy \ "handle").as[String])
-      if (!retired(venue)) withClue(s"$venue ${(copy \ "name").as[String]} still served by $source $handle: ") {
+      if !retired(venue) then withClue(s"$venue ${(copy \ "name").as[String]} still served by $source $handle: ") {
         GermanSources.of(venue, None).collect {
           case GermanFeed.Kinoheld(v) if source == "kinoheld" && v.cinemaId.value == handle => v.cinemaId.value
           case GermanFeed.Cineamo(id) if source == "cineamo" && id.value == handle   => id.value
@@ -1396,7 +1396,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // or cluster page it is on. Each still comes off its own source.
   it should "file every Polish scraper under the page its cinema is on" in {
     val c = catalog(biletyna = "kino-kameralne")
-    for ((city, scrapers) <- c.byCity; s <- scrapers if City.forCinema(s.cinema).exists(_.country == Country.Poland))
+    for (city, scrapers) <- c.byCity; s <- scrapers if City.forCinema(s.cinema).exists(_.country == Country.Poland) do
       withClue(s"${s.cinema.displayName}: ") { City.forCinema(s.cinema).value shouldBe city }
   }
 
@@ -1450,7 +1450,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val caches      = scala.collection.mutable.Map.empty[String, HttpFetch]
     val built = new CinemaScraperCatalog(
       CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { if (h ne _root_.tools.StoredOnlyFetch) caches(chain) = h; new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()) }, titles = titleNormalizer,
+      chainDetailCache = (chain, h, ttl) => { if h ne _root_.tools.StoredOnlyFetch then caches(chain) = h; new CachingDetailFetch(h, ttl, maintenance = ForkJoinPool.commonPool()) }, titles = titleNormalizer,
       lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
     val usVenues = built.all.collect { case f: FlicksClient if f.detailGroup == FlicksClient.detailGroupOf(FlicksMarket.UnitedStates) => f }
     usVenues.size should be > 1

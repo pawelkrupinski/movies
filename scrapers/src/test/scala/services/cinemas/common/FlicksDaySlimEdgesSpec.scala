@@ -41,7 +41,7 @@ class FlicksDaySlimEdgesSpec extends AnyFlatSpec with Matchers {
   it should "read an icon that holds a blob or a card opening as an icon" in {
     val at    = Page.indexOf("<svg>", Page.indexOf("</article>"))
     val plain = FlicksDayPage.slimmed(Page)
-    for (inside <- Seq(Blob + "zz\"", "<article")) {
+    for inside <- Seq(Blob + "zz\"", "<article") do {
       val withInside = Page.take(at) + "<svg><path" + inside + "></path></svg>" + Page.drop(at)
       FlicksDayPage.slimmed(withInside) shouldBe plain
     }

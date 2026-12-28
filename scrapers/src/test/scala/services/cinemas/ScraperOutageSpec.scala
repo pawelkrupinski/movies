@@ -10,7 +10,7 @@ import services.cinemas.common.CinemaScraper
 
 import java.time.LocalDate
 import java.util.concurrent.{Executors, TimeUnit, TimeoutException}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
 

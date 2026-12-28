@@ -3,11 +3,11 @@ package services.cinemas.roster
 import models.GeoPoint
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.roster.RosterAuditFixtures._
+import services.cinemas.roster.RosterAuditFixtures.*
 import tools.FetchedPage
 
 class VenueSourcePageSpec extends AnyFlatSpec with Matchers {
-  import VenueSourcePage._
+  import VenueSourcePage.*
 
   "a bilety24 organiser page" should "publish the organiser's street and town" in {
     Bilety24Organiser.read(page(Sroda477)) shouldBe Some(PublishedVenue("Środa Wielkopolska", Some("ul. Dąbrowskiego 19")))

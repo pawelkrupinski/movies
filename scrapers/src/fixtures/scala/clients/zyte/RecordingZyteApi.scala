@@ -7,7 +7,7 @@ import tools.HttpFetch
 /** An [[HttpFetch]] standing in for the Zyte API: keeps every POST it is sent (url, body, content type, headers) and
  *  answers with `answer`, or refuses with an I/O failure when there is none, so a spec can count the calls and inspect how
  *  they were built. */
-class RecordingZyteApi(answer: Option[String] = None) extends HttpFetch {
+open class RecordingZyteApi(answer: Option[String] = None) extends HttpFetch {
   /** One POST as the Zyte client sent it. */
   final case class Post(url: String, body: String, contentType: String, headers: Map[String, String])
 

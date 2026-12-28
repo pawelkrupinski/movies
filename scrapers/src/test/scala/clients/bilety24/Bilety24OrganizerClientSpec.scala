@@ -1,7 +1,7 @@
 package clients.bilety24
 
 import clients.tools.ListedFilms.*
-import models._
+import models.*
 import org.scalatest.prop.TableDrivenPropertyChecks
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch

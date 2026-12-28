@@ -25,7 +25,7 @@ class HeliosMergeEdgesSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private def mergedSynopsis(a: CinemaMovie, b: CinemaMovie): Option[String] = client.mergeDuplicateFilms(Seq(a, b)).loneElement.synopsis
 
-  private implicit class Lone[A](xs: Seq[A]) { def loneElement: A = { xs should have size 1; xs.head } }
+  extension [A](xs: Seq[A]) private def loneElement: A = { xs should have size 1; xs.head }
 
   "mergeDuplicateFilms" should "base a merge on the first listing when both rank alike" in {
     mergedSynopsis(listing("Drzewo magii", filmPage, synopsis = Some("first")), listing("Drzewo magii ", filmPage, synopsis = Some("second"))) shouldBe Some("first")

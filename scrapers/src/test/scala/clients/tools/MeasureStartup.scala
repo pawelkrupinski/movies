@@ -13,7 +13,7 @@ import services.movies.{MovieCodecs, StoredMovieDto}
 import _root_.tools.ToolMongoAddress
 
 import scala.concurrent.{Await, Promise}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import scala.util.control.NonFatal
 

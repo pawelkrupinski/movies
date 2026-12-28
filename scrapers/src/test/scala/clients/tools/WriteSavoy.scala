@@ -1,6 +1,6 @@
 package clients.tools
 
-import models._
+import models.*
 import tools.RealHttpFetch
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SavoyClient
@@ -56,7 +56,7 @@ object WriteSavoy extends VenueMeasure.Program {
     val live   = new RealHttpFetch()
     val today  = VenueClock.system.today(TimeZones.UnitedKingdom)
     def wanted(cinema: Cinema) = run.wants(cinema.displayName)
-    def http(cinema: Cinema) = if (run.record && Recorded(cinema)) new RecordingHttpFetch("savoy", live) else live
+    def http(cinema: Cinema) = if run.record && Recorded(cinema) then new RecordingHttpFetch("savoy", live) else live
 
     WhatsOnSites.filter { case (_, cinema) => wanted(cinema) }.foreach { case (dllBase, cinema) =>
       measure(cinema, new SavoyClient(http(cinema), dllBase, cinema, today))

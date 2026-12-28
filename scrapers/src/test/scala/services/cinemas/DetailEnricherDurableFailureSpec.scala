@@ -1,10 +1,10 @@
 package services.cinemas
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome}
-import services.cinemas.pl._
+import services.cinemas.pl.*
 import clients.tools.{ConstantHttpFetch, FailingHttpFetch}
 import tools.HttpFetch
 import services.movies.SingleCountryNormalizer.titleNormalizer

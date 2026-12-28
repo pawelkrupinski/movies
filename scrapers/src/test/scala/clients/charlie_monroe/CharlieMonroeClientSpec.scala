@@ -318,7 +318,7 @@ class CharlieMonroeClientSpec extends AnyFlatSpec with Matchers with _root_.clie
         |</body></html>""".stripMargin
 
     val fake = new ScriptedByUrlHttpFetch(url =>
-        if (url == "https://kinomalta.pl/seanse") html else "")
+        if url == "https://kinomalta.pl/seanse" then html else "")
     val st = new CharlieMonroeClient(fake).fetch().head.showtimes
     st.head shouldBe Showtime(
       LocalDateTime.of(2026, 6, 2, 19, 45), Some("https://bilety.kinomalta.pl/x"), Some("Sala Audrey"), Nil

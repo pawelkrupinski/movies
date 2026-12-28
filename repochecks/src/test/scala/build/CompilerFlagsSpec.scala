@@ -37,6 +37,9 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
   /** The modules whose main sources compile under `-source:future` (the owner's stricter-scalac plan, step 3), smallest first. */
   private val sourceFutureModules = Seq("geodata", "base", "http", "common", "testkit", "itkit", "identity", "scrapers", "worker", "web")
 
+  /** The modules whose TEST sources compile under it too (step 3b: `.settings(sourceFutureTests)`), in the order they were converted. */
+  private val sourceFutureTestModules = Seq("scrapers")
+
   /** A module's `lazy val <module> = (project in file(...))` block of build.sbt, comments removed. */
   private def moduleBlock(module: String): String = {
     val code  = RepoFile.withoutComments(RepoFile.read("build.sbt"))
@@ -54,6 +57,15 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala")) should include("val SourceFuture   = \"-source:future\"")
     sourceFutureModules.foreach { module =>
       withClue(s"$module: ") { moduleBlock(module) should include(".settings(sourceFuture)") }
+    }
+  }
+
+  "the modules whose tests are converted" should "apply sourceFutureTests, which puts the flag back on Test and Fixtures" in {
+    val settings = RepoFile.withoutComments(RepoFile.read("build.sbt"))
+    settings should include("Test / scalacOptions += LintCompile.SourceFuture")
+    settings should include("Fixtures / scalacOptions += LintCompile.SourceFuture")
+    sourceFutureTestModules.foreach { module =>
+      withClue(s"$module: ") { moduleBlock(module) should include(".settings(sourceFutureTests)") }
     }
   }
 }

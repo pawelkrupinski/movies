@@ -51,7 +51,7 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
   /** `fake` answering the listing's batched details request with `details`, and noting every URL asked. */
   private final class Asked(details: String, val urls: java.util.concurrent.ConcurrentLinkedQueue[String] = new java.util.concurrent.ConcurrentLinkedQueue[String]())
       extends ScriptedByMethodHttpFetch(
-        url => { urls.add(url); if (url.contains("/movies?")) details else fake.get(url) },
+        url => { urls.add(url); if url.contains("/movies?") then details else fake.get(url) },
         (url, body) => fake.post(url, body, "application/json"))
 
   private lazy val films = client().fetch()

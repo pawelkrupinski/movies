@@ -309,7 +309,7 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   // from the title. Each case below changes one input so that the entry is NOT renamed, or is, for one reason only.
   "KinoheldClient.entryRenamed" should "count the transliterated spelling of a title word when the slug shares it" in {
     // "über" is slugged "ueber", "käse" "kaese", "köln" "koeln", "fuß" "fuss"
-    for ((word, slugged) <- Seq("Über" -> "ueber", "Käse" -> "kaese", "Köln" -> "koeln", "Fuß" -> "fuss"))
+    for (word, slugged) <- Seq("Über" -> "ueber", "Käse" -> "kaese", "Köln" -> "koeln", "Fuß" -> "fuss") do
       withClue(word) {
         KinoheldClient.entryRenamed(s"$word Xylo", Some("Completely Different"), Some(s"$slugged-qqqq"), None) shouldBe false
       }

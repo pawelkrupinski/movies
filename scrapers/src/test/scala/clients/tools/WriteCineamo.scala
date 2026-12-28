@@ -4,7 +4,7 @@ import models.GermanCinema
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.CineamoClient
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** Record venues' Cineamo programmes — every `/showings` page the client reads — under
  *  test/resources/fixtures/cineamo/ for CineamoClientSpec:

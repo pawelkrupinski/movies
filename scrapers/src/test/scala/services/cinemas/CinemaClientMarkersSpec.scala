@@ -59,7 +59,7 @@ class CinemaClientMarkersSpec extends AnyFlatSpec with Matchers {
     val counts = catalog.all.groupBy(_.clientName).view.mapValues(_.size).toMap
     markers.foreach { case (cinema, tag) =>
       val Array(kind, client) = tag.split(":", 2)
-      val expected = if (counts(client) > 1) "shared" else "custom"
+      val expected = if counts(client) > 1 then "shared" else "custom"
       withClue(s"$cinema -> $tag: ") { kind shouldBe expected }
     }
   }

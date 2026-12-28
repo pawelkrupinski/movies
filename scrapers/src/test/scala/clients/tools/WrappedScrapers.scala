@@ -1,6 +1,7 @@
 package clients.tools
 
 import java.util.IdentityHashMap
+import scala.compiletime.asMatchable
 
 import services.cinemas.common.{CinemaScraper, DetailEnricher}
 
@@ -14,7 +15,7 @@ object WrappedScrapers {
   /** `scraper` and every scraper inside it, outermost first, each once. */
   def within(scraper: CinemaScraper): Seq[CinemaScraper] = {
     val seen = new IdentityHashMap[AnyRef, Unit]()
-    def walk(value: Any): List[CinemaScraper] = value match {
+    def walk(value: Any): List[CinemaScraper] = value.asMatchable match {
       case s: CinemaScraper if !seen.containsKey(s) =>
         seen.put(s, ())
         s :: fieldsOf(s).flatMap(walk)

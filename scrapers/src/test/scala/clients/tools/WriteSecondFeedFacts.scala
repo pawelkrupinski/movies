@@ -4,7 +4,7 @@ import models.GermanCinema
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CineamoClient, KinoheldCinemaId, KinoheldClient, KinoheldVenue}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** Record venues' Cineamo AND kinoheld.de programmes on one day — every page each client reads — under
  *  test/resources/fixtures/second-feed-facts/ for SecondFeedFactsSpec: kinoheld's facts are lent to the showings Cineamo

@@ -1,11 +1,11 @@
 package clients.newcities
 
-import models._
+import models.*
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas._
+import services.cinemas.*
 import services.cinemas.pl.{CinemaCityClient, CinemaCityId, HeliosClient, HeliosVenues, MultikinoCinemaId, MultikinoClient}
 
 import java.time.LocalDate

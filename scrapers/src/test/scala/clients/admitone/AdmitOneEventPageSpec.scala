@@ -59,7 +59,7 @@ class AdmitOneEventPageSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   "An Admit One venue" should "read a film's event page through the detail fetch" in {
     val url    = "https://www.genesiscinema.co.uk/event/114404"
-    val pages  = new ScriptedByUrlHttpFetch(u => if (u == url) page("genesis-its-a-wonderful-life-80th-anniversary") else throw new java.io.IOException(u))
+    val pages  = new ScriptedByUrlHttpFetch(u => if u == url then page("genesis-its-a-wonderful-life-80th-anniversary") else throw new java.io.IOException(u))
     client(AdmitOneLayout.AllFilms, pages).fetchDetail(url) match {
       case DetailFetchOutcome.Fetched(detail) => detail.director shouldBe Seq("Frank Capra")
       case other                              => fail(s"expected the page, got $other")

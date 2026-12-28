@@ -109,7 +109,7 @@ class VeeziSessionsClientSpec extends AnyFlatSpec with Matchers with OptionValue
       private val polish = new FakeHttpFetch("veezi-sessions-polish")
       override def get(url: String): String = polish.get(url)
       override def get(url: String, headers: Map[String, String]): String =
-        if (headers.get("Accept-Language").exists(_.startsWith("en"))) super.get(url) else polish.get(url)
+        if headers.get("Accept-Language").exists(_.startsWith("en")) then super.get(url) else polish.get(url)
     }
     val films = new VeeziSessionsClient(polishByDefault, origin, gatewayToken, UkRoster("GatewayCinemaRossOnWye"), () => at).fetch()
     films.map(_.movie.title) shouldBe gateway.map(_.movie.title)

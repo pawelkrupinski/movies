@@ -56,7 +56,7 @@ class RialtoDetailEdgesSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "read no genre from a first segment that is an age rating, a runtime or the unknown placeholder" in {
     val client = new RialtoClient(new ConstantHttpFetch(""))
-    for (segment <- Seq("Od lat 12", "od lat 7", "b.o.", "55 min", "120 min", "90min", "Gatunek nieznany", "Gatunek   nieznany"))
+    for segment <- Seq("Od lat 12", "od lat 7", "b.o.", "55 min", "120 min", "90min", "Gatunek nieznany", "Gatunek   nieznany") do
       withClue(segment) { client.parseGenres(s"""<p class="movie-parameters">$segment | 99 min</p>""") shouldBe empty }
   }
 

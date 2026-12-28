@@ -1,9 +1,9 @@
 package clients.tools
 
-import models._
+import models.*
 import tools.RealHttpFetch
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas._
+import services.cinemas.*
 import services.cinemas.pl.{CinemaCityClient, CinemaCityId, HeliosClient, HeliosVenues, KinoZorzaClient, MultikinoCinemaId, MultikinoClient}
 
 import scala.util.Try

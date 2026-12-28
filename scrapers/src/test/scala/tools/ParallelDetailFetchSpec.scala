@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import java.util.concurrent.{CountDownLatch, TimeoutException, Future as JavaFuture}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
 
@@ -19,7 +19,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
     def nowMillis(): Long = now.get
     def await[T](attempt: JavaFuture[T], deadlineMillis: Long): Option[T] = FetchClock.settled {
       val result = attempt.get()
-      if (now.get > deadlineMillis) throw new TimeoutException(s"${now.get}ms > deadline ${deadlineMillis}ms")
+      if now.get > deadlineMillis then throw new TimeoutException(s"${now.get}ms > deadline ${deadlineMillis}ms")
       result
     }
   }
@@ -45,7 +45,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "drop only the key of a fetch that overruns the timeout and return the rest" in {
     val clock  = new VirtualClock
     val result = ParallelDetailFetch.timed(ParallelDetailFetch.Batch("test-slow", 100.millis, 1, clock), Seq("slow", "fast"))(identity) { url =>
-      if (url == "slow") clock.advance(2000)
+      if url == "slow" then clock.advance(2000)
       url.toUpperCase(java.util.Locale.ROOT)
     }
     result shouldBe Map("fast" -> "FAST")
@@ -90,7 +90,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "propagate exceptions from the fetch function" in {
     an[Exception] should be thrownBy {
       ParallelDetailFetch("test-error", Seq("ok", "boom"), 5.seconds) { url =>
-        if (url == "boom") throw new RuntimeException("kaboom")
+        if url == "boom" then throw new RuntimeException("kaboom")
         url
       }
     }
@@ -130,7 +130,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "fail only the key whose fetch overran the timeout" in {
     val clock  = new VirtualClock
     val result = ParallelDetailFetch.timed(ParallelDetailFetch.Batch("test-keyed-timeout", 100.millis, 1, clock), Seq("hangs", "answers"))(k => s"https://x/$k") { url =>
-      if (url.endsWith("hangs")) clock.advance(2000)
+      if url.endsWith("hangs") then clock.advance(2000)
       url.length
     }
     result shouldBe Map("answers" -> 17)

@@ -55,7 +55,7 @@ class WooCommerceCinemaClientSpec extends AnyFlatSpec with Matchers with OptionV
 
   it should "fail the scrape, not truncate, when the last page it may read is still full" in {
     val full = "[" + Seq.fill(WooCommerceCinemaClient.PageSize)("{}").mkString(",") + "]"
-    val endless = new FakeHttpFetch("woocommerce") { override def get(url: String): String = if (url.contains("slug=films")) """[{"id":23}]""" else full }
+    val endless = new FakeHttpFetch("woocommerce") { override def get(url: String): String = if url.contains("slug=films") then """[{"id":23}]""" else full }
     an[IllegalArgumentException] should be thrownBy new WooCommerceCinemaClient(endless, origin, UkRoster("HollywoodPlazaScarborough"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
   }
 }

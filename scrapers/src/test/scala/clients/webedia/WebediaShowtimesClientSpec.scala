@@ -152,7 +152,7 @@ class WebediaShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
   "planChunks" should "discover the venue's populated days beyond the fixed 7-day grid" in {
     val client = new WebediaShowtimesClient(
       new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/kinoprogramm/kino/")) venuePage
+        if url.contains("/kinoprogramm/kino/") then venuePage
         else throw new java.io.IOException("planChunks must not fetch per-day pages")),
       WebediaMarket.Germany, WebediaTheaterId("A0263"), venue,
       today = LocalDate.of(2026, 7, 19))
@@ -218,8 +218,8 @@ class WebediaShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val cinemaxxWuerzburg = new GermanCinema("CinemaxX Würzburg", "CinemaxX Würzburg")
     val client = new WebediaShowtimesClient(
       new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/kinoprogramm/kino/")) OneDayVenuePage
-        else if (url.contains("d-2026-07-11")) fixture
+        if url.contains("/kinoprogramm/kino/") then OneDayVenuePage
+        else if url.contains("d-2026-07-11") then fixture
         else throw new java.io.IOException(s"unexpected fetch: $url")),
       WebediaMarket.Germany, WebediaTheaterId("A0263"), cinemaxxWuerzburg,
       today = LocalDate.of(2026, 7, 11))
@@ -301,8 +301,8 @@ class WebediaShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
   it should "throw from the in-process fetch when any day fails (the task path retries per-day instead)" in {
     // Venue page names two days; the second day's fetch fails.
     val partial = new ScriptedByUrlHttpFetch(url =>
-      if (url.contains("/kinoprogramm/kino/")) """<section data-showtimes-dates="[&quot;2026-07-11&quot;,&quot;2026-07-12&quot;]"></section>"""
-      else if (url.contains("d-2026-07-11")) fixture
+      if url.contains("/kinoprogramm/kino/") then """<section data-showtimes-dates="[&quot;2026-07-11&quot;,&quot;2026-07-12&quot;]"></section>"""
+      else if url.contains("d-2026-07-11") then fixture
       else throw new java.io.IOException("HTTP 429"))
     a[java.io.IOException] should be thrownBy clientOver(partial).fetch()
   }

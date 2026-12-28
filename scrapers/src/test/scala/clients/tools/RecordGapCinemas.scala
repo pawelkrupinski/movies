@@ -1,10 +1,10 @@
 package clients.tools
 
-import models._
+import models.*
 import tools.RealHttpFetch
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas._
-import services.cinemas.pl._
+import services.cinemas.*
+import services.cinemas.pl.*
 
 import scala.util.Try
 import services.movies.SingleCountryNormalizer.titleNormalizer

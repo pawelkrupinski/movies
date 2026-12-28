@@ -18,7 +18,7 @@ class HeliosRestOnlyEdgesSpec extends AnyFlatSpec with Matchers with OptionValue
   private val movieId  = "9be5fc32-7e07-44a6-925c-81ea7d77f614"
 
   private def scrape(edit: JsObject => JsObject): Seq[CinemaMovie] =
-    new HeliosClient(new ScriptedByUrlHttpFetch(url => if (url.endsWith(s"/api/movie/$movieId")) Json.stringify(edit(Json.parse(recorded.get(url)).as[JsObject])) else recorded.get(url)),
+    new HeliosClient(new ScriptedByUrlHttpFetch(url => if url.endsWith(s"/api/movie/$movieId") then Json.stringify(edit(Json.parse(recorded.get(url)).as[JsObject])) else recorded.get(url)),
       titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay).fetch()
 
   "a film only the REST feed lists" should "link its page by the slug, and each screening to its booking, in this cinema" in {

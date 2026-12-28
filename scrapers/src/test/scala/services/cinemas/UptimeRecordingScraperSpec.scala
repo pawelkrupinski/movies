@@ -8,7 +8,7 @@ import services.UptimeMonitor
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{RetryingCinemaScraper, ScrapeOutcome, ScrapeOutcomeListener, UptimeRecordingScraper}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * UptimeRecordingScraper records the scrape's outcome under the cinema's

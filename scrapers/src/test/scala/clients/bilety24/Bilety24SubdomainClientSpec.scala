@@ -1,7 +1,7 @@
 package clients.bilety24
 
 import clients.tools.ListedFilms.*
-import models._
+import models.*
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
@@ -54,7 +54,7 @@ class Bilety24SubdomainClientSpec extends AnyFlatSpec with Matchers with OptionV
   private val screeningDays = Set(12, 17, 24, 25).map(start.plusDays(_))
 
   private def dayHtml(day: LocalDate): String =
-    if (!screeningDays.contains(day)) "<html><body>Brak seansów</body></html>"
+    if !screeningDays.contains(day) then "<html><body>Brak seansów</body></html>"
     else s"""<a href="/kino/jakis-film" title="Film: Jakiś film - $day 18:00 - Oborniki">seans</a>"""
 
   it should "reach screenings scattered weeks out, across the blank days between them" in {

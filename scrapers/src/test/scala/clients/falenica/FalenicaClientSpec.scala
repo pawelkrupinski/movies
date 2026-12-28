@@ -52,7 +52,7 @@ class FalenicaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.t
         |<div class="entry-terms__time">18:00</div>
         |<div class="entry-terms__cta"><a href="https://ksf.systembiletowy.pl/x">Kup bilet</a></div>
         |</div>""".stripMargin
-    val stub = new ScriptedByUrlHttpFetch(url => if (url.contains("/filmy/")) detail else listing)
+    val stub = new ScriptedByUrlHttpFetch(url => if url.contains("/filmy/") then detail else listing)
     val movies = new FalenicaClient(stub).fetch()
     val film   = movies.find(_.movie.title == "Test Film").getOrElse(fail("no Test Film"))
     film.director shouldBe Seq("Jane Doe")
@@ -74,7 +74,7 @@ class FalenicaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.t
         |<div class="entry-terms__time">19:00</div>
         |<div class="entry-terms__cta"><a href="https://ksf.systembiletowy.pl/y">Kup bilet</a></div>
         |</div>""".stripMargin
-    val stub = new ScriptedByUrlHttpFetch(url => if (url.contains("/filmy/")) detail else listing)
+    val stub = new ScriptedByUrlHttpFetch(url => if url.contains("/filmy/") then detail else listing)
     val movies = new FalenicaClient(stub).fetch()
     movies.find(_.movie.title == "Trashed Film") should not be empty
   }

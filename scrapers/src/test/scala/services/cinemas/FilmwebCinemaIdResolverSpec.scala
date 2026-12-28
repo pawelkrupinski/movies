@@ -2,13 +2,13 @@ package services.cinemas
 
 import testsupport.SourceTrees
 import clients.tools.FixtureFile
-import models._
+import models.*
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.ScriptedByUrlHttpFetch
 import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebTownId}
-import services.cinemas.pl.FilmwebCinemaIdResolver._
+import services.cinemas.pl.FilmwebCinemaIdResolver.*
 
 
 /** Exercises the runtime Filmweb-id resolution offline: parse real town

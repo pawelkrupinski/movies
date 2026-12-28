@@ -84,7 +84,7 @@ class SecondFeedFactsSpec extends AnyFlatSpec with Matchers with LoneElement {
     val listed = primary.fetch()
     val lent   = new SecondFeedFacts(primary, second, _ => scala.util.Success(Nil)).fetch()
     listed.filterNot(SecondFeedFacts.bare) should not be empty
-    lent.zip(listed).foreach { (after, before) => if (!SecondFeedFacts.bare(before)) after shouldBe before }
+    lent.zip(listed).foreach { (after, before) => if !SecondFeedFacts.bare(before) then after shouldBe before }
   }
 
   // kinoheld links a show to a catalogue entry by guess. Universum-City Karlsruhe bills the 2021 "Lauras Stern"; kinoheld

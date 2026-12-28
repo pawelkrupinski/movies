@@ -89,7 +89,7 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "read a film's page through the detail fetch, not the listing's" in {
     val url    = "https://www.flicks.us/movie/a-night-at-the-opera/"
-    val pages  = new ScriptedByUrlHttpFetch(u => if (u == url) page("a-night-at-the-opera") else throw new java.io.IOException(u))
+    val pages  = new ScriptedByUrlHttpFetch(u => if u == url then page("a-night-at-the-opera") else throw new java.io.IOException(u))
     val client = new FlicksClient(new ScriptedByUrlHttpFetch(u => throw new java.io.IOException(s"listing fetch asked for $u")),
       FlicksCinemaSlug("slug"), UkRoster("OdeonNorwich"), FlicksMarket.UnitedStates, detailHttp = pages, today = today)
     client.fetchDetail(url) match {

@@ -57,7 +57,7 @@ object VenueMeasure {
       val run   = this.runOf(commandLine.parseOrExit(args))
       val today = VenueClock.system.today(TimeZones.UnitedKingdom)
       venues.filter(venue => run.wants(client(venue))).foreach { venue =>
-        val http = if (run.record && recorded(client(venue))) new RecordingHttpFetch(platform.toLowerCase(java.util.Locale.ROOT), live) else live
+        val http = if run.record && recorded(client(venue)) then new RecordingHttpFetch(platform.toLowerCase(java.util.Locale.ROOT), live) else live
         report(cinema(venue), client(venue))(fetch(venue, http, today))
       }
     }

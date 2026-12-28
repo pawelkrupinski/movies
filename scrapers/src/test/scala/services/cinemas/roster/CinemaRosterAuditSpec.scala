@@ -172,12 +172,12 @@ class CinemaRosterAuditSpec extends AnyFlatSpec with Matchers {
     val byTown = polish.groupBy { case (city, s) => Slugify.stable(city.townsOf(s.cinema).head) }
     val twins = byTown.toSeq.flatMap { case (town, venues) =>
       val named = venues.map(_._2.cinema).distinct.map(c => c -> CinemaRosterAuditSpec.distinctiveTokens(c.displayName, town))
-      for {
+      for
         (a, i) <- named.zipWithIndex
         b      <- named.drop(i + 1)
         if a._2.nonEmpty && b._2.nonEmpty && (a._2.subsetOf(b._2) || b._2.subsetOf(a._2))
         if !DistinctVenuePairs.contains(a._1, b._1)
-      } yield s"$town: '${a._1.displayName}' and '${b._1.displayName}'"
+      yield s"$town: '${a._1.displayName}' and '${b._1.displayName}'"
     }
     withClue(twins.mkString("\n")) { twins shouldBe empty }
   }

@@ -23,7 +23,7 @@ class EventsCalendarParseEdgesSpec extends AnyFlatSpec with Matchers with Option
   /** The page with the event `id` passed through `change`. */
   private def edited(page: String, id: Long)(change: JsObject => JsObject): String = {
     val all = Json.parse(page).as[JsObject]
-    val changed = (all \ "events").as[Seq[JsObject]].map(e => if ((e \ "id").as[Long] == id) change(e) else e)
+    val changed = (all \ "events").as[Seq[JsObject]].map(e => if (e \ "id").as[Long] == id then change(e) else e)
     Json.stringify(all + ("events" -> JsArray(changed)))
   }
 

@@ -126,7 +126,7 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
   /** `real`, except the page of today's programme, which `edit` rewrites: a recorded page bent into the shape under test. */
   private def withTodayPage(real: HttpFetch)(edit: String => String): HttpFetch = new ScriptedByUrlHttpFetch(url => {
     val page = real.get(url)
-    if (url.endsWith(s"datum=$Today")) edit(page) else page
+    if url.endsWith(s"datum=$Today") then edit(page) else page
   })
 
   // Two films can share a title (a remake, a re-release) and each has its own page;
@@ -153,7 +153,7 @@ class KinoprogrammClientSpec extends AnyFlatSpec with Matchers {
     val real = new FakeHttpFetch("kinoprogramm")
     val sneaky = withTodayPage(real) { page =>
       val doc = org.jsoup.Jsoup.parse(page)
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       doc.selectFirst("article[data-kino-week-film]").select("a[href]").asScala.find(_.text.trim.nonEmpty).get.text("Sneak Preview")
       doc.outerHtml
     }

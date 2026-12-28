@@ -1,7 +1,7 @@
 package clients.cinemas
 
 import clients.tools.ListedFilms.*
-import models._
+import models.*
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers

@@ -1,14 +1,14 @@
 package clients.tools
 
 import models.{SpanishRoster, WebediaTheaterId}
-import play.api.libs.json._
+import play.api.libs.json.*
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.es.{TaquillaClient, TaquillaVenue, TaquillaVenueId}
 import tools.RealHttpFetch
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Record mk2 El Ingenio's (Vélez-Málaga) taquilla.com responses as the fixtures

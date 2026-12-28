@@ -4,7 +4,7 @@ import models.{GermanRoster, WebediaTheaterId}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** Record two venues' kinoprogramm.com programme — every week the client walks, and
  *  every listed film's catalogue page — as fixtures under

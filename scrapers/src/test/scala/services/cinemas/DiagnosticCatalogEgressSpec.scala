@@ -1,6 +1,6 @@
 package services.cinemas
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.ScriptedByUrlHttpFetch
@@ -8,7 +8,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import java.net.URI
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import services.cinemas.UnreadLedger.unreadLedger
 

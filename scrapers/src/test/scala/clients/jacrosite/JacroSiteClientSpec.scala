@@ -30,7 +30,7 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       override def get(url: String): String = { asked.add(url); super.get(url) }
       override def post(url: String, body: String, contentType: String): String = {
         asked.add(s"POST $url")
-        if (answerFails) throw new java.io.IOException(s"HTTP 500 for $url") else super.post(url, body, contentType)   // Brecon and Abergavenny's plugin: a PHP critical error
+        if answerFails then throw new java.io.IOException(s"HTTP 500 for $url") else super.post(url, body, contentType)   // Brecon and Abergavenny's plugin: a PHP critical error
       }
     }
     (new JacroSiteClient(http, origin, UkRoster(venue), () => at).fetch(), asked.asScala.toSeq)

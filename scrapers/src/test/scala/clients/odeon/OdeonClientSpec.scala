@@ -178,7 +178,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private final class RevokingOcapi(revoked: Set[String], counted: AtomicInteger = new AtomicInteger)
       extends HeadersByUrlHttpFetch((url, headers) => {
         counted.incrementAndGet()
-        if (headers.get("Authorization").exists(h => revoked(h.stripPrefix("Bearer ")))) throw new HttpStatusException(401, "GET", url, None)
+        if headers.get("Authorization").exists(h => revoked(h.stripPrefix("Bearer "))) then throw new HttpStatusException(401, "GET", url, None)
         fake.get(url, headers)
       }) {
     def requests: Int = counted.get
@@ -189,7 +189,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     private var served = 0
     var refusals       = 0
     def token(): Option[String] = Some(tokens(served))
-    def refused(token: String): Unit = { refusals += 1; if (token == tokens(served) && served < tokens.size - 1) served += 1 }
+    def refused(token: String): Unit = { refusals += 1; if token == tokens(served) && served < tokens.size - 1 then served += 1 }
   }
 
   "a 401" should "drop the revoked bearer and ask once more under the fresh one" in {

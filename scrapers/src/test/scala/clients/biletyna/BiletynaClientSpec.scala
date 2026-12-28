@@ -1,6 +1,6 @@
 package clients.biletyna
 
-import models._
+import models.*
 import org.scalatest.prop.TableDrivenPropertyChecks
 import org.scalatest.OptionValues
 import play.api.libs.json.Json

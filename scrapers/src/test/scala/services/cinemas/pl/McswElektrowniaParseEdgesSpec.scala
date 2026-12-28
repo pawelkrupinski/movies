@@ -46,7 +46,7 @@ class McswElektrowniaParseEdgesSpec extends AnyFlatSpec with Matchers with Optio
     val asked = new CopyOnWriteArrayList[String]()
     val http = new ScriptedByUrlHttpFetch(url => {
       asked.add(url)
-      if (url == McswElektrowniaCinemaClient.dayUrl(Day)) Page else throw new java.io.IOException("503")
+      if url == McswElektrowniaCinemaClient.dayUrl(Day) then Page else throw new java.io.IOException("503")
     })
     new McswElektrowniaCinemaClient(http, McswElektrowniaCinema, Day).fetch() should not be empty
     asked.asScala.toSeq shouldBe (0 to ScrapeHorizon.MaxEmptyDays).map(n => McswElektrowniaCinemaClient.dayUrl(Day.plusDays(n.toLong)))

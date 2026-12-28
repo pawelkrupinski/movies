@@ -26,7 +26,7 @@ class KinoDigitalParseEdgesSpec extends AnyFlatSpec with Matchers with OptionVal
 
   /** The recorded answer with the objects whose `key` is `value` passed through `change`. */
   private def edited(answer: String, key: String, value: JsValue)(change: JsObject => JsObject): String =
-    Json.stringify(JsArray(Json.parse(answer).as[Seq[JsObject]].map(o => if (o.value.get(key).contains(value)) change(o) else o)))
+    Json.stringify(JsArray(Json.parse(answer).as[Seq[JsObject]].map(o => if o.value.get(key).contains(value) then change(o) else o)))
 
   private def film(movies: Seq[CinemaMovie], title: String) = movies.find(_.movie.title == title).value
 

@@ -7,7 +7,7 @@ import tools.RealHttpFetch
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Record Artesiete La Torre's (Zaragoza) venue page as the fixture

@@ -328,6 +328,13 @@ lazy val sourceFuture = Seq(
   Fixtures / scalacOptions -= LintCompile.SourceFuture,
 )
 
+// A module whose TEST sources are converted too (the owner's stricter-scalac plan, step 3b): Test and its Fixtures take the
+// flag back on (the IntegrationTest and PageTest configs extend Test); docs/scala-lint-compile.md lists which are on.
+lazy val sourceFutureTests = Seq(
+  Test / scalacOptions += LintCompile.SourceFuture,
+  Fixtures / scalacOptions += LintCompile.SourceFuture,
+)
+
 // ── Generated roster and geography data ──────────────────────────────────────
 //
 // ~20k lines of generated tables (`data/**/scripts/generate_*.py` write them; never edited by hand) in plain tuples
@@ -672,6 +679,7 @@ lazy val repochecks = (project in file("repochecks"))
 
 lazy val scrapers = (project in file("scrapers"))
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .dependsOn(common, identity, testkit % "test;fixtures->compile")
   .configs(Fixtures)
   .settings(

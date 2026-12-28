@@ -223,7 +223,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
    *  sent through this leg (its cookie jar then holds the token). */
   private class TokenGated(delegate: HttpFetch) extends GatedGets(delegate) {
     private val minted = new AtomicBoolean(false)
-    protected def admit(url: String): Unit = if (!minted.get) throw new tools.HttpStatusException(401, "GET", url, None)
+    protected def admit(url: String): Unit = if !minted.get then throw new tools.HttpStatusException(401, "GET", url, None)
 
     override def post(url: String, body: String, contentType: String): String = {
       val answer = delegate.post(url, body, contentType)
@@ -237,6 +237,6 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   private class RejectsFirstGet(delegate: HttpFetch) extends GatedGets(delegate) {
     private val rejected = new java.util.concurrent.atomic.AtomicBoolean(false)
     protected def admit(url: String): Unit =
-      if (rejected.compareAndSet(false, true)) throw new java.io.IOException(s"HTTP 401 for $url")
+      if rejected.compareAndSet(false, true) then throw new java.io.IOException(s"HTTP 401 for $url")
   }
 }

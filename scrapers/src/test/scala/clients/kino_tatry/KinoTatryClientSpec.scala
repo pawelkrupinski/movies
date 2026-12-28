@@ -71,7 +71,7 @@ class KinoTatryClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "keep the listing complete when a detail page fails — it carries only the release year" in {
     val recorded = new FakeHttpFetch("08-06-2026")
     val failingDetail = new ScriptedByUrlHttpFetch(url =>
-        if (url.contains("/repertuar/pianista/")) throw new java.io.IOException("detail down") else recorded.get(url))
+        if url.contains("/repertuar/pianista/") then throw new java.io.IOException("detail down") else recorded.get(url))
     val (movies, reads) = services.cinemas.common.ListingReads.during(
       new KinoTatryClient(failingDetail, KinoTatry, today = LocalDate.of(2026, 6, 8)).fetch())
     movies.find(_.movie.title == "PIANISTA").value.movie.releaseYear shouldBe None

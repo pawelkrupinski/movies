@@ -6,5 +6,5 @@ import services.cinemas.common.ListingLedger
  *  such default (`CinemaScraper.fetch` takes its ledger), so only a spec that imports `UnreadLedger.unreadLedger` gets
  *  it. A spec that wants a ledger of its own opens one (`ListingReads.during`). */
 object UnreadLedger {
-  implicit val unreadLedger: ListingLedger = ListingLedger(_ => ())
+  given unreadLedger: ListingLedger = ListingLedger(_ => ())
 }

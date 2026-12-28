@@ -85,7 +85,7 @@ class CinemaPlusClientSpec extends AnyFlatSpec with Matchers with OptionValues w
   it should "keep the other days when one day's page fails, and mark the listing incomplete" in {
     val replay = new FakeHttpFetch("cinemaplus")
     val fetch = new ScriptedByUrlHttpFetch(url =>
-        if (url.endsWith("?date=2026-10-13")) throw new IOException("day refused") else replay.get(url))
+        if url.endsWith("?date=2026-10-13") then throw new IOException("day refused") else replay.get(url))
     val (gem, reads) = ListingReads.during(new CinemaPlusClient(fetch, Site, "/gem-theater-riverton", Gem, today).fetch())
     gem.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted shouldBe
       Seq(12, 14, 15).map(LocalDate.of(2026, 10, _))

@@ -1,7 +1,7 @@
 package clients.tools
 
 import _root_.tools.{HttpFetch, RealHttpFetch}
-import models._
+import models.*
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SpektrixClient
 

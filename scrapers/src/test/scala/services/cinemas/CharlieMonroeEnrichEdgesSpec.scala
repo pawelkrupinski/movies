@@ -13,7 +13,7 @@ import services.cinemas.pl.CharlieMonroeClient
 class CharlieMonroeEnrichEdgesSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val Listing = FixtureFile.read("test/resources/fixtures/08-06-2026/kinomalta.pl/seanse")
 
-  private def only(html: String) = new CharlieMonroeClient(new ScriptedByUrlHttpFetch(url => if (url == "https://kinomalta.pl/seanse") html else "")).fetch()
+  private def only(html: String) = new CharlieMonroeClient(new ScriptedByUrlHttpFetch(url => if url == "https://kinomalta.pl/seanse" then html else "")).fetch()
 
   "CharlieMonroeClient.fetch" should "give each film the countries and directors of its recorded film page" in {
     val films = new CharlieMonroeClient(new FakeHttpFetch("08-06-2026")).fetch()
@@ -35,7 +35,7 @@ class CharlieMonroeEnrichEdgesSpec extends AnyFlatSpec with Matchers with Option
     films.flatMap(_.movie.countries) shouldBe empty
     val asked = new java.util.concurrent.CopyOnWriteArrayList[String]()
     val unlinked = Listing.replace("a href=\"https://kinomalta.pl/movies/", "a data-x=\"https://kinomalta.pl/movies/")
-    new CharlieMonroeClient(new ScriptedByUrlHttpFetch(url => { asked.add(url); if (url == "https://kinomalta.pl/seanse") unlinked else "" })).fetch()
+    new CharlieMonroeClient(new ScriptedByUrlHttpFetch(url => { asked.add(url); if url == "https://kinomalta.pl/seanse" then unlinked else "" })).fetch()
     asked.toArray.toSeq shouldBe Seq("https://kinomalta.pl/seanse")
   }
 

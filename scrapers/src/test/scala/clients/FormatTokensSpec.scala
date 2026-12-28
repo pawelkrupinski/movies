@@ -30,7 +30,7 @@ class FormatTokensSpec extends AnyFlatSpec with Matchers {
     "Helios"        -> (() => new HeliosClient(new FakeHttpFetch("helios/rest-enrichment"), titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay).fetch()),
   )
 
-  for ((name, run) <- clients) {
+  for (name, run) <- clients do {
     s"$name showtime formats" should "be split into individual tokens (no slash inside any token)" in {
       val tokens = allFormatTokens(run())
       withClue(s"$name had glued tokens: ${tokens.filter(_.contains("/"))}: ") {

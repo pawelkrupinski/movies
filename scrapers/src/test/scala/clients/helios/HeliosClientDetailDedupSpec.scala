@@ -7,7 +7,7 @@ import tools.{CachingDetailFetch, RequestJournal}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import java.util.concurrent.ForkJoinPool
 

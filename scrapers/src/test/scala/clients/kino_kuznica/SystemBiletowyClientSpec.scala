@@ -5,7 +5,7 @@ import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
 import clients.tools.FakeHttpFetch
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import play.api.libs.json.JsString
 import services.cinemas.UnreadLedger.unreadLedger

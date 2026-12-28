@@ -47,7 +47,7 @@ class MsiScraperEdgesSpec extends AnyFlatSpec with Matchers {
   it should "emit no slot for a block whose title the cinema's cleaning reduces to nothing" in {
     val all     = parse(Zamek, 6)
     val dropped = all.head.rawTitle
-    val kept    = parse(Zamek, 6, clean = raw => if (raw == dropped) ("", Nil) else (raw.trim, Nil))
+    val kept    = parse(Zamek, 6, clean = raw => if raw == dropped then ("", Nil) else (raw.trim, Nil))
     all.count(_.rawTitle == dropped) should be > 0
     kept.count(_.rawTitle == dropped) shouldBe 0
     kept.size shouldBe all.count(_.rawTitle != dropped)

@@ -1,7 +1,7 @@
 package services.cinemas
 
 import org.scalatest.matchers.should.Matchers
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.common.{ListingFacts, ScrapedSlot, SlotsToMovies}
 

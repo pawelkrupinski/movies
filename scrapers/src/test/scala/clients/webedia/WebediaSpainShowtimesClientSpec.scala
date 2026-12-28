@@ -293,7 +293,7 @@ class WebediaSpainShowtimesClientSpec extends AnyFlatSpec with Matchers with Opt
 
   "planChunks" should "read the venue page's advertised days" in {
     val days = clientOver(new ScriptedByUrlHttpFetch(url =>
-      if (url.contains("/cines/cine/")) venuePage
+      if url.contains("/cines/cine/") then venuePage
       else throw new java.io.IOException("planChunks must not fetch per-day pages"))).planChunks()
 
     days should contain("2026-09-02")

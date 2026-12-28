@@ -63,7 +63,7 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
   it should "strip an embedded source URL from the synopsis" in {
     val withUrl = new FakeHttpFetch("ujazdowski") {
       override def get(url: String): String =
-        if (url.endsWith("/synthetic"))
+        if url.endsWith("/synthetic") then
           "<html><body><div class='body max-w'>Nowy film dokumentalny o mieście. Źródło: https://osw.org.pl/raport tutaj.</div></body></html>"
         else super.get(url)
     }
@@ -96,7 +96,7 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
   /** What the repertoire answers at `url`: a nav listing only `today` -- the shortfall the walk exists to cover --, or the day a
    *  `week.ajax` url asks for, as `dayPage` renders it. */
   private def repertoirePage(url: String, today: LocalDate)(dayPage: LocalDate => String): String =
-    if (!url.contains("week.ajax")) s"""<a href="?ut=${today.atStartOfDay(warsaw).toEpochSecond}">dziś</a>"""
+    if !url.contains("week.ajax") then s"""<a href="?ut=${today.atStartOfDay(warsaw).toEpochSecond}">dziś</a>"""
     else {
       val ut = """ut=(\d+)""".r.findFirstMatchIn(url).map(_.group(1).toLong).getOrElse(0L)
       dayPage(java.time.Instant.ofEpochSecond(ut).atZone(warsaw).toLocalDate)
@@ -106,7 +106,7 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
   private def stubRunning(days: Int, asked: scala.collection.mutable.ArrayBuffer[String]) =
     new ScriptedByUrlHttpFetch(url => {
       asked += url
-      repertoirePage(url, today = start)(day => if (day.isAfter(start.plusDays(days.toLong))) "<html></html>" else dayHtml(18))
+      repertoirePage(url, today = start)(day => if day.isAfter(start.plusDays(days.toLong)) then "<html></html>" else dayHtml(18))
     })
 
   it should "keep walking past the old one-week window" in {
@@ -136,8 +136,8 @@ class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients
   private val programmeDay = LocalDate.of(2026, 9, 29)
   private def programmeFixture(name: String) = FixtureFile.read(s"test/resources/fixtures/ujazdowski-programme/$name")
   private val programmeHttp = new ScriptedByUrlHttpFetch(url =>
-    if (url.endsWith("/pokaz-shortow")) programmeFixture("pokaz-shortow.html")
-    else repertoirePage(url, today = programmeDay)(day => if (day == programmeDay) programmeFixture("week.ajax-2026-09-29.html") else "<html></html>"))
+    if url.endsWith("/pokaz-shortow") then programmeFixture("pokaz-shortow.html")
+    else repertoirePage(url, today = programmeDay)(day => if day == programmeDay then programmeFixture("week.ajax-2026-09-29.html") else "<html></html>"))
 
   "A block of shorts" should "keep its name on the card and carry its programme subtitle in the raw title" in {
     val Seq(block) = new UjazdowskiClient(programmeHttp, programmeDay).fetch()

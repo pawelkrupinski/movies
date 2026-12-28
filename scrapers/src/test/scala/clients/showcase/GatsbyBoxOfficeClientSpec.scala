@@ -50,9 +50,9 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
     val asked = new java.util.concurrent.ConcurrentHashMap[String, Int]
     val recorded = new FakeHttpFetch("showcase")
     val fetch = new ScriptedByUrlHttpFetch(url =>
-      if (!url.contains("/movies?ids=")) recorded.get(url)
+      if !url.contains("/movies?ids=") then recorded.get(url)
       else {
-        if (asked.merge(url, 1, (n, one) => n + one) == 1) "<html><body>Service busy</body></html>"
+        if asked.merge(url, 1, (n, one) => n + one) == 1 then "<html><body>Service busy</body></html>"
         else """[{"id":"8488","direction":["Steven Spielberg"],"runtime":7620}]"""
       })
     val jurassic = new GatsbyBoxOfficeClient(fetch, GatsbyBoxOfficeClient.ShowcaseBaseUrl, BoxOfficeTheaterId(Bluewater), UkRoster("ShowcaseDeLuxBluewater"), today = Today)
@@ -270,7 +270,7 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
     import scala.jdk.CollectionConverters.*
     val base = java.nio.file.Paths.get("test/resources/fixtures/showcase/www.showcasecinemas.co.uk")
     java.nio.file.Files.walk(base).iterator.asScala.map(_.toFile).filter(_.isFile)
-      .find(f => if (kind == "schedule") f.getName.startsWith("schedule") else f.getName == "3836549025.json")
+      .find(f => if kind == "schedule" then f.getName.startsWith("schedule") else f.getName == "3836549025.json")
       .getOrElse(fail(s"no recorded $kind response under $base"))
   }
 }

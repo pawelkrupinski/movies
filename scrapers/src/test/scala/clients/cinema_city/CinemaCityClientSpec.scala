@@ -1,7 +1,7 @@
 package clients.cinema_city
 
 import clients.tools.{FailingHttpFetch, FakeHttpFetch}
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, Showtime}

@@ -63,7 +63,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
   }
 
   private val (delegate, _) = TraitDecorators.recording(classOf[CinemaScraper], m =>
-    if (listingMembers(m.getName)) TraitDecorators.sampleAnswer(m.getReturnType) else unlikeTheDefault(m))
+    if listingMembers(m.getName) then TraitDecorators.sampleAnswer(m.getReturnType) else unlikeTheDefault(m))
 
   private val executor = Executors.newSingleThreadExecutor()
 

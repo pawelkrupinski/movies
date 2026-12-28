@@ -78,7 +78,7 @@ class KinoSwiatowidElblagClientSpec extends AnyFlatSpec with Matchers with Optio
          |  <p class="movie-card__description"></p>
          |  <ul class="movie-card__showtimes"><li><a href="https://bilet.swiatowid.elblag.pl/index.php/kup-bilet/koncert-x">19:00</a></li></ul>
          |</div>""".stripMargin
-    val stub = new ScriptedByUrlHttpFetch(url => if (url.contains(s"dzien=$day")) eventHtml else "<html></html>")
+    val stub = new ScriptedByUrlHttpFetch(url => if url.contains(s"dzien=$day") then eventHtml else "<html></html>")
     val filtered = new KinoSwiatowidElblagClient(stub, KinoSwiatowidElblag, LocalDate.parse(day)).fetch()
     filtered.map(_.movie.title) should not contain "Koncert Joscho Stephan Trio"
   }
@@ -100,7 +100,7 @@ class KinoSwiatowidElblagClientSpec extends AnyFlatSpec with Matchers with Optio
     val start = LocalDate.of(2026, 9, 1)
     val stub = new ScriptedByUrlHttpFetch(url => {
       val day = """dzien=(\d{4}-\d{2}-\d{2})""".r.findFirstMatchIn(url).map(_.group(1)).getOrElse("")
-      if (day <= "2026-09-10") movieCardHtml(day) else "<html></html>"
+      if day <= "2026-09-10" then movieCardHtml(day) else "<html></html>"
     })
     val days = new KinoSwiatowidElblagClient(stub, KinoSwiatowidElblag, start).planChunks().flatMap(_.split(","))
 

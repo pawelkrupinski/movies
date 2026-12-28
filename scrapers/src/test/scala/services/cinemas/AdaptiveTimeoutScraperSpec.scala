@@ -6,7 +6,7 @@ import clients.tools.{FakeHttpFetch, WriteCineamo}
 import tools.{DaemonExecutors, HostScrapeStats, RealHttpFetch}
 import models.{CinemaMovie, GermanCinema, Multikino}
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.OptionValues._
+import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.ScriptedCinemaScraper.OneMovie
 import services.cinemas.UnreadLedger.unreadLedger
@@ -15,7 +15,7 @@ import services.cinemas.common.{AdaptiveTimeoutScraper, CineamoClient, CinemaScr
 import java.time.LocalDate
 
 import java.util.concurrent.{CountDownLatch, TimeoutException}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class AdaptiveTimeoutScraperSpec extends AnyFlatSpec with Matchers {
 
@@ -77,7 +77,7 @@ class AdaptiveTimeoutScraperSpec extends AnyFlatSpec with Matchers {
     // added it (Main #2407: `held.size` read 0 the instant the cut returned).
     val accepted = new CountDownLatch(1)
     DedicatedThreads.execute(() => {
-      scala.util.Try(while (true) { held.add(listener.accept()); accepted.countDown() }); ()
+      scala.util.Try(while true do { held.add(listener.accept()); accepted.countDown() }); ()
     })
     val executor = DaemonExecutors.virtualThreadEC("test-adaptive-timeout")
     try {

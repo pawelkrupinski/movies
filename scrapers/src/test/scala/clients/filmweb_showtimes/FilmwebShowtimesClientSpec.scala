@@ -102,8 +102,8 @@ class FilmwebShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
   // and its failed page does make the listing incomplete.
 
   private def withFailingInfo(titled: Boolean) = new ScriptedByUrlHttpFetch(url =>
-      if (url.contains("/title/582/info")) throw new java.io.IOException("info down")
-      else if (titled && url.contains("/seances")) http.get(url).replace("{\"film\":582,", "{\"film\":582,\"title\":\"Kosmiczny mecz\",")
+      if url.contains("/title/582/info") then throw new java.io.IOException("info down")
+      else if titled && url.contains("/seances") then http.get(url).replace("{\"film\":582,", "{\"film\":582,\"title\":\"Kosmiczny mecz\",")
       else http.get(url))
 
   "FilmwebShowtimesClient with a failing title/info page" should "keep the listing complete when the seance names the film itself" in {

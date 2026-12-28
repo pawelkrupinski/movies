@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** Regression guard for the "wall-clock leak": a cinema scraper must derive
  *  every date from the injected `today` (or a passed-in `fallbackYear`), never

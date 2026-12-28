@@ -29,12 +29,12 @@ class CurzonSharedOcapiSpec extends AnyFlatSpec with Matchers with OptionValues 
   private def ocapi(calls: AtomicInteger): String => String = url => {
     calls.incrementAndGet()
     val asked = "siteIds=([A-Z0-9]+)".r.findAllMatchIn(url).map(_.group(1)).toSeq
-    val sites = if (asked == estate) estate.mkString("-") else asked.loneElement
-    if (url.contains("film-screening-dates")) recorded("film-screening-dates-", sites)
+    val sites = if asked == estate then estate.mkString("-") else asked.loneElement
+    if url.contains("film-screening-dates") then recorded("film-screening-dates-", sites)
     else recorded(s"showtimes-$day-", sites)
   }
 
-  private implicit class Lone[A](xs: Seq[A]) { def loneElement: A = { xs.size shouldBe 1; xs.head } }
+  extension [A](xs: Seq[A]) private def loneElement: A = { xs.size shouldBe 1; xs.head }
 
   private def source(calls: AtomicInteger) = new VistaOcapi(VistaChain.Curzon, new ScriptedByUrlHttpFetch(ocapi(calls)), VistaBearer.fixed(Some("t")))
 

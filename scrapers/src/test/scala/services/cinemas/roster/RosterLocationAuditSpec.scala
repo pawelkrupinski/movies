@@ -3,9 +3,9 @@ package services.cinemas.roster
 import models.CitySlug
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.roster.RosterAuditFixtures._
-import services.cinemas.roster.RosterFinding._
-import services.cinemas.roster.SourceReading._
+import services.cinemas.roster.RosterAuditFixtures.*
+import services.cinemas.roster.RosterFinding.*
+import services.cinemas.roster.SourceReading.*
 import tools.{FetchedPage, HttpStatusException}
 
 /** The online audit's decisions, replayed on the source pages behind the three
@@ -17,7 +17,7 @@ class RosterLocationAuditSpec extends AnyFlatSpec with Matchers {
   /** A recorded web: URL → (where its redirects end, which fixture it serves). */
   private def web(pages: (String, (String, String))*): String => FetchedPage = {
     val byUrl = pages.toMap
-    url => byUrl.get(url).map { case (finalUrl, fixture) => FetchedPage(finalUrl, if (fixture == NoBody) "" else page(fixture)) }
+    url => byUrl.get(url).map { case (finalUrl, fixture) => FetchedPage(finalUrl, if fixture == NoBody then "" else page(fixture)) }
       .getOrElse(throw new HttpStatusException(404, "GET", url, None))
   }
 

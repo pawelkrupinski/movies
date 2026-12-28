@@ -1,6 +1,6 @@
 package clients.tools
 
-import models._
+import models.*
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.de.ArsenalBerlinClient
 import tools.RealHttpFetch
@@ -13,7 +13,7 @@ object WriteArsenalBerlin {
   val DefaultTitles: Seq[String] = Seq("Kaidan", "Mozu", "Ototo", "Ogin-sama", "Die bitteren Tränen der Petra von Kant")
 
   def main(args: Array[String]): Unit = {
-    val titles = if (args.isEmpty) DefaultTitles else args.toSeq
+    val titles = if args.isEmpty then DefaultTitles else args.toSeq
     val http   = new RecordingHttpFetch("arsenal-berlin", new RealHttpFetch())
     val arsenal: Cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId("A0050"))
     val client = new ArsenalBerlinClient(http, arsenal, VenueClock.system.today(TimeZones.Germany))

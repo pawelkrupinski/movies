@@ -40,7 +40,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
 
   "ListingPages.readEach" should "report a page that failed" in {
     val (pages, reads) = ListingReads.during(
-      ListingPages.readEach("spec", Seq("a", "b"), identity[String])(url => if (url == "b") throw down else url))
+      ListingPages.readEach("spec", Seq("a", "b"), identity[String])(url => if url == "b" then throw down else url))
     pages shouldBe Seq("a" -> "a")
     reads.complete shouldBe false
   }
@@ -48,7 +48,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
   "ScrapeHorizon's walk" should "report a day whose probe threw" in {
     val today = java.time.LocalDate.of(2026, 8, 1)
     val (_, reads) = ListingReads.during(
-      ScrapeHorizon.liveDays(today, maxEmptyDays = 2)(day => if (day == today.plusDays(1)) throw down else day == today))
+      ScrapeHorizon.liveDays(today, maxEmptyDays = 2)(day => if day == today.plusDays(1) then throw down else day == today))
     reads.complete shouldBe false
   }
 
@@ -90,7 +90,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
     val runner = new CinemaScrapeRunner(DiscardingScrapeSink, tools.SpecClock.Pinned, scrapeArchive = archive, completeness = ListingCompletenessRecorder.none)
     val dayTwoDown = new StubCinemaScraper(Multikino,
       ListingPages.readEach("spec", Seq("day-1", "day-2"), identity[String])(day =>
-        if (day == "day-2") throw down else film("Dune")).map(_._2))
+        if day == "day-2" then throw down else film("Dune")).map(_._2))
     runner.run(dayTwoDown)
     archive.find(Multikino).flatMap(_.lastSuccess).map(_.listingComplete) shouldBe Some(false)
 
@@ -126,7 +126,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "end at a later page that failed, the listing incomplete, and fail the scrape when page 1 did" in {
-    val (pages, reads) = ListingReads.during(ListingPages.walk(number => if (number == 2) throw down else number)(_ => true))
+    val (pages, reads) = ListingReads.during(ListingPages.walk(number => if number == 2 then throw down else number)(_ => true))
     pages shouldBe Seq(1)
     reads.failed shouldBe Seq(down)
     an[IOException] should be thrownBy ListingReads.during(ListingPages.walk[Int](_ => throw down)(_ => true))
@@ -134,7 +134,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
 
   "ListingPages.walkWhole" should "read until the pages end, fail on any page failing, and fail a walk past its cap" in {
     ListingPages.walkWhole(5, "runaway")(identity)(_.size < 3) shouldBe Seq(1, 2, 3)
-    an[IOException] should be thrownBy ListingPages.walkWhole(5, "runaway")(number => if (number == 2) throw down else number)(_ => true)
+    an[IOException] should be thrownBy ListingPages.walkWhole(5, "runaway")(number => if number == 2 then throw down else number)(_ => true)
     the[IllegalStateException] thrownBy ListingPages.walkWhole(2, "runaway")(identity)(_ => true) should have message "runaway"
   }
 }

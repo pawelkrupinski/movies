@@ -46,7 +46,7 @@ class BokParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "read a description of 21 characters and none of 20" in {
     val description = """<meta name="description" content="[^"]*"""".r
     def synopsisWith(text: String) = film(fetch(edited((url, body) =>
-      if (url.endsWith("/kino-na-boku/drzewo-magii"))
+      if url.endsWith("/kino-na-boku/drzewo-magii") then
         description.replaceAllIn(body, java.util.regex.Matcher.quoteReplacement(s"""<meta name="description" content="$text""""))
       else body)), "Drzewo magii").synopsis
     synopsisWith("a" * 21) shouldBe Some("a" * 21)
@@ -71,7 +71,7 @@ class BokParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValues {
   private def withCard(slug: String)(change: String => String): Seq[CinemaMovie] = {
     val card = s"""(?s)<a href="/kino-na-boku/$slug"[^>]*class="movie-list.*?</a>""".r
     fetch(edited((url, body) =>
-      if (url.contains("kino-na-boku/")) body
+      if url.contains("kino-na-boku/") then body
       else card.replaceAllIn(body, m => java.util.regex.Matcher.quoteReplacement(change(m.matched)))))
   }
 
@@ -100,7 +100,7 @@ class BokParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "read a film's director from its own row, and none when the page has no director row" in {
     val withoutDirector = fetch(edited((url, body) =>
-      if (url.endsWith("/kino-na-boku/drzewo-magii")) body.replace("Reżyseria:", "Reżyser:") else body))
+      if url.endsWith("/kino-na-boku/drzewo-magii") then body.replace("Reżyseria:", "Reżyser:") else body))
     film(withoutDirector, "Drzewo magii").director shouldBe Nil
   }
 }

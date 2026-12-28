@@ -11,7 +11,7 @@ import services.cinemas.pl.GdynskieCentrumFilmoweClient
 
 import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** Replays the recorded GCF repertoire page (07-06-2026 capture) through the
  *  client. The page is a server-rendered WordPress template at
@@ -92,7 +92,7 @@ class GdynskieCentrumFilmoweClientSpec extends AnyFlatSpec with Matchers with Op
     val real  = new FakeHttpFetch("gcf")
     val calls = new AtomicInteger(0)
     val flaky = new ScriptedByUrlHttpFetch(url =>
-      if (calls.incrementAndGet() <= failuresBeforeRecovery)
+      if calls.incrementAndGet() <= failuresBeforeRecovery then
         throw new RuntimeException(s"HTTP 500 for GET $url")
       else real.get(url))
     val flakyClient = new GdynskieCentrumFilmoweClient(flaky, GdynskieCentrumFilmowe)

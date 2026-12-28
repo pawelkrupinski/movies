@@ -24,7 +24,7 @@ class FailedListingPageSpec extends AnyFlatSpec with Matchers {
   private def failingOnce(fixtures: String, page: String): HttpFetch = new FakeHttpFetch(fixtures) {
     private val failed = new AtomicBoolean(false)
     override def get(url: String): String =
-      if (url.contains(page) && failed.compareAndSet(false, true)) throw new tools.HttpStatusException(503, "GET", url, None)
+      if url.contains(page) && failed.compareAndSet(false, true) then throw new tools.HttpStatusException(503, "GET", url, None)
       else super.get(url)
   }
 
@@ -60,7 +60,7 @@ class FailedListingPageSpec extends AnyFlatSpec with Matchers {
     new UjazdowskiClient(new UjazdowskiSite {
       private val failed = new AtomicBoolean(false)
       override def get(url: String): String =
-        if (url.contains("week.ajax") && failed.compareAndSet(false, true)) throw new tools.HttpStatusException(503, "GET", url, None)
+        if url.contains("week.ajax") && failed.compareAndSet(false, true) then throw new tools.HttpStatusException(503, "GET", url, None)
         else super.get(url)
     }, ujazdowskiDay))
 

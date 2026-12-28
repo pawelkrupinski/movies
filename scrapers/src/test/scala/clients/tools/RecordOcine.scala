@@ -7,7 +7,7 @@ import tools.RealHttpFetch
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Record Ocine Girona's live ticketing-server responses as the fixtures

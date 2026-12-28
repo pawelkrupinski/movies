@@ -54,5 +54,5 @@ class SchemaOrgWireSpec extends AnyFlatSpec with Matchers {
     Json.parse("{}").as[SiteTokens] shouldBe SiteTokens(Nil)
   }
 
-  private implicit class Opt[A](opt: Option[A]) { def value: A = opt.getOrElse(fail("expected a value")) }
+  extension [A](opt: Option[A]) private def value: A = opt.getOrElse(fail("expected a value"))
 }

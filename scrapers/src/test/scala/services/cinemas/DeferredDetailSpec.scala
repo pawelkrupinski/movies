@@ -5,7 +5,7 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, DetailEnricher}
-import services.cinemas.pl._
+import services.cinemas.pl.*
 
 import java.time.LocalDate
 import services.movies.SingleCountryNormalizer.titleNormalizer

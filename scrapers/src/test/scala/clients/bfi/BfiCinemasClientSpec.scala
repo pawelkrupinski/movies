@@ -12,7 +12,7 @@ import services.cinemas.uk.{BfiCinemasClient, BfiProgramme}
 import java.time.{LocalDate, LocalDateTime}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.SpecTimeouts
 
 /** Replays a 2026-10-12 capture of cinemas.bfi.org.uk (`WriteBfiCinemas`): its seven
@@ -90,13 +90,13 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues w
     val gaveUp   = new AtomicBoolean(false)
     val replay   = new FakeHttpFetch("bfi")
     val gated = new ScriptedByUrlHttpFetch(url =>
-      if (url.contains("show-list-page")) replay.get(url)
+      if url.contains("show-list-page") then replay.get(url)
       else {
         val now = inFlight.incrementAndGet()
         peak.accumulateAndGet(now, (a, b) => math.max(a, b))
         try {
-          if (now >= 8) eight.countDown()
-          else if (!gaveUp.get && !eight.await(SpecTimeouts.quiet(2.seconds).toMillis, TimeUnit.MILLISECONDS)) gaveUp.set(true)
+          if now >= 8 then eight.countDown()
+          else if !gaveUp.get && !eight.await(SpecTimeouts.quiet(2.seconds).toMillis, TimeUnit.MILLISECONDS) then gaveUp.set(true)
           replay.get(url)
         } finally inFlight.decrementAndGet()
       })

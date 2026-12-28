@@ -136,7 +136,7 @@ class FlicksClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "planChunks" should "discover the venue's advertised days far beyond the fixed 7-day grid" in {
     val client = new FlicksClient(
       new ScriptedByUrlHttpFetch(url =>
-        if (url == NorwichProgrammeUrl) programmePage
+        if url == NorwichProgrammeUrl then programmePage
         else throw new java.io.IOException("planChunks must not fetch per-day fragments")),
       FlicksCinemaSlug("odeon-cinema-norwich"), UkRoster("OdeonNorwich"), Uk, detailHttp = noFilmPages, today = LocalDate.of(2026, 7, 19))
 
@@ -254,7 +254,7 @@ class FlicksClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val fake = new FakeHttpFetch("flicks")
 
   private def programmeListing(days: String*) = new ScriptedByUrlHttpFetch(url =>
-    if (url == NorwichProgrammeUrl)
+    if url == NorwichProgrammeUrl then
       days.map(d => s"""<div class="timetable__day" data-date="$d"></div>""").mkString("\n")
     else fake.get(url))
 

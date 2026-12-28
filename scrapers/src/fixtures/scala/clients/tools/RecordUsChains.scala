@@ -94,7 +94,7 @@ object RecordUsChains {
     val (films, reads) = ListingReads.during(scrape)
     val showtimes = films.flatMap(_.showtimes)
     val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
-    val pages     = if (reads.complete) "" else s", ${reads.failed.size} PAGE(S) FAILED -- do not keep this recording"
+    val pages     = if reads.complete then "" else s", ${reads.failed.size} PAGE(S) FAILED -- do not keep this recording"
     println(f"$label%-24s ${films.size}%3d films, ${showtimes.size}%5d showtimes, " +
       f"${days.size}%3d days ${days.headOption.fold("-")(_.toString)} .. ${days.lastOption.fold("-")(_.toString)}$pages")
     films

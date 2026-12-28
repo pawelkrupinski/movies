@@ -142,7 +142,7 @@ class KinoZamekClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     // would read as the films having stopped.
     val allDown = new FakeHttpFetch("kino-zamek") {
       override def get(url: String): String =
-        if (url.contains("/wydarzenie/")) throw new RuntimeException(s"HTTP 503 for GET $url")
+        if url.contains("/wydarzenie/") then throw new RuntimeException(s"HTTP 503 for GET $url")
         else super.get(url)
     }
     a[RuntimeException] should be thrownBy
@@ -153,7 +153,7 @@ class KinoZamekClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     // The non-film Diaporama page fails here; the cycle still has to come back.
     val oneDown = new FakeHttpFetch("kino-zamek") {
       override def get(url: String): String =
-        if (url.contains("diaporam")) throw new RuntimeException(s"HTTP 503 for GET $url")
+        if url.contains("diaporam") then throw new RuntimeException(s"HTTP 503 for GET $url")
         else super.get(url)
     }
     new KinoZamekClient(oneDown, KinoZamekSzczecin, today = LocalDate.of(2026, 8, 8))
@@ -172,7 +172,7 @@ class KinoZamekClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   /** The recorded event pages, but the category listing replaced by `html`. */
   private def listingServing(html: String) = new FakeHttpFetch("kino-zamek") {
     override def get(url: String): String =
-      if (url == KinoZamekClient.ListingUrl) html else super.get(url)
+      if url == KinoZamekClient.ListingUrl then html else super.get(url)
   }
 
   it should "read a film page's cast, and leave its production line unread" in {

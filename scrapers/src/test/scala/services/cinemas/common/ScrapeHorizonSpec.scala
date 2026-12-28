@@ -23,7 +23,7 @@ class ScrapeHorizonSpec extends AnyFlatSpec with Matchers {
 
   "ScrapeHorizon.liveDays" should "keep the live days across a probe that threw" in {
     ScrapeHorizon.liveDays(from, maxEmptyDays = 3) { day =>
-      if (day == from) throw boom else day == from.plusDays(1)
+      if day == from then throw boom else day == from.plusDays(1)
     } shouldBe Seq(from.plusDays(1))
   }
 

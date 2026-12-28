@@ -1,6 +1,6 @@
 package clients.tools
 
-import models._
+import models.*
 import org.jsoup.Jsoup
 import tools.RealHttpFetch
 import services.cinemas.UnreadLedger.unreadLedger
@@ -8,7 +8,7 @@ import services.cinemas.uk.{BfiCinemasClient, BfiProgramme}
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** Measure BFI Southbank and the BFI IMAX on cinemas.bfi.org.uk live — film and showtime count and last
  *  date — and, with `--record`, re-record every page it reads under
@@ -23,11 +23,11 @@ object WriteBfiCinemas {
   private val FixtureTree = Paths.get("test/resources/fixtures/bfi")
 
   def main(args: Array[String]): Unit =
-    if (args.contains("--trim-only")) trimAll() else measure(record = args.contains("--record"))
+    if args.contains("--trim-only") then trimAll() else measure(record = args.contains("--record"))
 
   private def measure(record: Boolean): Unit = {
     val live   = new RealHttpFetch()
-    val http   = if (record) new RecordingHttpFetch("bfi", live) else live
+    val http   = if record then new RecordingHttpFetch("bfi", live) else live
     val programme = new BfiProgramme(http)
     val clock     = VenueClock.system
     Seq("BfiLondonSouthbank" -> BfiCinemasClient.Site.Southbank, "BfiLondonImax" -> BfiCinemasClient.Site.Imax).foreach { case (venue, site) =>
@@ -35,7 +35,7 @@ object WriteBfiCinemas {
       movies.foreach(m => println(s"FILM\t${m.movie.title}\t${m.showtimes.size}\t${m.showtimes.flatMap(_.room).distinct.mkString(",")}"))
       println(s"MEASURE\t${UkRoster(venue).displayName}\t${VenueMeasure.totals(movies)}")
     }
-    if (record) trimAll()
+    if record then trimAll()
   }
 
   private def trimAll(): Unit = Files.walk(FixtureTree).iterator.asScala.filter(Files.isRegularFile(_)).foreach(trim)
@@ -43,7 +43,7 @@ object WriteBfiCinemas {
   private def trim(file: Path): Unit = {
     val page = Jsoup.parse(new String(Files.readAllBytes(file), UTF_8))
     page.select("script, style, svg").remove()
-    val keep = if (file.getFileName.toString.startsWith("show-list-page")) "article.showCard" else "section#shows"
+    val keep = if file.getFileName.toString.startsWith("show-list-page") then "article.showCard" else "section#shows"
     val kept = page.select(keep).asScala.map(_.outerHtml).mkString("\n")
     Files.write(file, s"<html><body>\n$kept\n</body></html>\n".getBytes(UTF_8))
   }

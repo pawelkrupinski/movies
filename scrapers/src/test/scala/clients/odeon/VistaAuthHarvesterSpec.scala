@@ -7,7 +7,7 @@ import services.cinemas.uk.{VistaAuthHarvester, VistaChain}
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Base64
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
 
@@ -63,7 +63,7 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     var first = true
     val h = new VistaAuthHarvester(VistaChain.Odeon,
       fetchPage = () => {
-        if (first) { first = false } else { fetching.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        if first then { first = false } else { fetching.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
         Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""")
       }, now = () => nowMs, refreshMargin = 2.hours)
     val token = h.token().get
@@ -100,7 +100,7 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     val expMs = nowMs + 12.hours.toMillis
     var up    = true
     val h = new VistaAuthHarvester(VistaChain.Odeon,
-      fetchPage = () => if (up) Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""") else None,
+      fetchPage = () => if up then Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""") else None,
       now = () => nowMs, refreshMargin = 2.hours)
     val first = h.token()
     first shouldBe defined

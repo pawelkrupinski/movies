@@ -8,7 +8,7 @@ import services.cinemas.ScriptedCinemaScraper.OneMovie
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.RetryingCinemaScraper
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * RetryingCinemaScraper is now retry-ONLY — recording the outcome moved to

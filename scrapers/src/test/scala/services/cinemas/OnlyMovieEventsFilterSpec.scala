@@ -3,7 +3,7 @@ package services.cinemas
 import services.cinemas.UnreadLedger.unreadLedger
 import services.titles.NonMovieEventClassifier
 import clients.tools.FakeHttpFetch
-import models._
+import models.*
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

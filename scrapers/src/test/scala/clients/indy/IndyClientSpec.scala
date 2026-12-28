@@ -36,7 +36,7 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       extends PostedWithHeadersHttpFetch((url, body, headers) => {
         val query = (Json.parse(body) \ "query").as[String]
         asked.add(Ask(url, query, headers))
-        Files.readString(tree.resolve(s"$venue.${if (query.contains("datesWithShowing")) "days" else "showings"}.json"))
+        Files.readString(tree.resolve(s"$venue.${if query.contains("datesWithShowing") then "days" else "showings"}.json"))
       }) {
     def requests: Seq[Ask] = asked.asScala.toSeq
   }

@@ -76,7 +76,7 @@ class KinoDigitalClientSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "fail the scrape on a config without the site's token" in {
     val bare = new FakeHttpFetch("kino-digital") {
-      override def get(url: String): String = if (url.endsWith("/cms/config")) """{"resources":[]}""" else super.get(url)
+      override def get(url: String): String = if url.endsWith("/cms/config") then """{"resources":[]}""" else super.get(url)
     }
     an[IllegalArgumentException] should be thrownBy new KinoDigitalClient(bare, "https://www.kinodigital.co.uk/rye", UkRoster("KinoRye"), () => at).fetch()
   }

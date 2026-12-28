@@ -6,7 +6,7 @@ import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.EventsCalendarCinemaClient
 
 import java.time.Instant
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** One EventsCalendarCinemaClient scrape replayed from the captured calendars, with the requests it made, in order. */
 object EventsCalendarReplay {

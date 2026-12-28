@@ -16,7 +16,7 @@ class HeliosClientResilienceSpec extends AnyFlatSpec with Matchers {
   private class NuxtOnlyHttpFetch(nuxt: FakeHttpFetch = new FakeHttpFetch("helios/rest-enrichment"))
       extends PatchedHttpFetch(nuxt)({ case url if isRest(url) => "[]" }) {
     override def getAsync(url: String): CompletableFuture[String] =
-      if (isRest(url)) CompletableFuture.failedFuture(new java.io.IOException("REST unavailable"))
+      if isRest(url) then CompletableFuture.failedFuture(new java.io.IOException("REST unavailable"))
       else nuxt.getAsync(url)
   }
 

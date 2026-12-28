@@ -86,8 +86,8 @@ class ModernEventsCalendarClientSpec extends AnyFlatSpec with Matchers with Opti
     // as December's: a venue on a break that sells the months after it.
     val replay = new FakeHttpFetch("kino-ck-zambrow")
     val dark = new ScriptedByMethodHttpFetch(url => replay.get(url), (url, body) =>
-      if (body.contains("mec_month=10")) replay.post(url, body.replace("mec_month=10", "mec_month=11"))
-      else if (body.contains("mec_month=12")) replay.post(url, body.replace("mec_month=12", "mec_month=10"))
+      if body.contains("mec_month=10") then replay.post(url, body.replace("mec_month=10", "mec_month=11"))
+      else if body.contains("mec_month=12") then replay.post(url, body.replace("mec_month=12", "mec_month=10"))
       else replay.post(url, body))
     val movies = new ModernEventsCalendarClient(dark, ModernEventsCalendarPage("https://kino.mokzambrow.pl/"),
       KinoCKZambrow, today).fetch()

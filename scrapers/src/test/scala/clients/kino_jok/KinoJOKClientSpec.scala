@@ -62,7 +62,7 @@ class KinoJOKClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val http  = new ScriptedByUrlHttpFetch(url => {
       asked += url
       val from = "start_date=([0-9-]+)".r.findFirstMatchIn(url).map(m => LocalDate.parse(m.group(1))).value
-      if (from.isAfter(LocalDate.of(2026, 12, 11))) """{"events":[],"rest_url":"","total":0,"total_pages":0}""" else runs
+      if from.isAfter(LocalDate.of(2026, 12, 11)) then """{"events":[],"rest_url":"","total":0,"total_pages":0}""" else runs
     })
     val found = new KinoJOKClient(http, today = LocalDate.of(2026, 12, 12)).fetch()
     asked should have size 1

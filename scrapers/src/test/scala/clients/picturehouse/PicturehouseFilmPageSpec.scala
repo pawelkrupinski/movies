@@ -55,7 +55,7 @@ class PicturehouseFilmPageSpec extends AnyFlatSpec with Matchers with OptionValu
     val today = LocalDate.of(2026, 12, 3)
     val faith = PicturehouseParser.moviesAt(schedule, PicturehouseCinemaId("003"), UkRoster("LittleTheatrePicturehouse"), today).find(_.movie.title.startsWith("George Michael")).value
     faith.filmUrl.value shouldBe "https://www.picturehouses.com/movie-details/001/HO00018750/film"
-    val pages  = new ScriptedByUrlHttpFetch(u => if (u == faith.filmUrl.value) page("george-michael-the-faith-tour") else throw new java.io.IOException(u))
+    val pages  = new ScriptedByUrlHttpFetch(u => if u == faith.filmUrl.value then page("george-michael-the-faith-tour") else throw new java.io.IOException(u))
     val client = new PicturehouseClient(new PicturehouseSchedule(new ScriptedByUrlHttpFetch(u => throw new java.io.IOException(s"schedule fetch asked for $u"))),
       PicturehouseCinemaId("003"), UkRoster("LittleTheatrePicturehouse"), () => Instant.parse("2026-12-03T10:00:00Z"), pages)
     client.fetchDetail(faith.filmUrl.value) match {
