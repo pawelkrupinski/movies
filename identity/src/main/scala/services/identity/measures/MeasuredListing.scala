@@ -177,7 +177,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   /** The credits of `kept`, the directors left once some are taken out: the listing's own parsed credits when none is,
    *  so a film that takes none out shares their keys, words and Latin forms instead of parsing them again. */
   private[identity] def creditsOf(kept: Seq[String]): CreditRelation.Credits =
-    if (kept.size == directors.size) directorCredits else new CreditRelation.Credits(kept)
+    if kept.size == directors.size then directorCredits else new CreditRelation.Credits(kept)
   /** Its search titles' [[IdentityMeasures.key]]s, in order: worked out once, not per film it is weighed against. */
   private[identity] lazy val searchKeys: Seq[String] = searchTitles.map(IdentityMeasures.key)
   /** Each credited director's name as title tokens, in order. */

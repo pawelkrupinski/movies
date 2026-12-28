@@ -63,11 +63,11 @@ private[identity] object TitleRelationMeasures {
     val all = f.forms
     val own = l.ownKeys
     val (originalForms, alternativeForms) = all.drop(1).splitAt(f.originalTitle.size)
-    if (namesTitle(ls, own, f.titleForm)) Category("exact")
-    else if (namesOneOf(ls, own, originalForms)) Category("original")
-    else if (namesOneOf(ls, own, alternativeForms)) Category("alternative")
+    if namesTitle(ls, own, f.titleForm) then Category("exact")
+    else if namesOneOf(ls, own, originalForms) then Category("original")
+    else if namesOneOf(ls, own, alternativeForms) then Category("alternative")
     else containedIn(l, f, houses, qualifiers).getOrElse(
-      if (ls.exists(a => all.exists(b => a.wordSet.exists(b.wordSet)))) Category("overlap") else Category("none"))
+      if ls.exists(a => all.exists(b => a.wordSet.exists(b.wordSet))) then Category("overlap") else Category("none"))
   }
   /** Does a listing's title (its forms `ls`, their keys `own`) name the film's own title form exactly: its key, its
    *  [[articleless]] or [[partSpelled]] spelling, a word a typo apart, its Latin, ampersand or sharp-s spelling? */
@@ -119,12 +119,12 @@ private[identity] object TitleRelationMeasures {
     val fw = others.map(_.words).filter(_.nonEmpty)
     // A shape one venue typo from the film's title is a segment too ("Pradhama Drishtiya Kuttakkar
     // (Malayalam)" of "Pradhama Drishtya Kuttakkar", `oneTypoApart`).
-    if (shapeKeys.exists(otherKeys) || shapeWords.exists(sw => fw.exists(oneTypoApart(sw, _))) || alsoSegment) Some(Category("segment"))
+    if shapeKeys.exists(otherKeys) || shapeWords.exists(sw => fw.exists(oneTypoApart(sw, _))) || alsoSegment then Some(Category("segment"))
     // The title with its learned banner stripped decorates the film too: "Horror Season 2026 Manhunter:
     // The Final Cut" leaves "Manhunter: The Final Cut", "Manhunter" and an edition label. Not any shape:
     // "Fanciulla Encore (2027)" without its year does not decorate a film called "Encore".
-    else if ((ow ++ undecorated).exists(a => fw.exists(b => TitleContainment.isTokenRun(b, a)))) Some(Category("decorated"))
-    else if (ow.exists(a => fw.exists(b => TitleContainment.isTokenRun(a, b)))) Some(Category("fragment"))
+    else if (ow ++ undecorated).exists(a => fw.exists(b => TitleContainment.isTokenRun(b, a))) then Some(Category("decorated"))
+    else if ow.exists(a => fw.exists(b => TitleContainment.isTokenRun(a, b))) then Some(Category("fragment"))
     else None
   }
 
@@ -137,10 +137,10 @@ private[identity] object TitleRelationMeasures {
     val filmForms = f.forms.filter(_.key.nonEmpty)
     val keys      = filmForms.map(_.key).toSet
     val segments  = l.shapeKeys.zip(l.shapeWords).collect { case (shapeKey, shapeWords) if keys(shapeKey) => shapeWords }
-    val edgeRuns  = for {
+    val edgeRuns  = for
       own  <- l.ownForms.map(_.words)
       film <- filmForms.map(_.words) if TitleContainment.isTokenRun(film, own)
-    } yield film
+    yield film
     (segments ++ edgeRuns).filter(_.nonEmpty).toSet
   }
 
@@ -185,7 +185,7 @@ private[identity] object TitleRelationMeasures {
   private def placedApart(pa: Seq[Seq[String]], pb: Seq[Seq[String]], title: Seq[String]): Boolean = {
     def placements(pieces: Seq[Seq[String]]): Seq[Set[Int]] =
       pieces.foldLeft(Seq(Set.empty[Int])) { (covered, p) =>
-        for { c <- covered; i <- title.indices if title.startsWith(p, i) } yield c ++ (i until i + p.size)
+        for  c <- covered; i <- title.indices if title.startsWith(p, i)  yield c ++ (i until i + p.size)
       }
     val (ca, cb) = (placements(pa), placements(pb))
     ca.exists(x => cb.exists(y => (x intersect y).isEmpty))
@@ -291,7 +291,7 @@ private[identity] object TitleRelationMeasures {
 
   /** `f` with the titles venues publish for it ([[venueTitles]]) among its alternative titles. */
   def withVenueTitles(f: Film, titles: Seq[String]): Film =
-    if (titles.isEmpty) f else f.copy(alternativeTitles = f.alternativeTitles ++ titles)
+    if titles.isEmpty then f else f.copy(alternativeTitles = f.alternativeTitles ++ titles)
 
   /** Does a year the original title writes ("… (2024)") agree with the film's — within one — when the
    *  yearless comparison drops it? A title that writes no year drops nothing; one that does, against a
@@ -336,10 +336,10 @@ private[identity] object TitleRelationMeasures {
     original match {
       case None => MissingListing
       case Some(o) =>
-        if (others.isEmpty) MissingFilm
-        else if (originalMatches(o, others, filmYear)) Category("match")
+        if others.isEmpty then MissingFilm
+        else if originalMatches(o, others, filmYear) then Category("match")
         else containment(Seq(o.form), o.shapeKeys, others, undecorated = o.segmentWords).getOrElse {
-          if (others.exists(t => (t.words.filter(_.length >= 4).toSet intersect o.longWords).nonEmpty)) Category("overlap")
+          if others.exists(t => (t.words.filter(_.length >= 4).toSet intersect o.longWords).nonEmpty) then Category("overlap")
           else Category("disjoint")
         }
     }

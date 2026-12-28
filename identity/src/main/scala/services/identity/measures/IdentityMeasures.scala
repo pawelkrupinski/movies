@@ -64,7 +64,7 @@ object IdentityMeasures {
    *  under / over the film's. `missing:unrated` where the country has no scale (Poland), `missing:piece` where the
    *  billing names the film by a piece only ([[CertifiedRelations]]), else the side that states none. */
   def certificateRelation(l: MeasuredListing, f: Film, country: Option[String], title: Category): Measure =
-    if (l.certificate.isDefined && !CertifiedRelations(title.value)) Missing("piece")
+    if l.certificate.isDefined && !CertifiedRelations(title.value) then Missing("piece")
     else country.flatMap(c => Certificates.Ladders.get(c).map(c -> _)).fold[Measure](Missing("unrated")) { case (c, ladder) =>
       l.certificate.flatMap(ladder.step).fold[Measure](MissingListing) { own =>
         Certificates.in(f.certificates, c).flatMap(ladder.step).fold[Measure](MissingFilm)(rated => certificateGap(rated - own))
@@ -73,7 +73,7 @@ object IdentityMeasures {
 
   /** A film rated `gap` steps above the venue's certificate, as [[certificateRelation]] names it. */
   private def certificateGap(gap: Int): Category =
-    Category(if (gap == 0) "match" else if (gap >= Certificates.StepsBelow) "below" else if (gap <= -Certificates.StepsBelow) "above" else "near")
+    Category(if gap == 0 then "match" else if gap >= Certificates.StepsBelow then "below" else if gap <= -Certificates.StepsBelow then "above" else "near")
 
   /** The listing-film measures that read the TITLE itself — how it names the film, and the
    *  instalment numbers it carries: a title alone never vetoes, so none of them is a fact. */
@@ -104,7 +104,7 @@ object IdentityMeasures {
 
   /** The facts this measurement set of `scope` compares: its fact measures missing on neither side. */
   def comparedFacts(scope: String, m: Map[String, Measure]): Map[String, Measure] = {
-    val facts = if (scope == ListingListing) ListingFactMeasures else FactMeasures
+    val facts = if scope == ListingListing then ListingFactMeasures else FactMeasures
     m.filter { case (name, v) => facts(name) && !v.isMissing }
   }
 
@@ -143,7 +143,7 @@ object IdentityMeasures {
    *  [[RuntimeGap]] — the size of `runtime.delta`. The calibration's rule search and the resolver's rule
    *  evaluation both read it (`IdentityCalibration.Condition`), so a rule is learned on what it is applied to. */
   def ruleMeasure(m: Map[String, Measure], signal: String): Option[Measure] =
-    if (signal == RuntimeGap) m.get("runtime.delta").map { case Number(d) => Number(math.abs(d)); case other => other }
+    if signal == RuntimeGap then m.get("runtime.delta").map { case Number(d) => Number(math.abs(d)); case other => other }
     else m.get(signal)
   def sameDirector(m: Map[String, Measure]): Boolean = m.get("director").contains(SamePersonMeasure)
   /** Does the listing's original title only repeat its own title — the whole of it (a venue
@@ -198,7 +198,7 @@ object IdentityMeasures {
    *  agree (a year within one, the same director, the original title) and those that deny it. */
   def ownAgreement(m: Map[String, Measure]): (Set[String], Set[String]) = {
     val agree = Set.newBuilder[String]; val deny = Set.newBuilder[String]
-    def tell(verdict: Option[(String, Boolean)]): Unit = verdict.foreach { case (name, agrees) => if (agrees) agree += name else deny += name }
+    def tell(verdict: Option[(String, Boolean)]): Unit = verdict.foreach { case (name, agrees) => if agrees then agree += name else deny += name }
     tell(publishedYearVerdict(m)); tell(titleYearVerdict(m)); tell(directorVerdict(m)); tell(originalTitleVerdict(m))
     (agree.result(), deny.result())
   }
@@ -235,14 +235,14 @@ object IdentityMeasures {
   val ConcertMismatch: Category = Category("concert-mismatch")
 
   private def concertCountry(f: Film, country: Measure): Measure =
-    if (country == Category("mismatch") && f.concertRecord) ConcertMismatch else country
+    if country == Category("mismatch") && f.concertRecord then ConcertMismatch else country
 
   /** The listing's directors against the film's credits ([[CreditRelation.of]]), a name that is the film's own house
    *  left out ([[namesItsHouse]]): the listing-film `director` measure. */
   private def directorCreditRelation(l: MeasuredListing, f: Film): Measure = {
     // Each name's and title's tokens read once per listing and film, not per pair ([[MeasuredListing.directorTokens]]).
     val persons = l.directors.iterator.zip(l.directorTokens).collect { case (name, words) if !namesItsHouse(name, words, f) => name }.toSeq
-    f.directorCredits.fold[Measure](if (persons.exists(_.trim.nonEmpty)) MissingFilm else MissingListing)(
+    f.directorCredits.fold[Measure](if persons.exists(_.trim.nonEmpty) then MissingFilm else MissingListing)(
       CreditRelation.of(l.creditsOf(persons), _))
   }
 
@@ -298,8 +298,8 @@ object IdentityMeasures {
    *  "In memoriam"). Beside a film the title does not name it stays what it measures, as the plain repeat does:
    *  Metropolis Bochum's "… Starlight Express - Live on Stage (OmeU)" is no "SpongeBob Musical: Live on Stage!". */
   private def ownOriginalTitle(l: MeasuredListing, f: Film, title: Category): Measure =
-    if (NamingRelations(title.value) && l.measuredOriginal != l.originalTitle.map(_.trim).filter(_.nonEmpty) &&
-        copiesItsTitle(l, l.measuredOriginal)) MissingListing
+    if NamingRelations(title.value) && l.measuredOriginal != l.originalTitle.map(_.trim).filter(_.nonEmpty) &&
+        copiesItsTitle(l, l.measuredOriginal) then MissingListing
     else originalFormRelation(l.originalForm, f.trimmedForms, f.year) match {
       case m if NamingRelations(title.value) && repeatsItsTitle(l) && m != Category("match") => MissingListing
       case m                                                                                 => m
@@ -326,7 +326,7 @@ object IdentityMeasures {
     Map(
       "title"         -> listingTitleRelation(a, b),
       "originalTitle" -> listingOriginalTitle(a, b),
-      "year.delta"    -> (if (ListingYearReadings.anniversaryDated(a, b) || ListingYearReadings.anniversaryDated(b, a)) MissingListing else absDelta(a.year, b.year)),
+      "year.delta"    -> (if ListingYearReadings.anniversaryDated(a, b) || ListingYearReadings.anniversaryDated(b, a) then MissingListing else absDelta(a.year, b.year)),
       "titleYear.delta" -> absDelta(a.titleYear, b.titleYear),
       "season.delta"  -> absDelta(a.seasonYear, b.seasonYear),
       "director"      -> directorRelation(a.directors, b.directors),
