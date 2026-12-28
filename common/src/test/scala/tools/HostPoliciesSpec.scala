@@ -35,7 +35,7 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   private def lookalikeOf(suffix: String)   = s"https://x$suffix/x"
 
   "every row" should "give a dotted sub-domain of each of its hosts the row's own values" in {
-    for (row <- HostPolicies.all; suffix <- row.hostSuffixes) withClue(s"$suffix: ") {
+    for row <- HostPolicies.all; suffix <- row.hostSuffixes do withClue(s"$suffix: ") {
       val url = subdomainOf(suffix)
       HostPolicies.connectTimeoutFor(url) shouldBe row.connectTimeout
       HostPolicies.requestTimeoutFor(url) shouldBe row.requestTimeout
@@ -69,7 +69,7 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave a host that merely ENDS with the suffix text on the defaults" in {
-    for (row <- HostPolicies.all; suffix <- row.hostSuffixes) withClue(s"$suffix: ") {
+    for row <- HostPolicies.all; suffix <- row.hostSuffixes do withClue(s"$suffix: ") {
       val url = lookalikeOf(suffix)
       HostPolicies.connectTimeoutFor(url) shouldBe HostPolicies.DefaultConnectTimeout
       HostPolicies.requestTimeoutFor(url) shouldBe HostPolicies.DefaultRequestTimeout
@@ -83,7 +83,7 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
     // A row that no longer overrides anything is dead data: the host would get
     // exactly what it gets with no row, so the row only misleads the next reader
     // into thinking the host is special-cased.
-    for (row <- HostPolicies.all) withClue(s"${row.hostSuffixes}: ") {
+    for row <- HostPolicies.all do withClue(s"${row.hostSuffixes}: ") {
       val overridesSomething =
         row.connectTimeout != HostPolicies.DefaultConnectTimeout ||
         row.requestTimeout != HostPolicies.DefaultRequestTimeout ||
@@ -99,7 +99,7 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
     // `hostMatches` lowercases the URL's host but compares the suffix verbatim,
     // so a capitalised suffix would match nothing. And first-match-wins means a
     // suffix repeated on a later row is silently shadowed by the earlier one.
-    for (row <- HostPolicies.all) withClue(s"${row.hostSuffixes}: ") {
+    for row <- HostPolicies.all do withClue(s"${row.hostSuffixes}: ") {
       row.hostSuffixes should not be empty
       row.hostSuffixes.foreach(suffix => suffix shouldBe suffix.toLowerCase(java.util.Locale.ROOT))
     }

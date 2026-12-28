@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.RecordingSchedule
 
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The driver that brings a dead change-stream cursor back. Before it existed, `onError`
@@ -72,7 +72,7 @@ class ChangeStreamReopenSpec extends AnyFlatSpec with Matchers {
     val clock = new RecordingSchedule
     var attempts = 0
     val reopen = new ChangeStreamReopen("test",
-      () => { attempts += 1; if (attempts == 1) throw new IllegalStateException("mongo down") },
+      () => { attempts += 1; if attempts == 1 then throw new IllegalStateException("mongo down") },
       clock.schedule, Seq(1.second, 5.seconds))
     reopen.failed()
     clock.fire() // first attempt throws and schedules another, which this same drain runs

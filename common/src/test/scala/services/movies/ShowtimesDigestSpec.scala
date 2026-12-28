@@ -2,7 +2,7 @@ package services.movies
 
 import models.FilmId
 
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 class ShowtimesDigestSpec extends AnyFlatSpec with Matchers {
 
   private def st(d: String, url: String = ""): Showtime =
-    Showtime(LocalDateTime.parse(d), if (url.isEmpty) None else Some(url))
+    Showtime(LocalDateTime.parse(d), if url.isEmpty then None else Some(url))
 
   private def rec(showtimes: Seq[Showtime], synopsis: Option[String] = None, rating: Option[Double] = Some(7.0)): MovieRecord =
     MovieRecord(

@@ -2,12 +2,12 @@ package services.cadence
 
 import models.TmdbId
 import models.{RatingChange, RatingChangeStats}
-import org.scalatest.LoneElement._
+import org.scalatest.LoneElement.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class CadenceReportSpec extends AnyFlatSpec with Matchers {
 

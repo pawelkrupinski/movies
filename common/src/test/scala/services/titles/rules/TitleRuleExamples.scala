@@ -47,7 +47,7 @@ object TitleRuleExamples {
     s.length <= 140 && s.trim == s && s.exists(_.isLetter) && !s.exists(c => c == '\t' || c == '{' || c == '}' || c == '\\') &&
       !s.contains("\":") && !s.contains("&#") && !s.contains("&quot;")
 
-  def main(args: Array[String]): Unit = if (args.headOption.contains("--inputs")) read(args(1), args(2)) else mine(args(0), args(1))
+  def main(args: Array[String]): Unit = if args.headOption.contains("--inputs") then read(args(1), args(2)) else mine(args(0), args(1))
 
   /** `id<TAB>input` lines read as each row's tier reads them: the examples written by hand for the rows whose mined ones
    *  are no real billing. Prints `id country bearing [[input, reading]]`. */
@@ -84,10 +84,10 @@ object TitleRuleExamples {
         (bearing.take(2), firing.take(1))
       }
       val (gb, gf) = mine(golden)
-      val (sb, sf) = if (gb.nonEmpty) (Nil, Nil) else mine(strings)
+      val (sb, sf) = if gb.nonEmpty then (Nil, Nil) else mine(strings)
       val (chosen, source, bearing) =
-        if (gb.nonEmpty) (gb, "golden", true) else if (sb.nonEmpty) (sb, "strings", true)
-        else if (gf.nonEmpty) (gf, "golden", false) else if (sf.nonEmpty) (sf, "strings", false) else (Nil, "none", false)
+        if gb.nonEmpty then (gb, "golden", true) else if sb.nonEmpty then (sb, "strings", true)
+        else if gf.nonEmpty then (gf, "golden", false) else if sf.nonEmpty then (sf, "strings", false) else (Nil, "none", false)
       val examples = Json.stringify(Json.toJson(chosen.map(s => Seq(s, reading(rule, full, s)))))
       Seq(rule.id, country.code, source, bearing.toString, examples).mkString("\t")
     }

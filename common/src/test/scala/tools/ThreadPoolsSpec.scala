@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.{CompletableFuture, CountDownLatch, TimeUnit}
 import scala.concurrent.Future
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 class ThreadPoolsSpec extends AnyFlatSpec with Matchers {
 

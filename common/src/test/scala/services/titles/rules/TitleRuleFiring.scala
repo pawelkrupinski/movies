@@ -36,17 +36,17 @@ object TitleRuleFiring {
     val hits    = mutable.Map.empty[(String, String), mutable.LinkedHashSet[String]]
     def hit(id: String, level: String, s: String) = {
       val set = hits.getOrElseUpdate(id -> level, mutable.LinkedHashSet.empty)
-      if (set.size < 5) set += s
+      if set.size < 5 then set += s
     }
     var n = 0
     Files.lines(Paths.get(stringsFile), UTF_8).iterator().asScala.foreach { s =>
       n += 1
       val near = loose.filter { case (r, re) => r(s) != s || re.exists(_.findFirstIn(s).nonEmpty) }
-      if (near.nonEmpty) {
+      if near.nonEmpty then {
         val fired = sets.iterator.flatMap(set => set.firedSearch(s) ++ set.firedCanonical(s) ++ venues.flatMap(set.firedPerCinema(_, s))).toSet
         near.foreach { case (r, _) =>
-          if (fired(r.id)) hit(r.id, "fold", s)
-          else if (r(s) != s) hit(r.id, "alone", s)
+          if fired(r.id) then hit(r.id, "fold", s)
+          else if r(s) != s then hit(r.id, "alone", s)
           else hit(r.id, "unanchored", s)
         }
       }

@@ -18,6 +18,18 @@ class GeneratedNewSyntaxSpec extends AnyFlatSpec with Matchers {
     GeneratedNewSyntax.thenAdded("    if (this.prefix.endsWith(\"/\")) \"\" else \"/\"") shouldBe "    if (this.prefix.endsWith(\"/\")) then \"\" else \"/\""
   }
 
+  it should "leave a case guard's condition without `then`, and write the meta-build sources a module compiles as tests" in {
+    GeneratedNewSyntax.thenAdded("xs.collect { case i if (u1(i) >= 1) => if (a) b else c }") shouldBe
+      "xs.collect { case i if (u1(i) >= 1) => if (a) then b else c }"
+    val dir = java.nio.file.Files.createTempDirectory("build-sources").toFile
+    val out = new java.io.File(dir, "out")
+    java.nio.file.Files.write(new java.io.File(dir, "A.scala").toPath, "object A { def f = if (x) 1 else 2 }".getBytes("UTF-8"))
+    val written = GeneratedNewSyntax.projectSources(dir, Seq("A.scala"), out)
+    thePoint {
+      new String(java.nio.file.Files.readAllBytes(written.head.toPath), "UTF-8") shouldBe "object A { def f = if (x) then 1 else 2 }"
+    }
+  }
+
   it should "write a wildcard import as `*`, only at the start of an import line" in {
     GeneratedNewSyntax.rewritten("import play.core.routing._\nimport play.api.mvc._\nval x = a._") shouldBe
       "import play.core.routing.*\nimport play.api.mvc.*\nval x = a._"

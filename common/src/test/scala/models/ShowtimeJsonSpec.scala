@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json._
+import play.api.libs.json.*
 
 /** The JSON `Json.format[Showtime]` wrote and read while `Showtime` was a case class — captured
  *  from that macro on 2026-10-03 — which the chunk store, the corpus fixture and the read-model

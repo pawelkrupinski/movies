@@ -9,7 +9,7 @@ import services.RecordingSchedule
 
 import java.time.Instant
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /**
  * The `tasks` insert cursor that wakes the worker pool. A change stream's `onError` is

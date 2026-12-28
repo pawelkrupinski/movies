@@ -95,7 +95,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
   /** A re-read that fails for `broken` (telling `onFailure`) and answers every other film's record. */
   private def brokenRereadsFor(broken: String, onFailure: () => Unit = () => ()): Some[String => (Option[StoredMovieRecord], Boolean)] =
-    Some(id => if (id == broken) { onFailure(); (None, false) } else (Some(recordOf(id)), true))
+    Some(id => if id == broken then { onFailure(); (None, false) } else (Some(recordOf(id)), true))
 
   /** The hand-over both helpers below share: `onChange` left in `ring`, a subscription whose close runs `onClose`. */
   private def handedOver(ring: AtomicReference[(FilmId, () => Unit) => Unit], onClose: () => Unit)(onChange: (FilmId, () => Unit) => Unit): Option[AutoCloseable] = {
@@ -170,7 +170,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
     val failures  = new AtomicInteger(0)
     val under     = stream(source, resumeToken = token, rereadChecked = Some { id =>
-      if (id == "broken|2024" && failures.incrementAndGet() <= MovieChangeApply.RereadAttempts + 2) (None, false)
+      if id == "broken|2024" && failures.incrementAndGet() <= MovieChangeApply.RereadAttempts + 2 then (None, false)
       else (Some(recordOf(id)), true)
     })
     (delivered, under, under.watch(r => delivered.put(r.id.value), _ => ()))
@@ -185,7 +185,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   private def gatedReread(gate: CountDownLatch, count: AtomicInteger, forId: String): String => Option[StoredMovieRecord] =
     id => {
       gate.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
-      if (id == forId) count.incrementAndGet()
+      if id == forId then count.incrementAndGet()
       Some(StoredMovieRecord(id, None, MovieRecord(), id = FilmId(id)))
     }
 
@@ -313,7 +313,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val token     = ephemeralToken()
     val under     = stream(source, resumeToken = token, decodeFailures = collection => { counted.add(collection); () })
     val delivered = new CountDownLatch(1)
-    val handle    = under.watch(r => if (r.id.value == "good|2024") delivered.countDown(), _ => ())
+    val handle    = under.watch(r => if r.id.value == "good|2024" then delivered.countDown(), _ => ())
     closing(handle, under) {
       val before = source.requested.get()
       source.emit(rawEvent("insert", "bad|2024", new BsonDocument("_id", new BsonString("bad|2024"))
@@ -356,7 +356,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val film      = FilmId("film|2024")
     val firstRead = new java.util.concurrent.atomic.AtomicBoolean(true)
     val under     = stream(source, fence = fence, reread = id => {
-      if (firstRead.getAndSet(false)) fence.writing(film)(()) // a local write lands mid-read
+      if firstRead.getAndSet(false) then fence.writing(film)(()) // a local write lands mid-read
       Some(recordOf(id))
     })
     val marks  = new java.util.concurrent.LinkedBlockingQueue[java.lang.Long]()
@@ -444,7 +444,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val slots  = new InMemorySlotsRepository()
     val reread = new AtomicInteger(0)
     val under  = stream(new HandFedSource, slots = Some(slots), debounce = debounce, clock = clock, debounceScheduler = Some(timer),
-      reread = id => { if (id == "film|2024") reread.incrementAndGet(); Some(recordOf(id)) })
+      reread = id => { if id == "film|2024" then reread.incrementAndGet(); Some(recordOf(id)) })
     val handle = under.watch(_ => (), _ => ())
     try {
       (0 until rows).foreach { i =>
@@ -556,7 +556,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       readVenues = Some((id, at) => { venueReads.incrementAndGet(); Option.when(venueRead)(VenueSlots(id, at.map(_ -> Nil).toMap)) }))
     val handle = under.watchFenced((_, _) => { upserts.incrementAndGet(); () }, _ => (),
       (_, _) => { venueApplies.incrementAndGet()
-        if (declines) VenueVerdict.Declined("spec") else VenueVerdict.Applied })
+        if declines then VenueVerdict.Declined("spec") else VenueVerdict.Applied })
     val venue  = models.KinoApollo
     def row(film: String, at: models.Cinema) = SlotKeyed.idOf(FilmId(film), s"${at.displayName}${models.CinemaShowing.Separator}film")
     def settle(): Unit = eventually(under.applyBacklog shouldBe 0)
@@ -737,7 +737,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val ops     = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val drained = new CountDownLatch(1) // the sentinel: the apply thread is FIFO, so everything before it ran
 
-    val handle = under.watch(r => { ops.add(s"upsert ${r.id}"); if (r.id == FilmId("sentinel|2024")) drained.countDown() },
+    val handle = under.watch(r => { ops.add(s"upsert ${r.id}"); if r.id == FilmId("sentinel|2024") then drained.countDown() },
                              id => ops.add(s"delete $id"))
     closing(handle, under) {
       source.emit(emptyEvent("insert", "other|2024"))
@@ -748,7 +748,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       gate.countDown()
 
       drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       thePoint {
         ops.asScala.filter(_.endsWith("film|2024")).last shouldBe "upsert film|2024" // the film exists — the last word must say so
       }
@@ -810,7 +810,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "retry an open whose saved position could not be read, rather than open past it at now" in {
     val saved  = new BsonDocument("_data", new BsonString("saved-position"))
     val reads  = new AtomicInteger(0)
-    val token  = tokenReading(if (reads.incrementAndGet() == 1) slow else tools.ReadOutcome.Answered(saved))
+    val token  = tokenReading(if reads.incrementAndGet() == 1 then slow else tools.ReadOutcome.Answered(saved))
     val source = new HandFedSource
     val under  = stream(source, resumeToken = token)
     val handle = under.watch(_ => (), _ => ())
@@ -943,7 +943,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       ring.get.apply(FilmId("broken|2024"), () => acks.add("broken"))
       ring.get.apply(FilmId("later|2024"), () => acks.add("later"))
       delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "later|2024"
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       thePoint {
         eventually(acks.asScala.toSeq shouldBe Seq("later"))
         brokenReads.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -1060,7 +1060,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val acks  = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val drained = new CountDownLatch(1)
 
-    val handle = under.watch(r => if (r.id == FilmId("sentinel|2024")) drained.countDown(), _ => ())
+    val handle = under.watch(r => if r.id == FilmId("sentinel|2024") then drained.countDown(), _ => ())
     closing(handle, under) {
       // Warm-up: hold the apply thread on an unrelated film so film|2024's apply stays QUEUED.
       source.emit(emptyEvent("insert", "other|2024"))
@@ -1071,7 +1071,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
       gate.countDown()
       drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      import scala.jdk.CollectionConverters._
+      import scala.jdk.CollectionConverters.*
       thePoint {
         acks.asScala.toSeq shouldBe Seq("first", "coalesced")
       }

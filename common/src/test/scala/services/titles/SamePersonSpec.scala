@@ -54,14 +54,14 @@ class SamePersonSpec extends AnyFlatSpec with Matchers {
   )
 
   "SamePerson" should "recognise every shape a feed has mangled a credit into" in {
-    for ((a, b) <- same) withClue(s"$a / $b: ") {
+    for (a, b) <- same do withClue(s"$a / $b: ") {
       SamePerson(a, b) shouldBe true
       SamePerson(b, a) shouldBe true
     }
   }
 
   it should "keep genuinely different people apart" in {
-    for ((a, b) <- different) withClue(s"$a / $b: ") {
+    for (a, b) <- different do withClue(s"$a / $b: ") {
       SamePerson(a, b) shouldBe false
       SamePerson(b, a) shouldBe false
     }

@@ -6,7 +6,7 @@ import services.MongoConnection
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 
 import java.nio.file.{Files, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**

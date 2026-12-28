@@ -4,7 +4,7 @@ import services.freshness.Freshness
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import models.FreshnessKind
 import tools.ThePoint.thePoint
 import java.util.concurrent.ForkJoinPool
@@ -46,7 +46,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "NOT cache a failed fetch, so a transient blip isn't pinned for the TTL" in {
     var fail = true
-    val under = countingFetch(Map("u" -> (() => if (fail) throw new RuntimeException("boom") else "OK")))
+    val under = countingFetch(Map("u" -> (() => if fail then throw new RuntimeException("boom") else "OK")))
     val c = new CachingDetailFetch(under, ttl = 1.hour, maintenance = ForkJoinPool.commonPool())
     a[RuntimeException] should be thrownBy c.get("u")
     fail = false
@@ -165,7 +165,7 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "let a remembered 404 expire with the TTL, so a restored page comes back" in {
     val tick  = new MutableClock(java.time.Instant.EPOCH)
     var fail  = true
-    val under = countingFetch(Map("u" -> (() => if (fail) throw new HttpStatusException(404, "GET", "u", None) else "BACK")))
+    val under = countingFetch(Map("u" -> (() => if fail then throw new HttpStatusException(404, "GET", "u", None) else "BACK")))
     val c = new CachingDetailFetch(under, ttl = 1.hour, ticker = tick.ticker, maintenance = ForkJoinPool.commonPool())
     a [HttpStatusException] should be thrownBy c.get("u")
     fail = false

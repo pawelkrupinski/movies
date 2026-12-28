@@ -15,7 +15,7 @@ import tools.ThePoint.thePoint
  *  the town its page is named after — see `data/uk/scripts/build_pages.py` and
  *  [[UkPages]]. The UK counterpart of [[SpanishPagesSpec]]. */
 class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues with CountryPages {
-  import UkPagesSpec._
+  import UkPagesSpec.*
 
   protected def country: Country = Country.UnitedKingdom
 
@@ -24,11 +24,11 @@ class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues with Count
     val raw = new String(Files.readAllBytes(testsupport.RepoRoot.file("data/uk/venues.json").toPath),
                          StandardCharsets.UTF_8)
     Json.parse(raw).as[JsArray].value.toSeq.flatMap { v =>
-      for {
+      for
         name <- (v \ "displayName").asOpt[String]
         lat  <- (v \ "lat").asOpt[Double]
         lon  <- (v \ "lon").asOpt[Double]
-      } yield name -> GeoPoint(lat, lon)
+      yield name -> GeoPoint(lat, lon)
     }.toMap
   }
 
@@ -65,12 +65,12 @@ class UkPagesSpec extends AnyFlatSpec with Matchers with OptionValues with Count
   }
 
   it should "be within 40 km of the town its page is named after" in {
-    val far = for {
+    val far = for
       city   <- Country.UnitedKingdom.cities
       cinema <- city.cinemas
       fix    <- fixes.get(cinema.displayName).toSeq
       if fix.kmTo(city.centre) > MaxReachKm
-    } yield f"${cinema.displayName}: ${fix.kmTo(city.centre)}%.1f km from ${city.slug}"
+    yield f"${cinema.displayName}: ${fix.kmTo(city.centre)}%.1f km from ${city.slug}"
     far shouldBe empty
   }
 

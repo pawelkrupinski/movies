@@ -101,7 +101,7 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
     try {
       val seen = Seq.newBuilder[String]
       var done = false
-      while (!done) {
+      while !done do {
         delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) match {
           case null          => fail(s"the change stream did not deliver the end marker within ${SpecTimeouts.Io}; saw ${seen.result()}")
           case Left(failure) => throw failure

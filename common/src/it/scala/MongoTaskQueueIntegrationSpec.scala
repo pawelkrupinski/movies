@@ -12,7 +12,7 @@ import models.TaskType
 
 import java.time.Instant
 import scala.concurrent.Await
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 /**
@@ -302,7 +302,7 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
   private def claimableKeysAt(now: Instant): Set[String] = {
     val keys = scala.collection.mutable.Set.empty[String]
     var next = queue.claim(WorkerId("nb-probe"), 5.minutes, now)
-    while (next.isDefined) { keys += next.get.dedupKey; next = queue.claim(WorkerId("nb-probe"), 5.minutes, now) }
+    while next.isDefined do { keys += next.get.dedupKey; next = queue.claim(WorkerId("nb-probe"), 5.minutes, now) }
     keys.toSet
   }
 
@@ -312,7 +312,7 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
                          lease: FiniteDuration = 5.minutes) = {
     var found: Option[services.tasks.Task] = None
     var tries = 0
-    while (found.isEmpty && tries < 50) {
+    while found.isEmpty && tries < 50 do {
       queue.claim(WorkerId(worker), lease, now) match {
         case Some(t) if p(t) => found = Some(t)
         case Some(_)         => () // someone else's task; leave it leased

@@ -52,7 +52,7 @@ class ManagedResourcesSpec extends AnyFlatSpec with Matchers {
     val managed = new ManagedResources(Stopwatch.System, grace)
     (1 to 3).foreach { n =>
       val pool = managed.executor(s"stuck-$n")(java.util.concurrent.Executors.newSingleThreadExecutor())
-      pool.execute(() => while (!release.get) Thread.onSpinWait()) // deaf to the interrupt
+      pool.execute(() => while !release.get do Thread.onSpinWait()) // deaf to the interrupt
     }
     val stopwatch = Stopwatch.System.start()
     try managed.closeAll() finally release.set(true)

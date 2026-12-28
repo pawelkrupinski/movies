@@ -107,7 +107,7 @@ class TitleNormalizerInstanceSpec extends AnyFlatSpec with Matchers {
     // Every country carries the same unscoped rules, and of the scoped ones only its own: Poland's three, Germany's
     // trailing AUSVERKAUFT. Read off the rules' own scopes, so a new scoped rule needs no count moved here.
     val unscoped = uk.rules.rules.filter(_.countries.isEmpty)
-    for ((normalizer, country) <- Seq(pl -> Country.Poland, de -> Country.Germany, uk -> Country.UnitedKingdom)) {
+    for (normalizer, country) <- Seq(pl -> Country.Poland, de -> Country.Germany, uk -> Country.UnitedKingdom) do {
       normalizer.rules.rules.filter(_.countries.isEmpty) shouldBe unscoped
       normalizer.rules.rules.filterNot(_.appliesTo(country)) shouldBe empty
     }

@@ -1,7 +1,7 @@
 package tools
 
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** The hosts in a spec's memory, each written through the Mongo store's own codec and read back
  *  ([[tools.BsonRoundTrip]]), so it holds what `http_unrecovered_hosts` would. A test double: production keeps

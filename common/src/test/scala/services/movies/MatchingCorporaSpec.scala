@@ -65,28 +65,28 @@ class MatchingCorporaSpec extends AnyFlatSpec with Matchers {
   private def tokens(t: String) = TitleContainment.tokens(t)
 
   "SequelMarker.differentInstalments" should "tell every historical pair of instalments apart, both ways round" in {
-    for ((sha, a, b) <- differentInstalments) withClue(s"[$sha] '$a' vs '$b': ") {
+    for (sha, a, b) <- differentInstalments do withClue(s"[$sha] '$a' vs '$b': ") {
       SequelMarker(LatestTitleYear.current).differentInstalments(tokens(a), tokens(b)) shouldBe true
       SequelMarker(LatestTitleYear.current).differentInstalments(tokens(b), tokens(a)) shouldBe true
     }
   }
 
   it should "never tell two spellings of one instalment apart" in {
-    for ((sha, a, b) <- sameInstalment) withClue(s"[$sha] '$a' vs '$b': ") {
+    for (sha, a, b) <- sameInstalment do withClue(s"[$sha] '$a' vs '$b': ") {
       SequelMarker(LatestTitleYear.current).differentInstalments(tokens(a), tokens(b)) shouldBe false
       SequelMarker(LatestTitleYear.current).differentInstalments(tokens(b), tokens(a)) shouldBe false
     }
   }
 
   "TitleContainment.decorates" should "never read one instalment as a decoration of another" in {
-    for ((sha, a, b) <- differentInstalments) withClue(s"[$sha] '$a' vs '$b': ") {
+    for (sha, a, b) <- differentInstalments do withClue(s"[$sha] '$a' vs '$b': ") {
       TitleContainment.decorates(tokens(a), tokens(b), LatestTitleYear.current) shouldBe false
       TitleContainment.decorates(tokens(b), tokens(a), LatestTitleYear.current) shouldBe false
     }
   }
 
   "the title key" should "never give two instalments one merge key" in {
-    for ((sha, a, b) <- differentInstalments) withClue(s"[$sha] '$a' vs '$b': ") {
+    for (sha, a, b) <- differentInstalments do withClue(s"[$sha] '$a' vs '$b': ") {
       titleNormalizer.sanitize(a) should not be titleNormalizer.sanitize(b)
     }
   }

@@ -4,7 +4,7 @@ import _root_.integration.MongoMovieStores
 import modules.moviestore.MongoMovies
 import tools.{ConcurrentInstances, DedicatedThreads, SpecTimeouts}
 
-import org.mongodb.scala.bson.collection.immutable.{Document => ImmutableDocument}
+import org.mongodb.scala.bson.collection.immutable.{Document as ImmutableDocument}
 import org.mongodb.scala.model.{IndexOptions, Indexes}
 import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** The `movies.key` index was made unique (096df7444) over databases that already held a
  *  PLAIN `key_1`. `createIndex` answers that with IndexKeySpecsConflict (86), which the
@@ -44,10 +44,10 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
   private def boot(instance: ConcurrentInstances.Instance, observer: MongoDatabase): Seq[String] = {
     val gaps    = new ConcurrentLinkedQueue[String]()
     val running = new AtomicBoolean(true)
-    val poller  = DedicatedThreads.future(while (running.get) {
+    val poller  = DedicatedThreads.future(while running.get do {
       val names = Await.result(observer.getCollection[Document](MovieRepository.Collection).listIndexes().toFuture(), SpecTimeouts.Io)
         .flatMap(_.get("name").map(_.asString().getValue))
-      if (!names.contains("key_1")) gaps.add(names.mkString(","))
+      if !names.contains("key_1") then gaps.add(names.mkString(","))
     })
     try {
       val repository = MongoMovies.repository(

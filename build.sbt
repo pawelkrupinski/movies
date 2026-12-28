@@ -342,6 +342,12 @@ lazy val sourceFutureTests = Seq(
   Fixtures / scalacOptions += LintCompile.SourceFuture,
 )
 
+// The meta-build sources a module's specs compile in as test sources (`project/*.scala`, Scala 2.12 syntax for sbt): copied into the
+// module's managed test sources in the new syntax (`GeneratedNewSyntax.projectSources`), so the Test config can stay under `-source:future`.
+def buildSourcesForTests(names: Seq[String]) = Def.task {
+  kinowo.build.GeneratedNewSyntax.projectSources((LocalRootProject / baseDirectory).value / "project", names, (Test / sourceManaged).value / "build-sources")
+}
+
 // ── Generated roster and geography data ──────────────────────────────────────
 //
 // ~20k lines of generated tables (`data/**/scripts/generate_*.py` write them; never edited by hand) in plain tuples
@@ -419,6 +425,7 @@ lazy val http = (project in file("http"))
 
 lazy val common = (project in file("common"))
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .dependsOn(geodata, base, http % "compile->compile;test->fixtures")
   .configs(IntegrationTest)
   .settings(strictEquality)
@@ -453,7 +460,8 @@ lazy val common = (project in file("common"))
     // The shared time doubles (`sharedTestDoubles`), the test-impact selection's reader names, which
     // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the same-file edges the
     // selection reads (SameFileEdgesSpec).
-    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala").map((LocalRootProject / baseDirectory).value / "project" / _),
+    Test / unmanagedSources ++= sharedTestDoubles.value,
+    Test / sourceGenerators += buildSourcesForTests(Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala")),
     // The Mongo-backed suites of common's own stores (src/it/scala) run under the same `it` config the worker and web have, so
     // stryker4s' mutation run of this module reaches them too (scripts/code_reports.py INTEGRATION_MODULES). itkit and testkit
     // depend on common, so common cannot depend on them: the `it` config compiles the sources it needs in, as identity's does.
@@ -584,7 +592,7 @@ lazy val identity = (project in file("identity"))
     IntegrationTest / unmanagedClasspath ++= (Test / fullClasspath).value,
     // The build's source digest and stamp carry (the identity rules and venue slot versions) and the test-impact selection's reader
     // names, compiled here too so their specs check the very code the build runs.
-    Test / unmanagedSources ++= Seq("SourceDigest.scala", "StampCarry.scala", "ReaderNames.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
+    Test / sourceGenerators += buildSourcesForTests(Seq("SourceDigest.scala", "StampCarry.scala", "ReaderNames.scala"))
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "1g"))

@@ -22,7 +22,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
       .append("code", new BsonInt32(code))
       .append("codeName", new BsonString(codeName))
       .append("errmsg", new BsonString(errmsg))
-    if (labels.nonEmpty) {
+    if labels.nonEmpty then {
       val array = new BsonArray()
       labels.foreach(l => array.add(new BsonString(l)))
       response.append("errorLabels", array)
@@ -119,7 +119,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
   private def unreadableToken(failures: Int) = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
     private var left = failures
     override def load(): tools.ReadOutcome[BsonDocument] =
-      if (left > 0) { left -= 1; tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new MongoSocketReadTimeoutException("slow", new ServerAddress(), new java.io.IOException("read timed out")))) }
+      if left > 0 then { left -= 1; tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new MongoSocketReadTimeoutException("slow", new ServerAddress(), new java.io.IOException("read timed out")))) }
       else tools.ReadOutcome.Answered(new BsonDocument("_data", new BsonString("saved")))
   }
 

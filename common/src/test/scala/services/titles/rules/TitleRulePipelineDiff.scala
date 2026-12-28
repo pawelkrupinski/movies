@@ -77,10 +77,10 @@ object TitleRulePipelineDiff {
     def check(removed: Set[String], limit: Int): (Int, Seq[String]) = differences(table, venues, touched, removed, limit)
 
     val lines =
-      if (together) { val (n, d) = check(ids.toSet, 20); Seq((Seq("together", n.toString, d.size.toString) ++ d).mkString("\t")) }
+      if together then { val (n, d) = check(ids.toSet, 20); Seq((Seq("together", n.toString, d.size.toString) ++ d).mkString("\t")) }
       else parallel(ids.filter(expanded.contains)) { id =>
         val (n, d) = check(Set(id), 3)
-        println(s"$id: $n strings, ${if (d.isEmpty) "no difference" else "differs"}")
+        println(s"$id: $n strings, ${if d.isEmpty then "no difference" else "differs"}")
         (Seq(id, n.toString, d.size.toString) ++ d).mkString("\t")
       }
     pool.shutdown()

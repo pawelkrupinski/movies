@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.titles.TitleText.normalize
 
 import java.nio.file.{Files, Paths}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Replays the REAL long-tail of production titles (a checked-in snapshot of the
@@ -30,12 +30,12 @@ class ProdTitlesNormalizationSpec extends AnyFlatSpec with Matchers {
       .toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "")
 
   private def titles: Seq[String] =
-    if (!Files.exists(fixture)) Seq.empty
+    if !Files.exists(fixture) then Seq.empty
     else Files.readAllLines(fixture).asScala.toSeq.filter(_.nonEmpty)
 
   "the default rules" should "match the frozen legacy normalisation for every prod title" in {
     val prod = titles
-    if (prod.isEmpty) cancel("prod-movies fixture absent — run tools.SnapshotProdTitlesToFixture")
+    if prod.isEmpty then cancel("prod-movies fixture absent — run tools.SnapshotProdTitlesToFixture")
     // The structural and search tiers merged — `rs.search` is the single
     // lookup strip, byte-identical to the frozen legacy `apiQuery`.
     val frozen: String => Seq[String] = t =>

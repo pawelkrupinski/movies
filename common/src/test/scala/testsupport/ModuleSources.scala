@@ -35,5 +35,5 @@ object ModuleSources {
     scalaFiles("main").filterNot(file => TestSupport.contains(named(file).takeWhile(_ != '/')))
 
   /** `path` relative to the repository root, `/`-separated. */
-  def named(path: Path): String = (if (path.isAbsolute) root.relativize(path) else path).toString.replace('\\', '/')
+  def named(path: Path): String = (if path.isAbsolute then root.relativize(path) else path).toString.replace('\\', '/')
 }

@@ -12,7 +12,7 @@ class BoundedParallelFirstMatchSpec extends AnyFlatSpec with Matchers {
 
   it should "return the first candidate (by priority order) that matches" in {
     BoundedParallel.firstMatch("t", Seq(1, 2, 3)) { c =>
-      if (c == 2) Some(s"matched-$c") else None
+      if c == 2 then Some(s"matched-$c") else None
     } shouldBe Some("matched-2")
   }
 
@@ -32,7 +32,7 @@ class BoundedParallelFirstMatchSpec extends AnyFlatSpec with Matchers {
     val metAll = new java.util.concurrent.atomic.AtomicInteger(0)
     BoundedParallel.firstMatch("t", candidates.toSeq) { _ =>
       allInFlight.countDown()
-      if (allInFlight.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) metAll.incrementAndGet()
+      if allInFlight.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) then metAll.incrementAndGet()
       None
     }
     metAll.get shouldBe candidates.size
@@ -103,14 +103,14 @@ class BoundedParallelFirstMatchSpec extends AnyFlatSpec with Matchers {
 
   it should "still return the highest-priority match across round boundaries" in {
     val result = BoundedParallel.firstMatch("t", Seq(1, 2, 3, 4), maxConcurrent = 2) { c =>
-      if (c == 3) Some(s"matched-$c") else None
+      if c == 3 then Some(s"matched-$c") else None
     }
     result shouldBe Some("matched-3")
   }
 
   it should "treat an unspecified maxConcurrent exactly as before (one unbounded round)" in {
     BoundedParallel.firstMatch("t", Seq(1, 2, 3)) { c =>
-      if (c == 2) Some(s"matched-$c") else None
+      if c == 2 then Some(s"matched-$c") else None
     } shouldBe Some("matched-2")
   }
 
@@ -119,7 +119,7 @@ class BoundedParallelFirstMatchSpec extends AnyFlatSpec with Matchers {
     val started     = new java.util.concurrent.CountDownLatch(1)
     val interrupted = new java.util.concurrent.CountDownLatch(1)
     val result = BoundedParallel.firstMatch("t", Seq(1, 2)) { c =>
-      if (c == 1) { started.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS); Some("first") }
+      if c == 1 then { started.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS); Some("first") }
       else {
         started.countDown()
         try { new java.util.concurrent.CountDownLatch(1).await(bound, java.util.concurrent.TimeUnit.MILLISECONDS); None }

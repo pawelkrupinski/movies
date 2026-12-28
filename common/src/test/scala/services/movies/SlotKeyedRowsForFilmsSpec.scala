@@ -24,7 +24,7 @@ class SlotKeyedRowsForFilmsSpec extends AnyFlatSpec with Matchers {
       asked.add(ids)
       answers.add(promise -> ids)
       // exactly one arrival is the last, and every answer is queued before its arrival is counted
-      if (arrivals.incrementAndGet() == expected) answers.asScala.foreach { case (p, pieceIds) => p.success(pieceIds.map(_.value + "|slot")) }
+      if arrivals.incrementAndGet() == expected then answers.asScala.foreach { case (p, pieceIds) => p.success(pieceIds.map(_.value + "|slot")) }
       promise.future
     }
     val rows = read.required
@@ -36,7 +36,7 @@ class SlotKeyedRowsForFilmsSpec extends AnyFlatSpec with Matchers {
   it should "report the whole read incomplete when any one piece fails" in {
     var warned = Option.empty[String]
     val read = SlotKeyed.rowsForFilmsChecked[String](films, "test", w => warned = Some(w)) { ids =>
-      if (ids.contains(FilmId("film060"))) Future.failed(new RuntimeException("mongo down")) else Future.successful(ids.map(_.value))
+      if ids.contains(FilmId("film060")) then Future.failed(new RuntimeException("mongo down")) else Future.successful(ids.map(_.value))
     }
     read shouldBe a[tools.ReadOutcome.Failed]
     warned.exists(_.contains("mongo down")) shouldBe true

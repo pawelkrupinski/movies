@@ -129,13 +129,13 @@ class ScreeningTokensSpec extends AnyFlatSpec with Matchers {
   // Poland writes it LEK, the English-speaking deployments LEC, and Helios's own
   // `LEC` is the same version whichever country is reading it.
   "a voice-over screening" should "carry the token its country spells it with" in {
-    for (label <- Seq("LEK", "LEKT", "lektor", "LEC", "lec")) withClue(s"$label: ") {
+    for label <- Seq("LEK", "LEKT", "lektor", "LEC", "lec") do withClue(s"$label: ") {
       poland.canonical(label)  shouldBe List("LEK")
       britain.canonical(label) shouldBe List("LEC")
     }
     ScreeningTokens.of(models.Country.UnitedStates).canonical("lektor") shouldBe List("LEC")
     // Every other token is the same everywhere — a source either says IMAX or it doesn't.
-    for (label <- Seq("IMAX", "napisy", "3D", "Audio Described")) withClue(s"$label: ") {
+    for label <- Seq("IMAX", "napisy", "3D", "Audio Described") do withClue(s"$label: ") {
       poland.canonical(label) shouldBe britain.canonical(label)
     }
   }
@@ -146,7 +146,7 @@ class ScreeningTokensSpec extends AnyFlatSpec with Matchers {
     // months they inherited Poland's `LEK` by default, a badge no German or
     // Spanish visitor could read. A voice-over label there is dropped, the same
     // as any other label the country has no badge for.
-    for (country <- Seq(models.Country.Germany, models.Country.Spain)) withClue(s"${country.code}: ") {
+    for country <- Seq(models.Country.Germany, models.Country.Spain) do withClue(s"${country.code}: ") {
       val tokens = ScreeningTokens.of(country)
       tokens.canonical("lektor") shouldBe Nil
       tokens.normalize(Seq("OmU", "LEK", "IMAX")) shouldBe List("OmU", "IMAX")

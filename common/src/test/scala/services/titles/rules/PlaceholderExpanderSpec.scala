@@ -43,7 +43,7 @@ class PlaceholderExpanderSpec extends AnyFlatSpec with Matchers {
   // banner separator the rules used to spell out by hand.
   "the default SEP placeholder" should "expand to a class matching every separator variant, spaces optional" in {
     val sep: Regex = ("^" + expand("{{SEP}}") + "$").r   // expand() defaults to TitleRulePlaceholders.all
-    for (s <- Seq(":", " : ", "|", " | ", "-", " - ", "–", "—", "/", "_", ": "))
+    for s <- Seq(":", " : ", "|", " | ", "-", " - ", "–", "—", "/", "_", ": ") do
       withClue(s"separator '$s' should match: ") { sep.matches(s) shouldBe true }
     // A non-separator run is not a separator.
     sep.matches("x") shouldBe false

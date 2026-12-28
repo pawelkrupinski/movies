@@ -49,11 +49,11 @@ class MatchingPropertySpec extends IdentityPropertySpec {
       EnglishWords.get(n).map(w => s"$base: Part $w") ++
       PolishWords.get(n).map(w => s"$base: Część $w")
 
-  private val genInstalments: Gen[(String, Int, Int)] = for {
+  private val genInstalments: Gen[(String, Int, Int)] = for
     base <- Gen.oneOf(seriesBases)
     n    <- Gen.choose(2, 9)
     m    <- Gen.choose(2, 9).suchThat(_ != n)
-  } yield (base, n, m)
+  yield (base, n, m)
 
   private def genNotation(base: String, n: Int): Gen[String] = Gen.oneOf(notations(base, n))
 
@@ -89,7 +89,7 @@ class MatchingPropertySpec extends IdentityPropertySpec {
   "two notations of ONE instalment" should "never read as different instalments" in {
     forAll(Gen.oneOf(seriesBases), Gen.choose(2, 9)) { (base, n) =>
       val all = notations(base, n)
-      for (a <- all; b <- all) withClue(s"'$a' vs '$b': ") {
+      for a <- all; b <- all do withClue(s"'$a' vs '$b': ") {
         SequelMarker(LatestTitleYear.current).differentInstalments(tokens(a), tokens(b)) shouldBe false
       }
     }
@@ -104,10 +104,10 @@ class MatchingPropertySpec extends IdentityPropertySpec {
     "Bong Joon Ho", "Alejandro González Iñárritu", "Francis Lawrence", "Szabó István", "Pálfi György",
     "Agnieszka Holland", "Neele Leana Vollmar")
 
-  private val genReordered: Gen[(String, String)] = for {
+  private val genReordered: Gen[(String, String)] = for
     name <- Gen.oneOf(multiTokenNames)
     seed <- Gen.long
-  } yield name -> permute(seed, name.split(" ").toSeq).mkString(" ")
+  yield name -> permute(seed, name.split(" ").toSeq).mkString(" ")
 
   "a director credit with its name tokens reordered" should "name the same person" in {
     forAll(genReordered) { case (name, reordered) =>
@@ -118,7 +118,7 @@ class MatchingPropertySpec extends IdentityPropertySpec {
 
   it should "leave the verdict on any candidate unchanged" in {
     forAll(genFilmEvidence, genCandidate, genReordered, Gen.oneOf(true, false)) { case (evidence, candidate, (name, reordered), onCrew) =>
-      val crewed = if (onCrew) candidate.copy(crew = candidate.crew :+ name) else candidate
+      val crewed = if onCrew then candidate.copy(crew = candidate.crew :+ name) else candidate
       Verdict.of(evidence.withDirectors(Seq(reordered)), crewed) shouldBe Verdict.of(evidence.withDirectors(Seq(name)), crewed)
     }
   }

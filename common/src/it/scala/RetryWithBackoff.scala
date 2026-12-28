@@ -2,7 +2,7 @@ package integration
 
 import tools.Sleep
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import scala.util.control.NonFatal
 
 object RetryWithBackoff {
@@ -21,12 +21,12 @@ object RetryWithBackoff {
   )(block: => T): T = {
     val started = stopwatch.start()
     var delayMs = initialDelay.toMillis
-    while (true) {
+    while true do {
       try return block
       catch {
         case NonFatal(t) =>
           val remaining = totalBudget.toMillis - started.millis
-          if (remaining <= 0) throw t
+          if remaining <= 0 then throw t
           sleep(math.min(delayMs, remaining))
           delayMs *= 2
       }

@@ -15,10 +15,10 @@ class ListingKeyPropertySpec extends AnyFlatSpec with Matchers with SeededProper
   private val genYear: Gen[Option[Int]] = Gen.option(Gen.oneOf(1995, 2018, 2026))
 
   private val genNative: Gen[ListingKey] =
-    for { venue <- genText; page <- genText; raw <- genText } yield ListingKey.Native(venue, page, raw)
+    for  venue <- genText; page <- genText; raw <- genText  yield ListingKey.Native(venue, page, raw)
 
   private val genPublished: Gen[ListingKey] =
-    for { venue <- genText; raw <- genText; year <- genYear; directors <- Gen.choose(0, 3).flatMap(Gen.listOfN(_, genText)) }
+    for  venue <- genText; raw <- genText; year <- genYear; directors <- Gen.choose(0, 3).flatMap(Gen.listOfN(_, genText)) 
     yield ListingKey.Published(venue, raw, year, directors)
 
   private val genKey: Gen[ListingKey] = Gen.oneOf(genNative, genPublished)

@@ -132,7 +132,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       val pool       = java.util.concurrent.Executors.newSingleThreadExecutor()
       val inner      = new java.util.concurrent.Semaphore(0)
       val innerGated = DaemonExecutors.semaphoreGated(pool, inner)
-      val gated      = if (gates == 1) innerGated else DaemonExecutors.semaphoreGated(innerGated, new java.util.concurrent.Semaphore(1))
+      val gated      = if gates == 1 then innerGated else DaemonExecutors.semaphoreGated(innerGated, new java.util.concurrent.Semaphore(1))
       val parked     = DaemonExecutors.dropRejectedAfterShutdown(gated).submit(() => 1)
       Eventually.eventually(inner.hasQueuedThreads shouldBe true, pollMs = 5)
       pool.shutdownNow()
@@ -165,7 +165,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       DaemonExecutors.boundedEC("cut-gated", 1),
       scala.concurrent.ExecutionContext.fromExecutorService(DaemonExecutors.singleThreadExecutor("cut-single", queueCapacity = 4)))
     afterwards(pools.foreach(_.shutdownNow())) {
-      for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
+      for pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class")) do {
         val body = scala.concurrent.Future[Int](throw cut)(using pool)
         intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
       }
@@ -345,7 +345,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       catch { case e: java.util.concurrent.RejectedExecutionException => outcome.complete(e) }
     }
     waiting.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-    while (pool.getQueue.remainingCapacity() == 1 && !outcome.isDone) Thread.onSpinWait()
+    while pool.getQueue.remainingCapacity() == 1 && !outcome.isDone do Thread.onSpinWait()
     pool.shutdown()
     pool.getQueue.remove(filler)                                       // room: the producer's put lands in a pool already shut down
     val refused = outcome.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)

@@ -19,8 +19,8 @@ class ScheduledTickSpec extends AnyFlatSpec with Matchers {
       val runs     = new AtomicInteger
       val thirdRun = new CountDownLatch(1)
       scheduler.scheduleWithFixedDelay(() => ScheduledTick.logged("test tick", logger) {
-        if (runs.incrementAndGet() == 1) throw new IllegalStateException("first tick fails")
-        if (runs.get == 3) thirdRun.countDown()
+        if runs.incrementAndGet() == 1 then throw new IllegalStateException("first tick fails")
+        if runs.get == 3 then thirdRun.countDown()
       }, 0, 1, TimeUnit.MILLISECONDS)
       thirdRun.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     } finally scheduler.shutdownNow()

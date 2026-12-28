@@ -15,7 +15,7 @@ import java.time.Instant
  *  codec, so a split the reader cannot undo would hand the read model a wrong link. */
 class ScreeningsCodecPropertySpec extends IdentityPropertySpec {
 
-  private val genRow: Gen[StoredScreeningsDto] = for {
+  private val genRow: Gen[StoredScreeningsDto] = for
     id         <- genText
     filmId     <- genText
     slotKey    <- genText
@@ -23,7 +23,7 @@ class ScreeningsCodecPropertySpec extends IdentityPropertySpec {
     // A BSON date holds milliseconds.
     updatedAt  <- Gen.choose(0L, 4_000_000_000_000L).map(Instant.ofEpochMilli)
     listingKey <- Gen.option(genText)
-  } yield StoredScreeningsDto(id, FilmId(filmId), slotKey, showtimes, updatedAt, listingKey)
+  yield StoredScreeningsDto(id, FilmId(filmId), slotKey, showtimes, updatedAt, listingKey)
 
   "a screenings row" should "read back as the row written, every booking URL as it was spelled" in {
     val codec = MovieCodecs.registry.get(classOf[StoredScreeningsDto])

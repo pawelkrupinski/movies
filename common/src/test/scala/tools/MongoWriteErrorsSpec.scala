@@ -6,7 +6,7 @@ import org.bson.{BsonDocument, BsonInt32, BsonSerializationException, BsonString
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /** A failed Mongo write is counted by what failed it, a refused grant on its own counter, and the expected duplicate
  *  key, a timeout or a closing client not at all. */

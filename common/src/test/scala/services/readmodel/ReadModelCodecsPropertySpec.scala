@@ -24,7 +24,7 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     codec.decode(new BsonDocumentReader(out), DecoderContext.builder().build())
   }
 
-  private val genScreening: Gen[CityScreening] = for {
+  private val genScreening: Gen[CityScreening] = for
     id          <- genText
     filmId      <- genText
     city        <- Gen.oneOf("poznan", "london", "new-york")
@@ -32,9 +32,9 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     filmUrl     <- Gen.option(genUrl)
     showtimes   <- Gen.listOf(genShowtime)
     listingKeys <- Gen.listOf(genText)
-  } yield CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, showtimes, listingKeys)
+  yield CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, showtimes, listingKeys)
 
-  private val genRatings: Gen[ResolvedRatings] = for {
+  private val genRatings: Gen[ResolvedRatings] = for
     imdb       <- Gen.option(Gen.choose(0.0, 10.0))
     imdbUrl    <- Gen.option(genUrl)
     metascore  <- Gen.option(Gen.choose(0, 100))
@@ -43,9 +43,9 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     rtUrl      <- genUrl
     filmweb    <- Gen.option(Gen.choose(0.0, 10.0))
     filmwebUrl <- genUrl
-  } yield ResolvedRatings(imdb, imdbUrl, metascore, mcUrl, rt, rtUrl, filmweb, filmwebUrl)
+  yield ResolvedRatings(imdb, imdbUrl, metascore, mcUrl, rt, rtUrl, filmweb, filmwebUrl)
 
-  private val genMovie: Gen[ResolvedMovie] = for {
+  private val genMovie: Gen[ResolvedMovie] = for
     id        <- genText
     title     <- genText
     original  <- Gen.option(genText)
@@ -65,7 +65,7 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     age       <- Gen.option(genText)
     card      <- Gen.option(genUrl)
     pending   <- Gen.oneOf(true, false)
-  } yield ResolvedMovie(CardId(id), title, original, poster, fallbacks, runtime, year, genres, countries, directors, cast,
+  yield ResolvedMovie(CardId(id), title, original, poster, fallbacks, runtime, year, genres, countries, directors, cast,
     synopsis, trailers, ratings, weighted, byCity, age, card, pending)
 
   "a web_screenings row" should "read back as the row written, every booking URL as it was spelled" in {

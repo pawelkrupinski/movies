@@ -52,7 +52,7 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
       case ListingKey.Published(v, raw, year, ds) => (v, 1, "", raw, year.fold("")(_.toString), ds.mkString("\u0000"))
     }
     val venues = Seq("Helios", "Kino Muza")
-    val keys = for {
+    val keys = for
       v <- venues
       k <- Seq[ListingKey](ListingKey.Native(v, "p/1", "Lalka"), ListingKey.Native(v, "p/1", "Diuna"), ListingKey.Native(v, "p/2", "A"),
         ListingKey.Published(v, "Lalka", None, Nil), ListingKey.Published(v, "Lalka", Some(2026), Nil), ListingKey.Published(v, "Lalka", Some(999), Nil),
@@ -61,7 +61,7 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
         ListingKey.Published(v, "Lalka", Some(10), Nil), ListingKey.Published(v, "Lalka", Some(9), Nil),
         ListingKey.Published(v, "Lalka", Some(-5), Nil), ListingKey.Published(v, "Lalka", Some(-12), Nil),
         ListingKey.Published(v, "Lalka", Some(0), Nil), ListingKey.Published(v, "Lalka", Some(-5), Seq("Ab")))
-    } yield k
+    yield k
     val rnd = new scala.util.Random(7)
     (1 to 20).foreach { _ =>
       val shuffled = rnd.shuffle(keys)

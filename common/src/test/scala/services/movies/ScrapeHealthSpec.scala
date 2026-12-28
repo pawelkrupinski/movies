@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.ScrapeHealth.{Breadth, Depth}
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
 

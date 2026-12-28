@@ -34,7 +34,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       "a−b"                                -> "a-b",  // minus sign
       "Zażółć – Gęślą JAŹŃ"                -> "Zażółć - Gęślą JAŹŃ" // case + diacritics kept
     )
-    for ((in, out) <- cases) withClue(s"$in: ") { TitleMatch.foldDashes(in) shouldBe out }
+    for (in, out) <- cases do withClue(s"$in: ") { TitleMatch.foldDashes(in) shouldBe out }
   }
 
   it should "return a dash-free string unchanged" in {
@@ -49,7 +49,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       "Sirât"                                -> "sirât",
       "TOP GUN"                              -> "top gun"
     )
-    for ((in, out) <- cases) withClue(s"$in: ") {
+    for (in, out) <- cases do withClue(s"$in: ") {
       TitleMatch.fold(in) shouldBe out
       TitleMatch.fold(out) shouldBe out // idempotent: a pre-folded query folds to itself
     }
@@ -62,7 +62,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       "Spider–Man"                  -> "spider-man",
       " Łódź "                      -> "lodz"
     )
-    for ((in, out) <- cases) withClue(s"$in: ") { TitleMatch.deburredFold(in) shouldBe out }
+    for (in, out) <- cases do withClue(s"$in: ") { TitleMatch.deburredFold(in) shouldBe out }
   }
 
   // ── exact ──────────────────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("Sirât", "Sirat", false),
       ("Faworyta", "Carska faworyta", false)
     )
-    for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
+    for (a, b, expected) <- cases do withClue(s"$a / $b: ") {
       TitleMatch.exact(a, b) shouldBe expected
       TitleMatch.exact(b, a) shouldBe expected
     }
@@ -101,7 +101,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("Top Gun", "top gun", false),                        // exact equals are the caller's
       ("Lalka", "lalka - restored", false)
     )
-    for ((title, query, expected) <- cases) withClue(s"$title / $query: ") {
+    for (title, query, expected) <- cases do withClue(s"$title / $query: ") {
       TitleMatch.isModifierSuffix(title, query) shouldBe expected
     }
   }
@@ -118,7 +118,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("", "alpha", false),
       ("alpha", "", false)
     )
-    for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
+    for (a, b, expected) <- cases do withClue(s"$a / $b: ") {
       TitleMatch.oneStartsWithTheOther(a, b) shouldBe expected
     }
   }
@@ -139,7 +139,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("ab", "abc", true),                            // 1 edit, 1 * 3 <= 3
       ("a", "ab", false)                              // 1 edit, 1 * 3 > 2
     )
-    for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
+    for (a, b, expected) <- cases do withClue(s"$a / $b: ") {
       TitleMatch.close(a, b) shouldBe expected
       TitleMatch.close(b, a) shouldBe expected
     }
@@ -158,7 +158,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("the_odyssey", '-', None),       // wrong separator
       ("a", '-', None)
     )
-    for ((slug, sep, expected) <- cases) withClue(s"$slug / '$sep': ") {
+    for (slug, sep, expected) <- cases do withClue(s"$slug / '$sep': ") {
       TitleMatch.dropLeadingArticle(slug, sep) shouldBe expected
     }
   }
@@ -215,7 +215,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       (Seq("Miasta na równinie"), Seq("Le città di pianura"), 1, false),
       (Seq.empty, Seq("Anything"), 1, false)
     )
-    for ((left, right, edits, expected) <- cases) withClue(s"$left / $right within $edits: ") {
+    for (left, right, edits, expected) <- cases do withClue(s"$left / $right within $edits: ") {
       TitleMatch.sharesDistinctiveToken(left, right, deburr, maxTokenEdits = edits) shouldBe expected
     }
   }

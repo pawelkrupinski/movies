@@ -81,7 +81,7 @@ object TitleRulesGoldenSpec {
     Files.readAllLines(Golden, UTF_8).asScala.toSeq.filter(_.nonEmpty).map(Json.parse(_).as[JsObject])
 
   private def lines(path: Path): Seq[String] =
-    if (Files.exists(path)) Files.readAllLines(path, UTF_8).asScala.toSeq.filter(_.nonEmpty) else Seq.empty
+    if Files.exists(path) then Files.readAllLines(path, UTF_8).asScala.toSeq.filter(_.nonEmpty) else Seq.empty
 
   /** Every rule as it compiles, one JSON object a line, in fold order within its tier: the rule-level record a move of
    *  the rules' data is checked against before the corpus is. */

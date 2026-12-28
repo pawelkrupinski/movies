@@ -40,7 +40,7 @@ class NoEnvLocalReadersSpec extends AnyFlatSpec with Matchers {
 
   /** A Python file's docstrings blanked, keeping their line breaks so line numbers hold. */
   private def withoutDocstrings(path: Path, text: String): String =
-    if (!path.getFileName.toString.endsWith(".py")) text
+    if !path.getFileName.toString.endsWith(".py") then text
     else "(?s)\"\"\".*?\"\"\"".r.replaceAllIn(text, found =>
       scala.util.matching.Regex.quoteReplacement(found.matched.filter(_ == '\n')))
 
@@ -52,10 +52,10 @@ class NoEnvLocalReadersSpec extends AnyFlatSpec with Matchers {
     val found = Seq.newBuilder[Path]
     Files.walkFileTree(root, new SimpleFileVisitor[Path] {
       override def preVisitDirectory(dir: Path, attributes: BasicFileAttributes): FileVisitResult =
-        if (dir != root && SkippedDirectories(dir.getFileName.toString)) FileVisitResult.SKIP_SUBTREE
+        if dir != root && SkippedDirectories(dir.getFileName.toString) then FileVisitResult.SKIP_SUBTREE
         else FileVisitResult.CONTINUE
       override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
-        if (attributes.isRegularFile && Extensions.exists(file.getFileName.toString.endsWith)) found += file
+        if attributes.isRegularFile && Extensions.exists(file.getFileName.toString.endsWith) then found += file
         FileVisitResult.CONTINUE
       }
       override def visitFileFailed(file: Path, failure: IOException): FileVisitResult = failure match {
@@ -70,7 +70,7 @@ class NoEnvLocalReadersSpec extends AnyFlatSpec with Matchers {
     val root = RepoRoot.dir.toPath
     val offenders = sources(root).flatMap { path =>
       val relative = root.relativize(path).toString
-      if (Allowed.contains(relative)) Nil
+      if Allowed.contains(relative) then Nil
       else withoutDocstrings(path, Files.readString(path)).linesIterator.zipWithIndex.collect {
         case (line, index) if line.contains(".env.local") && !isComment(line) => s"$relative:${index + 1}: ${line.trim}"
       }.toSeq

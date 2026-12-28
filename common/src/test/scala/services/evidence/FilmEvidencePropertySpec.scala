@@ -5,7 +5,7 @@ import tools.SpecClock.given
 import models.Source
 import org.scalacheck.Gen
 import services.IdentityPropertySpec
-import services.IdentityGenerators._
+import services.IdentityGenerators.*
 
 /** `FilmEvidence.of` is a pure function of the CINEMA slots, whatever order
  *  they sit in the record's map. */

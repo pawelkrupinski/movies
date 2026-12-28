@@ -5,8 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ThePoint.thePoint
 
-import java.time.{Duration => JDuration, Instant}
-import scala.concurrent.duration._
+import java.time.{Duration as JDuration, Instant}
+import scala.concurrent.duration.*
 
 class RatingCadenceSpec extends AnyFlatSpec with Matchers {
 

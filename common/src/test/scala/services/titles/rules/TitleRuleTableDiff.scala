@@ -24,9 +24,9 @@ object TitleRuleTableDiff {
   /** What a rule strips off `text`'s front and end, when it strips one of them. */
   private def decoration(rule: TitleRule, text: String): Option[Either[String, String]] = {
     val out = rule(text)
-    if (out == text || out.trim.isEmpty || rule.replacement.nonEmpty) None
-    else if (text.startsWith(out)) Some(Right(text.drop(out.length)))
-    else if (text.endsWith(out)) Some(Left(text.dropRight(out.length)))
+    if out == text || out.trim.isEmpty || rule.replacement.nonEmpty then None
+    else if text.startsWith(out) then Some(Right(text.drop(out.length)))
+    else if text.endsWith(out) then Some(Left(text.dropRight(out.length)))
     else None
   }
 
@@ -51,14 +51,14 @@ object TitleRuleTableDiff {
     val bases = Seq("Lalka", "The Long Walk")
     // each synthetic title tagged by the rows its decorations come from: one row, two moved rows (the merge's own
     // members stacked), or a moved row beside one that did not move (the merge's new place in the fold)
-    def pair(a: String, b: String) = if (moved(a) && moved(b)) "stacked members" else "beside another row"
-    val stacked = for {
+    def pair(a: String, b: String) = if moved(a) && moved(b) then "stacked members" else "beside another row"
+    val stacked = for
       base <- bases
       text <- prefixes.map(p => (p._2 + base, "one decoration")) ++ suffixes.map(s => (base + s._2, "one decoration")) ++
-                (for ((a, p) <- prefixes; (b, s) <- suffixes if moved(a) || moved(b)) yield (p + base + s, pair(a, b))) ++
-                (for ((a, s1) <- suffixes; (b, s2) <- suffixes if a != b && (moved(a) || moved(b))) yield (base + s1 + s2, pair(a, b))) ++
-                (for ((a, p1) <- prefixes; (b, p2) <- prefixes if a != b && (moved(a) || moved(b))) yield (p1 + p2 + base, pair(a, b)))
-    } yield text
+                (for (a, p) <- prefixes; (b, s) <- suffixes if moved(a) || moved(b) yield (p + base + s, pair(a, b))) ++
+                (for (a, s1) <- suffixes; (b, s2) <- suffixes if a != b && (moved(a) || moved(b)) yield (base + s1 + s2, pair(a, b))) ++
+                (for (a, p1) <- prefixes; (b, p2) <- prefixes if a != b && (moved(a) || moved(b)) yield (p1 + p2 + base, pair(a, b)))
+    yield text
     val texts = (corpus.map(_ -> "corpus") ++ stacked).distinctBy(_._1)
     println(s"$name: ${moved.size} rows moved; ${texts.size} titles")
     val venues = (before ++ after).flatMap(_.rule.cinemaId).distinct

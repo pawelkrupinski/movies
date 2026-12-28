@@ -11,7 +11,7 @@ import org.scalatest.time.{Seconds, Span}
 
 import java.net.URI
 import org.mongodb.scala.SingleObservableFuture
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A worker whose Mongo is UNREACHABLE at boot starts degraded and reconnects in the
  *  background. That reconnect must claim the database for the worker's country before it
@@ -91,7 +91,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "late-reconnect-wanted") { db =>
       val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
       val connection = new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Wanted,
-        onConnected = _ => if (attempts.incrementAndGet() == 1) throw new com.mongodb.MongoTimeoutException("unreachable at boot"))
+        onConnected = _ => if attempts.incrementAndGet() == 1 then throw new com.mongodb.MongoTimeoutException("unreachable at boot"))
       try {
         connection.database shouldBe None
         connection.boundDegraded shouldBe true
@@ -122,7 +122,7 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
               super.schedule((() => try command.run() finally finished.countDown()): Runnable, delay, unit)
           }),
           onConnected = _ =>
-            if (attempts.incrementAndGet() == 1) throw new com.mongodb.MongoTimeoutException("unreachable at boot")
+            if attempts.incrementAndGet() == 1 then throw new com.mongodb.MongoTimeoutException("unreachable at boot")
             else { connection.get.close(); probed.countDown() }))   // the owner closes it mid-probe
         connection.get.database shouldBe None
         probed.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true

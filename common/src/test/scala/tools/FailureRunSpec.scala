@@ -42,7 +42,7 @@ class FailureRunSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not give up just short of the span, however many failures" in {
-    val run = (1 to 9).foldLeft(Option.empty[FailureRun])((p, i) => fail(p, if (i == 9) FailureRun.GiveUpAfterMillis - 1 else 0L))
+    val run = (1 to 9).foldLeft(Option.empty[FailureRun])((p, i) => fail(p, if i == 9 then FailureRun.GiveUpAfterMillis - 1 else 0L))
     run.map(_.attempt) shouldBe Some(Retrying)
   }
 }

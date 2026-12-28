@@ -4,7 +4,7 @@ import services.evidence.FilmEvidence
 
 import org.scalacheck.Gen
 import services.IdentityPropertySpec
-import services.IdentityGenerators._
+import services.IdentityGenerators.*
 
 /** A no-match's fingerprint identifies the INPUTS: the same terms in any order
  *  or multiplicity fingerprint alike, and a new director is a new input. */

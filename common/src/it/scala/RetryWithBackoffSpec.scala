@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable.ArrayBuffer
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
 
@@ -30,7 +30,7 @@ class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
       stopwatch = clock.stopwatch,
     )({
       calls += 1
-      if (calls < 4) throw new RuntimeException(s"fail $calls") else "ok"
+      if calls < 4 then throw new RuntimeException(s"fail $calls") else "ok"
     })
     result shouldBe "ok"
     calls  shouldBe 4
@@ -88,7 +88,7 @@ class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
       sleep = ms => clock.advance(ms),
       stopwatch = clock.stopwatch,
     )({
-      if (clock.now() < 25000L) throw new RuntimeException("transient 502") else "ok"
+      if clock.now() < 25000L then throw new RuntimeException("transient 502") else "ok"
     })
     result shouldBe "ok"
     clock.now() should be >= 25000L   // succeeded only because the budget outlasted the burst

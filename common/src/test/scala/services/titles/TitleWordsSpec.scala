@@ -18,11 +18,11 @@ class TitleWordsSpec extends AnyFlatSpec with Matchers {
 
   "Every concept" should "hold a word in every language a country bills in" in {
     billedLanguages should contain allOf ("pl", "de", "en", "es")
-    val missing = for {
+    val missing = for
       concept  <- Concept.values.toSeq
       language <- billedLanguages.toSeq.sorted
       if !TitleWords.languages(concept)(language)
-    } yield s"${concept.id}: no $language word"
+    yield s"${concept.id}: no $language word"
     missing shouldBe empty
   }
 

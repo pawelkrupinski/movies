@@ -20,7 +20,7 @@ class TurnsSpec extends AnyFlatSpec with Matchers {
 
   /** Until `thread` waits (on its turn) or has ended. */
   private def parkedOnTurn(thread: Thread): Unit =
-    while (thread.isAlive && thread.getState != Thread.State.WAITING) Thread.onSpinWait()
+    while thread.isAlive && thread.getState != Thread.State.WAITING do Thread.onSpinWait()
 
   private def returned(done: java.util.concurrent.CountDownLatch): Boolean =
     done.await(SpecTimeouts.Settle.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)

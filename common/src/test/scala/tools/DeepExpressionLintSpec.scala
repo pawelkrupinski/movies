@@ -37,7 +37,7 @@ class DeepExpressionLintSpec extends AnyFlatSpec with Matchers {
     val indexed = lines.toIndexedSeq
     indexed.indices.foldLeft((0, 0)) { case ((best, run), i) =>
       val linked = Trailing.matches(indexed(i)) || indexed.lift(i + 1).exists(Leading.matches)
-      val next = if (linked) run + 1 else 0
+      val next = if linked then run + 1 else 0
       (best max next, next)
     }._1
 

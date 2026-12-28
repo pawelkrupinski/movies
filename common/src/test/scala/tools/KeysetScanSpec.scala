@@ -88,7 +88,7 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
     val base            = collectionOf("a", "b", "c")
     var firstCallFailed = false
     val flaky: (Option[String], Int) => Seq[String] = (afterId, limit) =>
-      if (!firstCallFailed) { firstCallFailed = true; throw new RuntimeException("transient") }
+      if !firstCallFailed then { firstCallFailed = true; throw new RuntimeException("transient") }
       else base(afterId, limit)
     val (complete, rows) = scanAll(flaky, batchSize = 2, maxAttempts = 3)
     complete shouldBe true
@@ -108,7 +108,7 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
       keyOf          = identity,
       fetchPage      = (afterId, limit) => { fetchesFrom.merge(afterId, 1, _ + _); base(afterId, limit) },
       onIncomplete   = e => notified = Some(e)
-    )(batch => if (batch.contains("c")) throw new IllegalStateException("consumer bug"))
+    )(batch => if batch.contains("c") then throw new IllegalStateException("consumer bug"))
     thrown.getMessage shouldBe "consumer bug"
     notified shouldBe None      // not reported as an incomplete read
     // and not retried as one: no page was read twice
@@ -123,7 +123,7 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
     val complete = KeysetScan.scan[String](
       label          = "test",
       paging = MongoReplies.Paging(2, 1, 1),
-      keyOf          = id => if (id == "b") throw new ClassCastException("ObjectId is not a String") else id,
+      keyOf          = id => if id == "b" then throw new ClassCastException("ObjectId is not a String") else id,
       fetchPage      = collectionOf("a", "b", "c", "d"),
       onIncomplete   = e => notified = Some(e)
     )(_ => ())
@@ -139,8 +139,8 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
       label          = "test",
       paging = MongoReplies.Paging(2, 1, 1),
       keyOf          = identity,
-      fetchPage      = (afterId, limit) => { if (afterId.contains("b")) secondStarted.countDown(); base(afterId, limit) }
-    )(batch => if (batch.head == "a") overlapped = secondStarted.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+      fetchPage      = (afterId, limit) => { if afterId.contains("b") then secondStarted.countDown(); base(afterId, limit) }
+    )(batch => if batch.head == "a" then overlapped = secondStarted.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
     complete   shouldBe tools.ScanOutcome.Complete
     overlapped shouldBe true
   }
@@ -156,7 +156,7 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
     // the first never returns.
     val together = new java.util.concurrent.CyclicBarrier(2)
     val (complete, pages) = byKeys(Seq("a", "b", "c", "d", "e"), inFlight = 2, page => {
-      if (page.head < "e") together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      if page.head < "e" then together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
       page.filterNot(_ == "c")   // a row gone by its page's read is simply absent
     })
     complete shouldBe true
@@ -166,7 +166,7 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
   it should "stop at a page that still fails, the pages before it handed on" in {
     var failure = Option.empty[Throwable]
     val pages   = Vector.newBuilder[Seq[String]]
-    val complete = KeysetScan.byKeys[String]("test", Seq("a", "b", "c", "d", "e"), paging = MongoReplies.Paging(2, 1, 1), inFlight = 1, fetchKeys = page => if (page.contains("c")) throw new RuntimeException("down") else page,
+    val complete = KeysetScan.byKeys[String]("test", Seq("a", "b", "c", "d", "e"), paging = MongoReplies.Paging(2, 1, 1), inFlight = 1, fetchKeys = page => if page.contains("c") then throw new RuntimeException("down") else page,
       onIncomplete = e => failure = Some(e))(pages += _)
     complete shouldBe a[tools.ScanOutcome.Incomplete]
     pages.result() shouldBe Vector(Seq("a", "b"))
@@ -184,7 +184,7 @@ class KeysetScanSpec extends AnyFlatSpec with Matchers {
   it should "fail — never answer the rows it got — when a page still fails" in {
     val base = collectionOf("a", "b", "c", "d", "e")
     val outcome = KeysetScan.collect[String, String](KeysetScan.scan[String]("test", paging = MongoReplies.Paging(2, 1, 1),
-      keyOf = identity, fetchPage = (after, limit) => if (after.contains("b")) throw new RuntimeException("down") else base(after, limit)))(Seq(_))
+      keyOf = identity, fetchPage = (after, limit) => if after.contains("b") then throw new RuntimeException("down") else base(after, limit)))(Seq(_))
     outcome match {
       case tools.ReadOutcome.Failed(cause) => cause.exception.getMessage shouldBe "down"
       case other                           => fail(s"a short scan answered $other")

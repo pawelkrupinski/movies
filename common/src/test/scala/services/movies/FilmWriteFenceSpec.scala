@@ -136,7 +136,7 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     // now. Polled every millisecond, not spun, so the wait yields the CPU the write needs.
     val deadline = System.nanoTime() + SpecTimeouts.Settle.toNanos
     def settled  = Set(Thread.State.WAITING, Thread.State.TERMINATED).contains(write.getState)
-    while (!settled && System.nanoTime() < deadline) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L)
+    while !settled && System.nanoTime() < deadline do java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L)
     write.getState shouldBe Thread.State.WAITING
     order.isEmpty shouldBe true
     release.countDown()

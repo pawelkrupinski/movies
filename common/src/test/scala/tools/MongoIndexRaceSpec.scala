@@ -16,7 +16,7 @@ class MongoIndexRaceSpec extends AnyFlatSpec with Matchers {
   "a raced unique conversion" should "pause, longer each time, between its attempts" in {
     val pauses = scala.collection.mutable.ArrayBuffer.empty[Long]
     var calls  = 0
-    val result = MongoIndex.retryRaced(attempts = 4, pauses += _)(() => { calls += 1; if (calls < 3) throw raced(125) }, () => false)
+    val result = MongoIndex.retryRaced(attempts = 4, pauses += _)(() => { calls += 1; if calls < 3 then throw raced(125) }, () => false)
     result.isSuccess shouldBe true
     calls shouldBe 3
     pauses.toSeq shouldBe Seq(MongoIndex.RaceBackoffMillis, MongoIndex.RaceBackoffMillis * 2)

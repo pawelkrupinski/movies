@@ -2,7 +2,7 @@ package models
 
 import org.scalacheck.Gen
 import services.IdentityPropertySpec
-import services.IdentityGenerators._
+import services.IdentityGenerators.*
 
 /**
  * The invariants `MovieRecordMerge` documents, stated over generated rows.
@@ -81,10 +81,10 @@ class MovieRecordMergePropertySpec extends IdentityPropertySpec {
       genMovieRecord(Gen.frequency(
         2 -> genCinemaSlot(cinemaPool = Seq(Helios), titles = Gen.const("Diuna")),
         1 -> genEnrichmentSlot), maxSlots = 2)
-    val genResolvedRows: Gen[Seq[MovieRecord]] = for {
+    val genResolvedRows: Gen[Seq[MovieRecord]] = for
       n    <- Gen.choose(3, 4)
       rows <- Gen.listOfN(n, genCollidingRecord)
-    } yield rows.head.copy(tmdbId = Some(TmdbId(1))) +: rows.tail
+    yield rows.head.copy(tmdbId = Some(TmdbId(1))) +: rows.tail
 
     forAll(withPermutation(genResolvedRows), minSuccessful(1000)) { case (rows, permuted) =>
       val expected = MovieRecordMerge.unionAll(rows.head, rows.tail*)

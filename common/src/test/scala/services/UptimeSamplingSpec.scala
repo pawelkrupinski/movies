@@ -237,7 +237,7 @@ class UptimeSamplingSpec extends AnyFlatSpec with Matchers {
       override protected def next(url: String): HttpFetch = leaf
       override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] =
         java.util.concurrent.CompletableFuture.failedFuture(
-          if (url.endsWith("e")) new java.util.concurrent.ExecutionException(new IOException("reset"))
+          if url.endsWith("e") then new java.util.concurrent.ExecutionException(new IOException("reset"))
           else new java.util.concurrent.CompletionException(new IOException("reset")))
     }
     val fetch = new HttpTelemetry(delegate, new UptimeSampling(monitor, Unclocked))

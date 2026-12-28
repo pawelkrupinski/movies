@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import clients.tools.ConstantHttpFetch
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A host every country's worker shares is held to one pace across the fleet: a slot within the horizon is waited for,
  *  one further off turns the request back — the breaker's fast-fail, naming when to come back — and the worker's other

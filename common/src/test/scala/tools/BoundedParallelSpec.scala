@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{ConcurrentLinkedQueue, CyclicBarrier, TimeUnit}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 class BoundedParallelSpec extends AnyFlatSpec with Matchers {
 

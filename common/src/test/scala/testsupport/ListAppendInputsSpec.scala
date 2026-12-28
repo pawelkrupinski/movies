@@ -16,7 +16,7 @@ class ListAppendInputsSpec extends AnyFlatSpec with Matchers {
 
   /** The input line a `<module>/src/<config>/scala` tree is read through: its module's for main and test code, its own else. */
   private def lineFor(module: String, config: String): String =
-    if (config == "main" || config == "test") module else s"$module-$config"
+    if config == "main" || config == "test" then module else s"$module-$config"
 
   "the list-append rule's inputs" should "list every Scala source tree the build compiles" in {
     val trees = ModuleSources.scalaDirectories().map(dir => (ModuleSources.named(dir).takeWhile(_ != '/'), dir.getParent.getFileName.toString))

@@ -26,14 +26,14 @@ class SourceDataCodecPropertySpec extends AnyFlatSpec with Matchers with SeededP
     Gen.choose(0, 8).flatMap(Gen.listOfN(_, Gen.oneOf("a", "Z", "7", " ", "ł", "日", "🎬", "$", "."))).map(_.mkString)
 
   /** A name a comma-joined list can carry: no comma, and not only blanks. */
-  private val genName: Gen[String] = for { head <- Gen.oneOf("A", "b", "Ł", "日"); rest <- genText.map(_.replace(",", "")) } yield head + rest
+  private val genName: Gen[String] = for  head <- Gen.oneOf("A", "b", "Ł", "日"); rest <- genText.map(_.replace(",", ""))  yield head + rest
 
   private val genInt: Gen[Int]          = Gen.oneOf(Gen.choose(-1000, 3000), Gen.oneOf(0, Int.MinValue, Int.MaxValue))
   private val genNames: Gen[Seq[String]] = Gen.choose(0, 4).flatMap(Gen.listOfN(_, genText))
   private val genTitleSearch: Gen[TitleSearch] =
-    for { key <- genText; rank <- Gen.option(Gen.choose(1, 20)); rivals <- Gen.choose(0, 9) } yield TitleSearch(key, rank, rivals)
+    for  key <- genText; rank <- Gen.option(Gen.choose(1, 20)); rivals <- Gen.choose(0, 9)  yield TitleSearch(key, rank, rivals)
 
-  private val genSlot: Gen[SourceData] = for {
+  private val genSlot: Gen[SourceData] = for
     titles        <- Gen.listOfN(5, Gen.option(genText))
     synopsis      <- Gen.option(genText)
     cast          <- genNames
@@ -49,7 +49,7 @@ class SourceDataCodecPropertySpec extends AnyFlatSpec with Matchers with SeededP
     searches      <- Gen.choose(0, 3).flatMap(Gen.listOfN(_, genTitleSearch))
     digest        <- Gen.option(genInt)
     startMinutes  <- Gen.option(Gen.choose(0, 3).flatMap(Gen.listOfN(_, genInt)).map(l => IArray.from(l)))
-  } yield SourceData(
+  yield SourceData(
     title = titles.head, rawTitle = titles(1), originalTitle = titles(2), englishTitle = titles(3), synopsis = synopsis,
     cast = cast, director = director, runtimeMinutes = runtime, releaseYear = year, countries = countries, genres = genres,
     posterUrl = urls.head, filmUrl = urls(1), trailerUrl = urls(2), showtimes = showtimes, language = language,
@@ -82,7 +82,7 @@ class SourceDataCodecPropertySpec extends AnyFlatSpec with Matchers with SeededP
   private def listOf(slot: SourceData, field: String): Seq[String] = field match {
     case "cast" => slot.cast; case "director" => slot.director; case "countries" => slot.countries; case _ => slot.genres
   }
-  private def intOf(slot: SourceData, field: String): Option[Int] = if (field == "runtimeMinutes") slot.runtimeMinutes else slot.releaseYear
+  private def intOf(slot: SourceData, field: String): Option[Int] = if field == "runtimeMinutes" then slot.runtimeMinutes else slot.releaseYear
 
   private val genDouble: Gen[BsonValue]  = Gen.choose(-1e6, 1e6).map(new BsonDouble(_))
   private val genBoolean: Gen[BsonValue] = Gen.oneOf(true, false).map(new BsonBoolean(_))
@@ -114,7 +114,7 @@ class SourceDataCodecPropertySpec extends AnyFlatSpec with Matchers with SeededP
     fields(read(new BsonDocument())) shouldBe fields(SourceData())
     forSeeded(Gen.zip(Gen.oneOf(textFields), genText)) { (field, text) =>
       val back = read(new BsonDocument(field, new BsonString(text)))
-      textFields.foreach(f => textOf(back, f) shouldBe (if (f == field) Some(text) else None))
+      textFields.foreach(f => textOf(back, f) shouldBe (if f == field then Some(text) else None))
       fields(back.copy(title = None, rawTitle = None, originalTitle = None, englishTitle = None, synopsis = None, posterUrl = None,
         filmUrl = None, trailerUrl = None, language = None, ageRating = None)) shouldBe fields(SourceData())
     }
@@ -123,7 +123,7 @@ class SourceDataCodecPropertySpec extends AnyFlatSpec with Matchers with SeededP
   it should "read a text field only from a string, and any other type as absent" in {
     forSeeded(Gen.zip(Gen.oneOf(textFields), genNotAString, genText)) { (field, wrong, text) =>
       val back = read(new BsonDocument(field, wrong).append("synopsis", new BsonString(text)))
-      textOf(back, field) shouldBe (if (field == "synopsis") Some(text) else None)
+      textOf(back, field) shouldBe (if field == "synopsis" then Some(text) else None)
       back.synopsis shouldBe Some(text)
     }
   }

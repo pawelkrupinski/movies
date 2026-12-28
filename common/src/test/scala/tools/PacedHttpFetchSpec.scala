@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import tools.ThePoint.thePoint
 
 class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
@@ -22,7 +22,7 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.EPOCH)   // advanced by hand: pacing is asserted on the recorded sleeps
     val paced    = PacedHttpFetch.perProcess(
       delegate,
-      intervalFor = url => if (url.contains("filmstarts.de")) interval else None,
+      intervalFor = url => if url.contains("filmstarts.de") then interval else None,
       clock       = clock,
       // Sleeping IS the passage of time here: record it and advance the clock,
       // so a second call sees the state a real sleep would have left behind.

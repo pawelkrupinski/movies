@@ -43,7 +43,7 @@ class MongoEnvOverrideStoreSpec extends AnyFlatSpec with Matchers {
       def readAll(): Try[Map[String, String]] = {
         reads += 1
         // the first read is the refresh, taken before the flip is written (building the store reads nothing)
-        if (reads == 1) { readStarted.countDown(); flipDone.await(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
+        if reads == 1 then { readStarted.countDown(); flipDone.await(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
         Success(before)
       }
       def put(key: String, value: String): Try[Unit] = Success(())

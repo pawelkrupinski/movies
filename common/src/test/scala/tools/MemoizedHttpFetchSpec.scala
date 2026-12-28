@@ -8,7 +8,7 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
   /** Records every URL the decorator actually forwards, and answers per URL:
    *  a `404` prefix throws, anything else comes back as the body. */
   private def recordingFetch = new RequestLoggingHttpFetch(url =>
-    if (url.startsWith("404")) throw new HttpStatusException(404, "GET", url, None) else s"body of $url")
+    if url.startsWith("404") then throw new HttpStatusException(404, "GET", url, None) else s"body of $url")
 
   "MemoizedHttpFetch" should "fetch a repeated URL once and replay the body" in {
     val underlying = recordingFetch
@@ -71,7 +71,7 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
   // the second (a stand-in for another URL hashing to a bin a slow request holds) must not run into that bin held.
   it should "not hold the map's bin while a request is in flight" in {
     var fetch: MemoizedHttpFetch = null
-    val underlying = new RequestLoggingHttpFetch(url => if (url == "Aa") fetch.get("BB") else s"body of $url")
+    val underlying = new RequestLoggingHttpFetch(url => if url == "Aa" then fetch.get("BB") else s"body of $url")
     fetch = new MemoizedHttpFetch(underlying)
 
     fetch.get("Aa") shouldBe "body of BB"
@@ -81,7 +81,7 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "ask again for a URL whose first fetch was interrupted, instead of waiting for it for ever" in {
     val asked = new java.util.concurrent.atomic.AtomicInteger
     val fetch = new MemoizedHttpFetch(new RequestLoggingHttpFetch(url =>
-      if (asked.incrementAndGet() == 1) throw new InterruptedException("stopped") else s"body of $url"))
+      if asked.incrementAndGet() == 1 then throw new InterruptedException("stopped") else s"body of $url"))
 
     an[InterruptedException] should be thrownBy fetch.get("a")
     scala.concurrent.Await.result(DedicatedThreads.future(fetch.get("a")), SpecTimeouts.Io) shouldBe "body of a"

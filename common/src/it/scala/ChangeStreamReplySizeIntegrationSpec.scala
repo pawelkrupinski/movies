@@ -28,11 +28,11 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
   private final class Replies extends CommandListener {
     private val getMores = new java.util.concurrent.ConcurrentHashMap[Int, Long]()
     override def commandStarted(event: CommandStartedEvent): Unit =
-      if (event.getCommandName == "getMore") { getMores.put(event.getRequestId, event.getCommand.getInt64("getMore").getValue); () }
+      if event.getCommandName == "getMore" then { getMores.put(event.getRequestId, event.getCommand.getInt64("getMore").getValue); () }
     override def commandSucceeded(event: CommandSucceededEvent): Unit = {
-      if (event.getCommandName == "aggregate" && event.getResponse.containsKey("cursor")) {
+      if event.getCommandName == "aggregate" && event.getResponse.containsKey("cursor") then {
         val cursor = event.getResponse.getDocument("cursor")
-        if (cursor.getString("ns").getValue.endsWith(".screenings")) { streamCursors.add(cursor.getInt64("id").getValue); () }
+        if cursor.getString("ns").getValue.endsWith(".screenings") then { streamCursors.add(cursor.getInt64("id").getValue); () }
       }
       Option(getMores.remove(event.getRequestId)).filter(streamCursors.contains).foreach { _ =>
         largest.accumulateAndGet(tools.ListeningMongo.encodedSize(event.getResponse).toLong, math.max); ()

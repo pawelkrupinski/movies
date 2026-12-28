@@ -54,12 +54,12 @@ object SourceTreeWalks {
       val pathLike = PathLike.matches(literal)
       val lastName = literal.stripSuffix("/").split('/').lastOption.getOrElse("")
       val rule =
-        if (!pathLike || within(declarations, start)) None
-        else if (ModuleRooted.matches(literal) && (!lastName.contains('.') || literal.contains('*')) && rules(Rule.UndeclaredTree))
+        if !pathLike || within(declarations, start) then None
+        else if ModuleRooted.matches(literal) && (!lastName.contains('.') || literal.contains('*')) && rules(Rule.UndeclaredTree) then
           Some(Rule.UndeclaredTree)
-        else if (within(calls, start) && SourceSegment.matches(literal) && !(ModuleRooted.matches(literal) && !literal.contains('$')) &&
-          rules(Rule.TreeFromParts)) Some(Rule.TreeFromParts)
-        else if (literal.contains('$') && SourceSegment.matches(literal) && rules(Rule.InterpolatedPath)) Some(Rule.InterpolatedPath)
+        else if within(calls, start) && SourceSegment.matches(literal) && !(ModuleRooted.matches(literal) && !literal.contains('$')) &&
+          rules(Rule.TreeFromParts) then Some(Rule.TreeFromParts)
+        else if literal.contains('$') && SourceSegment.matches(literal) && rules(Rule.InterpolatedPath) then Some(Rule.InterpolatedPath)
         else None
       rule.map(Offense(_, lineOf(start), literal))
     }
@@ -214,12 +214,12 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
     val files = SourceTrees("*/src").files("").map(_.toString)
     val declarers = sources.filter(_.declared.nonEmpty)
     declarers.size should be > 50
-    val unselected = for {
+    val unselected = for
       declarer <- declarers
       tree     <- declarer.declared
       file     <- files.find(ReaderNames.covers(tree, _)).toSeq
       if !readersOf(file).contains(declarer.path)
-    } yield s"${declarer.path}: $tree ($file)"
+    yield s"${declarer.path}: $tree ($file)"
     thePoint {
       unselected shouldBe empty
     }

@@ -77,12 +77,12 @@ class ProcessAccessLintSpec extends AnyFlatSpec with Matchers {
   private val SpecDirectories = SourceTrees("*/src/test", "*/src/it", "*/src/page").directories
 
   private def sources(directories: Seq[Path]): Seq[Path] =
-    for {
+    for
       dir  <- directories
       file <- Files.walk(dir).iterator().asScala.toSeq
       name  = file.getFileName.toString
       if name.endsWith(".scala") || name.endsWith(".scala.html") || name.endsWith(".java")
-    } yield file
+    yield file
 
   /** Source with block, line, Scaladoc and Twirl comments removed, so a comment that NAMES
    *  the forbidden calls (as this project's comments often do) is not mistaken for one. */
@@ -98,7 +98,7 @@ class ProcessAccessLintSpec extends AnyFlatSpec with Matchers {
                         directories: Seq[Path] = ProductionDirectories): Seq[String] = {
     sources(directories).flatMap { path =>
       val relative = ModuleSources.named(path)
-      if (allowed.contains(relative)) Nil
+      if allowed.contains(relative) then Nil
       else code(Files.readString(path)).linesIterator.zipWithIndex.collect {
         case (line, index) if pattern.findFirstIn(line).isDefined => s"$relative:${index + 1}: ${line.trim}"
       }.toSeq

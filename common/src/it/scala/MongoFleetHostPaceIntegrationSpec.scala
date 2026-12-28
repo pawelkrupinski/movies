@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.MongoFleetHostPace
 
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** The fleet's host paces in Mongo: every worker's take moves the one next slot, and a slot past the horizon is handed
  *  back untaken — what `InMemoryFleetHostPace` does in one process, here across processes. */

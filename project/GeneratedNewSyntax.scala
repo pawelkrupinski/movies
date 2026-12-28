@@ -21,6 +21,20 @@ object GeneratedNewSyntax {
     file
   }
 
+  /**
+   * `names`, sources of the meta-build under `project/` (Scala 2.12 syntax, which sbt needs), as managed test sources of a module under
+   * `-source:future`: each is copied to `out` rewritten, and left alone when `out` already holds that text (no recompile for nothing).
+   */
+  def projectSources(project: File, names: Seq[String], out: File): Seq[File] = {
+    out.mkdirs()
+    names.map { name =>
+      val target  = new File(out, name)
+      val rewrite = rewritten(new String(Files.readAllBytes(new File(project, name).toPath), UTF_8))
+      if (!target.exists || new String(Files.readAllBytes(target.toPath), UTF_8) != rewrite) Files.write(target.toPath, rewrite.getBytes(UTF_8))
+      target
+    }
+  }
+
   /** `text` in the new syntax, as the header says. */
   def rewritten(text: String): String =
     thenAdded(text)
@@ -37,7 +51,7 @@ object GeneratedNewSyntax {
       if (open >= 0) {
         val close = closing(text, open)
         out ++= text.substring(i, open + 1) ++= thenAdded(text.substring(open + 1, close)) ++= ")"
-        if (!text.startsWith(" then", close + 1)) out ++= " then"
+        if (!text.startsWith(" then", close + 1) && !guardsCase(text, close + 1)) out ++= " then"
         i = close + 1
       } else {
         val end = literalEnd(text, i)
@@ -47,6 +61,9 @@ object GeneratedNewSyntax {
     }
     out.toString
   }
+
+  /** Whether the text from `at` goes on with `=>`: the parenthesised condition just closed is a `case` guard, which takes no `then`. */
+  private def guardsCase(text: String, at: Int): Boolean = text.substring(at).dropWhile(_ == ' ').startsWith("=>")
 
   /** The index of the `(` opening the condition of an `if` at `at` (spaces allowed before it), or -1 where `at` starts no such `if`. */
   private def conditionOpen(text: String, at: Int): Int = {

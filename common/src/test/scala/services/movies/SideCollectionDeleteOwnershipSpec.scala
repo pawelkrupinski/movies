@@ -69,7 +69,7 @@ class SideCollectionDeleteOwnershipSpec extends AnyFlatSpec with Matchers {
       val body = scala.io.Source.fromFile(f).mkString
       val deletes  = DeleteCalls.exists(body.contains)
       val sideRefs = SideMentions.filter(body.contains)
-      if (deletes && sideRefs.nonEmpty) Some(f.getPath -> sideRefs) else None
+      if deletes && sideRefs.nonEmpty then Some(f.getPath -> sideRefs) else None
     }
 
     withClue(

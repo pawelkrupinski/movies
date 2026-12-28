@@ -1,6 +1,6 @@
 package integration
 
-import java.lang.reflect.{Array => Arrays, Modifier}
+import java.lang.reflect.{Array as Arrays, Modifier}
 import java.util.IdentityHashMap
 
 /**
@@ -17,14 +17,14 @@ object Reachable {
     outside.foreach(seen.put(_, java.lang.Boolean.TRUE))
     val counts = scala.collection.mutable.HashMap.empty[String, Long]
     val stack  = scala.collection.mutable.Stack[AnyRef](root)
-    while (stack.nonEmpty) {
+    while stack.nonEmpty do {
       val next = stack.pop()
-      if (next != null && seen.put(next, java.lang.Boolean.TRUE) == null) {
+      if next != null && seen.put(next, java.lang.Boolean.TRUE) == null then {
         val cls = next.getClass
         counts.updateWith(cls.getName)(n => Some(n.getOrElse(0L) + 1))
-        if (cls.isArray) {
-          if (!cls.getComponentType.isPrimitive) (0 until Arrays.getLength(next)).foreach(i => stack.push(Arrays.get(next, i)))
-        } else if (entered(cls)) fieldsOf(cls).foreach(f => stack.push(f.get(next)))
+        if cls.isArray then {
+          if !cls.getComponentType.isPrimitive then (0 until Arrays.getLength(next)).foreach(i => stack.push(Arrays.get(next, i)))
+        } else if entered(cls) then fieldsOf(cls).foreach(f => stack.push(f.get(next)))
       }
     }
     counts.toMap

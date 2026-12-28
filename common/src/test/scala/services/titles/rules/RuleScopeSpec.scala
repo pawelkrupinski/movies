@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
  *  per-rule "affected films" preview off `changesRecord == false`, so the split
  *  is behaviour, not documentation. */
 class RuleScopeSpec extends AnyFlatSpec with Matchers {
-  import RuleScope._
+  import RuleScope.*
 
   "changesRecord" should "be true for the scopes that reshape the stored row (display title / documentId)" in {
     PerCinema.changesRecord shouldBe true

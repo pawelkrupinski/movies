@@ -35,7 +35,7 @@ class ShowtimeCodecPropertySpec extends AnyFlatSpec with Matchers with SeededPro
   private val genRoom: Gen[Option[String]]        = Gen.option(genText)
 
   private def showtime(url: Gen[Option[String]]): Gen[Showtime] =
-    for { at <- genDateTime; u <- url; room <- genRoom; format <- genFormat } yield Showtime(at, u, room, format)
+    for  at <- genDateTime; u <- url; room <- genRoom; format <- genFormat  yield Showtime(at, u, room, format)
 
   private val genShowtime: Gen[Showtime] = showtime(Gen.option(genUrl))
 
@@ -45,7 +45,7 @@ class ShowtimeCodecPropertySpec extends AnyFlatSpec with Matchers with SeededPro
     1 -> Gen.choose(0, 5).flatMap(Gen.listOfN(_, genShowtime)))
 
   private val genRow: Gen[StoredScreeningsDto] =
-    for { showtimes <- genShowtimes; key <- Gen.option(genText) }
+    for  showtimes <- genShowtimes; key <- Gen.option(genText) 
     yield StoredScreeningsDto("film|2026\u001fHelios", FilmId("film|2026"), "Helios", showtimes, Instant.parse("2026-09-30T10:00:00Z"), key)
 
   private def written(row: StoredScreeningsDto): BsonDocument = {
@@ -71,7 +71,7 @@ class ShowtimeCodecPropertySpec extends AnyFlatSpec with Matchers with SeededPro
     forSeeded(genRow) { row =>
       val document = written(row)
       val urls     = row.showtimes.flatMap(_.bookingUrl)
-      if (document.containsKey("bookingUrlPrefix")) {
+      if document.containsKey("bookingUrlPrefix") then {
         val prefix = document.getString("bookingUrlPrefix").getValue
         prefix should not be empty
         urls.size should be >= 2
@@ -100,7 +100,7 @@ class ShowtimeCodecPropertySpec extends AnyFlatSpec with Matchers with SeededPro
       val document = written(row)
       val reversed = new BsonDocument()
       document.entrySet.asScala.filterNot(_.getKey == "bookingUrlPrefix").foreach(e => reversed.put(e.getKey, e.getValue))
-      if (document.containsKey("bookingUrlPrefix")) reversed.put("bookingUrlPrefix", document.get("bookingUrlPrefix"))
+      if document.containsKey("bookingUrlPrefix") then reversed.put("bookingUrlPrefix", document.get("bookingUrlPrefix"))
       read(reversed) shouldBe row
       read(document) shouldBe row
     }

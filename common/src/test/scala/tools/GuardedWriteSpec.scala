@@ -32,7 +32,7 @@ class GuardedWriteSpec extends AnyFlatSpec with Matchers {
     val outcome = GuardedWrite(3) { () =>
       reads += 1
       val read = (row.version, row.value)
-      if (reads == 1) row.writeOver(row.version, "other")   // lands between this read and its write
+      if reads == 1 then row.writeOver(row.version, "other")   // lands between this read and its write
       read
     }(s => Some(s._2 + "+mine"))((s, next) => row.writeOver(s._1, next))
     outcome shouldBe GuardedWrite.Landed("other+mine")

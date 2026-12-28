@@ -18,7 +18,7 @@ import services.UptimeMonitor
 
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Await
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Live test of `tools.MongoTtlIndex` against a real mongod, because the whole

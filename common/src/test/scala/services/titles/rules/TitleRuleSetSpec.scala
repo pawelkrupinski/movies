@@ -10,7 +10,7 @@ import tools.ThePoint.thePoint
  *  application, disabled / invalid-pattern no-ops, ordering, and the
  *  install/reset swap on `TitleNormalizer`. */
 class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
-  import RuleScope._
+  import RuleScope.*
 
   private def rule(id: String, scope: RuleScope, pattern: String, repl: String,
                    reach: MatchReach = MatchReach.FirstMatch, order: Int = 10, state: RuleState = RuleState.Enabled,

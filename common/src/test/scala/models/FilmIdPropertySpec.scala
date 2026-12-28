@@ -17,14 +17,14 @@ class FilmIdPropertySpec extends AnyFlatSpec with Matchers with SeededProperties
   private val genTitle: Gen[String] =
     Gen.choose(0, 10).flatMap(Gen.listOfN(_, Gen.oneOf("a", "b", "Z", " ", "ł", "日", "|", "#", "🎬"))).map(_.mkString)
   private val genYear: Gen[Option[Int]] = Gen.option(Gen.oneOf(1931, 1995, 2026))
-  private val genKey: Gen[CacheKey]     = for { title <- genTitle; year <- genYear } yield CacheKey(title, year, _.toLowerCase(Locale.ROOT).trim)
+  private val genKey: Gen[CacheKey]     = for  title <- genTitle; year <- genYear  yield CacheKey(title, year, _.toLowerCase(Locale.ROOT).trim)
 
   private val CandidateBudget = 50
 
   /** `taken` that fails the test after `CandidateBudget` asks: a `fresh` that never settles is a failure, not a hang. */
   private def bounded(taken: FilmId => Boolean): FilmId => Boolean = {
     val asked = java.util.concurrent.atomic.AtomicInteger(0)
-    id => { if (asked.incrementAndGet() > CandidateBudget) fail(s"fresh asked for more than $CandidateBudget candidates"); taken(id) }
+    id => { if asked.incrementAndGet() > CandidateBudget then fail(s"fresh asked for more than $CandidateBudget candidates"); taken(id) }
   }
 
   /** The ids `key` is handed out in order: the first, then the one after it once the first is taken, and so on. */

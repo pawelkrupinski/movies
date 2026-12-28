@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.RequestLoggingHttpFetch
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class MongoCachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 

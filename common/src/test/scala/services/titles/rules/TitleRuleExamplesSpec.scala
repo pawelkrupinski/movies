@@ -8,13 +8,13 @@ import org.scalatest.matchers.should.Matchers
 class TitleRuleExamplesSpec extends AnyFlatSpec with Matchers {
 
   "Every row of the table" should "read each of its examples as the example says" in {
-    val misread = for {
+    val misread = for
       row             <- TitleRuleTable.rows
       rules            = TitleRuleExamples.ruleSet(TitleRuleExamples.countryOf(row.rule))
       (input, wanted) <- row.examples
       read             = TitleRuleExamples.reading(row.rule, rules, input)
       if read != wanted
-    } yield s"${row.rule.id}: '$input' reads '$read', the example says '$wanted'"
+    yield s"${row.rule.id}: '$input' reads '$read', the example says '$wanted'"
     misread shouldBe empty
   }
 
