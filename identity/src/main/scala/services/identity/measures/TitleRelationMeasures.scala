@@ -96,13 +96,10 @@ private[identity] object TitleRelationMeasures {
     !t.text.contains(':') && t.afterArticle.exists(rest => rest.sizeIs >= 3 && ls.exists(a => !a.text.contains(':') && a.words == rest))
   /** How the listing's shapes contain the film's titles ([[containment]]) — those the listing's qualifiers leave
    *  ([[Qualifiers.of]]) — when no title names it whole: a segment also where the billing names a house's season
-   *  production or bills works of two titles. None when the qualifiers leave no title. */
+   *  production or bills works of two titles. */
   private def containedIn(l: MeasuredListing, f: Film, houses: Option[BannerHouses], qualifiers: Qualifiers): Option[Category] = {
-    val all = f.forms
-    lazy val qualifying = qualifiers.of(l)
-    val fs  = if (qualifiers.companions.isEmpty) all else all.filterNot(t => qualifying(t.yearless))
-    if (fs.isEmpty) None
-    else containment(l.ownForms, l.shapeKeys, fs,
+    val qualifying = qualifiers.of(l) // empty while no record bills a piece beside another: nothing is filtered then
+    containment(l.ownForms, l.shapeKeys, f.forms.filterNot(t => qualifying(t.yearless)),
       houses.isDefined && StageRelays.namesSeasonProduction(l, f) || StageRelays.billing(l, f).exists(houses.getOrElse(BannerHouses.Unknown).same) ||
         billsWorksOfTwoTitles(l, f), l.shapeWords, l.undecoratedWords)
   }
