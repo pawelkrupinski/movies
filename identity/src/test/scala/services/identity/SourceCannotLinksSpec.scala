@@ -104,4 +104,17 @@ class SourceCannotLinksSpec extends AnyFlatSpec with Matchers {
     family.stages.families.scopeOf(keptLinkedNode).overruled(keptLinkedNode) should not be empty                    // though its feed link is overruled alike
     thePoint { sourceLinks(family).keptBesideOverruled(meuresNode, linkedNode) shouldBe false }
   }
+
+  "The edges between two same-titled nodes" should "leave out the title link a pin of each to another film refuses" in {
+    val (first, second) = (listing(KinoMikro, "Lalka"), listing(KinoOaza, "Lalka"))
+    val films = Seq(F(1, "Lalka", 2026, "Maciej Kawalski", 151), F(2, "Lalka", 1968, "Wojciech Has", 159))
+    def mustReasons(pins: Seq[services.identity.vocabulary.Pin]) = {
+      val staged = new StagedFamily(Seq(first, second), films, pins = pins)
+      val edges  = new ConstraintEdges(staged.stages.scoring, staged.stages.families, staged.stages.links, staged.stages.ablation)
+      edges.of(Seq(first, second).map(staged.node), _ => None).filter(_.must).map(_.reason)
+    }
+    def pinned(listed: Listing, film: Int) = services.identity.vocabulary.Pin(Seq(listed.key), services.identity.vocabulary.PinClaim.IsFilm(TmdbId(film)), "spec", "a pin", java.time.Instant.EPOCH)
+    mustReasons(Nil) should contain(ConstraintEdges.SameTitle)
+    thePoint { mustReasons(Seq(pinned(first, 1), pinned(second, 2))) should not contain ConstraintEdges.SameTitle }
+  }
 }
