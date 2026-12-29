@@ -38,7 +38,7 @@ TABLE = f"{VENDOR}/VENDORED.tsv"
 # the JS/TS quality gate's node package (python3 -m ratchets.js_quality runs its report.js), the pinned pyright package
 # (ratchets.pyright_run installs it once per lock), the parity harness and the licence
 # (the library keeps no consumer's expected differences since v0.9.0).
-PATHS = ("python/ratchets", "defaults", "sbt", "jvm/src/main", "jvm/build.sbt", "node/js-quality", "node/pyright", "bin/parity", "LICENSE")
+PATHS = ("python/ratchets", "defaults", "sbt", "jvm/src/main", "jvm/test-support", "jvm/build.sbt", "node/js-quality", "node/pyright", "bin/parity", "LICENSE")
 TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 IGNORED = ("__pycache__",)
@@ -70,6 +70,8 @@ MOVED: Dict[str, str] = {
     "scripts/ci/config_quality_ratchet.py": "ratchets.file_quality",
     "scripts/ci/config_quality_report.py": "ratchets.file_quality (scripts/ci/file_quality_report.py is movies' entry)",
     "scripts/ci/js_quality_ratchet.py": "ratchets.js_quality (the registry's quality-language js row)",
+    "testkit/src/main/scala/tools/ThePoint.scala": "ratchets.testsupport.ThePoint (vendor/ratchets/jvm/test-support, build.sbt's ratchetsTestSupport)",
+    "testkit/src/main/scala/tools/Equivalence.scala": "ratchets.testsupport.Equivalence (vendor/ratchets/jvm/test-support, build.sbt's ratchetsTestSupport)",
     "scripts/js-quality/clones.js": "vendor/ratchets/node/js-quality/clones.js",
     "scripts/js-quality/coupling.js": "vendor/ratchets/node/js-quality/coupling.js",
     "scripts/js-quality/facts.js": "vendor/ratchets/node/js-quality/facts.js",

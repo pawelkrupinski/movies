@@ -45,7 +45,7 @@ object LoopQueries {
   def of(tree: Tree): Seq[Safety.Finding] = {
     val repositories = declaredRepositories(tree)
     val nodes = SourceRules.code(tree)
-    nodes.flatMap(node => loopBody(node).filterNot(_ => isSingleValued(node))).flatMap(SourceRules.code).collect {
+    nodes.flatMap(node => loopOf(node).filterNot(_.subject.exists(isSingleValue(_, node))).toSeq.flatMap(_.bodies)).flatMap(SourceRules.code).collect {
       case call @ Term.Apply.After_4_6_0(Term.Select(receiver, _), _) if isRepository(receiver, repositories) =>
         (call.pos.start, Safety.Finding(SourceRules.lineOf(call), s"${call.fun.syntax}(...) in a loop"))
     }.distinctBy(_._1).map(_._2)
@@ -71,16 +71,6 @@ object LoopQueries {
   private val SingleValueConstructors = Set("Option", "Some", "None", "Left", "Right", "Try", "Success", "Failure")
   private val SingleValueEffects = Set("succeed", "attempt", "fromOption", "fromEither", "fromTry", "when")
   private val SingleValuePassThrough = Set("map", "filter", "filterNot", "flatMap", "orElse", "collect", "flatten")
-
-  /** A loop call whose subject (the receiver, or the first argument list of a curried `ZIO.foreach(x)(f)`) is visibly one value at most. */
-  private def isSingleValued(node: Tree): Boolean = {
-    val subject = node match {
-      case Term.Apply.After_4_6_0(Term.Apply.After_4_6_0(Term.Select(_, _), first), _) => first.values.headOption
-      case Term.Apply.After_4_6_0(Term.Select(receiver, _), _)                         => Some(receiver)
-      case _                                                                            => None
-    }
-    subject.exists(isSingleValue(_, node))
-  }
 
   private def isSingleValue(term: Term, site: Tree): Boolean = term match {
     case Term.Name(name) if name == "None"                                  => true
@@ -111,12 +101,16 @@ object LoopQueries {
     SourceRules.code(scope).collect { case v: Defn.Val if v.pats.exists { case Pat.Var(n) => n.value == name; case _ => false } => v.rhs }
   }
 
-  /** The lambda bodies a loop combinator of this node runs. */
-  private def loopBody(node: Tree): Seq[Tree] = node match {
-    case Term.Apply.After_4_6_0(fun, arguments) if isLoop(fun) => arguments.values.flatMap(lambdaBody)
-    case Term.Apply.After_4_6_0(Term.Apply.After_4_6_0(fun, _), arguments) if isLoop(fun) =>
-      arguments.values.flatMap(lambdaBody)
-    case _ => Nil
+  /** A loop call's subject (the receiver, or the first argument list of a curried `ZIO.foreach(x)(f)`) and the lambda bodies it runs. */
+  private final case class Loop(subject: Option[Term], bodies: Seq[Tree])
+
+  /** The loop combinator this node is, if it is one. */
+  private def loopOf(node: Tree): Option[Loop] = node match {
+    case Term.Apply.After_4_6_0(fun @ Term.Select(receiver, _), arguments) if isLoop(fun) =>
+      Some(Loop(Some(receiver), arguments.values.flatMap(lambdaBody)))
+    case Term.Apply.After_4_6_0(Term.Apply.After_4_6_0(fun @ Term.Select(_, _), first), arguments) if isLoop(fun) =>
+      Some(Loop(first.values.headOption, arguments.values.flatMap(lambdaBody)))
+    case _ => None
   }
 
   private def isLoop(fun: Term): Boolean = fun match {

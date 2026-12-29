@@ -16,7 +16,7 @@ private[bytecode] object ExemptionSlackText {
 
   private def estimate(s: Slack): String =
     s"${s.fanOut} -> ${if (s.folds) "fold away" else s.after.toString}" +
-      (if (s.suggested.isEmpty) "" else s", sum ${if (s.sum > 0) "+" else ""}${s.sum}")
+      (if (s.suggested.isEmpty) "" else s", sum ${s.sum}")
 
   private def summary(slacks: Seq[Slack], limit: Int): String = {
     val within = slacks.filter(_.after <= limit)

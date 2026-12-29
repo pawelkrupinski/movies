@@ -105,12 +105,13 @@ object FamilyTypes {
     */
   def logicPlaces(body: Tree): Seq[Place] = body
     .collect {
-      case m: Term.Match => placeOf(m.tokens.find(_.is[Token.KwMatch]).fold(m.pos)(_.pos))
+      case m: Term.Match => m.tokens.find(_.is[Token.KwMatch]).toSeq.map(keyword => placeOf(keyword.pos))
       case t @ (_: Term.If | _: Term.Try | _: Term.TryWithHandler | _: Term.PartialFunction | _: Term.While |
           _: Term.Do | _: Term.For | _: Term.ForYield | _: Case) =>
-        placeOf(t.pos)
-      case i: Term.ApplyInfix if !DataOperators(i.op.value) => placeOf(i.op.pos)
+        Seq(placeOf(t.pos))
+      case i: Term.ApplyInfix if !DataOperators(i.op.value) => Seq(placeOf(i.op.pos))
     }
+    .flatten
     .distinct
     .sortBy(p => (p.line, p.column))
 

@@ -158,7 +158,7 @@ object ExemptionStatus {
     /** One row judged: a stale row of a measured kind stays stale (and joins `away`) only if the measure without it and
       * `away` raises nothing over `withAll`.
       */
-    private def step(present: Seq[Exemption], withAll: Map[(String, String), String])(judged: Judged, status: Status): Judged =
+    private def step(present: Seq[Exemption], withAll: Map[(String, String), Int])(judged: Judged, status: Status): Judged =
       if (status.verdict != Verdict.Stale || !MeasuredKinds(status.row.kind)) judged.copy(done = status :: judged.done)
       else
         raised(withAll, valuesOf(Exemptions(present.diff(status.row :: judged.away)))) match {
@@ -172,30 +172,21 @@ object ExemptionStatus {
     }
 
     /** `kind key value` of every row the measure writes under `of` (the limits aside: no exemption moves one). */
-    private def valuesOf(of: Exemptions): Map[(String, String), String] =
+    private def valuesOf(of: Exemptions): Map[(String, String), Int] =
       (CouplingBaseline.baselineRows(graph, limits, None, of) ++
         DataCoupling.baselineRows(DataCoupling.all(measure.data, of), of)).flatMap { line =>
         line.split("\\t", -1) match {
-          case Array(kind, key, value) if kind != "limit" => Some((kind, key) -> value)
+          case Array(kind, key, value) if kind != "limit" => Some((kind, key) -> value.toInt)
           case _                                          => None
         }
       }.toMap
 
     /** The rows of `after` that are new or higher than in `before`, sorted. */
-    private def raised(before: Map[(String, String), String], after: Map[(String, String), String]): Seq[String] =
+    private def raised(before: Map[(String, String), Int], after: Map[(String, String), Int]): Seq[String] =
       after.toSeq.collect {
-        case ((kind, key), value) if rose(before.get((kind, key)), value) =>
-          s"$kind $key ${before.getOrElse((kind, key), "(new)")} -> $value"
+        case ((kind, key), value) if before.get((kind, key)).forall(_ < value) =>
+          s"$kind $key ${before.get((kind, key)).fold("(new)")(_.toString)} -> $value"
       }.sorted
-
-    private def rose(before: Option[String], after: String): Boolean = before match {
-      case None => true
-      case Some(was) =>
-        (was.toIntOption, after.toIntOption) match {
-          case (Some(w), Some(a)) => a > w
-          case _                  => was != after
-        }
-    }
 
     private def distance(row: Exemption): Status = {
       if (!packageNames.exists(row.matches)) gone(row, "no package matches")

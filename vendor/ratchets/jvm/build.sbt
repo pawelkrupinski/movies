@@ -24,6 +24,9 @@ libraryDependencies ++= Seq(
   "io.circe"                   %% "circe-generic" % circeVersion        % Test
 )
 
+// TEST SUPPORT (jvm/test-support/scala, README "Test support"): sources a consumer adds to its own test sources, compiled here as test sources so
+// their specs run; not on the measures' surface (api-snapshot.txt) and not measured by measureSelf.
+Test / unmanagedSourceDirectories += baseDirectory.value / "test-support" / "scala"
 Test / fork := true
 // THE SPECS RUN FROM A DIRECTORY THAT HOLDS NO SOURCE: a consumer runs them from its own module, never from jvm/, so a spec that reads a
 // path relative to the working directory (v0.35.1's CouplingLimitsSpec read src/main/scala/... and failed core's unit job) goes red

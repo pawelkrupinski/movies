@@ -195,7 +195,7 @@ object ValueClassLambdas {
     /** A `for` is `map`/`foreach` of a lambda over its last generator, if only guards follow that generator. */
     private def forShape(whole: Tree, enums: List[Enumerator], body: Term, scope: Scope): Seq[Hit] = {
       val lastGenerator = enums.lastIndexWhere(_.is[Enumerator.Generator])
-      val rest = if (lastGenerator < 0) Nil else enums.drop(lastGenerator + 1)
+      val rest = enums.drop(lastGenerator + 1)
       enums.lift(lastGenerator) match {
         case Some(Enumerator.Generator(Pat.Var(name), _)) if rest.forall(_.is[Enumerator.Guard]) =>
           shapeOf(whole, List(name.value), body, scope ++ scopeOf(enums, scope))

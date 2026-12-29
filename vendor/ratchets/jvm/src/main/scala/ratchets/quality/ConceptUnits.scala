@@ -196,8 +196,7 @@ object ConceptUnits {
         case _: Lit.Boolean                                                                           => "<bool>"
         case _: Lit.Null                                                                              => "<null>"
         case _: Lit.Unit                                                                              => "<unit>"
-        case _: Lit.Int | _: Lit.Long | _: Lit.Double | _: Lit.Float | _: Lit.Byte | _: Lit.Short     => "<num>"
-        case _                                                                                        => "<lit>"
+        case _                                                                                        => "<num>" // the rest: Int, Long, Double, Float, Byte, Short
       }
     }
 

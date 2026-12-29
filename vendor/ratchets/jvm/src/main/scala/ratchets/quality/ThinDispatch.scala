@@ -54,11 +54,13 @@ object ThinDispatch {
     * `Status.Failure`) is the user's type (v0.41.1). A name imported from such an object and written bare still reads
     * as the library's.
     */
-  private def library(t: Term): Boolean = t match {
-    case n: Term.Name   => Library(n.value)
-    case s: Term.Select    => Library(s.name.value) && standardPath(s.qual)
-    case a: Term.ApplyType => library(a.fun)
-    case _                 => false
+  private def library(t: Term): Boolean = callee(t).exists(Library) && standardQualified(t)
+
+  /** Whether a callee's qualifier is the standard library's path, or it has none (a bare name). */
+  private def standardQualified(t: Term): Boolean = t match {
+    case s: Term.Select    => standardPath(s.qual)
+    case a: Term.ApplyType => standardQualified(a.fun)
+    case _                 => true
   }
 
   private def standardPath(t: Term): Boolean = t match {
