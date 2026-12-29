@@ -79,6 +79,15 @@ class SourceCannotLinksSpec extends AnyFlatSpec with Matchers {
     thePoint { denies(Some(2023), None, held = Some(TmdbId(2))) shouldBe false }
   }
 
+  it should "be kept apart whichever of the two the family lists first: the edge reads the pair either way round" in {
+    val family = new StagedFamily(Seq(linkedFasching, reusedFasching), fasching)
+    val edges  = new ConstraintEdges(family.stages.scoring, family.stages.families, family.stages.links, family.stages.ablation)
+    val (linked, other) = (family.node(linkedFasching), family.node(reusedFasching))
+    def reasons(members: Seq[services.identity.measures.EvidenceNode]) = edges.of(members, _ => None).filterNot(_.must).map(_.reason)
+    reasons(Seq(linked, other)) should contain(ConstraintEdges.ReusedPageApart)
+    thePoint { reasons(Seq(other, linked)) should contain(ConstraintEdges.ReusedPageApart) }
+  }
+
   // DE "Eternity" (KeptOverruledApartSpec): Caligari's kept kinoheld listing of Freyne's film never joins the bare "Eternity" Cineamo links
   // to it once the title's present sources (Zazie's, kinoheld's, crediting Meures) overrule that link.
   "A kept listing" should "keep apart from a node whose feed link the present sources overrule, and from no other" in {
