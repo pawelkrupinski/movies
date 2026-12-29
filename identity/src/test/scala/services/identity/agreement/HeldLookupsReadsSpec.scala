@@ -93,4 +93,24 @@ class HeldLookupsReadsSpec extends AnyFlatSpec with Matchers {
     read(Answer.Failed) shouldBe ((Some(Answer.Failed), Set.empty))
     read(Answer.Known(Some(lalka)), day = Answer.Unknown) shouldBe ((Some(Answer.Known(Some(lalka))), Set.empty))
   }
+
+  "a page's presence over held lookups" should "be the lookups' own, read as the key says" in {
+    def pageOf(has: Boolean) = new ForwardingIdentityLookups(new FilmTable(Nil, SingleCountryNormalizer.titleNormalizer)) {
+      override def hasDetail(l: Listing): Boolean = has
+    }
+    def held(has: Boolean) = HeldAnswers.rounds(KeySource.read(sourceOver(pageOf(has), None))) { answers =>
+      new HeldLookups(answers, Dependency.Via.Venues, mutable.Map.empty).hasDetail(listing)
+    }._1
+    (held(has = true), held(has = false)) shouldBe ((true, false))
+    (HeldLookups.HasPage(Dependency.Via.Venues, listing).readFrom(pageOf(has = true)), HeldLookups.HasPage(Dependency.Via.Venues, listing).readFrom(pageOf(has = false))) shouldBe ((true, false))
+  }
+
+  "lookups blind to a catalogue entry" should "read a listing whose page is a listings site's entry as having none" in {
+    val has    = new ForwardingIdentityLookups(new FilmTable(Nil, SingleCountryNormalizer.titleNormalizer)) {
+      override def hasDetail(l: Listing): Boolean = true
+    }
+    val blind  = new CatalogueBlind(has)
+    val entry  = listing.copy(page = Some("https://www.flicks.co.uk/movie/lalka/"))
+    (blind.hasDetail(listing), blind.hasDetail(entry), has.hasDetail(entry)) shouldBe ((true, false, true))
+  }
 }
