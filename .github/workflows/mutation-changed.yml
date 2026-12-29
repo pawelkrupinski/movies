@@ -124,6 +124,9 @@ jobs:
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
         # At most 12 files (mutation_changed.MAX_FILES); lower to about twice the measured run once runs have measured it.
         timeout-minutes: 300
+        permissions:
+            contents: read
+            actions: write  # deletes the older stryker4s-compile cache entries, this job alone
         steps:
             - uses: actions/checkout@v5
             - uses: ./.github/actions/job-telemetry
@@ -152,10 +155,12 @@ jobs:
               if: needs.plan.outputs.integration == 'true'
               run: scripts/ci/in-background.sh wait mongo-start 240
             # compile kept: the previous run's mutated compile (<module>/target/stryker4s-compile, code_reports.STRYKER_COMPILE),
-            # restored from the newest entry and saved anew under this run's id after it.
+            # restored from the newest entry and saved anew under this run's id after it; the save is its own step so the
+            # entries it leaves behind can be pruned right after (scripts/ci/prune_stryker_cache.py: ~15 MB a run filled
+            # the repository's 10 GB cache and evicted Main's sbt target caches).
             - name: The previous mutated compile
               if: inputs.compile != 'fresh'
-              uses: actions/cache@v5
+              uses: actions/cache/restore@v5
               with:
                   path: '*/target/stryker4s-compile'
                   key: stryker4s-compile-${{ runner.os }}-${{ github.run_id }}
@@ -183,6 +188,20 @@ jobs:
                   grep -v '^::' target/mutation-changed.md >> "$GITHUB_STEP_SUMMARY" || true
                   grep '^::' target/mutation-changed.md || true
                   exit "$status"
+            - name: Save this run's mutated compile
+              if: ${{ success() && inputs.compile != 'fresh' }}
+              uses: actions/cache/save@v5
+              with:
+                  path: '*/target/stryker4s-compile'
+                  key: stryker4s-compile-${{ runner.os }}-${{ github.run_id }}
+            - name: Keep only the newest mutated compiles in the Actions cache
+              if: ${{ success() && inputs.compile != 'fresh' }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  python3 -B scripts/ci/prune_stryker_cache.py --repository "$GITHUB_REPOSITORY" \
+                      --prefix "stryker4s-compile-$RUNNER_OS-" --saved "stryker4s-compile-$RUNNER_OS-$GITHUB_RUN_ID" --keep 2 \
+                      | tee -a "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v6
               if: ${{ !cancelled() }}
               with:

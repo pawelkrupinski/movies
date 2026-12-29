@@ -16,7 +16,8 @@ THE FAKE (CLAUDE.md, "Side effects live at the leaves"): `GitHub(InMemoryGh(api=
 above is GitHub's own, shared; only the boundary differs. InMemoryGh is a runner answering `gh` as GitHub would from
 what it holds: `api <path> [--jq <path>]` (a JSON value per path; the jq paths the tools use: `.a.b`, `.[]`,
 `.a[].b`), `release view <tag> --json assets`, `release download <tag> -p <asset> -O <dest>`, `release upload <tag>
-<path>` (refused when the release holds the name); anything else exits 1
+<path>` (refused when the release holds the name), `cache list [--key <prefix>] [-L n] --json ...` (newest first)
+and `cache delete <id>` over `caches`; anything else exits 1
 saying it is not held. tool_github_contract_test.py holds GitHub alike over it and over a real `gh` process."""
 from __future__ import annotations
 
@@ -204,7 +205,9 @@ class InMemoryGh:
     """A runner answering `gh` from memory: `api` paths -> JSON values, releases -> {asset name: bytes}."""
 
     def __init__(self, api: Optional[Mapping[str, Any]] = None,
-                 releases: Optional[Mapping[str, Mapping[str, bytes]]] = None) -> None:
+                 releases: Optional[Mapping[str, Mapping[str, bytes]]] = None,
+                 caches: Optional[Sequence[Mapping[str, Any]]] = None) -> None:
+        self.caches: List[Dict[str, Any]] = [dict(c) for c in (caches or [])]  # id, key, createdAt, sizeInBytes
         self.api: Dict[str, Any] = dict(api or {})
         self.releases: Dict[str, Dict[str, bytes]] = {k: dict(v) for k, v in (releases or {}).items()}
         self.asked: List[List[str]] = []  # every gh argv it answered
@@ -235,7 +238,25 @@ class InMemoryGh:
             if assets is None:
                 return Reply(1, "", "release not found\n")
             return self.release_answer(assets, args, jq)
+        if args[:2] == ["cache", "list"]:
+            return self.cache_list(args)
+        if args[:2] == ["cache", "delete"] and len(args) > 2:
+            return self.cache_delete(args[2])
         return Reply(1, "", f"InMemoryGh: `gh {' '.join(args)}` is not held\n")
+
+    def cache_list(self, args: List[str]) -> "Reply":
+        """The caches whose key starts with --key, newest first, at most -L of them, as JSON."""
+        prefix = args[args.index("--key") + 1] if "--key" in args else ""
+        limit = int(args[args.index("-L") + 1]) if "-L" in args else 30
+        held = sorted((c for c in self.caches if str(c["key"]).startswith(prefix)), key=lambda c: str(c["createdAt"]), reverse=True)
+        return Reply(0, json.dumps(held[:limit]) + "\n", "")
+
+    def cache_delete(self, ident: str) -> "Reply":
+        kept = [c for c in self.caches if str(c["id"]) != ident]
+        if len(kept) == len(self.caches):
+            return Reply(1, "", "gh: Not Found (HTTP 404)\n")
+        self.caches = kept
+        return Reply(0, "", "")
 
     def api_answer(self, path: str, jq: Optional[str]) -> "Reply":
         if path not in self.api:
