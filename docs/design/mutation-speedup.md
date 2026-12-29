@@ -75,8 +75,17 @@ step summary's `specs run:` line says which). The cold-cache run shows narrowing
 The 4-runner run DISAGREES with the baseline on 39 mutants: 33 Survived became Timeout (a mutant's tests, slowed by
 four JVMs on the runner's 4 cores, passed the global timeout of 3 min 16 s), 1 Killed became Survived, 2 Survived
 became Killed, 2 Timeout Survived and 1 Timeout Killed. So 4 test-runners is NOT adopted: code-reports stays at 2
-(`test-runners` input). The compile alone is measured by a 2-runner kept run (below, when recorded).
+(`test-runners` input).
+
+The compile alone, 2 test-runners with compile kept (run 52469695646, the cache of 52458939704): 23 main sources
+compiled, mutant phase 77.2 min (runner noise against 72.5: the initial run's net time was 3 min 39 s against 2 min
+6 s), and 4 statuses differ from the baseline: 3 Timeouts became Survived (2) or Killed (1), and
+`ObservationReads.scala:81` `if readers.get(key) eq held` replaced by `true` was Killed in the baseline (by "an index of
+searches alone should keep a search's keys, ...") and Survived in both kept runs. That replacement differs only when
+a concurrent remove races the add, so its kill is a race the test catches only sometimes, not a stale compile (the
+file's 30 other mutants agree). Finding for the identity tests: that mutant needs a deterministic test (a fake map
+whose `get` answers another holder once). The kept compile is adopted for the weekly row only by its `compile` input.
 
 probe: the step summaries and `report.json` statuses of the runs above (`gh run download <id>`), and the stamped sbt log lines of each run's artifact
 base: 2026-12-29 run 52450709838, 643 s of sbt, 17 Killed; run 52445120944, 72.5 min mutant phase, 887 mutants
-after: 2026-12-29 run 52459803985, 140 s, 17 Killed identical; run 52458939704, 56.2 min but 39 statuses differ (rejected)
+after: 2026-12-29 run 52459803985, 140 s, 17 Killed identical; run 52458939704, 56.2 min but 39 statuses differ (rejected); run 52469695646, 23 sources compiled, 4 statuses differ (3 timeouts, 1 racy kill)
