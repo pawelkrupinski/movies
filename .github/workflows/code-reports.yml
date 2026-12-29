@@ -67,8 +67,8 @@ on:
                 default: ''
             # THE MEASURED SPEEDUPS (docs/design/mutation-speedup.md): the defaults until a dispatch's numbers, every mutant's
             # status unchanged against a default run of the same row, move them.
-            concurrency:
-                description: Test runners a mutation row starts (empty is 2)
+            test-runners:
+                description: Test runners a mutation row starts, Stryker's concurrency (empty is 2)
                 required: false
                 type: string
                 default: ''
@@ -297,7 +297,7 @@ jobs:
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
                   MONGODB_DB: kinowo
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
-                  CONCURRENCY: ${{ inputs.concurrency }}
+                  CONCURRENCY: ${{ inputs.test-runners }}
                   COMPILE: ${{ inputs.compile }}
               run: |
                   mkdir -p target
@@ -313,7 +313,7 @@ jobs:
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
                   MONGODB_DB: kinowo
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
-                  CONCURRENCY: ${{ inputs.concurrency }}
+                  CONCURRENCY: ${{ inputs.test-runners }}
                   COMPILE: ${{ inputs.compile }}
               run: |
                   mkdir -p target

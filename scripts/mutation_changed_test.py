@@ -59,6 +59,22 @@ class Stryker(RecordingRunner):
         return [list(c.argv) for c in self.commands if c.argv[-1].endswith("/stryker")]
 
 
+class Downloading(Stryker):
+    """A Stryker whose `gh run download` of an artifact `artifacts` names writes its report.json; others download none."""
+
+    def __init__(self, files: Files, reports: Sequence[str], artifacts: Mapping[str, str]) -> None:
+        super().__init__(files, reports)
+        self.artifacts = dict(artifacts)
+
+    def ran(self, command: Command) -> int:
+        if command.argv[:3] == ["gh", "run", "download"]:
+            found = [self.artifacts[a] for a in command.argv if a in self.artifacts]
+            for text in found:
+                self.files.write_text(f"{command.argv[-1]}/stryker4s-report/2026-12-21/report.json", text)
+            return 0
+        return super().ran(command)
+
+
 def run_tool(argv: Sequence[str], files: Files, runner: RecordingRunner, git: InMemoryGitRepo,
              runs: Optional[List[Dict[str, Any]]] = None) -> Tuple[int, List[str]]:
     out = io.StringIO()
@@ -208,12 +224,7 @@ class NarrowedSpecsTest(unittest.TestCase):
         files = Files.in_memory()
         shard = covered_report({IDENTITY_FILE: ["services.identity.RuleSpec"]})
 
-        class Downloading(Stryker):
-            def ran(self, command: Command) -> int:
-                if command.argv[:3] == ["gh", "run", "download"]:
-                    self.files.write_text(f"{command.argv[-1]}/stryker4s-report/2026-12-21/report.json", shard)
-                return super().ran(command)
-        runner = Downloading(files, [report({})])
+        runner = Downloading(files, [report({})], {"mutation-report-identity-7of12": shard})
         coverage = json.dumps({"identity": {"rows": [{"name": "identity-7of12", "run": "42"}], "tests": ["s.NewSpec"]}})
         code, lines = run_tool(["run", "--selection", json.dumps({"identity": [IDENTITY_FILE]}), "--sbt", "sbt", "--log", "/log",
                                 "--out", "out", "--coverage", coverage, "--repository", "o/r"], files, runner, InMemoryGitRepo())
@@ -262,12 +273,7 @@ class PreviousReportTest(unittest.TestCase):
     def test_the_run_downloads_each_module_s_report_and_hands_it_to_the_fork_one_missing_loses_only_the_order(self) -> None:
         files = Files.in_memory()
 
-        class Downloading(Stryker):
-            def ran(self, command: Command) -> int:
-                if command.argv[:3] == ["gh", "run", "download"] and "mutation-report-base" in command.argv:
-                    self.files.write_text(f"{command.argv[-1]}/stryker4s-report/2026-12-21/report.json", report({}))
-                return super().ran(command)
-        runner = Downloading(files, [report({}), report({})])
+        runner = Downloading(files, [report({}), report({})], {"mutation-report-base": report({})})
         previous = json.dumps({"base": {"name": "base", "run": "41"}, "identity": {"name": "identity-7of12", "run": "42"}})
         code, _ = run_tool(["run", "--selection", json.dumps({"base": [BASE_FILE], "identity": [IDENTITY_FILE]}), "--sbt", "sbt",
                             "--log", "/log", "--out", "out", "--previous", previous, "--repository", "o/r"],

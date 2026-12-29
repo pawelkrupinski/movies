@@ -401,31 +401,57 @@ def module_runs(selection: str, concurrency: int, previous: Mapping[str, Optiona
             for narrowing in [narrowings.get(m, every)]]
 
 
+def specs_lines(planned: Sequence[ModuleRun]) -> List[str]:
+    """The summary's line naming the specs each module ran."""
+    return ["", "specs run: " + "; ".join(f"{r.module} {r.note}" for r in planned)]
+
+
 COVERAGE_DIRECTORY = os.path.join("target", "coverage-reports", "{}")
 
 
-def coverage_narrowings(files: Files, runner: Runner, env: Mapping[str, str], repository: str, coverage: str,
-                        selection: str) -> Dict[str, Narrowing]:
-    """Each module's narrowed specs from the plan's `coverage` (every row's report downloaded, `gh run download`); a
-    row that cannot be downloaded holds no file, so its files widen that module to every spec."""
+def coverage_downloads(coverage: str, repository: str, env: Mapping[str, str]) -> Dict[str, Command]:
+    """Each row the plan's `coverage` names (once, however many modules share it) and its report's download."""
+    wanted: Mapping[str, Mapping[str, Any]] = json.loads(coverage) if coverage else {}
+    rows = {row["name"]: row["run"] for entry in wanted.values() for row in entry.get("rows", [])}
+    return {name: download_command(run, name, COVERAGE_DIRECTORY.format(name), repository, env)
+            for name, run in sorted(rows.items())}
+
+
+def narrowings_of(coverage: str, selection: str, reports: Mapping[str, Optional[str]]) -> Dict[str, Narrowing]:
+    """Each module's narrowed specs from the plan's `coverage` and the rows' report.json texts (None: not downloaded,
+    so its files widen that module to every spec)."""
     wanted: Mapping[str, Mapping[str, Any]] = json.loads(coverage) if coverage else {}
     chosen: Mapping[str, List[str]] = json.loads(selection)
-    rows = {row["name"]: row["run"] for entry in wanted.values() for row in entry.get("rows", [])}
-    for name, run in sorted(rows.items()):
-        runner.run(Command(["gh", "run", "download", run, "--repo", repository, "-n", f"mutation-report-{name}",
-                            "-D", COVERAGE_DIRECTORY.format(name)], env))
-    reports = {name: newest_report(files, COVERAGE_DIRECTORY.format(name)) for name in rows}
     return {module: narrowed(chosen.get(module, []),
-                             [files.read_text(r) for row in entry.get("rows", []) for r in [reports.get(row["name"])] if r],
+                             [text for row in entry.get("rows", []) for text in [reports.get(row["name"])] if text],
                              entry.get("tests", []))
             for module, entry in wanted.items()}
 
 
+def coverage_narrowings(files: Files, runner: Runner, env: Mapping[str, str], repository: str, coverage: str,
+                        selection: str) -> Dict[str, Narrowing]:
+    """Each module's narrowed specs, every row's report downloaded (`gh run download`) first."""
+    downloads = coverage_downloads(coverage, repository, env)
+    for command in downloads.values():
+        runner.run(command)
+    return narrowings_of(coverage, selection, {name: newest_text(files, COVERAGE_DIRECTORY.format(name)) for name in downloads})
+
+
+def download_command(run: str, name: str, directory: str, repository: str, env: Mapping[str, str]) -> Command:
+    """The `gh run download` of row `name`'s report artifact kept by `run`, into `directory`."""
+    return Command(["gh", "run", "download", run, "--repo", repository, "-n", f"mutation-report-{name}", "-D", directory], env)
+
+
 def download_commands(wanted: str, repository: str, env: Mapping[str, str]) -> Dict[str, Command]:
     """Each module's `gh run download` of the earlier report `wanted` ({module: {name, run}}) names, into its directory."""
-    return {module: Command(["gh", "run", "download", entry["run"], "--repo", repository, "-n",
-                             f"mutation-report-{entry['name']}", "-D", PREVIOUS_DIRECTORY.format(module)], env)
+    return {module: download_command(entry["run"], entry["name"], PREVIOUS_DIRECTORY.format(module), repository, env)
             for module, entry in json.loads(wanted).items()}
+
+
+def newest_text(files: Files, directory: str) -> Optional[str]:
+    """The text of the newest report.json under `directory`, None for none."""
+    report = newest_report(files, directory)
+    return files.read_text(report) if report else None
 
 
 def newest_path(files: Files, directory: str) -> Optional[str]:
@@ -464,7 +490,7 @@ def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str
     planned = module_runs(args.selection, args.concurrency, earlier, narrowings, compile_mode)
     results = [(r.module, mutated(files, run, r.commands, mutation_tuning.Tuning(compile_mode))) for r in planned]
     status, lines, table = outcome(results)
-    lines += ["", "specs run: " + "; ".join(f"{r.module} {r.note}" for r in planned)]
+    lines += specs_lines(planned)
     files.write_text(os.path.join(args.out, "survivors.tsv"), table)
     print("\n".join(lines))
     return status
