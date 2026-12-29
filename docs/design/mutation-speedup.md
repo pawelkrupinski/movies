@@ -93,12 +93,14 @@ after: 2026-12-29 run 52459803985, 140 s, 17 Killed identical; run 52458939704, 
 ## The kept compile's cache entries are pruned (2026-12-29)
 
 `mutation-changed.yml` saved the kept mutated compile with `actions/cache@v5` under `stryker4s-compile-<os>-<run id>`: a new
-~15 MB entry every run, in a repository Actions cache of 10 GB that GitHub evicts least-recently-used, Main's sbt target caches
-among the victims. It now restores with `actions/cache/restore` (same `restore-keys` prefix, so the newest entry is found),
-saves with `actions/cache/save`, then `scripts/ci/prune_stryker_cache.py` deletes every `stryker4s-compile-<os>-` entry that is
-beyond the newest 2 AND older than the one just saved, so a concurrent run's fresher entry is never deleted (the job alone holds
-`actions: write`). `scripts/ci/prune_stryker_cache_test.py` holds it over `InMemoryGh`.
+entry of 15 MB every run in the repository's 10 GB Actions cache, which GitHub evicts least-recently-used, Main's sbt target
+caches among the victims.
 
 probe: `gh cache list --key stryker4s-compile- -L 100 --json key,sizeInBytes,createdAt` (and without `--key` for the repository)
 base: 2026-12-29 before landing: repository 86 entries, 7810 MB; 2 stryker4s-compile entries, 31.7 MB (92 entries, 8.66 GB earlier the same day)
 after: recorded below once a run on the landed workflow has pruned
+
+The workflow now restores with `actions/cache/restore` (same `restore-keys` prefix, so the newest entry is found), saves with
+`actions/cache/save`, then `scripts/ci/prune_stryker_cache.py` deletes every `stryker4s-compile-<os>-` entry beyond the newest 2
+that is also older than the one just saved, so a concurrent run's fresher entry is never deleted (the job alone holds
+`actions: write`). `scripts/ci/prune_stryker_cache_test.py` holds it over `InMemoryGh`.
