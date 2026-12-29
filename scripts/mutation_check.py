@@ -16,7 +16,7 @@ that executed it). The report counts each touched method's mutants -- killed, su
 survivor (line, mutator, replacement); mutants of the same files outside the touched methods are counted apart, not
 reported. A spec of ANOTHER module (a worker spec over a common class) cannot kill a mutant: Stryker runs a module's
 own specs. The mutated compile drops -Werror (a mutant may warn) and -source:future (scalameta prints a mutated `if` in the
-old syntax it refuses) and never reaches the normal build. Stryker's base
+old syntax it refuses) and -Yexplicit-nulls (a mutated null check loses its flow typing) and never reaches the normal build. Stryker's base
 directory is the repository root, which its test JVMs run in: specs read `test/resources/...` by a root-relative path
 (project/ForkedTests.scala).
 
@@ -117,6 +117,9 @@ def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrenc
             # Compile's own (build.sbt sourceFuture): it refuses the old `if (c) a else b` scalameta prints every mutated
             # `if` in (Code reports 52275865594); a filter of the unscoped key above never reaches a Compile-scoped `+=`
             f'set {module}/Compile/scalacOptions ~= (_.filterNot(_ == "-source:future"))',
+            # And build.sbt's explicitNulls: a mutated null check (`if (true) .. else f(m)`) loses the flow typing the code after it
+            # relies on, an error on a line no mutant owns, which the fork cannot roll back (Mutation of changed files #40)
+            f'set {module}/Compile/scalacOptions ~= (_.filterNot(_ == "-Yexplicit-nulls"))',
             f"{module}/stryker"]
 
 
