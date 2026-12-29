@@ -636,6 +636,7 @@ lazy val identity = (project in file("identity"))
 // the compile classpath because Eventually returns an `org.scalatest.Assertion`.
 lazy val testkit = (project in file("testkit"))
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .dependsOn(common, identity, http % "compile->compile;compile->fixtures", ratchetsTestSupport)
   .settings(testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))

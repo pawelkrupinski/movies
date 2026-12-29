@@ -22,7 +22,7 @@ class EventuallySpec extends AnyFlatSpec with Matchers {
     // A loaded machine can stall the first attempt beyond the whole budget (a GC pause, a busy
     // scheduler): the check must then get its try at the deadline, not fail on the stale attempt.
     var attempts = 0
-    Eventually.eventually({ attempts += 1; if (attempts == 1) { Thread.sleep(250); fail("stalled first attempt") } else succeed },
+    Eventually.eventually({ attempts += 1; if attempts == 1 then { Thread.sleep(250); fail("stalled first attempt") } else succeed },
       timeoutMs = 200, pollMs = 20)
     attempts shouldBe 2
   }

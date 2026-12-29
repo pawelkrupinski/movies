@@ -57,7 +57,7 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
     val failure = new AtomicReference[Throwable]()
     val noisy = DedicatedThreads.unstarted(() => {
       var written = 0
-      while (running.get() && written < Appends) { collector.doAppend(foreign); written += 1 }
+      while running.get() && written < Appends do { collector.doAppend(foreign); written += 1 }
     })
     noisy.setDaemon(true)
     noisy.start()
@@ -109,7 +109,7 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
     val running = new AtomicBoolean(true)
     // logging AND capturing, as the suites next door do: each capture of theirs changed the appender list too
     val noisy = (1 to 3).map { n =>
-      val t = DedicatedThreads.unstarted(() => while (running.get()) LogCapture.capture(name)((1 to 20).foreach(_ => logger.info(s"theirs $n"))))
+      val t = DedicatedThreads.unstarted(() => while running.get() do LogCapture.capture(name)((1 to 20).foreach(_ => logger.info(s"theirs $n"))))
       t.setDaemon(true); t.start(); t
     }
     try {

@@ -16,8 +16,8 @@ class ProgressAwaitSpec extends AnyFlatSpec with Matchers {
     var waited = 0
     (_, _) => {
       waited += 1
-      if (waited > windows) { done.trySuccess(42); true }
-      else { if (moves) progress.incrementAndGet(); false }
+      if waited > windows then { done.trySuccess(42); true }
+      else { if moves then progress.incrementAndGet(); false }
     }
   }
 

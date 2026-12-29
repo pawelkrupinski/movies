@@ -16,16 +16,16 @@ class ObjectGraphSpec extends AnyFlatSpec with Matchers {
   private def rootWith(holder: Holder, shortFirst: Boolean): Root = {
     val chain = (1 to 59).foldLeft[AnyRef](holder)((next, _) => new Link(next))
     val short = new Link(holder)
-    if (shortFirst) new Root(short, chain) else new Root(chain, short)
+    if shortFirst then new Root(short, chain) else new Root(chain, short)
   }
 
   "a value two hops from the root" should "be found even when a path as long as the depth cap also leads to it" in {
-    for (shortFirst <- Seq(true, false)) {
+    for shortFirst <- Seq(true, false) do {
       val target = new Target
       val found  = ObjectGraph.collect(rootWith(new Holder(target), shortFirst)) { case t: Target => t }
-      withClue(s"short path declared ${if (shortFirst) "first" else "second"}: ") {
+      withClue(s"short path declared ${if shortFirst then "first" else "second"}: ") {
         found.map(_._2) shouldBe Seq(target)
-        found.head._1 shouldBe s"Root.${if (shortFirst) "first" else "second"}.next.target"
+        found.head._1 shouldBe s"Root.${if shortFirst then "first" else "second"}.next.target"
       }
     }
   }

@@ -80,7 +80,7 @@ class NormalizerTraceSpec extends AnyFlatSpec with Matchers with ScratchDirector
 
   it should "list a rule renamed in the decision trace apart: no take reads which rule fired" in {
     val trace  = traced(TitleNormalizer.forCountry(Country.Poland).firedRules(Helios, "Diuna 2D napisy"))
-    val edited = rewritten(trace)(line => if (line.contains("\"m\":\"firedRules\"")) line.replace("format:", "format-renamed:") else line)
+    val edited = rewritten(trace)(line => if line.contains("\"m\":\"firedRules\"") then line.replace("format:", "format-renamed:") else line)
     val outcome = check(edited)
     (outcome.differ, outcome.traceOnly) shouldBe (0, 1)
   }
