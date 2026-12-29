@@ -34,7 +34,7 @@ object ResizedPoster {
   def fullSize(url: String): String = {
     val p = path(url)
     p match {
-      case Suffix(w, h, ext) if isSmall(url) => p.stripSuffix(s"-${w}x$h$ext") + ext + url.drop(p.length)
+      case Suffix(w, h, ext) if isSmall(url) => p.stripSuffix(s"-${w}x$h$ext") + ext.nn + url.drop(p.length) // `.nn`: the extension group is mandatory
       case _                                 => url
     }
   }
