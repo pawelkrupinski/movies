@@ -94,7 +94,12 @@ on:
                 default: ''
 
 concurrency:
-    group: code-reports
+    # Keyed by the rows a dispatch names: the weekly full run (schedule, repository_dispatch, or a dispatch naming no
+    # module) is one lane, and each one-row measurement (identity-2of12) a lane of its own, so a measurement never
+    # replaces a full run waiting in the group (GitHub keeps one waiting run a group: 52014732994 and every full run
+    # since were replaced so, and no surviving-mutants count was measured after 2026-12-25).
+    # false: a run in flight is hours of paid-for runner time.
+    group: code-reports-${{ inputs.modules }}
     cancel-in-progress: false
 
 permissions:

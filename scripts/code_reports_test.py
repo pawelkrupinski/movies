@@ -452,6 +452,16 @@ def tool_file(path: str) -> str:
         return f.read()
 
 
+class ConcurrencyTest(unittest.TestCase):
+    def test_a_one_row_dispatch_never_replaces_a_waiting_full_run(self) -> None:
+        # GitHub keeps one waiting run a group, a newer one replacing it: the weekly full run of 2026-12-26 (52014732994)
+        # and every full dispatch since sat waiting behind a measurement and were replaced by the next one-row dispatch,
+        # so no full run finished and the surviving-mutants count went unmeasured. A row's dispatch is a lane of its own.
+        block = workflow_text().split("\nconcurrency:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("group: code-reports-${{ inputs.modules }}", block)
+        self.assertIn("cancel-in-progress: false", block)
+
+
 class MutatedSourcesTest(unittest.TestCase):
     def test_a_failed_mutation_job_uploads_the_mutated_sources(self) -> None:
         text = workflow_text()
