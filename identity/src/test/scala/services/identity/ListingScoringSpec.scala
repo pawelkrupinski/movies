@@ -32,4 +32,21 @@ class ListingScoringSpec extends AnyFlatSpec with Matchers {
       ranks = Map(TmdbId(1) -> 0), walked = Set(TmdbId(2)), shared = Set(TmdbId(3)))
     (subject.suggested, subject.directedBy, subject.imdbTitles, subject.linked, subject.copiedFrom) shouldBe (Set.empty, Set.empty, Map.empty, Set.empty, Set.empty)
   }
+
+  // UK The Garden Cinema's "The Assassin + Q&A" searched "Q&A" and stood Q & A (1990) beside Hou Hsiao-hsien's film (prod 2026-11-01):
+  // a film the billing names only by the event it joins is a rival no rule takes.
+  "A film named only by the event the billing joins" should "stay untaken, the film the billing names first never" in {
+    val billed = listing(Helios, "The Assassin + Q&A")
+    val staged = new StagedFamily(Seq(billed), Seq(F(1, "The Assassin", 2015, "Hou Hsiao-hsien", 105, 5.0), F(2, "Q & A", 1990, "Sidney Lumet", 132, 3.0)), normalizer = normalizer)
+    val scored = staged.stages.families.scopeOf(staged.node(billed)).of(staged.node(billed)).map(s => s.candidate.tmdbId.value -> s.untaken).toMap
+    scored.get(1) shouldBe Some(None)
+    scored.get(2) shouldBe Some(Some(services.identity.measures.Scored.EventNamed))
+  }
+
+  it should "stay untaken only beside no denial of its own" in {
+    val billed = listing(Helios, "The Assassin + Q&A", Some(2015), Some("Hou Hsiao-hsien"), Some(105))
+    val staged = new StagedFamily(Seq(billed), Seq(F(1, "The Assassin", 2015, "Hou Hsiao-hsien", 105, 5.0), F(2, "Q & A", 1990, "Sidney Lumet", 132, 3.0)), normalizer = normalizer)
+    val qa     = staged.stages.families.scopeOf(staged.node(billed)).of(staged.node(billed)).find(_.candidate.tmdbId == TmdbId(2))
+    qa.map(_.untaken) shouldBe Some(None)
+  }
 }
