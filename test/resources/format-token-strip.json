@@ -1,5 +1,5 @@
 {
-  "about": "THE rule for which format tokens a showtime pill may drop, as input -> output vectors that the web's FilmFormatSpec (Scala), iOS's FormatTokenFilterTests (Swift) and Android's FormatTokenFilterTest (Kotlin) each hold their tokensToStrip to, case by case, so the three cannot drift. A pill drops the tokens EVERY slot of the film carries. A slot with no dimension token is implicitly 2D when comparing: Kino Rialto writes only DUB where Helios writes 2D DUB, and without the implied 2D one such slot put 2D back on every other pill (kinowo.net/poznan/movie/strus-pedziwiatr-i-zemsta-kojota, 2026-11-22). Only 2D and 3D are dimensions: IMAX, 4DX, ScreenX and the rest are projection systems the vocabulary pairs with either (IMAX 3D, 4DE 3D), so an IMAX slot that does not say 3D is 2D too. A format-less slot sits out: it says nothing at all. formats are space-joined as the API sends them; strip is a set.",
+  "about": "THE rule for which format tokens a showtime pill may drop, as input -> output vectors that the web's FilmFormatSpec (Scala), iOS's FormatTokenFilterTests (Swift) and Android's FormatTokenFilterTest (Kotlin) each hold their tokensToStrip to, case by case, so the three cannot drift. A pill drops the tokens EVERY slot of the film carries. A slot with no dimension token is implicitly 2D when comparing: Kino Rialto writes only DUB where Helios writes 2D DUB, and without the implied 2D one such slot put 2D back on every other pill (kinowo.net/poznan/movie/strus-pedziwiatr-i-zemsta-kojota, 2026-11-22). Only 2D and 3D are dimensions: IMAX, 4DX, ScreenX and the rest are projection systems the vocabulary pairs with either (IMAX 3D, 4DE 3D), so an IMAX slot that does not say 3D is 2D too. A slot naming no language version takes the case's impliedVersion where it has one (Poland's NAP, as format-tag-pills.json's impliedVersions says): Multikino tags only its dubbed slots, and its bare 2D put NAP on Cinema City's pills of a film subtitled everywhere (kinowo.net/poznan/movie/natura-milosci, 2026-12-29). A format-less slot sits out: it says nothing at all. formats are space-joined as the API sends them; strip is a set.",
   "dimensionTokens": ["2D", "3D"],
   "impliedDimension": "2D",
   "cases": [
@@ -28,6 +28,14 @@
     { "name": "a Ukrainian dub is its own token: beside the Polish DUB neither version is common, the shared 2D drops",
       "formats": ["2D DUB", "2D DUB-UA", "2D DUB"], "strip": ["2D"] },
     { "name": "room badges (4DX, SCREENX, ATMOS, LASER, VIP) separate their slots from plain ones and stay on their pills",
-      "formats": ["2D NAP", "2D NAP 4DX", "2D NAP SCREENX", "2D NAP ATMOS", "2D NAP LASER", "2D NAP VIP"], "strip": ["2D", "NAP"] }
+      "formats": ["2D NAP", "2D NAP 4DX", "2D NAP SCREENX", "2D NAP ATMOS", "2D NAP LASER", "2D NAP VIP"], "strip": ["2D", "NAP"] },
+    { "name": "the Multikino shape: in Poland an unmarked slot is NAP, so NAP is common",
+      "impliedVersion": "NAP", "formats": ["2D NAP", "2D NAP", "", "2D"], "strip": ["2D", "NAP"] },
+    { "name": "in Poland a dubbed slot beside unmarked ones keeps its DUB",
+      "impliedVersion": "NAP", "formats": ["2D DUB", "2D"], "strip": ["2D"] },
+    { "name": "in Poland a film subtitled, unmarked and dubbed keeps its versions",
+      "impliedVersion": "NAP", "formats": ["2D NAP", "2D", "2D DUB"], "strip": ["2D"] },
+    { "name": "with no implied version (the UK) an unmarked slot is not the subtitled one",
+      "formats": ["2D SUB", "2D"], "strip": ["2D"] }
   ]
 }

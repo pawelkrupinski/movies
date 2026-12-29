@@ -47,7 +47,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
       Showtime(baseTime,             Some("https://example.com/a"), Some("Sala 1"), List("2D", "NAP", "ATMOS")),
       // A second showtime with a different format prevents the renderer from
       // dropping every token as "common to all showtimes for this cinema".
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("3D")),
+      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("3D", "DUB")),
     )
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     html should     include ("""<span class="badge-fmt">2D NAP ATMOS</span>""")

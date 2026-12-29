@@ -21,7 +21,7 @@ final class FormatTokenFilterTests: XCTestCase {
     // the same tokens from a pill, case by case.
 
     private struct Vectors: Decodable {
-        struct Case: Decodable { let name: String; let formats: [String]; let strip: Set<String> }
+        struct Case: Decodable { let name: String; let impliedVersion: String?; let formats: [String]; let strip: Set<String> }
         let dimensionTokens: Set<String>
         let impliedDimension: String
         let cases: [Case]
@@ -38,7 +38,7 @@ final class FormatTokenFilterTests: XCTestCase {
         XCTAssertFalse(v.cases.isEmpty)
         for c in v.cases {
             let days = [day("2026-11-22", [cinema("Kino A", c.formats)])]
-            XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), c.strip, c.name)
+            XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: c.impliedVersion), c.strip, c.name)
         }
     }
 
@@ -46,32 +46,32 @@ final class FormatTokenFilterTests: XCTestCase {
 
     func testEverySlotSharingAFormatMakesItStrippable() {
         let days = [day("2026-09-05", [cinema("Kino A", ["2D NAP", "2D NAP"])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), ["2D", "NAP"])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP"), ["2D", "NAP"])
     }
 
     func testDifferentFormatsLeaveOnlySharedTokens() {
         let days = [day("2026-09-05", [cinema("Kino A", ["2D NAP", "IMAX 3D NAP"])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), ["NAP"])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP"), ["NAP"])
     }
 
     func testNoCommonTokensReturnsEmpty() {
         let days = [day("2026-09-05", [cinema("Kino A", ["2D", "IMAX 3D"])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), [])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: nil), [])
     }
 
     func testSingleShowtimeFormatsAreAllCommon() {
         let days = [day("2026-09-05", [cinema("Kino A", ["2D NAP"])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), ["2D", "NAP"])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP"), ["2D", "NAP"])
     }
 
     func testEmptyFormatShowtimesAreIgnored() {
         let days = [day("2026-09-05", [cinema("Kino A", ["2D NAP", "", "2D NAP"])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), ["2D", "NAP"])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP"), ["2D", "NAP"])
     }
 
     func testAllFormatsEmptyReturnsEmpty() {
         let days = [day("2026-09-05", [cinema("Kino A", ["", ""])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), [])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP"), [])
     }
 
     // MARK: – what a pill is left showing
@@ -83,7 +83,7 @@ final class FormatTokenFilterTests: XCTestCase {
 
     func testAVersionTheWHOLECardSharesIsDroppedLikeAnyOtherToken() {
         let days = [day("2026-09-05", [cinema("Multikino", ["2D DUB", "2D DUB"])])]
-        let strip = FormatTokenFilter.tokensToStrip(days)
+        let strip = FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP")
         XCTAssertEqual(strip, ["2D", "DUB"])
         // Six pills all saying DUB tell a visitor as little as six all saying
         // 2D — the film screens no other way here.
@@ -97,7 +97,7 @@ final class FormatTokenFilterTests: XCTestCase {
             cinema("Multikino", ["2D DUB", "2D DUB"]),
             cinema("Helios",    ["2D NAP", "2D NAP"]),
         ])]
-        let strip = FormatTokenFilter.tokensToStrip(days)
+        let strip = FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP")
         XCTAssertEqual(strip, ["2D"])
         XCTAssertEqual(FormatTokenFilter.filter("2D DUB", removing: strip), "DUB")
         XCTAssertEqual(FormatTokenFilter.filter("2D NAP", removing: strip), "NAP")
@@ -110,7 +110,7 @@ final class FormatTokenFilterTests: XCTestCase {
             day("2026-09-05", [cinema("Multikino", ["2D NAP", "2D NAP"])]),
             day("2026-09-06", [cinema("Multikino", ["2D DUB", "2D DUB"])]),
         ]
-        let strip = FormatTokenFilter.tokensToStrip(days)
+        let strip = FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP")
         XCTAssertEqual(strip, ["2D"])
         XCTAssertEqual(FormatTokenFilter.filter("2D NAP", removing: strip), "NAP")
         XCTAssertEqual(FormatTokenFilter.filter("2D DUB", removing: strip), "DUB")
@@ -118,13 +118,13 @@ final class FormatTokenFilterTests: XCTestCase {
 
     func testASharedScreenFormatIsDropped() {
         let days = [day("2026-09-05", [cinema("Kino A", ["IMAX NAP", "IMAX 3D NAP"])])]
-        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days), ["IMAX", "NAP"])
+        XCTAssertEqual(FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP"), ["IMAX", "NAP"])
         XCTAssertEqual(FormatTokenFilter.filter("IMAX 3D NAP", removing: ["IMAX", "NAP"]), "3D")
     }
 
     func testAVersionThatDiffersBetweenSlotsStaysOnEveryPill() {
         let days = [day("2026-09-05", [cinema("Multikino", ["2D NAP", "2D DUB"])])]
-        let strip = FormatTokenFilter.tokensToStrip(days)
+        let strip = FormatTokenFilter.tokensToStrip(days, impliedVersion: "NAP")
         XCTAssertEqual(FormatTokenFilter.filter("2D NAP", removing: strip), "NAP")
         XCTAssertEqual(FormatTokenFilter.filter("2D DUB", removing: strip), "DUB")
     }

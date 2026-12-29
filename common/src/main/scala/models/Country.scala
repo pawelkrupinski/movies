@@ -105,7 +105,8 @@ sealed abstract class Country(
 
   /** The language version a showtime naming none is taken to be, or `None` where an unmarked screening says nothing
    *  (the original version, in the UK and the US). Poland's is NAP: Multikino tags only its dubbed screenings, and its
-   *  others are subtitled (the owner, 2026-12-22). Read by the film page's tag pills (`FilmTagPills`), and by the
+   *  others are subtitled (the owner, 2026-12-22). Read by the film page's tag pills (`FilmTagPills`), by the
+   *  tokens a showtime pill drops (`FilmFormat`), and by the
    *  apps' from `test/resources/format-tag-pills.json`. */
   def impliedVersionToken: Option[String] = None
 

@@ -73,7 +73,7 @@ object ShowingsMarkup {
    *  filters read a cinema's name from — already has it decoded. */
   def days(film: FilmSchedule, city: models.City): play.twirl.api.Html = {
     val locale = city.country.language
-    val style  = PillStyle(city.zoneId, city.country.clockStyle, FilmFormat.tokensToStrip(film))
+    val style  = PillStyle(city.zoneId, city.country.clockStyle, FilmFormat.tokensToStrip(film, city.country.impliedVersionToken))
     val firstListing = firstListings(film.showings)
     // Wrapped in a plain `Html`: a template passes a value through untouched only when
     // its class is exactly `Html`, and anything else — a subclass included — it

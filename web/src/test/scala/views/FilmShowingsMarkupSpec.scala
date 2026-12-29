@@ -69,6 +69,15 @@ class FilmShowingsMarkupSpec extends AnyFlatSpec with Matchers {
     times(render(shows)) shouldBe Seq("00:05", "12:30", "19:30")
   }
 
+  // Multikino tags only its dubbed slots: its bare 2D is subtitled too, so NAP separates nothing
+  // (kinowo.net/poznan/movie/natura-milosci, 2026-12-29). A bare 2D says no such thing in the US.
+  it should "read an unmarked slot as the country's implied version when it drops the shared tokens" in {
+    val shows = day -> Seq(slot(day.atTime(18, 0)).copy(format = List("2D", "NAP")), slot(day.atTime(20, 0)).copy(format = List("2D")))
+    render(shows) should not include "badge-fmt"
+    val chicago = models.Country.UnitedStates.cities.headOption.getOrElse(fail("no US city"))
+    views.html._filmShowings(schedule(shows))(using chicago).body should include ("""<span class="badge-fmt">NAP</span>""")
+  }
+
   it should "emit no whitespace between a day's tags" in {
     val html = render(day -> Seq(slot(day.atTime(18, 0)), slot(day.atTime(20, 45))))
     val days = """<div class="date-group"[\s\S]*?(?=<a href="/)""".r.findAllIn(html).toSeq

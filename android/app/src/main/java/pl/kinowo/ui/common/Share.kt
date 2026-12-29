@@ -34,8 +34,8 @@ val LocalCitySlug = compositionLocalOf { "" }
 val LocalShareOrigin = compositionLocalOf { "https://kinowo.net" }
 
 /**
- * The selected country's code (`pl`, `uk`, …), which the detail screen's tag pills read a showtime naming no
- * version by ([pl.kinowo.filter.FilmTagPills.IMPLIED_VERSIONS]: Poland's NAP, Multikino tagging only its dubbed
+ * The selected country's code (`pl`, `uk`, …), which the showtime chips and the detail screen's tag pills read a showtime
+ * naming no version by ([pl.kinowo.filter.FilmTagPills.IMPLIED_VERSIONS]: Poland's NAP, Multikino tagging only its dubbed
  * slots). Provided by `KinowoApp`'s city gate beside [LocalShareOrigin]; the default, like that one's, is
  * `Country.default`'s.
  */

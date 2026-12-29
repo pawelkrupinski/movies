@@ -204,7 +204,7 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
                     TagPills(FilmTagPills.rowsOf(film.showings, implied), selectedTags) { token ->
                         selectedTags = if (token in selectedTags) selectedTags - token else selectedTags + token
                     }
-                    Showings(film = film, showCinemaHeaders = true, maxChips = null, selectedTags = selectedTags, impliedVersion = implied)
+                    Showings(film = film, showCinemaHeaders = true, maxChips = null, selectedTags = selectedTags)
                     if (FilmTagPills.filtered(film.showings, selectedTags, implied).isEmpty()) {
                         Text(stringResource(R.string.no_showings), color = TextSecondary, fontSize = 13.sp)
                     }

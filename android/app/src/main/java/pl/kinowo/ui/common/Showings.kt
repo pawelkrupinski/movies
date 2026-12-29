@@ -132,7 +132,8 @@ fun ShowtimeChipStyle.scaledBy(scale: Float): ShowtimeChipStyle =
  *   "+N seansów" hint; `null` shows everything (detail screen).
  * @param selectedTags the tag pills pressed on the detail screen ([FilmTagPills]): only the
  *   slots carrying them show. Empty everywhere else, which shows all.
- * @param impliedVersion the country's version of a slot naming none, which [selectedTags] reads slots with.
+ *
+ * A slot naming no version is read as the country's own ([LocalCountryCode], [FilmTagPills.IMPLIED_VERSIONS]).
  */
 @Composable
 fun Showings(
@@ -140,7 +141,6 @@ fun Showings(
     showCinemaHeaders: Boolean = true,
     maxChips: Int? = null,
     selectedTags: Set<String> = emptySet(),
-    impliedVersion: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Chips (and the showings-internal gaps) scale with the device's PORTRAIT
@@ -151,6 +151,7 @@ fun Showings(
     val scale = ShowtimeChipMetrics.scale(layoutWidthDp())
     val chipStyle = LocalShowtimeChipStyle.current.scaledBy(scale)
     val showingsBlock = LocalCardSpacingStyle.current.showingsBlock * scale
+    val impliedVersion = FilmTagPills.IMPLIED_VERSIONS[LocalCountryCode.current]
     // Narrowed after the strip below reads the whole film, so pressing a tag never changes what
     // the remaining chips say — as on the web, whose pills are rendered once.
     val shownDays = FilmTagPills.filtered(film.showings, selectedTags, impliedVersion)
@@ -158,7 +159,7 @@ fun Showings(
     val days = visibleDays(shownDays, maxChips)
     // One strip set for the whole card: a token every slot on it carries
     // separates no slot from any other, whichever cinema or day it sits in.
-    val common = FormatTokenFilter.tokensToStrip(film.showings)
+    val common = FormatTokenFilter.tokensToStrip(film.showings, impliedVersion)
 
     // Provide the scaled chip style so the leaf ShowtimeChip reads it directly.
     CompositionLocalProvider(LocalShowtimeChipStyle provides chipStyle) {

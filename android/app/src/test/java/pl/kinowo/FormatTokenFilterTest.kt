@@ -25,7 +25,7 @@ class FormatTokenFilterTest {
     @Serializable
     private data class Vectors(val dimensionTokens: Set<String>, val impliedDimension: String, val cases: List<Case>) {
         @Serializable
-        data class Case(val name: String, val formats: List<String>, val strip: Set<String>)
+        data class Case(val name: String, val impliedVersion: String? = null, val formats: List<String>, val strip: Set<String>)
     }
 
     @Test
@@ -41,7 +41,7 @@ class FormatTokenFilterTest {
         assertFalse(v.cases.isEmpty())
         for (c in v.cases) {
             val slots = c.formats.mapIndexed { i, f -> slot("1$i:00", f) }
-            assertEquals(c.name, c.strip, FormatTokenFilter.tokensToStrip(listOf(day("2026-11-22", cinema("X", slots)))))
+            assertEquals(c.name, c.strip, FormatTokenFilter.tokensToStrip(listOf(day("2026-11-22", cinema("X", slots))), c.impliedVersion))
         }
     }
 
@@ -50,19 +50,19 @@ class FormatTokenFilterTest {
         // Every slot is 2D, but language differs → only "2D" is common.
         val days = listOf(day("2026-09-05", cinema("X", listOf(
             slot("10:00", "2D NAP"), slot("12:00", "2D DUB"), slot("20:00", "2D NAP")))))
-        assertEquals(setOf("2D"), FormatTokenFilter.tokensToStrip(days))
+        assertEquals(setOf("2D"), FormatTokenFilter.tokensToStrip(days, "NAP"))
     }
 
     @Test
     fun tokensToStripKeepsAllWhenEveryShowtimeMatches() {
         val days = listOf(day("2026-09-05", cinema("X", listOf(slot("10:00", "2D NAP"), slot("12:00", "2D NAP")))))
-        assertEquals(setOf("2D", "NAP"), FormatTokenFilter.tokensToStrip(days))
+        assertEquals(setOf("2D", "NAP"), FormatTokenFilter.tokensToStrip(days, "NAP"))
     }
 
     @Test
     fun tokensToStripEmptyWhenNoSharedToken() {
         val days = listOf(day("2026-09-05", cinema("X", listOf(slot("10:00", "2D NAP"), slot("12:00", "3D DUB")))))
-        assertEquals(emptySet<String>(), FormatTokenFilter.tokensToStrip(days))
+        assertEquals(emptySet<String>(), FormatTokenFilter.tokensToStrip(days, "NAP"))
     }
 
     @Test
@@ -85,7 +85,7 @@ class FormatTokenFilterTest {
     @Test
     fun aVersionTheWholeCardSharesIsDroppedLikeAnyOtherToken() {
         val days = listOf(day("2026-09-05", cinema("Multikino", listOf(slot("14:30", "2D DUB"), slot("17:00", "2D DUB")))))
-        val common = FormatTokenFilter.tokensToStrip(days)
+        val common = FormatTokenFilter.tokensToStrip(days, "NAP")
         assertEquals(setOf("2D", "DUB"), common)
         // Six chips all saying DUB tell a visitor as little as six all saying
         // 2D — the film screens no other way here.
@@ -99,7 +99,7 @@ class FormatTokenFilterTest {
         val days = listOf(day("2026-09-05",
             cinema("Multikino", listOf(slot("14:30", "2D DUB"), slot("17:00", "2D DUB"))),
             cinema("Helios",    listOf(slot("15:00", "2D NAP"), slot("19:00", "2D NAP")))))
-        val common = FormatTokenFilter.tokensToStrip(days)
+        val common = FormatTokenFilter.tokensToStrip(days, "NAP")
         assertEquals(setOf("2D"), common)
         assertEquals("DUB", FormatTokenFilter.filter("2D DUB", common))
         assertEquals("NAP", FormatTokenFilter.filter("2D NAP", common))
@@ -112,7 +112,7 @@ class FormatTokenFilterTest {
         val days = listOf(
             day("2026-09-05", cinema("Multikino", listOf(slot("14:30", "2D NAP"), slot("17:00", "2D NAP")))),
             day("2026-09-06", cinema("Multikino", listOf(slot("14:30", "2D DUB"), slot("17:00", "2D DUB")))))
-        val common = FormatTokenFilter.tokensToStrip(days)
+        val common = FormatTokenFilter.tokensToStrip(days, "NAP")
         assertEquals(setOf("2D"), common)
         assertEquals("NAP", FormatTokenFilter.filter("2D NAP", common))
         assertEquals("DUB", FormatTokenFilter.filter("2D DUB", common))
@@ -121,14 +121,14 @@ class FormatTokenFilterTest {
     @Test
     fun aSharedScreenFormatIsDropped() {
         val days = listOf(day("2026-09-05", cinema("X", listOf(slot("14:30", "IMAX NAP"), slot("17:00", "IMAX 3D NAP")))))
-        assertEquals(setOf("IMAX", "NAP"), FormatTokenFilter.tokensToStrip(days))
+        assertEquals(setOf("IMAX", "NAP"), FormatTokenFilter.tokensToStrip(days, "NAP"))
         assertEquals("3D", FormatTokenFilter.filter("IMAX 3D NAP", setOf("IMAX", "NAP")))
     }
 
     @Test
     fun aVersionThatDiffersBetweenSlotsStaysOnEveryChip() {
         val days = listOf(day("2026-09-05", cinema("Multikino", listOf(slot("14:30", "2D NAP"), slot("17:00", "2D DUB")))))
-        val common = FormatTokenFilter.tokensToStrip(days)
+        val common = FormatTokenFilter.tokensToStrip(days, "NAP")
         assertEquals("NAP", FormatTokenFilter.filter("2D NAP", common))
         assertEquals("DUB", FormatTokenFilter.filter("2D DUB", common))
     }

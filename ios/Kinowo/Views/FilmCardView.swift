@@ -77,7 +77,8 @@ struct FilmCardView: View {
                     // of which row the last pill ended up on.
                     .padding(.bottom, spacing.ratingsBottom)
             }
-            ShowingsView(film: film, showCinemaHeaders: showCinemaHeaders, truncatable: truncatable)
+            ShowingsView(film: film, showCinemaHeaders: showCinemaHeaders, truncatable: truncatable,
+                         impliedVersion: FilmTagPills.impliedVersions[prefs.selectedCountry.code])
         }
         .padding(12)
     }

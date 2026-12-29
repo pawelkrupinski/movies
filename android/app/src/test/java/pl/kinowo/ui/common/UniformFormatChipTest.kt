@@ -76,6 +76,13 @@ class UniformFormatChipTest {
     }
 
     @Test
+    fun aSubtitledSlotBesideAnUnmarkedOneShowsNoTag() {
+        // Multikino tags only its dubbed slots: its bare 2D is subtitled too, so the film screens one way.
+        render(film("2D NAP", "2D"), showCinemaHeaders = true)
+        compose.onAllNodesWithText("NAP", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
     fun aSharedScreenFormatIsDroppedEntirely() {
         render(film("2D", "2D"), showCinemaHeaders = true)
         compose.onNodeWithText("2D", useUnmergedTree = true).assertDoesNotExist()

@@ -22,7 +22,8 @@ class FilmFormatSpec extends AnyFlatSpec with Matchers {
   for row <- (table \ "cases").as[Seq[JsObject]] do {
     val name = (row \ "name").as[String]
     it should s"strip as the shared vectors say: $name" in {
-      FilmFormat.tokensToStrip(film((row \ "formats").as[Seq[String]])) shouldBe (row \ "strip").as[Set[String]]
+      FilmFormat.tokensToStrip(film((row \ "formats").as[Seq[String]]), (row \ "impliedVersion").asOpt[String]) shouldBe
+        (row \ "strip").as[Set[String]]
     }
   }
 }

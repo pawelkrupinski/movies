@@ -29,17 +29,20 @@ enum FormatTokenFilter {
     static let impliedDimension = "2D"
 
     /// What a pill on this card may drop: the tokens EVERY showtime across
-    /// `days` carries, whatever they name. A showtime naming no dimension
-    /// counts as `impliedDimension` (Kino Rialto writes `DUB` where Helios
-    /// writes `2D DUB`); a format-less one sits out. Held to the vectors the
+    /// `days` carries, whatever they name, each read by
+    /// `FilmTagPills.slotTokens`: one naming no dimension counts as
+    /// `impliedDimension` (Kino Rialto writes `DUB` where Helios writes
+    /// `2D DUB`), one naming no version as the country's `impliedVersion`
+    /// (Multikino tags only its dubbed slots, so its `2D` is Cinema City's
+    /// `2D NAP`); a format-less one sits out. Held to the vectors the
     /// web and Android read too, `test/resources/format-token-strip.json`.
-    static func tokensToStrip(_ days: [DayShowings]) -> Set<String> {
+    static func tokensToStrip(_ days: [DayShowings], impliedVersion: String?) -> Set<String> {
         let tokenSets = days
             .flatMap(\.cinemas)
             .flatMap(\.showtimes)
-            .map { Set($0.format.split(separator: " ").map(String.init)) }
-            .filter { !$0.isEmpty }
-            .map { $0.isDisjoint(with: dimensionTokens) ? $0.union([impliedDimension]) : $0 }
+            .map(\.format)
+            .filter { !$0.split(separator: " ").isEmpty }
+            .map { FilmTagPills.slotTokens($0, impliedVersion: impliedVersion) }
         guard let first = tokenSets.first else { return [] }
         return tokenSets.dropFirst().reduce(first) { $0.intersection($1) }
     }
@@ -95,10 +98,10 @@ enum FilmTagPills {
     /// the UK or the US is the original version, so nothing is implied there.
     static let impliedVersions: [String: String] = ["pl": "NAP"]
 
-    /// A slot's tokens as every filter reads them — the tag pills and the Filtry
-    /// format axes alike: one naming no dimension (a token-less one too) is the
-    /// implied 2D, and one naming no language version is `impliedVersion` where
-    /// the country has one.
+    /// A slot's tokens as everything comparing slots reads them — the tag pills,
+    /// the Filtry format axes and `FormatTokenFilter.tokensToStrip` alike: one
+    /// naming no dimension (a token-less one too) is the implied 2D, and one
+    /// naming no language version is `impliedVersion` where the country has one.
     static func slotTokens(_ format: String, impliedVersion: String?) -> Set<String> {
         var tokens = Set(format.split(separator: " ").map(String.init))
         if tokens.isDisjoint(with: FormatTokenFilter.dimensionTokens) { tokens.insert(FormatTokenFilter.impliedDimension) }
