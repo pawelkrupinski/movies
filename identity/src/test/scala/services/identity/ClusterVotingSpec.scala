@@ -380,6 +380,13 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     family.voting.contested(Seq(Seq(cluster)), members, accepted - family.node(old.head).id, edges) shouldBe empty
   }
 
+  "A resolve" should "report the bare listing whose title family backs two films, each film with its venues" in {
+    val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
+    val resolution = IdentityResolver.resolve(bare ++ modern ++ old, new FilmTable(sense, normalizer), normalizer, ResolveInputs.Unpinned)
+    val reported   = resolution.contested.map { case (key, films) => key -> films.map { case (film, venues) => film.value -> venues.size } }
+    reported shouldBe bare.map(_.key -> Map(1 -> modern.size, 2 -> old.size)).toMap
+  }
+
   "The votes of a resolve's unaccepted clusters" should "follow the title family's majority for a facts-free cluster and the pooled evidence for the rest" in {
     val (bare, modern, old) = senseListings(0 until 1, 1 until 13, 13 until 15)
     val peerListing = listed("Sense and Sensibility", 15 until 16, Some(2026))
