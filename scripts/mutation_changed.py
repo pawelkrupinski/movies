@@ -46,14 +46,14 @@ import argparse
 import difflib
 import json
 import os
-import re
 import sys
 from collections import Counter
-from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import code_reports  # noqa: E402
+import mutation_narrowing  # noqa: E402
 import mutation_tuning  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
@@ -167,67 +167,6 @@ def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int
             f"previous={json.dumps(lookups.previous(grouped), separators=(',', ':'))}",
             f"coverage={json.dumps(coverage, separators=(',', ':'))}",
             f"why={why_line(chosen, left)}"]
-
-
-# ── the narrowed specs (pure) ────────────────────────────────────────────────────────────────────────────────────
-TEST_TREES = ("src/test/scala/", "src/it/scala/")
-PACKAGE = re.compile(r"^package\s+([\w.]+)\s*$", re.M)
-TOP_LEVEL = re.compile(r"^(?:(?:final|abstract|sealed|private|case)\s+)*(?:class|object)\s+(\w+)", re.M)
-
-
-def declared_suites(source: str) -> List[str]:
-    """The fully qualified names of the classes and objects a test source declares at its top level (its chained
-    `package` clauses joined): what Stryker's test filter matches a suite by."""
-    package = ".".join(PACKAGE.findall(source))
-    return [f"{package}.{name}" if package else name for name in TOP_LEVEL.findall(source)]
-
-
-def changed_tests(changed: Sequence[str], source_of: Callable[[str], Optional[str]]) -> Dict[str, List[str]]:
-    """{module: the suites its changed (added, modified, renamed) test and integration sources declare}: they run in a
-    narrowed run whatever the earlier coverage says, so a test the range added is never left out."""
-    found: Dict[str, List[str]] = {}
-    for path in changed:
-        module, _, rest = path.partition("/")
-        source = source_of(path) if path.endswith(".scala") and rest.startswith(TEST_TREES) else None
-        if module in code_reports.PRODUCTION_MODULES and source is not None:
-            found.setdefault(module, []).extend(declared_suites(source))
-    return found
-
-
-def suite_of(test_file: str) -> str:
-    """A report's test file key (the fork's: the suite's fully qualified name, `/` for `.`, plus `.scala`) as the suite."""
-    return test_file[: -len(".scala")].replace("/", ".") if test_file.endswith(".scala") else test_file.replace("/", ".")
-
-
-def covering_suites(report: str) -> Dict[str, Set[str]]:
-    """{source path: the suites any of its mutants was covered or killed by} of a report.json."""
-    parsed: Mapping[str, Any] = json.loads(report)
-    names = {str(t.get("id")): suite_of(path) for path, entry in parsed.get("testFiles", {}).items()
-             for t in entry.get("tests", [])}
-    return {path: {names[i] for m in entry.get("mutants", []) for i in [*m.get("coveredBy", []), *m.get("killedBy", [])]
-                   if i in names}
-            for path, entry in parsed.get("files", {}).items()}
-
-
-class Narrowing(NamedTuple):
-    suites: Tuple[str, ...]  # none: every spec of the module
-    note: str
-
-
-def narrowed(entries: Sequence[str], reports: Sequence[str], tests: Sequence[str]) -> Narrowing:
-    """THE NARROWED SPECS of one module's run: the suites the earlier reports (each a shard's or the module's) say covered
-    any mutant of every selected file, plus the suites of the changed tests. A selected file no report holds, or one no
-    suite covered, widens it to the whole module: narrowing never guesses."""
-    covering: Dict[str, Set[str]] = {}
-    for report in reports:
-        covering.update(covering_suites(report))
-    paths = sorted({e.split(":")[0] for e in entries})
-    unknown = [p for p in paths if not covering.get(p)]
-    if unknown:
-        return Narrowing((), f"every spec: no earlier report's coverage of {' '.join(unknown)}")
-    suites = sorted(set().union(*(covering[p] for p in paths)) | set(tests))
-    return Narrowing(tuple(suites), f"{len(suites)} spec(s): the earlier coverage of the selected files"
-                                    f"{f' and {len(set(tests))} changed' if tests else ''}")
 
 
 def pinned_of(files: Files, module: str) -> Mapping[str, int]:
@@ -356,7 +295,7 @@ def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Ru
     ranged = modified_ranges(git, valid, args.head) if valid else {}
     every = git.changed(valid, args.head, "ACMR") if valid else []
     changed = [p for p in every if ranged.get(p, True)]  # () is a deletion only
-    tests = changed_tests(every, lambda path: git.show(args.head, path))
+    tests = mutation_narrowing.changed_tests(every, lambda path: git.show(args.head, path))
     print("\n".join(plan_lines(valid, args.head, changed, args.max_files, lookups, ranged, tests)))
     return 0
 
@@ -388,12 +327,12 @@ class ModuleRun(NamedTuple):
 
 
 def module_runs(selection: str, concurrency: int, previous: Mapping[str, Optional[str]],
-                narrowings: Mapping[str, Narrowing], compile_mode: mutation_tuning.CompileMode) -> List[ModuleRun]:
+                narrowings: Mapping[str, mutation_narrowing.Narrowing], compile_mode: mutation_tuning.CompileMode) -> List[ModuleRun]:
     """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings;
     `previous` each module's earlier report.json, handed to the fork; `narrowings` the specs a module runs (none named:
     every spec)."""
     chosen: Mapping[str, List[str]] = json.loads(selection)
-    every = Narrowing((), "every spec")
+    every = mutation_narrowing.Narrowing((), "every spec")
     return [ModuleRun(m, code_reports.mutation_commands(m, str(concurrency), chosen[m], previous.get(m),
                                                         tuning=mutation_tuning.Tuning(compile_mode, narrowing.suites)),
                       narrowing.note)
@@ -411,30 +350,17 @@ COVERAGE_DIRECTORY = os.path.join("target", "coverage-reports", "{}")
 
 def coverage_downloads(coverage: str, repository: str, env: Mapping[str, str]) -> Dict[str, Command]:
     """Each row the plan's `coverage` names (once, however many modules share it) and its report's download."""
-    wanted: Mapping[str, Mapping[str, Any]] = json.loads(coverage) if coverage else {}
-    rows = {row["name"]: row["run"] for entry in wanted.values() for row in entry.get("rows", [])}
     return {name: download_command(run, name, COVERAGE_DIRECTORY.format(name), repository, env)
-            for name, run in sorted(rows.items())}
-
-
-def narrowings_of(coverage: str, selection: str, reports: Mapping[str, Optional[str]]) -> Dict[str, Narrowing]:
-    """Each module's narrowed specs from the plan's `coverage` and the rows' report.json texts (None: not downloaded,
-    so its files widen that module to every spec)."""
-    wanted: Mapping[str, Mapping[str, Any]] = json.loads(coverage) if coverage else {}
-    chosen: Mapping[str, List[str]] = json.loads(selection)
-    return {module: narrowed(chosen.get(module, []),
-                             [text for row in entry.get("rows", []) for text in [reports.get(row["name"])] if text],
-                             entry.get("tests", []))
-            for module, entry in wanted.items()}
+            for name, run in mutation_narrowing.coverage_rows(coverage).items()}
 
 
 def coverage_narrowings(files: Files, runner: Runner, env: Mapping[str, str], repository: str, coverage: str,
-                        selection: str) -> Dict[str, Narrowing]:
+                        selection: str) -> Dict[str, mutation_narrowing.Narrowing]:
     """Each module's narrowed specs, every row's report downloaded (`gh run download`) first."""
     downloads = coverage_downloads(coverage, repository, env)
     for command in downloads.values():
         runner.run(command)
-    return narrowings_of(coverage, selection, {name: newest_text(files, COVERAGE_DIRECTORY.format(name)) for name in downloads})
+    return mutation_narrowing.narrowings_of(coverage, selection, {name: newest_text(files, COVERAGE_DIRECTORY.format(name)) for name in downloads})
 
 
 def download_command(run: str, name: str, directory: str, repository: str, env: Mapping[str, str]) -> Command:

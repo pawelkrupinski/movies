@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
 import mutation_changed  # noqa: E402
+import mutation_narrowing  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_git import InMemoryGitRepo  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
@@ -175,26 +176,26 @@ class NarrowedSpecsTest(unittest.TestCase):
 
     def test_a_test_source_s_top_level_classes_and_objects_are_its_suites_under_its_chained_packages(self) -> None:
         source = "package services\npackage identity\n\nimport x.Y\n\nfinal class ASpec extends AnyFunSuite {\n  class Inner\n}\nobject AHelpers\ntrait Mixin\n"
-        self.assertEqual(mutation_changed.declared_suites(source), ["services.identity.ASpec", "services.identity.AHelpers"])
+        self.assertEqual(mutation_narrowing.declared_suites(source), ["services.identity.ASpec", "services.identity.AHelpers"])
 
     def test_the_changed_test_and_integration_sources_of_a_production_module_give_their_suites(self) -> None:
         sources = {"identity/src/it/scala/MongoSpec.scala": "package services.identity\nclass MongoSpec",
                    "identity/src/test/scala/services/identity/RuleSpec.scala": "package services.identity\nclass RuleSpec",
                    "identity/src/main/scala/services/identity/Rule.scala": "package services.identity\nclass Rule",
                    "testkit/src/main/scala/tools/Kit.scala": "package tools\nclass Kit"}
-        self.assertEqual(mutation_changed.changed_tests(sorted(sources), sources.get),
+        self.assertEqual(mutation_narrowing.changed_tests(sorted(sources), sources.get),
                          {"identity": ["services.identity.MongoSpec", "services.identity.RuleSpec"]})
 
     def test_the_suites_covering_every_selected_file_and_the_changed_ones_are_run(self) -> None:
         shard = covered_report({IDENTITY_FILE: ["services.identity.RuleSpec", "services.identity.WideSpec"],
                                 "identity/src/main/scala/Other.scala": ["services.identity.OtherSpec"]}, ["services.identity.NoneSpec"])
-        narrowing = mutation_changed.narrowed([f"{IDENTITY_FILE}:3-4"], [shard], ["services.identity.NewSpec"])
+        narrowing = mutation_narrowing.narrowed([f"{IDENTITY_FILE}:3-4"], [shard], ["services.identity.NewSpec"])
         self.assertEqual(narrowing.suites, ("services.identity.NewSpec", "services.identity.RuleSpec", "services.identity.WideSpec"))
 
     def test_a_file_no_report_holds_or_none_covers_widens_the_run_to_every_spec(self) -> None:
         shard = covered_report({IDENTITY_FILE: ["services.identity.RuleSpec"], "identity/src/main/scala/Bare.scala": []})
         for entries in (["identity/src/main/scala/New.scala"], ["identity/src/main/scala/Bare.scala"]):
-            narrowing = mutation_changed.narrowed([IDENTITY_FILE, *entries], [shard], ["services.identity.NewSpec"])
+            narrowing = mutation_narrowing.narrowed([IDENTITY_FILE, *entries], [shard], ["services.identity.NewSpec"])
             self.assertEqual(narrowing.suites, ())
             self.assertIn(entries[0], narrowing.note)
 
