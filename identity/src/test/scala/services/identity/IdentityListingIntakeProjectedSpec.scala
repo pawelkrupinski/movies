@@ -403,4 +403,12 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
       ArchivedScrape(Helios, Cinema.cityOf(Helios), Some(models.SuccessfulScrape(clock.instant(), listingComplete = true, Seq(film(Helios, "Diuna", 1)))), None))
     intakeOver(new PagedScrapeArchive(Nil, 1), new PagedScrapeArchive(rows, 1, completes = false)).projectedByVenue(live) shouldBe empty
   }
+
+  "The model's reading of a venue's films" should "keep no showing day of a film billing no stage work, one listing a key; the whole reading keeps them" in {
+    val rows   = Seq(Helios -> Seq(film(Helios, "Lalka", 0, 1), film(Helios, "Lalka", 0, 1)))
+    val (lean, whole) = (ModelRead.corpus(rows, normalizer), ModelRead.whole(rows, normalizer))
+    (lean.size, whole.size) shouldBe ((1, 1))
+    lean.head.screenings should not be ScreeningDays.None                    // its season stays
+    thePoint { lean.head.screenings should not be whole.head.screenings }    // its days do not
+  }
 }
