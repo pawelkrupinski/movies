@@ -1,7 +1,7 @@
 package tools
 
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Shared stub `HttpFetch` for unit-test specs that need a controlled
@@ -74,7 +74,7 @@ class RoutingHttpFetch(
     java.net.URI.create(url)
     routes.collectFirst { case (frag, body) if url.contains(frag) => body }
       .getOrElse {
-        if (unroutedIsNotFound) UpstreamNotFound(url)
+        if unroutedIsNotFound then UpstreamNotFound(url)
         else throw new RuntimeException(s"unstubbed URL: $url")
       }
   }
@@ -87,7 +87,7 @@ class RoutingHttpFetch(
   override def post(url: String, body: String, contentType: String): String = {
     callLog.add(("POST", url))
     postBodyLog.add((url, body, contentType))
-    if (getOnly) throw new RuntimeException(s"unexpected POST on getOnly fetch: $url")
+    if getOnly then throw new RuntimeException(s"unexpected POST on getOnly fetch: $url")
     lookup(url)
   }
 }

@@ -232,8 +232,8 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   private def respond(code: Int, headers: (String, String)*)(body: String)(exchange: com.sun.net.httpserver.HttpExchange): Unit = {
     headers.foreach { case (k, v) => exchange.getResponseHeaders.add(k, v) }
     val bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8)
-    exchange.sendResponseHeaders(code, if (bytes.isEmpty) -1 else bytes.length.toLong)
-    if (bytes.nonEmpty) exchange.getResponseBody.write(bytes)
+    exchange.sendResponseHeaders(code, if bytes.isEmpty then -1 else bytes.length.toLong)
+    if bytes.nonEmpty then exchange.getResponseBody.write(bytes)
     exchange.close()
   }
 
@@ -419,7 +419,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
     val listener = new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress)
     val held     = new java.util.concurrent.ConcurrentLinkedQueue[java.net.Socket]
     val acceptor = java.util.concurrent.Executors.newSingleThreadExecutor()
-    acceptor.execute(() => { scala.util.Try(while (true) held.add(listener.accept())); () })
+    acceptor.execute(() => { scala.util.Try(while true do held.add(listener.accept())); () })
     try {
       val fetch = new RealHttpFetch(requestTimeoutFor = _ => java.time.Duration.ofSeconds(30),
         connectTimeoutFor = _ => java.time.Duration.ofMillis(300))

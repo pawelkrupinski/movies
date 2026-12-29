@@ -58,7 +58,7 @@ object FixtureTree {
    * resolve a film the year-scoped search was refusing.
    */
   def stableQueryFingerprint(rawQuery: String, foldYear: Boolean): String = {
-    val ignored    = if (foldYear) IgnoredParameters else IgnoredParameters -- YearParameters
+    val ignored    = if foldYear then IgnoredParameters else IgnoredParameters -- YearParameters
     val meaningful = rawQuery
       .split("&")
       .filterNot(p => ignored.exists(name => p.startsWith(s"$name=")))
@@ -90,7 +90,7 @@ object FixtureTree {
    *  (never their values, which may be credentials). No headers, the suffix every recorded file already has. */
   def bodySuffix(body: Option[String], headerNames: Set[String]): String = {
     val bodyHash    = body.map(b => s".${b.hashCode.toHexString}").getOrElse("")
-    val headersHash = if (headerNames.isEmpty) "" else s".h${headerNames.toList.sorted.mkString(",").hashCode.toHexString}"
+    val headersHash = if headerNames.isEmpty then "" else s".h${headerNames.toList.sorted.mkString(",").hashCode.toHexString}"
     bodyHash + headersHash
   }
 
@@ -211,7 +211,7 @@ object FixtureTree {
   def write(file: File, content: Array[Byte], reply: HttpReply = HttpReply("")): Unit = {
     renameAncestorIfFile(file)
     file.getParentFile.mkdirs()
-    val target = if (file.exists() && file.isDirectory) contentSibling(file) else file
+    val target = if file.exists() && file.isDirectory then contentSibling(file) else file
     // Whole or not at all: a gap-fill leg's order passes each record the answer they share to the
     // same file while the others replay it, and written in place a pass read it mid-truncate and
     // scored /m/eternity_2025 with no Tomatometer where its siblings read 76 (run 38498856157).
@@ -224,11 +224,11 @@ object FixtureTree {
    *  rename it to `<name>.content` so the path can become a directory. */
   private def renameAncestorIfFile(file: File): Unit = {
     var ancestor: File = file.getParentFile
-    while (ancestor != null && !ancestor.exists()) ancestor = ancestor.getParentFile
-    if (ancestor != null && ancestor.isFile) {
+    while ancestor != null && !ancestor.exists() do ancestor = ancestor.getParentFile
+    if ancestor != null && ancestor.isFile then {
       val renamed = contentSibling(ancestor)
-      if (renamed.exists()) { ancestor.delete(); ReplySidecar.forget(ancestor.toPath) }
-      else if (ancestor.renameTo(renamed)) ReplySidecar.move(ancestor.toPath, renamed.toPath)
+      if renamed.exists() then { ancestor.delete(); ReplySidecar.forget(ancestor.toPath) }
+      else if ancestor.renameTo(renamed) then ReplySidecar.move(ancestor.toPath, renamed.toPath)
     }
   }
 

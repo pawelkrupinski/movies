@@ -24,7 +24,7 @@ object ReplySidecar {
   /** Keeps `reply`'s details beside `file`, or -- when it has none -- removes the ones an earlier answer left, so a
    *  rewritten body never wears the previous one's content type. */
   def write(file: Path, reply: HttpReply): Unit =
-    if (reply.contentType.isEmpty && reply.finalUrl.isEmpty) forget(file)
+    if reply.contentType.isEmpty && reply.finalUrl.isEmpty then forget(file)
     else AtomicFiles.write(sidecarOf(file), s"${reply.contentType.getOrElse("")}\n${reply.finalUrl.getOrElse("")}".getBytes(StandardCharsets.UTF_8))
 
   /** Removes the details beside `file`: its body was rewritten by an answer that carries none. */

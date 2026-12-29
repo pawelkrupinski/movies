@@ -12,7 +12,7 @@ import ratchets.testsupport.ThePoint.thePoint
  * 404 — is a failed read the caller must be told about.
  */
 class ReadOutcomeSpec extends AnyFlatSpec with Matchers {
-  import ReadOutcome._
+  import ReadOutcome.*
 
   private def status(code: Int) = new HttpStatusException(code, "GET", "https://x/y?api_key=secret", None)
 
@@ -93,7 +93,7 @@ class ReadOutcomeSpec extends AnyFlatSpec with Matchers {
 }
 
 class ReadOutcomeContextSpec extends AnyFlatSpec with Matchers {
-  import ReadOutcome._
+  import ReadOutcome.*
 
   "toOptionOrThrow(what)" should "answer Some for an answer and None for an absence" in {
     Answered(1).toOptionOrThrow("a row") shouldBe Some(1)

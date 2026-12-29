@@ -12,7 +12,7 @@ import scala.util.{Failure, Success, Try}
  *  answered or failed; a [[ReplyTap]] tells its listener every text reply, or the failure in its place. */
 class ObservingDecoratorsSpec extends AnyFlatSpec with Matchers {
 
-  private val Wire = new AnyMethodByUrlHttpFetch(url => if (url.contains("down")) throw new IOException(s"$url refused") else s"page $url")
+  private val Wire = new AnyMethodByUrlHttpFetch(url => if url.contains("down") then throw new IOException(s"$url refused") else s"page $url")
 
   "a request journal" should "write down each request's method, URL, body and failure, in order, and answer as the wire did" in {
     val journal = new RequestJournal(Wire)

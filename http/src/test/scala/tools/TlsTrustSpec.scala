@@ -120,7 +120,7 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
     subjects.size should be > 50
   }
 
-  for ((host, fingerprint) <- PinnedExpiredLeafSha256)
+  for (host, fingerprint) <- PinnedExpiredLeafSha256 do
     it should s"pin $host's exact expired leaf" in {
       val leaf = pinnedLeafFor(host)
       sha256(leaf.getEncoded) shouldBe fingerprint
@@ -143,7 +143,7 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
     TlsTrust.matchesPinnedLeaf(Array.empty, TlsTrust.pinnedExpiredLeafs) shouldBe false
   }
 
-  for ((host, _) <- PinnedExpiredLeafSha256)
+  for (host, _) <- PinnedExpiredLeafSha256 do
     "TlsTrust's trust manager" should s"accept $host's pinned expired leaf despite it being past notAfter" in {
       // Fails before the pin: the default JDK trust manager throws
       // CertificateExpiredException on this exact chain. Passes via the

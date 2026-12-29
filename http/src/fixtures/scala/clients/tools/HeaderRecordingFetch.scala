@@ -21,6 +21,6 @@ class HeaderRecordingFetch(name: String, down: Boolean = false) extends GetOnlyH
   override def get(url: String): String = get(url, Map.empty)
   override def get(url: String, headers: Map[String, String]): String = {
     arrived.add(url -> headers)
-    if (down) throw new RuntimeException(s"$name is down") else name
+    if down then throw new RuntimeException(s"$name is down") else name
   }
 }

@@ -69,7 +69,7 @@ class FallbackHttpFetchDetailsSpec extends AnyFlatSpec with Matchers {
   "a chain whose leg finds a host's breaker open" should "keep failing while open and answer once the host does" in {
     val host    = s"details-${UUID.randomUUID()}.test"
     var open    = true
-    val direct  = new ScriptedByUrlHttpFetch(_ => if (open) throw new CircuitOpenException(host, 5000L) else "answer")
+    val direct  = new ScriptedByUrlHttpFetch(_ => if open then throw new CircuitOpenException(host, 5000L) else "answer")
     val subject = chain("proxy" -> failing("proxy down"), "direct" -> direct)
     an[AllBackendsFailedException] should be thrownBy subject.get(s"https://$host/a")
     an[AllBackendsFailedException] should be thrownBy subject.get(s"https://$host/b")

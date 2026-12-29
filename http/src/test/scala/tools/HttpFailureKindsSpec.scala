@@ -48,7 +48,7 @@ class HttpFailureKindsSpec extends AnyFlatSpec with Matchers {
     ("a wrapped timeout, not looked through", new CompletionException(new HttpTimeoutException("x")), Unclassified(None))
   )
 
-  for ((what, failure, kind) <- table)
+  for (what, failure, kind) <- table do
     "HttpFailureKinds.of" should s"name $what $kind" in {
       HttpFailureKinds.of(failure) shouldBe kind
     }

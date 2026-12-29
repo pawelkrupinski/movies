@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.net.http.HttpTimeoutException
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** A recoverable failure is asked again on the spot, a few times; what a retry cannot change fails at once. */
 class RetryingHttpFetchSpec extends AnyFlatSpec with Matchers {
@@ -16,7 +16,7 @@ class RetryingHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   /** Fails with `failure` the first `times` requests, then answers. */
   private def failing(times: Int, failure: String => Throwable): RequestLoggingHttpFetch = {
-    lazy val delegate: RequestLoggingHttpFetch = new RequestLoggingHttpFetch(u => if (delegate.calls <= times) throw failure(u) else "answer")
+    lazy val delegate: RequestLoggingHttpFetch = new RequestLoggingHttpFetch(u => if delegate.calls <= times then throw failure(u) else "answer")
     delegate
   }
 

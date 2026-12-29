@@ -394,6 +394,7 @@ lazy val base = (project in file("base"))
 // ThrottledHttpFetch, ...) stay in common.
 lazy val http = (project in file("http"))
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .dependsOn(base, ratchetsTestSupport % Test)
   .settings(strictEquality)
   .configs(Fixtures)

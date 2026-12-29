@@ -31,7 +31,7 @@ open class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, fold
   // and replay every request as a miss.
   val fixtureRoot: String = {
     val tree = Paths.get(root.of(fixtureDirectory))
-    if (Files.exists(tree)) tree.toRealPath().toString else tree.toString
+    if Files.exists(tree) then tree.toRealPath().toString else tree.toString
   }
 
   override def get(url: String): String = new String(readBytes(url, body = None), "UTF-8")
@@ -51,13 +51,13 @@ open class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, fold
 
   // A reply is its recorded body and what the recording kept beside it (`ReplySidecar`): none, for every response recorded
   // before replies kept their content type and final URL.
-  override def getReply(url: String, headers: Map[String, String]): HttpReply = detailed(if (headers.isEmpty) get(url) else get(url, headers), url, body = None)
+  override def getReply(url: String, headers: Map[String, String]): HttpReply = detailed(if headers.isEmpty then get(url) else get(url, headers), url, body = None)
 
   override def postReply(url: String, body: String, contentType: String): HttpReply = detailed(post(url, body, contentType), url, Some(body))
 
   /** A POST sent with headers was recorded in a file of its own (`FixtureTree.fixtureKey`), apart from the same POST without. */
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    if (headers.isEmpty) post(url, body, contentType)
+    if headers.isEmpty then post(url, body, contentType)
     else new String(readBytes(url, body = Some(body), FixtureTree.headerNames(headers)), "UTF-8")
 
   override def getAsync(url: String): CompletableFuture[String] =
@@ -111,7 +111,7 @@ open class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, fold
    *  ratings-API / cinema-HTML fixture is a real recording gap.
    */
   private def missingFixture(host: String, path: String, url: String, candidates: Seq[String]): Array[Byte] =
-    if (!strict && host == "api.themoviedb.org" && path.startsWith("3/search/"))
+    if !strict && host == "api.themoviedb.org" && path.startsWith("3/search/") then
       """{"page":1,"results":[],"total_pages":1,"total_results":0}""".getBytes("UTF-8")
     // IMDb's suggestion endpoint is a SEARCH endpoint, so it takes the same rule:
     // an unrecorded query is one that was never asked during recording, and in
@@ -120,14 +120,14 @@ open class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, fold
     // the films ImdbIdResolver exists to serve — aborts its whole enrichment
     // chain on the first unrecorded title, taking its Metacritic and Filmweb
     // resolution down with it.
-    else if (!strict && host == "v3.sg.media-imdb.com" && path.startsWith("suggestion/"))
+    else if !strict && host == "v3.sg.media-imdb.com" && path.startsWith("suggestion/") then
       """{"d":[]}""".getBytes("UTF-8")
     // IMDb's GraphQL endpoint, same rule again. Its fixtures are keyed by request
     // BODY hash (one per imdbId), so an id never queried during recording has no
     // file — and in production IMDb answers an unknown id with HTTP 200 and a null
     // title, not an error. Replay exactly that; `parseRating`/`parseDetails`
     // already read it as "no rating".
-    else if (!strict && host == "caching.graphql.imdb.com")
+    else if !strict && host == "caching.graphql.imdb.com" then
       """{"data":{"title":null}}""".getBytes("UTF-8")
     // The id-crosswalk SEARCHES the IMDb-id and TMDB ladders end on — Wikidata's
     // `list=search` and Cinemeta's catalogue search — take the same rule: an unrecorded
@@ -136,11 +136,11 @@ open class FakeHttpFetch(fixtureDirectory: String, strict: Boolean = false, fold
     // the clients swallowed every failure into None; now that a rung's failure is
     // remembered (`AnswerLadder`), a recording gap here would read as an outage and
     // leave every unidentified film's lookup "not concluded".
-    else if (!strict && host == "www.wikidata.org" && url.contains("list=search"))
+    else if !strict && host == "www.wikidata.org" && url.contains("list=search") then
       """{"batchcomplete":"","query":{"searchinfo":{"totalhits":0},"search":[]}}""".getBytes("UTF-8")
-    else if (!strict && host == "v3-cinemeta.strem.io" && path.contains("/search="))
+    else if !strict && host == "v3-cinemeta.strem.io" && path.contains("/search=") then
       """{"metas":[]}""".getBytes("UTF-8")
-    else if (!strict && FixtureTree.hostIn(RatingHosts.Probed, host))
+    else if !strict && FixtureTree.hostIn(RatingHosts.Probed, host) then
       throw new tools.HttpStatusException(404, "GET", url, None)
     else throw new java.io.FileNotFoundException(
       s"No fixture file for $url — tried:\n  ${candidates.mkString("\n  ")}")

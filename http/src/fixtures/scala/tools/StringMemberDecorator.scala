@@ -11,7 +11,7 @@ abstract class StringMemberDecorator(delegate: HttpFetch) extends ForwardingHttp
   protected def around[T](url: String)(call: HttpFetch => T): T = call(delegate)
 
   override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    HttpReply(if (headers.isEmpty) get(url) else get(url, headers))
+    HttpReply(if headers.isEmpty then get(url) else get(url, headers))
 
   override def postReply(url: String, body: String, contentType: String): HttpReply = HttpReply(post(url, body, contentType))
 }

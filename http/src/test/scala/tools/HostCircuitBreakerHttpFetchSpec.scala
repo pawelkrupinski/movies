@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.net.http.HttpTimeoutException
 import java.time.Instant
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 import ratchets.testsupport.ThePoint.thePoint
 
 class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with OptionValues {
@@ -208,7 +208,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   // behind it. A server error is the host ANSWERING about that page: a page counts once until the host answers.
   it should "count a page's repeating server error once, so one broken page never opens the host" in {
     val broken   = s"$urlA/1757"
-    val delegate = new RequestLoggingHttpFetch(url => if (url == broken) throw new HttpStatusException(500, "GET", url, None) else "ok")
+    val delegate = new RequestLoggingHttpFetch(url => if url == broken then throw new HttpStatusException(500, "GET", url, None) else "ok")
     val cb       = breaker(delegate)
     (1 to 10).foreach(_ => a[HttpStatusException] should be thrownBy cb.get(broken))
     cb.openRemainingMillis(hostA) shouldBe 0L
@@ -236,7 +236,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   // like a sustained 429; one forbidden page is the host answering about that page, like a 5xx, so it counts once.
   it should "open on 403s from as many pages as its threshold, but never on one forbidden page" in {
     val forbiddenPage = s"$urlA/private"
-    val onePage = new RequestLoggingHttpFetch(url => if (url == forbiddenPage) throw new HttpStatusException(403, "GET", url, None) else "ok")
+    val onePage = new RequestLoggingHttpFetch(url => if url == forbiddenPage then throw new HttpStatusException(403, "GET", url, None) else "ok")
     val onePageCb = breaker(onePage)
     (1 to 10).foreach(_ => a[HttpStatusException] should be thrownBy onePageCb.get(forbiddenPage))
     onePageCb.openRemainingMillis(hostA) shouldBe 0L
@@ -361,7 +361,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
 
     var reentered: Option[Throwable] = None
     delegate.respond = _ => {
-      if (reentered.isEmpty) reentered = Some(the[Throwable] thrownBy cb.get(urlA))
+      if reentered.isEmpty then reentered = Some(the[Throwable] thrownBy cb.get(urlA))
       "ok"
     }
     val callsBefore = delegate.calls
@@ -450,7 +450,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   }
 
   it should "isolate hosts — one open breaker never blocks a healthy host" in {
-    val delegate = new RequestLoggingHttpFetch(url => if (url.contains("helios")) throw new HttpTimeoutException("t") else "ok")
+    val delegate = new RequestLoggingHttpFetch(url => if url.contains("helios") then throw new HttpTimeoutException("t") else "ok")
     val cb = breaker(delegate)
     (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
     cb.openRemainingMillis(hostA) should be > 0L
@@ -499,7 +499,7 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     clock.advanceSeconds(61) // cooldown elapsed: the next caller is the probe, and the window re-arms behind it
     var second: Option[Throwable] = None
     delegate.respond = url => {
-      if (second.isEmpty) second = Some((the[java.util.concurrent.CompletionException] thrownBy cb.getAsync(urlA).join()).getCause)
+      if second.isEmpty then second = Some((the[java.util.concurrent.CompletionException] thrownBy cb.getAsync(urlA).join()).getCause)
       notFound(url)
     }
     (the[java.util.concurrent.CompletionException] thrownBy cb.getAsync(urlA).join()).getCause shouldBe a[HttpStatusException]

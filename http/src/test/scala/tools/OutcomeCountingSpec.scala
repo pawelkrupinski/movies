@@ -129,7 +129,7 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
     // The decorator is call-per-attempt; the retry loop lives above it, so a
     // caller that re-invokes on failure produces one entry per attempt.
     var n = 0
-    val (fetch, seen) = recordingFetch(() => { n += 1; if (n <= 3) throw new HttpStatusException(429, "GET", "u", None) else "body" })
+    val (fetch, seen) = recordingFetch(() => { n += 1; if n <= 3 then throw new HttpStatusException(429, "GET", "u", None) else "body" })
     (1 to 4).foreach(_ => try { fetch.get("u"); () } catch { case _: HttpStatusException => () })
     seen.toList shouldBe List(HttpOutcome.Http429, HttpOutcome.Http429, HttpOutcome.Http429, HttpOutcome.Success)
   }

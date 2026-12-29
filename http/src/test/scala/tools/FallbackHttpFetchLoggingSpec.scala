@@ -89,7 +89,7 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
 
   it should "answer once the URL recovers, and fail again if it then fails again" in {
     var up    = false
-    val live  = new ScriptedByUrlHttpFetch(url => if (up) "answer" else throw new HttpStatusException(403, "GET", url, None))
+    val live  = new ScriptedByUrlHttpFetch(url => if up then "answer" else throw new HttpStatusException(403, "GET", url, None))
     val chain = new FallbackHttpFetch(Seq("fixtures" -> failing("no fixture file"), "live" -> live), _root_.tools.SpecStopwatch.Frozen)
     val url   = uniqueUrl("recovered")
 
@@ -135,7 +135,7 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     val proxy = new FailingHttpFetch((_, _) => new java.net.http.HttpTimeoutException("request timed out"))
     var left  = 60000L
     val direct = new ScriptedByUrlHttpFetch(_ =>
-      if (open) { left -= 7; throw new CircuitOpenException(host, left, Some("HttpTimeoutException: request timed out")) }
+      if open then { left -= 7; throw new CircuitOpenException(host, left, Some("HttpTimeoutException: request timed out")) }
       else "answer")
     val chain = new FallbackHttpFetch(Seq("proxy" -> proxy, "fallback" -> direct), _root_.tools.SpecStopwatch.Frozen)
 

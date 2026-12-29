@@ -36,7 +36,7 @@ class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {
   it should "log each failed attempt and the recovery at DEBUG, the wait drawn from the jitter" in {
     val name  = label("recovers")
     var asked = 0
-    val (result, lines) = run(name) { asked += 1; if (asked < 3) throw new IllegalStateException(s"boom $asked") else "ok" }
+    val (result, lines) = run(name) { asked += 1; if asked < 3 then throw new IllegalStateException(s"boom $asked") else "ok" }
     result shouldBe Right("ok")
     thePoint {
       lines shouldBe List(

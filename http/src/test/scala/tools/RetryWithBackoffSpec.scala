@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
 
@@ -33,7 +33,7 @@ class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
     var calls = 0
     val r = RetryWithBackoff("t", maxAttempts = 3, initialBackoff = 1.second, sleep = sleep) {
       calls += 1
-      if (calls == 1) throw new RuntimeException("blip") else "ok"
+      if calls == 1 then throw new RuntimeException("blip") else "ok"
     }
     r     shouldBe "ok"
     calls shouldBe 2
@@ -113,7 +113,7 @@ class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
     var calls = 0
     RetryWithBackoff("t", maxAttempts = 3, initialBackoff = 1.millis, sleep = sleep, onAttempt = outcomes += _) {
       calls += 1
-      if (calls < 3) throw new RuntimeException(s"fail-$calls") else "ok"
+      if calls < 3 then throw new RuntimeException(s"fail-$calls") else "ok"
     }
     outcomes.size shouldBe 3
     outcomes(0) match {

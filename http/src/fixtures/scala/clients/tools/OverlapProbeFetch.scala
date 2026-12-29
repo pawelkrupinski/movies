@@ -21,7 +21,7 @@ class OverlapProbeFetch(answer: String => String) extends GetOnlyHttpFetch {
     most.accumulateAndGet(inFlight.incrementAndGet(), math.max)
     try {
       val until = System.nanoTime() + 1_000_000_000L
-      while (inFlight.get < 2 && System.nanoTime() < until) Thread.onSpinWait()
+      while inFlight.get < 2 && System.nanoTime() < until do Thread.onSpinWait()
       most.accumulateAndGet(inFlight.get, math.max)
       answer(url)
     } finally { inFlight.decrementAndGet(); () }

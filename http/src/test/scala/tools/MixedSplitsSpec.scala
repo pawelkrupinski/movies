@@ -63,7 +63,7 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
 
   "WarmedRetry" should "answer the retry after a warm-up, the warm-up's own refusal no error" in {
     var calls = 0
-    WarmedRetry { calls += 1; if (calls == 1) throw new IllegalStateException("cold") else "ok" }(_ =>
+    WarmedRetry { calls += 1; if calls == 1 then throw new IllegalStateException("cold") else "ok" }(_ =>
       throw new IllegalStateException("refused")) shouldBe "ok"
   }
 

@@ -12,7 +12,7 @@ import ratchets.testsupport.ThePoint.thePoint
  * (no challenge page has been recorded yet) — not inputs to any client's parser.
  */
 class HttpReadSpec extends AnyFlatSpec with Matchers {
-  import ReadOutcome._
+  import ReadOutcome.*
   import HttpRead.PageMarker
 
   private val url = "https://upstream.example/api?apikey=secret"
@@ -74,7 +74,7 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   "postJson" should "check and decode a POSTed answer like a GET one" in {
     val graphQl = new ScriptedByMethodHttpFetch(_ => fail("no GET"),
-      (_, body) => if (body.contains("ok")) """{"name":"data"}""" else "<html/>")
+      (_, body) => if body.contains("ok") then """{"name":"data"}""" else "<html/>")
     thePoint {
       HttpRead.postJson(graphQl, url, "ok")((p: Probe) => Answered(p.name)) shouldBe Answered("data")
       HttpRead.postJson(graphQl, url, "x")((p: Probe) => Answered(p)) shouldBe a[Failed]
@@ -93,7 +93,7 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   it should "leave an empty array to the parser — which alone may call it 'none'" in {
     HttpRead.jsonList(answering("[]"), url)((a: Seq[Int]) =>
-      if (a.isEmpty) ReadOutcome.none("no results") else Answered(a)) shouldBe ReadOutcome.none("no results")
+      if a.isEmpty then ReadOutcome.none("no results") else Answered(a)) shouldBe ReadOutcome.none("no results")
   }
 
   it should "fail, not answer empty, when the 2xx body is an HTML page" in {
@@ -213,7 +213,7 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   }
 
   "postPage and pageBytes" should "refuse a challenge page like page does" in {
-    val graph = new ScriptedByMethodHttpFetch(_ => CloudflareChallenge, (_, body) => if (body == "ok") "{}" else CloudflareChallenge)
+    val graph = new ScriptedByMethodHttpFetch(_ => CloudflareChallenge, (_, body) => if body == "ok" then "{}" else CloudflareChallenge)
     HttpRead.postPage(graph, url, "ok") shouldBe "{}"
     an[UnexpectedBodyException] should be thrownBy HttpRead.postPage(graph, url, "x")
     an[UnexpectedBodyException] should be thrownBy HttpRead.pageBytes(graph, url)
@@ -228,7 +228,7 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   it should "warm up after a failed read, then read once more, ignoring the warmup's own failure" in {
     val reads = scala.collection.mutable.ListBuffer.empty[String]
-    val fetch = new ScriptedByUrlHttpFetch(u => { reads += u; if (reads.size == 1) throw new RuntimeException("no session") else "<p>ok</p>" })
+    val fetch = new ScriptedByUrlHttpFetch(u => { reads += u; if reads.size == 1 then throw new RuntimeException("no session") else "<p>ok</p>" })
     HttpRead.pageAfterWarmup(fetch, url)(_ => throw new RuntimeException("warmup refused")) shouldBe "<p>ok</p>"
     reads.toList shouldBe List(url, url)
   }
