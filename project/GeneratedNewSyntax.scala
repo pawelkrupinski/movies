@@ -40,7 +40,8 @@ object GeneratedNewSyntax {
     thenAdded(text)
       .replaceAll("(?m)^(import .+)\\._$", "$1.*")
       .replaceAll("(?m)^(  def apply.*)\\(implicit ", "$1(using ")
-      .replace("implicit lazy val _rrc = ", "given _rrc: play.core.routing.ReverseRouteContext = ")
+      // the two halves are joined so this file's own copy (repochecks compiles it as a managed test source, through this rewrite) keeps the literal
+      .replace("implicit lazy val " + "_rrc = ", "given _rrc: play.core.routing.ReverseRouteContext = ")
 
   /**
    * `text` with every `if (cond)` (spaced or not) followed by `then` and every `while (cond)` by `do`, each condition's parentheses matched around any
