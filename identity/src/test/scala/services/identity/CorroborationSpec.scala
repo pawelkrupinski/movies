@@ -5,7 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, Film, Listing, MeasuredListing, Measure, Scored}
 import services.identity.measures.Measure.{Category, Number}
-import services.identity.vocabulary.{FilmCast, ListedCast, ResolverEdge, TitleDecorations}
+import tools.ThePoint.thePoint
+import services.identity.vocabulary.{FilmCast, ListingDating, ListedCast, ResolverEdge, TitleDecorations}
 
 /** The facts of its own by which a node corroborates the film it took, and where a bare node's take is refused for a
  *  namesake the family evidences more ([[Corroboration]]). */
@@ -90,5 +91,17 @@ class CorroborationSpec extends AnyFlatSpec with Matchers {
     // the bare node c, billed under the title a corroborated node bills, is vouched for, and vouches for what its id links
     refused(ResolverEdge(c.id, d.id, must = true, tier = 0, reason = ConstraintEdges.SameCatalogueId)) shouldBe empty
     Corroboration.refused(Seq(a, c, d), film, n => byNode(n.id), noFeed, Nil, Map.empty) shouldBe empty
+  }
+
+  it should "be refused for the house's relay of the work it bills bare, in the season it screens in, and not for another season's" in {
+    val (a, d)  = (node(hen(models.KinoMuza)), node(hen(models.Multikino)))
+    val bare    = MeasuredListing("Romeo and Juliet", dating = ListingDating(screeningsSeason = Some(2026), screenedSeason = Some(2026)))
+    def relay(title: String) = PlainScored(Candidate(namesake, Film(title)), 0.5, Map("title" -> Category("none")), denial = None, bare, rank = None)
+    val facted  = Seq(scored(film, "year.distance" -> Number(0)))
+    def refused(rival: Scored) =
+      Corroboration.refused(Seq(a, d), film, n => if n.id == a.id then facted else Seq(scored(film), rival), noFeed, Nil, Map(film -> 0, namesake -> 2)).map(_._1.id)
+    thePoint {
+      (refused(relay("Royal Ballet & Opera 2026/27: Romeo and Juliet")), refused(relay("Royal Ballet & Opera 2024/25: Romeo and Juliet"))) shouldBe ((Seq(d.id), Nil))
+    }
   }
 }
