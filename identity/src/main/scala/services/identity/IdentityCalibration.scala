@@ -176,7 +176,8 @@ object IdentityCalibration {
     def weight(m: Option[Measure]): Double = weightOf(m.orNull)
 
     /** [[weight]] of a measure or none (null), reading the weights without an option or box per call. */
-    def weightOf(m: Measure | Null): Double = if m eq null then 0.0 else m match {
+    def weightOf(m: Measure | Null): Double = if m eq null then 0.0 else weightOfHeld(m)
+    private def weightOfHeld(m: Measure): Double = m match {
       case Category(v) => SignalWeights.weightIn(byCategory, v)
       case Number(x)   =>
         var i = 0
