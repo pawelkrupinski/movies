@@ -104,13 +104,14 @@ object VenueBacking {
    *  [[RuntimeContradiction]] minutes or more off? A year is every film of that year's: DE kinoheld's "MIRA" [2026]
    *  {Marie Limkilde} [85′] backed Daniella Saba's 16-minute 2026 "Mira", which then stood beside Limkilde's film for
    *  every bare "Mira" as corroborated, its release veto lifted. Never the runtime of a stage house's relay billed
-   *  under the record's own house ([[StageRelays.billsItsHouse]]): the venue bills the performance with its intervals, UK "Royal
+   *  under the record's own house ([[StageRelays.billsItsHouse]], none for a listing billing no house: its relay is
+   *  `Relay.Unbilled`, of no house): the venue bills the performance with its intervals, UK "Royal
    *  Ballet: La Bayadère" [2018] [170′] the house's 128-minute recording (555004), and ruled out, its two venues backed
    *  nothing and it fell below the cut. */
   private def factsRuleOut(l: MeasuredListing, f: Film): Boolean =
     f.directors.exists(credits => FactRelations.otherPerson(l.directors, credits) && FactRelations.otherPeople(l.directors, credits)) ||
       (runtimeDelta(l, f, None) match {
-        case Number(off) => math.abs(off) >= RuntimeContradiction && !(l.billsAStageHouse && StageRelays.billsItsHouse(l, f))
+        case Number(off) => math.abs(off) >= RuntimeContradiction && !StageRelays.billsItsHouse(l, f)
         case _           => false
       })
 }
