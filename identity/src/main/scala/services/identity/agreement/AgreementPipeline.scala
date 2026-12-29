@@ -39,7 +39,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   private[agreement] def loaded(): AgreementPipeline = { verdicts.load(); this }
 
   /** What the pipeline read of each model decision, kept while the model hands that same object over ([[DecisionCaches]]). */
-  private val caches = new DecisionCaches(evidence)
+  private[agreement] val caches = new DecisionCaches(evidence)
   import caches.{eventOf, reused}
 
   // THE PIPELINE ([[decide]]): a model take is read by its CORRECTION, a no-match by its families' VERDICT and that
