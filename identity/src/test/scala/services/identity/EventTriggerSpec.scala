@@ -147,4 +147,17 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
       w.runs shouldBe 2
     }
   }
+
+  "a one-off run" should "wait the time it is given, and run once" in {
+    val w = new World
+    var ran = 0
+    w.trigger.once(10.seconds)(ran += 1)
+    w.after(9)
+    ran shouldBe 0
+    w.after(1)
+    ran shouldBe 1
+    w.after(600)
+    ran shouldBe 1
+    w.runs shouldBe 0
+  }
 }

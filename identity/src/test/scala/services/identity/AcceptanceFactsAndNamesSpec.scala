@@ -63,4 +63,13 @@ class AcceptanceFactsAndNamesSpec extends AnyFlatSpec with Matchers {
     facts.namedWithinAnother(short, Seq(short, longer)) shouldBe true
     facts.namedWithinAnother(short, Seq(short)) shouldBe false
   }
+
+  "a festival's bare billing" should "name the newer of two namesakes it names alike" in {
+    val festival = MeasuredListing("The Dating Game", Some("Pornfilmfestival: The Dating Game"), dating = services.identity.vocabulary.ListingDating(screeningsSeason = Some(2026)))
+    val older    = scored(Film("The Dating Game", year = Some(2024)), festival, 1)
+    val newer    = scored(Film("The Dating Game", year = Some(2025)), festival, 2)
+    val weighing = acceptance.weighing(Seq(older, newer))
+    facts.newerNamedAlikeByAFestival(weighing, older) shouldBe Some(newer)
+    facts.newerNamedAlikeByAFestival(weighing, newer) shouldBe None
+  }
 }

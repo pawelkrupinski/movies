@@ -64,4 +64,20 @@ class TakeJudgementsSpec extends AnyFlatSpec with Matchers {
     TakeJudgements.normalise(" Lalka\u00a0 1968 ") shouldBe "Lalka 1968"
     TakeJudgements.normalise("ES  (ULRICH SCHAMONI)") shouldBe "ES (ULRICH SCHAMONI)"
   }
+
+  "a billing" should "be keyed with every run of whitespace one space and none at its ends, a no-break space too" in {
+    TakeJudgements.normalise("Lalka") shouldBe "Lalka"
+    TakeJudgements.normalise("a  b") shouldBe "a b"
+    TakeJudgements.normalise("a\tb") shouldBe "a b"
+    TakeJudgements.normalise("a\u00a0b") shouldBe "a b"
+    TakeJudgements.normalise("\u00a0a b") shouldBe "a b"
+    TakeJudgements.normalise("a b\u00a0") shouldBe "a b"
+  }
+
+  "a film a venue's own judgement calls right" should "overrule every venue's calling it wrong" in {
+    val wrongEverywhere = Judgement("pl", "*", "Lalka", "tmdb:9", right = false)
+    val rightHere       = Judgement("pl", "Kino Iluzjon", "Lalka", "tmdb:9", right = true)
+    TakeJudgements.decide(Set("tmdb:9"), Seq(wrongEverywhere, rightHere)) shouldBe TakeJudgements.Verdict.Confirmed
+    TakeJudgements.decide(Set("tmdb:9"), Seq(wrongEverywhere)) shouldBe TakeJudgements.Verdict.Denied
+  }
 }

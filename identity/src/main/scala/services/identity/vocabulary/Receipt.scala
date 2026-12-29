@@ -88,5 +88,5 @@ object Receipt {
       table
     }
 
-  private def spread(hash: Int): Int = hash ^ (hash >>> 16)
+  private[identity] def spread(hash: Int): Int = hash ^ (hash >>> 16)
 }

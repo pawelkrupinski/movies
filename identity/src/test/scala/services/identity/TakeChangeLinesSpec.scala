@@ -84,6 +84,21 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "carry the move's own facts, the take before's and the listing's, as fields" in {
+    val listing = Listing(models.KinoMuza, muza, "Ojciec chrzestny '72", "Ojciec chrzestny", "ojciec chrzestny", Some(1972), Seq("Coppola", "Puzo"), Some(175), None, Some("The Godfather"))
+    val prior   = TakeChange.Prior(ResolverDecision.Basis.OwnMatch, 0.7061, Some("a reason"), Some("accept:exact-top-hit"), Some(TmdbId(238)))
+    val take    = TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238)), prior = Some(prior), published = Some(listing), cause = Some(TakeChange.Cause.Code))
+    val fields  = lines.of(take, Some("Was"), Some("f-13" -> "Now"), None).fields.toMap
+    Seq("kind", "venue", "listing", "film_before", "film_after", "tmdb_before", "tmdb_after", "title_before", "cause").map(fields) shouldBe
+      Seq[Any]("changed", "Kino Muza", "Ojciec chrzestny '72", Some(FilmId("f-12")), Some("f-13"), Some(TmdbId(240)), Some(TmdbId(238)), Some("Was"), Some("code"))
+    Seq("previous_basis", "previous_confidence", "previous_reason", "previous_decided_by", "previous_runner_up_tmdb", "runner_up_won").map(fields) shouldBe
+      Seq[Any](Some("OwnMatch"), Some(0.706), Some("a reason"), Some("accept:exact-top-hit"), Some(TmdbId(238)), Some(true))
+    Seq("listing_year", "listing_runtime", "listing_director", "listing_original_title").map(fields) shouldBe
+      Seq[Any](Some(1972), Some(175), Some("Coppola; Puzo"), Some("The Godfather"))
+    val bare = lines.of(take.copy(prior = None, published = Some(listing.copy(directors = Nil))), None, None, None).fields.toMap
+    bare("listing_director") shouldBe None
+  }
+
   "A decision's rule id" should "name the stage after the model that took it, and the model's rule otherwise" in {
     def decided(basis: ResolverDecision.Basis, trace: DecisionTrace = DecisionTrace.Empty, agreed: Map[String, String] = Map.empty) =
       DecidedBy.of(ResolverDecision(Seq(muza), Some(TmdbId(1)), 0.5, basis, Nil, agreed = agreed)(trace), muza)
