@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.{Instant, LocalDateTime}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.resolution.TmdbBasis
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Round-trips `StoredMovieDto` through the codec registry to confirm:

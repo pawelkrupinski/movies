@@ -14,7 +14,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.tmdb.TmdbStore
 import settings.IdentityLookupFillRate
 import tools.HttpStatusException
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The pure decisions the lookup fill's classes dispatch: what a response files, what a refresh reaches, a round's pace. */
 class TmdbFilingsSpec extends AnyFlatSpec with Matchers {

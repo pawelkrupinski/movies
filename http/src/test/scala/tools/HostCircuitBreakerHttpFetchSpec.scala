@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import java.net.http.HttpTimeoutException
 import java.time.Instant
 import scala.concurrent.duration._
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with OptionValues {
 

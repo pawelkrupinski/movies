@@ -6,7 +6,7 @@ import models.{City, Country, ResolvedMovie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.{TestReadModel, WebReadModel}
-import tools.Equivalence
+import ratchets.testsupport.Equivalence
 
 /**
  * What one minute's sample of the served-film gauges costs, and that it counts what the pages list.

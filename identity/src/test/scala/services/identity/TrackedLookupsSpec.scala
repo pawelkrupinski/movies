@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The model's lookups counted and timed: a round is the source's own, whole (its batching and its filing: the batch
  *  adapter's, StoredFirstLookups / StoredTmdbLookups, TmdbStoreSpec and LiveAsksSpec), nothing is held for the asks

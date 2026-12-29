@@ -13,7 +13,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.SiteFilmId
 import services.scrapes.InMemoryScrapeArchiveRepository
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * That the convergence suite's wiring actually ROUTES enrichment through the

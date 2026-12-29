@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.readmodel.ReadModelProjection
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The rating gate's confidence in a STORED film's TMDB identity, read off the row's own
  *  evidence by the production calibration artefact (`identity-weights.json`). The rows are the

@@ -18,7 +18,7 @@ import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.util.Random
 import services.identity.vocabulary.Question
 import services.identity.measures.{DecisionTrace, Listing, Resolution, ResolverDecision}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * A projection of a SCOPE — only the films its changes reach ([[ProjectionScope]]) — leaves the store exactly as a

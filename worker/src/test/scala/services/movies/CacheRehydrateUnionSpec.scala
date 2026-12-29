@@ -13,7 +13,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.titles.rules.{MatchReach, RuleScope, TitleRule, TitleRuleSet}
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Pins the fix for the late-added-merge-rule data-loss bug: when a merge-key
  *  rule (a Canonical-tier unification — NOT a GlobalStructural decoration strip,

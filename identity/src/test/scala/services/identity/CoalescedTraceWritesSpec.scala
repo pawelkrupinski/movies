@@ -10,7 +10,7 @@ import models.ListingKey
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.collection.mutable
 import scala.util.Random
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A trace store's writer, slow while the model keeps updating: what waits is one hand-over per family, never one per
  *  update — and what lands is what writing every hand-over in turn would have left. */

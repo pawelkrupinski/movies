@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import services.corpus.MovieService
 import services.enrichment.SiteRatingsOf
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class MovieServiceSpec extends AnyFlatSpec with Matchers {
 

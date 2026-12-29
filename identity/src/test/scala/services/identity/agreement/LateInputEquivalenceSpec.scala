@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.IndependentCases
 
 import java.time.LocalDate
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Per input kind, the no-drift principle (docs/design/identity-no-drift.md, "The harness"): decide without an input, let

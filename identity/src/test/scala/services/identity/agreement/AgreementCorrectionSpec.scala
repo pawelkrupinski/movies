@@ -11,7 +11,7 @@ import models.{Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The model's own takes on their way to the projection, read against the evidence that can contradict them
  *  ([[Correction]]): withdrawn when the venues' Filmweb programmes contradict the take, or when the posters and the

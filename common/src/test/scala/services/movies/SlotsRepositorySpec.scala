@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The `movie_slots` split: per-cinema `SourceData` stored one row per

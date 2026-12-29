@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.IdentityMeasures.{ListingFilm, ListingListing}
 import Measure.{Category, Missing, Number}
 import services.identity.vocabulary.Hit
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * `identity-weights.json` is DATA fitted by `scripts.IdentityCalibrate`

@@ -18,7 +18,7 @@ import tools.{CircuitOpenException, HttpStatusException, MutableClock}
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import services.identity.vocabulary.{Answer, CatalogueId, Question, ScreeningDays}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The agreement's open questions go on the task queue once each, one task type naming them by id; the asker asks the
  *  family's source, files the answer and asks for a projection — a refused query or a missing page filed as no film, a

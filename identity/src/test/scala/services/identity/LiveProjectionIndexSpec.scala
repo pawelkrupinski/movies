@@ -12,7 +12,7 @@ import java.time.LocalDateTime
 import scala.util.Random
 import services.identity.vocabulary.ScreeningDays
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * [[LiveProjectionIndex]] moved step by step is, after every step, the index [[ProjectionIndexing.index]] builds afresh

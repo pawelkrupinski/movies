@@ -10,7 +10,7 @@ import models.{Cinema, Helios, KinoApollo, KinoMuza, Multikino, Rialto, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.SuspectTakes.{Billings, Signal, Take}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The suspect-take signals ([[SuspectTakes]]) on the wrong takes a capture surfaced on 2026-10-12, and on the right
  *  takes beside them that bill the same shapes. */

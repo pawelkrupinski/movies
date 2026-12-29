@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a breaker says and keeps as its hosts open, probe, close and come back from a restart. */
 class HostCircuitBreakerAnnouncementsSpec extends AnyFlatSpec with Matchers {

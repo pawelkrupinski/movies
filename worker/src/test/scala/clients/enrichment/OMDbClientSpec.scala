@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import services.enrichment.{InMemoryOmdbBudget, OMDbClient, OmdbAsk, OmdbBudget}
 import clients.tools.ScriptedByUrlHttpFetch
 import tools.RequestJournal
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class OMDbClientSpec extends AnyFlatSpec with Matchers {
 

@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDate
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The film a cluster's venues list on Filmweb: each listing named by the one film of its venue's programme that bears
  *  its title on its days, half the listings at least by the same one and none by another (PL cases of 2026-10-05,

@@ -9,7 +9,7 @@ import services.identity.vocabulary.Question
 import services.identitymodel.ModelInputGate.Held
 import services.tmdb.PendingListingStore.Pending
 import services.identitymodel.ListingFixtures.listing
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** How the input gate's held listings move, decided over the values read: no store, readiness, clock or gate. */
 class HoldingSpec extends AnyFlatSpec with Matchers {

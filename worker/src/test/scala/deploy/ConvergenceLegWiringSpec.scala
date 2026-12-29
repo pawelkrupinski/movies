@@ -3,7 +3,7 @@ package deploy
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Locks each country's convergence leg to ITS OWN rows. (No row runs the ~100-film sample since

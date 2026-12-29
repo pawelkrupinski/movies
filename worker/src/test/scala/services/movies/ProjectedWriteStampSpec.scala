@@ -4,7 +4,7 @@ import models.{CacheKey, FilmId, MovieRecord, Multikino, Showtime, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.MutableClock
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 import java.time.{Duration, Instant, LocalDateTime}
 

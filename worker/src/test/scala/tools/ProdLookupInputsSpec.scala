@@ -10,7 +10,7 @@ import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, TmdbKind, TmdbStore
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, Question}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The live drift check's whole resolve answers its questions as the worker answers its model — prod's TMDB store, venue
  *  pages and question memory first, the recording only where the worker would ask live — over what a recording captured

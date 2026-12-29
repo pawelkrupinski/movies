@@ -5,7 +5,7 @@ import java.util.concurrent.CompletionException
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a [[RealHttpFetch]] puts on the wire by default, and the verb it names in what it throws. */
 class RealHttpFetchWireSpec extends AnyFlatSpec with Matchers {

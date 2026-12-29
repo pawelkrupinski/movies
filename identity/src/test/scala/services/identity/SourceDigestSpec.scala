@@ -3,7 +3,7 @@ package services.identity
 import kinowo.build.SourceDigest
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the rules and venue slot versions digest of a Scala source (`project/SourceDigest.scala`): its code, without
  *  the comments and spare whitespace no compiler reads — and never a byte of a literal, an indentation, or a line end

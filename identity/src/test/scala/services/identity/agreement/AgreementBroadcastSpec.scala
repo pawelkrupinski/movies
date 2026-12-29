@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import java.time.LocalDate
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The broadcast date join on the agreement's way to the projection: a cluster billing a stage work that screens on the
  *  day one record of it was broadcast takes that record; an encore, only when its title bills the house or season. */

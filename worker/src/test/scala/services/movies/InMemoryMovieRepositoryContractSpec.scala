@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
 import tools.SpecClock.given
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The in-memory repository must make the same WRITE DECISIONS as the Mongo one, because a

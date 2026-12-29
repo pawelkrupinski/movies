@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.duration.*
 import tools.SpecClock.given
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The projection's share-card seam: `shareCard` on `web_movies`, and the first-publish gate. */
 class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {

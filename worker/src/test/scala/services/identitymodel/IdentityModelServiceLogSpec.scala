@@ -12,7 +12,7 @@ import services.identity.{IdentityCalibration, IncrementalResolver, InMemoryIden
 import services.identity.vocabulary.ObservationReads
 import services.tmdb.{HistoryEntry, IdentityHistory}
 import tools.{ManualScheduler, MutableClock, SpecPool, SpecTimeouts}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the model's thread schedules and does when a take-up, a drain or a reader's request fails: the one deadline a
  *  failure leaves, the rebuilds, and what a cancelled request leaves running. */

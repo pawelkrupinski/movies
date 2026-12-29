@@ -4,7 +4,7 @@ import models.KinoMuza
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, NoFilmLookups}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 import scala.collection.mutable
 

@@ -7,7 +7,7 @@ import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{Dependency, PosterQuestion, Question, VoterFamily}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A stored agreement verdict reads back as it was kept — the answers it read and the film agreed on, or none. */
 class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest.LoneElement {

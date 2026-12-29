@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.{HttpURLConnection, InetSocketAddress, URI}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 /**

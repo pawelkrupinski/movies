@@ -7,7 +7,7 @@ import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFil
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.staging.StagingEvent
 import services.identity.vocabulary.{Answer, Question, VoterFamily}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import services.movies.SingleCountryNormalizer
 
 /** What the agreement stage keeps between its applies — its backlog, the version it was loaded at, which waits it

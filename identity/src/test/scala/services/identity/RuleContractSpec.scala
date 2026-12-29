@@ -6,7 +6,7 @@ import services.identity.agreement.Correction
 import models.{ListingKey, TmdbId}
 import services.identity.vocabulary.{RuleId, RuleKind, VoterFamily}
 import services.identity.measures.{DecisionTrace, ResolverDecision}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Every rule a closed list names declares its kind in [[RuleContract]]: a new rule with none fails here (the population
  *  walk, PopulationMonotonicitySpec, fails on one it sees decide a real take). */

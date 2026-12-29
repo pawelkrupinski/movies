@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision
 import services.identity.vocabulary.Question
 import services.identitymodel.ModelInputGate.Held
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A new listing the input gate holds is shown beside the model's decisions as its own, Pending on its questions. */
 class ModelSnapshotsSpec extends AnyFlatSpec with Matchers {

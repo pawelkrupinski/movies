@@ -7,7 +7,7 @@ import services.identity.TakeChange
 import services.identity.measures.ResolverDecision
 import models.{ListingKey, TmdbId}
 import tools.ProdFilm
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The off-worker drift check joins each recorded listing to the film prod screened it as and names every one whose TMDB
  *  film a whole resolve takes otherwise — but not a listing prod screens in no slot, nor one the whole resolve left on a

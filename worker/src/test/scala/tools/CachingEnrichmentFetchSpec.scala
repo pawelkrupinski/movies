@@ -4,7 +4,7 @@ import clients.tools.ScriptedByMethodHttpFetch
 import clients.tools.{ConstantHttpFetch, ScriptedWireHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The convergence suite's enrichment cache. The behaviour that matters is not

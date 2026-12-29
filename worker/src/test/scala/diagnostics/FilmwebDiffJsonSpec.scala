@@ -6,7 +6,7 @@ import play.api.libs.json.*
 
 import java.time.LocalDateTime
 import services.cinemas.pl.FilmwebCinemaId
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Pins the deterministic JSON `FilmwebDiff` writes as its third output: cinemas
  *  sorted by (city, cinema), per-film discrepancies sorted by title with SORTED

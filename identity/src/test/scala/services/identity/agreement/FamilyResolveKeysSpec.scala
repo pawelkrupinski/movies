@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, NoFilmLookups}
 import services.identity.vocabulary.VoterFamily
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a family's resolve holds of its keys ([[FamilyResolveKeys.Held]]): the keys it knows it reads together, held in one round. */
 class FamilyResolveKeysSpec extends AnyFlatSpec with Matchers {

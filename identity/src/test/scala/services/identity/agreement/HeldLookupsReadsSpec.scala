@@ -7,7 +7,7 @@ import services.identity.{AnswerSource, FilmTable, ForwardingIdentityLookups, Id
 import services.identity.measures.{DecisionTrace, Film, Listing, ResolverDecision}
 import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, Dependency, PosterAnswers, Question}
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 import scala.collection.mutable
 

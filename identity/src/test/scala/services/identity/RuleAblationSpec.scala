@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A rule the ablation harness switches off stops deciding, and the next rule in line decides instead. */
 class RuleAblationSpec extends AnyFlatSpec with Matchers {

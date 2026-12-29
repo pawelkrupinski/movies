@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{Callable, CountDownLatch, Executors}
 import scala.util.Try
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The coalescing decorator keeps the documents' storage contract… */
 class CoalescedTmdbDocumentsContractSpec extends TmdbDocumentsBehaviour {

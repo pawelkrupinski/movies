@@ -7,7 +7,7 @@ import services.cadence.InMemoryRatingCadenceStore
 import models.FreshnessKind
 import services.movies.{InMemoryMovieRepository, ListingSeed, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import scala.concurrent.duration.*

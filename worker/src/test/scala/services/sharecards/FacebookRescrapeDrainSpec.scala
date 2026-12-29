@@ -10,7 +10,7 @@ import tools.MutableClock
 import java.time.Instant
 import scala.concurrent.duration.*
 import scala.util.Try
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The fleet's Facebook re-scrapes: every country's worker drains ONE queue on ONE quota.

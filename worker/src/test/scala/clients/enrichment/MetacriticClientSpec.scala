@@ -8,7 +8,7 @@ import services.enrichment.MetacriticClient
 import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
 
 import services.enrichment.scraping.JsonLdAggregateRating
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 

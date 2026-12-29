@@ -16,7 +16,7 @@ import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.Eventually.eventually
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 class ScrapeTasksSpec extends AnyFlatSpec with Matchers {

@@ -8,7 +8,7 @@ import models.KinoMuza
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A cluster TMDB matched to nothing is identified by the film ≥3 film-database families each identify on their own —
  *  never when a family names another film, the title does not name it, or the listing bills several works. */

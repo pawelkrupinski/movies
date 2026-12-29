@@ -5,7 +5,7 @@ import scala.concurrent.duration.*
 import UptimeSync.StoredBucket
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 class UptimeMonitorSpec extends AnyFlatSpec with Matchers {

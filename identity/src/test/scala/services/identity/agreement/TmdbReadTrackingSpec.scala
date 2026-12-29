@@ -4,7 +4,7 @@ import models.{ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, Dependency}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the agreement stage's takes read of TMDB afresh ([[TmdbReadTracking]]): a filing reaches the stage while the
  *  last PUBLISHED apply read it — not what an apply under way has read so far, and not what an earlier apply read. */

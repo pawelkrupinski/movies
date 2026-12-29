@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
 
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The IMDb, Filmweb and Wikidata wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchTwoSpec extends AnyFlatSpec with Matchers {

@@ -15,7 +15,7 @@ import services.freshness.InMemoryFreshnessStore
 
 import java.time.Instant
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
 

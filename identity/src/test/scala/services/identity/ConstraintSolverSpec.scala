@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.util.Random
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A2 at the solver: the partition is a function of the node and constraint SETS, no component
  *  holds a cannot-linked pair or two films, and the ambiguity rule leaves a node reaching two cannot-linked

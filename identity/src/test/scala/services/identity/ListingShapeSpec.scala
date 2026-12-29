@@ -9,7 +9,7 @@ import models.KinoMuza
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CatalogueId, CatalogueSources, ScreeningDays}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The one reading of a listing's shape every rule shares ([[ListingShape]]): the predicates the agreement, posters,
  *  catalogue take, broadcast join and fill each used to define for themselves. */

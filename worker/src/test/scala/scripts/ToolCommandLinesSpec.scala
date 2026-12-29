@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.CommandLine
 
 import java.nio.file.Paths
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class ToolCommandLinesSpec extends AnyFlatSpec with Matchers {
 

@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.staging.StagingEvent
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 /** A cluster's key NAMES it (docs/design/identity-cluster-identity.md, docs/design/identity-no-drift.md): a listing
  *  sorting first, a merge or a split keeps a key on the cluster overlapping it, a restart re-attaches each key by its
  *  first listing — and none of it moves a take: a cluster is decided as a whole resolve of the inputs decides it, no

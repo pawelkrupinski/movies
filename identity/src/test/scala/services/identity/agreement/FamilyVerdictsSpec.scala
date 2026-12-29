@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A family's verdict over a cluster's listings is resolved once and handed back while everything its resolve read reads
  *  alike — noting what it read exactly as a fresh resolve does — and resolved again the moment any of it, an absence

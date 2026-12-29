@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import clients.tools.{FailingHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The small decisions of the http module no bigger spec reaches: a cache's weights, a shard's key, the outcome and
  *  the classes of a status, the options of a JVM policy, the memo's headers rule and a retried call's line. */

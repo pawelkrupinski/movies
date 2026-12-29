@@ -1,6 +1,6 @@
 package clients.mitchelltheatres
 
-import _root_.tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import clients.tools.ListedFilms.*
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.UsRoster

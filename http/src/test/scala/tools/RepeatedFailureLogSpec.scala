@@ -4,7 +4,7 @@ import java.time.Duration
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class RepeatedFailureLogSpec extends AnyFlatSpec with Matchers {
 

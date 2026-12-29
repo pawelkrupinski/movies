@@ -14,7 +14,7 @@ import services.freshness.InMemoryFreshnessStore
 import services.movies.RetriggerKind
 
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
 

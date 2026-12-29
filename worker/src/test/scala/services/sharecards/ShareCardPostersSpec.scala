@@ -13,7 +13,7 @@ import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import javax.imageio.ImageIO
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The cases that run a real vips child are in [[ShareCardPostersIntegrationSpec]]. */
 class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirectories {

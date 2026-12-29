@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.net.InetAddress
 import tools.AddressFailoverCases.{both, dead, live, policy, t0}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** ES "Ocine Gavarres" (tickets.ocinegavarres.es, 2026-11-10..15): two addresses, one dropping every connection, and the
  *  JDK's client tried only the first — 10 h of failed scrapes at a time while the other answered. A host's addresses are

@@ -24,7 +24,7 @@ import scala.util.{Failure, Success}
 import services.identity.measures.{FallbackIds, Film, Listing, ReleaseDating, TmdbFilmRecord, TmdbGenreId}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, PopularityBucket}
 import services.identity.vocabulary.ProseWords
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** TMDB's answers normalized as they are fetched: read back exactly as the client parses them, with
  *  one film, one person and one question each, and moved — announced — only when a value the

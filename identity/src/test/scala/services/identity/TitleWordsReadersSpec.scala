@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.titles.NonMovieEventClassifier
 import services.titles.TitleNormalizer
 import services.identity.measures.{Listing, ListingShape}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Each reader of the one word table ([[services.titles.TitleWords]]) reads a concept in every language a country bills
  *  in — the words each rule's own list lacked before the table: a German anniversary, a German ballet house, a German

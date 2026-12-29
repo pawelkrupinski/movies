@@ -27,7 +27,7 @@ import services.movies.{FilmWriteFence, InMemoryMovieRepository, SingleCountryNo
 
 import java.time.{Duration, LocalDateTime}
 import scala.util.Random
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * [[CorpusCensus]] keeps each film's part as the cache changes, and must read exactly what the full corpus pass it

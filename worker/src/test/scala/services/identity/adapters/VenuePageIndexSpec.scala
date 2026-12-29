@@ -28,7 +28,7 @@ import services.identity.vocabulary.ObservationReads
 import services.identity.vocabulary.Answer
 import services.identity.vocabulary.DetailFacts
 import tools.SpecPool
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The identity model's venue detail, read from venue_pages: a page answers once it is read there, and
  *  its read is announced; answers move only at the model's settle, which reports every one that moved. */

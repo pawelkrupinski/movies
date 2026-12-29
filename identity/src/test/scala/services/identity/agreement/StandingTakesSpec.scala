@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.Question
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A cluster's last settled take stands while its take waits ([[StandingTakes]]): served in the waiting take's place,
  *  typed by the hold, while that take takes no film or another film over the same listings — no film with none settled

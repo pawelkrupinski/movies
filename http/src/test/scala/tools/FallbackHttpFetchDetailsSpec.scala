@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import clients.tools.{ConstantHttpFetch, FailingHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a fallback chain keys and throws, verb by verb, for each way of asking it. */
 class FallbackHttpFetchDetailsSpec extends AnyFlatSpec with Matchers {

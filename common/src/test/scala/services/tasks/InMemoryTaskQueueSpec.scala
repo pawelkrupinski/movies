@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.Instant
 import scala.concurrent.duration.*
 import models.EnqueueResult
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
   import TaskType.*

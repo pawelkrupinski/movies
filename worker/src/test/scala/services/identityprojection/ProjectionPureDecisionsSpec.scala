@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.*
 import services.identity.measures.{Listing, Resolution}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The pure decisions split out of the identity projection's mixed methods: each a value in, a value out, no store, clock or logger. */
 class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {

@@ -182,14 +182,14 @@ TMDB_API_KEY="$(secrets get movies TMDB_API_KEY)" \
 No scrape corpus is checked in (the hard clusters apart), so everything the restore writes is gitignored. A pair expired from the release
 or its artifact gone: `gh workflow run "Record scrape fixtures" --ref main` (~10 min).
 
-## A refactor's equivalence phase: `tools.Equivalence`
+## A refactor's equivalence phase: `ratchets.testsupport.Equivalence`
 
 A rewrite that must change no output (a rule table, a parser split) keeps a frozen copy of the old code in the test tree
-and compares the two over recorded inputs -- captures, drift slices, fixtures -- with testkit's
-`tools.Equivalence.assertEquivalent(inputs, frozen, current, minimum, show)`: each side's reading rendered as lines (its
+and compares the two over recorded inputs -- captures, drift slices, fixtures -- with the library's
+`ratchets.testsupport.Equivalence.assertEquivalent(inputs, frozen, current, minimum, show)`: each side's reading rendered as lines (its
 outputs and trace strings), every input's lines byte-identical. Before comparing, it breaks each side's reading of the
 first input and must catch it, and it refuses one function handed twice, a corpus below `minimum` and a reading that is
-the same for every input. It is compiled into common's and identity's tests too (build.sbt's `sharedTestDoubles`);
+the same for every input. It is the library's test support (`vendor/ratchets/jvm/test-support`, `ratchetsTestSupport` in build.sbt), compiled into testkit and the modules testkit cannot reach;
 `ProdTitlesNormalizationSpec` uses it. The frozen copy and its spec go once the rewrite has landed (99723fb1b).
 
 ## Run the narrowest scope you can

@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.ListingRetention
 import services.identity.vocabulary.ScreeningDays
 import services.tmdb.{MongoRetainedListingStore, RetainedListingStore}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The departed listings, as both stores keep them: nothing read until something was written, the rows in key order with
  *  the time they left, a released row no input until it departs again, a replace leaving exactly the listings it names,

@@ -11,7 +11,7 @@ import tools.HttpStatusException
 
 import java.time.temporal.ChronoUnit.DAYS
 import java.time.{Clock, Instant, ZoneOffset}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The daily sweep: every rostered venue through [[VenueClosure]]. A venue whose sources

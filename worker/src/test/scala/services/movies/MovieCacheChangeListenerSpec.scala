@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
 import tools.SpecClock.given
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** [[MovieCache.onChanged]] tells the identity projection of a film another writer moved — the projection has no period to
  *  find it on — and never of the projection's own writes or their echo, or every projection would set off another. */

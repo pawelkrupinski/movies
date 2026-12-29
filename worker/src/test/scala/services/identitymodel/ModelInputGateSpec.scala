@@ -9,7 +9,7 @@ import services.identity.vocabulary.Question
 import services.identitymodel.ListingFixtures.listing
 import services.tmdb.PendingListingStore
 import services.tmdb.PendingListingStore.Pending
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a take-up of the input gate tells its metrics and its store: the held rows read back, one resumed. */
 class ModelInputGateSpec extends AnyFlatSpec with Matchers {

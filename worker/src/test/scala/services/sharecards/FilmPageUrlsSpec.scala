@@ -6,7 +6,7 @@ import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ShareCardTestKit.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The pages a re-scrape asks Facebook to fetch again: the film's page in each city it screens in. */
 class FilmPageUrlsSpec extends AnyFlatSpec with Matchers {

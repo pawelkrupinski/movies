@@ -8,7 +8,7 @@ import services.readmodel.StreamApplyWait
 
 import scala.concurrent.duration.FiniteDuration
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The hand-off watermark a prune sweep's heal verdict waits on (`StreamApplyWait.await`):

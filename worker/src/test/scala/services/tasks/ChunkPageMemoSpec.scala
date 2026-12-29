@@ -10,7 +10,7 @@ import services.cinemas.common.{CinemaMovieJson, ListingLedger, PagedChunkScrape
 import java.time.Instant
 import scala.collection.mutable
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A day page identical to the one a chunk last parsed is not parsed again: its parse is reused. */
 class ChunkPageMemoSpec extends AnyFlatSpec with Matchers {

@@ -3,7 +3,7 @@ package services.movies
 import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The cache's write decisions, as values over rows: no cache, no repository. */
 class CacheWritesSpec extends AnyFlatSpec with Matchers {

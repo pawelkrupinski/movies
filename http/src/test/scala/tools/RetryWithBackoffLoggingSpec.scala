@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a retried call says: each attempt and a recovery at DEBUG, its outcome once, at ERROR when it ran out. */
 class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {

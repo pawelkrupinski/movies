@@ -7,7 +7,7 @@ import java.io.{ByteArrayOutputStream, PrintStream}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {

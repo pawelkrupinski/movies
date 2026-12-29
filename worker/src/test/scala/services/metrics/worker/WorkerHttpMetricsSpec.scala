@@ -5,7 +5,7 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{ExternalService, HttpOutcome}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
 

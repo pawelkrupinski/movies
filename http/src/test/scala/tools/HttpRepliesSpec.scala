@@ -9,7 +9,7 @@ import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class HttpRepliesSpec extends AnyFlatSpec with Matchers {
 

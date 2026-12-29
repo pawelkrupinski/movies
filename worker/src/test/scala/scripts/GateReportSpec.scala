@@ -3,7 +3,7 @@ package scripts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scripts.GateReport.{Cand, Evaluation, Known, Run}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The synopsis gate's rule — never accept on plot text alone — and what a run reads off its command line. */
 class GateReportSpec extends AnyFlatSpec with Matchers {

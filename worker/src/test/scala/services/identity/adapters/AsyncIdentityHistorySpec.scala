@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong
 import scala.concurrent.duration.*
 import services.identity.vocabulary.ObservationReads
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 /** The history never holds its callers ([[AsyncIdentityHistory]]): with its store blocked outright — Mongo stalled — the

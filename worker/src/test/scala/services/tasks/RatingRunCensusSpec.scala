@@ -16,7 +16,7 @@ import services.freshness.InMemoryFreshnessStore
 import services.movies.MovieCacheReader
 
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Locks the "never run" rating backlog the worker exposes for the Grafana panel:

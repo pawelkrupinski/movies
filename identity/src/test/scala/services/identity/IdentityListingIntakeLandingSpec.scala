@@ -12,7 +12,7 @@ import scala.util.{Failure, Try}
 
 import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A cut-over country's scrapes land through the intake one venue at a time per venue, never one at
  *  a time for the whole country — a US scrape walk is 4,462 venues of round-trips — and a scrape the

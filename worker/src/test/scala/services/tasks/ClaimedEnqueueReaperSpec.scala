@@ -11,7 +11,7 @@ import java.time.Instant
 import scala.concurrent.duration.*
 import models.Enqueued
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
 

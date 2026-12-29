@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import models.TaskFinished
 import models.TaskType
 import ShareCardTestKit.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {

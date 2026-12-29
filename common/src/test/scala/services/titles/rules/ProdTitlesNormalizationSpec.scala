@@ -42,7 +42,7 @@ class ProdTitlesNormalizationSpec extends AnyFlatSpec with Matchers {
       Seq(s"apiQuery ${FrozenLegacyNormalizer.apiQuery(t)}", s"sanitize ${FrozenLegacyNormalizer.sanitize(t)}",
         s"programmePrefix ${FrozenLegacyNormalizer.programmePrefix(t)}")
     val rules: String => Seq[String] = t => Seq(s"apiQuery ${rs.search(t)}", s"sanitize ${sanitize(t)}", s"programmePrefix ${rs.programmePrefix(t)}")
-    val verdict = tools.Equivalence.assertEquivalent(prod, frozen, rules, minimum = 1000, show = t => s"'$t'")
+    val verdict = ratchets.testsupport.Equivalence.assertEquivalent(prod, frozen, rules, minimum = 1000, show = t => s"'$t'")
     info(s"${verdict.compared} prod titles, ${verdict.distinct} distinct readings")
   }
 }

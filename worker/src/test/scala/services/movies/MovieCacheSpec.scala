@@ -10,7 +10,7 @@ import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.SpecClock.given
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 class MovieCacheSpec extends AnyFlatSpec with Matchers {

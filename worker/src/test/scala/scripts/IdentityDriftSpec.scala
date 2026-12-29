@@ -13,7 +13,7 @@ import tools.MutableClock
 
 import java.nio.file.Path
 import java.time.{Clock, Duration, Instant, ZoneOffset}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The drift replay's queue asks what production's asker asks: a family question whose answer was filed and is fresh is
  *  not asked of the recording's sites again — read again, the recording's answer replaced the one filed, which the whole

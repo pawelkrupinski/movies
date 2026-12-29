@@ -3,7 +3,7 @@ package services.identity
 import kinowo.build.{ReaderNames, StampCarry}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 
 /** Which sources read a changed file for the test-impact selection (`project/ReaderNames.scala`): a lint walking a

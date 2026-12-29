@@ -17,7 +17,7 @@ import java.time.{Duration, Instant, LocalDate}
 import scala.collection.mutable
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** TMDB's change lists keep the normalized store current: a held film whose edits touch its record,
  *  and a held person credited anew on any film, are fetched again — nothing else. The sweep is paced

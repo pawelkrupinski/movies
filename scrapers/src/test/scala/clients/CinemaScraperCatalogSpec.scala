@@ -18,7 +18,7 @@ import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellThe
 import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiCinemasClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
-import _root_.tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import services.freshness.Freshness
 
 import java.time.{LocalDate, LocalDateTime}

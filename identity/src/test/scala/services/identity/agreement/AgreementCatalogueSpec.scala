@@ -9,7 +9,7 @@ import models.{ImdbId, Kinoteka, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A listing's own catalogue id — the venue's exact naming of its film in another film database — on the agreement's way
  *  to the projection: a cluster nothing else took takes the film the id maps to, unless the listing's own year or director

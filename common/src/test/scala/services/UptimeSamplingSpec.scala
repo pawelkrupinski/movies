@@ -7,7 +7,7 @@ import tools.{ForwardingHttpFetch, HttpFetch, HttpStatusException, HttpTelemetry
 
 import java.io.IOException
 import java.net.ConnectException
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class UptimeSamplingSpec extends AnyFlatSpec with Matchers {
 

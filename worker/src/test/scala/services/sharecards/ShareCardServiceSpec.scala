@@ -13,7 +13,7 @@ import java.nio.file.Files
 import javax.imageio.ImageIO
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 

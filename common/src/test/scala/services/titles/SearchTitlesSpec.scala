@@ -4,7 +4,7 @@ package services.titles
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** `SearchTitles.candidates` is pure candidate-string generation — no normaliser,
  *  no lookups — so these assert directly against the returned strings. */

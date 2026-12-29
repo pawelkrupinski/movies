@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Path
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The per-family convergence check ([[FamilyConvergence]]) over committed slices of known flips: it finds them by the
  *  lattice -- Filmwelt Grünstadt's "Titans", a final-take arrival flip, and CinemaxX's bare "Titans" in the model -- names

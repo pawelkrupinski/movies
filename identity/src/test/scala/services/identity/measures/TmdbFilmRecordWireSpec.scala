@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.*
 import services.identity.measures.TmdbFilmRecordWire.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class TmdbFilmRecordWireSpec extends AnyFlatSpec with Matchers {
 

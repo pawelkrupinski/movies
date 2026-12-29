@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, ForwardingIdentityLookups}
 import services.identity.agreement.ClusterCandidates.CandidateFilms
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, VoterFamily}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A cluster's TMDB candidates ([[ClusterCandidates.read]]): read through TMDB's lookups, kept while its listings' digest and
  *  the answers it read stand, and kept only until something is filed when a search had no answer. */

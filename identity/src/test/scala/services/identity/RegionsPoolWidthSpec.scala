@@ -2,7 +2,7 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** [[Regions.poolWidth]] and [[Regions.inOrder]]: when a pool is made, and that its results and failures come back as the items'. */
 class RegionsPoolWidthSpec extends AnyFlatSpec with Matchers {

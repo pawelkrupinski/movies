@@ -2,7 +2,7 @@ package deploy
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The weekly unmatched-cluster recapture (`.github/workflows/identity-capture.yml`): every country captured by the
  *  same one command a laptop runs, early enough in the week that it is judged before Thursday's refit reads the

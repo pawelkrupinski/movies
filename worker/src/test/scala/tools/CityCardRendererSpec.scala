@@ -8,7 +8,7 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class CityCardRendererSpec extends AnyFlatSpec with Matchers {
 

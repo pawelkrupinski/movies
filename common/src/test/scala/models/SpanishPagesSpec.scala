@@ -3,7 +3,7 @@ package models
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Spain's pages after the move from provinces to Poland's shape: a major city
  *  lists only its own venues, and every venue outside one is on a town page or

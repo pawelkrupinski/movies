@@ -2,7 +2,7 @@ package services.identity.measures
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** [[StageRelays.billings]] and [[StageRelays.stageBilling]] read only the works a listing bills under a banner of its
  *  own ([[MeasuredListing.banneredWorks]]): a listing billing none bills nothing, and no film's works are read for it --

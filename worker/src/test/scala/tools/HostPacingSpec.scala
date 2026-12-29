@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The per-host pacing of a capture's live reads: never more at once than the host's limit, the limit halved on every
  *  429 or 503, and a share of one budget per run when runs go side by side. */

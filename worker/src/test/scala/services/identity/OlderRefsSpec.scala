@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Pin, PinClaim, ProseWords, Question}
 import services.identity.measures.Listing
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A member read by name is its value where the ref's code has it and None where it does not — never a compile error
  *  (the compile into old refs itself: scripts/identity-slice-old-ref-test.sh). */

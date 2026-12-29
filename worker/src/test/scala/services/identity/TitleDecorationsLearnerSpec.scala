@@ -3,7 +3,7 @@ package services.identity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.TitleDecorations
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** How the venue decorations the resolver strips are learned offline (`TitleDecorationsLearner`). The titles below are
  *  test data: nothing here reaches the resolver as a rule. */

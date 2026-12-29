@@ -1,7 +1,7 @@
 package services.identity.adapters
 
 import services.identitymodel.{IdentityModelGauges, IdentityModelMetrics, ModelBatch}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec

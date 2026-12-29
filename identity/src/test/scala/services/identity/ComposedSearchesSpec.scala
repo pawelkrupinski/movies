@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.FallbackIds
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ImdbSuggestion}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Every query kind built of a film database's steps, ONE way for the live lookups and the store's. */
 class ComposedSearchesSpec extends AnyFlatSpec with Matchers {

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.Question
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The agreement stage's questions on their way to the queue ([[QuestionHandOver]]): each handed to `ask` once per
  *  families' version, and an attempt since — told by the question memory's marks — what reads the decisions again. */

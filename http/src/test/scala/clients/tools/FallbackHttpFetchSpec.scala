@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.{FallbackHttpFetch, HttpFetch, RequestJournal, RoutingHttpFetch}
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
 

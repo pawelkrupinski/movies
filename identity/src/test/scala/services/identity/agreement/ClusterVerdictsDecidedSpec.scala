@@ -9,7 +9,7 @@ import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, Memo, Question, VoterFamily}
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A cluster's verdict decided over the answers it reads ([[ClusterVerdicts.decided]]), each answer canned: the kept verdict
  *  standing, read again, or decided afresh, and what each does to the apply (its changes as a value). */

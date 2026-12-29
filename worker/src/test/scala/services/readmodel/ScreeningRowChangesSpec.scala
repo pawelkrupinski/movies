@@ -7,7 +7,7 @@ import java.time.LocalDateTime
 import models.{CityScreening, Showtime, SourceData, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a card's diff writes, decided from the remembered rows and the plan alone. */
 class ScreeningRowChangesSpec extends AnyFlatSpec with Matchers {

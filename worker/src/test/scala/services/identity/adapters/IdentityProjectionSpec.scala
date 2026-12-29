@@ -16,7 +16,7 @@ import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import services.identity.vocabulary.Question
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
 import tools.SpecClock.given
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The identity projection wired over the real cache and an in-memory store: what a cut-over

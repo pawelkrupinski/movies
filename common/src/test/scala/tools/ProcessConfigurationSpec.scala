@@ -9,7 +9,7 @@ import testsupport.RepoRoot
 
 import java.nio.file.{Files, Path}
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The typed values a `main` hands down, resolved from an `Env` — driven here over maps, so
  *  nothing in this spec reads (or writes) the real process. */

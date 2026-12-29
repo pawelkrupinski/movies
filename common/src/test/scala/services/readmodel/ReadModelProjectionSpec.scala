@@ -11,7 +11,7 @@ import services.movies.StoredMovieDto
 import services.titles.TitleNormalizer
 
 import java.time.LocalDateTime
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
 

@@ -7,7 +7,7 @@ import services.cinemas.us.{UsChainVenues, UsIndependentVenues}
 import tools.{HostPolicies, PacedHttpFetch}
 
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Locks the PER-COUNTRY scrape cadence, which lives only in each worker's DEPLOY

@@ -9,7 +9,7 @@ import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The normalized TMDB store's storage contract over Mongo: the cases `TmdbDocumentsSpec` runs in memory. */
 class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbDocumentRetentionBehaviour with tools.IsolatedDatabaseSuite {

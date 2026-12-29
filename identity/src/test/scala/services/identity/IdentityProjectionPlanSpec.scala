@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.{CinemaSlotBuilder, ScreeningTokens, SingleCountryNormalizer, VenuePageFacts}
 import java.time.{Instant, LocalDateTime}
 import services.identity.measures.{DecisionTrace, Listing, Resolution, ResolverDecision}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The identity projection's pure decisions over hand-built decisions: which film keeps which id,

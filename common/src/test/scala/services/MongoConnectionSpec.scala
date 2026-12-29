@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The boot-failure contract: with `required = services.MongoRequirement.Required` (production), a missing

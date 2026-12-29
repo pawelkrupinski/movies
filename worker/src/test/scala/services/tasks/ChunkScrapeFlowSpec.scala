@@ -18,7 +18,7 @@ import scala.collection.mutable
 import scala.concurrent.duration.*
 import models.EmptyListing
 import models.Enqueued
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * End-to-end of the chunked-scrape mechanism over the real `InMemoryTaskQueue`,

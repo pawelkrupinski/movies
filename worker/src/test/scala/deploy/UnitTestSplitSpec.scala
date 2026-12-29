@@ -3,7 +3,7 @@ package deploy
 import testsupport.SourceTrees
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * ci.yml spreads the unit and integration specs over several rows, because one runner running a whole layer's

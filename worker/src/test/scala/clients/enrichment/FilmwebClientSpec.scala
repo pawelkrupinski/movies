@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.enrichment.FilmwebClient
 import services.enrichment.FilmwebClient.{Candidate, SearchHit}
 import tools.{RoutingHttpFetch, UpstreamNotFound}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 

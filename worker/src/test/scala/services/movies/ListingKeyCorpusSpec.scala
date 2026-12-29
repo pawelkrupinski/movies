@@ -11,7 +11,7 @@ import tools.CorpusFixture
 
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * `ListingKey` is unique per distinct listing on every recorded corpus, and each naive key a

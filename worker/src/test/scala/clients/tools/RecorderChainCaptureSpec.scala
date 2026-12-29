@@ -10,7 +10,7 @@ import settings.FixtureRoot
 
 import java.io.File
 import java.nio.file.{Files, Path}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Guards `RecordAllDataToFixture`'s capture of the paid-egress cinemas (Multikino,

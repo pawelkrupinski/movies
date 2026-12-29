@@ -9,7 +9,7 @@ import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.measures.ResolverDecision
 import services.identity.measures.ResolverDecision.Basis
 import services.identity.vocabulary.Question
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the stage's corrections of the model's takes decide and change ([[AgreementCorrections]]): which takes may be
  *  corrected, and the verdicts and waits a correction read afresh files, as values the apply keeps. */

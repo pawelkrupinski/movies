@@ -11,7 +11,7 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Try}
 import services.identity.vocabulary.{Answer, Dependency, Question}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * THE FAMILY INDEX IS COMPLETE ([[FamilyIndex]]), over real slices: the committed drift slices

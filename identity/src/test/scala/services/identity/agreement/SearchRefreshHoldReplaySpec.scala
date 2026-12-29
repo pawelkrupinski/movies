@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** THE SEARCH REFRESH's lost take, replayed step by step as the worker met it: US Alamo Drafthouse "Game" x12 (prod
  *  2026-11-09 15:41, build 1cdb8ec; again 11-12 15:45, build 511987c). Its listings unchanged since 11-04, the cluster

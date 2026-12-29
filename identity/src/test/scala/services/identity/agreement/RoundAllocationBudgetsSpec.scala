@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer
 import tools.costs.{AllocationMeter, PerformanceBudget, PerformanceBudgets}
 
 import HeldFamilyAnswers.silent
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** THE ALLOCATION GUARDS of the agreement decisions decided in rounds (docs/design/resolver-answer-snapshot.md, stage 4b).
  *  On 2026-12-03 a refactor made each TMDB search and record a round of its own, every round parsing every hit before it

@@ -17,7 +17,7 @@ import scala.concurrent.duration.*
 import services.identity.vocabulary.{Question, QuestionKind}
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, CatalogueQuestion, PosterAnswers}
 import services.identity.vocabulary.{CatalogueId, QuestionSystem}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Every identity question, the model's and the agreement's, is one [[Question]] of a [[QuestionKind]] with a policy, and
  *  the table holds today's values: a change to one of them is a change to docs/design/identity-questions.md too. */

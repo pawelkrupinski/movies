@@ -10,7 +10,7 @@ import models.{KinoMuza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The venue posters on the agreement's way to the projection: a cluster nothing took takes the one candidate its poster
  *  matches, a film the families agree on is not taken when the poster matches another candidate, and a poster not

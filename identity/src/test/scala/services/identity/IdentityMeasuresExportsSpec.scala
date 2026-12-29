@@ -6,7 +6,7 @@ import services.identity.measures.Measure.Category
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** [[IdentityMeasures]] exports each measure family's members: a call through the facade reads the family's own answer. */
 class IdentityMeasuresExportsSpec extends AnyFlatSpec with Matchers {

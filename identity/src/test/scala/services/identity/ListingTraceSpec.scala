@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{DecisionTrace, IdentityMeasures, ResolverDecision}
 import services.identity.vocabulary.RuleId
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What [[ListingTrace.of]] files for each member of a family's decisions: the node's own detail when its trace has one, the
  *  decision's rules for every member, and the store seam that keeps nothing ([[IdentityTraceStore.Discard]]). */

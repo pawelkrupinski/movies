@@ -7,7 +7,7 @@ import services.identity.{FilmTable, ModelResolution}
 import services.identity.measures.ResolverDecision
 import services.identity.staging.StagingEvent
 import services.identity.vocabulary.Question
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The agreement stage's decisions, as values over what it read -- no stage, store or clock: the staging events of one
  *  apply's waits ([[AgreementStage.waitEvents]]) and whether an apply hands the last one's result back

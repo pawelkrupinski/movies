@@ -8,7 +8,7 @@ import services.scrapes.InMemoryScrapeArchiveRepository
 import java.time.Instant
 import services.identity.vocabulary.ScreeningDays
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The projection's listing read (`IdentityListingIntake.projectedByVenue`) holds what it read and reads again only the
  *  venues whose listing moved — read whole, the two archives were most of Mongo's outbound traffic (the US's 308 MB

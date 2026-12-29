@@ -8,7 +8,7 @@ import services.identity.VersionedSources.{main, resource, unlexable}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The rules version digests exactly what the resolver is built from (`IdentityRulesSources`, `build.sbt`): every
  *  stored family is re-resolved when it moves, so a change to code the resolver never reaches must not move it —

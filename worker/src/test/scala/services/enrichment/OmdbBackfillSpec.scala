@@ -10,7 +10,7 @@ import java.net.URLDecoder
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Tests for `OmdbBackfill` — the OMDb IMDb-id backfill. It fills a missing

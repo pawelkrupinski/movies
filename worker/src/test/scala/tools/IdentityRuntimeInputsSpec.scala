@@ -8,7 +8,7 @@ import services.{MongoCollections, ResolveRole}
 import java.nio.file.{Path, Paths}
 
 import ScalaSourceScan.{argumentsAt, codeOf, scalaFiles, topLevelParts}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Every input the identity path reads at run time is in the dependency key of what read it, or compiled into a rules

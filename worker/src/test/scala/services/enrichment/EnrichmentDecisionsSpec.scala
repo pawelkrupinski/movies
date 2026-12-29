@@ -7,7 +7,7 @@ import tools.ReadOutcome
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The pure decisions the IMDb stages' orchestrators dispatch on: values in, a value out, no fakes. */
 class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {

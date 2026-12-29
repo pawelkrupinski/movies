@@ -7,7 +7,7 @@ import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.Instant
 import scala.collection.mutable.ListBuffer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A venue with no fallback that keeps answering "page gone" across separate scrape
  *  runs is the one outcome nothing else pages: Mephisto Augsburg sat 404ing for 69

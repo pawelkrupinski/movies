@@ -7,7 +7,7 @@ import services.movies.SingleCountryNormalizer
 
 import java.time.{LocalDate, LocalDateTime}
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The days a listing screens on, and the season a stage work billed with neither its season nor a year is broadcast in:
  *  a relay airs on its house's published dates, so the days name the production its title does not. */

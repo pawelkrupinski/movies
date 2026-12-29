@@ -12,7 +12,7 @@ import tools.MutableClock
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
 

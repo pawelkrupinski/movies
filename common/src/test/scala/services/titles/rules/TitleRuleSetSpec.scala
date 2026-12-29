@@ -3,7 +3,7 @@ package services.titles.rules
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Unit tests for the rule-set abstraction itself — the behaviours the migration
  *  golden (which only exercises the default tiers) doesn't reach: per-cinema

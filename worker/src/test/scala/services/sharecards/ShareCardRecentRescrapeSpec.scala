@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import ShareCardTestKit.*
 
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A film in its first week is the one people are sharing, so when its card's picture changes (a
  *  new poster, title or details) Facebook is asked to fetch its pages again — through the fleet's re-scrape

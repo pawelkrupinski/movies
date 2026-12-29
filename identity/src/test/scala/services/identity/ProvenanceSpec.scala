@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{Denial, PinConstraints, TitleDecorations}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * THE EVIDENCE PROVENANCE TABLE ([[Authority]]; docs/investigations/2026-11-01-flip-unification.md, stage 3): what each

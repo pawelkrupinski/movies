@@ -10,7 +10,7 @@ import services.titles.TitleText.normalize
 import services.titles.rules.{ExtraTitleRules, TitleRuleKey, TitleRules, TitleRuleSet}
 
 import java.util.Locale
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Locks the behaviour of [[ExtraTitleRules]]. The "load-bearing" pair on each
  *  case is the gate: seed rules ALONE must NOT strip the banner (fail-before),

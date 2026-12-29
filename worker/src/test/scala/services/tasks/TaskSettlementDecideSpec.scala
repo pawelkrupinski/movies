@@ -10,7 +10,7 @@ import services.tasks.HandlerOutcome.{Deferred, Done, Reschedule, Skipped}
 import models.TaskType
 import services.tasks.TaskSettlement.Settled
 import services.tasks.WorkerTaskMetrics.Outcome
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a task comes to from its handler's answer: a value, decided with no queue, observer or clock. */
 class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {

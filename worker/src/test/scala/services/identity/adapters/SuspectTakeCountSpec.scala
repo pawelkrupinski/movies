@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.SuspectTakes.Signal
 import services.identity.measures.{Film, Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The live resolve's suspect-take count ([[SuspectTakeCount]]): billings per signal, an agreed film's record read from
  *  the store, a listing as its venue's page states it. */

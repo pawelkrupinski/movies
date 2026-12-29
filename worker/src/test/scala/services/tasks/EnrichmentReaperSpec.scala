@@ -13,7 +13,7 @@ import java.time.Instant
 import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.Enqueued
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 

@@ -373,7 +373,7 @@ wrong. Per stage:
 - **A new spec, `OneVersionPerBatchSpec`:** an `AnswerSource` whose answer to a question changes after the first fetch
   (a filing mid-batch, as in #2717). It asserts that every reader in a batch sees one version and that the filing wakes
   the next batch. It must fail at the base, which makes it the stage's fail-before test.
-- **`tools.Equivalence.assertEquivalent`:** the frozen copy of the lazy path against the snapshot path, over
+- **`ratchets.testsupport.Equivalence.assertEquivalent`:** the frozen copy of the lazy path against the snapshot path, over
   `FamilyIndex`'s recorded families, byte for byte, with a deliberately broken reading caught first.
 - **Drift slices:** `IdentityDriftSlicesSpec`, all 35 slices on 12 seeds, plus `PopulationMonotonicitySpec`.
 - **What-if, all five countries:** `scripts/identity-what-if de pl uk us es` from the stage's head, expecting 0 moved (probe: scripts/identity-what-if de pl uk us es, base: not yet measured)

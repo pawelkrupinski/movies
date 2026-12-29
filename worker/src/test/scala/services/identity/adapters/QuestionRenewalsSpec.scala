@@ -13,7 +13,7 @@ import java.time.{Duration, Instant}
 import scala.concurrent.duration.*
 import scala.util.Success
 import services.identity.vocabulary.{CandidateQuery, Question}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the model asks TMDB again because it has aged: its questions — a day for what it has not settled, a week for the
  *  rest, oldest first, and a re-fetch that changes nothing re-dates the answer without waking anyone — then the records

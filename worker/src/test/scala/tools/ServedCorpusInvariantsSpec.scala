@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Each check of [[ServedCorpusInvariants]] fires on the one corruption it names, and the
  *  clean corpus it is built from passes — so a check that stopped firing would fail here,

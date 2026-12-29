@@ -19,7 +19,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.time.{Duration, Instant}
 import javax.imageio.ImageIO
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   import CityCardServiceSpec.*

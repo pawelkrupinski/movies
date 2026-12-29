@@ -8,7 +8,7 @@ import models.{FilmId, ListingKey, TmdbId}
 import tools.MutableClock
 
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class TakeReversalsSpec extends AnyFlatSpec with Matchers {
 

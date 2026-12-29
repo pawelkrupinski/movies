@@ -12,7 +12,7 @@ import tools.MutableClock
 import java.time.{Duration, Instant}
 import scala.jdk.DurationConverters.*
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, Question}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A question its source left unanswered is asked again after its kind's wait, not every round — whoever asks it, the
  *  model's fill and live asks or the agreement's asker — and only the asking backs off. */

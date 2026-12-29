@@ -8,7 +8,7 @@ import services.identity.measures.{Film, Listing, Measure, TmdbGenreId}
 import services.identity.staging.StagedFact
 import services.identity.vocabulary.{CatalogueId, FilmCast, ListedCast}
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the staging screen lists of a listing, a film and a node's trace: each fact under its name, a value held none of left out. */
 class StagedEvidenceSpec extends AnyFlatSpec with Matchers {

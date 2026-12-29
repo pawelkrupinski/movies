@@ -4,7 +4,8 @@ import java.time.{Clock, LocalDateTime}
 
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
-import tools.{Equivalence, FixtureTestWiring}
+import ratchets.testsupport.Equivalence
+import tools.FixtureTestWiring
 
 /** The served-film gauges counted from the rows ([[MovieControllerService.servedFilms]]) against the frozen
  *  schedule-built reading (`WebMovieMetricsSamplingSpec`), over the checked-in read-model snapshot: Poland's 97

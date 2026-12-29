@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicInteger
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
 

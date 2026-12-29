@@ -10,7 +10,7 @@ import services.auth.{AuthExchangeCodeStore, InMemoryAuthExchangeCodeStore, Mong
 import tools.MongoTtlSpecClock
 
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The handoff codes, as both stores keep them: a code is handed back whole, once (a second redeem and a code never
  *  minted find nothing), a code minted twice keeps its first, and a store without a database holds nothing. The slow-Mongo

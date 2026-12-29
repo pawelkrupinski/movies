@@ -5,7 +5,7 @@ import services.titles.TitleNormalizer
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Format words venues write into a title beyond Poland's own (2026-10 corpus survey): "Resident evil 2d sub"
  *  (Cinema N 3D), "Spirited Away (Dubbed)" and "Yuri!!! on Ice (Subtitled)" (US), "Collateral (35mm)" and

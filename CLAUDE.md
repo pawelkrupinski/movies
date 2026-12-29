@@ -114,7 +114,7 @@ before the change and passes after. No such test, not committable. `scripts/fail
   commit message / report that the behaviour itself is unreachable and why. "Observable only via a running
   server/browser" is not that exception.
 - **A test may mark its point** (the owner, 2026-12-17, adopted from a sibling repository; optional, no migration): `thePoint { ... }`
-  (testkit's `tools.ThePoint`, `import tools.ThePoint.thePoint`; a no-op at run time) wraps the assertion(s) a test case exists to
+  (the library's `ratchets.testsupport.ThePoint`, compiled into every test config from `vendor/ratchets/jvm/test-support`, `import ratchets.testsupport.ThePoint.thePoint`; a no-op at run time) wraps the assertion(s) a test case exists to
   make, ONCE, as its LAST statement. An UNMARKED test means every assertion in it is essential: a refactor weakens or drops none. A
   MARKED test means only the assertions inside `thePoint` are its point: those outside it may be refactored, folded or dropped. The
   families measure reads the marked assertions as no logic and no clone of a test member. `ratchets.quality.PointMarkers` holds the placement
@@ -606,8 +606,8 @@ every affected class's fan-out (it reproduced 8b559c495's `services.movies` 0.27
 --exemption-slack` -- every `class` exemption row's collaborators read from its class files' methods: pass-through
 (only forwarded into a constructor), builder (used only while built), co-used (the same methods use them all), reached
 through another that hands it out, each with the suggested cut and its fan-out after; a class within the limit after it
-is a stale exemption, raised weekly by `coupling-exemptions.yml`. A refactor's equivalence phase uses testkit's
-`tools.Equivalence.assertEquivalent` (frozen copy vs rewrite over recorded inputs, byte-identical lines, a deliberately
+is a stale exemption, raised weekly by `coupling-exemptions.yml`. A refactor's equivalence phase uses the library's
+`ratchets.testsupport.Equivalence.assertEquivalent` (frozen copy vs rewrite over recorded inputs, byte-identical lines, a deliberately
 broken reading must be caught first; `test-layers` skill).
 
 **Code quality ratchets**, the same model over the production Scala's text (the `quality` module, scalameta;

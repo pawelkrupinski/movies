@@ -16,7 +16,7 @@ import tools.MutableClock
 import java.time.Instant
 import scala.concurrent.duration.*
 import services.identity.vocabulary.Question
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The staging screen's publisher: a cluster whose take waits stages, with each question it waits on and what the

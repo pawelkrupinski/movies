@@ -15,7 +15,7 @@ import tools.{DedicatedThreads, Eventually, MongoTtlSpecClock}
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, Promise}
 import scala.util.Try
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The handoff code's browser binding survives the real store: the kinowo.net
  *  pod mints, the showtimes.cc pod redeems, and all they share is this

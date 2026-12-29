@@ -13,7 +13,7 @@ import tools.{AllBackendsFailedException, HttpStatusException, MutableClock, Pro
 import java.time.{Instant, LocalDateTime}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Parking by cause (2026-10-27, Decodo answering every CONNECT with 503): a venue that failed on the residential-proxy

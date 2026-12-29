@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, ObservationReads, Question}
 import tools.SpecTimeouts
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Which questions a change wakes (the owner, 2026-12-05: "never allow a relevant fact arriving to be missed - for it not
  *  to kick off reevaluation"): every question that read the key, unless the read it holds observed the change -- its

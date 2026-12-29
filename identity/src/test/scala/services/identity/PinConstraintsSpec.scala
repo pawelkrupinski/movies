@@ -8,7 +8,7 @@ import services.identity.KnownCasePins.*
 import services.evidence.ListingConstraints
 import services.identity.vocabulary.{Pin, PinClaim, PinConstraints}
 import services.identity.vocabulary.FamilyClosure
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 /**
  * Pins as HARD constraints: what the resolver reads from the pin set through
  * `PinConstraints`.

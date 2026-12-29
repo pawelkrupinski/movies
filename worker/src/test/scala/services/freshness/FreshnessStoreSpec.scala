@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.Instant
 import scala.concurrent.duration.*
 import models.FreshnessKind
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
   import FreshnessKind.*

@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, Film, Listing, MeasuredListing, Measure, Scored}
 import services.identity.measures.Measure.{Category, Number}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import services.identity.vocabulary.{FilmCast, ListingDating, ListedCast, ResolverEdge, TitleDecorations}
 
 /** The facts of its own by which a node corroborates the film it took, and where a bare node's take is refused for a

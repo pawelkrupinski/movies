@@ -4,7 +4,7 @@ import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.ProseWords
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
   import ProseWords.{ofDescription, ofProse, ofWords}

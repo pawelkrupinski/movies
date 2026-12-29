@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.net.http.HttpTimeoutException
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a breaker remembers across a restart, over the store double that writes through Mongo's codec
  *  ([[InMemoryUnrecoveredHosts]], which lives with `MongoUnrecoveredHosts` in common). */

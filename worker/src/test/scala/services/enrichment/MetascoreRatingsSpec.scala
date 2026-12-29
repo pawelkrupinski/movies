@@ -9,7 +9,7 @@ import clients.tools.{FailingHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import tools.UpstreamNotFound
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Tests for `MetascoreRatings` — mirrors `ImdbRatingsSpec` but for the

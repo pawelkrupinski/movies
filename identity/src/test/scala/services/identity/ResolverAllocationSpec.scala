@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import services.identity.measures.IdentityMeasures.{ListingFilm, ListingListing}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The resolver's hottest helpers answer without allocating per call what they used to: on worker-pl the identity model's

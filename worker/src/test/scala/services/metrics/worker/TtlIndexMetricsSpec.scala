@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.TtlIndexMismatches
 import tools.TtlIndexMismatchesWrites.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * A TTL index whose expiry disagrees with the code was invisible for the whole life

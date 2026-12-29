@@ -11,7 +11,7 @@ import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.InMemoryMovieRepository
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The sweeper's passes over the whole corpus: the id-only prune (orphan cards, unlisted venues),

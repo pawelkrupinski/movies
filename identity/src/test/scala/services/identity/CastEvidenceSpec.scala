@@ -4,7 +4,7 @@ import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, L
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{FilmCast, ListedCast, TitleDecorations, VenueNames}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The cast tie-break on the real cases its offline measure met (2026-10-06, 244 labelled clusters: 24 decided, 24 right):

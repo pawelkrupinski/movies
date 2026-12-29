@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Pin, PinClaim, PinStore}
 import services.identity.{InMemoryPinStore, MongoPinStore}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The pin store, as both stores keep it: a pin written is read back whole, a re-asserted pin stays one document, a
  *  removed one is gone, and one without a database holds nothing and refuses a write. Mongo's half runs on REAL Mongo. */

@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The fence a change-stream read must pass before the cache stores it: refused when a
  *  local write of the film was in flight at the read, or began after it. */

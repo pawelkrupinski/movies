@@ -7,7 +7,7 @@ import services.movies.{InMemoryMovieRepository, VenueSlots, VenueVerdict}
 import services.movies.ChangeStreamMetrics.VenueDecline
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecClock.given
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 import java.time.Instant
 import scala.concurrent.duration.*

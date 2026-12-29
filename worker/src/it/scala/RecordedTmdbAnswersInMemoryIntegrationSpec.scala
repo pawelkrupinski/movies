@@ -12,7 +12,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters.*
 import scala.util.Success
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * A convergence replay keeps its TMDB and IMDb answers in memory (`ArchiveReplayWiring.identityTmdbLayer`), where it

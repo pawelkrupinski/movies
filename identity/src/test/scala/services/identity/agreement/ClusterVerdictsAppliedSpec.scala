@@ -10,7 +10,7 @@ import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{Question, VoterFamily}
 import models.ImdbId
 import scala.util.chaining.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a cluster's verdict makes of the apply once decided ([[ClusterVerdicts.verdictOf]]): the clean verdicts it meets
  *  counted for the full validation's turn, and the waits of another shape of the cluster dropped. */

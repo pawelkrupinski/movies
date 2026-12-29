@@ -4,7 +4,7 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.PrometheusExposition
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The takes the staging publisher reads, by basis, and the events it let go: every series is there from boot, at zero. */
 class IdentityTakeMetricsSpec extends AnyFlatSpec with Matchers {

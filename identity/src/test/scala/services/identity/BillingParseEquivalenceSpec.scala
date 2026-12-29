@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Paths}
 
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Proposal #2's equivalence phase (docs/proposals/2026-10-21-matching-fundamentals.md §4.2): every distinct billing of

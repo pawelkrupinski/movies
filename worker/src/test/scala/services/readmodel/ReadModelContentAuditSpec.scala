@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import java.time.LocalDateTime
 import scala.util.Try
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The content audit reads the STORE and compares it with a fresh projection of the source row —

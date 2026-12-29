@@ -8,7 +8,7 @@ import services.cinemas.common.SourceFallbackScraper
 import services.fallback.{FallbackEvent, FallbackState}
 
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
 

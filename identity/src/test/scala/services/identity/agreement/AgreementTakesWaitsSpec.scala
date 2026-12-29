@@ -7,7 +7,7 @@ import services.identity.FilmTable
 import services.identity.agreement.HeldFamilyAnswers.silent
 import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{PosterAnswers, PosterQuestion, Question, VoterFamily}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a cluster's take changes once decided ([[AgreementTakes.Took]]): the wait it keeps, a poster's veto, and what
  *  [[AgreementTakes.applied]] makes of them in the apply's pass, over a cluster the families' verdict names no film for. */

@@ -12,7 +12,7 @@ import services.scrapes.{MongoScrapeArchiveRepository, MongoScrapeGuardLedger, S
 
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.Await
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The macro-derived BSON codecs for `cinema_scrapes` can only fail at RUNTIME —

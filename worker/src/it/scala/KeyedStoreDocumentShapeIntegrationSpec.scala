@@ -14,7 +14,7 @@ import tools.Eventually.eventually
 import tools.SpecTimeouts
 
 import scala.concurrent.Await
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * THE STORED SHAPE of the small keyed stores — each collection's name, every document's fields

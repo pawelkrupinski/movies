@@ -24,7 +24,7 @@ import java.time.{Instant, LocalDateTime}
 import java.time.temporal.ChronoUnit
 import scala.concurrent.duration.*
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
 

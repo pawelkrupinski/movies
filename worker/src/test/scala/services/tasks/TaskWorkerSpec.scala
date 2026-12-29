@@ -17,7 +17,7 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.*
 import models.EnqueueResult
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {

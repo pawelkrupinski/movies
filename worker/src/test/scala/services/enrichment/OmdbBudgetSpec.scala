@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The fleet's daily OMDb budget, by ask: a new film may use the whole day and the last 10% is its alone, a user's
  *  answer and a routine refresh stop short of it, and a bulk sweep takes only its paced share of what is left. */

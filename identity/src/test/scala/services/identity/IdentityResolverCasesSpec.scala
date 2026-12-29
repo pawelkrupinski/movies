@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import Measure.Category
 import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueId, CatalogueSources, Hit, Pin, PinClaim, PinConstraints, ScreeningDays, TitleDecorations}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 /**
  * The resolver on hand-built families shaped like historical incidents. The film database is a
  * small table; each case asserts only what the evidence decides. The cases are TEST LABELS: no

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.Instant
 import scala.collection.mutable
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
 

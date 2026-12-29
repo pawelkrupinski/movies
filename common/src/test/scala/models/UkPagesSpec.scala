@@ -7,7 +7,7 @@ import play.api.libs.json.{JsArray, Json}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The UK's pages after the move from 76 hand-filed Flicks regions to Poland's
  *  shape: a major city lists only its own venues, every other venue is on a town

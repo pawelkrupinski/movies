@@ -17,7 +17,7 @@ import scala.collection.mutable
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.*
 import models.EnqueueResult
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The chunked-scrape reaper's timing and its reads of `scrape_runs`. It used to read every
  *  run doc once a minute to find the few runs that had timed out; a run's only time-based

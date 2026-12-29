@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path, Paths}
 import java.time.{LocalDate, ZoneOffset}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Specs must not depend on what day it is.

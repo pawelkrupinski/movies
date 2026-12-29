@@ -7,7 +7,7 @@ import services.identity.vocabulary.{CatalogueId, CatalogueSources, VenueNames, 
 import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** Every signal of the model and the agreement stage, read off one cluster as the unified model's features. */
 class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {

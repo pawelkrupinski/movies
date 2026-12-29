@@ -11,7 +11,7 @@ import tools.IndependentCases
 import scala.collection.mutable
 import scala.util.Random
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, TitleDecorations, VenueNames}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The incremental resolver against the reference: after EVERY event of a random sequence —

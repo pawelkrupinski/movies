@@ -8,7 +8,7 @@ import services.identity.ListingRetention.Departed
 import services.identity.measures.Listing
 import services.identitymodel.ListingFixtures.*
 import services.tmdb.RetainedListingStore
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The kept listings' bookkeeping over a store that records what it was asked: what a take-up reads and writes, and
  *  what a drain writes only when a departure moved. */

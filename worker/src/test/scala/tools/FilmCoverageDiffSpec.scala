@@ -3,7 +3,7 @@ package tools
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The per-film diff a convergence leg prints when its coverage drifts from production's: the band says

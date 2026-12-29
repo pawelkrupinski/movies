@@ -12,7 +12,7 @@ import services.identity.measures.IdentityMeasures.ListingListing
 import services.identity.measures.StageRelays.Billing
 import Measure.{Category, Missing, Number}
 import services.identity.vocabulary.{TitleDecorations, VenueNames}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the calibrated score reads must separate facts that mean different things: a venue's
  *  published year, a year the venue put in its title, a season a broadcast names, and whether a

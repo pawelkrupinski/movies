@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import modules.wiring.WorkerMetrics
 
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Every metric we pay to export must appear on a dashboard.

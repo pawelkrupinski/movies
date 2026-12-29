@@ -9,7 +9,7 @@ import tools.IndependentCases
 import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{CandidateQuery, PinConstraints, Question, TitleDecorations}
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The corpus context kept current event by event equals the one derived whole from the listings
  *  held, on every key, after every event of a random sequence. */

@@ -14,7 +14,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import java.util.concurrent.{ScheduledFuture, ScheduledThreadPoolExecutor, TimeUnit}
 import tools.SpecClock.given
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * `StrandedSideRowsCleanup` is the schedule around `MovieRepository.deleteStrandedSideRows`

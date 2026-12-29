@@ -13,7 +13,7 @@ import models.TaskType
 import java.time.Instant
 import scala.concurrent.Await
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Live test of `MongoTaskQueue` against real MongoDB. Requires MONGODB_URI;

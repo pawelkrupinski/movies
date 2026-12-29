@@ -7,7 +7,7 @@ import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.agreement.SuspectTakes
 import services.identity.agreement.SuspectTakes.Take
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The suspect-take ratchet ([[SuspectTakesAudit]]) a convergence leg runs over its whole corpus: a NEW suspect fails it, a
  *  judged or tolerated one does not, a take a label calls wrong fails it unless tolerated, and a tolerance no take stands

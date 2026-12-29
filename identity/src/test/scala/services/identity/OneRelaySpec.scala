@@ -11,7 +11,7 @@ import services.titles.TitleNormalizer
 
 import FilmTable.{F, listing}
 import services.identity.vocabulary.{ScreeningDays, TitleDecorations}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * One stage house's relay of one work in one season is ONE film however each venue spells the house's banner beside the

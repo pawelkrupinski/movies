@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.duration.*
 import models.FreshnessKind
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 import java.util.concurrent.ForkJoinPool
 
 class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {

@@ -135,7 +135,8 @@ class ConvergenceDispatchGateSpec extends AnyFlatSpec with Matchers with tools.S
     reached.map(_._1) should contain allOf ("common", "identity", "worker", "testkit", "web")
     // repochecks, the repository-text checks: no main code, and only the worker's Test and it configs build on its
     // fixtures -- never the worker's fixtures config, the one e2e reaches -- so nothing of it runs in a leg.
-    val required = reached.toSeq.filterNot(_._1 == "repochecks").flatMap { (module, mapping) =>
+    // ratchetsTestSupport is the vendored library's test helpers (vendor/ratchets, held byte-equal): no source of ours to change.
+    val required = reached.toSeq.filterNot(d => Set("repochecks", "ratchetsTestSupport")(d._1)).flatMap { (module, mapping) =>
       val dir = modules(module)._1
       (if module == "web" then Nil else Seq(s"$dir/src/main/Probe.scala")) ++
         (if mapping.contains("->fixtures") then Seq(s"$dir/src/fixtures/Probe.scala") else Nil)

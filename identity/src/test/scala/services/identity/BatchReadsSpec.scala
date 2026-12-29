@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question, TitleDecorations}
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a model batch reads, counted ([[BatchReads]], stage 0 of docs/design/resolver-answer-snapshot.md): the asks, the
  *  repeats inside one resolve, and the answers read in more than one version. A filing that lands between the corpus

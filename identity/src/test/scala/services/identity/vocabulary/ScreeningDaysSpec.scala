@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The days a listing screens on: joined beside another's, compared, and written out. */
 class ScreeningDaysSpec extends AnyFlatSpec with Matchers {

@@ -11,7 +11,7 @@ import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A film gone from the corpus kept its rating stamps and last attempts for good; the sweep deletes the
  *  TMDB-keyed ones unwritten for a month, and nothing when the corpus could not be read whole. */

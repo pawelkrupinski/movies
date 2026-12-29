@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.SourceReliability.{Fact, Trust}
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
 import services.identity.measures.SourceReliability
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The one model of how far each source of a listing's facts is trusted ([[SourceReliability]]): every source a rule
  *  for every fact, with its reason; each listing's facts recognised as the right source's. */

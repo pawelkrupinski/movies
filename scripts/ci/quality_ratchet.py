@@ -321,10 +321,10 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             unadmitted=VALUE_CLASS_KINDS),
     Ratchet("point-markers", "test/resources/scala-point-markers-baseline.tsv", "Design", POINT_KINDS,
             """# THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every Scala TEST source's test cases (ratchets.quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (testkit's tools.ThePoint) wraps
+# Every Scala TEST source's test cases (ratchets.quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (the library's ratchets.testsupport.ThePoint) wraps
 # the assertions a test exists to make, once, as its last statement. `point-marker <path>`: misplaced markers, limit 0, never a row.
 # A marker is optional (the owner, 2026-12-17): a test without one has every assertion essential.""",
-            "Wrap the assertion(s) the test exists to make in `thePoint { ... }` (`import tools.ThePoint.thePoint`) as its last"
+            "Wrap the assertion(s) the test exists to make in `thePoint { ... }` (`import ratchets.testsupport.ThePoint.thePoint`) as its last"
             " statement, once; a marker in a helper is no test's point.",
             unadmitted=POINT_KINDS),
     Ratchet("ports", "test/resources/scala-ports-baseline.tsv", "Design", PORT_KINDS,

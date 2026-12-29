@@ -4,7 +4,7 @@ import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The staging feed: a bounded first-in-first-out buffer that lets its oldest go past the capacity and counts them, and
  *  that the projection's threads offer to while the publisher drains — no change counted twice or lost uncounted. */

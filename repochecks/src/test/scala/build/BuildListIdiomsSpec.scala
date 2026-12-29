@@ -2,7 +2,7 @@ package build
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The list rule holds the build's own `project/` sources too (CLAUDE.md, "Lists: Nil, and prepend": "every Scala source --
  *  production, tests, it, page, the kits, `project/`"), which the shared library's measures do not read ([[BuildListIdioms]]). */

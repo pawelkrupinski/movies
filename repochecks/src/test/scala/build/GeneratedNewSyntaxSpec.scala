@@ -3,7 +3,7 @@ package build
 import kinowo.build.GeneratedNewSyntax
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The generated routes under `-source:future` (`project/GeneratedNewSyntax.scala`): Play writes `if(c) a else b`, which the flag refuses. */
 class GeneratedNewSyntaxSpec extends AnyFlatSpec with Matchers {

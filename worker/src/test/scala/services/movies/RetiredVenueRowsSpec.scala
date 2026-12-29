@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.{Instant, LocalDateTime}
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * [[RetiredVenueRows.sweep]] removes the `screenings` / `movie_slots` rows of a venue the

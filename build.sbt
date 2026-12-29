@@ -365,6 +365,7 @@ lazy val geodata = (project in file("geodata"))
 // The helpers that need nothing of the repository (package `tools`, as before): text folds, Stopwatch, BoundedCache,
 // Digest. The resolver reaches several, so a base/ edit runs the identity tests as a common/ one does.
 lazy val base = (project in file("base"))
+  .dependsOn(ratchetsTestSupport % Test)
   .settings(sourceFuture)
   .settings(
     name := "base",
@@ -373,8 +374,8 @@ lazy val base = (project in file("base"))
       jsoup,                 // TextNormalization's HTML-to-text
       scalatestPlay % Test,
     ),
-    // testkit's sources for a spec's raw threads, its polling and its point marker (testkit builds on base, so base's specs compile them themselves).
-    Test / unmanagedSources ++= Seq("DedicatedThreads", "ThePoint", "Eventually").map(name => (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / s"$name.scala"),
+    // testkit's sources for a spec's raw threads and its polling, and the library's point marker (testkit builds on base, so base's specs compile them themselves).
+    Test / unmanagedSources ++= Seq("DedicatedThreads", "Eventually").map(name => (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / s"$name.scala"),
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -392,7 +393,7 @@ lazy val base = (project in file("base"))
 // ThrottledHttpFetch, ...) stay in common.
 lazy val http = (project in file("http"))
   .settings(sourceFuture)
-  .dependsOn(base)
+  .dependsOn(base, ratchetsTestSupport % Test)
   .settings(strictEquality)
   .configs(Fixtures)
   .settings(
@@ -410,9 +411,9 @@ lazy val http = (project in file("http"))
     inConfig(Fixtures)(Defaults.configSettings),
     Fixtures / scalaSource := baseDirectory.value / "src" / "fixtures" / "scala",
     Test / unmanagedClasspath ++= (Fixtures / exportedProducts).value,
-    // testkit's point marker (tools.ThePoint): every test config can mark its tests' points (http's specs cannot reach testkit)
+    // The library's point marker (ratchets.testsupport.ThePoint): every test config can mark its tests' points (http's specs cannot reach testkit)
     // Likewise the shared doubles the specs moved here from common and worker use (the hand-moved clock and the stopwatch), compiled in as sources, as common's test config does with `sharedTestDoubles`.
-    Test / unmanagedSources ++= Seq("tools/ThePoint", "tools/MutableClock", "tools/SpecStopwatch").map(name =>
+    Test / unmanagedSources ++= Seq("tools/MutableClock", "tools/SpecStopwatch").map(name =>
       (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"),
   )
   .settings(unitReportSettings, testOrderSettings)
@@ -426,7 +427,7 @@ lazy val http = (project in file("http"))
 lazy val common = (project in file("common"))
   .settings(sourceFuture)
   .settings(sourceFutureTests)
-  .dependsOn(geodata, base, http % "compile->compile;test->fixtures")
+  .dependsOn(geodata, base, http % "compile->compile;test->fixtures", ratchetsTestSupport % Test)
   .configs(IntegrationTest)
   .settings(strictEquality)
   .settings(
@@ -482,16 +483,31 @@ lazy val common = (project in file("common"))
   .settings(noApiDocs)
 
 // The hand-stepped time doubles, the polling helper, the recording tick recorder, the one-country title normalizer, the property specs' base,
-// the split booking-URL row shapes, the stored-rows repository, the source-tree declaration, the refactor equivalence check (tools.Equivalence) and
+// the split booking-URL row shapes, the stored-rows repository, the source-tree declaration and
 // the allocation meter with the budgets it is held to (tools.costs) live ONCE, in testkit, beside every other shared fake. common's
 // and identity's own specs need them too, but neither can depend on testkit (testkit depends on both), so those sources
 // are compiled into their test configs as well. A test classpath is never on another module's, so the compilations
 // never meet.
+// The library's shared test support (`ratchets.testsupport`: ThePoint and Equivalence): the vendored library's source directory compiled as a
+// module of its own, because the library's sources are in the old syntax and a module under `sourceFuture` refuses them. testkit depends
+// on it (so every module that reaches testkit has it), and the modules testkit cannot reach (base, http, common, identity) take it as `% Test`.
+// Its project directory only holds target/: sbt would write it into the vendored tree otherwise, which VENDORED.tsv holds byte-equal.
+lazy val ratchetsTestSupport = (project in file("ratchets-test-support"))
+  // the vendored library is not movies' code: no lint compile (project/LintCompile.scala requires WartRemover), as for `quality`
+  .disablePlugins(wartremover.WartRemover)
+  .settings(
+    name := "ratchets-test-support",
+    publish / skip := true,
+    Compile / unmanagedSourceDirectories := Seq((LocalRootProject / baseDirectory).value / "vendor" / "ratchets" / "jvm" / "test-support" / "scala"),
+    libraryDependencies ++= scalatestApi,
+  )
+  .settings(noApiDocs)
+
 lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
-  "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/ThePoint", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
+  "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "tools/KeyedStoreContract", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec", "services/SerializableFailures", "services/SeededProperties", "services/SpacePaddingGens",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
-  "testsupport/SourceTrees", "testsupport/RepoRoot", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
+  "testsupport/SourceTrees", "testsupport/RepoRoot", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"
 })
 
@@ -525,7 +541,7 @@ lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "In
 lazy val identity = (project in file("identity"))
   .settings(sourceFuture)
   .settings(sourceFutureTests)
-  .dependsOn(common)
+  .dependsOn(common, ratchetsTestSupport % Test)
   .configs(IntegrationTest)
   .settings(
     name := "identity",
@@ -618,7 +634,7 @@ lazy val identity = (project in file("identity"))
 // the compile classpath because Eventually returns an `org.scalatest.Assertion`.
 lazy val testkit = (project in file("testkit"))
   .settings(sourceFuture)
-  .dependsOn(common, identity, http % "compile->compile;compile->fixtures")
+  .dependsOn(common, identity, http % "compile->compile;compile->fixtures", ratchetsTestSupport)
   .settings(testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
   .settings(TreeGuard.settings(Test))
@@ -1031,7 +1047,7 @@ lazy val quality = (project in file("quality"))
   .settings(noApiDocs)
 
 lazy val root = (project in file("."))
-  .aggregate(geodata, base, http, common, identity, scrapers, testkit, itkit, repochecks, web, worker, e2e, quality)
+  .aggregate(geodata, base, http, common, identity, ratchetsTestSupport, scrapers, testkit, itkit, repochecks, web, worker, e2e, quality)
   .settings(
     name := "movies",
     publish / skip := true,

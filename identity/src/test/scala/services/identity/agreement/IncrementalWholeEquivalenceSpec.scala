@@ -14,7 +14,7 @@ import scala.collection.mutable
 import scala.util.Random
 import scala.util.chaining.scalaUtilChainingOps
 import scala.util.hashing.MurmurHash3
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * The owner's no-drift principle (docs/design/identity-no-drift.md): every change re-evaluates everything exactly as if

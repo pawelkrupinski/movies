@@ -13,7 +13,7 @@ import services.tasks.{BulkRefreshResult, HandlerOutcome, InMemoryBulkTaskResult
 import models.TaskType
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** An operator's refresh of one stored source for given keys (`RefreshSource` task): the task names the source and its
  *  keys, the handler runs exactly that source over exactly those keys and records what it came to; a source the worker

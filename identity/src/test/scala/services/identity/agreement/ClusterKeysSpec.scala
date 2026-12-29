@@ -9,7 +9,7 @@ import services.identity.measures.{Listing, ResolverDecision}
 import models.ListingKey
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The agreement stage's cluster keys ([[ClusterKeys]]): a decision handed over again keeps its key, a new one takes the
  *  key of the cluster gone it overlaps (a merge naming the key it absorbed) or a fresh one, a restart re-attaches the

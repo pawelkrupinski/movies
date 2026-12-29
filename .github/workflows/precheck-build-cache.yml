@@ -74,6 +74,7 @@ jobs:
                       identity/src/**
                       itkit/src/**
                       quality/**
+                      ratchets-test-support/**
                       repochecks/src/**
                       scrapers/src/**
                       testkit/src/**

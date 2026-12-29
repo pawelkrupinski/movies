@@ -8,7 +8,7 @@ import services.tasks.WorkerTaskMetrics.CountryQueueSample
 import models.TaskType
 
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Locks the worker's Prometheus task-pipeline exposition: the four lifecycle

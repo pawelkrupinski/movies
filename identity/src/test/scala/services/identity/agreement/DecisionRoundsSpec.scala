@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The agreement decisions that change the stage's state -- a cluster's verdict ([[ClusterVerdicts.decided]]) and a
  *  model take's correction ([[CorrectionRounds.decided]]) -- decided in rounds over what they read: each read once

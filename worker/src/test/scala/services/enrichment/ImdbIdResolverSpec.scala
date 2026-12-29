@@ -13,7 +13,7 @@ import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 import tools.RoutingHttpFetch
 import tools.Eventually.eventually
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Tests for `ImdbIdResolver` — the class extracted out of `ImdbRatings` to

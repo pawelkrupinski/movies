@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 import scala.concurrent.duration.*
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 import services.identity.vocabulary.VoterFamily
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The model kept by the pipeline's events: venues' archived scrapes diffed into listings seen and
  *  gone, new observations mapped back to the questions that read them, a restart taking up what

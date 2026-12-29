@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.{ScriptedByMethodHttpFetch, ScriptedByUrlHttpFetch}
 import play.api.libs.json.{Json, Reads}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * A 2xx is not an answer until its body is the content the endpoint serves. These bodies

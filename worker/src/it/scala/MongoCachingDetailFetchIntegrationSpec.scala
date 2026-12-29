@@ -12,7 +12,7 @@ import tools.Eventually.eventually
 
 import scala.concurrent.Await
 import scala.concurrent.duration.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Live test of `MongoCachingDetailFetch` against real Mongo: two instances

@@ -8,7 +8,7 @@ import services.identity.{ListingRetention, ModelRead}
 import services.identity.adapters.OneShowing
 import services.identity.measures.Listing
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A write of the departed listings is stamped with its caller's one instant (CLAUDE.md, "Read once"): the rows it
  *  expires and the rows it writes carry the same `updatedAt`, never two reads of a clock a moment apart. */

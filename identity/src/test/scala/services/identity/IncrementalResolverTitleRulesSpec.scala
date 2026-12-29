@@ -10,7 +10,7 @@ import services.titles.rules.{MatchReach, RuleScope, TitleRule, TitleRuleKey, Ti
 import tools.IndependentCases
 
 import services.identity.vocabulary.TitleDecorations
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The incremental model restored after its country's title rules changed, nothing else of its rules version moving:
  *  it decides as a whole resolve under the new rules -- the takes and families, whatever kind of rule moved -- and

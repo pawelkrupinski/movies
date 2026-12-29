@@ -17,7 +17,7 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.{Await, Future, Promise}
 import scala.concurrent.duration.*
 import scala.util.Try
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * A poster must never cost the worker CONTAINER more memory than the vips child's cap: a

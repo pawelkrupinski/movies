@@ -9,7 +9,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.matchers.should.Matchers
 import tools.{RoutingHttpFetch, UpstreamNotFound}
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Tests for `FilmwebRatings` — the extracted Filmweb stage. Mirrors the

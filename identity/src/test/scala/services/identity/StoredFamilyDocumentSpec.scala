@@ -5,7 +5,7 @@ import org.bson.{BsonArray, BsonDocument, BsonInt32, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A stored family's document, written and read as [[MongoIdentityModelStore]] keeps it: a decision's members in the order
  *  the model decided them, the codec writing what [[MongoIdentityModelStore.encode]] does, and the fields a later build adds

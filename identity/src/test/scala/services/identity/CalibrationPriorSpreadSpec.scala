@@ -3,7 +3,7 @@ package services.identity
 import services.identity.measures.IdentityMeasures
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A source's search priors' spread, scaled about each prior's positives-weighted mean: the weights the
  *  signal-combination experiment measured (its s150 calibration, 2026-10-04), the facts' weights untouched. */

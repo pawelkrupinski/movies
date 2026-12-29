@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityLookups}
 import services.identity.vocabulary.{Answer, Dependency, Question}
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 import scala.collection.mutable
 

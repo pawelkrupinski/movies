@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.RottenTomatoesClient
 import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
 

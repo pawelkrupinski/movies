@@ -9,7 +9,7 @@ import services.cinemas.common.CinemaScraper
 import services.scrapes.ScrapeArchiveRepository
 
 import java.time.{Clock, Instant, ZoneOffset}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Locks the signal that separates a cinema whose parser has silently stopped

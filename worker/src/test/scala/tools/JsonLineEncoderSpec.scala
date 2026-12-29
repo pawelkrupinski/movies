@@ -8,7 +8,7 @@ import org.slf4j.event.KeyValuePair
 import play.api.libs.json.{JsNumber, JsObject, JsString, Json}
 
 import java.nio.charset.StandardCharsets
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What a worker log line is on stdout: ONE JSON object per line, whose fields the fleet's Vector merges into the
  *  VictoriaLogs row (`infra/nix/modules/fleet/logs.nix`, `mergeJsonBodyVrl`) — so a key-value pair a log call adds,

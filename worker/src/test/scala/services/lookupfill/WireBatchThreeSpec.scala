@@ -12,7 +12,7 @@ import services.lookupfill.TmdbMinimalWire.given
 import services.scrapes.{OwnSiteEvidence, OwnSiteWire}
 import services.scrapes.OwnSiteWire.given
 
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The TMDB cut-down body, the JSON-LD `Movie` node, the own-site lists and IMDb's `data` envelope decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchThreeSpec extends AnyFlatSpec with Matchers {

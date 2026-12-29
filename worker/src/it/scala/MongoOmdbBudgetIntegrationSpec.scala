@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.enrichment.{MongoOmdbBudget, OmdbAsk, OmdbBudget}
 
 import java.time.Instant
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The fleet's OMDb budget in Mongo: two countries' workers draw on one day's count, each ask stopping at its own
  *  ceiling — what `InMemoryOmdbBudget` does in one process, here across processes. */

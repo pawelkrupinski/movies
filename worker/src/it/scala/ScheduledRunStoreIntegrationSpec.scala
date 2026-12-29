@@ -13,7 +13,7 @@ import org.scalatest.time.{Millis, Span}
 import services.schedule.{MongoScheduledRunStore, ScheduledRunStore}
 
 import scala.concurrent.Await
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Live test of `MongoScheduledRunStore` against real MongoDB. Requires

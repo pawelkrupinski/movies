@@ -5,7 +5,7 @@ package services.titles
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.TextNormalization
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * One table per helper, lifted from the site specs that used to reach these

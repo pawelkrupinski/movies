@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import testsupport.SourceTrees
 
 import java.nio.file.Files
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** How test code reaches a module's source tree (`<module>/src/...`) other than through a declaration,
  *  `testsupport.SourceTrees("worker/src/main")`.

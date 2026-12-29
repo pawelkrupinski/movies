@@ -8,7 +8,7 @@ import services.identity.IdentityCalibration
 import services.identity.IdentityCalibration.{Calibration, CannotLinkRule, Condition, ScopeModel, SignalWeights, Threshold}
 import tools.UnmatchedClusters.{Label, Take}
 import services.identity.measures.Measure.{Category, Missing, Number}
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The weekly rule refit: what it may move, how far, how it refits a signal's weights, and when it keeps a change. */
 class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectories {

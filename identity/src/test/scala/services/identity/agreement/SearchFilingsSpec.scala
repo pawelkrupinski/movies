@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationReads, Question}
 
 import scala.collection.mutable
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The index of per-search filings ([[SearchFilings]], docs/design/search-filing-ids.md): which searches a document's
  *  filing names, which a receipt's coming to name them asks and files, and which it drops. */

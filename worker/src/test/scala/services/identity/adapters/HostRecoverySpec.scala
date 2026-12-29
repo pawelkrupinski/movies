@@ -15,7 +15,7 @@ import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpStatusExcep
 import java.time.{Duration, Instant}
 import scala.concurrent.duration.*
 import services.identity.vocabulary.Question
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** A host that is back has the identity questions that failed against it asked again at once, not after their failure
  *  wait (the owner, 2026-10-24): an open breaker closing, or an answer after a run of failures that never opened it. */

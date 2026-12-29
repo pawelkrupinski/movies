@@ -9,7 +9,7 @@ import models.ScrapeGuardState
 
 import java.time.LocalDateTime
 import services.identity.vocabulary.ListingIntake
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** The cut-over venue's listing after a scrape: the old landing's scrape-health rules, deciding
  *  the evidence set instead of which slots to write and prune. */

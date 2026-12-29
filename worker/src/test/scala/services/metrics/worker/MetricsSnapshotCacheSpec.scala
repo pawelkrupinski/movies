@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Locks the property that broke the worker's Grafana panels: the `/metrics` read

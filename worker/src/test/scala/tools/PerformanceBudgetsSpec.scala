@@ -8,7 +8,7 @@ import tools.costs.{PerformanceBudget, PerformanceBudgets}
 
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * `tools.costs.PerformanceBudgets` holds no budget nothing reads: a spec deleted or rewritten without its

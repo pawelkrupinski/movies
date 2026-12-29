@@ -3,7 +3,7 @@ package deploy
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tasks.ScrapeCadence
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * Guards the alerting over ROSTER FRESHNESS — whether every cinema is still

@@ -7,7 +7,7 @@ import services.identity.measures.{Listing, ResolverDecision}
 import services.movies.SingleCountryNormalizer
 
 import java.time.LocalDateTime
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** What the index kept between projections says of what it was told: a listing and its slot, the take before, a stored
  *  film changed only in its title, and a listing a write placed beside one it joined. */

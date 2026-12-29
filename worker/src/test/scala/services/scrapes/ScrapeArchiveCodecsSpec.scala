@@ -12,7 +12,7 @@ import tools.JavaTimeCodecs
 import models.ShowtimeCodec
 
 import scala.util.Try
-import tools.ThePoint.thePoint
+import ratchets.testsupport.ThePoint.thePoint
 
 /** An archived listing's showtimes go through the movies' hand-written [[ShowtimeCodec]] — a venue's
  *  listing is read back as each of its scrapes lands — and the rest of it through the macro codecs, so
