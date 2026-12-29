@@ -35,4 +35,30 @@ class TitleRelationFormsSpec extends AnyFlatSpec with Matchers {
     TitleRelation.related(alpha, forms("alpha")) shouldBe true
     TitleRelation.related(alpha, forms("omega")) shouldBe false
   }
+
+  "two titles billing originals" should "link by an original naming the other's whole title, or by the same originals unless those are ignored" in {
+    def tier(a: Forms, b: Forms, shared: TitleRelation.SharedOriginal = TitleRelation.SharedOriginal.Links) =
+      TitleRelation.tier(a, b, _ => false, _ => false, shared)
+    val named = forms("a", originals = Set("b"))
+    tier(named, forms("b")) shouldBe Some((3, ConstraintEdges.OriginalTitle))
+    tier(named, forms("b"), TitleRelation.SharedOriginal.Ignored) shouldBe Some((3, ConstraintEdges.OriginalTitle))
+    val sharing = (forms("a", originals = Set("x")), forms("b", originals = Set("x")))
+    tier(sharing._1, sharing._2) shouldBe Some((3, ConstraintEdges.OriginalTitle))
+    tier(sharing._1, sharing._2, TitleRelation.SharedOriginal.Ignored) shouldBe None
+    tier(forms("a", originals = Set("x")), forms("b", originals = Set("y"))) shouldBe None
+  }
+
+  "a title's block keys" should "hold the relay's keys beside the title's own" in {
+    val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
+    val relayed    = forms("lalka").copy(cleanTitle = "Lalka", relays = Set("relay:key"))
+    relayed.keys(normalizer, _ => false, _ => false) should contain("relay:key")
+    relayed.keys(normalizer, _ => false, _ => false).size should be > 1
+  }
+
+  "a listing's groups" should "hold each title group once, none empty" in {
+    val groups = TitleRelation.groups(services.identity.measures.MeasuredListing("Lalka"))
+    groups should not be empty
+    groups.distinct shouldBe groups
+    groups.forall(_.nonEmpty) shouldBe true
+  }
 }
