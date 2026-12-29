@@ -70,8 +70,8 @@ object KinoSlezaClient {
         d <- DatePat.findFirstMatchIn(text)
         t <- TimePat.findFirstMatchIn(text)
         dt <- TimeValue.of(LocalDateTime.of(
-                d.group(3).toInt, d.group(2).toInt, d.group(1).toInt,
-                t.group(1).toInt, t.group(2).toInt))
+                d.group(3).nn.toInt, d.group(2).nn.toInt, d.group(1).nn.toInt, // `.nn`: the groups read here are mandatory
+                t.group(1).nn.toInt, t.group(2).nn.toInt)) // `.nn`: the groups read here are mandatory
       yield Showtime(dt, None)
     }.distinctBy(_.dateTime).sortBy(_.dateTime)
 

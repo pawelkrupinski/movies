@@ -42,7 +42,7 @@ class Bilety24Client(
   /** The repertoire page links one `/wydarzenie/?id=N` per event = one chunk per
    *  event. */
   def planChunks()(using ListingLedger): Seq[String] =
-    EventLinkPat.findAllMatchIn(HttpRead.page(http, baseUrl + listingPath)).map(_.group(1)).toSeq.distinct
+    EventLinkPat.findAllMatchIn(HttpRead.page(http, baseUrl + listingPath)).map(_.group(1).nn).toSeq.distinct // `.nn`: the group is mandatory
 
   /** One event page → its film (0 or 1). A throw reschedules just this event's
    *  chunk. The default `reduceChunks` groups by `filmUrl` (the unique event URL),

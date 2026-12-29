@@ -68,8 +68,8 @@ object UltimatePicturePalaceParser {
       posterUrl  = ScrapeImages.printedOgImage(page),
       filmUrl    = Some(listed.page),
       synopsis   = details.flatMap(synopsis),
-      cast       = credits.collectFirst { case Starring(names) => ScraperParse.creditItems(names) }.getOrElse(Nil),
-      director   = credits.collectFirst { case Directed(names) => ScraperParse.listItems(names) }.getOrElse(Nil),
+      cast       = credits.collectFirst { case Starring(names) => ScraperParse.creditItems(names.nn) }.getOrElse(Nil), // `.nn`: the bound group is mandatory
+      director   = credits.collectFirst { case Directed(names) => ScraperParse.listItems(names.nn) }.getOrElse(Nil), // `.nn`: the bound group is mandatory
       showtimes  = listed.showtimes,
       trailerUrl = page.select("iframe[src]").asScala.map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer(_)).headOption,
       ageRating  = listed.certificate.orElse(Option(page.selectFirst("h2.entry-title span.cert")).map(_.text.trim).flatMap(AgeRating.normalize)))

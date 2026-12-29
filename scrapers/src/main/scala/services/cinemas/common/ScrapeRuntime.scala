@@ -8,20 +8,20 @@ private[cinemas] object ScrapeRuntime {
 
   /** A runtime's minutes from the hour and minute counts a pattern captured, either group possibly unmatched (`null`):
    *  "PT1H30M"'s `1` and `30` → 90, "95min"'s `null` and `95` → 95; none past `Int`'s range. */
-  def minutesOf(hours: String, minutes: String): Option[Int] = {
+  def minutesOf(hours: String | Null, minutes: String | Null): Option[Int] = {
     val hourCount   = Option(hours).fold(Option(0))(_.toIntOption)
     val minuteCount = Option(minutes).fold(Option(0))(_.toIntOption)
     for h <- hourCount; m <- minuteCount; total = h.toLong * 60 + m if total <= Int.MaxValue yield total.toInt
   }
 
   /** [[minutesOf]] as a running time: none when both counts are absent or zero ("0h 0m", an empty match). */
-  def positiveMinutesOf(hours: String, minutes: String): Option[Int] = minutesOf(hours, minutes).filter(_ > 0)
+  def positiveMinutesOf(hours: String | Null, minutes: String | Null): Option[Int] = minutesOf(hours, minutes).filter(_ > 0)
 
   /** A runtime spelled in hours and minutes — "1 godz. 53 min", "3 godz 03 min",
    *  "95 min", "ok. 85 MIN", "1h 50m" — in minutes; `None` when neither part is present. */
   def hoursMinutesRuntime(s: String): Option[Int] = {
-    val hours   = RuntimeHours.findFirstMatchIn(s).flatMap(_.group(1).toIntOption).getOrElse(0)
-    val minutes = RuntimeMinutes.findFirstMatchIn(s).flatMap(_.group(1).toIntOption).getOrElse(0)
+    val hours   = RuntimeHours.findFirstMatchIn(s).flatMap(_.group(1).nn.toIntOption).getOrElse(0) // `.nn`: the group is mandatory
+    val minutes = RuntimeMinutes.findFirstMatchIn(s).flatMap(_.group(1).nn.toIntOption).getOrElse(0) // `.nn`: the group is mandatory
     Some(hours.toLong * 60 + minutes).filter(t => t > 0 && t <= Int.MaxValue).map(_.toInt)
   }
 
@@ -38,7 +38,7 @@ private[cinemas] object ScrapeRuntime {
 
   /** The first "<n> min" in `s` — "119 min.", "45min", "Czas: 90 minut" — as its minutes; `None` when there is none.
    *  Case-sensitive, as every client reading it was: "MIN" is no match. */
-  def runtimeMinutesIn(s: String): Option[Int] = MinutesCount.findFirstMatchIn(s).flatMap(_.group(1).toIntOption)
+  def runtimeMinutesIn(s: String): Option[Int] = MinutesCount.findFirstMatchIn(s).flatMap(_.group(1).nn.toIntOption) // `.nn`: the group is mandatory
 
   /** Whether `minutes` is a feature film's running time (30 to 300 minutes): a venue whose runtime field may hold a
    *  stray number (a price, an age, a short's minutes) keeps only one in this range. */
@@ -47,5 +47,5 @@ private[cinemas] object ScrapeRuntime {
   private val DigitRun = """(\d+)""".r
 
   /** The first run of digits in `s` as a number: a runtime field's minutes ("120 min"); none past `Int`'s range. */
-  def firstNumberIn(s: String): Option[Int] = DigitRun.findFirstMatchIn(s).flatMap(_.group(1).toIntOption)
+  def firstNumberIn(s: String): Option[Int] = DigitRun.findFirstMatchIn(s).flatMap(_.group(1).nn.toIntOption) // `.nn`: the group is mandatory
 }

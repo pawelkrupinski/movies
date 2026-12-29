@@ -89,7 +89,7 @@ object KinoZaciszeClient {
     day.id() match {
       case DatePat(year, month, dom) =>
         day.select("div.row.movie-tabs").asScala.toSeq
-          .flatMap(parseFilm(_, year.toInt, month.toInt, dom.toInt))
+          .flatMap(parseFilm(_, year.nn.toInt, month.nn.toInt, dom.nn.toInt)) // `.nn`: the pattern's groups bound here are mandatory
       case _ => Seq.empty
     }
 
@@ -99,7 +99,7 @@ object KinoZaciszeClient {
     val rawTitle = Option(block.selectFirst("h3.no-underline")).map(_.text.trim).filter(_.nonEmpty)
     rawTitle.toSeq.flatMap { raw =>
       val (title, parsedYear) = raw match {
-        case TitleYear(t, y) => (t.trim, y.toIntOption)
+        case TitleYear(t, y) => (t.nn.trim, y.nn.toIntOption) // `.nn`: the pattern's groups bound here are mandatory
         case _               => (raw, None)
       }
       val filmUrl = Option(block.selectFirst(".col-md-2 a[href], a.arrow-button"))
@@ -119,7 +119,7 @@ object KinoZaciszeClient {
           title    = title,
           year     = parsedYear,
           dateTime = dt,
-          booking  = OnClickUrl.findFirstMatchIn(span.attr("onclick")).map(_.group(1)),
+          booking  = OnClickUrl.findFirstMatchIn(span.attr("onclick")).map(_.group(1).nn), // `.nn`: the group is mandatory
           filmUrl  = filmUrl,
           poster   = poster,
           facts    = facts

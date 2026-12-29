@@ -32,7 +32,7 @@ object FestivalDraytonParser {
     val showtimes = page.select("div.screen div.row").asScala.toSeq.flatMap(row => UkPrintedDay.spokenSlot(row.text.plain, today))
       .filter(at => ScrapeHorizon.includes(today)(at.toLocalDate)).distinct.sorted.map(Showtime(_, booking, None, Nil))
     val (title, certificate) = Option(page.selectFirst("div.title h3")).map(_.text.plain).getOrElse("") match {
-      case Billed(title, certificate) => (title.plain, AgeRating.normalize(certificate))
+      case Billed(title, certificate) => (title.nn.plain, AgeRating.normalize(certificate.nn)) // `.nn`: the pattern's groups bound here are mandatory
       case printed                    => (printed, None)
     }
     Option.when(title.nonEmpty && showtimes.nonEmpty)(CinemaMovie(
@@ -41,7 +41,7 @@ object FestivalDraytonParser {
       posterUrl  = Option(page.selectFirst("div.poster_wrap img.wide")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl    = Some(pageUrl),
       synopsis   = Some(page.select("div.content_body > p").asScala.map(_.text.plain).filter(text => text.nonEmpty && text != "Book Now").mkString("\n\n")).filter(_.nonEmpty),
-      cast       = Option(page.selectFirst("div.feature_copy")).flatMap(copy => Cast.findFirstMatchIn(copy.text.plain)).toSeq.flatMap(found => castOf(found.group(1))),
+      cast       = Option(page.selectFirst("div.feature_copy")).flatMap(copy => Cast.findFirstMatchIn(copy.text.plain)).toSeq.flatMap(found => castOf(found.group(1).nn)), // `.nn`: the group is mandatory
       showtimes  = showtimes,
       trailerUrl = Option(page.selectFirst("div.video-container iframe[src*=youtube]")).map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer),
       ageRating  = certificate))

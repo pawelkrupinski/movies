@@ -27,7 +27,7 @@ object CinesyncParser {
   /** The paths of the venue's film pages (`/movies/<slug>`), from its sitemap. */
   def moviePaths(sitemap: String): Seq[String] = {
     require(sitemap.contains("<urlset"), "the Cinesync sitemap is no <urlset> — the site changed")
-    FilmPage.findAllMatchIn(sitemap).map(_.group(1)).toSeq.distinct
+    FilmPage.findAllMatchIn(sitemap).map(_.group(1).nn).toSeq.distinct // `.nn`: the group is mandatory
   }
 
   /** The film a page describes with its screenings within the horizon of `today`; `None` when none is on sale. */
@@ -58,7 +58,7 @@ object CinesyncParser {
   yield Showtime(
     dateTime   = start,
     bookingUrl = event.bookingUrl,
-    room       = text(event.name).flatMap(Room.findFirstMatchIn(_)).map(_.group(1).trim).filter(_.nonEmpty))
+    room       = text(event.name).flatMap(Room.findFirstMatchIn(_)).map(_.group(1).nn.trim).filter(_.nonEmpty)) // `.nn`: the group is mandatory
 
   /** The venue's wall clock at an instant: the platform writes `…Z` in winter and `…+01:00` in summer. */
   private def localStart(instant: String): Option[LocalDateTime] =

@@ -82,18 +82,18 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
     Option(row.selectFirst("span.hour a")).flatMap { link =>
       val href = link.attr("href")
       for
-        filmId <- FilmIdPat.findFirstMatchIn(href).map(_.group(1))
+        filmId <- FilmIdPat.findFirstMatchIn(href).map(_.group(1).nn) // `.nn`: the group is mandatory
         m      <- TimeTitlePat.findFirstMatchIn(link.text.trim)
         t      <- ScrapeClock.clockAt(m, 1)
       yield {
-        val title   = m.group(3).trim
+        val title   = m.group(3).nn.trim // `.nn`: the group is mandatory
         val room    = Option(row.selectFirst("div.location")).map(_.text.trim.replaceAll("[()]", "").trim).filter(_.nonEmpty)
         val booking = Option(row.selectFirst("div.info-add a[href*=bilety.iluzjon]")).map(_.attr("href")).filter(_.nonEmpty)
         val poster  = Option(row.selectFirst("div.image img[src]")).flatMap(ScrapeImages.largestImageSource).map(ScraperParse.onSite(BaseUrl))
         val detailP = ScraperParse.onSite(BaseUrl)(href.takeWhile(_ != '?'))
         val notes   = row.select("div.info-add").text
         RawSlot(SiteFilmId(filmId), title, date.atTime(t), room, booking, poster, detailP,
-                FormatTags.formatTokensIn(notes), RecommendedAge.findFirstMatchIn(notes).map(_.group(1)))
+                FormatTags.formatTokensIn(notes), RecommendedAge.findFirstMatchIn(notes).map(_.group(1).nn)) // `.nn`: the group is mandatory
       }
     }
 }

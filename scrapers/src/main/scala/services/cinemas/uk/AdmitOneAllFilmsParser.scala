@@ -59,7 +59,7 @@ object AdmitOneAllFilmsParser {
     AdmitOneSlot.Found(
       poster    = Option(card.selectFirst("img[src]")).filterNot(_.attr("src").contains("/ratings/")),
       link      = Option(card.selectFirst("h1 a[href]")),
-      ageRating = Option(card.selectFirst("img[src*=/ratings/]")).flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1))
+      ageRating = Option(card.selectFirst("img[src*=/ratings/]")).flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1).nn) // `.nn`: the group is mandatory
         .filterNot(certificate => NoRating.contains(certificate.toUpperCase(Locale.ROOT))).flatMap(AgeRating.normalize))
 
   /** A screening's tags, from the icon beside its time ("Subtitled icon"); the venue's other strands (a studio screening, a bar event, parent and

@@ -89,7 +89,7 @@ object ReelJacroParser {
   /** One film per Reel film id, from the pages read (which hold the film's facts), the window and the coming-soon cards, in that order of say. */
   def merge(films: Seq[CinemaMovie]): Seq[CinemaMovie] = SlotsToMovies.mergeMovies(films, filmId)
 
-  private def filmId(film: CinemaMovie): String = film.filmUrl.flatMap(FilmPath.findFirstMatchIn(_).map(_.group(1))).getOrElse(film.movie.title)
+  private def filmId(film: CinemaMovie): String = film.filmUrl.flatMap(FilmPath.findFirstMatchIn(_).map(_.group(1).nn)).getOrElse(film.movie.title) // `.nn`: the group is mandatory
 
   private val FilmPath = """/film/(\d+)/""".r
 

@@ -35,13 +35,13 @@ object CinemaCloudFilmPage {
         runtimeMinutes        = facts.get("Duration").orElse(badges.find(Runtime.matches)).flatMap(_.hoursAndMinutes),
         countries             = ScraperParse.labelledItems(facts, "Country"),
         genres                = ScraperParse.labelledItems(facts, "Genre"),
-        releaseYearUpperBound = badges.collectFirst { case Year(text) => text.toInt }),
+        releaseYearUpperBound = badges.collectFirst { case Year(text) => text.nn.toInt }), // `.nn`: the bound group is mandatory
       posterUrl  = Option(page.selectFirst(".page-header picture source[media*=max-width]")).map(_.attr("srcset")).filter(_.nonEmpty).orElse(film.posterUrl),
       synopsis   = synopsisOf(page),
       cast       = ScraperParse.labelledItems(facts, "Starring"),
       director   = ScraperParse.labelledItems(facts, "Director"),
       trailerUrl = Option(page.selectFirst("[data-video]")).map(_.attr("data-video")).flatMap(ScraperParse.canonicalTrailer),
-      ageRating  = film.ageRating.orElse(Option(page.selectFirst(".movie-badges img[alt^='BBFC Cert']")).map(_.attr("alt").plain).collect { case Certified(rating) => rating }.flatMap(AgeRating.normalize)))
+      ageRating  = film.ageRating.orElse(Option(page.selectFirst(".movie-badges img[alt^='BBFC Cert']")).map(_.attr("alt").plain).collect { case Certified(rating) => rating.nn }.flatMap(AgeRating.normalize))) // `.nn`: the bound group is mandatory
   }
 
   /** The "Duration:", "Director:" ... facts: each a label paragraph followed by its value's. */

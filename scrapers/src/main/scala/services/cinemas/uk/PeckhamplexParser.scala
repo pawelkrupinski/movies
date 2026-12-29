@@ -62,7 +62,7 @@ object PeckhamplexParser {
   }
 
   private def dayOf(heading: String): Option[LocalDate] =
-    Day.findFirstMatchIn(heading).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3)))
+    Day.findFirstMatchIn(heading).flatMap(m => ScrapeDates.englishDate(m.group(1).nn, m.group(2).nn, m.group(3).nn)) // `.nn`: the groups read here are mandatory
 
   private def formats(session: PeckhamplexWire.Session): List[String] =
     List(session.autism -> "Autism Friendly", session.hoh -> "Hard of Hearing", session.wwb -> "Watch with Baby").collect { case (true, label) => label }

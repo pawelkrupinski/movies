@@ -103,8 +103,8 @@ object KinoMoskwaClient {
     yield {
       val title = OrdinalPat.replaceFirstIn(rawTitle, "")
       TimeRoomPat.findAllMatchIn(shortdesc.text).flatMap { m =>
-        ScrapeClock.parseHHmm(m.group(1)).map { time =>
-          val room = if m.group(2) == "S" then "Sala Studyjna" else "Sala Moskwa"
+        ScrapeClock.parseHHmm(m.group(1).nn).map { time => // `.nn`: the group is mandatory
+          val room = if m.group(2).nn == "S" then "Sala Studyjna" else "Sala Moskwa" // `.nn`: the group is mandatory
           ScrapedSlot(title, LocalDateTime.of(date, time), room = Some(room))
         }
       }.toSeq

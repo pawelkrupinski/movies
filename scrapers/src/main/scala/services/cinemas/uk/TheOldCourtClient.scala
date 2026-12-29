@@ -139,9 +139,9 @@ object TheOldCourtClient {
   def parseWhen(text: String, today: LocalDate): Option[LocalDateTime] =
     WhenPat.findFirstMatchIn(text).flatMap { m =>
       for
-        month    <- ScrapeDates.englishMonth(m.group(2))
+        month    <- ScrapeDates.englishMonth(m.group(2).nn) // `.nn`: the group is mandatory
         time     <- ScrapeClock.clockAt(m, 3)
-        dayMonth <- TimeValue.of(MonthDay.of(month, m.group(1).toInt))
+        dayMonth <- TimeValue.of(MonthDay.of(month, m.group(1).nn.toInt)) // `.nn`: the group is mandatory
         date     <- ScrapeDates.upcomingDate(dayMonth, today, grace = NextDayGrace)
       yield LocalDateTime.of(date, time)
     }

@@ -86,7 +86,7 @@ object KinematografLodzClient {
 
   /** The `(YYYY)` production year in the raw title, if present. */
   def parseYear(raw: String): Option[Int] =
-    ParenYearPat.findFirstMatchIn(raw).map(_.matched.filter(_.isDigit).toInt)
+    ParenYearPat.findFirstMatchIn(raw).map(_.matched.nn.filter(_.isDigit).toInt) // `.nn`: a match's whole text is never null
 
   /** Strips the `", reż. Director Name"` credit (at intake, [[TitleNormalizer.titleFacts]]), the `", Director Name"`
     * director suffix and the trailing `" (YYYY)"` release-year suffix the museum appends to the
@@ -114,7 +114,7 @@ object KinematografLodzClient {
     * either one would accept the wrong page as a schedule. */
   def advertisedScreenings(document: Document): Option[Int] = {
     def leadingCount(text: String): Int =
-      LeadingCountPat.findFirstMatchIn(text).map(_.group(1).toInt).getOrElse(0)
+      LeadingCountPat.findFirstMatchIn(text).map(_.group(1).nn.toInt).getOrElse(0) // `.nn`: the group is mandatory
 
     val counter = Option(document.selectFirst(ItemCounterSelector)).map(e => leadingCount(e.text.trim))
     val dayTabs = document.select(DayTabSelector).asScala.toSeq

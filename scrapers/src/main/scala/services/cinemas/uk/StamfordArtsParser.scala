@@ -58,8 +58,8 @@ object StamfordArtsParser {
   private def day(row: Element, today: LocalDate): Option[LocalDate] =
     Day.findFirstMatchIn(row.select("span.DateSpan > span").asScala.lastOption.map(_.text).getOrElse("")).flatMap { m =>
       for
-        month <- ScrapeDates.englishMonth(m.group(2))
-        md    <- ScrapeDates.monthDay(m.group(1).toInt, month)
+        month <- ScrapeDates.englishMonth(m.group(2).nn) // `.nn`: the group is mandatory
+        md    <- ScrapeDates.monthDay(m.group(1).nn.toInt, month) // `.nn`: the group is mandatory
         date  <- ScrapeDates.upcomingDate(md, today, Period.ZERO)
       yield date
     }
@@ -87,7 +87,7 @@ object StamfordArtsParser {
   /** "Run Time: 159 mins" or event cinema's "Approximate runtime: 2h 20min / 140min": the last figure in minutes. */
   private def approximateRuntime(doc: Document): Option[Int] =
     doc.select("div.currentRate p").asScala.map(_.text).find(_.toLowerCase(Locale.ROOT).contains("run")).flatMap { text =>
-      text.split('/').lastOption.flatMap(HoursMin.findFirstMatchIn(_)).map(m => m.group(1).toInt * 60 + m.group(2).toInt)
-        .orElse(Minutes.findAllMatchIn(text).toSeq.lastOption.map(_.group(1).toInt)).filter(_ > 0)
+      text.split('/').lastOption.flatMap(HoursMin.findFirstMatchIn(_)).map(m => m.group(1).nn.toInt * 60 + m.group(2).nn.toInt) // `.nn`: the groups read here are mandatory
+        .orElse(Minutes.findAllMatchIn(text).toSeq.lastOption.map(_.group(1).nn.toInt)).filter(_ > 0) // `.nn`: the group is mandatory
     }
 }

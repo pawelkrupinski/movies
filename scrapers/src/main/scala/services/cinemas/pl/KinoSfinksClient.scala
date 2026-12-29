@@ -171,7 +171,7 @@ object KinoSfinksClient {
         case (Some(t), Some(date), Some(lt)) =>
           val booking = Option(row.selectFirst("a.bilety")).map(_.attr("href")).filter(_.nonEmpty)
           val detail  = DetailHrefPat.findFirstMatchIn(row.attr("onclick")).map { m =>
-            val href = m.group(1)
+            val href = m.group(1).nn // `.nn`: the group is mandatory
             if href.startsWith("http") then href else BaseUrl + href
           }
           Some(RawSlot(t, LocalDateTime.of(date, lt), booking, detail))

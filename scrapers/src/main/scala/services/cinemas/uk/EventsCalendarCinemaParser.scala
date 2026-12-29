@@ -104,7 +104,7 @@ object EventsCalendarCinemaParser {
 
   /** The title "WILD HORSE NINE (15) 1h 57m MATINEE 4PM" read as a film; else a bare title whose description types a rating ("Rating: 12A"). None is no film: a gig or a jazz night. */
   private def titled(raw: String, labelled: Map[String, String]): Option[FilmTitle] =
-    TitleWithCertificate.findFirstMatchIn(raw).map(m => FilmTitle(m.group(1).collapsedSpaces, m.group(2), ScrapeRuntime.positiveMinutesOf(m.group(3), m.group(4)), m.group(5)))
+    TitleWithCertificate.findFirstMatchIn(raw).map(m => FilmTitle(m.group(1).nn.collapsedSpaces, m.group(2).nn, ScrapeRuntime.positiveMinutesOf(m.group(3), m.group(4)), m.group(5).nn)) // `.nn`: the groups read here are mandatory
       .orElse(labelled.get("rating").orElse(labelled.get("cert")).filter(Certificate.matches).map(FilmTitle(raw, _, None, raw)))
 
   /** The screenings a description lists: each `div.column-group` a printed day with its time ("Sunday 10th January 2027, 6:00pm") and its booking link. */

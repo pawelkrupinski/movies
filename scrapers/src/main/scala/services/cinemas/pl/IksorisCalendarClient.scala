@@ -111,11 +111,11 @@ object IksorisCalendarClient {
       rawTitle        <- js.title
       (title, format) <- Some(FormatTags.extractFormatTags(CycleSuffix.replaceFirstIn(rawTitle, ""))).filter(_._1.nonEmpty)
       dateTime        <- js.when.collect { case WhenPat(date, time) =>
-                           ScrapeClock.parseHHmm(time).map(LocalDateTime.of(LocalDate.parse(date), _)) }.flatten
+                           ScrapeClock.parseHHmm(time.nn).map(LocalDateTime.of(LocalDate.parse(date), _)) }.flatten // `.nn`: the bound group is mandatory
     yield IksorisSlots.Slot(
       title    = title,
       rawTitle = rawTitle,
-      dateTime = dateTime,
+      dateTime = dateTime.nn, // `.nn`: java.time's factories never return null
       booking  = js.bookingUrl.filter(_ != "#"),
       format   = (format ++ js.language.toList.flatMap(FormatTags.formatTokensIn)).distinct,
       synopsis = js.synopsis.map(_.replace("\r\n", "\n").replaceAll("\n{3,}", "\n\n"))

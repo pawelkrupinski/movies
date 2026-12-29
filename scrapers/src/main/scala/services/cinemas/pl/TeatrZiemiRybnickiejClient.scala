@@ -148,13 +148,13 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
   private def field(metaText: String, labels: String): Option[String] = {
     val pat = ("""(?i)(?:""" + labels + """)""" + Delimiter + """\s*(.+?)\s*""" +
       """(?=(?:""" + AllLabels + """)""" + Delimiter + """|\s*\||$)""").r
-    pat.findFirstMatchIn(metaText).map(_.group(1).trim).filter(_.nonEmpty)
+    pat.findFirstMatchIn(metaText).map(_.group(1).nn.trim).filter(_.nonEmpty) // `.nn`: the group is mandatory
   }
 
   /** "1h 45m" / "1 h 45 min" / "105 min" → total minutes. */
   private def parseRuntime(s: String): Option[Int] = {
-    val hours   = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
-    val minutes = """(\d+)\s*m""".r.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
+    val hours   = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt).getOrElse(0) // `.nn`: the group is mandatory
+    val minutes = """(\d+)\s*m""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt).getOrElse(0) // `.nn`: the group is mandatory
     val total   = hours * 60 + minutes
     if total > 0 then Some(total)
     else ScrapeRuntime.firstNumberIn(s)
@@ -167,7 +167,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
     value match {
       case None => (Seq.empty, None)
       case Some(s) =>
-        val year = """\b(\d{4})\b""".r.findFirstMatchIn(s).map(_.group(1).toInt)
+        val year = """\b(\d{4})\b""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
         val countries = splitList(s.replaceAll("""\b\d{4}\b(?:\s*/\s*\d{4})?""", ""))
           .map(_.stripSuffix("/").trim).filter(_.nonEmpty)
         (countries, year)
@@ -186,8 +186,8 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
       val text = Option(li.selectFirst("span")).map(_.text()).getOrElse(li.text())
       DateTimePat.findFirstMatchIn(text).flatMap { m =>
         TimeValue.of(LocalDateTime.of(
-          m.group(3).toInt, m.group(2).toInt, m.group(1).toInt,
-          m.group(4).toInt, m.group(5).toInt
+          m.group(3).nn.toInt, m.group(2).nn.toInt, m.group(1).nn.toInt, // `.nn`: the groups read here are mandatory
+          m.group(4).nn.toInt, m.group(5).nn.toInt // `.nn`: the groups read here are mandatory
         )).map { dateTime =>
           val booking = Option(li.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)
           Showtime(dateTime, booking)

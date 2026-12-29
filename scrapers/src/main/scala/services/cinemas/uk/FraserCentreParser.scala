@@ -42,7 +42,7 @@ object FraserCentreParser {
   }
 
   private def billedTitle(line: String): (String, Option[String]) = line match {
-    case Billed(title, certificate) => (title.plain, AgeRating.normalize(certificate.toUpperCase(Locale.ROOT)))
+    case Billed(title, certificate) => (title.nn.plain, AgeRating.normalize(certificate.nn.toUpperCase(Locale.ROOT))) // `.nn`: the pattern's groups bound here are mandatory
     case other                      => (other, None)
   }
 
@@ -62,7 +62,7 @@ object FraserCentreParser {
   private def filmOf(title: String, row: Element, cinema: Cinema, showtimes: Seq[Showtime]): CinemaMovie = {
     val lines = linesOf(row)
     CinemaMovie(
-      movie      = Movie(title = title, runtimeMinutes = lines.collectFirst { case Runtime(text) => text }.flatMap(_.hoursAndMinutes)),
+      movie      = Movie(title = title, runtimeMinutes = lines.collectFirst { case Runtime(text) => text.nn }.flatMap(_.hoursAndMinutes)), // `.nn`: the bound group is mandatory
       cinema     = cinema,
       posterUrl  = Option(row.selectFirst("img.vc_single_image-img")).map(_.attr("abs:src")).filter(_.nonEmpty),
       synopsis   = Some(row.select(".section__content p").asScala.map(_.text.plain).filter(text => text.nonEmpty && !text.contains("Smart Glasses accessible")).mkString("\n\n")).filter(_.nonEmpty),

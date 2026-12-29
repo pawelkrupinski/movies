@@ -47,7 +47,7 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
       val runtime  = ScrapeRuntime.runtimeMinutesIn(cardText)
       val infoLine = Option(card.selectFirst("p.text-gray-600")).map(_.text).getOrElse("")
       val year     = ScraperParse.yearTokenIn(infoLine)
-      val director = DirectorPat.findFirstMatchIn(infoLine).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1)))
+      val director = DirectorPat.findFirstMatchIn(infoLine).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1).nn)) // `.nn`: the group is mandatory
       // The genre badge is the purple-tinted pill on the card; the blue one is
       // the "Napisy PL" subtitle tag, so scope to the purple class.
       val genres   = card.select("span[class*=text-purple]").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
@@ -57,7 +57,7 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
       // `FormatTags` title strip has nothing to peel off it.
       val version  = card.select("span[class*=text-blue]").asScala.toSeq
                        .flatMap(b => FormatTags.formatTokensIn(b.text)).distinct.toList
-      val detailUrl = Option(card.attr("onclick")).flatMap(o => DetailLinkPat.findFirstMatchIn(o).map(_.group(1)))
+      val detailUrl = Option(card.attr("onclick")).flatMap(o => DetailLinkPat.findFirstMatchIn(o).map(_.group(1).nn)) // `.nn`: the group is mandatory
       CinemaMovie(
         movie     = Movie(title = t, runtimeMinutes = runtime, releaseYear = year, genres = genres),
         cinema    = cinema,

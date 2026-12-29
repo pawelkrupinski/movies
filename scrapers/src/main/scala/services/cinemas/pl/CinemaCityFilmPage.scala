@@ -41,7 +41,7 @@ object CinemaCityFilmPage {
 
   /** Parse the film-details page. Public for the spec. */
   def parseDetails(html: String): Details = {
-    val js        = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.decoded[CinemaCityWire.FilmDetailsBlob](m.group(1)))
+    val js        = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.decoded[CinemaCityWire.FilmDetailsBlob](m.group(1).nn)) // `.nn`: the group is mandatory
     val castRaw   = js.flatMap(_.cast).filter(_.nonEmpty)
     val cast      = castRaw.map(s => tools.TextNormalization.dropTrailingPartialNameIfLong(s))
                       .toSeq.flatMap(ScraperParse.commaItems)
@@ -121,6 +121,6 @@ object CinemaCityFilmPage {
    *  to fall back to `filmDetails.releaseCountry`. */
   private[cinemas] def parseCountries(html: String): Option[Seq[String]] =
     ProductionLineRe.findFirstMatchIn(html).map { m =>
-      TrailingYearRe.replaceFirstIn(m.group(1), "").trim
+      TrailingYearRe.replaceFirstIn(m.group(1).nn, "").trim // `.nn`: the group is mandatory
     }.filter(_.nonEmpty).map(ScraperParse.commaItems)
 }

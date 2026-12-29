@@ -147,7 +147,7 @@ object IksorisBookingClient {
       val labels = show.select(".program__show-header-label").asScala.toSeq.map(_.text.trim)
       val (countries, runtime) = Option(show.selectFirst(".program__show-description")).map(_.text.trim) match {
         case Some(DescPat(countriesPart, minutes)) =>
-          (commaList(countriesPart), minutes.toIntOption)
+          (commaList(countriesPart.nn), minutes.nn.toIntOption) // `.nn`: the pattern's groups bound here are mandatory
         case _ => (Seq.empty, None)
       }
       RawSlot(
@@ -195,11 +195,11 @@ object IksorisBookingClient {
     yield {
       val (countries, runtime, age, genres) = Option(show.selectFirst(".description-block")).map(_.text.trim) match {
         case Some(TermsDescPat(countriesPart, minutes, rest)) =>
-          val (age, genres) = rest match {
-            case AgeRatingPat(years, genrePart) => (Some(s"$years+"), commaList(genrePart))
+          val (age, genres) = rest.nn match { // `.nn`: the bound group is mandatory
+            case AgeRatingPat(years, genrePart) => (Some(s"$years+"), commaList(genrePart.nn)) // `.nn`: the bound group is mandatory
             case _                              => (None, Seq.empty)   // free text (a concert's blurb), not a genre list
           }
-          (commaList(countriesPart), minutes.toIntOption, age, genres)
+          (commaList(countriesPart.nn), minutes.nn.toIntOption, age, genres) // `.nn`: the pattern's groups bound here are mandatory
         case _ => (Seq.empty, None, None, Seq.empty)
       }
       val tags     = show.select(".event-tag").asScala.toSeq.map(_.text.trim)

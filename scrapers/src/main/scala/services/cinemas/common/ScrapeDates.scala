@@ -98,7 +98,7 @@ private[cinemas] object ScrapeDates {
     NumericDate.findFirstMatchIn(s).flatMap { m =>
       val (year, month, day) =
         Option(m.group(1)).fold((m.group(6), m.group(5), m.group(4)))(isoYear => (isoYear, m.group(2), m.group(3)))
-      date(year.toInt, month.toInt, day.toInt)
+      date(year.nn.toInt, month.nn.toInt, day.nn.toInt) // `.nn`: the matched alternative sets all three of its groups
     }
 
   /** [[parseDate]] paired with [[ScrapeClock.parseHHmm]] on the same string — "06.09.2026
@@ -113,7 +113,7 @@ private[cinemas] object ScrapeDates {
     * `None` when that first "<digits> <word>" is not a date. */
   def parseDayMonth(s: String): Option[MonthDay] =
     DayMonthPat.findFirstMatchIn(s).flatMap { m =>
-      polishMonth(m.group(2)).flatMap(month => TimeValue.of(MonthDay.of(month, m.group(1).toInt)))
+      polishMonth(m.group(2).nn).flatMap(month => TimeValue.of(MonthDay.of(month, m.group(1).nn.toInt))) // `.nn`: the groups read here are mandatory
     }
 
   /** The calendar date of `year`, `month`, `day`; `None` for one no calendar has (the 31st of April). */
@@ -127,14 +127,14 @@ private[cinemas] object ScrapeDates {
   /** The numeric day header some pages use instead ("5.09") as a `MonthDay`. */
   def parseNumericDayMonth(s: String): Option[MonthDay] =
     DayDotMonth.findFirstMatchIn(s)
-      .flatMap(m => TimeValue.of(MonthDay.of(m.group(2).toInt, m.group(1).toInt)))
+      .flatMap(m => TimeValue.of(MonthDay.of(m.group(2).nn.toInt, m.group(1).nn.toInt))) // `.nn`: the groups read here are mandatory
 
   /** The first "<day> <Polish month name> <yyyy>" in `s` ([[DayMonthYearPat]])
     * as a date; `None` without a year or for an impossible date. */
   def parseDayMonthYear(s: String): Option[LocalDate] =
     DayMonthYearPat.findFirstMatchIn(s).flatMap { m =>
-      polishMonth(m.group(2))
-        .flatMap(month => date(m.group(3).toInt, month, m.group(1).toInt))
+      polishMonth(m.group(2).nn) // `.nn`: the group is mandatory
+        .flatMap(month => date(m.group(3).nn.toInt, month, m.group(1).nn.toInt)) // `.nn`: the groups read here are mandatory
     }
 
   /** The year a yearless page date belongs to: this year's, unless that lies

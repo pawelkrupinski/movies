@@ -113,8 +113,8 @@ object KinoRemusClient {
       synopsis       = content.map(synopsisOf).filter(_.nonEmpty),
       runtimeMinutes = content.flatMap(c => c.select("p").asScala.find(_.text.contains("Czas trwania")))
                          .flatMap(p => ScrapeRuntime.hoursMinutesRuntime(p.text)),
-      genres         = header.toSeq.flatMap(m => ScraperParse.commaItems(m.group(1))),
-      ageRating      = AgeRating.normalize(header.map(_.group(2))),
+      genres         = header.toSeq.flatMap(m => ScraperParse.commaItems(m.group(1).nn)), // `.nn`: the group is mandatory
+      ageRating      = AgeRating.normalize(header.map(_.group(2).nn)), // `.nn`: the group is mandatory
       posterUrl      = ScrapeImages.ogImage(doc)
     )
   }

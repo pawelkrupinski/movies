@@ -282,7 +282,7 @@ object KinoheldClient {
       billed.nonEmpty && named.nonEmpty && shared * 2 >= math.min(billed.size, named.size)
     }
     val names = slug.filterNot(VenueSlug.matches).map(_.replace('-', ' ')).toSeq ++
-      posterUrl.flatMap(url => PosterStem.findFirstMatchIn(url.substring(url.lastIndexOf('/') + 1))).map(_.group(1).replace('-', ' '))
+      posterUrl.flatMap(url => PosterStem.findFirstMatchIn(url.substring(url.lastIndexOf('/') + 1))).map(_.group(1).nn.replace('-', ' ')) // `.nn`: the group is mandatory
     val originalWords = original.map(spellings(_).values.flatten.toSet).getOrElse(Set.empty)
     val slugWords     = slug.filterNot(VenueSlug.matches).map(s => spellings(s.replace('-', ' '))).getOrElse(Map.empty)
     def slugsTheOriginal = slugWords.nonEmpty && slugWords.values.forall(_.exists(originalWords))

@@ -177,7 +177,7 @@ object KinoIskraClient {
       genres    = genrePart.split("/").toSeq.map(_.trim).filter(_.nonEmpty),
       countries = countries.filter(CountryNames.isPolish),
       year      = year,
-      runtime   = labelled(lines, "Czas trwania").flatMap(Minutes.findFirstMatchIn(_)).map(_.group(1).toInt),
+      runtime   = labelled(lines, "Czas trwania").flatMap(Minutes.findFirstMatchIn(_)).map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
       director  = labelled(lines, "Reżyseria").toSeq.flatMap(names),
       cast      = labelled(lines, "Obsada").toSeq.flatMap(names),
       ageRating = labelled(lines, "Od lat").map(_.trim).filter(_.nonEmpty).flatMap(age => AgeRating.normalize(s"$age+")),

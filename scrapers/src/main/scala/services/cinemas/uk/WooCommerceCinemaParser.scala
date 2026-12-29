@@ -49,8 +49,8 @@ object WooCommerceCinemaParser {
     for
       title <- Option(page.selectFirst("h2")).map(_.text.plain).filter(_.nonEmpty)
       m     <- Printed.findFirstMatchIn(page.text.plain)
-      day   <- ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3))
-      time  <- ScrapeClock.meridiemClockIn(m.group(4))
+      day   <- ScrapeDates.englishDate(m.group(1).nn, m.group(2).nn, m.group(3).nn) // `.nn`: the groups read here are mandatory
+      time  <- ScrapeClock.meridiemClockIn(m.group(4).nn) // `.nn`: the group is mandatory
     yield Slot(title, product, day.atTime(time))
   }
 
@@ -65,6 +65,6 @@ object WooCommerceCinemaParser {
       filmUrl   = product.link,
       synopsis  = facts.find(line => line.length > 40 && !line.startsWith("Certificate") && Printed.findFirstIn(line).isEmpty).map(_.trim),
       showtimes = showtimes,
-      ageRating = facts.flatMap(line => Certificate.findFirstMatchIn(line)).headOption.flatMap(m => AgeRating.normalize(m.group(1))))
+      ageRating = facts.flatMap(line => Certificate.findFirstMatchIn(line)).headOption.flatMap(m => AgeRating.normalize(m.group(1).nn))) // `.nn`: the group is mandatory
   }
 }

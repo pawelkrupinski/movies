@@ -100,7 +100,7 @@ object KinoDKFRumcajsClient {
   private def postYear(document: Element): Option[Int] =
     Option(document.selectFirst("h1.entry-title, h1, title"))
       .map(_.text)
-      .flatMap(t => YearPat.findFirstMatchIn(t).map(_.group(1).toInt))
+      .flatMap(t => YearPat.findFirstMatchIn(t).map(_.group(1).nn.toInt)) // `.nn`: the group is mandatory
 
   /** Walk the entry-content paragraphs: a bold+italic "D.MM Title (Sala …)"
    *  paragraph opens a film; the paragraphs until the next such header are its
@@ -131,8 +131,8 @@ object KinoDKFRumcajsClient {
     val emphasised = Option(p.selectFirst("strong em, em strong")).isDefined
     if !emphasised then None
     else HeaderPat.findFirstMatchIn(p.text.trim).flatMap { m =>
-      val rawTitle = RoomPat.replaceFirstIn(m.group(3).trim, "").trim
-      ScrapeDates.date(year, m.group(2).toInt, m.group(1).toInt)
+      val rawTitle = RoomPat.replaceFirstIn(m.group(3).nn.trim, "").trim // `.nn`: the group is mandatory
+      ScrapeDates.date(year, m.group(2).nn.toInt, m.group(1).nn.toInt) // `.nn`: the groups read here are mandatory
         .filter(_ => rawTitle.nonEmpty)
         .map(date => (rawTitle, date))
     }
@@ -143,7 +143,7 @@ object KinoDKFRumcajsClient {
     body.iterator
       .map(_.text.trim)
       .flatMap(pat.findFirstMatchIn)
-      .map(_.group(1))
+      .map(_.group(1).nn) // `.nn`: the group is mandatory
       .toSeq.headOption.toSeq
       .flatMap(ScraperParse.commaItems)
 

@@ -107,7 +107,7 @@ object PionierClient {
 
   private def headingDate(element: Element): Option[LocalDate] =
     DayIdPat.findFirstMatchIn(element.id)
-      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1).nn)) // `.nn`: the group is mandatory
 
   // ── Per-film detail page ────────────────────────────────────────────────────
 
@@ -189,7 +189,7 @@ object PionierClient {
   /** "176 min", "70 min.", "108 min." or "1h 22min" → minutes, clamped to a
     * plausible feature length so a stray number can't masquerade as a runtime. */
   private def parseRuntime(s: String): Option[Int] = {
-    val hours = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).toInt)
+    val hours = """(\d+)\s*h""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
     val mins  = ScrapeRuntime.runtimeMinutesIn(s)
     val total = hours match {
       case Some(h) => Some(h * 60 + mins.getOrElse(0))

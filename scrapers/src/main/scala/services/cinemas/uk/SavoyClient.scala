@@ -189,7 +189,7 @@ object SavoyClient {
         director    = credits.director,
         showtimes   = showtimes,
         externalIds = event.id.map(id => "savoy" -> id.toString).toMap,
-        ageRating   = text(event.rating).flatMap(BbfcAlt.findFirstMatchIn(_)).flatMap(m => AgeRating.normalize(m.group(1)))
+        ageRating   = text(event.rating).flatMap(BbfcAlt.findFirstMatchIn(_)).flatMap(m => AgeRating.normalize(m.group(1).nn)) // `.nn`: the group is mandatory
       )
     }.filterNot(movie => VenueCategory.filedAsLiveShow(filed.getOrElse(movie.movie.title, Nil), movie))
   }
@@ -296,8 +296,8 @@ object SavoyClient {
 
     def read(synopsis: String): Option[CreditLine] = synopsis match {
       case Line(credit, minutes, rest) =>
-        val facts = ScraperParse.creditFacts(credit.split("/").map(_.trim).toSeq)
-        Some(CreditLine(facts.director, facts.countries, facts.year, runtime = Some(minutes.toInt), rest = rest.trim))
+        val facts = ScraperParse.creditFacts(credit.nn.split("/").map(_.trim).toSeq) // `.nn`: the bound group is mandatory
+        Some(CreditLine(facts.director, facts.countries, facts.year, runtime = Some(minutes.nn.toInt), rest = rest.nn.trim)) // `.nn`: the pattern's groups bound here are mandatory
       case _ => None
     }
   }
@@ -327,8 +327,8 @@ object SavoyClient {
       Programme(
         title       = title,
         url         = link.map(_.attr("abs:href")),
-        id          = link.flatMap(a => ProgrammeId.findFirstMatchIn(a.attr("href")).map(_.group(1))),
-        certificate = heading.flatMap(h => Certificate.findFirstMatchIn(h.ownText)).map(_.group(1).trim),
+        id          = link.flatMap(a => ProgrammeId.findFirstMatchIn(a.attr("href")).map(_.group(1).nn)), // `.nn`: the group is mandatory
+        certificate = heading.flatMap(h => Certificate.findFirstMatchIn(h.ownText)).map(_.group(1).nn.trim), // `.nn`: the group is mandatory
         // The block's artwork, never an image inside a heading: Folkestone's Silver Screen
         // prints the BBFC certificate badge beside the title, and no artwork at all.
         poster      = block.flatMap(_.select("img[src]").asScala.find(image => Option(image.closest("h1, h2, h3, h4")).isEmpty))
@@ -340,7 +340,7 @@ object SavoyClient {
   }
 
   private def rowDate(text: String): Option[LocalDate] =
-    RowDate.findFirstMatchIn(text).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3)))
+    RowDate.findFirstMatchIn(text).flatMap(m => ScrapeDates.englishDate(m.group(1).nn, m.group(2).nn, m.group(3).nn)) // `.nn`: the groups read here are mandatory
 
   /** The JSON object assigned to `var Events`, cut at its own closing brace: Play's parser
    *  rejects the `</script>` that follows it rather than stopping after one value. */

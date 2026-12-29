@@ -98,10 +98,10 @@ object MuranowClient {
   private[cinemas] val CreditsLine = """(?i)\breż\.\s.*,\s*\d{4},\s*\d+\s*min\s*$""".r
 
   def yearFromLabel(label: String, fallbackYear: Int): Int =
-    YearPat.findFirstMatchIn(label).map(_.group(1).toInt).getOrElse(fallbackYear)
+    YearPat.findFirstMatchIn(label).map(_.group(1).nn.toInt).getOrElse(fallbackYear) // `.nn`: the group is mandatory
 
   def slugOf(href: String): Option[String] =
-    """(/film/[^?#"']+)""".r.findFirstMatchIn(href).map(_.group(1))
+    """(/film/[^?#"']+)""".r.findFirstMatchIn(href).map(_.group(1).nn) // `.nn`: the group is mandatory
 
   /** Build the cell's date from its day-number + Polish month name, taking the
    *  year from the calendar header but rolling forward when the cell's month is
@@ -141,7 +141,7 @@ object MuranowClient {
     val document = Jsoup.parse(html)
     FilmDetail(
       runtimeMinutes = field(document, "field-movie-duration").flatMap(screeningRuntime),
-      releaseYear    = field(document, "field-movie-production-year").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      releaseYear    = field(document, "field-movie-production-year").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       countries      = fields(document, "field-movie-production-country"),
       genres         = field(document, "field-movie-category").toSeq.flatMap(ScraperParse.commaItems)
                          .map(tools.TextNormalization.titleCaseIfAllLower),

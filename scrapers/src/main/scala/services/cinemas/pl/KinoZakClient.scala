@@ -149,10 +149,10 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
   /** "13 – 16 lipca o 17:45" / "24 lipca o 20:00" → a Segment, or None. */
   private def parseSeansLine(line: String): Option[Segment] =
     SeansLine.findFirstMatchIn(line).flatMap { m =>
-      val from  = m.group(1).toInt
+      val from  = m.group(1).nn.toInt // `.nn`: the group is mandatory
       val to    = Option(m.group(2)).map(_.toInt).getOrElse(from)
-      val month = ScrapeDates.PolishMonths.get(m.group(3).toLowerCase(Locale.ROOT))
-      val time  = ScrapeClock.parseHHmm(m.group(4))
+      val month = ScrapeDates.PolishMonths.get(m.group(3).nn.toLowerCase(Locale.ROOT)) // `.nn`: the group is mandatory
+      val time  = ScrapeClock.parseHHmm(m.group(4).nn) // `.nn`: the group is mandatory
       for  mo <- month; t <- time if to >= from 
         yield Segment((from to to).toSeq, mo, t)
     }
@@ -193,11 +193,11 @@ object KinoZakClient {
   private val RuntimeMin      = """(?<!\d)(\d{2,3})\s*min\.""".r
 
   def parseCast(text: String): Seq[String] =
-    CastAfterObsada.findFirstMatchIn(text).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1)))
+    CastAfterObsada.findFirstMatchIn(text).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1).nn)) // `.nn`: the group is mandatory
 
   /** The credits line's running time ("… – 2025 – 115 min."), read after the director like the year is. */
   def parseRuntime(text: String): Option[Int] =
-    DirectorAfterRez.findFirstMatchIn(text).flatMap(m => RuntimeMin.findFirstMatchIn(text.substring(m.end))).map(_.group(1).toInt)
+    DirectorAfterRez.findFirstMatchIn(text).flatMap(m => RuntimeMin.findFirstMatchIn(text.substring(m.end))).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
 
   /** Pull the director list and production year out of a detail page's plain
    *  text (the `reż. <name> – … – <year> – … min.` credits line). Pure so it's
@@ -206,9 +206,9 @@ object KinoZakClient {
     DirectorAfterRez.findFirstMatchIn(text) match {
       case None => (Seq.empty, None)
       case Some(m) =>
-        val director = ScraperParse.commaItems(m.group(1))
+        val director = ScraperParse.commaItems(m.group(1).nn) // `.nn`: the group is mandatory
         // The year is the first standalone 19xx/20xx token AFTER the director.
-        val year = ProductionYear.findFirstMatchIn(text.substring(m.end)).map(_.group(1).toInt)
+        val year = ProductionYear.findFirstMatchIn(text.substring(m.end)).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
         (director, year)
     }
 }

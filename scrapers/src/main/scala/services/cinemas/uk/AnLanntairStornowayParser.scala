@@ -44,7 +44,7 @@ object AnLanntairStornowayParser {
       posterUrl  = Option(page.selectFirst("div.main-content-column img.wp-post-image")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl    = Some(pageUrl),
       synopsis   = Some(paragraphs.filter(Directed.findFirstIn(_).isEmpty).mkString("\n\n")).filter(_.nonEmpty),
-      director   = paragraphs.collectFirst { case Directed(names) => ScraperParse.creditItems(names) }.getOrElse(Nil),
+      director   = paragraphs.collectFirst { case Directed(names) => ScraperParse.creditItems(names.nn) }.getOrElse(Nil), // `.nn`: the bound group is mandatory
       showtimes  = showtimes,
       trailerUrl = Option(page.selectFirst("div.main-content-column iframe[src*=youtube]")).map(_.attr("abs:src")).flatMap(ScraperParse.canonicalTrailer),
       ageRating  = fact(page, "BBFC rating").flatMap(AgeRating.normalize))

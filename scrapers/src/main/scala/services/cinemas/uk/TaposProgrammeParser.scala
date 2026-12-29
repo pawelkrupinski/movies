@@ -77,7 +77,7 @@ object TaposProgrammeParser {
     Day.findFirstMatchIn(heading).flatMap { m =>
       for
         month <- Month.values.find(_.getDisplayName(TextStyle.FULL, Locale.ENGLISH).equalsIgnoreCase(m.group(2)))
-        day   <- m.group(3).toIntOption
+        day   <- m.group(3).nn.toIntOption // `.nn`: the group is mandatory
         date  <- ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today)) if date.getDayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH).equalsIgnoreCase(m.group(1))
       yield date
     }

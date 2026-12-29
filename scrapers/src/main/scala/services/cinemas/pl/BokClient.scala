@@ -86,7 +86,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
     val parsed = tabs.flatMap { a =>
       val href = a.attr("href")
       BokClient.TimestampPat.findFirstMatchIn(href).map { m =>
-        Instant.ofEpochSecond(m.group(1).toLong).atZone(Warsaw).toLocalDate -> s"$BaseUrl$href"
+        Instant.ofEpochSecond(m.group(1).nn.toLong).atZone(Warsaw).toLocalDate -> s"$BaseUrl$href" // `.nn`: the group is mandatory
       }
     }
     parsed.filterNot(_._1.isEqual(today)).distinctBy(_._1)
@@ -180,6 +180,6 @@ object BokClient {
    *  the month is already behind us. */
   def parseDate(raw: String, today: LocalDate): Option[LocalDate] =
     DatePat.findFirstMatchIn(raw)
-      .flatMap(m => ScrapeDates.monthDay(m.group(1).toInt, m.group(2).toInt))
+      .flatMap(m => ScrapeDates.monthDay(m.group(1).nn.toInt, m.group(2).nn.toInt)) // `.nn`: the groups read here are mandatory
       .flatMap(ScrapeDates.upcomingMonthDate(_, today))
 }

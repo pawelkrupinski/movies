@@ -89,7 +89,7 @@ object KinoChatkaZakaClient {
     ScrapeDates.underDayHeaders(document.select("h3.header-light, div.box-row").asScala) {
       case h3 if h3.tagName == "h3" =>
         ListDatePat.findFirstMatchIn(h3.text)
-          .flatMap(m => TimeValue.of(java.time.LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)))
+          .flatMap(m => TimeValue.of(java.time.LocalDate.of(m.group(3).nn.toInt, m.group(2).nn.toInt, m.group(1).nn.toInt))) // `.nn`: the groups read here are mandatory
     } { (el, date) =>
       for
         title <- Option(el.selectFirst("h4.header")).map(_.text.trim).filter(_.nonEmpty)
@@ -105,10 +105,10 @@ object KinoChatkaZakaClient {
         val meta = DetailMetaPat.findFirstMatchIn(description)
         Detail(
           time      = time,
-          director  = meta.map(m => splitList(m.group(1))).getOrElse(Seq.empty),
-          countries = meta.map(m => m.group(2).split('/').map(_.trim).filter(_.nonEmpty).toSeq).getOrElse(Seq.empty),
-          year      = meta.map(_.group(3).toInt),
-          runtime   = meta.map(_.group(4).toInt)
+          director  = meta.map(m => splitList(m.group(1).nn)).getOrElse(Seq.empty), // `.nn`: the group is mandatory
+          countries = meta.map(m => m.group(2).nn.split('/').map(_.trim).filter(_.nonEmpty).toSeq).getOrElse(Seq.empty), // `.nn`: the group is mandatory
+          year      = meta.map(_.group(3).nn.toInt), // `.nn`: the group is mandatory
+          runtime   = meta.map(_.group(4).nn.toInt) // `.nn`: the group is mandatory
         )
       }
     }
@@ -153,7 +153,7 @@ object KinoChatkaZakaClient {
     val withoutBanner   = raw.split('|').headOption.getOrElse("").trim
     val withoutDirector = withoutBanner.replaceAll("""(?i)\s*reż\..*$""", "").trim
     val (title, original) = withoutDirector match {
-      case OriginalTitlePat(t, orig) => (t.trim, Some(orig.trim))
+      case OriginalTitlePat(t, orig) => (t.nn.trim, Some(orig.nn.trim)) // `.nn`: the pattern's groups bound here are mandatory
       case t                         => (t, None)
     }
     CleanTitle(ScraperParse.sentenceCase(title), original.map(_.trim).filter(_.nonEmpty))

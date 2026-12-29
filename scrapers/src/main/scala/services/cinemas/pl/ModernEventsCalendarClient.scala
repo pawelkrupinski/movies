@@ -118,11 +118,11 @@ object ModernEventsCalendarClient {
   private final case class Slot(title: String, dateTime: LocalDateTime, format: List[String], eventUrl: String)
 
   private def calendarOf(html: String): Option[Calendar] =
-    InitScript.findFirstMatchIn(html).map(_.group(1)).flatMap { options =>
-      def value(name: String) = option(name).findFirstMatchIn(options).map(_.group(1))
+    InitScript.findFirstMatchIn(html).map(_.group(1).nn).flatMap { options => // `.nn`: the group is mandatory
+      def value(name: String) = option(name).findFirstMatchIn(options).map(_.group(1).nn) // `.nn`: the group is mandatory
       for
         atts  <- value("atts")
-        skin  <- """atts%5Bskin%5D=([a-z_]+)""".r.findFirstMatchIn(atts).map(_.group(1))
+        skin  <- """atts%5Bskin%5D=([a-z_]+)""".r.findFirstMatchIn(atts).map(_.group(1).nn) // `.nn`: the group is mandatory
         ajax  <- value("ajax_url")
         year  <- value("year").flatMap(_.toIntOption)
         month <- value("month").flatMap(_.toIntOption)
@@ -180,7 +180,7 @@ object ModernEventsCalendarClient {
 
   private def labelled(lines: Seq[String]): Map[String, String] =
     lines.flatMap {
-      case LabelledLine(label, value) => Some(label.trim.toLowerCase(java.util.Locale.ROOT) -> value)
+      case LabelledLine(label, value) => Some(label.nn.trim.toLowerCase(java.util.Locale.ROOT) -> value.nn) // `.nn`: the pattern's groups bound here are mandatory
       case _                          => None
     }.reverse.toMap
 

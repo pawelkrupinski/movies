@@ -46,7 +46,7 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
   /** The date nav off the listing page = one chunk per day. A failed fetch here
    *  fails the whole scrape (recorded as a normal outcome), as before. */
   def planChunks()(using ListingLedger): Seq[String] =
-    DatePat.findAllMatchIn(HttpRead.page(http, ListingUrl)).map(_.group(1)).toSeq.distinct
+    DatePat.findAllMatchIn(HttpRead.page(http, ListingUrl)).map(_.group(1).nn).toSeq.distinct // `.nn`: the group is mandatory
 
   /** One day page → that day's films (slots grouped by slug). A throw reschedules
    *  just this day's chunk task. */
@@ -109,7 +109,7 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
       val genres = Option(art.selectFirst("p.e-movie__category")).toSeq.flatMap(c => ScraperParse.genreNames(ScraperParse.commaItems(c.text)))
       for
         link  <- Option(art.selectFirst("h3.e-movie__heading a[href]")).toSeq
-        slug  <- SlugPat.findFirstMatchIn(link.attr("href")).map(_.group(1)).toSeq
+        slug  <- SlugPat.findFirstMatchIn(link.attr("href")).map(_.group(1).nn).toSeq // `.nn`: the group is mandatory
         title <- Some(link.text.trim).filter(_.nonEmpty).toSeq
         a     <- art.select("a[data-hour][data-day]").asScala.toSeq
         dt    <- KinotekaClient.parseDateTime(a.attr("data-day"), a.attr("data-hour"))

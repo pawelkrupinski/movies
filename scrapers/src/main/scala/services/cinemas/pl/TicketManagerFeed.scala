@@ -42,7 +42,7 @@ object TicketManagerFeed {
         day   <- record.date.flatMap(stamp => ScrapeClock.isoDate(stamp.take(10)))
         title <- Option(fragment.selectFirst("p.event-title")).map(_.text.trim).filter(_.nonEmpty)
         hour  <- Option(fragment.selectFirst("p.event-hour")).flatMap(p => ScreeningHour.findFirstMatchIn(p.text))
-        time  <- ScrapeClock.parseHHmm(hour.group(1).replace('.', ':'))
+        time  <- ScrapeClock.parseHHmm(hour.group(1).nn.replace('.', ':')) // `.nn`: the group is mandatory
       yield Screening(
         billedTitle = title,
         dateTime    = LocalDateTime.of(day, time),

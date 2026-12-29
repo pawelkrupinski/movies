@@ -100,7 +100,7 @@ object KinoIkmClient {
    *  stay put ([[ScrapeDates.upcomingDate]]). */
   def parseDate(text: String, today: LocalDate): Option[LocalDate] =
     DatePat.findFirstMatchIn(text)
-      .flatMap(m => ScrapeDates.monthDay(m.group(1).toInt, m.group(2).toInt))
+      .flatMap(m => ScrapeDates.monthDay(m.group(1).nn.toInt, m.group(2).nn.toInt)) // `.nn`: the groups read here are mandatory
       .flatMap(ScrapeDates.upcomingDate(_, today, Period.ofMonths(6)))
 
   // The `.ttitle h4` reads "reż. <names> / napisy: …". Take everything after
@@ -109,7 +109,7 @@ object KinoIkmClient {
   private val DirectorPat = """(?i)reż\.\s*([^/]+)""".r
 
   def parseDirectors(h4: String): Seq[String] =
-    DirectorPat.findFirstMatchIn(h4).map(_.group(1).trim).toSeq
+    DirectorPat.findFirstMatchIn(h4).map(_.group(1).nn.trim).toSeq // `.nn`: the group is mandatory
       .flatMap(ScraperParse.commaItems)
 
   // "napisy: polskie" is the Polish subtitle track; "napisy rozszerzone" is an accessibility note, no version.

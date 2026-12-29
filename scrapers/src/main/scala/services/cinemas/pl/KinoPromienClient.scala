@@ -170,10 +170,10 @@ object KinoPromienClient {
    *  `godz.` list) screening, with the year inferred from `today`. */
   private def screeningsOf(line: String, today: LocalDate): Seq[LocalDateTime] =
     ScreeningLine.findFirstMatchIn(line).toSeq.flatMap { m =>
-      val startDay = m.group(1).toInt
+      val startDay = m.group(1).nn.toInt // `.nn`: the group is mandatory
       val endDay   = Option(m.group(2)).map(_.toInt).getOrElse(startDay)
-      val month    = ScrapeDates.PolishMonths.get(m.group(3).toLowerCase(Locale.ROOT))
-      val times    = m.group(4).split(",").iterator.flatMap(ScrapeClock.parseHHmm).toSeq
+      val month    = ScrapeDates.PolishMonths.get(m.group(3).nn.toLowerCase(Locale.ROOT)) // `.nn`: the group is mandatory
+      val times    = m.group(4).nn.split(",").iterator.flatMap(ScrapeClock.parseHHmm).toSeq // `.nn`: the group is mandatory
       for
         mth  <- month.toSeq
         day  <- startDay to endDay

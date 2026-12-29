@@ -135,7 +135,7 @@ object KinoprogrammClient {
       Film(
         title          = link.text.trim,
         filmPath       = Option(link.attr("href")).filter(_.startsWith("/")),
-        runtimeMinutes = Runtime.findFirstMatchIn(meta).map(_.group(1).toInt),
+        runtimeMinutes = Runtime.findFirstMatchIn(meta).map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
         genres         = parts.headOption.filterNot(p => Fsk.findFirstIn(p).isDefined || Runtime.findFirstIn(p).isDefined)
                            .toSeq.flatMap(_.split(',').map(_.trim).filter(_.nonEmpty)),
         ageRating      = Fsk.findFirstMatchIn(meta).map(m => s"FSK ${m.group(1)}").flatMap(AgeRating.normalize(_)),
@@ -186,7 +186,7 @@ object KinoprogrammClient {
     val credits = doc.select("[data-film-details] dt").asScala.toSeq.flatMap { dt =>
       Option(dt.nextElementSibling).filter(_.tagName == "dd").map(dd => dt.text.trim -> names(dd.text))
     }.toMap
-    val chip = doc.select("h1 ~ div span").asScala.toSeq.flatMap(span => CountriesAndYear.findFirstMatchIn(span.text.trim)).headOption.map(m => (m.group(1), m.group(2)))
+    val chip = doc.select("h1 ~ div span").asScala.toSeq.flatMap(span => CountriesAndYear.findFirstMatchIn(span.text.trim)).headOption.map(m => (m.group(1).nn, m.group(2).nn)) // `.nn`: the groups read here are mandatory
     val synopsis = Option(doc.selectFirst("[data-film-details] ~ p")).map(p => SourceCredit.replaceFirstIn(p.text, "").trim).filter(_.nonEmpty)
     FilmDetail(
       synopsis    = synopsis,

@@ -33,7 +33,7 @@ object TownName {
 
   private def tokens(town: String): Seq[String] =
     Slugify.stable(town).split('-').toSeq.filter(_.nonEmpty).map {
-      case AdjectiveEnding(stem) => stem
+      case AdjectiveEnding(stem) => stem.nn // `.nn`: the bound group is mandatory
       case token                 => token
     }
 

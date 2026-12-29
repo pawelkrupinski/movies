@@ -102,7 +102,7 @@ object KinoFenomenClient {
     val metaYear = if parts.length > 1 then
       ScraperParse.yearTokenIn(parts.drop(1).mkString(" "))
     else None
-    metaYear.orElse(ParenYearPat.findFirstMatchIn(rawTitle).map(_.matched.filter(_.isDigit).toInt))
+    metaYear.orElse(ParenYearPat.findFirstMatchIn(rawTitle).map(_.matched.nn.filter(_.isDigit).toInt)) // `.nn`: a match's whole text is never null
   }
 
   private[cinemas] case class RawSlot(
@@ -143,7 +143,7 @@ object KinoFenomenClient {
 
     val format = rawTitle.toList.flatMap { t =>
       FormatPat.findFirstMatchIn(t).toList.flatMap { m =>
-        m.group(1).split("/").map(_.trim).filter(_.nonEmpty).toList
+        m.group(1).nn.split("/").map(_.trim).filter(_.nonEmpty).toList // `.nn`: the group is mandatory
       }
     }
 

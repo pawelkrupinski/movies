@@ -82,7 +82,7 @@ class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
     val card  = titleElement.parents().asScala.find(p => Option(p.selectFirst("p.allcaps")).isDefined)
     for
       a    <- link
-      path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched)
+      path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched.nn) // `.nn`: a match's whole text is never null
       c    <- card
       spans = c.select("p.allcaps span").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
       time <- spans.find(KinomuzeumClient.ClockOnly.matches)
@@ -129,7 +129,7 @@ object KinomuzeumClient {
     val document = Jsoup.parse(html)
     FilmDetail(
       runtimeMinutes = meta(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
-      releaseYear    = meta(document, "rok produkcji").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      releaseYear    = meta(document, "rok produkcji").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       countries      = meta(document, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems),
       director       = meta(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
       synopsis       = synopsis(document),

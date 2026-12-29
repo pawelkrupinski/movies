@@ -53,7 +53,7 @@ object KinoRomaClient {
       val hourText  = Option(box.selectFirst("div.hour")).map(_.text.trim).getOrElse("")
       val titleElement   = Option(box.selectFirst("a.film-title"))
       val title     = titleElement.map(_.text.trim).filter(_.nonEmpty)
-      val filmSlug  = titleElement.flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1)))
+      val filmSlug  = titleElement.flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn)) // `.nn`: the group is mandatory
       val posterUrl = Option(box.selectFirst("img.img-responsive[src]")).flatMap(ScrapeImages.largestImageSource)
       // Each card carries the production year in its own `div.year` cell,
       // separate from the screening's `div.big-date` (which has no year).

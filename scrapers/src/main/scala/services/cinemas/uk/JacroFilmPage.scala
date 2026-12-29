@@ -42,7 +42,7 @@ object JacroFilmPage {
       info   = detail(page)
     yield CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = info.runtimeMinutes, genres = info.genres,
-                         releaseYearUpperBound = facts.get("Released").flatMap(Released.findFirstMatchIn).map(_.group(1).toInt)),
+                         releaseYearUpperBound = facts.get("Released").flatMap(Released.findFirstMatchIn).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       cinema     = cinema,
       posterUrl  = Option(page.selectFirst("img.poster[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl    = Some(url),

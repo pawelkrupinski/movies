@@ -86,7 +86,7 @@ object KinoAwangarda2Client {
     // Walk the article's `<p>` blocks in document order, carrying the current
     // day forward across screenings until the next day header resets it.
     val slots = ScrapeDates.underDayHeaders(document.select("p").asScala.map(p => p -> p.text.trim)) {
-      case (_, DayHeader(day, month)) => dateOf(day.toInt, month.toInt, today)
+      case (_, DayHeader(day, month)) => dateOf(day.nn.toInt, month.nn.toInt, today) // `.nn`: the pattern's groups bound here are mandatory
     } { case ((p, text), date) => screeningSlot(p, text, date) }
 
     SlotsToMovies.fold(
@@ -121,14 +121,14 @@ object KinoAwangarda2Client {
    *  Format tags (2D/DUB/NAP) stripped. */
   private def titleOf(linkText: String): String = {
     val raw   = linkText.trim
-    val title = Quoted.findAllMatchIn(raw).map(_.group(1)).toSeq.lastOption.getOrElse(raw)
+    val title = Quoted.findAllMatchIn(raw).map(_.group(1).nn).toSeq.lastOption.getOrElse(raw) // `.nn`: the group is mandatory
     FormatTags.stripFormatTags(title).trim
   }
 
   /** Production countries from `- prod. <list> : …`; empty when absent or when
    *  the captured chunk is just a time/number (the `- prod. 19.15` shape). */
   private def countriesOf(text: String): Seq[String] =
-    Countries.findFirstMatchIn(text).map(_.group(1)).toSeq
+    Countries.findFirstMatchIn(text).map(_.group(1).nn).toSeq // `.nn`: the group is mandatory
       .flatMap(_.split(","))
       .map(_.trim)
       .filter(_.nonEmpty)

@@ -66,13 +66,13 @@ private[uk] object SavoyFilmBlocks {
       CinemaMovie(
         movie = Movie(
           title          = title,
-          runtimeMinutes = Minutes.findFirstMatchIn(film.select("ul.info li:has(.icon-stopwatch)").text).map(_.group(1).toInt).filter(_ > 0)),
+          runtimeMinutes = Minutes.findFirstMatchIn(film.select("ul.info li:has(.icon-stopwatch)").text).map(_.group(1).nn.toInt).filter(_ > 0)), // `.nn`: the group is mandatory
         cinema      = cinema,
         posterUrl   = Option(film.selectFirst(".fourcol img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
         filmUrl     = pageOf(film),
         synopsis    = pageOf(film).flatMap(fullSynopses.get).orElse(synopsisOf(film)),
         showtimes   = showtimes,
-        externalIds = pageOf(film).flatMap(url => FilmId.findFirstMatchIn(url)).map(m => "savoy" -> m.group(1)).toMap,
+        externalIds = pageOf(film).flatMap(url => FilmId.findFirstMatchIn(url)).map(m => "savoy" -> m.group(1).nn).toMap, // `.nn`: the group is mandatory
         ageRating   = Option(film.selectFirst("h2.film-title img.rating")).flatMap(img => AgeRating.normalize(img.attr("alt")))
       )
     }

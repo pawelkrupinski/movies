@@ -203,7 +203,7 @@ object EkobiletClient {
       val (stripped, tokens) = FormatTags.extractFormatTags(t)
       val withFormat = format ++ tokens.filterNot(format.contains)
       stripped match {
-        case AgeTag(a) => peel(AgeTag.replaceFirstIn(stripped, ""), withFormat, age.orElse(Some(a)))
+        case AgeTag(a) => peel(AgeTag.replaceFirstIn(stripped, ""), withFormat, age.orElse(Some(a.nn))) // `.nn`: the bound group is mandatory
         case _ =>
           val unpremiered = stripped.replaceFirst(PremiereTag, "")
           if unpremiered != stripped then peel(unpremiered, withFormat, age)
@@ -312,8 +312,8 @@ object EkobiletClient {
       director       = names(credits.get("reżyseria")),
       cast           = names(credits.get("obsada")),
       runtimeMinutes = metadata.flatMap(m => Option(m.group(RuntimeGroup))).flatMap(_.toIntOption),
-      releaseYear    = metadata.flatMap(m => m.group(YearGroup).toIntOption),
-      countries      = names(metadata.map(_.group(CountriesGroup)).orElse(credits.get("kraj"))),
+      releaseYear    = metadata.flatMap(m => m.group(YearGroup).nn.toIntOption), // `.nn`: the group is mandatory
+      countries      = names(metadata.map(_.group(CountriesGroup).nn).orElse(credits.get("kraj"))), // `.nn`: the group is mandatory
       posterUrl      = Option(document.selectFirst("img[src*=/event_template/picture/]")).map(_.attr("src")).filter(_.nonEmpty)
         .map(ScraperParse.onSite(BaseUrl))
     )
@@ -324,7 +324,7 @@ object EkobiletClient {
   private def labelledCredits(paragraph: String): Map[String, String] = {
     val labels = CreditsLabel.findAllMatchIn(paragraph).toSeq
     labels.zip(labels.drop(1).map(_.start) :+ paragraph.length).map { case (label, end) =>
-      label.group(1).toLowerCase(java.util.Locale.ROOT) -> paragraph.substring(label.end, end).trim
+      label.group(1).nn.toLowerCase(java.util.Locale.ROOT) -> paragraph.substring(label.end, end).trim // `.nn`: the group is mandatory
     }.toMap
   }
 

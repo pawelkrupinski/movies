@@ -67,7 +67,7 @@ object TivoliWimborneParser {
     val cast = lines.collectFirst { case line if line.startsWith("Starring") => ScraperParse.listItems(Runtime.replaceAllIn(line.stripPrefix("Starring"), "").trim) }.getOrElse(Nil)
     Option.when(showtimes.nonEmpty) {
       CinemaMovie(
-        movie      = Movie(title = title, runtimeMinutes = lines.flatMap(Runtime.findFirstMatchIn(_)).headOption.map(_.group(1).toInt).filter(_ > 0)),
+        movie      = Movie(title = title, runtimeMinutes = lines.flatMap(Runtime.findFirstMatchIn(_)).headOption.map(_.group(1).nn.toInt).filter(_ > 0)), // `.nn`: the group is mandatory
         cinema     = cinema,
         posterUrl  = event.poster,
         filmUrl    = Some(event.page),
@@ -82,7 +82,7 @@ object TivoliWimborneParser {
 
   /** A provisional certificate ("12A TBC") is none yet. */
   private def certificate(stated: Option[scala.util.matching.Regex.Match]): Option[String] =
-    stated.filter(m => Option(m.group(2)).isEmpty).flatMap(m => AgeRating.normalize(m.group(1)))
+    stated.filter(m => Option(m.group(2)).isEmpty).flatMap(m => AgeRating.normalize(m.group(1).nn)) // `.nn`: the group is mandatory
 
   /** The text lines of a description element: its text split at each `<br>`, an element's own lines. */
   private def linesOf(element: Element): Seq[String] =
@@ -93,7 +93,7 @@ object TivoliWimborneParser {
     val days = TypedDay.findAllMatchIn(line).toSeq
     ScrapeClock.meridiemClockIn(line).filter(_ => days.nonEmpty).toSeq.flatMap { time =>
       days.flatMap(typed => event.first.toLocalDate.datesUntil(event.lastDay.plusDays(1)).iterator.asScala
-        .find(day => day.getDayOfMonth == typed.group(2).toInt && day.getDayOfWeek.name.toLowerCase(Locale.ROOT).startsWith(typed.group(1).toLowerCase(Locale.ROOT).take(3))).map(_.atTime(time)))
+        .find(day => day.getDayOfMonth == typed.group(2).nn.toInt && day.getDayOfWeek.name.toLowerCase(Locale.ROOT).startsWith(typed.group(1).nn.toLowerCase(Locale.ROOT).take(3))).map(_.atTime(time))) // `.nn`: the groups read here are mandatory
     }
   }
 

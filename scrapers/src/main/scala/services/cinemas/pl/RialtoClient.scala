@@ -149,7 +149,7 @@ class RialtoClient(http: HttpFetch
    *  contribute. Empty for pages without the marker or whose first segment is
    *  an age rating / runtime / the "genre unknown" placeholder rather than a genre. */
   def parseGenres(html: String): Seq[String] =
-    GenrePat.findFirstMatchIn(html).map(_.group(1).trim).filterNot(NonGenreSegmentPat.matches).map { segment =>
+    GenrePat.findFirstMatchIn(html).map(_.group(1).nn.trim).filterNot(NonGenreSegmentPat.matches).map { segment => // `.nn`: the group is mandatory
       GenreSepPat.split(segment).map(_.trim).filter(_.nonEmpty)
         .map(tools.TextNormalization.titleCaseIfAllLower).toSeq
     }.getOrElse(Seq.empty)
@@ -223,7 +223,7 @@ object RialtoClient {
    *  trailing comma of the "..Niemcy, 2026" form dropped. */
   private def countriesOf(lines: Array[String]): Seq[String] =
     lines.find(l => ScraperParse.YearToken.findFirstIn(l).isDefined && !l.toLowerCase(Locale.ROOT).startsWith("reż"))
-      .flatMap(l => CountriesPat.findFirstMatchIn(l).map(_.group(1).trim.stripSuffix(",")))
+      .flatMap(l => CountriesPat.findFirstMatchIn(l).map(_.group(1).nn.trim.stripSuffix(","))) // `.nn`: the group is mandatory
       .toSeq.flatMap(ScraperParse.commaItems)
 
   private def runtimeIn(text: String): Option[Int] = ScrapeRuntime.runtimeMinutesIn(text)

@@ -51,9 +51,9 @@ object SherborneCinemaParser {
     val part = Jsoup.parse(chunk, "https://www.sherbornecinema.co.uk/programme")
     val text = part.text.plain
     Billing.findFirstMatchIn(text).flatMap { m =>
-      ScrapeClock.meridiemClockIn(m.group(4)).map { time =>
-        val raw = m.group(1).trim
-        Slot(ScraperParse.sentenceCase(raw), raw, AgeRating.normalize(m.group(2)).getOrElse(m.group(2)), Option(m.group(3)).filter(_.forall(_.isDigit)).map(_.toInt).filter(_ > 0),
+      ScrapeClock.meridiemClockIn(m.group(4).nn).map { time => // `.nn`: the group is mandatory
+        val raw = m.group(1).nn.trim // `.nn`: the group is mandatory
+        Slot(ScraperParse.sentenceCase(raw), raw, AgeRating.normalize(m.group(2).nn).getOrElse(m.group(2).nn), Option(m.group(3)).filter(_.forall(_.isDigit)).map(_.toInt).filter(_ > 0), // `.nn`: the groups read here are mandatory
           Option(part.selectFirst("img")).map(_.attr("abs:src")).filter(_.nonEmpty), day.atTime(time),
           part.select("a").asScala.find(_.text.contains("BOOK NOW")).map(_.attr("abs:href")).filter(_.nonEmpty))
       }
@@ -79,7 +79,7 @@ object SherborneCinemaParser {
 
   private def infoByTitle(doc: org.jsoup.nodes.Document): Map[String, Info] =
     doc.select("div.film-info").asScala.toSeq.flatMap { block =>
-      Option(block.selectFirst("h2")).flatMap(h => Heading.findFirstMatchIn(h.text.plain)).map(_.group(1)).map(title => key(title) -> blockInfo(block))
+      Option(block.selectFirst("h2")).flatMap(h => Heading.findFirstMatchIn(h.text.plain)).map(_.group(1).nn).map(title => key(title) -> blockInfo(block)) // `.nn`: the group is mandatory
     }.reverse.toMap
 
   private def blockInfo(block: Element): Info = {

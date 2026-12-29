@@ -60,7 +60,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
 
   private def parseAnchorBlock(html: String, blockPat: scala.util.matching.Regex): Seq[String] =
     blockPat.findFirstMatchIn(html).toSeq.flatMap { m =>
-      AnchorTextPat.findAllMatchIn(m.group(1)).map(_.group(1).trim).filter(_.nonEmpty).toSeq
+      AnchorTextPat.findAllMatchIn(m.group(1).nn).map(_.group(1).nn.trim).filter(_.nonEmpty).toSeq // `.nn`: the groups read here are mandatory
     }
 
   def parseCountries(html: String): Seq[String] = parseAnchorBlock(html, CountryAnchorPat)

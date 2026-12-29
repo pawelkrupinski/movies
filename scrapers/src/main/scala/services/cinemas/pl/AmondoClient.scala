@@ -55,7 +55,7 @@ class AmondoClient(protected val http: HttpFetch
   private def blockSlots(block: Element, date: String): Seq[SluggedScreening] = {
     val title  = Option(block.selectFirst("h3.no-underline")).map(_.text.trim).filter(_.nonEmpty)
     val slug   = Option(block.selectFirst("a[href*=/movies/]")).map(_.attr("href"))
-                   .flatMap(h => SlugPat.findFirstMatchIn(h).map(_.group(1)))
+                   .flatMap(h => SlugPat.findFirstMatchIn(h).map(_.group(1).nn)) // `.nn`: the group is mandatory
     val genres = Option(block.selectFirst("span.title")).map(_.text.trim).filter(_.nonEmpty)
                    .toSeq.flatMap(_.split("[,/]").map(_.trim).filter(_.nonEmpty)).map(tools.TextNormalization.titleCaseIfAllLower)
     val poster = Option(block.selectFirst("img[src]")).flatMap(ScrapeImages.largestImageSource).map(abs).map(ResizedPoster.fullSize)
@@ -83,7 +83,7 @@ object AmondoClient {
   private val TimePat = ScrapeClock.ClockParts.r
 
   def parseDateTime(date: String, time: String): Option[LocalDateTime] =
-    TimePat.findFirstMatchIn(time).flatMap(m => ScraperParse.isoDateTime(s"${date}T${pad(m.group(1))}:${m.group(2)}:00"))
+    TimePat.findFirstMatchIn(time).flatMap(m => ScraperParse.isoDateTime(s"${date}T${pad(m.group(1).nn)}:${m.group(2)}:00")) // `.nn`: the group is mandatory
 
   private def pad(s: String): String = if s.length == 1 then s"0$s" else s
 

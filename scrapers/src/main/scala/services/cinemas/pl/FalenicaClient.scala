@@ -108,10 +108,10 @@ class FalenicaClient(http: HttpFetch
       // peel it off and carry it as a per-showtime badge so the LEKTOR/napisy
       // variants collapse onto one film row without losing the format.
       val (title, format) = FormatTags.extractFormatTags(a.text.trim)
-      SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1)).filter(_ => title.nonEmpty).map { slug =>
+      SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn).filter(_ => title.nonEmpty).map { slug => // `.nn`: the group is mandatory
         val czas     = Option(art.selectFirst("div.repe_czas")).map(_.text.trim).getOrElse("")
         val runtime  = ScrapeRuntime.runtimeMinutesIn(czas)
-        val director = """(?i)reż\.\s*(.+)$""".r.findFirstMatchIn(czas).map(_.group(1).trim)
+        val director = """(?i)reż\.\s*(.+)$""".r.findFirstMatchIn(czas).map(_.group(1).nn.trim) // `.nn`: the group is mandatory
                          .toSeq.flatMap(ScraperParse.commaItems)
         val poster   = Option(art.selectFirst("div.repe_outer")).map(_.attr("style"))
                          .flatMap(ScrapeImages.cssUrl)

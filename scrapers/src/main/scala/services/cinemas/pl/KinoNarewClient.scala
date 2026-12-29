@@ -77,9 +77,9 @@ object KinoNarewClient {
       .takeWhile(_.isDefined).flatten
       .flatMap { m =>
         for
-          month <- ScrapeDates.polishMonth(m.group(3))
-          year  <- m.group(4).toIntOption
-          from  <- ScrapeDates.date(year, month, m.group(1).toInt)
+          month <- ScrapeDates.polishMonth(m.group(3).nn) // `.nn`: the group is mandatory
+          year  <- m.group(4).nn.toIntOption // `.nn`: the group is mandatory
+          from  <- ScrapeDates.date(year, month, m.group(1).nn.toInt) // `.nn`: the group is mandatory
           to     = Option(m.group(2)).flatMap(d => ScrapeDates.date(year, month, d.toInt)).getOrElse(from)
         yield (from, to)
       }

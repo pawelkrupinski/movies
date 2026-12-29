@@ -88,11 +88,11 @@ object KinoKikaClient {
       val bookingUrl  = bookingHref.map(ScraperParse.onSite(BaseUrl))
 
       val dateDiv = Option(row.selectFirst("div.date"))
-      val timeText = dateDiv.flatMap(d => GodzPat.findFirstMatchIn(d.text)).map(_.group(1))
+      val timeText = dateDiv.flatMap(d => GodzPat.findFirstMatchIn(d.text)).map(_.group(1).nn) // `.nn`: the group is mandatory
       val time    = timeText.flatMap(ScrapeClock.parseHHmm)
       val posterUrl = Option(row.selectFirst("img.list-repertoire-image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty)
       val synopsis  = Option(row.selectFirst("div.description")).map(_.text.trim).filter(_.nonEmpty)
-      val room    = dateDiv.flatMap(d => SalaPat.findFirstMatchIn(d.text)).map(_.group(1))
+      val room    = dateDiv.flatMap(d => SalaPat.findFirstMatchIn(d.text)).map(_.group(1).nn) // `.nn`: the group is mandatory
 
       for
         d  <- date

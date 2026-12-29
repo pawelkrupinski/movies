@@ -144,7 +144,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
       val infoText = info.map(_.text()).getOrElse("")
       CinemaMovie(
         movie     = Movie(title,
-          RuntimePat.findFirstMatchIn(infoText).flatMap(m => m.group(1).toIntOption),
+          RuntimePat.findFirstMatchIn(infoText).flatMap(m => m.group(1).nn.toIntOption), // `.nn`: the group is mandatory
           ScraperParse.yearTokenIn(infoText),
           countries = countries, rawTitle = rawTitle, originalTitle = originalTitleOf(preview, rawTitle)),
         cinema    = KinoMuza,

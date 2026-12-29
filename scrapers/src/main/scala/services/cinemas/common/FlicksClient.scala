@@ -196,7 +196,7 @@ object FlicksClient {
   val DetailTtl: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.DurationInt(2).hours
 
   /** The slug off a film page URL (`https://www.flicks.us/movie/<slug>/`). */
-  def slugOf(filmUrl: String): String = FlicksDayPage.SlugPat.findFirstMatchIn(filmUrl).fold("")(_.group(1))
+  def slugOf(filmUrl: String): String = FlicksDayPage.SlugPat.findFirstMatchIn(filmUrl).fold("")(_.group(1).nn) // `.nn`: the group is mandatory
 
   /** The shared scrape horizon — see [[services.cinemas.common.ScrapeHorizon]]. Flicks
    *  advertises a venue's whole booking horizon as day tabs and we fetch every advertised
@@ -232,7 +232,7 @@ object FlicksClient {
    *  present (older / changed markup) → the caller falls back to the fixed grid.
    *  Pure + public so a spec feeds it a recorded page directly. */
   def parseProgrammeDates(html: String): Seq[LocalDate] =
-    DataDate.findAllMatchIn(html).map(_.group(1)).toSeq
+    DataDate.findAllMatchIn(html).map(_.group(1).nn).toSeq // `.nn`: the group is mandatory
       .flatMap(ScrapeClock.isoDate)
       .distinct.sortBy(_.toString)
 

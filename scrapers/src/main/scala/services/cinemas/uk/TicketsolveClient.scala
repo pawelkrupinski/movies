@@ -148,7 +148,7 @@ object TicketsolveClient {
       start <- child(event, "date_time_iso").flatMap(s => TimeValue.of(OffsetDateTime.parse(s).toLocalDateTime)).toSeq
       if !start.toLocalDate.isBefore(today)
       title  = TitleCertificate.replaceFirstIn(name, "").collapsedSpaces if title.nonEmpty
-    yield Slot(show, title, TitleCertificate.findFirstMatchIn(name).map(_.group(1)), Showtime(
+    yield Slot(show, title, TitleCertificate.findFirstMatchIn(name).map(_.group(1).nn), Showtime( // `.nn`: the group is mandatory
       dateTime   = start,
       bookingUrl = child(event, "url"),
       room       = child(event, "venue_layout"),
@@ -204,8 +204,8 @@ object TicketsolveClient {
       val lines = credits.map(_._2)
       Description(
         synopsis = Some(doc.text.trim).filter(_.nonEmpty),
-        credit   = lines.collectFirst { case DirectorLine(line) => credit(line) },
-        cast     = lines.collectFirst { case CastLine(names) => ScraperParse.commaItems(names) }.getOrElse(Nil))
+        credit   = lines.collectFirst { case DirectorLine(line) => credit(line.nn) }, // `.nn`: the bound group is mandatory
+        cast     = lines.collectFirst { case CastLine(names) => ScraperParse.commaItems(names.nn) }.getOrElse(Nil)) // `.nn`: the bound group is mandatory
     }
 
     /** "Anton Corbijn | UK, USA, Switzerland, Italy | 2026 | 106 mins": the director's names, then the facts in any order. */
@@ -213,7 +213,7 @@ object TicketsolveClient {
       val segments = line.split("\\|").iterator.map(_.trim).filter(_.nonEmpty).toSeq
       val facts    = ScraperParse.creditFacts(segments)
       Credit(facts.director, facts.countries, facts.year,
-        runtime = segments.drop(1).flatMap(ScraperParse.commaItems).collectFirst { case Minutes(minutes) => minutes.toInt })
+        runtime = segments.drop(1).flatMap(ScraperParse.commaItems).collectFirst { case Minutes(minutes) => minutes.nn.toInt }) // `.nn`: the bound group is mandatory
     }
   }
 

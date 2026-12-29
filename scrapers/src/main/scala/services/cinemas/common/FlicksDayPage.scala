@@ -75,7 +75,7 @@ object FlicksDayPage extends SlimmedPage {
       val eventJson = article.select(".times-calendar-times__button").asScala.iterator
         .map(_.attr("data-eventjson")).find(_.nonEmpty).getOrElse("")
       def blobList(key: scala.util.matching.Regex): List[String] =
-        key.findFirstMatchIn(eventJson).map(_.group(1)).map(commaList).getOrElse(Nil)
+        key.findFirstMatchIn(eventJson).map(_.group(1).nn).map(commaList).getOrElse(Nil) // `.nn`: the group is mandatory
       FilmCard(
         slug, title,
         runtimeMinutes = Option(article.selectFirst(".cinema__movie-duration"))
@@ -86,7 +86,7 @@ object FlicksDayPage extends SlimmedPage {
           .filter(src => src.nonEmpty && !src.contains(PlaceholderPoster)),
         directors = directorsOf(
           Option(article.selectFirst(".cinema__director span")).map(_.text.trim).filter(_.nonEmpty), blobList(ContentDirector)),
-        contentId = ContentId.findFirstMatchIn(eventJson).map(found => SiteFilmId(found.group(1))),
+        contentId = ContentId.findFirstMatchIn(eventJson).map(found => SiteFilmId(found.group(1).nn)), // `.nn`: the group is mandatory
         // Flicks lowercases every cast name in the blob ("christoph waltz"), so
         // the list is capitalised HERE rather than left for the write boundary:
         // this client's output is also what the scrape archive and the fixture
@@ -198,7 +198,7 @@ object FlicksDayPage extends SlimmedPage {
 
   private def firstMovieSlug(article: Element): Option[String] =
     article.select("""a[href*="/movie/"]""").asScala.iterator
-      .flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1))).nextOption()
+      .flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn)).nextOption() // `.nn`: the group is mandatory
 
   /** A session's start time: the 24h time trailing `data-optlabel`
    *  ("Odeon Cinema Norwich-10:10:00"), which some sessions omit — then the

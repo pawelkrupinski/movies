@@ -27,7 +27,7 @@ object AdmitOneDetailsParser {
 
   /** The film codes of the home page's panels, once each, in page order. */
   def filmCodes(home: String): Seq[String] =
-    PosterCode.findAllMatchIn(home).map(_.group(1)).toSeq.distinct
+    PosterCode.findAllMatchIn(home).map(_.group(1).nn).toSeq.distinct // `.nn`: the group is mandatory
 
   /** The film's page → the film with every screening from `today` on; none when it has no screening left. */
   def film(html: String, pageUrl: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
@@ -46,14 +46,14 @@ object AdmitOneDetailsParser {
         title                = title,
         runtimeMinutes       = facts.get("Run Time").flatMap(_.takeWhile(_.isDigit).toIntOption).filter(_ > 0),
         genres               = facts.get("Genre").toSeq.flatMap(ScraperParse.listItems),
-        releaseYearUpperBound = facts.get("Release Date").flatMap(Year.findFirstMatchIn(_)).map(_.group(1).toInt)),
+        releaseYearUpperBound = facts.get("Release Date").flatMap(Year.findFirstMatchIn(_)).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       cinema    = cinema,
       posterUrl = Option(page.selectFirst("img[src*=filmimages]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl   = Some(pageUrl),
       synopsis  = facts.get("Synopsis").filter(_.nonEmpty),
       director  = facts.get("Directed by").toSeq.flatMap(ScraperParse.creditItems),
       showtimes = showtimes.sortBy(_.dateTime),
-      externalIds = "[?&]eventCode=(\\d+)".r.findFirstMatchIn(pageUrl).map(m => "admitone" -> m.group(1)).toMap,
+      externalIds = "[?&]eventCode=(\\d+)".r.findFirstMatchIn(pageUrl).map(m => "admitone" -> m.group(1).nn).toMap, // `.nn`: the group is mandatory
       ageRating = Option(page.selectFirst("img.OLCT_eventLargeRating")).map(_.attr("alt").stripPrefix("Rating").trim).flatMap(AgeRating.normalize))
   }
 }

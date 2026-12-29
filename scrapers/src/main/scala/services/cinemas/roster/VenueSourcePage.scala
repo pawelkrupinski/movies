@@ -52,7 +52,7 @@ object VenueSourcePage {
 
     def read(body: String): Option[PublishedVenue] =
       Option(Jsoup.parse(body).selectFirst(".cinema-view-info .header p")).map(_.text.trim).collect {
-        case StreetPostcodeTown(street, _, town) => PublishedVenue(town.trim, Option(street.trim).filter(_.nonEmpty))
+        case StreetPostcodeTown(street, _, town) => PublishedVenue(town.nn.trim, Option(street.nn.trim).filter(_.nonEmpty)) // `.nn`: the pattern's groups bound here are mandatory
       }
   }
 
@@ -64,7 +64,7 @@ object VenueSourcePage {
 
     def matches(sourceUrl: String): Boolean = CinemaUrl.matches(sourceUrl)
     override def pageUrl(sourceUrl: String): String = sourceUrl match {
-      case CinemaUrl(id) => FilmwebShowtimesClient.cinemaInfoUrl(FilmwebCinemaId(id.toInt))
+      case CinemaUrl(id) => FilmwebShowtimesClient.cinemaInfoUrl(FilmwebCinemaId(id.nn.toInt)) // `.nn`: the bound group is mandatory
       case other         => other
     }
     // An unknown id answers 204, no body.

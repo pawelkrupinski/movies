@@ -27,11 +27,11 @@ private[uk] object UkPrintedDay {
 
   /** The date of a [[Pattern]] match, or none when its month is no month, the day does not exist, or its weekday does not fall on it. */
   def date(printed: scala.util.matching.Regex.Match, today: LocalDate): Option[LocalDate] =
-    dated(printed.group(1), printed.group(2), printed.group(3), Option(printed.group(4)), today)
+    dated(printed.group(1).nn, printed.group(2).nn, printed.group(3).nn, Option(printed.group(4)), today) // `.nn`: the groups read here are mandatory
 
   /** The date of a [[MonthFirstPattern]] match, on the same terms as [[date]]. */
   def monthFirstDate(printed: scala.util.matching.Regex.Match, today: LocalDate): Option[LocalDate] =
-    dated(printed.group(1), printed.group(3), printed.group(2), Option(printed.group(4)), today)
+    dated(printed.group(1).nn, printed.group(3).nn, printed.group(2).nn, Option(printed.group(4)), today) // `.nn`: the groups read here are mandatory
 
   /** The first printed day of `text` and the first clock after it ("Sat 5th December 7:00pm"): a [[Pattern]] day with its time, none when either is unreadable. */
   def slot(text: String, today: LocalDate): Option[(LocalDate, LocalTime)] =

@@ -102,7 +102,7 @@ object KinoGwiazdaKetrzynClient {
     yield CinemaMovie(
       movie = Movie(
         title          = title,
-        runtimeMinutes = meta.collectFirst { case Runtime(minutes) => minutes.toInt },
+        runtimeMinutes = meta.collectFirst { case Runtime(minutes) => minutes.nn.toInt }, // `.nn`: the bound group is mandatory
         genres         = meta.find(isGenreList).toSeq.flatMap(ScraperParse.commaItems)
       ),
       cinema     = cinema,

@@ -96,16 +96,16 @@ object KinoJOKClient {
 
   /** The `(dubbing)` / `(napisy)` note the description prints after the ticket line ("(org.)" is no format). */
   private def versionOf(text: String): List[String] =
-    VersionNote.findFirstMatchIn(text).flatMap(m => FormatTags.FormatToken.get(m.group(1).toLowerCase(Locale.ROOT))).toList
+    VersionNote.findFirstMatchIn(text).flatMap(m => FormatTags.FormatToken.get(m.group(1).nn.toLowerCase(Locale.ROOT))).toList // `.nn`: the group is mandatory
 
   /** The age ("od lat 12"; "b/o" states none) and the facts line "USA 2026 Przygodowy, Animacja. 1 godz. 30 min." */
   private def factsOf(text: String): ListingFacts = {
     val line = FactsLine.findFirstMatchIn(text)
     ListingFacts(
-      countries = line.map(m => ScraperParse.listItems(m.group(1))).getOrElse(Seq.empty),
-      year      = line.flatMap(_.group(2).toIntOption),
-      genres    = line.map(m => ScraperParse.genreNames(ScraperParse.commaItems(m.group(3)))).getOrElse(Seq.empty),
-      runtime   = line.flatMap(m => ScrapeRuntime.hoursMinutesRuntime(m.group(4))),
+      countries = line.map(m => ScraperParse.listItems(m.group(1).nn)).getOrElse(Seq.empty), // `.nn`: the group is mandatory
+      year      = line.flatMap(_.group(2).nn.toIntOption), // `.nn`: the group is mandatory
+      genres    = line.map(m => ScraperParse.genreNames(ScraperParse.commaItems(m.group(3).nn))).getOrElse(Seq.empty), // `.nn`: the group is mandatory
+      runtime   = line.flatMap(m => ScrapeRuntime.hoursMinutesRuntime(m.group(4).nn)), // `.nn`: the group is mandatory
       ageRating = AgeRating.polishMinimumAge(text)
     )
   }

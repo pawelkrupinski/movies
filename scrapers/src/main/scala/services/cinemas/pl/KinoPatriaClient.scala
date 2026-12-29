@@ -134,7 +134,7 @@ object KinoPatriaClient {
         val dateStr  = a.attr("data-date")
         val movieIds = a.attr("data-movie").split(",").map(_.trim).filter(_.nonEmpty)
         val date = DailyDatePat.findFirstMatchIn(dateStr).flatMap { m =>
-          ScrapeDates.date(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)
+          ScrapeDates.date(m.group(3).nn.toInt, m.group(2).nn.toInt, m.group(1).nn.toInt) // `.nn`: the groups read here are mandatory
         }
         date.foreach { d =>
           movieIds.foreach { id =>
@@ -185,7 +185,7 @@ object KinoPatriaClient {
             .find(WeeklyDatePat.matches(_))
           val date = dateText.flatMap { s =>
             WeeklyDatePat.findFirstMatchIn(s).flatMap { m =>
-              inferYear(m.group(1).toInt, m.group(2).toInt, today)
+              inferYear(m.group(1).nn.toInt, m.group(2).nn.toInt, today) // `.nn`: the groups read here are mandatory
             }
           }
           val times = cell.select("div.amy-intro-times div").asScala

@@ -97,7 +97,7 @@ object KinoSpektrumClient {
    *  comma-split. Empty when the description carries no such line. */
   private[cinemas] def parseDirector(item: Element): Seq[String] =
     Option(item.selectFirst("div.description")).map(_.html()).toSeq
-      .flatMap(DirectorPat.findFirstMatchIn(_).map(_.group(1)))
+      .flatMap(DirectorPat.findFirstMatchIn(_).map(_.group(1).nn)) // `.nn`: the group is mandatory
       .flatMap(_.split(","))
       .map(_.trim.stripSuffix(".").trim)
       .filter(_.nonEmpty)
@@ -131,8 +131,8 @@ object KinoSpektrumClient {
   private def parseBookingDateTime(href: String): Option[LocalDateTime] =
     BookingTailPat.findFirstMatchIn(href).flatMap { m =>
       TimeValue.of(LocalDateTime.of(
-        m.group(1).toInt, m.group(2).toInt, m.group(3).toInt,
-        m.group(4).toInt, m.group(5).toInt
+        m.group(1).nn.toInt, m.group(2).nn.toInt, m.group(3).nn.toInt, // `.nn`: the groups read here are mandatory
+        m.group(4).nn.toInt, m.group(5).nn.toInt // `.nn`: the groups read here are mandatory
       ))
     }
 

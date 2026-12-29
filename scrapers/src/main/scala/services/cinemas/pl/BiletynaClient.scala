@@ -192,9 +192,9 @@ object BiletynaClient {
     val segments = raw.split('|').map(_.trim).filter(_.nonEmpty).toSeq
     segments match {
       case title +: metadata if metadata.nonEmpty && segments.exists(DirectorSegment.matches) =>
-        val directors = segments.collectFirst { case DirectorSegment(ds) => splitList(ds) }.getOrElse(Seq.empty)
+        val directors = segments.collectFirst { case DirectorSegment(ds) => splitList(ds.nn) }.getOrElse(Seq.empty) // `.nn`: the bound group is mandatory
         val (countries, year) = metadata.collectFirst {
-          case CountryYearSegment(cs, y) => (splitList(cs), y.toIntOption)
+          case CountryYearSegment(cs, y) => (splitList(cs.nn), y.nn.toIntOption) // `.nn`: the pattern's groups bound here are mandatory
         }.getOrElse((Seq.empty, None))
         ParsedTitle(stripQuotes(title), Some(raw), directors, countries, year)
       case _ => ParsedTitle(raw.trim, None, Seq.empty, Seq.empty, None)
@@ -261,7 +261,7 @@ object BiletynaClient {
   private def hallToPage(page: BiletynaPlacePage, html: String): Option[HallId] =
     Option.when(pageEventCount(html) >= PageEventCap) {
       HallFilter.findFirstMatchIn(html)
-        .flatMap(m => Json.parse(m.group(1)).as[BiletynaWire.HallFilter].hall)
+        .flatMap(m => Json.parse(m.group(1).nn).as[BiletynaWire.HallFilter].hall) // `.nn`: the group is mandatory
         .getOrElse(throw new IllegalStateException(s"${page.url} lists $PageEventCap events but names no hall to page the rest from"))
     }
 

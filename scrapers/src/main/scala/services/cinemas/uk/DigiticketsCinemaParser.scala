@@ -37,7 +37,7 @@ object DigiticketsCinemaParser {
       .getOrElse(throw new IllegalArgumentException(s"$url has no title — the portal changed"))
     val paragraphs = doc.select(".event-info__description p").asScala.map(_.text.plain).filter(_.nonEmpty).toSeq
     val (title, opening, titleCertificate) = titled(printed)
-    val facts      = paragraphs.collectFirst { case Facts(time, rating) => (time.hoursAndMinutes, rating) }
+    val facts      = paragraphs.collectFirst { case Facts(time, rating) => (time.nn.hoursAndMinutes, rating.nn) } // `.nn`: the pattern's groups bound here are mandatory
     val showtimes  = paragraphs.flatMap(days(_, url, today)).filter(at => ScrapeHorizon.includes(today)(at.dateTime.toLocalDate)).sortBy(_.dateTime)
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie     = UkText.movieTitled(title).copy(runtimeMinutes = facts.flatMap(_._1), releaseYearUpperBound = opening.map(_.getYear)),
@@ -45,7 +45,7 @@ object DigiticketsCinemaParser {
       posterUrl = ScrapeImages.printedOgImage(doc),
       filmUrl   = Some(url),
       synopsis  = paragraphs.find(text => text.length >= MinSynopsis && !Note.matches(text) && !Facts.matches(text) && !Cast.matches(text) && !Day.matches(text)),
-      cast      = paragraphs.collectFirst { case Cast(names) => names.split(",").map(_.plain).filter(_.nonEmpty).toSeq }.getOrElse(Nil),
+      cast      = paragraphs.collectFirst { case Cast(names) => names.nn.split(",").map(_.plain).filter(_.nonEmpty).toSeq }.getOrElse(Nil), // `.nn`: the bound group is mandatory
       showtimes = showtimes,
       ageRating = facts.map(_._2).orElse(titleCertificate).flatMap(AgeRating.normalize)))
   }
@@ -61,7 +61,7 @@ object DigiticketsCinemaParser {
   /** The title without its certificate and run dates, the run's first day and the certificate the title carried. */
   private def titled(printed: String): (String, Option[LocalDate], Option[String]) = printed match {
     case Title(name, rating, day, month, year) =>
-      (name.plain, Option(day).map(_ => LocalDate.of(2000 + year.toInt, month.toInt, day.toInt)), Option(rating))
+      (name.nn.plain, Option(day).map(_ => LocalDate.of(2000 + year.nn.toInt, month.nn.toInt, day.nn.toInt)), Option(rating)) // `.nn`: the name is mandatory, and day, month and year are set together
     case _ => (printed, None, None)
   }
 

@@ -75,7 +75,7 @@ object KinoBielskClient {
 
   /** A club row's `115'`, or an own row's last segment ("…, 2 h 42 min."). */
   private def runtimeOf(info: String): Option[Int] =
-    PrimeRuntime.findFirstMatchIn(info).map(_.group(1).toInt)
+    PrimeRuntime.findFirstMatchIn(info).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
       .orElse(if KlubFilmowyTitle.findFirstIn(info).isEmpty then info.split(",").lastOption.flatMap(ScrapeRuntime.hoursMinutesRuntime) else None)
 
   private def ageOf(info: String): Option[String] =
@@ -91,8 +91,8 @@ object KinoBielskClient {
       }
     yield {
       val (title, year) = KlubFilmowyTitle.findFirstMatchIn(info) match {
-        case Some(m) => (m.group(1), ScraperParse.productionMeta(info)._2)
-        case None    => (OwnTitle.findFirstMatchIn(info).map(_.group(1)).getOrElse(info), ScraperParse.productionMeta(info)._2)
+        case Some(m) => (m.group(1).nn, ScraperParse.productionMeta(info)._2) // `.nn`: the group is mandatory
+        case None    => (OwnTitle.findFirstMatchIn(info).map(_.group(1).nn).getOrElse(info), ScraperParse.productionMeta(info)._2) // `.nn`: the group is mandatory
       }
       RawSlot(title.trim, dateTime, ListingFacts(year = year, runtime = runtimeOf(info), ageRating = ageOf(info)))
     }

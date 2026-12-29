@@ -239,7 +239,7 @@ object SystemBiletowyClient {
    *  the blob carries no `Reżyseria` marker. */
   private[cinemas] def parseDirector(descriptionHtml: String): Seq[String] = {
     val text = Jsoup.parse(descriptionHtml).text()
-    DirectorPat.findFirstMatchIn(text).map(_.group(1)).toSeq.flatMap { captured =>
+    DirectorPat.findFirstMatchIn(text).map(_.group(1).nn).toSeq.flatMap { captured => // `.nn`: the group is mandatory
       captured.split("[,;]").iterator.map(_.trim).filter(_.nonEmpty).toSeq
     }
   }

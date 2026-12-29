@@ -117,7 +117,7 @@ object KinoZaRogiemSiedlecClient {
     val rawTitle = Option(li.selectFirst("h2.woocommerce-loop-product__title")).map(_.text.trim).getOrElse("")
     for
       m        <- TitlePat.findFirstMatchIn(rawTitle)
-      title     = m.group(1).trim
+      title     = m.group(1).nn.trim // `.nn`: the group is mandatory
       remainder = rawTitle.substring(m.end)
       dayMonth <- ScrapeDates.parseDayMonth(remainder)
       time     <- ScrapeClock.parseHHmm(remainder)

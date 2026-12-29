@@ -20,8 +20,8 @@ object Srcset {
 
   /** One candidate's URL, descriptor unit (`w` or `x`, `x` when it names none) and size. */
   private def candidate(text: String): Option[(String, String, Double)] = text match {
-    case Candidate(url, size, unit) if !url.startsWith("data:") =>
-      Some((url, Option(unit).getOrElse("x"), Option(size).fold(1.0)(_.toDouble)))
+    case Candidate(url, size, unit) if !url.nn.startsWith("data:") => // `.nn`: the bound group is mandatory
+      Some((url.nn, Option(unit).getOrElse("x"), Option(size).fold(1.0)(_.toDouble))) // `.nn`: the bound group is mandatory
     case _ => None
   }
 }

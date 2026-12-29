@@ -25,7 +25,7 @@ object ScottFilmPage {
       synopsis       = Option(page.selectFirst("p.film-overview")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
       cast           = ScraperParse.labelledItems(people, "Starring"),
       director       = ScraperParse.labelledItems(people, "Director"),
-      runtimeMinutes = meta.collectFirst { case Minutes(minutes) => minutes.toIntOption }.flatten.filter(_ > 0),
+      runtimeMinutes = meta.collectFirst { case Minutes(minutes) => minutes.nn.toIntOption }.flatten.filter(_ > 0), // `.nn`: the bound group is mandatory
       genres         = meta.filterNot(Minutes.matches).flatMap(ScraperParse.commaItems),
       trailerUrl     = Option(page.selectFirst("meta[property=og:video]")).map(_.attr("content").trim).filter(_.nonEmpty))
   }

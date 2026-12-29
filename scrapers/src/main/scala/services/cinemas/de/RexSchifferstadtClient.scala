@@ -60,7 +60,7 @@ object RexSchifferstadtClient {
     table.select("tr").asScala.toSeq match {
       case header +: rows =>
         val days = header.select("td, th").asScala.toSeq.map { cell =>
-          Day.findFirstMatchIn(cell.text).flatMap(m => ScrapeDates.monthDay(m.group(1).toInt, m.group(2).toInt))
+          Day.findFirstMatchIn(cell.text).flatMap(m => ScrapeDates.monthDay(m.group(1).nn.toInt, m.group(2).nn.toInt)) // `.nn`: the groups read here are mandatory
             .flatMap(ScrapeDates.upcomingDate(_, today))
         }
         for

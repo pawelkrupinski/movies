@@ -191,13 +191,13 @@ object KinoPortClient {
   /** One `div.gcsw-day` card → its screenings; none when its date header isn't a `D.MM` day. */
   private def parseCardDay(day: Element, postUrl: String, today: LocalDate): Seq[RawSlot] = {
     val date = Option(day.selectFirst(".gcsw-day__date")).map(_.text.trim).collect {
-      case DayPat(d, m) => ScrapeDates.monthDay(d.toInt, m.toInt).flatMap(ScrapeDates.upcomingDate(_, today))
+      case DayPat(d, m) => ScrapeDates.monthDay(d.nn.toInt, m.nn.toInt).flatMap(ScrapeDates.upcomingDate(_, today)) // `.nn`: the pattern's groups bound here are mandatory
     }.flatten
     for
       date      <- date.toSeq
       screening <- day.select("div.gcsw-screening").asScala.toSeq
       time      <- Option(screening.selectFirst(".gcsw-screening__time")).map(_.text.trim).collect {
-                     case CardTimePat(h, m) => ScrapeClock.clock(h, m)
+                     case CardTimePat(h, m) => ScrapeClock.clock(h.nn, m.nn) // `.nn`: the pattern's groups bound here are mandatory
                    }.flatten
       title     <- Option(screening.selectFirst(".gcsw-screening__title")).map(_.text.trim).filter(_.nonEmpty)
     yield {
@@ -210,7 +210,7 @@ object KinoPortClient {
         title          = title,
         dateTime       = LocalDateTime.of(date, time),
         postUrl        = postUrl,
-        runtimeMinutes = meta.collectFirst { case CardRuntimePat(n) => n.toInt },
+        runtimeMinutes = meta.collectFirst { case CardRuntimePat(n) => n.nn.toInt }, // `.nn`: the bound group is mandatory
         releaseYear    = meta.lift(yearAt).map(_.toInt),
         director       = (if yearAt >= 0 then meta.lift(yearAt + 1) else None).toSeq
           .flatMap(DirectorSeparator.split(_).toSeq).map(_.trim).filter(_.nonEmpty),
@@ -235,18 +235,18 @@ object KinoPortClient {
       val text = element.text.trim
       text match {
         case DayPat(d, m) =>
-          val month = m.toInt
+          val month = m.nn.toInt // `.nn`: the bound group is mandatory
           // Months only ever advance within one post; a month that goes
           // BACKWARDS is a December→January wrap, so roll the year.
           if previousMonth.exists(_ > month) then year += 1
           previousMonth = Some(month)
-          day = ScrapeDates.date(year, month, d.toInt)
+          day = ScrapeDates.date(year, month, d.nn.toInt) // `.nn`: the bound group is mandatory
         case _ if element.tagName == "h3" || element.tagName == "h4" =>
           // A month header with an explicit year re-anchors the calendar; reset
           // the rollover tracker so "Styczeń 2027" after a December day isn't
           // ALSO bumped a year by the wrap rule below.
           YearInHeaderPat.findFirstMatchIn(text).foreach { m =>
-            year = m.group(1).toInt
+            year = m.group(1).nn.toInt // `.nn`: the group is mandatory
             previousMonth = None
           }
         case _ =>
@@ -277,7 +277,7 @@ object KinoPortClient {
       strongText       = strongs.asScala.map(_.text.trim).mkString(" ").collapsedSpaces
       (time, title)   <- strongText match {
                            case TimeTitlePat(h, m, t) =>
-                             ScrapeClock.clock(h, m).map(_ -> t.trim).filter(_._2.nonEmpty)
+                             ScrapeClock.clock(h.nn, m.nn).map(_ -> t.nn.trim).filter(_._2.nonEmpty) // `.nn`: the pattern's groups bound here are mandatory
                            case _ => None
                          }
     yield {
@@ -286,8 +286,8 @@ object KinoPortClient {
         title          = title,
         dateTime       = LocalDateTime.of(date, time),
         postUrl        = postUrl,
-        runtimeMinutes = RuntimePat.findFirstMatchIn(paragraph.text).map(_.group(1).toInt),
-        releaseYear    = caption.flatMap(YearPat.findFirstMatchIn).map(_.group(1).toInt),
+        runtimeMinutes = RuntimePat.findFirstMatchIn(paragraph.text).map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
+        releaseYear    = caption.flatMap(YearPat.findFirstMatchIn).map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
         director       = directorOf(caption)
       )
     }
@@ -306,8 +306,8 @@ object KinoPortClient {
    *  2026's captions dropped that word, leaving just `1962, Orson Welles`, so
    *  a name straight after the year comma is taken as the director too. */
   private def directorOf(caption: Option[String]): Seq[String] = {
-    val credited = caption.flatMap(DirectorPat.findFirstMatchIn).map(_.group(1))
-    (credited orElse caption.flatMap(DirectorNoCreditWordPat.findFirstMatchIn).map(_.group(1))).toSeq
+    val credited = caption.flatMap(DirectorPat.findFirstMatchIn).map(_.group(1).nn) // `.nn`: the group is mandatory
+    (credited orElse caption.flatMap(DirectorNoCreditWordPat.findFirstMatchIn).map(_.group(1).nn)).toSeq // `.nn`: the group is mandatory
       .flatMap(DirectorSeparator.split(_).toSeq)
       .map(_.trim).filter(_.nonEmpty)
   }

@@ -34,12 +34,12 @@ object OmniplexParser {
 
   /** The day the page prints. */
   def shownDay(html: String): LocalDate =
-    DefaultDay.findFirstMatchIn(html).flatMap(m => ScrapeClock.isoDate(m.group(1)))
+    DefaultDay.findFirstMatchIn(html).flatMap(m => ScrapeClock.isoDate(m.group(1).nn)) // `.nn`: the group is mandatory
       .getOrElse(throw new IllegalStateException("no 'defaultDate' on the Omniplex page — the template changed"))
 
   /** Every day the venue has a screening on, from the site's own calendar. */
   def calendar(html: String): Seq[LocalDate] =
-    Calendar.findFirstMatchIn(html).map(_.group(1)).getOrElse(throw new IllegalStateException("no 'allowedDatesTimestamps' on the Omniplex page — the template changed"))
+    Calendar.findFirstMatchIn(html).map(_.group(1).nn).getOrElse(throw new IllegalStateException("no 'allowedDatesTimestamps' on the Omniplex page — the template changed")) // `.nn`: the group is mandatory
       .split(",").toSeq.map(_.trim).filter(_.nonEmpty)
       .map(millis => Instant.ofEpochMilli(millis.toLong).atZone(TimeZones.UnitedKingdom).toLocalDate).distinct.sorted
 
@@ -77,7 +77,7 @@ object OmniplexParser {
       .map(id => s"https://www.youtube.com/watch?v=${id.group(1)}")
 
   private def rating(img: Element): Option[String] =
-    Certificate.findFirstMatchIn(img.attr("src")).flatMap(m => AgeRating.normalize(m.group(1)))
+    Certificate.findFirstMatchIn(img.attr("src")).flatMap(m => AgeRating.normalize(m.group(1).nn)) // `.nn`: the group is mandatory
 
   private def genresOf(block: Element): Seq[String] =
     Option(block.selectFirst("img[src*=/images/ratings/]")).flatMap(img => Option(img.parent)).flatMap(row => Option(row.selectFirst("p")))

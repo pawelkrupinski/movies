@@ -50,7 +50,7 @@ object ImcCinemasParser {
       cast      = fact(card, "Starring").toSeq.flatMap(ScraperParse.commaItems),
       director  = fact(card, "Director").toSeq.flatMap(ScraperParse.commaItems),
       showtimes = showtimes,
-      ageRating = card.select("div.ratings img[src]").asScala.flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1)).filterNot(_ == "BBFC").flatMap(AgeRating.normalize).headOption)
+      ageRating = card.select("div.ratings img[src]").asScala.flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1).nn).filterNot(_ == "BBFC").flatMap(AgeRating.normalize).headOption) // `.nn`: the group is mandatory
 
   /** Each time link under the `h3` of its day, in the page's order. */
   private def screenings(card: Element, today: LocalDate): Seq[Showtime] = {

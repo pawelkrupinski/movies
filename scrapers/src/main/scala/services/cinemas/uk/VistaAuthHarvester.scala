@@ -110,7 +110,7 @@ object VistaAuthHarvester {
 
   /** Pull `window.initialData.api.authToken` out of the rendered page HTML. */
   def extractToken(html: String): Option[String] =
-    TokenRegex.findFirstMatchIn(html).map(_.group(1)).filter(_.nonEmpty)
+    TokenRegex.findFirstMatchIn(html).map(_.group(1).nn).filter(_.nonEmpty) // `.nn`: the group is mandatory
 
   /** The JWT's `exp` claim (seconds) → epoch millis. Base64URL-decodes the payload
    *  segment and reads `exp`; no signature check (we only need the lifetime). */

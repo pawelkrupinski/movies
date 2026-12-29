@@ -61,7 +61,7 @@ object KinoTeatrParser {
 
   private def factsOf(line: String): Option[Facts] = line.plain match {
     case FactsLine(countries, year, certificate, runtime, genres) =>
-      Some(Facts(ScraperParse.listItems(countries), year.toInt, certificate.trim, runtime.toInt,
+      Some(Facts(ScraperParse.listItems(countries.nn), year.nn.toInt, certificate.nn.trim, runtime.nn.toInt, // `.nn`: the pattern's groups bound here are mandatory
         Option(genres).map(NoteAfterGenre.replaceFirstIn(_, "")).toSeq.flatMap(ScraperParse.commaItems)))
     case _ => None
   }
@@ -76,7 +76,7 @@ object KinoTeatrParser {
   }
 
   private def time(clock: scala.util.matching.Regex.Match): Option[LocalTime] =
-    ScrapeClock.clock(clock.group(1), Option(clock.group(2)).getOrElse("0")).map { time =>
-      if time.getHour > 12 then time else time.withHour(time.getHour % 12 + (if clock.group(3).equalsIgnoreCase("p") then 12 else 0))
+    ScrapeClock.clock(clock.group(1).nn, Option(clock.group(2)).getOrElse("0")).map { time => // `.nn`: the group is mandatory
+      if time.getHour > 12 then time else time.withHour(time.getHour % 12 + (if clock.group(3).nn.equalsIgnoreCase("p") then 12 else 0)) // `.nn`: the group is mandatory
     }
 }

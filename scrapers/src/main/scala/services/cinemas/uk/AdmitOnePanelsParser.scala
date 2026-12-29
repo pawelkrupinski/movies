@@ -76,7 +76,7 @@ object AdmitOnePanelsParser {
 
   /** A panel's day: its tab's, else the timestamp its id names (a panel with no tab). */
   private def dayOf(panel: Element, tabDays: Map[String, LocalDate]): Option[LocalDate] =
-    Panel.findFirstMatchIn(panel.id).flatMap(m => tabDays.get(m.group(1)).orElse(m.group(1).toLongOption.map(timestampDay)))
+    Panel.findFirstMatchIn(panel.id).flatMap(m => tabDays.get(m.group(1).nn).orElse(m.group(1).nn.toLongOption.map(timestampDay))) // `.nn`: the groups read here are mandatory
 
   private def timestampDay(seconds: Long): LocalDate = LocalDate.ofInstant(Instant.ofEpochSecond(seconds), TimeZones.UnitedKingdom)
 
@@ -108,7 +108,7 @@ object AdmitOnePanelsParser {
    *  The other icons (Arc's "Hypersense" brand, and the strands Kids Club, Arc Events, Silver Screen, Sensory Screening)
    *  are no format `ScreeningTokens` keeps. */
   private def formats(button: Element): List[String] = {
-    val icons  = button.select("img[alt]").asScala.flatMap(img => IconAlt.findFirstMatchIn(img.attr("alt")).map(_.group(1))).flatMap(IconFormats.get)
+    val icons  = button.select("img[alt]").asScala.flatMap(img => IconAlt.findFirstMatchIn(img.attr("alt")).map(_.group(1).nn)).flatMap(IconFormats.get) // `.nn`: the group is mandatory
     val suffix = Option(button.parent).flatMap(p => Option(p.selectFirst(".suffix_container"))).map(_.text.trim).filter(_ == "SUBS").map(_ => "Subtitled")
     (icons ++ suffix).toList.distinct
   }

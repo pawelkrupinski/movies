@@ -71,14 +71,14 @@ object KinoZaRogiemCafeClient {
         // from the raw outerHtml of the article's own HTML snippet.
         val raw = a.outerHtml
         BlueLabelPat.findFirstMatchIn(raw)
-          .map(_.group(1).trim)
+          .map(_.group(1).nn.trim) // `.nn`: the group is mandatory
           .flatMap(parseLabel(_, today))
       }
 
       val titleAnchor = article.flatMap(a => Option(a.selectFirst("h2.news-v9-title a[href]")))
       val title       = titleAnchor.map(_.text.trim).filter(_.nonEmpty)
       val filmSlug    = titleAnchor
-        .flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1)))
+        .flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn)) // `.nn`: the group is mandatory
 
       for
         dt   <- dateTime
@@ -93,14 +93,14 @@ object KinoZaRogiemCafeClient {
 
   private def posterOf(wrapper: Element): Option[String] =
     Option(wrapper.selectFirst("div.news-v9-bg-inner")).map(_.attr("style"))
-      .flatMap(BackgroundImagePat.findFirstMatchIn).map(_.group(1)).filter(_.startsWith("http"))
+      .flatMap(BackgroundImagePat.findFirstMatchIn).map(_.group(1).nn).filter(_.startsWith("http")) // `.nn`: the group is mandatory
 
   /** Parse the label text from the blue box into a `LocalDateTime`. */
   private[cinemas] def parseLabel(label: String, today: LocalDate): Option[LocalDateTime] = {
     // "Dzisiaj, HH:MM" / "Jutro, HH:MM"
     RelativeDatePat.findFirstMatchIn(label).flatMap { m =>
-      val base = if m.group(1) == "Dzisiaj" then today else today.plusDays(1)
-      ScrapeClock.atClock(base, m.group(2))
+      val base = if m.group(1).nn == "Dzisiaj" then today else today.plusDays(1) // `.nn`: the group is mandatory
+      ScrapeClock.atClock(base, m.group(2).nn) // `.nn`: the group is mandatory
     }.orElse {
       // "09 czerwca 2026, 17:00"
       for

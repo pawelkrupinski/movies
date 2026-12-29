@@ -54,7 +54,7 @@ object MonadBoxOfficeParser {
     val showtimes = screenings(html, folder).flatMap(screening(_, origin, today))
       .filter(at => ScrapeHorizon.includes(today)(at.dateTime.toLocalDate)).sortBy(_.dateTime)
     val (printedTitle, titleCertificate) = folder.safeName.getOrElse(throw new IllegalArgumentException("the folder has no FolderSafeName — the box office changed")).plain match {
-      case CertifiedTitle(title, certificate) => (title, AgeRating.normalize(certificate))
+      case CertifiedTitle(title, certificate) => (title.nn, AgeRating.normalize(certificate.nn)) // `.nn`: the pattern's groups bound here are mandatory
       case title                              => (title, None)
     }
     val main = Jsoup.parseBodyFragment(folder.webCopyMain.getOrElse(""))
@@ -87,7 +87,7 @@ object MonadBoxOfficeParser {
 
   /** The JSON a page assigns to a variable of its own (`var _Folder = {…};`), one line each. */
   private def embedded(html: String, name: String): String =
-    s"""var $name = (.+);""".r.findFirstMatchIn(html).map(_.group(1))
+    s"""var $name = (.+);""".r.findFirstMatchIn(html).map(_.group(1).nn) // `.nn`: the group is mandatory
       .getOrElse(throw new IllegalArgumentException(s"the page embeds no $name — the box office changed"))
 
   /** The page's embedded variable as an `A`, none when it is none. */

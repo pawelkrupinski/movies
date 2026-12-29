@@ -48,7 +48,7 @@ object AvenueBelfastParser {
       showtimes  = showtimes,
       trailerUrl = container.select("[onclick*=showTrailer]").asScala.flatMap(el => Trailer.findFirstMatchIn(el.attr("onclick"))).headOption
         .flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=${id.group(1)}")),
-      ageRating  = container.select(".OMP_ratingRunningSection img[title]").asScala.flatMap(img => Rating.findFirstMatchIn(img.attr("title"))).headOption.map(_.group(1)).flatMap(AgeRating.normalize))
+      ageRating  = container.select(".OMP_ratingRunningSection img[title]").asScala.flatMap(img => Rating.findFirstMatchIn(img.attr("title"))).headOption.map(_.group(1).nn).flatMap(AgeRating.normalize)) // `.nn`: the group is mandatory
   }
 
   /** One day's showings: each booking link with its time, and its picture and event type as formats beyond plain "2D". */

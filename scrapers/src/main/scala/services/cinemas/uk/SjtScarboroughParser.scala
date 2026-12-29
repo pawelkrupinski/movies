@@ -39,7 +39,7 @@ object SjtScarboroughParser {
       for
         link  <- Option(article.selectFirst("h3 a[href]"))
         name   = link.text.collapsedSpaces if name.nonEmpty
-      yield Card(link.attr("href"), titleOf(name), Certified.findFirstMatchIn(name).map(_.group(2)),
+      yield Card(link.attr("href"), titleOf(name), Certified.findFirstMatchIn(name).map(_.group(2).nn), // `.nn`: the group is mandatory
                    Option(article.selectFirst("img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty))
     }
   }
@@ -62,7 +62,7 @@ object SjtScarboroughParser {
   private def movie(card: Card, doc: org.jsoup.nodes.Document, url: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val facts = doc.select("div.max-w-md span.text-brand-blue").asScala.map(_.text.trim)
     CinemaMovie(
-      movie      = Movie(title = card.title, runtimeMinutes = facts.flatMap(runtime).headOption, releaseYear = TitleYear.findFirstMatchIn(card.title).map(_.group(1).toInt)),
+      movie      = Movie(title = card.title, runtimeMinutes = facts.flatMap(runtime).headOption, releaseYear = TitleYear.findFirstMatchIn(card.title).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       cinema     = cinema,
       posterUrl  = card.posterUrl,
       filmUrl    = Some(url),
@@ -75,7 +75,7 @@ object SjtScarboroughParser {
 
   private def runtime(text: String): Option[Int] = text match {
     case HoursMinutes(hours, minutes) => ScrapeRuntime.minutesOf(hours, minutes)
-    case OnlyMinutes(minutes)         => minutes.toIntOption.filter(_ > 0)
+    case OnlyMinutes(minutes)         => minutes.nn.toIntOption.filter(_ > 0) // `.nn`: the bound group is mandatory
     case _                            => None
   }
 }

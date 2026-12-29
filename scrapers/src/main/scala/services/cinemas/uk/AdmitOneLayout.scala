@@ -103,7 +103,7 @@ private[uk] object AdmitOneSlot {
 
   /** The film's running time, as the card prints it ("Running time: 117 mins", "Run Time: 165 mins."). */
   def runtimeMinutes(card: Element): Option[Int] =
-    Runtime.findFirstMatchIn(card.text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
+    Runtime.findFirstMatchIn(card.text).flatMap(m => m.group(1).nn.toIntOption).filter(_ > 0) // `.nn`: the group is mandatory
 
   /** What a layout found in a film's card: the `poster` and `link` elements, and the age rating as it read it. */
   final case class Found(poster: Option[Element], link: Option[Element], ageRating: Option[String])

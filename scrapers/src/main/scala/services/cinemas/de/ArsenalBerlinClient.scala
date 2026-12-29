@@ -123,9 +123,9 @@ object ArsenalBerlinClient {
     dateText match {
       case DayAndClock(day, month, hour, minute) =>
         for
-          monthDay <- ScrapeDates.monthDay(day.toInt, month.toInt)
+          monthDay <- ScrapeDates.monthDay(day.nn.toInt, month.nn.toInt) // `.nn`: the pattern's groups bound here are mandatory
           date     <- ScrapeDates.upcomingDate(monthDay, today)
-          time     <- ScrapeClock.clock(hour, minute)
+          time     <- ScrapeClock.clock(hour.nn, minute.nn) // `.nn`: the pattern's groups bound here are mandatory
         yield date.atTime(time)
       case _ => None
     }
@@ -192,7 +192,7 @@ object ArsenalBerlinClient {
     case _         => None
   }
   private def minutes(s: String): Option[Int] = s match {
-    case Minutes(m) => m.toIntOption.filter(_ > 0)
+    case Minutes(m) => m.nn.toIntOption.filter(_ > 0) // `.nn`: the bound group is mandatory
     case _          => None
   }
   private def list(s: Option[String]): Seq[String] = s.toSeq.flatMap(ScraperParse.commaItems)

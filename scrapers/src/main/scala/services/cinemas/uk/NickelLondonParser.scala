@@ -48,12 +48,12 @@ object NickelLondonParser {
 
   private def movie(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val credits = Option(card.selectFirst("p.italic")).flatMap(p => Credits.findFirstMatchIn(p.text))
-    val (countries, directors) = credits.fold((Seq.empty[String], Seq.empty[String]))(m => countriesAndDirectors(m.group(2)))
+    val (countries, directors) = credits.fold((Seq.empty[String], Seq.empty[String]))(m => countriesAndDirectors(m.group(2).nn)) // `.nn`: the group is mandatory
     CinemaMovie(
       movie     = Movie(
         title          = title,
-        runtimeMinutes = Minutes.findFirstMatchIn(card.text).map(_.group(1).toInt).filter(_ > 0),
-        releaseYear    = credits.map(_.group(1).toInt),
+        runtimeMinutes = Minutes.findFirstMatchIn(card.text).map(_.group(1).nn.toInt).filter(_ > 0), // `.nn`: the group is mandatory
+        releaseYear    = credits.map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
         countries      = countries),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
@@ -79,7 +79,7 @@ object NickelLondonParser {
     Day.findFirstMatchIn(text).flatMap { m =>
       for
         weekday <- DayOfWeek.values.find(_.name.equalsIgnoreCase(m.group(1)))
-        monthDay <- ScrapeDates.monthDay(m.group(2).toInt, m.group(3).toInt)
+        monthDay <- ScrapeDates.monthDay(m.group(2).nn.toInt, m.group(3).nn.toInt) // `.nn`: the groups read here are mandatory
         date     <- ScrapeDates.upcomingDate(monthDay, today, Period.ZERO) if date.getDayOfWeek == weekday
       yield date
     }

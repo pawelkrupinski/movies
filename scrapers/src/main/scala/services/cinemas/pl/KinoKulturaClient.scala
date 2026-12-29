@@ -57,7 +57,7 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
   /** Each programme day's poster-page URL, as the main page's posters script names them under its nonce: none when it
    *  names no nonce or no day. */
   private def dayUrls(main: String): Seq[String] =
-    NoncePat.findFirstMatchIn(main).map(_.group(1)).filter(_.nonEmpty).toSeq.flatMap { nonce =>
+    NoncePat.findFirstMatchIn(main).map(_.group(1).nn).filter(_.nonEmpty).toSeq.flatMap { nonce => // `.nn`: the group is mandatory
       DatePat.findAllMatchIn(main).map(_.group(1)).toSeq.distinct.map(date => s"$PostersUrl?ajax=1&u_time=$nonce&rep_date=$date")
     }
 
@@ -73,11 +73,11 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
     }.toMap
 
     MoviePat.findAllMatchIn(html).toSeq.flatMap { m =>
-      val filmId = m.group(1)
-      val date   = m.group(4)
+      val filmId = m.group(1).nn // `.nn`: the group is mandatory
+      val date   = m.group(4).nn // `.nn`: the group is mandatory
       byId.get(filmId).filter(_._1.nonEmpty).flatMap { case (title, poster) =>
-        ScraperParse.isoDateTime(s"${date}T${pad(m.group(2))}:${pad(m.group(3))}:00").map { dt =>
-          val room = m.group(5) match { case "0" => Some("Kultura"); case "1" => Some("Rejs"); case _ => None }
+        ScraperParse.isoDateTime(s"${date}T${pad(m.group(2).nn)}:${pad(m.group(3).nn)}:00").map { dt => // `.nn`: the groups read here are mandatory
+          val room = m.group(5).nn match { case "0" => Some("Kultura"); case "1" => Some("Rejs"); case _ => None } // `.nn`: the group is mandatory
           RawSlot(SiteFilmId(filmId), title, dt, room, BookingFmt(date), poster)
         }
       }

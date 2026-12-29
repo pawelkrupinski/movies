@@ -47,5 +47,5 @@ object AdmitOneTimesParser {
     AdmitOneSlot.Found(
       poster    = Option(card.selectFirst("img[src]")),
       link      = Option(card.selectFirst("h3 a[href]")),
-      ageRating = Rating.findFirstMatchIn(card.text).flatMap(m => AgeRating.normalize(m.group(1))))
+      ageRating = Rating.findFirstMatchIn(card.text).flatMap(m => AgeRating.normalize(m.group(1).nn))) // `.nn`: the group is mandatory
 }

@@ -27,7 +27,7 @@ object JacroSiteParser {
 
   /** The plugin's `admin-ajax.php` URL, from the home page. */
   def ajaxUrl(home: String): String =
-    AjaxUrl.findFirstMatchIn(home).map(_.group(1).replace("\\/", "/"))
+    AjaxUrl.findFirstMatchIn(home).map(_.group(1).nn.replace("\\/", "/")) // `.nn`: the group is mandatory
       .getOrElse(throw new IllegalStateException("no 'ajax_url' on the Jacro home page — the plugin changed"))
 
   /** The film pages the full schedule links, once each, as the site serves them (`https`); the home page's own links when the plugin's answer failed. */

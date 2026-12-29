@@ -88,8 +88,8 @@ object PrahaClient {
    *  screenings, so the default 60-day grace is generous. */
   private def parseStamp(stamp: String, today: LocalDate): Option[LocalDateTime] =
     StampPat.findFirstMatchIn(stamp).flatMap { m =>
-      ScrapeDates.polishMonthAbbrev(m.group(2)).flatMap { month =>
-        val day = m.group(1).toInt
+      ScrapeDates.polishMonthAbbrev(m.group(2).nn).flatMap { month => // `.nn`: the group is mandatory
+        val day = m.group(1).nn.toInt // `.nn`: the group is mandatory
         val date = Option(m.group(3)) match {
           case Some(year) => ScrapeDates.date(year.toInt, month, day)
           case None       => TimeValue.of(MonthDay.of(month, day)).flatMap(ScrapeDates.upcomingDate(_, today))

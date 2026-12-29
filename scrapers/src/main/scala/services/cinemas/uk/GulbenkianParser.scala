@@ -51,8 +51,8 @@ object GulbenkianParser {
     yield Listed(
       title          = title,
       page           = page,
-      certificate    = facts.collectFirst { case Certificate(rating) => rating }.flatMap(AgeRating.normalize),
-      runtimeMinutes = facts.collectFirst { case Duration(minutes) => minutes.toInt }.filter(_ > 0),
+      certificate    = facts.collectFirst { case Certificate(rating) => rating.nn }.flatMap(AgeRating.normalize), // `.nn`: the bound group is mandatory
+      runtimeMinutes = facts.collectFirst { case Duration(minutes) => minutes.nn.toInt }.filter(_ > 0), // `.nn`: the bound group is mandatory
       showtimes      = showtimes)
   }
 

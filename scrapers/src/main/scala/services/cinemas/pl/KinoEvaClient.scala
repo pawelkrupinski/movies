@@ -56,7 +56,7 @@ object KinoEvaClient {
     val document = Jsoup.parse(html, RepertoireUrl)
     // Headers and tables in document order; each table belongs to the header before it.
     val slots = ScrapeDates.underDayHeaders(document.select("h2.title, table.table_theater").asScala) {
-      case h2 if h2.tagName == "h2" => DayHeader.findFirstMatchIn(h2.text).flatMap(m => ScrapeDates.parseDayMonthYear(m.matched))
+      case h2 if h2.tagName == "h2" => DayHeader.findFirstMatchIn(h2.text).flatMap(m => ScrapeDates.parseDayMonthYear(m.matched.nn)) // `.nn`: a match's whole text is never null
     }((table, date) => table.select("td.c1").asScala.toSeq.flatMap(slotOf(_, date)))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>

@@ -51,7 +51,7 @@ object CapitolHorshamParser {
     val heading = Option(doc.selectFirst("h1")).map(_.ownText.collapsedSpaces).filter(_.nonEmpty)
     val title   = heading.map(Certified.replaceFirstIn(_, ""))
     // The certificate is the title's rating icon or, on an event without one, the "(12A)" its title ends with.
-    val rating  = Option(doc.selectFirst("h1 img.bbfc-rating")).map(_.attr("alt").stripPrefix("Age rating ")).orElse(heading.flatMap(Certified.findFirstMatchIn(_).map(_.group(1)))).flatMap(AgeRating.normalize)
+    val rating  = Option(doc.selectFirst("h1 img.bbfc-rating")).map(_.attr("alt").stripPrefix("Age rating ")).orElse(heading.flatMap(Certified.findFirstMatchIn(_).map(_.group(1).nn))).flatMap(AgeRating.normalize) // `.nn`: the group is mandatory
     title.flatMap(name => BookedSlot.oneFilm(slots, name)(movie(name, rating, doc, page, _, cinema)))
   }
 
@@ -65,7 +65,7 @@ object CapitolHorshamParser {
       filmUrl    = Some(doc.location),
       synopsis   = Some(synopsis(doc)).filter(_.nonEmpty),
       cast       = lines.find(_.startsWith("CAST ")).toSeq.flatMap(_.stripPrefix("CAST ").split(",").toSeq).map(_.trim).filter(_.nonEmpty),
-      director   = lines.collectFirst { case DirectorLine(names) => names }.toSeq.flatMap(_.split(",").toSeq).map(_.trim).filter(_.nonEmpty),
+      director   = lines.collectFirst { case DirectorLine(names) => names.nn }.toSeq.flatMap(_.split(",").toSeq).map(_.trim).filter(_.nonEmpty), // `.nn`: the bound group is mandatory
       showtimes  = showtimes,
       trailerUrl = Trailer.findFirstIn(html),
       ageRating  = rating)

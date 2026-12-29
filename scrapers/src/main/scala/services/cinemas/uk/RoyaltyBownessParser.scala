@@ -45,7 +45,7 @@ object RoyaltyBownessParser {
       director   = people(block, "Director"),
       showtimes  = showtimes,
       trailerUrl = Option(block.selectFirst("a[data-modal-toggle=trailer-modal]")).map(_.attr("data-url")).flatMap(ScraperParse.canonicalTrailer),
-      ageRating  = Option(block.selectFirst("img[src*=/ratings/]")).flatMap(img => Badge.findFirstMatchIn(img.attr("src"))).map(_.group(1).toUpperCase(Locale.ROOT))))
+      ageRating  = Option(block.selectFirst("img[src*=/ratings/]")).flatMap(img => Badge.findFirstMatchIn(img.attr("src"))).map(_.group(1).nn.toUpperCase(Locale.ROOT)))) // `.nn`: the group is mandatory
   }
 
   /** A button's showing: its `data-film` ends with the printed day (a year included) and the 24-hour time. */
@@ -66,5 +66,5 @@ object RoyaltyBownessParser {
 
   /** The year in brackets straight after the title the synopsis opens with. */
   private def yearOf(title: String, synopsis: String): Option[Int] =
-    s"""(?i)^${java.util.regex.Pattern.quote(title)}\\s*\\((\\d{4})\\)""".r.findFirstMatchIn(synopsis).map(_.group(1).toInt)
+    s"""(?i)^${java.util.regex.Pattern.quote(title)}\\s*\\((\\d{4})\\)""".r.findFirstMatchIn(synopsis).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
 }

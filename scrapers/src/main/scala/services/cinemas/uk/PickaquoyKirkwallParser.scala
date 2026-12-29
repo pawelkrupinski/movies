@@ -46,7 +46,7 @@ object PickaquoyKirkwallParser {
 
   /** The certificate a listing block or a film page states as its `div.certificate`'s class ("c-12a"). */
   private def certificateOf(element: Element): Option[String] =
-    Option(element.selectFirst("div.certificate")).flatMap(cert => Certificate.findFirstMatchIn(cert.className)).map(_.group(1)).flatMap(AgeRating.normalize)
+    Option(element.selectFirst("div.certificate")).flatMap(cert => Certificate.findFirstMatchIn(cert.className)).map(_.group(1).nn).flatMap(AgeRating.normalize) // `.nn`: the group is mandatory
 
   private def showingsOf(block: Element, today: LocalDate, booking: Option[String]): Seq[Showtime] = {
     val text = Option(block.selectFirst("div.movie-times")).map(_.text.plain).getOrElse("")
@@ -64,7 +64,7 @@ object PickaquoyKirkwallParser {
 
   private def timesOf(text: String): Seq[(LocalTime, Option[String])] =
     Time.findAllMatchIn(text).toSeq.flatMap { printed =>
-      TimeValue.of(LocalTime.of(printed.group(1).take(2).toInt, printed.group(1).drop(2).toInt)).map(_ -> Option(printed.group(2)).map(_.plain))
+      TimeValue.of(LocalTime.of(printed.group(1).nn.take(2).toInt, printed.group(1).nn.drop(2).toInt)).map(_ -> Option(printed.group(2)).map(_.plain)) // `.nn`: the groups read here are mandatory
     }
 
   /** A film's own page: the running time, trailer and synopsis. */

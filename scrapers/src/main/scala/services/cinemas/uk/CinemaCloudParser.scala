@@ -52,7 +52,7 @@ object CinemaCloudParser {
       slug   = link.attr("href").stripPrefix("/film/")
       title  = link.text.plain
       if title.nonEmpty
-      cert   = Option(row.selectFirst("img[alt^='BBFC Cert']")).map(_.attr("alt").plain).collect { case Certificate(rating) => rating }.flatMap(AgeRating.normalize)
+      cert   = Option(row.selectFirst("img[alt^='BBFC Cert']")).map(_.attr("alt").plain).collect { case Certificate(rating) => rating.nn }.flatMap(AgeRating.normalize) // `.nn`: the bound group is mandatory
       button <- row.select("a.btn").asScala.toSeq
       start  <- Option(button.selectFirst(".btn-times-fs")).flatMap(time => ScrapeClock.atClock(date, time.text.plain))
     yield Slot(slug, title, cert, start, Some(button.attr("abs:href")).filter(_.nonEmpty), formatOf(button)))

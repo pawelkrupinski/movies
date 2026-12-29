@@ -118,7 +118,7 @@ private[cinemas] object ScraperParse {
 
   /** The first "<n> min(s/utes)" in `text` ("105 mins", "158 minutes"): a running time, positive or none. */
   def minutesIn(text: String): Option[Int] =
-    MinutesText.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
+    MinutesText.findFirstMatchIn(text).flatMap(m => m.group(1).nn.toIntOption).filter(_ > 0) // `.nn`: the group is mandatory
 
   // A JSON feed's string field, trimmed; a missing, non-string or blank one as none (JsonScalars.text).
   export JsonScalars.text as jsonText
@@ -138,7 +138,7 @@ private[cinemas] object ScraperParse {
 
   /** The first four digits in a row in `s`: a production-year or premiere-date field's year, unchecked for range
    *  ([[yearIn]] admits 19xx/20xx only). */
-  def firstFourDigitsIn(s: String): Option[Int] = FourDigits.findFirstMatchIn(s).map(_.group(1).toInt)
+  def firstFourDigitsIn(s: String): Option[Int] = FourDigits.findFirstMatchIn(s).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
 
   /** A production year standing as a word of its own (19xx or 20xx): "Polska 2024" holds one, "12024" or "20245" none. */
   val YearToken: scala.util.matching.Regex = """\b(?:19|20)\d{2}\b""".r

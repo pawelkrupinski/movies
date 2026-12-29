@@ -63,9 +63,9 @@ object HailshamPavilionParser {
   def billing(raw: String): Billing = {
     val title = raw.plain
     title match {
-      case Dash(film, note) if note.contains("Relaxed Screening") || note.contains("Kids 4 A Quid") =>
-        Billing(film, note.split("&").map(_.plain).filter(_.nonEmpty).toList)
-      case Presenter(film) => Billing(film, Nil)
+      case Dash(film, note) if note.nn.contains("Relaxed Screening") || note.nn.contains("Kids 4 A Quid") => // `.nn`: the pattern's groups bound here are mandatory
+        Billing(film.nn, note.nn.split("&").map(_.plain).filter(_.nonEmpty).toList) // `.nn`: the pattern's groups bound here are mandatory
+      case Presenter(film) => Billing(film.nn, Nil) // `.nn`: the bound group is mandatory
       case other           => Billing(other, Nil)
     }
   }
@@ -76,7 +76,7 @@ object HailshamPavilionParser {
     val facts     = Option(page.selectFirst(".subtitle h3"))
     val factsText = facts.map(_.text.plain).getOrElse("")
     val (year, runtime) = factsText match {
-      case Header(year, rest) => (Option(year).map(_.toInt), rest.hoursAndMinutes)
+      case Header(year, rest) => (Option(year).map(_.toInt), rest.nn.hoursAndMinutes) // `.nn`: the bound group is mandatory
       case _                  => (None, None)
     }
     val credits = creditsOf(page)
@@ -98,16 +98,16 @@ object HailshamPavilionParser {
   private def ownShowing(subtitle: String): Option[LocalDateTime] =
     SingleDay.findFirstMatchIn(subtitle).flatMap(printed =>
       for
-        parsed <- DayText.findFirstMatchIn(printed.group(1))
+        parsed <- DayText.findFirstMatchIn(printed.group(1).nn) // `.nn`: the group is mandatory
         date   <- dayOf(parsed)
         time   <- ScrapeClock.meridiemClockAt(printed, 2, 4)
       yield date.atTime(time))
 
   private def dayOf(day: scala.util.matching.Regex.Match): Option[LocalDate] =
     for
-      month    <- ScrapeDates.englishMonth(day.group(2))
-      dayMonth <- ScrapeDates.monthDay(day.group(1).toInt, month)
-    yield dayMonth.atYear(day.group(3).toInt)
+      month    <- ScrapeDates.englishMonth(day.group(2).nn) // `.nn`: the group is mandatory
+      dayMonth <- ScrapeDates.monthDay(day.group(1).nn.toInt, month) // `.nn`: the group is mandatory
+    yield dayMonth.atYear(day.group(3).nn.toInt) // `.nn`: the group is mandatory
 
   /** The "Starring:", "Director(s):" ... facts, each a title element followed by its data. */
   private def creditsOf(page: org.jsoup.nodes.Document): Map[String, String] =

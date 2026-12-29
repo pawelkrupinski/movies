@@ -82,7 +82,7 @@ object KinoStylowyClient {
   private[pl] def programmedDays(page: Document): Seq[LocalDate] =
     page.select("a[href*='rep_date=']").asScala.toSeq
       .flatMap(a => RepDate.findFirstMatchIn(a.attr("href")))
-      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1).nn)) // `.nn`: the group is mandatory
       .distinct
 
   private[pl] def parse(pages: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {

@@ -30,7 +30,7 @@ object RedCarpetBartonParser {
   /** One film page as the film it shows, none when it is no film (no running time) or has no screening left. */
   def film(html: String, pageUrl: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page      = Jsoup.parse(html, pageUrl)
-    val facts     = page.select("span.BlackText").asScala.flatMap(span => Label.findFirstMatchIn(span.text.plain).map(found => found.group(1) -> found.group(2).plain)).toMap
+    val facts     = page.select("span.BlackText").asScala.flatMap(span => Label.findFirstMatchIn(span.text.plain).map(found => found.group(1).nn -> found.group(2).nn.plain)).toMap // `.nn`: the groups read here are mandatory
     val format    = facts.get("Format").filter(printed => printed.nonEmpty && printed != "2D").toList
     val showtimes = page.select("table[id$=grdDates_0] tr").asScala.toSeq.flatMap(showing(_, today, format))
       .filter(showing => ScrapeHorizon.includes(today)(showing.dateTime.toLocalDate)).distinct.sortBy(_.dateTime)

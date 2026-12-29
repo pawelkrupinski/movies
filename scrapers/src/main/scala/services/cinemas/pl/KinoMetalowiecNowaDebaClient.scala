@@ -108,7 +108,7 @@ object KinoMetalowiecNowaDebaClient {
       ScrapeDates.underDayHeaders(ScraperParse.linesOf(p)) {
         case line @ DayHeader(_, _) => ScrapeDates.parseDayMonth(line).flatMap(ScrapeDates.upcomingDate(_, today))
       } {
-        case (Screening(time, title), date) => ScrapeClock.parseHHmm(time).map(tm => RawSlot(title.trim, LocalDateTime.of(date, tm)))
+        case (Screening(time, title), date) => ScrapeClock.parseHHmm(time.nn).map(tm => RawSlot(title.nn.trim, LocalDateTime.of(date, tm))) // `.nn`: the pattern's groups bound here are mandatory
         case _                              => None
       }
     }
@@ -154,7 +154,7 @@ object KinoMetalowiecNowaDebaClient {
         age       = fields.get(AgeLabel).flatMap(AgeYears.findFirstMatchIn).map(m => s"${m.group(1)}+"),
         trailer   = widgets.filter(_.hasClass("elementor-widget-video"))
                       .flatMap(w => YouTubeUrl.findFirstMatchIn(w.attr("data-settings")))
-                      .flatMap(m => ScraperParse.canonicalTrailer(m.group(1).replace("\\/", "/")))
+                      .flatMap(m => ScraperParse.canonicalTrailer(m.group(1).nn.replace("\\/", "/"))) // `.nn`: the group is mandatory
                       .headOption
       )
     }

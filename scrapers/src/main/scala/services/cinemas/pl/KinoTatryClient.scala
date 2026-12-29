@@ -85,7 +85,7 @@ object KinoTatryClient {
     ListingFacts(
       directors = row("Reżyseria").toSeq.flatMap(ScraperParse.commaItems),
       countries = row("Produkcja").toSeq.flatMap(ScraperParse.commaItems),
-      year      = row("Premiera").flatMap(YearPat.findFirstMatchIn).map(_.group(1).toInt),
+      year      = row("Premiera").flatMap(YearPat.findFirstMatchIn).map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
       runtime   = row("Czas trwania").flatMap(ScrapeRuntime.hoursMinutesRuntime),
       genres    = ScraperParse.genreNames(row("Gatunek").toSeq.flatMap(ScraperParse.commaItems)),
       ageRating = Option(page.selectFirst("div.circle")).map(_.text.trim).filter(_.matches("""\d{1,2}\+""")),
@@ -121,7 +121,7 @@ object KinoTatryClient {
       .flatMap(ScrapeDates.parseDate)
       .filter(_ >= today)
     date.toSeq.flatMap { d =>
-      TimePat.findAllMatchIn(li.ownText).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
+      TimePat.findAllMatchIn(li.ownText).flatMap(m => ScrapeClock.parseHHmm(m.group(1).nn)) // `.nn`: the group is mandatory
         .map(t => Showtime(LocalDateTime.of(d, t), bookingUrl = None)).toSeq
     }
   }

@@ -42,16 +42,16 @@ object BridlingtonForumParser {
     val found = page.select("div.moviecardcinema, div.moviecardcinemacoming").asScala.toSeq.flatMap { card =>
       Option(card.selectFirst("div.moviename")).map(_.text.collapsedSpaces).filter(_.nonEmpty).map { name =>
         val (title, certificate) = name match {
-          case Named(title, certificate) => (title.trim, AgeRating.normalize(certificate))
+          case Named(title, certificate) => (title.nn.trim, AgeRating.normalize(certificate.nn)) // `.nn`: the pattern's groups bound here are mandatory
           case other                     => (other.replaceFirst("(?i)\\s*BOOK NOW!$", "").trim, None)
         }
         Card(
           title       = title,
           certificate = certificate,
-          posterUrl   = Option(card.selectFirst("[style*=background-image]")).flatMap(el => Background.findFirstMatchIn(el.attr("style"))).map(_.group(1).trim).filter(_.nonEmpty),
+          posterUrl   = Option(card.selectFirst("[style*=background-image]")).flatMap(el => Background.findFirstMatchIn(el.attr("style"))).map(_.group(1).nn.trim).filter(_.nonEmpty), // `.nn`: the group is mandatory
           trailerUrl  = Option(card.selectFirst("a.playimgwrapcinema[href^=https://www.youtube.com/watch]")).map(_.attr("href").trim),
           pageUrl     = Option(card.selectFirst("a.eyeimgwrapcinema[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
-          ticketFilm  = Option(card.selectFirst("a.moviescms[href]")).flatMap(link => TicketFilm.findFirstMatchIn(link.attr("href"))).map(_.group(1)))
+          ticketFilm  = Option(card.selectFirst("a.moviescms[href]")).flatMap(link => TicketFilm.findFirstMatchIn(link.attr("href"))).map(_.group(1).nn)) // `.nn`: the group is mandatory
       }
     }
     require(found.nonEmpty, s"no film card on the Forum's cinema page $base — the site changed")
@@ -78,7 +78,7 @@ object BridlingtonForumParser {
     val page = Jsoup.parse(html)
     page.select("div.start-performance-box").asScala.toSeq.flatMap { box =>
       for
-        id <- box.select("a.showtime-button").asScala.headOption.flatMap(button => Launch.findFirstMatchIn(button.className)).map(_.group(1))
+        id <- box.select("a.showtime-button").asScala.headOption.flatMap(button => Launch.findFirstMatchIn(button.className)).map(_.group(1).nn) // `.nn`: the group is mandatory
       yield id -> (for
         label  <- box.select("div.col-md-4.row").asScala.toSeq
         day    <- AdmitOneScheduleParser.dayOf(label.text, today).toSeq if ScrapeHorizon.includes(today)(day)

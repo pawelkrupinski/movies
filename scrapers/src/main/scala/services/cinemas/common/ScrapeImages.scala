@@ -12,7 +12,7 @@ private[cinemas] object ScrapeImages {
   /** The URL inside a CSS `url(...)` value, unwrapping `'`, `"` or `&quot;`
     * quoting. `None` when `s` holds no `url(...)`. */
   def cssUrl(s: String): Option[String] =
-    CssUrl.findFirstMatchIn(s).map(_.group(1))
+    CssUrl.findFirstMatchIn(s).map(_.group(1).nn) // `.nn`: the group is mandatory
 
   /** The absolute URL an image element's `attribute` names, or `None` when the attribute is missing
     * or blank. jsoup's `abs:` resolves a BLANK value to the page's own URL, so `<img src="">` (every
@@ -40,7 +40,7 @@ private[cinemas] object ScrapeImages {
     * through `java.net.URI`, which refuses the unencoded space of a file name like Kino Kika's
     * `/uploads/event/3567/FMSB plakat PL_HQ.jpg` (as browsers fetch it, so do we). */
   def namesAFile(url: String): Boolean = url match {
-    case AbsoluteUrlPath(path) => path.nonEmpty && !path.endsWith("/")
+    case AbsoluteUrlPath(path) => path.nn.nonEmpty && !path.nn.endsWith("/") // `.nn`: the pattern's groups bound here are mandatory
     case _                     => false
   }
 

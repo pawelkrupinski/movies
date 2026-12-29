@@ -302,7 +302,7 @@ object MsiClient {
    *  `FormatTags.extractFormatTags` — a cross-client concern, not MSI-specific.) */
   private[cinemas] def cleanTitle(raw: String): (String, List[String]) = {
     val (film, tailTokens) = DistributorTail.findFirstMatchIn(raw) match {
-      case Some(m) => (raw.substring(0, m.start), (m.group(1) +: Option(m.group(2)).orElse(Option(m.group(3))).toSeq).flatMap(versionToken).toList)
+      case Some(m) => (raw.substring(0, m.start), (m.group(1).nn +: Option(m.group(2)).orElse(Option(m.group(3))).toSeq).flatMap(versionToken).toList) // `.nn`: the group is mandatory
       case None    => (raw, Nil)
     }
     val (stripped, tokens) = FormatTags.extractFormatTags(film)

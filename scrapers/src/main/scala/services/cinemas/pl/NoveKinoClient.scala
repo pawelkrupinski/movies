@@ -42,7 +42,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val today = HttpRead.page(http, s"$CinemaUrl/repertuar.php")
-    val dates = DatePat.findAllMatchIn(today).map(_.group(1)).toSeq.distinct
+    val dates = DatePat.findAllMatchIn(today).map(_.group(1).nn).toSeq.distinct // `.nn`: the group is mandatory
     val htmls = today +:
       ListingPages.readMore("nove-kino-days", dates, (d: String) => s"$CinemaUrl/repertuar.php?data=$d", maxConcurrent = 1)(HttpRead.page(http, _)).map(_._2)
 
@@ -77,7 +77,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
   private def parsePage(html: String): Seq[RawSlot] =
     Jsoup.parse(html).select("tr.repertoire-movie-tr").asScala.toSeq.flatMap { row =>
       val link = Option(row.selectFirst("div.repertoire-movie-title a"))
-      val id   = link.flatMap(a => FilmIdPat.findFirstMatchIn(a.attr("href")).map(_.group(1)))
+      val id   = link.flatMap(a => FilmIdPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn)) // `.nn`: the group is mandatory
       val parsed = link.map(_.text.trim).filter(_.nonEmpty).map(FormatTags.extractFormatTags)
       (id, parsed) match {
         case (Some(filmId), Some((t, fmt))) =>
@@ -109,7 +109,7 @@ object NoveKinoClient {
 
   /** Pull the text after a `Label:` token out of the description blob. */
   def after(desc: String, label: String): Option[String] =
-    s"(?i)$label:\\s*([^\\n]+?)(?:\\s{2,}|gatunek:|produkcja:|$$)".r.findFirstMatchIn(desc).map(_.group(1).trim).filter(_.nonEmpty)
+    s"(?i)$label:\\s*([^\\n]+?)(?:\\s{2,}|gatunek:|produkcja:|$$)".r.findFirstMatchIn(desc).map(_.group(1).nn.trim).filter(_.nonEmpty) // `.nn`: the group is mandatory
 
 
 

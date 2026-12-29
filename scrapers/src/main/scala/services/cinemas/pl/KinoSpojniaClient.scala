@@ -75,7 +75,7 @@ object KinoSpojniaClient {
 
   private[cinemas] def parseGrayMeta(line: String): GrayMeta = {
     val tokens  = ScraperParse.commaItems(line)
-    val runtime = tokens.iterator.flatMap(t => RuntimeTokenPat.findFirstMatchIn(t)).map(_.group(1).toInt).nextOption()
+    val runtime = tokens.iterator.flatMap(t => RuntimeTokenPat.findFirstMatchIn(t)).map(_.group(1).nn.toInt).nextOption() // `.nn`: the group is mandatory
     val yearIdx = tokens.indexWhere(t => YearTokenPat.matches(t))
     if yearIdx < 0 then GrayMeta(runtime = runtime)
     else {
@@ -98,7 +98,7 @@ object KinoSpojniaClient {
         time    <- ScrapeClock.parseHHmm(timeStr)
         bookElement   = Option(t.selectFirst("a.kupbilet"))
         date    <- bookElement.flatMap(b => BookingDatePat.findFirstMatchIn(b.attr("href")))
-                     .flatMap(m => ScrapeClock.isoDate(m.group(1)))
+                     .flatMap(m => ScrapeClock.isoDate(m.group(1).nn)) // `.nn`: the group is mandatory
         badges  = t.select("span.dopisek span.repertuarbox").asScala.toSeq.map(_.attr("title"))
       yield RawSlot(
         title    = title,

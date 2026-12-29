@@ -85,7 +85,7 @@ object ArtKinoKrosnoClient {
         case text: TextNode =>
           ScrapeClock.parseHHmm(text.text).foreach(time => { pending = Some(time); versionOpen = false })
           if versionOpen then versionNote.findFirstMatchIn(text.text).foreach { note =>
-            slots.lastOption.foreach(last => slots.update(slots.size - 1, last.copy(format = FormatTags.formatTokensIn(note.group(1)))))
+            slots.lastOption.foreach(last => slots.update(slots.size - 1, last.copy(format = FormatTags.formatTokensIn(note.group(1).nn)))) // `.nn`: the group is mandatory
             versionOpen = false
           }
         case link: Element if link.tagName == "a" && link.attr("href").contains("wydarzenie") =>
@@ -113,8 +113,8 @@ object ArtKinoKrosnoClient {
     for
       header <- Option(p.selectFirst("span[style*=x-large]")).map(_.text)
       m      <- DatePat.findFirstMatchIn(header)
-      month  <- monthOf(m.group(2))
-      date   <- ScrapeDates.monthDay(m.group(1).toInt, month).flatMap(ScrapeDates.upcomingMonthDate(_, today))
+      month  <- monthOf(m.group(2).nn) // `.nn`: the group is mandatory
+      date   <- ScrapeDates.monthDay(m.group(1).nn.toInt, month).flatMap(ScrapeDates.upcomingMonthDate(_, today)) // `.nn`: the group is mandatory
     yield date
 
   /** The month number for a header's month word, falling back to its first

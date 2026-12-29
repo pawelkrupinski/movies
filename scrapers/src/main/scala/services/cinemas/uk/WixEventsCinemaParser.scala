@@ -49,7 +49,7 @@ object WixEventsCinemaParser {
 
   /** The page's screenings from `today` on, one film for each title. A page with no events data is a broken page, not an empty programme: it throws. */
   def films(html: String, origin: String, cinema: Cinema, today: LocalDate, programme: Programme = Programme.Films): Seq[CinemaMovie] = {
-    val bookings = Booking.findAllMatchIn(html.replace("\\/", "/")).map(m => (m.group(2), m.group(3)) -> m.group(1)).toMap
+    val bookings = Booking.findAllMatchIn(html.replace("\\/", "/")).map(m => (m.group(2).nn, m.group(3).nn) -> m.group(1).nn).toMap // `.nn`: the groups read here are mandatory
     val slots = WixEventsClient.scheduledEvents(html).distinctBy(_.idText).flatMap(slot(_, bookings, origin, programme))
     SlotsToMovies.fold(slots.filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate)), _.title, _.showtime)((title, group, showtimes) => movie(title, group, origin, showtimes, cinema, programme))
   }
@@ -84,6 +84,6 @@ object WixEventsCinemaParser {
       filmUrl   = eventPage(event, origin, programme),
       synopsis  = Some(Runtime.replaceAllIn(description, "").trim).filter(_.nonEmpty),
       showtimes = showtimes,
-      ageRating = Certified.findFirstMatchIn(TypedDay.replaceFirstIn(raw, "")).flatMap(m => AgeRating.normalize(m.group(1))))
+      ageRating = Certified.findFirstMatchIn(TypedDay.replaceFirstIn(raw, "")).flatMap(m => AgeRating.normalize(m.group(1).nn))) // `.nn`: the group is mandatory
   }
 }

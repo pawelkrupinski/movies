@@ -74,7 +74,7 @@ object KinoParadoxClient {
       .map(d => ScraperParse.commaItems(d.replaceFirst("(?i)^reż\\.?\\s*", "")))
       .getOrElse(Seq.empty)
     val year    = parts.iterator.flatMap(ScraperParse.yearTokenIn).nextOption()
-    val runtime = parts.iterator.flatMap(p => RuntimePat.findFirstMatchIn(p)).map(_.group(1).toInt).nextOption()
+    val runtime = parts.iterator.flatMap(p => RuntimePat.findFirstMatchIn(p)).map(_.group(1).nn.toInt).nextOption() // `.nn`: the group is mandatory
     // Countries are the leftover part: not the director (reż) part, not the bare
     // year, not the runtime prime. Comma-split, verbatim — canonicalised later
     // in recordCinemaScrape.

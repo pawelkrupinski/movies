@@ -84,7 +84,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
       title   <- Some(a.attr("title").trim.replaceFirst("(?i)\\s*/\\s*(kino|film|z cyklu).*$", "").replaceAll("[„”\"“]", "").trim)
                    .filter(_.nonEmpty)
       m       <- DateTimePat.findFirstMatchIn(element.text)
-      day     <- ScrapeDates.parseDate(m.group(1))
+      day     <- ScrapeDates.parseDate(m.group(1).nn) // `.nn`: the group is mandatory
       time    <- ScrapeClock.clockAt(m, 2)
     yield {
       val poster = Option(element.selectFirst("figure.item-image img[src]")).flatMap(ScrapeImages.largestImageSource)
@@ -113,5 +113,5 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
     document.select("li").asScala.find(_.text.toLowerCase(Locale.ROOT).startsWith(label))
       .map(_.text.replaceFirst(s"(?i)^$label[:\\s]*", "").trim).filter(_.nonEmpty)
 
-  private def yearIn(s: String): Option[Int] = """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)
+  private def yearIn(s: String): Option[Int] = """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
 }

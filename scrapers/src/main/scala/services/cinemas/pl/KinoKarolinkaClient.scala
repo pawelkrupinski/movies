@@ -58,7 +58,7 @@ object KinoKarolinkaClient {
       if heading.contains(FilmMarker)
       timeElement  <- Option(card.selectFirst("time[class*=--date]"))
       date    <- ScrapeClock.isoDate(timeElement.attr("datetime"))
-      time    <- TimePat.findFirstMatchIn(timeElement.text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
+      time    <- TimePat.findFirstMatchIn(timeElement.text).flatMap(m => ScrapeClock.parseHHmm(m.group(1).nn)) // `.nn`: the group is mandatory
       // Headings are "<Film Title> | Kino Karolinka [| <series>]" — the film
       // title is the first pipe-segment; the rest are venue/series tags.
       title    = heading.split("\\|").headOption.getOrElse("").trim if title.nonEmpty

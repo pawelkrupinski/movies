@@ -122,13 +122,13 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
     for
       card    <- Jsoup.parse(lista).select("div.boks").asScala.toSeq
       a       <- Option(card.selectFirst("a.tyt[href^=\"op.s?id=\"]")).orElse(Option(card.selectFirst("a[href^=\"op.s?id=\"]"))).toSeq
-      filmId  <- FilmIdPat.findFirstMatchIn(a.attr("href")).map(_.group(1)).toSeq
+      filmId  <- FilmIdPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn).toSeq // `.nn`: the group is mandatory
       title    = a.text.trim if title.nonEmpty
       row     <- card.select("div.seanserep").asScala.toSeq
       format   = NoweHoryzontyClient.versionOf(row)
       slot    <- row.select("a.xseans[href]").asScala.toSeq
       href     = slot.attr("href")
-      eventId <- NoweHoryzontyClient.EventIdPat.findFirstMatchIn(href).map(_.group(1))
+      eventId <- NoweHoryzontyClient.EventIdPat.findFirstMatchIn(href).map(_.group(1).nn) // `.nn`: the group is mandatory
       time    <- ScrapeClock.parseHHmm(slot.text.trim)
     yield RawSlot(SiteFilmId(filmId), title, SiteEventId(eventId), date.atTime(time), if href.startsWith("http") then href else s"$BaseUrl/$href", format)
 }
@@ -201,7 +201,7 @@ object NoweHoryzontyClient {
     val poster   = Option(document.selectFirst("div.plakat img[src]")).map(_.attr("src"))
                     .filter(_.nonEmpty).map(u => if u.startsWith("http") then u else s"https://www.kinonh.pl/${u.stripPrefix("/")}")
     val cast      = crrow(document, "obsada").toSeq.flatMap(ScraperParse.commaItems)
-    val ageRating = AgeRating.normalize(document.select("h4").asScala.map(_.text).flatMap(AgeInHeading.findFirstMatchIn).map(_.group(1) + "+").headOption)
+    val ageRating = AgeRating.normalize(document.select("h4").asScala.map(_.text).flatMap(AgeInHeading.findFirstMatchIn).map(_.group(1).nn + "+").headOption) // `.nn`: the group is mandatory
     val trailer   = document.select("div[data-video-typ=youtube][data-video-link]").asScala.map(_.attr("data-video-link").trim)
                       .find(_.nonEmpty).flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=$id"))
     FilmDetail(synopsis = synopsis, director = director, cast = cast, runtimeMinutes = runtime, releaseYear = year, originalTitle = original,

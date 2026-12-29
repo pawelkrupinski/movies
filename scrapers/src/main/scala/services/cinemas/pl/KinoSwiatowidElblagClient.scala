@@ -122,8 +122,8 @@ object KinoSwiatowidElblagClient {
   private def metaOf(text: String): Option[(Seq[String], Option[Int], Option[String])] =
     text match {
       case MetaPat(genresPart, runtimeDigits, age) =>
-        val genres = ScraperParse.commaItems(genresPart)
-        Some((genres, runtimeDigits.toIntOption, AgeRating.normalize(age.trim).filter(_.matches("""\d{1,2}\+"""))))
+        val genres = ScraperParse.commaItems(genresPart.nn) // `.nn`: the bound group is mandatory
+        Some((genres, runtimeDigits.nn.toIntOption, AgeRating.normalize(age.nn.trim).filter(_.matches("""\d{1,2}\+""")))) // `.nn`: the pattern's groups bound here are mandatory
       case _ => None
     }
 }

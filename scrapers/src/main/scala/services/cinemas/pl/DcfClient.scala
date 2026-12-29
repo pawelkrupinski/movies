@@ -54,7 +54,7 @@ class DcfClient(protected val http: HttpFetch
       val filmId = element.classNames().asScala.collectFirst { case FilmIdPat(id) => id }
       val title  = Option(element.selectFirst("h3.film__title")).map(_.text.trim).filter(_.nonEmpty)
       for  id <- filmId; t <- title  yield
-        Block(SiteFilmId(id), t, posterOf(element), slotsOf(element))
+        Block(SiteFilmId(id.nn), t, posterOf(element), slotsOf(element)) // `.nn`: the bound group is mandatory
     }
 
     // The same film recurs under several film ids when it plays in more than
@@ -94,7 +94,7 @@ class DcfClient(protected val http: HttpFetch
       val label = Option(item.selectFirst("a.link-absolute")).map(_.attr("aria-label")).getOrElse("")
       AriaPat.findFirstMatchIn(label).flatMap { m =>
         ScrapeDates.parseDateTime(s"${m.group(3)} ${m.group(4)}").map { dt =>
-          val room    = Some(m.group(2).trim).filter(_.nonEmpty)
+          val room    = Some(m.group(2).nn.trim).filter(_.nonEmpty) // `.nn`: the group is mandatory
           val showId  = Option(item.selectFirst("[data-target]")).map(_.attr("data-target"))
                           .flatMap(t => """#repertoir(\d+)""".r.findFirstMatchIn(t).map(_.group(1)))
           RawSlot(dt, room, showId.map(TicketBase + _))

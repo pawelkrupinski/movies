@@ -206,7 +206,7 @@ object WebediaShowtimesPage {
   private def parseRuntime(s: String, market: WebediaMarket): Option[Int] = {
     def part(marker: String): Int =
       s"(\\d+)\\s*${java.util.regex.Pattern.quote(marker)}".r
-        .findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
+        .findFirstMatchIn(s).map(_.group(1).nn.toInt).getOrElse(0) // `.nn`: the group is mandatory
     Some(part(market.hourMarker) * 60 + part(market.minuteMarker)).filter(_ > 0)
   }
 }

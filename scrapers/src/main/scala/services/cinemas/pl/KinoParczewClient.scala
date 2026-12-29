@@ -104,8 +104,8 @@ object KinoParczewClient {
   private def runsIn(entry: Element): Seq[(LocalDate, LocalDate, Seq[LocalTime])] =
     ScraperParse.linesOf(entry).flatMap(l => Run.findFirstMatchIn(l)).flatMap { m =>
       for
-        from <- ScrapeDates.date(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)
-        to   <- ScrapeDates.date(m.group(6).toInt, m.group(5).toInt, m.group(4).toInt)
+        from <- ScrapeDates.date(m.group(3).nn.toInt, m.group(2).nn.toInt, m.group(1).nn.toInt) // `.nn`: the groups read here are mandatory
+        to   <- ScrapeDates.date(m.group(6).nn.toInt, m.group(5).nn.toInt, m.group(4).nn.toInt) // `.nn`: the groups read here are mandatory
       yield {
         val times = Seq(
           ScrapeClock.clockAt(m, 7),

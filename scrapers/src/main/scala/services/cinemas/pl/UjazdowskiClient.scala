@@ -49,7 +49,7 @@ class UjazdowskiClient(
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val main   = HttpRead.page(http, ListingUrl)
-    val navUts = UtPat.findAllMatchIn(main).map(_.group(1)).toSeq
+    val navUts = UtPat.findAllMatchIn(main).map(_.group(1).nn).toSeq // `.nn`: the group is mandatory
 
     // Each day is read once, whether it arrived from the nav or from the walk
     // below — the walk has to parse a day to know whether the programme goes on,
@@ -120,7 +120,7 @@ class UjazdowskiClient(
 
   private def parseDay(html: String, date: java.time.LocalDate): Seq[RawSlot] =
     Jsoup.parse(html).select("a.event-list-day-box").asScala.toSeq.flatMap { a =>
-      val slug  = SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1))
+      val slug  = SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn) // `.nn`: the group is mandatory
       val title = Option(a.selectFirst(".title em")).orElse(Option(a.selectFirst(".title"))).map(_.text.trim).filter(_.nonEmpty)
       val time  = Option(a.selectFirst(".hours")).map(_.text.trim)
                     .flatMap(ScrapeClock.parseHHmm)
@@ -146,7 +146,7 @@ object UjazdowskiClient {
    *  "[Da hong deng long gao gao gua], reż. …" → "Da hong deng long gao gao gua". */
   def originalTitleOf(document: org.jsoup.nodes.Document): Option[String] =
     Option(document.selectFirst("div.event-content-header div.fs-20.max-w")).map(_.text.trim)
-      .flatMap(s => OrigTitlePat.findFirstMatchIn(s).map(_.group(1).trim)).filter(_.nonEmpty)
+      .flatMap(s => OrigTitlePat.findFirstMatchIn(s).map(_.group(1).nn.trim)).filter(_.nonEmpty) // `.nn`: the group is mandatory
 
   final case class Meta(director: Seq[String], countries: Seq[String], year: Option[Int], runtime: Option[Int])
 
@@ -160,7 +160,7 @@ object UjazdowskiClient {
    *  MIX, Kontrewers, Dziwnie być człowiekiem); empty for a film's own page. */
   def programmeOf(document: org.jsoup.nodes.Document): Seq[ProgrammeFilm] = {
     val films = document.select("div.event-info li p").asScala.toSeq.map(_.text.trim).collect {
-      case ProgrammeEntryPat(title, director, year, runtime) => ProgrammeFilm(title.trim, director.trim, year.toInt, runtime.toInt)
+      case ProgrammeEntryPat(title, director, year, runtime) => ProgrammeFilm(title.nn.trim, director.nn.trim, year.nn.toInt, runtime.nn.toInt) // `.nn`: the pattern's groups bound here are mandatory
     }
     if films.sizeIs >= 2 then films else Nil
   }
@@ -175,10 +175,10 @@ object UjazdowskiClient {
   def parseMeta(s: String): Meta =
     MetaPat.findFirstMatchIn(s) match {
       case Some(m) => Meta(
-        director  = ScraperParse.commaItems(m.group(1)),
-        countries = m.group(2).split("[,/]").map(_.trim).filter(_.nonEmpty).toSeq,
-        year      = Some(m.group(3).toInt),
-        runtime   = Some(m.group(4).toInt)
+        director  = ScraperParse.commaItems(m.group(1).nn), // `.nn`: the group is mandatory
+        countries = m.group(2).nn.split("[,/]").map(_.trim).filter(_.nonEmpty).toSeq, // `.nn`: the group is mandatory
+        year      = Some(m.group(3).nn.toInt), // `.nn`: the group is mandatory
+        runtime   = Some(m.group(4).nn.toInt) // `.nn`: the group is mandatory
       )
       case None => Meta(Seq.empty, Seq.empty, None, None)
     }

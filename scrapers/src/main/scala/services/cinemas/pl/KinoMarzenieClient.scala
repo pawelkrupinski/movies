@@ -119,7 +119,7 @@ object KinoMarzenieClient {
   private[cinemas] def sliderDays(html: String): Seq[LocalDate] =
     Jsoup.parse(html, BaseUrl).select("a.item[data-href]").asScala.toSeq
       .flatMap(a => SliderDayPat.findFirstMatchIn(a.attr("data-href")))
-      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1).nn)) // `.nn`: the group is mandatory
       .distinct
 
   private[cinemas] def eventsUrl(date: LocalDate): String =
@@ -163,7 +163,7 @@ object KinoMarzenieClient {
         .filter(_.nonEmpty)
 
       val age = Option(block.selectFirst("span.d-block.color-3.small")).map(_.text).flatMap(_.split("\\|").lift(1))
-        .flatMap(AgePat.findFirstMatchIn).flatMap(m => AgeRating.normalize(m.group(0)))
+        .flatMap(AgePat.findFirstMatchIn).flatMap(m => AgeRating.normalize(m.group(0).nn)) // `.nn`: the group is mandatory
 
       block.select("a.btn.btn-outline-primary[href]").asScala.toSeq.flatMap { a =>
         ScrapeClock.parseHHmm(a.text).map { time =>

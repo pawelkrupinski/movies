@@ -84,7 +84,7 @@ class CytadelaClient(http: HttpFetch
 
   private def rowSlot(item: Element, date: LocalDate): Option[RawSlot] = {
     val link = Option(item.selectFirst("h2.repertoire-item__content__title a[href]"))
-    val slug = link.flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1)))
+    val slug = link.flatMap(a => SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1).nn)) // `.nn`: the group is mandatory
     val title = link.map(_.text.trim).filter(_.nonEmpty)
     val time = Option(item.selectFirst("time.repertoire-item__time")).map(t => Option(t.attr("datetime")).filter(_.nonEmpty).getOrElse(t.text).trim)
                  .flatMap(ScrapeClock.parseHHmm)
@@ -92,10 +92,10 @@ class CytadelaClient(http: HttpFetch
       val genres = item.select("li.repertoire-item__categories__category").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
                      .map(tools.TextNormalization.titleCaseIfAllLower)
       val spans  = item.select("span.text-with-sections-movies__item__content-text").asScala.toSeq.map(_.text.trim)
-      val year   = spans.flatMap(x => """(?i)rok produkcji:\s*(\d{4})""".r.findFirstMatchIn(x).map(_.group(1).toInt)).headOption
-      val director = spans.flatMap(x => """(?i)reżyseria:\s*(.+)$""".r.findFirstMatchIn(x).map(_.group(1).trim)).headOption
+      val year   = spans.flatMap(x => """(?i)rok produkcji:\s*(\d{4})""".r.findFirstMatchIn(x).map(_.group(1).nn.toInt)).headOption // `.nn`: the group is mandatory
+      val director = spans.flatMap(x => """(?i)reżyseria:\s*(.+)$""".r.findFirstMatchIn(x).map(_.group(1).nn.trim)).headOption // `.nn`: the group is mandatory
                      .toSeq.flatMap(ScraperParse.commaItems)
-      val runtime = spans.flatMap(x => """(?i)czas:\s*(\d+)\s*min""".r.findFirstMatchIn(x).map(_.group(1).toInt)).headOption
+      val runtime = spans.flatMap(x => """(?i)czas:\s*(\d+)\s*min""".r.findFirstMatchIn(x).map(_.group(1).nn.toInt)).headOption // `.nn`: the group is mandatory
       val booking = Option(item.selectFirst("a.repertoire-item__container__button--dark[href]")).map(_.attr("href")).filter(_.nonEmpty)
       val poster  = Option(item.selectFirst("img.repertoire-item__image[src]")).flatMap(ScrapeImages.largestImageSource)
                       .map(ScraperParse.onSite(BaseUrl))

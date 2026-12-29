@@ -41,7 +41,7 @@ object FlicksFilmPage extends SlimmedPage {
       synopsis       = movie.flatMap(_.description),
       cast           = movie.fold(Nil)(_.actor).distinct,
       director       = movie.fold(Nil)(_.director).distinct,
-      runtimeMinutes = heroMeta.flatMap(MinutesPattern.findFirstMatchIn).headOption.map(_.group(1).toInt)
+      runtimeMinutes = heroMeta.flatMap(MinutesPattern.findFirstMatchIn).headOption.map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
         .orElse(movie.flatMap(_.duration).flatMap(isoMinutes)).filter(_ > 0),
       releaseYear    = year.flatMap(ReReleaseBilling.filmYear(_, s"$title $slug", today)),
       countries      = movie.flatMap(_.countryOfOrigin).toSeq.flatMap(ScraperParse.commaItems),

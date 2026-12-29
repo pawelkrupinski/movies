@@ -16,8 +16,8 @@ private[uk] object UkPrintedTime {
   def matching(pattern: Regex, text: String): Option[LocalTime] = pattern.findFirstMatchIn(text).flatMap(at)
 
   private def at(printed: Regex.Match): Option[LocalTime] = {
-    val hour = printed.group(1).toInt
+    val hour = printed.group(1).nn.toInt // `.nn`: the group is mandatory
     if hour < 1 || hour > 12 then None
-    else Some(LocalTime.of(hour % 12 + (if printed.group(3).equalsIgnoreCase("p") then 12 else 0), Option(printed.group(2)).fold(0)(_.toInt)))
+    else Some(LocalTime.of(hour % 12 + (if printed.group(3).nn.equalsIgnoreCase("p") then 12 else 0), Option(printed.group(2)).fold(0)(_.toInt))) // `.nn`: the group is mandatory
   }
 }

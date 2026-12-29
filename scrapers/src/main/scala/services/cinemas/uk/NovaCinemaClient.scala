@@ -97,7 +97,7 @@ object NovaCinemaClient {
           title          = title,
           rawTitle       = Some(group.first.raw).filterNot(_ == title),
           runtimeMinutes = Option(show.selectFirst("[data-rt]")).flatMap(rt => rt.attr("data-rt").toIntOption).filter(_ > 0)
-            .orElse(Minutes.findFirstMatchIn(show.text).map(_.group(1).toInt))
+            .orElse(Minutes.findFirstMatchIn(show.text).map(_.group(1).nn.toInt)) // `.nn`: the group is mandatory
         ),
         cinema      = cinema,
         posterUrl   = Option(show.selectFirst("figure img[src]")).flatMap(ScrapeImages.largestImageUrl),
@@ -105,7 +105,7 @@ object NovaCinemaClient {
         synopsis    = Option(show.selectFirst("p.d-lg-inline")).map(_.text.trim).filter(_.nonEmpty),
         showtimes   = showtimes,
         ageRating   = Option(show.selectFirst("h4 img[alt]")).flatMap(img => CertificateAlt.findFirstMatchIn(img.attr("alt")))
-          .flatMap(m => AgeRating.normalize(m.group(1)))
+          .flatMap(m => AgeRating.normalize(m.group(1).nn)) // `.nn`: the group is mandatory
       )
     }
   }

@@ -34,14 +34,14 @@ object WixFilmLine {
         Some(WixFilmLine(
           genres         = before.headOption.map(_.trim).filter(_.nonEmpty).toSeq,
           countries      = before.lift(1).toSeq.flatMap(names),
-          year           = parts.take(at).collectFirst { case Year(y) => y.toInt },
-          runtimeMinutes = parts(at) match { case Runtime(m) => Some(m.toInt).filter(_ > 0); case _ => None },
+          year           = parts.take(at).collectFirst { case Year(y) => y.nn.toInt }, // `.nn`: the bound group is mandatory
+          runtimeMinutes = parts(at) match { case Runtime(m) => Some(m.nn.toInt).filter(_ > 0); case _ => None }, // `.nn`: the bound group is mandatory
           directors      = after.headOption.toSeq.flatMap(directors)))
     }
   }
 
   private def directors(text: String): Seq[String] = {
-    val names = text match { case Credit(rest) => rest; case other => other }
+    val names = text match { case Credit(rest) => rest.nn; case other => other } // `.nn`: the bound group is mandatory
     names.split(",").map(_.trim).filter(_.nonEmpty).toSeq
   }
 

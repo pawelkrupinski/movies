@@ -221,10 +221,10 @@ object HeliosNuxt {
 
   private def parseEmbeddedScreeningNuxtMovies(context: NuxtContext): Map[String, NuxtMovie] =
     MovieGroupStart.findAllMatchIn(context.screeningsBody).flatMap { gm =>
-      val movieId = gm.group(1)
+      val movieId = gm.group(1).nn // `.nn`: the group is mandatory
       val array     = bracketedArrayContent(context.screeningsBody, gm.end)
       EmbeddedMovieBlk.findFirstMatchIn(array)
-        .flatMap(m => parseNuxtEmbeddedMovieBlock(m.group(1), context.resolve, context.baseUrl).map(movieId -> _))
+        .flatMap(m => parseNuxtEmbeddedMovieBlock(m.group(1).nn, context.resolve, context.baseUrl).map(movieId -> _)) // `.nn`: the group is mandatory
     }.toMap
 
   private def parseNuxtEmbeddedMovieBlock(block: String, resolve: String => Option[String], baseUrl: String): Option[NuxtMovie] =
@@ -243,12 +243,12 @@ object HeliosNuxt {
 
   private def parseNormalNuxtMovies(context: NuxtContext): Map[String, NuxtMovie] =
     TopLevelMovie.findAllMatchIn(context.movieBody).flatMap { m =>
-      val numericId = Some(m.group(1)).flatMap(id =>
+      val numericId = Some(m.group(1).nn).flatMap(id => // `.nn`: the group is mandatory
         if id.forall(_.isDigit) then Some(id) else context.resolve(id).filter(_.forall(_.isDigit)))
-      val title     = Option(m.group(2)).orElse(context.resolve(m.group(3)))
+      val title     = Option(m.group(2)).orElse(context.resolve(m.group(3).nn)) // `.nn`: group 3 is the alternative taken when group 2 is unset
       // titleOriginal may be a "literal" (group 4) or a reference token (group 5).
       val original  = Option(m.group(4)).orElse(Option(m.group(5)).flatMap(context.resolve))
-      val slug      = Option(m.group(6)).orElse(context.resolve(m.group(7)))
+      val slug      = Option(m.group(6)).orElse(context.resolve(m.group(7).nn)) // `.nn`: group 7 is the alternative taken when group 6 is unset
       for
         nid <- numericId
         t   <- title
@@ -261,7 +261,7 @@ object HeliosNuxt {
 
   private def parseEventNuxtMovies(context: NuxtContext): Map[String, NuxtMovie] = {
     val eventIds = MovieGroupStart.findAllMatchIn(context.screeningsBody)
-                     .map(_.group(1)).filter(_.startsWith("e")).toSet
+                     .map(_.group(1).nn).filter(_.startsWith("e")).toSet // `.nn`: the group is mandatory
     eventIds.flatMap { eventId =>
       val numericId = eventId.stripPrefix("e")
       findEventMetaInMovieBody(SiteEventId(eventId), context)
@@ -274,8 +274,8 @@ object HeliosNuxt {
       val before = context.movieBody.substring(math.max(0, m.start - 1000), m.start)
       EventEntryAnchor.findAllMatchIn(before).toSeq.lastOption.flatMap { nm =>
         for
-          title <- context.resolve(nm.group(1))
-          slug  <- context.resolve(nm.group(2))
+          title <- context.resolve(nm.group(1).nn) // `.nn`: the group is mandatory
+          slug  <- context.resolve(nm.group(2).nn) // `.nn`: the group is mandatory
         yield {
           // The event entry continues from the name/slug anchor through to _id —
           // pull poster and runtime out of that slice the same way film entries do.
@@ -295,12 +295,12 @@ object HeliosNuxt {
   private def parseNuxtShowtimes(context: NuxtContext): Seq[(String, (LocalDateTime, String, List[String]))] =
     dayBlocks(context.screeningsBody).flatMap { dayBlock =>
       MovieGroupStart.findAllMatchIn(dayBlock).flatMap { gm =>
-        val movieId = gm.group(1)
+        val movieId = gm.group(1).nn // `.nn`: the group is mandatory
         val array     = bracketedArrayContent(dayBlock, gm.end)
         ScreeningEntry.findAllMatchIn(array).flatMap { sm =>
           for
-            timeStr <- context.resolve(sm.group(1)) if timeStr.length == 19
-            sid     <- resolveSourceId(sm.group(2), context.resolve)
+            timeStr <- context.resolve(sm.group(1).nn) if timeStr.length == 19 // `.nn`: the group is mandatory
+            sid     <- resolveSourceId(sm.group(2).nn, context.resolve) // `.nn`: the group is mandatory
           yield {
             // printRelease lives inside `moviePrint:{…}`. For regular film entries it's
             // a few fields after sourceId; for event entries it's deeper because of the
@@ -309,7 +309,7 @@ object HeliosNuxt {
             // is always the current entry's release.
             val tail   = array.substring(sm.end, math.min(sm.end + 2000, array.length))
             val format = PrintRelease.findFirstMatchIn(tail)
-              .flatMap(m => context.resolve(m.group(1)))
+              .flatMap(m => context.resolve(m.group(1).nn)) // `.nn`: the group is mandatory
               .map(_.split("/").toList.filter(_.nonEmpty))
               .getOrElse(Nil)
             movieId -> (LocalDateTime.parse(timeStr.replace(' ', 'T')), sid, format)
@@ -336,21 +336,21 @@ object HeliosNuxt {
 
   private def nuxtField(block: String, field: String, resolve: String => Option[String]): Option[String] =
     s"""$field:(?:"([^"]+)"|([\\w$$]+))""".r.findFirstMatchIn(block)
-      .flatMap(m => Option(m.group(1)).orElse(resolve(m.group(2))))
+      .flatMap(m => Option(m.group(1)).orElse(resolve(m.group(2).nn))) // `.nn`: group 2 is the alternative taken when group 1 is unset
 
   private def nuxtDigits(block: String, field: String, resolve: String => Option[String]): Option[String] =
     s"""$field:(\\d{3,}|[\\w$$]+)""".r.findFirstMatchIn(block)
-      .flatMap(m => Some(m.group(1)).flatMap(s =>
+      .flatMap(m => Some(m.group(1).nn).flatMap(s => // `.nn`: the group is mandatory
         if s.forall(_.isDigit) then Some(s) else resolve(s).filter(_.forall(_.isDigit))))
 
   private def nuxtPoster(block: String, resolve: String => Option[String]): Option[String] =
     """posterPhoto:\{[^}]*?url:(?:"([^"]+)"|([\w$]+))""".r.findFirstMatchIn(block)
-      .flatMap(m => Option(m.group(1)).orElse(resolve(m.group(2))))
+      .flatMap(m => Option(m.group(1)).orElse(resolve(m.group(2).nn))) // `.nn`: group 2 is the alternative taken when group 1 is unset
       .map(_.replace("\\u002F", "/"))
 
   private def nuxtRuntime(block: String, resolve: String => Option[String]): Option[Int] =
     """duration:([^,}]+)""".r.findFirstMatchIn(block)
-      .flatMap(m => parseInt(m.group(1)).orElse(resolve(m.group(1)).flatMap(parseInt)))
+      .flatMap(m => parseInt(m.group(1).nn).orElse(resolve(m.group(1).nn).flatMap(parseInt))) // `.nn`: the groups read here are mandatory
 
   private def bracketedArrayContent(text: String, start: Int): String = {
     var depth = 1; var pos = start

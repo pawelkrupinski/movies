@@ -49,11 +49,11 @@ object NorthamptonFilmhouseParser {
       if showtimes.nonEmpty
     yield {
       val lines   = Option(page.selectFirst("div.production-section__content div.content, section.production-section__content div.content")).toSeq.flatMap(_.children.asScala)
-      val credits = lines.flatMap(line => Credit.findFirstMatchIn(line.text.collapsedSpaces)).map(m => m.group(1).toLowerCase(Locale.ROOT) -> CreditList.split(m.group(2)).toSeq.map(_.trim).filter(_.nonEmpty))
+      val credits = lines.flatMap(line => Credit.findFirstMatchIn(line.text.collapsedSpaces)).map(m => m.group(1).nn.toLowerCase(Locale.ROOT) -> CreditList.split(m.group(2).nn).toSeq.map(_.trim).filter(_.nonEmpty)) // `.nn`: the groups read here are mandatory
       val facts   = Option(page.selectFirst("div.film-meta-inner"))
       CinemaMovie(
         movie     = Movie(title = title, releaseYear = facts.flatMap(year), genres = page.select("div.film-meta-inner span.film-cats a").asScala.map(_.text.trim).filter(Genres.contains).toSeq,
-                          runtimeMinutes = facts.flatMap(meta => Runtime.findFirstMatchIn(meta.text)).map(_.group(1).toInt).filter(_ > 0)),
+                          runtimeMinutes = facts.flatMap(meta => Runtime.findFirstMatchIn(meta.text)).map(_.group(1).nn.toInt).filter(_ > 0)), // `.nn`: the group is mandatory
         cinema    = cinema,
         posterUrl = ScrapeImages.printedOgImage(page),
         filmUrl   = Some(url),

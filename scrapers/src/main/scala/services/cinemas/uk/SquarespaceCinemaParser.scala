@@ -59,7 +59,7 @@ object SquarespaceCinemaParser {
   }
 
   private def ratingOf(raw: String): Option[String] =
-    Certificate.findFirstMatchIn(raw).map(_.group(1)).map(_.replaceFirst("""(?i)^N/C\s*""", "").stripSuffix("+")).flatMap(AgeRating.normalize).filterNot(_.startsWith("CERT"))
+    Certificate.findFirstMatchIn(raw).map(_.group(1).nn).map(_.replaceFirst("""(?i)^N/C\s*""", "").stripSuffix("+")).flatMap(AgeRating.normalize).filterNot(_.startsWith("CERT")) // `.nn`: the group is mandatory
 
   private def booking(event: SquarespaceWire.Event, origin: String): Option[String] =
     event.body.flatMap(Shop.findFirstIn).orElse(event.fullUrl.map(path => if path.startsWith("http") then path else origin + path))

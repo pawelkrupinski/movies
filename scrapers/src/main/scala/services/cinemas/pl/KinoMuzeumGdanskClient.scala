@@ -51,9 +51,9 @@ class KinoMuzeumGdanskClient(http: HttpFetch, override val cinema: Cinema) exten
    *  but we walk every linked day uniformly rather than special-casing it. */
   def parseDayLinks(html: String): Seq[DayLink] =
     DayLinkPat.findAllMatchIn(html).map { m =>
-      val timestamp   = m.group(2).toLong
+      val timestamp   = m.group(2).nn.toLong // `.nn`: the group is mandatory
       val date = Instant.ofEpochSecond(timestamp).atZone(Warsaw).toLocalDate
-      DayLink(m.group(1), date)
+      DayLink(m.group(1).nn, date) // `.nn`: the group is mandatory
     }.toList.distinctBy(_.href)
 }
 

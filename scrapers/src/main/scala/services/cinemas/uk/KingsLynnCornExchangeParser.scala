@@ -44,14 +44,14 @@ object KingsLynnCornExchangeParser {
     val room      = doc.select(".o-pod").asScala.find(_.select(".o-pod__title").text.plain == "Venue").map(_.select(".o-pod__info").text.plain).filter(_.nonEmpty)
     val showtimes = doc.select("table tr").asScala.flatMap(row => screening(row, room, today)).filter(at => ScrapeHorizon.includes(today)(at.dateTime.toLocalDate)).toSeq.sortBy(_.dateTime)
     Option.when(showtimes.nonEmpty)(CinemaMovie(
-      movie      = UkText.movieTitled(title).copy(runtimeMinutes = paragraphs.collectFirst { case Running(time) => time }.flatMap(runtime)),
+      movie      = UkText.movieTitled(title).copy(runtimeMinutes = paragraphs.collectFirst { case Running(time) => time.nn }.flatMap(runtime)), // `.nn`: the bound group is mandatory
       cinema     = cinema,
       posterUrl  = poster(doc, origin),
       filmUrl    = Some(url),
       synopsis   = paragraphs.find(text => text.length >= MinSynopsis && !Metadata.matches(text)),
       showtimes  = showtimes,
       trailerUrl = doc.select(".s-free-content iframe[src]").asScala.map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer(_)).headOption,
-      ageRating  = paragraphs.collectFirst { case Certificate(rating) => rating }.flatMap(AgeRating.normalize)))
+      ageRating  = paragraphs.collectFirst { case Certificate(rating) => rating.nn }.flatMap(AgeRating.normalize))) // `.nn`: the bound group is mandatory
   }
 
   private val MinSynopsis  = 40

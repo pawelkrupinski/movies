@@ -122,7 +122,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     // which makes `[^<]+?` in MetaPat fail to cross the tag boundary. Also
     // normalise U+00A0 (non-breaking space) which Java's `\s` doesn't match.
     MetaPat.findFirstMatchIn(Jsoup.parse(html).text()).map { m =>
-      val parts = m.group(1).trim.stripSuffix(",").trim
+      val parts = m.group(1).nn.trim.stripSuffix(",").trim // `.nn`: the group is mandatory
         .split(",").map(_.trim).filter(_.nonEmpty).toList
       val (countries, others) = parts.partition(CountryNames.isPolish)
       val (directorParts, countryParts) =
@@ -133,8 +133,8 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
       FilmMeta(
         director    = directorParts.filter(_.nonEmpty),
         countries   = countryParts,
-        releaseYear = m.group(2).toIntOption,
-        runtime     = m.group(3).toIntOption.filter(ScrapeRuntime.isFeatureLength),
+        releaseYear = m.group(2).nn.toIntOption, // `.nn`: the group is mandatory
+        runtime     = m.group(3).nn.toIntOption.filter(ScrapeRuntime.isFeatureLength), // `.nn`: the group is mandatory
         genres      = genres,
         trailerUrl  = trailer
       )
@@ -153,7 +153,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   /** Genres from the `Gatunek[:] <list>` marker in the metadata blob, when
    *  present. Returns the empty list for the many pages that omit it. */
   def parseGenres(html: String): Seq[String] =
-    GenrePat.findFirstMatchIn(html).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1)))
+    GenrePat.findFirstMatchIn(html).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1).nn)) // `.nn`: the group is mandatory
       .map(tools.TextNormalization.titleCaseIfAllLower)
 
   /** Pałacowe trailer URL parsed from the film page's gallery anchor.
@@ -161,7 +161,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
    *  URL parses as a YouTube video; vimeo URLs (a few pages use them) are
    *  passed through unchanged for the view layer's TrailerEmbed to handle. */
   def parseTrailer(html: String): Option[String] =
-    TrailerPat.findFirstMatchIn(html).map(_.group(1)).flatMap(ScraperParse.canonicalTrailer)
+    TrailerPat.findFirstMatchIn(html).map(_.group(1).nn).flatMap(ScraperParse.canonicalTrailer) // `.nn`: the group is mandatory
 
   protected def siteUrl: String = BaseUrl
 

@@ -203,7 +203,7 @@ object KinoStudioClient {
    *  following `<p>`. */
   private def dateHeading(scan: Scan, el: Element, today: LocalDate): Scan = {
     val dated = DatePat.findFirstMatchIn(el.text).fold(scan) { m =>
-      val date = ScrapeDates.monthDay(m.group(1).toInt, m.group(2).toInt).flatMap(ScrapeDates.upcomingMonthDate(_, today))
+      val date = ScrapeDates.monthDay(m.group(1).nn.toInt, m.group(2).nn.toInt).flatMap(ScrapeDates.upcomingMonthDate(_, today)) // `.nn`: the groups read here are mandatory
       scan.flushed.edit(block => block.copy(dates = block.dates ++ date))
     }
     dated.edit(_.copy(times = Seq.empty))
@@ -258,11 +258,11 @@ object KinoStudioClient {
     MetaField(Seq("produkcja"), meta => meta.countries.isEmpty && meta.year.isEmpty, (meta, line) => {
       val value = bold(line)
       meta.copy(
-        year      = YearPat.findFirstMatchIn(value).flatMap(m => m.group(1).toIntOption),
+        year      = YearPat.findFirstMatchIn(value).flatMap(m => m.group(1).nn.toIntOption), // `.nn`: the group is mandatory
         countries = ScraperParse.commaItems(YearPat.replaceAllIn(value, "")))
     }),
     MetaField(Seq("czas trwania"), _.runtime.isEmpty,
-      (meta, line) => meta.copy(runtime = RuntimePat.findFirstMatchIn(bold(line)).flatMap(m => m.group(1).toIntOption)))
+      (meta, line) => meta.copy(runtime = RuntimePat.findFirstMatchIn(bold(line)).flatMap(m => m.group(1).nn.toIntOption))) // `.nn`: the group is mandatory
   )
 
   /** A line's `<strong>` text; `&nbsp;` decodes to a non-breaking space,

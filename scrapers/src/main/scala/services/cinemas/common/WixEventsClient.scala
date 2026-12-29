@@ -54,7 +54,7 @@ object WixEventsClient {
 
   /** The page's `wix-warmup-data` JSON text. A page without the block is not a Wix page any more: it throws. */
   def warmupData(html: String): String =
-    WarmupData.findFirstMatchIn(html).map(_.group(1)).getOrElse(throw new IllegalStateException("no wix-warmup-data block: not a Wix page any more"))
+    WarmupData.findFirstMatchIn(html).map(_.group(1).nn).getOrElse(throw new IllegalStateException("no wix-warmup-data block: not a Wix page any more")) // `.nn`: the group is mandatory
 
   /** Every scheduled event the page's Wix Events widgets list. A page with no events data is a broken page, not an empty programme: it throws. */
   def scheduledEvents(html: String): Seq[WixEventsWire.Event] = {

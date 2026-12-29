@@ -214,6 +214,6 @@ object WebediaShowtimesClient {
    *  Pure + public so a spec feeds it a recorded page directly. */
   def parseShowtimeDates(html: String): Option[Seq[LocalDate]] =
     ShowtimesDatesAttr.findFirstMatchIn(html).map { m =>
-      IsoDate.findAllIn(m.group(1)).toSeq.flatMap(ScrapeClock.isoDate).distinct.sortBy(_.toString)
+      IsoDate.findAllIn(m.group(1).nn).toSeq.flatMap(ScrapeClock.isoDate).distinct.sortBy(_.toString) // `.nn`: the group is mandatory
     }
 }

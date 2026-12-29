@@ -102,18 +102,18 @@ object KinoKadrTomaszowLubelskiClient {
   /** The page's text followed by every base64 `data:` script it carries, decoded: LiteSpeed moves an inline script
    *  into one. A run whose length no base64 text can have (4n + 1) is not one, and is left out. */
   private def withDataScripts(html: String): String =
-    (html +: DataScript.findAllMatchIn(html).map(_.group(1)).filter(_.length % 4 != 1).toSeq
+    (html +: DataScript.findAllMatchIn(html).map(_.group(1).nn).filter(_.length % 4 != 1).toSeq // `.nn`: the group is mandatory
       .map(encoded => new String(Base64.getDecoder.decode(encoded), StandardCharsets.UTF_8))).mkString("\n")
 
   private def nonceIn(script: String): String =
-    NoncePat.findFirstMatchIn(script).map(_.group(1))
+    NoncePat.findFirstMatchIn(script).map(_.group(1).nn) // `.nn`: the group is mandatory
       .getOrElse(throw new RuntimeException(s"KinoKadrTomaszowLubelskiClient: no AJAX nonce found on $RepertoireUrl"))
 
   /** The days the page says have films, from `today` on within the horizon; none when the page publishes no list. */
   private def listedDays(script: String, today: LocalDate): Option[Seq[LocalDate]] =
     DayList.findFirstMatchIn(script).map { list =>
-      ListedDay.findAllMatchIn(list.group(1)).toSeq
-        .flatMap(day => ScrapeDates.date(day.group(3).toInt, day.group(2).toInt, day.group(1).toInt))
+      ListedDay.findAllMatchIn(list.group(1).nn).toSeq // `.nn`: the group is mandatory
+        .flatMap(day => ScrapeDates.date(day.group(3).nn.toInt, day.group(2).nn.toInt, day.group(1).nn.toInt)) // `.nn`: the groups read here are mandatory
         .filter(ScrapeHorizon.includes(today)).distinct.sortBy(_.toEpochDay)
     }
 

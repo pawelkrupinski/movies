@@ -51,14 +51,14 @@ object WtwCinemasParser {
       val blurb = Option(card.selectFirst("div.poster-text p")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       val cut   = blurb.filter(_.endsWith("..."))   // the card cuts a long synopsis at ~170 characters
       CinemaMovie(
-        movie     = Movie(title = title, runtimeMinutes = detail(card, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => m.group(1).toIntOption).filter(_ > 0)),
+        movie     = Movie(title = title, runtimeMinutes = detail(card, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => m.group(1).nn.toIntOption).filter(_ > 0)), // `.nn`: the group is mandatory
         cinema    = cinema,
         posterUrl = Option(card.selectFirst("img.poster-img[src]")).map(_.attr("src")).filter(_.nonEmpty),
         filmUrl   = Option(card.selectFirst("a.poster-img[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
         synopsis  = blurb.filter(_ => cut.isEmpty),
         cast      = detail(card, "Starring").toSeq.flatMap(_.split(",").toSeq.map(_.trim).filter(_.nonEmpty)),
         showtimes = showtimes(card, today),
-        ageRating = Option(card.selectFirst(".film-certificate img[src]")).flatMap(img => Certificate.findFirstMatchIn(img.attr("src"))).flatMap(m => AgeRating.normalize(m.group(1))),
+        ageRating = Option(card.selectFirst(".film-certificate img[src]")).flatMap(img => Certificate.findFirstMatchIn(img.attr("src"))).flatMap(m => AgeRating.normalize(m.group(1).nn)), // `.nn`: the group is mandatory
         synopsisExcerpt = cut)
     }
 

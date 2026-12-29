@@ -36,7 +36,7 @@ object BroadwayLetchworthParser {
   def calendar(html: String): Seq[LocalDate] =
     Jsoup.parse(html).select("a[href^=/cinema/whats-on/20]").asScala.toSeq.flatMap { link =>
       link.attr("href") match {
-        case DayLink(year, month, day) => ScrapeDates.date(year.toInt, month.toInt, day.toInt)
+        case DayLink(year, month, day) => ScrapeDates.date(year.nn.toInt, month.nn.toInt, day.nn.toInt) // `.nn`: the pattern's groups bound here are mandatory
         case _                         => None
       }
     }.distinct.sorted
@@ -59,7 +59,7 @@ object BroadwayLetchworthParser {
   private def filmOf(teaser: Element, cinema: Cinema, day: LocalDate): Option[CinemaMovie] = {
     val link     = teaser.selectFirst(".show-teaser__title a")
     val (title, kind) = link.text.plain match {
-      case Kind(kind, film) => (film.plain, List(kind.plain))
+      case Kind(kind, film) => (film.nn.plain, List(kind.nn.plain)) // `.nn`: the pattern's groups bound here are mandatory
       case printed          => (printed, Nil)
     }
     val showtimes = teaser.select(".show-teaser__sessions a[href*=/shows/book/]").asScala.toSeq.flatMap { session =>

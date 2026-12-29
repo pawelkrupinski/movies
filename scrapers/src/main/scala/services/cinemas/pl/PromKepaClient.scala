@@ -30,7 +30,7 @@ class PromKepaClient(http: HttpFetch) extends SingleSiteScraper {
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val listing = HttpRead.page(http, ListingUrl)
-    val slugs   = EventPat.findAllMatchIn(listing).map(_.group(1)).toSeq.distinct
+    val slugs   = EventPat.findAllMatchIn(listing).map(_.group(1).nn).toSeq.distinct // `.nn`: the group is mandatory
 
     val pages = ListingPages.readMore("prom-kepa-events", slugs, s => s"$BaseUrl/wydarzenie/$s", timeout = ListingPages.SlowPageTimeout) { url =>
       Option(HttpRead.page(http, url))
@@ -87,7 +87,7 @@ object PromKepaClient {
 
     title.map { t =>
       val dt = TimelinePat.findFirstMatchIn(Option(document.selectFirst("p.timeline")).map(_.text).getOrElse(""))
-        .flatMap(m => ScrapeDates.parseDateTime(m.group(1)))
+        .flatMap(m => ScrapeDates.parseDateTime(m.group(1).nn)) // `.nn`: the group is mandatory
       val booking = Option(document.selectFirst("p.ticket a.cfs-hyperlink[href]")).map(_.attr("href")).filter(_.nonEmpty)
       // The page nests the metadata `<p>` inside `p.repertuar_description`, which an HTML parser closes before it, so
       // the line is the description's next sibling: read it off the event's whole info column.
@@ -96,10 +96,10 @@ object PromKepaClient {
         slug      = slug,
         title     = t,
         showtime  = dt.map(d => Showtime(d, booking, None, Nil)),
-        runtime   = meta.map(_.group(4).toInt),
-        year      = meta.map(_.group(3).toInt),
-        countries = meta.toSeq.flatMap(m => countriesIn(m.group(2))),
-        director  = meta.toSeq.flatMap(m => ScraperParse.commaItems(m.group(1))),
+        runtime   = meta.map(_.group(4).nn.toInt), // `.nn`: the group is mandatory
+        year      = meta.map(_.group(3).nn.toInt), // `.nn`: the group is mandatory
+        countries = meta.toSeq.flatMap(m => countriesIn(m.group(2).nn)), // `.nn`: the group is mandatory
+        director  = meta.toSeq.flatMap(m => ScraperParse.commaItems(m.group(1).nn)), // `.nn`: the group is mandatory
         synopsis  = Option(document.selectFirst("div.single_content")).map(SynopsisProse.blockText(_).trim)
                       // (?s) so the booking-footer cut spans the paragraph newlines blockText now keeps.
                       .map(_.replaceAll("(?is)\\s*bilet[^.]*\\d+\\s*zł.*$", "").trim).filter(_.length > 20),

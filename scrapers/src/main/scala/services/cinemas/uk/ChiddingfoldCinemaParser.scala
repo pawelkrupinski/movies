@@ -44,7 +44,7 @@ object ChiddingfoldCinemaParser {
       title          = title,
       eventUrl       = link,
       genres         = Option(item.selectFirst("h5")).toSeq.flatMap(h => ScraperParse.commaItems(h.text.plain)),
-      certificate    = paragraphs.collectFirst { case Certificate(rating) => rating }.flatMap(AgeRating.normalize),
+      certificate    = paragraphs.collectFirst { case Certificate(rating) => rating.nn }.flatMap(AgeRating.normalize), // `.nn`: the bound group is mandatory
       runtimeMinutes = paragraphs.find(_.matches("""(?i)^\d+\s*(?:h|hr|hrs|hour|hours|min|mins)\b.*""")).flatMap(_.hoursAndMinutes),
       synopsis       = paragraphs.filter(_.length > 40).maxByOption(_.length))
   }
@@ -61,7 +61,7 @@ object ChiddingfoldCinemaParser {
       posterUrl = event.imageText,
       filmUrl   = Some(card.eventUrl),
       synopsis  = card.synopsis.orElse(event.descriptionText),
-      cast      = card.synopsis.flatMap(text => Starring.findFirstMatchIn(text)).toSeq.flatMap(m => ScraperParse.listItems(m.group(1).replaceAll("""\s+and\s+""", ", "))),
+      cast      = card.synopsis.flatMap(text => Starring.findFirstMatchIn(text)).toSeq.flatMap(m => ScraperParse.listItems(m.group(1).nn.replaceAll("""\s+and\s+""", ", "))), // `.nn`: the group is mandatory
       showtimes = Seq(Showtime(when, Some(card.eventUrl), None, Nil)),
       ageRating = card.certificate)
   }

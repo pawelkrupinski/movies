@@ -300,7 +300,7 @@ object SpektrixClient {
   /** The certificate a box office bills in the event's name, "Miracle on 34th Street (U)" (On Fife, which keeps none in an attribute). */
   private val BilledCertificate = s"""(?i)\\(\\s*(${BbfcCertificate.alternation(BbfcCertificate.Public)})\\s*\\)\\s*$$""".r
 
-  private def certificateOf(title: String): Option[String] = BilledCertificate.findFirstMatchIn(title).map(_.group(1))
+  private def certificateOf(title: String): Option[String] = BilledCertificate.findFirstMatchIn(title).map(_.group(1).nn) // `.nn`: the group is mandatory
 
   private val BareYear = """\s*(?:18|19|20)\d{2}\s*""".r
 

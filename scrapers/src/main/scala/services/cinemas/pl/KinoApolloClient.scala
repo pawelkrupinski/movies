@@ -169,10 +169,10 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
     DetailMeta(
       runtime       = parseRuntime(html),
       synopsis      = parseSynopsis(html),
-      director      = DirectorPat.findFirstMatchIn(firstEditorHtml).map(_.group(1).trim).filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems),
-      cast          = CastPat.findFirstMatchIn(firstEditorHtml).map(_.group(1).trim.stripSuffix(",").trim).filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems),
+      director      = DirectorPat.findFirstMatchIn(firstEditorHtml).map(_.group(1).nn.trim).filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems), // `.nn`: the group is mandatory
+      cast          = CastPat.findFirstMatchIn(firstEditorHtml).map(_.group(1).nn.trim.stripSuffix(",").trim).filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems), // `.nn`: the group is mandatory
       year          = parseYear(html),
-      originalTitle = OriginalTitlePat.findFirstMatchIn(firstEditorHtml).map(_.group(1).trim).filter(_.nonEmpty),
+      originalTitle = OriginalTitlePat.findFirstMatchIn(firstEditorHtml).map(_.group(1).nn.trim).filter(_.nonEmpty), // `.nn`: the group is mandatory
       countries     = parseCountries(html),
       genres        = parseGenres(html),
       trailerUrl    = parseTrailer(html)
@@ -184,21 +184,21 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
    *  no year. */
   def parseYear(html: String): Option[Int] =
     ProducentValuePat.findFirstMatchIn(html).flatMap { m =>
-      ScraperParse.YearToken.findAllIn(m.group(1)).map(_.toInt).toList.lastOption
+      ScraperParse.YearToken.findAllIn(m.group(1).nn).map(_.toInt).toList.lastOption // `.nn`: the group is mandatory
     }
 
   /** Genres from the `Uwagi: Gatunek: <list>` line, when present. Returns
    *  the empty list for Wajda-cycle pages and other layouts that don't
    *  carry the marker. */
   def parseGenres(html: String): Seq[String] =
-    GenrePat.findFirstMatchIn(html).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1)))
+    GenrePat.findFirstMatchIn(html).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1).nn)) // `.nn`: the group is mandatory
 
   /** YouTube trailer URL from the Elementor button block. Returns the
    *  canonical `youtube.com/watch?v=ID` form when the captured URL parses
    *  as a YouTube video; otherwise None. */
   def parseTrailer(html: String): Option[String] =
     YouTubeUrlPat.findFirstMatchIn(html)
-      .map(_.group(1).replace("\\/", "/"))
+      .map(_.group(1).nn.replace("\\/", "/")) // `.nn`: the group is mandatory
       .flatMap(u => models.TrailerEmbed.youTubeId(u)
         .map(id => s"https://www.youtube.com/watch?v=$id"))
 
@@ -209,11 +209,11 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // countries empty.
   def parseCountries(html: String): Seq[String] =
     ProducentPat.findFirstMatchIn(html).map { m =>
-      ScraperParse.commaItems(m.group(1).trim)
+      ScraperParse.commaItems(m.group(1).nn.trim) // `.nn`: the group is mandatory
     }.filter(_.forall(CountryNames.isPolish)).getOrElse(Seq.empty)
 
   def parseRuntime(html: String): Option[Int] =
-    RuntimePat.findFirstMatchIn(html).flatMap(m => m.group(1).toIntOption)
+    RuntimePat.findFirstMatchIn(html).flatMap(m => m.group(1).nn.toIntOption) // `.nn`: the group is mandatory
       .filter(ScrapeRuntime.isFeatureLength)
 
   // Take the page's first text-editor widget body (where Apollo puts the
@@ -268,10 +268,10 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
    *  marks between its anchors. */
   private final class PageMarks(html: String) {
     val links: List[LinkOccurrence] = EventLinkPat.findAllMatchIn(html)
-      .map(m => LinkOccurrence(m.start, m.group(1), m.group(2))).toList
-    private val titles  = TitlePat.findAllMatchIn(html).map(m => (m.start, m.group(1).trim)).toList
-    private val dates   = DatePat.findAllMatchIn(html).map(m => (m.start, m.group(1))).toList
-    private val details = DetailLinkPat.findAllMatchIn(html).map(m => (m.start, m.group(1))).toList
+      .map(m => LinkOccurrence(m.start, m.group(1).nn, m.group(2).nn)).toList // `.nn`: the groups read here are mandatory
+    private val titles  = TitlePat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn.trim)).toList // `.nn`: the group is mandatory
+    private val dates   = DatePat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn)).toList // `.nn`: the group is mandatory
+    private val details = DetailLinkPat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn)).toList // `.nn`: the group is mandatory
 
     /** One event's screening off its anchors. Each event renders four anchors on the page (desktop time + desktop
      *  "Kup bilet" + same pair for mobile): the first pair counts, and the title that falls between the time anchor
@@ -326,7 +326,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   private def pickPoster(urls: Seq[String]): Option[String] = urls.distinct.maxByOption(posterRank)
 
   private def posterRank(url: String): Int =
-    SizedVariant.findFirstMatchIn(url).map(_.group(2).toInt).getOrElse {
+    SizedVariant.findFirstMatchIn(url).map(_.group(2).nn.toInt).getOrElse { // `.nn`: the group is mandatory
       if url.contains("-scaled.") then 99999  // "-scaled" is the original full-size
       else if FullVariant.findFirstMatchIn(url).isDefined then 99998  // unsuffixed original
       else 0

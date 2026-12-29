@@ -72,8 +72,8 @@ object AdmitOneScheduleParser {
 
   /** A heading's weekday, day, month and year words, whichever of the day and the month it prints first. */
   private def words(heading: String): Option[(String, String, String, Option[String])] =
-    Heading.findFirstMatchIn(heading).map(m => (m.group(1), m.group(2), m.group(3), Option(m.group(4))))
-      .orElse(MonthFirst.findFirstMatchIn(heading).map(m => (m.group(1), m.group(3), m.group(2), Option(m.group(4)))))
+    Heading.findFirstMatchIn(heading).map(m => (m.group(1).nn, m.group(2).nn, m.group(3).nn, Option(m.group(4)))) // `.nn`: the groups read here are mandatory
+      .orElse(MonthFirst.findFirstMatchIn(heading).map(m => (m.group(1).nn, m.group(3).nn, m.group(2).nn, Option(m.group(4))))) // `.nn`: the groups read here are mandatory
 
   /** Whether `word` is the constant's English name, or its first three letters or more ("Sat", "Dec"). */
   private def named(constant: Enum[?], word: String): Boolean =

@@ -205,7 +205,7 @@ object HeliosClient {
 
   /** The screening a booking link is for; none for a link that is no booking of the Helios box office. */
   private[cinemas] def screeningIdOf(bookingUrl: String): Option[String] = bookingUrl match {
-    case ScreeningBooking(id) => Some(id)
+    case ScreeningBooking(id) => Some(id.nn) // `.nn`: the bound group is mandatory
     case _                    => None
   }
 

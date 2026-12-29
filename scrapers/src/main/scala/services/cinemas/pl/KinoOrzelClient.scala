@@ -67,9 +67,9 @@ object KinoOrzelClient {
       val href = a.attr("href")
       (FilmHrefPat.findFirstMatchIn(href), TitlePat.findFirstMatchIn(a.attr("title"))) match {
         case (Some(h), Some(t)) =>
-          val filmId    = h.group(1)
+          val filmId    = h.group(1).nn // `.nn`: the group is mandatory
           val sessionId = h.group(2)
-          val title     = t.group(1).trim
+          val title     = t.group(1).nn.trim // `.nn`: the group is mandatory
           ScrapeDates.parseDateTime(s"${t.group(2)} ${t.group(3)}")
             .filter(_ => title.nonEmpty)
             .map { dt =>

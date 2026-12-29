@@ -162,13 +162,13 @@ private[cinemas] object MsiScraper {
   private[cinemas] def metaByName(html: String, baseUrl: String): Map[String, FilmMeta] = {
     val imageRoute = ImageRoutePat.findFirstMatchIn(html).map(_.group(1))
     JsObjectPat.findAllMatchIn(html).flatMap { obj =>
-      val block = obj.matched
+      val block = obj.matched.nn // `.nn`: a match's whole text is never null
       for
-        name <- JsNamePat.findFirstMatchIn(block).map(m => unescapeJs(m.group(1)))
-        desc  = JsDescPat.findFirstMatchIn(block).map(m => unescapeJs(m.group(1))).getOrElse("")
+        name <- JsNamePat.findFirstMatchIn(block).map(m => unescapeJs(m.group(1).nn)) // `.nn`: the group is mandatory
+        desc  = JsDescPat.findFirstMatchIn(block).map(m => unescapeJs(m.group(1).nn)).getOrElse("") // `.nn`: the group is mandatory
         poster = for {
                    route <- imageRoute
-                   id    <- JsPosterIdPat.findFirstMatchIn(block).map(_.group(1).toInt) if id > 0
+                   id    <- JsPosterIdPat.findFirstMatchIn(block).map(_.group(1).nn.toInt) if id > 0 // `.nn`: the group is mandatory
                  } yield new java.net.URI(baseUrl).resolve(s"$route?id=$id&mode=thumb").toString
         meta  = parseDescriptionMeta(desc).copy(posterUrl = poster, synopsis = descriptionSynopsis(desc),
                                                 synopsisExcerpt = descriptionExcerpt(desc))
@@ -209,7 +209,7 @@ private[cinemas] object MsiScraper {
   /** Runtime (minutes) from the production line's `YEAR, NNN’` / `YEAR, NNN min.`
    *  tail. None when the line carries no runtime. */
   private[cinemas] def parseDescriptionRuntime(description: String): Option[Int] =
-    ProductionRuntimePat.findFirstMatchIn(description).map(_.group(1).toInt)
+    ProductionRuntimePat.findFirstMatchIn(description).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
 
   /** Release year + original title from a Description's production-line
    *  parenthetical. The year is the 4-digit number that follows the country
@@ -223,11 +223,11 @@ private[cinemas] object MsiScraper {
    *  down. `(None, None)` when there's no production line at all. */
   private[cinemas] def parseDescriptionProduction(description: String): (Option[Int], Option[String]) =
     ProductionLinePat.findFirstMatchIn(description).map { m =>
-      val year = m.group(2).toIntOption
+      val year = m.group(2).nn.toIntOption // `.nn`: the group is mandatory
       // The candidate title is everything up to the last comma in the pre-year
       // prefix (`Casablanca, ` → "Casablanca"; no comma → the paren opened on the
       // country, so no title).
-      val prefix = m.group(1)
+      val prefix = m.group(1).nn // `.nn`: the group is mandatory
       val originalTitle = prefix.lastIndexOf(',') match {
         case -1 => None
         case i  =>
@@ -244,7 +244,7 @@ private[cinemas] object MsiScraper {
    *  trailing sentence punctuation dropped. Empty when there's no director line
    *  (kids-film synopses and other Descriptions carry none). */
   private[cinemas] def parseDescriptionDirector(description: String): Seq[String] =
-    DirectorLinePat.findFirstMatchIn(description).map(_.group(1)).toSeq
+    DirectorLinePat.findFirstMatchIn(description).map(_.group(1).nn).toSeq // `.nn`: the group is mandatory
       .flatMap(_.split(","))
       .map(_.trim.stripSuffix(".").trim)
       .filter(_.nonEmpty)
@@ -338,7 +338,7 @@ private[cinemas] object MsiScraper {
         val booking = if href.nonEmpty then Some(href) else None
         parseEventTime(skin.eventTextOf(movieDiv, a).trim, yearMonth).map { dt =>
           RawSlot(title, rawTitle, dt, booking, format, meta,
-            EventIdPat.findFirstMatchIn(href).map(id => SiteEventId(id.group(1).toLong.toString)))
+            EventIdPat.findFirstMatchIn(href).map(id => SiteEventId(id.group(1).nn.toLong.toString))) // `.nn`: the group is mandatory
         }
       }
     }
@@ -348,9 +348,9 @@ private[cinemas] object MsiScraper {
       // "07 cze 17:00": the event text supplies day + month but not the year.  Use the year
       // from the YearMonth the page was fetched for.
       for
-        month <- ScrapeDates.polishMonthAbbrev(m.group(2))
-        date  <- ScrapeDates.date(ym.getYear, month, m.group(1).toInt)
-        time  <- ScrapeClock.clock(m.group(3), m.group(4))
+        month <- ScrapeDates.polishMonthAbbrev(m.group(2).nn) // `.nn`: the group is mandatory
+        date  <- ScrapeDates.date(ym.getYear, month, m.group(1).nn.toInt) // `.nn`: the group is mandatory
+        time  <- ScrapeClock.clock(m.group(3).nn, m.group(4).nn) // `.nn`: the groups read here are mandatory
       yield date.atTime(time)
     }
 

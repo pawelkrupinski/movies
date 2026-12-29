@@ -48,7 +48,7 @@ object WhitbyPavilionParser {
       link <- card.select("h2 a[href]").asScala.find(_.text.trim.nonEmpty) // the card's own wrapping link, split off by the parser, is empty
       raw   = link.text.collapsedSpaces if showtimes.nonEmpty && raw.nonEmpty
     yield TitleWithCertificate.findFirstMatchIn(raw) match {
-      case Some(m) => Listed(m.group(1), link.attr("href"), AgeRating.normalize(m.group(2)), showtimes)
+      case Some(m) => Listed(m.group(1).nn, link.attr("href"), AgeRating.normalize(m.group(2).nn), showtimes) // `.nn`: the groups read here are mandatory
       case None    => Listed(raw, link.attr("href"), None, showtimes)
     }
 

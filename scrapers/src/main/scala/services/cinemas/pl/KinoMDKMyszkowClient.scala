@@ -75,14 +75,14 @@ object KinoMDKMyszkowClient {
     for
       title  <- Option(doc.selectFirst("h1.entry-title")).map(_.text.trim).filter(_.nonEmpty)
       dateM  <- DateListPat.findFirstMatchIn(text)
-      month  = dateM.group(2).toInt
-      year   = dateM.group(3).toInt
-      days   = dateM.group(1).split(",").toSeq.flatMap(_.trim.toIntOption)
+      month  = dateM.group(2).nn.toInt // `.nn`: the group is mandatory
+      year   = dateM.group(3).nn.toInt // `.nn`: the group is mandatory
+      days   = dateM.group(1).nn.split(",").toSeq.flatMap(_.trim.toIntOption) // `.nn`: the group is mandatory
       dates  = days.flatMap(d => ScrapeDates.date(year, month, d))
       if dates.nonEmpty
-      time   <- TimePat.findFirstMatchIn(text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
+      time   <- TimePat.findFirstMatchIn(text).flatMap(m => ScrapeClock.parseHHmm(m.group(1).nn)) // `.nn`: the group is mandatory
     yield CinemaMovie(
-      movie     = Movie(title, runtimeMinutes = RuntimePat.findFirstMatchIn(text).map(_.group(1).toInt)),
+      movie     = Movie(title, runtimeMinutes = RuntimePat.findFirstMatchIn(text).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       cinema    = cinema,
       posterUrl = block.flatMap(b => Option(b.selectFirst("img[src]"))).flatMap(ScrapeImages.largestImageUrl),
       filmUrl   = Some(url),

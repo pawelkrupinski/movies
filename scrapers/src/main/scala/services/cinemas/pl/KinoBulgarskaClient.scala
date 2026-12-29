@@ -85,7 +85,7 @@ class KinoBulgarskaClient(http: HttpFetch, today: => LocalDate) extends SingleSi
    *  vimeo URLs are passed through unchanged for the view layer's
    *  TrailerEmbed to reshape. Public for unit tests. */
   def parseTrailer(html: String): Option[String] =
-    TrailerIframePat.findFirstMatchIn(html).map(_.group(1)).flatMap(ScraperParse.canonicalTrailer)
+    TrailerIframePat.findFirstMatchIn(html).map(_.group(1).nn).flatMap(ScraperParse.canonicalTrailer) // `.nn`: the group is mandatory
 
   private type FilmFacts = (String, Option[String], Option[String], Seq[String], Seq[String], Option[Int], Option[Int])
 

@@ -132,7 +132,7 @@ object BfiCinemasClient {
     Jsoup.parse(html, BaseUrl).select("article.showCard").asScala.toSeq.flatMap { card =>
       for
         link  <- Option(card.selectFirst("a.card-link[href]"))
-        slug  <- Slug.findFirstMatchIn(link.attr("href")).map(_.group(1))
+        slug  <- Slug.findFirstMatchIn(link.attr("href")).map(_.group(1).nn) // `.nn`: the group is mandatory
         title <- Some(link.text.collapsedSpaces).filter(_.nonEmpty)
       yield Card(
         slug     = slug,
@@ -143,13 +143,13 @@ object BfiCinemasClient {
         year     = Option(card.selectFirst(".workData")).flatMap(yearOf),
         image    = Option(card.selectFirst(".showImage img[src]")).flatMap(ScrapeImages.largestImageUrl).map(original),
         certificate = card.select(".workData img[src^=data:]").asScala.flatMap(i => BbfcBadge.findFirstMatchIn(i.attr("src"))).headOption
-          .map(_.group(1).toUpperCase(java.util.Locale.ROOT))
+          .map(_.group(1).nn.toUpperCase(java.util.Locale.ROOT)) // `.nn`: the group is mandatory
       )
     }
 
   /** The CMS original behind the site's resizing proxy (`/_image?href=<original>&w=1280…`). */
   private def original(src: String): String =
-    ImageProxyHref.findFirstMatchIn(src).flatMap(m => decoded(m.group(1))).getOrElse(src)
+    ImageProxyHref.findFirstMatchIn(src).flatMap(m => decoded(m.group(1).nn)).getOrElse(src) // `.nn`: the group is mandatory
 
   /** `text` percent-decoded; `None` for a malformed escape. */
   private def decoded(text: String): Option[String] =
@@ -173,7 +173,7 @@ object BfiCinemasClient {
         for
           sale   <- Option(block.selectFirst("a, button"))
           time   <- ScrapeClock.parseHHmm(sale.text)
-          screen <- block.select("p").asScala.map(_.text.trim).collectFirst { case site.screen(name) => name }
+          screen <- block.select("p").asScala.map(_.text.trim).collectFirst { case site.screen(name) => name.nn } // `.nn`: the bound group is mandatory
         yield Showtime(
           dateTime   = day.atTime(time),
           bookingUrl = Some(sale.attr("abs:href")).filter(_.startsWith("http")),
@@ -193,8 +193,8 @@ object BfiCinemasClient {
   private def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     for
       m        <- DayHeading.findFirstMatchIn(heading)
-      month    <- ScrapeDates.englishMonth(m.group(2))
-      dayMonth <- ScrapeDates.monthDay(m.group(1).toInt, month)
+      month    <- ScrapeDates.englishMonth(m.group(2).nn) // `.nn`: the group is mandatory
+      dayMonth <- ScrapeDates.monthDay(m.group(1).nn.toInt, month) // `.nn`: the group is mandatory
       day      <- ScrapeDates.upcomingDate(dayMonth, today)
     yield day
 

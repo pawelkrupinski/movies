@@ -64,7 +64,7 @@ object IksorisRepertoireClient {
   private[pl] def pickerDays(document: Document): Seq[LocalDate] =
     document.select("#dni-daty a[href]").asScala.toSeq
       .flatMap(a => DataParam.findFirstMatchIn(a.attr("href")))
-      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1).nn)) // `.nn`: the group is mandatory
       .distinct
 
   def parse(days: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {
@@ -77,7 +77,7 @@ object IksorisRepertoireClient {
   private def parseShowing(box: Element, day: LocalDate): Seq[IksorisSlots.Slot] =
     Option(box.selectFirst(".nazwa, .kalendarium-nazwa-wydarzenia")).map(_.ownText.trim.stripSuffix("/").trim).filter(_.nonEmpty).toSeq.flatMap { rawTitle =>
       val (title, format) = FormatTags.extractFormatTags(rawTitle)
-      val runtime = Runtime.findFirstMatchIn(box.text).flatMap(_.group(1).toIntOption)
+      val runtime = Runtime.findFirstMatchIn(box.text).flatMap(_.group(1).nn.toIntOption) // `.nn`: the group is mandatory
       val poster  = Option(box.selectFirst("img.termin-img")).flatMap(ScrapeImages.largestImageUrl)
       // "Kup" (buy) when online sale is open; a showing sold as reservation-only
       // carries just "Rezerwuj" — the same seat-picker, so it stands in.

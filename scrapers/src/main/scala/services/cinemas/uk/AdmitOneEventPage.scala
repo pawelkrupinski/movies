@@ -30,7 +30,7 @@ object AdmitOneEventPage {
       director       = ScraperParse.labelledItems(facts, "Directed by"),
       cast           = facts.get("Cast").orElse(facts.get("Starring")).toSeq.flatMap(ScraperParse.commaItems),
       genres         = ScraperParse.labelledItems(facts, "Genre"),
-      runtimeMinutes = Runtime.findFirstMatchIn(page.text).map(_.group(1).toInt).filter(_ > 0))
+      runtimeMinutes = Runtime.findFirstMatchIn(page.text).map(_.group(1).nn.toInt).filter(_ > 0)) // `.nn`: the group is mandatory
   }
 
   /** A `<p><b>Label:</b> value</p>`, the label without its colon. */

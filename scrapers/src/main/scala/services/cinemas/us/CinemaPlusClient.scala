@@ -170,7 +170,7 @@ object CinemaPlusClient {
 
   /** The YouTube link the card's trailer button hands the page's modal (`toggle-trailer-modal`). */
   private def trailerOf(card: Element): Option[String] =
-    card.select("button").asScala.flatMap(_.attributes.asScala).filter(_.getKey.startsWith("@click")).map(_.getValue).flatMap(TrailerUrl.findFirstMatchIn(_).map(_.group(1)))
+    card.select("button").asScala.flatMap(_.attributes.asScala).filter(_.getKey.startsWith("@click")).map(_.getValue).flatMap(TrailerUrl.findFirstMatchIn(_).map(_.group(1).nn)) // `.nn`: the group is mandatory
       .flatMap(ScraperParse.canonicalTrailer).headOption
 
   /** The names on the card's "Cast: a, b" / "Director: c" line. */

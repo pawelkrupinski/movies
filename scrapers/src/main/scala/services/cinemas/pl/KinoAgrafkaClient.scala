@@ -73,8 +73,8 @@ object KinoAgrafkaClient {
       ListingFacts(
         directors = credited.flatMap(_.split(";")).map(_.trim).filter(_.nonEmpty),   // some films join co-directors with ';'
         countries = countries,
-        year      = year.map(_.matched.toInt),
-        runtime   = RuntimePat.findFirstMatchIn(year.fold(tail)(m => tail.drop(m.end))).flatMap(_.group(1).toIntOption)
+        year      = year.map(_.matched.nn.toInt), // `.nn`: a match's whole text is never null
+        runtime   = RuntimePat.findFirstMatchIn(year.fold(tail)(m => tail.drop(m.end))).flatMap(_.group(1).nn.toIntOption) // `.nn`: the group is mandatory
       )
     }
   }

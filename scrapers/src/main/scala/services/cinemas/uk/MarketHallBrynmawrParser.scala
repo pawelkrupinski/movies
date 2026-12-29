@@ -62,10 +62,10 @@ object MarketHallBrynmawrParser {
       ageRating = certificate(block))
 
   /** "Running Time : 110 mins" (on the Show Times page its paragraph tag is malformed, so it is read off the block's text). */
-  private def runtimeOf(scope: Element): Option[Int] = Runtime.findFirstMatchIn(scope.text).map(_.group(1)).flatMap(_.hoursAndMinutes)
+  private def runtimeOf(scope: Element): Option[Int] = Runtime.findFirstMatchIn(scope.text).map(_.group(1).nn).flatMap(_.hoursAndMinutes) // `.nn`: the group is mandatory
 
   private def certificate(scope: Element): Option[String] =
-    scope.select("img[src*=/cert_]").asScala.flatMap(img => Badge.findFirstMatchIn(img.attr("src"))).headOption.map(_.group(1)).flatMap(AgeRating.normalize)
+    scope.select("img[src*=/cert_]").asScala.flatMap(img => Badge.findFirstMatchIn(img.attr("src"))).headOption.map(_.group(1).nn).flatMap(AgeRating.normalize) // `.nn`: the group is mandatory
 
   /** An event's own page: the synopsis (the paragraph after the days) and the trailer, and the running time and certificate again. */
   def detail(html: String): FilmDetail = {

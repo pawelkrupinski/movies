@@ -62,7 +62,7 @@ object DiaryProgrammeParser {
 
   private def movie(heading: String, main: Element, doc: Document, html: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val info     = Option(main.selectFirst("p.info")).map(_.text.plain).filter(isCredits)
-    val titleYear = TitleYear.findFirstMatchIn(heading).map(_.group(1).toInt)
+    val titleYear = TitleYear.findFirstMatchIn(heading).map(_.group(1).nn.toInt) // `.nn`: the group is mandatory
     val title    = TitleYear.replaceFirstIn(heading, "")
     CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = info.flatMap(minutes), releaseYear = info.flatMap(i => Year.findFirstIn(i).map(_.toInt)).orElse(titleYear),
@@ -74,14 +74,14 @@ object DiaryProgrammeParser {
       director   = info.toSeq.flatMap(director),
       showtimes  = showtimes,
       trailerUrl = Trailer.findFirstIn(html),
-      ageRating  = info.flatMap(Rating.findFirstMatchIn(_)).flatMap(m => AgeRating.normalize(Option(m.group(1)).getOrElse(m.group(2)))))
+      ageRating  = info.flatMap(Rating.findFirstMatchIn(_)).flatMap(m => AgeRating.normalize(Option(m.group(1)).getOrElse(m.group(2).nn)))) // `.nn`: group 2 is the alternative taken when group 1 is unset
   }
 
   /** Whether the line is a credits line, not a tagline: it names a running time, a certificate or a director, and is no double bill's two lines. */
   private def isCredits(line: String): Boolean =
     !line.contains("//") && (Minutes.findFirstIn(line).isDefined || Rating.findFirstIn(line).isDefined || line.matches("""(?i)^dirs?\b.*"""))
 
-  private def minutes(info: String): Option[Int] = Minutes.findFirstMatchIn(info).map(_.group(1).toInt).filter(_ > 0)
+  private def minutes(info: String): Option[Int] = Minutes.findFirstMatchIn(info).map(_.group(1).nn.toInt).filter(_ > 0) // `.nn`: the group is mandatory
 
   /** "Dir: Billy Wilder, 1953, …": the names before the first comma, when no digit is in them and a year follows. */
   private def director(info: String): Seq[String] =

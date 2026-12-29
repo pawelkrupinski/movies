@@ -67,7 +67,7 @@ object KinoLukowClient {
       CinemaMovie(
         movie = Movie(
           title          = title,
-          runtimeMinutes = text("p.kino-film-meta").flatMap(Minutes.findFirstMatchIn(_)).map(_.group(1).toInt),
+          runtimeMinutes = text("p.kino-film-meta").flatMap(Minutes.findFirstMatchIn(_)).map(_.group(1).nn.toInt), // `.nn`: the group is mandatory
           genres         = text("p.kino-film-genres").toSeq.flatMap(ScraperParse.commaItems)
         ),
         cinema    = cinema,

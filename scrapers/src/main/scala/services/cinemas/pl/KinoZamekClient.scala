@@ -200,9 +200,9 @@ object KinoZamekClient {
       ScreeningLine.findFirstMatchIn(paragraph.text) match {
         case Some(matched) =>
           for
-            month <- ScrapeDates.polishMonth(matched.group(2))
+            month <- ScrapeDates.polishMonth(matched.group(2).nn) // `.nn`: the group is mandatory
             time  <- ScrapeClock.clockAt(matched, 3)
-            date  <- resolveDate(matched.group(1).toInt, month, dated, today)
+            date  <- resolveDate(matched.group(1).nn.toInt, month, dated, today) // `.nn`: the group is mandatory
             if !date.isBefore(today)
           yield Screening(date, time, heading, directorAfter(paragraphs, index), castAfter(paragraphs, index))
         case None =>
@@ -229,7 +229,7 @@ object KinoZamekClient {
     * Michael Curtiz") are bold on the season pages, so stopping at the next bold
     * paragraph would stop before reading any of them. */
   private def directorAfter(paragraphs: Seq[Paragraph], index: Int): Seq[String] =
-    namesAfter(paragraphs, index) { case Paragraph(DirectorLine(names), _) => names }
+    namesAfter(paragraphs, index) { case Paragraph(DirectorLine(names), _) => names.nn } // `.nn`: the bound group is mandatory
 
   /** The comma-separated names of the first line `labelled` reads in the block of the screening at `index`. */
   private def namesAfter(paragraphs: Seq[Paragraph], index: Int)(labelled: PartialFunction[Paragraph, String]): Seq[String] =
@@ -243,14 +243,14 @@ object KinoZamekClient {
     * left unread on purpose: carried, a venue's year and running time joined the umbrella "Wenecja" film to another
     * 2022 / 90 min film of the same director (expected-schedules.txt). */
   private def castAfter(paragraphs: Seq[Paragraph], index: Int): Seq[String] =
-    namesAfter(paragraphs, index) { case Paragraph(CastLine(names), _) => names }
+    namesAfter(paragraphs, index) { case Paragraph(CastLine(names), _) => names.nn } // `.nn`: the bound group is mandatory
 
   /** The dates in `p.event-details` (`12-06-2026, 13-06-2026, …`) — the only
     * place on the page that carries a year. */
   private def eventDates(document: Document): Seq[LocalDate] =
     Option(document.selectFirst("p.event-details")).toSeq.flatMap { element =>
       EventDetailsDate.findAllMatchIn(element.text).flatMap { matched =>
-        ScrapeDates.date(matched.group(3).toInt, matched.group(2).toInt, matched.group(1).toInt)
+        ScrapeDates.date(matched.group(3).nn.toInt, matched.group(2).nn.toInt, matched.group(1).nn.toInt) // `.nn`: the groups read here are mandatory
       }
     }
 

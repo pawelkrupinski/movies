@@ -137,7 +137,7 @@ object McswElektrowniaCinemaClient {
     val country = models.CountryNames.canonical(t)
     if t.isEmpty then Some(Nil)
     else if services.identity.measures.IdentityMeasures.countryCode(country).isDefined then Some(Seq(Piece.Country(country)))
-    else Age.findFirstMatchIn(t).map(m => Seq(Piece.AgeOf(m.group(1))))
+    else Age.findFirstMatchIn(t).map(m => Seq(Piece.AgeOf(m.group(1).nn))) // `.nn`: the group is mandatory
       .orElse(VersionWords.get(t.toLowerCase(Locale.ROOT)).map(v => Seq(Piece.Version(v))))
       .orElse(Option.when(t.toLowerCase(Locale.ROOT).split("\\s+").forall(Genres))(t.toLowerCase(Locale.ROOT).split("\\s+").toSeq.map(Piece.Genre(_))))
   }
@@ -159,8 +159,8 @@ object McswElektrowniaCinemaClient {
     val (head, rest) = (segments.take(titleSegments).mkString(", "), segments.drop(titleSegments))
     val dashed = head match {
       case DashedTitle(name, rest) =>
-        val tail = rest.split("/").toSeq.map(piece)
-        Option.when(tail.forall(_.isDefined))(name.trim -> tail.flatten.flatten)
+        val tail = rest.nn.split("/").toSeq.map(piece) // `.nn`: the bound group is mandatory
+        Option.when(tail.forall(_.isDefined))(name.nn.trim -> tail.flatten.flatten) // `.nn`: the bound group is mandatory
       case _ => None
     }
     val (title, fromDash) = dashed.getOrElse(head.trim -> Nil)
@@ -169,7 +169,7 @@ object McswElektrowniaCinemaClient {
     val dim     = code.flatMap(m => Option(m.group(3)).orElse(Option(m.group(4))))
     TitleParts(
       title     = title,
-      year      = code.map(_.group(1).toInt).filter(y => y >= 1888 && y <= 2100),
+      year      = code.map(_.group(1).nn.toInt).filter(y => y >= 1888 && y <= 2100), // `.nn`: the group is mandatory
       countries = pieces.collect { case Piece.Country(c) => c }.distinct,
       genres    = pieces.collect { case Piece.Genre(g) => g }.distinct,
       ageRating = pieces.collectFirst { case Piece.AgeOf(a) => a },
@@ -199,7 +199,7 @@ object McswElektrowniaCinemaClient {
         // time as its visible text and the booking path as href.  The list is
         // rendered twice (desktop + mobile), so deduplicate by (eventPath, timeStr).
         // "czas: 99 min." in the block's more-info list
-        val runtime = block.select("ul.movies-movie__single__moreinfo li").asScala.map(_.text).collectFirst { case Runtime(m) => m.toInt }
+        val runtime = block.select("ul.movies-movie__single__moreinfo li").asScala.map(_.text).collectFirst { case Runtime(m) => m.nn.toInt } // `.nn`: the bound group is mandatory
 
         val seenKeys = collection.mutable.Set.empty[(String, String)]
         block.select("li[event-filter] a[href^=\"/MSI/Default.aspx?event_id=\"]").asScala.toSeq.flatMap { anchor =>

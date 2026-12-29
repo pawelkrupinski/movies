@@ -38,7 +38,7 @@ private[uk] object TicketTailorPages {
   /** The events an organiser's list page prints, in its order. */
   def events(html: String): Seq[Event] =
     Jsoup.parse(html).select("h3.event__title a.event__link").asScala.toSeq.flatMap { link =>
-      EventId.findFirstMatchIn(link.attr("href")).map(id => Event(id.group(1), link.text.plain)).filter(_.title.nonEmpty)
+      EventId.findFirstMatchIn(link.attr("href")).map(id => Event(id.group(1).nn, link.text.plain)).filter(_.title.nonEmpty) // `.nn`: the group is mandatory
     }
 
   /** Every time an event's `/select-date` page sells, with its booking page. An event that sells nothing (a page with no times) is none. */
@@ -73,15 +73,15 @@ private[uk] object TicketTailorPages {
 
   def billing(raw: String): Billing = {
     val (named, certificate) = raw.plain match {
-      case Certified(rest, cert) => (rest, AgeRating.normalize(cert.toUpperCase(Locale.ROOT)))
+      case Certified(rest, cert) => (rest.nn, AgeRating.normalize(cert.nn.toUpperCase(Locale.ROOT))) // `.nn`: the pattern's groups bound here are mandatory
       case other                 => (other, None)
     }
     val (filmAndNote, imax) = named match {
-      case Imax(film, format) => (film, Some(format.trim))
+      case Imax(film, format) => (film.nn, Some(format.nn.trim)) // `.nn`: the pattern's groups bound here are mandatory
       case other              => (other, None)
     }
     filmAndNote match {
-      case Reissue(film) => Billing(film, imax.fold(List("Reissue"))(List(_, "Reissue")), certificate)
+      case Reissue(film) => Billing(film.nn, imax.fold(List("Reissue"))(List(_, "Reissue")), certificate) // `.nn`: the bound group is mandatory
       case film          => Billing(film, imax.toList, certificate)
     }
   }

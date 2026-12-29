@@ -152,12 +152,12 @@ object VenueCredits {
 
   private def labelledFacts(segment: String): Seq[Fact] = segment match {
     case Labelled(label, value) =>
-      LabelOf(label.toLowerCase(Locale.ROOT)) match {
-        case field @ (Director | Cast) => Some(names(value)).filter(_.nonEmpty).map(Credit(field, _)).toSeq
-        case OriginalTitle             => Seq(Original(value.trim))
-        case Runtime                   => runtimeOf(value).map(Minutes(_)).toSeq
-        case Year                      => ScraperParse.yearIn(value).map(YearStated(_)).toSeq
-        case _                         => labelledProduction(value)
+      LabelOf(label.nn.toLowerCase(Locale.ROOT)) match { // `.nn`: the bound group is mandatory
+        case field @ (Director | Cast) => Some(names(value.nn)).filter(_.nonEmpty).map(Credit(field, _)).toSeq // `.nn`: the bound group is mandatory
+        case OriginalTitle             => Seq(Original(value.nn.trim)) // `.nn`: the bound group is mandatory
+        case Runtime                   => runtimeOf(value.nn).map(Minutes(_)).toSeq // `.nn`: the bound group is mandatory
+        case Year                      => ScraperParse.yearIn(value.nn).map(YearStated(_)).toSeq // `.nn`: the bound group is mandatory
+        case _                         => labelledProduction(value.nn) // `.nn`: the bound group is mandatory
       }
     case _ => Nil
   }
@@ -175,14 +175,14 @@ object VenueCredits {
 
   /** The year of the first piece that is a bare year or a country with one ("Francja 2026"). */
   private def productionYear(pieces: Seq[String]): Option[Int] =
-    pieces.collectFirst { case YearAtEnd(before, y) if before.trim.isEmpty || isCountry(before) => y.toInt }
+    pieces.collectFirst { case YearAtEnd(before, y) if before.nn.trim.isEmpty || isCountry(before.nn) => y.nn.toInt } // `.nn`: the pattern's groups bound here are mandatory
 
   /** "… reż. A, B | Polska | 2025 | 34 min" / "reż. Natxo Leuza, Hiszpania 2025, 85'": the directors,
    *  then what the line says of the production. A "reż." inside a sentence ("w reż. Andrzeja Wajdy")
    *  is a credit only when the rest of its line states a country, a year or a running time. */
   private def inlineCredit(line: String): Seq[Fact] =
     InlineDirector.findFirstMatchIn(line).toSeq.flatMap { m =>
-      val after = m.group(1)
+      val after = m.group(1).nn // `.nn`: the group is mandatory
       val (directors, rest) =
         if after.contains("|") then { val (d, r) = after.span(_ != '|'); (names(d), items(r.drop(1))) }
         else {
@@ -203,7 +203,7 @@ object VenueCredits {
     value.split("""[,/|]""").iterator.map(_.trim.stripSuffix(".").trim).filter(_.nonEmpty).toSeq
 
   private def stripYear(item: String): String = item match {
-    case YearAtEnd(before, _) => before.trim
+    case YearAtEnd(before, _) => before.nn.trim // `.nn`: the bound group is mandatory
     case other                => other
   }
 
@@ -215,14 +215,14 @@ object VenueCredits {
 
   private def isProductionItem(item: String): Boolean =
     runtimeOf(item).isDefined || isCountry(item) || (item match {
-      case YearAtEnd(before, _) => before.trim.isEmpty
+      case YearAtEnd(before, _) => before.nn.trim.isEmpty // `.nn`: the bound group is mandatory
       case _                    => false
     })
 
   private def runtimeOf(value: String): Option[Int] = value.trim match {
-    case RuntimeItem(minutes) => Some(minutes.toInt).filter(_ > 0)
+    case RuntimeItem(minutes) => Some(minutes.nn.toInt).filter(_ > 0) // `.nn`: the bound group is mandatory
     case other =>
-      Apostrophe.findFirstMatchIn(other).map(_.group(1).toInt).filter(_ > 0)
+      Apostrophe.findFirstMatchIn(other).map(_.group(1).nn.toInt).filter(_ > 0) // `.nn`: the group is mandatory
         .orElse(HoursOrMinutes.findFirstIn(other).flatMap(_ => ScrapeRuntime.hoursMinutesRuntime(other)))
   }
 

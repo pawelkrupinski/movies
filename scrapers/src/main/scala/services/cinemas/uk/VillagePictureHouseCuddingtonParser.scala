@@ -52,7 +52,7 @@ object VillagePictureHouseCuddingtonParser {
     val lines    = paragraphs(article).drop(1)
     val meta     = lines.headOption.flatMap(line => Meta.findFirstMatchIn(line.replace("\n", " ")))
     val rest     = lines.drop(1)
-    val director = rest.zipWithIndex.collectFirst { case (Director(names), index) => (names, index) }
+    val director = rest.zipWithIndex.collectFirst { case (Director(names), index) => (names.nn, index) } // `.nn`: the bound group is mandatory
     val synopsis = rest.drop(director.fold(0)(_._2 + 1)).takeWhile(!_.startsWith("★")).filterNot(isNote)
     CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = meta.map(_.group(3)).flatMap(minutes => s"$minutes min".hoursAndMinutes), releaseYear = meta.flatMap(m => Option(m.group(1))).map(_.toInt)),
@@ -63,7 +63,7 @@ object VillagePictureHouseCuddingtonParser {
       director  = director.toSeq.flatMap((names, _) => ScraperParse.creditItems(names)),
       showtimes = showtimes,
       trailerUrl = Option(article.selectFirst("iframe[src*=youtube]")).map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer),
-      ageRating = meta.map(_.group(2)).flatMap(AgeRating.normalize))
+      ageRating = meta.map(_.group(2).nn).flatMap(AgeRating.normalize)) // `.nn`: the group is mandatory
   }
 
   /** The doors and content-advice lines after the synopsis. */

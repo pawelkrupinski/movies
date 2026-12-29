@@ -56,7 +56,7 @@ object SaffronScreenParser {
       movie      = Movie(
         title          = Jsoup.parse(film.title.getOrElse("")).text,
         runtimeMinutes = ScraperParse.minutesIn(details),
-        releaseYear    = Year.findFirstMatchIn(details).map(_.group(1).toInt)),
+        releaseYear    = Year.findFirstMatchIn(details).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       cinema     = cinema,
       posterUrl  = film.image,
       filmUrl    = film.link,

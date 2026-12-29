@@ -61,11 +61,11 @@ object RegentBlackpoolParser {
   private def filmOf(title: String, card: Element, cinema: Cinema, showtimes: Seq[Showtime]): CinemaMovie = {
     val synopsis = paragraphs(card).drop(2).mkString("\n\n")
     CinemaMovie(
-      movie     = Movie(title = title, releaseYear = Year.findFirstMatchIn(synopsis).map(_.group(1).toInt)),
+      movie     = Movie(title = title, releaseYear = Year.findFirstMatchIn(synopsis).map(_.group(1).nn.toInt)), // `.nn`: the group is mandatory
       cinema    = cinema,
       synopsis  = Some(synopsis).filter(_.nonEmpty),
       showtimes = showtimes,
-      cast      = Star.findFirstMatchIn(synopsis).map(_.group(1)).toSeq,
-      director  = Director.findFirstMatchIn(synopsis).map(_.group(1)).toSeq)
+      cast      = Star.findFirstMatchIn(synopsis).map(_.group(1).nn).toSeq, // `.nn`: the group is mandatory
+      director  = Director.findFirstMatchIn(synopsis).map(_.group(1).nn).toSeq) // `.nn`: the group is mandatory
   }
 }

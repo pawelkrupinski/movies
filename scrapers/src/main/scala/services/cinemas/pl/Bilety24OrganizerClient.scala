@@ -86,14 +86,14 @@ object Bilety24OrganizerClient {
   /** The numeric organiser id of a well-formed organiser page URL
    *  (`…/kino/organizator/<slug>-<id>`, no query or trailing slash). */
   def organiserId(url: String): Option[String] = url match {
-    case OrganiserUrl(_, id) => Some(id)
+    case OrganiserUrl(_, id) => Some(id.nn) // `.nn`: the bound group is mandatory
     case _                   => None
   }
 
   /** The slug in front of the id — decoration to bilety24's router, but the
    *  part that goes stale when a venue renames. */
   def organiserSlug(url: String): Option[String] = url match {
-    case OrganiserUrl(slug, _) => Some(slug)
+    case OrganiserUrl(slug, _) => Some(slug.nn) // `.nn`: the bound group is mandatory
     case _                     => None
   }
 
@@ -118,7 +118,7 @@ object Bilety24OrganizerClient {
   private def bannerPosters(document: Document): Map[String, String] = {
     val banners = document.select("div.title > a.blur-bg[title]").asScala.toSeq.flatMap { a =>
       for
-        title  <- BannerTitle.findFirstMatchIn(a.attr("title")).map(_.group(1))
+        title  <- BannerTitle.findFirstMatchIn(a.attr("title")).map(_.group(1).nn) // `.nn`: the group is mandatory
         poster <- Option(a.selectFirst("img.b24-blur-img")).flatMap(ScrapeImages.largestImageUrl)
       yield title -> poster
     }.distinct
@@ -140,7 +140,7 @@ object Bilety24OrganizerClient {
           // portal buries in the title — "Supergirl_dubbing", "…_3D" on Forum
           // Bolesławiec — is peeled so the variants merge into one film AND
           // surfaced as a `Showtime.format` badge instead of being discarded.
-          val (withTag, format) = FormatTags.extractFormatTags(m.group(1))
+          val (withTag, format) = FormatTags.extractFormatTags(m.group(1).nn) // `.nn`: the group is mandatory
           // Forum Bolesławiec glues a programme-strand marker to the title the
           // same way — "Monterey Pop_DKF", "…_FKS". These aren't format/version
           // words, so extractFormatTags leaves them intact; peel the tag here so
@@ -149,7 +149,7 @@ object Bilety24OrganizerClient {
           // The `Film:` anchor's href is the `/kino/<slug>` event page — kept
           // both as the slot's booking link and as the film's detail `filmUrl`.
           val eventUrl = Option(a.attr("abs:href")).filter(_.nonEmpty)
-          ScrapedSlot(clean, dt, bookingUrl = eventUrl, filmUrl = eventUrl, posterUrl = posters.get(m.group(1)), format = format)
+          ScrapedSlot(clean, dt, bookingUrl = eventUrl, filmUrl = eventUrl, posterUrl = posters.get(m.group(1).nn), format = format) // `.nn`: the group is mandatory
         }
       }
     }
