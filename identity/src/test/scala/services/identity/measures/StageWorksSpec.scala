@@ -29,7 +29,7 @@ class StageWorksSpec extends AnyFlatSpec with Matchers {
 
   it should "add each other Latin name sharing a word with the English one, one per spelling" in {
     val table = new StageWorks(Map.empty, Map(nutcracker -> "The Nutcracker"),
-      Map(nutcracker -> Seq("Der Nutcracker Suite", "the nutcracker", "Щелкунчик", "Escamillo")))
+      Map(nutcracker -> Seq("Der Nutcracker Suite", "the nutcracker", "Щелкунчик", "Escamillo", "Nutcracker Щелкунчик")))
     table.searchNames(nutcracker) shouldBe Seq("The Nutcracker", "Der Nutcracker Suite")
   }
 
