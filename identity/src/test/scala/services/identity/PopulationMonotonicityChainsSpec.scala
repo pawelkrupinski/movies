@@ -164,6 +164,34 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     index(whole, pair.map(_.key).toSet).reachedBy(titleKlondike) shouldBe empty
   }
 
+  it should "read the corpus's learned facts, its candidates and its answers as the corpus holds them" in {
+    import services.identity.measures.{BannerHouses, Listing}
+    import services.identity.vocabulary.CandidateQuery
+    val generation = PopulationMonotonicity.Subsets.of(pair, table, normalizer, ResolveInputs.Unpinned).generation
+    val whole      = generation.context
+    val evidence   = generation.nodeOfListing(pair.head.key).evidence
+    val query      = CandidateQuery.Title("Klondike")
+    val ranking    = Map("banner" -> Seq(BannerHouses.Contender("house", 2, 3)))
+    // a corpus whose every learned fact answers something no empty default would
+    val learned = new CorpusContext {
+      def candidate(id: models.TmdbId): Option[services.identity.measures.Candidate] = whole.candidate(id)
+      def houses: BannerHouses = whole.houses
+      def houseRanking: Map[String, Seq[BannerHouses.Contender]] = ranking
+      def titleGroup(key: String) = whole.titleGroup(key)
+      def wholeTitle(sanitised: String): Boolean = true
+      def segmentSpread(sanitised: String): Int = 7
+      def reachedBy(key: String) = whole.reachedBy(key)
+      def ranked(q: CandidateQuery): Option[Seq[models.TmdbId]] = Some(Seq(models.TmdbId(9)))
+      override def evidenceOf(listing: Listing): Option[services.identity.measures.Evidence] = Some(evidence)
+    }
+    val absent = new PopulationMonotonicity.Without.Index(generation)(learned, Set(pair.head.key))
+    whole.candidate(models.TmdbId(1)) should not be empty
+    absent.candidate(models.TmdbId(1)) shouldBe whole.candidate(models.TmdbId(1))
+    absent.houseRanking shouldBe ranking
+    (absent.wholeTitle("x"), absent.segmentSpread("x"), absent.ranked(query)) shouldBe ((true, 7, Some(Seq(models.TmdbId(9)))))
+    absent.evidenceOf(pair.head) shouldBe Some(evidence)
+  }
+
   "The flips of a population" should "name each listing whose take went back along a chain, with its takes by prefix size" in {
     val Seq(a, b, c) = Seq("A", "B", "C").map(t => FilmTable.listing(models.KinoMuza, t))
     def resolve(prefix: Seq[services.identity.measures.Listing]) =
