@@ -212,6 +212,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val settled = blind.applied(1)
     blind.stage.waits.waitingOn(settled).settled shouldBe true
     blind.stage.waits.outcomeOf(settled) shouldBe a[services.identity.measures.TakeOutcome.NoFilm]
+    blind.stage.waits.standing(settled) shouldBe false   // settled to no film: no pending take stands in its place
     settled.film shouldBe None
     blind.stored.all().map(_.filled) shouldBe Seq(None)
     // TMDB answers later: the settled verdict read the search unanswered, so its filing reads it again, and the fill takes
