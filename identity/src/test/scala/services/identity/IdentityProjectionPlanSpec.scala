@@ -126,6 +126,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val second = plan(lalka.reverse ++ obcy, r, storedOf(withDetails), counters(first))
     second.films.map(f => (f.id, f.key, f.record)) should contain theSameElementsAs withDetails.films.map(f => (f.id, f.key, f.record))
     second.regroupings.isEmpty shouldBe true
+    Seq(Regroupings(1, 0, 0, 0, 0), Regroupings(0, 1, 0, 0, 0), Regroupings(0, 0, 1, 0, 0), Regroupings(0, 0, 0, 1, 0), Regroupings(0, 0, 0, 0, 1)).map(_.isEmpty) shouldBe Seq.fill(5)(false)
     second.counterAdditions shouldBe empty
   }
 
