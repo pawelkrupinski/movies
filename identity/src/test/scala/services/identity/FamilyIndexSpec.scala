@@ -24,6 +24,32 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
   private val base = built(Seq(dune, alien))
   private def familyOf(title: String) = base.index.familyOf(listings.find(_.title == title).get.key).get
 
+  // FamilyIndex.RecordingContext: a houses map cut down whole is the whole map read (one ContextRead.Houses), and a listing's
+  // evidence the corpus already holds is handed on as that very instance, no read recorded: the member digest holds it.
+  "A recording context" should "read a houses map cut down as the whole map, and hand on a listing's cached evidence unrecorded" in {
+    val listed   = listings.head
+    val evidence = measures.Evidence.of(listed, None, vocabulary.TitleDecorations.None)
+    val banners  = Map("met opera" -> "The Metropolitan Opera", "roh" -> "Royal Opera House")
+    val corpus   = new CorpusContext {
+      def candidate(id: TmdbId)                     = None
+      def houses: measures.BannerHouses              = measures.BannerHouses(banners)
+      def houseRanking                              = Map.empty
+      def titleGroup(key: String)                   = Nil
+      def wholeTitle(sanitised: String)             = false
+      def segmentSpread(sanitised: String)          = 0
+      def reachedBy(key: String)                    = Nil
+      def ranked(query: CandidateQuery)             = None
+      override def evidenceOf(listing: measures.Listing) = Option.when(listing.key == listed.key)(evidence)
+    }
+    val recording = new FamilyIndex.RecordingContext(corpus)
+    recording.houses.of.removed("roh") shouldBe Map("met opera" -> "The Metropolitan Opera")
+    recording.reads.keySet shouldBe Set(FamilyIndex.ContextRead.Houses)
+    thePoint {
+      recording.evidenceOf(listed).exists(_ eq evidence) shouldBe true
+      recording.reads.keySet shouldBe Set(FamilyIndex.ContextRead.Houses)
+    }
+  }
+
   "A family index" should "hold one entry per family, each member's take and the rules that decided it" in {
     base.apart shouldBe empty
     base.index.entries should have size 2

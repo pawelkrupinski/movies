@@ -7,6 +7,7 @@ import scala.util.{Failure, Success}
 import models.{Cinema, Multikino, SuccessfulScrape}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ratchets.testsupport.ThePoint.thePoint
 import services.identity.vocabulary.{ListingIntake, ListingLanding}
 import services.movies.ListingIntakeMetrics
 import services.scrapes.{InMemoryScrapeArchiveRepository, InMemoryScrapeGuardLedger}
@@ -44,6 +45,25 @@ class ScrapeLandingSpec extends AnyFlatSpec with Matchers with ListingIntakeFixt
     ScrapeLanding.Landed.Contended(5).decided shouldBe true
     ScrapeLanding.Landed.Filed(landing).filed shouldBe Some(landing)
     ScrapeLanding.Landed.Contended(5).filed shouldBe None
+  }
+
+  // ScrapeLanding.report: each guard verdict a filed landing reached is counted -- the reject rate the guard alerts read
+  // (kinowo_worker_scrape_guard_verdicts_total); the first, healthy landing counts none.
+  "a filed landing" should "count the guard verdicts its judgement reached" in {
+    val verdicts = new java.util.concurrent.ConcurrentLinkedQueue[(String, String)]
+    val metrics  = new ListingIntakeMetrics {
+      def recordGuardVerdict(guard: String, verdict: String): Unit = { verdicts.add(guard -> verdict); () }
+      def recordWriteSkipped(reason: String): Unit                  = ()
+    }
+    val accepted = new InMemoryScrapeArchiveRepository
+    val lands    = new ScrapeLanding(accepted, new InMemoryScrapeArchiveRepository, new InMemoryScrapeGuardLedger, normalizer, 3, metrics)
+    def offer(titles: String*) = ListingIntake.Offer(titles.map(film(Multikino, _, 0)), listingIsComplete = true, sourceKey = None, viaFallback = false)
+    lands.land(Multikino, offer((1 to 30).map(n => s"Film $n")*), Instant.parse("2026-09-26T10:00:00Z"), start) shouldBe a[ScrapeLanding.Landed.Filed]
+    verdicts.isEmpty shouldBe true
+    lands.land(Multikino, offer("Film 1"), Instant.parse("2026-09-26T10:05:00Z"), start) shouldBe a[ScrapeLanding.Landed.Filed]
+    thePoint {
+      verdicts.toArray.toSeq shouldBe Seq(ListingIntakeMetrics.Guard.Breadth -> ListingIntakeMetrics.Verdict.Reject)
+    }
   }
 
   "a landing whose listing write failed" should "be filed all the same: the next scrape decides again" in {
