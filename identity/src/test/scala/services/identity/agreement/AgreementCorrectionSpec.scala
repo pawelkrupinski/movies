@@ -309,6 +309,31 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // R1 (no temporary wrong resolves) over StageWaits.correctionRereads: a correction the apply's budget leaves unread while
+  // a search it read answers otherwise since is served as last decided while Pending on its re-read -- its settled film
+  // in the worker that settled it (StandingTakes); after a restart, no settled take kept, no film from the stage, held by
+  // the projection on the film the site shows (unsettledSinceBoot, BlankHolds) -- never none written over a film
+  it should "serve a correction left unread past the apply's budget its settled film while Pending on its re-read, a restart's none held by the projection" in {
+    val verdicts = new InMemoryAgreementVerdicts
+    var films    = table()
+    val tmdb     = new ForwardingIdentityLookups(table()) {
+      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = films.candidates(query)
+    }
+    // read at its first apply whatever the budget, then left unread by it
+    val worker = stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(tmdb), correctionsPerApply = 0)
+    (decided(worker).basis, decided(worker).film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+    films = moved(1969)
+    val unread   = decided(worker, version = 2)
+    val budgeted = stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(tmdb), correctionsPerApply = 0)
+    val restarted = decided(budgeted, version = 2)
+    thePoint {
+      worker.waits.outcomeOf(unread).isPending shouldBe true
+      (unread.basis, unread.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+      budgeted.waits.outcomeOf(restarted).isPending shouldBe true
+      (restarted.film, budgeted.unsettledSinceBoot(restarted)) shouldBe ((None, true))
+    }
+  }
+
   // docs/design/search-filing-ids.md 2.4: a restart's stored receipts are trusted unread, so the index of what each
   // search read never saw theirs asked -- asked once at the first apply, a film below one filed later finds it
   it should "after a restart, a search filed before the first apply, read again the trusted correction naming it, and a film below it filed later" in {
