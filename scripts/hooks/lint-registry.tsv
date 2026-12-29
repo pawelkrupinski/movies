@@ -42,6 +42,7 @@ common:models.OgCardAssetsSpec	web/src/main/assets/img/*
 common:models.UkPagesSpec	data/uk/* geodata/src/main/resources/generated/uk-*
 common:models.CinemaDeclarationsSpec	test/resources/fixtures/models/cinema-declarations.tsv common/src/main/scala/models/* data/*	pins every hand-declared venue; a venue or roster change re-pins it
 common:services.PersistedCodecsLintSpec	*/src/main/scala/* e2e/src/* repochecks/src/* common/src/it/scala/* web/src/it/scala/* worker/src/it/scala/*
+common:services.movies.CapturedShowtimesWireSpec	test/resources/fixtures/08-06-2026/read-model-derivation-rows.jsonl	pins the showtime rows' wire bytes over the corpus capture's real showtimes
 common:services.movies.ListingKeyWritePathLintSpec	*/src/main/scala/* e2e/src/* repochecks/src/*
 common:services.movies.SideCollectionDeleteOwnershipSpec	*/src/main/scala/* e2e/src/* repochecks/src/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each production source alone: deletes and names a side collection
 common:testsupport.ModuleSourcesSpec	*/src/main/scala/* e2e/src/* repochecks/src/*
