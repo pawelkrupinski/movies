@@ -415,13 +415,13 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  /** What the stage takes for `listing` once its families' verdict agrees on DeMille's 1949 film, read of a verdict held. */
-  private def agreedTake(listing: Listing): AgreementTakes.Took = {
+  /** What the stage takes for `listing` once its families' verdict agrees on DeMille's 1949 film, read of a verdict held, over `tmdb`. */
+  private def agreedTake(listing: Listing, tmdb: IdentityLookups = table): AgreementTakes.Took = {
     val record  = SourceRecord(Film("Samson and Delilah", None, Seq("Samson i Dalila"), Some(1949), Some(131), Some(Seq("Cecil B. DeMille")), None, None), Map("tmdb" -> film1949.id.toString))
     val agreed  = AgreedFilm(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb), record, Map.empty)
     val model   = undecided(listing).decisions.head
     val cluster = AgreementEvidence.Cluster("c", Seq(listing), 7L)
-    PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table)).pipeline.takes
+    PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(tmdb)).pipeline.takes
       .verdictTake(model, cluster, Seq(listing), Some(StoredVerdict("c", 7L, Map.empty, Some(agreed))), _ => None)
   }
 
@@ -431,6 +431,22 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val film = agreedTake(screening("Lalka", "2026-12-05"))
     thePoint {
       (film.decision.film, film.decision.basis, film.vetoed) shouldBe ((Some(film1949.tmdb), ResolverDecision.Basis.Agreed, false))
+    }
+  }
+
+  it should "read TMDB for the relay's join only where the billing names a stage work" in {
+    def reads(listing: Listing): Int = {
+      val read = new java.util.concurrent.atomic.AtomicInteger(0)
+      val counting = new ForwardingIdentityLookups(table) {
+        override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = { read.incrementAndGet(); super.candidates(query) }
+        override def film(id: TmdbId): Answer[Option[Film]]              = { read.incrementAndGet(); super.film(id) }
+      }
+      agreedTake(listing, counting)
+      read.get
+    }
+    val (stage, plain) = (reads(screening("Samson i Dalila", "2026-12-05")), reads(screening("Lalka", "2026-12-05")))
+    thePoint {
+      (stage > 0, plain) shouldBe ((true, 0))
     }
   }
 }

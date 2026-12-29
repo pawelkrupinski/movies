@@ -86,9 +86,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  listing, of an index built afresh. */
   def lastRepublished: ListingKey => Boolean = reread
 
-  /** How many venue slots are held: one nothing is published at and no stored film is at is let go, not left to grow. */
-  private[identity] def slotsHeld: Int = slots.size
-
+  private[identity] def slotsHeld: Int = slots.size   // a slot nothing is published at and no film is at is let go
   /** Whether the last [[update]] read a listing published at venue slot `at` ([[StoredFilmSlots.slotOf]]). */
   def publishedAt(at: (String, String)): Boolean = slots.get(at).exists(_.keys.nonEmpty)
 
