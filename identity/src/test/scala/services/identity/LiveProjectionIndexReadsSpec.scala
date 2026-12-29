@@ -76,27 +76,23 @@ class LiveProjectionIndexReadsSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(Multikino.displayName -> Seq(read)), Seq(read.listing.key), Seq(decided(7, read)), Seq(stored), SpecYear).listings should contain(read.listing.key)
   }
 
-  it should "say a listing written onto a film joined a cluster when another listing of it was on one before" in {
+  /** The cluster of Lalka at Multikino and Helios, stored as `before` holds it (`Nil`: no film yet), then written onto one film of both: its change list. */
+  private def clusterWritten(before: Seq[StoredMovieRecord]): Seq[TakeChange] = {
     val live    = new LiveProjectionIndex(normalizer)
     val (multikino, helios) = (lalkaAt(Multikino), lalkaAt(Helios))
-    val before  = film("f1", "Lalka", multikino)
-    val pair    = decided(7, multikino, helios)
-    val venues  = Seq(Multikino.displayName -> Seq(multikino), Helios.displayName -> Seq(helios))
-    live.update(venues, Seq(multikino.listing.key, helios.listing.key), Seq(pair), Seq(before), SpecYear)
+    val keys    = Seq(multikino.listing.key, helios.listing.key)
+    live.update(Seq(Multikino.displayName -> Seq(multikino), Helios.displayName -> Seq(helios)), keys, Seq(decided(7, multikino, helios)), before, SpecYear)
     val both    = film("f1", "Lalka", multikino, helios)
-    val changes = live.written(Seq(ProjectedFilm(both.id, 1, both.title, both.year, both.key(normalizer), both.record, Seq(multikino.listing.key, helios.listing.key),
-      touched = Some(Set(slotOf(helios))))), Nil, SpecYear)
-    changes.map(c => (c.listing, c.placing)) shouldBe Seq((helios.listing.key, TakeChange.Placing.JoinedPlaced))
+    live.written(Seq(ProjectedFilm(both.id, 1, both.title, both.year, both.key(normalizer), both.record, keys, touched = Option.when(before.nonEmpty)(Set(slotOf(helios))))), Nil, SpecYear)
+  }
+
+  it should "say a listing written onto a film joined a cluster when another listing of it was on one before" in {
+    val changes = clusterWritten(Seq(film("f1", "Lalka", lalkaAt(Multikino))))
+    changes.map(c => (c.listing, c.placing)) shouldBe Seq((lalkaAt(Helios).listing.key, TakeChange.Placing.JoinedPlaced))
   }
 
   it should "say a listing written onto a film started a cluster when no listing of it was on one before" in {
-    val live    = new LiveProjectionIndex(normalizer)
-    val (multikino, helios) = (lalkaAt(Multikino), lalkaAt(Helios))
-    val venues  = Seq(Multikino.displayName -> Seq(multikino), Helios.displayName -> Seq(helios))
-    live.update(venues, Seq(multikino.listing.key, helios.listing.key), Seq(decided(7, multikino, helios)), Nil, SpecYear)
-    val both    = film("f1", "Lalka", multikino, helios)
-    val changes = live.written(Seq(ProjectedFilm(both.id, 1, both.title, both.year, both.key(normalizer), both.record, Seq(multikino.listing.key, helios.listing.key))), Nil, SpecYear)
-    changes.map(_.placing).toSet shouldBe Set(TakeChange.Placing.NewCluster)
+    clusterWritten(Nil).map(_.placing).toSet shouldBe Set(TakeChange.Placing.NewCluster)
   }
 
   it should "keep the facts before a re-publication of as many listings as it is bounded to" in {
