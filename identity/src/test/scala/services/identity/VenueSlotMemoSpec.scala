@@ -3,6 +3,7 @@ package services.identity
 import models.{CinemaMovie, CinemaShowing, KinoApollo, KinoMuza, Movie, Showtime, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ratchets.testsupport.ThePoint.thePoint
 import services.movies.SingleCountryNormalizer
 
 /** The venue slot memo's bookkeeping ([[VenueSlotMemo]]): what a projection keeps for the next, under which keys, why a
@@ -74,6 +75,26 @@ class VenueSlotMemoSpec extends AnyFlatSpec with Matchers {
     val base = VenueSlotMemo.fingerprint(7L, lalka, lean("Lalka"))
     VenueSlotMemo.fingerprint(7L, lalka, Seq(lean("Lalka").map { case (_, slot) => (CinemaShowing(KinoMuza, "other"): models.Source) -> slot }*)) should not be base
     VenueSlotMemo.fingerprint(7L, lalka, Seq(lean("Lalka").map { case (_, slot) => (CinemaShowing(KinoApollo, "lalka"): models.Source) -> slot }*)) should not be base
+  }
+
+  // A restarted worker's memo is seeded with the fingerprints the last run kept (VenueSlotFingerprints): before its first
+  // projection closes, a slot stored at the venue is reused only when it fingerprints as built from the very key looked up.
+  "A seeded memo" should "reuse a stored slot only under the key it was recorded built from, and only under the same environment" in {
+    val ran = new VenueSlotMemo(7L)
+    ran.store(lalka, lean("Lalka"), keep = true)
+    ran.endTick()
+    def seeded(environment: Long) = { val memo = new VenueSlotMemo(environment); memo.seed(ran.fingerprints); memo }
+    seeded(7L).lookup(obcy, Some(lean("Lalka"))) shouldBe None              // not what obcy's rows built
+    val storedReads = new java.util.concurrent.atomic.AtomicInteger()
+    seeded(8L).lookup(lalka, { storedReads.incrementAndGet(); Some(lean("Lalka")) }) shouldBe None   // another build of the slot code:
+    storedReads.get shouldBe 0                                                                          // no stored slot even read
+    thePoint { seeded(7L).lookup(lalka, Some(lean("Lalka"))) shouldBe Some(lean("Lalka")) }
+  }
+
+  "A worker's environment" should "be its slot code's build and its title rules: another country's rules another environment" in {
+    val (pl, uk) = (SingleCountryNormalizer.titleNormalizer, services.titles.TitleNormalizer.forCountry(models.Country.UnitedKingdom))
+    VenueSlotMemo.environment(pl) shouldBe VenueSlotMemo.environment(SingleCountryNormalizer.titleNormalizer)
+    thePoint { VenueSlotMemo.environment(pl) should not be VenueSlotMemo.environment(uk) }
   }
 
   "An environment's mark" should "stay the number a running worker recorded beside its fingerprints" in {

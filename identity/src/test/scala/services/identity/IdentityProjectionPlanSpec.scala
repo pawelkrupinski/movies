@@ -164,6 +164,21 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     again.drafts.foreach(d => assert(d.record.data eq byId(d.inherited.get).data, s"${d.inherited}: the stored map was copied"))
   }
 
+  // A restarted worker's memo holds nothing, only the fingerprints the last run recorded (VenueSlotMemo.seed): each venue's
+  // slots are then the ones the listings' stored film holds there (LeanVenueSlots.storedAt), reused when they fingerprint
+  // as built from the very rows, priors and pages the venue has now -- no venue built again.
+  "A restarted worker's first draft" should "reuse every venue's slots its stored film holds, building none" in {
+    val r      = resolution(decision(Some(1), lalka*), decision(None, obcy*))
+    val ran    = new VenueSlotMemo(0L)
+    val first  = draftWhole(lalka ++ obcy, r, Nil, FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(lalka ++ obcy), ran)
+    ran.endTick() shouldBe ((0, 5))
+    val firstPlan = FilmKeys.finish(first, normalizer, _ => false)
+    val restarted = new VenueSlotMemo(0L)
+    restarted.seed(ran.fingerprints)
+    draftWhole(lalka ++ obcy, r, storedOf(firstPlan), counters(firstPlan), normalizer, slots, tokens, rowsOf(lalka ++ obcy), restarted)
+    thePoint { restarted.endTick() shouldBe ((5, 0)) }
+  }
+
   "A film drafted again whole with the listings it had" should "keep the shape's keys it held, not a sorted copy" in {
     val r      = resolution(decision(Some(1), lalka*), decision(None, obcy*))
     val memo   = new VenueSlotMemo(0L)

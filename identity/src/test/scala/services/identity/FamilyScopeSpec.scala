@@ -72,4 +72,16 @@ class FamilyScopeSpec extends AnyFlatSpec with Matchers {
     denied(listing(KinoOaza, "Coraline", Some(2009), Some("Henry Selick"), Some(100))) shouldBe true
     thePoint { denied(listing(KinoOaza, "Coraline")) shouldBe false }
   }
+
+  // Families.denies' pin half: a curation pin saying a listing never is a film it has no evidence path to denies it,
+  // though its bare billing states nothing against the record.
+  it should "be a pin saying it never is that film, its billing bare" in {
+    val lalka    = listing(KinoMikro, "Lalka", Some(1968), Some("Wojciech Has"), Some(159))
+    val coraline = listing(KinoOaza, "Coraline")
+    val never    = vocabulary.Pin(Seq(coraline.key), vocabulary.PinClaim.NeverFilm(TmdbId(81315)), "fixture", "not Has's Lalka",
+      java.time.Instant.EPOCH)
+    val staged   = new StagedFamily(Seq(lalka, coraline), Seq(F(81315, "Lalka", 1968, "Wojciech Has", 159, 5.0)), pins = Seq(never))
+    staged.stages.families.scoredOf(staged.node(coraline)) shouldBe empty                                  // no path to Lalka's record
+    thePoint { staged.stages.families.denies(staged.node(coraline), TmdbId(81315)) shouldBe true }
+  }
 }

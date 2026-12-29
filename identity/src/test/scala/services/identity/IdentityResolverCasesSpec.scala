@@ -1208,6 +1208,26 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** TMDB's vote on a no-match ([[ClusterDecisionFacts.candidate]], what the agreement stage's TMDB voter reads:
+   *  `HeldLookups.voteOn`) is its best-ranked undenied candidate -- even where its evidence leans to none, two namesakes
+   *  alike in all but their credit -- and none for a cluster that took a film: that vote is its take; nor where its best
+   *  is untaken, a film the billing names only by the event it joins ("+ Q&A": Q & A, 1990). */
+  it should "name its best-ranked candidate as TMDB's vote, a tie's too, and none once a film is taken or its best is untaken" in {
+    val films = Seq(F(3, "Lalka", 1968, "Wojciech Has", 159, 1, searched = false), F(4, "Lalka", 1968, "Another Has", 150, 1, searched = false),
+      F(5, "Ziemia", 1975, "Andrzej Wajda", 170, 1), F(6, "Q & A", 1990, "Sidney Lumet", 132, 3.0))
+    val tie     = listing(KinoMuza, "Lalka")
+    val taken   = listing(KinoMuza, "Ziemia", year = Some(1975), director = Some("Andrzej Wajda"))
+    val evening = listing(KinoMuza, "Zupełnie Nieznany Wieczór + Q&A")
+    val r       = IdentityResolver.resolve(Seq(tie, taken, evening), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
+    val Seq(untied, took, event) = Seq(tie, taken, evening).map(l => r.decisionOf(l.key))
+    withClue(untied.render)((untied.film, untied.leaning) shouldBe ((None, None)))
+    withClue(took.render)(took.film shouldBe Some(TmdbId(5)))
+    withClue(event.render)((event.film, event.render.contains(services.identity.measures.Scored.EventNamed)) shouldBe ((None, true)))
+    thePoint {
+      (untied.candidate, took.candidate, event.candidate) shouldBe ((Some(ResolverDecision.Leaning(TmdbId(3), 3)), None, None))
+    }
+  }
+
   /** PL Kino 1410 bills the Met's relays "Carmen | metropolitan opera: live in hd 2026/27": TMDB holds no Met 2026/27
    *  Carmen, but Royal Ballet & Opera's of that season, and the banner — learned only from the RBO records its works
    *  reached — was RBO's, so its season production was taken. Its "Makbet" bills the Met's "Macbeth" in another language
