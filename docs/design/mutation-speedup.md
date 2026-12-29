@@ -43,3 +43,40 @@ after: 2026-12-29 run 52430957387, 3 mutants, 6.1 min Stryker step (line ranges)
 Single runs on one range and one shard: the figures are a first reading, not a distribution. The tests of both
 tools pass (`scripts/run-script-tests --changed d220f89b7a~2`: 66 of 66, including `mutation_changed_test.py` and
 `code_reports_test.py`).
+
+## Narrowed specs, a kept mutated compile, more test-runners (2026-12-29)
+
+Landed in `4df2fd29a3`..`f5bd603e32`, each opt-in at first. A change is adopted only when its run agrees with the run
+without it on the same commit and range, mutant for mutant (location, mutator, replacement, status).
+
+**Per-landing run (`mutation-changed.yml`), range `84bc7cb8b9~1..84bc7cb8b9`** (PopulationMonotonicity.scala and its
+spec; identity, 17 mutants; movies-measure runners):
+
+| | baseline (run 52450709838) | narrow-tests + compile kept, cold cache (52453573916) | the same, cache warm (52459803985) |
+|---|---|---|---|
+| statuses | 17 Killed | 17 Killed, identical | 17 Killed, identical |
+| specs in the initial run | every identity spec | 1 (the earlier report's coverage of the file, plus the changed spec) | 1 |
+| mutated compile (main / test sources) | 295 / 326 | 295 / 326 | 4 / 6 |
+| initial test run | 452 s | 3 s | under 14 s |
+| sbt, start to the result | 643 s | 240 s | 140 s |
+
+Both are on by default since this section's commit; a dispatch with `narrow-tests=no` or `compile=fresh` turns one
+off. Narrowing needs an operator report of the file's shard: a file no earlier report covers runs every spec (the
+step summary's `specs run:` line says which). The cold-cache run shows narrowing alone; the warm one the compile.
+
+**Weekly row (`code-reports.yml`), `identity-2of12`, main `f5bd603e32`, 887 mutants:**
+
+| | 2 test-runners, fresh compile (run 52445120944) | 4 test-runners, compile kept (52458939704) |
+|---|---|---|
+| mutant phase | 72.5 min | 56.2 min |
+| statuses | 694 Killed, 103 Survived, 9 Timeout, 4 NoCoverage, 77 Ignored | 696 Killed, 71 Survived, 39 Timeout, 4 NoCoverage, 77 Ignored |
+| mutated main compile | 295 sources | 23 sources |
+
+The 4-runner run DISAGREES with the baseline on 39 mutants: 33 Survived became Timeout (a mutant's tests, slowed by
+four JVMs on the runner's 4 cores, passed the global timeout of 3 min 16 s), 1 Killed became Survived, 2 Survived
+became Killed, 2 Timeout Survived and 1 Timeout Killed. So 4 test-runners is NOT adopted: code-reports stays at 2
+(`test-runners` input). The compile alone is measured by a 2-runner kept run (below, when recorded).
+
+probe: the step summaries and `report.json` statuses of the runs above (`gh run download <id>`), and the stamped sbt log lines of each run's artifact
+base: 2026-12-29 run 52450709838, 643 s of sbt, 17 Killed; run 52445120944, 72.5 min mutant phase, 887 mutants
+after: 2026-12-29 run 52459803985, 140 s, 17 Killed identical; run 52458939704, 56.2 min but 39 statuses differ (rejected)

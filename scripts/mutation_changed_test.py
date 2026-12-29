@@ -354,14 +354,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('--previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY"', text)
 
 
-    def test_the_speedups_reach_the_run_only_when_a_dispatch_asks(self) -> None:
+    def test_the_speedups_are_on_unless_a_dispatch_turns_them_off(self) -> None:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, ".github", "workflows", "mutation-changed.yml"), encoding="utf-8") as workflow:
             text = workflow.read()
-        self.assertIn("COVERAGE: ${{ inputs.narrow-tests == 'yes' && needs.plan.outputs.coverage || '' }}", text)
-        self.assertIn("COMPILE: ${{ inputs.compile || 'fresh' }}", text)
+        self.assertIn("COVERAGE: ${{ inputs.narrow-tests != 'no' && needs.plan.outputs.coverage || '' }}", text)
+        self.assertIn("COMPILE: ${{ inputs.compile || 'kept' }}", text)
         self.assertIn('--coverage "$COVERAGE" --compile "$COMPILE"', text)
-        self.assertIn("if: inputs.compile == 'kept'", text)
+        self.assertIn("if: inputs.compile != 'fresh'", text)
 
 if __name__ == "__main__":
     unittest.main()

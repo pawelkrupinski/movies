@@ -30,17 +30,18 @@ on:
                 required: false
                 type: string
                 default: ''
-            # THE MEASURED SPEEDUPS (docs/design/mutation-speedup.md), each off unless a dispatch asks, until a full run on the
-            # same range agrees mutant for mutant: narrow-tests runs only the specs the earlier weekly reports say cover the
-            # changed files (plus the changed tests; scripts/mutation-changed `--coverage`), compile kept compiles the mutated
-            # module incrementally from the previous run's cached mutated compile (code_reports.CompileMode).
+            # THE MEASURED SPEEDUPS (docs/design/mutation-speedup.md), on by default since 2026-12-29: on 84bc7cb8b9 the run
+            # with both agreed with the run without mutant for mutant (17 of 17 Killed) in 140 s of sbt against 643 s.
+            # narrow-tests runs only the specs the earlier weekly reports say cover the changed files (plus the changed
+            # tests; scripts/mutation-changed `--coverage`), compile kept compiles the mutated module incrementally from the
+            # previous run's cached mutated compile (code_reports.CompileMode). A dispatch turns either off to compare.
             narrow-tests:
-                description: 'yes: only the specs covering the changed files (empty or no: every spec)'
+                description: 'no: every spec (empty or yes: only the specs covering the changed files)'
                 required: false
                 type: string
                 default: ''
             compile:
-                description: 'kept: incremental mutated compile, cached between runs (empty or fresh: a whole recompile)'
+                description: 'fresh: a whole mutated recompile (empty or kept: incremental, cached between runs)'
                 required: false
                 type: string
                 default: ''
@@ -143,7 +144,7 @@ jobs:
             # compile kept: the previous run's mutated compile (<module>/target/stryker4s-compile, code_reports.STRYKER_COMPILE),
             # restored from the newest entry and saved anew under this run's id after it.
             - name: The previous mutated compile
-              if: inputs.compile == 'kept'
+              if: inputs.compile != 'fresh'
               uses: actions/cache@v5
               with:
                   path: '*/target/stryker4s-compile'
@@ -153,8 +154,8 @@ jobs:
               env:
                   SELECTION: ${{ needs.plan.outputs.selection }}
                   PREVIOUS: ${{ needs.plan.outputs.previous }}
-                  COVERAGE: ${{ inputs.narrow-tests == 'yes' && needs.plan.outputs.coverage || '' }}
-                  COMPILE: ${{ inputs.compile || 'fresh' }}
+                  COVERAGE: ${{ inputs.narrow-tests != 'no' && needs.plan.outputs.coverage || '' }}
+                  COMPILE: ${{ inputs.compile || 'kept' }}
                   GH_TOKEN: ${{ github.token }}
                   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
