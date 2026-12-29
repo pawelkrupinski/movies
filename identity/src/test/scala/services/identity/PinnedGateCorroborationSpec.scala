@@ -24,4 +24,23 @@ class PinnedGateCorroborationSpec extends AnyFlatSpec with Matchers {
     PinnedGateMeasures.corroboratingVenues(candyman, group, "year") shouldBe 2
     thePoint { PinnedGateMeasures.corroboratingVenues(candyman, group, "bare") shouldBe 3 }
   }
+
+  // DE kinoheld's "MIRA" [2026] {Marie Limkilde} [85′] backed Daniella Saba's 16-minute 2026 "Mira" (VenueBacking.factsRuleOut):
+  // a year is every film of that year's, so another credited person or a runtime far off rules the film out.
+  "A venue's facts beside the year it shares" should "back no film another credit or a runtime 30 minutes off rules out" in {
+    val mira = Film("Mira", year = Some(2026), directors = Some(Seq("Marie Limkilde")), runtime = Some(85))
+    def backers(listed: MeasuredListing) = new VenueBacking(Map("mira" -> Seq("venue" -> listed))).corroborating(Seq("mira"), mira, ownVenue = "nobody")
+    backers(MeasuredListing("Mira", year = Some(2026))) shouldBe 1
+    backers(MeasuredListing("Mira", year = Some(2026), directors = Seq("Marie Limkilde"), runtime = Some(80))) shouldBe 1
+    backers(MeasuredListing("Mira", year = Some(2026), directors = Seq("Daniella Saba"))) shouldBe 0
+    // a spelling of one person is no other credit ("Marc Donskoi" is "Mark Donskoy"), nor is the same name in another script
+    def credited(film: String, listed: String) = new VenueBacking(Map("g" -> Seq("venue" -> MeasuredListing("Mira", year = Some(2026), directors = Seq(listed)))))
+      .corroborating(Seq("g"), Film("Mira", year = Some(2026), directors = Some(Seq(film))), ownVenue = "nobody")
+    credited("Mark Donskoy", "Marc Donskoi") shouldBe 1
+    credited("王家衛", "Wong Kar Wai") shouldBe 1
+    credited("Mark Donskoy", "Daniella Saba") shouldBe 0
+    backers(MeasuredListing("Mira", year = Some(2026), runtime = Some(16))) shouldBe 0
+    backers(MeasuredListing("Mira", year = Some(2026), runtime = Some(56))) shouldBe 1
+    thePoint { backers(MeasuredListing("Mira", year = Some(2026), runtime = Some(55))) shouldBe 0 }
+  }
 }
