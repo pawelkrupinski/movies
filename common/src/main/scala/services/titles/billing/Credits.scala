@@ -22,7 +22,7 @@ object Credits {
    *  language or a year ("(OmU)", "(1966)"); one of note words a cut, a score, an event or a version ("(Director's Cut)",
    *  "(Live Score)") or subtitles ("(mit Untertiteln)"). */
   def bracketedName(title: String): Option[String] = title.trim match {
-    case ClosingName(name) if namesAPerson(name) => Some(name)
+    case ClosingName(name) if namesAPerson(name.nn) => Some(name.nn) // `.nn`: the name group is mandatory
     case _                                        => None
   }
 
@@ -54,7 +54,7 @@ object Credits {
    *  every accepted take. */
   def authorCredited(title: String): Option[AuthorCredit] =
     if !holdsAuthorshipWord(title) then None
-    else AuthorCredited.findFirstMatchIn(title).map(m => AuthorCredit(m.group("work").trim, m.group("person").trim))
+    else AuthorCredited.findFirstMatchIn(title).map(m => AuthorCredit(m.group("work").nn.trim, m.group("person").nn.trim)) // `.nn`: both groups are mandatory
 
   private val AuthorshipWords = Array(" by ", " von ", " de ", " autorstwa ")
   /** Does `title` hold an authorship word ([[AuthorshipWords]]), case aside — by index alone, no allocation. */

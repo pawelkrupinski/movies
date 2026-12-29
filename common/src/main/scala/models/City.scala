@@ -140,7 +140,7 @@ final class PolishPage private[models] (row: PolishPages.Row)
                TimeZones.Poland) {
   // Its content's hash, as a `case object` city's is (its name's): Object's identity hash differs between JVMs, and
   // so would every hash-keyed collection of pages' iteration order (`SourceHashDeterminismSpec`).
-  override def hashCode: Int = slug.hashCode
+  override def hashCode: Int = slug.##
   val cinemas: Seq[Cinema] = row.cinemas
   /** The town the page is named after first, then the rest of its towns — the
    *  venue table alone would rank a cluster's one-venue towns alphabetically and
@@ -172,7 +172,7 @@ final class UkPage private[models] (row: UkPages.Row)
   extends City(CitySlug(row.slug), UkPage.labels(row), row.lat, row.lon, TimeZones.UnitedKingdom) {
   // Its content's hash, as a `case object` city's is (its name's): Object's identity hash differs between JVMs, and
   // so would every hash-keyed collection of pages' iteration order (`SourceHashDeterminismSpec`).
-  override def hashCode: Int = slug.hashCode
+  override def hashCode: Int = slug.##
   val cinemas: Seq[Cinema] = row.cinemas
   /** The town the page is named after first, then the rest of its towns, then
    *  the places its venues' addresses name. */
@@ -215,7 +215,7 @@ final class RosterPage private[models] (pageSlug: String, place: RosterPlace, st
   extends City(CitySlug(pageSlug), RosterPage.labels(place, style), place.lat, place.lon, place.zoneId) {
   // Its content's hash, as a `case object` city's is (its name's): Object's identity hash differs between JVMs, and
   // so would every hash-keyed collection of pages' iteration order (`SourceHashDeterminismSpec`).
-  override def hashCode: Int = slug.hashCode
+  override def hashCode: Int = slug.##
   val cinemas: Seq[Cinema] = place.cinemas
   /** The town the page is named after first, then the rest of its towns. */
   override protected val extraPlaces: Seq[String] = (place.name +: place.towns).distinct

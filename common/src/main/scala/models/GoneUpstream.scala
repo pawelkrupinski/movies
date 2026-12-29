@@ -66,7 +66,7 @@ object GoneUpstream {
    *  leg that reached the origin — the others were blocked or timed out and
    *  learned nothing about the resource. */
   def saysPageIsGone(error: String): Boolean =
-    StatusInMessage.findAllMatchIn(error).exists(m => HttpStatusException.isDurable(m.group(1).toInt))
+    StatusInMessage.findAllMatchIn(error).exists(m => HttpStatusException.isDurable(m.group(1).nn.toInt)) // `.nn`: the status group is mandatory
 
   def saysPageIsGone(error: Option[String]): Boolean = error.exists(saysPageIsGone)
 

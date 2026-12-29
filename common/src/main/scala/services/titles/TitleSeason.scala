@@ -12,8 +12,8 @@ object TitleSeason {
 
   /** The season's first year, when the match is one: a year and the very next. */
   private def start(m: scala.util.matching.Regex.Match): Option[Int] = {
-    val first = m.group(1).toInt
-    val end   = m.group(2)
+    val first = m.group(1).nn.toInt // `.nn`: both of Season's groups are mandatory
+    val end   = m.group(2).nn
     Option.when(end.toInt == (first + 1) % math.pow(10, end.length).toInt)(first)
   }
 
@@ -47,5 +47,5 @@ object TitleSeason {
 
   /** `t` with every season removed, so a season's end year is never read as a bracketed year. */
   def without(t: String): String =
-    if !hasAsciiDigit(t) then t else Season.replaceAllIn(t, m => if start(m).isDefined then " " else scala.util.matching.Regex.quoteReplacement(m.matched))
+    if !hasAsciiDigit(t) then t else Season.replaceAllIn(t, m => if start(m).isDefined then " " else scala.util.matching.Regex.quoteReplacement(m.matched.nn)) // `.nn`: a match's whole text is never null
 }

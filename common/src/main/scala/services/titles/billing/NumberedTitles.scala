@@ -61,7 +61,7 @@ object NumberedTitles {
   private[billing] def titledParts(title: String): Seq[(Option[String], Seq[String])] =
     TitledPart.findAllMatchIn(folded(title)).map { m =>
       (Option(m.group(1)).orElse(Option(m.group(2))).flatMap(TitleContainment.tokens(_).headOption).map(partNumber),
-        TitleContainment.tokens(m.group(3)).filter(_.length >= StemLetters))
+        TitleContainment.tokens(m.group(3).nn).filter(_.length >= StemLetters)) // `.nn`: the subtitle group is mandatory, the numbers optional
     }.toSeq
 
   /** A part a title numbers by name — "Dune: Part Three", "Teil 2", "Episode VII" — not a bare number beside it. */
@@ -69,7 +69,7 @@ object NumberedTitles {
   /** The numbers of the parts `title` names ([[NamedPart]]), however each is spelled ([[partNumber]]): "Diuna: Część
    *  trzecia" names part "3". */
   def namedPartNumbers(title: String): Iterator[String] =
-    NamedPart.findAllMatchIn(folded(title)).flatMap(m => TitleContainment.tokens(m.group(1)).headOption.map(partNumber))
+    NamedPart.findAllMatchIn(folded(title)).flatMap(m => TitleContainment.tokens(m.group(1).nn).headOption.map(partNumber)) // `.nn`: PartNumber's group is mandatory
 
   /** A part's number however it is spelled — "2", "II", "two", "zwei", "druga" — so "Dune: Part 2 - …" is "Dune: Part Two". */
   def partNumber(token: String): String = PartNumbers.getOrElse(token, token)

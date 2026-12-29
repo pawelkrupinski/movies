@@ -166,7 +166,7 @@ case class TitleRuleSet(rules: Seq[TitleRule], placeholders: Map[String, String]
     programmePrefixCache.get(title, k =>
       structuralRules.iterator
         .filter(_.tag.contains("programmePrefix"))
-        .flatMap(r => r.compiled.flatMap(_.findPrefixMatchOf(k)).map(_.matched))
+        .flatMap(r => r.compiled.flatMap(_.findPrefixMatchOf(k)).map(_.matched.nn)) // `.nn`: a match's whole text is never null
         .find(_.nonEmpty))
 
   /** [[programmePrefix]], else the strand's banner the billing parse reads off the front ([[services.titles.billing.BillingParse.workStart]]):

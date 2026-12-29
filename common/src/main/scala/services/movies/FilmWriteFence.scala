@@ -82,7 +82,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   def markAll(): FilmWriteFence.Marks = {
     val taken = table.map(stripe => stripe.serial.run((stripe.started, stripe.inFlight.toSet)))
     new FilmWriteFence.Marks(id => {
-      val (started, inFlight) = taken(Math.floorMod(id.hashCode, stripes))
+      val (started, inFlight) = taken(Math.floorMod(id.##, stripes))
       if inFlight.contains(id) then FilmWriteFence.InFlight else started
     })
   }

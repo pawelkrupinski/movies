@@ -49,7 +49,7 @@ object BillJoins {
 
   /** The banner word heading `title` as a bill's ([[HeadingBanner]]), lower case. */
   def headingBanner(title: String): Option[String] =
-    HeadingBanner.findFirstMatchIn(title).map(_.group(1).toLowerCase(java.util.Locale.ROOT))
+    HeadingBanner.findFirstMatchIn(title).map(_.group(1).nn.toLowerCase(java.util.Locale.ROOT)) // `.nn`: the banner group is mandatory
 
   /** The marker by which `title` bills several films as its folded words read ("triple feature", "trilogy", "maraton"),
    *  when it does beside other words. */
@@ -58,7 +58,7 @@ object BillJoins {
     Markers.iterator.flatMap(_.findFirstMatchIn(words)).find { m =>
       val rest = words.substring(0, m.start).split(' ') ++ words.substring(m.end).split(' ')
       rest.exists(word => word.length > 1 && word.exists(_.isLetter))
-    }.map(_.matched)
+    }.map(_.matched.nn) // `.nn`: a match's whole text is never null
   }
 
   /** A spaced dash between a title and its annotation. */

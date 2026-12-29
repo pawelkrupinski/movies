@@ -53,8 +53,8 @@ object VersionTags {
   /** The title before its one closing tag, if it closes on one. */
   private def closingTag(t: String): Option[String] =
     t match {
-      case Bracketed(rest, inner) if isTag(inner) => Some(rest)
-      case Delimited(rest, piece) if isTag(piece) => Some(rest)
+      case Bracketed(rest, inner) if isTag(inner.nn) => Some(rest.nn) // `.nn`: both patterns' groups are mandatory
+      case Delimited(rest, piece) if isTag(piece.nn) => Some(rest.nn)
       case _ =>
         // the title's last words, undelimited: the longest closing run that is a whole tag, a word of the title left
         val words = t.split("\\s+").toSeq

@@ -434,7 +434,7 @@ object TitleNormalizer {
   private[titles] def withoutTrailingYear(title: String, year: Option[Int]): String =
     year.fold(title) { y =>
       TrailingBracketYear.findFirstMatchIn(title)
-        .filter(_.group(1).toInt == y)
+        .filter(_.group(1).nn.toInt == y) // `.nn`: the year group is mandatory
         .map(m => title.substring(0, m.start).trim)
         .filter(_.nonEmpty)
         .getOrElse(title)

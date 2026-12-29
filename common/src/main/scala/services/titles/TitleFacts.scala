@@ -104,7 +104,7 @@ object TitleFacts {
     def peel(title: String): Peeled = {
       val (rated, stated) = rating.flatMap(_.peel(title)).getOrElse((title, None))
       val (credited, directors) = Credit.iterator.flatMap(_.findAllMatchIn(rated)).filter(credits)
-        .map(m => (cutCredit(rated, m.start, m.end), Joined.split(m.group("names")).toSeq.map(_.trim).filter(_.nonEmpty)))
+        .map(m => (cutCredit(rated, m.start, m.end), Joined.split(m.group("names").nn).toSeq.map(_.trim).filter(_.nonEmpty))) // `.nn`: `names` is mandatory in Credit
         .find(_._1.nonEmpty).getOrElse((rated, Seq.empty[String]))
       val (labelled, original) = Label.iterator.flatMap(_.findAllMatchIn(credited))
         .map(m => (joined(credited.substring(0, m.start), credited.substring(m.end)), Option(m.group("original"))))
@@ -118,7 +118,7 @@ object TitleFacts {
     // the film's director: taken, it cut the title to "+ spotkanie z" (Bałtyk, 2026-12-05)
     private def credits(m: scala.util.matching.Regex.Match): Boolean =
       !Governed.findFirstIn(m.source.subSequence(0, m.start)).isDefined &&
-        (Joined.split(m.group("names")).headOption.exists(_.trim.contains(' ')) || m.group("gap").contains(':') || m.group("word").endsWith("."))
+        (Joined.split(m.group("names").nn).headOption.exists(_.trim.contains(' ')) || m.group("gap").nn.contains(':') || m.group("word").nn.endsWith(".")) // `.nn`: Credit's three groups are mandatory
     private val Governed = """(?iU)(?:^|\s)(?:z|ze|with|mit|con|avec)\s*$""".r
 
     /** `title` without the credit at `start`–`end`: inside brackets, the comma-separated piece holding it (the bracket

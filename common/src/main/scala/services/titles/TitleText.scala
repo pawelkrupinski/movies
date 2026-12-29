@@ -56,7 +56,7 @@ object TitleText {
    *  key apart from every venue spelling it "The Piano Tuner". Only a capitalised article: Polish "Powiedz mi, a" ends
    *  on a conjunction, not a filed article. */
   def frontArticle(title: String): String = title match {
-    case TrailingArticle(head, article) if Articles(article.toLowerCase(Locale.ROOT)) => s"$article $head"
+    case TrailingArticle(head, article) if Articles(article.nn.toLowerCase(Locale.ROOT)) => s"$article $head" // `.nn`: both groups are mandatory
     case _                                                                             => title
   }
 
@@ -78,7 +78,7 @@ object TitleText {
     if !s.contains('&') then s
     else {
       val numeric = NumericEntity.replaceAllIn(s, m =>
-        java.util.regex.Matcher.quoteReplacement(codePointText(m.group(2), if m.group(1).isEmpty then 10 else 16).getOrElse(m.matched)))
+        java.util.regex.Matcher.quoteReplacement(codePointText(m.group(2).nn, if m.group(1).nn.isEmpty then 10 else 16).getOrElse(m.matched.nn))) // `.nn`: both groups take part in every match (`x?` matches empty)
       NamedEntities.foldLeft(numeric) { case (acc, (e, c)) => acc.replace(e, c) }.replace("&amp;", "&")
     }
   }
@@ -93,7 +93,7 @@ object TitleText {
   private val MissingSentenceSpace = """(?<=\p{Ll}{2})([.!?][\u201d\u00bb"']?)(?=\p{L})""".r
 
   def spaceAfterSentenceMark(s: String): String =
-    MissingSentenceSpace.replaceAllIn(s, m => java.util.regex.Matcher.quoteReplacement(m.group(1) + " "))
+    MissingSentenceSpace.replaceAllIn(s, m => java.util.regex.Matcher.quoteReplacement(m.group(1).nn + " ")) // `.nn`: the punctuation group is mandatory
 
   // Always-applied transformation: standalone (space-delimited) multi-letter Roman
   // numerals → Arabic, CASE-INSENSITIVELY so "Mortal Kombat II" (chains) and

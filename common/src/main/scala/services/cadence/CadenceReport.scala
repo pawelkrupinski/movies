@@ -59,7 +59,7 @@ object CadenceReport {
   /** Split a cadence dedup key into `(site, tmdbId?)`: `imdb|tmdb:42` →
    *  `("imdb", Some(42))`; a legacy title key `imdb|Dune|2024` → `("imdb", None)`. */
   def parseKey(key: String): (String, Option[TmdbId]) = key match {
-    case TmdbKey(site, id) => (site, id.toIntOption.map(TmdbId(_)))
+    case TmdbKey(site, id) => (site.nn, id.nn.toIntOption.map(TmdbId(_))) // `.nn`: both groups are mandatory
     case other             => (other.takeWhile(_ != '|'), None)
   }
 

@@ -33,7 +33,7 @@ object BookingUrlScreening {
   def discriminator(bookingUrl: Option[String]): String =
     bookingUrl.flatMap { url =>
       PerScreeningId.collectFirst {
-        case (host, re) if url.contains(host) => re.findFirstMatchIn(url).map(_.group(1))
+        case (host, re) if url.contains(host) => re.findFirstMatchIn(url).map(_.group(1).nn) // `.nn`: every pattern's one group is mandatory
       }.flatten
     }.getOrElse("")
 }

@@ -281,12 +281,12 @@ object FormatTags {
     }
 
     private def runningTime(): Unit = BracketedRunningTime.findFirstMatchIn(title).foreach { m =>
-      runtime = runtime.orElse(minutesOf(m.group("mins")))
+      runtime = runtime.orElse(minutesOf(m.group("mins").nn)) // `.nn`: `mins` is mandatory in BracketedRunningTime
       title = (title.substring(0, m.start) + title.substring(m.end)).trim
     }
 
     private def certificateNote(): Unit = CertificateNote.findFirstMatchIn(title).foreach { m =>
-      certificate = certificate.orElse(CertificateValue.findFirstIn(m.group("note")).map(_.toUpperCase(Locale.ROOT)))
+      certificate = certificate.orElse(CertificateValue.findFirstIn(m.group("note").nn).map(_.toUpperCase(Locale.ROOT))) // `.nn`: `note` is mandatory, `mins` optional
       runtime = runtime.orElse(Option(m.group("mins")).flatMap(minutesOf))
       title = withoutCertificate(title, m)
     }

@@ -132,7 +132,7 @@ object BillingPieces {
   private val BannerSlot = """^([^:|]+?)\s*[:|]\s*\S""".r
   /** The BANNER: the leading piece of the billing a colon or a pipe closes, a title after it ("Somali Film Festival:
    *  Lifeline"). */
-  def banner(raw: String): Option[String] = BannerSlot.findFirstMatchIn(raw).map(_.group(1))
+  def banner(raw: String): Option[String] = BannerSlot.findFirstMatchIn(raw).map(_.group(1).nn) // `.nn`: the banner group is mandatory
 
   private val FilmFestival    = TitleWords.foldedPattern(TitleWords.Concept.FilmFestival).r
   private val FestivalEdition = TitleWords.foldedPattern(TitleWords.Concept.FestivalEdition).r

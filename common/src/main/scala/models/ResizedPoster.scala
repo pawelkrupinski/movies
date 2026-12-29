@@ -20,7 +20,7 @@ object ResizedPoster {
 
   /** The width and height `url`'s name says it was resized to, if it names one. */
   private def size(url: String): Option[(Int, Int)] = path(url) match {
-    case Suffix(w, h, _) => Some((w.toInt, h.toInt))
+    case Suffix(w, h, _) => Some((w.nn.toInt, h.nn.toInt)) // `.nn`: both size groups are mandatory
     case _               => None
   }
 

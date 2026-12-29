@@ -392,8 +392,8 @@ object WebReadModel {
   /** What the change streams applied during one reload: the movie documents' and the screening rows' ids, and each
    *  screening's (card, city) placement. */
   private final class Streamed {
-    val movies     = ConcurrentHashMap.newKeySet[CardId]()
-    val rows       = ConcurrentHashMap.newKeySet[ScreeningId]()
-    val placements = ConcurrentHashMap.newKeySet[(CardId, CitySlug)]()
+    val movies: java.util.Set[CardId]                 = ConcurrentHashMap.newKeySet[CardId]()
+    val rows: java.util.Set[ScreeningId]              = ConcurrentHashMap.newKeySet[ScreeningId]()
+    val placements: java.util.Set[(CardId, CitySlug)] = ConcurrentHashMap.newKeySet[(CardId, CitySlug)]()
   }
 }
