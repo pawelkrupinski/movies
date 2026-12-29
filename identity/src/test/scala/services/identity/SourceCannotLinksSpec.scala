@@ -84,11 +84,15 @@ class SourceCannotLinksSpec extends AnyFlatSpec with Matchers {
   "A kept listing" should "keep apart from a node whose feed link the present sources overrule, and from no other" in {
     val linked = Seq(KinoMikro, KinoMuza, KinoBulgarska).map(v => fed(listing(v, "Eternity", Some(2025)), "1259102m")).take(2)
     val kept   = ListingRetention.kept(listing(KinoOaza, "Eternity", Some(2025), Some("David Freyne"), Some(114)).copy(page = Some("https://www.kinoheld.de/film/eternity")))
-    val family = new StagedFamily(linked ++ Eternities.ofMeures :+ kept, Eternities.films)
-    val (keptNode, linkedNode, meuresNode) = (family.node(kept), family.node(linked.head), family.node(Eternities.ofMeures.head))
+    val keptLinked = ListingRetention.kept(fed(listing(KinoBulgarska, "Eternity", Some(2025), None, Some(97)), "1259102m"))
+    val family = new StagedFamily(linked ++ Eternities.ofMeures ++ Seq(kept, keptLinked), Eternities.films)
+    val (keptNode, linkedNode, meuresNode, keptLinkedNode) = (family.node(kept), family.node(linked.head), family.node(Eternities.ofMeures.head), family.node(keptLinked))
     sourceLinks(family).keptBesideOverruled(keptNode, linkedNode) shouldBe true
     sourceLinks(family).keptBesideOverruled(keptNode, meuresNode) shouldBe false
     sourceLinks(family).keptBesideOverruled(keptNode, keptNode) shouldBe false
+    keptLinkedNode.listings.map(_.isKept).distinct shouldBe Seq(true)
+    sourceLinks(family).keptBesideOverruled(keptNode, keptLinkedNode) shouldBe false                // a kept node is no overruled link's keeper-beside
+    family.stages.families.scopeOf(keptLinkedNode).overruled(keptLinkedNode) should not be empty                    // though its feed link is overruled alike
     thePoint { sourceLinks(family).keptBesideOverruled(meuresNode, linkedNode) shouldBe false }
   }
 }
