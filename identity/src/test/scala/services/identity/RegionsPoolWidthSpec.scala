@@ -32,4 +32,12 @@ class RegionsPoolWidthSpec extends AnyFlatSpec with Matchers {
     Regions.pack(chained.reverse, limit = 4) shouldBe Regions.pack(chained, limit = 4)
     Regions.pack(Nil, limit = 4) shouldBe empty
   }
+
+  "The root of a chained set" should "be found, and every set on the path left pointing straight at it" in {
+    val parent = Array(1, 2, 3, 3, 4)
+    Regions.rootOf(parent, 0) shouldBe 3
+    thePoint {
+      parent.toSeq shouldBe Seq(3, 3, 3, 3, 4)
+    }
+  }
 }
