@@ -103,4 +103,28 @@ class TmdbFilmRecordSpec extends AnyFlatSpec with Matchers {
     // A runtime SHORTER than the film's still counts, edition or not.
     measured(2019, 100)("runtime.delta") shouldBe Measure.Number(-47)
   }
+
+  it should "carry its original language and genres off its first answer stating them, the genres as bits" in {
+    val (film, _) = TmdbFilmRecord.parse(Seq(recorded("movie-677558-credits-pl.json"))).get
+    film.originalLanguage shouldBe Some("en")
+    film.genreBits shouldBe Film.genreBitsOf(Seq(12, 16, 10751).map(services.identity.measures.TmdbGenreId(_)))
+    TmdbFilmRecord.parse(Seq(recorded("movie-677558-credits-pl.json"))).get._1.genreBits should not be 0
+  }
+
+  it should "read its top-billed cast in billing order, ten names at most, as answers or as decoded answers" in {
+    val answers  = Seq(recorded("movie-677558-credits-pl.json"))
+    val expected = Some(Seq("Vincent Tong", "Bruce Dinsmore", "Jenna Wheeler-Hughes", "Priyanka", "Chimwemwe Miller", "Jen Viens", "Lisa Ortiz",
+      "Elizabeth Neale", "Matthew Kabwe", "Jessica Kardos"))
+    TmdbFilmRecord.cast(answers) shouldBe expected
+    TmdbFilmRecord.castDecoded(answers.map(_.as[services.identity.measures.TmdbFilmRecordWire.Answer])) shouldBe expected
+    TmdbFilmRecord.parse(answers).get._1.cast shouldBe services.identity.vocabulary.FilmCast.of(expected.get)
+  }
+
+  it should "read the words its overview capitalises, as answers or as decoded answers, and none where no answer holds one" in {
+    val answers = Seq(recorded("movie-1702350-credits-en.json"))
+    val words   = TmdbFilmRecord.overview(answers)
+    words shouldBe Some(services.identity.vocabulary.ProseWords.ofDescription(Seq((answers.head \ "overview").as[String])))
+    TmdbFilmRecord.overviewDecoded(answers.map(_.as[services.identity.measures.TmdbFilmRecordWire.Answer])) shouldBe words
+    TmdbFilmRecord.overview(Seq(Json.obj("title" -> "x"))) shouldBe None
+  }
 }
