@@ -12,6 +12,7 @@ import java.time.LocalDate
 import services.identity.vocabulary.{CatalogueId, ListedCast, ProseWords, ScreeningDays}
 import services.identity.vocabulary.VenueNames
 import services.identity.measures.Listing
+import ratchets.testsupport.ThePoint.thePoint
 
 /**
  * A listing's equality is what the model holds a re-published listing to: an equal one is not resolved again, and its
@@ -25,6 +26,17 @@ class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPrope
 
   "Listing equality" should "be exactly the fields the model reads, whichever differ" in {
     forAll(pairs, minSuccessful(3000)) { case (a, b) => (a == b) shouldBe (modelReads(a) == modelReads(b)) }
+  }
+
+  "A listing's facts alone" should "drop its days, names and words and keep every other field, its poster included" in {
+    val full  = services.identity.FilmTable.listing(Helios, "Lalka", Some(1968), Some("Wojciech Has"), Some(158))
+      .copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 11, 15))), names = VenueNames.of(Seq("Wojciech Has Jerzy Kawalerowicz")),
+        words = ProseWords.ofWords(Seq("Wokulski Warszawa")), poster = Some("https://cdn.example/lalka.jpg"))
+    val alone = Listing.factsAlone(full)
+    (alone.screenings, alone.names, alone.words) shouldBe ((ScreeningDays.None, VenueNames.None, ProseWords.None))
+    (full.screenings, full.names, full.words) should not be ((ScreeningDays.None, VenueNames.None, ProseWords.None))
+    alone shouldBe full.copy(screenings = ScreeningDays.None, names = VenueNames.None, words = ProseWords.None)
+    thePoint { (alone.poster, alone.rawTitle, alone.year, alone.directors, alone.runtime) shouldBe ((full.poster, full.rawTitle, full.year, full.directors, full.runtime)) }
   }
 
   it should "agree with the hash: equal listings hash equally" in {
