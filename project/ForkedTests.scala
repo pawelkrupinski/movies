@@ -45,7 +45,7 @@ object ForkedTests {
    *  files: the boot Data volume's fseventsd logs every file created under the per-user `$TMPDIR`, and the specs'
    *  temporary trees (ForkDeathSpec's whole sbt project, ~47 files a minute) kept it at 100% CPU for 2.5 days once its
    *  log directory filled (2026-12-24). Absent (CI, Linux, another Mac), the JVM's default stays. scripts/sbt-warm gives
-   *  the server and every process it starts the same directory as `TMPDIR`; diskpruner sweeps what specs leave there. */
+   *  the server and every process it starts the same directory as `TMPDIR`; pruner sweeps what specs leave there. */
   val cacheVolume: File = file("/Volumes/kinowo-cache")
 
   /** `-Djava.io.tmpdir` under [[cacheVolume]]'s `tmp` when the volume is mounted and the directory can be made, else none. */
