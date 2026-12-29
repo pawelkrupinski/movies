@@ -21,8 +21,8 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
   // Each stored film's venue slots by venue, worked out once per film, not once per venue of every film it lends a
   // listing to — a US film showing at hundreds of venues was scanned whole for each of them.
   private val slotsByFilm = scala.collection.mutable.HashMap.empty[FilmId, Map[Cinema, Seq[(Source, SourceData)]]]
-  private def slotsByVenueOf(id: FilmId): Map[Cinema, Seq[(Source, SourceData)]] = slotsByFilm.getOrElseUpdate(id,
-    storedById.get(id).fold(Map.empty[Cinema, Seq[(Source, SourceData)]])(stored => VenueSlots.byVenue(stored.record)))
+  private def slotsByVenueOf(id: FilmId, stored: MovieRecord): Map[Cinema, Seq[(Source, SourceData)]] =
+    slotsByFilm.getOrElseUpdate(id, VenueSlots.byVenue(stored))
 
   private val venueSlots = scala.collection.mutable.HashMap.empty[VenueSlotMemo.Key, Seq[(Source, SourceData)]]
 
@@ -33,7 +33,7 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
   // when they are recorded as built from the group's key.
   private def storedAt(group: VenueGroup): Option[Seq[(Source, SourceData)]] =
     group.rows.flatMap(r => previousOf.get(r.listing.key)).map(_.id).distinct match {
-      case Seq(id) => storedById.get(id).map(_ => slotsByVenueOf(id).getOrElse(group.cinema, Nil))
+      case Seq(id) => storedById.get(id).map(stored => slotsByVenueOf(id, stored.record).getOrElse(group.cinema, Nil))
       case _ => None
     }
 
