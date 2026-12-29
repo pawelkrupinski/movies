@@ -55,4 +55,18 @@ class ListingCannotLinksSpec extends AnyFlatSpec with Matchers {
     cut(billed(None, Some(2025), KinoMuza, 420), billed(None, Some(2026), KinoPalacowe, 300)) shouldBe ((true, false))   // a year apart is one season's two
     thePoint { cut(billed(None, Some(2024), KinoMuza, 420), billed(None, Some(2026), KinoPalacowe, 300)) shouldBe ((true, true)) }
   }
+
+  // The same, by the years their titles bracket (`titleYear.delta`, relayFactsApart): two apart tell them apart, one is a
+  // season's two.
+  it should "keep the learned runtime cut when the years their titles bracket are more than one apart" in {
+    def billed(year: Int, venue: models.Cinema, minutes: Int) =
+      on(listing(venue, s"League of Legends Worlds 26 | Finals in Cinema ($year)", runtime = Some(minutes)))
+    def cut(a: Listing, b: Listing) = {
+      val staged = new StagedFamily(Seq(a, b), films, normalizer = normalizer)
+      val pair   = new ListingCannotLinks(staged.stages.scoring, staged.stages.families, staged.stages.links)
+      (pair.oneEvent(staged.node(a), staged.node(b)), pair.of(staged.node(a), staged.node(b)).isDefined)
+    }
+    cut(billed(1998, KinoMuza, 420), billed(1997, KinoPalacowe, 300)) shouldBe ((true, false))
+    thePoint { cut(billed(1999, KinoMuza, 420), billed(1997, KinoPalacowe, 300)) shouldBe ((true, true)) }
+  }
 }
