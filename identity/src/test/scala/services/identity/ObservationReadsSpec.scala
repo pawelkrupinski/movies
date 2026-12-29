@@ -147,6 +147,22 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     reads.keys shouldBe 1
   }
 
+  // The allocation budget above catches a re-read that files again only while the JIT has not scalar-replaced the filing's
+  // closures: the mutant making `read` file every time was killed in one mutation run and survived the next (identity-2of12,
+  // runs 52522408347 and 52522420642). Counting the filings into the readers' map catches it every time.
+  it should "make no second filing into the readers' index" in {
+    val filings = new java.util.concurrent.atomic.AtomicInteger()
+    val readers = new java.util.concurrent.ConcurrentHashMap[String, ObservationReads.Readers]() {
+      override def computeIfAbsent(key: String, make: java.util.function.Function[? >: String, ? <: ObservationReads.Readers]) = {
+        filings.incrementAndGet(); super.computeIfAbsent(key, make)
+      }
+    }
+    val reads = new ObservationReads(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked](), ObservationReads.Keeps.Every, readers)
+    val reading = reads.reading(Question.Candidate(CandidateQuery.Title("lalka")))
+    (1 to 3).foreach(_ => reading("tmdb_films:603"))
+    filings.get shouldBe 1
+  }
+
   "questions asked side by side" should "each be filed under every key it read, and each forgotten whole, with no monitor around them" in {
     // the threads a fetch's round asks on file at once: every one starts its asks together (a barrier, no sleep)
     val reads     = new ObservationReads
