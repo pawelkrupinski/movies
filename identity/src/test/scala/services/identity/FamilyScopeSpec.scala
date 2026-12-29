@@ -42,4 +42,22 @@ class FamilyScopeSpec extends AnyFlatSpec with Matchers {
     byFilm(scope.pooled(Seq(node))).view.mapValues(_.category("originalTitle")).toMap shouldBe Map(1 -> Some("match"), 2 -> None)
     thePoint { byFilm(scope.pooled(Seq(node)))(2).category("title") shouldBe Some("exact") }
   }
+
+  // DE Kleines Theater am Weingarten's "Mystery-Vorfilm als Warm-up zu „Miles Davis – Birth of The Cool“" beside its own "MILES DAVIS: BIRTH OF THE COOL":
+  // the quote names the film the venue also bills by itself, so the warm-up is no screening of it.
+  "A member quoting the film its venue bills by itself" should "be no film, only when the quote runs mid-sentence at that venue and the bare billing carries no quote" in {
+    val (own, warmUp) = ("MILES DAVIS: BIRTH OF THE COOL", "Mystery-Vorfilm als Warm-up zu „Miles Davis: Birth of The Cool“")
+    def besides(billings: (models.Cinema, String)*): Seq[String] = {
+      val listings = billings.map { case (venue, title) => listing(venue, title) }
+      val staged   = new StagedFamily(listings, Seq(F(5, "Miles Davis: Birth of the Cool", 2019, "Stanley Nelson", 115, 3.0)))
+      val nodes    = listings.map(staged.node)
+      val members  = new NoFilmMembers(staged.stages.families.scopeOf(nodes.head), staged.stages.generation)
+      members.besideItsScreening(nodes).map { case (node, why) => s"${node.evidence.rawTitle} -> $why" }
+    }
+    besides(KinoMikro -> warmUp, KinoMikro -> own) shouldBe Seq(s"$warmUp -> no film: it quotes the film its venue bills by itself as '$own'")
+    besides(KinoMikro -> warmUp, KinoOaza -> own) shouldBe empty                                           // another venue's own billing
+    besides(KinoMikro -> "„Miles Davis: Birth of The Cool“ Vorfilm", KinoMikro -> own) shouldBe empty        // a quote heading the billing names the evening's film
+    besides(KinoMikro -> warmUp, KinoMikro -> "„MILES DAVIS: BIRTH OF THE COOL“") shouldBe empty              // a bare billing that quotes itself is a warm-up too
+    thePoint { besides(KinoMikro -> warmUp, KinoMikro -> "Another Film") shouldBe empty }
+  }
 }
