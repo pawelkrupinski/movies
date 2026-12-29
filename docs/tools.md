@@ -869,7 +869,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (215)
+## Dev (216)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -883,7 +883,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci_wait_runners.py` | THE EFFECT EDGE of ci-wait (ci_wait.py decides, this runs): gh and git through the injected Runner, each bounded -- | `imported` | 2 tools | - | Python |
 | `scripts/class-cycles` | The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) (a name for class_cycles.py) | `scripts/class-cycles` | skill CLAUDE.md, identity-investigation; 2 tools | class_cycles_test.py | KEEP |
 | `scripts/class_cycles.py` | The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) | `scripts/class_cycles.py` | 1 tool | class_cycles_test.py | Python |
-| `scripts/code_reports.py` | Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules, which the library's report gates judge | `scripts/code_reports.py` | wf code-reports; 3 tools | code_reports_test.py | Python |
+| `scripts/code_reports.py` | Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules, which the library's report gates judge | `scripts/code_reports.py` | wf code-reports; 4 tools | code_reports_test.py | Python |
 | `scripts/concept-gate` | The concept duplication gate: one concept written twice under other names or literals, Python, JS/TS and Scala (entry; the gate is the shared library's ratchets.concept_gate) | `scripts/concept-gate` | hook pre-push; skill CLAUDE.md; 4 tools | - | - |
 | `scripts/coverage-report` | Statement coverage of every production module under its unit specs (scoverage; a report, never a gate; a name for code_reports.py) | `scripts/coverage-report` | wf code-reports; skill CLAUDE.md; 1 tool | - | - |
 | `scripts/coverage-touched` | Coverage of the methods a change touches (scoverage; a report, never a gate; a name for coverage_touched.py) | `scripts/coverage-touched` | skill test-layers; 5 tools | coverage_touched_test.py | KEEP |
@@ -949,7 +949,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mobile/store_edge.py` | The store-screenshot drivers' EDGE (scripts/lib/mobile/store_screenshots_common.py takes it injected): the disk, the | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/capture_machine.py` | What the store image picker does to this Mac: runs programs, keeps the files, the clock and the capture's lock, and | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/page_server.py` | The store-image picker's PAGE SERVER (scripts/store_images.py): localhost only, one page, the boards as JSON, the | `imported` | by hand | - | Python |
-| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, archive-recording, ci +41; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 467 tools | - | Python |
+| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, archive-recording, ci +41; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 468 tools | - | Python |
 | `scripts/lib/mobile/store_images/schedule.py` | The store-image picker's SCHEDULE (scripts/store_images.py): a launchd agent of this Mac, because shooting needs its | `imported` | wf alert-backtest, code-reports, convergence-daily +27; hook pre-push; skill CLAUDE.md; 12 tools | - | Python |
 | `scripts/lib/mobile/store_screenshots_common.py` | The store-screenshot drivers' SHARED ENGINE -- android/scripts/store_screenshots.py and ios/scripts/ | `imported` | 1 tool | store_screenshots_common_test.py | Python |
 | `scripts/lib/mobile/store_screenshots_fixture.py` | The store-screenshot drivers' TEST FIXTURE (android/scripts/store_screenshots_test.py, ios/scripts/ | `imported` | by hand | - | Python |
@@ -1015,11 +1015,12 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
 | `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
 | `scripts/mobile_release.py` | Cut a mobile release: one version, one branch, both platforms. | `scripts/mobile_release.py` | wf android; 1 tool | mobile_release_test.py | Python |
-| `scripts/mutation-changed` | Mutation testing of only the production Scala files a range of main changed (Stryker4s on CI after landing; a report, never a gate) | `scripts/mutation-changed` | wf mutation-changed; 2 tools | mutation_changed_test.py | - |
+| `scripts/mutation-changed` | Mutation testing of only the production Scala files a range of main changed (Stryker4s on CI after landing; a report, never a gate) | `scripts/mutation-changed` | wf mutation-changed; 3 tools | mutation_changed_test.py | - |
 | `scripts/mutation-check` | Mutation testing of the methods a change touches (Stryker4s; a report, never a gate; a name for mutation_check.py) | `scripts/mutation-check` | skill test-layers; 6 tools | mutation_check_test.py | KEEP |
 | `scripts/mutation-report` | Mutation testing of one whole production module under its unit specs (Stryker4s; a report, never a gate; a name for code_reports.py) | `scripts/mutation-report` | wf code-reports; skill CLAUDE.md; 2 tools | - | - |
 | `scripts/mutation_changed.py` | Mutation testing of only the production Scala files a range of main changed (Stryker4s on CI after landing; a report, never a gate) | `scripts/mutation_changed.py` | 1 tool | mutation_changed_test.py | Python |
 | `scripts/mutation_check.py` | Mutation testing of the methods a change touches (Stryker4s; a report, never a gate) | `scripts/mutation_check.py` | 4 tools | mutation_check_test.py | Python |
+| `scripts/mutation_narrowing.py` | Which specs a changed-files mutation run needs: those the weekly reports say cover its files, plus the changed tests | `python3 scripts/mutation_narrowing.py` | 1 tool | - | Python |
 | `scripts/mutation_tuning.py` | How a Stryker4s mutation run is made cheaper without changing what it judges (the mutated compile's place, the specs run) | `python3 scripts/mutation_tuning.py` | 2 tools | - | Python |
 | `scripts/nosync-report` | The no-`synchronized` ratchet: per-file counts of monitor use in JVM source, frozen and only falling, and the one sleep rule's exception rows (entry; the measures are scripts/ci/nosync_report.py and scripts/design-rules/sleep_rule.py) | `scripts/nosync-report` | hook pre-push; skill CLAUDE.md; 7 tools | - | - |
 | `scripts/ops/dumpheap.py` | A heap dump (or a live class histogram) of a containerised JVM, asked from the NODE as root | `python3 scripts/ops/dumpheap.py` | by hand | dumpheap_test.py | Python |
