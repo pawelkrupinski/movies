@@ -95,7 +95,8 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     // held in its place, under the held key object its families name: the stages after the model read those fields
     // off the model's listings (`listings`, which the projection's own listings adopt).
     arriving.foreach(listing => byKey.get(listing.key).foreach { keyed =>
-      if keyed.listing != null then Listing.republishedAs(keyed.listing, listing).foreach(keyed.listing = _)
+      val held = keyed.listing
+      if held ne null then Listing.republishedAs(held, listing).foreach(keyed.listing = _)
     })
     val freshKeys  = fresh.iterator.map(_.key).toSet
     val arrived    = fresh ++ redetailed.filterNot(listing => freshKeys(listing.key))
@@ -151,7 +152,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     Option.when(store.rulesVersion.contains(rules))(TitleRuleChange.since(store.titleRules, titleRules, normalizer)).flatten
 
   /** The held listings no family holds. */
-  private def unresolved: Set[ListingKey] = byKey.collect { case (key, k) if k.listing != null && k.family < 0 => key }.toSet
+  private def unresolved: Set[ListingKey] = byKey.collect { case (key, k) if (k.listing ne null) && k.family < 0 => key }.toSet
 
   /** The country's title rules as the store records them, made once. */
   private lazy val titleRules: String = TitleRuleChange.record(normalizer)
@@ -346,14 +347,14 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   // and the model's maps would otherwise keep the old beside it.
   private def hold(listing: Listing): Unit = {
     val keyed = byKey.get(listing.key) match {
-      case Some(was) if was.listing != null && (was.listing.key eq listing.key) => was
-      case was                                                                  =>
+      case Some(was) if Option(was.listing).exists(_.key eq listing.key) => was
+      case was                                                         =>
         byKey.remove(listing.key): Unit
         val entry = was.getOrElse(new IncrementalResolver.Keyed)
         byKey(listing.key) = entry
         entry
     }
-    if keyed.listing == null then heldListings += 1
+    if keyed.listing eq null then heldListings += 1
     keyed.listing = listing
     atVenue.updateWith(listing.venue)(keys => Some(keys.getOrElse(Set.empty) - listing.key + listing.key)): Unit
   }
@@ -365,7 +366,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   }
 
   private var heldListings = 0
-  private def isHeld(key: ListingKey): Boolean = byKey.get(key).exists(_.listing != null)
+  private def isHeld(key: ListingKey): Boolean = byKey.get(key).exists(_.listing ne null)
   private def heldListing(key: ListingKey): Option[Listing] = byKey.get(key).flatMap(k => Option(k.listing))
   /** The listing the model holds under `key`, if it holds one: what an event replaces. */
   def held(key: ListingKey): Option[Listing] = heldListing(key)
@@ -375,7 +376,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     freedIds += id
     family.resolved.listings.foreach(key => byKey.get(key).filter(_.family == id).foreach { keyed =>
       keyed.family = -1
-      if keyed.listing == null then { byKey.remove(key): Unit }
+      if keyed.listing eq null then { byKey.remove(key): Unit }
     })
     family.resolved.blockKeys.foreach(familiesOfKey.removeValue(_, id))
     family.resolved.reads.keys.foreach(readersOf.removeValue(_, id))
@@ -408,7 +409,7 @@ object IncrementalResolver {
     if listings.iterator.map(_.key).distinct.size == listings.size then listings
     else { val kept = Listing.distinct(listings).toSet; listings.filter(kept).distinctBy(_.key) }
   /** One listing key's entry: the listing held (null once released) and its family (-1 for none). */
-  private final class Keyed { var listing: Listing = null; var family: Int = -1 }
+  private final class Keyed { var listing: Listing | Null = null; var family: Int = -1 }
 
   /** The most listings resolved together — in a full build or an event's update alike. A region is
    *  bounded by it unless one family is larger; 2,000 took over a minute a region in production. */

@@ -188,7 +188,7 @@ object ListingShape {
   private[identity] val Quote = """[„”"“«»]""".r
   private def quotesAFilm(raw: String, films: Seq[Film]): Boolean = {
     val titles = films.flatMap(_.titles).map(t => withoutLeadingArticle(TitleContainment.tokens(t))).toSet
-    BillingPieces.Quoted.findAllMatchIn(raw).exists(m => titles(withoutLeadingArticle(TitleContainment.tokens(m.group(1)))))
+    BillingPieces.Quoted.findAllMatchIn(raw).exists(m => titles(withoutLeadingArticle(TitleContainment.tokens(m.group(1).nn)))) // `.nn`: Quoted's one group is mandatory
   }
 
   // ── a programme slot ───────────────────────────────────────────────────────────────────────

@@ -35,15 +35,15 @@ final case class IdentityCalibration(version: String,
   import IdentityCalibration.*
 
   private def model(scope: String): ScopeModel = {
-    val m = scopes.getOrElse(scope, null)   // no closure over `scope` per call: every score asks
-    if m == null then throw new NoSuchElementException(s"identity-weights.json has no scope '$scope'")
+    val m = scopes.getOrElse[ScopeModel | Null](scope, null)   // no closure over `scope` per call: every score asks
+    if m eq null then throw new NoSuchElementException(s"identity-weights.json has no scope '$scope'")
     m
   }
 
   /** Each signal's contribution (its log-likelihood ratio) to the log-odds. */
   def contributions(scope: String, measures: Map[String, Measure]): Seq[(String, Double)] = {
     val m = model(scope)
-    m.bySignalName.map { case (name, w) => name -> w.weightOf(measures.getOrElse(name, null)) }
+    m.bySignalName.map { case (name, w) => name -> w.weightOf(measures.getOrElse[Measure | Null](name, null)) }
   }
 
   /** The naive-Bayes log-odds that the pair is one film: the prior plus every signal's weight. */
@@ -58,9 +58,9 @@ final case class IdentityCalibration(version: String,
     val weights = m.signalWeights
     if names.isEmpty then 0.0
     else {
-      var sum = weights(0).weightOf(measures.getOrElse(names(0), null))
+      var sum = weights(0).weightOf(measures.getOrElse[Measure | Null](names(0), null))
       var i   = 1
-      while i < names.length do { sum += weights(i).weightOf(measures.getOrElse(names(i), null)); i += 1 }
+      while i < names.length do { sum += weights(i).weightOf(measures.getOrElse[Measure | Null](names(i), null)); i += 1 }
       sum
     }
   }
@@ -77,7 +77,7 @@ final case class IdentityCalibration(version: String,
     var i     = 0
     while i < names.length do {
       val name   = names(i)
-      val weight = weights(i).weightOf(measures.getOrElse(name, null))
+      val weight = weights(i).weightOf(measures.getOrElse[Measure | Null](name, null))
       if counts(name, weight) then {
         val w = worth(name, weight)
         if first then { sum = w; first = false } else sum += w
@@ -176,14 +176,13 @@ object IdentityCalibration {
     def weight(m: Option[Measure]): Double = weightOf(m.orNull)
 
     /** [[weight]] of a measure or none (null), reading the weights without an option or box per call. */
-    def weightOf(m: Measure): Double = m match {
+    def weightOf(m: Measure | Null): Double = if m eq null then 0.0 else m match {
       case Category(v) => SignalWeights.weightIn(byCategory, v)
       case Number(x)   =>
         var i = 0
         while i < binArray.length && !binArray(i).contains(x) do i += 1
         if i < binArray.length then binArray(i).weight else 0.0
       case Missing(s)  => SignalWeights.weightIn(byMissing, s)
-      case null        => 0.0
     }
     private lazy val byCategory = SignalWeights.javaMap(categories)
     private lazy val byMissing  = SignalWeights.javaMap(missing)

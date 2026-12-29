@@ -22,7 +22,7 @@ object CatalogueLinks {
    *  a "see also") names none by it. */
   def of(html: String, sources: Set[String]): Seq[CatalogueId] =
     sources.toSeq.sorted.flatMap(source => Patterns.get(source).toSeq.flatMap { pattern =>
-      pattern.findAllMatchIn(html).map(_.group(1)).toSeq.distinct match {
+      pattern.findAllMatchIn(html).map(_.group(1).nn).toSeq.distinct match { // `.nn`: every pattern's one group is mandatory
         case Seq(only) => Seq(CatalogueId(source, only))
         case _         => Nil
       }

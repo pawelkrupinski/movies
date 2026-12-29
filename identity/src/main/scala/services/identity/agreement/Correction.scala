@@ -44,8 +44,8 @@ object Correction {
    *  name a correction by ([[services.identity.DecidedBy]]). */
   def ruleOf(outcome: Outcome): String = {
     val says     = outcome.line match {
-      case SaysAfterTheTake(said) => said
-      case line                   => line.split(" — ", 2).lift(1).getOrElse("")
+      case SaysAfterTheTake(said) => said.nn // `.nn`: the said group is mandatory
+      case line                   => line.split(" — ", 2).lift(1).fold("")(_.nn) // `.nn`: split's pieces are never null
     }
     val named    = Seq(Families, Filmweb, Poster).filter(kind => says.contains(s"$kind: "))
     val evidence = if says.startsWith("relay: ") then Seq("relay") else if named.nonEmpty then named else Seq("broadcast")

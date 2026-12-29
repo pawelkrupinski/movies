@@ -38,14 +38,14 @@ object StageSeasonRecords {
   /** The one year `text` (a venue's synopsis) gives the performance it screens, if it gives exactly one: what dates an
    *  encore's relay ([[RelayStage.of]]). */
   def performanceYear(text: String): Option[Int] =
-    Some(PerformanceYear.findAllMatchIn(text).map(_.group(1).toInt).toSeq.distinct).collect { case Seq(one) => one }
+    Some(PerformanceYear.findAllMatchIn(text).map(_.group(1).nn.toInt).toSeq.distinct).collect { case Seq(one) => one } // `.nn`: the year group is mandatory
 
   /** The one year a relay's banner dates its broadcast by — a piece of its title naming no stage work, beside one that
    *  does: DE "RBO live 2027: Tosca". A year beside the work is the work's own ("Macbeth 2026" is [[SearchMeasures.stageWorkQueries]]'). */
   def bannerYear(l: MeasuredListing): Option[Int] = {
     val (works, banners) = l.ownTitles.flatMap(t => PieceBreak.split(withoutSeasons(t)).toSeq)
       .partition(piece => StageWorks.resolver.named(key(BannerYear.replaceAllIn(piece, ""))).nonEmpty)
-    Option.when(works.nonEmpty)(banners.flatMap(BannerYear.findAllMatchIn).map(_.group(1).toInt).distinct).collect { case Seq(one) => one }
+    Option.when(works.nonEmpty)(banners.flatMap(BannerYear.findAllMatchIn).map(_.group(1).nn.toInt).distinct).collect { case Seq(one) => one } // `.nn`: the year group is mandatory
   }
 
   /** Is `f` the house's record of the very season `l`'s screenings broadcast its work in ([[MeasuredListing.screenedSeason]]): a

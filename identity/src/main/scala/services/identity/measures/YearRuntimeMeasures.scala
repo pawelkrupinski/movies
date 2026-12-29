@@ -172,7 +172,7 @@ private[identity] object YearRuntimeMeasures {
    *  or a word an edition, an event or a print is billed by — a compound of an event's word too — dates the screening, not
    *  the film: DE "Der Physiopath (März 2027)", "Krimizeit (Krimifestival 2026)", "(Re-release 2025)". */
   private def labelledYears(title: String): Iterator[String] =
-    LabelledYear.findAllMatchIn(title).filterNot(m => TitleContainment.tokens(m.group(1)).exists(datesAScreening))
+    LabelledYear.findAllMatchIn(title).filterNot(m => TitleContainment.tokens(m.group(1).nn).exists(datesAScreening)) // `.nn`: the label group is mandatory
       .map(m => s"(${m.group(2)})")
   private[identity] def datesAScreening(word: String): Boolean =
     DecorationWords.EditionWords(word) || DecorationWords.EventWords(word) || services.titles.FormatTags.FormatToken.contains(word) ||

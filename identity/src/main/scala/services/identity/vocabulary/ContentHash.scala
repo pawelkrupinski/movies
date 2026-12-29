@@ -47,7 +47,7 @@ private[identity] object ContentHash {
     case d: Double           => mix(java.lang.Double.doubleToLongBits(d) ^ 0x3L)
     case b: Boolean          => if b then 0x4L else 0x5L
     case c: Char             => mix(c.toLong ^ 0x6L)
-    case other               => mix(other.hashCode.toLong ^ 0xcL)
+    case other               => mix(java.util.Objects.hashCode(other).toLong ^ 0xcL)   // its own hashCode, as persisted (`##` hashes a boxed Float otherwise)
   }
 
   /** SplitMix64's finaliser: every input bit reaches every output bit. */

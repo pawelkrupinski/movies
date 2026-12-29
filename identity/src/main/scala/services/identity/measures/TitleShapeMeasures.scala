@@ -53,7 +53,7 @@ private[identity] object TitleShapeMeasures {
   /** A title closed by an EDITION's year ("Disney Jr Cinema Club 2026"): the series it names, as a key, and that year. */
   private val EditionYear = """^(.*\S)\s+((?:19|20)\d{2})$""".r
   private def editionOf(title: String): Option[(String, Int)] =
-    EditionYear.findFirstMatchIn(title.trim).map(m => key(m.group(1)) -> m.group(2).toInt).filter(_._1.nonEmpty)
+    EditionYear.findFirstMatchIn(title.trim).map(m => key(m.group(1).nn) -> m.group(2).nn.toInt).filter(_._1.nonEmpty) // `.nn`: both groups are mandatory
 
   /** Does the listing bill an annual series' edition of one year and the film's own titles close that series' name with
    *  another year, never that one ("Disney Jr. Cinema Club 2025")? The listing's year is the one its title closes the
@@ -234,21 +234,21 @@ private[identity] object TitleShapeMeasures {
   private def inCapitals(word: String): Boolean = !numeral(word) && word.count(_.isLetter) >= 2 && !word.exists(_.isLower)
   /** Does a word continue a run of capitals: a word in capitals, or one with no letter at all? */
   private def inCapitalsRun(word: scala.util.matching.Regex.Match): Boolean =
-    inCapitals(word.matched) || !word.matched.exists(_.isLetter)
+    inCapitals(word.matched.nn) || !word.matched.nn.exists(_.isLetter) // `.nn`: a match's whole text is never null
   /** Does the word at `at`, ONE capital letter, head the words in capitals after it — PL "w", "z", "i", "a", "o", "u", EN
    *  "A", "I" in a run billed in capitals: PL Kino Wisła's "… - NOWA ZELANDIA - W POSZUKIWANIU KIWI", "Misiowe Poranki: W
    *  KRAINIE DZIADKA DO ORZECHÓW". It does when a word in capitals follows it and it opens the billing, follows a word of
    *  the run, or a stop parts it from the word before. A letter a bare space ties to a word in lower case is that title's
    *  own — a numeral ("Rocky V"), a name's ("Malcolm X", "Plan B"), a one-letter title ("Langa M") — and stays outside. */
   private def headsCapitals(title: String, words: Vector[scala.util.matching.Regex.Match], at: Int): Boolean = {
-    val word = words(at).matched
-    word.length == 1 && word(0).isUpper && words.lift(at + 1).exists(next => inCapitals(next.matched)) &&
+    val word = words(at).matched.nn // `.nn`: a match's whole text is never null
+    word.length == 1 && word(0).isUpper && words.lift(at + 1).exists(next => inCapitals(next.matched.nn)) &&
       (at == 0 || inCapitalsRun(words(at - 1)) || title.substring(words(at - 1).end, words(at).start).exists(!_.isWhitespace))
   }
   /** Does a run of words (`inRun`) split the billing: two of them in capitals, and a word in lower case among the `rest`
    *  (so never the whole billing)? */
   private def runSplits(inRun: => Vector[scala.util.matching.Regex.Match], rest: => Vector[scala.util.matching.Regex.Match]): Boolean =
-    inRun.count(m => inCapitals(m.matched)) >= 2 && rest.exists(_.matched.exists(_.isLower))
+    inRun.count(m => inCapitals(m.matched.nn)) >= 2 && rest.exists(_.matched.nn.exists(_.isLower)) // `.nn`: a match's whole text is never null
   /** The two halves at the word `at`, when the stop before it allows a split and neither half is barred: the half in capitals
    *  is the head (a programme heading the film) or the tail (a strand closing it, or the film billed in capitals after its
    *  programme). */
@@ -300,7 +300,7 @@ private[identity] object TitleShapeMeasures {
     if !quotesOne || Quoted.findAllMatchIn(title).size != 1 then Nil
     else QuotedTitle.findFirstMatchIn(title).filter(m =>
       TitleContainment.tokens(title.substring(0, m.start) + " " + title.substring(m.end)).count(_.length > 1) >= AnnouncementWords)
-      .map(_.group(1)).toSeq
+      .map(_.group(1).nn).toSeq // `.nn`: QuotedTitle's one group is mandatory
   /** How many words around its one quoted title make a billing an announcement of that film ([[quotedWithin]]). */
   private val AnnouncementWords = 10
   /** Whether a title can match a pattern anchored at its end, read off its last characters before the pattern scans it

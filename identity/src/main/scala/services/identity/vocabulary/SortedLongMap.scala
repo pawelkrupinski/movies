@@ -14,13 +14,13 @@ import scala.collection.immutable.LongMap
  * projection, to die there.
  */
 private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Long], values: Array[AnyRef],
-                                                                   overlay: LongMap[AnyRef], val size: Int) {
+                                                                   overlay: LongMap[AnyRef | Null], val size: Int) {
   private def inBase(key: Long): Int = java.util.Arrays.binarySearch(keys, key)
 
   def get(key: Long): Option[V] = Option(lookup(key).asInstanceOf[V])
 
   /** The value held under `key`, null for none. */
-  private def lookup(key: Long): AnyRef = overlay.get(key) match {
+  private def lookup(key: Long): AnyRef | Null = overlay.get(key) match {
     case Some(v) => v
     case None    => val i = inBase(key); if i >= 0 then values(i) else null
   }
@@ -29,7 +29,7 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
   private def overlaid(key: Long): Boolean = overlay.nonEmpty && overlay.get(key).isDefined
 
   def valuesIterator: Iterator[V] =
-    (keys.indices.iterator.filterNot(i => overlaid(keys(i))).map(values(_)) ++ overlay.valuesIterator.filter(_ != null))
+    (keys.indices.iterator.filterNot(i => overlaid(keys(i))).map(values(_)) ++ overlay.valuesIterator.filter(_ ne null))
       .map(_.asInstanceOf[V])
 
   /** This map without the keys `removed` holds, and with `added` over it (an added key is kept whether or not removed). A
@@ -41,7 +41,7 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
     val change = new SortedLongMap.PendingMerge(overlay, size)
     added.foreachEntry { (k, v) =>
       val held = lookup(k)
-      if held == null then { if v != null then change.add(k, v) } else if !java.util.Objects.equals(held, v) then change.replace(k, v)
+      if held eq null then { if v ne null then change.add(k, v) } else if !java.util.Objects.equals(held, v) then change.replace(k, v)
     }
     removeHeld(change, k => removed(k) && !added.contains(k))
     rebuilt(change.overlay, change.size)
@@ -51,14 +51,14 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
   private def removeHeld(change: SortedLongMap.PendingMerge, gone: Long => Boolean): Unit = {
     var i = 0
     while i < keys.length do { val k = keys(i); if !overlaid(k) && gone(k) then change.hide(k); i += 1 }   // no boxing of 200k keys
-    overlay.foreach { case (k, v) => if v != null && gone(k) then removeOverlaid(change, k) }
+    overlay.foreach { case (k, v) => if (v ne null) && gone(k) then removeOverlaid(change, k) }
   }
   private def removeOverlaid(change: SortedLongMap.PendingMerge, key: Long): Unit =
     if inBase(key) >= 0 then change.hide(key) else change.drop(key)
 
   /** This map's arrays with `next` beside them: this map itself when nothing changed, the arrays built again once `next`
    *  holds [[SortedLongMap.compactAt]] changes. */
-  private def rebuilt(next: LongMap[AnyRef], count: Int): SortedLongMap[V] =
+  private def rebuilt(next: LongMap[AnyRef | Null], count: Int): SortedLongMap[V] =
     if next eq overlay then this
     else if next.size >= SortedLongMap.compactAt(keys.length) then SortedLongMap.compact(keys, values, next, count)
     else new SortedLongMap[V](keys, values, next, count)
@@ -67,9 +67,9 @@ private[identity] final class SortedLongMap[V <: AnyRef] private (keys: Array[Lo
 private[identity] object SortedLongMap {
   /** A merge's changes as it makes them: the overlay it builds (a removed key of the arrays as null) and the entries the
    *  map will hold. */
-  private final class PendingMerge(var overlay: LongMap[AnyRef], var size: Int) {
+  private final class PendingMerge(var overlay: LongMap[AnyRef | Null], var size: Int) {
     /** `value` under a key held already. */
-    def replace(key: Long, value: AnyRef): Unit = overlay = overlay.updated(key, value)
+    def replace(key: Long, value: AnyRef | Null): Unit = overlay = overlay.updated(key, value)
     /** `value` under a key not held. */
     def add(key: Long, value: AnyRef): Unit = { replace(key, value); size += 1 }
     /** A key of the arrays removed: hidden behind a null until they are built again. */
@@ -105,21 +105,21 @@ private[identity] object SortedLongMap {
 
   /** The arrays built again from the base's and the overlay's entries, merged by key: a base entry the overlay names
    *  (replaced, or removed as null) gives way to the overlay's. */
-  private def compact[V <: AnyRef](keys: Array[Long], values: Array[AnyRef], overlay: LongMap[AnyRef], size: Int): SortedLongMap[V] = {
+  private def compact[V <: AnyRef](keys: Array[Long], values: Array[AnyRef], overlay: LongMap[AnyRef | Null], size: Int): SortedLongMap[V] = {
     val outK = new Array[Long](size)
     val outV = new Array[AnyRef](size)
-    val adds = overlay.iterator.filter(_._2 != null).toArray.sortInPlaceBy(_._1)
+    val adds = overlay.iterator.filter(_._2 ne null).toArray.sortInPlaceBy(_._1)
     var i, j, n = 0
     def emit(k: Long, v: AnyRef): Unit = { outK(n) = k; outV(n) = v; n += 1 }
     while i < keys.length || j < adds.length do {
       if baseFirst(keys, i, adds, j) then { if overlay.get(keys(i)).isEmpty then emit(keys(i), values(i)); i += 1 }
-      else { emit(adds(j)._1, adds(j)._2); j += 1 }
+      else { emit(adds(j)._1, adds(j)._2.nn); j += 1 }   // .nn: `adds` kept only the overlay's non-null values
     }
     new SortedLongMap[V](outK, outV, LongMap.empty, size)
   }
 
   /** Does the merge read the base's `i`th key before the overlay's `j`th add: none left of the adds, or a key no greater
    *  (an equal one the overlay names, so it is dropped before its add is read)? */
-  private def baseFirst(keys: Array[Long], i: Int, adds: scala.collection.mutable.ArraySeq[(Long, AnyRef)], j: Int): Boolean =
+  private def baseFirst(keys: Array[Long], i: Int, adds: scala.collection.mutable.ArraySeq[(Long, AnyRef | Null)], j: Int): Boolean =
     j >= adds.length || (i < keys.length && keys(i) <= adds(j)._1)
 }

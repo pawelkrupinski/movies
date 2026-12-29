@@ -63,7 +63,7 @@ private[identity] object TitleTextMeasures {
    *  or by "min" — the only way a number in a title says it is a duration. One value, or none. */
   private val BracketedRuntime = """(?i)[(\[]\s*(\d{2,3})\s*(?:['’′]|min\.?|mins\.?)\s*[)\]]""".r
   def bracketedRuntime(titles: Seq[String]): Option[Int] =
-    titles.iterator.flatMap(BracketedRuntime.findAllMatchIn).map(_.group(1).toInt).filter(_ > 0).toSeq.distinct match {
+    titles.iterator.flatMap(BracketedRuntime.findAllMatchIn).map(_.group(1).nn.toInt).filter(_ > 0).toSeq.distinct match { // `.nn`: the minutes group is mandatory
       case Seq(one) => Some(one)
       case _        => None
     }
@@ -247,7 +247,7 @@ private[identity] object TitleTextMeasures {
     lazy val afterArticle: Option[Seq[String]] = Some(withoutLeadingArticle(words)).filter(_.sizeIs < words.size)
     /** The title before a trailing bracketed gloss, keyed — "TKT (T'inquiète)" is "TKT" too. */
     lazy val unglossedKey: Option[String] =
-      TrailingGloss.findFirstMatchIn(text).map(m => IdentityMeasures.key(m.group(1))).filter(k => k.nonEmpty && k != key)
+      TrailingGloss.findFirstMatchIn(text).map(m => IdentityMeasures.key(m.group(1).nn)).filter(k => k.nonEmpty && k != key) // `.nn`: the gloss's head group is mandatory
   }
   private val TrailingGloss = """^(.*\S)\s*\([^()]*\)\s*$""".r
   /** Articles a title may lead with that a venue drops — English, German, French, Spanish, Italian: DE "Camp der

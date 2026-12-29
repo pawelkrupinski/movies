@@ -197,8 +197,8 @@ object StageRelays {
   private def namesOnlyTheArt(fragment: String): Boolean = wordsOf(fragment).forall(HouseCommonWords)
   private val BracketedFragment = """[(\[]([^()\[\]]*)[)\]]""".r
   /** A title's fragments: each delimited piece, and each bracket in it apart from what it follows. */
-  private def fragments(title: String): Seq[String] = pieces(title).flatMap { piece =>
-    BracketedFragment.findAllMatchIn(piece).map(_.group(1)).toSeq :+ BracketedFragment.replaceAllIn(piece, " ")
+  private def fragments(title: String): Seq[String] = pieces(title).flatMap { piece => // `.nn`: the bracket's group is mandatory
+    BracketedFragment.findAllMatchIn(piece).map(_.group(1).nn).toSeq :+ BracketedFragment.replaceAllIn(piece, " ")
   }.map(_.trim).filter(_.exists(_.isLetter))
   /** A fragment's words, numbers out: a season ("26/27") or a screening's year ("Macbeth 2026") dates the relay, never names it. */
   private def wordsOf(fragment: String): Seq[String] = TitleContainment.tokens(fragment).filterNot(_.forall(_.isDigit))
@@ -380,7 +380,7 @@ object StageRelays {
   /** A season by its years' last two digits, the second the next ("26-27", "26/27"): never "24/7" or "9-5". */
   private val ShortSeason = """(?<![\p{N}/–—-])(\d{2})\s*[/–—-]\s*(\d{2})(?![\p{N}/–—-])""".r
   private def billsAShortSeason(title: String): Boolean =
-    ShortSeason.findAllMatchIn(title).exists(m => m.group(2).toInt == m.group(1).toInt + 1)
+    ShortSeason.findAllMatchIn(title).exists(m => m.group(2).nn.toInt == m.group(1).nn.toInt + 1) // `.nn`: both year groups are mandatory
 
   /** A box office's running time ending a title ("RB&O Romeo & Juliet (12 TBC) 170 mins"), and a bracket it never closes
    *  ("The Metropolitan Opera: Macbeth [New Production"): neither part of the work, both hiding the end it is read off. */
@@ -393,7 +393,7 @@ object StageRelays {
    *  (the bracket's words kept as a piece of their own). */
   private def billable(title: String): String = {
     val untimed = TrailingRunningTime.replaceFirstIn(AmpersandInitials.replaceAllIn(title, "").replace("&", " and "), "")
-    UnclosedBracket.findFirstMatchIn(untimed).fold(untimed)(m => s"${m.before} | ${m.matched.trim.drop(1)}")
+    UnclosedBracket.findFirstMatchIn(untimed).fold(untimed)(m => s"${m.before} | ${m.matched.nn.trim.drop(1)}") // `.nn`: a match's whole text is never null
   }
 
   /** The stage works one title piece bills ([[stageWorksBilled]]) — a broadcast's year shortened behind the work out:

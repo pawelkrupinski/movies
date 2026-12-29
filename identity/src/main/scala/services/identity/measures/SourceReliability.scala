@@ -108,7 +108,7 @@ object SourceReliability {
       "\"L`Estive\" a 3-minute \"Summer Meadow\"); it measures the linked film alone (ListingScoring.Subject.copiedFrom: DE \"Jakob der " +
       "Lügner\" took Kassovitz's 1999 \"Jakob the Liar\" by the copy of Beyer's 1974 film's) and names none but the link's in " +
       "an agreement (Agreement.copiesAnothersTitle)")) ++ rules(EntrysPoster, EntrysText),
-    tmdbFilm = id => CineamoFilm.unapplySeq(id).flatMap(_.headOption).flatMap(_.toIntOption).map(TmdbId(_)))
+    tmdbFilm = id => CineamoFilm.unapplySeq(id).flatMap(_.headOption).flatMap(_.nn.toIntOption).map(TmdbId(_))) // `.nn`: CineamoFilm's one group is mandatory
 
   /** The TMDB film id an Indy Systems venue's operator picked for a film (UK), TMDB's own number: a TMDB-keyed feed as
    *  Cineamo's is, its link the film's ([[FeedLink]]) and its facts the picked record's, which the platform fills the

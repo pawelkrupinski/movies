@@ -183,7 +183,7 @@ private[identity] object RelayStage {
   def shortYearCut(l: MeasuredListing): Seq[String] =
     if l.relayBilled.isEmpty then Nil
     else l.ownTitles.flatMap(title => ShortClosingYear.findFirstMatchIn(title.trim)
-      .filter(m => inItsSeason(l, 2000 + m.group(1).toInt)).map(m => title.trim.take(m.start).trim)).filter(_.exists(_.isLetter))
+      .filter(m => inItsSeason(l, 2000 + m.group(1).nn.toInt)).map(m => title.trim.take(m.start).trim)).filter(_.exists(_.isLetter)) // `.nn`: the year group is mandatory
   private val ShortClosingYear = """(?<=\s)['’]?(\d{2})\s*$""".r
 
   /** Is `year` one a relay's title can close on: the year its screenings' season opens or the next (the owner,
@@ -196,7 +196,7 @@ private[identity] object RelayStage {
    *  January 2027) dates the Met's 2026/27 relay, whose record TMDB titles with no season. Read only as the year its
    *  screenings' season opens or the next ([[inItsSeason]]): any other is the title's own digits, kept in it. */
   private def closingYear(l: MeasuredListing): Option[Int] =
-    l.ownTitles.flatMap(title => ClosingYear.findFirstMatchIn(title.trim).map(m => Option(m.group(1)).fold(2000 + m.group(2).toInt)(_.toInt))).distinct match {
+    l.ownTitles.flatMap(title => ClosingYear.findFirstMatchIn(title.trim).map(m => Option(m.group(1)).fold(2000 + m.group(2).nn.toInt)(_.toInt))).distinct match { // `.nn`: ClosingYear's second group takes part whenever its first does not
       case Seq(one) if inItsSeason(l, one) => Some(one)
       case _                               => None
     }

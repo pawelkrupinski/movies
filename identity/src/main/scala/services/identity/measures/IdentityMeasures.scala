@@ -278,7 +278,7 @@ object IdentityMeasures {
 
   /** How many years an anniversary one of `titles` bills celebrates ("30th Anniversary": 30), the first that bills one. */
   private[identity] def anniversaryOf(titles: Seq[String]): Option[Int] =
-    titles.iterator.flatMap(t => AnniversaryYears.findFirstMatchIn(t)).map(_.group(1).toInt).nextOption()
+    titles.iterator.flatMap(t => AnniversaryYears.findFirstMatchIn(t)).map(_.group(1).nn.toInt).nextOption() // `.nn`: the number group is mandatory
   /** "30th Anniversary", "30 Aniversario", "35-jähriges Jubiläum", "35. rocznica", "35e anniversaire": how many years a
    *  re-release celebrates — the number, its ordinal ending, and an anniversary word of a language venues bill in. */
   private[identity] val AnniversaryYears =

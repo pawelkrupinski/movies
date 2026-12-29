@@ -23,7 +23,7 @@ object CreditRelation {
    *  An ASCII name is its own Latin form ("Any-Latin; Latin-ASCII" leaves it as it is): no transliteration -- ICU's, per
    *  name, was 297 of 5268 MB sampled over the agreement's first apply of 100 clusters (2026-12-03), every name of it
    *  ASCII. */
-  private[identity] val toLatin = new tools.InstancePool(() => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII"))
+  private[identity] val toLatin: tools.InstancePool[com.ibm.icu.text.Transliterator] = new tools.InstancePool(() => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII"))
   private[identity] def latinized(name: String): String = if isAscii(name) then name else toLatin.use(_.transliterate(name))
   private[identity] def isAscii(s: String): Boolean = s.forall(_ < 0x80)
 

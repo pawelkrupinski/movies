@@ -60,8 +60,8 @@ object ConstraintSolver {
    *  call — the solver asks it of every candidate union, and `get(..).exists` built a `Some` each time. */
   private[identity] def forbids(cannot: scala.collection.mutable.HashMap[Int, scala.collection.mutable.Set[Int]],
                                 film: scala.collection.mutable.HashMap[Int, TmdbId], ra: Int, rb: Int): Boolean = {
-    val apart = cannot.getOrElse(ra, null)
-    (apart != null && apart.contains(rb)) || (film.contains(ra) && film.contains(rb) && film(ra) != film(rb))
+    val apart = cannot.getOrElse[scala.collection.mutable.Set[Int] | Null](ra, null)
+    ((apart ne null) && apart.contains(rb)) || (film.contains(ra) && film.contains(rb) && film(ra) != film(rb))
   }
 
   /** Whether any two of `roots` (a root with itself too) may not join ([[forbids]]): two of them holding different films,
@@ -73,8 +73,8 @@ object ConstraintSolver {
   private[identity] def anyForbidden(roots: Set[Int], cannot: scala.collection.mutable.HashMap[Int, scala.collection.mutable.Set[Int]],
                                      film: scala.collection.mutable.HashMap[Int, TmdbId]): Boolean = {
     roots.iterator.flatMap(film.get).distinct.take(2).size > 1 || roots.exists { r =>
-      val apart = cannot.getOrElse(r, null)
-      apart != null && apart.nonEmpty && (if apart.size < roots.size then apart.exists(roots) else roots.exists(apart.contains))
+      val apart = cannot.getOrElse[scala.collection.mutable.Set[Int] | Null](r, null)
+      (apart ne null) && apart.nonEmpty && (if apart.size < roots.size then apart.exists(roots) else roots.exists(apart.contains))
     }
   }
 

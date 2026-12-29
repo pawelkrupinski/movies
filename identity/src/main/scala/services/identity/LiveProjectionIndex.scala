@@ -146,11 +146,11 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val heldUnindexed = mutable.HashSet.empty[ListingKey]
     held.foreach { k =>
       entries.get(k) match {
-        case Some(e) => e.heldAt = heldMark; if e.listing == null then { keys += k; () }
+        case Some(e) => e.heldAt = heldMark; if e.listing eq null then { keys += k; () }
         case None    => heldUnindexed += k; keys += k; ()
       }
     }
-    entries.valuesIterator.foreach(e => if e.listing != null && e.heldAt != heldMark then keys += e.key)
+    entries.valuesIterator.foreach(e => if (e.listing ne null) && e.heldAt != heldMark then keys += e.key)
     heldUnindexed
   }
 
@@ -272,7 +272,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val gone    = dropGone(resolved, touched)
     fileResolved(resolved, touched)
     replaced = if gone.isEmpty then Map.empty else gone.iterator.flatMap { d =>
-      d.members.iterator.filter(k => entries.get(k).exists(e => e.decision != null && e.decision.film != d.film))
+      d.members.iterator.filter(k => entries.get(k).exists { e => val held = e.decision; (held ne null) && held.film != d.film })
         .map(k => k -> TakeChange.Prior.of(d, k))
     }.toMap
     republished.foreach(k => entries.get(k).flatMap(e => Option(e.decision)).foreach(d => touched += decisions.get(d)))
@@ -324,7 +324,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   /** Cluster `id` moved from `was` to `next`: its listings re-filed. A listing that left it is gone, or in a cluster
    *  that moved too: the clusters partition. */
   private def refile(id: ClusterId, was: Option[Cluster], next: Option[Cluster]): Unit = {
-    was.foreach(_.members.foreach(k => if entries.get(k).exists(_.cluster == id) then entries.uncluster(k)))
+    was.foreach(_.members.foreach(k => if entries.get(k).exists(e => Option(e.cluster).contains(id)) then entries.uncluster(k)))
     next match {
       case Some(c) => clusters = clusters.updated(id, c); c.members.foreach(entries.cluster(_, id))
       case None    => clusters = clusters - id
@@ -404,8 +404,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
       : mutable.HashSet[ListingKey] = {
     val moved = mutable.HashSet.empty[ListingKey]
     keys.foreach { k =>
-      val next = entries.get(k).filter(_.listing != null).flatMap { e =>
-        val l = e.listing
+      val next = entries.get(k).filter(_.listing ne null).flatMap { e =>
+        val l = e.listing.nn // `.nn`: the filter kept an entry holding a listing
         Option.when(e.owners.nonEmpty)(e.owners).flatMap(StoredFilmRef.ownerOf).orElse(
           slots.get(StoredFilmSlots.slotOf(l.listing, normalizer)).filter(_.films.nonEmpty).flatMap(at => StoredFilmSlots.pick(l.listing,
             at.films.values.toSeq.flatMap { case (ref, source) => storedById.get(ref.id).flatMap(_.record.data.get(source)).map(ref -> _) }, normalizer, latestYear)))

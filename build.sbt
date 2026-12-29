@@ -538,6 +538,7 @@ lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "In
 lazy val identity = (project in file("identity"))
   .dependsOn(common, ratchetsTestSupport % Test)
   .configs(IntegrationTest)
+  .settings(explicitNulls)
   .settings(
     name := "identity",
     // The identity model's rules version (`services.identity.IdentityRules`): a digest of what the resolver is built

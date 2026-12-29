@@ -431,9 +431,9 @@ private[identity] final class AcceptanceTitleRules {
 /** The title rules' patterns and constant measures: compiled once, not once a resolve (each resolve makes its own
  *  [[Acceptance]], whose rules these are). */
 private[identity] object AcceptanceTitleRules {
-  private[identity] val MainTitleBreak = java.util.regex.Pattern.compile("""\s+[-–—]\s+|:\s""")
+  private[identity] val MainTitleBreak: java.util.regex.Pattern = java.util.regex.Pattern.compile("""\s+[-–—]\s+|:\s""")
   /** What parts a title: a spaced dash, a colon, a full stop, an ellipsis or a middle dot before a space. */
-  private[identity] val TitlePartBreak = java.util.regex.Pattern.compile("""\s+[-–—·]\s+|[:.…]\s""")
+  private[identity] val TitlePartBreak: java.util.regex.Pattern = java.util.regex.Pattern.compile("""\s+[-–—·]\s+|[:.…]\s""")
   private[identity] val TopHitMeasures = Map("title" -> Measure.Category("exact"), "search.rank" -> Measure.Number(1),
     "rivals" -> Measure.Number(0))
   private[identity] val SlashBreak = """\s+/\s+""".r

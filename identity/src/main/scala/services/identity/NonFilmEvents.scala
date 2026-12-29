@@ -138,17 +138,17 @@ object NonFilmEvents {
   /** `listing`'s event and what its title states of it ([[Facts]]), or `None` when it bills no event ([[of]]). */
   def facts(listing: Listing, titled: FilmTitled = NoneTitled): Option[Facts] = of(listing, titled).map { kind =>
     val title    = listing.rawTitle.toLowerCase(Locale.ROOT)
-    val edition  = EditionYear.findFirstMatchIn(title).map(_.group(1).toInt)
-      .orElse(EsportsEdition.findFirstMatchIn(title).map(2000 + _.group(1).toInt))
+    val edition  = EditionYear.findFirstMatchIn(title).map(_.group(1).nn.toInt) // `.nn`: each pattern's first group is mandatory
+      .orElse(EsportsEdition.findFirstMatchIn(title).map(2000 + _.group(1).nn.toInt))
     val episodes = SeriesSeason.findFirstMatchIn(title).map { season =>
-      s"s${season.group(1).toInt}" + Episodes.findFirstMatchIn(title.substring(season.end)).fold("") { m =>
-        s"e${m.group(1).toInt}" + Option(m.group(2)).fold("")(last => s"-${last.toInt}")
+      s"s${season.group(1).nn.toInt}" + Episodes.findFirstMatchIn(title.substring(season.end)).fold("") { m =>
+        s"e${m.group(1).nn.toInt}" + Option(m.group(2)).fold("")(last => s"-${last.toInt}")
       }
     }
     // the edition however spelt: "Worlds 2026" and "Worlds 26" are one final's
     val editionWords = edition.toSeq.flatMap(year => Seq(year.toString, f"${year % 100}%02d"))
     val name = TitleContainment.tokens(listing.rawTitle).filterNot(word => word == "the" || EditionYear.matches(word) || editionWords.contains(word))
-    Facts(kind, edition, episodes, SessionHours.findFirstMatchIn(title).map(_.group(1).toInt * 60), name)
+    Facts(kind, edition, episodes, SessionHours.findFirstMatchIn(title).map(_.group(1).nn.toInt * 60), name)
   }
 
   /** The event every one of `listings` bills, as the first states it — `None` unless each bills one of one kind. */

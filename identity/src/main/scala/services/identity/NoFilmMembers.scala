@@ -59,7 +59,7 @@ private[identity] final class NoFilmMembers(scope: FamilyScope, generation: Cand
     // the billing ("„Baranek Shaun i kudłata bestia” Rodzinne Poranki Filmowe") or after a break names the evening's film
     def quotedMidSentence(node: EvidenceNode): Seq[String] =
       IdentityMeasures.QuotedTitle.findAllMatchIn(node.evidence.rawTitle).toSeq
-        .filter(m => node.evidence.rawTitle.take(m.start).trim.lastOption.exists(_.isLetter)).map(m => IdentityMeasures.key(m.group(1)))
+        .filter(m => node.evidence.rawTitle.take(m.start).trim.lastOption.exists(_.isLetter)).map(m => IdentityMeasures.key(m.group(1).nn)) // `.nn`: QuotedTitle's one group is mandatory
     members.flatMap { node =>
       val quoted = quotedMidSentence(node).toSet
       val venues = node.listings.map(_.cinema).toSet

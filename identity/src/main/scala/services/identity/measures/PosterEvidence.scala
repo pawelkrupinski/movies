@@ -123,7 +123,7 @@ object PosterEvidence {
   private def numbersAnInstalment(listing: Listing, film: Film): Boolean = {
     val filmKeys = film.titles.map(IdentityMeasures.key).filter(_.nonEmpty).toSet
     Seq(listing.rawTitle, listing.title).distinct.flatMap(title => BillingPieces.pieces(title) :+ title).exists {
-      case Instalment(base, _) => filmKeys(IdentityMeasures.key(base))
+      case Instalment(base, _) => filmKeys(IdentityMeasures.key(base.nn)) // `.nn`: the base group is mandatory
       case _                   => false
     }
   }
@@ -133,7 +133,7 @@ object PosterEvidence {
   private def billsAnEpisode(listing: Listing, film: Film): Boolean =
     !film.titles.exists(title => EpisodeWord.findFirstIn(title).isDefined) &&
       Seq(listing.rawTitle, listing.title).distinct.flatMap(BillingPieces.pieces).exists {
-        case NamedEpisode(name) => !Numeral.matches(name.trim.takeWhile(!_.isWhitespace))
+        case NamedEpisode(name) => !Numeral.matches(name.nn.trim.takeWhile(!_.isWhitespace)) // `.nn`: the name group is mandatory
         case _                  => false
       }
   private val EpisodeWord  = """(?iu)\b(?:episode|folge|odcinek|episodio)\b""".r

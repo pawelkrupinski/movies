@@ -27,13 +27,13 @@ private[identity] object NumeralMeasures {
     /** The words run together, once: [[sameSeries]] compares it for every (shape, title) pair. */
     lazy val joined: String = words.mkString
   }
-  private[identity] val ColonBreak         = java.util.regex.Pattern.compile(":\\s")
+  private[identity] val ColonBreak: java.util.regex.Pattern = java.util.regex.Pattern.compile(":\\s")
   private val NumberedPieceBreak = java.util.regex.Pattern.compile("""[:|/()\[\]–—,.;!?]|\s-\s""")
   /** A word with its number run into it — "Worlds25", "Rambo3" — as the word and the number; a number inside a word
    *  ("Se7en", "M3GAN", "R2D2") is its name, kept whole. */
   private val GluedNumber = """(\p{L}{2,})(\d{1,3})""".r
   private def unglued(token: String): Seq[String] = token match {
-    case GluedNumber(word, number) => Seq(word, number)
+    case GluedNumber(word, number) => Seq(word.nn, number.nn) // `.nn`: both groups are mandatory
     case _                         => Seq(token)
   }
   /** `tokens` without a print's gauge ("70 mm", "35 mm"): its number is the film stock's, no instalment's — DE Schauburg
