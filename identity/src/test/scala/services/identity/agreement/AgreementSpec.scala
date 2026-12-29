@@ -541,6 +541,31 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
   private def asking(answers: FamilyAnswers, titles: Seq[String])(ask: FamilyLookups => Unit): Unit =
     FamilyResolveKeys.resolved(FamilyResolveKeys.Source(answers, NoFilmLookups))(held => ask(new FamilyLookups(held, titles)))
 
+  // FamilyLookups.roundOf: a round the resolve announces (HeldRoundLookups.prefetch) is held whole, read in ONE round of
+  // the family -- its listings' pages, its searches, the records worth reading -- never one round a question.
+  "A family's announced round" should "be read in one round: its pages, its searches, then its records" in {
+    val hits   = Seq(SourceHit("a", "Klondike", None, None), SourceHit("b", "Klondike Gold", None, None))
+    val family = new FamilyAnswers {
+      val family: VoterFamily = VoterFamily.Imdb
+      def titled(text: String)     = Answer.Known(hits)
+      def directedBy(name: String) = Answer.Known(Nil)
+      def record(id: String)       = Answer.Known(None)
+    }
+    val source  = FamilyResolveKeys.Source(family, NoFilmLookups)
+    val billed  = listing(KinoMuza, "Klondike")
+    val queries = Seq(services.identity.vocabulary.CandidateQuery.Title("Klondike"), services.identity.vocabulary.CandidateQuery.Title("Klondike Gold"))
+    val rounds  = scala.collection.mutable.ArrayBuffer.empty[Int]
+    HeldAnswers.rounds[FamilyResolveKeys.ResolveKey[?], Unit](keys => { rounds += keys.size; keys.map(_.readFrom(source)) }) { held =>
+      val lookups = new FamilyLookups(new FamilyResolveKeys.Held(family.family, held), Seq("Klondike"))
+      lookups.prefetch(queries, Nil, Seq(billed))
+      lookups.detail(billed): Unit
+      val numbered = queries.flatMap(query => lookups.candidates(query).answered.get).map(_.tmdbId).distinct
+      lookups.prefetch(Nil, numbered, Nil)
+      numbered.foreach(lookups.film(_): Unit)
+    }
+    thePoint { rounds.toSeq shouldBe Seq(3, 2) }
+  }
+
   "A family's questions" should "fetch a hit's record only if its search ranked it first or its title shares a word, and at most six" in {
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
     val hits  = Seq(SourceHit("a", "Something Else", None, None), SourceHit("b", "Klondike Gold", None, None),

@@ -289,6 +289,26 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     searchesOfCorrection(verdicts).collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }
   }
 
+  // StageWaits.correctionRereads (P3, a budget decides how soon, never what): a stored correction the apply's budget left
+  // unread while a search its receipt read answers otherwise since is Pending on that search's re-read; one whose reads
+  // answer as they did, or one read afresh, waits on none of them.
+  it should "stand unread past the apply's budget Pending on the searches it read that answer otherwise since" in {
+    val verdicts = new InMemoryAgreementVerdicts
+    val searched = correctionKept(verdicts).map(Question.Candidate(_): Question)
+    def outcomeOver(films: FilmTable, changes: AnswerChanges) = {
+      val s = stageOf(takingHas, table(), verdicts, changes = changes, posters = hasPoster, tmdb = Some(films), correctionsPerApply = 0)
+      s.waits.outcomeOf(decided(s, version = 2))
+    }
+    outcomeOver(table(), AnswerChanges.Unknown) shouldBe services.identity.measures.TakeOutcome.Taken("tmdb:1002")   // its reads answer as they did
+    outcomeOver(moved(1969), _ => Some(Set.empty)) shouldBe services.identity.measures.TakeOutcome.Taken("tmdb:1002") // trusted at the boot, checked
+    thePoint {
+      outcomeOver(moved(1969), AnswerChanges.Unknown) match {
+        case services.identity.measures.TakeOutcome.Pending(awaits) => awaits should contain allElementsOf searched
+        case other                                                  => fail(s"not pending on its re-read: $other")
+      }
+    }
+  }
+
   // docs/design/search-filing-ids.md 2.4: a restart's stored receipts are trusted unread, so the index of what each
   // search read never saw theirs asked -- asked once at the first apply, a film below one filed later finds it
   it should "after a restart, a search filed before the first apply, read again the trusted correction naming it, and a film below it filed later" in {
