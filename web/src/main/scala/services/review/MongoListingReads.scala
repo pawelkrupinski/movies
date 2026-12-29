@@ -3,7 +3,6 @@ package services.review
 import java.time.Instant
 
 import org.mongodb.scala.ObservableFuture
-import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.{Aggregates, Filters, Projections, Sorts}
 
 /** The review reads of the listings themselves: their slot rows, their venues' own film pages and their feeds. */
@@ -44,20 +43,21 @@ trait MongoListingReads extends MongoReviewReads {
       // Only the listed films, and of their showtimes only the count and the span, leave the server. The films are
       // picked out of each venue's array before it is unwound: a venue's listing is its whole programme (US documents
       // average ~60 KB), and unwinding all of it to keep a few titles was most of a card page's build.
-      def raw(film: String) = Document("$ifNull" -> org.mongodb.scala.bson.BsonArray(s"$film.movie.rawTitle", s"$film.movie.title"))
-      val raws = org.mongodb.scala.bson.BsonArray.fromIterable(byVenue.values.flatten.toSeq.distinct.map(org.mongodb.scala.bson.BsonString(_)))
+      def raw(film: String) = obj("$ifNull" -> arr(text(s"$film.movie.rawTitle"), text(s"$film.movie.title")))
+      val raws = arr(byVenue.values.flatten.toSeq.distinct.map(text)*)
       val pipeline = Seq(
         Aggregates.`match`(Filters.in("_id", byVenue.keys.toSeq*)),
-        Aggregates.project(Document("films" -> Document("$filter" -> Document("input" -> "$films", "as" -> "film",
-          "cond" -> Document("$in" -> org.mongodb.scala.bson.BsonArray(raw("$$film"), raws)))))),
+        Aggregates.project(obj("films" -> obj("$filter" -> obj("input" -> text("$films"), "as" -> text("film"),
+          "cond" -> obj("$in" -> arr(raw("$$film"), raws)))))),
         Aggregates.unwind("$films"),
-        Aggregates.project(Document(
+        Aggregates.project(obj(
           "raw" -> raw("$films"),
-          "externalIds" -> "$films.externalIds",
-          "poster" -> "$films.posterUrl",
-          "screenings" -> Document("$size" -> Document("$ifNull" -> org.mongodb.scala.bson.BsonArray("$films.showtimes", org.mongodb.scala.bson.BsonArray()))),
-          "first" -> Document("$min" -> "$films.showtimes.dateTime"),
-          "last" -> Document("$max" -> "$films.showtimes.dateTime"))))
+          "externalIds" -> text("$films.externalIds"),
+          "poster" -> text("$films.posterUrl"),
+          "screenings" -> obj("$size" -> obj("$ifNull" -> arr(text("$films.showtimes"), arr()))),
+          "first" -> obj("$min" -> text("$films.showtimes.dateTime")),
+          "last" -> obj("$max" -> text("$films.showtimes.dateTime"))))
+      )
       await(collection(ReviewCollections.Listings).aggregate(pipeline).batchSize(tools.MongoReplies.Default).toFuture()).flatMap { d =>
         val b = d.toBsonDocument
         for  venue <- string(b, "_id"); raw <- string(b, "raw") if byVenue.get(venue).exists(_.contains(raw))  yield

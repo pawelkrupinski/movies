@@ -26,7 +26,8 @@ final case class DigestItem(country: String, venue: String, rawTitle: String, fi
 
   /** The film as the answer remembers it: `filmTitle` read as "Title (year)". */
   def shown: FilmFacts = filmTitle match {
-    case Some(ReviewDigest.TitleYear(title, year)) => FilmFacts(film, Some(title), Some(year.toInt))
+    // Both groups of `TitleYear` are mandatory in the pattern, never null.
+    case Some(ReviewDigest.TitleYear(title, year)) => FilmFacts(film, Some(title.nn), Some(year.nn.toInt))
     case other                                     => FilmFacts(film, other)
   }
 
@@ -91,7 +92,8 @@ object ReviewDigest {
     private val Confidence       = """(?i)\bconfidence[: ]+([a-z]+)""".r
     private val AlternativeTitle = """(?i)\balternative[- ]titles?\b|\balt ['"‘“]""".r
 
-    def of(evidence: String): Doubt = Doubt(Confidence.findFirstMatchIn(evidence).map(_.group(1).toLowerCase(java.util.Locale.ROOT)),
+    // The group of `Confidence` is mandatory in the pattern, never null.
+    def of(evidence: String): Doubt = Doubt(Confidence.findFirstMatchIn(evidence).map(_.group(1).nn.toLowerCase(java.util.Locale.ROOT)),
       if AlternativeTitle.findFirstIn(evidence).isDefined then JudgedBy.AlternativeTitle else JudgedBy.OwnFacts)
   }
 

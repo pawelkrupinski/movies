@@ -45,9 +45,10 @@ object FilmRef {
     val text = input.trim
     text match {
       case ""              => None
-      case ImdbId(id)      => Some(FilmRef("imdb", id))
-      case WikidataId(id)  => Some(FilmRef("wikidata", id))
-      case Digits(id)      => Some(FilmRef("tmdb", id.toInt.toString))
+      // The id groups of `ImdbId`, `WikidataId` and `Digits`, and the slug groups below, are mandatory in their patterns, never null.
+      case ImdbId(id)      => Some(FilmRef("imdb", id.nn))
+      case WikidataId(id)  => Some(FilmRef("wikidata", id.nn))
+      case Digits(id)      => Some(FilmRef("tmdb", id.nn.toInt.toString))
       case _ if text.contains("://") || text.matches("^(www\\.)?[a-z0-9.-]+\\.[a-z]{2,}/.*") => fromUrl(text)
       case _               => formed(text)
     }
@@ -88,10 +89,11 @@ object FilmRef {
 
   /** Each site a film link can come from, and how its path names the film. */
   private val UrlReaders: Seq[(String, UrlPath => Option[FilmRef])] = Seq(
-    "themoviedb.org" -> (_.after("movie").flatMap(TmdbSlugId.findFirstMatchIn).map(m => FilmRef("tmdb", m.group(1).toInt.toString))),
+    // `TmdbSlugId` and `FilmwebSlugId` capture one mandatory group, never null.
+    "themoviedb.org" -> (_.after("movie").flatMap(TmdbSlugId.findFirstMatchIn).map(m => FilmRef("tmdb", m.group(1).nn.toInt.toString))),
     "imdb.com"       -> (_.after("title").filter(ImdbId.matches).map(FilmRef("imdb", _))),
     // /film/Franz+Kafka-2025-10008278 — the id is the slug's last dash-separated number
-    "filmweb.pl"     -> (_.after("film").flatMap(FilmwebSlugId.findFirstMatchIn).map(m => FilmRef("filmweb", m.group(1)))),
+    "filmweb.pl"     -> (_.after("film").flatMap(FilmwebSlugId.findFirstMatchIn).map(m => FilmRef("filmweb", m.group(1).nn))),
     "wikidata.org"   -> (path => path.after("wiki").orElse(path.after("entity")).filter(WikidataId.matches).map(FilmRef("wikidata", _))),
     "rottentomatoes.com" -> (_.after("m").map(FilmRef("rt", _))),
     "letterboxd.com" -> (_.after("film").map(FilmRef("letterboxd", _))),

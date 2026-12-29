@@ -26,7 +26,8 @@ object Contribution {
 
   /** A trace's evidence line; one of another shape is kept whole, as a contribution of no weight. */
   def parse(line: String): Contribution = line.trim match {
-    case Shape(feature, weight) => Contribution(feature, weight.toDouble, line.trim)
+    // Both groups of `Shape` are mandatory in the pattern, never null.
+    case Shape(feature, weight) => Contribution(feature.nn, weight.nn.toDouble, line.trim)
     case other                  => Contribution(other, 0.0, other)
   }
 }

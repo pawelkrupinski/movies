@@ -130,7 +130,7 @@ object MetricsController {
   private val SharedClientTag = "^shared:(.+)$".r
 
   private def sharedClientOf(tags: Set[String]): Option[String] =
-    tags.collectFirst { case SharedClientTag(client) => client }
+    tags.collectFirst { case SharedClientTag(client) => client.nn } // `(.+)` is mandatory in `SharedClientTag`, never null
 
   private case class FallbackFamily(name: String, help: String, value: (Seq[String], Set[String]) => Int)
   private val FallbackFamilies = Seq(

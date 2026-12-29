@@ -180,7 +180,8 @@ object LabelsExport {
 
   /** The row a flip replaced, from the "was:" it kept. */
   private def wasRow(row: LabelRow): Option[LabelRow] = row.note match {
-    case Was(verdict, note) => Some(row.copy(verdict = verdict, note = note))
+    // Both groups of `Was` are mandatory in the pattern, never null.
+    case Was(verdict, note) => Some(row.copy(verdict = verdict.nn, note = note.nn))
     case _                  => None
   }
 

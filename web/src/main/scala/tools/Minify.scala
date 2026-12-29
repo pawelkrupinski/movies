@@ -120,7 +120,7 @@ object Minify extends Minifier {
 
   def minifyJs(src: String): String = {
     val noComments = JsCommentOrString.replaceAllIn(src, m => {
-      val s = m.matched
+      val s = m.matched.nn // `matched` is the whole match, never null
       if s.startsWith("//") || s.startsWith("/*") then ""
       else java.util.regex.Matcher.quoteReplacement(s)
     })

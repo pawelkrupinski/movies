@@ -153,5 +153,5 @@ object WebHostMetrics {
   private val Field = """(?m)^(\w+):\s+(\d+)\s+kB$""".r
 
   def meminfoBytes(meminfo: String, key: String): Option[Long] =
-    Field.findAllMatchIn(meminfo).collectFirst { case m if m.group(1) == key => m.group(2).toLong * 1024L }
+    Field.findAllMatchIn(meminfo).collectFirst { case m if Option(m.group(1)).contains(key) => m.group(2).nn.toLong * 1024L } // group 2 is mandatory in `Field`
 }

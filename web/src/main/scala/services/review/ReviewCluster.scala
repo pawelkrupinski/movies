@@ -64,11 +64,12 @@ object ReviewCluster {
   private def fraction(pct: String): Option[Double] = pct.toDoubleOption.map(p => (BigDecimal(p) / 100).toDouble)
 
   def of(country: Country, decision: ResolverDecision): ReviewCluster = {
+    // Every group of `Best`, `Own` and `Pooled` bar `Best`'s denial is mandatory in its pattern, never null.
     val best = decision.explanation.collectFirst { case Best(kind, film, pct, denial) =>
-      ReviewCandidate(TmdbId(film.toInt), fraction(pct), if kind == "vetoed" then CandidateStanding.Vetoed else CandidateStanding.Weighed, Option(denial)) }
+      ReviewCandidate(TmdbId(film.nn.toInt), fraction(pct.nn), if kind.nn == "vetoed" then CandidateStanding.Vetoed else CandidateStanding.Weighed, Option(denial)) }
     val own = decision.explanation.collect {
-      case Own(film, pct)    => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
-      case Pooled(film, pct) => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
+      case Own(film, pct)    => ReviewCandidate(TmdbId(film.nn.toInt), fraction(pct.nn))
+      case Pooled(film, pct) => ReviewCandidate(TmdbId(film.nn.toInt), fraction(pct.nn))
     }
     val stored = (decision.candidate.toSeq ++ decision.leaning.toSeq).map(lean => ReviewCandidate(lean.film, None))
     val candidates = (best.toSeq ++ own.sortBy(-_.probability.getOrElse(0.0)) ++ stored)

@@ -302,7 +302,7 @@ object ConditionalResponse {
   def offersValidator(ifNoneMatch: Option[String], etag: String): Boolean =
     ifNoneMatch.exists { header =>
       header.trim == "*" ||
-        OfferedEntityTag.findAllMatchIn(header).exists(_.group(1) == opaqueTag(etag))
+        OfferedEntityTag.findAllMatchIn(header).exists(m => Option(m.group(1)).contains(opaqueTag(etag)))
     }
 
   /** Does `request` already hold the representation `etag` names, last modified at `version`?

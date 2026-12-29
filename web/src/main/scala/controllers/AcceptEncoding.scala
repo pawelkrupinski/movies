@@ -31,7 +31,8 @@ object AcceptEncoding {
       acceptEncoding.toList
         .flatMap(_.split(','))
         .collect { case Coding(token, q) =>
-          token.toLowerCase(Locale.ROOT) -> Option(q).flatMap(_.toDoubleOption).getOrElse(1.0)
+          // The token group is mandatory in `Coding`; the q group is optional, hence the Option.
+          token.nn.toLowerCase(Locale.ROOT) -> Option(q).flatMap(_.toDoubleOption).getOrElse(1.0)
         }
         .toMap
     offered.getOrElse("gzip", offered.getOrElse("*", 0.0)) > 0

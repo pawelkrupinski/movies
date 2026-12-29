@@ -968,6 +968,7 @@ lazy val web = (project in file("web"))
   .settings(launcherOptions("web.options"))
   .settings(ImageInputs.deployableSettings)
   .settings(strictEquality)
+  .settings(explicitNulls)
 
 // ── End-to-end test module (not deployed) ────────────────────────────────────
 //
