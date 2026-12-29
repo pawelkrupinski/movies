@@ -16,7 +16,7 @@ import ListAppends.{Hit, Module, Result}
 private[quality] object TastyRules {
 
   /** Each rule's result over the same files (`tastyFiles` is the one count of both). */
-  final case class Reading(listAppends: Result, logThrowables: Result) {
+  final case class Reading(listAppends: Result, logThrowables: Result, partialGets: PartialGets.Reading) {
 
     /** The rows bin/quality_ratchet.py holds, rule by rule. */
     def rows: Seq[String] = ListAppends.rows(listAppends) ++ LogThrowables.rows(logThrowables)
@@ -57,20 +57,27 @@ private[quality] object TastyRules {
     val files = read.map(_.tastyFiles).sum
     def result(hits: Seq[Hit]): Result =
       Result(hits.filterNot(hit => excluded.contains(hit.path)).distinct.sortBy(hit => (hit.path, hit.line, hit.call)), files)
-    Reading(result(read.flatMap(_.appends)), result(read.flatMap(_.logThrowables)))
+    Reading(
+      result(read.flatMap(_.appends)),
+      result(read.flatMap(_.logThrowables)),
+      read.map(_.partialGets).foldLeft(PartialGets.Empty)(_ ++ _))
   }
 
   private def split(paths: String): Seq[Path] =
     paths.split(java.io.File.pathSeparatorChar).toSeq.filter(_.nonEmpty).map(Paths.get(_))
 
   /** One module's hits for each rule and the count of its TASTy files. */
-  final private case class ModuleReading(appends: Vector[Hit], logThrowables: Vector[Hit], tastyFiles: Int)
+  final private case class ModuleReading(
+      appends: Vector[Hit],
+      logThrowables: Vector[Hit],
+      partialGets: PartialGets.Reading,
+      tastyFiles: Int)
 
   private def inspectModule(root: Path, module: Module): ModuleReading = {
     val tastyFiles = module.classDirectories.filter(Files.isDirectory(_)).flatMap(tastyUnder)
     val collector = new Collector(root)
     inspectAll(tastyFiles, module, collector)
-    ModuleReading(collector.appends, collector.logThrowables, tastyFiles.size)
+    ModuleReading(collector.appends, collector.logThrowables, collector.partialGets, tastyFiles.size)
   }
 
   /** The inspector throws on a TASTy it cannot unpickle (a newer compiler's, a truncated file) and answers false when
@@ -96,15 +103,19 @@ private[quality] object TastyRules {
   final private class Collector(root: Path) extends Inspector {
     private val appendHits = new VectorBuilder[Hit]
     private val logThrowableHits = new VectorBuilder[Hit]
+    private val partialGetReadings = new VectorBuilder[PartialGets.Reading]
 
     def appends: Vector[Hit] = appendHits.result()
 
     def logThrowables: Vector[Hit] = logThrowableHits.result()
 
+    def partialGets: PartialGets.Reading = partialGetReadings.result().foldLeft(PartialGets.Empty)(_ ++ _)
+
     def inspect(using quotes: Quotes)(tastys: List[Tasty[quotes.type]]): Unit =
       tastys.foreach { tasty =>
         appendHits ++= ListAppends.hits(root, tasty.ast)
         logThrowableHits ++= LogThrowables.hits(root, tasty.ast)
+        partialGetReadings += PartialGets.read(root, tasty.ast)
       }
   }
 }

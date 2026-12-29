@@ -179,8 +179,12 @@ object QualityReport {
     private val dataTypes = parameterDataTypes(rules, options.get("--collaborators").map(Paths.get(_)))
     val sources: Seq[SourceFile] = productionSources(root, rules)
     private val testSources = TestClones.testSources(root, rules)
-    private val (measurement, groups, (testGroups, testCloneMillis), (familyHealth, familiesUnread)) =
+    private val tasty =
+      TastyRules.read(root, TastyRules.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq))
+    private val (parsed, groups, (testGroups, testCloneMillis), (familyHealth, familiesUnread)) =
       measureBesideCpd(sources, testSources, rules, dataTypes)
+    // the source text counts every `x.get`: the compiled code drops the lookups passed on eta-expanded
+    private val measurement = parsed.copy(partialCalls = tasty.partialGets.filter(parsed.partialCalls))
     val families: Seq[Families.Health] = readOrFail("families", Either.cond(familiesUnread.isEmpty, familyHealth, familiesUnread))
     private val familyLimits = Families.Limits.Default
     private val pointMarkers = readOrFail("point markers", PointMarkers.of(testSources.map(s => s.path -> s.text)))
@@ -207,9 +211,6 @@ object QualityReport {
       SourceRules.Adapters.of(
         Files.readAllLines(root.resolve(EffectMeasures.RulesTable)).asScala.toSeq,
         measurement.trees.keys))
-    private val tasty =
-      TastyRules.read(root, TastyRules.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq))
-
     def rows: Seq[String] =
       QualityReport.rows(sources, measured, dataTables(sources, DataTables.declared(root))) ++ cloneRows(groups) ++
         valueClassRows(valueClassLambdas) ++ SafetyRows.rows(measurement) ++

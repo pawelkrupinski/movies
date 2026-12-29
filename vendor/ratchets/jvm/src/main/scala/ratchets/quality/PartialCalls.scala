@@ -16,6 +16,8 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   *     so `.each.head`: OpenAPI's operations of a path);
   *   - a lookup handed on as a function: an argument of `map`, `traverse`, ... (`ids.traverse(repo.get)`), or the
   *     default of a parameter of a function type (`lookup: String => Option[String] = sys.env.get`);
+  *   - a lookup passed on eta-expanded (`new Cache(store.get)`) looks the same as an Option's `get` to a source
+  *     reader; QualityReport drops each `.get` row the compiled code does not confirm as a partial holder's ([[PartialGets]]).
   *   - a total `get`: a Java atomic's, a supplier's, a future's (names this source declares with such a type, or the
   *     answer of `submit` / `schedule`).
   *
