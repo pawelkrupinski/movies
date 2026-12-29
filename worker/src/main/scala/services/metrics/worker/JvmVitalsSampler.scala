@@ -138,12 +138,14 @@ object JvmVitalsSampler {
   /** Parse committed BYTES per category from an NMT `summary` dump. Pure — feed a
    *  captured summary string. Empty when NMT is disabled (no matching lines). */
   def parseCommittedByCategory(nmt: String): Map[String, Long] =
-    CategoryLine.findAllMatchIn(nmt).map(m => m.group(1).trim -> m.group(2).toLong * 1024L).toMap
+    // Groups 1 and 2 are mandatory in `CategoryLine`, never null.
+    CategoryLine.findAllMatchIn(nmt).map(m => m.group(1).nn.trim -> m.group(2).nn.toLong * 1024L).toMap
 
   /** Parse process RSS in BYTES from a `/proc/self/status` blob (VmRSS, kB→bytes).
    *  Pure. None when absent (non-Linux, or the field is missing). */
   def parseVmRssBytes(procStatus: String): Option[Long] =
-    VmRssLine.findFirstMatchIn(procStatus).map(_.group(1).toLong * 1024L)
+    // The group is mandatory in `VmRssLine`, never null.
+    VmRssLine.findFirstMatchIn(procStatus).map(_.group(1).nn.toLong * 1024L)
 
   /** RSS − the NMT-committed total, when both are known. With no NMT categories (NMT off, or its read
    *  failed) nothing is on the books and the difference would be the whole RSS, not an off-book climb. */

@@ -158,7 +158,7 @@ open class RottenTomatoesClient(http: HttpFetch) {
     document.select("search-page-media-row").asScala.toSeq.flatMap { row =>
       val link = row.select("a[data-qa=info-name]").asScala.headOption
       val href = link.map(_.attr("href")).getOrElse("")
-      val slug = MoviePathSlug.findFirstMatchIn(href).map(_.group(1))
+      val slug = MoviePathSlug.findFirstMatchIn(href).flatMap(m => Option(m.group(1)))
       val title = link.map(_.text().trimmed).getOrElse("")
       val year = row.attr("release-year").trimmed.toIntOption
       val score = row.attr("tomatometer-score").trimmed.toIntOption.filter(s => s >= 0 && s <= 100)
@@ -278,7 +278,7 @@ object RottenTomatoesClient {
    *  different same-named film is rejected; a missing `releaseYear` makes the
    *  guard abstain (we never guess off the re-release `releaseDate`). */
   def parseReleaseYear(html: String): Option[Int] =
-    ReleaseYear.findFirstMatchIn(html).map(_.group(1).toInt)
+    ReleaseYear.findFirstMatchIn(html).map(_.group(1).nn.toInt) // the group is mandatory in the pattern
 
   /**
    * RT-style slug: lowercase, accents stripped, apostrophes dropped, all

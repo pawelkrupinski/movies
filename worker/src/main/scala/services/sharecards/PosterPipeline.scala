@@ -36,7 +36,8 @@ object PosterRendition {
 
   /** The URLs to fetch for `url`, cheapest first, ending with `url` itself. */
   def candidates(url: String): Seq[String] = url match {
-    case TmdbSized(prefix, size, path) if size == "original" || size.drop(1).toIntOption.exists(_ > 780) =>
+    // The size group is mandatory in `TmdbSized`, never null.
+    case TmdbSized(prefix, size, path) if size.nn == "original" || size.nn.drop(1).toIntOption.exists(_ > 780) =>
       Seq(s"${prefix}w780$path", s"${prefix}w500$path", url)
     case Amazon(prefix) => (Seq(s"$prefix._V1_SX780.jpg", s"$prefix._V1_SX500.jpg") :+ url).distinct
     case _              => Seq(url)

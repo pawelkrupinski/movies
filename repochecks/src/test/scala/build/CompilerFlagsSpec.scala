@@ -67,7 +67,7 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
   }
 
   /** The modules whose main sources compile clean under `-Yexplicit-nulls` (the stricter-scalac plan's step 4, one module at a time). */
-  private val explicitNullsModules = Seq("geodata", "base", "http")
+  private val explicitNullsModules = Seq("geodata", "base", "http", "worker")
 
   "-Yexplicit-nulls" should "be on in the main sources of every module measured clean, and off in the test configurations" in {
     RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala")) should include("val ExplicitNulls  = \"-Yexplicit-nulls\"")

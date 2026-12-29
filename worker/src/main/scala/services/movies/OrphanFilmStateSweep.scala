@@ -65,7 +65,8 @@ object OrphanFilmStateSweep {
   private val TmdbKey = """^[a-z]+\|tmdb:(\d+)$""".r
   /** The film a row's key names by its TMDB id, if that is how it is keyed. */
   def tmdbIdOf(key: String): Option[TmdbId] = key match {
-    case TmdbKey(id) => id.toIntOption.map(TmdbId(_))
+    // `(\d+)` is mandatory in `TmdbKey`, never null.
+    case TmdbKey(id) => id.nn.toIntOption.map(TmdbId(_))
     case _           => None
   }
 
