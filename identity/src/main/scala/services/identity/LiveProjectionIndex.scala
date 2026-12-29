@@ -86,7 +86,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  listing, of an index built afresh. */
   def lastRepublished: ListingKey => Boolean = reread
 
-  private[identity] var reslotted = 0   // listings the last update's stored films left to re-point: none for a film written with the same slots, each picked alike (restore's fast path)
+  private[identity] val reslotted = java.util.concurrent.atomic.AtomicInteger(0)   // listings the last update's stored films left to re-point: none for a film written with the same slots, each picked alike (restore's fast path)
   private[identity] def slotsHeld: Int = slots.size   // a slot nothing is published at and no film is at is let go
   /** Whether the last [[update]] read a listing published at venue slot `at` ([[StoredFilmSlots.slotOf]]). */
   def publishedAt(at: (String, String)): Boolean = slots.get(at).exists(_.keys.nonEmpty)
@@ -252,7 +252,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
       }
     }
     now.foreach { case (id, is) => if !storedById.contains(id) then restore(is, reslot) }
-    reslotted = reslot.size; (films, freed, reslot)
+    reslotted.set(reslot.size); (films, freed, reslot)
   }
 
   /** Is the film `id`, stored as `was`, still the same film as it `is` stored now — held as it is when another object of

@@ -69,10 +69,10 @@ class LiveProjectionIndexReadsSpec extends AnyFlatSpec with Matchers {
     def update(stored: StoredMovieRecord) = live.update(Seq(Multikino.displayName -> Seq(read)), Seq(read.listing.key), Seq(decided(7, read)), Seq(stored), SpecYear)
     update(film("f1", "Lalka", read))
     update(film("f1", "Lalka (retitled)", read))   // its own title moved, its slots as they were, each picked alike
-    val retitled = live.reslotted
+    val retitled = live.reslotted.get
     val yearOf2025 = film("f1", "Lalka (retitled)", read)
     update(yearOf2025.copy(record = yearOf2025.record.copy(data = Map(slotOf(read) -> SourceData(title = Some("Lalka II"), rawTitle = Some("Lalka"), releaseYear = Some(2026))))))
-    thePoint { (retitled, live.reslotted > 0) shouldBe ((0, true)) }
+    thePoint { (retitled, live.reslotted.get > 0) shouldBe ((0, true)) }
   }
 
   it should "leave a listing a write placed where it meant for the next projection, and move one it did not" in {
