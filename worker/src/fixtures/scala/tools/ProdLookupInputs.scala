@@ -20,7 +20,7 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Pin}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Pin, ProseWords}
 
 /**
  * What prod's identity model answers its questions from, as a recording captures it beside its corpus
@@ -35,7 +35,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, O
  * through [[lookups]] over prod's documents with every live ask refused, so nothing is fetched and nothing written to
  * prod ([[Capturing]]). An answer, and the whole document, are kept apart: a film's answer is a projection of its
  * document (`TmdbKind.answerFields`), and a document the agreement stage alone reads whole (a candidate's cast, its
- * overview) is not captured — the drift check reads the recording's for it, as the worker would ask TMDB.
+ * overview) is not captured — the drift check reads the recording's for it ([[wholeRecordsFrom]]), prod's store holding it.
  */
 object ProdLookupInputs {
 
@@ -64,6 +64,16 @@ object ProdLookupInputs {
     val details  = new VenuePageLookups(VenuePageDetails.of(pageReaders, new VenuePageIndex(CapturedVenuePages.store(pages)), ObservationReads.Untracked))
     new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock, feed = new services.tmdb.FiledAnswerFeed), language, details, reads), _ => live, clock,
       LiveAsks.remembered(new QuestionMemory(docs, language)))
+  }
+
+  /** `held`'s answers ([[lookups]] over a capture), a film's cast and overview read of `recorded` where the capture has only
+   *  the film's ANSWER, though prod's store holds the document whole. [[lookups]] alone leaves them unknown: a film it
+   *  answers is no gap, so nothing asks the recording. A film prod's store does not answer stays the gap it is. */
+  def wholeRecordsFrom(held: IdentityLookups, recorded: IdentityLookups): IdentityLookups = new ForwardingIdentityLookups(held) {
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]]        = orRecorded(tmdbId, held.cast(tmdbId))(recorded.cast(tmdbId))
+    override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]]     = orRecorded(tmdbId, held.overview(tmdbId))(recorded.overview(tmdbId))
+    private def orRecorded[A](tmdbId: TmdbId, answer: Answer[A])(record: => Answer[A]): Answer[A] =
+      if answer.isAnswered || !held.film(tmdbId).isAnswered then answer else record
   }
 
   /** What prod's model reads of `database` (prod's country database, read-only) to resolve `byCinema` and the listings

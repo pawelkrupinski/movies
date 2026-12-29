@@ -125,7 +125,7 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
 
   // The model's input beyond the listings billed (ListingRetention): what prod's worker kept, captured beside the corpus
   // (ProdRetained) and read back as its take-up resumes it -- every replay of a recording reads it so.
-  "the model's input" should "hold a recorded listing whose showtimes ended while another venue bills its title, and not once none does" in {
+  "the model's input" should "hold a recorded listing whose showtimes ended while another venue bills its title, not once none does, and never hand it to the stage" in {
     import models.{CinemaMovie, Helios, Movie, Multikino, Showtime}
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
     def listings(byVenue: (models.Cinema, String)*) = services.identity.ModelRead.corpus(byVenue.map { case (cinema, title) =>
@@ -138,5 +138,9 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     recorded shouldBe ended                                                   // read back as written, its facts whole
     tools.ProdRetained.modelInput(listings(Helios -> "Lalka"), recorded, normalizer).map(_.key) should contain(ended.head.key)
     tools.ProdRetained.modelInput(listings(Helios -> "Matilda"), recorded, normalizer).map(_.key) should not contain ended.head.key
+    // 2026-12-26..29, UK "The Gruffalo's Child & Stick Man": prod's stage read the sixteen Showcase listings and took 81684;
+    // the check's read Tyneside's departed one beside them, took none, and called prod's take drift every night.
+    val input = tools.ProdRetained.modelInput(listings(Helios -> "Lalka"), recorded, normalizer)
+    IdentityLiveDrift.published(input).map(_.venue) shouldBe Seq(Helios.displayName)
   }
 }

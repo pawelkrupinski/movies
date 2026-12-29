@@ -46,6 +46,25 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     live.asked.get shouldBe 0
   }
 
+  // 2026-12-15..29, UK Storyhouse Chester's "Jekyll & Hyde + Live Score": prod refuses the 1990 film its families agree on,
+  // the venue's synopsis naming words of the 2016 film's overview. The live drift check read no overview at all -- the
+  // capture holds a film's answer, never its whole document -- took the film, and IdentityIncrementalDrift called it drift.
+  it should "read a captured film's cast and overview from the recording, and those of a film prod does not hold as the gap it is" in {
+    val billed    = Seq("Riley Osborne")
+    val described = services.identity.vocabulary.ProseWords.ofDescription(Seq("A Budapest boy meets Eliasz."))
+    val recorded = new ForwardingIdentityLookups(new KnownSearchesLookups(Map.empty)) {
+      override def cast(tmdbId: TmdbId)     = Answer.Known(Some(billed))
+      override def overview(tmdbId: TmdbId) = Answer.Known(Some(described))
+    }
+    val record  = hitDoc(prinz2026).append("record", IdentityAnswerBson.film(Some(measures.Film("Der kleine Prinz", year = Some(2026)))))
+    val capture = prod.copy(answers = prod.answers.updated(TmdbKind.Film, Map("1001" -> record)))
+    val lookups = ProdLookupInputs.wholeRecordsFrom(lookupsOver(new ProdLookupInputs.Held(capture), recorded), recorded)
+    thePoint {
+      (lookups.cast(TmdbId(1001)).answered.flatten, lookups.overview(TmdbId(1001)).answered.flatten) shouldBe (Some(billed), Some(described))
+      (lookups.cast(TmdbId(5)), lookups.overview(TmdbId(5))) shouldBe (Answer.Unknown, Answer.Unknown)
+    }
+  }
+
   it should "read a listing's venue detail from prod's venue pages, as the model does" in {
     val page    = "http://kinopalacowe.pl/filmy/15308-festiwal-piec-smakow-morze-zote/"
     val listing = ModelRead.corpus(Seq(models.KinoPalacowe -> Seq(film(models.KinoPalacowe, "Festiwal Pięć Smaków: Morze żółte", Some(page)))),

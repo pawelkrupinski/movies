@@ -101,6 +101,10 @@ object IdentityLiveDrift {
     def byKind: Map[String, Int] = drifted.groupMapReduce(_.kind)(_ => 1)(_ + _)
   }
 
+  /** The listings of the model's input prod's agreement stage reads: those published now (`ProjectionRun.decided`). One the
+   *  model keeps for its facts after it left ([[ProdRetained]]) is in its cluster, and the stage reads nothing of it. */
+  def published(modelInput: Seq[services.identity.measures.Listing]): Seq[services.identity.measures.Listing] = modelInput.filterNot(_.isKept)
+
   /** The decisions prod's projection serves of `resolution`: each take a hand judgement in `judged` calls wrong withdrawn,
    *  the projection's own last step (`TakeJudgements.withdraw` over `BundledJudgements`, IdentityProjectionWiring). */
   def asServed(resolution: Resolution, judged: TakeJudgements.Index): Map[ListingKey, ResolverDecision] =
@@ -196,8 +200,9 @@ object IdentityLiveDrift {
       tools.ProdState(s"recording ${recording.root}", Nil, prod.pins, _ => Map.empty))
     // answered as the worker answers its model: prod's store first, the recording only where the worker would ask live
     val held      = new ProdLookupInputs.Held(prodLookups)
-    val answering = IdentityDrift.WholeLookups(
-      ProdLookupInputs.lookups(held, prodLookups.pages, reads.enrichers, IdentityDrift.memo(reads), country, clock), new TmdbStore(held, clock, feed = new services.tmdb.FiledAnswerFeed).foundFirst)
+    val recorded  = IdentityDrift.memo(reads)
+    val answering = IdentityDrift.WholeLookups(ProdLookupInputs.wholeRecordsFrom(
+      ProdLookupInputs.lookups(held, prodLookups.pages, reads.enrichers, recorded, country, clock), recorded), new TmdbStore(held, clock, feed = new services.tmdb.FiledAnswerFeed).foundFirst)
     Input(country, recording, out, prodFilms, listings, slots, differences, clock, reads, answering)
   }
 
@@ -206,8 +211,11 @@ object IdentityLiveDrift {
     // prod's filed answers alone first: the asking resolve files what it asks, which this one must not read
     // both served as prod's projection serves a resolve: the takes a hand judgement calls wrong withdrawn
     val judged    = modules.wiring.BundledJudgements.index(input.country.code)
-    val filedOnly = asServed(IdentityDrift.whole(input.reads, input.listings, input.clock, input.answering, ask = false), judged)
-    val whole     = IdentityDrift.wholeTakes(input.reads, input.listings, input.clock, input.answering)
+    // the model resolves every listing it holds, once; the stage reads the published ones alone, as prod's does
+    val model     = IdentityResolver.resolve(input.listings, input.answering.lookups, input.reads.normalizer, IdentityDrift.inputsOf(input.reads))
+    val read      = published(input.listings)
+    val filedOnly = asServed(IdentityDrift.whole(input.reads, read, input.clock, input.answering, ask = false, resolved = Some(model)), judged)
+    val whole     = IdentityDrift.wholeTakes(input.reads, read, input.clock, input.answering, resolved = Some(model))
     val compared  = compare(input.slots, liveBySlot(ProdFilms.readFrom(input.prodFilms)), asServed(whole.resolution, judged), whole.waiting)
     compared.copy(drifted = compared.drifted.map(d => d.copy(filedOnly = filedOnly.get(d.listing))))
   }
