@@ -138,6 +138,31 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     } shouldBe empty
   }
 
+  it should "call a piece a banner only from the banner spread of whole titles, and never a whole title itself" in {
+    def context(titles: Seq[String]) = CandidateGeneration.gathered(titles.map(FilmTable.listing(models.Helios, _)).sorted.distinctBy(_.key),
+      FillingLookups.seeded(new FilmTable(Nil, normalizer), 1L), normalizer, PinConstraints(Nil), TitleDecorations.None).context
+    val banner   = normalizer.sanitize("Młode Horyzonty")
+    val festival = (1 to CorpusContext.BannerSpread).map(n => s"Młode Horyzonty - Film $n")
+    context(festival.init).bannerSegment(banner) shouldBe false
+    context(festival).bannerSegment(banner) shouldBe true
+    thePoint { context("Młode Horyzonty" +: festival).bannerSegment(banner) shouldBe false }
+  }
+
+  it should "file each record under the season productions its titles name, and none for a title with no season" in {
+    import services.identity.measures.Film
+    val (rbo, met, nutcracker, plain) = (Film("Royal Ballet & Opera 2026/27: Cosi fan tutte"), Film("Metropolitan Opera 2026/27: Cosi fan tutte"),
+      Film("Royal Ballet & Opera 2026/27: The Nutcracker"), Film("Cosi fan tutte"))
+    val byPair = CorpusContext.seasonProductions(Seq(TmdbId(1) -> rbo, TmdbId(2) -> met, TmdbId(3) -> nutcracker, TmdbId(4) -> plain))
+    val works  = (film: Film) => services.identity.measures.StageRelays.seasonWorks(film)
+    works(plain) shouldBe empty
+    byPair.values.map(_.map(_.value)).toSet should contain(Set(1, 2))                      // one work, two houses' productions of the season
+    byPair.keySet shouldBe (works(rbo) ++ works(met) ++ works(nutcracker))
+    thePoint {
+      byPair.map { case (pair, ids) => pair -> ids.map(_.value) }.toMap shouldBe
+        Seq(1 -> rbo, 2 -> met, 3 -> nutcracker).flatMap { case (id, film) => works(film).map(_ -> id) }.groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap
+    }
+  }
+
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
     val prefetched = new java.util.concurrent.ConcurrentLinkedQueue[(Int, Int, Int)]()
     val slices     = LiveCorpus.Slices(nodes = 2, details = 3, records = 4)
