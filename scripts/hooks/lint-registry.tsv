@@ -281,6 +281,7 @@ identity:services.identity.OneVersionPerBatchSpec	-	identity's spec: the identit
 identity:services.identity.SourceDigestSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.VenueSlotVersionSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.agreement.CorrectionRecordsSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
+identity:services.identity.agreement.FamilyResolveKeysSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.agreement.IncrementalWholeEquivalenceSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.measures.TmdbFilmRecordWireSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 scrapers:clients.CinemaScraperCatalogSpec	test/resources/fixtures/* data/germany/feed-mirrors.json data/germany/retired.json

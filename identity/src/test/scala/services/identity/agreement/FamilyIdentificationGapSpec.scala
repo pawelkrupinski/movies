@@ -39,4 +39,8 @@ class FamilyIdentificationGapSpec extends AnyFlatSpec with Matchers {
     }
     verdictOver(pending) shouldBe Answer.Unknown
   }
+
+  it should "carry every record its resolve read, the one it took among them" in {
+    verdictOver(new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> record))).answered.map(_.weighed) shouldBe Some(Seq(record))
+  }
 }
