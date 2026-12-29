@@ -706,6 +706,7 @@ lazy val repochecks = (project in file("repochecks"))
 lazy val scrapers = (project in file("scrapers"))
   .dependsOn(common, identity, testkit % "test;fixtures->compile")
   .configs(Fixtures)
+  .settings(explicitNulls)
   .settings(
     name := "scrapers",
     libraryDependencies ++= Seq(play, Dependencies.caffeine, jsoup, jacksonCore, jacksonDatabind, scalatestPlay % Test, scalatestScalaCheck % Test) ++
