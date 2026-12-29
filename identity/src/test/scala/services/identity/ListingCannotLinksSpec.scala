@@ -39,4 +39,20 @@ class ListingCannotLinksSpec extends AnyFlatSpec with Matchers {
     links.oneEvent(nodes(0), nodes(3)) shouldBe false          // another event
     thePoint { links.of(nodes(0), nodes(2)).isDefined shouldBe true }
   }
+
+  // The same event's two billings, each naming a different director, or years more than one apart: facts a film would be told by, so
+  // the learned runtime cut applies to them as to any two listings.
+  "Two billings of one film-less event" should "keep the learned runtime cut when one fact tells them apart" in {
+    def billed(director: Option[String], year: Option[Int], venue: models.Cinema, minutes: Int) =
+      on(listing(venue, "League of Legends Worlds 26 | Finals in Cinema", year, director, Some(minutes)))
+    def cut(a: Listing, b: Listing) = {
+      val staged = new StagedFamily(Seq(a, b), films, normalizer = normalizer)
+      val pair   = new ListingCannotLinks(staged.stages.scoring, staged.stages.families, staged.stages.links)
+      (pair.oneEvent(staged.node(a), staged.node(b)), pair.of(staged.node(a), staged.node(b)).isDefined)
+    }
+    cut(billed(None, None, KinoMuza, 420), billed(None, None, KinoPalacowe, 300)) shouldBe ((true, false))
+    cut(billed(Some("Ann Lee"), None, KinoMuza, 420), billed(Some("Bo Chan"), None, KinoPalacowe, 300)) shouldBe ((true, true))
+    cut(billed(None, Some(2025), KinoMuza, 420), billed(None, Some(2026), KinoPalacowe, 300)) shouldBe ((true, false))   // a year apart is one season's two
+    thePoint { cut(billed(None, Some(2024), KinoMuza, 420), billed(None, Some(2026), KinoPalacowe, 300)) shouldBe ((true, true)) }
+  }
 }
