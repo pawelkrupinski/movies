@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{KinoMikro, KinoOaza}
+import models.{KinoMikro, KinoOaza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ratchets.testsupport.ThePoint.thePoint
@@ -59,5 +59,17 @@ class FamilyScopeSpec extends AnyFlatSpec with Matchers {
     besides(KinoMikro -> "„Miles Davis: Birth of The Cool“ Vorfilm", KinoMikro -> own) shouldBe empty        // a quote heading the billing names the evening's film
     besides(KinoMikro -> warmUp, KinoMikro -> "„MILES DAVIS: BIRTH OF THE COOL“") shouldBe empty              // a bare billing that quotes itself is a warm-up too
     thePoint { besides(KinoMikro -> warmUp, KinoMikro -> "Another Film") shouldBe empty }
+  }
+
+  "A node's denial of a film it has no evidence path to" should "be its own evidence against the film's record, and none from a bare billing" in {
+    val lalka   = listing(KinoMikro, "Lalka", Some(1968), Some("Wojciech Has"), Some(159))
+    val records = Seq(F(81315, "Lalka", 1968, "Wojciech Has", 159, 5.0))
+    def denied(other: Listing) = {
+      val staged = new StagedFamily(Seq(lalka, other), records)
+      staged.stages.families.scoredOf(staged.node(other)) shouldBe empty                                  // no path to Lalka's record
+      staged.stages.families.denies(staged.node(other), TmdbId(81315))
+    }
+    denied(listing(KinoOaza, "Coraline", Some(2009), Some("Henry Selick"), Some(100))) shouldBe true
+    thePoint { denied(listing(KinoOaza, "Coraline")) shouldBe false }
   }
 }
