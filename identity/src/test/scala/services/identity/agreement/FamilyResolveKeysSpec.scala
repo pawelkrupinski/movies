@@ -25,4 +25,12 @@ class FamilyResolveKeysSpec extends AnyFlatSpec with Matchers {
       (attempts(together = true), attempts(together = false)) shouldBe ((2, 3))
     }
   }
+
+  "a family's answer" should "be named by the question a receipt keeps it under" in {
+    val family = VoterFamily.Imdb
+    thePoint {
+      Seq(FamilyKeys.Titled(family, "Lalka"), FamilyKeys.Directed(family, "Wajda"), FamilyKeys.Programme(family, "muza"), FamilyKeys.Record(family, "tt1")).map(_.question) shouldBe
+        Seq("title|Lalka", "director|Wajda", "showing|muza", "record|tt1")
+    }
+  }
 }
