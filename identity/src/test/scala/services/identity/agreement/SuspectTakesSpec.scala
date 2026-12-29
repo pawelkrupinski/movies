@@ -28,6 +28,15 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
   private def corpus(takes: Take*): Billings = Billings.of(takes.map(_.listing), takes)
   private def billed(venue: Cinema, title: String, tmdb: Int, year: Int) = take(listing(venue, title), film(title, year), tmdb = tmdb)
 
+  "the suspected takes" should "hold each take's suspicions, a take billed as another's the same ones" in {
+    val (fragment, fine) = (take(listing(KinoMuza, "AKW: Powoli"), film("The Proposal", 2009)), take(listing(Helios, "Hamnet"), film("Hamnet", 2025)))
+    val twin             = take(listing(Rialto, "AKW: Powoli"), film("The Proposal", 2009))
+    val suspected        = SuspectTakes.suspected(Seq(fragment, fine, twin), Year, Billings.None)
+    thePoint {
+      (suspected.map(_._1), suspected.map(_._2.map(_.signal).contains(Signal.Fragment))) shouldBe ((Seq(fragment, fine, twin), Seq(true, false, true)))
+    }
+  }
+
   "a fragment" should "be an older film whose title is a piece of the billing beside another work's words" in {
     signals(take(listing(KinoMuza, "Giorgia Fumo - OUT OF OFFICE"), film("Out of Office", 2022))) should contain(Signal.Fragment)
     signals(take(listing(KinoMuza, "The Tea Alchemist - World Premiere + Q&A"), film("World Premiere", 1941))) should contain(Signal.Fragment)
