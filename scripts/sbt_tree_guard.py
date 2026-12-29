@@ -4,6 +4,8 @@
     sbt-tree-guard snapshot FILE   # writes the checkout's state (run-script-tests' tree_state) to FILE
     sbt-tree-guard check FILE      # exit 1, naming every path new since FILE's snapshot (untracked or ignored)
 
+A checkout git cannot read is exit 2, never an empty state: an empty snapshot blames the run for every path already there.
+
 Run from the checkout's root, by project/TreeGuard.scala as a Tests.Setup / Tests.Cleanup of each test configuration, so a
 local run, scripts/sbt-warm, the pre-push hook and CI's test rows all hold it. Only NEW paths count, so a dirty checkout
 before the run never fires it; an edit to a tracked file (a regenerated snapshot) is no leftover; build outputs
@@ -61,6 +63,9 @@ def main(argv: Sequence[str], git: GitRun, files: Files,
 def checkout_git(git: Git) -> GitRun:
     def run(args: Sequence[str]) -> Tuple[int, str]:
         done = git.call(*args, quiet=True)
+        if done.code != 0:
+            sys.stderr.write(f"sbt-tree-guard: git {args[0]} failed ({done.code}): {done.stderr}")
+            sys.exit(2)
         return done.code, done.stdout
     return run
 

@@ -28,11 +28,23 @@ def owned_by_sbt(path: str) -> bool:
     return any(part in SBT_OWNED for part in parts) or parts[-2:] == ["project", "project"]
 
 
+def only_build_outputs(line: str, ignored: Sequence[str]) -> bool:
+    """Whether a status line is a directory holding nothing but sbt's outputs. git names the topmost directory whose every
+    file is ignored: a module with no sources of its own reads `!! ratchets-test-support/`, its target/ unsaid (Main
+    #4245). `ignored`: the same checkout's lines naming what matches an ignore pattern, target/ itself."""
+    inside = [path[3:] for path in ignored if path.startswith(line)]
+    return line.startswith("!! ") and line.endswith("/") and bool(inside) and all(map(owned_by_sbt, inside))
+
+
 def tree_state(git: Git) -> List[str]:
     """The checkout's state, a sorted line a path: XY and the path (new and ignored ones too, not their insides)."""
-    out = git(["status", "--porcelain=v1", "--ignored", "--untracked-files=normal"])[1]
-    lines = [line for line in out.splitlines()
-             if line and line[3:].rstrip("/").rsplit("/", 1)[-1] not in MACOS and not owned_by_sbt(line[3:])]
+    def status(ignored: str) -> List[str]:
+        return git(["status", "--porcelain=v1", ignored, "--untracked-files=normal"])[1].splitlines()
+
+    matching = status("--ignored=matching")
+    lines = [line for line in status("--ignored")
+             if line and line[3:].rstrip("/").rsplit("/", 1)[-1] not in MACOS and not owned_by_sbt(line[3:])
+             and not only_build_outputs(line, matching)]
     return sorted(lines, key=lambda line: line.encode())
 
 

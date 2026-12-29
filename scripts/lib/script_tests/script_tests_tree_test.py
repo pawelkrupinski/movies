@@ -8,7 +8,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from script_tests.select.script_tests_tree import Leftovers, Window, run_order  # noqa: E402
+from script_tests.select.script_tests_tree import Leftovers, Window, only_build_outputs, run_order  # noqa: E402
 
 LEFT = Leftovers(["?? new.txt", "!! build/", " M tracked.py"])
 
@@ -28,6 +28,14 @@ class RunOrderTest(unittest.TestCase):
     def test_each_candidate_runs_once_the_quickest_first_ties_by_index(self) -> None:
         windows = {1: Window(0, 5, 9), 2: Window(0, 5, 3), 3: Window(0, 5, 3)}
         self.assertEqual([2, 3, 1], run_order({"a": [1, 3], "b": [3, 2]}, windows))
+
+
+class OnlyBuildOutputsTest(unittest.TestCase):
+    def test_a_directory_whose_every_ignored_path_is_sbts_and_no_other(self) -> None:
+        ignored = ["!! module/target/", "!! logs/", "!! mixed/run.log", "!! mixed/target/"]
+        self.assertTrue(only_build_outputs("!! module/", ignored))
+        for line in ("!! logs/", "!! mixed/", "!! unread/", "?? module/", "!! module"):
+            self.assertFalse(only_build_outputs(line, ignored), line)
 
 
 if __name__ == "__main__":

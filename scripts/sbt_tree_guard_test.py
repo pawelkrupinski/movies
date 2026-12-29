@@ -59,6 +59,31 @@ class TreeGuardTest(cli_harness.ToolCase):
         self.assertEqual((0, ""), (done.code, done.stderr), done.output)
         self.assertTrue(os.path.exists(os.path.join(self.tree, "already-there.txt")))
 
+    def test_a_module_directory_holding_only_its_target_passes(self) -> None:
+        """git names such a directory, not its target/ (`!! ratchets-test-support/`, whose sources are vendored: Main #4245)."""
+        self.assertEqual(0, self.guard("snapshot").code)
+        self.write("tree/vendored-module/target/scala-3/classes/A.class", "x")
+        done = self.guard("check")
+        self.assertEqual((0, ""), (done.code, done.stderr), done.output)
+
+    def test_a_new_root_directory_of_ignored_files_beside_a_target_still_fails(self) -> None:
+        self.write("tree/.gitignore", "target/\n*.log\n")
+        self.commit_tree(self.tree, "ignore logs")
+        self.assertEqual(0, self.guard("snapshot").code)
+        self.write("tree/captures/target/A.class", "x")
+        self.write("tree/captures/run.log", "x")
+        done = self.guard("check")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("    captures/\n", done.stderr)
+
+    def test_a_checkout_git_cannot_read_is_no_answer_exit_2(self) -> None:
+        """An unread snapshot is no empty one: every path already there would read as the run's."""
+        self.write("tree/.git/index", "not an index")
+        done = self.guard("snapshot")
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("git status failed", done.stderr)
+        self.assertFalse(os.path.exists(self.snap))
+
 
 if __name__ == "__main__":
     unittest.main()
