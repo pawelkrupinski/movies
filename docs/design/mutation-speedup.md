@@ -104,3 +104,23 @@ The workflow now restores with `actions/cache/restore` (the same `restore-keys` 
 the cache action's own store step, then `scripts/ci/prune_stryker_cache.py` removes every `stryker4s-compile-<os>-` entry past the latest 2
 that is also older than the one just stored, so a concurrent run's fresher entry is never removed (the job alone holds
 `actions: write`). `scripts/ci/prune_stryker_cache_test.py` holds it over `InMemoryGh`.
+
+## The fork's 1.1.2-bitcashier.11 settings (2026-12-29): per-test coverage and longest-first, both REJECTED
+
+Movies took `.11` in `fe7ac9a6d1`, both settings dispatch inputs, off by default. Judged on `identity-2of12`, main
+`04123e7319`, 887 mutants, 2 test-runners, compile kept, against the run without them on the same commit:
+
+| | `.11` defaults (run 52522408347) | `coverage-analysis=perTest`, `mutant-order=longest-first` (52522420642) |
+|---|---|---|
+| mutant phase | 110.3 min | 91.4 min |
+| statuses | 708 Killed, 92 Survived, 6 Timeout, 4 NoCoverage, 77 Ignored | 700 Killed, 85 Survived, 21 Timeout, 4 NoCoverage, 77 Ignored |
+
+18 statuses differ: 10 Survived and 5 Killed became Timeout, and 3 Killed became Survived (`FamilyScope.scala:84`,
+`ObservationReads.scala:67` and `:154`, ConditionalExpression) -- their killing tests were not among the tests
+per-test coverage recorded for them (state shared across a suite's tests, or work a test leaves running). So neither
+is adopted; both stay off. The per-landing range `84bc7cb8b9` agreed (17 of 17 Killed, run 52522394746), too small to
+show it. The timeouts follow the initial run's net time, 1 min 58 s here against 6 min 15 s.
+
+probe: `report.json` statuses of the two runs' `mutation-report-identity-2of12` artifacts, compared by location, mutator and replacement
+base: 2026-12-29 run 52522408347, 110.3 min, 708 Killed
+after: 2026-12-29 run 52522420642, 91.4 min, 18 statuses differ (rejected)
