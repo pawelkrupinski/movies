@@ -15,7 +15,7 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
 
   scripts/mutation-report <module> [--shard I/N] [--previous-report DIR] [--level operator|method] [--concurrency N]
-                          [--sbt PROGRAM] [--cores N] [--log FILE]
+                          [--compile fresh|kept] [--sbt PROGRAM] [--cores N] [--log FILE]
       Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
       settings, widened to the whole module: the base directory the repository root, -Werror and -source:future dropped
       from the mutated compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. Prints the report's path and its
@@ -28,7 +28,9 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       mutation: one mutant a method, its body replaced by a default of its result type), a cheap first pass, NOT the
       operator run: no previous report, its report moved to `target/method-level-report/<timestamp>/report.json`, where the
       surviving-mutants gate never reads, and its summary's first line says so. Beside it `worklist.tsv` (METHOD_WORKLIST): `file<TAB>line<TAB>status<TAB>method` of each method
-      whose replacement Survived or had NoCoverage. The scheduled run does this pass first, then the operator run. --concurrency: test runners (default 2). The
+      whose replacement Survived or had NoCoverage. The scheduled run does this pass first, then the operator run. --concurrency: test runners (default 2).
+      --compile kept: the mutated compile in a place of its own, incremental across runs (CompileMode); fresh, the default,
+      recompiles the module and its tests. The
       weekly workflow runs it under the stryker4s fork
       (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.10, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
@@ -74,6 +76,7 @@ from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from mutation_check import newest_report, settings  # noqa: E402
+from mutation_tuning import CompileMode, Tuning, compile_flag, fresh_static_copy, tuning_settings  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
@@ -214,19 +217,21 @@ def parsed_shard(text: str) -> Tuple[int, int]:
 
 
 def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = (), previous: Optional[str] = None,
-                      level: str = "operator") -> List[str]:
+                      level: str = "operator", tuning: Tuning = Tuning()) -> List[str]:
     """scripts/mutation-check's settings over every source of the module (`sources`: only these, a shard's), every one of its
     specs (and, for a module with an `it` config, its integration suites: they need Mongo, MONGODB_URI); `previous`, an
     earlier run's report.json, handed to the stryker4s fork, which runs a mutant's earlier killing test file first;
-    `level` method, the fork's method level (its mutant ids are not the operator run's, so no previous report)."""
+    `level` method, the fork's method level (its mutant ids are not the operator run's, so no previous report); `tuning`,
+    the mutated compile's place and the specs run (only those named, the excluded ones still left out)."""
     excluded = [f"!{spec}" for spec in MUTATION_EXCLUDED_SPECS.get(module, ())]
-    commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], excluded, concurrency)
+    commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], [*excluded, *tuning.tests],
+                        concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
     # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
     keep = [f"set {module}/strykerCleanTmpDir := false"] + (
         [f'set {module}/strykerMutationLevel := "method"'] if level == "method" else
         [f'set {module}/strykerPreviousReport := file("{previous}")'] if previous else [])
-    return commands[:-1] + keep + widening + commands[-1:]
+    return commands[:-1] + keep + tuning_settings(module, tuning) + widening + commands[-1:]
 
 
 def mutation_counts(report: str) -> List[str]:
@@ -374,6 +379,7 @@ def parsed(report: str, argv: List[str]) -> argparse.Namespace:
     else:
         parser.add_argument("module", choices=PRODUCTION_MODULES)
         parser.add_argument("--concurrency", type=int, default=2)
+        compile_flag(parser)
         parser.add_argument("--shard", default="", help="I/N: the I-th of N groups of the module's sources")
         parser.add_argument("--previous-report", default="", help="DIR holding an earlier run's report.json (the fork's)")
         parser.add_argument("--level", choices=LEVELS, default="operator",
@@ -413,8 +419,10 @@ def mutation_text(args: argparse.Namespace, run: Callable[[Sequence[str]], int],
     """(status, the lines to print) of one mutation report; the method level's moved off the gate's reports first."""
     method = args.level == "method"
     previous = newest_report(files, args.previous_report) if args.previous_report and not method else None
+    tuning = Tuning(CompileMode(args.compile))
+    fresh_static_copy(files, tuning)
     status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard),
-                                   files.path(previous) if previous else None, args.level))
+                                   files.path(previous) if previous else None, args.level, tuning))
     found = newest_report(files, REPORTS)
     if status != 0 or found is None:
         return 1, []

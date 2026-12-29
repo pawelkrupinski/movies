@@ -30,6 +30,20 @@ on:
                 required: false
                 type: string
                 default: ''
+            # THE MEASURED SPEEDUPS (docs/design/mutation-speedup.md), each off unless a dispatch asks, until a full run on the
+            # same range agrees mutant for mutant: narrow-tests runs only the specs the earlier weekly reports say cover the
+            # changed files (plus the changed tests; scripts/mutation-changed `--coverage`), compile kept compiles the mutated
+            # module incrementally from the previous run's cached mutated compile (code_reports.CompileMode).
+            narrow-tests:
+                description: 'yes: only the specs covering the changed files (empty or no: every spec)'
+                required: false
+                type: string
+                default: ''
+            compile:
+                description: 'kept: incremental mutated compile, cached between runs (empty or fresh: a whole recompile)'
+                required: false
+                type: string
+                default: ''
 
 concurrency:
     group: mutation-changed
@@ -53,6 +67,7 @@ jobs:
             selection: ${{ steps.plan.outputs.selection }}
             integration: ${{ steps.plan.outputs.integration }}
             previous: ${{ steps.plan.outputs.previous }}
+            coverage: ${{ steps.plan.outputs.coverage }}
             lane: ${{ steps.lane.outputs.label }}
         steps:
             - uses: actions/checkout@v5
@@ -125,10 +140,21 @@ jobs:
             - name: Wait for MongoDB, started in the background above
               if: needs.plan.outputs.integration == 'true'
               run: scripts/ci/in-background.sh wait mongo-start 240
+            # compile kept: the previous run's mutated compile (<module>/target/stryker4s-compile, code_reports.STRYKER_COMPILE),
+            # restored from the newest entry and saved anew under this run's id after it.
+            - name: The previous mutated compile
+              if: inputs.compile == 'kept'
+              uses: actions/cache@v5
+              with:
+                  path: '*/target/stryker4s-compile'
+                  key: stryker4s-compile-${{ runner.os }}-${{ github.run_id }}
+                  restore-keys: stryker4s-compile-${{ runner.os }}-
             - name: Mutation testing of ${{ needs.plan.outputs.range }}'s changed files
               env:
                   SELECTION: ${{ needs.plan.outputs.selection }}
                   PREVIOUS: ${{ needs.plan.outputs.previous }}
+                  COVERAGE: ${{ inputs.narrow-tests == 'yes' && needs.plan.outputs.coverage || '' }}
+                  COMPILE: ${{ inputs.compile || 'fresh' }}
                   GH_TOKEN: ${{ github.token }}
                   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
@@ -140,7 +166,7 @@ jobs:
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   status=0
-                  scripts/mutation-changed run --selection "$SELECTION" --previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY" --concurrency 2 --sbt "scripts/ci/stamp-lines.sh sbt" --cores 4 > target/mutation-changed.md || status=$?
+                  scripts/mutation-changed run --selection "$SELECTION" --previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY" --coverage "$COVERAGE" --compile "$COMPILE" --concurrency 2 --sbt "scripts/ci/stamp-lines.sh sbt" --cores 4 > target/mutation-changed.md || status=$?
                   grep -v '^::' target/mutation-changed.md >> "$GITHUB_STEP_SUMMARY" || true
                   grep '^::' target/mutation-changed.md || true
                   exit "$status"

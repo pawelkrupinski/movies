@@ -65,6 +65,18 @@ on:
                 required: false
                 type: string
                 default: ''
+            # THE MEASURED SPEEDUPS (docs/design/mutation-speedup.md): the defaults until a dispatch's numbers, every mutant's
+            # status unchanged against a default run of the same row, move them.
+            concurrency:
+                description: Test runners a mutation row starts (empty is 2)
+                required: false
+                type: string
+                default: ''
+            compile:
+                description: 'kept: the mutated compile in a place of its own, the method pass''s reused by the operator pass (empty or fresh: a whole recompile each pass)'
+                required: false
+                type: string
+                default: ''
 
 concurrency:
     group: code-reports
@@ -285,10 +297,12 @@ jobs:
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
                   MONGODB_DB: kinowo
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
+                  CONCURRENCY: ${{ inputs.concurrency }}
+                  COMPILE: ${{ inputs.compile }}
               run: |
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency 2 --sbt sbt --cores 4 > target/method-level.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --sbt sbt --cores 4 > target/method-level.tsv
                   { echo "### ${{ matrix.name }} method-level worklist"; echo '```'; cat target/method-level.tsv; head -200 target/method-level-report/worklist.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - name: Mutation testing of ${{ matrix.module }}
               env:
@@ -299,10 +313,12 @@ jobs:
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
                   MONGODB_DB: kinowo
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
+                  CONCURRENCY: ${{ inputs.concurrency }}
+                  COMPILE: ${{ inputs.compile }}
               run: |
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency 2 --sbt sbt --cores 4 > target/mutation-report.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### ${{ matrix.name }} ($LEVEL level)"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             # The method level's artifact is named apart: the gate's `mutation-report-*` and the plan's previous-report
             # lookup never read it, and the operator artifact holds none of it (a dispatch of the method level alone writes

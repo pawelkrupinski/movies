@@ -141,6 +141,100 @@ class PlanTest(unittest.TestCase):
         self.assertEqual((planned["run"], planned["why"]), ("false", "no base to diff against"))
 
 
+def covered_report(files: Mapping[str, Sequence[str]], extra: Sequence[str] = ()) -> str:
+    """A report.json whose mutants of each file are covered by the given suites (the fork's test file keys), the `extra`
+    suites covering nothing."""
+    suites = sorted({s for ss in files.values() for s in ss} | set(extra))
+    ids = {suite: str(i) for i, suite in enumerate(suites)}
+    test_files = {suite.replace(".", "/") + ".scala": {"tests": [{"id": ids[suite], "name": "t"}]} for suite in suites}
+    return json.dumps({"testFiles": test_files, "files": {
+        path: {"mutants": [{**mutant("Killed", 1), "coveredBy": [ids[s] for s in ss]}]}
+        for path, ss in files.items()}})
+
+
+class NarrowedSpecsTest(unittest.TestCase):
+    """Run 52438186394: the initial test run of 2302 tests took 182 s of a 370 s run for 3 mutants. The earlier weekly
+    report says which suites cover each file: only those run, plus the tests the range changed; a file no report holds
+    widens the run to every spec."""
+
+    def test_a_test_source_s_top_level_classes_and_objects_are_its_suites_under_its_chained_packages(self) -> None:
+        source = "package services\npackage identity\n\nimport x.Y\n\nfinal class ASpec extends AnyFunSuite {\n  class Inner\n}\nobject AHelpers\ntrait Mixin\n"
+        self.assertEqual(mutation_changed.declared_suites(source), ["services.identity.ASpec", "services.identity.AHelpers"])
+
+    def test_the_changed_test_and_integration_sources_of_a_production_module_give_their_suites(self) -> None:
+        sources = {"identity/src/it/scala/MongoSpec.scala": "package services.identity\nclass MongoSpec",
+                   "identity/src/test/scala/services/identity/RuleSpec.scala": "package services.identity\nclass RuleSpec",
+                   "identity/src/main/scala/services/identity/Rule.scala": "package services.identity\nclass Rule",
+                   "testkit/src/main/scala/tools/Kit.scala": "package tools\nclass Kit"}
+        self.assertEqual(mutation_changed.changed_tests(sorted(sources), sources.get),
+                         {"identity": ["services.identity.MongoSpec", "services.identity.RuleSpec"]})
+
+    def test_the_suites_covering_every_selected_file_and_the_changed_ones_are_run(self) -> None:
+        shard = covered_report({IDENTITY_FILE: ["services.identity.RuleSpec", "services.identity.WideSpec"],
+                                "identity/src/main/scala/Other.scala": ["services.identity.OtherSpec"]}, ["services.identity.NoneSpec"])
+        narrowing = mutation_changed.narrowed([f"{IDENTITY_FILE}:3-4"], [shard], ["services.identity.NewSpec"])
+        self.assertEqual(narrowing.suites, ("services.identity.NewSpec", "services.identity.RuleSpec", "services.identity.WideSpec"))
+
+    def test_a_file_no_report_holds_or_none_covers_widens_the_run_to_every_spec(self) -> None:
+        shard = covered_report({IDENTITY_FILE: ["services.identity.RuleSpec"], "identity/src/main/scala/Bare.scala": []})
+        for entries in (["identity/src/main/scala/New.scala"], ["identity/src/main/scala/Bare.scala"]):
+            narrowing = mutation_changed.narrowed([IDENTITY_FILE, *entries], [shard], ["services.identity.NewSpec"])
+            self.assertEqual(narrowing.suites, ())
+            self.assertIn(entries[0], narrowing.note)
+
+    def test_the_plan_names_every_shard_row_of_the_selected_files_and_the_changed_suites(self) -> None:
+        files = Files.in_memory()
+        other = "identity/src/main/scala/Other.scala"
+        files.write_text(code_reports.SHARD_FILE, f"identity\t7\t{IDENTITY_FILE}\nidentity\t3\t{other}\n")
+        query = "repos/o/r/actions/artifacts?name=mutation-report-{}&per_page=20"
+
+        def listing(run: int) -> object:
+            return {"artifacts": [{"workflow_run": {"id": run}, "created_at": "2026-12-21T00:00:00Z", "expired": False}]}
+        git = InMemoryGitRepo()
+        root = git.commit({"README": "r"}, "root")
+        head = git.commit({IDENTITY_FILE: "i", other: "o", "identity/src/test/scala/RuleSpec.scala": "package s\nclass RuleSpec"},
+                          "change")
+        gh = InMemoryGh(api={query.format("identity-7of12"): listing(42), query.format("identity-3of12"): listing(43)})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = mutation_changed.main(["plan", "--head", head, "--base", root, "--repository", "o/r", "--run", "9"],
+                                         files, gh, git, lambda: None, {})
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(outputs(out.getvalue().splitlines())["coverage"]),
+                         {"identity": {"rows": [{"name": "identity-3of12", "run": "43"}, {"name": "identity-7of12", "run": "42"}],
+                                       "tests": ["s.RuleSpec"]}})
+
+    def test_the_run_downloads_the_rows_and_hands_the_fork_the_covering_suites_alone(self) -> None:
+        files = Files.in_memory()
+        shard = covered_report({IDENTITY_FILE: ["services.identity.RuleSpec"]})
+
+        class Downloading(Stryker):
+            def ran(self, command: Command) -> int:
+                if command.argv[:3] == ["gh", "run", "download"]:
+                    self.files.write_text(f"{command.argv[-1]}/stryker4s-report/2026-12-21/report.json", shard)
+                return super().ran(command)
+        runner = Downloading(files, [report({})])
+        coverage = json.dumps({"identity": {"rows": [{"name": "identity-7of12", "run": "42"}], "tests": ["s.NewSpec"]}})
+        code, lines = run_tool(["run", "--selection", json.dumps({"identity": [IDENTITY_FILE]}), "--sbt", "sbt", "--log", "/log",
+                                "--out", "out", "--coverage", coverage, "--repository", "o/r"], files, runner, InMemoryGitRepo())
+        self.assertEqual(code, 0)
+        downloads = [c.argv for c in runner.commands if c.argv[:3] == ["gh", "run", "download"]]
+        self.assertEqual(downloads, [["gh", "run", "download", "42", "--repo", "o/r", "-n", "mutation-report-identity-7of12",
+                                      "-D", "target/coverage-reports/identity-7of12"]])
+        line = next(a for a in runner.stryker_runs()[0] if "strykerTestFilter" in a)
+        self.assertTrue(line.endswith('"!services.identity.agreement.RoundAllocationBudgetsSpec", "s.NewSpec", "services.identity.RuleSpec")'))
+        self.assertIn("specs run: identity 2 spec(s): the earlier coverage of the selected files and 1 changed", lines)
+
+    def test_without_coverage_every_spec_runs(self) -> None:
+        files = Files.in_memory()
+        runner = Stryker(files, [report({})])
+        code, lines = run_tool(["run", "--selection", json.dumps({"base": [BASE_FILE]}), "--sbt", "sbt", "--log", "/log",
+                                "--out", "out"], files, runner, InMemoryGitRepo())
+        self.assertEqual(code, 0)
+        self.assertIn("set base/strykerTestFilter := Seq()", runner.stryker_runs()[0])
+        self.assertIn("specs run: base every spec", lines)
+
+
 class PreviousReportTest(unittest.TestCase):
     """The weekly run hands each row's newest earlier report to the fork (killer-first order); the changed-files run does the
     same for the modules it mutates, through the weekly run's own lookup (code_reports.previous_runs)."""
@@ -252,6 +346,15 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("previous: ${{ steps.plan.outputs.previous }}", text)
         self.assertIn('--previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY"', text)
 
+
+    def test_the_speedups_reach_the_run_only_when_a_dispatch_asks(self) -> None:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, ".github", "workflows", "mutation-changed.yml"), encoding="utf-8") as workflow:
+            text = workflow.read()
+        self.assertIn("COVERAGE: ${{ inputs.narrow-tests == 'yes' && needs.plan.outputs.coverage || '' }}", text)
+        self.assertIn("COMPILE: ${{ inputs.compile || 'fresh' }}", text)
+        self.assertIn('--coverage "$COVERAGE" --compile "$COMPILE"', text)
+        self.assertIn("if: inputs.compile == 'kept'", text)
 
 if __name__ == "__main__":
     unittest.main()

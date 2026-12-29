@@ -17,14 +17,22 @@ the same excluded specs, the integration suites of common, identity, web and wor
       (a selected module mutates under its integration suites too: the job starts Mongo), `why=<one line>`,
       `previous=<json>` ({module: {name, run}}: with --repository O/R and --run ID, the weekly run's lookup
       (code_reports.previous_runs) of the newest other run keeping the `mutation-report-<name>` artifact of each selected
-      module -- a sharded module's name that of the shard holding most of the selected files; {} for none).
-  scripts/mutation-changed run --selection JSON [--previous JSON --repository O/R] [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE] [--out DIR]
+      module -- a sharded module's name that of the shard holding most of the selected files; {} for none),
+      `coverage=<json>` ({module: {rows: [{name, run}], tests: [suite]}}: every weekly row -- each shard -- holding a
+      selected file whose report some other run keeps, and the suites the range's changed test sources of the module declare).
+  scripts/mutation-changed run --selection JSON [--previous JSON --repository O/R] [--coverage JSON] [--compile fresh|kept]
+                               [--concurrency N] [--sbt PROGRAM] [--cores N] [--log FILE] [--out DIR]
       Stryker over each module's selected files, a module at a time; then the survivors (Survived and NoCoverage) per
       file: GitHub `::warning` annotations (one a surviving file) and a Markdown summary on stdout, and `survivors.tsv`
       (path, line, status, mutator, replacement) in --out (default target/mutation-changed). --previous: each module's
       earlier report is downloaded (`gh run download`) and handed to the fork as the weekly run's is (killer-first order);
       one that cannot be downloaded only loses the order. Exit 1 when sbt failed or
       wrote no report for a module: survivors alone never fail it.
+      --coverage (the plan's): THE NARROWED SPECS (`narrowed`): each row's report downloaded, a module runs only the suites
+      that covered a mutant of every one of its selected files, plus its changed suites; a selected file no report holds,
+      or none covered, runs every spec. --compile kept: the mutated compile in a place of its own (mutation_tuning.CompileMode),
+      incremental when the workflow restored an earlier run's. Both off by default: the workflow's dispatch inputs turn
+      them on, each judged against a run without it (docs/design/mutation-speedup.md).
 
 THE SELECTION is pure (`selected`): a changed, added or renamed `<module>/src/main/scala/**.scala` of a module the weekly
 run mutates (code_reports.PRODUCTION_MODULES: geodata, the kits and the test trees never). A `Target` is the changed
@@ -38,6 +46,7 @@ import argparse
 import difflib
 import json
 import os
+import re
 import sys
 from collections import Counter
 from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
@@ -45,6 +54,7 @@ from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Seq
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import code_reports  # noqa: E402
+import mutation_tuning  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
@@ -129,22 +139,101 @@ def why_line(chosen: Sequence[Target], left: Sequence[Target]) -> str:
     return f"{len(chosen)} changed production Scala file(s){rest}"
 
 
-def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int,
-               previous: Optional[Callable[[Mapping[str, List[str]]], Mapping[str, Mapping[str, str]]]] = None,
-               ranges: Mapping[str, Tuple[Range, ...]] = {}) -> List[str]:
-    """The plan's GITHUB_OUTPUT lines over the range's changed paths (`base` None: no range to read); `previous` answers
-    each selected module's earlier report ({module: {name, run}}) from the selection."""
+class Lookups(NamedTuple):
+    """The plan's answers from GitHub over the selection ({module: mutate entries}): each module's earlier report for the
+    killer-first order ({module: {name, run}}), and the reports whose coverage narrows its specs ({module: [{name, run}]})."""
+    previous: Callable[[Mapping[str, List[str]]], Mapping[str, Mapping[str, str]]]
+    coverage: Callable[[Mapping[str, List[str]]], Mapping[str, List[Mapping[str, str]]]]
+
+
+NO_LOOKUPS = Lookups(lambda _: {}, lambda _: {})
+
+
+def plan_lines(base: Optional[str], head: str, changed: Sequence[str], most: int, lookups: Lookups = NO_LOOKUPS,
+               ranges: Mapping[str, Tuple[Range, ...]] = {}, tests: Mapping[str, List[str]] = {}) -> List[str]:
+    """The plan's GITHUB_OUTPUT lines over the range's changed paths (`base` None: no range to read); `lookups` answer each
+    selected module's earlier reports from the selection; `tests` the suites each module's changed test sources declare."""
     if not base:
-        return ["run=false", f"range=..{head}", "selection={}", "integration=false", "previous={}",
+        return ["run=false", f"range=..{head}", "selection={}", "integration=false", "previous={}", "coverage={}",
                 "why=no base to diff against"]
     chosen, left = selected(changed, most, ranges)
     integration = any(t.module in code_reports.INTEGRATION_MODULES for t in chosen)
     grouped = by_module(chosen)
+    rows = lookups.coverage(grouped)
+    coverage = {m: {"rows": list(rows.get(m, [])), "tests": sorted(tests.get(m, []))} for m in grouped}
     return [f"run={str(bool(chosen)).lower()}", f"range={base}..{head}",
             f"selection={json.dumps(grouped, separators=(',', ':'))}",
             f"integration={str(integration).lower()}",
-            f"previous={json.dumps(previous(grouped) if previous else {}, separators=(',', ':'))}",
+            f"previous={json.dumps(lookups.previous(grouped), separators=(',', ':'))}",
+            f"coverage={json.dumps(coverage, separators=(',', ':'))}",
             f"why={why_line(chosen, left)}"]
+
+
+# ── the narrowed specs (pure) ────────────────────────────────────────────────────────────────────────────────────
+TEST_TREES = ("src/test/scala/", "src/it/scala/")
+PACKAGE = re.compile(r"^package\s+([\w.]+)\s*$", re.M)
+TOP_LEVEL = re.compile(r"^(?:(?:final|abstract|sealed|private|case)\s+)*(?:class|object)\s+(\w+)", re.M)
+
+
+def declared_suites(source: str) -> List[str]:
+    """The fully qualified names of the classes and objects a test source declares at its top level (its chained
+    `package` clauses joined): what Stryker's test filter matches a suite by."""
+    package = ".".join(PACKAGE.findall(source))
+    return [f"{package}.{name}" if package else name for name in TOP_LEVEL.findall(source)]
+
+
+def changed_tests(changed: Sequence[str], source_of: Callable[[str], Optional[str]]) -> Dict[str, List[str]]:
+    """{module: the suites its changed (added, modified, renamed) test and integration sources declare}: they run in a
+    narrowed run whatever the earlier coverage says, so a test the range added is never left out."""
+    found: Dict[str, List[str]] = {}
+    for path in changed:
+        module, _, rest = path.partition("/")
+        source = source_of(path) if path.endswith(".scala") and rest.startswith(TEST_TREES) else None
+        if module in code_reports.PRODUCTION_MODULES and source is not None:
+            found.setdefault(module, []).extend(declared_suites(source))
+    return found
+
+
+def suite_of(test_file: str) -> str:
+    """A report's test file key (the fork's: the suite's fully qualified name, `/` for `.`, plus `.scala`) as the suite."""
+    return test_file[: -len(".scala")].replace("/", ".") if test_file.endswith(".scala") else test_file.replace("/", ".")
+
+
+def covering_suites(report: str) -> Dict[str, Set[str]]:
+    """{source path: the suites any of its mutants was covered or killed by} of a report.json."""
+    parsed: Mapping[str, Any] = json.loads(report)
+    names = {str(t.get("id")): suite_of(path) for path, entry in parsed.get("testFiles", {}).items()
+             for t in entry.get("tests", [])}
+    return {path: {names[i] for m in entry.get("mutants", []) for i in [*m.get("coveredBy", []), *m.get("killedBy", [])]
+                   if i in names}
+            for path, entry in parsed.get("files", {}).items()}
+
+
+class Narrowing(NamedTuple):
+    suites: Tuple[str, ...]  # none: every spec of the module
+    note: str
+
+
+def narrowed(entries: Sequence[str], reports: Sequence[str], tests: Sequence[str]) -> Narrowing:
+    """THE NARROWED SPECS of one module's run: the suites the earlier reports (each a shard's or the module's) say covered
+    any mutant of every selected file, plus the suites of the changed tests. A selected file no report holds, or one no
+    suite covered, widens it to the whole module: narrowing never guesses."""
+    covering: Dict[str, Set[str]] = {}
+    for report in reports:
+        covering.update(covering_suites(report))
+    paths = sorted({e.split(":")[0] for e in entries})
+    unknown = [p for p in paths if not covering.get(p)]
+    if unknown:
+        return Narrowing((), f"every spec: no earlier report's coverage of {' '.join(unknown)}")
+    suites = sorted(set().union(*(covering[p] for p in paths)) | set(tests))
+    return Narrowing(tuple(suites), f"{len(suites)} spec(s): the earlier coverage of the selected files"
+                                    f"{f' and {len(set(tests))} changed' if tests else ''}")
+
+
+def pinned_of(files: Files, module: str) -> Mapping[str, int]:
+    """code_reports.SHARD_FILE's pinning of `module`'s sources (path -> shard); none when the file is missing."""
+    shards = code_reports.SHARD_FILE
+    return code_reports.pinned_shards(files.read_text(shards), module) if files.is_file(shards) else {}
 
 
 def previous_row(files: Files, module: str, paths: Sequence[str]) -> str:
@@ -153,9 +242,27 @@ def previous_row(files: Files, module: str, paths: Sequence[str]) -> str:
     count = code_reports.SHARDED_MODULES.get(module, 0)
     if not count:
         return module
-    pinned = code_reports.pinned_shards(files.read_text(code_reports.SHARD_FILE), module) if files.is_file(code_reports.SHARD_FILE) else {}
+    pinned = pinned_of(files, module)
     held = Counter(pinned[p] for p in (e.split(":")[0] for e in paths) if p in pinned)
     return f"{module}-{min(range(1, count + 1), key=lambda i: (-held[i], i))}of{count}"
+
+
+def rows_of(files: Files, module: str, paths: Sequence[str]) -> List[str]:
+    """Every weekly row whose report holds one of `module`'s selected `paths`: the module's own, or each pinned shard of
+    them (a path not pinned is in none: the run then widens to every spec)."""
+    count = code_reports.SHARDED_MODULES.get(module, 0)
+    if not count:
+        return [module]
+    pinned = pinned_of(files, module)
+    return [f"{module}-{i}of{count}" for i in sorted({pinned[p] for p in (e.split(":")[0] for e in paths) if p in pinned})]
+
+
+def coverage_of(files: Files, gh: tool_github.GitHub, repository: str, run: str, selection: Mapping[str, List[str]]
+                ) -> Mapping[str, List[Mapping[str, str]]]:
+    """{module: [{name, run}]} of the rows holding its selected files whose last report some other run keeps."""
+    names = {module: rows_of(files, module, paths) for module, paths in selection.items()}
+    kept = code_reports.previous_runs(gh, repository, run, sorted({n for row in names.values() for n in row}))
+    return {module: [{"name": n, "run": kept[n]} for n in row if kept.get(n)] for module, row in names.items()}
 
 
 def previous_of(files: Files, gh: tool_github.GitHub, repository: str, run: str, selection: Mapping[str, List[str]]
@@ -241,12 +348,16 @@ def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Ru
     parser.add_argument("--run", default="", help="this run's id, whose own artifacts are no previous report")
     args = parser.parse_args(argv)
     gh = tool_github.GitHub(runner, env, files)
-    previous = (lambda selection: previous_of(files, gh, args.repository, args.run, selection)) if args.repository else None
+    lookups = Lookups(lambda selection: previous_of(files, gh, args.repository, args.run, selection),
+                      lambda selection: coverage_of(files, gh, args.repository, args.run, selection)
+                      ) if args.repository else NO_LOOKUPS
     base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head)) or args.fallback
     valid = base if base and git.resolve(base) else None
     ranged = modified_ranges(git, valid, args.head) if valid else {}
-    changed = [p for p in git.changed(valid, args.head, "ACMR") if ranged.get(p, True)] if valid else []  # () is a deletion only
-    print("\n".join(plan_lines(valid, args.head, changed, args.max_files, previous, ranged)))
+    every = git.changed(valid, args.head, "ACMR") if valid else []
+    changed = [p for p in every if ranged.get(p, True)]  # () is a deletion only
+    tests = changed_tests(every, lambda path: git.show(args.head, path))
+    print("\n".join(plan_lines(valid, args.head, changed, args.max_files, lookups, ranged, tests)))
     return 0
 
 
@@ -262,16 +373,52 @@ def run_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--out", default=OUT)
     parser.add_argument("--previous", default="{}", help="JSON {module: {name, run}} of earlier reports to download")
     parser.add_argument("--repository", default="", help="O/R the earlier reports' runs are of")
+    parser.add_argument("--coverage", default="",
+                        help="the plan's JSON {module: {rows: [{name, run}], tests: [suite]}}: narrow each module's specs "
+                             "to those the rows' reports say cover its files, plus the changed tests (none: every spec)")
+    mutation_tuning.compile_flag(parser)
     code_reports.sbt_flags(parser, os.path.join(code_reports.TOOLS, "target", "mutation-changed.log"))
     return parser.parse_args(argv)
 
 
-def module_runs(selection: str, concurrency: int, previous: Mapping[str, Optional[str]]) -> List[Tuple[str, List[str]]]:
+class ModuleRun(NamedTuple):
+    module: str
+    commands: List[str]
+    note: str  # which specs it runs, for the summary
+
+
+def module_runs(selection: str, concurrency: int, previous: Mapping[str, Optional[str]],
+                narrowings: Mapping[str, Narrowing], compile_mode: mutation_tuning.CompileMode) -> List[ModuleRun]:
     """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings;
-    `previous` each module's earlier report.json, handed to the fork."""
+    `previous` each module's earlier report.json, handed to the fork; `narrowings` the specs a module runs (none named:
+    every spec)."""
     chosen: Mapping[str, List[str]] = json.loads(selection)
-    return [(m, code_reports.mutation_commands(m, str(concurrency), chosen[m], previous.get(m)))
-            for m in code_reports.PRODUCTION_MODULES if chosen.get(m)]
+    every = Narrowing((), "every spec")
+    return [ModuleRun(m, code_reports.mutation_commands(m, str(concurrency), chosen[m], previous.get(m),
+                                                        tuning=mutation_tuning.Tuning(compile_mode, narrowing.suites)),
+                      narrowing.note)
+            for m in code_reports.PRODUCTION_MODULES if chosen.get(m)
+            for narrowing in [narrowings.get(m, every)]]
+
+
+COVERAGE_DIRECTORY = os.path.join("target", "coverage-reports", "{}")
+
+
+def coverage_narrowings(files: Files, runner: Runner, env: Mapping[str, str], repository: str, coverage: str,
+                        selection: str) -> Dict[str, Narrowing]:
+    """Each module's narrowed specs from the plan's `coverage` (every row's report downloaded, `gh run download`); a
+    row that cannot be downloaded holds no file, so its files widen that module to every spec."""
+    wanted: Mapping[str, Mapping[str, Any]] = json.loads(coverage) if coverage else {}
+    chosen: Mapping[str, List[str]] = json.loads(selection)
+    rows = {row["name"]: row["run"] for entry in wanted.values() for row in entry.get("rows", [])}
+    for name, run in sorted(rows.items()):
+        runner.run(Command(["gh", "run", "download", run, "--repo", repository, "-n", f"mutation-report-{name}",
+                            "-D", COVERAGE_DIRECTORY.format(name)], env))
+    reports = {name: newest_report(files, COVERAGE_DIRECTORY.format(name)) for name in rows}
+    return {module: narrowed(chosen.get(module, []),
+                             [files.read_text(r) for row in entry.get("rows", []) for r in [reports.get(row["name"])] if r],
+                             entry.get("tests", []))
+            for module, entry in wanted.items()}
 
 
 def download_commands(wanted: str, repository: str, env: Mapping[str, str]) -> Dict[str, Command]:
@@ -297,9 +444,11 @@ def downloaded_reports(files: Files, runner: Runner, env: Mapping[str, str], rep
     return {module: newest_path(files, PREVIOUS_DIRECTORY.format(module)) for module in commands}
 
 
-def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequence[str]) -> Optional[List[str]]:
+def mutated(files: Files, run: Callable[[Sequence[str]], int], commands: Sequence[str], tuning: mutation_tuning.Tuning
+            ) -> Optional[List[str]]:
     """The report.json texts one module's Stryker run wrote; None when sbt failed or wrote none."""
     before = reports_in(files)
+    mutation_tuning.fresh_static_copy(files, tuning)
     status = run(commands)
     written = sorted(reports_in(files) - before)
     return [files.read_text(p) for p in written] if status == 0 and written else None
@@ -310,8 +459,12 @@ def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str
     sbt, jvm_env = code_reports.sbt_program(args.sbt), code_reports.capped(env, args.cores)
     run: Callable[[Sequence[str]], int] = lambda commands: code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
     earlier = downloaded_reports(files, runner, env, args.repository, args.previous)
-    results = [(m, mutated(files, run, commands)) for m, commands in module_runs(args.selection, args.concurrency, earlier)]
+    compile_mode = mutation_tuning.CompileMode(args.compile)
+    narrowings = coverage_narrowings(files, runner, env, args.repository, args.coverage, args.selection)
+    planned = module_runs(args.selection, args.concurrency, earlier, narrowings, compile_mode)
+    results = [(r.module, mutated(files, run, r.commands, mutation_tuning.Tuning(compile_mode))) for r in planned]
     status, lines, table = outcome(results)
+    lines += ["", "specs run: " + "; ".join(f"{r.module} {r.note}" for r in planned)]
     files.write_text(os.path.join(args.out, "survivors.tsv"), table)
     print("\n".join(lines))
     return status

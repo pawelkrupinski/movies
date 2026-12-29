@@ -23,6 +23,7 @@ from typing import List, Sequence, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
+import mutation_tuning  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
 from vcs.tool_github import InMemoryGh  # noqa: E402
@@ -155,6 +156,29 @@ class MutationReportTest(CodeReportsCase):
         on_test_too = {"(Test / fullClasspath).value", "(Fixtures / exportedProducts).value"}
         self.assertTrue(added)
         self.assertEqual({"integrationOnlyClasspath.value"}, {a.strip() for a in added} - on_test_too)
+
+    def test_a_kept_compile_writes_the_mutated_classes_apart_from_a_static_copy_removed_first_fresh_changes_nothing(self) -> None:
+        # Run 52438186394: the mutated compile recompiled identity's 295 main and 316 test sources (108 s): its source paths
+        # (a fresh temporary copy) and options differ from the build's own. Kept, both are the same as the last mutated
+        # compile's, whose classes and analysis sit in a crossTarget of their own.
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        self.files.write_text("target/stryker4s-tmpDir/base/src/main/scala/A.scala", "old copy")
+        runner = Scripted(self.files, [])
+        self.assertEqual(self.run_tool(runner, "mutation", "base", "--compile", "kept")[0], 0)
+        argv = runner.report_runs()[0]
+        self.assertIn("set base/strykerStaticTmpDir := true", argv)
+        self.assertIn('set base/crossTarget := (base/target).value / "stryker4s-compile"', argv)
+        self.assertEqual(argv[-1], "base/stryker")
+        self.assertFalse(self.files.exists("target/stryker4s-tmpDir"))  # the fork refuses an existing static copy
+        fresh = Scripted(self.files, [])
+        self.run_tool(fresh, "mutation", "base")
+        self.assertEqual([a for a in fresh.report_runs()[0] if "crossTarget" in a or "StaticTmpDir" in a], [])
+
+    def test_named_specs_narrow_the_run_and_the_excluded_harnesses_stay_out(self) -> None:
+        tuning = mutation_tuning.Tuning(tests=("services.identity.ASpec", "services.identity.BSpec"))
+        line = next(c for c in code_reports.mutation_commands("identity", "2", tuning=tuning) if "strykerTestFilter" in c)
+        self.assertTrue(line.startswith('set identity/strykerTestFilter := Seq("!services.identity.agreement.'))
+        self.assertTrue(line.endswith(', "services.identity.ASpec", "services.identity.BSpec")'))
 
     def test_a_module_without_them_is_mutated_under_its_unit_specs_alone(self) -> None:
         self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
