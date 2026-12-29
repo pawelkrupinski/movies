@@ -77,7 +77,8 @@ from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from mutation_check import newest_report, settings  # noqa: E402
-from mutation_tuning import Tuning, compile_flag, fresh_static_copy, tuning_of, tuning_settings  # noqa: E402
+from mutation_tuning import (  # noqa: E402
+    Tuning, compile_flag, fresh_static_copy, mutated_copy_settings, tuning_of, tuning_settings)
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
@@ -228,8 +229,7 @@ def mutation_commands(module: str, concurrency: str, sources: Sequence[str] = ()
     commands = settings(module, list(sources) or [f"{module}/src/main/scala/**/*.scala"], [*excluded, *tuning.tests],
                         concurrency)
     widening = integration_widening(module) if module in INTEGRATION_MODULES else []
-    # stryker4s deletes its target/stryker4s-* copy even after a failure; the workflow uploads it from a failed job.
-    keep = [f"set {module}/strykerCleanTmpDir := false"] + (
+    keep = mutated_copy_settings(module, tuning) + (
         [f'set {module}/strykerMutationLevel := "method"'] if level == "method" else
         [f'set {module}/strykerPreviousReport := file("{previous}")'] if previous else [])
     return commands[:-1] + keep + tuning_settings(module, tuning) + widening + commands[-1:]

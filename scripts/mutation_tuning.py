@@ -68,6 +68,14 @@ def tuning_settings(module: str, tuning: Tuning) -> List[str]:
             + (order if tuning.order is not MutantOrder.SOURCE else []))
 
 
+def mutated_copy_settings(module: str, tuning: Tuning) -> List[str]:
+    """Whether the fork leaves its target/stryker4s-* copy of the sources behind. FRESH: yes, stryker4s deletes it even
+    after a failure and the workflow uploads it from a failed job. KEPT: no, its default. The fork drops the mutants that do
+    not compile and runs again, and that second attempt refuses the static copy the first left (Mutation of changed
+    files #38: FileAlreadyExistsException, and no report)."""
+    return [f"set {module}/strykerCleanTmpDir := false"] if tuning.compile is CompileMode.FRESH else []
+
+
 def fresh_static_copy(files: Files, tuning: Tuning) -> None:
     """Remove the fork's static copy of an earlier run (CompileMode.KEPT): the fork refuses an existing one."""
     if tuning.compile is CompileMode.KEPT:

@@ -463,6 +463,13 @@ class MutatedSourcesTest(unittest.TestCase):
         self.assertEqual("identity/stryker", commands[-1])
         self.assertIn("rm -rf target/stryker4s-[0-9]*", workflow_text())
 
+    def test_a_kept_compile_leaves_no_static_copy_for_the_attempt_after_a_compile_error(self) -> None:
+        # Mutation of changed files #38: 3 mutants of ConstraintSolver did not compile under -Yexplicit-nulls; the fork
+        # removed them and ran again, and died on the static copy its own first attempt had been told to leave behind.
+        commands = code_reports.mutation_commands("identity", "2", tuning=mutation_tuning.Tuning(mutation_tuning.CompileMode.KEPT))
+        self.assertIn("set identity/strykerStaticTmpDir := true", commands)
+        self.assertEqual([c for c in commands if "strykerCleanTmpDir" in c], [])  # the fork's default: deleted
+
 
 class StrykerForkTest(unittest.TestCase):
     """The owner's route (2026-12-26): the mutation runs take sbt-stryker4s 1.1.2-bitcashier.10 from bitcashier's GitHub
