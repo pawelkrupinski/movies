@@ -305,20 +305,22 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     decided(s, listing(year = None)).fallback shouldBe None
   }
 
+  /** `billed`, decided where its catalogue id `linked` reads, by `hit`, to Wikidata's record `qid` titled `title` (2025). */
+  private def viaWikidata(linked: CatalogueId, qid: String, title: String, hit: CatalogueHit, billed: services.identity.measures.Listing) = {
+    val item = SourceRecord(Film(title, None, Nil, Some(2025), None, None, None), Map("wikidata" -> qid))
+    decided(stage(new HeldCatalogue(Map.empty, Map(linked -> Seq(hit))), families(wiki = Map(qid -> item))), billed)
+  }
+
   it should "name the record it stands on where TMDB holds none, in its explanation" in {
-    val item = SourceRecord(Film("Mein neues altes Ich", None, Nil, Some(2025), None, None, None), Map("wikidata" -> "Q138644118"))
     val linked = CatalogueId("letterboxd", "mein-neues-altes-ich")
-    val held = new HeldCatalogue(Map.empty, Map(linked -> Seq(CatalogueHit(Some("Q138644118"), None, None, "Wikidata P8531"))))
-    decided(stage(held, families(wiki = Map("Q138644118" -> item))),
-      FilmTable.listing(Multikino, "Mein neues altes Ich", Some(2025)).copy(catalogueIds = Seq(linked))).explanation.last shouldBe
+    val billed = FilmTable.listing(Multikino, "Mein neues altes Ich", Some(2025)).copy(catalogueIds = Seq(linked))
+    viaWikidata(linked, "Q138644118", "Mein neues altes Ich", CatalogueHit(Some("Q138644118"), None, None, "Wikidata P8531"), billed).explanation.last shouldBe
       "catalogue id letterboxd:mein-neues-altes-ich → wikidata Q138644118 via Wikidata P8531 (Q138644118) 'Mein neues altes Ich' (2025)"
   }
 
   it should "take the TMDB film its hit names where no IMDb id, the hit's or the record's, is there to find it by" in {
-    val item   = SourceRecord(Film("Fantasy", None, Nil, Some(2025), None, None, None), Map("wikidata" -> "Q7"))
     val linked = CatalogueId("letterboxd", "fantasy-2025")
-    val held   = new HeldCatalogue(Map.empty, Map(linked -> Seq(CatalogueHit(Some("Q7"), Some(TmdbId(1318829)), None, "Wikidata P1265"))))
-    val d      = decided(stage(held, families(wiki = Map("Q7" -> item))), listing(ids = Seq(linked)))
+    val d      = viaWikidata(linked, "Q7", "Fantasy", CatalogueHit(Some("Q7"), Some(TmdbId(1318829)), None, "Wikidata P1265"), listing(ids = Seq(linked)))
     (d.film, d.fallback) shouldBe ((Some(TmdbId(1318829)), None))
   }
 

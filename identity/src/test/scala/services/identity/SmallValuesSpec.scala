@@ -71,14 +71,14 @@ class SmallValuesSpec extends AnyFlatSpec with Matchers {
   "a family's answers" should "read every answer as fresh unless they say otherwise, and a recording's as fresh whatever it records" in {
     import services.identity.agreement.{FamilyAnswers, HeldFamilyAnswers, RecordingAnswers, SourceHit, SourceRecord}
     import services.identity.vocabulary.{Answer, VoterFamily}
-    val bare = new FamilyAnswers {
-      def family: VoterFamily                                    = VoterFamily.Imdb
-      def titled(text: String): Answer[Seq[SourceHit]]           = Answer.Known(Nil)
-      def directedBy(name: String): Answer[Seq[SourceHit]]       = Answer.Known(Nil)
-      def record(id: String): Answer[Option[SourceRecord]]       = Answer.Known(None)
+    val unanswered = new FamilyAnswers {
+      def family: VoterFamily = VoterFamily.Imdb
+      def titled(text: String): Answer[Seq[SourceHit]] = Answer.Unknown
+      def directedBy(name: String) = titled(name)
+      def record(id: String): Answer[Option[SourceRecord]] = Answer.Unknown
     }
     val stale = new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, stale = true)
-    (bare.fresh("title|lalka"), stale.fresh("title|lalka"), new RecordingAnswers(stale, _ => ()).fresh("title|lalka")) shouldBe ((true, false, true))
+    (unanswered.fresh("title|lalka"), stale.fresh("title|lalka"), new RecordingAnswers(stale, _ => ()).fresh("title|lalka")) shouldBe ((true, false, true))
   }
 
   "a film's poster paths" should "read as filed, as one string or as the array filed before" in {
