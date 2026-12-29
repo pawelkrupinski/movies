@@ -64,11 +64,12 @@ private[identity] final class ListingCannotLinks(scoring: CandidateScoring, fami
     (for a <- eventOf(first); b <- eventOf(second)
       yield a.filmless && a.distributed && b.filmless && b.distributed && !a.apartFrom(b)).contains(true)
 
-  /** Do two billings of one relay disagree on a fact — two directors, years further apart than one season's two? */
+  /** Do two billings of one relay disagree on a fact — two directors, years further apart than one season's two? Two
+   *  seasons apart never reach it: [[ListingConstraints.seasonsApart]] parts them first. */
   private def relayFactsApart(measures: Map[String, Measure]): Boolean =
     measures.get("director").contains(Measure.Category("different")) ||
-      Seq("year.delta", "titleYear.delta", "season.delta").exists(fact => measures.get(fact).exists {
-        case Measure.Number(delta) => delta > 1 || (fact == "season.delta" && delta > 0)
-        case _                              => false
+      Seq("year.delta", "titleYear.delta").exists(fact => measures.get(fact).exists {
+        case Measure.Number(delta) => delta > 1
+        case _                     => false
       })
 }
