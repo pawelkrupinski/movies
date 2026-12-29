@@ -41,6 +41,11 @@ class PinnedGateCorroborationSpec extends AnyFlatSpec with Matchers {
     credited("Mark Donskoy", "Daniella Saba") shouldBe 0
     backers(MeasuredListing("Mira", year = Some(2026), runtime = Some(16))) shouldBe 0
     backers(MeasuredListing("Mira", year = Some(2026), runtime = Some(56))) shouldBe 1
+    // UK "Royal Ballet: La Bayadère" [2018] [170′] beside the house's 128-minute recording: the venue bills the performance with its intervals
+    def billed(filmTitle: String) = new VenueBacking(Map("g" -> Seq("venue" -> MeasuredListing("Royal Ballet: La Bayadère", year = Some(2018), runtime = Some(170)))))
+      .corroborating(Seq("g"), Film(filmTitle, year = Some(2018), runtime = Some(128)), ownVenue = "nobody")
+    billed("Royal Ballet: La Bayadère") shouldBe 1        // the house's own record: the venue's 170 minutes are the performance with its intervals
+    billed("La Bayadère") shouldBe 0                      // a record naming no house is no relay's: 42 minutes off rules it out
     thePoint { backers(MeasuredListing("Mira", year = Some(2026), runtime = Some(55))) shouldBe 0 }
   }
 }
