@@ -100,7 +100,7 @@ probe: `gh cache list --key stryker4s-compile- -L 100 --json key,sizeInBytes,cre
 base: 2026-12-29 before landing: repository 86 entries, 7810 MB; 2 stryker4s-compile entries, 31.7 MB (92 entries, 8.66 GB earlier the same day)
 after: recorded below once a run on the landed workflow has pruned
 
-The workflow now restores with `actions/cache/restore` (same `restore-keys` prefix, so the newest entry is found), saves with
-`actions/cache/save`, then `scripts/ci/prune_stryker_cache.py` deletes every `stryker4s-compile-<os>-` entry beyond the newest 2
-that is also older than the one just saved, so a concurrent run's fresher entry is never deleted (the job alone holds
+The workflow now restores with `actions/cache/restore` (the same `restore-keys` prefix finds the latest entry), stores with
+`actions/cache/save`, then `scripts/ci/prune_stryker_cache.py` removes every `stryker4s-compile-<os>-` entry past the latest 2
+that is also older than the one just stored, so a concurrent run's fresher entry is never removed (the job alone holds
 `actions: write`). `scripts/ci/prune_stryker_cache_test.py` holds it over `InMemoryGh`.
