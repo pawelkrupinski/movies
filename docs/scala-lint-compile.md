@@ -36,16 +36,17 @@ DefaultArguments 889, Var 434, Throw 378, Any 278, ToString 105, Null 80, Iterab
 OptionPartial 6, StringPlusAny 5, IsInstanceOf 1, NonUnitStatements 0; -Wnonunit-statement 242, -Wvalue-discard 176;
 -Wunused and -Wsafe-init 0 (the normal build already refuses both).
 
-## `-source:future`, module by module (project/LintCompile.scala `SourceFuture`, build.sbt `sourceFuture`)
+## `-source:future` (project/LintCompile.scala `SourceFuture`, build.sbt's shared `ThisBuild / scalacOptions`)
 
-The owner's stricter-scalac plan, step 3: a module's MAIN compile (and so its lint compile, which reads the Compile
-options) runs under `-source:future`; Test and Fixtures take it off again, like `strictEquality`. On today: geodata,
-base, http, common, testkit, itkit, identity, scrapers, worker, web (`CompilerFlagsSpec` holds the list). Every module's main sources are on. Twirl's `(implicit ...)` parameter lists become `(using ...)`, so a spec that passes them by hand writes `(using city, messages)`.
+The owner's stricter-scalac plan, step 3: every compile of every module (main, test, it, page, fixtures; the lint compile reads
+the Compile options, so it follows) runs under `-source:future`, from the one entry in the shared options. Only the vendored
+library sources, held byte-equal to the library and written in the old syntax, take it off: `ratchetsTestSupport` and `quality`
+(`CompilerFlagsSpec` holds both). Twirl's `(implicit ...)` parameter lists become `(using ...)`, so a spec that passes them by hand writes `(using city, messages)`.
 
-**Test sources** (step 3b, build.sbt `sourceFutureTests`, added after `sourceFuture`: Test, which the IntegrationTest and PageTest configs extend, and Fixtures take the flag back on). On today: scrapers, worker, common, identity, web, base, http, testkit, repochecks, e2e (and a `return` in a spec is `scala.util.boundary`). Conversions beyond the rewrite: an `implicit class` is an `extension`, a class a test double's users extend is `open` (the http fixtures' fakes), a `case x: T` over an `Any` is `x.asMatchable`, a `matchPattern` over a non-Matchable is a plain `match`.
+**Test sources** (step 3b, converted module by module, then moved into the shared options): a `return` in a spec is `scala.util.boundary`. Conversions beyond the rewrite: an `implicit class` is an `extension`, a class a test double's users extend is `open` (the http fixtures' fakes), a `case x: T` over an `Any` is `x.asMatchable`, a `matchPattern` over a non-Matchable is a plain `match`. A meta-build source a spec compiles in (`project/*.scala`, Scala 2.12 syntax for sbt) is copied as a managed source in the new syntax (`buildSourcesForTests`), never an unmanaged one: the rewrite would turn the file sbt loads into syntax sbt cannot read.
 
-How a module is converted: `set ThisBuild / scalacOptions ++= Seq("-source:future-migration", "-rewrite")` then
-`<module>/compile` rewrites the syntax in place (`if (c)` -> `if c then`, ...), then the flag goes on and what remains is
+How a source tree is converted (before it joins): `set <module> / Test / scalacOptions ++= Seq("-source:future-migration", "-rewrite")` and `... -= "-Werror"` (the rewrite warns), then
+`<module>/Test/compile` rewrites the syntax in place (`if (c)` -> `if c then`, ...), then the flag goes on and what remains is
 fixed by hand: a `case x: T` over an `Any` selector (E165) is `x.asMatchable` (`import scala.compiletime.asMatchable`);
 a class extended from another file on purpose is `open` (the adhocExtensions feature warning); `implicit object` is a
 `given` (`given [A] => (a: T[A]) => T[Option[A]]` for one with a using clause; a ScalaTest `implicit override val` becomes

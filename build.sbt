@@ -57,6 +57,12 @@ ThisBuild / scalaVersion := "3.10.1"
 // of these for the web project (and -deprecation a second time, harmlessly).
 ThisBuild / scalacOptions ++= Seq(
   "-feature",
+  // Scala 3's `-source:future` on every compile of every module (main, test, it, page, fixtures; the owner's stricter-scalac plan,
+  // step 3): the syntax and checks the language is moving to (`if cond then`, `?` wildcard types, `Matchable` pattern selectors,
+  // `open` classes for cross-file extension, `given`s and `extension`s). Left off only where a source is held byte-equal to its
+  // library (`ratchetsTestSupport`, `quality`). The routes and Twirl output and the meta-build sources copied into test trees
+  // are rewritten to match: project/GeneratedNewSyntax.scala.
+  LintCompile.SourceFuture,
   // Every module, not only web (Play's default). Without it a deprecated API use outside
   // web still failed -Werror, but only as "there was 1 deprecation warning; re-run with
   // -deprecation for details" -- no file, no line. With it the error names the call site.
@@ -322,26 +328,6 @@ lazy val strictEquality = Seq(
   Fixtures / scalacOptions -= LintCompile.StrictEquality,
 )
 
-// ── `-source:future`, module by module ───────────────────────────────────────
-//
-// Scala 3's `-source:future` on a module's MAIN compile: the syntax and checks the language is moving to (`if cond then`,
-// `?` wildcard types, `Matchable` pattern selectors, `open` classes for cross-file extension, `using` and `*` splices). The
-// owner's stricter-scalac plan, step 3: one module at a time, smallest first (docs/scala-lint-compile.md lists which are
-// on); the lint compile reads the Compile options, so it follows. Like `strictEquality`, the test configurations take it
-// off again: their sources are a lane of their own.
-lazy val sourceFuture = Seq(
-  Compile / scalacOptions += LintCompile.SourceFuture,
-  Test / scalacOptions -= LintCompile.SourceFuture,
-  Fixtures / scalacOptions -= LintCompile.SourceFuture,
-)
-
-// A module whose TEST sources are converted too (the owner's stricter-scalac plan, step 3b): Test and its Fixtures take the
-// flag back on (the IntegrationTest and PageTest configs extend Test); docs/scala-lint-compile.md lists which are on.
-lazy val sourceFutureTests = Seq(
-  Test / scalacOptions += LintCompile.SourceFuture,
-  Fixtures / scalacOptions += LintCompile.SourceFuture,
-)
-
 // The meta-build sources a module's specs compile in as test sources (`project/*.scala`, Scala 2.12 syntax for sbt): copied into the
 // module's managed test sources in the new syntax (`GeneratedNewSyntax.projectSources`), so the Test config can stay under `-source:future`.
 def buildSourcesForTests(names: Seq[String]) = Def.task {
@@ -355,7 +341,6 @@ def buildSourcesForTests(names: Seq[String]) = Def.task {
 // `City`, `Country`) read them. A module of their own so an edit to common does not recompile them, and a
 // regenerated roster recompiles only them and what reads them.
 lazy val geodata = (project in file("geodata"))
-  .settings(sourceFuture)
   .settings(name := "geodata")
   .settings(strictEquality)
   .settings(noApiDocs)
@@ -366,8 +351,6 @@ lazy val geodata = (project in file("geodata"))
 // Digest. The resolver reaches several, so a base/ edit runs the identity tests as a common/ one does.
 lazy val base = (project in file("base"))
   .dependsOn(ratchetsTestSupport % Test)
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .settings(
     name := "base",
     libraryDependencies ++= Seq(
@@ -393,8 +376,6 @@ lazy val base = (project in file("base"))
 // that read the process configuration, Mongo or the uptime monitor (PacedHttpFetch, MonitoringHttpFetch, FleetHostPace,
 // ThrottledHttpFetch, ...) stay in common.
 lazy val http = (project in file("http"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .dependsOn(base, ratchetsTestSupport % Test)
   .settings(strictEquality)
   .configs(Fixtures)
@@ -427,8 +408,6 @@ lazy val http = (project in file("http"))
 // ── Shared module ────────────────────────────────────────────────────────────
 
 lazy val common = (project in file("common"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .dependsOn(geodata, base, http % "compile->compile;test->fixtures", ratchetsTestSupport % Test)
   .configs(IntegrationTest)
   .settings(strictEquality)
@@ -491,7 +470,7 @@ lazy val common = (project in file("common"))
 // are compiled into their test configs as well. A test classpath is never on another module's, so the compilations
 // never meet.
 // The library's shared test support (`ratchets.testsupport`: ThePoint and Equivalence): the vendored library's source directory compiled as a
-// module of its own, because the library's sources are in the old syntax and a module under `sourceFuture` refuses them. testkit depends
+// module of its own, because the library's sources are in the old syntax and a module under `-source:future` refuses them. testkit depends
 // on it (so every module that reaches testkit has it), and the modules testkit cannot reach (base, http, common, identity) take it as `% Test`.
 // Its project directory only holds target/: sbt would write it into the vendored tree otherwise, which VENDORED.tsv holds byte-equal.
 lazy val ratchetsTestSupport = (project in file("ratchets-test-support"))
@@ -502,6 +481,8 @@ lazy val ratchetsTestSupport = (project in file("ratchets-test-support"))
     publish / skip := true,
     Compile / unmanagedSourceDirectories := Seq((LocalRootProject / baseDirectory).value / "vendor" / "ratchets" / "jvm" / "test-support" / "scala"),
     libraryDependencies ++= scalatestApi,
+    // vendored and held byte-equal to the library, which is written in the old syntax
+    scalacOptions -= LintCompile.SourceFuture,
   )
   .settings(noApiDocs)
 
@@ -541,8 +522,6 @@ lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "In
 // common — its models, titles, Mongo — and nothing in common builds on it (it cannot: common does not depend on it); the
 // worker runs it, the web app reads its traces and pins.
 lazy val identity = (project in file("identity"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .dependsOn(common, ratchetsTestSupport % Test)
   .configs(IntegrationTest)
   .settings(
@@ -635,8 +614,6 @@ lazy val identity = (project in file("identity"))
 // common. Depends on common for HttpFetch/MovieRepository/models; carries scalatest on
 // the compile classpath because Eventually returns an `org.scalatest.Assertion`.
 lazy val testkit = (project in file("testkit"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .dependsOn(common, identity, http % "compile->compile;compile->fixtures", ratchetsTestSupport)
   .settings(testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -663,7 +640,6 @@ lazy val testkit = (project in file("testkit"))
 // UnitClasspathGuard enforces on every unit Test classpath. testkit keeps the fakes, in-memory implementations and
 // pure helpers the unit specs use.
 lazy val itkit = (project in file("itkit"))
-  .settings(sourceFuture)
   .dependsOn(common, identity, testkit)
   .settings(
     name := "itkit",
@@ -683,7 +659,6 @@ lazy val itkit = (project in file("itkit"))
 // the worker's shared doubles do: the worker's own deploy specs -- the ones that read a worker class beside the text
 // (WorkerMetrics, ScrapeCadence, WorkerMain) -- use them through "test->fixtures".
 lazy val repochecks = (project in file("repochecks"))
-  .settings(sourceFutureTests)
   .dependsOn(testkit)
   .configs(Fixtures)
   .settings(
@@ -714,8 +689,6 @@ lazy val repochecks = (project in file("repochecks"))
 // spec that reads no page outcome imports `services.cinemas.UnreadLedger.unreadLedger` (scrapers' fixtures) itself.
 
 lazy val scrapers = (project in file("scrapers"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .dependsOn(common, identity, testkit % "test;fixtures->compile")
   .configs(Fixtures)
   .settings(
@@ -749,8 +722,6 @@ lazy val scrapers = (project in file("scrapers"))
 // change stream, so the two processes share no in-process state.
 lazy val identityJudgementsFile = Def.setting((LocalRootProject / baseDirectory).value / "test" / "resources" / "fixtures" / "identity-judgements.tsv")
 lazy val worker = (project in file("worker"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   // The identity-slice tool files (`OlderRefsPackage`) import the identity adapters from both packages a ref may keep
   // them in, under `@nowarn("msg=unused import")`. At this ref neither import is unused, so that `@nowarn` suppresses
   // nothing here — which -Wunused:all reports — while an older ref still needs it.
@@ -856,8 +827,6 @@ lazy val worker = (project in file("worker"))
 // ── Web app (content serving) ────────────────────────────────────────────────
 
 lazy val web = (project in file("web"))
-  .settings(sourceFuture)
-  .settings(sourceFutureTests)
   .enablePlugins(PlayScala, SbtWeb)
   // Disable Play's app/ + conf/ + public/ layout so it falls back to the
   // standard sbt layout — src/main/scala, src/main/resources (routes +
@@ -998,7 +967,6 @@ lazy val web = (project in file("web"))
 // artifact. Depends on worker's narrow `Fixtures` config, not its full `Test`
 // (~320 unrelated specs) — see the Fixtures config comment near IntegrationTest.
 lazy val e2e = (project in file("e2e"))
-  .settings(sourceFutureTests)
   .dependsOn(web, worker % "test->fixtures", testkit % Test, itkit % Test)
   .settings(
     name := "e2e",
@@ -1038,8 +1006,8 @@ lazy val quality = (project in file("quality"))
     undeclaredCompileDependenciesFilter -= moduleFilter("org.scalameta"),
     unusedCompileDependenciesFilter -= moduleFilter("org.scalameta") | moduleFilter("net.sourceforge.pmd", "pmd-scala_2.13"),
     // the library's sources are compiled under the strictest consumer's flags (vendor/ratchets/jvm/build.sbt); the build's
-    // own -Wshadow:all and -Wunused:all are movies' code rules, not the library's
-    scalacOptions --= Seq("-Wshadow:all", "-Wunused:all"),
+    // own -Wshadow:all, -Wunused:all and -source:future are movies' code rules, not the library's (its sources are the old syntax)
+    scalacOptions --= Seq("-Wshadow:all", "-Wunused:all", LintCompile.SourceFuture),
     // the library's sources compile under -Wvalue-discard and -Wnonunit-statement (v0.58.1): the build's filter that lets
     // a discard of any type but ScanOutcome / ReadOutcome / GuardedWrite pass is movies' own rule, not the library's
     scalacOptions ~= (_.filterNot(_.startsWith("-Wconf:msg=(?s)^(?!.*\\b(ScanOutcome|ReadOutcome|GuardedWrite)"))),
