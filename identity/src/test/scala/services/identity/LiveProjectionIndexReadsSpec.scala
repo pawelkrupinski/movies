@@ -61,18 +61,10 @@ class LiveProjectionIndexReadsSpec extends AnyFlatSpec with Matchers {
     (same.films, same.listings) shouldBe ((Set.empty, Set.empty))
     val retitled = update(film("f1", "Lalka (retitled)", read))  // its own title moved, its slots' picks did not
     (retitled.films, retitled.listings) shouldBe ((Set(FilmId("f1")), Set.empty))
-  }
-
-  it should "re-point no listing of a stored film retitled with the same slots, and the listings of one whose slot's title moved" in {
-    val live = new LiveProjectionIndex(normalizer)
-    val read = lalkaAt(Multikino)
-    def update(stored: StoredMovieRecord) = live.update(Seq(Multikino.displayName -> Seq(read)), Seq(read.listing.key), Seq(decided(7, read)), Seq(stored), SpecYear)
-    update(film("f1", "Lalka", read))
-    update(film("f1", "Lalka (retitled)", read))   // its own title moved, its slots as they were, each picked alike
-    val retitled = live.reslotted.get
-    val yearOf2025 = film("f1", "Lalka (retitled)", read)
-    update(yearOf2025.copy(record = yearOf2025.record.copy(data = Map(slotOf(read) -> SourceData(title = Some("Lalka II"), rawTitle = Some("Lalka"), releaseYear = Some(2026))))))
-    thePoint { (retitled, live.reslotted.get > 0) shouldBe ((0, true)) }
+    val picked = live.reslotted.get                                // and no listing is left to re-point (restore's fast path)
+    val slotTitleMoved = film("f1", "Lalka (retitled)", read)
+    update(slotTitleMoved.copy(record = slotTitleMoved.record.copy(data = Map(slotOf(read) -> SourceData(title = Some("Lalka II"), rawTitle = Some("Lalka"), releaseYear = Some(2026))))))
+    thePoint { (picked, live.reslotted.get > 0) shouldBe ((0, true)) }   // a slot's own title moved, a pick may read it: its listings are
   }
 
   it should "leave a listing a write placed where it meant for the next projection, and move one it did not" in {
