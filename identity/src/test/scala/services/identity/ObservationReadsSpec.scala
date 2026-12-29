@@ -189,6 +189,34 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // `filedInto` adds to the holder `computeIfAbsent` returned, then checks it is still the map's: a `forget` of the key's last
+  // other reader on another thread drops the holder (`DropEmpty`) between the two, and the filing must go again into a fresh one.
+  // The map here runs that forget right after the holder is handed back, the one interleaving, no sleeps. Not a bug: the retry
+  // is the fix, and this holds it (ObservationReads.filedInto vs ObservationReads.forget, each on its own asking thread).
+  "a key's last other reader forgotten while a question files into its holder" should "be filed again into a fresh holder, and still woken" in {
+    val (other, filing) = (Question.Candidate(later), Question.Candidate(earlier))
+    val onHolder = new java.util.concurrent.atomic.AtomicReference[Runnable](() => ())
+    val reads    = new ObservationReads(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked](),
+      ObservationReads.Keeps.Every, new ForgetsAfterHolder(onHolder))
+    reads.reading(other)("k")
+    onHolder.set(() => reads.forget(other))
+    reads.reading(filing)("k")
+    reads.tracks(other) shouldBe false
+    thePoint {
+      reads.changedBy(Seq("k")).queries shouldBe Set(earlier)
+    }
+  }
+
+  /** A readers index running `race` once, right after the next holder is handed back: the other thread's forget. */
+  private final class ForgetsAfterHolder(race: java.util.concurrent.atomic.AtomicReference[Runnable])
+      extends java.util.concurrent.ConcurrentHashMap[String, ObservationReads.Readers] {
+    override def computeIfAbsent(key: String, make: java.util.function.Function[? >: String, ? <: ObservationReads.Readers]) = {
+      val held = super.computeIfAbsent(key, make)
+      race.getAndSet(() => ()).run()
+      held
+    }
+  }
+
   "an index of searches alone" should "keep a search's keys, and ignore a record's, a page's, and everything of the untracked one" in {
     val searches = ObservationReads.ofSearches()
     searches.readingSearch(filer)("k1")

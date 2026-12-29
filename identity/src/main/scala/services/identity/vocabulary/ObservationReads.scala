@@ -20,8 +20,11 @@ import models.TmdbId
  * `keeps` says which questions this index keeps: every one, the searches alone ([[ofSearches]]), or none ([[Untracked]]).
  */
 class ObservationReads private[identity] (keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked],
-                                          keeps: ObservationReads.Keeps) {
+                                          keeps: ObservationReads.Keeps,
+                                          readers: java.util.concurrent.ConcurrentHashMap[String, ObservationReads.Readers]) {
   import ObservationReads.{Asked, Keeps, Readers, Reading}
+  private[identity] def this(keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked], keeps: ObservationReads.Keeps) =
+    this(keysOf, keeps, new java.util.concurrent.ConcurrentHashMap[String, ObservationReads.Readers]())
   def this() = this(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked](), ObservationReads.Keeps.Every)
   private[identity] def this(keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]) = this(keysOf, ObservationReads.Keeps.Every)
 
@@ -33,7 +36,6 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   // Both maps are concurrent, each entry an immutable value swapped atomically (compute): the threads a fetch's round
   // asks on file side by side, no monitor around them. A key's readers are filed before its question's keys, and a
   // question's keys dropped before its readers: in a race the index wakes a question once too often, never too rarely.
-  private val readers = new java.util.concurrent.ConcurrentHashMap[String, Readers]()
   // One clock for when each question's fetch began and when each change was announced: a change wakes only the questions
   // fetched before it, which read the document as it was.
   private val ticks = new java.util.concurrent.atomic.AtomicLong()
@@ -145,7 +147,7 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
 object ObservationReads {
   /** The questions reading one key, under the one string of the key every question's [[Asked]] names: an immutable value,
    *  replaced whole. */
-  private final class Readers(val key: String) {
+  private[identity] final class Readers(val key: String) {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[Question]](Set.empty)
     def questions: Set[Question] = held.get
     def add(question: Question): Unit = { held.updateAndGet(was => if was(question) then was else was + question); () }
