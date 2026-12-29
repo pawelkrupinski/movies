@@ -46,7 +46,7 @@ class ExpiringSnapshotSpec extends AnyFlatSpec with Matchers {
     // The rival reads no value, then the refresh ends (value held, nothing in flight) before the rival's turn: the
     // interleaving Main #3609 hit by chance, here forced by the rival's staleness check.
     val rivalSawNothing: Option[Int] => Boolean = seen => {
-      if (seen.isEmpty) {
+      if seen.isEmpty then {
         refresher.release.countDown()
         answerOf(refresher.answer) shouldBe Some(7)
       }

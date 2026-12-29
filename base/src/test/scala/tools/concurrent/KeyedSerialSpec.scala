@@ -44,7 +44,7 @@ class KeyedSerialSpec extends AnyFlatSpec with Matchers {
     val serial   = new KeyedSerial[String](executor)
     val futures  = Seq(serial.submit(Seq("a", "b"))(1), serial.submit(Seq("a"))(2), serial.submit(Seq("c"))(3))
     serial.inFlight shouldBe 3
-    while (!executor.queued.isEmpty) executor.runNext()
+    while !executor.queued.isEmpty do executor.runNext()
     futures.map(_.get(timeout, TimeUnit.MILLISECONDS)) shouldBe Seq(1, 2, 3)
     serial.inFlight shouldBe 0
   }
@@ -82,7 +82,7 @@ class KeyedSerialSpec extends AnyFlatSpec with Matchers {
     val serial   = new KeyedSerial[String](executor)
     val failing  = serial.submit(Seq("a"))(throw new IllegalStateException("boom"))
     val next     = serial.submit(Seq("a"))(7)
-    while (!executor.queued.isEmpty) executor.runNext()
+    while !executor.queued.isEmpty do executor.runNext()
     next.get(timeout, TimeUnit.MILLISECONDS) shouldBe 7
     failing.isCompletedExceptionally shouldBe true
     an[IllegalStateException] should be thrownBy new KeyedSerial[String](pool).run(Seq("a"))(throw new IllegalStateException("boom"))

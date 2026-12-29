@@ -35,7 +35,7 @@ class DigestSpec extends AnyFlatSpec with Matchers {
 
   "murmur64" should "be the two-seed MurmurHash3 every stored identity digest was written with" in {
     import scala.util.hashing.MurmurHash3.stringHash
-    for (text <- Seq("", "Lalka", "pl|Kino Muza|Lalka\u0000x")) {
+    for text <- Seq("", "Lalka", "pl|Kino Muza|Lalka\u0000x") do {
       Digest.murmur64(text) shouldBe ((stringHash(text, 0x2f1d7a3b).toLong << 32) | (stringHash(text, 0x6c8e9cf5).toLong & 0xffffffffL))
     }
     Digest.murmur64("Lalka") should not be Digest.murmur64("Lalka ")

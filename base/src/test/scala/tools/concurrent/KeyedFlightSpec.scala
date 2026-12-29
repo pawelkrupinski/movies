@@ -22,7 +22,7 @@ class KeyedFlightSpec extends AnyFlatSpec with Matchers {
       val second = pool.submit(() => { joiner.set(Thread.currentThread()); flight.once("k") { reads.incrementAndGet(); 9 } })
       // the second ask is parked on the first's read before it ends
       val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout)
-      while (Option(joiner.get).forall(_.getState != Thread.State.WAITING) && System.nanoTime() < deadline) Thread.onSpinWait()
+      while Option(joiner.get).forall(_.getState != Thread.State.WAITING) && System.nanoTime() < deadline do Thread.onSpinWait()
       release.countDown()
       first.get(timeout, TimeUnit.MILLISECONDS) shouldBe 7
       second.get(timeout, TimeUnit.MILLISECONDS) shouldBe 7

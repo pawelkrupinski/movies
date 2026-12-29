@@ -17,14 +17,14 @@ class EditDistanceSpec extends AnyFlatSpec with Matchers {
   )
 
   "between" should "compute the Levenshtein distance" in {
-    for ((a, b, d) <- cases) withClue(s"$a / $b: ") {
+    for (a, b, d) <- cases do withClue(s"$a / $b: ") {
       EditDistance.between(a, b) shouldBe d
       EditDistance.between(b, a) shouldBe d
     }
   }
 
   "within" should "agree with the full distance at every bound" in {
-    for ((a, b, d) <- cases; max <- 0 to 4) withClue(s"$a / $b within $max: ") {
+    for (a, b, d) <- cases; max <- 0 to 4 do withClue(s"$a / $b within $max: ") {
       EditDistance.within(a, b, max) shouldBe (d <= max)
       EditDistance.within(b, a, max) shouldBe (d <= max)
     }

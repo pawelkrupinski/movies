@@ -367,6 +367,7 @@ lazy val geodata = (project in file("geodata"))
 lazy val base = (project in file("base"))
   .dependsOn(ratchetsTestSupport % Test)
   .settings(sourceFuture)
+  .settings(sourceFutureTests)
   .settings(
     name := "base",
     libraryDependencies ++= Seq(

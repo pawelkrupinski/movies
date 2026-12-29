@@ -65,7 +65,7 @@ class SerialRunnerSpec extends AnyFlatSpec with Matchers {
     val release = new CountDownLatch(1)
     val starts  = new java.util.concurrent.atomic.AtomicInteger
     val (draining, answer) = heldWithOneBehind(new SerialRunner) { inside => inside.countDown(); release.await() } {
-      if (starts.incrementAndGet() == 1) new CountDownLatch(1).await()   // on the draining thread: its interrupt ends this wait
+      if starts.incrementAndGet() == 1 then new CountDownLatch(1).await()   // on the draining thread: its interrupt ends this wait
       2
     }
     release.countDown()
