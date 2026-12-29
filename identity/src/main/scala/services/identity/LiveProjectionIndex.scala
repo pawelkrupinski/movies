@@ -86,10 +86,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  listing, of an index built afresh. */
   def lastRepublished: ListingKey => Boolean = reread
 
-  /** How many listings the last [[update]]'s stored films left to re-point: none for a film read again with the same slots,
-   *  each picked alike — the work [[restore]]'s fast path saves, which no take shows, so a test reads it here. */
-  private[identity] def reslotted: Int = lastReslotted
-  private var lastReslotted = 0
+  private[identity] var reslotted = 0   // listings the last update's stored films left to re-point: none for a film written with the same slots, each picked alike (restore's fast path)
   private[identity] def slotsHeld: Int = slots.size   // a slot nothing is published at and no film is at is let go
   /** Whether the last [[update]] read a listing published at venue slot `at` ([[StoredFilmSlots.slotOf]]). */
   def publishedAt(at: (String, String)): Boolean = slots.get(at).exists(_.keys.nonEmpty)
@@ -130,7 +127,6 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val republished = republish(keys, byKeyAt, heldUnindexed)
     reread = k => republished(k) || outside(k)
     val (films, freed, reslot) = restoreStored(stored)
-    lastReslotted = reslot.size
 
     // 3. Previous films: of every listing whose publication, slot or film moved.
     val moved = repoint(republished.iterator ++ reslot.iterator, latestYear)
@@ -256,7 +252,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
       }
     }
     now.foreach { case (id, is) => if !storedById.contains(id) then restore(is, reslot) }
-    (films, freed, reslot)
+    reslotted = reslot.size; (films, freed, reslot)
   }
 
   /** Is the film `id`, stored as `was`, still the same film as it `is` stored now — held as it is when another object of
