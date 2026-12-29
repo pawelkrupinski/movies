@@ -35,7 +35,7 @@ class NoSettingFallbackSpec extends AnyFlatSpec with Matchers {
     val lines = text.split("\n", -1).toVector
     lines.indices.flatMap { i =>
       val line    = lines(i)
-      val code    = if (line.trim.startsWith("#")) "" else line
+      val code    = if line.trim.startsWith("#") then "" else line
       val excused = line.contains(Allowed) || (i > 0 && lines(i - 1).contains(Allowed))
       Rules.collectFirst { case (re, why) if !excused && re.findFirstIn(code).isDefined => (i + 1, s"$why: ${line.trim}") }
     }

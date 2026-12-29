@@ -22,11 +22,11 @@ class NoExitStatusReadUnderErrexitSpec extends AnyFlatSpec with Matchers {
   import NoExitStatusReadUnderErrexitSpec.unguardedStatusReads
 
   "every run: block CI runs" should "read an exit status only where -e cannot have ended the step first" in {
-    val found = for {
+    val found = for
       path <- RepoFile.ciFiles()
       step <- RepoFile.runSteps(RepoFile.read(path))
       line <- unguardedStatusReads(step.script)
-    } yield s"$path: $line"
+    yield s"$path: $line"
     withClue("read the status as `cmd || status=$?` (after `status=0`), or after `set +e`:\n" + found.mkString("\n") + "\n") {
       found shouldBe empty
     }

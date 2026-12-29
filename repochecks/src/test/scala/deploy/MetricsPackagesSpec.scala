@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import testsupport.SourceTrees
 
 import java.nio.file.{Files, Path}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * ONE MODULE A METRICS PACKAGE. `services.metrics` once held classes of three production modules (common's shared

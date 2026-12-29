@@ -36,7 +36,7 @@ class StressAndEmulatorScheduleSpec extends AnyFlatSpec with Matchers {
   it should "list only classes that exist where it says" in {
     val missing = harnesses.filterNot { case (target, cls) =>
       val module = target.takeWhile(_ != '/')
-      val config = if (target.endsWith("IntegrationTest")) "it" else "test"
+      val config = if target.endsWith("IntegrationTest") then "it" else "test"
       val simple = cls.split('.').last
       SpecTrees.scalaFiles.filter(p => p.getName(0).toString == module && p.getName(2).toString == config)
         .exists(p => Files.readString(p).linesIterator.exists(_.matches(s""".*\\bclass $simple\\b.*""")))

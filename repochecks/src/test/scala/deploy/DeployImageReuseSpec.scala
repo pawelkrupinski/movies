@@ -116,14 +116,14 @@ class DeployImageReuseSpec extends AnyFlatSpec with Matchers {
   it should "build both images while ci runs, from the dists ci staged, and only publish them after it" in {
     // On the COMMANDS: the steps' own comments name what they replaced.
     def commands(block: String) = block.linesIterator.filterNot(_.trim.startsWith("#")).mkString("\n")
-    for ((tier, publish) <- Seq("web" -> publishWeb, "worker" -> publishWorker)) {
+    for (tier, publish) <- Seq("web" -> publishWeb, "worker" -> publishWorker) do {
       withClue(s"$tier: ") {
         val image = imageJob
         // Each image is built where its dist was staged, from the stage on disk, BESIDE the e2e run (2026-10-23; the
         // worker's since 2026-11-01), its verdict collected after it, failing the row. No dist is uploaded for a job
         // after ci to build from.
         ciYml should not include s"name: stage-$tier"
-        val copy = if (tier == "web") "cp -R web/target/universal/stage stage" else """cp -R worker/target/universal/stage "$context/stage""""
+        val copy = if tier == "web" then "cp -R web/target/universal/stage stage" else """cp -R worker/target/universal/stage "$context/stage""""
         RepoFile.positionOf(image, """sbt "web/stage" "worker/stage"""") should be < RepoFile.positionOf(image, copy)
         RepoFile.positionOf(image, copy) should be < RepoFile.positionOf(image, s"in-background.sh start $tier-image")
         RepoFile.positionOf(image, s"in-background.sh start $tier-image") should be < RepoFile.positionOf(image, "run: sbt ${{ matrix.cmd }}")
@@ -145,12 +145,12 @@ class DeployImageReuseSpec extends AnyFlatSpec with Matchers {
    * which `needs: ci`; and never on a PR run.
    */
   it should "push only the SHA tag before ci is green, and ship tags only after it" in {
-    for ((tier, publish) <- Seq("web" -> publishWeb, "worker" -> publishWorker)) {
+    for (tier, publish) <- Seq("web" -> publishWeb, "worker" -> publishWorker) do {
       withClue(s"$tier: ") {
         val image = imageJob
         // both through build-image.sh, which tags `<repository>:<sha>` and nothing else (build_image_test.py)
         val code = RepoFile.withoutComments(image)
-        if (tier == "web") {
+        if tier == "web" then {
           val builds = """scripts/ci/build-image\.sh (.+)""".r.findAllMatchIn(code).map(_.group(1).trim).toSeq
           builds shouldBe Seq(s"web $${{ env.IMAGE_REPO }}/movies-web $${{ github.sha }}")
         } else {

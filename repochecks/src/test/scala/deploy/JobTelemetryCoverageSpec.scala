@@ -39,14 +39,14 @@ class JobTelemetryCoverageSpec extends AnyFlatSpec with Matchers {
     lazy val steps: Seq[String] = {
       val lines = code.linesIterator.toVector
       val at    = lines.indexWhere(_.trim == "steps:")
-      if (at < 0) Seq.empty
+      if at < 0 then Seq.empty
       else {
         val own   = lines(at).takeWhile(_ == ' ').length
         val body  = lines.drop(at + 1).takeWhile(l => l.trim.isEmpty || l.takeWhile(_ == ' ').length > own)
         val item  = body.find(_.trim.startsWith("- ")).map(_.takeWhile(_ == ' ').length).getOrElse(0)
         body.foldLeft(Vector.empty[Vector[String]]) { (acc, line) =>
-          if (line.takeWhile(_ == ' ').length == item && line.trim.startsWith("- ")) acc :+ Vector(line)
-          else if (acc.isEmpty) acc
+          if line.takeWhile(_ == ' ').length == item && line.trim.startsWith("- ") then acc :+ Vector(line)
+          else if acc.isEmpty then acc
           else acc.init :+ (acc.last :+ line)
         }.map(_.mkString("\n"))
       }
@@ -72,7 +72,7 @@ class JobTelemetryCoverageSpec extends AnyFlatSpec with Matchers {
       val checkout = job.steps.indexWhere(_.contains("uses: actions/checkout@"))
       val start    = job.steps.indexWhere(telemetry(_, "start"))
       // ci.yml's `deps` starts it only once its cache lookup missed and it checked out the whole tree
-      if (start < 0) Some(s"${job.path} ${job.name}: no job-telemetry `start`: its CPU is charted nowhere")
+      if start < 0 then Some(s"${job.path} ${job.name}: no job-telemetry `start`: its CPU is charted nowhere")
       else Option.when(start < checkout)(s"${job.path} ${job.name}: job-telemetry `start` before the checkout holds it")
     }
     problems shouldBe empty
@@ -83,7 +83,7 @@ class JobTelemetryCoverageSpec extends AnyFlatSpec with Matchers {
       val finish = job.steps.lastIndexWhere(telemetry(_, "finish"))
       // a leg's verdict fails the job on purpose AFTER its metrics are out
       val after = job.steps.drop(finish + 1).filterNot(_.contains("uses: ./.github/actions/leg-verdict"))
-      if (finish < 0) Seq(s"${job.path} ${job.name}: no job-telemetry `finish`: the series is never uploaded")
+      if finish < 0 then Seq(s"${job.path} ${job.name}: no job-telemetry `finish`: the series is never uploaded")
       else Seq(
         Option.when(after.nonEmpty)(s"${job.path} ${job.name}: steps after the job-telemetry `finish` are not measured"),
         // `!cancelled()`, maybe with more: `deps` only when it started, a page-test row only when its checkout holds the script

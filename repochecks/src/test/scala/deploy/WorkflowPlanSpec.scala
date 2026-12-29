@@ -34,7 +34,7 @@ class WorkflowPlanSpec extends AnyFlatSpec with Matchers {
   /** The contexts `value` reads, as `<context>.<name>`. An `if:` is an expression whole; any other value only inside
    *  `${{ }}`. String literals are not reads. */
   private def reads(key: String, value: String): Seq[String] = {
-    val expressions = if (key == "if") Seq(value) else Expression.findAllMatchIn(value).map(_.group(1)).toSeq
+    val expressions = if key == "if" then Seq(value) else Expression.findAllMatchIn(value).map(_.group(1)).toSeq
     expressions.flatMap(e => Read.findAllMatchIn(Literal.replaceAllIn(e, "''")).map(m => s"${m.group(1)}.${m.group(2)}"))
   }
   private def readsIn(job: String, among: Set[String]): Seq[(String, String)] =
@@ -49,10 +49,10 @@ class WorkflowPlanSpec extends AnyFlatSpec with Matchers {
     val jobs = RepoFile.jobs(code(file)).toSeq.sortBy(_._1)
     def decisions(job: String) =
       readsIn(job, DecisionKeys).filter((_, r) => (context(r) == "inputs" || context(r) == "github") && !RunConstants(r))
-    val needing = for {
+    val needing = for
       (name, job) <- jobs if needs(job).nonEmpty
       (k, read)   <- decisions(job)
-    } yield s"$file: $name's `$k` reads $read -- evaluate it in the plan job and read needs.<plan>.outputs"
+    yield s"$file: $name's `$k` reads $read -- evaluate it in the plan job and read needs.<plan>.outputs"
     val planners = jobs.collect { case (name, job) if needs(job).isEmpty && decisions(job).nonEmpty => name }
     needing ++ Option.when(planners.size > 1)(s"$file: ${planners.mkString(", ")} each evaluate decisions; one plan job does")
   }
@@ -69,7 +69,7 @@ class WorkflowPlanSpec extends AnyFlatSpec with Matchers {
     step.get("run").exists(_.linesIterator.map(_.trim).filterNot(r => r.isEmpty || r == "|" || r == ">").nextOption().contains(Bounded))
   private def isReap(step: Map[String, String]) = step.get("run").exists(_.contains(Reap)) && runsAfterFailure(step)
 
-  private def unbounded(file: String): Seq[String] = for {
+  private def unbounded(file: String): Seq[String] = for
     (name, job) <- RepoFile.jobs(code(file)).toSeq.sortBy(_._1)
     steps        = WorkflowText.steps(job)
     (step, at)  <- steps.zipWithIndex
@@ -78,9 +78,9 @@ class WorkflowPlanSpec extends AnyFlatSpec with Matchers {
     problem     <- {
       val later = steps.drop(at + 1)
       val wrapped =
-        if (step.contains("uses")) Some("has a timeout but is an action, which nothing can end: give the job the timeout")
-        else if (!isBounded(step)) Some(s"has a timeout but its `run:` does not start with `$Bounded`")
-        else if (step.get("shell").exists(s => !s.trim.startsWith("bash"))) Some("is bounded but not run by bash")
+        if step.contains("uses") then Some("has a timeout but is an action, which nothing can end: give the job the timeout")
+        else if !isBounded(step) then Some(s"has a timeout but its `run:` does not start with `$Bounded`")
+        else if step.get("shell").exists(s => !s.trim.startsWith("bash")) then Some("is bounded but not run by bash")
         else None
       val chained = Option.when(step.get("continue-on-error").exists(_.trim == "true") && later.nonEmpty &&
                                   !(isReap(later.head) || isBounded(later.head)))(
@@ -95,7 +95,7 @@ class WorkflowPlanSpec extends AnyFlatSpec with Matchers {
       }
       wrapped.toSeq ++ chained ++ reaped
     }
-  } yield s"$label $problem"
+  yield s"$label $problem"
 
   "a step with its own timeout" should "run bounded, and nothing after it run before what it left is ended" in {
     withClue("the runner gives up on a timed-out step without ending it (scripts/ci/bounded-step.sh): ") {

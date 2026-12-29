@@ -92,20 +92,20 @@ class AotCacheOptionsSpec extends AnyFlatSpec with Matchers {
     // The identity model boxes its family ids in five maps and sets; kept below the live family
     // count (IncrementalResolver recycles them), they are all the cached Integers of a raised cache
     // instead of a fresh box each (~10 MB on worker-us). The worker's own flag, not web's.
-    if (tier == "worker") it should "cache the boxes of the identity model's family ids" in {
+    if tier == "worker" then it should "cache the boxes of the identity model's family ids" in {
       LauncherOptions.of(tier) should contain ("-XX:AutoBoxCacheMax=16384")
     }
 
     // At the default SweeperThreshold (15% of the 64m code cache) every ~10 MB of new code asked
     // SerialGC for a FULL collection to unload cold code: 7 in a worker boot, then one every ~90 s.
     // Still so on JDK 27 (2026-10-23): 6 code-cache collections and 9 full GCs in a fixture boot at 15, 1 and 5 at 50.
-    if (tier == "worker") it should "let the code cache grow by half before a full GC unloads it" in {
+    if tier == "worker" then it should "let the code cache grow by half before a full GC unloads it" in {
       LauncherOptions.of(tier) should contain ("-XX:SweeperThreshold=50")
     }
 
     // The JIT was half of a worker boot's CPU, much of it compiling code a boot runs a few thousand
     // times and never again.
-    if (tier == "worker") it should "compile a method only after three times the default invocations" in {
+    if tier == "worker" then it should "compile a method only after three times the default invocations" in {
       LauncherOptions.of(tier) should contain ("-XX:CompileThresholdScaling=3")
     }
   }

@@ -683,6 +683,7 @@ lazy val itkit = (project in file("itkit"))
 // the worker's shared doubles do: the worker's own deploy specs -- the ones that read a worker class beside the text
 // (WorkerMetrics, ScrapeCadence, WorkerMain) -- use them through "test->fixtures".
 lazy val repochecks = (project in file("repochecks"))
+  .settings(sourceFutureTests)
   .dependsOn(testkit)
   .configs(Fixtures)
   .settings(
@@ -693,8 +694,8 @@ lazy val repochecks = (project in file("repochecks"))
     inConfig(Fixtures)(Defaults.configSettings),
     Fixtures / scalaSource := baseDirectory.value / "src" / "fixtures" / "scala",
     Test / unmanagedClasspath ++= (Fixtures / exportedProducts).value,
-    // the routes rewrite (pure) that GeneratedNewSyntaxSpec holds, compiled in as source as the build's other specs do
-    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "project" / "GeneratedNewSyntax.scala",
+    // the routes rewrite (pure) that GeneratedNewSyntaxSpec holds, copied in the new syntax as the build's other specs' sources are
+    Test / sourceGenerators += buildSourcesForTests(Seq("GeneratedNewSyntax.scala")),
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))

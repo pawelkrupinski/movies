@@ -33,11 +33,11 @@ class UpstreamRunSpec extends AnyFlatSpec with Matchers {
     """workflows:\s*\[([^\]]*)]""".r.findFirstMatchIn(on).map(_.group(1).split(",").map(_.trim).toSeq)
       .getOrElse(RepoFile.block(on, "workflows").linesIterator.drop(1).map(_.trim.stripPrefix("- ").trim).toSeq)
   }
-  private def resolverSteps(file: String) = for {
+  private def resolverSteps(file: String) = for
     (name, job) <- RepoFile.jobs(code(file)).toSeq.sortBy(_._1)
     step        <- WorkflowText.steps(job)
     if step.get("uses").exists(_.trim == Action)
-  } yield (name, job, step)
+  yield (name, job, step)
 
   "a workflow triggered by another's run" should "read it through the one resolver, in a root plan job" in {
     val problems = triggered.filterNot(ReadNoRun.contains).flatMap { file =>

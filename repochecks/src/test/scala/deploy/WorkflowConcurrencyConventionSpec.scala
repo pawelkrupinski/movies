@@ -58,16 +58,16 @@ class WorkflowConcurrencyConventionSpec extends AnyFlatSpec with Matchers {
     RepoFile.workflows().map(f => f.getName.replaceAll("""\.ya?ml$""", "") -> RepoFile.read(f.getPath))
 
   private def groupOf(yml: String): Option[String] =
-    if (!yml.linesIterator.exists(_ == "concurrency:")) None
+    if !yml.linesIterator.exists(_ == "concurrency:") then None
     else RepoFile.block(yml, "concurrency").linesIterator.map(_.trim).collectFirst { case s"group: $g" => g }
 
   "every workflow's concurrency group" should "be its file stem plus at most one independence key" in {
     workflows should not be empty
-    val strays = for {
+    val strays = for
       (stem, yml) <- workflows
       group       <- groupOf(yml)
       if !NamedOutsideTheScheme.get(stem).contains(group) && !group.matches(java.util.regex.Pattern.quote(stem) + Key)
-    } yield s"$stem: $group"
+    yield s"$stem: $group"
     strays shouldBe empty
   }
 
@@ -99,13 +99,13 @@ class WorkflowConcurrencyConventionSpec extends AnyFlatSpec with Matchers {
    *  then publishes nothing: the run-level lane above, without the deploys. A superseded push costs no test runner as
    *  it is: it waits, and the server cancels it while it waits, before any job starts. A job-level group may serialize (`publish-*`), never cancel. */
   "Main's jobs and ci.yml's" should "never cancel another run's jobs from a job-level group" in {
-    val cancelling = for {
+    val cancelling = for
       stem        <- Seq("main", "ci")
       yml         = workflows.collectFirst { case (`stem`, y) => y }.getOrElse(fail(s"no $stem.yml"))
       (job, body) <- RepoFile.jobs(yml)
       line        <- body.linesIterator.map(_.trim)
       if line.startsWith("cancel-in-progress:") && line != "cancel-in-progress: false"
-    } yield s"$stem/$job: $line"
+    yield s"$stem/$job: $line"
     cancelling shouldBe empty
     val main = workflows.collectFirst { case ("main", yml) => yml }.get
     Seq("publish-web", "publish-worker").foreach { job =>
@@ -120,12 +120,12 @@ class WorkflowConcurrencyConventionSpec extends AnyFlatSpec with Matchers {
   }
 
   "a dispatched workflow also called" should "be called from one job, never a matrix, by a caller in a lane of its own" in {
-    for (stem <- DispatchedAndCalled) {
-      val callers = for {
+    for stem <- DispatchedAndCalled do {
+      val callers = for
         (caller, yml) <- workflows
         (job, body)   <- RepoFile.jobs(yml)
         if body.contains(s"uses: ./.github/workflows/$stem.yml")
-      } yield (caller, job, body, yml)
+      yield (caller, job, body, yml)
       callers should not be empty
       callers.foreach { case (caller, job, body, yml) =>
         withClue(s"$caller/$job: ")(body should not include "matrix:")

@@ -25,11 +25,11 @@ class SharedJdkSetupSpec extends AnyFlatSpec with Matchers {
     val workflows = RepoFile.workflows()
     workflows should not be empty
 
-    val direct = for {
+    val direct = for
       file <- workflows
       line <- RepoFile.read(file.getPath).linesIterator.filterNot(_.trim.startsWith("#"))
       if SetupJavaUse.findFirstIn(line).isDefined
-    } yield s"${file.getName}: ${line.trim}"
+    yield s"${file.getName}: ${line.trim}"
 
     withClue(s"use ./.github/actions/setup-jdk instead, so a transient network failure retries: ") {
       direct shouldBe empty
@@ -40,11 +40,11 @@ class SharedJdkSetupSpec extends AnyFlatSpec with Matchers {
     val actions = RepoFile.compositeActions().filterNot(_ == sharedAction)
     actions should not be empty
 
-    val direct = for {
+    val direct = for
       path <- actions
       line <- RepoFile.read(path).linesIterator.filterNot(_.trim.startsWith("#"))
       if SetupJavaUse.findFirstIn(line).isDefined
-    } yield s"$path: ${line.trim}"
+    yield s"$path: ${line.trim}"
 
     withClue(s"use ./.github/actions/setup-jdk instead, so a transient network failure retries: ") {
       direct shouldBe empty

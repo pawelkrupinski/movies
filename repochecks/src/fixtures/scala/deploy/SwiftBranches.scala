@@ -13,11 +13,11 @@ object SwiftBranches {
     val (_, found) = source.linesIterator.zipWithIndex.foldLeft((Nil: List[Boolean], Vector.empty[Int])) {
       case ((open, lines), (raw, index)) =>
         val line = raw.trim
-        if (line.startsWith("#if ")) ((line == s"#if $condition") :: open, lines)
-        else if (line.startsWith("#elseif") || line == "#else") (false :: open.drop(1), lines)
-        else if (line.startsWith("#endif")) (open.drop(1), lines)
-        else if (line.startsWith("//")) (open, lines)
-        else if (pattern.findFirstIn(line).isDefined && !open.contains(true)) (open, lines :+ (index + 1))
+        if line.startsWith("#if ") then ((line == s"#if $condition") :: open, lines)
+        else if line.startsWith("#elseif") || line == "#else" then (false :: open.drop(1), lines)
+        else if line.startsWith("#endif") then (open.drop(1), lines)
+        else if line.startsWith("//") then (open, lines)
+        else if pattern.findFirstIn(line).isDefined && !open.contains(true) then (open, lines :+ (index + 1))
         else (open, lines)
     }
     found
@@ -26,6 +26,6 @@ object SwiftBranches {
   /** Every `.swift` file under `dir`, by name. */
   def sources(dir: java.io.File): Seq[java.io.File] =
     Option(dir.listFiles()).toSeq.flatten.sortBy(_.getName).flatMap { f =>
-      if (f.isDirectory) sources(f) else if (f.getName.endsWith(".swift")) Seq(f) else Nil
+      if f.isDirectory then sources(f) else if f.getName.endsWith(".swift") then Seq(f) else Nil
     }
 }

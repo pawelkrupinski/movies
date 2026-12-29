@@ -100,12 +100,12 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
     val name = path.substring(path.lastIndexOf('/') + 1)
     val jvmTest = Seq("/src/test/", "/src/it/", "/src/page/", "/src/fixtures/", "/src/androidTest/", "testkit/src/", "ios/Tests/")
       .exists(path.contains)
-    if (name.matches("""[\w.-]+[-_](test|spec)\.sh""")) Some(Shell)
-    else if (name.matches("""test_[\w-]+\.py|[\w-]+_test\.py""")) Some(Python)
-    else if (jvmTest && name.matches(""".+\.(scala|java|kt|swift)""")) Some(Jvm)
-    else if (name.matches(""".+\.(test|spec)\.(ts|js|mjs)""") ||
+    if name.matches("""[\w.-]+[-_](test|spec)\.sh""") then Some(Shell)
+    else if name.matches("""test_[\w-]+\.py|[\w-]+_test\.py""") then Some(Python)
+    else if jvmTest && name.matches(""".+\.(scala|java|kt|swift)""") then Some(Jvm)
+    else if name.matches(""".+\.(test|spec)\.(ts|js|mjs)""") ||
       (path.startsWith("infra/version-dashboard/test/") || path.startsWith("page-tests-playwright/")) &&
-        name.matches(""".+\.(ts|js|mjs)""")) Some(Script)
+        name.matches(""".+\.(ts|js|mjs)""") then Some(Script)
     else None
   }
 
@@ -124,10 +124,10 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
   private def code(line: String, language: Language): String = language match {
     case Shell | Python =>
       val trimmed = line.trim
-      if (trimmed.startsWith("#")) "" else line.replaceAll("""\s#\s.*$""", "")
+      if trimmed.startsWith("#") then "" else line.replaceAll("""\s#\s.*$""", "")
     case Jvm | Script =>
       val trimmed = line.trim
-      if (trimmed.startsWith("*") || trimmed.startsWith("/*") || trimmed.startsWith("//")) ""
+      if trimmed.startsWith("*") || trimmed.startsWith("/*") || trimmed.startsWith("//") then ""
       else line.replaceAll("""\s//\s.*$""", "")
   }
 

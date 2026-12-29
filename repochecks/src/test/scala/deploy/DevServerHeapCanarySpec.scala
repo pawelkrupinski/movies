@@ -34,7 +34,7 @@ class DevServerHeapCanarySpec extends AnyFlatSpec with Matchers {
     val m = """-Xmx(\d+)([gGmM])""".r.findFirstMatchIn(effective)
       .getOrElse(fail(s"no -Xmx outside comments in:\n$text"))
     val n = m.group(1).toInt
-    if (m.group(2).equalsIgnoreCase("g")) n * 1024 else n
+    if m.group(2).equalsIgnoreCase("g") then n * 1024 else n
   }
 
   // The measured facts this spec exists to defend (2026-09-04, this machine).

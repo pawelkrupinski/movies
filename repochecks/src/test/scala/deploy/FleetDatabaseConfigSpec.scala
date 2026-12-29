@@ -37,7 +37,7 @@ class FleetDatabaseConfigSpec extends AnyFlatSpec with Matchers {
 
   // An overlay with its own value would split one country's queue off from the fleet's.
   it should "let no country's overlay point somewhere else" in {
-    for (tier <- Seq("web", "worker"); country <- Country.all) {
+    for tier <- Seq("web", "worker"); country <- Country.all do {
       val overlay = scala.util.Try(RepoFile.read(s"infra/kubernetes/$tier/overlays/${country.code}/patch.yaml")).toOption
       withClue(s"$tier/${country.code} overlay sets MONGODB_FLEET_DB: ")(overlay.flatMap(fleetDbIn) shouldBe empty)
     }

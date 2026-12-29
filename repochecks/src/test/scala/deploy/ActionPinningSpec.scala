@@ -33,11 +33,11 @@ class ActionPinningSpec extends AnyFlatSpec with Matchers {
     val workflows = RepoFile.workflows()
     workflows should not be empty
 
-    val floating = for {
+    val floating = for
       file <- workflows
       line <- RepoFile.read(file.getPath).linesIterator.filterNot(_.trim.startsWith("#"))
       hit  <- MovingRef.findFirstMatchIn(line)
-    } yield s"${file.getName}: ${hit.group(1)}@${hit.group(2)}"
+    yield s"${file.getName}: ${hit.group(1)}@${hit.group(2)}"
 
     withClue("an action on a moving branch re-resolves on every run: ") {
       floating shouldBe empty
@@ -48,11 +48,11 @@ class ActionPinningSpec extends AnyFlatSpec with Matchers {
    *  (actions/runner-images#14748) — so a job on it changes OS with no commit here, and nothing
    *  to bisect when it turns red. Every job, and every runner input's default, names its image. */
   "every CI job" should "run on a named Ubuntu image, not ubuntu-latest" in {
-    val floating = for {
+    val floating = for
       path <- RepoFile.ciFiles()
       line <- RepoFile.withoutComments(RepoFile.read(path)).linesIterator
       if line.contains("ubuntu-latest")
-    } yield s"$path: ${line.trim}"
+    yield s"$path: ${line.trim}"
 
     withClue("`ubuntu-latest` moves to a new Ubuntu with no commit here: ") {
       floating shouldBe empty
@@ -64,11 +64,11 @@ class ActionPinningSpec extends AnyFlatSpec with Matchers {
    *  2026-11-11 (#2388, #2390). A job installs Swift with scripts/ci/install-swift.sh, which checks the tarball against
    *  a pinned SHA-256 and asks no keyserver. */
   "every CI job" should "install Swift without setup-swift's keyserver refresh" in {
-    val viaSetupSwift = for {
+    val viaSetupSwift = for
       path <- RepoFile.ciFiles()
       line <- RepoFile.withoutComments(RepoFile.read(path)).linesIterator
       if line.contains("swift-actions/setup-swift@")
-    } yield s"$path: ${line.trim}"
+    yield s"$path: ${line.trim}"
 
     withClue("setup-swift's keyserver refresh fails the step whenever keyserver.ubuntu.com does; use scripts/ci/install-swift.sh: ") {
       viaSetupSwift shouldBe empty
@@ -90,11 +90,11 @@ class ActionPinningSpec extends AnyFlatSpec with Matchers {
    *  accepts as either the App's numeric id or its client id, so `client-id` takes SYNC_PR_APP_ID unchanged. */
   "every create-github-app-token step" should "name the App by client-id, not the deprecated app-id" in {
     val Step = """(?s)uses:\s*actions/create-github-app-token@\S+(.*?)(?=\n\s*-\s|\z)""".r
-    val deprecated = for {
+    val deprecated = for
       path <- RepoFile.ciFiles()
       step <- Step.findAllMatchIn(RepoFile.withoutComments(RepoFile.read(path)))
       if """(?m)^\s*app-id:""".r.findFirstIn(step.group(1)).isDefined
-    } yield path
+    yield path
 
     withClue("create-github-app-token's `app-id` is deprecated, use `client-id`: ") {
       deprecated shouldBe empty

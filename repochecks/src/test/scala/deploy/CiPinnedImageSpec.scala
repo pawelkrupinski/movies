@@ -48,21 +48,21 @@ class CiPinnedImageSpec extends AnyFlatSpec with Matchers {
 
   "no workflow, action or CI script" should "name a pinned image itself, rather than pull it through the shared action" in {
     pins should not be empty
-    val named = for {
+    val named = for
       path <- RepoFile.ciFiles() ++ ciScripts
       code  = RepoFile.withoutComments(RepoFile.read(path))
       pin  <- pins
       hit  <- reference(pin).findFirstIn(code)
-    } yield s"$path names `$hit` (pin ${pin.name})"
+    yield s"$path names `$hit` (pin ${pin.name})"
     withClue(s"pull a pinned image with $Action (scripts/ci/pull-pinned-image.sh), by its $Pins row: ")(named shouldBe empty)
   }
 
   "every CI mongod" should s"start after $Action pulled the pinned image, never from a step's own `run:`" in {
-    val direct = for {
+    val direct = for
       path <- RepoFile.ciFiles()
       step <- RepoFile.runSteps(RepoFile.read(path))
       if step.script.contains("start-mongo-replset.sh")
-    } yield s"$path: ${step.script.linesIterator.find(_.contains("start-mongo-replset.sh")).getOrElse("")}"
+    yield s"$path: ${step.script.linesIterator.find(_.contains("start-mongo-replset.sh")).getOrElse("")}"
     withClue(s"start MongoDB with `uses: $Action` (image: mongo, then: scripts/ci/start-mongo-replset.sh): ")(direct shouldBe empty)
 
     val starting = RepoFile.ciFiles().filterNot(_ == s"${Action.stripPrefix("./")}/action.yml")

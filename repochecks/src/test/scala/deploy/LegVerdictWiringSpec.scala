@@ -53,10 +53,10 @@ class LegVerdictWiringSpec extends AnyFlatSpec with Matchers {
   }
 
   "every caller of the leg workflow" should "grant statuses: write, or the run fails to start" in {
-    val callers = for {
+    val callers = for
       file        <- RepoFile.workflows()
       (job, body) <- RepoFile.jobs(RepoFile.read(file.getPath)) if body.contains(s"uses: ./$LegFile")
-    } yield s"${file.getName}:$job" -> body
+    yield s"${file.getName}:$job" -> body
     callers.map(_._1) should contain("record-scrape-fixtures.yml:enrichment")
     callers.collect { case (name, body) if !body.contains("statuses: write") => name } shouldBe empty
   }

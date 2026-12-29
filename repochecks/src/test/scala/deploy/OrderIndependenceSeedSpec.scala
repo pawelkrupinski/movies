@@ -24,7 +24,7 @@ class OrderIndependenceSeedSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "give every shuffled leg the checked seed, not its own reading of the input" in {
-    for (job <- Seq("scala", "android", "android-instrumented", "swift"))
+    for job <- Seq("scala", "android", "android-instrumented", "swift") do
       withClue(s"$job: ") { RepoFile.block(jobs, job) should include("needs: seed") }
   }
 

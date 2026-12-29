@@ -193,8 +193,8 @@ final case class ChangedPathsFilter(patterns: Seq[String]) {
   }
 
   private def under(path: String, pattern: String): Boolean =
-    if (pattern.endsWith("/**")) path.startsWith(pattern.stripSuffix("**"))
-    else if (pattern.contains("*")) path.matches(pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*"))
+    if pattern.endsWith("/**") then path.startsWith(pattern.stripSuffix("**"))
+    else if pattern.contains("*") then path.matches(pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*"))
     else path == pattern
 
   def matches(path: String): Boolean = includes.exists(under(path, _)) && !excludes.exists(under(path, _))
@@ -204,7 +204,7 @@ final case class ChangedPathsFilter(patterns: Seq[String]) {
 object BuildCode {
   def strip(line: String): String = {
     val trimmed = line.trim
-    if (trimmed.startsWith("*") || trimmed.startsWith("/*")) "" else line.replaceFirst("//.*$", "")
+    if trimmed.startsWith("*") || trimmed.startsWith("/*") then "" else line.replaceFirst("//.*$", "")
   }
 
   /** The lines of the setting sbt places at lines `from`..`to` (1-based) of a `.sbt` file: sbt records a setting's first

@@ -48,16 +48,16 @@ class NoSilencedGhCurlSpec extends AnyFlatSpec with Matchers {
     val lines = text.split("\n", -1).toVector
     var i = 0
     val out = Vector.newBuilder[(Int, String)]
-    while (i < lines.length) {
+    while i < lines.length do {
       val start = i
       var logical = lines(i)
-      while (logical.stripTrailing.endsWith("\\") && i + 1 < lines.length) {
+      while logical.stripTrailing.endsWith("\\") && i + 1 < lines.length do {
         i += 1
         logical = logical.stripTrailing.dropRight(1) + " " + lines(i).trim
       }
-      val code = if (logical.trim.startsWith("#")) "" else logical.split(" #", 2).head
+      val code = if logical.trim.startsWith("#") then "" else logical.split(" #", 2).head
       val excused = logical.contains(Allowed) || (start > 0 && lines(start - 1).contains(Allowed))
-      if (!excused && silencedRead(code)) out += (start + 1 -> code.trim)
+      if !excused && silencedRead(code) then out += (start + 1 -> code.trim)
       i += 1
     }
     out.result()

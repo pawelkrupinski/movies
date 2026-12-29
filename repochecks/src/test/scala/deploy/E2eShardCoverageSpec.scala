@@ -113,7 +113,7 @@ object E2eShardCoverageSpec {
         case Array(n, a) => (n, a)
         case Array(n)    => (n, "")
       }
-      if (arguments.contains("-z recorded:")) Nil
+      if arguments.contains("-z recorded:") then Nil
       else names.split("""\s+""").iterator.map(_.stripPrefix("services.movies.")).filter(rest)
     }.toSeq.distinct.sorted
 }

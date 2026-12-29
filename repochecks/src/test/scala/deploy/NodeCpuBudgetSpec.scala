@@ -78,13 +78,13 @@ class NodeCpuBudgetSpec extends AnyFlatSpec with Matchers {
   }
 
   private lazy val requests: Seq[((String, String), Int)] =
-    for (tier <- Tiers; cc <- Countries) yield (tier, cc) -> requestedMillis(tier, cc)
+    for tier <- Tiers; cc <- Countries yield (tier, cc) -> requestedMillis(tier, cc)
 
   "every deployed tier and country" should "declare its own CPU request rather than inheriting one" in {
     // `requestedMillis` fails on a missing value; this is the enumeration itself,
     // so a country added to the fleet without an overlay is caught here.
     requests.map(_._1) should contain theSameElementsAs
-      (for (tier <- Tiers; cc <- Countries) yield (tier, cc))
+      (for tier <- Tiers; cc <- Countries yield (tier, cc))
     all(requests.map(_._2)) should be > 0
   }
 

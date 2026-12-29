@@ -31,18 +31,18 @@ class HashFilesInputsSpec extends AnyFlatSpec with Matchers {
   }
 
   private def matchesSomething(pattern: String): Boolean =
-    if (!pattern.exists("*?[{".contains(_))) Files.exists(Paths.get(pattern))
+    if !pattern.exists("*?[{".contains(_)) then Files.exists(Paths.get(pattern))
     else {
       val matcher = FileSystems.getDefault.getPathMatcher(s"glob:$pattern")
       tracked.exists(matcher.matches)
     }
 
   "every workflow's hashFiles input" should "name a file or a glob that matches one" in {
-    val missing = for {
+    val missing = for
       file          <- RepoFile.workflows().map(_.getName).sorted
       (line, input) <- inputs(RepoFile.withoutComments(RepoFile.read(s".github/workflows/$file")))
       if !matchesSomething(input)
-    } yield s"$file:$line hashFiles('$input') matches no file"
+    yield s"$file:$line hashFiles('$input') matches no file"
     withClue("a hashFiles input that matches nothing: ")(missing shouldBe empty)
   }
 

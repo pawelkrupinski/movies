@@ -18,7 +18,7 @@ class RegistryNameSpec extends AnyFlatSpec with Matchers {
       code.contains("docker/login-action") || code.contains("docker login")
     }
     pushers.map(_._1).sorted shouldBe Seq("ci.yml", "main.yml")
-    for ((name, yml) <- pushers) withClue(name) {
+    for (name, yml) <- pushers do withClue(name) {
       val env = RepoFile.withoutComments(RepoFile.block(yml, "env")).linesIterator.map(_.trim).toSeq
       env should contain("IMAGE_REPO: registry.kinowo.net")
       env should contain("REGISTRY_HOST: registry.kinowo.net")

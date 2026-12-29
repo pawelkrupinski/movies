@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 class JunitReportNoCheckRunSpec extends AnyFlatSpec with Matchers {
 
   "every junit report step" should "annotate only, never create a check run through the API" in {
-    val offenders = for {
+    val offenders = for
       path <- RepoFile.ciFiles()
       lines = RepoFile.withoutComments(RepoFile.read(path)).linesIterator.toVector
       (line, at) <- lines.zipWithIndex
@@ -24,7 +24,7 @@ class JunitReportNoCheckRunSpec extends AnyFlatSpec with Matchers {
       keys = line.indexOf("uses:")
       step = lines.drop(at + 1).takeWhile(l => l.trim.isEmpty || l.indexWhere(!_.isWhitespace) >= keys)
       if !step.exists(_.trim == "annotate_only: true")
-    } yield s"$path:${at + 1}"
+    yield s"$path:${at + 1}"
 
     RepoFile.ciFiles().exists(p => RepoFile.read(p).contains("mikepenz/action-junit-report@")) shouldBe true
     withClue("a junit report that creates a check run spends the shared API budget and can fail its job on it: ") {

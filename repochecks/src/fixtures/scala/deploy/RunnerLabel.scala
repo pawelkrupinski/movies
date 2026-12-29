@@ -77,11 +77,11 @@ object RunnerLabel {
 
     /** A call's parenthesised, comma-separated arguments. */
     private def arguments(name: String): Seq[Value] = {
-      if (next() != "(") fail(s"`$name` without `(`")
+      if next() != "(" then fail(s"`$name` without `(`")
       val args = Seq.newBuilder[Value]
       args += or()
-      while (peek.contains(",")) { next(); args += or() }
-      if (next() != ")") fail(s"unbalanced `$name(`")
+      while peek.contains(",") do { next(); args += or() }
+      if next() != ")" then fail(s"unbalanced `$name(`")
       args.result()
     }
 
@@ -93,24 +93,24 @@ object RunnerLabel {
 
     def whole(): Value = {
       val v = or()
-      if (peek.nonEmpty) fail(s"unexpected `${peek.get}`")
+      if peek.nonEmpty then fail(s"unexpected `${peek.get}`")
       v
     }
 
     private def or(): Value = {
       var v = and()
-      while (peek.contains("||")) { next(); val r = and(); v = if (truthy(v)) v else r }
+      while peek.contains("||") do { next(); val r = and(); v = if truthy(v) then v else r }
       v
     }
 
     private def and(): Value = {
       var v = unary()
-      while (peek.contains("&&")) { next(); val r = unary(); v = if (truthy(v)) r else v }
+      while peek.contains("&&") do { next(); val r = unary(); v = if truthy(v) then r else v }
       v
     }
 
     private def unary(): Value =
-      if (peek.contains("!")) { next(); Bool(!truthy(unary())) }
+      if peek.contains("!") then { next(); Bool(!truthy(unary())) }
       else comparison()
 
     private def comparison(): Value = {
@@ -119,13 +119,13 @@ object RunnerLabel {
         case Some(op @ ("==" | "!=")) =>
           next()
           val same = text(l).equalsIgnoreCase(text(primary()))
-          Bool(if (op == "==") same else !same)
+          Bool(if op == "==" then same else !same)
         case _ => l
       }
     }
 
     private def primary(): Value = next() match {
-      case "("                                => val v = or(); if (next() != ")") fail("unbalanced `(`"); v
+      case "("                                => val v = or(); if next() != ")" then fail("unbalanced `(`"); v
       case lit if lit.startsWith("'")         => Str(lit.drop(1).dropRight(1).replace("''", "'"))
       case "github.server_url"                => Str(ctx.server)
       case "github.ref"                       => Str(ctx.ref)
@@ -139,15 +139,15 @@ object RunnerLabel {
       case s"steps.$step.outputs.$name"       => ctx.steps.get(s"$step.$name").fold(Null)(Str(_))
       case b @ ("true" | "false")             => Bool(b == "true")
       case "startsWith"                       =>
-        if (next() != "(") fail("`startsWith` without `(`")
+        if next() != "(" then fail("`startsWith` without `(`")
         val whole = text(or())
-        if (next() != ",") fail("`startsWith` takes two arguments")
+        if next() != "," then fail("`startsWith` takes two arguments")
         val prefix = text(or())
-        if (next() != ")") fail("unbalanced `startsWith(`")
+        if next() != ")" then fail("unbalanced `startsWith(`")
         Bool(whole.toLowerCase.startsWith(prefix.toLowerCase))
       case "format"                           =>
         val args = arguments("format").map(text)
-        if (args.isEmpty) fail("`format` without a format")
+        if args.isEmpty then fail("`format` without a format")
         Str(args.tail.zipWithIndex.foldLeft(args.head) { case (acc, (arg, i)) => acc.replace(s"{$i}", arg) })
       case "fromJSON"                         =>
         arguments("fromJSON").map(text) match {
@@ -155,7 +155,7 @@ object RunnerLabel {
           case Seq(json) if quoted(json)                            => Str(json.drop(1).dropRight(1))
           case Seq(json) if json.startsWith("[") && json.endsWith("]") =>
             val items = json.drop(1).dropRight(1).split(",").map(_.trim).toSeq
-            if (!items.forall(quoted)) fail(s"fromJSON of `$json`: not an array of strings")
+            if !items.forall(quoted) then fail(s"fromJSON of `$json`: not an array of strings")
             Labels(items.map(_.drop(1).dropRight(1)))
           case other => fail(s"fromJSON of `${other.mkString(", ")}`: not a string or an array of strings")
         }

@@ -38,15 +38,15 @@ class MainAfterRedCiSpec extends AnyFlatSpec with Matchers {
   "every shipping job in main.yml" should "need both ci and gates" in {
     val shipping = jobs.keySet -- Unconditional
     shipping should contain allOf ("publish-web", "publish-worker")
-    for (name <- shipping) withClue(s"$name: ") {
+    for name <- shipping do withClue(s"$name: ") {
       needs(jobs(name)) should contain allOf ("ci", "gates")
     }
   }
 
   it should "run only when every job it needs succeeded" in {
-    for (name <- jobs.keySet -- Unconditional) withClue(s"$name: ") {
+    for name <- jobs.keySet -- Unconditional do withClue(s"$name: ") {
       // The job's own `if:`, above its steps; a step's `if:` does not decide whether the job starts.
-      for (cond <- jobIf(name)) {
+      for cond <- jobIf(name) do {
         cond should not include "always()"
         cond should not include "cancelled()"
         cond should not include "failure()"

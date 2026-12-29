@@ -1,7 +1,7 @@
 package deploy
 
 import scala.io.{Codec, Source}
-import scala.jdk.CollectionConverters._
+import scala.jdk.CollectionConverters.*
 
 /**
  * Reads a repo-root file as text, for the config-lock specs in this package
@@ -21,7 +21,7 @@ object RepoFile {
 
   /** Every regular file under a repo-root directory, as repo-relative paths; none when the directory is absent. */
   def filesUnder(root: String): Seq[String] =
-    if (!java.nio.file.Files.isDirectory(java.nio.file.Paths.get(root))) Nil
+    if !java.nio.file.Files.isDirectory(java.nio.file.Paths.get(root)) then Nil
     else {
       val stream = java.nio.file.Files.walk(java.nio.file.Paths.get(root))
       try stream.iterator.asScala.filter(java.nio.file.Files.isRegularFile(_)).map(_.toString).toVector finally stream.close()
@@ -34,11 +34,11 @@ object RepoFile {
   private val cache = new java.util.concurrent.ConcurrentHashMap[String, String]()
 
   def read(path: String): String =
-    if (new java.io.File(path).isAbsolute) readFresh(path)
+    if new java.io.File(path).isAbsolute then readFresh(path)
     else cache.computeIfAbsent(path, readFresh)
 
   private def readFresh(path: String): String = {
-    if (!new java.io.File(path).exists()) failMissing(path)
+    if !new java.io.File(path).exists() then failMissing(path)
     val src = Source.fromFile(path)(using Codec.UTF8)
     try src.mkString
     finally src.close()
@@ -51,7 +51,7 @@ object RepoFile {
     val root    = new java.io.File(GitOpsRoot)
     val state   = Option(root.listFiles()) match {
       case None          => s"$GitOpsRoot is absent"
-      case Some(entries) => s"$GitOpsRoot holds ${entries.length} entr${if (entries.length == 1) "y" else "ies"}: " +
+      case Some(entries) => s"$GitOpsRoot holds ${entries.length} entr${if entries.length == 1 then "y" else "ies"}: " +
           entries.map(_.getName).sorted.take(8).mkString(", ")
     }
     s"(looked from ${new java.io.File(".").getCanonicalPath}: $state)"
@@ -60,7 +60,7 @@ object RepoFile {
   /** A path a spec expected and did not find. Under the GitOps root that is almost always a
    *  checkout without `fetch-gitops`, so say that; anywhere else, say which path. */
   private def failMissing(path: String): Nothing =
-    if (path.startsWith(s"$GitOpsRoot/") || path == GitOpsRoot)
+    if path.startsWith(s"$GitOpsRoot/") || path == GitOpsRoot then
       throw new AssertionError(
         s"""$path is missing because the GitOps manifests are no longer in this repository.
            |
@@ -81,7 +81,7 @@ object RepoFile {
   def listed(dir: String)(keep: java.io.File => Boolean): Seq[java.io.File] = {
     val entries = Option(new java.io.File(dir).listFiles()).getOrElse(failMissing(dir))
     val kept    = entries.filter(keep).sortBy(_.getName).toSeq
-    if (kept.isEmpty) throw new AssertionError(s"$dir has no entry this spec sweeps — its rule would pass vacuously")
+    if kept.isEmpty then throw new AssertionError(s"$dir has no entry this spec sweeps — its rule would pass vacuously")
     kept
   }
 
@@ -154,14 +154,14 @@ object RepoFile {
    *  none does, so an ordering assertion cannot pass on a renamed step. */
   def positionOf(items: Seq[String], fragment: String): Int = {
     val at = items.indexWhere(_.contains(fragment))
-    if (at < 0) throw new AssertionError(s"nothing contains `$fragment`, so its order cannot be checked")
+    if at < 0 then throw new AssertionError(s"nothing contains `$fragment`, so its order cannot be checked")
     at
   }
 
   /** Where in `text` `fragment` first occurs — failing, never `-1`, when it does not. */
   def positionOf(text: String, fragment: String): Int = {
     val at = text.indexOf(fragment)
-    if (at < 0) throw new AssertionError(s"no `$fragment` in the text, so its order cannot be checked")
+    if at < 0 then throw new AssertionError(s"no `$fragment` in the text, so its order cannot be checked")
     at
   }
 
@@ -226,12 +226,12 @@ object RepoFile {
         val inline = line.drop(key + named.length).trim
         val block = lines.drop(at + 1).takeWhile(l => l.trim.isEmpty || indentOf(l) > key)
         val script =
-          if (inline.startsWith("|")) block.filter(code).map(_.trim).mkString("\n")
+          if inline.startsWith("|") then block.filter(code).map(_.trim).mkString("\n")
           // folded (`>`): YAML joins a paragraph's lines with spaces into one command, a blank line ending it -- read
           // line by line, a continued argument (`--init-script x.gradle`) stood in command position (Main #2836)
-          else if (inline.startsWith(">"))
+          else if inline.startsWith(">") then
             block.map(_.trim).foldLeft(Vector(Vector.empty[String])) { (paragraphs, l) =>
-              if (l.isEmpty) paragraphs :+ Vector.empty else paragraphs.init :+ (paragraphs.last :+ l)
+              if l.isEmpty then paragraphs :+ Vector.empty else paragraphs.init :+ (paragraphs.last :+ l)
             }.map(_.mkString(" ")).filter(code).mkString("\n")
           else inline
         // The step is the `- ` item holding this key: from its dash to the next line at or
@@ -298,7 +298,7 @@ object RepoFile {
    *  A country without an overlay has no cadence; a checkout without the manifests at all fails
    *  here, pointing at `fetch-gitops`, rather than reading as every country lacking one. */
   def deployedFreshnessMinutes(cc: String): Option[Int] = {
-    if (!exists(GitOpsRoot)) failMissing(GitOpsRoot)
+    if !exists(GitOpsRoot) then failMissing(GitOpsRoot)
     scala.util.Try(read(s"$GitOpsRoot/worker/overlays/$cc/patch.yaml"))
       .toOption
       .flatMap(freshnessMinutesIn)
@@ -314,10 +314,10 @@ object RepoFile {
    *  country when none was tuned quietly. */
   def thresholdMultipliers(thresholds: Map[String, Long]): Seq[Double] =
     workerOverlayCountries().flatMap { cc =>
-      for {
+      for
         window    <- deployedFreshnessMinutes(cc)
         threshold <- thresholds.get(cc)
-      } yield threshold.toDouble / (window * 60)
+      yield threshold.toDouble / (window * 60)
     }
 
   /** The lines of the `<header>` literal block (`PATTERNS: |`) of a file: those indented deeper than the header, trimmed, blanks dropped. */
@@ -361,7 +361,7 @@ object RepoFile {
     val files = listed(dir)(_.getName.endsWith(".json"))
     // More than one: a sweep that only ever sees a single dashboard is a sign the glob or the
     // directory moved, not that the fleet shrank to one board.
-    if (files.size < 2) throw new AssertionError(s"$dir lists only ${files.map(_.getName)} — expected several dashboards")
+    if files.size < 2 then throw new AssertionError(s"$dir lists only ${files.map(_.getName)} — expected several dashboards")
     files
   }
 

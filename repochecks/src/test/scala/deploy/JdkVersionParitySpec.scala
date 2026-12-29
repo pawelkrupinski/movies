@@ -51,7 +51,7 @@ class JdkVersionParitySpec extends AnyFlatSpec with Matchers {
     val jdkBase = """(?m)^FROM\s+(\S+)\s+AS\s+jdk\s*$""".r.findFirstMatchIn(dockerfile).map(_.group(1))
       .getOrElse(fail("the Dockerfile no longer has a `FROM ... AS jdk` stage"))
     jdkBase should fullyMatch regex s"""mirror\\.gcr\\.io/library/eclipse-temurin:$runtimeMajor-jdk@sha256:[0-9a-f]{64}"""
-    for (download <- Seq("wget", "curl", ".tar.gz", "sha256sum", "temurin" + runtimeMajor + "-binaries"))
+    for download <- Seq("wget", "curl", ".tar.gz", "sha256sum", "temurin" + runtimeMajor + "-binaries") do
       withClue(s"the Dockerfile fetches a JDK by hand again ($download): ")(dockerfile should not include download)
   }
 

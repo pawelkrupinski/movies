@@ -47,11 +47,11 @@ class ReleaseLanePublishSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "publish both rolling releases through the upserting, retrying script" in {
-    for (tag <- Seq("android-latest", "android-tune-latest")) withClue(s"$tag: ") {
+    for tag <- Seq("android-latest", "android-tune-latest") do withClue(s"$tag: ") {
       android should include (s"scripts/ci/publish_android_release.py\" $tag")
     }
     RepoFile.read("scripts/ci/publish_android_release.py") should include ("scripts/ci/publish-rolling-release.sh")
-    for (verb <- Seq("view", "create", "upload"))
+    for verb <- Seq("view", "create", "upload") do
       rollingPublish should include (s"\"$$release\" $verb")
     rollingPublish should include ("--clobber")
     // An existing release is never edited: `release edit` drew GitHub's intermittent 403 under
@@ -61,11 +61,11 @@ class ReleaseLanePublishSpec extends AnyFlatSpec with Matchers {
 
   "every workflow and composite action" should "write GitHub releases only through the retrying gh-release.sh" in {
     val direct = """gh release (create|edit|upload|delete)""".r
-    val offenders = for {
+    val offenders = for
       path <- RepoFile.ciFiles()
       line <- RepoFile.read(path).linesIterator
       if !line.trim.startsWith("#") && direct.findFirstIn(line).isDefined
-    } yield s"$path: ${line.trim}"
+    yield s"$path: ${line.trim}"
     withClue("a bare `gh release` write turns one of GitHub's transient 403s into a red run: ") {
       offenders shouldBe empty
     }

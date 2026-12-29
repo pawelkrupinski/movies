@@ -23,13 +23,13 @@ class BotPullRequestBranchSpec extends AnyFlatSpec with Matchers {
   private val Branch     = """^\s*branch:\s*(\S+)\s*$""".r
 
   /** (workflow, job, job text) for every job that opens a PR with create-pull-request. */
-  private lazy val prJobs: Seq[(String, String, String)] = for {
+  private lazy val prJobs: Seq[(String, String, String)] = for
     file       <- RepoFile.workflows()
     yml         = RepoFile.read(file.getPath)
     if yml.contains(CreatePr)
     (name, job) <- RepoFile.jobs(yml).toSeq.sortBy(_._1)
     if job.contains(CreatePr)
-  } yield (file.getName, name, job)
+  yield (file.getName, name, job)
 
   private val Checkout = "uses: actions/checkout@"
   private val RefMain  = """^\s*ref:\s*main\s*$""".r

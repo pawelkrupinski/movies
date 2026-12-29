@@ -36,7 +36,7 @@ class SbtDependencyFanOutSpec extends AnyFlatSpec with Matchers {
    *  steps do. */
   private def stepResolves(step: Map[String, String], action: String => Boolean): Boolean =
     step.get("uses").map(_.trim).exists { uses =>
-      if (uses == "./.github/actions/setup-jdk" || uses.startsWith("actions/setup-java@"))
+      if uses == "./.github/actions/setup-jdk" || uses.startsWith("actions/setup-java@") then
         step.get("with").exists(_.linesIterator.exists(_.trim == "cache: sbt"))
       else uses.startsWith("./.github/actions/") && action(uses)
     }
@@ -76,7 +76,7 @@ class SbtDependencyFanOutSpec extends AnyFlatSpec with Matchers {
 
   /** How many runners a resolving job can hold at once: a matrix (or a call of a workflow that fans out) many. */
   private def runners(job: String): Int =
-    if (keys(job).contains("strategy") || called(job).exists(w => fansOut(w.stripPrefix("./")))) 2 else 1
+    if keys(job).contains("strategy") || called(job).exists(w => fansOut(w.stripPrefix("./"))) then 2 else 1
 
   private def resolving(file: String): Map[String, String] = RepoFile.jobs(code(file)).filter((_, j) => jobResolves(j))
 
@@ -93,20 +93,20 @@ class SbtDependencyFanOutSpec extends AnyFlatSpec with Matchers {
       .forall(_ == "workflow_call:")
 
   /** Every job, in any workflow, calling `file`, as (calling workflow, job name). */
-  private def callers(file: String): Seq[(String, String)] = for {
+  private def callers(file: String): Seq[(String, String)] = for
     w         <- RepoFile.workflows().map(_.getPath)
     (name, j) <- RepoFile.jobs(code(w)).toSeq
     if called(j).contains(s"./$file")
-  } yield w -> name
+  yield w -> name
 
   /** The jobs of `file` that resolve sbt dependencies alongside others with no warmer ahead of them. */
   private def unwarmed(file: String): Seq[String] =
-    if (!fansOut(file)) Nil
+    if !fansOut(file) then Nil
     else {
       val jobs   = RepoFile.jobs(code(file))
       val byCall = onlyCalled(file) && callers(file).nonEmpty &&
         callers(file).forall((w, name) => warmed(RepoFile.jobs(code(w)), name))
-      if (byCall) Nil
+      if byCall then Nil
       else resolving(file).keys.toSeq.sorted.filterNot(warmed(jobs, _)).map(n => s"$file: $n")
     }
 
@@ -143,7 +143,7 @@ class SbtDependencyFanOutSpec extends AnyFlatSpec with Matchers {
     val warmer = RepoFile.jobs(code(".github/workflows/ci.yml"))("deps")
     isWarmer(warmer) shouldBe true
     val jdk = code(".github/actions/setup-jdk/action.yml")
-    for (text <- Seq(warmer, jdk)) {
+    for text <- Seq(warmer, jdk) do {
       text should include("uses: ./.github/actions/sbt-deps-key")
       text should include("key: ${{ steps.sbt-deps-key.outputs.key }}")
       text should include("path: ${{ steps.sbt-deps-key.outputs.paths }}")

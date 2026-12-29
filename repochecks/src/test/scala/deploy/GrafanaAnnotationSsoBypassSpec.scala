@@ -41,12 +41,12 @@ class GrafanaAnnotationSsoBypassSpec extends AnyFlatSpec with Matchers {
     var depth = 0
     var i = markerAt + marker.length - 1
     var closeAt = -1
-    while (i < text.length && closeAt < 0) {
+    while i < text.length && closeAt < 0 do {
       text.charAt(i) match {
         case '{' => depth += 1
         case '}' =>
           depth -= 1
-          if (depth == 0) closeAt = i
+          if depth == 0 then closeAt = i
         case _ => ()
       }
       i += 1

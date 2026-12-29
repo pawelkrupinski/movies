@@ -54,7 +54,7 @@ class PageTestShardCoverageSpec extends AnyFlatSpec with Matchers {
   /** Covered when unsharded in exactly one row, or sharded `i/N` with one row for every `i` in `1..N`. */
   private def coverShards(rows: Vector[Selection]): Unit = {
     val shards = rows.map(_.shard).filter(_.nonEmpty)
-    if (shards.isEmpty) rows should have size 1
+    if shards.isEmpty then rows should have size 1
     else {
       val total = shards.head.split("/")(1).toInt
       shards should have size rows.size.toLong

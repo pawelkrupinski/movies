@@ -46,11 +46,11 @@ class CiRunnerBudgetSpec extends AnyFlatSpec with Matchers {
    * isn't miscounted as another entry.
    */
   private def runners(jobBlock: String): Int =
-    if (!jobBlock.linesIterator.exists(_.trim == "include:")) 1
+    if !jobBlock.linesIterator.exists(_.trim == "include:") then 1
     else {
       val body      = RepoFile.block(jobBlock, "include").linesIterator.drop(1).toVector
       val itemLines = body.filter(_.trim.startsWith("- "))
-      if (itemLines.isEmpty) 1
+      if itemLines.isEmpty then 1
       else {
         val itemIndent = itemLines.map(_.takeWhile(_ == ' ').length).min
         itemLines.count(_.takeWhile(_ == ' ').length == itemIndent)

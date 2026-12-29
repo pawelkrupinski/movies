@@ -38,7 +38,7 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
   private val sourceFutureModules = Seq("geodata", "base", "http", "common", "testkit", "itkit", "identity", "scrapers", "worker", "web")
 
   /** The modules whose TEST sources compile under it too (step 3b: `.settings(sourceFutureTests)`), in the order they were converted. */
-  private val sourceFutureTestModules = Seq("scrapers", "worker", "common", "identity", "web", "base", "http", "testkit")
+  private val sourceFutureTestModules = Seq("scrapers", "worker", "common", "identity", "web", "base", "http", "testkit", "repochecks")
 
   /** A module's `lazy val <module> = (project in file(...))` block of build.sbt, comments removed. */
   private def moduleBlock(module: String): String = {
@@ -47,7 +47,7 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     start should be >= 0
     val rest = code.drop(start + 1)
     val end  = rest.indexOf("\nlazy val ")
-    rest.take(if (end < 0) rest.length else end)
+    rest.take(if end < 0 then rest.length else end)
   }
 
   "the modules converted to -source:future" should "apply the sourceFuture settings, which add the flag to Compile only" in {

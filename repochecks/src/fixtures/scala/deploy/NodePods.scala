@@ -30,7 +30,7 @@ object NodePods {
 
   /** Millicores: `"500m"`, or a bare `"1"` in cores. */
   case object Cpu extends Resource("cpu", "m") {
-    def parse(raw: String): Int = if (raw.endsWith("m")) raw.dropRight(1).toInt else (raw.toDouble * 1000).toInt
+    def parse(raw: String): Int = if raw.endsWith("m") then raw.dropRight(1).toInt else (raw.toDouble * 1000).toInt
   }
 
   private def unquote(s: String) = s.trim.replace("\"", "").replace("'", "")
@@ -128,7 +128,7 @@ object NodePods {
   lazy val WorkloadManifests: Set[String] = {
     val workload = """(?m)^kind:\s*(Deployment|StatefulSet|DaemonSet|ReplicaSet|Job|CronJob|Pod)\s*$""".r
     def walk(dir: java.io.File): Seq[java.io.File] =
-      Option(dir.listFiles).toSeq.flatten.flatMap(f => if (f.isDirectory) walk(f) else Seq(f))
+      Option(dir.listFiles).toSeq.flatten.flatMap(f => if f.isDirectory then walk(f) else Seq(f))
     walk(new java.io.File("infra/kubernetes"))
       .map(_.getPath)
       .filter(p => p.endsWith(".yaml") || p.endsWith(".yml"))
@@ -138,7 +138,7 @@ object NodePods {
 
   /** The manifests the ledger reads. */
   lazy val CountedManifests: Set[String] =
-    (for (tier <- Tiers; cc <- Countries) yield overlay(tier, cc)).toSet ++
+    (for tier <- Tiers; cc <- Countries yield overlay(tier, cc)).toSet ++
       Tiers.map(t => s"infra/kubernetes/$t/base/all.yaml") ++ OtherWorkloads ++ SystemManifests.map(_._2)
 
   /** One resource's ledger on k3s-worker-1: every pod's request, the largest web surge on top, and
@@ -166,7 +166,7 @@ object NodePods {
     def own(path: String): Int = resource.parse(declared(path, resource.key).getOrElse(
       throw new IllegalStateException(s"$path declares no ${resource.key} request under `requests:`")))
     Budget(resource, allocatable,
-      for (tier <- Tiers; cc <- Countries) yield (tier, cc) -> own(overlay(tier, cc)),
+      for tier <- Tiers; cc <- Countries yield (tier, cc) -> own(overlay(tier, cc)),
       OtherWorkloads.map(own).sum,
       systemPods(resource))
   }

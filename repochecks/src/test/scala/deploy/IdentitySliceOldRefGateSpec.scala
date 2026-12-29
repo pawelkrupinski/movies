@@ -59,9 +59,9 @@ class IdentitySliceOldRefGateSpec extends AnyFlatSpec with Matchers {
     val key = RepoFile.step(RepoFile.read(Workflow), "Restore identity-slice's compiled old ref")
     val hashed = """hashFiles\(([^)]*)\)""".r.findFirstMatchIn(key).map(_.group(1)).getOrElse(fail("the key hashes no files"))
       .split(",").map(_.trim.stripPrefix("'").stripSuffix("'")).toSeq
-    for (module <- Seq("scripts/identity_slice_cli_brand_new_values.py", "scripts/identity_slice_cli_extra.py"))
+    for module <- Seq("scripts/identity_slice_cli_brand_new_values.py", "scripts/identity_slice_cli_extra.py") do
       withClue(module) { covers(patterns, module) shouldBe true; covers(hashed, module) shouldBe true }
-    for (other <- Seq("scripts/identity_slice_cli_brand_new_values_test.py", "scripts/identity_slice_cli_fixture.py"))
+    for other <- Seq("scripts/identity_slice_cli_brand_new_values_test.py", "scripts/identity_slice_cli_fixture.py") do
       withClue(other) { covers(patterns, other) shouldBe false }
   }
 

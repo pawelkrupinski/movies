@@ -35,10 +35,10 @@ class CompositeActionStepKeysSpec extends AnyFlatSpec with Matchers {
 
   "every composite action" should "give its steps only the keys a composite step accepts" in {
     compositeActions should not be empty
-    val offending = for {
+    val offending = for
       path        <- compositeActions
       (key, line) <- stepKeys(RepoFile.read(path)) if !Allowed(key)
-    } yield s"$path:$line $key"
+    yield s"$path:$line $key"
     offending shouldBe empty
   }
 }

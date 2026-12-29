@@ -39,11 +39,11 @@ class OneSbtPathSpec extends AnyFlatSpec with Matchers {
     .map(path => s"uses: ./${path.stripSuffix("/action.yml")}")
 
   "every sbt/setup-sbt step" should "be followed by the guard's PATH step, under the same condition" in {
-    val found = for {
+    val found = for
       path  <- RepoFile.ciFiles()
       lines  = code(RepoFile.read(path)).toVector
       at    <- lines.indices if lines(at).stripPrefix("- ").startsWith(SetupSbt)
-    } yield {
+    yield {
       val rest  = lines.drop(at + 1)
       val next  = rest.indexWhere(_.startsWith("- "))
       next should be >= 0
@@ -61,13 +61,13 @@ class OneSbtPathSpec extends AnyFlatSpec with Matchers {
 
   "every job that runs sbt" should "set sbt up, and so the guard" in {
     sbtActions should not be empty
-    val sbtJobs = for {
+    val sbtJobs = for
       file      <- RepoFile.workflows().map(_.getPath)
       (job, yml) <- RepoFile.jobs(RepoFile.read(file))
       body       = RepoFile.withoutComments(yml)
       uses       = body.linesIterator.map(_.trim.stripPrefix("- ")).toSet
       if runsSbt(yml) || sbtActions.exists(action => uses(s"uses: ./$action"))
-    } yield (s"$file: $job", body)
+    yield (s"$file: $job", body)
     sbtJobs.size should be >= 15
     sbtJobs.collect { case (job, body) if !setups.exists(body.contains) => job } shouldBe empty
   }
@@ -77,11 +77,11 @@ class OneSbtPathSpec extends AnyFlatSpec with Matchers {
       .filterNot(p => p.startsWith("scripts/ci/sbt-guard") || p.endsWith("-test.sh"))
       .filter(p => p.endsWith(".yml") || p.endsWith(".sh") || !p.contains('.'))
     scripts.size should be > 50
-    val launches = for {
+    val launches = for
       path <- scripts
       line <- code(RepoFile.read(path))
       if OtherLaunch.findFirstIn(line).isDefined && !line.contains("sbt/setup-sbt@")
-    } yield s"$path: $line"
+    yield s"$path: $line"
     launches shouldBe empty
   }
 

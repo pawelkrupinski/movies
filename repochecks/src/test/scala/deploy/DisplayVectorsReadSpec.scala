@@ -82,9 +82,9 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
     (rows.map(_.vector).toSet -- vectorFiles) shouldBe empty
   }
 
-  for (row <- rows; client <- Clients) {
+  for row <- rows; client <- Clients do {
     val cell = row.cells(client)
-    if (isNotApplicable(cell)) {
+    if isNotApplicable(cell) then {
       s"${row.vector}'s $client cell" should "say why the client does not read it, and no test of the client does" in {
         withClue(s"${row.vector} for $client: n/a needs a reason of three words or more: ") {
           cell.stripPrefix("n/a:").trim.split("\\s+").length should be >= 3
@@ -95,7 +95,7 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
       s"${row.vector}'s $client cell" should "list reader files in the client's trees that load the vector" in {
         val files = readerFiles(cell)
         files should not be empty
-        for (file <- files) {
+        for file <- files do {
           withClue(s"$file of $client: ") {
             sources(client).find(entry => entry._1.toString == file || entry._1.toString.endsWith("/" + file)).map(_._2) match {
               case Some(text) => loads(text, row.vector) shouldBe true

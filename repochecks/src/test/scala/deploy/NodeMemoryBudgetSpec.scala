@@ -92,11 +92,11 @@ class NodeMemoryBudgetSpec extends AnyFlatSpec with Matchers {
   private def parseMib(raw: String): Int = NodePods.Memory.parse(raw)
 
   private lazy val requests: Seq[((String, String), Int)] =
-    for (tier <- Tiers; cc <- Countries) yield (tier, cc) -> requestedMib(tier, cc)
+    for tier <- Tiers; cc <- Countries yield (tier, cc) -> requestedMib(tier, cc)
 
   "every deployed tier and country" should "declare its own memory request rather than inheriting one" in {
     requests.map(_._1) should contain theSameElementsAs
-      (for (tier <- Tiers; cc <- Countries) yield (tier, cc))
+      (for tier <- Tiers; cc <- Countries yield (tier, cc))
     all(requests.map(_._2)) should be > 0
   }
 
@@ -177,7 +177,7 @@ class NodeMemoryBudgetSpec extends AnyFlatSpec with Matchers {
    *  its doubled heap. */
   private def javaOpts(tier: String, cc: String): String = {
     val overlay = RepoFile.read(s"infra/kubernetes/$tier/overlays/$cc/patch.yaml")
-    if (overlay.contains("-Xmx")) overlay else RepoFile.read(s"infra/kubernetes/$tier/base/all.yaml")
+    if overlay.contains("-Xmx") then overlay else RepoFile.read(s"infra/kubernetes/$tier/base/all.yaml")
   }
 
   /** One `-XX:Name=<size>` / `-Xmx<size>` flag as mebibytes. */
@@ -185,7 +185,7 @@ class NodeMemoryBudgetSpec extends AnyFlatSpec with Matchers {
     val matched = s"$flag(\\d+)([mgMG])".r.findFirstMatchIn(opts)
       .getOrElse(fail(s"$tier/$cc's JAVA_OPTS declares no $flag"))
     val size = matched.group(1).toInt
-    if (matched.group(2).equalsIgnoreCase("g")) size * 1024 else size
+    if matched.group(2).equalsIgnoreCase("g") then size * 1024 else size
   }
 
   private def limitMib(tier: String, cc: String): Int = {
@@ -322,14 +322,14 @@ class NodeMemoryBudgetSpec extends AnyFlatSpec with Matchers {
   private def generations(tier: String, cc: String): (Int, Int) = {
     val opts = javaOpts(tier, cc)
     val heap = flagMib(opts, "-Xmx", tier, cc)
-    (heap, if (opts.contains("-Xmn")) flagMib(opts, "-Xmn", tier, cc) else heap / 3)
+    (heap, if opts.contains("-Xmn") then flagMib(opts, "-Xmn", tier, cc) else heap / 3)
   }
 
   /** web's `/data` emptyDir, as the pod actually gets it: the overlay's where it restates the
    *  volume, the base's otherwise. */
   private def scratchVolume(cc: String): String = {
     val overlay = RepoFile.read(s"infra/kubernetes/web/overlays/$cc/patch.yaml")
-    val source  = if (overlay.contains("emptyDir:")) overlay else RepoFile.read("infra/kubernetes/web/base/all.yaml")
+    val source  = if overlay.contains("emptyDir:") then overlay else RepoFile.read("infra/kubernetes/web/base/all.yaml")
     RepoFile.block(source, "emptyDir")
   }
 

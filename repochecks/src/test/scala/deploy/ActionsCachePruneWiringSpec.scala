@@ -28,7 +28,7 @@ class ActionsCachePruneWiringSpec extends AnyFlatSpec with Matchers {
     prune should include ("workflow_run:")
     prune should include ("types: [completed]")
     prune should include ("branches: [main]")
-    for (name <- CacheSavers) withClue(s"$name: ") {
+    for name <- CacheSavers do withClue(s"$name: ") {
       prune should include (s"- $name\n")
       RepoFile.workflows().exists(f => RepoFile.read(f.getPath).linesIterator.contains(s"name: $name")) shouldBe true
     }

@@ -25,10 +25,10 @@ class CiImageMirrorSpec extends AnyFlatSpec with Matchers {
   }
 
   "every workflow job container" should "be a mirrored image" in {
-    val images = for {
+    val images = for
       file <- RepoFile.workflows()
       hit  <- """(?m)^\s*container:\s*([^\s{#]+)\s*$""".r.findAllMatchIn(RepoFile.read(file.getPath))
-    } yield s"${file.getName}: ${hit.group(1)}"
+    yield s"${file.getName}: ${hit.group(1)}"
     images should not be empty
     all(images.map(_.dropWhile(_ != ' ').trim)) should startWith(Mirror)
   }

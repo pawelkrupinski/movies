@@ -55,7 +55,7 @@ class PreflightWiringSpec extends AnyFlatSpec with Matchers {
   private def secretsRead(job: String): Set[String] = {
     val called = job.linesIterator.map(_.trim).collectFirst { case s"uses: ./$path.yml" => s"$path.yml" }
     val inherited =
-      if (job.linesIterator.exists(_.trim == "secrets: inherit")) called.map(p => secretsNamed(RepoFile.read(p))).getOrElse(Set.empty)
+      if job.linesIterator.exists(_.trim == "secrets: inherit") then called.map(p => secretsNamed(RepoFile.read(p))).getOrElse(Set.empty)
       else Set.empty
     secretsNamed(job) ++ inherited
   }
@@ -85,7 +85,7 @@ class PreflightWiringSpec extends AnyFlatSpec with Matchers {
       }
     }
 
-    if (androidLicence) it should "check the Android SDK licence the build's SDK set-up leaves" in {
+    if androidLicence then it should "check the Android SDK licence the build's SDK set-up leaves" in {
       preflight should include("--android-sdk-licence")
       preflight should include("android-actions/setup-android")
     }
@@ -93,7 +93,7 @@ class PreflightWiringSpec extends AnyFlatSpec with Matchers {
     // Android #526 (run 46803645184): preflight's `packages: platform-tools` downloaded adb on ci-runner, the
     // transfer arrived damaged ("Error on ZipFile unknown archive") and the licence check never ran. The check
     // needs only sdkmanager, which the action installs before any package: a preflight downloads nothing more.
-    if (androidLicence) it should "install no SDK package in its preflight: the licence check needs only sdkmanager" in {
+    if androidLicence then it should "install no SDK package in its preflight: the licence check needs only sdkmanager" in {
       val packages = preflight.linesIterator.map(_.trim)
         .dropWhile(!_.contains("android-actions/setup-android")).drop(1)
         .takeWhile(line => !line.startsWith("- ")).collectFirst { case s"packages: $value" => value.trim }

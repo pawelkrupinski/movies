@@ -17,7 +17,7 @@ class SbtTargetCacheJarsSpec extends AnyFlatSpec with Matchers {
   "every sbt target cache in CI" should "exclude the packaged jars" in {
     val caching = RepoFile.ciFiles().filter(p => RepoFile.read(p).linesIterator.exists(_.trim == TargetGlob))
     caching should not be empty
-    for (p <- caching) {
+    for p <- caching do {
       val lines   = RepoFile.read(p).linesIterator.map(_.trim).toVector
       val targets = lines.count(_ == TargetGlob)
       withClue(s"$p: $targets `$TargetGlob` path(s), ")(lines.count(_ == JarsOut) shouldBe targets)

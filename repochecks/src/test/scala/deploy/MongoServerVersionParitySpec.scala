@@ -78,17 +78,17 @@ class MongoServerVersionParitySpec extends AnyFlatSpec with Matchers {
   "every CI job starting mongod" should s"run on $MongoRunner, whose kernel mongod $productionVersion starts on" in {
     // the whole expression to its line's last `}}`: a `format('["{0}", ...]')` holds a `}` of its own (precommit-check's rest)
     val RunsOn = """runs-on:\s*(\$\{\{.*}}|\S+)""".r.unanchored
-    val wrong = for {
+    val wrong = for
       file        <- RepoFile.workflows()
       yml          = RepoFile.withoutComments(RepoFile.read(file.getPath))
       jobs         = RepoFile.jobs(yml)
       (name, job) <- jobs
       if MongoStarts.exists(job.contains)
       runner       = planned(jobs, job match { case RunsOn(r) => r.trim; case _ => "<none>" })
-      ok           = if (runner.contains("inputs.runner")) RepoFile.block(yml, "runner").contains(s"default: $MongoRunner")
+      ok           = if runner.contains("inputs.runner") then RepoFile.block(yml, "runner").contains(s"default: $MongoRunner")
                      else RunnerLabel(runner, OnGitHub) == MongoRunner
       if !ok
-    } yield s"${file.getName}: $name ($runner)"
+    yield s"${file.getName}: $name ($runner)"
 
     // Every caller's `runner:` for a leg, as github.com evaluates it (a dispatch naming none). One that passes a needed
     // job's output on is that job's `runner:` output, a line of its own here.

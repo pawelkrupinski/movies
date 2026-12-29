@@ -50,7 +50,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     val jobs = RepoFile.jobs(yml(file))
     jobs.toSeq.flatMap((name, job) => Call.findFirstMatchIn(job).map { m =>
       val passed =
-        if (!job.linesIterator.exists(_.trim == "with:")) Map.empty[String, String]
+        if !job.linesIterator.exists(_.trim == "with:") then Map.empty[String, String]
         else RepoFile.block(job, "with").linesIterator.drop(1).map(l => WorkflowText.stripComment(l).trim)
           .collect { case s"$key:$value" if value.trim.nonEmpty => key.trim -> planned(jobs, value.trim) }.toMap
       (name, m.group(1), passed)
@@ -72,7 +72,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
       // -- split only where the phases' labels differ, so a job they agree on keeps its one key
       val perPhase = Seq("convergence", "order-independence")
         .map(phase => phase -> RunnerLabel(runner, at.copy(matrix = Map("phase" -> phase))))
-      if (perPhase.map(_._2).distinct.size == 1) Seq(job -> perPhase.head._2)
+      if perPhase.map(_._2).distinct.size == 1 then Seq(job -> perPhase.head._2)
       else perPhase.map((phase, label) => s"$job [$phase]" -> label)
     } ++
       calls(file).flatMap { (job, callee, passed) =>
@@ -125,7 +125,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     // scripts/ci/measure-lane.sh writes the lane step's label: movies-red-fix or movies-landing where ci-runner's
     // scheduler serves the lanes (runner_scheduling MEASURE_LANES), movies-measure otherwise; main never reads it
     val drift = ctx("refs/heads/measure/agent/abc-123-drift-x")
-    for (lane <- Seq("movies-red-fix", "movies-landing"))
+    for lane <- Seq("movies-red-fix", "movies-landing") do
       legRunner(drift.copy(steps = Map("lane.label" -> lane)), "identity-takes.yml") shouldBe lane
     legRunner(ctx(RunnerLabel.Main).copy(steps = Map("lane.label" -> "movies-landing")), "identity-takes.yml") shouldBe "ubuntu-22.04"
   }
@@ -182,7 +182,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     withClue("off ci-runner: ")(jobs.filterNot((j, l) => NeedsHosted(j) || l == "movies" || l == "movies-measure") shouldBe empty)
     withClue("needs a hosted machine: ")(jobs.filter((j, _) => NeedsHosted(j)).filterNot((_, l) => Hosted(l)) shouldBe empty)
     // the recording's and the verify's convergence legs: measurement slots
-    for (f <- Seq("record-scrape-fixtures.yml", "verify-scrape-recording.yml")) {
+    for f <- Seq("record-scrape-fixtures.yml", "verify-scrape-recording.yml") do {
       val runner = RepoFile.block(RepoFile.jobs(yml(f))("preflight"), "outputs").linesIterator.map(_.trim)
         .collectFirst { case l if l.startsWith("runner:") => l.drop("runner:".length).trim }.get
       withClue(s"$f: ")(RunnerLabel(runner, onMain) shouldBe "movies-measure")

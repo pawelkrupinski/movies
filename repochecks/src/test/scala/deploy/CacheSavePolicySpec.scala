@@ -58,11 +58,11 @@ class CacheSavePolicySpec extends AnyFlatSpec with Matchers {
     step.map(_.trim.stripPrefix("- ")).find(_.startsWith("if:")).getOrElse("")
 
   "every CI step that can save a large cache family" should "run on main only" in {
-    val saving = for {
+    val saving = for
       p    <- RepoFile.ciFiles()
       step <- steps(RepoFile.read(p))
       if savesLarge(step)
-    } yield p -> step
+    yield p -> step
     // The sbt target cache's two saving steps, the dependency cache's one, the JDK's and actionlint's, at least.
     saving.size should be >= 5
     val (excepted, policed) = saving.partition((p, step) =>
@@ -70,7 +70,7 @@ class CacheSavePolicySpec extends AnyFlatSpec with Matchers {
     withClue("ci.yml's `deps` job saves for its run's rows, only on a miss: ") {
       excepted.map((_, step) => ifLine(step)) shouldBe Seq(RunScopedSave._3)
     }
-    for ((p, step) <- policed)
+    for (p, step) <- policed do
       withClue(s"$p: a step saving ${LargePaths.mkString(", ")} runs on `${ifLine(step)}`, ") {
         ifLine(step) should include(MainOnly)
       }

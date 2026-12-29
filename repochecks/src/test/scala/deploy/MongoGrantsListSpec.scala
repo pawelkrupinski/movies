@@ -37,10 +37,10 @@ class MongoGrantsListSpec extends AnyFlatSpec with Matchers {
     // so a hand-written list is still caught by the rest of it.
     val corpora = MongoGrantsList.countryDatabases.filter(_.contains("_")).toSet
     val literal = "\"(kinowo_[a-z]{2})\"".r
-    val named = for {
+    val named = for
       (path, text) <- nix
       found        <- literal.findAllMatchIn(text).map(_.group(1)) if corpora.contains(found)
-    } yield s"$path: \"$found\""
+    yield s"$path: \"$found\""
     withClue("read the list with `(lib.importJSON ../../files/country-databases.json).databases`: ") {
       named shouldBe empty
     }

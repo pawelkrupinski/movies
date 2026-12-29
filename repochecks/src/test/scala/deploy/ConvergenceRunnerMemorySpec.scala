@@ -61,7 +61,7 @@ class ConvergenceRunnerMemorySpec extends AnyFlatSpec with Matchers {
    *  takes the setup's fallback, as country-convergence-leg.yml hands it. */
   private def tmpfsCacheGb(row: Map[String, String]): Double = row.get("mongo-cache-gb").map(gb).getOrElse(defaultCacheGb.max)
   private def diskCacheGb(row: Map[String, String]): Double =
-    if (row.get("mongo-tmpfs-order").contains("false")) tmpfsCacheGb(row) max defaultCacheGb.max else tmpfsCacheGb(row)
+    if row.get("mongo-tmpfs-order").contains("false") then tmpfsCacheGb(row) max defaultCacheGb.max else tmpfsCacheGb(row)
   private lazy val wiredTigerGb: Seq[Double] = defaultCacheGb ++ rows.map(tmpfsCacheGb)
 
   // Germany's recording holds the boot AND its three order passes in one JVM (`order: ''`, the whole `convergenceGermany`),
@@ -72,7 +72,7 @@ class ConvergenceRunnerMemorySpec extends AnyFlatSpec with Matchers {
   // row still holds all THREE passes in one JVM (they share one live answer per request, SharedLiveAnswers): at 4g it ran
   // at the ceiling every night (2-6 full collections from 2026-11-23 on) and died of OutOfMemoryError in Record scrape
   // fixtures #232, whose passes sat 30 minutes in live fallbacks. The row's heap is the country's, so its boot row gets it too.
-  for (country <- Seq("germany", "united-kingdom"))
+  for country <- Seq("germany", "united-kingdom") do
     s"the $country recording" should "have the heap three order passes in one JVM need, and fit the runner with it" in {
       val recording = RepoFile.read(".github/workflows/record-scrape-fixtures.yml")
       val heap = s"""country: $country,[^}]*\\bheap: (\\d+g)""".r.findFirstMatchIn(recording).map(_.group(1)).getOrElse(fail(s"no $country row"))

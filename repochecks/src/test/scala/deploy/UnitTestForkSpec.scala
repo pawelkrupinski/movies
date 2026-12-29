@@ -18,7 +18,7 @@ class UnitTestForkSpec extends AnyFlatSpec with Matchers {
     val from = buildSbt.indexOf(s"lazy val $name = (project")
     withClue(s"build.sbt defines no project $name: ")(from should be >= 0)
     val to = buildSbt.indexOf("\nlazy val ", from + 1)
-    buildSbt.substring(from, if (to < 0) buildSbt.length else to)
+    buildSbt.substring(from, if to < 0 then buildSbt.length else to)
   }
 
   /** Play forks web's Test JVM on its own (PlayScala's default), in web/: it takes the options alone. */
@@ -29,7 +29,7 @@ class UnitTestForkSpec extends AnyFlatSpec with Matchers {
       .map(_.stripSuffix("/Test/test")).toSeq
     modules should contain allElementsOf ForkedByPlay
     modules.foreach { module =>
-      val wiring = if (ForkedByPlay(module)) """ForkedTests\.options\(Test, heap = "\d+[mg]"\)""" else """ForkedTests\.settings\(Test, heap = "\d+[mg]"\)"""
+      val wiring = if ForkedByPlay(module) then """ForkedTests\.options\(Test, heap = "\d+[mg]"\)""" else """ForkedTests\.settings\(Test, heap = "\d+[mg]"\)"""
       withClue(s"$module: ")(project(module) should include regex wiring)
     }
   }

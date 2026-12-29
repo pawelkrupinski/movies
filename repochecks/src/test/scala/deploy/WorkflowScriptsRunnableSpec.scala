@@ -265,8 +265,8 @@ object WorkflowScriptsRunnableSpec {
   /** A one-line YAML value as YAML reads it: single-quoted with `''` for a quote, double-quoted with backslash escapes;
    *  anything else as it is. */
   def yamlScalar(value: String): String =
-    if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) value.drop(1).dropRight(1).replace("''", "'")
-    else if (value.length >= 2 && value.startsWith("\"") && value.endsWith("\""))
+    if value.length >= 2 && value.startsWith("'") && value.endsWith("'") then value.drop(1).dropRight(1).replace("''", "'")
+    else if value.length >= 2 && value.startsWith("\"") && value.endsWith("\"") then
       value.drop(1).dropRight(1).replace("\\\"", "\"").replace("\\\\", "\\")
     else value
 
@@ -288,7 +288,7 @@ object WorkflowScriptsRunnableSpec {
       script: Script,
       firstLine: String => Option[String] = firstLineOnDisk,
   ): Seq[String] = script.references.flatMap { (_, ref) =>
-    val verb = if (ref.use == Use.Run) "runs" else "reads"
+    val verb = if ref.use == Use.Run then "runs" else "reads"
     val at   = s"${script.from}: line ${ref.line} $verb ${ref.path}"
     val repoPath = ref.path.stripPrefix(BootstrapCheckout)
     modes.get(repoPath) match {
@@ -309,13 +309,13 @@ object WorkflowScriptsRunnableSpec {
     def indentOf(line: String) = line.takeWhile(_ == ' ').length
     val lines   = RepoFile.withoutComments(job).linesIterator.toVector
     val stepsAt = lines.indexWhere(_.trim == "steps:")
-    if (stepsAt < 0) Seq.empty
+    if stepsAt < 0 then Seq.empty
     else {
       val body = lines.drop(stepsAt + 1).takeWhile(l => l.trim.isEmpty || indentOf(l) > indentOf(lines(stepsAt)))
       body.find(_.trim.startsWith("- ")).map(indentOf).toSeq.flatMap { dash =>
         body
           .foldLeft(Vector.empty[Vector[String]]) { (steps, line) =>
-            if (line.trim.startsWith("- ") && indentOf(line) == dash) steps :+ Vector(line)
+            if line.trim.startsWith("- ") && indentOf(line) == dash then steps :+ Vector(line)
             else steps.lastOption.fold(steps)(last => steps.init :+ (last :+ line))
           }
           .map(_.mkString("\n"))
@@ -339,7 +339,7 @@ object WorkflowScriptsRunnableSpec {
         val key    = lines(at).takeWhile(_ == ' ').length
         val inline = lines(at).trim.stripPrefix("sparse-checkout:").replaceAll("""\s+#.*$""", "").trim
         val listed =
-          if (inline.startsWith("|") || inline.startsWith(">"))
+          if inline.startsWith("|") || inline.startsWith(">") then
             lines.drop(at + 1).takeWhile(l => l.trim.isEmpty || l.takeWhile(_ == ' ').length > key).map(_.trim)
           else Vector(yamlScalar(inline))
         Some(listed.filter(_.nonEmpty))
@@ -356,7 +356,7 @@ object WorkflowScriptsRunnableSpec {
         case (Some(s"actions/checkout@$_"), Some(entries)) =>
           val nonCone = value(step, "sparse-checkout-cone-mode").map(yamlScalar).exists(!_.equalsIgnoreCase("true"))
           val notDirectories =
-            if (value(step, "repository").nonEmpty) Seq.empty
+            if value(step, "repository").nonEmpty then Seq.empty
             else entries.filterNot(entry => !entry.startsWith("/") && isDirectory(entry))
           Option.when(nonCone)(s"$from: a non-cone sparse checkout (${entries.mkString(", ")}), which needs .git/info " +
             "from the runner's git template: leave sparse-checkout-cone-mode out").toSeq ++

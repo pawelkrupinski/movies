@@ -64,8 +64,8 @@ object ShellCommands {
     var wrapperSkip                          = 0 // words still to skip after a wrapper (timeout's duration)
 
     def resolve(word: String): Option[String] =
-      if (word == Root.dropRight(1) || word.startsWith(Root)) normalise(word.drop(Root.length - 1))
-      else dirs.head.flatMap(base => normalise(if (base.isEmpty) word else s"$base/$word"))
+      if word == Root.dropRight(1) || word.startsWith(Root) then normalise(word.drop(Root.length - 1))
+      else dirs.head.flatMap(base => normalise(if base.isEmpty then word else s"$base/$word"))
 
     def separator(): Unit = {
       atStart = true; skipToSeparator = false; interpreterOf = None; cdPending = false; wrapperSkip = 0
@@ -73,20 +73,20 @@ object ShellCommands {
 
     tokens.foreach {
       case Op(op, _) if expectPattern =>
-        if (op == ")") { expectPattern = false; separator() }
+        if op == ")" then { expectPattern = false; separator() }
       case Word(w, _, _) if expectPattern =>
-        if (w == "esac") { expectPattern = false; caseDepth -= 1; separator() }
+        if w == "esac" then { expectPattern = false; caseDepth -= 1; separator() }
       case Op(">" | "<", _) => redirectNext = true
       case Op("\n" | ";" | "&&" | "||" | "|" | "&" | "|&", _) => separator()
-      case Op(";;" | ";&" | ";;&", _) => separator(); if (caseDepth > 0) expectPattern = true
+      case Op(";;" | ";&" | ";;&", _) => separator(); if caseDepth > 0 then expectPattern = true
       case Op("(" | "$(", _) =>
         dirs = dirs.head :: dirs; closers = "subshell" :: closers; separator()
       case Op(")", _) =>
-        if (closers.nonEmpty) { closers = closers.tail; if (dirs.tail.nonEmpty) dirs = dirs.tail }
+        if closers.nonEmpty then { closers = closers.tail; if dirs.tail.nonEmpty then dirs = dirs.tail }
         separator(); atStart = false
       case Op("`", _) =>
-        if (!backtick) { dirs = dirs.head :: dirs; separator() }
-        else { if (dirs.tail.nonEmpty) dirs = dirs.tail; separator(); atStart = false }
+        if !backtick then { dirs = dirs.head :: dirs; separator() }
+        else { if dirs.tail.nonEmpty then dirs = dirs.tail; separator(); atStart = false }
         backtick = !backtick
       case Op(_, _) => ()
       case Word(_, _, _) if redirectNext => redirectNext = false
@@ -94,30 +94,30 @@ object ShellCommands {
       case Word(w, false, _) if cdPending && w.startsWith("-") && w != "-" => () // cd -P
       case Word(w, dynamic, _) if cdPending =>
         cdPending = false; skipToSeparator = true
-        val target = if (dynamic || w == "-" || w.startsWith("/") || w.startsWith("~")) None else resolve(w)
-        dirs = (if (dynamic && computedCdIsRoot) Some("") else target) :: dirs.tail
+        val target = if dynamic || w == "-" || w.startsWith("/") || w.startsWith("~") then None else resolve(w)
+        dirs = (if dynamic && computedCdIsRoot then Some("") else target) :: dirs.tail
       case Word(w, dynamic, line) if interpreterOf.nonEmpty =>
-        if (InlineFlags(w)) { interpreterOf = None; skipToSeparator = true }
-        else if (w.startsWith("-")) ()
+        if InlineFlags(w) then { interpreterOf = None; skipToSeparator = true }
+        else if w.startsWith("-") then ()
         else {
           interpreterOf = None; skipToSeparator = true
-          if (!dynamic && checkable(w)) resolve(w).foreach(p => out += Reference(p, Use.Read, line))
+          if !dynamic && checkable(w) then resolve(w).foreach(p => out += Reference(p, Use.Read, line))
         }
       case Word(w, dynamic, line) if atStart =>
-        if (wrapperSkip > 0) wrapperSkip -= 1
-        else if (w.startsWith("-") && !dynamic) ()
-        else if (Keywords(w) || (!dynamic && w.matches("[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*])?\\+?=.*"))) ()
-        else if (dynamic && w.matches("[A-Za-z_][A-Za-z0-9_]*\\+?=.*")) ()
-        else if (w == "esac") caseDepth = (caseDepth - 1).max(0)
-        else if (w == "case") { caseDepth += 1; skipToSeparator = true; expectPattern = true; atStart = false }
-        else if (w == "for" || w == "select") skipToSeparator = true
-        else if (w == "timeout") wrapperSkip = 1
-        else if (Wrappers(w)) ()
-        else if (w == "cd" || w == "pushd") { atStart = false; cdPending = true }
-        else if (Interpreters(w)) { atStart = false; interpreterOf = Some(w -> line) }
+        if wrapperSkip > 0 then wrapperSkip -= 1
+        else if w.startsWith("-") && !dynamic then ()
+        else if Keywords(w) || (!dynamic && w.matches("[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*])?\\+?=.*")) then ()
+        else if dynamic && w.matches("[A-Za-z_][A-Za-z0-9_]*\\+?=.*") then ()
+        else if w == "esac" then caseDepth = (caseDepth - 1).max(0)
+        else if w == "case" then { caseDepth += 1; skipToSeparator = true; expectPattern = true; atStart = false }
+        else if w == "for" || w == "select" then skipToSeparator = true
+        else if w == "timeout" then wrapperSkip = 1
+        else if Wrappers(w) then ()
+        else if w == "cd" || w == "pushd" then { atStart = false; cdPending = true }
+        else if Interpreters(w) then { atStart = false; interpreterOf = Some(w -> line) }
         else {
           atStart = false; skipToSeparator = true
-          if (!dynamic && w.contains('/') && checkable(w)) resolve(w).foreach(p => out += Reference(p, Use.Run, line))
+          if !dynamic && w.contains('/') && checkable(w) then resolve(w).foreach(p => out += Reference(p, Use.Run, line))
         }
       case Word(_, _, _) => ()
     }
@@ -164,9 +164,9 @@ object ShellCommands {
     val out     = mutable.ArrayBuffer.empty[String]
     var ending: List[String] = Nil
     lines.foreach { line =>
-      if (ending.nonEmpty) {
+      if ending.nonEmpty then {
         out += ""
-        if (line.trim == ending.head) ending = ending.tail
+        if line.trim == ending.head then ending = ending.tail
       } else {
         out += line
         ending = Heredoc.findAllMatchIn(line.replace("<<<", "   ")).map(_.group(2)).toList
@@ -183,57 +183,57 @@ object ShellCommands {
     var line    = 1
     var i       = 0
     def end(): Unit = {
-      if (started) out += Word(word.toString, dynamic, line)
+      if started then out += Word(word.toString, dynamic, line)
       word.clear(); dynamic = false; started = false
     }
     def op(s: String): Unit = { end(); out += Op(s, line); i += s.length }
     def closing(from: Int, open: Char, close: Char): Int = { // index just past the matching close
       var depth = 0; var j = from
-      while (j < text.length && !(text(j) == close && depth == 1)) {
-        if (text(j) == open) depth += 1 else if (text(j) == close) depth -= 1
-        if (text(j) == '\n') line += 1
+      while j < text.length && !(text(j) == close && depth == 1) do {
+        if text(j) == open then depth += 1 else if text(j) == close then depth -= 1
+        if text(j) == '\n' then line += 1
         j += 1
       }
       (j + 1).min(text.length)
     }
-    while (i < text.length) {
+    while i < text.length do {
       val c = text(i)
-      if (c == '\\' && i + 1 < text.length && text(i + 1) == '\n') { i += 2; line += 1 }
-      else if (c == '\\' && i + 1 < text.length) { word += text(i + 1); started = true; i += 2 }
-      else if (c == '\n') { op("\n"); line += 1 }
-      else if (c == ' ' || c == '\t' || c == '\r') { end(); i += 1 }
-      else if (c == '#' && !started) { while (i < text.length && text(i) != '\n') i += 1 }
-      else if (c == '\'') {
+      if c == '\\' && i + 1 < text.length && text(i + 1) == '\n' then { i += 2; line += 1 }
+      else if c == '\\' && i + 1 < text.length then { word += text(i + 1); started = true; i += 2 }
+      else if c == '\n' then { op("\n"); line += 1 }
+      else if c == ' ' || c == '\t' || c == '\r' then { end(); i += 1 }
+      else if c == '#' && !started then { while i < text.length && text(i) != '\n' do i += 1 }
+      else if c == '\'' then {
         val close = text.indexOf('\'', i + 1)
-        val until = if (close < 0) text.length else close
+        val until = if close < 0 then text.length else close
         val body  = text.substring(i + 1, until)
         line += body.count(_ == '\n'); word ++= body; started = true; i = until + 1
-      } else if (c == '"') {
+      } else if c == '"' then {
         var j = i + 1
-        while (j < text.length && text(j) != '"') { if (text(j) == '\\') j += 1; j += 1 }
+        while j < text.length && text(j) != '"' do { if text(j) == '\\' then j += 1; j += 1 }
         val body = text.substring(i + 1, j.min(text.length))
-        if (body.contains('$') || body.contains('`')) dynamic = true
+        if body.contains('$') || body.contains('`') then dynamic = true
         line += body.count(_ == '\n'); word ++= body; started = true; i = j + 1
-      } else if (text.startsWith("$((", i)) { dynamic = true; started = true; i = closing(i + 1, '(', ')') }
-      else if (text.startsWith("$(", i)) { if (started) dynamic = true; op("$(") }
-      else if (text.startsWith("<(", i) || text.startsWith(">(", i)) op("$(")
-      else if (text.startsWith("${{", i)) {
-        val close = text.indexOf("}}", i); dynamic = true; started = true; i = if (close < 0) text.length else close + 2
-      } else if (text.startsWith("${", i)) { dynamic = true; started = true; i = closing(i + 1, '{', '}') }
-      else if (c == '$') { dynamic = true; started = true; word += c; i += 1 }
-      else if (c == '`') op("`")
-      else if (Seq(";;&", ";;", ";&", "&&", "||", "|&", "&>>", "&>", ">>", ">&", "<&", "<<<").exists(text.startsWith(_, i))) {
+      } else if text.startsWith("$((", i) then { dynamic = true; started = true; i = closing(i + 1, '(', ')') }
+      else if text.startsWith("$(", i) then { if started then dynamic = true; op("$(") }
+      else if text.startsWith("<(", i) || text.startsWith(">(", i) then op("$(")
+      else if text.startsWith("${{", i) then {
+        val close = text.indexOf("}}", i); dynamic = true; started = true; i = if close < 0 then text.length else close + 2
+      } else if text.startsWith("${", i) then { dynamic = true; started = true; i = closing(i + 1, '{', '}') }
+      else if c == '$' then { dynamic = true; started = true; word += c; i += 1 }
+      else if c == '`' then op("`")
+      else if Seq(";;&", ";;", ";&", "&&", "||", "|&", "&>>", "&>", ">>", ">&", "<&", "<<<").exists(text.startsWith(_, i)) then {
         val o = Seq(";;&", ";;", ";&", "&&", "||", "|&", "&>>", "&>", ">>", ">&", "<&", "<<<").find(text.startsWith(_, i)).get
-        if (started && word.forall(_.isDigit) && (o.startsWith(">") || o.startsWith("<"))) { word.clear(); started = false }
-        op(if (o.exists("<>".contains(_))) ">" else o)
-        if (o == ">&" || o == "<&") () // the fd/target word follows and is skipped as the redirect target
-      } else if (c == '>' || c == '<') {
-        if (started && word.forall(_.isDigit)) { word.clear(); started = false }
-        if (text.startsWith("<<", i)) { end(); out += Op(">", line); i += 2; while (i < text.length && text(i) == '-') i += 1 }
+        if started && word.forall(_.isDigit) && (o.startsWith(">") || o.startsWith("<")) then { word.clear(); started = false }
+        op(if o.exists("<>".contains(_)) then ">" else o)
+        if o == ">&" || o == "<&" then () // the fd/target word follows and is skipped as the redirect target
+      } else if c == '>' || c == '<' then {
+        if started && word.forall(_.isDigit) then { word.clear(); started = false }
+        if text.startsWith("<<", i) then { end(); out += Op(">", line); i += 2; while i < text.length && text(i) == '-' do i += 1 }
         else op(">")
-      } else if (c == ';' || c == '|' || c == '&' || c == '(' || c == ')') op(c.toString)
+      } else if c == ';' || c == '|' || c == '&' || c == '(' || c == ')' then op(c.toString)
       else {
-        if ("*?[".contains(c)) dynamic = true
+        if "*?[".contains(c) then dynamic = true
         word += c; started = true; i += 1
       }
     }

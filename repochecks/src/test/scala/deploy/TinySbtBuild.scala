@@ -30,7 +30,7 @@ object TinySbtBuild {
     val ended   = sbt.waitFor(BootSeconds + seconds, TimeUnit.SECONDS)
     val endedAt = System.currentTimeMillis
     val took    = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime - started)
-    if (!ended) { sbt.descendants.iterator.asScala.foreach(_.destroyForcibly); sbt.destroyForcibly().waitFor() }
+    if !ended then { sbt.descendants.iterator.asScala.foreach(_.destroyForcibly); sbt.destroyForcibly().waitFor() }
     Run(ended, sbt.exitValue, endedAt, took, Files.readString(log))
   }
 }
