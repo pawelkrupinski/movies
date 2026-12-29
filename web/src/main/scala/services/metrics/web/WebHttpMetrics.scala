@@ -205,7 +205,7 @@ object WebHttpMetrics {
    *  Shared with [[WebRouteUsageMetrics.declareRoutes]] so the routes inventory and
    *  the per-request labels can never spell the same route two ways. */
   def readablePattern(generatedPath: String): String =
-    DynamicPart.replaceAllIn(generatedPath, m => ":" + m.group(1))
+    DynamicPart.replaceAllIn(generatedPath, m => s":${m.group(1)}")
 
   /** Clamp a client-supplied verb to the closed set above. */
   def methodLabel(method: String): String =

@@ -55,8 +55,8 @@ object JsonLineEncoder {
   private def addedFields(event: ILoggingEvent): Seq[(String, Any)] = {
     val context = Option(event.getLoggerContextVO).flatMap(vo => Option(vo.getPropertyMap)).fold(Seq.empty[(String, String)])(_.asScala.toSeq)
     val mdc     = Option(event.getMDCPropertyMap).fold(Seq.empty[(String, String)])(_.asScala.toSeq)
-    val pairs   = Option(event.getKeyValuePairs).fold(Seq.empty[(String, Any)])(_.asScala.toSeq.flatMap(pair =>
-      Option(pair.key).zip(Option(pair.value))))
+    val pairs   = Option(event.getKeyValuePairs).fold(Seq.empty[(String, AnyRef)])(_.asScala.toSeq.flatMap(pair =>
+      Option[String](pair.key).zip(Option[AnyRef](pair.value))))
     (context.filterNot((key, _) => ContextLeftOut(key)) ++ mdc ++ pairs)
       .filterNot((key, _) => Reserved(key))
   }
