@@ -60,4 +60,37 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
     FilmShape.reused(Some(venue), drafted.copy(inputs = 8L)).inputs shouldBe 8L
     FilmShape.reused(None, drafted) should be theSameInstanceAs drafted
   }
+
+  "a venue's inputs" should "be one hash of each listing's previous film, those films' priors and the pages, alike when they are and apart when any moved" in {
+    val previous = Seq(Some(FilmId("f1")), None)
+    val base     = VenueShape.inputs(previous, Seq(1, 2), pages = 3)
+    VenueShape.inputs(Seq(Some(FilmId("f1")), None), Seq(1, 2), pages = 3) shouldBe base
+    Seq(VenueShape.inputs(Seq(Some(FilmId("f2")), None), Seq(1, 2), pages = 3), VenueShape.inputs(previous, Seq(1, 3), pages = 3),
+      VenueShape.inputs(previous, Seq(1, 2), pages = 4), 0L).foreach(_ should not be base)
+  }
+
+  "drafts not written" should "be dropped, and only the records the last projection read stay worked out" in {
+    val shapes = FilmShapes()
+    val shape  = FilmShape(keys.toSet, keys, Map("Lalka" -> 2), Map(Multikino -> venue))
+    shapes.put(1L, shape)
+    shapes.discard()
+    shapes.commit(Scoped)
+    shapes.get(1L) shouldBe None
+    val held = shapes.priorsOf(FilmId("f1"), record("A", "B", "C"))
+    shapes.discard()
+    shapes.priorsOf(FilmId("f1"), record("A", "B", "C")) should be theSameInstanceAs held   // read by the last projection: kept
+    shapes.discard()
+    shapes.priorsOf(FilmId("f2"), record("A", "B", "C"))                                      // f1 not read by this one: let go
+    shapes.discard()
+    shapes.priorsOf(FilmId("f1"), record("A", "B", "C")) should not be theSameInstanceAs(held)
+  }
+
+  "drafts written" should "let go the records the last projection did not read" in {
+    val shapes = FilmShapes()
+    val held   = shapes.priorsOf(FilmId("f1"), record("A", "B", "C"))
+    shapes.commit(Scoped)
+    shapes.priorsOf(FilmId("f2"), record("A", "B", "C"))
+    shapes.commit(Scoped)
+    shapes.priorsOf(FilmId("f1"), record("A", "B", "C")) should not be theSameInstanceAs(held)
+  }
 }
