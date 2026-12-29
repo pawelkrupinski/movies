@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import services.identity.FilmTable.F
 import services.movies.SingleCountryNormalizer
-import services.identity.vocabulary.{Pin, PinClaim, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{Pin, PinClaim}
 import services.identity.measures.{EvidenceNode, IdentityMeasures, Listing}
 import services.identity.vocabulary.{NodeId, RateBounds, ResolverEdge}
 import models.TmdbId
@@ -22,14 +22,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
       Seq(models.Showtime(day.atTime(18, 0), None)), externalIds = ids), normalizer)
 
 
-  /** The stages over `listings` and a film table of `records`, and the voting over them. */
-  private final class Family(listings: Seq[Listing], records: Seq[F], tmdbNumbered: Boolean = true,
-                             calibration: IdentityCalibration = IdentityCalibration.resolver, pins: Seq[Pin] = Nil) {
-    val stages = new ResolveStages(listings, new FilmTable(records, normalizer, tmdbNumbered), normalizer,
-      ResolveInputs(PinConstraints(pins), calibration, TitleDecorations.None))
-    val voting = new ClusterVoting(stages.scoring, stages.families, stages.acceptance)
-    def node(l: Listing): EvidenceNode = stages.generation.nodes.find(_.listings.exists(_.key == l.key)).get
-  }
+  private type Family = StagedFamily
 
   /** UK "Notre-Dame de Paris", prod mirror 2026-11-07: Magic Lantern Tywyn's billing [107′] took the 1956 Hunchback alone
    *  and Leiston's "Ballet - Notre-Dame de Paris" withdrew it (a screen namesake of the house's work). The solver put it
