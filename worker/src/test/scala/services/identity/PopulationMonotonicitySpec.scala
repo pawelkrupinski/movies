@@ -331,29 +331,20 @@ object PopulationMonotonicitySpec {
     val chains     = large.indices.map(f => PopulationMonotonicity.chains(large(f), MurmurHash3.stringHash(large(f).head.sortKey).toLong, Chains, Steps))
     val chainTakes = resolving.chains(large, chains)
     Walked((latticeRows(small, latticeTakes) ++ chainRows(large, chains, chainTakes)).distinctBy(r => (r.venue, r.rawTitle)).sortBy(r => (r.rawTitle, r.venue)),
-      (latticeContract(small, latticeTakes) ++ chainContract(large, chains, chainTakes) ++ resolving.namesakeBreaches).distinct.sorted)
+      (latticeContract(small, latticeTakes) ++ chainContract(large, chains, chainTakes)).distinct.sorted)
   }
 
   /** The populations a walk resolves, each family's subsets and chains, both takes of each ([[PopulationMonotonicity.Subsets]]:
-   *  the rest of the slice fixed), and the namesake-ambiguous listings a kind (iii) rule decided in any of them
-   *  ([[RuleContract.namesakeBreaches]]). */
+   *  the rest of the slice fixed). */
   private final class PopulationResolving(replayed: ReplayedSlice, all: Seq[Listing], inputs: ResolveInputs, threads: Int) {
     import replayed.{lookups, reads, readsAt}
     private val subsets   = PopulationMonotonicity.Subsets.of(all, lookups, reads.normalizer, inputs)
-    private val namesakes = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-
-    def namesakeBreaches: Seq[String] = namesakes.asScala.toSeq
-
-    private def noteNamesakes(r: Resolution, stage: String): Unit =
-      RuleContract.namesakeBreaches(r).foreach { case (key, rule) => namesakes.add(s"${key.venue} | ${key.rawTitle}: namesake-ambiguous, decided by kind (iii) rule $rule [$stage]") }
 
     // both takes of `present` of `family`'s listings: the model's, and the final one -- the model's resolve, then a fresh
     // stage settled over it (Pending: None) -- each with the rule that decided it
     private def bothTakes(family: Seq[Listing], present: Seq[Listing]): BothTakes = {
       val model = subsets.resolve(family.map(_.key).toSet, present)
       val (r, pend) = settled(replayed.slice.recordedAt, readsAt, lookups, present, model)
-      noteNamesakes(model, "model")
-      noteNamesakes(r, "final")
       (present.flatMap(l => model.decisionOf.get(l.key).map(d => l.key -> Decided(PopulationMonotonicity.takeOf(d), DecidedBy.of(d, l.key)))).toMap,
         scripts.IdentityDrift.takesOf(r).map { case (k, t) => k -> Decided(Option.when(!pend(k))(t.film), r.decisionOf.get(k).fold("")(DecidedBy.of(_, k))) })
     }

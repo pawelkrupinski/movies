@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{Resolution, ResolverDecision}
+import services.identity.measures.ResolverDecision
 import services.identity.vocabulary.{RuleId, RuleKind}
 
 /**
@@ -19,7 +19,7 @@ import services.identity.vocabulary.{RuleId, RuleKind}
  * Nothing here decides a take: the contract is read by tests only. RuleContractSpec fails on a rule of a closed list with
  * no kind; the population walk (PopulationMonotonicitySpec, over every committed slice) fails on a rule it sees decide a
  * take with no kind, on a kind (i) or (ii) rule that reverses, on a flip only kind (i) and (ii) rules decided, and -- once
- * the model marks namesake-ambiguous listings (structural step 3, [[namesakeAmbiguous]]) -- on such a listing decided by a
+ * the model marks namesake-ambiguous listings (structural step 3) -- on such a listing decided by a
  * kind (iii) rule ([[mayDecideNamesakeAmbiguous]]).
  *
  * A declared pattern is an exact id, or an id with `*` for a part filled in at run time (a feed's name, a country, a
@@ -230,15 +230,6 @@ object RuleContract {
   /** May a rule of this id decide a namesake-ambiguous listing? Only a declared kind (i) or (ii) one: a namesake's take
    *  must not hang on which of its title's other listings are present. */
   def mayDecideNamesakeAmbiguous(ruleId: RuleId): Boolean = kindOf(ruleId).exists(_ != RuleKind.NonMonotone)
-
-  /** The listings of `resolution` the model marked NAMESAKE-AMBIGUOUS. None until structural step 3
-   *  (identity/namesake-ambiguous) lands: its `Resolution.namesakeAmbiguous` is read here then, and every check of the
-   *  contract (the population walk's, [[namesakeBreaches]]) holds it from that commit on. */
-  def namesakeAmbiguous(@scala.annotation.unused resolution: Resolution): Set[models.ListingKey] = Set.empty
-
-  /** The namesake-ambiguous listings of `resolution` a rule outside kinds (i) and (ii) decided: (listing, its rule). */
-  def namesakeBreaches(resolution: Resolution): Seq[(models.ListingKey, RuleId)] =
-    breachesAmong(namesakeAmbiguous(resolution), resolution.decisions)
 
   /** The `ambiguous` listings among `decisions`' members that a rule outside kinds (i) and (ii) decided: (listing, its rule). */
   def breachesAmong(ambiguous: Set[models.ListingKey], decisions: Seq[ResolverDecision]): Seq[(models.ListingKey, RuleId)] =

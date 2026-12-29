@@ -918,6 +918,5 @@ The recordings' whole resolve already read the stored set through the same relat
   the model's take and the final one, a kind (i) rule decides a listing one way wherever it decides it, and the
   populations kind (i)/(ii) rules decide hold no A -> B -> A. Green on main's slices; teeth: declaring `accept:*` and
   `pooled:*` monotone fails it on Heidelberg "Titans" (model and final) and Fishguard "Romeo and Juliet" (model).
-- **The namesake hook:** `RuleContract.namesakeAmbiguous(resolution)` is empty until structural step 3
-  (identity/namesake-ambiguous) lands; it then reads `Resolution.namesakeAmbiguous`, and the walk fails any such listing
-  a kind (iii) rule decided (`namesakeBreaches`).
+- **The namesake hook** (`RuleContract.namesakeAmbiguous` / `namesakeBreaches`, empty stubs until structural step 3) was
+  deleted 2026-12-29: `RuleContract.breachesAmong` is the check to wire when `Resolution.namesakeAmbiguous` lands.
