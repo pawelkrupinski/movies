@@ -33,8 +33,8 @@ class CopiedTitleDenialSpec extends AnyFlatSpec with Matchers {
     copied(denialsOf(Seq(rodychi(Some(2018))), rodychiFilms)(500)) shouldBe false
   }
 
-  // "Madoka Magica - The Movie: Rebellion" on a page feed whose copy shares nothing with the billing: the record shares two of its words
-  private val madokaFilms = Seq(F(600, "Mahou Shoujo Madoka Magica the Movie (Part 3): The Story of the Rebellion", 2013, "Akiyuki Shinbo", 116, 3.0))
+  // "Madoka Magica - The Movie: Rebellion" on a page feed whose copy shares nothing with the billing: the copy names the record (its original title), and the record shares two of the billing's words
+  private val madokaFilms = Seq(F(600, "Mahou Shoujo Madoka Magica the Movie (Part 3): The Story of the Rebellion", 2013, "Akiyuki Shinbo", 116, 3.0, original = Some("Hangyaku no Monogatari")))
   private val madoka = listing(Multikino, "Madoka Magica - The Movie: Rebellion", runtime = Some(116))
     .copy(originalTitle = Some("Hangyaku no Monogatari"), page = Some("https://www.kinoheld.de/film/madoka"))
 
