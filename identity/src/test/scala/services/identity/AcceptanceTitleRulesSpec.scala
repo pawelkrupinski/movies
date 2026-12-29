@@ -67,4 +67,17 @@ class AcceptanceTitleRulesSpec extends AnyFlatSpec with Matchers {
     rules.performedBeside(scored(Film("Straight Talk", year = Some(1920)), MeasuredListing("Straight Talk: A Tribute to Dolly Parton"), Some(1))) shouldBe None
     rules.performedBeside(scored(Film("Straight Talk"), MeasuredListing("Straight Talk"), Some(1))) shouldBe None
   }
+
+  "a record IMDb lists a billing's piece under" should "be taken only by more than one word of it, unless it is dated" in {
+    def titledBy(billing: String, titles: Set[String], year: Option[Int] = None) =
+      rules.titledByMoreThanAWord(scored(Film("Legacy", year = year), MeasuredListing(billing), Some(1)).copy(imdbTitled = titles))
+    // DE "Friday the 13th: Legacy", a fan film, is not Slade's undated "Legacy" IMDb lists under the billing's last word
+    titledBy("Friday the 13th: Legacy", Set("Legacy")) shouldBe false
+    titledBy("Friday the 13th: Legacy", Set("Legacy"), year = Some(2020)) shouldBe true
+    titledBy("Friday the 13th: Legacy", Set("Friday the 13th")) shouldBe true
+    titledBy("Spooked: Ringu", Set("Ring")) shouldBe false
+    titledBy("Legacy", Set("Legacy")) shouldBe true
+    titledBy("Legacy of Blood", Set("Legacy")) shouldBe true
+    titledBy("Friday the 13th: Legacy", Set.empty) shouldBe false
+  }
 }

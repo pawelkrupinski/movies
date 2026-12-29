@@ -85,7 +85,7 @@ private[identity] final class AcceptanceTitleRules {
   // one-word piece after another names an undated record only as many films' title does — DE "Friday the 13th:
   // Legacy", a fan film, is not David Slade's undated "Legacy" IMDb lists under its last word, while "Spooked: Ringu"
   // is the 1998 "Ring" and "Gina (Kurzfilm)" is "Gina"
-  private def titledByMoreThanAWord(scored: Scored): Boolean = scored.candidate.film.year.isDefined || scored.imdbTitled.exists { title =>
+  private[identity] def titledByMoreThanAWord(scored: Scored): Boolean = scored.candidate.film.year.isDefined || scored.imdbTitled.exists { title =>
     val words = IdentityMeasures.words(title)
     scored.listing.ownKeys(IdentityMeasures.key(title)) || words.sizeIs >= 2 ||
       scored.listing.ownForms.exists(_.words.startsWith(words))
