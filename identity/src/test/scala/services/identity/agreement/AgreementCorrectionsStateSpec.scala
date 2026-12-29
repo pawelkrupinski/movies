@@ -62,4 +62,23 @@ class AgreementCorrectionsStateSpec extends AnyFlatSpec with Matchers with Lalka
       pass.asked.toSet should not contain Question.Find(ImdbId("tt0000001"))
     }
   }
+
+  "A take's shape" should "be new only once the first pass is over, an inline ask is wired, and no correction or inline ask holds it" in {
+    val s       = PinnedStage(silent, lalkas, new InMemoryAgreementVerdicts, tmdb = Some(lalkas), posters = postersNaming1001(), askNow = (_, _) => ())
+    val p       = s.pipeline
+    val model   = decision()
+    val digest  = StoredCorrection.digestOf(model, listingOf)
+    def newShape = new CorrectionSource(p.evidence, p.candidates, p.verdicts, p.inline, model, listingOf, "k", digest, new AgreementPass(1L, 5)).newShape
+    p.inline.firstPass = true
+    val first = newShape
+    p.inline.firstPass = false
+    val fresh = newShape
+    p.inline.asked += digest
+    val asked = newShape
+    p.inline.asked -= digest
+    p.verdicts.file(StoredVerdict("k", digest, Map.empty, None, correction = Some(StoredCorrection(None, None, waiting = false))))
+    thePoint {
+      (first, fresh, asked, newShape) shouldBe ((false, true, false, false))
+    }
+  }
 }

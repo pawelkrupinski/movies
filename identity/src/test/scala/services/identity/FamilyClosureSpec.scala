@@ -60,4 +60,10 @@ class FamilyClosureSpec extends AnyFlatSpec with Matchers {
     FamilyClosure.crossings(FamilyClosure.families(listings), Seq(Edge("meda", "nowhere", must = false, "x"))).map(_.familyOfB) shouldBe
       Seq(None)
   }
+
+  "a union-find root" should "compress the path to it, so every set on the way points at the root afterwards" in {
+    val parent = scala.collection.mutable.HashMap("a" -> "a", "b" -> "a", "c" -> "b", "d" -> "c")
+    FamilyClosure.rootOf(parent, "d") shouldBe "a"
+    parent.toMap shouldBe Map("a" -> "a", "b" -> "a", "c" -> "a", "d" -> "a")
+  }
 }
