@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{KinoMuza, Multikino}
+import models.{KinoBulgarska, KinoMikro, KinoMuza, KinoOaza, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
@@ -27,5 +27,68 @@ class SourceCannotLinksSpec extends AnyFlatSpec with Matchers {
     thePoint {
       r.decisionOf(short.key).explanation.exists(_.contains("joined by same-title")) shouldBe true
     }
+  }
+
+  private def sourceLinks(family: StagedFamily) = {
+    val stages = family.stages
+    new SourceCannotLinks(stages.scoring, stages.families, stages.links, new ListingCannotLinks(stages.scoring, stages.families, stages.links))
+  }
+
+  // DE kinoheld: Kaminwerk's "Teenie Fasching" on Schweikart's "Fasching" (1939) -- the page's original title and director are that
+  // record's, copied onto it -- beside the venues Cineamo links to the 2001 "Teenie Fasching" (10m): a cluster pooling them
+  // would veto the linked film for every member (DE Bambi's "De Gaulle Zeit des Widerstands", recording 528).
+  private val fasching = Seq(F(10, "Teenie Fasching", 2001, "Anna Beispiel", 95, 5.0), F(11, "Fasching", 1939, "Hans Schweikart", 90, 1.0))
+  private val linkedFasching = fed(listing(KinoMikro, "Teenie Fasching"), "10m")
+  private val reusedFasching = listing(KinoBulgarska, "Teenie Fasching", None, Some("Hans Schweikart"))
+    .copy(originalTitle = Some("Fasching"), page = Some("https://www.kinoheld.de/film/teenie-fasching"))
+
+  "A page reusing another record's facts" should "deny the film a feed links to its namesake, unless either already holds a film of its own" in {
+    val family = new StagedFamily(Seq(linkedFasching, reusedFasching), fasching)
+    val (linked, other, film) = (family.node(linkedFasching), family.node(reusedFasching), TmdbId(10))
+    def denied(linkedFilm: Option[TmdbId], otherFilm: Option[TmdbId]) = sourceLinks(family).reusedPageDeniesLink(linked, other, linkedFilm, otherFilm)
+    denied(None, None) shouldBe true
+    denied(Some(film), None) shouldBe true
+    denied(Some(TmdbId(11)), None) shouldBe false
+    denied(None, Some(TmdbId(11))) shouldBe false
+    sourceLinks(family).reusedPageDeniesLink(other, linked, None, None) shouldBe false
+    // a page denying the link by its own dated billing is no reused page: its facts are its own
+    val dated  = listing(KinoBulgarska, "Teenie Fasching", Some(1990))
+    val datedFamily = new StagedFamily(Seq(linkedFasching, dated), fasching)
+    datedFamily.stages.families.denies(datedFamily.node(dated), film) shouldBe true
+    thePoint { sourceLinks(datedFamily).reusedPageDeniesLink(datedFamily.node(linkedFasching), datedFamily.node(dated), None, None) shouldBe false }
+  }
+
+  // DE Mal seh'n Kino's "THE THING WITH FEATHERS" {Anja Oelofse} carries the credit kinoheld copied from Oelofse's 24-minute short of
+  // that title, and is Southern's film beside the one the cluster holds (McCary's 2026): a copied credit with no year or running
+  // time beside it is no statement of the billing's own; one the billing's year fits too names the short it is.
+  private val feathers = Seq(F(1, "The Thing with Feathers", 2026, "Dave McCary", 100, 5.0), F(2, "The Thing with Feathers", 2023, "Anja Oelofse", 24, 1.0))
+
+  "A credit against the film the other node holds" should "deny it only as the node's own statement: a decided credit, or one its year or running time backs" in {
+    def denies(year: Option[Int], runtime: Option[Int], nodeFilm: Option[TmdbId] = None, held: Option[TmdbId] = Some(TmdbId(1)),
+               page: Option[String] = Some("https://www.kinoheld.de/film/the-thing-with-feathers")) = {
+      val credited = listing(KinoBulgarska, "THE THING WITH FEATHERS", year, Some("Anja Oelofse"), runtime).copy(page = page)
+      val family   = new StagedFamily(Seq(credited), feathers)
+      sourceLinks(family).creditDeniesHeld(family.node(credited), held, nodeFilm)
+    }
+    denies(None, None) shouldBe false
+    denies(None, None, page = None) shouldBe true                       // the venue's own page states its credit
+    denies(Some(2023), None) shouldBe true
+    denies(None, Some(24)) shouldBe true
+    denies(Some(2023), None, nodeFilm = Some(TmdbId(2))) shouldBe false
+    denies(Some(2023), None, held = None) shouldBe false
+    thePoint { denies(Some(2023), None, held = Some(TmdbId(2))) shouldBe false }
+  }
+
+  // DE "Eternity" (KeptOverruledApartSpec): Caligari's kept kinoheld listing of Freyne's film never joins the bare "Eternity" Cineamo links
+  // to it once the title's present sources (Zazie's, kinoheld's, crediting Meures) overrule that link.
+  "A kept listing" should "keep apart from a node whose feed link the present sources overrule, and from no other" in {
+    val linked = Seq(KinoMikro, KinoMuza, KinoBulgarska).map(v => fed(listing(v, "Eternity", Some(2025)), "1259102m")).take(2)
+    val kept   = ListingRetention.kept(listing(KinoOaza, "Eternity", Some(2025), Some("David Freyne"), Some(114)).copy(page = Some("https://www.kinoheld.de/film/eternity")))
+    val family = new StagedFamily(linked ++ Eternities.ofMeures :+ kept, Eternities.films)
+    val (keptNode, linkedNode, meuresNode) = (family.node(kept), family.node(linked.head), family.node(Eternities.ofMeures.head))
+    sourceLinks(family).keptBesideOverruled(keptNode, linkedNode) shouldBe true
+    sourceLinks(family).keptBesideOverruled(keptNode, meuresNode) shouldBe false
+    sourceLinks(family).keptBesideOverruled(keptNode, keptNode) shouldBe false
+    thePoint { sourceLinks(family).keptBesideOverruled(meuresNode, linkedNode) shouldBe false }
   }
 }
