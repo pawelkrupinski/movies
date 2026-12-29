@@ -2,7 +2,7 @@ package services.movies
 
 import models.Country
 
-import scala.concurrent.duration._
+import scala.concurrent.duration.*
 
 /** The United States' pipeline reaches a fixpoint.
  *

@@ -96,9 +96,9 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
       val changes = w.drainTold()
       val chained = changes.groupBy(_.listing).map { case (listing, cs) =>
         listing -> cs.foldLeft(before.get(listing)) { (state, c) =>
-          val from = if (c.moved) Some(c.before) else None
+          val from = if c.moved then Some(c.before) else None
           withClue(s"projection ${n + 1}, ${ListingKey.serialised(listing)}: $c told from $state: ")(from shouldBe state)
-          if (!c.moved) withClue(s"$c: ")(c.joined shouldBe clusterOf.getOrElse(listing, Set.empty).exists(m => m != listing && before.contains(m)))
+          if !c.moved then withClue(s"$c: ")(c.joined shouldBe clusterOf.getOrElse(listing, Set.empty).exists(m => m != listing && before.contains(m)))
           Some(c.after)
         }
       }
@@ -116,13 +116,13 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
    *  wall clock they defaulted to. Each stamp must be the wiring's own time. */
   "A cut-over Poland's rating refreshes" should "be stamped on the wiring's clock, the one the enqueuer reads" in {
     val (w, _) = booted
-    val stamps = for {
+    val stamps = for
       film   <- w.movieRepository.findAll()
       tmdbId <- film.record.tmdbId.toSeq
       kind   <- Seq(models.FreshnessKind.ImdbRating, models.FreshnessKind.RtRating,
                     models.FreshnessKind.McRating)
       at     <- w.freshnessStore.lastFetchedAt(kind.tmdbKey(tmdbId)).toSeq
-    } yield at
+    yield at
     stamps should not be empty
     stamps.distinct shouldBe Seq(w.clock.instant())
   }
@@ -149,7 +149,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
       w.detailEnrichers.groupBy(_.detailGroup).values.flatMap { group =>
         val pages = r.data.toSeq.collect { case (src, sd) if models.Source.cinemaOf(src).exists(c => group.exists(_.cinema == c)) =>
           services.cinemas.common.DetailEnricher.nativeRefOf(sd) }.flatten.distinct
-        if (pages.sizeIs > 1) pages else Nil
+        if pages.sizeIs > 1 then pages else Nil
       }
     }.toSet
     val readable   = paged.distinct.filter { case (e, page) =>

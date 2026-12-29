@@ -7,7 +7,7 @@ import services.titles.TitleNormalizer
 import tools.SpecClock.given
 
 import controllers.{CinemaShowtimes, FilmSchedule}
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -25,7 +25,7 @@ import java.time.{LocalDate, LocalDateTime}
  */
 class ServedOutputInvariantsSpec extends AnyFlatSpec with Matchers with StopsItsWirings with ReadsSharedFixtureBoot {
 
-  import ServedOutputInvariantsSpec._
+  import ServedOutputInvariantsSpec.*
 
   private def findings(cards: ServedCard*): Seq[String] =
     ServedOutputInvariants.violations(Country.Poland, SingleCountryNormalizer.titleNormalizer, cards).map(_.finding)

@@ -26,8 +26,8 @@ import tools.{Alongside, ArchiveReplayWiring, ConvergenceDiagnostics, Convergenc
 import java.time.{Instant, LocalDateTime}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.mutable
-import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Try}
 import services.cinemas.common.ListingLedger
 /**
@@ -160,7 +160,7 @@ abstract class CountryConvergenceBehaviour(
     // What the next leg's `fill` row fetches (country-convergence-leg.yml).
     missingFixtures.foreach(_.writeRefetches(MissingFixtures.refetchListOf(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))))
     // A recording's expired answers no failed refetch took back: nothing asks for them after the run.
-    if (!replaysRecording) EnrichmentFreshness.discardShelf(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))
+    if !replaysRecording then EnrichmentFreshness.discardShelf(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))
     missingFixtures.filterNot(_.isEmpty).foreach { m =>
       val report = s"${country.displayName} (identity model): enrichment the pipeline's tree does not hold, " +
         s"so these films went unrated here —\n${m.report(fixtureDirectory)}"
@@ -170,7 +170,7 @@ abstract class CountryConvergenceBehaviour(
     // What this leg asked each external service, for the job summary and Prometheus (scripts/ci/ci_http_calls.py).
     Try(tools.CiHttpCalls.write())
     // A comparison job opened no store (it replays nothing, and holds no TMDB key to open the enrichment one with).
-    if (harness.orderPassIn.isEmpty) {
+    if harness.orderPassIn.isEmpty then {
       enrichmentCacheStore.close()
       passStorages.toSeq.foreach(p => Try(p.close()))
       storage.close()
@@ -234,7 +234,7 @@ abstract class CountryConvergenceBehaviour(
    * never a guess.
    */
   private lazy val enrichmentCacheStore: FileEnrichmentCacheStore = {
-    if (configuration.tmdbApiKey.isEmpty)
+    if configuration.tmdbApiKey.isEmpty then
       throw new IllegalStateException(
         s"TMDB_API_KEY is not set, so ${country.displayName} would resolve nothing: TmdbClient.search " +
         "short-circuits on a missing key without reaching the fixture tree at all. Pass it inline — " +
@@ -243,7 +243,7 @@ abstract class CountryConvergenceBehaviour(
     // job, and an entry that ages out between the recording and a replay of it would turn
     // into a refused fetch the recording never saw.
     val beside = FileEnrichmentCacheStore.beside(fixtureRoot, fixtureDirectory)
-    if (replaysRecording) new FileEnrichmentCacheStore(beside, FileEnrichmentCacheStore.NeverExpires)
+    if replaysRecording then new FileEnrichmentCacheStore(beside, FileEnrichmentCacheStore.NeverExpires)
     else new FileEnrichmentCacheStore(beside)
   }
 
@@ -277,7 +277,7 @@ abstract class CountryConvergenceBehaviour(
   private lazy val expireStaleFixtures: Int =
     // Never in a hermetic run, for the reason the store above never expires: the tree it
     // replays is the one the recorder left, whole, however old.
-    if (replaysRecording) 0
+    if replaysRecording then 0
     else step("expireStaleEnrichment")(
       EnrichmentFreshness.prune(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory))))
 
@@ -302,7 +302,7 @@ abstract class CountryConvergenceBehaviour(
   private lazy val enrichmentCache: EnrichmentCache = {
     val store   = enrichmentCacheStore
     val expired = expireStaleFixtures
-    if (expired > 0)
+    if expired > 0 then
       info(s"${country.displayName}: expired $expired recorded response(s) past their lifetime (at most " +
            s"${EnrichmentFreshness.Ttl.toDays}d) — they refetch and record fresh, or come back where the site fails")
     // Successes are never persisted here: `RecordingHttpFetch` already writes every
@@ -314,7 +314,7 @@ abstract class CountryConvergenceBehaviour(
     // recording is only a complete record of what the pipeline asked if it holds the
     // requests that failed as well as those that answered.
     val cache  = new EnrichmentCache(store, _root_.tools.Stopwatch.System, persistSuccesses = false,
-      transients = if (replaysRecording) EnrichmentCache.Transients.Replayed else EnrichmentCache.Transients.Recorded)
+      transients = if replaysRecording then EnrichmentCache.Transients.Replayed else EnrichmentCache.Transients.Recorded)
     val loaded = step("preloadEnrichmentCache")(cache.preload())
     info(s"${country.displayName}: enrichment cache preloaded with $loaded entries from ${store.root}")
     cache
@@ -340,7 +340,7 @@ abstract class CountryConvergenceBehaviour(
    *  the comparison job (`KINOWO_CONVERGENCE_ORDER_PASS_IN`) reads the two passes its row names and compares them here,
    *  as the row that replayed both did. */
   private lazy val passes: Seq[Int] = harness.orderPasses.fold(0 until Passes: Seq[Int]) { chosen =>
-    val least = if (harness.orderPassOut.isDefined) 1 else 2
+    val least = if harness.orderPassOut.isDefined then 1 else 2
     require(chosen.indices.distinct.sizeIs >= least && chosen.indices.forall(i => i >= 0 && i < Passes),
       s"KINOWO_CONVERGENCE_ORDER_PASSES names ${chosen.indices.mkString(",")}: a row needs $least distinct pass(es) of 0..${Passes - 1}")
     chosen.indices.distinct
@@ -623,7 +623,7 @@ abstract class CountryConvergenceBehaviour(
    *  rules and chasing an HTTP failure. */
   private def ratingsGivenTmdbId(corpus: Seq[StoredMovieRecord]): String = {
     val resolved = corpus.map(_.record).filter(_.tmdbId.isDefined)
-    if (resolved.isEmpty) "no films resolved a tmdbId"
+    if resolved.isEmpty then "no films resolved a tmdbId"
     else {
       def rate(label: String, predicate: MovieRecord => Boolean): String = {
         val n = resolved.count(predicate)
@@ -656,7 +656,7 @@ abstract class CountryConvergenceBehaviour(
       .sorted
     val shown = unresolved.take(UnresolvedFilmsReported)
     s"${unresolved.size} film(s) with no tmdbId" +
-      (if (unresolved.isEmpty) "" else s"; first ${shown.size}: ${shown.mkString(" | ")}")
+      (if unresolved.isEmpty then "" else s"; first ${shown.size}: ${shown.mkString(" | ")}")
   }
 
   /** Boot the corpus to the steady state production reaches — projections until one is taken and writes
@@ -669,7 +669,7 @@ abstract class CountryConvergenceBehaviour(
       // state, bounded, and says how long it took: a model that never gets there fails the claims.
       val further = step("settleCutover")(settleToRest(w))
       info(s"${country.displayName}: identity projection at rest after " +
-        (if (further < 0) s"MORE than ${CutoverSettleProjections + 1} projections" else s"${further + 2} projection(s)"))
+        (if further < 0 then s"MORE than ${CutoverSettleProjections + 1} projections" else s"${further + 2} projection(s)"))
       step("project")(tools.WholeReconcile(w.readModelSweeper))
       step("reloadReadModel")(w.webReadModel.reload())
     }
@@ -767,7 +767,7 @@ abstract class CountryConvergenceBehaviour(
    *  ([[tools.ProdRetained]]): the model's input beyond the listings billed, resumed at its take-up as prod's is. None
    *  for a generated corpus, or a recording made before the capture. */
   private lazy val recordedRetained: Seq[services.identity.measures.Listing] =
-    if (!CorpusFixture.exists(corpusKey)) Nil
+    if !CorpusFixture.exists(corpusKey) then Nil
     else {
       val kept = tools.ProdRetained.readIn(CorpusFixture.pathFor(corpusKey).getParent, country.code)
       info(s"${country.displayName}: ${kept.size} kept listing(s) recorded beside the corpus")
@@ -779,7 +779,7 @@ abstract class CountryConvergenceBehaviour(
    *  tree it writes holds every answer its own model read. None for a generated corpus, or a recording made before the
    *  capture. */
   private lazy val recordedTmdbAnswers: Option[tools.ProdLookupInputs.Captured] =
-    if (!replaysRecording || !CorpusFixture.exists(corpusKey)) None
+    if !replaysRecording || !CorpusFixture.exists(corpusKey) then None
     else {
       val captured = tools.ProdLookupInputs.readFrom(CorpusFixture.pathFor(corpusKey).getParent.getParent, country.code)
       info(s"${country.displayName}: prod's TMDB store " + captured.fold("not recorded beside the corpus")(c => s"recorded beside the corpus: ${c.render}"))
@@ -787,7 +787,7 @@ abstract class CountryConvergenceBehaviour(
     }
 
   private lazy val realScrapeRows: Seq[models.ArchivedScrape] =
-    if (CorpusFixture.exists(corpusKey)) {
+    if CorpusFixture.exists(corpusKey) then {
       // The checked-in corpus. Preferred over the live read whenever it exists: it
       // needs no tunnel, costs milliseconds, and — unlike prod — does not move
       // under the test. Prod drifts as venues rescrape (the same Polish corpus
@@ -810,7 +810,7 @@ abstract class CountryConvergenceBehaviour(
     val rows  = step("fetchCorpusFromArchive")(
       source.findAll().filter(row => known.contains(row.cinema) && row.films.nonEmpty))
 
-    if (rows.isEmpty)
+    if rows.isEmpty then
       throw new IllegalStateException(
         s"KINOWO_CONVERGENCE_SCRAPES_URI is set but ${country.displayName}'s cinema_scrapes read came back " +
         s"empty across all ${known.size} of the catalogue's cinemas. The archive's reads are best-effort — a " +
@@ -836,7 +836,7 @@ abstract class CountryConvergenceBehaviour(
     // checked-in corpus was silently ignored unless the tunnel env var happened to be
     // set too, which is backwards: the fixture exists precisely so a run needs no
     // tunnel.
-    if (!CorpusFixture.exists(corpusKey) && realScrapeSource.isEmpty) requireCorpusFixture()
+    if !CorpusFixture.exists(corpusKey) && realScrapeSource.isEmpty then requireCorpusFixture()
     seedFromRealScrapes(archive)
   }
 
@@ -856,7 +856,7 @@ abstract class CountryConvergenceBehaviour(
     step(s"seed ${rows.size} venues into the archive") {
     val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
     try {
-      implicit val ec: scala.concurrent.ExecutionContext = scala.concurrent.ExecutionContext.fromExecutor(pool)
+      given ec: scala.concurrent.ExecutionContext = scala.concurrent.ExecutionContext.fromExecutor(pool)
       scala.concurrent.Await.result(scala.concurrent.Future.traverse(rows) { row =>
         scala.concurrent.Future(archive.record(ScrapeAttempt(
         cinema          = row.cinema,
@@ -985,7 +985,7 @@ abstract class CountryConvergenceBehaviour(
         val tickWrites          = storage.corpusWrites()
         val failures     = new tools.Collected[String]
         step(s"tick $t")(rescrapeCutover(w, rnd, failures))
-        if (!failures.isEmpty)
+        if !failures.isEmpty then
           churn += s"tick $t: ${failures.size} venue(s) FAILED to land their identical re-scrape, so the tick " +
                    s"proves nothing about them:\n  ${failures.toSeq.take(6).mkString("\n  ")}"
         val emissionsDelta = emissions.get - emissionsBeforeTick
@@ -995,11 +995,11 @@ abstract class CountryConvergenceBehaviour(
         val vanished = settledKeys -- keysNow
 
         perTick += emissionsDelta
-        if (emissionsDelta != 0) {
-          import scala.jdk.CollectionConverters._
+        if emissionsDelta != 0 then {
+          import scala.jdk.CollectionConverters.*
           val named = written.asScala.toSeq.distinct
           churn += s"tick $t: $emissionsDelta persisted write(s) — an identical re-scrape must write nothing" +
-                   (if (recordsAfterTick == recordsBeforeTick)
+                   (if recordsAfterTick == recordsBeforeTick then
                       " (the stored records came out IDENTICAL — the write changed nothing, so this is a " +
                       "re-write of unchanged data, not a corpus still moving)"
                     else s"\n${CorpusDiff.records(recordsBeforeTick, recordsAfterTick, s"before-tick$t", s"after-tick$t")}") +
@@ -1007,8 +1007,8 @@ abstract class CountryConvergenceBehaviour(
                    tickWrites.map(_.describe(20)).filter(_.nonEmpty).map("\n  " + _.replace("\n", "\n  ")).getOrElse("")
         }
         tickWrites.foreach(_.close())
-        if (appeared.nonEmpty) keyDrift += s"tick $t: keys APPEARED: ${appeared.take(8).mkString(", ")}"
-        if (vanished.nonEmpty) keyDrift += s"tick $t: keys VANISHED: ${vanished.take(8).mkString(", ")}"
+        if appeared.nonEmpty then keyDrift += s"tick $t: keys APPEARED: ${appeared.take(8).mkString(", ")}"
+        if vanished.nonEmpty then keyDrift += s"tick $t: keys VANISHED: ${vanished.take(8).mkString(", ")}"
         // A tick is a full re-scrape THEN a projection, which is exactly the sequence a
         // consolidation loop needs to close: the projection moves a film's cinemas off its
         // row, the re-scrape puts the listing back, and the next projection moves it again.
@@ -1016,7 +1016,7 @@ abstract class CountryConvergenceBehaviour(
         // empty board is invisible to it — it keeps its key, its cinemas and its
         // record — so count the boards themselves.
         val emptied = emptiedFilms(showtimesBeforeTick, showtimesByFilm(recordsAfterTick))
-        if (emptied.nonEmpty)
+        if emptied.nonEmpty then
           churn += s"tick $t: ${emptied.size} film(s) came out of the tick with no showtimes at all — " +
                    s"a re-scrape and settle must not empty a film's board:\n  ${emptied.take(6).mkString("\n  ")}"
       }
@@ -1038,9 +1038,9 @@ abstract class CountryConvergenceBehaviour(
       // drifted reported only the churn, and the drift — which names the films whose
       // IDENTITY moved — never even evaluated.
       val unsettled =
-        (if (churn.isEmpty) Nil else s"CHURN — a settled corpus must not re-fold or re-divert " +
+        (if churn.isEmpty then Nil else s"CHURN — a settled corpus must not re-fold or re-divert " +
           s"under identical re-scrape:\n${churn.mkString("\n")}" :: Nil) ++
-        (if (keyDrift.isEmpty) Nil else s"KEY DRIFT — a settled corpus must come out under the " +
+        (if keyDrift.isEmpty then Nil else s"KEY DRIFT — a settled corpus must come out under the " +
           s"SAME row keys; an appearing or vanishing key is a film changing identity:\n" +
           s"${keyDrift.mkString("\n")}" :: Nil)
 
@@ -1075,7 +1075,7 @@ abstract class CountryConvergenceBehaviour(
         val before = liveRequests()
         val moved  = ledger.churnOf { step("ledgered fixpoint pass")(FixpointPass.run(w)); FixpointPass.awaitStreamsQuiet(w) }
         val live   = liveRequests() - before
-        if (moved.nonEmpty && missingFixtures.isEmpty && live > 0)
+        if moved.nonEmpty && missingFixtures.isEmpty && live > 0 then
           info(s"$label moved while recording, after $live live request(s) — not a verdict here, " +
                s"the hermetic replay is:\n${ChurnLedger.describe(moved)}")
         else ledger.failIfMoved(label, moved)
@@ -1136,10 +1136,10 @@ abstract class CountryConvergenceBehaviour(
     {
       val failures = new tools.Collected[String]
       PhaseTimer.timed(scope, "replayCutover")(rescrapeCutover(w, rnd, failures))
-      if (!failures.isEmpty) fail(s"$scope: ${failures.size} venue(s) failed to land: ${failures.toSeq.take(5).mkString("; ")}")
+      if !failures.isEmpty then fail(s"$scope: ${failures.size} venue(s) failed to land: ${failures.toSeq.take(5).mkString("; ")}")
     }
     // Compared at rest, as the boot is: the corpus production converges to, never one projection's interim state.
-    if (PhaseTimer.timed(scope, "replaySettle")(settleToRest(w)) < 0)
+    if PhaseTimer.timed(scope, "replaySettle")(settleToRest(w)) < 0 then
       fail(s"$scope: the identity projection was not at rest after ${CutoverSettleProjections + 1} projections")
     // What each take left Pending awaits, for the log: an order divergence in `tmdbTake` names no question.
     CorpusDiff.awaiting(w.identityModel.current(5.minutes).toSeq.flatMap(_.resolution.decisions).map(decision =>
@@ -1187,7 +1187,7 @@ abstract class CountryConvergenceBehaviour(
    */
   override protected def runTests(testName: Option[String], args: org.scalatest.Args): org.scalatest.Status = {
     val included = OrderReplays.includes(args.filter, testName, orderTestName, tags, suiteId)
-    if (OrderReplays.besideTheBoot(hermetic = missingFixtures.isDefined, included = included))
+    if OrderReplays.besideTheBoot(hermetic = missingFixtures.isDefined, included = included) then
       { val _ = startOrderReplays() }
     super.runTests(testName, args)
   }
@@ -1260,7 +1260,7 @@ abstract class CountryConvergenceBehaviour(
       val seeds = passes.map(i => s"pass$i=0x${(OrderSeed + i.toLong).toHexString}").mkString(", ")
       // Every differing film to the diagnostics artifact; the log and the summary page get each axis' first lines,
       // which lead with which fields differ on how many films.
-      val shown = if (divergences.isEmpty) Nil else {
+      val shown = if divergences.isEmpty then Nil else {
         val report = ConvergenceDiagnostics.write(s"$corpusKey-order", s"[$seeds]" +: divergences)
         val clipped = divergences.map { entry =>
           val lines = entry.linesIterator.toSeq
@@ -1361,14 +1361,14 @@ abstract class CountryConvergenceBehaviour(
       val pastModel   = prodFilms.fold(Seq.empty[ProdFilm])(ProdFilms.takenPastTheModel)
       val runSide     = ProdFilms.runSideOf(pastModel, screening.map(RunFilm.of))
       val compared    = screening.filterNot(film => runSide(film.id.value))
-      if (pastModel.nonEmpty)
+      if pastModel.nonEmpty then
         info(s"${country.displayName}: ${pastModel.size} of production's take(s) a stage after its model made, which a " +
              s"hermetic replay cannot make, are left out of both sides (with the run's ${runSide.size} film(s) at their slots) — " +
              pastModel.map(film => s"'${film.key}' tmdb ${film.tmdbId.mkString}").mkString(", "))
       val comparedMine = CorpusCoverage.of(compared.map(_.record))
       val judgedWrong = prodFilms.fold(Seq.empty[ProdFilm])(prod =>
         ProdFilms.judgedWrong(prod.diff(pastModel), compared.map(RunFilm.of), w.judged))
-      if (judgedWrong.nonEmpty)
+      if judgedWrong.nonEmpty then
         info(s"${country.displayName}: ${judgedWrong.size} of production's take(s) a hand judgement calls wrong, " +
              s"which the replay withdraws, are not counted as its coverage — " +
              judgedWrong.map(film => s"'${film.key}' tmdb ${film.tmdbId.mkString}").mkString(", "))
@@ -1377,7 +1377,7 @@ abstract class CountryConvergenceBehaviour(
       // Printed whether or not it passes. A band that only speaks when it breaks hides
       // an axis drifting TOWARDS the line — Poland's identification sat at 5.0% of a 5%
       // band while the rating axes it feeds were the ones failing.
-      info(s"${country.displayName}: coverage against production${if (againstShadow.isDefined) "'s pipeline (reported only)" else ""} —\n  " +
+      info(s"${country.displayName}: coverage against production${if againstShadow.isDefined then "'s pipeline (reported only)" else ""} —\n  " +
            ProdCoverageBaseline.report(comparedMine, judgedBaseline, ProdTolerance).mkString("\n  "))
 
       val offBand = againstShadow.fold(ProdCoverageBaseline.divergences(comparedMine, judgedBaseline, ProdTolerance))(
@@ -1392,7 +1392,7 @@ abstract class CountryConvergenceBehaviour(
       // whose worker is stopped has a frozen baseline that the replay can no
       // longer be scored against (see `productionIsLive`), so the numbers stay in
       // the log to eyeball and the leg keeps every other claim it makes.
-      if (!productionIsLive)
+      if !productionIsLive then
         cancel(
           s"${country.displayName} is not deployed, so its production baseline is frozen and this band " +
           s"cannot mean anything: prod stopped being projected while the archive kept the scrapes it had " +
@@ -1438,7 +1438,7 @@ abstract class CountryConvergenceBehaviour(
       val heading = s"coverage against production, film by film — every film in $report (the job's convergence-diagnostics artifact):"
       val lines = heading +: (diff.summary ++
         decisions.fold(Seq("the identity model could not be read, so no film's decision is shown"))(_ => Nil) ++
-        (if (failing.isEmpty) Nil
+        (if failing.isEmpty then Nil
          else s"the films behind ${failing.toSeq.sorted.mkString(", ")}, largest cause first:" +: diff.details(failing, GapFilmsShown)))
       ConvergenceDiagnostics.summarise(name, s"${country.displayName}: coverage against production, film by film", lines)
       lines
@@ -1503,7 +1503,7 @@ abstract class CountryConvergenceBehaviour(
   s"the ${country.displayName} identity takes" should "report every suspect take the judgements have not judged, and every one they call wrong" in {
     // the whole corpus's takes are what the labels and the baseline judge: a sample's slice resolves its clusters without
     // the neighbours that decide them, so its takes are no corpus's
-    if (corpusKey.endsWith("-sample")) cancel(s"$corpusKey is a sample: the full leg judges the whole corpus's takes")
+    if corpusKey.endsWith("-sample") then cancel(s"$corpusKey is a sample: the full leg judges the whole corpus's takes")
     val (w, _)   = shared
     val tick     = w.projectIdentity()
     val decided  = tick.resolution.getOrElse(fail(s"the projection after the settle was refused: ${tick.refused.getOrElse("")}"))
@@ -1524,7 +1524,7 @@ abstract class CountryConvergenceBehaviour(
     info(f"${country.displayName}: the worker's suspect-take count took ${counted.seconds}%.1fs and allocated ${counting / 1000000} MB")
     info(s"${country.displayName}: ${corpus.takes.size} listings' takes, ${verdict.suspects.size} suspect billing(s), ${verdict.fresh.size} unjudged; " +
       s"${tools.SuspectTakesAudit.byCount(verdict.suspects)}; allocated ${reading / 1000000} MB reading the takes, ${judging / 1000000} MB judging them" +
-      (if (verdict.gone.isEmpty) "" else s"; ${verdict.gone.size} served tolerance(s) no longer suspect — strike them"))
+      (if verdict.gone.isEmpty then "" else s"; ${verdict.gone.size} served tolerance(s) no longer suspect — strike them"))
     val name = s"$corpusKey-suspect-takes"
     val report = ConvergenceDiagnostics.write(name, verdict.suspects.map(_.line) ++ verdict.gone.map(g => s"GONE\t${g.productIterator.mkString("\t")}"))
     // the takes themselves, for tuning a signal on what this leg judged (`scripts.SuspectTakesMeasure --dumps`)
@@ -1541,7 +1541,7 @@ abstract class CountryConvergenceBehaviour(
           case (raw, ts) => Seq("catalogue", ts.map(_.listing.venue).distinct.sorted.mkString(", "), raw, split.film, split.title, split.why)
         })
     ConvergenceDiagnostics.write(s"$corpusKey-suspect-unjudged", unjudgedLines.map(_.map(tools.UnmatchedClusters.singleSpaced).mkString("\t")))
-    if (unjudged.nonEmpty)
+    if unjudged.nonEmpty then
       ConvergenceDiagnostics.summarise(name, s"${country.displayName}: suspect takes to judge into identity-judgements.tsv -- reported, the " +
         s"recording's as much as the code's (all in $report; the code's are the identity takes check's)", unjudged)
     withClue("the settled projection took no listing, so there was nothing to judge: ")(corpus.takes should not be empty)
@@ -1595,7 +1595,7 @@ abstract class CountryConvergenceBehaviour(
    *  With no base laid (every gate leg, a recording's own suite) every finding fails, as it always did. */
   private def failingOf(check: String, findings: Seq[ServedFinding]): Seq[String] = {
     val verdict = ServedFindings.judged(corpusKey, check, harness.corpusRunId.map(_.value), findings)
-    if (verdict.standing.nonEmpty)
+    if verdict.standing.nonEmpty then
       info(s"${country.displayName} $check: ${verdict.standing.size} finding(s) the recording's own suite found too -- the " +
            s"data's, not failed:\n${ServedFindings.report(verdict.standing).mkString("\n")}")
     ServedFindings.report(verdict.failing)
@@ -1700,7 +1700,7 @@ abstract class CountryConvergenceBehaviour(
       // A recorded corpus moves nightly: what it finds is REPORTED — here and in the leg's step summary —
       // never failed, so a recording cannot turn the lane red under an unrelated push.
       val enforced = ServedOutputAllowlist.judge(country, w.movieCache.normalizer, cards).enforced(ServedOutputAllowlist.CorpusKind.Recorded)
-      if (enforced.reported.nonEmpty) {
+      if enforced.reported.nonEmpty then {
         val report = s"${country.displayName}: ${enforced.reported.size} served-output finding(s) over the recorded corpus — fix the " +
           s"stage that produced the value, or allowlist the card in ServedOutputAllowlist with why:\n${enforced.reported.mkString("\n")}"
         info(report)
@@ -1802,7 +1802,7 @@ abstract class CountryConvergenceBehaviour(
       // What the served corpus must match afterwards: each venue's new listing, except that
       // a venue which failed or came back empty keeps the one it had.
       val expected: Seq[(Cinema, CinemaMovie)] = today.toSeq.flatMap { case (c, fs) =>
-        (if (failing.contains(c)) fs.map(fromCutoff) else reported.getOrElse(c, Nil)).map(c -> _)
+        (if failing.contains(c) then fs.map(fromCutoff) else reported.getOrElse(c, Nil)).map(c -> _)
       }
 
       // The films whose every listing is word-for-word what they had — no showtime of theirs
@@ -1874,7 +1874,7 @@ abstract class CountryConvergenceBehaviour(
       // one bulk upsert and the deletes, where row by row it was two round trips a row
       // (CityRenameRefile).
       val renamedRows = step("city rename") {
-        if (renamed.isEmpty) 0 else {
+        if renamed.isEmpty then 0 else {
           val refile = CityRenameRefile.of(w.readModelRepository.findAllScreenings(),
             renamed.map(c => c.slug -> country.formerSlugs(c.slug).head))
           w.readModelRepository.upsertScreenings(refile.upserts)
@@ -1884,7 +1884,7 @@ abstract class CountryConvergenceBehaviour(
       }
       // The rename reaches production as a DEPLOY: the next worker boots over rows it did not
       // write, and seeds its projector from them.
-      if (renamed.nonEmpty) services.readmodel.ReadModelBootSeed(w.readModelProjector).fromReadModel()
+      if renamed.nonEmpty then services.readmodel.ReadModelBootSeed(w.readModelProjector).fromReadModel()
       w.webReadModel.reload()
       val renameLost = renamed.flatMap { c =>
         val lost = servedBefore(c) -- filmsIn(c)
@@ -1892,7 +1892,7 @@ abstract class CountryConvergenceBehaviour(
           s"${lost.size} of ${servedBefore(c).size} film(s) the moment the rename deployed: " +
           lost.toSeq.sorted.take(6).map(id => w.webReadModel.movie(id).fold(id.value)(m => s"'${m.title}' ($id)")).mkString(", "))
       }
-      info(s"${country.displayName}: city rename — ${if (renamed.isEmpty) "no city with a former slug" else
+      info(s"${country.displayName}: city rename — ${if renamed.isEmpty then "no city with a former slug" else
         renamed.map(c => s"${c.slug} ← ${country.formerSlugs(c.slug).head} (${servedBefore(c).size} film(s))").mkString(", ") +
           s"; $renamedRows screening row(s) refiled"}")
 
@@ -1930,12 +1930,12 @@ abstract class CountryConvergenceBehaviour(
         cutoff.atZone(CorpusCoverage.zoneOf(country)).toInstant))
       step("nextDay") {
         val scrapers = w.cinemaScrapers.map(_.cinema).sortBy(_.displayName).map { c =>
-          if (throwing.contains(c)) new services.cinemas.common.CinemaScraper {
+          if throwing.contains(c) then new services.cinemas.common.CinemaScraper {
             val cinema: Cinema = c
             def fetch()(using ListingLedger): Seq[CinemaMovie] = throw new java.io.IOException(s"next day: ${c.displayName} is down")
             def scrapeHosts: Set[String] = Set.empty
           }
-          else services.cinemas.common.PreScrapedCinemaScraper.replaying(c, if (blank.contains(c)) Nil else reported.getOrElse(c, Nil))
+          else services.cinemas.common.PreScrapedCinemaScraper.replaying(c, if blank.contains(c) then Nil else reported.getOrElse(c, Nil))
         }
         // A venue that goes down is meant to: its failure is the case under test, not a gap. Both paths
         // land venues side by side, as production's scrape pool does: a cut-over intake into each venue's

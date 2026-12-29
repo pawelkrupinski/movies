@@ -18,7 +18,7 @@ import models.SourceData
  */
 class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
 
-  import CinemaSlotInvariantsSpec._
+  import CinemaSlotInvariantsSpec.*
 
   protected def rule = "hold every cinema slot's fields to their shapes"
 

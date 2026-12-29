@@ -45,9 +45,9 @@ object NextDayReask {
         val stamped = stampOf(kind).nonEmpty
         val since   = seen.lastAsk.get(kind)
         val unasked = seen.changes.filter(c => c.kinds.contains(kind) && since.forall(c.sequence > _))
-        val asked   = since.fold(if (stamped) "it was never asked on day one" else "its asks are not stamped")(s => s"its last day-one ask was #$s")
+        val asked   = since.fold(if stamped then "it was never asked on day one" else "its asks are not stamped")(s => s"its last day-one ask was #$s")
         val why =
-          if (unasked.nonEmpty)
+          if unasked.nonEmpty then
             s"$asked, and its inputs changed after it: " +
               unasked.map(c => s"#${c.sequence} ${c.kinds(kind).mkString(", ")}${slotsOf(c)}").mkString("; ") +
               s" — no re-ask followed: check MergeRetrigger's case for the path that made that write"
@@ -59,11 +59,11 @@ object NextDayReask {
     val others  = dayOne.productElementNames.zip(dayOne.productIterator.zip(dayTwo.productIterator))
       .collect { case (name, (a, b)) if a != b && !written(name) => name }.toSeq
     enrichments ++ Option.when(others.nonEmpty)(
-      s"${others.mkString(", ")} moved: no re-askable enrichment writes ${if (others.sizeIs == 1) "it" else "them"} — the identity take (see day-one lag)")
+      s"${others.mkString(", ")} moved: no re-askable enrichment writes ${if others.sizeIs == 1 then "it" else "them"} — the identity take (see day-one lag)")
   }
 
   private def slotsOf(change: InputChange) =
-    if (change.slots.isEmpty) "" else s" (slot${if (change.slots.sizeIs == 1) "" else "s"} ${change.slots.mkString(", ")})"
+    if change.slots.isEmpty then "" else s" (slot${if change.slots.sizeIs == 1 then "" else "s"} ${change.slots.mkString(", ")})"
 
   /** The day-one recording the diagnosis reads: every film's input-changing writes (by `MovieCache.onResident`, which
    *  sees every writer's, the projection's included) and every enrichment's ask (its handler's freshness stamp), on
@@ -80,7 +80,7 @@ object NextDayReask {
       keysOf.merge(stored.id, Set(key -> stored.record.tmdbId.map(_.value)), _ ++ _)
       Option(held.put(stored.id, key -> stored.record)).foreach { case (beforeKey, before) =>
         val inputs = MergeRetrigger.changedInputs(before, beforeKey, stored.record, key)
-        if (inputs.nonEmpty) {
+        if inputs.nonEmpty then {
           val rendered = inputs.valuesIterator.flatten.toSeq.distinct
             .map(i => i -> i.describe(before, beforeKey, stored.record, key)).toMap
           val slots = stored.record.data.collect { case (source, slot) if !before.data.get(source).contains(slot) =>

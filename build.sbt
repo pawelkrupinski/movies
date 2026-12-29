@@ -998,6 +998,7 @@ lazy val web = (project in file("web"))
 // artifact. Depends on worker's narrow `Fixtures` config, not its full `Test`
 // (~320 unrelated specs) — see the Fixtures config comment near IntegrationTest.
 lazy val e2e = (project in file("e2e"))
+  .settings(sourceFutureTests)
   .dependsOn(web, worker % "test->fixtures", testkit % Test, itkit % Test)
   .settings(
     name := "e2e",

@@ -107,7 +107,7 @@ abstract class CorpusShapeSpec extends AnyFlatSpec with Matchers with SuiteConfi
     }
     it should "keep every allowlist entry it carries still breaking the rule (the backlog only shrinks)" in {
       val checked = corpus()
-      if (checked.cured.nonEmpty)
+      if checked.cured.nonEmpty then
         info(s"${checked.name}: re-recorded past their fix (drop once every corpus is): ${checked.cured.toSeq.map(_.toString).sorted.mkString(", ")}")
       withClue("Allowlisted but no longer breaking the rule — drop the entry: ")(checked.stale.map(_.toString) shouldBe empty)
     }
@@ -122,7 +122,7 @@ abstract class CorpusShapeSpec extends AnyFlatSpec with Matchers with SuiteConfi
 
   Country.all.foreach { country =>
     lazy val recorded = ListingCorpora.recordedPath(country, harness.identityCorpusDirectory.map(_.value), harness.identityCache.map(_.value),
-      harness.newestCachedRecording.value, if (harness.fetchPinnedCorpus.value) Some(ListingCorpora.fetchPinned(country)) else None).map(file => file -> new Checked(ListingCorpora.recorded(country, file.path)))
+      harness.newestCachedRecording.value, if harness.fetchPinnedCorpus.value then Some(ListingCorpora.fetchPinned(country)) else None).map(file => file -> new Checked(ListingCorpora.recorded(country, file.path)))
     register(ListingCorpora.recordedLabel(country), () => recorded.getOrElse(cancel(ListingCorpora.absent(country)))._2,
       () => recorded.map(_._1.origin).getOrElse(""))
   }

@@ -38,7 +38,7 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
   private val sourceFutureModules = Seq("geodata", "base", "http", "common", "testkit", "itkit", "identity", "scrapers", "worker", "web")
 
   /** The modules whose TEST sources compile under it too (step 3b: `.settings(sourceFutureTests)`), in the order they were converted. */
-  private val sourceFutureTestModules = Seq("scrapers", "worker", "common", "identity", "web", "base", "http", "testkit", "repochecks")
+  private val sourceFutureTestModules = Seq("scrapers", "worker", "common", "identity", "web", "base", "http", "testkit", "repochecks", "e2e")
 
   /** A module's `lazy val <module> = (project in file(...))` block of build.sbt, comments removed. */
   private def moduleBlock(module: String): String = {

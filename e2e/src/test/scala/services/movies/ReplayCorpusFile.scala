@@ -38,7 +38,7 @@ object ReplayCorpusFile {
     write(corpus, file)
     val copy = read(file)
     def same(axis: String, a: Any, b: Any): Unit =
-      if (a != b || b != a) throw new IllegalStateException(s"$file: the $axis read back unequal to the pass's own")
+      if a != b || b != a then throw new IllegalStateException(s"$file: the $axis read back unequal to the pass's own")
     same("records", corpus.records, copy.records)
     same("screenings", corpus.screenings, copy.screenings)
     same("rendered rows", corpus.rows, copy.rows)
@@ -53,7 +53,7 @@ object ReplayCorpusFile {
    *  between the JVM that wrote the file and the one that reads it. */
   private[movies] def keyOf(c: Cinema): String = {
     val own = c.getClass.getMethod("toString").getDeclaringClass != classOf[Object]
-    s"${c.getClass.getName}|${c.displayName}|${c.pillName}" + (if (own) s"|$c" else "")
+    s"${c.getClass.getName}|${c.displayName}|${c.pillName}" + (if own then s"|$c" else "")
   }
 
   /** Every venue a corpus can name, by key; a key two venues share is ambiguous, and naming one fails the write. */

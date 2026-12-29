@@ -2,6 +2,8 @@ package services.movies
 
 import models.MovieRecord
 
+import scala.compiletime.asMatchable
+
 /**
  * Names the fields that actually differ between two [[MovieRecord]]s.
  *
@@ -21,13 +23,13 @@ object MovieRecordDiff {
    *  `otherIndex` is the replay iteration being compared against the first. */
   def describe(a: MovieRecord, b: MovieRecord, otherIndex: Int): String = {
     val differing = a.productElementNames.toSeq
-      .zip(a.productIterator.zip(b.productIterator).toSeq)
+      .zip(a.productIterator.map(_.asMatchable).zip(b.productIterator.map(_.asMatchable)).toSeq)
       .collect {
         case (name, (x: Map[?, ?], y: Map[?, ?])) if x != y =>
           s"$name 0=${render(x)} $otherIndex=${render(y)} ${keyDelta(x, y, otherIndex)}"
         case (name, (x, y)) if x != y => s"$name 0=${render(x)} $otherIndex=${render(y)}"
       }
-    if (differing.isEmpty)
+    if differing.isEmpty then
       "records compare unequal yet every declared field matches — the difference is outside the constructor"
     else differing.mkString(", ")
   }
@@ -44,11 +46,11 @@ object MovieRecordDiff {
   /** Whole collections bury the one field that moved, so summarise the big ones.
    *  Deliberately no type match on the cinema key: a wrong `case _: Cinema` would
    *  match nothing and silently print less, which is the failure this replaces. */
-  private def render(value: Any): String = value match {
+  private def render(value: Any): String = value.asMatchable match {
     case m: Map[_, _] => s"Map[${m.size}](${truncate(m.keys.map(String.valueOf).toSeq.sorted.mkString(", "))})"
     case i: Iterable[_] if i.size > 6 => s"${i.getClass.getSimpleName}[${i.size}]"
     case other => truncate(String.valueOf(other))
   }
 
-  private def truncate(s: String): String = if (s.length <= 200) s else s.take(200) + "…"
+  private def truncate(s: String): String = if s.length <= 200 then s else s.take(200) + "…"
 }

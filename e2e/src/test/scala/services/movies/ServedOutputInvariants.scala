@@ -113,7 +113,7 @@ object ServedOutputInvariants {
     // that read the record (tmdbId, imdbId, TMDB's year) would hold over it by reading nothing.
     val orphan = Option.when(record.isEmpty)("card-without-stored-film").toSeq
     val titleFindings =
-      (if (title.isEmpty) Seq("title-empty") else Nil) ++
+      (if title.isEmpty then Seq("title-empty") else Nil) ++
         // A split variant's title carries the marker that MAKES it the variant ("… ukraiński dubbing");
         // only the plain card of a film is held to a marker-free title.
         Option.when(card.variants == 1)(displayMarkers(country, normalizer, title)).filter(_.nonEmpty)
@@ -139,7 +139,7 @@ object ServedOutputInvariants {
     val ratings = ratingFindings(country, r, record)
 
     val tmdbYear = record.flatMap(_.data.get(Tmdb)).flatMap(_.releaseYear)
-    val year = for { shown <- s.movie.releaseYear; tmdb <- tmdbYear if (shown - tmdb).abs > YearTolerance }
+    val year = for  shown <- s.movie.releaseYear; tmdb <- tmdbYear if (shown - tmdb).abs > YearTolerance 
       yield s"year-far-from-tmdb: $shown (TMDB $tmdb)"
 
     orphan ++ titleFindings ++ noShowing ++ emptyRuns ++ duplicateShowtimes ++ urls ++ ratings ++ year ++
@@ -157,7 +157,7 @@ object ServedOutputInvariants {
       record.flatMap(_.imdbId).map(_.value).filterNot(ImdbId.matches).map(id => s"imdb-id-malformed: $id") ++
       siteLink("metacritic", r.metascore, r.metacriticUrl, "www.metacritic.com", "/movie/") ++
       siteLink("rotten-tomatoes", r.rottenTomatoes, r.rottenTomatoesUrl, "www.rottentomatoes.com", "/m/") ++
-      (if (country.filmwebEnabled) siteLink("filmweb", r.filmweb, r.filmwebUrl, "www.filmweb.pl", "/")
+      (if country.filmwebEnabled then siteLink("filmweb", r.filmweb, r.filmwebUrl, "www.filmweb.pl", "/")
        else Option.when(r.filmweb.isDefined || r.filmwebUrl.nonEmpty)("filmweb-served-outside-poland").toSeq)
 
   private def followable(url: String): Boolean = SlotFields.followable(url)
@@ -176,7 +176,7 @@ object ServedOutputInvariants {
   private def siteLink(site: String, score: Option[?], url: String, host: String, filmPath: String): Seq[String] = {
     val parsed = Try(new URI(url)).toOption
     val onSite = parsed.flatMap(u => Option(u.getHost)).exists(_.equalsIgnoreCase(host))
-    if (!onSite) Seq(s"$site-link-off-site: $url")
+    if !onSite then Seq(s"$site-link-off-site: $url")
     else Option.when(score.isDefined && !parsed.flatMap(u => Option(u.getPath)).exists(p => p.startsWith(filmPath) && !p.startsWith("/search")))(
       s"$site-score-with-search-link: $url").toSeq
   }
@@ -189,7 +189,7 @@ object ServedOutputInvariants {
    *  every spelling to ("Holandia", never "Niderlandy"), and never another served language's. */
   private def countryProblem(language: Locale)(name: String): Option[String] = {
     val canonical = CountryNames.canonical(name, language)
-    if (canonical != name) Some(s"not-canonical (→ $canonical)")
+    if canonical != name then Some(s"not-canonical (→ $canonical)")
     else Option.when(CountryNamesOtherLanguages(language.getLanguage).contains(name.toLowerCase(Locale.ROOT)))("in-another-language")
   }
 
@@ -204,7 +204,7 @@ object ServedOutputInvariants {
     }
     val all = ServedLanguages.map(l => l.getLanguage -> namesIn(l)).toMap
     val own = all.map { case (code, names) =>
-      code -> (names ++ (if (code == "pl") CountryNames.Polish.map(_.toLowerCase(Locale.ROOT)) else Set.empty))
+      code -> (names ++ (if code == "pl" then CountryNames.Polish.map(_.toLowerCase(Locale.ROOT)) else Set.empty))
     }
     all.keys.map(code => code -> (all.filter(_._1 != code).values.flatten.toSet -- own(code))).toMap
   }
@@ -233,8 +233,8 @@ object ServedOutputInvariants {
     val code = language.getLanguage
     val own = TmdbGenres.getOrElse(code, Set.empty) ++ OwnLoans.getOrElse(code, Set.empty)
     val foreign = TmdbGenres.filter(_._1 != code).values.flatten.toSet -- own
-    if (genre.trim.isEmpty) Some("empty")
-    else if (ListSeparator.findFirstIn(genre).isDefined) Some("is-a-list")
+    if genre.trim.isEmpty then Some("empty")
+    else if ListSeparator.findFirstIn(genre).isDefined then Some("is-a-list")
     else Option.when(foreign.contains(genre))("in-another-language")
   }
 }

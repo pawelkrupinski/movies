@@ -60,14 +60,14 @@ object ScheduleCorpusText {
     val lines = Seq(
       s"=== ${s.movie.title} ===",
       s"displayTitle:      ${s.movie.title}",
-      s"cinemaTitles:      ${if (cinemaTitles.isEmpty) "—" else cinemaTitles.mkString(" | ")}",
+      s"cinemaTitles:      ${if cinemaTitles.isEmpty then "—" else cinemaTitles.mkString(" | ")}",
       s"runtimeMinutes:    ${s.movie.runtimeMinutes.map(_.toString).getOrElse("—")}",
       s"releaseYear:       ${s.movie.releaseYear.map(_.toString).getOrElse("—")}",
-      s"countries:         ${if (s.movie.countries.isEmpty) "—" else s.movie.countries.mkString(", ")}",
+      s"countries:         ${if s.movie.countries.isEmpty then "—" else s.movie.countries.mkString(", ")}",
       s"posterUrl:         ${s.posterUrl.getOrElse("—")}",
       s"synopsis.length:   ${s.synopsis.map(_.length.toString).getOrElse("—")}",
-      s"cast:              ${if (s.cast.nonEmpty) s.cast.mkString(", ") else "—"}",
-      s"director:          ${if (s.director.nonEmpty) s.director.mkString(", ") else "—"}",
+      s"cast:              ${if s.cast.nonEmpty then s.cast.mkString(", ") else "—"}",
+      s"director:          ${if s.director.nonEmpty then s.director.mkString(", ") else "—"}",
       s"tmdbId:            ${e.flatMap(_.tmdbId).map(_.toString).getOrElse("—")}",
       s"imdbId:            ${e.flatMap(_.imdbId).fold("—")(_.toString)}",
       s"originalTitle:     ${e.flatMap(_.originalTitle).getOrElse("—")}",
@@ -79,8 +79,8 @@ object ScheduleCorpusText {
       s"rottenTomatoesUrl: ${e.flatMap(_.rottenTomatoesUrl).getOrElse("—")}",
       s"filmwebUrl:        ${e.flatMap(_.filmwebUrl).getOrElse("—")}"
     ) ++
-      (if (cinemaUrls.nonEmpty) Seq("cinemaFilmUrls:") ++ cinemaUrls.map("  " + _) else Seq("cinemaFilmUrls:    —")) ++
-      (if (scrapes.nonEmpty) Seq("cinemaScrapes:") ++ scrapes.map("  " + _) else Seq("cinemaScrapes:     —")) ++
+      (if cinemaUrls.nonEmpty then Seq("cinemaFilmUrls:") ++ cinemaUrls.map("  " + _) else Seq("cinemaFilmUrls:    —")) ++
+      (if scrapes.nonEmpty then Seq("cinemaScrapes:") ++ scrapes.map("  " + _) else Seq("cinemaScrapes:     —")) ++
       Seq("showings:") ++ showings
     lines.mkString("\n")
   }
@@ -91,7 +91,7 @@ object ScheduleCorpusText {
       byCinema.sortBy(_.cinema.displayName).map { sht =>
         val slots = sht.showtimes.sortBy(_.dateTime).map { st =>
           val room   = st.room.fold("")(r => s" $r")
-          val format = if (st.format.isEmpty) "" else s" ${st.format.mkString("/")}"
+          val format = if st.format.isEmpty then "" else s" ${st.format.mkString("/")}"
           s"${st.dateTime.toLocalTime}$room$format"
         }.mkString(" · ")
         f"  $date  ${sht.cinema.displayName}%-28s  $slots"

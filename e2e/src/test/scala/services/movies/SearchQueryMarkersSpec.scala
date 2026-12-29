@@ -18,7 +18,7 @@ import models.Country
  */
 class SearchQueryMarkersSpec extends CorpusShapeSpec {
 
-  import SearchQueryMarkersSpec._
+  import SearchQueryMarkersSpec.*
 
   protected def rule = "search every listing without a screening marker"
 

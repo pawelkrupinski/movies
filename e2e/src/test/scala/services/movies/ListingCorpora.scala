@@ -69,7 +69,7 @@ object ListingCorpora {
     val restored = RecordedFile(CorpusFixture.pathIn(restoredIn, country.code), s"restored in $restoredIn (a convergence leg's own recording)")
     // after the restored file, so a leg judges its own recording; `pinned` runs only when neither it nor a named directory holds one
     lazy val fetched = pinned.map(dir => RecordedFile(dir.resolve(file), "pinned recording (scripts/ci/pinned-corpus.sh: what Main's e2e (recorded) row reads)"))
-    val cached = if (newestCached) identityCache.toSeq.flatMap(cachedCorpora).map { corpus =>
+    val cached = if newestCached then identityCache.toSeq.flatMap(cachedCorpora).map { corpus =>
       val run = corpus.getParent.getParent.getParent.getParent.getParent.getFileName
       RecordedFile(corpus.resolve(file), s"newest cached recording, run $run ($NewestRecordingFlag; NOT what the gate reads)")
     } else Nil
@@ -83,14 +83,14 @@ object ListingCorpora {
   def fetchPinned(country: Country): Path = {
     val run = new ProcessBuilder("scripts/ci/pinned-corpus.sh", "fetch", country.code).redirectError(ProcessBuilder.Redirect.INHERIT).start()
     val directory = new String(run.getInputStream.readAllBytes()).trim
-    if (run.waitFor() != 0) throw new IllegalStateException(s"the pinned ${country.code} corpus could not be fetched (scripts/ci/pinned-corpus.sh fetch ${country.code}; its message is above)")
+    if run.waitFor() != 0 then throw new IllegalStateException(s"the pinned ${country.code} corpus could not be fetched (scripts/ci/pinned-corpus.sh fetch ${country.code}; its message is above)")
     Path.of(directory)
   }
 
   /** The corpus directories of the recordings in `cache`, newest run first (run ids grow with time). */
   private def cachedCorpora(cache: Path): Seq[Path] = {
     val recordings = cache.resolve("recordings")
-    if (!Files.isDirectory(recordings)) Nil
+    if !Files.isDirectory(recordings) then Nil
     else scala.util.Using.resource(Files.list(recordings))(_.iterator.asScala.toSeq)
       .filter(_.getFileName.toString.forall(_.isDigit)).sortBy(_.getFileName.toString.toLong)(using Ordering[Long].reverse)
       .map(_.resolve("pair/test/resources/fixtures/corpus"))

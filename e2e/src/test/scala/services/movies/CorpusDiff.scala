@@ -63,7 +63,7 @@ object CorpusDiff {
 
   private def short(x: Any): String = {
     val t = x.toString
-    if (t.length > 140) s"${t.take(140)}…(len ${t.length})" else t
+    if t.length > 140 then s"${t.take(140)}…(len ${t.length})" else t
   }
 
   /** Field-by-field difference between two record sets, `labelA`/`labelB` naming
@@ -92,7 +92,7 @@ object CorpusDiff {
   /** The films `side` holds that `other` has no namesake of, each with its listings, up to `limit`. */
   private def only(side: Seq[StoredMovieRecord], other: Map[(String, Option[Int]), Seq[StoredMovieRecord]], label: String, limit: Int) = {
     val alone = side.filterNot(r => other.contains(keyOf(r)))
-    if (alone.isEmpty) Nil
+    if alone.isEmpty then Nil
     else s"${alone.size} film(s) only in $label:" +: (alone.take(limit).map(r => s"  '${r.title}' (${r.year}) ← ${listingsOf(r)}") ++
       Option.when(alone.sizeIs > limit)(s"  …and ${alone.size - limit} more film(s)"))
   }
@@ -165,7 +165,7 @@ object CorpusDiff {
    * around it turns that into the field name and both values.
    */
   def rows(a: Seq[Any], b: Seq[Any], labelA: String = "0", labelB: String = "1"): String = {
-    val sizes = if (a.size == b.size) "" else s"  sizes differ: $labelA=${a.size} $labelB=${b.size}\n"
+    val sizes = if a.size == b.size then "" else s"  sizes differ: $labelA=${a.size} $labelB=${b.size}\n"
     val firstDiff = a.iterator.zip(b.iterator).zipWithIndex
       .collectFirst { case ((x, y), index) if x != y => index -> pinpoint(String.valueOf(x), String.valueOf(y), labelA, labelB) }
     sizes + firstDiff.map { case (index, detail) => s"  row $index differs:\n$detail" }
@@ -178,7 +178,7 @@ object CorpusDiff {
     val common = x.iterator.zip(y.iterator).takeWhile { case (c, d) => c == d }.size
     val from   = math.max(0, common - 70)
     val to     = math.min(math.max(x.length, y.length), common + 90)
-    def window(s: String) = s"${if (from > 0) "…" else ""}${s.slice(from, to)}${if (to < s.length) "…" else ""}"
+    def window(s: String) = s"${if from > 0 then "…" else ""}${s.slice(from, to)}${if to < s.length then "…" else ""}"
     s"    common prefix: $common chars; first differs at char $common\n" +
     s"    $labelA=${window(x)}\n" +
     s"    $labelB=${window(y)}"

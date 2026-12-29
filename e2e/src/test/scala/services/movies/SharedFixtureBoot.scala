@@ -36,7 +36,7 @@ final class Shared[A](make: () => A, stop: A => Unit, linger: FiniteDuration) {
 
   def release(): Unit = serial.run {
     holders -= 1
-    if (holders == 0 && current.isDefined) {
+    if holders == 0 && current.isDefined then {
       val timer = new Timer("shared-fixture-linger", true)
       timer.schedule(new TimerTask { def run(): Unit = { stopIfUnheld(timer); timer.cancel() } }, linger.toMillis)
       pendingStop = Some(timer)
@@ -45,7 +45,7 @@ final class Shared[A](make: () => A, stop: A => Unit, linger: FiniteDuration) {
 
   private def stopIfUnheld(timer: Timer): Unit = {
     val stopping = serial.run {
-      if (holders == 0 && pendingStop.contains(timer)) {
+      if holders == 0 && pendingStop.contains(timer) then {
         pendingStop = None
         val value = current
         current = None
@@ -92,6 +92,6 @@ trait ReadsSharedFixtureBoot extends BeforeAndAfterAll { this: Suite =>
   }
 
   override protected def afterAll(): Unit =
-    try if (held.get) { held.set(false); SharedFixtureBoot.release() }
+    try if held.get then { held.set(false); SharedFixtureBoot.release() }
     finally super.afterAll()
 }

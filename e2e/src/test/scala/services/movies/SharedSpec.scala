@@ -15,7 +15,7 @@ class SharedSpec extends AnyFlatSpec with Matchers {
     val stopped = new AtomicInteger
     val stop    = new CountDownLatch(1)
     val shared  = new Shared[Int](
-      () => { if (failMake) throw new IllegalStateException("boot failed"); made.incrementAndGet() },
+      () => { if failMake then throw new IllegalStateException("boot failed"); made.incrementAndGet() },
       _ => { stopped.incrementAndGet(); stop.countDown() },
       linger)
   }

@@ -52,7 +52,7 @@ class CorpusComparisonSpec extends AnyFlatSpec with Matchers {
     val running = new ExecutorProbes.InFlight
 
     SpecPool.usingContext(4) { context =>
-      implicit val ec: ExecutionContext = context
+      given ec: ExecutionContext = context
       Await.result(Future.sequence((0 until 4).map(pass => Future {
         comparison.submit(pass) { () =>
           // Held wide enough that four passes arriving together would overlap if the

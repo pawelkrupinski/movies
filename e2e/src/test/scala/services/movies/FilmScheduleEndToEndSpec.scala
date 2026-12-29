@@ -5,7 +5,7 @@ import tools.SpecClock.given
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import controllers.{FilmSchedule, MovieControllerService}
-import models._
+import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.DomainEvent
@@ -345,7 +345,7 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
     // legitimate change: delete the file and re-run.
     val snapshotPath = Paths.get("test/resources/fixtures/08-06-2026/expected-schedules.txt")
     val actual = ScheduleCorpusText.render(schedules, recordFor)
-    if (!Files.exists(snapshotPath)) {
+    if !Files.exists(snapshotPath) then {
       Files.write(snapshotPath, actual.getBytes(StandardCharsets.UTF_8))
       fail(s"Snapshot didn't exist — wrote ${snapshotPath}. Review the contents, commit, and re-run.")
     }
@@ -370,7 +370,7 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
   it should "match the checked-in read-model snapshot the page-test servers load" in {
     val actual       = ReadModelSnapshot.render(ReadModelSnapshot.capture(wiring.readModelRepository))
     val snapshotPath = ReadModelSnapshot.DefaultPath
-    if (!Files.exists(snapshotPath)) {
+    if !Files.exists(snapshotPath) then {
       Files.createDirectories(snapshotPath.getParent)
       Files.write(snapshotPath, actual.getBytes(StandardCharsets.UTF_8))
       stampSnapshotInputs()
@@ -404,10 +404,10 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
   it should "match the checked-in derivation corpus, naming a new derivation only when the projection moved" in {
     val checkedIn    = ReadModelDerivationCorpus.readCheckedIn()
     val regeneration = ReadModelDerivationCorpus.regenerate(wiring.movieRepository.findAll(), wiring.titleNormalizer, checkedIn)
-    if (!checkedIn.contains(regeneration.rowsText -> regeneration.hashesText)) {
+    if !checkedIn.contains(regeneration.rowsText -> regeneration.hashesText) then {
       ReadModelDerivationCorpus.write(regeneration)
-      if (regeneration.bumped)
-        fail((if (regeneration.moved.isEmpty) "No derivation corpus was checked in to compare against" else
+      if regeneration.bumped then
+        fail((if regeneration.moved.isEmpty then "No derivation corpus was checked in to compare against" else
             s"The projection of ${regeneration.moved.size} unchanged row(s) moved " +
             s"(${regeneration.moved.take(5).map(m => s"${m.title}: ${m.parts.mkString(", ")}").mkString("; ")})") +
           s" — a new derivation, ${regeneration.derivation.scope} scope. Rewrote the derivation corpus; append to " +
