@@ -7,7 +7,7 @@ import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
 import scala.jdk.CollectionConverters.*
-import services.identity.vocabulary.{CandidateQuery, PinConstraints, Question, TitleDecorations}
+import services.identity.vocabulary.{AnswersChanged, CandidateQuery, PinConstraints, Question, TitleDecorations}
 import services.identity.measures.Listing
 import ratchets.testsupport.ThePoint.thePoint
 
@@ -117,6 +117,25 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     beyond should not contain banner
     above should not contain banner
     thePoint { leaving should contain(banner) }
+  }
+
+  it should "read a film's record anew when it is re-recorded, and not before" in {
+    val (before, after) = (FilmTable.F(77, "Two Days in Paris", 2007, "Julie Delpy", 96, 5.0), FilmTable.F(77, "Two Days in Paris", 2007, "Julie Delpy", 120, 5.0))
+    val (old, revised)  = (new FilmTable(Seq(before), normalizer), new FilmTable(Seq(after), normalizer))
+    val listings        = Seq(FilmTable.listing(models.Helios, "Two Days in Paris"))
+    val runtime         = (live: LiveCorpus) => live.candidate(TmdbId(77)).flatMap(_.film.runtime)
+    IndependentCases.flatMap(Seeds) { seed =>
+      val rerecorded = new java.util.concurrent.atomic.AtomicBoolean(false)
+      val inner      = new ForwardingIdentityLookups(old) { override def film(id: TmdbId) = if rerecorded.get then revised.film(id) else old.film(id) }
+      val lookups = FillingLookups.seeded(inner, seed)
+      val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
+      live.seen(listings, lookups)
+      Iterator.continually(lookups.answer()).takeWhile(!_.isEmpty).foreach(live.answered(_, lookups))
+      val first   = runtime(live)
+      rerecorded.set(true)
+      live.answered(AnswersChanged(Set.empty, Set(TmdbId(77))), lookups)
+      Option.when((first, runtime(live)) != (Some(96), Some(120)))(s"seed $seed: $first, then ${runtime(live)}")
+    } shouldBe empty
   }
 
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
