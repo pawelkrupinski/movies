@@ -55,6 +55,11 @@ on:
                 required: false
                 type: string
                 default: ''
+            timeout-scope:
+                description: 'per-mutant: a mutant times out after 3x its covering tests'' initial-run time + 5 s, never past the global timeout (fork .8; factor measured from .12''s mutant-timings.tsv; empty or global: every mutant the global one)'
+                required: false
+                type: string
+                default: ''
 
 concurrency:
     group: mutation-changed
@@ -173,6 +178,7 @@ jobs:
                   COMPILE: ${{ inputs.compile || 'kept' }}
                   ANALYSIS: ${{ inputs.coverage-analysis || 'perTestFile' }}
                   ORDER: ${{ inputs.mutant-order || 'source' }}
+                  TIMEOUT: ${{ inputs.timeout-scope || 'global' }}
                   GH_TOKEN: ${{ github.token }}
                   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
                   MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
@@ -184,7 +190,7 @@ jobs:
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   status=0
-                  scripts/mutation-changed run --selection "$SELECTION" --previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY" --coverage "$COVERAGE" --compile "$COMPILE" --coverage-analysis "$ANALYSIS" --mutant-order "$ORDER" --concurrency 2 --sbt "scripts/ci/stamp-lines.sh sbt" --cores 4 > target/mutation-changed.md || status=$?
+                  scripts/mutation-changed run --selection "$SELECTION" --previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY" --coverage "$COVERAGE" --compile "$COMPILE" --coverage-analysis "$ANALYSIS" --mutant-order "$ORDER" --timeout-scope "$TIMEOUT" --concurrency 2 --sbt "scripts/ci/stamp-lines.sh sbt" --cores 4 > target/mutation-changed.md || status=$?
                   grep -v '^::' target/mutation-changed.md >> "$GITHUB_STEP_SUMMARY" || true
                   grep '^::' target/mutation-changed.md || true
                   exit "$status"

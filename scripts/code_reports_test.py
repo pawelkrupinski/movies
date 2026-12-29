@@ -175,7 +175,7 @@ class MutationReportTest(CodeReportsCase):
         self.assertEqual([a for a in fresh.report_runs()[0] if "crossTarget" in a or "StaticTmpDir" in a], [])
 
     def test_per_test_coverage_and_longest_first_reach_the_run_only_when_asked(self) -> None:
-        # The fork's 1.1.2-bitcashier.12 settings, opt-in until a run with each agrees with one without, mutant for mutant
+        # The fork's 1.1.2-bitcashier.11 settings, opt-in until a run with each agrees with one without, mutant for mutant
         self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
         runner = Scripted(self.files, [])
         self.run_tool(runner, "mutation", "base", "--coverage-analysis", "perTest", "--mutant-order", "longest-first")
@@ -185,6 +185,17 @@ class MutationReportTest(CodeReportsCase):
         plain = Scripted(self.files, [])
         self.run_tool(plain, "mutation", "base")
         self.assertEqual([a for a in plain.report_runs()[0] if "CoverageAnalysis" in a or "MutantOrder" in a], [])
+
+    def test_a_per_mutant_timeout_reaches_the_run_with_its_measured_factor_only_when_asked(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [])
+        self.run_tool(runner, "mutation", "base", "--timeout-scope", "per-mutant")
+        argv = runner.report_runs()[0]
+        self.assertIn('set base/strykerTimeoutScope := "per-mutant"', argv)
+        self.assertIn("set base/strykerTimeoutFactor := 3.0", argv)
+        plain = Scripted(self.files, [])
+        self.run_tool(plain, "mutation", "base")
+        self.assertEqual([a for a in plain.report_runs()[0] if "strykerTimeout" in a], [])
 
     def test_named_specs_narrow_the_run_and_the_excluded_harnesses_stay_out(self) -> None:
         tuning = mutation_tuning.Tuning(tests=("services.identity.ASpec", "services.identity.BSpec"))

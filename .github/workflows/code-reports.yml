@@ -87,6 +87,11 @@ on:
                 required: false
                 type: string
                 default: ''
+            timeout-scope:
+                description: 'per-mutant: a mutant times out after 3x its covering tests'' initial-run time + 5 s, never past the global timeout (fork .8; factor measured from .12''s mutant-timings.tsv; empty or global: every mutant the global one)'
+                required: false
+                type: string
+                default: ''
 
 concurrency:
     group: code-reports
@@ -311,10 +316,11 @@ jobs:
                   COMPILE: ${{ inputs.compile }}
                   ANALYSIS: ${{ inputs.coverage-analysis }}
                   ORDER: ${{ inputs.mutant-order }}
+                  TIMEOUT: ${{ inputs.timeout-scope }}
               run: |
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --coverage-analysis "${ANALYSIS:-perTestFile}" --mutant-order "${ORDER:-source}" --sbt sbt --cores 4 > target/method-level.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --coverage-analysis "${ANALYSIS:-perTestFile}" --mutant-order "${ORDER:-source}" --timeout-scope "${TIMEOUT:-global}" --sbt sbt --cores 4 > target/method-level.tsv
                   { echo "### ${{ matrix.name }} method-level worklist"; echo '```'; cat target/method-level.tsv; head -200 target/method-level-report/worklist.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - name: Mutation testing of ${{ matrix.module }}
               env:
@@ -329,10 +335,11 @@ jobs:
                   COMPILE: ${{ inputs.compile }}
                   ANALYSIS: ${{ inputs.coverage-analysis }}
                   ORDER: ${{ inputs.mutant-order }}
+                  TIMEOUT: ${{ inputs.timeout-scope }}
               run: |
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --coverage-analysis "${ANALYSIS:-perTestFile}" --mutant-order "${ORDER:-source}" --sbt sbt --cores 4 > target/mutation-report.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --coverage-analysis "${ANALYSIS:-perTestFile}" --mutant-order "${ORDER:-source}" --timeout-scope "${TIMEOUT:-global}" --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### ${{ matrix.name }} ($LEVEL level)"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             # The method level's artifact is named apart: the gate's `mutation-report-*` and the plan's previous-report
             # lookup never read it, and the operator artifact holds none of it (a dispatch of the method level alone writes
