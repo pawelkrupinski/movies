@@ -34,7 +34,7 @@ STRYKER_COMPILE = "stryker4s-compile"
 
 
 class CoverageAnalysis(Enum):
-    """The fork's `strykerCoverageAnalysis` (1.1.2-bitcashier.11): a mutant runs the whole spec files that covered it
+    """The fork's `strykerCoverageAnalysis` (1.1.2-bitcashier.11; .12 runs each test alone to cover it): a mutant runs the whole spec files that covered it
     (PER_TEST_FILE, the default) or only the ScalaTest tests that did (PER_TEST)."""
     PER_TEST_FILE = "perTestFile"
     PER_TEST = "perTest"

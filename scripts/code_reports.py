@@ -33,7 +33,7 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       recompiles the module and its tests. --coverage-analysis perTest / --mutant-order longest-first: the fork's
       settings of those names (mutation_tuning), off by default. The
       weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.11, from GitHub Packages), which mutates every source
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.12, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
       keeps upstream (project/stryker4s.sbt).

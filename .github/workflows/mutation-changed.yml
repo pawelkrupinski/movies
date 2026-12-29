@@ -46,7 +46,7 @@ on:
                 type: string
                 default: ''
             coverage-analysis:
-                description: 'perTest: a mutant runs only the ScalaTest tests that covered it (fork .11; empty or perTestFile: whole spec files)'
+                description: 'perTest: a mutant runs only the ScalaTest tests that covered it (fork .12: each test run alone in the initial run; empty or perTestFile: whole spec files)'
                 required: false
                 type: string
                 default: ''

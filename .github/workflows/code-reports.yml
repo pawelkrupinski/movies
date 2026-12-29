@@ -18,7 +18,7 @@ name: Code reports
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json (identity, past one 6 h job, is cut
 #                       into twelve size-balanced shards, `mutation-report-identity-<i>of12`, whose disjoint files the gate merges; its three
 #                       whole-resolve harnesses left out, code_reports.py MUTATION_EXCLUDED_SPECS). Under the
-#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.11, bitcashier's GitHub
+#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.12, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
 #                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
 #                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone. Each row hands the fork
@@ -78,7 +78,7 @@ on:
                 type: string
                 default: ''
             coverage-analysis:
-                description: 'perTest: a mutant runs only the ScalaTest tests that covered it (fork .11; empty or perTestFile: whole spec files)'
+                description: 'perTest: a mutant runs only the ScalaTest tests that covered it (fork .12: each test run alone in the initial run; empty or perTestFile: whole spec files)'
                 required: false
                 type: string
                 default: ''

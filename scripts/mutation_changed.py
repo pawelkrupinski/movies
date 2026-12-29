@@ -33,7 +33,7 @@ the same excluded specs, the integration suites of common, identity, web and wor
       or none covered, runs every spec. --compile kept: the mutated compile in a place of its own (mutation_tuning.CompileMode),
       incremental when the workflow restored an earlier run's. Both on in the workflow since 2026-12-29, measured against a
       run without them (docs/design/mutation-speedup.md). --coverage-analysis perTest and --mutant-order longest-first:
-      the fork's 1.1.2-bitcashier.11 settings (mutation_tuning), off unless a dispatch asks.
+      the fork's 1.1.2-bitcashier.11 settings (mutation_tuning; perTest runs each test alone since .12), off unless a dispatch asks.
 
 THE SELECTION is pure (`selected`): a changed, added or renamed `<module>/src/main/scala/**.scala` of a module the weekly
 run mutates (code_reports.PRODUCTION_MODULES: geodata, the kits and the test trees never). A `Target` is the changed
