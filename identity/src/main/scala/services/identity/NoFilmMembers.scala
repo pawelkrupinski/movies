@@ -63,7 +63,7 @@ private[identity] final class NoFilmMembers(scope: FamilyScope, generation: Cand
     members.flatMap { node =>
       val quoted = quotedMidSentence(node).toSet
       val venues = node.listings.map(_.cinema).toSet
-      Option.when(quoted.nonEmpty)(()).flatMap(_ => members.find(other => (other ne node) &&
+      Option.when(quoted.nonEmpty)(()).flatMap(_ => members.find(other =>
           ListingShape.Quote.findFirstIn(other.evidence.rawTitle).isEmpty && quoted(IdentityMeasures.key(other.evidence.rawTitle)) &&
           other.listings.exists(listing => venues(listing.cinema))))
         .map(other => node -> s"no film: it quotes the film its venue bills by itself as '${other.evidence.rawTitle}'")
