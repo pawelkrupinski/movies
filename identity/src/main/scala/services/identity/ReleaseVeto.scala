@@ -43,8 +43,7 @@ private[identity] object ReleaseVeto {
    *  and only a digital German release of the remake. */
   def ofCurrent(country: String, season: Option[Int], scored: Seq[Scored], namesake: Scored => Boolean,
                 ownBacked: Scored => Boolean): Map[TmdbId, Denial] = season.fold(Map.empty[TmdbId, Denial]) { season =>
-    if !scored.exists(s => namesake(s) && streamedOnly(s, country, season)) then Map.empty
-    else scored.find(s => namesake(s) && cinemaReleases(s, country).exists(r => r.year == season || r.year == season + 1)).fold(Map.empty[TmdbId, Denial]) { shown =>
+    scored.find(s => namesake(s) && cinemaReleases(s, country).exists(r => r.year == season || r.year == season + 1)).fold(Map.empty[TmdbId, Denial]) { shown =>
       scored.iterator.filter(s => namesake(s) && streamedOnly(s, country, season) && !ownBacked(s))
         .map(s => s.candidate.tmdbId -> why(country, shown.candidate.tmdbId)).toMap
     }
