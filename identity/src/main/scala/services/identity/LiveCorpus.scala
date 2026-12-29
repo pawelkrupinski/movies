@@ -257,8 +257,9 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       filedUnder
     }
 
-    /** Whether film `id`'s record is read anew: a search still reaches it, and it was re-recorded or never read. */
-    private def readsRecord(id: TmdbId): Boolean = bestHits.contains(id) && (rerecorded(id) || !records.contains(id))
+    /** Whether film `id`'s record is read anew: it was re-recorded or never read. A film no search reaches any more was read
+     *  while one did, and `answered` only names films a search reaches, so neither holds of it. */
+    private def readsRecord(id: TmdbId): Boolean = rerecorded(id) || !records.contains(id)
 
     /** `slice`'s films refiled, each record read anew taken from `fresh`: each one's base candidate made again, the
      *  title keys it was or is filed under noted in `filedUnder`. The films no search reaches any more, whose records
