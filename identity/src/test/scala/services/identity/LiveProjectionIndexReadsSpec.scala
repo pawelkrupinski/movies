@@ -89,6 +89,16 @@ class LiveProjectionIndexReadsSpec extends AnyFlatSpec with Matchers {
     changes.map(c => (c.listing, c.placing)) shouldBe Seq((helios.listing.key, TakeChange.Placing.JoinedPlaced))
   }
 
+  it should "say a listing written onto a film started a cluster when no listing of it was on one before" in {
+    val live    = new LiveProjectionIndex(normalizer)
+    val (multikino, helios) = (lalkaAt(Multikino), lalkaAt(Helios))
+    val venues  = Seq(Multikino.displayName -> Seq(multikino), Helios.displayName -> Seq(helios))
+    live.update(venues, Seq(multikino.listing.key, helios.listing.key), Seq(decided(7, multikino, helios)), Nil, SpecYear)
+    val both    = film("f1", "Lalka", multikino, helios)
+    val changes = live.written(Seq(ProjectedFilm(both.id, 1, both.title, both.year, both.key(normalizer), both.record, Seq(multikino.listing.key, helios.listing.key))), Nil, SpecYear)
+    changes.map(_.placing).toSet shouldBe Set(TakeChange.Placing.NewCluster)
+  }
+
   it should "keep the facts before a re-publication of as many listings as it is bounded to" in {
     val live = new LiveProjectionIndex(normalizer)
     val keys = (0 to LiveProjectionIndex.FormerlyKept).map(n => ListingKey.Published(models.Rialto.displayName, s"Film $n", None, Nil))
