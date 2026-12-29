@@ -123,7 +123,7 @@ object SlotFields {
   /** `st` with its booking link as [[url]] makes it: `st` itself when that is the link it has. */
   private def withServedLink(st: Showtime, base: Option[String]): Showtime = {
     val fixed = url(st.bookingUrl, base)
-    if fixed == st.bookingUrl then st else st.copy(bookingUrl = fixed)
+    if fixed == st.bookingUrl then st else st.withBookingUrl(fixed)
   }
 
   private def slotOf(st: Showtime): (java.time.LocalDateTime, Option[String], List[String]) = (st.dateTime, st.room, st.format)

@@ -133,6 +133,7 @@ object MovieCodecs extends PersistedCodecs {
   type WritingNone  = (StoredTmdbAttempt, StoredMovieDto, StoredScreeningsDto, StoredSlotDto)
 
   val registry: CodecRegistry = {
+    import scala.language.unsafeNulls // the driver's codec macros expand to code that assigns null, which explicit nulls rejects (a compiler crash, in the error text)
     // Every macro codec, none shadowed — what the hand-written codecs write through.
     val macros = fromRegistries(
       fromCodecs(JavaTimeCodecs.localDateTime, ShowtimeCodec, PersistedCodecs.OpaqueInt),

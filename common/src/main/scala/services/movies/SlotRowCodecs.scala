@@ -13,16 +13,16 @@ import tools.BsonReads
  *  `listingKey` — read field by field as the macro codec reads them (an absent or null `listingKey` is `None`); each
  *  row's own fields are its `readOwn`'s, which skips what it does not know. */
 private[movies] abstract class SlotKeyedRowFields {
-  protected var id, filmId, slotKey: String = null
-  protected var updatedAt: Instant          = null
-  protected var listingKey                  = Option.empty[String]
+  protected var id, filmId, slotKey = Option.empty[String]
+  protected var updatedAt           = Option.empty[Instant]
+  protected var listingKey          = Option.empty[String]
 
   /** Read one field of the row. */
   final def read(name: String, r: BsonReader, c: DecoderContext): Unit = name match {
-    case "_id"        => id = r.readString()
-    case "filmId"     => filmId = r.readString()
-    case "slotKey"    => slotKey = r.readString()
-    case "updatedAt"  => updatedAt = Instant.ofEpochMilli(r.readDateTime())
+    case "_id"        => id = Some(r.readString())
+    case "filmId"     => filmId = Some(r.readString())
+    case "slotKey"    => slotKey = Some(r.readString())
+    case "updatedAt"  => updatedAt = Some(Instant.ofEpochMilli(r.readDateTime()))
     case "listingKey" => listingKey = BsonReads.optionalString(r)
     case other        => readOwn(other, r, c)
   }
@@ -37,8 +37,14 @@ private[movies] abstract class SlotKeyedRowFields {
 
   protected def readOwn(name: String, r: BsonReader, c: DecoderContext): Unit
 
-  /** Whether the row carried every key field it requires. */
-  protected def keyed: Boolean = Seq[AnyRef](id, filmId, slotKey, updatedAt).forall(java.util.Objects.nonNull)
+  /** The key fields read — `None` when the row lacks one. */
+  protected def key: Option[SlotKeyedRowFields.Key] =
+    for { i <- id; f <- filmId; s <- slotKey; u <- updatedAt } yield SlotKeyedRowFields.Key(i, FilmId(f), s, u)
+}
+
+private[movies] object SlotKeyedRowFields {
+  /** A slot-keyed row's required key fields. */
+  final case class Key(id: String, filmId: FilmId, slotKey: String, updatedAt: Instant)
 }
 
 /** A `screenings` row read field by field — its showtimes through [[ShowtimeCodec]].
@@ -64,12 +70,12 @@ private[movies] object StreamingScreeningsCodec extends Codec[StoredScreeningsDt
 
   /** A `screenings` row's fields as [[StreamingScreeningsCodec]] reads them; `result` fails on a missing required one. */
   private final class ScreeningsRowFields extends SlotKeyedRowFields {
-    private var urlPrefix: String = null
+    private var urlPrefix         = Option.empty[String]
     private val showtimes         = Vector.newBuilder[Showtime]
     private var sawShowtimes      = false
 
     protected def readOwn(name: String, r: BsonReader, c: DecoderContext): Unit = name match {
-      case ShowtimeCodec.RowPrefixField => urlPrefix = BsonReads.optionalString(r).orNull
+      case ShowtimeCodec.RowPrefixField => urlPrefix = BsonReads.optionalString(r)
       case "showtimes"                  => readShowtimes(r, c)
       case _                            => r.skipValue()
     }
@@ -82,8 +88,8 @@ private[movies] object StreamingScreeningsCodec extends Codec[StoredScreeningsDt
     }
 
     def result: StoredScreeningsDto = {
-      if !(keyed && sawShowtimes) then BsonReads.missingRequired("StoredScreeningsDto", id)
-      StoredScreeningsDto(id, FilmId(filmId), slotKey, ShowtimeCodec.completed(showtimes.result(), urlPrefix), updatedAt, listingKey)
+      val row = key.filter(_ => sawShowtimes).getOrElse(BsonReads.missingRequired("StoredScreeningsDto", id))
+      StoredScreeningsDto(row.id, row.filmId, row.slotKey, ShowtimeCodec.completed(showtimes.result(), urlPrefix), row.updatedAt, listingKey)
     }
   }
 }
@@ -103,16 +109,16 @@ private[movies] final class StreamingSlotCodec(macroCodec: Codec[StoredSlotDto],
 private[movies] object StreamingSlotCodec {
   /** A `movie_slots` row's fields as [[StreamingSlotCodec]] reads them; `result` fails on a missing required one. */
   final class SlotRowFields(sourceData: Codec[SourceData]) extends SlotKeyedRowFields {
-    private var slot: SourceData = null
+    private var slot = Option.empty[SourceData]
 
     protected def readOwn(name: String, r: BsonReader, c: DecoderContext): Unit = name match {
-      case "slot" => slot = sourceData.decode(r, c)
+      case "slot" => slot = Some(sourceData.decode(r, c))
       case _      => r.skipValue()
     }
 
     def result: StoredSlotDto = {
-      if !(keyed && slot != null) then BsonReads.missingRequired("StoredSlotDto", id)
-      StoredSlotDto(id, FilmId(filmId), slotKey, slot, updatedAt, listingKey)
+      (for { row <- key; read <- slot } yield StoredSlotDto(row.id, row.filmId, row.slotKey, read, row.updatedAt, listingKey))
+        .getOrElse(BsonReads.missingRequired("StoredSlotDto", id))
     }
   }
 }

@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{Cinema, CinemaNetworks, Showtime}
+import models.{Cinema, CinemaNetworks}
 
 import java.io.{BufferedInputStream, BufferedOutputStream, ObjectInputStream, ObjectOutputStream, ObjectStreamClass}
 import java.nio.file.{Files, Path}
@@ -9,11 +9,9 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 /** One order pass's [[ReplayCorpus]] on disk, so the passes can run in rows of their own and a comparison job compares
  *  them (country-convergence-leg.yml's `order-compare`): Java serialisation, gzipped, `pass<N>.bin.gz`.
  *
- *  Two things in a corpus do not survive plain serialisation, and both would change what `==` answers:
- *  - a data-driven venue (`UkCinema`, `GermanCinema`, ...) is a plain class with reference equality, so it is written as
- *    its key in the roster and read back as the roster's own instance;
- *  - a [[Showtime]] still awaiting its row's URL prefix holds the one sentinel prefix and is told apart by `eq`, so that
- *    sentinel is written as a marker and read back as this JVM's sentinel.
+ *  One thing in a corpus does not survive plain serialisation, and it would change what `==` answers: a data-driven venue
+ *  (`UkCinema`, `GermanCinema`, ...) is a plain class with reference equality, so it is written as its key in the roster
+ *  and read back as the roster's own instance.
  *
  *  The writer reads the file straight back and requires the copy `==` the corpus it wrote (records, screenings and rows
  *  each way). Equality is an equivalence, so two passes' copies compare exactly as the passes did: the verdict is the
@@ -46,8 +44,6 @@ object ReplayCorpusFile {
 
   /** A venue as written: its roster key. */
   private final case class CinemaRef(key: String)
-  /** The awaiting-prefix sentinel as written: a string (a String field holds only a string), one no URL can be. */
-  private val AwaitingPrefixRef = "\u0000awaiting-row-prefix\u0000"
 
   /** Class, names, and `toString` only where the class gives one: Object's own carries the identity hash, which differs
    *  between the JVM that wrote the file and the one that reads it. */
@@ -64,15 +60,9 @@ object ReplayCorpusFile {
 
   private[movies] def ambiguousKeys: Set[String] = roster.collect { case (k, cs) if cs.sizeIs > 1 => k }.toSet
 
-  /** This JVM's awaiting-prefix sentinel, read off a showtime built through the public constructor that sets it. */
-  private lazy val awaitingPrefix: String =
-    Showtime.stored(java.time.LocalDateTime.of(2000, 1, 1, 0, 0), null, "", None, Nil).urlSplitPrefix
-      .getOrElse(throw new IllegalStateException("Showtime.stored(prefix = null) carried no awaiting prefix"))
-
   private final class CorpusOutput(out: java.io.OutputStream) extends ObjectOutputStream(out) {
     enableReplaceObject(true)
     override protected def replaceObject(obj: AnyRef): AnyRef = obj match {
-      case s: String if s eq awaitingPrefix => AwaitingPrefixRef
       case c: Cinema =>
         val key = keyOf(c)
         roster.get(key) match {
@@ -88,7 +78,6 @@ object ReplayCorpusFile {
   private final class CorpusInput(in: java.io.InputStream) extends ObjectInputStream(in) {
     enableResolveObject(true)
     override protected def resolveObject(obj: AnyRef): AnyRef = obj match {
-      case s: String if s == AwaitingPrefixRef => awaitingPrefix
       case CinemaRef(key) =>
         roster.get(key).collect { case Seq(only) => only }
           .getOrElse(throw new IllegalStateException(s"venue $key is in no roster here, or two venues share the key"))

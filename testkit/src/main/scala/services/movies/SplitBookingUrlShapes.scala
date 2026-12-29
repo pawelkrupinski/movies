@@ -41,5 +41,5 @@ object SplitBookingUrlShapes extends Matchers {
     s""""bookingUrlPrefix": "https://kino.example/buy?show=", "showtimes": [$split, { "dateTime": $at, "bookingUrl": "https://other.example/1" }, { "dateTime": $at }]""" ->
       (read ++ Seq(Showtime(dateTime, Some("https://other.example/1")), Showtime(dateTime, None))),
     // Remainders with no prefix to complete them: no URL, never a remainder posing as one.
-    s""""showtimes": [$split]""" -> read.map(_.copy(bookingUrl = None)))
+    s""""showtimes": [$split]""" -> read.map(_.withBookingUrl(None)))
 }

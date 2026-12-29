@@ -156,6 +156,7 @@ object ScrapeArchiveCodecs extends PersistedCodecs {
    *  US corpus the macro's per-showtime machinery was most of the archive's decode, ~10% of a
    *  convergence leg's CPU (JFR). `ScrapeArchiveCodecsSpec` pins both to the macro's reading. */
   val registry: CodecRegistry = {
+    import scala.language.unsafeNulls // the driver's codec macros expand to code that assigns null, which explicit nulls rejects (a compiler crash, in the error text)
     val macros = fromRegistries(
       fromCodecs(JavaTimeCodecs.localDateTime, ShowtimeCodec),
       fromProviders(PersistedCodecs.omittingNone[OmittingNone]*),

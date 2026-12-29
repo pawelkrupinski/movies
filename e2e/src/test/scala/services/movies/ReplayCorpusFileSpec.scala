@@ -15,8 +15,8 @@ class ReplayCorpusFileSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // A data-driven venue (reference equality) and a case-object one.
   private val venues: Seq[Cinema] =
     Cinema.all.filterNot(_.isInstanceOf[Product]).take(2) ++ Cinema.all.filter(_.isInstanceOf[Product]).take(1)
-  private val awaiting = Showtime.stored(at, null, "/book/1", Some("1"), List("2D"))
-  private val prefixed = Showtime.stored(at.plusHours(2), "https://example.com", "/book/2", None, Nil)
+  private val awaiting = Showtime.stored(at, None, "/book/1", Some("1"), List("2D"))
+  private val prefixed = Showtime.stored(at.plusHours(2), Some("https://example.com"), "/book/2", None, Nil)
   private val whole    = Showtime(at.plusHours(4), Some("https://example.com/book/3"))
 
   private def row(title: String): FilmSchedule =
@@ -40,7 +40,7 @@ class ReplayCorpusFileSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     corpus shouldBe copy
   }
 
-  it should "read venues back as the roster's own instances and the awaiting prefix as this JVM's sentinel" in {
+  it should "read venues back as the roster's own instances and a showtime awaiting its prefix still awaiting it" in {
     val file = tempDirectory("replay-corpus").resolve("pass1.bin.gz")
     ReplayCorpusFile.write(corpus, file)
     val copy = ReplayCorpusFile.read(file)

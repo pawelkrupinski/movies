@@ -34,7 +34,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
 
   /** [[feed]]'s showtimes booked at `url(n)`, `n` counting the venue's sessions from 0 in listing order, four to a film. */
   private def bookedAt(venue: Cinema, url: Int => String): Seq[CinemaMovie] = feed(venue, "x").zipWithIndex.map { case (film, f) =>
-    film.copy(showtimes = film.showtimes.zipWithIndex.map { case (s, i) => s.copy(bookingUrl = Some(url(f * 4 + i))) })
+    film.copy(showtimes = film.showtimes.zipWithIndex.map { case (s, i) => s.withBookingUrl(Some(url(f * 4 + i))) })
   }
 
   /** The pickwick/parkRidge pair, named as the detector names a pair: by display name, sorted. */
@@ -115,7 +115,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not flag venues sharing one generic link on every showtime" in {
-    def generic(venue: Cinema) = feed(venue, "x").map(film => film.copy(showtimes = film.showtimes.map(_.copy(bookingUrl = Some("https://flicks.us/movie/film")))))
+    def generic(venue: Cinema) = feed(venue, "x").map(film => film.copy(showtimes = film.showtimes.map(_.withBookingUrl(Some("https://flicks.us/movie/film")))))
     val w = new World
     w.detector.venueScraped(parkRidge, generic(parkRidge))
     w.detector.venueScraped(pickwick, generic(pickwick))

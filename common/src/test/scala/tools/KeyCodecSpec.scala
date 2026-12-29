@@ -18,9 +18,9 @@ class KeyCodecSpec extends AnyFlatSpec with Matchers {
     BsonReads.optionalString(reader("""{"v": null}""")) shouldBe None
     BsonReads.strings(reader("""{"v": ["a", "b"]}""")) shouldBe List("a", "b")
     BsonReads.strings(reader("""{"v": []}""")) shouldBe Nil
-    the[org.bson.codecs.configuration.CodecConfigurationException] thrownBy BsonReads.missingRequired("film", "id-1") should
+    the[org.bson.codecs.configuration.CodecConfigurationException] thrownBy BsonReads.missingRequired("film", Some("id-1")) should
       have message "film id-1: a required field is missing"
-    the[org.bson.codecs.configuration.CodecConfigurationException] thrownBy BsonReads.missingRequired("film", null) should
+    the[org.bson.codecs.configuration.CodecConfigurationException] thrownBy BsonReads.missingRequired("film", None) should
       have message "film ?: a required field is missing"
   }
 }

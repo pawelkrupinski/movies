@@ -104,7 +104,7 @@ private[controllers] object TuneSamples {
 
   private def seniorClub = schedule(
     resolved("Kino Seniora: Niebo nad Berlinem", Seq("Dramat", "Fantasy"), Some(128), Some(1987), imdb = Some(8.0), filmweb = Some(7.8)),
-    oneShowing(KinoApollo, slot(base, 12, 0, List("NAP")).copy(bookingUrl = None))
+    oneShowing(KinoApollo, slot(base, 12, 0, List("NAP")).withBookingUrl(None))
   )
 
   private def sparse = schedule(

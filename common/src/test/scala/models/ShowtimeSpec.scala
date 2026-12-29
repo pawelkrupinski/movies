@@ -51,14 +51,14 @@ class ShowtimeSpec extends AnyFlatSpec with Matchers {
 
   it should "differ from a showtime with another URL however each is held" in {
     split should not be Showtime(start, Some(url + "1"), Some("Sala 1"), List("2D"))
-    split should not be whole.copy(bookingUrl = None)
+    split should not be whole.withBookingUrl(None)
     split should not be Showtime(start, Some("https://kino.example/buy?show=102"), Some("Sala 1"), List("2D")).withUrlPrefix("https://kino.example/")
   }
 
   it should "keep its split through a copy of another field, and drop it for a new URL" in {
     split.copy(room = None).urlSplitPrefix shouldBe Some("https://kino.example/")
     split.copy(room = None).bookingUrl shouldBe Some(url)
-    split.copy(bookingUrl = Some("https://other.example/")).urlSplitPrefix shouldBe None
+    split.withBookingUrl(Some("https://other.example/")).urlSplitPrefix shouldBe None
   }
 
   it should "round-trip and hash a URL outside ASCII" in {

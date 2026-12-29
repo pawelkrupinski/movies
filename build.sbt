@@ -424,6 +424,7 @@ lazy val common = (project in file("common"))
   .dependsOn(geodata, base, http % "compile->compile;test->fixtures", ratchetsTestSupport % Test)
   .configs(IntegrationTest)
   .settings(strictEquality)
+  .settings(explicitNulls)
   .settings(
     name := "common",
     // standard sbt layout: src/main/scala, src/test/scala, src/test/resources

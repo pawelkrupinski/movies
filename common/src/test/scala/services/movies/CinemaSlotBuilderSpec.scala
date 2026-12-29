@@ -87,7 +87,7 @@ class CinemaSlotBuilderFieldsSpec extends AnyFlatSpec with Matchers {
     val booked = models.Showtime(java.time.LocalDateTime.of(2026, 10, 12, 9, 0), Some("https://bilety24.pl/kino/moxy?id=983999"))
     val slot = slots.build(CinemaMovie(Movie("Moxy", countries = Seq("Niderlandy"), genres = Seq("Biograficzny/Muzyczny")), KinoApollo,
       posterUrl = Some("/app/assets/movie/zieS.jpg"), filmUrl = Some("https://www.kinoroma.zabrze.pl/film/moxy"), synopsis = None,
-      cast = Nil, director = Nil, showtimes = Seq(booked, booked.copy(bookingUrl = Some("https://www.bilety24.pl#")))), "Moxy", None)
+      cast = Nil, director = Nil, showtimes = Seq(booked, booked.withBookingUrl(Some("https://www.bilety24.pl#")))), "Moxy", None)
     slot.posterUrl shouldBe Some("https://www.kinoroma.zabrze.pl/app/assets/movie/zieS.jpg")
     slot.showtimes shouldBe Seq(booked)
     slot.genres shouldBe Seq("Biograficzny", "Muzyczny")

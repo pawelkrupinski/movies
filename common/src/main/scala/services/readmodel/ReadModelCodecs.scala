@@ -24,11 +24,13 @@ object ReadModelCodecs extends PersistedCodecs {
 
   /** The macro-derived registry — the shape `web_movies` is written with (a `web_screenings` row is
    *  written by [[StreamingCityScreeningCodec]], in the same shape). */
-  private val macroRegistry: CodecRegistry = fromRegistries(
-    fromCodecs(JavaTimeCodecs.localDateTime, models.ShowtimeCodec),
-    fromProviders(PersistedCodecs.omittingNone[OmittingNone]*),
-    DEFAULT_CODEC_REGISTRY
-  )
+  private val macroRegistry: CodecRegistry = {
+    import scala.language.unsafeNulls // the driver's codec macros expand to code that assigns null, which explicit nulls rejects (a compiler crash, in the error text)
+    fromRegistries(
+      fromCodecs(JavaTimeCodecs.localDateTime, models.ShowtimeCodec),
+      fromProviders(PersistedCodecs.omittingNone[OmittingNone]*),
+      DEFAULT_CODEC_REGISTRY)
+  }
 
   /** An empty instance per defaulted type — the source of the decode defaults. Only its
    *  ENCODED form is used, so these values never reach a reader except as the fill for a

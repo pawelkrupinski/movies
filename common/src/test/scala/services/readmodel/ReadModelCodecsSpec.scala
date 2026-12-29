@@ -97,12 +97,20 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
     s"""{ "_id": "a", "cinema": null, "listingKeys": null }""",
     s"""{ "_id": null, "filmId": null, "city": null, "showtimes": null }""")
 
-  "a web_screenings row" should "read every stored shape exactly as the defaulting macro codec read it" in {
+  /** `json` without its top-level fields that hold a stored null. */
+  private def withoutNulls(json: String): BsonDocument = {
+    val document = BsonDocument.parse(json)
+    document.keySet.toArray(Array.empty[String]).filter(document.get(_).isNull).foreach(document.remove)
+    document
+  }
+
+  "a web_screenings row" should "read every stored shape as the defaulting macro codec read it, a stored null as the field's absence" in {
     ReadModelCodecs.registry.get(classOf[CityScreening]).getClass.getName should include("StreamingCityScreeningCodec")
     screeningRows.foreach { json =>
-      def read(codec: Codec[CityScreening]) =
-        scala.util.Try(codec.decode(new BsonDocumentReader(BsonDocument.parse(json)), DecoderContext.builder().build()))
-      val (before, streamed) = (read(defaulting), read(ReadModelCodecs.registry.get(classOf[CityScreening])))
+      def read(codec: Codec[CityScreening], document: BsonDocument) =
+        scala.util.Try(codec.decode(new BsonDocumentReader(document), DecoderContext.builder().build()))
+      // The macro read a null into the row where the field is required; the streaming codec reads it as absent.
+      val (before, streamed) = (read(defaulting, withoutNulls(json)), read(ReadModelCodecs.registry.get(classOf[CityScreening]), BsonDocument.parse(json)))
       withClue(json) {
         streamed.isSuccess shouldBe before.isSuccess
         streamed.toOption shouldBe before.toOption

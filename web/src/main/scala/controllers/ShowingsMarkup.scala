@@ -146,7 +146,7 @@ object ShowingsMarkup {
    *  a plain time. The same `Seq` when every URL passes, which is every real listing. */
   private def linkableOnly(slots: Seq[Showtime]): Seq[Showtime] =
     if slots.forall(_.bookingUrl.forall(WebHref.accepts)) then slots
-    else slots.map(slot => if slot.bookingUrl.forall(WebHref.accepts) then slot else slot.copy(bookingUrl = None))
+    else slots.map(slot => if slot.bookingUrl.forall(WebHref.accepts) then slot else slot.withBookingUrl(None))
 
   /** One `.date-group`'s day: its date, its [[expiresFrom]], and the zone offset that
    *  base was taken at — what lets a pill on an ordinary day skip the zone arithmetic. */

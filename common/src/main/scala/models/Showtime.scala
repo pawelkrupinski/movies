@@ -9,8 +9,9 @@ import scala.compiletime.asMatchable
 /**
  * One screening: when, where to book it, which room, which format.
  *
- * A CASE CLASS IN ALL BUT NAME — `apply`, `copy`, structural equality and the case-class
- * `toString` all behave as one's would — written by hand for how it holds its booking URL.
+ * A CASE CLASS IN ALL BUT NAME — `apply`, structural equality and the case-class `toString`
+ * all behave as one's would, `copy` too but for the URL, which [[withBookingUrl]] replaces —
+ * written by hand for how it holds its booking URL.
  * As a scraper or a decode builds it, the URL is whole. Once [[withUrlPrefix]] has split it,
  * it is a prefix shared with the rest of its row plus the UTF-8 bytes after it: a cinema's
  * booking URLs differ only in their last few characters, and web-us holds a corpus of them
@@ -23,11 +24,11 @@ import scala.compiletime.asMatchable
  */
 final class Showtime private (
   val dateTime: LocalDateTime,
-  // Null unless split; then a shared instance.
+  // The prefix an `Array[Byte]` `urlRest` follows, a shared instance; empty, and never read, otherwise.
   private val urlPrefix: String,
-  // Null: no URL. A `Some[String]`: the whole URL, as given. An `Array[Byte]`: the UTF-8 of
-  // the URL after `urlPrefix`.
-  private val urlRest: AnyRef,
+  // An `Option[String]`: the whole URL as given, `None` when there is none. An `Array[Byte]`: the UTF-8 of the URL after
+  // `urlPrefix`. A `Showtime.AwaitingRowPrefix`: a remainder decoded before its row's prefix was read (never outlives the decode).
+  private val urlRest: Option[String] | Array[Byte] | Showtime.AwaitingRowPrefix,
   val room: Option[String],
   // Format tokens, e.g. List("2D","NAP","ATMOS") or List("IMAX","2D"). Empty when unknown.
   // Stored token-wise (not as "2D/NAP/ATMOS") so different cinemas' separators
@@ -36,37 +37,44 @@ final class Showtime private (
 ) extends Product with Serializable derives CanEqual {
 
   def bookingUrl: Option[String] = urlRest match {
-    case null              => None
-    case _: Array[Byte] if urlPrefix eq Showtime.AwaitingPrefix => None
-    case rest: Array[Byte] => Some(urlPrefix + new String(rest, UTF_8))
-    case whole             => whole.asInstanceOf[Some[String]]
+    case whole: Option[String @unchecked] => whole
+    case rest: Array[Byte]                => Some(urlPrefix + new String(rest, UTF_8))
+    case _: Showtime.AwaitingRowPrefix    => None
   }
 
   /** The shared prefix the URL is held split at — `None` while it is held whole. */
-  def urlSplitPrefix: Option[String] = Option(urlPrefix)
+  def urlSplitPrefix: Option[String] = urlRest match {
+    case _: Array[Byte] => Some(urlPrefix)
+    case _              => None
+  }
 
   /** This showtime with its URL held split at `prefix` — kept by reference, so pass a shared
    *  instance — or itself when it has no URL that starts with it. */
-  def withUrlPrefix(prefix: String): Showtime =
-    if urlPrefix eq prefix then this
-    else if urlPrefix != null && urlPrefix == prefix then new Showtime(dateTime, prefix, urlRest, room, format)
-    else bookingUrl match {
+  def withUrlPrefix(prefix: String): Showtime = urlRest match {
+    case _: Array[Byte] if urlPrefix eq prefix   => this
+    case rest: Array[Byte] if urlPrefix == prefix => new Showtime(dateTime, prefix, rest, room, format)
+    case _ => bookingUrl match {
       case Some(url) if url.startsWith(prefix) =>
         new Showtime(dateTime, prefix, url.substring(prefix.length).getBytes(UTF_8), room, format)
       case _ => this
     }
+  }
 
   /** Decoded from a row whose `bookingUrlPrefix` had not been read yet: its URL is a remainder
    *  with no prefix, which [[withRowPrefix]] completes. Never outlives the decode. */
-  def awaitsRowPrefix: Boolean = urlPrefix eq Showtime.AwaitingPrefix
+  def awaitsRowPrefix: Boolean = urlRest match {
+    case _: Showtime.AwaitingRowPrefix => true
+    case _                             => false
+  }
 
   /** A showtime that [[awaitsRowPrefix]] with its row's prefix put in front of its remainder —
    *  or with no URL at all when the row stored none, rather than a remainder posing as a URL.
    *  Any other showtime as it is. */
-  def withRowPrefix(prefix: String): Showtime =
-    if !awaitsRowPrefix then this
-    else if prefix == null then new Showtime(dateTime, null, null, room, format)
-    else new Showtime(dateTime, prefix, urlRest, room, format)
+  def withRowPrefix(prefix: Option[String]): Showtime = urlRest match {
+    case awaiting: Showtime.AwaitingRowPrefix =>
+      prefix.fold(new Showtime(dateTime, "", None, room, format))(new Showtime(dateTime, _, awaiting.rest, room, format))
+    case _ => this
+  }
 
   /** Is this showtime still worth showing at `now`? True until [[Showtime.Grace]]
    *  past its start, so a film whose screening just began still lists for a short
@@ -75,12 +83,13 @@ final class Showtime private (
    *  counts by — keeping the two apples-to-apples (no drift on the grace edge). */
   def isUpcoming(now: LocalDateTime): Boolean = dateTime.isAfter(now.minus(Showtime.Grace))
 
-  /** As a case class's `copy` — except that leaving `bookingUrl` out keeps the URL as it is
-   *  held, split or whole, rather than spelling it out and holding it whole again. */
-  def copy(dateTime: LocalDateTime = dateTime, bookingUrl: Option[String] = null,
-           room: Option[String] = room, format: List[String] = format): Showtime =
-    if bookingUrl == null then new Showtime(dateTime, urlPrefix, urlRest, room, format)
-    else Showtime(dateTime, bookingUrl, room, format)
+  /** As a case class's `copy` of every field but the URL, which it keeps as it is held, split or
+   *  whole, rather than spelling it out and holding it whole again ([[withBookingUrl]] replaces it). */
+  def copy(dateTime: LocalDateTime = dateTime, room: Option[String] = room, format: List[String] = format): Showtime =
+    new Showtime(dateTime, urlPrefix, urlRest, room, format)
+
+  /** This showtime booked at `bookingUrl` instead, held whole. */
+  def withBookingUrl(bookingUrl: Option[String]): Showtime = Showtime(dateTime, bookingUrl, room, format)
 
   override def equals(other: Any): Boolean = other.asMatchable match {
     case that: Showtime =>
@@ -89,13 +98,13 @@ final class Showtime private (
     case _ => false
   }
 
-  private def sameUrl(that: Showtime): Boolean =
-    if urlRest == null || that.urlRest == null then urlRest == null && that.urlRest == null
-    else (urlRest, that.urlRest) match {
-      case (a: Array[Byte], b: Array[Byte]) if urlPrefix eq that.urlPrefix => java.util.Arrays.equals(a, b)
-      case (a: Some[String @unchecked], b: Some[String @unchecked])        => a == b
-      case _                                                               => bookingUrl == that.bookingUrl
-    }
+  private def sameUrl(that: Showtime): Boolean = (urlRest, that.urlRest) match {
+    case (a: Array[Byte], b: Array[Byte]) if urlPrefix eq that.urlPrefix   => java.util.Arrays.equals(a, b)
+    case (a: Option[String @unchecked], b: Option[String @unchecked])     => a == b
+    case (a: Showtime.AwaitingRowPrefix, b: Showtime.AwaitingRowPrefix)   => java.util.Arrays.equals(a.rest, b.rest)
+    case (_: Showtime.AwaitingRowPrefix, _) | (_, _: Showtime.AwaitingRowPrefix) => false
+    case _                                                                 => bookingUrl == that.bookingUrl
+  }
 
   override def hashCode: Int =
     31 * (31 * (31 * dateTime.hashCode + urlHash) + room.hashCode) + format.hashCode
@@ -103,7 +112,6 @@ final class Showtime private (
   /** The URL's `String.hashCode`, whichever way it is held — without spelling it out when
    *  its remainder is ASCII, as a booking URL's is. */
   private def urlHash: Int = urlRest match {
-    case null => 0
     case rest: Array[Byte] if rest.forall(_ >= 0) =>
       var h = urlPrefix.hashCode
       var i = 0
@@ -138,19 +146,20 @@ object Showtime {
 
   def apply(dateTime: LocalDateTime, bookingUrl: Option[String], room: Option[String] = None,
             format: List[String] = Nil): Showtime =
-    new Showtime(dateTime, null, if bookingUrl == null || bookingUrl.isEmpty then null else bookingUrl, room, format)
+    new Showtime(dateTime, "", bookingUrl, room, format)
 
   /** The showtime a page states by a date, a time and a booking link: none unless it states both the day and the time. */
   def at(date: Option[java.time.LocalDate], time: Option[java.time.LocalTime], bookingUrl: Option[String]): Option[Showtime] =
     for  d <- date; t <- time  yield Showtime(d.atTime(t), bookingUrl)
 
   /** A showtime as a row stores it: its URL split at `prefix`, the row's `bookingUrlPrefix`, with
-   *  `rest` after it. A null `prefix` — the row's not read yet — leaves it [[Showtime.awaitsRowPrefix]]. */
-  def stored(dateTime: LocalDateTime, prefix: String, rest: String, room: Option[String], format: List[String]): Showtime =
-    new Showtime(dateTime, if prefix == null then AwaitingPrefix else prefix, rest.getBytes(UTF_8), room, format)
+   *  `rest` after it. No `prefix` — the row's not read yet — leaves it [[Showtime.awaitsRowPrefix]]. */
+  def stored(dateTime: LocalDateTime, prefix: Option[String], rest: String, room: Option[String], format: List[String]): Showtime =
+    prefix.fold(new Showtime(dateTime, "", AwaitingRowPrefix(rest.getBytes(UTF_8)), room, format))(
+      new Showtime(dateTime, _, rest.getBytes(UTF_8), room, format))
 
-  /** Stands in for a row prefix not read yet — compared by identity, never spelled out. */
-  private val AwaitingPrefix: String = new String("")
+  /** The UTF-8 of a booking URL's remainder decoded before its row's prefix was read: [[Showtime.withRowPrefix]] completes it. */
+  final class AwaitingRowPrefix private[Showtime] (private[Showtime] val rest: Array[Byte]) extends Serializable
 
   /** How long after a showtime starts it still counts as "upcoming" — a screening
    *  that began up to 30 min ago is still listed/counted, then drops. */

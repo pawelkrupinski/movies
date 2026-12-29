@@ -6,12 +6,13 @@ import models.{CardId, CityScreening, CitySlug, ScreeningId, Showtime}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
 import models.ShowtimeCodec
+import tools.BsonReads
 
 /**
  * A `web_screenings` row read field by field, its showtimes through the movies' hand-written
  * `ShowtimeCodec`. It reads as [[DefaultingCodec]] over the macro codec did — a missing field takes the empty
- * screening's value, an absent or null `filmUrl` is `None`, any other null is null, an unknown field
- * is skipped — without
+ * screening's value, an absent or null `filmUrl` is `None`, an unknown field is skipped — except that any
+ * other stored null reads as the field's absence too, where the macro read a null into the row — without
  * first decoding each row into a `BsonDocument` and then decoding that: every row's showtimes went
  * through both, and a whole-collection read is ~108k rows and ~1.7M showtimes on the US (JFR).
  * Written by its own `encode` in the macro codec's shape, booking URLs split at their row's shared
@@ -49,25 +50,25 @@ private final class CityScreeningFields(r: BsonReader, c: DecoderContext) {
   private var filmUrl     = Option.empty[String]
   private var shows       = Seq.empty[Showtime]
   private var listingKeys = Seq.empty[String]
-  private var urlPrefix: String = null
+  private var urlPrefix   = Option.empty[String]
 
   def read(name: String): Unit = name match {
-    case "_id"         => id = nullable(r.readString())
-    case "filmId"      => filmId = nullable(r.readString())
-    case "city"        => city = nullable(r.readString())
-    case "cinema"      => cinema = nullable(r.readString())
-    case "filmUrl"     => filmUrl = Option(nullable(r.readString()))
-    case "showtimes"   => shows = nullable(array(ShowtimeCodec.read(r, c, urlPrefix)))
-    case ShowtimeCodec.RowPrefixField => urlPrefix = nullable(r.readString())
-    case "listingKeys" => listingKeys = nullable(array(r.readString()))
+    case "_id"         => id = orEmpty(r.readString(), "")
+    case "filmId"      => filmId = orEmpty(r.readString(), "")
+    case "city"        => city = orEmpty(r.readString(), "")
+    case "cinema"      => cinema = orEmpty(r.readString(), "")
+    case "filmUrl"     => filmUrl = BsonReads.optionalString(r)
+    case "showtimes"   => shows = orEmpty(array(ShowtimeCodec.read(r, c, urlPrefix)), Nil)
+    case ShowtimeCodec.RowPrefixField => urlPrefix = BsonReads.optionalString(r)
+    case "listingKeys" => listingKeys = orEmpty(array(r.readString()), Nil)
     case _             => r.skipValue()
   }
 
   def result: CityScreening =
-    CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, if shows == null then null else ShowtimeCodec.completed(shows, urlPrefix), listingKeys)
+    CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, ShowtimeCodec.completed(shows, urlPrefix), listingKeys)
 
-  // A stored null reads as the macro reads it: `None` for the optional, null for anything else.
-  private def nullable[A](read: => A): A = if r.getCurrentBsonType == BsonType.NULL then { r.readNull(); null.asInstanceOf[A] } else read
+  // A stored null reads as the field's absence: `empty`, the empty screening's value.
+  private def orEmpty[A](read: => A, empty: A): A = if r.getCurrentBsonType == BsonType.NULL then { r.readNull(); empty } else read
 
   private def array[A](element: => A): Seq[A] = {
     val out = Vector.newBuilder[A]

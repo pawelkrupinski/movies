@@ -78,17 +78,17 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
 
   /** Read every other field `name` into `read`, skipping one it does not know. */
   private def readStructured(read: StreamingArchivedFilmCodec.Fields, name: String, r: BsonReader, c: DecoderContext): Unit = name match {
-    case "movie"       => read.movie = movies.decode(r, c)
-    case "cast"        => read.cast = BsonReads.strings(r)
-    case "director"    => read.director = BsonReads.strings(r)
-    case ShowtimeCodec.RowPrefixField => read.urlPrefix = BsonReads.optionalString(r).orNull
+    case "movie"       => read.movie = Some(movies.decode(r, c))
+    case "cast"        => read.cast = Some(BsonReads.strings(r))
+    case "director"    => read.director = Some(BsonReads.strings(r))
+    case ShowtimeCodec.RowPrefixField => read.urlPrefix = BsonReads.optionalString(r)
     case "showtimes" if showtimes == models.ShowtimeReading.Skipped => r.skipValue()
-    case "showtimes"   => read.showtimes = showtimes(r, c, read.urlPrefix)
-    case "externalIds" => read.externalIds = externalIds(r)
+    case "showtimes"   => read.showtimes = Some(showtimes(r, c, read.urlPrefix))
+    case "externalIds" => read.externalIds = Some(externalIds(r))
     case _             => r.skipValue()
   }
 
-  private def showtimes(r: BsonReader, c: DecoderContext, urlPrefix: String): Seq[models.Showtime] = {
+  private def showtimes(r: BsonReader, c: DecoderContext, urlPrefix: Option[String]): Seq[models.Showtime] = {
     val read = Vector.newBuilder[models.Showtime]
     r.readStartArray()
     while r.readBsonType() != BsonType.END_OF_DOCUMENT do read += ShowtimeCodec.read(r, c, urlPrefix)
@@ -107,26 +107,25 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], sh
 
 private[scrapes] object StreamingArchivedFilmCodec {
 
-  /** One film's fields as the stream reads them: `null` while a required one is unread. */
+  /** One film's fields as the stream reads them: `None` while a required one is unread. */
   private[scrapes] final class Fields(reading: models.ShowtimeReading) {
-    var movie: Movie                      = null
+    var movie                             = Option.empty[Movie]
     var posterUrl, filmUrl, synopsis      = Option.empty[String]
     var trailerUrl, ageRating, excerpt    = Option.empty[String]
-    var cast, director: Seq[String]       = null
-    var externalIds: Map[String, String]  = null
-    var urlPrefix: String                 = null
-    var showtimes: Seq[models.Showtime]   = reading match {
-      case models.ShowtimeReading.Included => null
-      case models.ShowtimeReading.Skipped  => Nil
+    var cast, director                    = Option.empty[Seq[String]]
+    var externalIds                       = Option.empty[Map[String, String]]
+    var urlPrefix                         = Option.empty[String]
+    var showtimes: Option[Seq[models.Showtime]] = reading match {
+      case models.ShowtimeReading.Included => Option.empty[Seq[models.Showtime]]
+      case models.ShowtimeReading.Skipped  => Some(Nil)
     }
     var showtimesDigest                   = Option.empty[Int]
 
     /** The film read; THROWS when a required field is missing. */
-    def result(): ArchivedFilmDto = {
-      if movie == null || cast == null || director == null || showtimes == null || externalIds == null then
-        throw new org.bson.codecs.configuration.CodecConfigurationException("ArchivedFilmDto: a required field is missing")
-      ArchivedFilmDto(movie, posterUrl, filmUrl, synopsis, cast, director,
-        ShowtimeCodec.completed(showtimes, urlPrefix), externalIds, trailerUrl, ageRating, excerpt, showtimesDigest)
-    }
+    def result(): ArchivedFilmDto =
+      (for { read <- movie; castRead <- cast; directors <- director; shows <- showtimes; ids <- externalIds } yield
+        ArchivedFilmDto(read, posterUrl, filmUrl, synopsis, castRead, directors,
+          ShowtimeCodec.completed(shows, urlPrefix), ids, trailerUrl, ageRating, excerpt, showtimesDigest))
+        .getOrElse(throw new org.bson.codecs.configuration.CodecConfigurationException("ArchivedFilmDto: a required field is missing"))
   }
 }
