@@ -92,6 +92,8 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     assert(withoutPossessives("1's") == "1's")
     assert(withoutPossessives("Rieu's") == "Rieu")
     assert(withoutPossessives("Rieu’s") == "Rieu")
+    val bare = "Schindlers List"
+    assert(withoutPossessives(bare) eq bare)   // a title with no apostrophe skips the regex and is handed back as it came
   }
 
   test("withoutPossessives reads every apostrophe from the first after a letter on, whichever comes first") {
@@ -158,6 +160,9 @@ class TitleTextMeasuresSpec extends AnyFunSuite {
     def qualifiers(piece: Int, rest: Int, works: Set[Seq[String]] = Set(Seq("dark", "city"))) =
       Qualifiers(Map(("directorscut", true) -> piece, ("darkcity", false) -> rest), works)
     assert(qualifiers(2, 0).of(dark) == Set("directorscut"))
+    val learned = qualifiers(2, 0)
+    learned.of(dark); learned.of(dark)
+    assert(learned.remembered == 1)   // once per distinct title read
     assert(qualifiers(1, 0).of(dark).isEmpty)
     assert(qualifiers(3, 3).of(dark).isEmpty)
     assert(qualifiers(3, 2).of(dark) == Set("directorscut"))

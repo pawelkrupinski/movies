@@ -21,6 +21,7 @@ class ListingEntriesSpec extends AnyFlatSpec with Matchers {
     view.contains(second) shouldBe false
     (view.size, view.knownSize, view.isEmpty) shouldBe (1, 1, false)
     view.removed(first) shouldBe empty
+    view.removed(second) shouldBe Map(first -> ref)
     view.updated(second, ref) shouldBe Map(first -> ref, second -> ref)
     view shouldBe Map(first -> ref)
     entries.clusterOf shouldBe Map(second -> cluster)
