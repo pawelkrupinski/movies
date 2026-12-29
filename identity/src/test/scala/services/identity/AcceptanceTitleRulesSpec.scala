@@ -80,4 +80,17 @@ class AcceptanceTitleRulesSpec extends AnyFlatSpec with Matchers {
     titledBy("Legacy of Blood", Set("Legacy")) shouldBe true
     titledBy("Friday the 13th: Legacy", Set.empty) shouldBe false
   }
+
+  "a page reused for another billing" should "name the record its copied original title and director stand in, for every film but one the billing names whole" in {
+    // DE kinoheld: Kaminwerk's "Teenie Fasching" on Schweikart's "Fasching" (1939), the page's original title and director copied from it
+    val listing = MeasuredListing("Teenie Fasching", originalTitle = Some("Fasching"), directors = Seq("Hans Schweikart"))
+    val copied  = scored(Film("Fasching", year = Some(1939)), listing, Some(1), "originalTitle" -> Category("match"), "director" -> IdentityMeasures.SamePersonMeasure)
+    val named   = scored(Film("Teenie Fasching", year = Some(2001)), listing, Some(2), "title" -> Category("exact"))
+    val other   = scored(Film("Fasching Zwei", year = Some(2002)), listing, Some(3), "title" -> Category("partial"))
+    def reused(ranked: Seq[Scored], asked: Scored) = rules.reusedPage(acceptance.weighing(ranked), asked)
+    reused(Seq(copied, named), copied) shouldBe Some(s"${Acceptance.named(copied)} billed beyond: teenie")
+    reused(Seq(copied, named), named) shouldBe None                       // the billing's own whole title may still be taken
+    reused(Seq(copied, other), other) shouldBe Some(s"${Acceptance.named(copied)} billed beyond: teenie")
+    reused(Seq(named, other), other) shouldBe None                        // no record copied: the page is not reused
+  }
 }
