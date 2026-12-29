@@ -250,7 +250,7 @@ object KinoZamekClient {
   private def eventDates(document: Document): Seq[LocalDate] =
     Option(document.selectFirst("p.event-details")).toSeq.flatMap { element =>
       EventDetailsDate.findAllMatchIn(element.text).flatMap { matched =>
-        ScrapeDates.date(matched.group(3).nn.toInt, matched.group(2).nn.toInt, matched.group(1).nn.toInt) // `.nn`: the groups read here are mandatory
+        ScrapeDates.dateAt(matched, dayGroup = 1, monthGroup = 2, yearGroup = 3)
       }
     }
 

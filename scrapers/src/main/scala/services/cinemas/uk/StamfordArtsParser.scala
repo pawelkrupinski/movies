@@ -58,8 +58,7 @@ object StamfordArtsParser {
   private def day(row: Element, today: LocalDate): Option[LocalDate] =
     Day.findFirstMatchIn(row.select("span.DateSpan > span").asScala.lastOption.map(_.text).getOrElse("")).flatMap { m =>
       for
-        month <- ScrapeDates.englishMonth(m.group(2).nn) // `.nn`: the group is mandatory
-        md    <- ScrapeDates.monthDay(m.group(1).nn.toInt, month) // `.nn`: the group is mandatory
+        md    <- ScrapeDates.englishMonthDayAt(m, dayGroup = 1, monthGroup = 2)
         date  <- ScrapeDates.upcomingDate(md, today, Period.ZERO)
       yield date
     }

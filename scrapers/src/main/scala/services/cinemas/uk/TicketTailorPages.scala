@@ -47,7 +47,7 @@ private[uk] object TicketTailorPages {
     script.split("var thisDate").toSeq.flatMap { block =>
       DayBlock.findFirstMatchIn(block).map(day => LocalDate.parse(day.group(1))).toSeq.flatMap(date =>
         TimeOfDay.findAllMatchIn(block).flatMap(time =>
-          ScrapeClock.meridiemClockAt(time, 2, 4).map(clock => Occurrence(date.atTime(clock), Origin + time.group(1)))).toSeq)
+          ScrapeClock.meridiemClockAt(time, 2, 4).map(clock => Occurrence(date.atTime(clock), s"$Origin${time.group(1)}"))).toSeq)
     }
   }
 

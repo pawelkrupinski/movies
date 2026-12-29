@@ -134,7 +134,7 @@ object KinoPatriaClient {
         val dateStr  = a.attr("data-date")
         val movieIds = a.attr("data-movie").split(",").map(_.trim).filter(_.nonEmpty)
         val date = DailyDatePat.findFirstMatchIn(dateStr).flatMap { m =>
-          ScrapeDates.date(m.group(3).nn.toInt, m.group(2).nn.toInt, m.group(1).nn.toInt) // `.nn`: the groups read here are mandatory
+          ScrapeDates.dateAt(m, dayGroup = 1, monthGroup = 2, yearGroup = 3)
         }
         date.foreach { d =>
           movieIds.foreach { id =>

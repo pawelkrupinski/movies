@@ -96,7 +96,7 @@ class DcfClient(protected val http: HttpFetch
         ScrapeDates.parseDateTime(s"${m.group(3)} ${m.group(4)}").map { dt =>
           val room    = Some(m.group(2).nn.trim).filter(_.nonEmpty) // `.nn`: the group is mandatory
           val showId  = Option(item.selectFirst("[data-target]")).map(_.attr("data-target"))
-                          .flatMap(t => """#repertoir(\d+)""".r.findFirstMatchIn(t).map(_.group(1)))
+                          .flatMap(t => """#repertoir(\d+)""".r.findFirstMatchIn(t).map(_.group(1).nn)) // `.nn`: the group is mandatory
           RawSlot(dt, room, showId.map(TicketBase + _))
         }
       }

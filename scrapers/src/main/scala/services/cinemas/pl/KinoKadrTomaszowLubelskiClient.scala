@@ -113,7 +113,7 @@ object KinoKadrTomaszowLubelskiClient {
   private def listedDays(script: String, today: LocalDate): Option[Seq[LocalDate]] =
     DayList.findFirstMatchIn(script).map { list =>
       ListedDay.findAllMatchIn(list.group(1).nn).toSeq // `.nn`: the group is mandatory
-        .flatMap(day => ScrapeDates.date(day.group(3).nn.toInt, day.group(2).nn.toInt, day.group(1).nn.toInt)) // `.nn`: the groups read here are mandatory
+        .flatMap(day => ScrapeDates.dateAt(day, dayGroup = 1, monthGroup = 2, yearGroup = 3))
         .filter(ScrapeHorizon.includes(today)).distinct.sortBy(_.toEpochDay)
     }
 

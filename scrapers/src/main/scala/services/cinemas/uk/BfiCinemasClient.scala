@@ -193,8 +193,7 @@ object BfiCinemasClient {
   private def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     for
       m        <- DayHeading.findFirstMatchIn(heading)
-      month    <- ScrapeDates.englishMonth(m.group(2).nn) // `.nn`: the group is mandatory
-      dayMonth <- ScrapeDates.monthDay(m.group(1).nn.toInt, month) // `.nn`: the group is mandatory
+      dayMonth <- ScrapeDates.englishMonthDayAt(m, dayGroup = 1, monthGroup = 2)
       day      <- ScrapeDates.upcomingDate(dayMonth, today)
     yield day
 

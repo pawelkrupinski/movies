@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import java.time.LocalDateTime
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -8,9 +7,9 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeRuntime}
 import services.cinemas.common.{ListingLedger, ListingPages, SingleSiteScraper}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 import tools.RegexText.rx
 
 /**
@@ -185,10 +184,8 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
     root.select(".dates li").asScala.toSeq.flatMap { li =>
       val text = Option(li.selectFirst("span")).map(_.text()).getOrElse(li.text())
       DateTimePat.findFirstMatchIn(text).flatMap { m =>
-        TimeValue.of(LocalDateTime.of(
-          m.group(3).nn.toInt, m.group(2).nn.toInt, m.group(1).nn.toInt, // `.nn`: the groups read here are mandatory
-          m.group(4).nn.toInt, m.group(5).nn.toInt // `.nn`: the groups read here are mandatory
-        )).map { dateTime =>
+        ScrapeDates.dateAt(m, dayGroup = 1, monthGroup = 2, yearGroup = 3).zip(ScrapeClock.clockAt(m, 4)).map { (date, time) =>
+          val dateTime = date.atTime(time)
           val booking = Option(li.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)
           Showtime(dateTime, booking)
         }

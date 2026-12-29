@@ -38,7 +38,7 @@ object PickaquoyKirkwallParser {
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie     = UkText.movieTitled(block.selectFirst("h2").text.plain),
       cinema    = cinema,
-      posterUrl = Option(block.selectFirst("div.movie-thumb")).flatMap(thumb => Poster.findFirstMatchIn(thumb.attr("style"))).map(found => base + found.group(1)),
+      posterUrl = Option(block.selectFirst("div.movie-thumb")).flatMap(thumb => Poster.findFirstMatchIn(thumb.attr("style"))).map(found => s"$base${found.group(1)}"),
       filmUrl   = Option(block.selectFirst("div.booknow-button-info a")).map(_.attr("abs:href")).filter(_.nonEmpty),
       showtimes = showtimes,
       ageRating = certificateOf(block)))

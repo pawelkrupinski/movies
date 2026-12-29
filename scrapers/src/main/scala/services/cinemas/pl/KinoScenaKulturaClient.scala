@@ -99,7 +99,7 @@ object KinoScenaKulturaClient {
   /** The local `LocalDateTime` from a `(yyyy, MM, dd, HH, mm)` match. */
   private def dateTimeOf(m: scala.util.matching.Regex.Match): Option[LocalDateTime] =
     for
-      date <- ScrapeDates.date(m.group(1).nn.toInt, m.group(2).nn.toInt, m.group(3).nn.toInt) // `.nn`: the groups read here are mandatory
+      date <- ScrapeDates.dateAt(m, dayGroup = 3, monthGroup = 2, yearGroup = 1)
       time <- ScrapeClock.clockAt(m, 4)
     yield LocalDateTime.of(date, time)
 

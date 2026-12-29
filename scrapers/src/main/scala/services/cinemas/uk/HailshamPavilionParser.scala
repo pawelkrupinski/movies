@@ -105,8 +105,7 @@ object HailshamPavilionParser {
 
   private def dayOf(day: scala.util.matching.Regex.Match): Option[LocalDate] =
     for
-      month    <- ScrapeDates.englishMonth(day.group(2).nn) // `.nn`: the group is mandatory
-      dayMonth <- ScrapeDates.monthDay(day.group(1).nn.toInt, month) // `.nn`: the group is mandatory
+      dayMonth <- ScrapeDates.englishMonthDayAt(day, dayGroup = 1, monthGroup = 2)
     yield dayMonth.atYear(day.group(3).nn.toInt) // `.nn`: the group is mandatory
 
   /** The "Starring:", "Director(s):" ... facts, each a title element followed by its data. */

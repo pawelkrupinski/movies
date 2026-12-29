@@ -88,7 +88,7 @@ object KinoSokolSokolkaClient {
 
     val cells = document.select("dt.mec-calendar-day[data-mec-cell]").asScala.toSeq.flatMap { cell =>
       val date = CellDate.findFirstMatchIn(cell.attr("data-mec-cell"))
-        .flatMap(m => ScrapeDates.date(m.group(1).nn.toInt, m.group(2).nn.toInt, m.group(3).nn.toInt)) // `.nn`: the groups read here are mandatory
+        .flatMap(m => ScrapeDates.dateAt(m, dayGroup = 3, monthGroup = 2, yearGroup = 1))
       date.toSeq.flatMap { d =>
         cell.select("a.event-single-link-novel").asScala.toSeq.flatMap { a =>
           for

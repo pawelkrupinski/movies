@@ -119,6 +119,16 @@ private[cinemas] object ScrapeDates {
   /** The calendar date of `year`, `month`, `day`; `None` for one no calendar has (the 31st of April). */
   def date(year: Int, month: Int, day: Int): Option[LocalDate] = TimeValue.of(LocalDate.of(year, month, day))
 
+  /** The calendar date a match prints in its digit groups `dayGroup`, `monthGroup` and `yearGroup`, each one the
+    * pattern makes mandatory; `None` for one no calendar has. */
+  def dateAt(m: scala.util.matching.Regex.Match, dayGroup: Int, monthGroup: Int, yearGroup: Int): Option[LocalDate] =
+    date(m.group(yearGroup).nn.toInt, m.group(monthGroup).nn.toInt, m.group(dayGroup).nn.toInt) // `.nn`: the caller's three groups are mandatory
+
+  /** The day a match prints as the digits of `dayGroup` and the English month name of `monthGroup` ("12 June"), both
+    * groups the pattern makes mandatory; `None` for a month no English spelling names or a day no year has. */
+  def englishMonthDayAt(m: scala.util.matching.Regex.Match, dayGroup: Int, monthGroup: Int): Option[MonthDay] =
+    englishMonth(m.group(monthGroup).nn).flatMap(month => monthDay(m.group(dayGroup).nn.toInt, month)) // `.nn`: the caller's two groups are mandatory
+
   /** The date a page prints as digits of the day, an English month name and digits of the year ("12 June 2026");
     * `None` for a month no English spelling names or a day no calendar has. */
   def englishDate(day: String, month: String, year: String): Option[LocalDate] =
