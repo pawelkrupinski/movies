@@ -30,9 +30,10 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       surviving-mutants gate never reads, and its summary's first line says so. Beside it `worklist.tsv` (METHOD_WORKLIST): `file<TAB>line<TAB>status<TAB>method` of each method
       whose replacement Survived or had NoCoverage. The scheduled run does this pass first, then the operator run. --concurrency: test runners (default 2).
       --compile kept: the mutated compile in a place of its own, incremental across runs (CompileMode); fresh, the default,
-      recompiles the module and its tests. The
+      recompiles the module and its tests. --coverage-analysis perTest / --mutant-order longest-first: the fork's
+      settings of those names (mutation_tuning), off by default. The
       weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.10, from GitHub Packages), which mutates every source
+      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.11, from GitHub Packages), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
       keeps upstream (project/stryker4s.sbt).
@@ -76,7 +77,7 @@ from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from mutation_check import newest_report, settings  # noqa: E402
-from mutation_tuning import CompileMode, Tuning, compile_flag, fresh_static_copy, tuning_settings  # noqa: E402
+from mutation_tuning import Tuning, compile_flag, fresh_static_copy, tuning_of, tuning_settings  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
@@ -419,7 +420,7 @@ def mutation_text(args: argparse.Namespace, run: Callable[[Sequence[str]], int],
     """(status, the lines to print) of one mutation report; the method level's moved off the gate's reports first."""
     method = args.level == "method"
     previous = newest_report(files, args.previous_report) if args.previous_report and not method else None
-    tuning = Tuning(CompileMode(args.compile))
+    tuning = tuning_of(args)
     fresh_static_copy(files, tuning)
     status = run(mutation_commands(args.module, str(args.concurrency), shard_sources(files, args.module, args.shard),
                                    files.path(previous) if previous else None, args.level, tuning))

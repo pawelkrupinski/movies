@@ -33,19 +33,39 @@ STATIC_TMP = os.path.join("target", "stryker4s-tmpDir")
 STRYKER_COMPILE = "stryker4s-compile"
 
 
+class CoverageAnalysis(Enum):
+    """The fork's `strykerCoverageAnalysis` (1.1.2-bitcashier.11): a mutant runs the whole spec files that covered it
+    (PER_TEST_FILE, the default) or only the ScalaTest tests that did (PER_TEST)."""
+    PER_TEST_FILE = "perTestFile"
+    PER_TEST = "perTest"
+
+
+class MutantOrder(Enum):
+    """The fork's `strykerMutantOrder` (1.1.2-bitcashier.11): the mutants as found (SOURCE, the default) or the longest
+    expected first (LONGEST_FIRST), so a long one does not start last."""
+    SOURCE = "source"
+    LONGEST_FIRST = "longest-first"
+
+
 class Tuning(NamedTuple):
-    """How a mutation run is made cheaper without changing what it judges: where the mutated compile writes, and the
-    specs it runs (`tests`: fully qualified suite names; none: every spec of the module)."""
+    """How a mutation run is made cheaper without changing what it judges: where the mutated compile writes, the specs
+    it runs (`tests`: fully qualified suite names; none: every spec of the module), which tests a mutant runs and the
+    order the mutants go in."""
     compile: CompileMode = CompileMode.FRESH
     tests: Tuple[str, ...] = ()
+    analysis: CoverageAnalysis = CoverageAnalysis.PER_TEST_FILE
+    order: MutantOrder = MutantOrder.SOURCE
 
 
 def tuning_settings(module: str, tuning: Tuning) -> List[str]:
     """The session settings of `tuning`: none for the defaults."""
-    if tuning.compile is not CompileMode.KEPT:
-        return []
-    return [f"set {module}/strykerStaticTmpDir := true",
+    kept = [f"set {module}/strykerStaticTmpDir := true",
             f'set {module}/crossTarget := ({module}/target).value / "{STRYKER_COMPILE}"']
+    analysis = [f'set {module}/strykerCoverageAnalysis := "{tuning.analysis.value}"']
+    order = [f'set {module}/strykerMutantOrder := "{tuning.order.value}"']
+    return ((kept if tuning.compile is CompileMode.KEPT else [])
+            + (analysis if tuning.analysis is not CoverageAnalysis.PER_TEST_FILE else [])
+            + (order if tuning.order is not MutantOrder.SOURCE else []))
 
 
 def fresh_static_copy(files: Files, tuning: Tuning) -> None:
@@ -54,8 +74,17 @@ def fresh_static_copy(files: Files, tuning: Tuning) -> None:
         files.remove_tree(STATIC_TMP)
 
 
+def tuning_of(args: argparse.Namespace, tests: Tuple[str, ...] = ()) -> Tuning:
+    """The Tuning `compile_flag`'s flags ask for, running `tests` (none: every spec)."""
+    return Tuning(CompileMode(args.compile), tests, CoverageAnalysis(args.coverage_analysis), MutantOrder(args.mutant_order))
+
+
 def compile_flag(parser: argparse.ArgumentParser) -> None:
-    """--compile fresh|kept: where the mutated compile writes (CompileMode)."""
+    """--compile fresh|kept: where the mutated compile writes (CompileMode); --coverage-analysis and --mutant-order: the
+    fork's CoverageAnalysis and MutantOrder."""
+    parser.add_argument("--coverage-analysis", choices=[m.value for m in CoverageAnalysis],
+                        default=CoverageAnalysis.PER_TEST_FILE.value)
+    parser.add_argument("--mutant-order", choices=[m.value for m in MutantOrder], default=MutantOrder.SOURCE.value)
     parser.add_argument("--compile", choices=[m.value for m in CompileMode], default=CompileMode.FRESH.value,
                         help="fresh (default): the module's own target, a whole recompile; kept: the fork's static copy and "
                              f"<module>/target/{STRYKER_COMPILE}, incremental when an earlier run's is there")

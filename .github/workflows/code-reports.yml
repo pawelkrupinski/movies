@@ -18,7 +18,7 @@ name: Code reports
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json (identity, past one 6 h job, is cut
 #                       into twelve size-balanced shards, `mutation-report-identity-<i>of12`, whose disjoint files the gate merges; its three
 #                       whole-resolve harnesses left out, code_reports.py MUTATION_EXCLUDED_SPECS). Under the
-#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.10, bitcashier's GitHub
+#                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s 1.1.2-bitcashier.11, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and
 #                       beside build.sbt. Its token (STRYKER4S_PACKAGES_TOKEN, a classic read:packages token: the
 #                       GITHUB_TOKEN reads only bitcashier's own packages) reaches that step alone. Each row hands the fork
@@ -74,6 +74,16 @@ on:
                 default: ''
             compile:
                 description: 'kept: the mutated compile in a place of its own, the method pass''s reused by the operator pass (empty or fresh: a whole recompile each pass)'
+                required: false
+                type: string
+                default: ''
+            coverage-analysis:
+                description: 'perTest: a mutant runs only the ScalaTest tests that covered it (fork .11; empty or perTestFile: whole spec files)'
+                required: false
+                type: string
+                default: ''
+            mutant-order:
+                description: 'longest-first: the longest expected mutant first (fork .11; empty or source: as found)'
                 required: false
                 type: string
                 default: ''
@@ -299,10 +309,12 @@ jobs:
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
                   CONCURRENCY: ${{ inputs.test-runners }}
                   COMPILE: ${{ inputs.compile }}
+                  ANALYSIS: ${{ inputs.coverage-analysis }}
+                  ORDER: ${{ inputs.mutant-order }}
               run: |
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --sbt sbt --cores 4 > target/method-level.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --level method --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --coverage-analysis "${ANALYSIS:-perTestFile}" --mutant-order "${ORDER:-source}" --sbt sbt --cores 4 > target/method-level.tsv
                   { echo "### ${{ matrix.name }} method-level worklist"; echo '```'; cat target/method-level.tsv; head -200 target/method-level-report/worklist.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             - name: Mutation testing of ${{ matrix.module }}
               env:
@@ -315,10 +327,12 @@ jobs:
                   STRYKER4S_PACKAGES_TOKEN: ${{ secrets.STRYKER4S_PACKAGES_TOKEN }}
                   CONCURRENCY: ${{ inputs.test-runners }}
                   COMPILE: ${{ inputs.compile }}
+                  ANALYSIS: ${{ inputs.coverage-analysis }}
+                  ORDER: ${{ inputs.mutant-order }}
               run: |
                   mkdir -p target
                   rm -rf target/stryker4s-[0-9]*
-                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --sbt sbt --cores 4 > target/mutation-report.tsv
+                  scripts/mutation-report "$MODULE" --shard "$SHARD" --previous-report target/previous-mutation-report --level "$LEVEL" --concurrency "${CONCURRENCY:-2}" --compile "${COMPILE:-fresh}" --coverage-analysis "${ANALYSIS:-perTestFile}" --mutant-order "${ORDER:-source}" --sbt sbt --cores 4 > target/mutation-report.tsv
                   { echo "### ${{ matrix.name }} ($LEVEL level)"; echo '```'; cat target/mutation-report.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             # The method level's artifact is named apart: the gate's `mutation-report-*` and the plan's previous-report
             # lookup never read it, and the operator artifact holds none of it (a dispatch of the method level alone writes

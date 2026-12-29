@@ -1,6 +1,6 @@
 // THE STRYKER4S FORK, FOR THE MUTATION RUNS ONLY (.github/workflows/code-reports.yml copies this file over
 // project/stryker4s.sbt, and resolvers.sbt beside build.sbt, in its mutation job alone): sbt-stryker4s
-// 1.1.2-bitcashier.10 from bitcashier's GitHub Packages, which fixes what upstream 1.1.2 could not run here (warnings
+// 1.1.2-bitcashier.11 from bitcashier's GitHub Packages, which fixes what upstream 1.1.2 could not run here (warnings
 // failing the mutated compile, "Method too large" from switches in <clinit>, failing initial tests unnamed, rollback of a
 // whole switch, Test/envVars and Tests.Setup/Cleanup ignored, inline defs mutated) and, since .8, runs a mutant's covering
 // test files killer-first (the previous report's killer, scripts/mutation-report --previous-report; then this run's
@@ -12,4 +12,4 @@
 // STRYKER4S_PACKAGES_TOKEN to any value.
 resolvers += "stryker4s-fork" at "https://maven.pkg.github.com/bitcashier/stryker4s"
 credentials += Credentials("GitHub Package Registry", "maven.pkg.github.com", "token", sys.env.getOrElse("STRYKER4S_PACKAGES_TOKEN", sys.error("STRYKER4S_PACKAGES_TOKEN is not set: sbt-stryker4s comes from GitHub Packages")))
-addSbtPlugin("io.stryker-mutator" % "sbt-stryker4s" % "1.1.2-bitcashier.10")
+addSbtPlugin("io.stryker-mutator" % "sbt-stryker4s" % "1.1.2-bitcashier.11")

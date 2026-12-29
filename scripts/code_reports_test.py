@@ -174,6 +174,18 @@ class MutationReportTest(CodeReportsCase):
         self.run_tool(fresh, "mutation", "base")
         self.assertEqual([a for a in fresh.report_runs()[0] if "crossTarget" in a or "StaticTmpDir" in a], [])
 
+    def test_per_test_coverage_and_longest_first_reach_the_run_only_when_asked(self) -> None:
+        # The fork's 1.1.2-bitcashier.11 settings, opt-in until a run with each agrees with one without, mutant for mutant
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [])
+        self.run_tool(runner, "mutation", "base", "--coverage-analysis", "perTest", "--mutant-order", "longest-first")
+        argv = runner.report_runs()[0]
+        self.assertIn('set base/strykerCoverageAnalysis := "perTest"', argv)
+        self.assertIn('set base/strykerMutantOrder := "longest-first"', argv)
+        plain = Scripted(self.files, [])
+        self.run_tool(plain, "mutation", "base")
+        self.assertEqual([a for a in plain.report_runs()[0] if "CoverageAnalysis" in a or "MutantOrder" in a], [])
+
     def test_named_specs_narrow_the_run_and_the_excluded_harnesses_stay_out(self) -> None:
         tuning = mutation_tuning.Tuning(tests=("services.identity.ASpec", "services.identity.BSpec"))
         line = next(c for c in code_reports.mutation_commands("identity", "2", tuning=tuning) if "strykerTestFilter" in c)
@@ -489,7 +501,7 @@ class StrykerForkTest(unittest.TestCase):
         self.assertIn("ubuntu-22.04", job)
 
     def test_the_overlay_names_the_fork_and_the_normal_build_keeps_upstream(self) -> None:
-        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.10"', tool_file(".github/stryker4s-fork/plugins.sbt"))
+        self.assertIn('"sbt-stryker4s" % "1.1.2-bitcashier.11"', tool_file(".github/stryker4s-fork/plugins.sbt"))
         self.assertNotIn("strykerTimeoutScope", tool_file(".github/stryker4s-fork/resolvers.sbt"))  # per-mutant turned Killed into Timeout
         self.assertIn("maven.pkg.github.com/bitcashier/stryker4s", tool_file(".github/stryker4s-fork/resolvers.sbt"))
         self.assertIn('"sbt-stryker4s" % "1.1.2")', tool_file("project/stryker4s.sbt"))

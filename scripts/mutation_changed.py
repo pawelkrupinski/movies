@@ -31,8 +31,9 @@ the same excluded specs, the integration suites of common, identity, web and wor
       --coverage (the plan's): THE NARROWED SPECS (`narrowed`): each row's report downloaded, a module runs only the suites
       that covered a mutant of every one of its selected files, plus its changed suites; a selected file no report holds,
       or none covered, runs every spec. --compile kept: the mutated compile in a place of its own (mutation_tuning.CompileMode),
-      incremental when the workflow restored an earlier run's. Both off by default: the workflow's dispatch inputs turn
-      them on, each judged against a run without it (docs/design/mutation-speedup.md).
+      incremental when the workflow restored an earlier run's. Both on in the workflow since 2026-12-29, measured against a
+      run without them (docs/design/mutation-speedup.md). --coverage-analysis perTest and --mutant-order longest-first:
+      the fork's 1.1.2-bitcashier.11 settings (mutation_tuning), off unless a dispatch asks.
 
 THE SELECTION is pure (`selected`): a changed, added or renamed `<module>/src/main/scala/**.scala` of a module the weekly
 run mutates (code_reports.PRODUCTION_MODULES: geodata, the kits and the test trees never). A `Target` is the changed
@@ -327,14 +328,14 @@ class ModuleRun(NamedTuple):
 
 
 def module_runs(selection: str, concurrency: int, previous: Mapping[str, Optional[str]],
-                narrowings: Mapping[str, mutation_narrowing.Narrowing], compile_mode: mutation_tuning.CompileMode) -> List[ModuleRun]:
+                narrowings: Mapping[str, mutation_narrowing.Narrowing], tuning: mutation_tuning.Tuning) -> List[ModuleRun]:
     """Each selected module (the weekly run's order) and the sbt commands mutating its files with the weekly settings;
     `previous` each module's earlier report.json, handed to the fork; `narrowings` the specs a module runs (none named:
     every spec)."""
     chosen: Mapping[str, List[str]] = json.loads(selection)
     every = mutation_narrowing.Narrowing((), "every spec")
     return [ModuleRun(m, code_reports.mutation_commands(m, str(concurrency), chosen[m], previous.get(m),
-                                                        tuning=mutation_tuning.Tuning(compile_mode, narrowing.suites)),
+                                                        tuning=tuning._replace(tests=narrowing.suites)),
                       narrowing.note)
             for m in code_reports.PRODUCTION_MODULES if chosen.get(m)
             for narrowing in [narrowings.get(m, every)]]
@@ -411,10 +412,10 @@ def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str
     sbt, jvm_env = code_reports.sbt_program(args.sbt), code_reports.capped(env, args.cores)
     run: Callable[[Sequence[str]], int] = lambda commands: code_reports.run_then_clear(runner, sbt, jvm_env, args.log, commands)
     earlier = downloaded_reports(files, runner, env, args.repository, args.previous)
-    compile_mode = mutation_tuning.CompileMode(args.compile)
+    tuning = mutation_tuning.tuning_of(args)
     narrowings = coverage_narrowings(files, runner, env, args.repository, args.coverage, args.selection)
-    planned = module_runs(args.selection, args.concurrency, earlier, narrowings, compile_mode)
-    results = [(r.module, mutated(files, run, r.commands, mutation_tuning.Tuning(compile_mode))) for r in planned]
+    planned = module_runs(args.selection, args.concurrency, earlier, narrowings, tuning)
+    results = [(r.module, mutated(files, run, r.commands, tuning)) for r in planned]
     status, lines, table = outcome(results)
     lines += specs_lines(planned)
     files.write_text(os.path.join(args.out, "survivors.tsv"), table)
