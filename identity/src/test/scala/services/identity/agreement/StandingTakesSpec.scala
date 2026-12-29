@@ -53,6 +53,15 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "A take" should "stand while it takes the film its cluster last settled on, and not another, nor in a cluster settled on none" in {
+    val standing = new StandingTakes
+    val agreed   = took(Some(913760), muza, multikino)
+    served(standing, agreed, agreed)
+    thePoint {
+      (standing.stands("7", took(Some(913760), muza)), standing.stands("7", took(Some(1), muza)), standing.stands("8", agreed)) shouldBe ((true, false, false))
+    }
+  }
+
   // The owner, 2026-12-05 ("hold only the blanking writes, per cluster"): a worker that starts holds no settled take, so
   // the projection must know which clusters have settled since -- until one has, its waiting take's no film is no write
   "A cluster" should "be settled since boot once served a take with nothing open, and only while it is live" in {
