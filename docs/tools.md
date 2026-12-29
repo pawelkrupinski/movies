@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (337)
+## Landing and CI (338)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -230,7 +230,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 24 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf code-reports, convergence-bisect, convergence-fill +6; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 66 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
-| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, code-reports, country-convergence-leg +22; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 202 tools | - | KEEP |
+| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, code-reports, country-convergence-leg +22; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 203 tools | - | KEEP |
 | `scripts/ci/sbt-invalidate-exporters.sh` | Delete the compiled classes of every Scala source holding a wildcard export (`export X.*`, `export x.{a as _, *}`) | `scripts/ci/sbt-invalidate-exporters.sh` | skill CLAUDE.md; 2 tools | sbt-invalidate-exporters-test.sh | KEEP |
 | `scripts/ci/sbt-sources-key.sh` | The hash an sbt build cache is keyed by: the content of the sources a job compiles | `scripts/ci/sbt-sources-key.sh` | wf ci, precheck-build-cache, precommit-check; 1 tool | sbt-sources-key-test.sh | KEEP |
 | `scripts/ci/sbt_guard.py` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH (scripts/ci/sbt-guard/sbt) | `scripts/ci/sbt_guard.py` | 2 tools | sbt_guard_test.py | Python |
@@ -246,6 +246,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/shellcheck-action-runs.sh` | Shellcheck the `run:` blocks of composite actions (.github/actions/*/action.yml) | `scripts/ci/shellcheck-action-runs.sh` | wf ci; hook pre-push; 1 tool | shellcheck-action-runs-test.sh | KEEP |
 | `scripts/ci/spec_reads_guard.py` | Pre-push guard: trace what each registered lint spec whose source a push changes really opens, and refuse a repo path its lint-registry row does not select | `scripts/ci/spec_reads_guard.py` | hook pre-push; 2 tools | spec_reads_guard_test.py | Python |
 | `scripts/ci/spec_reads_isolation.py` | The spec reads guard's isolated tree: every tracked file cloned (APFS copy-on-write, own inodes, so only the traced spec moves their access times) beside the checkout, entered while a spec runs | `imported` | 1 tool | - | Python |
+| `scripts/ci/stamp-lines.sh` | Run a command and prefix each output line with the seconds since it started, so a log shows its phases | `scripts/ci/stamp-lines.sh` | wf mutation-changed; 1 tool | stamp-lines-test.sh | - |
 | `scripts/ci/stop-stray-sbt.sh` | End every JVM an earlier step left running in this build | `scripts/ci/stop-stray-sbt.sh` | wf country-convergence-leg, main; 5 tools | stop_stray_sbt_test.py | KEEP |
 | `scripts/ci/stop_stray_sbt.py` | stop-stray-sbt.sh: end every JVM an earlier step left running in this build, so the step about to compile (or the | `scripts/ci/stop_stray_sbt.py` | 1 tool | stop_stray_sbt_test.py | Python |
 | `scripts/ci/stress-races.sh` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets | `scripts/ci/stress-races.sh` | wf nightly-stress; 1 tool | stress_races_test.py | KEEP |
@@ -948,7 +949,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mobile/store_edge.py` | The store-screenshot drivers' EDGE (scripts/lib/mobile/store_screenshots_common.py takes it injected): the disk, the | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/capture_machine.py` | What the store image picker does to this Mac: runs programs, keeps the files, the clock and the capture's lock, and | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/page_server.py` | The store-image picker's PAGE SERVER (scripts/store_images.py): localhost only, one page, the boards as JSON, the | `imported` | by hand | - | Python |
-| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, archive-recording, ci +41; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 465 tools | - | Python |
+| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, archive-recording, ci +41; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 466 tools | - | Python |
 | `scripts/lib/mobile/store_images/schedule.py` | The store-image picker's SCHEDULE (scripts/store_images.py): a launchd agent of this Mac, because shooting needs its | `imported` | wf alert-backtest, code-reports, convergence-daily +27; hook pre-push; skill CLAUDE.md; 12 tools | - | Python |
 | `scripts/lib/mobile/store_screenshots_common.py` | The store-screenshot drivers' SHARED ENGINE -- android/scripts/store_screenshots.py and ios/scripts/ | `imported` | 1 tool | store_screenshots_common_test.py | Python |
 | `scripts/lib/mobile/store_screenshots_fixture.py` | The store-screenshot drivers' TEST FIXTURE (android/scripts/store_screenshots_test.py, ios/scripts/ | `imported` | by hand | - | Python |
