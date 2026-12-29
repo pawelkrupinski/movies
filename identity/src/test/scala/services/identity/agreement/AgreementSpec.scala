@@ -537,6 +537,14 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** IMDb's answers: every title search `hits`, no director's films, no record -- each record asked told to `onRecord`. */
+  private def titling(hits: Seq[SourceHit], onRecord: String => Unit = _ => ()): FamilyAnswers = new FamilyAnswers {
+    val family: VoterFamily = VoterFamily.Imdb
+    def titled(text: String)     = Answer.Known(hits)
+    def directedBy(name: String) = Answer.Known(Nil)
+    def record(id: String)       = { onRecord(id); Answer.Known(None) }
+  }
+
   /** `ask` of a family's lookups over `answers` (no venue page), each answer it reads read of them once, in rounds. */
   private def asking(answers: FamilyAnswers, titles: Seq[String])(ask: FamilyLookups => Unit): Unit =
     FamilyResolveKeys.resolved(FamilyResolveKeys.Source(answers, NoFilmLookups))(held => ask(new FamilyLookups(held, titles)))
@@ -545,12 +553,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
   // the family -- its listings' pages, its searches, the records worth reading -- never one round a question.
   "A family's announced round" should "be read in one round: its pages, its searches, then its records" in {
     val hits   = Seq(SourceHit("a", "Klondike", None, None), SourceHit("b", "Klondike Gold", None, None))
-    val family = new FamilyAnswers {
-      val family: VoterFamily = VoterFamily.Imdb
-      def titled(text: String)     = Answer.Known(hits)
-      def directedBy(name: String) = Answer.Known(Nil)
-      def record(id: String)       = Answer.Known(None)
-    }
+    val family = titling(hits)
     val source  = FamilyResolveKeys.Source(family, NoFilmLookups)
     val billed  = listing(KinoMuza, "Klondike")
     val queries = Seq(services.identity.vocabulary.CandidateQuery.Title("Klondike"), services.identity.vocabulary.CandidateQuery.Title("Klondike Gold"))
@@ -571,12 +574,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val hits  = Seq(SourceHit("a", "Something Else", None, None), SourceHit("b", "Klondike Gold", None, None),
       SourceHit("c", "Unrelated", None, None), SourceHit("d", "", None, None)) ++
       (1 to 6).map(i => SourceHit(s"k$i", s"Klondike $i", None, None))
-    val family = new FamilyAnswers {
-      val family: VoterFamily = VoterFamily.Imdb
-      def titled(text: String)     = Answer.Known(hits)
-      def directedBy(name: String) = Answer.Known(Nil)
-      def record(id: String)       = { asked += id; Answer.Known(None) }
-    }
+    val family = titling(hits, id => { asked += id; () })
     asking(family, Seq("Klondike")) { lookups =>
       val numbered = lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Klondike")).answered.get
       numbered.foreach(hit => lookups.film(hit.tmdbId))
