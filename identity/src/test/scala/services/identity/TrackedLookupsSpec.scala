@@ -85,6 +85,7 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     lookups.releaseDay(TmdbId(7)) shouldBe Answer.Known(Some(day))
     lookups.releaseDay(TmdbId(8)) shouldBe Answer.Unknown
     lookups.numbersFilmsByTmdbId shouldBe false
+    thePoint { new Store(reads).numbersFilmsByTmdbId shouldBe true }                // a source that says nothing numbers its films by TMDB's ids
   }
 
   "a batch" should "count each page, search and record read through it, as an ask, and time them one by one" in {
