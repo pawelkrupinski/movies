@@ -68,17 +68,19 @@ class AgreementCorrectionsStateSpec extends AnyFlatSpec with Matchers with Lalka
     val p       = s.pipeline
     val model   = decision()
     val digest  = StoredCorrection.digestOf(model, listingOf)
-    def newShape = new CorrectionSource(p.evidence, p.candidates, p.verdicts, p.inline, model, listingOf, "k", digest, new AgreementPass(1L, 5)).newShape
+    def source   = new CorrectionSource(p.evidence, p.candidates, p.verdicts, p.inline, model, listingOf, "k", digest, new AgreementPass(1L, 5))
+    def newShape = source.newShape
     p.inline.firstPass = true
     val first = newShape
     p.inline.firstPass = false
     val fresh = newShape
+    val keyed = CorrectionKeys.NewShape.readFrom(source)
     p.inline.asked += digest
     val asked = newShape
     p.inline.asked -= digest
     p.verdicts.file(StoredVerdict("k", digest, Map.empty, None, correction = Some(StoredCorrection(None, None, waiting = false))))
     thePoint {
-      (first, fresh, asked, newShape) shouldBe ((false, true, false, false))
+      (first, fresh, keyed, asked, newShape) shouldBe ((false, true, true, false, false))
     }
   }
 }
