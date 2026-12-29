@@ -31,6 +31,10 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       Option.when(a.wholeTitles != b.wholeTitles)("whole titles"),
       Option.when(a.answers != b.answers)(s"answers ${(a.answers.toSet diff b.answers.toSet).take(2)} vs ${(b.answers.toSet diff a.answers.toSet).take(2)}"),
       Option.when(a.digest != b.digest)("digest"),
+      Option.when(live.nodeCount != whole.nodes.size)(s"node count ${live.nodeCount} vs ${whole.nodes.size}"),
+      // the evidence a node's head listing reads, and none for the listings beside it
+      Option.when(whole.nodes.exists(node => live.evidenceOf(node.first).map(_.measured) != Some(node.evidence.measured)))("head evidence"),
+      Option.when(whole.nodes.exists(node => node.listings.filterNot(_.key == node.first.key).exists(live.evidenceOf(_).isDefined)))("evidence of a listing beside its head"),
       Option.when(live.houseRanking != whole.context.houseRanking)("house ranking"),
       // Of every film an answer ever named, the live context holds a candidate of exactly the ones the whole one records.
       Some(lookups.namedFilms.filter(live.candidate(_).isDefined)).filter(_ != whole.recorded.keySet)
