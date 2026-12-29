@@ -7,6 +7,7 @@ import services.identity.measures.{Listing, ResolverDecision}
 import services.movies.SingleCountryNormalizer
 
 import java.time.LocalDateTime
+import tools.ThePoint.thePoint
 
 /** What the index kept between projections says of what it was told: a listing and its slot, the take before, a stored
  *  film changed only in its title, and a listing a write placed beside one it joined. */
@@ -96,5 +97,27 @@ class LiveProjectionIndexReadsSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(models.Rialto.displayName -> read(None)), keys, decisions, Nil, SpecYear)
     live.update(Seq(models.Rialto.displayName -> read(Some(100))), keys, decisions, Nil, SpecYear)
     keys.count(key => live.formerly(key).isEmpty) shouldBe 1   // the one republished first
+  }
+
+  it should "let a slot go once neither a listing is published at it nor a stored film is, and not before" in {
+    val live   = new LiveProjectionIndex(normalizer)
+    val read   = lalkaAt(Multikino)
+    val stored = film("f1", "Lalka", read)
+    def update(listings: Seq[ProjectedListing], films: Seq[StoredMovieRecord]) =
+      live.update(Seq(Multikino.displayName -> listings), listings.map(_.listing.key), listings.map(l => decided(7, l)), films, SpecYear)
+    update(Seq(read), Nil)
+    live.slotsHeld shouldBe 1
+    update(Nil, Nil)
+    live.slotsHeld shouldBe 0                       // a listing alone, gone
+    update(Seq(read), Seq(stored))
+    update(Nil, Seq(stored))
+    live.slotsHeld shouldBe 1                       // the film still has its slot
+    update(Nil, Nil)
+    live.slotsHeld shouldBe 0                       // a film alone, gone
+    update(Seq(read), Seq(stored))
+    update(Seq(read), Nil)
+    thePoint {
+      live.slotsHeld shouldBe 1                     // the listing still has its slot
+    }
   }
 }
