@@ -58,6 +58,34 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.index.searchesReading("imdb:lalka") shouldBe Set(imdb)
   }
 
+  it should "drop a search the last apply's takes read and this one's did not, but not one it never named" in {
+    val world = new World
+    world.ask(lalka, "q:lalka"); world.ask(imdb, "imdb:lalka")
+    world.index.unread(Seq(imdb))
+    world.index.pruned(_ => false)
+    world.index.searchesReading("imdb:lalka") shouldBe empty
+    world.index.searchesReading("q:lalka") shouldBe Set(lalka)
+  }
+
+  it should "carry itself, and the changes it is put over, to the stage reading them" in {
+    val world = new World
+    val moved = Some(Set("q:lalka"))
+    val over  = world.index.over(version => if version == 3L then moved else None)
+    thePoint {
+      (over.changedSince(3L), over.changedSince(4L), over.searchFilings.exists(_ eq world.index)) shouldBe ((moved, None, true))
+    }
+  }
+
+  "a stage's apply" should "end by dropping the searches its takes no longer read from the index, and no other" in {
+    val world = new World
+    world.ask(lalka, "q:lalka"); world.ask(imdb, "imdb:lalka")
+    val stage = PinnedStage(HeldFamilyAnswers.silent, services.identity.NoFilmLookups, new InMemoryAgreementVerdicts, changes = world.index.over(AnswerChanges.Unknown))
+    stage.pipeline.closed(Seq(lalka))
+    thePoint {
+      (world.index.searchesReading("q:lalka"), world.index.searchesReading("imdb:lalka")) shouldBe ((Set.empty, Set(imdb)))
+    }
+  }
+
   it should "hold the largest country's (document, search) pairs within its heap budget" in {
     val films    = IndexedSeq.tabulate(10000)(i => s"tmdb_films:${100000 + i}")
     val random   = new scala.util.Random(7)

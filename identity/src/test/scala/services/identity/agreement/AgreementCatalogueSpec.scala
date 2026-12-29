@@ -314,6 +314,14 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       "catalogue id letterboxd:mein-neues-altes-ich → wikidata Q138644118 via Wikidata P8531 (Q138644118) 'Mein neues altes Ich' (2025)"
   }
 
+  it should "take the TMDB film its hit names where no IMDb id, the hit's or the record's, is there to find it by" in {
+    val item   = SourceRecord(Film("Fantasy", None, Nil, Some(2025), None, None, None), Map("wikidata" -> "Q7"))
+    val linked = CatalogueId("letterboxd", "fantasy-2025")
+    val held   = new HeldCatalogue(Map.empty, Map(linked -> Seq(CatalogueHit(Some("Q7"), Some(TmdbId(1318829)), None, "Wikidata P1265"))))
+    val d      = decided(stage(held, families(wiki = Map("Q7" -> item))), listing(ids = Seq(linked)))
+    (d.film, d.fallback) shouldBe ((Some(TmdbId(1318829)), None))
+  }
+
   /** A Wikidata holding the one record and no title search finding it: only the catalogue take reads it. */
   private final class RecordOnly(record: Answer[Option[SourceRecord]], stale: Boolean) extends FamilyAnswers {
     def family: VoterFamily = VoterFamily.Wiki
