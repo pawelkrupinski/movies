@@ -96,6 +96,13 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     IndependentCases.flatMap(Seeds)(seed => divergence(s"punctuation titles / $seed", listings, new FilmTable(Nil, normalizer), seed)) shouldBe empty
   }
 
+  it should "equal it over translated listings, whose billed titles are venue titles of the film their original names" in {
+    val billed = (venue: models.Cinema) => FilmTable.listing(venue, "Zwei Tage in Paris").copy(originalTitle = Some("Two Days in Paris"))
+    val listings = Seq(billed(models.Helios), billed(models.Multikino), FilmTable.listing(models.Helios, "Two Days in Paris"))
+    val films    = new FilmTable(Seq(FilmTable.F(77, "Two Days in Paris", 2007, "Julie Delpy", 96, 5.0)), normalizer)
+    IndependentCases.flatMap(Seeds)(seed => divergence(s"translated listings / $seed", listings, films, seed)) shouldBe empty
+  }
+
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
     val prefetched = new java.util.concurrent.ConcurrentLinkedQueue[(Int, Int, Int)]()
     val slices     = LiveCorpus.Slices(nodes = 2, details = 3, records = 4)
