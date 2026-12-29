@@ -328,6 +328,16 @@ lazy val strictEquality = Seq(
   Fixtures / scalacOptions -= LintCompile.StrictEquality,
 )
 
+// Scala 3's explicit nulls (`-Yexplicit-nulls`) on a module's main sources (the owner's stricter-scalac plan, step 4): `Null` leaves
+// every reference type, so a Java call that may return null is a `T | Null` the code handles (`Option(javaCall)`, or a `.nn` with a
+// one-line why where the API guarantees it), never a latent NullPointerException. Turned on one module at a time, as strictEquality
+// was, once the module compiles clean. Main sources only: the test configurations (Test, and the test doubles' Fixtures) take it off again, a lane of their own.
+lazy val explicitNulls = Seq(
+  Compile / scalacOptions += LintCompile.ExplicitNulls,
+  Test / scalacOptions -= LintCompile.ExplicitNulls,
+  Fixtures / scalacOptions -= LintCompile.ExplicitNulls,
+)
+
 // The meta-build sources a module's specs compile in as test sources (`project/*.scala`, Scala 2.12 syntax for sbt): copied into the
 // module's managed test sources in the new syntax (`GeneratedNewSyntax.projectSources`), so the Test config can stay under `-source:future`.
 def buildSourcesForTests(names: Seq[String]) = Def.task {
@@ -343,6 +353,7 @@ def buildSourcesForTests(names: Seq[String]) = Def.task {
 lazy val geodata = (project in file("geodata"))
   .settings(name := "geodata")
   .settings(strictEquality)
+  .settings(explicitNulls)
   .settings(noApiDocs)
 
 // ── Base helpers ─────────────────────────────────────────────────────────────
@@ -367,6 +378,7 @@ lazy val base = (project in file("base"))
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
   .settings(strictEquality)
+  .settings(explicitNulls)
 
 // ── HTTP module ──────────────────────────────────────────────────────────────
 //
@@ -378,6 +390,7 @@ lazy val base = (project in file("base"))
 lazy val http = (project in file("http"))
   .dependsOn(base, ratchetsTestSupport % Test)
   .settings(strictEquality)
+  .settings(explicitNulls)
   .configs(Fixtures)
   .settings(
     name := "http",

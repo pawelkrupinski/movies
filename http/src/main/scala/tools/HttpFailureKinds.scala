@@ -81,7 +81,7 @@ object HttpFailureKinds {
   /** The status an untyped runtime failure's message names (`HTTP 503 for GET ...`), the shape thrown before
    *  [[HttpStatusException]] carried it typed. */
   private def statusInMessage(failure: Throwable): Option[Int] = failure match {
-    case runtime: RuntimeException => Option(runtime.getMessage).collect { case UntypedStatus(code) => code.toInt }
+    case runtime: RuntimeException => Option(runtime.getMessage).collect { case UntypedStatus(code) => code.nn.toInt } // `.nn`: the pattern's one group always matched
     case _                         => None
   }
 }

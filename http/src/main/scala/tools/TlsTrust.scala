@@ -160,7 +160,7 @@ object TlsTrust extends Logging {
     }
   }
 
-  private def trustManagerFor(ks: KeyStore): X509TrustManager = {
+  private def trustManagerFor(ks: KeyStore | Null): X509TrustManager = {
     val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm)
     tmf.init(ks) // null keystore → the JDK default cacerts
     x509Of(tmf.getTrustManagers)

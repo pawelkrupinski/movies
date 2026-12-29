@@ -26,6 +26,7 @@ object SynopsisMarkdown {
   private val Bold   = "(?s)\\*\\*(.+?)\\*\\*".r
   private val Italic = "(?s)\\*(.+?)\\*".r
 
+  // `.nn` at the call sites: group 1 of both emphasis patterns is not optional, so it always matched
   private def quote(g: String) = java.util.regex.Matcher.quoteReplacement(g)
 
   /** Collapse a synopsis that is nothing but the SAME text repeated back-to-back
@@ -67,8 +68,8 @@ object SynopsisMarkdown {
     val boldValid = "\\*\\*(?=\\S)((?:(?!\\*\\*)[^\\n])+?)(?<=\\S)\\*\\*".r
     val italValid = "\\*(?=\\S)([^*\\n]+?)(?<=\\S)\\*".r
     val (bO, bC, iO, iC) = ("\u0011", "\u0012", "\u0013", "\u0014")
-    val withBold = boldValid.replaceAllIn(s, m => bO + quote(m.group(1)) + bC).replace("**", "")
-    val withItal = italValid.replaceAllIn(withBold, m => iO + quote(m.group(1)) + iC).replace("*", "")
+    val withBold = boldValid.replaceAllIn(s, m => bO + quote(m.group(1).nn) + bC).replace("**", "")
+    val withItal = italValid.replaceAllIn(withBold, m => iO + quote(m.group(1).nn) + iC).replace("*", "")
     withItal.replace(bO, "**").replace(bC, "**").replace(iO, "*").replace(iC, "*")
       .replaceAll("[ \\t]*\n[ \\t]*", "\n")  // drop spaces hugging a newline
       .replaceAll("\n{3,}", "\n\n")          // cap blank-line runs at one

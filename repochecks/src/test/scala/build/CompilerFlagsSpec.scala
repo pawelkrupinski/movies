@@ -65,4 +65,19 @@ class CompilerFlagsSpec extends AnyFlatSpec with Matchers {
     val settings = RepoFile.withoutComments(RepoFile.read("build.sbt"))
     settings.split("LintCompile.SourceFuture", -1).length - 1 shouldBe (vendoredModules.length + 1) // the shared option and one removal each
   }
+
+  /** The modules whose main sources compile clean under `-Yexplicit-nulls` (the stricter-scalac plan's step 4, one module at a time). */
+  private val explicitNullsModules = Seq("geodata", "base", "http")
+
+  "-Yexplicit-nulls" should "be on in the main sources of every module measured clean, and off in the test configurations" in {
+    RepoFile.withoutComments(RepoFile.read("project/LintCompile.scala")) should include("val ExplicitNulls  = \"-Yexplicit-nulls\"")
+    val shared = RepoFile.withoutComments(RepoFile.read("build.sbt"))
+    shared should include("Compile / scalacOptions += LintCompile.ExplicitNulls")
+    shared should include("Test / scalacOptions -= LintCompile.ExplicitNulls")
+    shared should include("Fixtures / scalacOptions -= LintCompile.ExplicitNulls")
+    explicitNullsModules.foreach { module =>
+      withClue(s"$module: ") { moduleBlock(module) should include(".settings(explicitNulls)") }
+    }
+    shared.split("\\.settings\\(explicitNulls\\)", -1).length - 1 shouldBe explicitNullsModules.length
+  }
 }
