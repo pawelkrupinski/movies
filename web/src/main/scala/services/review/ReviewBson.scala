@@ -4,14 +4,10 @@ import java.time.{Instant, LocalDateTime, ZoneOffset}
 
 import scala.jdk.CollectionConverters.*
 
-import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonString, BsonValue}
+import org.mongodb.scala.bson.{BsonDocument, BsonValue}
 
 /** The review reads' field readers over the mirror's BSON documents ([[MongoReviewSource]]). */
 private[review] object ReviewBson {
-  /** A BSON document of the given fields, in order. Built by hand: the driver's `Document(k -> v)` conversions do not resolve under explicit nulls. */
-  def obj(fields: (String, BsonValue)*): BsonDocument = fields.foldLeft(BsonDocument())((doc, field) => doc.append(field._1, field._2))
-  def arr(values: BsonValue*): BsonArray = BsonArray.fromIterable(values)
-  def text(value: String): BsonString = BsonString(value)
   def idText(v: BsonValue): String = if v.isString then v.asString.getValue else if v.isObjectId then v.asObjectId.getValue.toHexString else v.toString
   def string(d: BsonDocument, name: String): Option[String] =
     Option(d.get(name)).filter(_.isString).map(_.asString.getValue.trim).filter(_.nonEmpty)

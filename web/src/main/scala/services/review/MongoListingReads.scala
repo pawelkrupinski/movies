@@ -3,11 +3,17 @@ package services.review
 import java.time.Instant
 
 import org.mongodb.scala.ObservableFuture
+import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonString, BsonValue}
 import org.mongodb.scala.model.{Aggregates, Filters, Projections, Sorts}
 
 /** The review reads of the listings themselves: their slot rows, their venues' own film pages and their feeds. */
 trait MongoListingReads extends MongoReviewReads {
   import ReviewBson.*
+
+  // The aggregation's BSON is built by hand: the driver's `Document(k -> v)` conversions do not resolve under explicit nulls.
+  private def obj(fields: (String, BsonValue)*): BsonDocument = fields.foldLeft(BsonDocument())((doc, field) => doc.append(field._1, field._2))
+  private def arr(values: BsonValue*): BsonArray = BsonArray.fromIterable(values)
+  private def text(value: String): BsonString = BsonString(value)
 
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts] =
     listingKeys.distinct.grouped(500).flatMap { keys =>
