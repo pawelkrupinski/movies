@@ -103,6 +103,22 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     IndependentCases.flatMap(Seeds)(seed => divergence(s"translated listings / $seed", listings, films, seed)) shouldBe empty
   }
 
+  it should "report a piece as moved exactly when listings arriving or leaving take it across the banner spread" in {
+    val read     = FillingLookups.seeded(new FilmTable(Nil, normalizer), 1L)
+    val live     = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
+    val banner   = normalizer.sanitize("Młode Horyzonty")
+    val festival = (1 to CorpusContext.BannerSpread + 1).map(n => FilmTable.listing(models.Helios, s"Młode Horyzonty - Film $n"))
+    live.seen(festival.take(CorpusContext.BannerSpread - 1), read)
+    val crossing = live.seen(Seq(festival(CorpusContext.BannerSpread - 1)), read).segments
+    val beyond   = live.seen(festival.takeRight(1), read).segments
+    val above    = live.gone(festival.takeRight(1).map(_.key), read).segments
+    val leaving  = live.gone(Seq(festival(CorpusContext.BannerSpread - 1).key), read).segments
+    crossing should contain(banner)
+    beyond should not contain banner
+    above should not contain banner
+    thePoint { leaving should contain(banner) }
+  }
+
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
     val prefetched = new java.util.concurrent.ConcurrentLinkedQueue[(Int, Int, Int)]()
     val slices     = LiveCorpus.Slices(nodes = 2, details = 3, records = 4)
