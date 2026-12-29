@@ -140,7 +140,7 @@ jobs:
                   cp .github/stryker4s-fork/resolvers.sbt stryker4s-fork.sbt
                   mkdir -p target
                   status=0
-                  scripts/mutation-changed run --selection "$SELECTION" --previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY" --concurrency 2 --sbt sbt --cores 4 > target/mutation-changed.md || status=$?
+                  scripts/mutation-changed run --selection "$SELECTION" --previous "$PREVIOUS" --repository "$GITHUB_REPOSITORY" --concurrency 2 --sbt "scripts/ci/stamp-lines.sh sbt" --cores 4 > target/mutation-changed.md || status=$?
                   grep -v '^::' target/mutation-changed.md >> "$GITHUB_STEP_SUMMARY" || true
                   grep '^::' target/mutation-changed.md || true
                   exit "$status"

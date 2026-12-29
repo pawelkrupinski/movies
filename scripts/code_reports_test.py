@@ -162,6 +162,10 @@ class MutationReportTest(CodeReportsCase):
         self.run_tool(runner, "mutation", "base")
         self.assertEqual([a for a in runner.report_runs()[0] if "/ Test / " in a], [])
 
+    def test_the_sbt_flag_is_a_command_line_so_a_wrapper_can_stamp_the_log(self) -> None:
+        self.assertEqual(code_reports.sbt_program("scripts/ci/stamp-lines.sh sbt"), ["scripts/ci/stamp-lines.sh", "sbt"])
+        self.assertEqual(code_reports.sbt_program("sbt"), ["sbt"])
+
     def test_identity_s_whole_resolve_harnesses_are_left_out_of_its_mutation_run_alone(self) -> None:
         # Code reports run 52017996763: identity's shards passed the 6 h limit, each mutant paying every covering test, and
         # the three harnesses replaying whole resolves cover every resolver mutant (a probe of AcceptanceRule.scala: 59 of

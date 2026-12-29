@@ -66,6 +66,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 import xml.etree.ElementTree as ElementTree
 from collections import Counter
@@ -361,8 +362,8 @@ def sbt_flags(parser: argparse.ArgumentParser, log: str) -> None:
 
 
 def sbt_program(sbt: str) -> List[str]:
-    """The sbt to run: `sbt` when given, else this checkout's kept server."""
-    return [sbt] if sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
+    """The sbt to run: `sbt` when given (a command line: `scripts/ci/stamp-lines.sh sbt` stamps the log), else this checkout's kept server."""
+    return shlex.split(sbt) if sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
 
 
 def parsed(report: str, argv: List[str]) -> argparse.Namespace:
