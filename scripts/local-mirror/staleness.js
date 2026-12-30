@@ -62,14 +62,20 @@ const AHEAD_KEY = SRC_DB + ":ahead";
 // carries forward the moment a collection was FIRST seen ahead and drops the
 // ones that have come back into line, so nothing accumulates and an excess that
 // resolves leaves no trace.
+//
+// Counts are estimatedDocumentCount() (collection metadata, O(1)), never an unfiltered
+// countDocuments(): that is an aggregate which scans the whole collection on prod every cycle
+// (kinowo_us.identity_history alone ~1.3e9 documents examined over 8 days of mongo-1's slow log).
+// The metadata count can drift after an unclean shutdown, but a drift only matters here as an
+// excess held for AHEAD_MIN_AGE_MS, and a stale-looking verdict costs one re-seed that recounts.
 function mirrorAhead(nowMs) {
   const previous = (state.findOne({ _id: AHEAD_KEY }) || {}).collections || {};
   const current = {};
   const confirmed = [];
 
   MIRRORED_COLLECTIONS.forEach(name => {
-    const prod = srcDb.getCollection(name).countDocuments();
-    const mirror = dstDb.getCollection(name).countDocuments();
+    const prod = srcDb.getCollection(name).estimatedDocumentCount();
+    const mirror = dstDb.getCollection(name).estimatedDocumentCount();
     if (mirror <= prod) return;
 
     const since = previous[name] ? previous[name].since : nowMs;
@@ -82,8 +88,8 @@ function mirrorAhead(nowMs) {
 }
 
 const verdict = stalenessVerdict({
-  prodCount: srcDb.movies.countDocuments(),
-  mirrorCount: dstDb.movies.countDocuments(),
+  prodCount: srcDb.movies.estimatedDocumentCount(),
+  mirrorCount: dstDb.movies.estimatedDocumentCount(),
   prodMaxUpdatedAtMs: maxUpdatedAtMs(srcDb),
   mirrorMaxUpdatedAtMs: maxUpdatedAtMs(dstDb),
   missingCollections: MIRRORED_COLLECTIONS.filter(

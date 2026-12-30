@@ -273,6 +273,21 @@ a_planted_seed_mark_re_seeds() {
   else fail "$what (the gate ignored the mark — the README's re-seed lever is dead)"; fi
 }
 
+# An unfiltered countDocuments() is an aggregate that scans the whole collection; run against prod
+# every cycle it examined ~1.3e9 documents in a week. The gate counts from collection metadata.
+counts_without_scanning_the_source() {
+  local what="the staleness gate counts the source from metadata, never a scanning aggregate"
+  healthy_pair
+  m "db.getSiblingDB('$SRC_DB').setProfilingLevel(2)" >/dev/null
+  staleness_verdict >/dev/null
+  local scans
+  scans="$(m "const d=db.getSiblingDB('$SRC_DB'); d.setProfilingLevel(0);
+    const n=d.system.profile.countDocuments({'command.aggregate':{\$exists:true}, 'command.pipeline.\$group':{\$exists:true}});
+    d.system.profile.drop(); n" | tr -d '[:space:]')"
+  if [ "$scans" = "0" ]; then pass "$what"
+  else fail "$what ($scans scanning count aggregate(s) hit the source)"; fi
+}
+
 seed_tail_gap
 keeps_number_types
 a_fence_holds_the_tail
@@ -282,6 +297,7 @@ tolerates_a_first_sighting
 detects_a_standing_ghost
 forgets_an_excess_that_clears
 a_seed_clears_the_watch
+counts_without_scanning_the_source
 
 if [ "$failures" -gt 0 ]; then echo "[spec] mirror sync: $failures failure(s)"; exit 1; fi
 echo "[spec] mirror sync: all cases pass"
