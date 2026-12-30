@@ -108,7 +108,7 @@ class WorktreePlacesTest(unittest.TestCase):
 
 class RegistryNextPageTest(unittest.TestCase):
     def test_the_link_header_names_the_next_page_relative_to_the_registry_and_the_last_page_has_none(self) -> None:
-        pins = loaded(os.path.join(INFRA, "bin"), "image_pins")
+        pins = loaded(os.path.join(INFRA, "bin"), "oci_registry")  # next_page moved here from image_pins (034ec4d13c)
         self.assertEqual("https://r.io/v2/x/tags/list?n=1&last=b",
                          pins.next_page("https://r.io", '</v2/x/tags/list?n=1&last=b>; rel="next"'))
         self.assertIsNone(pins.next_page("https://r.io", ""))
