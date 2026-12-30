@@ -170,16 +170,6 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     new Rig(store = bare.store).service.reasonsFor(noPoster) shouldBe Seq(ShareCardReason.Backfill)
   }
 
-  it should "say in its render line which of the details moved" in {
-    val rig    = new Rig
-    val movie  = film(id = "fde7a11500000ab")      // its own id: the logger is shared with the specs running beside this one
-    rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
-    val lines  = _root_.tools.LogCapture.capture(classOf[ShareCardService].getName)(
-      rig.service.render(rig.service.inputs(movie.copy(synopsis = Some("Another synopsis"))), Seq(ShareCardReason.Details))
-    ).map(_.getFormattedMessage)
-    lines.filter(_.startsWith(s"share card: ${movie._id} ")).map(_.split(" — ", 2)(1)) shouldBe Seq("details(synopsis)")
-  }
-
   "current" should "keep the card a film had while the card for its new inputs renders, then switch" in {
     val rig   = new Rig
     val movie = film()

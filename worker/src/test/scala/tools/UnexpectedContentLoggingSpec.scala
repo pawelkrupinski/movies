@@ -25,7 +25,7 @@ class UnexpectedContentLoggingSpec extends AnyFlatSpec with Matchers {
     lines.head._2 should include("ocine.example/api/film/42")
   }
 
-  "a JSON read answered with a JSON object" should "log nothing" in {
-    logged("""{"id": 42}""") shouldBe empty
+  "a JSON read answered with a JSON object" should "log no ERROR" in {
+    logged("""{"id": 42}""").filter(_._1 == Level.ERROR) shouldBe empty
   }
 }

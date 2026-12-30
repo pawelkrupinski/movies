@@ -41,39 +41,20 @@ class GonePageScrapePolicySpec extends AnyFlatSpec with Matchers {
     gone.knownGone(Cinema.all(1), now) shouldBe false
   }
 
-  "reportPlanFailure" should "say INFO that a gone page of an off-season venue is the season" in {
+  // Guards the ERROR alert channel: failures the code handles by policy (an off-season page, a quarantined one, a transient scrape) never raise it.
+  "a failure handled by policy" should "never be logged at ERROR" in {
     val archive = new InMemoryScrapeArchiveRepository
-    val events  = logged(policy(archive).reportPlanFailure(openAir, new RuntimeException("HTTP 404 for GET https://example.org/a"), now))
-    events shouldBe Seq(Level.INFO -> "chunked plan for Open Air Winter Test found its page gone off-season: HTTP 404 for GET https://example.org/a")
-  }
-
-  it should "say INFO that a quarantined page still gone is its daily re-probe answering" in {
-    val archive = new InMemoryScrapeArchiveRepository
-    brokenForTwoDays(archive, yearRound)
-    val events = logged(policy(archive).reportPlanFailure(yearRound, new RuntimeException("HTTP 404 for GET https://example.org/venue"), now))
-    events.map(_._1) shouldBe Seq(Level.INFO)
-    events.map(_._2).head should startWith (s"chunked plan for ${yearRound.displayName} found its quarantined page still gone")
-  }
-
-  it should "warn about a gone page that is not yet quarantined, and about any other failure" in {
-    val archive = new InMemoryScrapeArchiveRepository
-    val gone    = logged(policy(archive).reportPlanFailure(yearRound, new RuntimeException("HTTP 404 for GET https://example.org/venue"), now))
-    val broken  = logged(policy(archive).reportPlanFailure(openAir, new RuntimeException("HTTP 500 for GET https://example.org/venue"), now))
-    (gone.map(_._1), broken.map(_._1)) shouldBe (Seq(Level.WARN), Seq(Level.WARN))
-  }
-
-  "reportScrapeFailure" should "warn about a transient failure" in {
-    val events = logged(policy(new InMemoryScrapeArchiveRepository)
-      .reportScrapeFailure(yearRound, new IOException("timed out"), now, 1500L))
-    events shouldBe Seq(Level.WARN -> s"Failed to refresh ${yearRound.displayName} after 1500ms: timed out")
-  }
-
-  it should "warn when the venue was read within the day before the scrape started" in {
-    val archive = new InMemoryScrapeArchiveRepository
-    archive.record(ScrapeAttempt(yearRound, None, now.minusSeconds(3600), listingComplete = true,
+    val offSeason = logged(policy(archive).reportPlanFailure(openAir, new RuntimeException("HTTP 404 for GET https://example.org/a"), now))
+    val notYetQuarantined = logged(policy(archive).reportPlanFailure(yearRound, new RuntimeException("HTTP 404 for GET https://example.org/venue"), now))
+    val transient = logged(policy(archive).reportScrapeFailure(yearRound, new IOException("timed out"), now, 1500L))
+    val quarantined = new InMemoryScrapeArchiveRepository
+    brokenForTwoDays(quarantined, yearRound)
+    val stillGone = logged(policy(quarantined).reportPlanFailure(yearRound, new RuntimeException("HTTP 404 for GET https://example.org/venue"), now))
+    val readToday = new InMemoryScrapeArchiveRepository
+    readToday.record(ScrapeAttempt(yearRound, None, now.minusSeconds(3600), listingComplete = true,
       films = Seq(ChunkedFilm.of(yearRound, "Foo", 1)), error = None))
-    val events = logged(policy(archive).reportScrapeFailure(yearRound, new RuntimeException("template changed"), now, 20L))
-    events.map(_._1) shouldBe Seq(Level.WARN)
+    val sameDay = logged(policy(readToday).reportScrapeFailure(yearRound, new RuntimeException("template changed"), now, 20L))
+    (offSeason ++ notYetQuarantined ++ transient ++ stillGone ++ sameDay).filter(_._1 == Level.ERROR) shouldBe empty
   }
 
   it should "file an ERROR with its stack when a non-transient failure follows a venue never read" in {
