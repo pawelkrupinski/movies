@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import sys
 import tarfile
 import unittest
@@ -158,12 +159,43 @@ class LibraryParityTest(unittest.TestCase):
             library_parity.contract(["baselines"], cast(tool_git.Git, None), tool_files.Files.in_memory("/work"))
         self.assertEqual(list(library_parity.BASELINES), out.getvalue().split())
 
+    def test_every_range_is_in_exactly_one_shard(self) -> None:
+        ranges = [f"{n:040x}^..{n:040x}" for n in range(60)]
+        for count in (1, 3, 4):
+            with self.subTest(count=count):
+                owners = [[i for i in range(count) if library_parity.in_shard(r, (i, count))] for r in ranges]
+                self.assertTrue(all(len(o) == 1 for o in owners))
+                self.assertEqual(count, len({o[0] for o in owners}))
+
+    def test_a_shard_spec_off_the_shape_could_not_measure(self) -> None:
+        for text in ("3/3", "x", "1/0", "-1/3", ""):
+            with self.subTest(text=text), self.assertRaises(library_parity.CouldNotMeasure):
+                library_parity.parse_shard(text)
+
+    def test_shard_fixtures_keep_comments_and_the_rows_of_their_shard_and_the_shards_cover_the_file(self) -> None:
+        rows = [f"fx{n}\t{n:040x}^..{n:040x}\theld" for n in range(9)]
+        text = "# header\n" + "\n".join(rows) + "\n"
+        shards = [library_parity.shard_fixtures(text, (i, 3)) for i in range(3)]
+        self.assertTrue(all(s.startswith("# header\n") for s in shards))
+        self.assertEqual(sorted(rows), sorted(line for s in shards for line in s.splitlines() if not line.startswith("#")))
+
+    def test_a_verdict_outside_the_shard_is_an_empty_exit_zero_on_both_sides(self) -> None:
+        outside = next(r for r in (f"{n:040x}^..{n:040x}" for n in range(50)) if not library_parity.in_shard(r, (0, 3)))
+        runner = Judges()
+        code = library_parity.verdict("before", outside, runner, {"PARITY_SHARD": "0/3"}, tool_files.Files.in_memory("/work"))
+        self.assertEqual(0, code)
+        self.assertEqual([], runner.commands)
+
+
+def workflow_text() -> str:
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
+        return workflow.read()
+
 
 def workflow_step(name: str) -> str:
     """The text of library-parity.yml's step `name`."""
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
-        steps = workflow.read().split("- name: ")
+    steps = workflow_text().split("- name: ")
     return next(step for step in steps if step.startswith(name + "\n"))
 
 
@@ -176,24 +208,44 @@ class WorkflowDeclaresDifferences(unittest.TestCase):
             with self.subTest(step=name):
                 self.assertIn("--expected parity/expected-diff.tsv", workflow_step(name))
 
-    def test_verdicts_and_baselines_run_when_an_earlier_comparison_fails(self) -> None:
-        """One run reports every stage: a release that changes the measure once took four rounds, each red stage hiding the next."""
-        for name in ("Verdicts", "Baselines"):
-            with self.subTest(step=name):
-                self.assertIn("if: ${{ !cancelled() && steps.swap.outcome == 'success' }}", workflow_step(name))
+    def test_every_stage_is_a_job_of_its_own_and_one_report_fails_when_any_failed(self) -> None:
+        """One run reports every stage: a release that changes the measure once took four rounds, each red stage hiding the next.
+        So no stage needs another (only the plan's tag), and the report job runs always and reads each stage's result."""
+        text = workflow_text()
+        for job in ("rows", "verdicts", "baselines"):
+            with self.subTest(job=job):
+                self.assertIn(f"    {job}:\n        needs: plan\n", text)
+        report = text[text.index("    report:"):]
+        self.assertIn("needs: [plan, rows, verdicts, baselines]", report)
+        self.assertIn("if: ${{ always() }}", report)
 
+    def test_no_stage_waits_for_the_one_measure_runner(self) -> None:
+        """The weekly mutation shards hold `movies-measure` for a day: parity queued 56-77 minutes behind them (2026-12-30)."""
+        runners = [line.strip() for line in workflow_text().splitlines() if line.strip().startswith("runs-on:")]
+        self.assertEqual(5, len(runners))  # plan, rows, verdicts, baselines, report
+        self.assertEqual({"runs-on: ubuntu-26.04"}, set(runners))
+
+    def test_the_candidate_tag_is_resolved_once_by_the_plan_job(self) -> None:
+        text = workflow_text()
+        self.assertEqual(1, text.count("git clone"))
+        self.assertNotIn("inputs.tag", text.split("    rows:")[1])
+
+    def test_verdicts_shard_the_ranges_and_the_fixtures_alike_and_cover_every_shard(self) -> None:
+        verdicts = workflow_step("Verdicts")
+        self.assertIn("shard-fixtures parity/fixtures.tsv", verdicts)
+        text = workflow_text()
+        count = int(re.search(r"PARITY_SHARD: \$\{\{ matrix.shard \}\}/(\d+)", text).group(1))  # type: ignore[union-attr]
+        self.assertEqual(list(range(count)), [int(n) for n in re.search(r"shard: \[([\d, ]+)\]", text).group(1).split(",")])  # type: ignore[union-attr]
 
     def test_parity_runs_only_on_a_bump_and_judges_ten_ranges_beside_the_fixtures(self) -> None:
         """Much simpler, much faster (the owner, 2026-12-22): a bump dispatches the check, nothing runs it nightly, and Verdicts
         judge the curated fixtures plus the 10 newest ranges -- 200 took ~55 of each run's ~65 minutes, and a measure change
         moves every range alike."""
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
-            text = workflow.read()
+        text = workflow_text()
         self.assertNotIn("schedule:", text)
         self.assertNotIn("repository_dispatch", text)
         verdicts = next(step for step in text.split("- name: ") if step.startswith("Verdicts\n"))
-        self.assertIn("--count 10 --fixtures parity/fixtures.tsv", verdicts)
+        self.assertIn("--count 10 --fixtures", verdicts)
 
 if __name__ == "__main__":
     unittest.main()

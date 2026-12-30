@@ -1,0 +1,22 @@
+# Purpose: Swap vendor/ratchets for a candidate shared-library tag in library-parity's jobs (the tag is resolved once, by its plan job)
+name: Library candidate
+description: >-
+  Clones the shared ratchets library and writes its tag over vendor/ratchets (scripts/ratchets-library sync), the candidate tree
+  the parity comparison judges against the release this checkout pins.
+
+inputs:
+  tag:
+    description: The library tag to swap in (resolved once by the workflow's plan job).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CANDIDATE_TAG: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        git clone --quiet https://github.com/pawelkrupinski/ratchets "$RUNNER_TEMP/ratchets"
+        scripts/ratchets-library sync "$CANDIDATE_TAG" --library "$RUNNER_TEMP/ratchets"
+        echo "candidate: $CANDIDATE_TAG ($(git -C "$RUNNER_TEMP/ratchets" rev-parse --short "$CANDIDATE_TAG^{commit}"))"

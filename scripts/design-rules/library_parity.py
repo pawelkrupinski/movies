@@ -7,6 +7,11 @@ the library over movies' own tree.
     scripts/library-parity rows before|after DIR           write every measured TSV into DIR
     scripts/library-parity verdict before|after RANGE      the judges over RANGE (A..B): their exit code and lines
     scripts/library-parity update before|after             rewrite the baselines in place
+    scripts/library-parity shard-fixtures FILE I/N         FILE's lines whose range is in shard I of N (comments and blanks kept)
+
+A verdict run with $PARITY_SHARD=I/N judges only the ranges of shard I of N and answers the other ranges with an empty exit 0 on
+both sides (equal, so no difference); the workflow gives each of N jobs one shard of the fixtures and the newest ranges, so the
+shards together judge every range once (a range's shard is the crc32 of its text modulo N).
 
 `after` is the library in vendor/ratchets as checked out (the candidate the workflow swapped in with scripts/ratchets-library sync);
 `before` is the release this checkout PINS: the vendor/ratchets of HEAD, exported by `git archive` into target/library-parity/.
@@ -21,6 +26,7 @@ import os
 import re
 import sys
 import tarfile
+import zlib
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, cast
 
@@ -46,6 +52,30 @@ JUDGES: Tuple[Tuple[str, ...], ...] = (
 UPDATES: Tuple[Tuple[str, ...], ...] = (
     (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "update"), ("scripts/nosync-report", "--update"),
     (sys.executable, "-B", "scripts/design-rules/design_check.py", "update"), ("scripts/py-quality-report", "--update"))
+
+
+SHARD_VARIABLE = "PARITY_SHARD"
+
+
+def parse_shard(text: str) -> Tuple[int, int]:
+    """(index, count) of an `I/N` shard spec with 0 <= I < N; CouldNotMeasure otherwise."""
+    match = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not match or not 0 <= int(match.group(1)) < int(match.group(2)):
+        raise CouldNotMeasure(f"{text!r} is no shard: want I/N with 0 <= I < N")
+    return int(match.group(1)), int(match.group(2))
+
+
+def in_shard(rng: str, shard: Tuple[int, int]) -> bool:
+    """Whether the range belongs to shard (index, count): each range is in exactly one shard of its count."""
+    index, count = shard
+    return zlib.crc32(rng.encode()) % count == index
+
+
+def shard_fixtures(text: str, shard: Tuple[int, int]) -> str:
+    """The fixtures file's comment and blank lines and the rows whose range (second column) is in the shard."""
+    keep = [line for line in text.splitlines()
+            if not line.strip() or line.startswith("#") or in_shard(line.split("\t")[1], shard)]
+    return "\n".join(keep) + "\n"
 
 
 class CouldNotMeasure(Exception):
@@ -152,7 +182,10 @@ def say(out: str, err: str) -> None:
 
 
 def verdict(side: str, rng: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
-    """Every judge over the range, the lines they say and the worst exit code (2 over 1 over 0)."""
+    """Every judge over the range, the lines they say and the worst exit code (2 over 1 over 0); nothing and 0 for a range outside
+    the shard of $PARITY_SHARD (the same on both sides: no difference)."""
+    if env.get(SHARD_VARIABLE) and not in_shard(rng, parse_shard(env[SHARD_VARIABLE])):
+        return 0
     done = list(map(runner.capture, judge_commands(rng, environment(side, runner, env, files))))
     say(*transcript(done))
     return worst_code(done)
@@ -255,6 +288,11 @@ def print_baselines(argv: Sequence[str], git: tool_git.Git, files: tool_files.Fi
     return 0
 
 
+def print_shard_fixtures(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
+    sys.stdout.write(shard_fixtures(files.read_text(argv[1]), parse_shard(argv[2])))
+    return 0
+
+
 def print_usage(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
     print(__doc__, file=sys.stderr)
     return 2
@@ -274,10 +312,12 @@ def entry(argv: Sequence[str]) -> str:
         return "baselines"
     if len(argv) == 2 and argv[0] == "measure-rows":
         return "measure-rows"
+    if len(argv) == 3 and argv[0] == "shard-fixtures":
+        return "shard-fixtures"
     return "call" if parse(argv) else "usage"
 
 
-ENTRIES = {"baselines": print_baselines, "measure-rows": run_measure_rows, "call": run_contract_call, "usage": print_usage}
+ENTRIES = {"baselines": print_baselines, "measure-rows": run_measure_rows, "shard-fixtures": print_shard_fixtures, "call": run_contract_call, "usage": print_usage}
 
 
 def contract(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:

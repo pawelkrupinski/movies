@@ -11,6 +11,11 @@ name: Library parity
 #              (16 calls at a time: a call measures the whole tree);
 #   baselines  the baseline files `--update` writes, byte-identical.
 # A difference movies' own parity/expected-diff.tsv (beside parity/fixtures.tsv; the library keeps no list) does not list fails the run (exit 1; 2 = could not compare).
+# THE STAGES ARE JOBS (the owner, 2026-12-30: runs took 70-100 minutes dispatch to verdict for 15-24 of work -- 56-77 queued for the one
+# `movies-measure` runner the weekly mutation shards hold for a day): the repository is public, so every job runs on a GitHub-hosted
+# runner, never `movies-measure`. `plan` resolves the tag ONCE; `rows`, `verdicts` (3 shards of the ranges, `$PARITY_SHARD`,
+# scripts/library-parity's header) and `baselines` run side by side; `report` fails when any of them did, so one run still names every
+# red stage (a red stage never hides the next, 2026-12-22).
 # Nothing here can reach production: it reads this repository and the library, and writes nothing back.
 # Only a bump runs it (the owner, 2026-12-22: "much simpler, much faster"): no nightly, since a tag nobody bumps to needs no
 # verdict, and a measure change moves every range alike, so 10 recent ranges beside the curated fixtures judge what 200 did
@@ -29,8 +34,26 @@ env:
     LANG: C.UTF-8
 
 jobs:
-    parity:
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
+    plan:
+        runs-on: ubuntu-26.04
+        timeout-minutes: 5
+        outputs:
+            tag: ${{ steps.tag.outputs.tag }}
+        steps:
+            - name: Resolve the candidate tag
+              id: tag
+              env:
+                  INPUT_TAG: ${{ inputs.tag }}
+              run: |
+                  set -euo pipefail
+                  git clone --quiet https://github.com/pawelkrupinski/ratchets "$RUNNER_TEMP/ratchets"
+                  tag="${INPUT_TAG:-$(git -C "$RUNNER_TEMP/ratchets" tag --list 'v*' --sort=-v:refname | head -n 1)}"
+                  [ -n "$tag" ] || { echo "no library tag to check" >&2; exit 2; }
+                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
+                  echo "candidate: $tag"
+    rows:
+        needs: plan
+        runs-on: ubuntu-26.04
         timeout-minutes: 40
         steps:
             - uses: actions/checkout@v5
@@ -43,16 +66,9 @@ jobs:
                   phase: start
                   token: ${{ github.token }}
             - name: Swap vendor/ratchets to the candidate tag
-              id: swap
-              env:
-                  INPUT_TAG: ${{ inputs.tag }}
-              run: |
-                  set -euo pipefail
-                  git clone --quiet https://github.com/pawelkrupinski/ratchets "$RUNNER_TEMP/ratchets"
-                  tag="${INPUT_TAG:-$(git -C "$RUNNER_TEMP/ratchets" tag --list 'v*' --sort=-v:refname | head -n 1)}"
-                  [ -n "$tag" ] || { echo "no library tag to check" >&2; exit 2; }
-                  scripts/ratchets-library sync "$tag" --library "$RUNNER_TEMP/ratchets"
-                  echo "candidate: $tag ($(git -C "$RUNNER_TEMP/ratchets" rev-parse --short "$tag^{commit}"))"
+              uses: ./.github/actions/library-candidate
+              with:
+                  tag: ${{ needs.plan.outputs.tag }}
             - name: Rows
               run: |
                   set -euo pipefail
@@ -60,19 +76,70 @@ jobs:
                   scripts/library-parity rows after "$RUNNER_TEMP/rows-after"
                   vendor/ratchets/bin/parity rows --before "$RUNNER_TEMP/rows-before" --after "$RUNNER_TEMP/rows-after" \
                     --expected parity/expected-diff.tsv
-            # Every call measures the whole tree with four gates (~29 s a call on the laptop, 2026-12-20): the ~36 calls of 10 ranges
-            # and the fixtures run 16 at once (`--jobs`).
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+    verdicts:
+        needs: plan
+        runs-on: ubuntu-26.04
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [0, 1, 2]
+        env:
+            PARITY_SHARD: ${{ matrix.shard }}/3
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: main
+                  fetch-depth: 0
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  label: ${{ matrix.shard }}
+                  token: ${{ github.token }}
+            - name: Swap vendor/ratchets to the candidate tag
+              uses: ./.github/actions/library-candidate
+              with:
+                  tag: ${{ needs.plan.outputs.tag }}
+            # Every call measures the whole tree with five gates (~29 s a call on the laptop, 2026-12-20): the calls of this shard's
+            # share of the 10 newest ranges and the fixtures run `--jobs` at once, one per core of the hosted runner.
             - name: Verdicts
-              # Runs after a red earlier comparison too (only a failed swap skips it): one run reports every stage, as a release that
-              # changes the measure once took four rounds, each red stage hiding the next (v0.36.0-v0.37.3, 2026-12-22).
-              if: ${{ !cancelled() && steps.swap.outcome == 'success' }}
               run: |
-                  vendor/ratchets/bin/parity verdicts --jobs 16 --branch origin/main --count 10 --fixtures parity/fixtures.tsv \
+                  set -euo pipefail
+                  scripts/library-parity shard-fixtures parity/fixtures.tsv "$PARITY_SHARD" > "$RUNNER_TEMP/fixtures.tsv"
+                  vendor/ratchets/bin/parity verdicts --jobs "$(nproc)" --branch origin/main --count 10 --fixtures "$RUNNER_TEMP/fixtures.tsv" \
                     --expected parity/expected-diff.tsv \
                     --before "scripts/library-parity verdict before {range}" --after "scripts/library-parity verdict after {range}"
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  label: ${{ matrix.shard }}
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+    baselines:
+        needs: plan
+        runs-on: ubuntu-26.04
+        timeout-minutes: 40
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: main
+                  fetch-depth: 0
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            - name: Swap vendor/ratchets to the candidate tag
+              uses: ./.github/actions/library-candidate
+              with:
+                  tag: ${{ needs.plan.outputs.tag }}
             - name: Baselines
-              # As Verdicts: runs after a red earlier comparison.
-              if: ${{ !cancelled() && steps.swap.outcome == 'success' }}
               run: |
                   set -euo pipefail
                   files=()
@@ -87,3 +154,18 @@ jobs:
                   phase: finish
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
+    # One verdict for the run: red when any stage was (a skipped stage after a failed plan counts), so a stage never hides another.
+    report:
+        needs: [plan, rows, verdicts, baselines]
+        if: ${{ always() }}
+        runs-on: ubuntu-26.04
+        timeout-minutes: 5
+        steps:
+            - name: Every stage succeeded
+              env:
+                  RESULTS: ${{ needs.plan.result }} ${{ needs.rows.result }} ${{ needs.verdicts.result }} ${{ needs.baselines.result }}
+              run: |
+                  echo "plan rows verdicts baselines: $RESULTS"
+                  for result in $RESULTS; do
+                    [ "$result" = success ] || exit 1
+                  done
