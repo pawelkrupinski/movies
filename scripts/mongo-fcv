@@ -1,0 +1,4 @@
+#!/bin/sh
+# Purpose: Show prod Mongo's server version and featureCompatibilityVersion, and raise it to 9.0 once the burn-in week is over
+# The name its callers run: mongo_fcv.py beside it is the tool, its header (`--help`) says what it does.
+exec python3 -B "$(dirname "$0")/mongo_fcv.py" "$@"

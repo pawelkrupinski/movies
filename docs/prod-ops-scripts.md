@@ -2,7 +2,8 @@
 
 A runbook step that reads or changes prod is a script with `--check` and `--apply` and a test, never a snippet pasted
 into a doc. Snippets drift, get pasted into the wrong shell and cannot refuse. Examples: `scripts/mongo-grants`
-(`--check` / `--apply`) and `scripts/fleet-db-finish` (read-only, or `--drop` with three exact names).
+(`--check` / `--apply`), `scripts/fleet-db-finish` (read-only, or `--drop` with three exact names) and
+`scripts/mongo-fcv` (read-only, or `--raise 9.0` once the burn-in date has passed).
 
 ## The shape
 
