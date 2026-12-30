@@ -61,7 +61,7 @@ agent goes through it on every push. Tools that reach prod come next.
 | 5 | `infra/bin/deploy` | Switches prod NixOS hosts. A stale checkout rolls a host back (2026-10-23), and a forced-command reply read as the host's state is wrong data. | `deploy_e2e_test.py` (preview only) |
 | 6 | `scripts/fail-before` | The commit gate's proof. A false "yes" admits a test that proves nothing. | `fail_before_e2e_test.py` |
 | 7 | `scripts/ci-wait` | Every wait on CI. A misread verdict lands on red or waits forever; a cancelled run must be followed to the run that superseded it. | `ci_wait_e2e_test.py` |
-| 8 | `infra/bin/rolling-reboot` | Reboots prod hosts. The web tier must not go down (`--accept-outage` for k3s-worker-1). | not here: the guards are fleetkit's, proved in fleetkit with `PROFILE=movies`, and the wrapper needs `npm ci` in `infra/version-dashboard` |
+| 8 | `infra/bin/rolling-reboot` | Reboots prod hosts. The web tier must not go down (k3s-worker-1's outage is accepted by the movies profile since fleetkit v0.6.0; `--accept-outage` for any other host). | not here: the guards are fleetkit's, proved in fleetkit with `PROFILE=movies`, and the wrapper needs `npm ci` in `infra/version-dashboard` |
 | 9 | `scripts/identity-stamp-carry` | A wrong carry skips re-resolving stored families on boot. | `identity_stamp_carry_e2e_test.py` (`propose` and `verify`; the stamps from a stub sbt) |
 | 10 | `scripts/sbt-warm` | Every sbt call. A wedged server stalls every land. | `sbt_warm_e2e_test.py` (lifecycle, slot, stale-TASTy retry; stall detection stays in the black-box tests) |
 | 11 | `scripts/land-precheck` | The cheap rejects before `agentctl land` queues a change. | `land_precheck_e2e_test.py` |

@@ -247,8 +247,8 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
   old, keep committing and push once; judge `main` by the newest completed run.
 - **Downtime:** workers may go fully down (≲15 min, just do it); the web tier must not go fully down if there is any
   way not to — and if it was, say so. The one accepted exception (the owner, 2026-11-18): rebooting k3s-worker-1,
-  where every web pod runs, is a ~2 min full web outage, taken with `infra/bin/rolling-reboot --accept-outage --only
-  k3s-worker-1` (a second node was declined). Policy: `agent-ops` skill.
+  where every web pod runs, is a ~2 min full web outage, accepted by default since fleetkit v0.6.0 (2026-12-30; `infra/bin/rolling-reboot --only
+  k3s-worker-1`, no flag; a second node was declined). Policy: `agent-ops` skill.
 
 ## Shared ratchets library (the owner, 2026-12-19/20: one library reused by bitcashier and movies)
 
