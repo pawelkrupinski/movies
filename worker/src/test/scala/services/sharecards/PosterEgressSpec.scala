@@ -82,4 +82,16 @@ class PosterEgressSpec extends AnyFlatSpec with Matchers with ScratchDirectories
     route.fetch("https://www.multikino.pl/a.jpg") shouldBe Left(PosterFailure.Timeout)
     asked shouldBe 4                                                            // a transient failure: three days
   }
+
+  // ERROR: a failure not remembered sends the next try back to the paid route, the cost this class caps.
+  it should "log at ERROR a failure it could not remember, and still answer with it" in {
+    val dir   = tempFile("failed-posters-blocker-", ".txt").resolve("memory") // under a regular file: it cannot be made
+    val paid  = new PosterDownload { def fetch(url: String): Either[String, Path] = Left(PosterFailure.Timeout) }
+    val route = new RememberedFailurePosterDownload(paid, dir, new tools.MutableClock(java.time.Instant.parse("2026-09-24T12:00:00Z")))
+    val errors = tools.LogCapture.errorsThisThread(classOf[RememberedFailurePosterDownload].getName) {
+      route.fetch("https://www.multikino.pl/a.jpg") shouldBe Left(PosterFailure.Timeout)
+    }
+    errors should have size 1
+    errors.head should startWith (s"Poster failure memory: https://www.multikino.pl/a.jpg (${PosterFailure.Timeout}) not remembered in $dir, the paid route will be asked again: ")
+  }
 }

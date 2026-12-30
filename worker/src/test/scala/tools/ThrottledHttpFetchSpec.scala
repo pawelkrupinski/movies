@@ -183,8 +183,12 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "exhaust maxAttempts on a persistent 429 then propagate" in {
     val (delegate, throttle, slept) = fixture(maxAttempts = 3)
     delegate.queue(Tmdb, http429(Some(1.second)), http429(Some(1.second)), http429(Some(1.second)))
-    a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
+    // ERROR: retries exhausted is a give-up someone must look at (WorkerErrorLogRate counts this line).
+    val errors = LogCapture.errorsThisThread(classOf[ThrottledHttpFetch].getName) {
+      a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
+    }
     slept.size shouldBe 2   // waits before attempts 2 and 3; attempt 3's 429 propagates
+    errors shouldBe Seq(s"HTTP 429 from ${java.net.URI.create(Tmdb).getHost} — exhausted 3 attempts; propagating.")
   }
 
   it should "back off exponentially across a persistent 429, capped at maxPause" in {

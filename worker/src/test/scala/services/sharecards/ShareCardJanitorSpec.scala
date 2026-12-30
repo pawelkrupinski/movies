@@ -37,7 +37,12 @@ class ShareCardJanitorSpec extends AnyFlatSpec with Matchers {
       putFilm(id, old)
     }
     val refreshed = collection.mutable.Buffer.empty[CardId]
-    val report = janitor(refresh = id => { refreshed += id; if refreshed.size == 1 then throw new java.io.IOException("row unreadable") }).prune()
+    // ERROR: a card left pointing at a missing file; someone acts on it (WorkerErrorLogRate counts this line).
+    var report: ShareCardJanitor.Report = null
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ShareCardJanitor].getName) {
+      report = janitor(refresh = id => { refreshed += id; if refreshed.size == 1 then throw new java.io.IOException("row unreadable") }).prune()
+    }
+    errors.map(_.replaceFirst("fgone[12]", "fgoneN")) shouldBe Seq("share cards: re-projecting fgoneN after retiring its card failed: java.io.IOException: row unreadable")
     report.deleted shouldBe Map("retired" -> 6)
     refreshed.toSet shouldBe Set(CardId("fgone1"), CardId("fgone2"))
   }
@@ -79,7 +84,10 @@ class ShareCardJanitorSpec extends AnyFlatSpec with Matchers {
   it should "never evict current files, and report when they alone exceed the budget" in new Setup {
     withCard("flive")
     putFilm("flive", old, size = 400)
-    val report = janitor(budget = 500).enforceBudget()
+    var report: ShareCardJanitor.Report = null
+    // ERROR: nothing more can be pruned and no new card is written until KINOWO_SHARE_CARD_BUDGET_MB is raised.
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ShareCardJanitor].getName) { report = janitor(budget = 500).enforceBudget() }
+    errors shouldBe Seq("share cards: the 1200 bytes of CURRENT cards, bases and posters alone exceed the 500-byte budget — nothing more can be pruned, and no new file is written; raise KINOWO_SHARE_CARD_BUDGET_MB.")
     report.deleted shouldBe empty
     report.currentBytes shouldBe 1200
     filmFiles("flive") shouldBe 3

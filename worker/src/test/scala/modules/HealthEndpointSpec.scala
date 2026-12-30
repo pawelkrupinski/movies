@@ -87,11 +87,16 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
     server.start()
     val port = server.getAddress.getPort
     var cleanedUp = false
-    val exited = intercept[Exited] {
-      WorkerMain.bootedOrExited(server, cleanUp = () => cleanedUp = true, exit = code => throw new Exited(code)) {
-        throw new LinkageError("stale class")
+    // ERROR: the worker is down and someone must act (WorkerErrorLogRate counts this line).
+    var exited: Exited = null
+    val errors = _root_.tools.LogCapture.errorsThisThread(WorkerMain.getClass.getName.stripSuffix("$")) {
+      exited = intercept[Exited] {
+        WorkerMain.bootedOrExited(server, cleanUp = () => cleanedUp = true, exit = code => throw new Exited(code)) {
+          throw new LinkageError("stale class")
+        }
       }
     }
+    errors shouldBe Seq("Worker failed to start — shutting down: stale class")
     thePoint {
       exited.code shouldBe 1
       cleanedUp shouldBe true
