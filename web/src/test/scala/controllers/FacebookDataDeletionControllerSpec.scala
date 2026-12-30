@@ -88,9 +88,14 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
     seedFacebookUser(users, states, "fb-777")
     val ctl = new FacebookDataDeletionController(Helpers.stubControllerComponents(), models.Country.Poland,
       Some(settings.FacebookAppSecret(Secret)), users, new AccountDeletion(users, states))
-    val result = ctl.callback()(callbackRequest(FacebookSignedRequestFixture.forUser(Secret, "fb-777")))
+    // WebErrorLogRate counts this line: Meta was told to retry, and the account is still there until it does.
+    var result: scala.concurrent.Future[play.api.mvc.Result] = null
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[FacebookDataDeletionController].getName) {
+      result = ctl.callback()(callbackRequest(FacebookSignedRequestFixture.forUser(Secret, "fb-777")))
+    }
     status(result) shouldBe SERVICE_UNAVAILABLE
     contentAsString(result) should not include ("confirmation_code")
+    lines.head should startWith("Facebook data-deletion: deleting the account of fb fb-777 failed: ")
   }
 
   it should "delete the matching local account and return the JSON receipt" in {
@@ -148,8 +153,13 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
 
   it should "503 when FACEBOOK_APP_SECRET is not configured" in {
     val (ctl, _, _) = fixture(appSecret = None)
-    val result = ctl.callback()(callbackRequest("anything.atall"))
+    // WebErrorLogRate counts this line: every deletion request from Meta is refused until the secret is set.
+    var result: scala.concurrent.Future[play.api.mvc.Result] = null
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[FacebookDataDeletionController].getName) {
+      result = ctl.callback()(callbackRequest("anything.atall"))
+    }
     status(result) shouldBe SERVICE_UNAVAILABLE
+    lines shouldBe Seq("Facebook data-deletion callback hit but FACEBOOK_APP_SECRET is unset")
   }
 
   "GET /facebook/data-deletion/status" should "render a Polish confirmation page echoing the code" in {

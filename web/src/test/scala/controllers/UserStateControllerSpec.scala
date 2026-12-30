@@ -679,7 +679,12 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
 
   it should "answer 503 and keep the session, not 204, when the store cannot delete" in {
     val (_, stateRepository, userRepository) = fixture(userRepository = new services.users.FailingDeleteUserRepository)
-    val result = accountController(stateRepository, userRepository).deleteAccount()(FakeRequest("DELETE", "/api/me").withSession("userId" -> "u1"))
+    // WebErrorLogRate counts this line: a visitor asked for their data to be deleted and it was not.
+    var result: scala.concurrent.Future[play.api.mvc.Result] = null
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[AccountController].getName) {
+      result = accountController(stateRepository, userRepository).deleteAccount()(FakeRequest("DELETE", "/api/me").withSession("userId" -> "u1"))
+    }
+    lines.map(_.takeWhile(_ != ':')) shouldBe Seq("Account deletion of u1 failed")
 
     status(result)                           shouldBe SERVICE_UNAVAILABLE
     header("Cache-Control", result)          shouldBe Some(PerUserResponse.CacheControl)

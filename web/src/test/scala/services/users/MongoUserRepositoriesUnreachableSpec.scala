@@ -50,4 +50,21 @@ class MongoUserRepositoriesUnreachableSpec extends AnyFlatSpec with Matchers wit
   "MongoUserStateRepository.delete" should "throw, not return as if done, when it cannot reach Mongo" in {
     an[Exception] should be thrownBy states.delete(UserId("alice@example.com"))
   }
+
+  // WebErrorLogRate counts these lines (web-errors.rules' UserStateUniqueIndexMissing gauge beside them): a store without
+  // its unique index can write a second row for one account, and a session that could not be revoked stays valid.
+  "a user store whose unique index cannot be made" should "log it at ERROR, and a failed session revocation with the user's id" in {
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[MongoUserRepository].getName) {
+      new MongoUserRepository(Some(db)).revokeSessions(UserId("u1")) shouldBe None
+    }
+    lines.map(_.takeWhile(_ != '(')) shouldBe Seq("users has NO unique id index ", "UserRepository.revokeSessions")
+    lines.last should startWith("UserRepository.revokeSessions(u1) failed: ")
+  }
+
+  "a user-state store whose unique index cannot be made" should "log it at ERROR" in {
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[MongoUserStateRepository].getName) {
+      an[Exception] should be thrownBy new MongoUserStateRepository(Some(db)).find(UserId("u1"))
+    }
+    lines.map(_.takeWhile(_ != '(')) shouldBe Seq("userStates has NO unique userId index ")
+  }
 }
