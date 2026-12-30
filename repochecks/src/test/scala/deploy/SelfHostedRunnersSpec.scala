@@ -170,7 +170,11 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     // WebKit phones timed out when a co-tenant starved every worker at once
     "nightly-stress.yml: races", "nightly-stress.yml: webkit-phones", "nightly-stress.yml: report",
     // the copy to GHCR takes skopeo, which github.com's image carries and ci-runner's job image does not
-    "mirror-pinned-images.yml: mirror")
+    "mirror-pinned-images.yml: mirror",
+    // a bump's parity run queued 56-77 min for the one movies-measure runner the weekly mutation shards hold for a day (the owner,
+    // 2026-12-30, "do it"): the public repository's hosted minutes are free, and a dispatch runs 6 jobs at once, well inside the 20
+    "library-parity.yml: plan", "library-parity.yml: rows", "library-parity.yml: verdicts", "library-parity.yml: baselines",
+    "library-parity.yml: report")
 
   "every other workflow" should "run on ci-runner, bitcashier first, whatever its ref (the owner, 2026-11-06)" in {
     // "distribute other workflows as well": the nightly explorers, the recording, the bots, Stage NixOS closures ...
