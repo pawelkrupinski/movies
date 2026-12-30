@@ -150,8 +150,8 @@ object ObservationReads {
   private[identity] final class Readers(val key: String) {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[Question]](Set.empty)
     def questions: Set[Question] = held.get
-    def add(question: Question): Unit = { held.updateAndGet(was => if was(question) then was else was + question); () }
-    def remove(question: Question): Unit = { held.updateAndGet(was => if was(question) then was - question else was); () }
+    def add(question: Question): Unit = { held.updateAndGet(_ + question); () }
+    def remove(question: Question): Unit = { held.updateAndGet(_ - question); () }
   }
   private val NewReaders: java.util.function.Function[String, Readers] = key => new Readers(key)
   /** A key's holder dropped once no question reads it. */
@@ -164,7 +164,7 @@ object ObservationReads {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[String]](initial)
     def keys: Set[String] = held.get
     def reads(key: String): Boolean = held.get.contains(key)
-    def add(key: String): Unit = { held.updateAndGet(was => if was(key) then was else was + key); () }
+    def add(key: String): Unit = { held.updateAndGet(_ + key); () }
   }
 
   /** One question's reading ([[ObservationReads.reading]]): names each store key its answer reads. */
