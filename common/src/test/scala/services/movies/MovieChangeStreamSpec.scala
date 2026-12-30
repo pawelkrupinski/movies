@@ -889,6 +889,36 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     }
   }
 
+  // The two ERRORs below are lines an operator acts on (infra's WorkerErrorLogRate): the first says a film's change is NOT applied and a
+  // restart replays it, the second that a collection's change stream is skipping documents its codec refuses.
+  it should "say at ERROR, once, that a film's failed re-read left its change unapplied" in {
+    val source = new HandFedSource
+    val under  = stream(source, rereadChecked = brokenRereadsFor("broken|2024"))
+    val handle = under.watch(_ => (), _ => ())
+    closing(handle, under) {
+      val lines = _root_.tools.LogCapture.errorsAwaiting("services.movies.MovieChangeApply", count = 1) {
+        source.emit(emptyEvent("insert", "broken|2024"))
+      }
+      lines.size shouldBe 1
+      lines.head should (startWith ("MovieRepository change stream (movies): re-reading broken|2024 failed — its change is NOT applied yet, ") and
+        endWith ("so a restart replays it."))
+    }
+  }
+
+  it should "say at ERROR which document of which collection a change stream skipped as undecodable" in {
+    val source = new HandFedSource
+    val under  = stream(source)
+    val handle = under.watch(_ => (), _ => ())
+    closing(handle, under) {
+      val lines = _root_.tools.LogCapture.errorsThisThread("services.movies.ChangeEventDecoder") {
+        source.emit(rawEvent("insert", "bad|2024", new BsonDocument("_id", new BsonString("bad|2024")).append("sourceData", new BsonString("not a document"))))
+      }
+      lines.size shouldBe 1
+      lines.head should startWith ("movies change stream: skipping undecodable document _id=bad|2024 (")
+      lines.head should endWith (") — the stream stays open, the event is not applied.")
+    }
+  }
+
   // Held is not applied. The position waits for a restart to replay the change, but a worker
   // runs for days: until then the film's card kept whatever the failed event should have
   // replaced — a showtime change the id-only sweeps never see. So the film is re-read again,
