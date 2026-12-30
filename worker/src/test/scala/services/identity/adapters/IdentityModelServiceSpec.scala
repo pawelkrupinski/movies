@@ -1303,4 +1303,23 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     SpecPool.shuttingDown(scheduler) { () }
     service.peek(1.second) shouldBe None
   }
+
+  // WARN while the next drain writes the held listings again; the ERROR is the give-up -- they would be lost to a restart --
+  // which someone must act on (WorkerErrorLogRate counts this line).
+  "a store that keeps refusing the held listings" should "be logged at ERROR once five drains in a row have failed over a minute" in {
+    val world = handDrained(new World)
+    world.pendingStore = new PendingListingStore {
+      def read(): Seq[PendingListingStore.Pending] = Nil
+      def update(pending: Seq[PendingListingStore.Pending], released: Iterable[ListingKey]): Unit = throw new java.io.IOException("store down")
+    }
+    val _ = world.clockAt("2026-11-06T10:00:00Z").movingEachReadBy(java.time.Duration.ofSeconds(20))
+    val service = world.service()
+    service.takeUp()
+    world.families.unanswered = Set("Lalka")
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025))))
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ModelInputGate].getName)((1 to 5).foreach(_ => { service.drain(); () }))
+    thePoint {
+      errors shouldBe Seq("identity model: the held listings could not be written -- written again at the next drain (5 in a row): java.io.IOException: store down")
+    }
+  }
 }
