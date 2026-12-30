@@ -23,6 +23,7 @@ from typing import List, Sequence, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
+import mutation_check  # noqa: E402
 import mutation_tuning  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
@@ -541,11 +542,17 @@ class StrykerForkTest(unittest.TestCase):
         self.assertNotIn("sbt-stryker4s\" %", tool_file("project/refactor-tools.sbt"))
 
     def test_log_calls_below_error_are_ignored_by_name_so_no_production_method_of_ours_has_one(self) -> None:
-        overlay = tool_file(".github/stryker4s-fork/resolvers.sbt")
-        self.assertIn('ThisBuild / strykerMacroCalls := Seq("trace", "debug", "info", "warn")', overlay)  # ERROR texts stay mutated and asserted
-        self.assertNotIn('"error"', overlay.split("strykerMacroCalls", 1)[1].splitlines()[0])
-        clashes = production_defs_named(("trace", "debug", "info", "warn"))
+        self.assertEqual(mutation_check.IGNORED_LOG_CALLS, ("trace", "debug", "info", "warn"))  # ERROR texts stay mutated and asserted
+        clashes = production_defs_named(mutation_check.IGNORED_LOG_CALLS)
         self.assertEqual(clashes, [])
+
+    def test_every_run_local_or_ci_sets_the_ignored_log_calls_from_the_one_source_and_the_overlay_holds_no_copy(self) -> None:
+        wanted = 'set ThisBuild / strykerMacroCalls := Seq("trace", "debug", "info", "warn")'
+        for level in ("operator", "method"):
+            self.assertEqual(code_reports.mutation_commands("http", "2", level=level).count(wanted), 1)
+        self.assertNotIn("strykerMacroCalls", tool_file(".github/stryker4s-fork/resolvers.sbt"))
+        for path in (".github/workflows/code-reports.yml", ".github/workflows/mutation-changed.yml"):
+            self.assertNotIn("strykerMacroCalls", tool_file(path))
 
     def test_each_row_hands_the_fork_its_previous_run_s_report(self) -> None:
         workflow = workflow_text()

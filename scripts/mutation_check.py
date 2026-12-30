@@ -106,8 +106,16 @@ def mutation_plan(module: str, touched: Iterable[Sequence[str]], reaching: Itera
     return MutationPlan(files, specs, "")
 
 
+# Log calls BELOW ERROR are reported Ignored by mutation (the owner, 2026-12-28 "1b": logs below ERROR are untested; ERROR and alert
+# texts stay mutated and asserted). The fork matches a call by METHOD NAME alone, so no production method of ours is named so (a test
+# holds it). ONE source for CI and local runs: `settings` sets it on every run; the list REPLACES the fork's default (quote,
+# run, query, querySchema: Quill's macros, which movies does not use).
+IGNORED_LOG_CALLS = ("trace", "debug", "info", "warn")
+
+
 def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrency: str) -> List[str]:
-    return [f"set {module}/strykerBaseDir := (LocalRootProject / baseDirectory).value",
+    return [f"set ThisBuild / strykerMacroCalls := Seq({quoted(IGNORED_LOG_CALLS)})",
+            f"set {module}/strykerBaseDir := (LocalRootProject / baseDirectory).value",
             f"set {module}/strykerMutate := Seq({quoted(files)})",
             f"set {module}/strykerTestFilter := Seq({quoted(specs)})",
             f'set {module}/strykerReporters := Seq("json", "console")',
