@@ -240,8 +240,12 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     searches.reading(Question.VenuePage(models.ListingKey.Native("v", "p", "t")))("k3")
     searches.trackedKeys shouldBe Set("k1")
     (searches.keepsPages, new ObservationReads().keepsPages, ObservationReads.Untracked.keepsPages) shouldBe (false, true, false)
-    ObservationReads.Untracked.readingSearch(filer)("k4")
-    ObservationReads.Untracked.trackedKeys shouldBe empty
+    // The untracked index is one object for the whole JVM: asserting what it holds read every earlier test's writes into it,
+    // and a mutation run's test-runner JVM keeps it across mutants -- one mutant making it keep a search filed keys that
+    // later mutants' runs of this test failed on (the equivalent ObservationReads.scala:167 `false` "Killed" this way in
+    // identity-2of12 run 52613703559, Survived under perTest in 52613754367). It hands out the reading that files nothing.
+    ObservationReads.Untracked.readingSearch(filer) shouldBe theSameInstanceAs(ObservationReads.Ignored)
+    ObservationReads.Untracked.readingRecord(models.TmdbId(1)) shouldBe theSameInstanceAs(ObservationReads.Ignored)
   }
 
   "an index of every question" should "name the keys its records and searches read, each a fetch of its own" in {
