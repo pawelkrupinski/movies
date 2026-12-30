@@ -65,6 +65,15 @@ class ListingRetainerSpec extends AnyFlatSpec with Matchers {
     store.calls shouldBe Seq("read", "replace")
   }
 
+  // WorkerErrorLogRate counts this line: departed listings the store did not keep are gone after the next restart.
+  "a write of the departed listings that fails" should "be logged at ERROR with its cause" in {
+    val store = new Recording(None, failWrites = true)
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[ListingRetainer].getName)(retainerOver(store).resumed(Seq(listing(3)), now))
+    thePoint {
+      lines shouldBe Seq("identity model: the departed listings could not be written: java.lang.RuntimeException: boom")
+    }
+  }
+
   "a drain that bills only listings never departed" should "write nothing to the store" in {
     val store  = new Recording(Some(Nil))
     val engine = new IncrementalResolver(NoFilmLookups, normalizer, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)

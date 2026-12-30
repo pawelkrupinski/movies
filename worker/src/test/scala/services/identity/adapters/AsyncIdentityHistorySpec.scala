@@ -72,6 +72,27 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
+  // The ERROR lines of the next two cases are what infra's WorkerErrorLogRate counts: a history write lost is a page.
+  "a write that throws" should "log the entries it could not write at ERROR, and the writer goes on" in {
+    val failing = new IdentityHistory { def append(entries: Seq[HistoryEntry]): Unit = throw new IllegalStateException("mongo down") }
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, failing, _ => ())
+    val lines   = _root_.tools.LogCapture.errors(classOf[AsyncIdentityHistory].getName) {
+      history.append(Seq(entry(1))); history.stopWithin(10.seconds)
+    }
+    thePoint {
+      lines shouldBe Seq("identity history: 1 entr(ies) not written: java.lang.IllegalStateException: mongo down")
+    }
+  }
+
+  "a stop that interrupts a writer with entries still queued" should "log it at ERROR, naming what was lost" in {
+    val (history, _) = historyStuckInAnInsert(new Blocked)
+    history.append(Seq(entry(2)))                                        // queued behind the stuck insert
+    val lines = _root_.tools.LogCapture.errors(classOf[AsyncIdentityHistory].getName)(history.stopWithin(1.milli))
+    thePoint {
+      lines shouldBe Seq("identity history: the writer did not finish within 1 millisecond (1 entr(ies) queued) -- interrupted")
+    }
+  }
+
   "a backlog of one listing's changes" should "hold only its latest, from what the first one replaced, and drop none" in {
     // A re-resolve after a model bump with Mongo down moves one listing several times: every intermediate change took a
     // slot of the queue, and the queue's overflow dropped the newest -- the listings' latest values, the ones that matter.

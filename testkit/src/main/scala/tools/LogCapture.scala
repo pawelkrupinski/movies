@@ -88,6 +88,15 @@ object LogCapture {
     try captureLocked(loggerName, level)(body) finally read.unlock()
   }
 
+  /** The formatted ERROR lines `body` logged on `loggerName`, from any thread: the lines infra's `WorkerErrorLogRate` /
+   *  `WebErrorLogRate` count, which a spec asserts where someone must act on the text. */
+  def errors(loggerName: String)(body: => Unit): Seq[String] =
+    capture(loggerName)(body).filter(_.getLevel.toInt == Level.ERROR_INT).map(_.getFormattedMessage)
+
+  /** [[errors]] of this thread alone ([[thisThread]]): for a synchronous call under test, immune to other suites logging. */
+  def errorsThisThread(loggerName: String)(body: => Unit): Seq[String] =
+    thisThread(loggerName)(body).filter(_.getLevel.toInt == Level.ERROR_INT).map(_.getFormattedMessage)
+
   private def captureLocked(loggerName: String, level: Option[Level])(body: => Unit): Seq[ILoggingEvent] = {
     val logger    = logbackLogger(loggerName)
     val hub       = hubOf(logger)
