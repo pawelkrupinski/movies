@@ -618,3 +618,88 @@ tests:
             exp_annotations:
               summary: "Nothing is reporting the identity archive's size on mongo-1"
               description: "`IdentityRetainedArchiveLarge` cannot fire without this series. Suspect the exporter's ExecStart first: `--collector.collstats` and the `--mongodb.collstats-colls` list of the identity_retained collections (roles/mongodb-exporter.nix). Then the metric name, which is the exporter's `$collStats` flattened (`storageStats.storageSize`)."
+
+
+  # ---------------------------------------------------------------------------------------------
+  # CHANGE STREAMS FROM THE SERVER'S SIDE. A flat zero error counter and 36 open cursors are
+  # silent; one history-lost error, or the cursors vanishing for 10 minutes, fires.
+  # ---------------------------------------------------------------------------------------------
+  - interval: 1m
+    name: a healthy change-stream fleet is silent
+    input_series:
+      - series: 'mongodb_ss_metrics_changeStreams_cursor_open_total{host="mongo-1"}'
+        values: "36x30"
+      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost{host="mongo-1"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: MongodChangeStreamNonRetriableError
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: MongodChangeStreamCursorsGone
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: MongodChangeStreamMetricsAbsent
+        exp_alerts: []
+
+  - interval: 1m
+    name: a history-lost error fires once and resolves when it leaves the window
+    input_series:
+      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost{host="mongo-1"}'
+        values: "0x5 1x30"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MongodChangeStreamNonRetriableError
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MongodChangeStreamNonRetriableError
+        exp_alerts:
+          - exp_labels:
+              domain: platform
+              host: "mongo-1"
+              severity: "warning"
+            exp_annotations:
+              description: "The server refused or aborted a change-stream request in a way no client retry fixes. Which counter rose: `mongodb_ss_metrics_changeStreams_error_nonRetriable_*` on the exporter. `..._changeStreamHistoryLost` means a consumer's resume token fell out of the oplog window (see MongodOplogWindowShort): that consumer did a full re-read, and the web tier's read-model tailer does it too without any worker-side alert. Find the consumer: `kubectl -n kinowo logs` of the web and worker pods around the alert time, grepping ChangeStreamHistoryLost / NonResumable."
+              summary: "mongod on mongo-1 failed a change stream non-retriably"
+      - eval_time: 25m
+        alertname: MongodChangeStreamNonRetriableError
+        exp_alerts: []
+
+  - interval: 1m
+    name: cursors vanishing for ten minutes fire, a short dip does not
+    input_series:
+      - series: 'mongodb_ss_metrics_changeStreams_cursor_open_total{host="mongo-1"}'
+        values: "36x5 0x4 36x5 0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: MongodChangeStreamCursorsGone
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: MongodChangeStreamCursorsGone
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: MongodChangeStreamCursorsGone
+        exp_alerts:
+          - exp_labels:
+              domain: platform
+              host: "mongo-1"
+              severity: "warning"
+            exp_annotations:
+              description: "The application normally holds dozens of change-stream cursors open (movies feed, side collections, read-model tailer, task queue, per worker and web pod). Almost none are open: the consumers did not reconnect after a mongod restart, or crashed. The read model stops updating while the site keeps serving. Check `kubectl -n kinowo get pods` and the worker/web logs; a rollout restart reopens every cursor from its persisted token."
+              summary: "mongod on mongo-1 has only 0 open change-stream cursors"
+
+  - interval: 1m
+    name: missing change-stream series fire the absence twin after thirty minutes
+    input_series:
+      - series: 'mongodb_ss_metrics_changeStreams_cursor_open_total{host="mongo-1"}'
+        values: "36x45"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: MongodChangeStreamMetricsAbsent
+        exp_alerts:
+          - exp_labels:
+              domain: platform
+              severity: "warning"
+            exp_annotations:
+              description: "`MongodChangeStreamNonRetriableError` and `MongodChangeStreamCursorsGone` cannot fire without these series. They exist from MongoDB 9.0 (the 8.3 server published 3 of ~150): suspect a downgrade, an exporter change that dropped `serverStatus` metrics, or the `kinowo_monitor` user's role."
+              summary: "Nothing is reporting mongod's change-stream counters on mongo-1"

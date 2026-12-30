@@ -419,6 +419,75 @@ groups:
             perfectly well, and simply publishes fewer series.
 
       # -------------------------------------------------------------------------------------------
+      # CHANGE STREAMS, FROM THE SERVER'S SIDE (MongoDB 9.0 publishes ~150 `changeStreams_*` series;
+      # the 8.3 server published 3). The application's own liveness gauge
+      # (`ChangeStreamMoviesCursorSilent`) is the WORKER's `movies` cursor going quiet; it sees
+      # neither the web tier's read-model tailer nor a resume that the server refused. These two
+      # read what the server counted for ALL clients.
+      #
+      # NON-RETRIABLE ERRORS. `error_nonRetriable_*` counts change-stream requests the server
+      # failed in a way a client cannot retry: `changeStreamHistoryLost` (the resume token fell out
+      # of the oplog -- the app then does its expensive full re-read, and logs it only), `bsonObjectTooLarge`,
+      # `changeStreamFatalError`, `other`. All were 0 over the measured history (7h of 9.0 series,
+      # 2026-12-30), so any rise is news; `for: 0m` and a 10m window announce an episode once
+      # (the increase leaves the window and the alert resolves by itself).
+      # -------------------------------------------------------------------------------------------
+      - alert: MongodChangeStreamNonRetriableError
+        expr: >-
+          sum by (host) (
+            increase({__name__=~"mongodb_ss_metrics_changeStreams_error_nonRetriable_.*"}[10m])
+          ) > 0
+        labels:
+          severity: warning
+          domain: platform
+        annotations:
+          summary: "mongod on {{ $labels.host }} failed a change stream non-retriably"
+          description: >-
+            The server refused or aborted a change-stream request in a way no client retry fixes.
+            Which counter rose: `mongodb_ss_metrics_changeStreams_error_nonRetriable_*` on the
+            exporter. `..._changeStreamHistoryLost` means a consumer's resume token fell out of the oplog
+            window (see MongodOplogWindowShort): that consumer did a full re-read, and the web
+            tier's read-model tailer does it too without any worker-side alert. Find the consumer:
+            `kubectl -n kinowo logs` of the web and worker pods around the alert time, grepping
+            ChangeStreamHistoryLost / NonResumable.
+
+      # NO OPEN CURSORS. The app holds ~32-86 server-side change-stream cursors (five workers and
+      # the web pods, several consumers each; measured 7h on 2026-12-30: min 32, max 86). Under
+      # 10 for 10 minutes means the consumers are gone fleet-wide -- mongod restarted and nothing
+      # reconnected, or the web tier lost its tailers -- which the worker's age gauge only reports
+      # once the corpus moves AND thirty minutes pass.
+      - alert: MongodChangeStreamCursorsGone
+        expr: mongodb_ss_metrics_changeStreams_cursor_open_total < 10
+        for: 10m
+        labels:
+          severity: warning
+          domain: platform
+        annotations:
+          summary: "mongod on {{ $labels.host }} has only {{ $value }} open change-stream cursors"
+          description: >-
+            The application normally holds dozens of change-stream cursors open (movies feed, side
+            collections, read-model tailer, task queue, per worker and web pod). Almost none are
+            open: the consumers did not reconnect after a mongod restart, or crashed. The read model
+            stops updating while the site keeps serving. Check `kubectl -n kinowo get pods` and the
+            worker/web logs; a rollout restart reopens every cursor from its persisted token.
+
+      - alert: MongodChangeStreamMetricsAbsent
+        expr: >-
+          absent(mongodb_ss_metrics_changeStreams_cursor_open_total)
+          or absent(mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost)
+        for: 30m
+        labels:
+          severity: warning
+          domain: platform
+        annotations:
+          summary: "Nothing is reporting mongod's change-stream counters on mongo-1"
+          description: >-
+            `MongodChangeStreamNonRetriableError` and `MongodChangeStreamCursorsGone` cannot fire
+            without these series. They exist from MongoDB 9.0 (the 8.3 server published 3 of ~150):
+            suspect a downgrade, an exporter change that dropped `serverStatus` metrics, or the
+            `kinowo_monitor` user's role.
+
+      # -------------------------------------------------------------------------------------------
       # CONNECTIONS. mongod's ceiling here is not a config value in roles/mongodb.nix -- it is
       # derived from `LimitNOFILE` (64000 on this unit), so the "available" figure is the honest
       # denominator and a hard-coded one would be wrong the first time that limit changes.

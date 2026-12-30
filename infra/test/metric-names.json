@@ -49,6 +49,11 @@
   "mongodb_ss_connections",
   "mongodb_ss_globalLock_currentQueue",
   "mongodb_ss_mem_resident",
+  "mongodb_ss_metrics_changeStreams_cursor_open_total",
+  "mongodb_ss_metrics_changeStreams_error_nonRetriable_bsonObjectTooLarge",
+  "mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamFatalError",
+  "mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost",
+  "mongodb_ss_metrics_changeStreams_error_nonRetriable_other",
   "mongodb_ss_opLatencies_latency",
   "mongodb_ss_opLatencies_ops",
   "mongodb_ss_opcounters",
@@ -93,6 +98,6 @@
   "prometheus_tsdb_storage_blocks_bytes",
   "up"
  ],
- "taken": "2026-12-03",
+ "taken": "2026-12-30",
  "window_days": 14
 }
