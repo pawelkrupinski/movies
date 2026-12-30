@@ -70,6 +70,17 @@ class HotSpotPerfDataSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "a perf data file whose counter name never ends" should "open as none, as any other file that is no perf data" in {
+    val buffer = java.nio.ByteBuffer.allocate(80).order(java.nio.ByteOrder.BIG_ENDIAN)
+    buffer.putInt(0, 0xcafec0c0).put(4, 0.toByte)
+    buffer.putInt(24, 32).putInt(28, 1)
+    buffer.putInt(32, 40).putInt(36, 24).putInt(40, 0).put(44, 'J'.toByte).putInt(48, 40)
+    (56 until 80).foreach(buffer.put(_, 'x'.toByte)) // the name runs to the end of the file with no terminating zero
+    TempDirectories.within("hsperf-spec") { dir =>
+      HotSpotPerfData.open(java.nio.file.Files.write(dir.resolve("unterminated"), buffer.array())) shouldBe None
+    }
+  }
+
   "the JVM metrics" should "export how many loaded classes came from the archive" in {
     val registry = new PrometheusRegistry()
     services.metrics.JvmProcessMetrics.register(registry)

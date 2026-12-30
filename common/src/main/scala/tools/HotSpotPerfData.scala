@@ -28,7 +28,7 @@ final class HotSpotPerfData private (buffer: MappedByteBuffer) {
   def long(name: String): Option[Long] = longs.get(name).map(buffer.getLong)
 
   private def nameAt(at: Int): String = {
-    val end = Iterator.from(at).find(buffer.get(_) == 0)
+    val end = Iterator.range(at, buffer.limit()).find(buffer.get(_) == 0)
       .getOrElse(throw new IllegalStateException(s"perf data name at $at is unterminated"))
     val bytes = new Array[Byte](end - at)
     buffer.get(at, bytes)
@@ -83,7 +83,7 @@ object HotSpotPerfData extends play.api.Logging {
       Right((process.waitFor(), output))
     } catch { case e: IOException => Left(s"$program $variable could not run: ${e.getMessage}") }
 
-  /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException). */
+  /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException, or a counter name that never ends). */
   private[tools] def open(file: Path): Option[HotSpotPerfData] = try Some {
     val channel = FileChannel.open(file, StandardOpenOption.READ)
     val buffer  = try channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()) finally channel.close()
@@ -91,5 +91,5 @@ object HotSpotPerfData extends play.api.Logging {
     require(buffer.getInt(0) == Magic, s"$file is not HotSpot perf data")
     buffer.order(if buffer.get(ByteOrderAt) == 0 then ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)
     new HotSpotPerfData(buffer)
-  } catch { case _: IOException | _: IllegalArgumentException => None }
+  } catch { case _: IOException | _: IllegalArgumentException | _: IllegalStateException => None }
 }
