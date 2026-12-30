@@ -5,39 +5,26 @@ diff is the behaviour."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
-from typing import List
+from typing import Mapping, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
 from identity_tooling.base.identity_context import Context  # noqa: E402
 from identity_tooling.base.identity_tree_seeds import Seeds  # noqa: E402
 
 
 class SeedDistanceTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.repo = tempfile.mkdtemp(prefix="seeds-test-")
-        self.git("init", "-q")
+        self.repo = scratch_repo(tempfile.mkdtemp(prefix="seeds-test-"))
 
     def git(self, *args: str) -> str:
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-               "GIT_COMMITTER_EMAIL": "t@t"}
-        return subprocess.run(["git", "-C", self.repo, *args], check=True, capture_output=True, text=True,
-                              env=env).stdout.strip()
+        return scratch_git(self.repo, *args)
 
-    def commit(self, files: dict, removed: List[str] = []) -> str:  # noqa: B006 - read only
-        for name, text in files.items():
-            path = os.path.join(self.repo, name)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w") as handle:
-                handle.write(text)
-        for name in removed:
-            os.remove(os.path.join(self.repo, name))
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "c")
-        return self.git("rev-parse", "HEAD")
+    def commit(self, files: Mapping[str, Optional[str]]) -> str:
+        return commit_files(self.repo, files, "c")
 
     def seeds(self) -> Seeds:
         return Seeds(Context({}, self.repo))
@@ -50,7 +37,7 @@ class SeedDistanceTest(unittest.TestCase):
 
     def test_a_module_whose_source_the_ref_lacks_lends_no_classes(self) -> None:
         self.commit({"http/src/main/A.scala": "a", "http/src/main/Old.scala": "o", "worker/src/main/W.scala": "w"})
-        head = self.commit({"http/src/fixtures/Old.scala": "o"}, removed=["http/src/main/Old.scala"])
+        head = self.commit({"http/src/fixtures/Old.scala": "o"}, "http/src/main/Old.scala": None)
         self.git("checkout", "-q", "HEAD~1")
         self.assertEqual(["http"], self.seeds().modules_losing_sources(self.repo, head))
 
