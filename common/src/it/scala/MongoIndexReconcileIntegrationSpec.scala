@@ -107,4 +107,79 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
     lines should have size 1
     lines.head should startWith (s"reconcile-spec: index on ${db.name}.$Collection {\"a\": 1} could not be created: ")
   }
+
+  // The two server replies a plain mongod never gives (it has no auth, and answers every collMod and listIndexes): the real
+  // database answers every call but the one named, which fails as a driver error does. WorkerErrorLogRate counts these
+  // lines, and each tells an operator what to do: grant `collMod`, or look at the index by hand.
+  private def withFailing(db: MongoDatabase, failing: Set[String], error: Throwable)(body: MongoDatabase => Unit): Unit = {
+    val client = com.mongodb.reactivestreams.client.MongoClients.create(com.mongodb.MongoClientSettings.builder()
+      .applyConnectionString(com.mongodb.ConnectionString(mongoTarget.uri.value)).codecRegistry(org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY).build())
+    try body(MongoDatabase(FaultyDatabase(client.getDatabase(db.name), failing, error)))
+    finally client.close()
+  }
+
+  "an index whose existing twin cannot be listed" should "be logged at ERROR, saying the conflicting index could not be read" in withDatabase("index-unreadable-log") { db =>
+    existing(db, Indexes.ascending("a"), IndexOptions())
+    withFailing(db, Set("listIndexes"), new com.mongodb.MongoException("listIndexes boom")) { faulty =>
+      val lines = errorsOf(MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()))
+      lines shouldBe Seq(s"reconcile-spec: index `a_1` on ${db.name}.$Collection conflicts with an existing one, which could not be read: listIndexes boom")
+    }
+  }
+
+  "a conversion to unique the credential may not run" should "be logged at ERROR, naming the missing collMod grant" in withDatabase("index-unauthorized-log") { db =>
+    existing(db, Indexes.ascending("a"), IndexOptions())
+    val denied = new com.mongodb.MongoCommandException(
+      org.bson.BsonDocument.parse("""{"ok": 0, "code": 13, "errmsg": "not authorized on db to execute command collMod"}"""), new com.mongodb.ServerAddress())
+    withFailing(db, Set("runCommand"), denied) { faulty =>
+      val lines = errorsOf(MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()))
+      lines shouldBe Seq(s"reconcile-spec: cannot convert `a_1` on ${db.name}.$Collection to unique — this credential may not run collMod (`readWrite` does not grant it). " +
+        s"The non-unique index is kept; grant collMod on ${db.name} or run the two collMods by hand.")
+    }
+  }
+
+  "a conversion to unique the server fails for another reason" should "be logged at ERROR with the server's message, the plain index kept" in withDatabase("index-conversion-failed-log") { db =>
+    existing(db, Indexes.ascending("a"), IndexOptions())
+    withFailing(db, Set("runCommand"), new com.mongodb.MongoException("collMod boom")) { faulty =>
+      val lines = errorsOf(MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()))
+      lines shouldBe Seq(s"reconcile-spec: converting `a_1` on ${db.name}.$Collection to unique failed; the non-unique index is kept: collMod boom")
+      indexes(db) shouldBe Seq("a_1" -> false)
+    }
+  }
+}
+
+/** A driver database that answers like the real one except the calls named in `failing`, which fail as the driver does (a
+ *  failed publisher, not a throw): a `listIndexes` of any collection of it, or a `runCommand` of its own. */
+private object FaultyDatabase {
+  import java.lang.reflect.{InvocationTargetException, Method, Proxy}
+  import com.mongodb.reactivestreams.client.MongoDatabase as DriverDatabase
+  import org.reactivestreams.{Publisher, Subscriber, Subscription}
+
+  def apply(real: DriverDatabase, failing: Set[String], error: Throwable): DriverDatabase =
+    proxy[DriverDatabase](real) { (method, args) =>
+      if failing(method.getName) then failedPublisher(method, error)
+      else if method.getName == "getCollection" then {
+        val collection = invoke(real, method, args).asInstanceOf[com.mongodb.reactivestreams.client.MongoCollection[?]]
+        proxy[com.mongodb.reactivestreams.client.MongoCollection[?]](collection) { (inner, innerArgs) =>
+          if failing(inner.getName) then failedPublisher(inner, error) else invoke(collection, inner, innerArgs)
+        }
+      }
+      else invoke(real, method, args)
+    }
+
+  private def invoke(target: AnyRef, method: Method, args: Array[AnyRef]): AnyRef =
+    try method.invoke(target, Option(args).getOrElse(Array.empty[AnyRef])*)
+    catch { case wrapped: InvocationTargetException => throw wrapped.getCause }
+
+  private def proxy[A](real: AnyRef)(handle: (Method, Array[AnyRef]) => AnyRef): A =
+    Proxy.newProxyInstance(getClass.getClassLoader, real.getClass.getInterfaces.filter(_.isInterface), (_, method, args) => handle(method, args)).asInstanceOf[A]
+
+  /** A publisher of the method's own return type (a find, a list) that fails the moment it is subscribed to. */
+  private def failedPublisher(method: Method, error: Throwable): AnyRef = {
+    val failing: Subscriber[? >: AnyRef] => Unit = subscriber => {
+      subscriber.onSubscribe(new Subscription { def request(n: Long): Unit = (); def cancel(): Unit = () })
+      subscriber.onError(error)
+    }
+    Proxy.newProxyInstance(getClass.getClassLoader, Array[Class[?]](method.getReturnType, classOf[Publisher[?]]).distinct, (self, called, args) =>
+      if called.getName == "subscribe" then { failing(args(0).asInstanceOf[Subscriber[AnyRef]]); null } else if called.getReturnType.isInstance(self) then self else null)
+  }
 }
