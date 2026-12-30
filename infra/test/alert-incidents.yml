@@ -1690,3 +1690,19 @@ incidents:
     end: 2026-12-27T01:30:00Z
     grace: 10m
     expect_firing: [CiJobNearTimeout]
+
+  - id: pl-venues-stale-2026-12-28
+    description: >-
+      Eight pl venues of six clients went 7 days past their last scrape with content between 12-26 19:32Z and 12-28
+      06:12Z, their programmes over before Christmas (each one's last listed show is at or just before its last content):
+      Kino Mewa Międzychód, Kino Książka, Kino Milenium, Kino Plon, Kino Promień Więcbork, Kino MDK Myszków, Baszta and
+      Kino Mewa Budzyń. The pages of Mewa Międzychód, Milenium, Plon, Promień and Myszków listed no film on 12-30.
+      kinowo_worker_cinema_content_stale_venues{country="pl"} rose 23 -> 32. DKF Rumcajs (12-29 13:08Z) and Kino Chatka
+      Żaka (22:40Z) joined while the rule fired; Rumcajs was a reader taking a post about one film for the monthly
+      programme, fixed in this entry's commit. The rule fired past the 12-29 18:00Z snapshot's end and clears once its
+      day-ago baseline catches up (~12-30 05:30Z by the rule), this end.
+    source: kinowo_worker_cinema_content_stale_venues{country="pl"} 23 -> 32 12-26T19:45Z..12-28T06:25Z (the backtest's local copy of prod's Prometheus blocks, promtool tsdb dump, 12-30); cinema_scrapes of the pl prod mirror (scrapedAt + 7 days, showtimes, lastBarren) 12-30T14:00Z; the venues' pages 12-30; ALERTS{alertname="CinemaContentStaleVenuesGrowing",country="pl"} 12-28T21:13Z..12-29T18:00Z (Alert backtest #159)
+    start: 2026-12-26T19:30:00Z
+    end: 2026-12-30T05:30:00Z
+    grace: 10m
+    expect_firing: [CinemaContentStaleVenuesGrowing]
