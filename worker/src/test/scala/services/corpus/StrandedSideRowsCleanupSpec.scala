@@ -75,8 +75,12 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     val cleanup   = new StrandedSideRowsCleanup(failing, () => { retiredSwept += 1; RetiredVenueRows.none }, () => (), () => true, scheduler)
     afterwards(cleanup.stop()) {
       cleanup.start()
-      noException should be thrownBy scheduler.ticks.head._1.run()
+      // ERROR: a cleanup failing each day goes stale; someone reads this line (WorkerErrorLogRate).
+      val errors = _root_.tools.LogCapture.errorsThisThread(classOf[StrandedSideRowsCleanup].getName) {
+        noException should be thrownBy scheduler.ticks.head._1.run()
+      }
       retiredSwept shouldBe 1   // the stranded sweep throwing does not skip the retired-venue one
+      errors shouldBe Seq("Stranded side-row cleanup tick failed: mongo went away")
     }
   }
 

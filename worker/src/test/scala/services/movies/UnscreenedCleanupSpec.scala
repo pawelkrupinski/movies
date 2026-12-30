@@ -283,6 +283,21 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "log at ERROR a drain whose corroborating read threw, and carry on" in {
+    // ERROR: nominated rows are then never judged until the next write; someone acts on it (WorkerErrorLogRate).
+    val repository = new InMemoryMovieRepository(Seq(("Stranded", Some(2026), mkRecord("tt5", Map.empty))),
+      screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer) {
+      override def findByKeyChecked(key: models.CacheKey)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
+        throw new java.io.IOException("mongo went away")
+    }
+    whileCleanupRuns(repository) { (_, scheduler) =>
+      val errors = _root_.tools.LogCapture.errorsThisThread(classOf[UnscreenedCleanup].getName)(scheduler.runExecuted())
+      thePoint {
+        errors shouldBe Seq("Unscreened-row cleanup of nominated rows failed: mongo went away")
+      }
+    }
+  }
+
   it should "judge the films the cache held with no cinema before it subscribed, on subscribing" in {
     val (repository, _) = splitRepository(Seq(
       ("Stranded", Some(2026), mkRecord("tt5", Map.empty)),

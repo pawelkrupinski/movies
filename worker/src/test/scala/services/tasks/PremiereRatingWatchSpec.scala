@@ -77,9 +77,13 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     }, Country.default, clock)
     w.capFor(FwKey) shouldBe Fast                                         // the first build
     clock.advance(java.time.Duration.ofDays(1))                           // stale, and a new day: the dates are read again, and fail
-    w.capFor(FwKey) shouldBe Fast                                         // the last set stands
-    w.capFor(FwKey) shouldBe Fast
-    thePoint { reads.get() shouldBe 2 }                                   // the failed rebuild was not retried at every ask
+    // ERROR: someone must act on a rebuild that keeps serving stale caps (WorkerErrorLogRate counts this line).
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[PremiereRatingWatch].getName) {
+      w.capFor(FwKey) shouldBe Fast                                       // the last set stands
+      w.capFor(FwKey) shouldBe Fast
+    }
+    reads.get() shouldBe 2                                                // the failed rebuild was not retried at every ask
+    thePoint { errors shouldBe Seq(s"[${Country.default.code}] premiere rating watch rebuild failed: mongo down") }
   }
 
   // "Avengers: Doomsday": its RT score landed on its release day and the source left the watch at once, so a 51% stood

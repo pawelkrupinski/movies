@@ -160,7 +160,11 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
   it should "keep a write a resident listener fails on" in {
     val w = new World
     w.cache.onResident((_, _) => throw new IllegalStateException("listener bug"))
-    w.cache.putIfPresent(filmKey, _.copy(metascore = Some(55))) shouldBe true
+    // ERROR: a listener bug is a code defect someone must fix (WorkerErrorLogRate counts this line).
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ResidentCorpus].getName) {
+      w.cache.putIfPresent(filmKey, _.copy(metascore = Some(55))) shouldBe true
+    }
     w.resident.metascore shouldBe Some(55)
+    errors shouldBe Seq(s"MovieCache: a resident listener failed on '${filmKey.cleanTitle}': listener bug")
   }
 }

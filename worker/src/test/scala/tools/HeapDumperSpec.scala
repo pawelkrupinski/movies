@@ -18,4 +18,17 @@ class HeapDumperSpec extends AnyFlatSpec with Matchers {
   it should "name an on-demand dump as requested, the prefix the node's report excludes" in {
     HeapDumper.fileName(HeapDumper.Requested, 1790703766304L) shouldBe "requested-1790703766304.hprof"
   }
+
+  // ERROR: the node restarts without the evidence it wanted; someone must know (WorkerErrorLogRate counts this line).
+  "a dump whose directory cannot be made" should "log its failure at ERROR and return None" in {
+    val blocker = java.nio.file.Files.createTempFile("heap-dump-blocker", ".txt")
+    try {
+      val directory = blocker.resolve("dumps") // under a regular file: createDirectories fails
+      val errors = LogCapture.errorsThisThread(HeapDumper.getClass.getName.stripSuffix("$")) {
+        HeapDumper.dump(directory, HeapDumper.Requested, SpecClock.Pinned) shouldBe None
+      }
+      errors should have size 1
+      errors.head should startWith (s"HeapDumper: heap dump to $directory failed (")
+    } finally java.nio.file.Files.deleteIfExists(blocker)
+  }
 }

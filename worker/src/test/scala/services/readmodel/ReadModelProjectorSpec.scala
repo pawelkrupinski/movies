@@ -657,6 +657,22 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
   }
 
+  // ERROR: the worker projects without its seed and heals through the sweeps; someone must look (WorkerErrorLogRate).
+  it should "log at ERROR a read that threw, and still release the boot" in {
+    val repository = InMemoryMovieRepository.withSideRows(normalizer = titleNormalizer)
+    val rm = new InMemoryReadModelRepository {
+      override def findAllMoviesChecked(): tools.ReadOutcome[Seq[ResolvedMovie]] = throw new java.io.IOException("mongo went away")
+    }
+    val projector = projectorOver(repository, rm)
+    val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
+    afterwards(projectorBoot.stop()) {
+      val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ReadModelBoot].getName)(projectorBoot.prepare(sweeperOf(projector)))
+      thePoint {
+        errors shouldBe Seq("read model: the boot reads failed (IOException: mongo went away) — projecting without them; the sweeps heal what they would have")
+      }
+    }
+  }
+
   it should "project what the stream delivered while they ran, once they finish" in {
     // The scrape lands just after the heal's scan has read Foo — as on the US, a second before the watch.
     val (repository, landed) = repositoryRunningAfterFirstScan(repository => repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00")))
