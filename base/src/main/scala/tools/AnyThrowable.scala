@@ -19,12 +19,18 @@ import scala.annotation.nowarn
  */
 object AnyThrowable {
 
-  /** `body`'s value; when it throws anything at all, `onThrow` sees it first, then it is rethrown. */
+  /** `body`'s value; when it throws anything at all, `onThrow` sees it first, then it is rethrown -- also when `onThrow`
+   *  itself throws: that failure is suppressed on it, never put in its place (a Mongo client whose close was interrupted
+   *  turned another country's ownership refusal into "still unreachable", to be retried). */
   // E235 flagged on purpose: this helper IS the one place that catches Throwable, to observe it and rethrow
   @nowarn("id=E235")
   def rethrownAfter[A](body: => A)(onThrow: Throwable => Unit): A =
     try body
-    catch { case thrown: Throwable => onThrow(thrown); throw thrown }
+    catch {
+      case thrown: Throwable =>
+        captured(onThrow(thrown)).left.foreach(failure => if failure ne thrown then thrown.addSuppressed(failure))
+        throw thrown
+    }
 
   /** `body`'s value, or whatever it threw, fatal or not. An interrupt it captures keeps its flag on this thread for
    *  whoever owns it: captured, it would otherwise be lost (the worker's shutdown drain steps, a change-stream

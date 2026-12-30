@@ -24,6 +24,16 @@ class AnyThrowableSpec extends AnyFlatSpec with Matchers {
     cleaned shouldBe false
   }
 
+  // Main #4293: closing the client was interrupted, and that exception stood in for the refusal the connect had met.
+  it should "rethrow the block's throwable when its clean-up throws too, the clean-up's failure suppressed on it" in {
+    val refused  = new IllegalStateException("refused")
+    val cleanUp  = new RuntimeException("interrupted while closing")
+    val rethrown = the[Throwable] thrownBy AnyThrowable.rethrownAfter[Int](throw refused)(_ => throw cleanUp)
+    rethrown should be theSameInstanceAs refused
+    rethrown.getSuppressed.toSeq shouldBe Seq(cleanUp)
+    (the[Throwable] thrownBy AnyThrowable.rethrownAfter[Int](throw cleanUp)(throw _)) should be theSameInstanceAs cleanUp
+  }
+
   "captured" should "answer whatever the block threw, fatal or not, or its value" in {
     try fatal.foreach(thrown => AnyThrowable.captured[Int](throw thrown).left.map(_ eq thrown) shouldBe Left(true))
     finally { Thread.interrupted(); () }   // the captured interrupt's flag, kept (below), is not the next test's

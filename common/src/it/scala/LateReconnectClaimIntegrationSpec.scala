@@ -73,7 +73,11 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
         val connection = new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Required,
           onConnected = _ =>
             if attempts.incrementAndGet() == 1 then throw new com.mongodb.MongoTimeoutException("unreachable at boot")
-            else throw new DatabaseOwnershipConflict("owned by pl"))
+            else {
+              // As a close landing just now interrupts it: closing the refused client then fails, and must not hide the refusal.
+              Thread.currentThread.interrupt()
+              throw new DatabaseOwnershipConflict("owned by pl")
+            })
         try eventually(attempts.get should be >= 2)(using patience, implicitly) finally connection.close()
       }
       lines.map(_.takeWhile(_ != '(')) shouldBe Seq(s"MongoConnection to ${db.name} is UNREACHABLE ", s"MongoConnection to ${db.name} reconnected but was REFUSED ")
