@@ -359,7 +359,7 @@ private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
   private val gen     = new java.util.concurrent.atomic.AtomicLong(0L)
   // The parked workers, oldest first. A waiter joins BEFORE it reads the generation, and a ring moves the generation
   // BEFORE it looks for a waiter: a ring the waiter's read missed therefore finds it here, and none is lost.
-  private val waiters = new java.util.concurrent.ConcurrentLinkedQueue[Waiter]()
+  private[tasks] val waiters = new java.util.concurrent.ConcurrentLinkedQueue[Waiter]() // a spec parks a waiter that already gave up: that window is a few instructions wide live
 
   /** The current ring count; snapshot it before a claim, pass to `awaitSince`. */
   def generation: Long = gen.get()
