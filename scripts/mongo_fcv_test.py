@@ -16,6 +16,7 @@ from typing import List, NoReturn, Optional, Sequence
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 import tool_process  # noqa: E402
+from mongo import prod_ops_session  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mongo_fcv  # noqa: E402
@@ -78,7 +79,7 @@ class ScriptedRunner:
 def run_in_process(runner: ScriptedRunner, raising: bool) -> "tuple[int, str, str]":
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = mongo_fcv.FcvTool({"MONGO_ROOT_URI": "mongodb://root@h/admin"}, runner).run(raising)
+        code = mongo_fcv.FcvTool(prod_ops_session.Mongosh({"MONGO_ROOT_URI": "mongodb://root@h/admin"}, runner)).run(raising)
     return code, out.getvalue(), err.getvalue()
 
 

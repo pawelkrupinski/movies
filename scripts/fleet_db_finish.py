@@ -30,7 +30,6 @@ from typing import Callable, List, Mapping, NamedTuple, NoReturn, Optional, Sequ
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
-import tool_process  # noqa: E402
 from mongo import prod_ops_session  # noqa: E402
 
 TOOL = "fleet-db-finish"
@@ -104,8 +103,8 @@ def next_step(drop: bool, safe: bool) -> Next:
 
 
 class Finish:
-    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.mongosh = prod_ops_session.Mongosh(env, runner)
+    def __init__(self, mongosh: prod_ops_session.Mongosh) -> None:
+        self.mongosh = mongosh
 
     def run(self, drop: bool) -> int:
         counts = self.mongosh.as_root(COUNTS_JS)
@@ -139,7 +138,7 @@ def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[st
     if refusal:
         return usage_error(refusal)
     prod_ops_session.under_tunnel(env, replace, WITH_PROD_MONGO, os.path.abspath(__file__), argv)
-    return Finish(env, tool_process.SubprocessRunner()).run(bool(argv))
+    return Finish(prod_ops_session.Mongosh.real(env)).run(bool(argv))
 
 
 if __name__ == "__main__":

@@ -26,7 +26,6 @@ from typing import Callable, List, Mapping, NamedTuple, NoReturn, Optional, Sequ
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
-import tool_process  # noqa: E402
 from mongo import prod_ops_session  # noqa: E402
 
 TOOL = "mongo-fcv"
@@ -106,8 +105,8 @@ def decide_outcome(raising: bool, verdict: Verdict) -> Outcome:
 
 
 class FcvTool:
-    def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.mongosh = prod_ops_session.Mongosh(env, runner)
+    def __init__(self, mongosh: prod_ops_session.Mongosh) -> None:
+        self.mongosh = mongosh
 
     def run(self, raising: bool) -> int:
         reading = parse_state(self.mongosh.as_root(READ_JS))
@@ -128,7 +127,7 @@ def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[st
         print(__doc__, file=sys.stderr)
         return 2
     prod_ops_session.under_tunnel(env, replace, WITH_PROD_MONGO, os.path.abspath(__file__), argv)
-    return FcvTool(env, tool_process.SubprocessRunner()).run(bool(argv))
+    return FcvTool(prod_ops_session.Mongosh.real(env)).run(bool(argv))
 
 
 if __name__ == "__main__":

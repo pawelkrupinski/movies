@@ -30,6 +30,10 @@ class Mongosh:
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
         self.env, self.runner = env, runner
 
+    @staticmethod
+    def real(env: Mapping[str, str]) -> "Mongosh":
+        return Mongosh(env, tool_process.SubprocessRunner())
+
     def capture(self, uri: str, js: str, extra: Optional[Mapping[str, str]] = None) -> tool_process.Captured:
         command = tool_process.Command([MONGOSH_AT, uri, "--quiet", "--eval", js], {**self.env, **(extra or {})},
                                        stderr_through=True)
