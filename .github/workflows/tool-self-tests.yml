@@ -125,6 +125,11 @@ jobs:
         timeout-minutes: 40
         steps:
             - uses: actions/checkout@v5
+              with:
+                  # every commit and tree, no file contents but HEAD's, as the landing check has them: the e2e scenarios
+                  # clone this checkout, and land-precheck refuses a shallow clone (#1487)
+                  fetch-depth: 0
+                  filter: blob:none
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             - uses: ./.github/actions/job-telemetry
               with:

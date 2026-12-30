@@ -41,6 +41,13 @@ class ToolSelfTestsOffGateSpec extends AnyFlatSpec with Matchers {
     RepoFile.block(tools, "on") should include("branches: [main]")
   }
 
+  // the e2e scenarios clone the job's checkout, and land-precheck refuses a shallow clone (4ada731e7d): the job's default
+  // depth of 1 failed them on the first run no landing check had stood in for (#1487)
+  it should "run them over a checkout with its whole history" in {
+    val jobs = RepoFile.jobs(tools)
+    Seq("script-tests", "floor-script-tests", "macos-script-tests").filterNot(jobs(_).contains("fetch-depth: 0")) shouldBe empty
+  }
+
   // the owner, 2026-11-18: 165 runner-minutes in two days ran again what the landing check had run on the same tree
   it should "skip them for a tree a landing check passed, by its tree and the run's conclusion, never a branch name" in {
     val jobs = RepoFile.jobs(tools)
