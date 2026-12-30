@@ -17,10 +17,16 @@ name: Nix update
 # major and each image pin's (infra/bin/nix-update and image_pins.py write <out>/major/<name>/), opened by
 # propose-pr --branch-prefix as nix-update/major-<name> here and image-pins/major-<name> in movies-gitops.
 #
-# IT PROPOSES, IT NEVER MERGES. A merge to main is a deploy here (nix-stage-closures.yml stages, and
-# fleet.autoApply activates what it may), so the reviewer is the gate; the same holds for
-# movies-gitops, where Flux reconciles a merge. These are the two PRs the "no PRs" rule in CLAUDE.md
-# expects from it.
+# IT PROPOSES; THIS REPOSITORY'S PR IT NEVER MERGES. A merge to main is a deploy here (nix-stage-closures.yml stages,
+# and fleet.autoApply activates what it may), so the reviewer is the gate. These are the two PRs the "no PRs" rule in
+# CLAUDE.md expects from it.
+#
+# movies-gitops' image-pins/all IS MERGED BY THE `self-merge` JOB (the owner, 2026-12-30), and only once its checks are
+# green and every changed image is a Deployment kube-state-metrics can show: infra/bin/gitops_self_merge.py squash-merges
+# it, waits until the new images run with every replica available, compares reloader, headlamp and kube-state-metrics with
+# before, and `git revert`s the merge if it cannot prove them. A newer major (image-pins/major-*) is another branch and
+# stays a person's. It reads Prometheus through monitoring-1's token-gated /ci/prom door (GRAFANA_CI_READ_TOKEN, a Grafana
+# Viewer service account); without that secret it merges nothing and says so in the run's summary.
 on:
   schedule:
     # Monday morning UTC, so the PR is waiting at the start of the week (09:17: 04:xx is the daily cache prune's).
@@ -160,11 +166,57 @@ jobs:
           token: ${{ github.token }}
           job-status: ${{ job.status }}
 
+  # movies-gitops' weekly image-pin PR, merged by machine once PROVEN, or reverted (infra/bin/gitops_self_merge.py: its
+  # header says each step and exit code). Exit 2 is "not merged" -- no token yet, an unwell cluster, a PR a person touched --
+  # a warning here and the reason in the summary, never a pass that looks like a merge; exit 1 (merged, then reverted) is red.
+  self-merge:
+    name: self-merge (movies-gitops image pins)
+    needs: [update]
+    if: needs.update.result == 'success'
+    runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+    # 20 min waiting for the rollout, plus the checks of the PR and a revert.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
+      - uses: ./.github/actions/job-telemetry
+        with:
+          phase: start
+          token: ${{ github.token }}
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ secrets.SYNC_PR_APP_ID }}
+          private-key: ${{ secrets.SYNC_PR_APP_PRIVATE_KEY }}
+          owner: pawelkrupinski
+          repositories: movies-gitops
+      - name: Merge the image pins, prove them, or revert
+        env:
+          GITOPS_TOKEN: ${{ steps.app-token.outputs.token }}
+          GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+          GRAFANA_CI_READ_TOKEN: ${{ secrets.GRAFANA_CI_READ_TOKEN }}
+        run: |
+          status=0
+          python3 -B infra/bin/gitops_self_merge.py || status=$?
+          if [ "${status}" = 2 ]; then
+            echo "::warning title=Image pins not merged by machine::see the job summary for why; the PR waits for a person."
+            exit 0
+          fi
+          exit "${status}"
+      - uses: ./.github/actions/job-telemetry
+        if: ${{ !cancelled() }}
+        with:
+          phase: finish
+          token: ${{ github.token }}
+          job-status: ${{ job.status }}
+
   # A failed scheduled run becomes an issue assigned to the owner, closed on the next pass --
   # see .github/actions/report-scheduled-run (ScheduledRunReportSpec).
   report:
     name: report (scheduled run)
-    needs: [update]
+    needs: [update, self-merge]
     if: always() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
     runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
     timeout-minutes: 5
