@@ -63,4 +63,14 @@ class KeyedPinStoreSpec extends AnyFlatSpec with Matchers {
   "the pin codec" should "ignore a document that is no pin" in {
     KeyedPinStore.Codec.decode(org.mongodb.scala.bson.collection.immutable.Document("_id" -> "x", "kind" -> "is-film")) shouldBe None
   }
+
+  // WorkerErrorLogRate / WebErrorLogRate: a stored pin that no longer decodes is ignored, so the resolver stops honouring a
+  // judgement someone made; the line names the pin so it can be repaired.
+  it should "log a stored document that is no pin at ERROR with its id, and ignore it" in {
+    import org.mongodb.scala.bson.collection.immutable.Document
+    val lines = _root_.tools.LogCapture.errorsThisThread(KeyedPinStore.getClass.getName.stripSuffix("$")) {
+      KeyedPinStore.Codec.decode(Document("_id" -> "pin-7", "kind" -> "is-film")) shouldBe None
+    }
+    lines shouldBe Seq("identity_pins: undecodable pin Some(BsonString{value='pin-7'}); ignored")
+  }
 }
