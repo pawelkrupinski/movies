@@ -13,7 +13,9 @@ orphan UnmatchedClusters$ that shadowed fixtures-classes' current one.
 
 For every analysis <prefix>zinc/inc_compile*.zip under CHECKOUT's */target/scala-* and project/**/target, the
 sibling <prefix>classes directory keeps only the .class files the analysis lists as products, and the .tasty files
-beside a kept class; everything else ending .class/.tasty is deleted (resources are left alone). An analysis that
+beside a kept class; everything else ending .class/.tasty is deleted (resources are left alone), and so is a directory left
+with no file under it: an empty one is still a package to scalac (2026-12-30: an emptied clients/tools hid the top-level
+`tools` from `package clients`). An analysis that
 cannot be read, or lists no product in its directory, leaves that directory untouched: never delete on a failed read.
 A <prefix>classes directory with NO analysis of its own (no <prefix>zinc/inc_compile*.zip) is one sbt never compiled
 into -- a configuration without sources, like repochecks' Compile -- so every .class/.tasty in it is an orphan: on
@@ -122,6 +124,13 @@ def remove_files(files: Files, paths: "list[str]") -> None:
         files.remove(path, missing_ok=False)
 
 
+def remove_vacant_directories(files: Files, classes: pathlib.Path) -> None:
+    """Every directory below <classes> with no file under it, removed: scalac reads an empty one as a package."""
+    for directory, _, _ in list(files.walk_bottom_up(str(classes))):
+        if directory != str(classes) and not files.list(directory):
+            files.remove_tree(directory)
+
+
 def readable_products(analysis: pathlib.Path, classes: pathlib.Path) -> "set[str] | None":
     """What <analysis> lists, or None when it cannot be read: never delete on a failed read."""
     try:
@@ -164,6 +173,8 @@ def prune(files: Files, checkout: pathlib.Path, dry_run: bool) -> int:
     removals, notes = prune_plan(doomed, checkout, dry_run)
     for gone in removals:
         remove_files(files, gone)
+    for classes in [] if dry_run else [classes for classes, _ in doomed]:
+        remove_vacant_directories(files, classes)
     print("".join(f"{note}\n" for note in notes), end="", file=sys.stderr)
     return sum(len(gone) for _, gone in doomed)
 

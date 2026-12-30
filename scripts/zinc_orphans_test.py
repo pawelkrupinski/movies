@@ -57,6 +57,18 @@ class ZincOrphansTest(unittest.TestCase):
             self.assertEqual(self.remaining(checkout), sorted(["logback.xml", long_name, "tools/Kept.class", "tools/Kept.tasty"]))
             self.assertIn("removed 3 class file(s)", result.stderr)
 
+    def test_a_package_directory_left_without_files_goes_and_one_with_a_file_stays(self):
+        # 2026-12-30: http's classes/clients/tools, emptied by the prune, was still the package clients.tools to scalac,
+        # so `import tools.Spaces` inside `package clients` found that one and no fresh worktree's worker compiled.
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout = self.build(tmp, ["clients/Kept.class"],
+                                  ["clients/Kept.class", "clients/tools/Orphan.class", "clients/tools/deep/Orphan.class",
+                                   "views/logback.xml", "views/Orphan.class"])
+            classes = checkout / TARGET / "classes"
+            (classes / "emptied" / "before").mkdir(parents=True)   # by an earlier prune, in a seed's cache
+            self.assertEqual(self.run_on(checkout).returncode, 0)
+            self.assertEqual(sorted(str(p.relative_to(classes)) for p in classes.rglob("*") if p.is_dir()), ["clients", "views"])
+
     def test_an_unreadable_analysis_deletes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             checkout = self.build(tmp, [], ["tools/A.class"], analysis=b"not a zip")
