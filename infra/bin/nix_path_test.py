@@ -92,10 +92,10 @@ class FindNix(unittest.TestCase):
         script = os.path.join(HERE, "nix_path.py")
         env = {"PATH": f"{self.empty_bin}:/usr/bin:/bin", "HOME": str(self.home),
                "NIX_PATH_CANDIDATES": ":".join(self.candidates)}
-        found = subprocess.run([sys.executable, script], env=env, capture_output=True, text=True)
+        found = subprocess.run([sys.executable, "-B", script], env=env, capture_output=True, text=True)
         self.assertEqual((found.returncode, found.stdout.strip()), (0, str(self.default.parent)), found.stderr)
         self.default.unlink()
-        missing = subprocess.run([sys.executable, script], env=env, capture_output=True, text=True)
+        missing = subprocess.run([sys.executable, "-B", script], env=env, capture_output=True, text=True)
         self.assertEqual(missing.returncode, 1)
         self.assertIn("nix not found", missing.stderr)
 
