@@ -13,6 +13,12 @@ OCI distribution API (anonymous bearer token, paginated) and decides by the pin'
   minor    take the newest tag within the current major.
   report   never rewrite; list what is newer (a new major, an OS release, a tag other files must move with).
 
+A NEWER MAJOR of a `digest` or `minor` pin is proposed ON ITS OWN (the owner, 2026-12-30: "make these jobs propose major
+bumps ... or make them create a separate PR"): its change is made from the files as they are on main, never written
+to the tree, and `write_majors` puts it in <out>/major/<name>/ for infra/bin/propose-pr's `--branch-prefix`
+(nix-update/major-<name> here, image-pins/major-<name> in movies-gitops). Never folded into the weekly /all PR, and
+never merged by machine. A `report` pin's major stays listed: it moves with files no tag rewrite reaches.
+
 A pin may RESTATE some of its image's own env (`restate`): each file's `ENV <name>=<value>` line is set to the value
 the pinned digest's config carries (its linux/amd64 image), whenever the pin is written and whenever that line has
 gone stale. The Dockerfile's runtime stage restates the jdk stage's JAVA_VERSION (ENV does not cross stages) and fails
@@ -69,9 +75,11 @@ def image_ref(path: str) -> str:
 
 class Pin:
     def __init__(self, name: str, files: List[str], registry: str, repository: str, policy: str, tag_key: str = SEMVER,
-                 pattern: Optional[str] = None, root: str = "repo", note: str = "", restate: Iterable[str] = ()) -> None:
+                 pattern: Optional[str] = None, root: str = "repo", note: str = "", restate: Iterable[str] = (),
+                 releases: str = "") -> None:
         self.name, self.files, self.registry, self.repository = name, files, registry, repository
         self.policy, self.tag_key, self.root, self.note, self.restate = policy, tag_key, root, note, tuple(restate)
+        self.releases = releases  # the release notes' URL, `{tag}` the release
         self.pattern = re.compile(pattern or image_ref(repository.split("/", 1)[1] if repository.startswith("library/")
                                                        else repository), re.M)
 
@@ -81,22 +89,29 @@ class Pin:
 
 PINS: List[Pin] = [
     Pin("eclipse-temurin", ["Dockerfile"], DOCKER_HUB, "library/eclipse-temurin", "digest", tag_key=r"(\d+)-jdk",
-        restate=("JAVA_VERSION",), note="JdkVersionParitySpec holds the major to CI's JDK: a new major is listed, never taken"),
+        restate=("JAVA_VERSION",), releases="https://adoptium.net/temurin/release-notes/",
+        note="JdkVersionParitySpec holds the major to CI's JDK: a new major is its own PR, which moves CI's JDK too"),
+    # An even year's .04 is an LTS; Docker Hub tags a development release (27.04) months before it ships.
     Pin("ubuntu", ["Dockerfile", "scripts/run-script-tests"], DOCKER_HUB, "library/ubuntu", "digest",
-        tag_key=r"(\d\d)\.(04)", note="LTS releases only; the runtime base, and CI's script-test container: "
-        "the digest is refreshed, a new release (`later`) only listed"),
-    Pin("moby/buildkit", [".github/actions/setup-buildx/action.yml"], DOCKER_HUB, "moby/buildkit", "minor"),
+        tag_key=r"(\d[02468])\.(04)", releases="https://documentation.ubuntu.com/release-notes/",
+        note="LTS releases only; the runtime base, and CI's script-test container: the digest is refreshed, a new "
+        "release is its own PR"),
+    Pin("moby/buildkit", [".github/actions/setup-buildx/action.yml"], DOCKER_HUB, "moby/buildkit", "minor",
+        releases="https://github.com/moby/buildkit/releases/tag/{tag}"),
     Pin("swift", [".github/workflows/ios.yml", "scripts/ios_compile_check.py"], DOCKER_HUB, "library/swift", "report",
         tag_key=r"(\d+)\.(\d+)(?:\.(\d+))?", note="moves with ci.yml's Xcode/Swift pins (ActionPinningSpec)"),
     Pin("flux", ["flux/gotk-components.yaml"], GHCR, "fluxcd/flux-cli", "report", root="gitops",
         pattern=r"^# Flux Version: (?P<tag>v[\d.]+)$",
         note="regenerate flux/gotk-components.yaml with `flux install --export` of the new CLI; every controller moves with it"),
     Pin("kube-state-metrics", ["kube-state-metrics/deployment.yaml"], K8S, "kube-state-metrics/kube-state-metrics",
-        "minor", root="gitops", note="k3s.rules reads its metric names: read the release notes for renamed series"),
+        "minor", root="gitops", note="k3s.rules reads its metric names: read the release notes for renamed series",
+        releases="https://github.com/kubernetes/kube-state-metrics/releases/tag/{tag}"),
     Pin("reloader", ["reloader/deployment.yaml"], GHCR, "stakater/reloader", "minor", root="gitops",
-        note="only the image moves: compare the release's RBAC and flags with reloader/deployment.yaml"),
+        note="only the image moves: compare the release's RBAC and flags with reloader/deployment.yaml",
+        releases="https://github.com/stakater/Reloader/releases/tag/{tag}"),
     Pin("headlamp", ["headlamp/deployment.yaml"], GHCR, "headlamp-k8s/headlamp", "minor", root="gitops",
-        note="only the image moves: compare the release's RBAC and args with headlamp/"),
+        note="only the image moves: compare the release's RBAC and args with headlamp/",
+        releases="https://github.com/kubernetes-sigs/headlamp/releases/tag/{tag}"),
 ]
 
 
@@ -268,10 +283,28 @@ def check(pin: Pin, http: Http, root: pathlib.Path = ROOT, gitops: pathlib.Path 
     new_tag, new_digest, row["latest"] = _newest(pin, registry, tag, digest, same)
     texts_to_write = _restated(pin, registry, new_digest, texts, row) if pin.restate else texts
     row["action"] = _action(row["latest"], pin.policy, later)
+    row["major"] = _major(pin, registry, later, digest, texts)
     if row["action"] == "bumped" and pin.root in write:
         for f, t in texts_to_write.items():
             (base / f).write_text(rewrite(t, pin.pattern, new_tag, new_digest))
     return row
+
+
+def _major(pin: Pin, registry: Registry, later: Optional[str], digest: Optional[str],
+           texts: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """{tag, releases, before, after}: the pin moved to `later`, a newer major, from its files as read (main's), for its
+    own pull request -- never written to the tree. None without a later major, and for a `report` pin."""
+    if later is None or pin.policy == "report":
+        return None
+    new_digest = registry.digest(pin.repository, later) if digest else None
+    moved = texts
+    if pin.restate:
+        if new_digest is None:
+            raise ValueError(f"{pin.name} restates env but its pin carries no digest")
+        env = registry.image_env(pin.repository, new_digest)
+        moved = {f: restate(t, pin.restate, env) for f, t in texts.items()}
+    return {"tag": later, "releases": pin.releases.format(tag=later), "before": texts,
+            "after": {f: rewrite(t, pin.pattern, later, new_digest) for f, t in moved.items()}}
 
 
 def _restated(pin: Pin, registry: Registry, digest: Optional[str], texts: Dict[str, str], row: Row) -> Dict[str, str]:
@@ -355,7 +388,7 @@ def _bumped(r: Dict[str, Any], here: str) -> str:
 
 def _markdown_row(r: Dict[str, Any], here: str) -> str:
     what = {"bumped": _bumped(r, here), "behind": "**bump by hand**" + (" in movies-gitops" if r["gitops"] else ""),
-            "held": "newer major only", "current": "current"}[r["action"]]
+            "held": "newer major: its own PR" if r.get("major") else "newer major only", "current": "current"}[r["action"]]
     files = r["own_files"] if _ours(r, here) else r["files"]  # a path in the PR's own repository reads from its root
     return f"| {r['name']} | {', '.join(f'`{f}`' for f in files)} | {r['current']} | {_latest(r)} | {what} |"
 
@@ -391,31 +424,78 @@ def gitops_body(rows: List[Row], failures: List[str], root: pathlib.Path = ROOT)
     return "\n".join(out) + "\n" + markdown(rows, failures, here="gitops")
 
 
+def major_slug(name: str) -> str:
+    """A pin's name as a branch's last segment: `moby/buildkit` -> `moby-buildkit`."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", name)
+
+
+def write_proposal(out: pathlib.Path, title: str, body: str, patch: str) -> None:
+    """One pull request's input for infra/bin/propose-pr: out/{title, body.md, changes.patch}."""
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "changes.patch").write_text(patch)
+    (out / "title").write_text(title + "\n")
+    (out / "body.md").write_text(body)
+
+
+def patch_of(before: Dict[str, str], after: Dict[str, str]) -> str:
+    """A plain unified diff, `git apply`'s -p1 form, made here rather than by `git diff`: no git environment (a hook's
+    GIT_DIR) can point it at another repository."""
+    return "".join("".join(difflib.unified_diff(text.splitlines(True), after[f].splitlines(True), f"a/{f}", f"b/{f}"))
+                   for f, text in before.items())
+
+
+def major_body(r: Row, root: pathlib.Path = ROOT) -> str:
+    """A newer major's own pull request body: where it deploys, its release notes, what moves with it."""
+    major = r["major"]
+    weekly = GITOPS_BRANCH if r["gitops"] else "nix-update/all"
+    directories = sorted({f.split("/", 1)[0] for f in r["own_files"]})
+    deploys = (f"Flux reconciles {', '.join(f'`{d}/`' for d in directories)} in the cluster."
+               if r["gitops"] else "the next Main run builds with it (a `Dockerfile` base ships to every web and worker pod).")
+    out = [f"**{r['name']} {r['current']} -> {major['tag']}: a newer major, proposed on its own** by the weekly "
+           "`.github/workflows/nix-update.yml` (`infra/bin/image_pins.py`). It is never folded into the weekly "
+           f"`{weekly}` PR and never merged by machine.", "",
+           f"**Merging this deploys it**: {deploys}", "",
+           f"- Release notes: {major['releases'] or 'the upstream project'} -- read every release from {r['current']} to "
+           f"{major['tag']}: only the image moved; an upstream RBAC, flag, argument or CRD change is not carried.",
+           f"- Moves with it: {r['note'] or 'nothing else this repository pins'}.",
+           f"- Files: {', '.join(f'`{f}`' for f in r['own_files'])}.",
+           "- Not now? Push a commit to this branch (the weekly run leaves a branch with a person's commits alone); "
+           "closed, it is proposed again next week while the major is newer.", ""]
+    if r["name"] == "kube-state-metrics":
+        out += [f"> [!WARNING]\n> A major renames series: check the ones `{K3S_RULES}` in movies reads: "
+                + ", ".join(f"`{s}`" for s in k3s_series(root)), ""]
+    return "\n".join(out) + "\n"
+
+
+def write_majors(rows: List[Row], out: pathlib.Path, here: str, root: pathlib.Path = ROOT) -> List[str]:
+    """Each newer major of `here`'s pins ("repo" or "gitops") as out/major/<name>/; the summary lines."""
+    lines = []
+    for r in (r for r in rows if r.get("major") and _ours(r, here)):
+        major = r["major"]
+        write_proposal(out / "major" / major_slug(r["name"]), f"Major: {r['name']} {r['current']} -> {major['tag']}",
+                       major_body(r, root), patch_of(major["before"], major["after"]))
+        lines.append(f"image {r['name']} {r['current']} -> {major['tag']}: a newer major, proposed in its own PR")
+    return lines
+
+
 def propose_gitops(http: Http, out: pathlib.Path, root: pathlib.Path = ROOT, gitops: pathlib.Path = GITOPS,
                    pins: Optional[List[Pin]] = None) -> List[str]:
-    """Rewrite movies-gitops' pins in its checkout and write out/{title, body.md, changes.patch} for propose-pr.
+    """Rewrite movies-gitops' pins in its checkout and write out/{title, body.md, changes.patch} for propose-pr, and
+    each newer major as out/major/<name>/ (its own PR).
 
     No bump, no patch (propose-pr then proposes nothing). Returns the failures."""
     files = sorted({f for p in (PINS if pins is None else pins) if p.root == "gitops" for f in p.files})
     before = {f: (gitops / f).read_text() for f in files if (gitops / f).exists()}
     rows, failures = update(http, root, gitops, write={"gitops"}, roots=("gitops",), pins=pins)
     bumped = [r for r in rows if r["action"] == "bumped"]
-    out.mkdir(parents=True, exist_ok=True)
-    # A plain unified diff, `git apply`'s -p1 form, made here rather than by `git diff`: no git environment (a hook's
-    # GIT_DIR) can point it at another repository.
-    (out / "changes.patch").write_text(_patch(before, gitops))
-    (out / "title").write_text(_title(bumped))
-    (out / "body.md").write_text(gitops_body(rows, failures, root))
+    write_proposal(out, _title(bumped), gitops_body(rows, failures, root),
+                   patch_of(before, {f: (gitops / f).read_text() for f in before}))
+    write_majors(rows, out, "gitops", root)
     return failures
 
 
 def _title(bumped: List[Dict[str, Any]]) -> str:
-    return "Image pins: " + (", ".join(f"{r['name']} {r['latest']}" for r in bumped) if bumped else "nothing to bump") + "\n"
-
-
-def _patch(before: Dict[str, str], gitops: pathlib.Path) -> str:
-    return "".join("".join(difflib.unified_diff(text.splitlines(True), (gitops / f).read_text().splitlines(True),
-                                                 f"a/{f}", f"b/{f}")) for f, text in before.items())
+    return "Image pins: " + (", ".join(f"{r['name']} {r['latest']}" for r in bumped) if bumped else "nothing to bump")
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO

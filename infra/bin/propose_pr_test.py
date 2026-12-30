@@ -167,6 +167,34 @@ class ProposePrTest(cli_harness.ToolCase):
         self.assertEqual("nothing to propose\n", done.stdout)
         self.assertEqual([], self.api.calls)
 
+    def test_each_proposal_of_a_prefix_is_its_own_branch_on_main(self) -> None:
+        """A newer major per component (image_pins.write_majors): <dir>/<name>/ becomes <prefix><name>, each one
+        commit on main -- never on the branch proposed before it in the same checkout."""
+        self.assertEqual(0, self.propose().code)
+        for name, tag in (("headlamp", "v1.0.0"), ("reloader", "v2.0.0")):
+            self.write(f"major/{name}/changes.patch", PATCH.replace("v1.2.0", tag + "-" + name))
+            self.write(f"major/{name}/title", f"Major: {name} {tag}\n")
+            self.write(f"major/{name}/body.md", f"{name} body\n")
+        env = {"GITHUB_ACTIONS": None, "GITHUB_SERVER_URL": self.api.url, "GITHUB_API_URL": self.api.url,
+               "PROPOSE_TOKEN": "s3cret", "GIT_CONFIG_GLOBAL": self.path("gitconfig")}
+        done = self.run_tool("-C", self.path("checkout"), "--repo", REPO, "--branch-prefix", "image-pins/major-",
+                             self.path("major"), env=env)
+        self.assertEqual(0, done.code, done.output)
+        for name, tag in (("headlamp", "v1.0.0"), ("reloader", "v2.0.0")):
+            branch = "image-pins/major-" + name
+            self.assertEqual(self.remote("rev-parse", "main"), self.remote("rev-parse", branch + "~1"))
+            self.assertEqual(f"image: acme/tool:{tag}-{name}", self.remote("show", branch + ":app.yaml"))
+        self.assertEqual(["Major: headlamp v1.0.0", "Major: reloader v2.0.0"],
+                         [c["body"]["title"] for c in self.api.of("POST")[1:]])
+
+    def test_a_prefix_with_no_proposals_proposes_nothing(self) -> None:
+        env = {"GITHUB_ACTIONS": None, "GITHUB_SERVER_URL": self.api.url, "GITHUB_API_URL": self.api.url,
+               "PROPOSE_TOKEN": "s3cret", "GIT_CONFIG_GLOBAL": self.path("gitconfig")}
+        done = self.run_tool("-C", self.path("checkout"), "--repo", REPO, "--branch-prefix", "image-pins/major-",
+                             self.path("no-majors"), env=env)
+        self.assertEqual((0, "nothing to propose\n"), (done.code, done.stdout), done.output)
+        self.assertEqual([], self.api.calls)
+
     def test_a_dirty_checkout_outside_ci_is_not_discarded(self) -> None:
         self.write("checkout/app.yaml", "image: scribbled\n")
         done = self.propose()

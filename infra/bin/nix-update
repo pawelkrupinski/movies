@@ -30,9 +30,11 @@ other bumper watched. This checkout's pins are rewritten by each pin's policy; m
 only: they move in that repository's own weekly PR (image_pins.py --gitops-out, the same workflow). A week where only an image pin moved skips
 the host builds: nothing Nix changed.
 
-Pinned packages take the newest release WITHIN THE CURRENT MAJOR only; a newer major is listed in
-the body and left alone (a mongod major has its own upgrade path: featureCompatibilityVersion, one
-major at a time). mongod's version is also held to the CI and local `mongo:<tag>` containers by
+Pinned packages take the newest release WITHIN THE CURRENT MAJOR only. A newer major is never in this
+change: the NEXT one (a mongod major has its own upgrade path: featureCompatibilityVersion, one major at a
+time), like each image pin's newer major, is written as its own proposal, --out's major/<name>/, which the
+workflow opens as its own pull request (infra/bin/propose-pr --branch-prefix nix-update/major-; the owner,
+2026-12-30). Those are never merged by machine either. mongod's version is also held to the CI and local `mongo:<tag>` containers by
 MongoServerVersionParitySpec, so a bump rewrites those tags too -- and is not proposed until Docker
 Hub publishes the tag. The hashes are computed from the downloaded bytes and checked against
 MongoDB's published sha256; a mismatch leaves the package out and fails the run.
@@ -52,7 +54,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import image_pins  # beside this script: the container image pins no other bumper owns
 import nix_path  # beside this script: where nix is when PATH lacks it
 from nix_update_body import (ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, moved_note, package_rows, pinned_failure, pinned_found,
-                             pull_request_body, unbuilt_note, upgrade_status)  # beside this script: the pull request's body
+                             pull_request_body, unbuilt_note, upgrade_status, write_major_proposals)  # beside this script: the pull request's body
 from nix_update_inputs import updated_inputs  # beside this script: the flake inputs it moves
 from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Shell, bump_mongodb, is_release,  # beside this script: the pinned package
                                 mongodb_shape, version_key)
@@ -194,7 +196,7 @@ def write_proposal(shell: Shell, out: pathlib.Path, u: Upgrade, summary: List[st
 
 def pinned_summary(pinned: PinnedUpgrades) -> List[str]:
     return ([f"{f.name} {f.current} -> {f.take}" for f in pinned.bumped]
-            + [f"{f.name} {f.later} is a newer major, not proposed" for f in pinned.held] + pinned.notes)
+            + [f"{f.name} {f.later} is a newer major, not proposed" for f in pinned.held if not f.major] + pinned.notes)
 
 
 def refreshed_inputs(shell: Shell, old_tree: pathlib.Path) -> Optional[Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], List[str]]]:
@@ -235,7 +237,8 @@ def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http, shell: Shell) 
     # (they move in that repository's own PR, image_pins.py --gitops-out).
     image_rows, image_failures = image_pins.update(http, ROOT, image_pins.GITOPS, write={"repo"})
     pinned.failures += image_failures
-    summary = pinned_summary(pinned) + image_summary(image_rows)
+    # Each newer major is its own proposal, made from main's files: written before anything below can return.
+    summary = pinned_summary(pinned) + image_summary(image_rows) + write_major_proposals(out, pinned, image_rows)
     status = upgrade_status(pinned, image_failures)
 
     inputs = refreshed_inputs(shell, old_tree)

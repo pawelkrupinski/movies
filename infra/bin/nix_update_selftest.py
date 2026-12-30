@@ -14,12 +14,12 @@ import nix_update_mongodb
 from tool_process import Captured, RecordingRunner
 from seams.tool_files import Files
 from seams.tool_http import Http, Request, Response
-from nix_update_body import (ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, moved_note, pinned_failure, pinned_found,
-                             pull_request_body, unbuilt_note, upgrade_status)
+from nix_update_body import (ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, mongodb_major_body, moved_note, pinned_failure,
+                             pinned_found, pull_request_body, unbuilt_note, upgrade_status, write_major_proposals)
 from nix_update_inputs import updated_inputs
 from nix_update_mongodb import (MONGODB_FILE, MONGODB_TAG_FILES, MONGODB_VERSION_LINE, PINNED_IMAGES, REPO, ROOT,
-                                MongodbBump, Refused, Shell, bump_mongodb, choose, header_comment, mongodb_shape, rewrite_mongodb,
-                                rewrite_pinned_digest, rewrite_tags, sha256_of)
+                                MongodbBump, MongodbMajor, Refused, Shell, bump_mongodb, choose, header_comment, mongodb_shape,
+                                next_major, rewrite_mongodb, rewrite_pinned_digest, rewrite_tags, sha256_of)
 
 def expect(failures: List[str], what: str, got: object, want: object) -> None:
     if got != want:
@@ -32,6 +32,8 @@ def check_choice(failures: List[str]) -> None:
     expect(failures, "nothing newer", choose("8.3.11", ["8.3.11", "8.2.9"]), ([], None))
     expect(failures, "prereleases ignored", choose("8.3.11", ["8.3.12-rc0", "8.3.12"]), (["8.3.12"], None))
     expect(failures, "major only newer", choose("8.3.13", ["8.3.13", "9.0.0"]), ([], "9.0.0"))
+    expect(failures, "the next major only, newest first: featureCompatibilityVersion moves one major at a time",
+           next_major("8.3.13", ["8.3.14", "9.0.2", "9.0.4", "9.0.5-rc0", "10.0.1"]), ["9.0.4", "9.0.2"])
     expect(failures, "digest field", [nix_update_mongodb.digest_field({"digest": "sha256:ab"}),
                                       nix_update_mongodb.digest_field({"digest": None}), nix_update_mongodb.digest_field({})],
            ["sha256:ab", "", ""])
@@ -97,7 +99,7 @@ def check_run_readings(failures: List[str]) -> None:
 
 
 RELEASES: Dict[str, Dict[str, Optional[str]]] = {
-    v: {f"https://h/{p}-{v}.tgz": f"{ord(p):064x}" for p in "abcd"} for v in ("8.3.13", "8.3.14")}
+    v: {f"https://h/{p}-{v}.tgz": f"{ord(p):064x}" for p in "abcd"} for v in ("8.3.13", "8.3.14", "9.0.4", "10.0.1")}
 DOCKER_DIGEST = "sha256:" + "d" * 64
 NO_DOCKER_TAGS = ("8.3.14",)
 
@@ -128,7 +130,7 @@ def _upstream(request: Request) -> Response:
 
 
 def _published_hash(_http: Http, url: str) -> str:
-    return RELEASES["8.3.13"][url] or ""
+    return next(urls[url] for urls in RELEASES.values() if url in urls) or ""
 
 
 def _bump_in(disk: Files, files: Dict[str, str]) -> Tuple[MongodbBump, str]:
@@ -161,6 +163,15 @@ def check_bump(failures: List[str], disk: Files) -> None:
     expect(failures, "bump takes the newest release Docker Hub also has", bump.take, "8.3.13")
     expect(failures, "a release Docker Hub lacks is said", _says(bump, "no `mongo:8.3.14` yet"), True)
     expect(failures, "pins table digest", pins, f"mongo\tdocker.io/library/mongo:8.3.13@{DOCKER_DIGEST}\tghcr.io/o/mongo\n")
+    major = bump.major
+    expect(failures, "the next major is proposed, not the newest", major and (major.current, major.take), ("8.3.11", "9.0.4"))
+    if major:
+        expect(failures, "the major is made from main's files, before the minor bump wrote them",
+               major.before[PINNED_IMAGES], "mongo\tdocker.io/library/mongo:8.3.11@sha256:" + "a" * 64 + "\tghcr.io/o/mongo\n")
+        expect(failures, "the major moves every file the parity spec holds",
+               (major.after[PINNED_IMAGES], major.after["scripts/convergence_local.py"],
+                '"9.0.4"' in major.after["infra/" + nix_update_mongodb.MONGODB_FILE]),
+               (f"mongo\tdocker.io/library/mongo:9.0.4@{DOCKER_DIGEST}\tghcr.io/o/mongo\n", "MONGO = 'mongo:9.0.4'\n", True))
 
 
 def check_bump_wording(failures: List[str]) -> None:
@@ -168,6 +179,35 @@ def check_bump_wording(failures: List[str]) -> None:
     expect(failures, "the summary names the digest", f"Docker Hub's {DOCKER_DIGEST}" in nix_update_mongodb.checked_summary(DOCKER_DIGEST), True)
     expect(failures, "the job image note names both mongod paths",
            [f"`/opt/mongodb/{v}`" in nix_update_mongodb.job_image_note("8.3.11", "8.3.13") for v in ("8.3.11", "8.3.13")], [True, True])
+
+
+def _major() -> MongodbMajor:
+    return MongodbMajor("8.3.11", "9.0.4", {"a.txt": "mongo:8.3.11\n"}, {"a.txt": "mongo:9.0.4\n"}, "checked against MongoDB")
+
+
+def check_major_body(failures: List[str]) -> None:
+    """A major's own PR says where it deploys, links the release notes, and gives the upgrade path and the files."""
+    body = mongodb_major_body(_major())
+    for want in ("never merged by machine", "**Merging this deploys it.**", "`nix-update/all`",
+                 "https://www.mongodb.com/docs/manual/release-notes/9.0/", "featureCompatibilityVersion",
+                 'setFeatureCompatibilityVersion: "9.0"', "`8.3`", "MongoServerVersionParitySpec",
+                 "`.github/pinned-images.tsv`", "`scripts/ci/start-mongo-replset.sh`", "/opt/mongodb/9.0.4"):
+        expect(failures, f"the major's body says {want}", want in body, True)
+
+
+def check_major_proposals(failures: List[str], disk: Files) -> None:
+    """mongod's major and this repository's image majors each become out/major/<name>/ for propose-pr --branch-prefix."""
+    bump = MongodbBump("mongodb", "infra/mongodb.nix", "8.3.11", None, "9.0.4", "", [], "", major=_major())
+    image = {"name": "moby/buildkit", "gitops": False, "current": "v0.33.1", "own_files": ["x.yml"], "note": "",
+             "major": {"tag": "v1.0.0", "releases": "", "before": {"x.yml": "b:v0.33.1\n"}, "after": {"x.yml": "b:v1.0.0\n"}}}
+    with disk.scratch() as tmp:
+        out = pathlib.Path(tmp)
+        lines = write_major_proposals(out, PinnedUpgrades(held=[bump]), [image])
+        expect(failures, "one proposal a major", sorted(p.name for p in (out / "major").iterdir()), ["moby-buildkit", "mongodb"])
+        expect(failures, "mongod's patch", (out / "major" / "mongodb" / "changes.patch").read_text(),
+               "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-mongo:8.3.11\n+mongo:9.0.4\n")
+        expect(failures, "mongod's title", (out / "major" / "mongodb" / "title").read_text(), "Major: mongodb 8.3.11 -> 9.0.4\n")
+        expect(failures, "the summary says each", len(lines), 2)
 
 
 def check_releases(failures: List[str]) -> None:
@@ -220,9 +260,10 @@ def check_effects_come_in(failures: List[str]) -> None:
 def failures_of(disk: Files) -> List[str]:
     failures: List[str] = []
     for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_run_readings, check_bump_wording, check_releases,
-                  check_updated_inputs, check_real_files, check_effects_come_in):
+                  check_updated_inputs, check_real_files, check_effects_come_in, check_major_body):
         check(failures)
     check_bump(failures, disk)
+    check_major_proposals(failures, disk)
     return failures
 
 

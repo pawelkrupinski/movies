@@ -2,11 +2,15 @@
 """Turn a bot's patch into ONE pull request on a fixed branch, opened or updated in place.
 
   PROPOSE_TOKEN=... infra/bin/propose-pr [-C <checkout>] [--repo <owner/name>] --branch <branch> <out dir>
+  PROPOSE_TOKEN=... infra/bin/propose-pr [-C <checkout>] [--repo <owner/name>] --branch-prefix <prefix> <dir>
 
 <out dir> holds changes.patch, title and body.md; <checkout> (default: here) is a clean checkout of
 <repo>'s main (default $GITHUB_REPOSITORY). Needs git. Two callers, both in
 .github/workflows/nix-update.yml: infra/bin/nix-update's output as branch nix-update/all here, and
 infra/bin/image_pins.py --gitops-out's as branch image-pins/all in pawelkrupinski/movies-gitops.
+With --branch-prefix every subdirectory <dir>/<name>/ is one such out dir, proposed as branch <prefix><name>:
+each newer major's own PR (nix-update/major-<name>, image-pins/major-<name>). Every branch is one commit on the
+checkout's starting commit (main), never on the branch proposed before it.
 
 WITH THE SYNC BOT APP'S TOKEN, NOT THE JOB'S: github.com fires no `pull_request` workflows for a PR the
 job's GITHUB_TOKEN opens, so the checks a reviewer needs would never run. nix-update.yml mints it
@@ -34,7 +38,8 @@ from seams import tool_files, tool_http  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 
-USAGE = "usage: propose-pr [-C <checkout>] [--repo <owner/name>] --branch <branch> <out dir>"
+USAGE = ("usage: propose-pr [-C <checkout>] [--repo <owner/name>] (--branch <branch> | --branch-prefix <prefix>) "
+         "<out dir>")
 BOT_EMAIL = "ci-bot@kinowo.invalid"
 TIMEOUT = 60.0
 JSON = {"Content-Type": "application/json"}
@@ -61,7 +66,7 @@ def read_flags(argv: Sequence[str]) -> Tuple[Dict[str, str], List[str]]:
     flags: Dict[str, str] = {}
     rest = list(argv)
     while len(rest) > 1:
-        if rest[0] not in ("-C", "--repo", "--branch"):
+        if rest[0] not in ("-C", "--repo", "--branch", "--branch-prefix"):
             raise Refused(USAGE, 2)
         flags[rest[0]] = rest[1]
         rest = rest[2:]
@@ -69,9 +74,11 @@ def read_flags(argv: Sequence[str]) -> Tuple[Dict[str, str], List[str]]:
 
 
 def parse(argv: Sequence[str], env: Mapping[str, str]) -> Call:
+    """The call; with --branch-prefix its `branch` is the prefix and `out` the directory of proposals."""
     flags, rest = read_flags(argv)
-    repo, branch = flags.get("--repo", env.get("GITHUB_REPOSITORY", "")), flags.get("--branch", "")
-    if not rest or not branch:
+    repo = flags.get("--repo", env.get("GITHUB_REPOSITORY", ""))
+    branch = flags.get("--branch", "") or flags.get("--branch-prefix", "")
+    if not rest or not branch or ("--branch" in flags and "--branch-prefix" in flags):
         raise Refused(USAGE, 1)
     if not repo:
         raise Refused(USAGE + " (or $GITHUB_REPOSITORY)", 1)
@@ -113,13 +120,20 @@ class Forge:
         return "\n".join(line for line in log.splitlines() if not line.startswith(f"{BOT_EMAIL} "))
 
     def commit_and_push(self, patch: str, message: str) -> str:
-        self.plain.text("checkout", "-q", "-B", self.call.branch)
-        self.plain.text("apply", "--index", patch)
-        committed = self.plain.call("-c", "user.name=ci-bot", "-c", f"user.email={BOT_EMAIL}", "commit", "-q", "-F", "-",
-                                    input=message, quiet=True)
-        succeeded(committed, "commit")
-        self.authed.text("push", "-q", "--force", self.remote, f"HEAD:refs/heads/{self.call.branch}")
-        return (self.plain.line("rev-parse", "--short", "HEAD") or "").strip()
+        """The patch as one commit on the checkout's commit, pushed; the checkout left back on that commit (detached),
+        so the next proposal from it starts from main too, whether this one pushed or failed."""
+        start = (self.plain.line("rev-parse", "HEAD") or "").strip()
+        try:
+            self.plain.text("checkout", "-q", "-B", self.call.branch)
+            self.plain.text("apply", "--index", patch)
+            committed = self.plain.call("-c", "user.name=ci-bot", "-c", f"user.email={BOT_EMAIL}", "commit", "-q", "-F",
+                                        "-", input=message, quiet=True)
+            succeeded(committed, "commit")
+            self.authed.text("push", "-q", "--force", self.remote, f"HEAD:refs/heads/{self.call.branch}")
+            return (self.plain.line("rev-parse", "--short", "HEAD") or "").strip()
+        finally:
+            self.plain.call("reset", "-q", "--hard", quiet=True)
+            self.plain.call("checkout", "-q", "--detach", start, quiet=True)
 
     def open_pull(self, title: str, body: str) -> Tuple[str, int]:
         """Open the PR, or update the open one in place: ('opened' or 'updated', its number)."""
@@ -201,10 +215,39 @@ def propose(call: Call, env: Mapping[str, str], forge: Forge, files: tool_files.
     return 0
 
 
+def proposals(call: Call, files: tool_files.Files) -> List[Call]:
+    """--branch-prefix's calls: one per subdirectory of its out dir, the prefix and the name its branch (none when the
+    directory is missing: no newer major this week)."""
+    names = [n for n in files.list(call.out) if files.is_dir(os.path.join(call.out, n))] if files.is_dir(call.out) else []
+    return [Call(call.checkout, call.repo, call.branch + n, os.path.join(call.out, n)) for n in names]
+
+
+def propose_all(calls: List[Call], env: Mapping[str, str], runner: tool_process.Runner, http: tool_http.Http,
+                files: tool_files.Files) -> int:
+    """Each proposal in turn, one failing never stopping the rest: the worst exit."""
+    if not calls:
+        print("nothing to propose")
+        return 0
+    worst = 0
+    for call in calls:
+        try:
+            code = propose(call, env, Forge(runner, env, http, call), files)
+        except Refused as refused:
+            print(f"{call.branch}: {refused}", file=sys.stderr)
+            code = refused.code
+        except tool_git.Failed as failed:
+            print(f"{call.branch}: {failed}", file=sys.stderr)
+            code = failed.returncode or 1
+        worst = worst or code
+    return worst
+
+
 def main(argv: Sequence[str], env: Mapping[str, str], runner: tool_process.Runner, http: tool_http.Http,
          files: tool_files.Files) -> int:
     try:
         call = parse(argv, env)
+        if "--branch-prefix" in argv:
+            return propose_all(proposals(call, files), env, runner, http, files)
         return propose(call, env, Forge(runner, env, http, call), files)
     except Refused as refused:
         print(refused, file=sys.stderr)

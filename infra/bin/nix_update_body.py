@@ -2,11 +2,13 @@
 that moved, the container image pins, the hosts that do not build, the package version changes -- as Markdown."""
 import dataclasses
 import datetime
+import pathlib
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
 import image_pins  # beside this script: the container image pins no other bumper owns
-from nix_update_mongodb import MongodbBump, Refused  # beside this script: the pinned package
+from nix_update_mongodb import (MONGODB_TAG_FILES, NIX_PATH, MongodbBump, MongodbMajor, Refused,  # beside this script
+                                job_image_note)
 
 # GitHub rejects a pull request body past 65,536 characters; a nixpkgs bump's diff-closures can be longer.
 BODY_LIMIT = 60000
@@ -31,7 +33,7 @@ def pinned_failure(error: Exception) -> PinnedUpgrades:
 def pinned_found(found: MongodbBump) -> PinnedUpgrades:
     """The pinned package's bump taken, held back for a newer major, or neither."""
     return PinnedUpgrades(bumped=[found] if found.take else [], held=[found] if found.later else [],
-                          notes=list(found.notes))
+                          notes=list(found.notes), failures=list(found.failures), failed=bool(found.failures))
 
 
 def upgrade_status(pinned: PinnedUpgrades, image_failures: List[str]) -> int:
@@ -84,7 +86,9 @@ def pinned_section(u: Upgrade) -> str:
                    "(`colmena apply --on @database`).\n")
     else:
         table = "None.\n"
-    held = "".join(f"- **{f.name} {f.later}** is a newer major than {f.current} -- not proposed.\n" for f in p.held)
+    held = "".join(f"- **{f.name} {f.later}** is a newer major than {f.current} -- " + (
+        f"{f.major.take}, the next, is proposed on its own (`{MAJOR_BRANCH}{f.name}`).\n" if f.major else "not proposed.\n")
+        for f in p.held)
     return (f"## Pinned packages ({len(p.bumped)})\nNewest release within each package's current major; a newer major is only listed.\n\n"
             + table + held + "".join(f"- {line}\n" for line in p.notes + p.failures) + u.caught_up)
 
@@ -142,6 +146,59 @@ def pull_request_body(u: Upgrade) -> str:
     if len(body) > BODY_LIMIT:
         body = body[:BODY_LIMIT] + "\n\n... cut at the pull request size limit; the job log has the rest.\n"
     return body
+
+
+MAJOR_BRANCH = "nix-update/major-"  # each newer major's own PR: infra/bin/propose-pr --branch-prefix
+
+
+def major_minor(version: str) -> str:
+    return ".".join(version.split(".")[:2])
+
+
+def mongodb_major_body(major: MongodbMajor) -> str:
+    """mongod's next major's own PR: where it deploys, the release notes, the upgrade path and what moves with it."""
+    old, new = major_minor(major.current), major_minor(major.take)
+    notes = f"https://www.mongodb.com/docs/manual/release-notes/{new}/"
+    files = [NIX_PATH] + list(MONGODB_TAG_FILES)
+    return "\n".join([
+        f"**mongodb {major.current} -> {major.take}: the next major, proposed on its own** by the weekly "
+        "`infra/bin/nix-update` (`.github/workflows/nix-update.yml`). It is never folded into the weekly "
+        "`nix-update/all` PR and never merged by machine.", "",
+        "**Merging this deploys it.** `nix-stage-closures.yml` stages mongo-1's closure; auto-apply never restarts "
+        "mongod, so the new major runs once a person deploys it (`colmena apply --on @database`), and CI's "
+        "`mongo:` container moves at once.", "",
+        "## Release notes",
+        f"- {notes} and its compatibility changes, {notes[:-1]}-compatibility-changes/ -- read every one from "
+        f"{old} to {new}.", "",
+        "## The upgrade path: one major at a time",
+        f"1. Before merging, on mongo-1: `db.adminCommand({{getParameter: 1, featureCompatibilityVersion: 1}})` must "
+        f"read `{old}`; set it there first if it does not. This PR is always the next major, never one further.",
+        f"2. Merge and deploy. While featureCompatibilityVersion stays `{old}`, going back to {major.current} is a "
+        "revert of this PR.",
+        f"3. Once the app is verified on {major.take}: `db.adminCommand({{setFeatureCompatibilityVersion: \"{new}\", "
+        "confirm: true})`. After that a downgrade needs it lowered first.", "",
+        "## Files that move together",
+        "MongoServerVersionParitySpec holds them to one release; this PR moves them all:",
+        *[f"- `{f}`" for f in files],
+        "- `scripts/ci/start-mongo-replset.sh` (`start_mongo_replset.py`) reads CI's `mongo` row of "
+        "`.github/pinned-images.tsv`, so CI's replica set moves with it.",
+        f"- {job_image_note(major.current, major.take)}.",
+        "- The Scala driver: check its compatibility table lists the new server release (`build.sbt`).", "",
+        f"Verified: {major.checked}.",
+        "Not now? Push a commit to this branch (the weekly run leaves a branch with a person's commits alone); "
+        "closed, it is proposed again next week while the major is newer.", ""])
+
+
+def write_major_proposals(out: pathlib.Path, pinned: PinnedUpgrades, image_rows: List[Dict[str, Any]]) -> List[str]:
+    """Each newer major of this repository -- mongod's next, and the image pins' -- as out/major/<name>/ for
+    infra/bin/propose-pr --branch-prefix; the summary lines."""
+    lines = []
+    for found in (f for f in pinned.held if f.major):
+        major = found.major
+        image_pins.write_proposal(out / "major" / found.name, f"Major: {found.name} {major.current} -> {major.take}",
+                                  mongodb_major_body(major), image_pins.patch_of(major.before, major.after))
+        lines.append(f"{found.name} {major.current} -> {major.take}: the next major, proposed in its own PR")
+    return lines + image_pins.write_majors(image_rows, out, here="repo")
 
 
 def compare_link(old: Dict[str, Any], new: Dict[str, Any]) -> str:

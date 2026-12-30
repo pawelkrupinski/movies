@@ -13,6 +13,10 @@ name: Nix update
 # Reloader, Headlamp) get that repository's own PR, branch image-pins/all, the same way; Flux, a
 # generated manifest, is only listed.
 #
+# EACH NEWER MAJOR IS ITS OWN PR (the owner, 2026-12-30), never folded into either /all PR: mongod's next
+# major and each image pin's (infra/bin/nix-update and image_pins.py write <out>/major/<name>/), opened by
+# propose-pr --branch-prefix as nix-update/major-<name> here and image-pins/major-<name> in movies-gitops.
+#
 # IT PROPOSES, IT NEVER MERGES. A merge to main is a deploy here (nix-stage-closures.yml stages, and
 # fleet.autoApply activates what it may), so the reviewer is the gate; the same holds for
 # movies-gitops, where Flux reconciles a merge. These are the two PRs the "no PRs" rule in CLAUDE.md
@@ -109,6 +113,13 @@ jobs:
           PROPOSE_TOKEN: ${{ steps.app-token.outputs.token }}
         run: infra/bin/propose-pr --branch nix-update/all "${RUNNER_TEMP}/nix-update"
 
+      # propose-pr leaves the checkout on main, so each major's branch is one commit on main, not on nix-update/all.
+      - name: Open or update each newer major's own pull request
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        env:
+          PROPOSE_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: infra/bin/propose-pr --branch-prefix nix-update/major- "${RUNNER_TEMP}/nix-update/major"
+
       # AFTER this repository's PR, never before: nix-update lists movies-gitops' pins as they are on its
       # main, and propose-pr leaves that checkout on the bumped branch. Runs whatever became of the steps
       # above -- its own repository, its own PR.
@@ -130,6 +141,12 @@ jobs:
         env:
           PROPOSE_TOKEN: ${{ steps.app-token.outputs.token }}
         run: infra/bin/propose-pr -C infra/kubernetes --repo pawelkrupinski/movies-gitops --branch image-pins/all "${RUNNER_TEMP}/image-pins"
+
+      - name: Open or update each newer major's own pull request in movies-gitops
+        if: ${{ !cancelled() && steps.gitops.outcome == 'success' }}
+        env:
+          PROPOSE_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: infra/bin/propose-pr -C infra/kubernetes --repo pawelkrupinski/movies-gitops --branch-prefix image-pins/major- "${RUNNER_TEMP}/image-pins/major"
 
       - name: Part of the run failed
         if: ${{ !cancelled() && (steps.find.outputs.status == '1' || steps.gitops.outputs.status == '1') }}

@@ -39,8 +39,14 @@ class Choose(unittest.TestCase):
                          (None, "28-jdk"))
 
     def test_ubuntu_lts_only(self):
-        self.assertEqual(image_pins.choose("26.04", ["24.04", "26.04", "26.10", "28.04"], r"(\d\d)\.(04)"),
+        ubuntu = next(p for p in image_pins.PINS if p.name == "ubuntu").tag_key
+        self.assertEqual(image_pins.choose("26.04", ["24.04", "26.04", "26.10", "27.04", "28.04"], ubuntu),
                          (None, "28.04"))
+
+    def test_ubuntu_development_release_is_no_major(self):
+        """Docker Hub tags 27.04 months before its release, and it is no LTS: the pin's note says LTS only."""
+        ubuntu = next(p for p in image_pins.PINS if p.name == "ubuntu").tag_key
+        self.assertEqual(image_pins.choose("26.04", ["26.04", "27.04"], ubuntu), (None, None))
 
     def test_two_part_tag_reads_as_patch_zero(self):
         self.assertEqual(image_pins.choose("5.10", ["5.10", "5.10.1", "6.4.1"], r"(\d+)\.(\d+)(?:\.(\d+))?"),
@@ -187,7 +193,8 @@ class Protocol(unittest.TestCase):
             (tree / "gitops").mkdir()
             target = tree / ("gitops" if root == "gitops" else "") / "Dockerfile"
             target.write_text(text)
-            pin = image_pins.Pin("tool", ["Dockerfile"], self.base, "acme/tool", policy, root=root, restate=restate)
+            pin = image_pins.Pin("tool", ["Dockerfile"], self.base, "acme/tool", policy, root=root, restate=restate,
+                                 releases="https://example.org/releases/{tag}")
             row = image_pins.check(pin, Http.here(), tree, tree / "gitops", write=write)
             return row, target.read_text()
 
@@ -219,6 +226,48 @@ class Protocol(unittest.TestCase):
     def test_restated_env_line_missing_refused(self):
         with self.assertRaises(ValueError):
             self.check("digest", f"FROM acme/tool:v1.0.0@{OLD} AS jdk\n", restate=("JAVA_VERSION",))
+
+    def test_a_newer_major_is_its_own_change_and_never_written_to_the_tree(self):
+        row, text = self.check("minor", "FROM r.example/acme/tool:v1.0.0\n", write=())
+        self.assertEqual(text, "FROM r.example/acme/tool:v1.0.0\n")
+        self.assertEqual(row["major"]["tag"], "v2.0.0")
+        self.assertEqual(row["major"]["before"], {"Dockerfile": "FROM r.example/acme/tool:v1.0.0\n"})
+        self.assertEqual(row["major"]["after"], {"Dockerfile": "FROM r.example/acme/tool:v2.0.0\n"})
+
+    def test_a_major_is_made_from_the_files_as_they_were_before_the_minor_bump_wrote_them(self):
+        row, text = self.check("minor", "FROM acme/tool:v1.0.0\n")
+        self.assertEqual(text, "FROM acme/tool:v1.2.0\n")
+        self.assertEqual(row["major"]["after"], {"Dockerfile": "FROM acme/tool:v2.0.0\n"})
+
+    def test_a_digest_pins_major_takes_the_new_tags_digest_and_restates_its_env(self):
+        row, _ = self.check("digest", f"FROM acme/tool:v1.0.0@{OLD} AS jdk\nENV JAVA_VERSION=jdk-27+35\n",
+                            restate=("JAVA_VERSION",))
+        self.assertEqual(row["major"]["after"],
+                         {"Dockerfile": f"FROM acme/tool:v2.0.0@{NEW} AS jdk\nENV JAVA_VERSION=jdk-27.0.1.0\n"})
+
+    def test_a_report_pin_proposes_no_major(self):
+        row, _ = self.check("report", "image: acme/tool:v1.0.0\n")
+        self.assertIsNone(row["major"])
+
+    def test_each_major_of_this_repository_is_written_as_its_own_proposal(self):
+        row, _ = self.check("minor", "FROM acme/tool:v1.0.0\n", write=())
+        row["name"] = "moby/tool"
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            self.assertEqual(image_pins.write_majors([row], out, here="repo"),
+                             ["image moby/tool v1.0.0 -> v2.0.0: a newer major, proposed in its own PR"])
+            proposal = out / "major" / "moby-tool"
+            self.assertEqual((proposal / "changes.patch").read_text(),
+                             "--- a/Dockerfile\n+++ b/Dockerfile\n@@ -1 +1 @@\n"
+                             "-FROM acme/tool:v1.0.0\n+FROM acme/tool:v2.0.0\n")
+            self.assertEqual((proposal / "title").read_text(), "Major: moby/tool v1.0.0 -> v2.0.0\n")
+            body = (proposal / "body.md").read_text()
+            self.assertIn("https://example.org/releases/v2.0.0", body)
+            self.assertIn("**Merging this deploys it**", body)
+            self.assertIn("never merged by machine", body)
+            self.assertIn("`nix-update/all`", body)
+            # a gitops row is that repository's to propose
+            self.assertEqual(image_pins.write_majors([row], out, here="gitops"), [])
 
     def test_report_policy_never_writes(self):
         row, text = self.check("report", "image: acme/tool:v1.0.0\n")
@@ -261,7 +310,7 @@ class Protocol(unittest.TestCase):
         pins = [image_pins.Pin("kube-state-metrics", ["ksm.yaml"], self.base, "acme/tool", "minor", root="gitops"),
                 image_pins.Pin("flux", ["flux/gotk.yaml"], self.base, "acme/tool", "report", root="gitops",
                                pattern=r"^# Flux Version: (?P<tag>v[\d.]+)$", note="regenerate it")]
-        out = tree / "out"
+        out = self.out = tree / "out"
         failures = image_pins.propose_gitops(Http.here(), out, tree, gitops, pins=pins)
         self.assertEqual(failures, [])
         files = {f: (out / f).read_text() for f in ("title", "body.md", "changes.patch")}
@@ -287,6 +336,17 @@ class Protocol(unittest.TestCase):
         files, ksm = self.propose("image: acme/tool:v1.2.0\n")
         self.assertEqual((files["changes.patch"], ksm), ("", "image: acme/tool:v1.2.0\n"))
         self.assertNotIn("k3s.rules", files["body.md"])
+
+    def test_gitops_major_is_its_own_proposal_against_main_with_the_k3s_rules_warning(self):
+        files, _ = self.propose("image: acme/tool:v1.0.0\n")
+        major = self.out / "major" / "kube-state-metrics"
+        self.assertEqual((major / "changes.patch").read_text(),
+                         "--- a/ksm.yaml\n+++ b/ksm.yaml\n@@ -1 +1 @@\n-image: acme/tool:v1.0.0\n+image: acme/tool:v2.0.0\n")
+        body = (major / "body.md").read_text()
+        self.assertIn("Flux reconciles", body)
+        self.assertIn("`image-pins/all`", body)
+        self.assertIn("`kube_node_status_condition`", body)
+        self.assertFalse((self.out / "major" / "flux").exists(), "Flux is a generated manifest: listed, never proposed")
 
 
 class Manifests(unittest.TestCase):

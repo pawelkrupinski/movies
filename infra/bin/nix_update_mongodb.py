@@ -3,7 +3,11 @@
 roles/mongodb-options.nix names the release once (`mongodbVersion = "x.y.z";`) and four tarballs, one
 `url = "...${mongodbVersion}...";` + `hash = "sha256-...";` pair per platform. Every url is the
 file's own template with the new version put in, so the file and this script cannot disagree
-about where the bytes come from."""
+about where the bytes come from.
+
+The weekly bump stays within the current major; the NEXT major (never further: featureCompatibilityVersion moves one
+major at a time) is made too, from the files as they are on main, as its own pull request's change (MongodbMajor;
+nix_update_body.write_major_proposals), never written to the tree."""
 
 from __future__ import annotations
 
@@ -66,6 +70,12 @@ def choose(current: str, available: Sequence[str]) -> Tuple[List[str], Optional[
     same = [v for v in releases if version_key(v)[0] == major and version_key(v) > version_key(current)]
     later = [v for v in releases if version_key(v)[0] > major]
     return same, (later[0] if later else None)
+
+
+def next_major(current: str, available: Sequence[str]) -> List[str]:
+    """Every release of the major after current's, newest first: a mongod upgrade takes one major at a time."""
+    major = version_key(current)[0] + 1
+    return sorted({v for v in available if is_release(v) and version_key(v)[0] == major}, key=version_key, reverse=True)
 
 
 MONGODB_FILE = "nix/modules/roles/mongodb-options.nix"
@@ -172,6 +182,16 @@ def header_comment(text: str, line_pattern: Pattern[str]) -> str:
 
 
 @dataclasses.dataclass
+class MongodbMajor:
+    """The next major, as its own pull request's change: main's pinned files before and after, and what was checked."""
+    current: str
+    take: str
+    before: Dict[str, str]
+    after: Dict[str, str]
+    checked: str
+
+
+@dataclasses.dataclass
 class MongodbBump:
     """What bump_mongodb found: the pin, the version to take (None when nothing newer is proposable), the newer major
     it holds back, and the PR's wording."""
@@ -183,6 +203,8 @@ class MongodbBump:
     header: str
     notes: List[str]
     checked: str = ""
+    major: Optional[MongodbMajor] = None
+    failures: List[str] = dataclasses.field(default_factory=list)
 
 
 class Refused(Exception):
@@ -223,12 +245,24 @@ def _verified_hash(http: Http, template: str, take: str, releases: Dict[str, Dic
     return "sha256-" + base64.b64encode(bytes.fromhex(digest)).decode()
 
 
-def _write_bump(text: str, current: str, take: str, digest: str, hashes: Dict[str, str]) -> None:
-    tag_files = {p: (ROOT / p).read_text() for p in MONGODB_TAG_FILES}
-    rewritten = {p: rewrite_tags(t, current, take) for p, t in tag_files.items()}
-    rewritten[PINNED_IMAGES] = rewrite_pinned_digest(rewritten[PINNED_IMAGES], take, digest)
-    (REPO / MONGODB_FILE).write_text(rewrite_mongodb(text, take, hashes))
-    for p, t in rewritten.items():
+NIX_PATH = "infra/" + MONGODB_FILE  # the pinned file, from the checkout
+
+
+def pinned_texts(text: str) -> Dict[str, str]:
+    """{path from the checkout: text} of every file a bump moves, as they are now."""
+    return {NIX_PATH: text, **{p: (ROOT / p).read_text() for p in MONGODB_TAG_FILES}}
+
+
+def bumped_texts(before: Dict[str, str], current: str, take: str, digest: str, hashes: Dict[str, str]) -> Dict[str, str]:
+    """`before` moved from `current` to `take`: the version and hashes, every `mongo:` tag, and CI's pinned digest."""
+    after = {p: rewrite_tags(before[p], current, take) for p in MONGODB_TAG_FILES}
+    after[PINNED_IMAGES] = rewrite_pinned_digest(after[PINNED_IMAGES], take, digest)
+    after[NIX_PATH] = rewrite_mongodb(before[NIX_PATH], take, hashes)
+    return after
+
+
+def _write(texts: Dict[str, str]) -> None:
+    for p, t in texts.items():
         (ROOT / p).write_text(t)
 
 
@@ -265,19 +299,36 @@ def _taken(http: Http, found: MongodbBump, text: str, pairs: List[Tuple[str, str
     """`found` with the proposed release written into the pinned files, its tarballs verified first."""
     take, digest = proposal
     found.take = take
-    _write_bump(text, found.current, take, digest, _verified_hashes(http, pairs, take, releases))
+    _write(bumped_texts(pinned_texts(text), found.current, take, digest, _verified_hashes(http, pairs, take, releases)))
     found.checked = checked_summary(digest)
     found.notes.append(job_image_note(found.current, take))
     return found
 
 
+def _next_major(http: Http, current: str, text: str, pairs: List[Tuple[str, str]],
+                releases: Dict[str, Dict[str, Optional[str]]], notes: List[str]) -> Optional[MongodbMajor]:
+    """The next major's newest release Docker Hub also has, from main's files and its tarballs verified; None when
+    there is none yet."""
+    proposal = _newest_on_docker_hub(http, next_major(current, list(releases)), notes)
+    if proposal is None:
+        return None
+    take, digest = proposal
+    before = pinned_texts(text)
+    after = bumped_texts(before, current, take, digest, _verified_hashes(http, pairs, take, releases))
+    return MongodbMajor(current, take, before, after, checked_summary(digest))
+
+
 def bump_mongodb(http: Http) -> MongodbBump:
-    """Bump mongod in place when its major has a newer release Docker Hub also has."""
+    """Bump mongod in place when its major has a newer release Docker Hub also has, and make the next major's change
+    (first: from main's files, before the bump writes them). A failed major is a failure, never the minor's."""
     text = (REPO / MONGODB_FILE).read_text()
     current, pairs = mongodb_shape(text)
     releases = _listed_releases(http)
     newer, later = choose(current, list(releases))
-    found = MongodbBump("mongodb", f"infra/{MONGODB_FILE}", current, None, later,
-                        header_comment(text, MONGODB_VERSION_LINE), [])
+    found = MongodbBump("mongodb", NIX_PATH, current, None, later, header_comment(text, MONGODB_VERSION_LINE), [])
+    try:
+        found.major = _next_major(http, current, text, pairs, releases, found.notes)
+    except Exception as e:  # network, format or a checksum refused: said, and the run fails; the minor still goes
+        found.failures.append(f"**mongodb** next major: could not propose -- {e}")
     proposal = _newest_on_docker_hub(http, newer, found.notes)
     return found if proposal is None else _taken(http, found, text, pairs, releases, proposal)
