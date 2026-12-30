@@ -37,7 +37,7 @@ class SeedDistanceTest(unittest.TestCase):
 
     def test_a_module_whose_source_the_ref_lacks_lends_no_classes(self) -> None:
         self.commit({"http/src/main/A.scala": "a", "http/src/main/Old.scala": "o", "worker/src/main/W.scala": "w"})
-        head = self.commit({"http/src/fixtures/Old.scala": "o"}, "http/src/main/Old.scala": None)
+        head = self.commit({"http/src/fixtures/Old.scala": "o", "http/src/main/Old.scala": None})
         self.git("checkout", "-q", "HEAD~1")
         self.assertEqual(["http"], self.seeds().modules_losing_sources(self.repo, head))
 
