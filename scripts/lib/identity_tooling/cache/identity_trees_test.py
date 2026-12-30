@@ -28,6 +28,9 @@ class SeedsInOrder:
     def nearest(self, sha: str, target: str = "") -> str:
         return self.trees.pop(0) if self.trees else ""
 
+    def modules_losing_sources(self, tree: str, sha: str) -> List[str]:
+        return []
+
 
 class BorrowedSeedTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -130,6 +133,13 @@ class DroppingToolsTest(unittest.TestCase):
         self.trees.copy_builds("/seed", "/part")
         self.assertEqual([["cp", "-cR", "/seed/worker/target", "/part/worker/target"],
                           ["cp", "-R", "/seed/worker/target", "/part/worker/target"]], self.commands.asked)
+
+    def test_a_module_that_lost_sources_since_the_seed_is_not_cloned(self) -> None:
+        for module in ("http", "worker"):
+            self.files.make_directories(f"/seed/{module}/target")
+            self.files.make_directories(f"/part/{module}/src")
+        self.trees.copy_builds("/seed", "/part", ["http"])
+        self.assertEqual([["cp", "-cR", "/seed/worker/target", "/part/worker/target"]], self.commands.asked)
 
     def test_an_archive_that_fails_to_extract_is_a_failed_layout_and_its_tarball_is_removed(self) -> None:
         self.commands.statuses = [1]

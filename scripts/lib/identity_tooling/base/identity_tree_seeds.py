@@ -18,8 +18,9 @@ from typing import Iterable, List, Optional, Tuple
 from identity_tooling.base.identity_context import Context
 from governor.jvm_gate import lock_busy
 
-COMPILED_PATHS = ("geodata/src", "common/src", "identity/src", "scrapers/src", "worker/src", "testkit/src", "build.sbt",
-                  "project")
+# every module's sources (a module added later is never forgotten: base and http were, 2026-12-30), every sbt file, the build definition
+COMPILED_PATHS = (":(glob)*/src/**", ":(glob)*.sbt", "project")
+SOURCES = ":(glob)*/src/**"
 CLASSPATH = os.path.join("target", "identity-tools", "classpath")
 
 
@@ -38,10 +39,25 @@ class Seeds:
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx
 
-    def distance(self, tree: str, sha: str) -> Optional[int]:
+    def origin(self, tree: str) -> str:
+        """The commit a compiled <tree> was built from (this checkout: its HEAD), "" when this clone lacks it."""
         git = self.ctx.git()
         origin = git.line("rev-parse", "HEAD") if tree == self.ctx.repo else os.path.basename(tree)
-        if not origin or not git.ok("cat-file", "-e", f"{origin}^{{commit}}", quiet=True):
+        return origin if origin and git.ok("cat-file", "-e", f"{origin}^{{commit}}", quiet=True) else ""
+
+    def modules_losing_sources(self, tree: str, sha: str) -> List[str]:
+        """The modules with a source file the compiled <tree> has and <sha> lacks (deleted, moved, renamed): their classes
+        hold products of sources that are gone, which a seeded compile can keep shadowing the ref's own (2026-12-30: http's
+        clients/tools classes, moved to http/src/fixtures, failed the worker compile): they are not lent."""
+        origin = self.origin(tree)
+        out = self.ctx.git().out("diff", "--name-only", "--no-renames", "--diff-filter=D", origin, sha, "--", SOURCES,
+                                 quiet=True) if origin else None
+        return sorted({line.split("/")[0] for line in (out or "").splitlines() if line})
+
+    def distance(self, tree: str, sha: str) -> Optional[int]:
+        git = self.ctx.git()
+        origin = self.origin(tree)
+        if not origin:
             return None
         out = git.out("diff", "--name-only", origin, sha, "--", *COMPILED_PATHS, quiet=True)
         return None if out is None else len(out.strip("\n").splitlines()) if out.strip("\n") else 0

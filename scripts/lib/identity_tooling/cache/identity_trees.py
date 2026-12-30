@@ -194,7 +194,7 @@ class Trees:
             return
         apart = self.seeds.distance(seed, sha)
         self.ctx.log(f"seeding its compile from {seed} ({'' if apart is None else apart} source file(s) apart)")
-        self.copy_builds(seed, part)
+        self.copy_builds(seed, part, self.seeds.modules_losing_sources(seed, sha))
         # Zinc never deletes a class file it did not produce: one another build wrote into the seed's classes/ (IntelliJ's
         # JPS, 2026-10-18) would shadow the real class here for good
         self.commands.status(["python3", os.path.join(self.ctx.repo, "scripts", "zinc_orphans.py"), part])
@@ -210,10 +210,11 @@ class Trees:
             if not seed or self.eviction.borrow(seed):
                 return seed
 
-    def copy_builds(self, seed: str, part: str) -> None:
-        """Every module the ref has (each */src), as sbt-warm's seed reads them: a fixed list missed the scrapers and geodata."""
+    def copy_builds(self, seed: str, part: str, unlent: Sequence[str] = ()) -> None:
+        """Every module the ref has (each */src), as sbt-warm's seed reads them: a fixed list missed the scrapers and geodata.
+        A module in <unlent> (it lost sources since the seed: Seeds.modules_losing_sources) compiles from nothing."""
         for target in build_targets(self.sources(part)):
-            if self.ctx.files.is_dir(os.path.join(seed, target)):
+            if target.split("/")[0] not in unlent and self.ctx.files.is_dir(os.path.join(seed, target)):
                 self.ctx.files.make_directories(os.path.join(part, os.path.dirname(target)))
                 clone = ["cp", "-cR", os.path.join(seed, target), os.path.join(part, target)]
                 if self.commands.status(clone, quiet_errors=True) != 0:
