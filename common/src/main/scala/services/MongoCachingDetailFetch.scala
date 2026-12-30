@@ -40,7 +40,7 @@ class MongoCachingDetailFetch(
 ) extends RememberingDetailFetch(underlying) with Logging {
   private val ReadTimeout = 10.seconds
 
-  private val coll: Option[MongoCollection[Document]] = db.map(_.getCollection(MongoCachingDetailFetch.Collection))
+  private val coll: Option[MongoCollection[Document]] = db.map(_.getCollection(MongoCachingDetailFetch.Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping)) // a cache: a lost entry is fetched again
 
   // TTL index reconciled in a daemon thread so construction never blocks on Mongo.
   //

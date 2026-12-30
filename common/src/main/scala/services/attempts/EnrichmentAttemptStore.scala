@@ -58,10 +58,11 @@ class InMemoryEnrichmentAttemptStore extends KeyedEnrichmentAttemptStore(KeyedSt
 /**
  * Mongo-backed store, collection `enrichment_attempts` with documents
  * `{ _id: <key>, at: ISODate, durationMs: Long, outcome: "changed"|"unchanged"|"failed",
- *    detail: String }`. The worker writes it; the web's debug page reads it, from the mirror.
+ *    detail: String }`. The worker writes it; the web's debug page reads it, from the mirror. Written `{w:1, j:false}`
+ * ([[tools.MongoWriteConcerns.Bookkeeping]]): a lost last attempt costs one possible extra retry.
  */
 class MongoEnrichmentAttemptStore(db: Option[MongoDatabase]) extends KeyedEnrichmentAttemptStore(
-  KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(d.getCollection(EnrichmentAttempts.Collection))), EnrichmentAttempts.Codec))
+  KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(d.getCollection(EnrichmentAttempts.Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping))), EnrichmentAttempts.Codec))
 
 /** Read-only view of `enrichment_attempts` for the dev debug page (the web app): one film's
  *  attempts at a time, never the whole collection. */

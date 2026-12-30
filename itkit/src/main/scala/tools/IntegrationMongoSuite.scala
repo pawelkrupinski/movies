@@ -39,6 +39,19 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
     withListener(label, ListeningMongo.onStarted(event => { commands.add(event.getCommandName); () }))(body(_, commands))
   }
 
+  /** What [[withWriteConcerns]] reads of a write sent with [[MongoWriteConcerns.Bookkeeping]]. */
+  protected final val BookkeepingConcern: String = """{"w": 1, "j": false}"""
+
+  /** As [[withFinds]], recording the `writeConcern` of every write command (insert, update, delete, findAndModify) as the
+   *  server received it -- `"null"` for a command that carried none, so the cluster default applied. */
+  protected final def withWriteConcerns(label: String)(body: (org.mongodb.scala.MongoDatabase, () => Seq[String]) => Unit): Unit = {
+    val concerns = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val writes   = Set("insert", "update", "delete", "findAndModify")
+    withListener(label, ListeningMongo.onStarted(event =>
+      if writes(event.getCommandName) then { val _ = concerns.add(String.valueOf(event.getCommand.get("writeConcern"))) }))(
+      body(_, () => concerns.toArray.toSeq.map(String.valueOf)))
+  }
+
   /** A throwaway database named `label`, its client telling `listener` of every command, dropped and closed after `body`. */
   protected final def withListener(label: String, listener: com.mongodb.event.CommandListener)(body: org.mongodb.scala.MongoDatabase => Unit): Unit = {
     val client = ListeningMongo.client(mongoTarget, listener)

@@ -22,12 +22,10 @@ class ChunkPageMemoIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // implicit default (w:majority, journaled) held each remember 100-2,700 ms on mongo-1 (2026-12-30 slow log: 2,240
   // writes over 100 ms in 19 h, 870 s waiting for the write concern), so it takes the bookkeeping concern.
   it should "write its rows with the bookkeeping write concern (w:1, j:false)" in {
-    val concerns = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    withListener("chunk-page-memo-concern", tools.ListeningMongo.onStarted(event =>
-      if event.getCommandName == "update" then { val _ = concerns.add(String.valueOf(event.getCommand.get("writeConcern"))) })) { db =>
+    withWriteConcerns("chunk-page-memo-concern") { (db, concerns) =>
       new MongoChunkPageMemo(Some(db)).remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("abc", "1", "[]"),
         tools.MongoTtlSpecClock.Pinned.instant())
-      concerns.toArray.toSeq.distinct shouldBe Seq("""{"w": 1, "j": false}""")
+      concerns().distinct shouldBe Seq(BookkeepingConcern)
     }
   }
 }

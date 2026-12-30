@@ -25,7 +25,9 @@ import tools.MongoErrors
  * entry already waiting is untouched; `takeSlot` is one conditional upsert — a slot not yet due
  * fails the filter, and the upsert's insert then collides with the quota's `_id`.
  */
-class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends FacebookRescrapeStore with Logging {
+class MongoFacebookRescrapeStore(unrelaxed: MongoCollection[Document]) extends FacebookRescrapeStore with Logging {
+  // Written {w:1, j:false} (tools.MongoWriteConcerns.Bookkeeping): a lost entry or slot is a rescrape rescheduled or repeated.
+  private val collection = unrelaxed.withWriteConcern(tools.MongoWriteConcerns.Bookkeeping)
   import MongoFacebookRescrapeStore.*
 
   tools.OffThreadInit.start("facebook-rescrapes-init") {

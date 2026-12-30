@@ -75,6 +75,7 @@ object KeyedScheduledRunStore {
   def claims(documents: tools.StoreDocuments): tools.KeyedStore[String, Instant] = new tools.KeyedStore(documents, tools.KeyCodec.Text, Codec)
 }
 
-/** The claims in the collection passed in (typically `kinowo.scheduled_runs`), its TTL index made at construction. */
+/** The claims in the collection passed in (typically `kinowo.scheduled_runs`), its TTL index made at construction, written
+ *  `{w:1, j:false}` ([[tools.MongoWriteConcerns.Bookkeeping]]): a claim lost to a crash lets one occurrence run once more. */
 class MongoScheduledRunStore(coll: MongoCollection[Document], clock: java.time.Clock) extends KeyedScheduledRunStore(
-  KeyedScheduledRunStore.claims(tools.MongoStoreDocuments.of(coll, Some(KeyedScheduledRunStore.Expiry))), clock)
+  KeyedScheduledRunStore.claims(tools.MongoStoreDocuments.of(coll.withWriteConcern(tools.MongoWriteConcerns.Bookkeeping), Some(KeyedScheduledRunStore.Expiry))), clock)

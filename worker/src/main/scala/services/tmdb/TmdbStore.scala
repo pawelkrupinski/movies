@@ -134,7 +134,11 @@ final class InMemoryTmdbDocuments extends TmdbDocuments with TmdbDocumentRetenti
 final class MongoTmdbDocuments(db: MongoDatabase) extends TmdbDocuments with TmdbDocumentRetention {
   private val Timeout = 30.seconds
   private val Batch   = 500
-  private def coll(kind: TmdbKind): MongoCollection[BsonDocument] = db.getCollection[BsonDocument](kind.collection)
+  // A question's answer is a saving (asked again when lost): `tmdb_queries` is written {w:1, j:false}; films and people keep the default.
+  private def coll(kind: TmdbKind): MongoCollection[BsonDocument] = {
+    val collection = db.getCollection[BsonDocument](kind.collection)
+    if kind == TmdbKind.Query then collection.withWriteConcern(tools.MongoWriteConcerns.Bookkeeping) else collection
+  }
 
   def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = read(kind, ids, None)
 
