@@ -49,7 +49,10 @@ jobs:
 
             # coursier from the Actions cache, not GitHub's CDN on every run (Scala Steward #146: two 504s and the
             # action's "Unable to install coursier"): .github/actions/coursier-launcher
+            # Main's tip, which Steward is about to clone: what workflows_moved.py compares with.
             - uses: actions/checkout@v5
+              with:
+                  ref: main
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             - uses: ./.github/actions/job-telemetry
               with:
@@ -65,12 +68,24 @@ jobs:
                   java-version: 27
 
             - name: Scala Steward
+              id: sweep
+              continue-on-error: true  # judged by the next step, which fails the job for any cause but the stale base
               uses: scala-steward-org/scala-steward-action@v2
-              with:
+              with: &steward
                   coursier-cli-url: ${{ steps.coursier.outputs.url }}
                   github-token: ${{ steps.app-token.outputs.token }}
                   author-name: Paweł Krupiński
                   author-email: pawel.krupinski@gmail.com
+            # A workflow landing on main between Steward's clone and its push makes GitHub refuse the push: the App has no `workflows`
+            # permission, and the older base reads as a workflow edit (Scala Steward #250). Only then is there a second pass, which
+            # clones main afresh; any other failure ends the job here.
+            - name: The sweep failed because main's workflows moved
+              if: ${{ steps.sweep.outcome == 'failure' }}
+              run: scripts/ci/workflows_moved.py
+            - name: Scala Steward from a fresh clone
+              if: ${{ steps.sweep.outcome == 'failure' }}
+              uses: scala-steward-org/scala-steward-action@v2
+              with: *steward
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

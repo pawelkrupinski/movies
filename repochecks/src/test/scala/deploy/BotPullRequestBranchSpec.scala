@@ -59,4 +59,20 @@ class BotPullRequestBranchSpec extends AnyFlatSpec with Matchers {
     val offending = prJobs.collect { case (file, name, job) if !checksOutMainTip(job) => s"$file:$name" }
     offending shouldBe empty
   }
+
+  /** Steward makes its own clone and branches, so neither rule above reaches it: a workflow landing between its clone and
+   *  its push was the same refusal (#250, 2026-12-30). A failed sweep is asked again from a fresh clone, for that cause alone. */
+  "Scala Steward" should "sweep a second time only when main's workflows moved under the first" in {
+    val job    = RepoFile.jobs(RepoFile.read(".github/workflows/scala-steward.yml"))("scala-steward")
+    val steps  = job.split("(?m)^ {12}- ").toSeq
+    val sweeps = steps.filter(_.contains("uses: scala-steward-org/scala-steward-action@"))
+    val asked  = steps.indexWhere(_.contains("run: scripts/ci/workflows_moved.py"))
+    val onFail = "if: ${{ steps.sweep.outcome == 'failure' }}"
+    sweeps should have size 2
+    sweeps.head should (include("id: sweep") and include("continue-on-error: true"))
+    steps.indexOf(sweeps.head) shouldBe asked - 1
+    steps.indexOf(sweeps(1)) shouldBe asked + 1
+    Seq(steps(asked), sweeps(1)).foreach(_ should (include(onFail) and not include "continue-on-error"))
+    checksOutMainTip(job) shouldBe true
+  }
 }
