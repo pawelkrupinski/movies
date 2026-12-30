@@ -47,7 +47,7 @@ class MongoStoreErrorLogsSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   }
 
   "a resolution forget the store could not run" should "be logged at ERROR with its collection and title" in {
-    val store = new MongoResolutionStore(Some(database), "tmdb_resolutions", java.time.Clock.systemUTC(),
+    val store = new MongoResolutionStore(Some(database), "tmdb_resolutions", _root_.tools.SpecClock.Pinned,
       services.movies.SingleCountryNormalizer.titleNormalizer, new _root_.tools.TtlIndexMismatches)
     val lines = errors(classOf[MongoResolutionStore])(store.removeForFilm("Dune") shouldBe 0)
     thePoint {
