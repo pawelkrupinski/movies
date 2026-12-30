@@ -5,7 +5,6 @@ import java.time.{LocalDate, LocalDateTime}
 import scala.jdk.CollectionConverters.*
 
 import models.*
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
@@ -27,8 +26,7 @@ object VillagePictureHouseCuddingtonParser {
   private final case class Slot(title: String, dateTime: LocalDateTime, booking: Option[String], article: Element)
 
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val articles = Jsoup.parse(html, base + "/").select("tr:has(div.articlebody)").asScala.toSeq
-    require(articles.nonEmpty, s"$base/view-page has no film articles: the site changed")
+    val articles = UkPageBlocks.in(html, base, "tr:has(div.articlebody)", s"$base/view-page has no film articles")
     val slots = articles.flatMap(slotsOf(_, today))
     SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, slot.booking, None, Nil))((title, group, showtimes) => filmOf(title, group.first.article, cinema, showtimes))
   }

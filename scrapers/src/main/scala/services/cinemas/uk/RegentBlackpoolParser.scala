@@ -5,7 +5,6 @@ import java.time.{LocalDate, LocalDateTime, LocalTime}
 import scala.jdk.CollectionConverters.*
 
 import models.*
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ScrapeHorizon, SlotsToMovies}
 import services.cinemas.uk.UkText.plain
@@ -36,8 +35,7 @@ object RegentBlackpoolParser {
   private final case class Slot(title: String, dateTime: LocalDateTime, booking: String, card: Element)
 
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val cards = Jsoup.parse(html, base + "/").select("figure:has(.image-title)").asScala.toSeq
-    require(cards.nonEmpty, s"$base/cinema has no cards at all: the site changed")
+    val cards = UkPageBlocks.in(html, base, "figure:has(.image-title)", s"$base/cinema has no cards at all")
     val slots = cards.flatMap(slotOf(_, today)).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
     SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, Some(slot.booking), None, Nil))((title, group, showtimes) => filmOf(title, group.first.card, cinema, showtimes))
   }

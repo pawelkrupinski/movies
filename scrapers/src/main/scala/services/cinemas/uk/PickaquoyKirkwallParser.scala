@@ -27,8 +27,7 @@ object PickaquoyKirkwallParser {
   private val Certificate = """\bc-([a-z0-9]+)\b""".r
 
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val blocks = Jsoup.parse(html, base + "/").select("div.cinema-list-item").asScala.toSeq
-    require(blocks.nonEmpty, s"$base/cinema/whats-on has no film blocks: the site changed")
+    val blocks = UkPageBlocks.in(html, base, "div.cinema-list-item", s"$base/cinema/whats-on has no film blocks")
     blocks.flatMap(filmOf(_, base, cinema, today))
   }
 

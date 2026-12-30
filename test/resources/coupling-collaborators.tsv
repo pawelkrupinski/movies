@@ -1575,6 +1575,7 @@ services.cinemas.uk.TicketsolveClient	collaborator
 services.cinemas.uk.TivoliWimborneClient	collaborator
 services.cinemas.uk.TivoliWimborneParser	collaborator
 services.cinemas.uk.UkFeed	collaborator
+services.cinemas.uk.UkPageBlocks	data
 services.cinemas.uk.UkPrintedDay	data
 services.cinemas.uk.UkPrintedTime	data
 services.cinemas.uk.UkSourcesData	collaborator

@@ -6,7 +6,6 @@ import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
 import models.*
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, SlotsToMovies}
 import services.cinemas.uk.UkText.plain
@@ -36,8 +35,7 @@ object CinemaCloudParser {
 
   /** The venue's films with every screening within the horizon of `today`. A page with no day sections is a broken page, not an empty programme: it throws. */
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val days = Jsoup.parse(html, base + "/").select("#second-tab section.date-section").asScala.toSeq
-    require(days.nonEmpty, s"$base/whats-on has no day sections: the site changed")
+    val days = UkPageBlocks.in(html, base, "#second-tab section.date-section", s"$base/whats-on has no day sections")
     val slots = days.flatMap(day => dayOf(day, today).filter(ScrapeHorizon.includes(today)).toSeq.flatMap(date => day.select("div[data-cc-search]").asScala.flatMap(slotsOf(_, date))))
     SlotsToMovies.fold(slots, _.slug, _.showtime)((slug, group, showtimes) =>
       CinemaMovie(Movie(title = group.first.title), cinema, filmUrl = Some(s"$base/film/$slug"), showtimes = showtimes, ageRating = group.flatMap(_.certificate).headOption))

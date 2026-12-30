@@ -2,10 +2,7 @@ package services.cinemas.uk
 
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 
-import scala.jdk.CollectionConverters.*
-
 import models.*
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.uk.UkText.plain
@@ -32,8 +29,7 @@ object KinoTeatrParser {
 
   /** The page's films from `today` on, one card each. A page with no cards is a broken page, not an empty programme: it throws. */
   def films(html: String, origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val cards = Jsoup.parse(html, origin + "/").select("[role=listitem]").asScala.toSeq
-    require(cards.nonEmpty, "Kino-Teatr's page has no event cards: the site changed")
+    val cards = UkPageBlocks.in(html, origin, "[role=listitem]", "Kino-Teatr's page has no event cards")
     cards.flatMap(film(_, cinema, today)).sortBy(_.movie.title)
   }
 
