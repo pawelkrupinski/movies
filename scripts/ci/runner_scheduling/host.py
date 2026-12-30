@@ -145,23 +145,23 @@ class Host:
         """A Runner.Worker in the slot's container, or a job its listener logged and has not completed (the window
         before the Worker exists) -- and True when a probe cannot tell: a runner is never stopped on doubt. `docker top` keeps the container's rows by ps's PID column, so the options must name `pid` (`-eo comm`
         alone always failed, every runner read idle, and #1005's eight convergence rows were stopped mid-job)."""
-        top = self.machine.run(["docker", "top", f"{self.cfg.unit}-{slot}", "-eo", "pid,comm"])
-        if top.returncode != 0:
-            print(f"slot {slot}: docker top failed ({top.returncode}): {top.stderr.strip()} -- read as busy",
-                  file=sys.stderr, flush=True)
+        top = self.docker_output(slot, "top", "-eo", "pid,comm")
+        if top is None or runs_worker(top):
             return True
-        if runs_worker(top.stdout):
-            return True
-        return self.logged_job(slot)
+        logs = self.docker_output(slot, "logs", "--tail", LOG_TAIL_LINES)
+        return logs is None or job_in_log(logs)
 
-    def logged_job(self, slot: int) -> bool:
-        """`job_in_log` of the slot's container log (stdout and stderr both); True when the log cannot be read."""
-        logs = self.machine.run(["docker", "logs", "--tail", LOG_TAIL_LINES, f"{self.cfg.unit}-{slot}"])
-        if logs.returncode != 0:
-            print(f"slot {slot}: docker logs failed ({logs.returncode}): {logs.stderr.strip()} -- read as busy",
+    def docker_output(self, slot: int, *args: str) -> Optional[str]:
+        """What `docker <verb> <container> ...` printed (stdout and stderr: `docker logs` keeps both); None, said on
+        stderr, when it failed."""
+        verb, rest = args[0], args[1:]
+        out = self.machine.run(["docker", verb, f"{self.cfg.unit}-{slot}", *rest] if verb == "top"
+                               else ["docker", verb, *rest, f"{self.cfg.unit}-{slot}"])
+        if out.returncode != 0:
+            print(f"slot {slot}: docker {verb} failed ({out.returncode}): {out.stderr.strip()} -- read as busy",
                   file=sys.stderr, flush=True)
-            return True
-        return job_in_log(logs.stdout + logs.stderr)
+            return None
+        return out.stdout + out.stderr
 
     def stop(self, slot: int) -> None:
         # Never one that took a job since the tick looked: check again right before.
