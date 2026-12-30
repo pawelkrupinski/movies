@@ -211,7 +211,7 @@ class FallbackHttpFetch(
   /** What a host-wide failure must share to be the same one: the detail less what changes on every ask (the
    *  URL, and the open circuit's countdown). */
   private def sameness(detail: String): String =
-    FallbackHttpFetch.UrlInDetail.replaceAllIn(FallbackHttpFetch.Countdown.replaceAllIn(detail, ""), "<url>")
+    FallbackHttpFetch.UrlInDetail.split(FallbackHttpFetch.Countdown.split(detail).mkString).mkString
 
   // A metering callback must never break the fetch it's observing.
   private def safeOutcome(name: String, error: Option[String]): Unit =

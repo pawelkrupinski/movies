@@ -42,7 +42,7 @@ object HostFailure {
   def failingPage(url: String, cause: Throwable): Option[String] = HttpFailureKinds.of(cause) match {
     case HttpFailureKind.Overloaded(_) | HttpFailureKind.ServerError(_) | HttpFailureKind.Blocked => Some(url)
     // a 503 saying when to come back is a server error about the page too; a 429 is the host's
-    case HttpFailureKind.RateLimited(code, _) if code >= 500                                    => Some(url)
+    case HttpFailureKind.RateLimited(503, _)                                                    => Some(url)
     case _                                                                                       => None
   }
 

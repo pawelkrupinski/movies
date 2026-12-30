@@ -104,7 +104,7 @@ object RetryWithBackoff extends Logging {
       } catch {
         case NonFatal(t) =>
           val ms      = started.millis
-          val isFinal = attempt >= maxAttempts || !retryOn(t)
+          val isFinal = attempt == maxAttempts || !retryOn(t)
           onAttempt(AttemptOutcome.Failure(attempt, t, isFinal, ms))
           if isFinal then giveUp(attempt, t)
           Left(t)
