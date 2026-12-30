@@ -11,11 +11,19 @@ import tool_process
 MONGOSH_AT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "local-mirror", "mongosh-at.sh")
 
 
-def under_tunnel(env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn], with_prod_mongo: str,
-                 tool_file: str, argv: List[str]) -> None:
-    """Returns when already tunnelled; else never (the process is replaced)."""
+def start(doc: str, argv: List[str], problem: Optional[str], env: Mapping[str, str],
+          replace: Callable[[Sequence[str]], NoReturn], with_prod_mongo: str, tool_file: str) -> Optional[int]:
+    """The tool's entry: its exit status when `--help` or a `problem` with the arguments (printed, exit 2) ends it before
+    any credential is asked; else None, once under the tunnel (the process is replaced when it is not yet)."""
+    if argv[:1] in (["-h"], ["--help"]):
+        print(doc)
+        return 0
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
     if not env.get("PROD_OPS_TUNNELLED"):
         replace([with_prod_mongo, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable, tool_file, *argv])
+    return None
 
 
 def last_line(text: str) -> str:

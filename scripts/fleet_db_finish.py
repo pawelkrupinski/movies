@@ -54,11 +54,6 @@ DROP_JS = """
   print(c + " dropped from kinowo: " + db.getSiblingDB("kinowo").getCollection(c).drop());"""
 
 
-def usage_error(line: str) -> int:
-    print(f"[{TOOL}] {line}", file=sys.stderr)
-    return 2
-
-
 def drop_request(names: List[str]) -> Optional[str]:
     """Why `names` (the arguments after --drop) are not exactly the three collections, each once; None when they are."""
     want = " ".join(COLLECTIONS)
@@ -127,17 +122,21 @@ class Finish:
         print(self.mongosh.as_root(COUNTS_JS))
 
 
+def usage_problem(argv: List[str]) -> Optional[str]:
+    """Why `argv` is not a read-only run or the exact --drop request (what to print, exit 2); None when it is."""
+    if not argv:
+        return None
+    if argv[0] != "--drop":
+        return __doc__
+    refusal = drop_request(argv[1:])
+    return f"[{TOOL}] {refusal}" if refusal else None
+
+
 def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:
-    if argv[:1] in (["-h"], ["--help"]):
-        print(__doc__)
-        return 0
-    if argv and argv[0] != "--drop":
-        print(__doc__, file=sys.stderr)
-        return 2
-    refusal = drop_request(argv[1:]) if argv else None
-    if refusal:
-        return usage_error(refusal)
-    prod_ops_session.under_tunnel(env, replace, WITH_PROD_MONGO, os.path.abspath(__file__), argv)
+    ended = prod_ops_session.start(__doc__, argv, usage_problem(argv), env, replace, WITH_PROD_MONGO,
+                                   os.path.abspath(__file__))
+    if ended is not None:
+        return ended
     return Finish(prod_ops_session.Mongosh.real(env)).run(bool(argv))
 
 

@@ -120,13 +120,10 @@ class FcvTool:
 
 
 def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:
-    if argv[:1] in (["-h"], ["--help"]):
-        print(__doc__)
-        return 0
-    if argv not in ([], ["--raise", TARGET]):
-        print(__doc__, file=sys.stderr)
-        return 2
-    prod_ops_session.under_tunnel(env, replace, WITH_PROD_MONGO, os.path.abspath(__file__), argv)
+    problem = None if argv in ([], ["--raise", TARGET]) else __doc__
+    ended = prod_ops_session.start(__doc__, argv, problem, env, replace, WITH_PROD_MONGO, os.path.abspath(__file__))
+    if ended is not None:
+        return ended
     return FcvTool(prod_ops_session.Mongosh.real(env)).run(bool(argv))
 
 
