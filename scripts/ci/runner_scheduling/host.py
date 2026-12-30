@@ -49,6 +49,27 @@ def runs_worker(ps_output: str) -> bool:
     return any(line.split()[-1:] == ["Runner.Worker"] for line in ps_output.splitlines())
 
 
+JOB_STARTED = "Running job: "
+JOB_COMPLETED = "completed with result: "
+# One ephemeral runner per container, so its log is one job's: the listener prints a dozen lines around it (job
+# started / completed, session, token) and the job's own output goes to GitHub, never here. 5000 lines is hundreds of
+# times that, so the tail always still holds the "Running job:" line of the one job.
+LOG_TAIL_LINES = "5000"
+
+
+def job_in_log(log: str) -> bool:
+    """A job the runner listener started and has not completed: its last "Running job: " line has no "completed with
+    result: " line after it. The listener logs the start BEFORE its Runner.Worker exists (2026-12-30 03:25:58Z on a
+    sibling fleet: a drain saw no Worker 277 ms after the line and killed the job). An empty log: none."""
+    started = completed = -1
+    for number, line in enumerate(log.splitlines()):
+        if JOB_STARTED in line:
+            started = number
+        if JOB_COMPLETED in line:
+            completed = number
+    return started > completed
+
+
 class Host:
     """Our runner instances: <state>/<slot>.env says which class a slot was started for; the unit says if it lives."""
 
@@ -121,15 +142,26 @@ class Host:
         self.machine.run(["systemctl", "start", "--no-block", self.unit(slot)])
 
     def runs_job(self, slot: int) -> bool:
-        """A Runner.Worker in the slot's container -- and True when the probe cannot tell: a runner is never stopped on
-        doubt. `docker top` keeps the container's rows by ps's PID column, so the options must name `pid` (`-eo comm`
+        """A Runner.Worker in the slot's container, or a job its listener logged and has not completed (the window
+        before the Worker exists) -- and True when a probe cannot tell: a runner is never stopped on doubt. `docker top` keeps the container's rows by ps's PID column, so the options must name `pid` (`-eo comm`
         alone always failed, every runner read idle, and #1005's eight convergence rows were stopped mid-job)."""
         top = self.machine.run(["docker", "top", f"{self.cfg.unit}-{slot}", "-eo", "pid,comm"])
         if top.returncode != 0:
             print(f"slot {slot}: docker top failed ({top.returncode}): {top.stderr.strip()} -- read as busy",
                   file=sys.stderr, flush=True)
             return True
-        return runs_worker(top.stdout)
+        if runs_worker(top.stdout):
+            return True
+        return self.logged_job(slot)
+
+    def logged_job(self, slot: int) -> bool:
+        """`job_in_log` of the slot's container log (stdout and stderr both); True when the log cannot be read."""
+        logs = self.machine.run(["docker", "logs", "--tail", LOG_TAIL_LINES, f"{self.cfg.unit}-{slot}"])
+        if logs.returncode != 0:
+            print(f"slot {slot}: docker logs failed ({logs.returncode}): {logs.stderr.strip()} -- read as busy",
+                  file=sys.stderr, flush=True)
+            return True
+        return job_in_log(logs.stdout + logs.stderr)
 
     def stop(self, slot: int) -> None:
         # Never one that took a job since the tick looked: check again right before.

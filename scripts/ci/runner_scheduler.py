@@ -132,7 +132,8 @@ WHAT IT DECIDES, every tick (30 s): how many movies runners may exist now, and w
 THE RUNNERS are instances of the template unit movies-runner@<slot>.service (bitcashier infra,
 nix/hosts/ci-runner/movies-runners.nix): one container, GitHub's runner registered --ephemeral with the labels this
 writes to <state>/<slot>.env, one job, then the unit ends and the slot is free. An instance is never stopped while it
-runs a job (a Runner.Worker in its container).
+runs a job (a Runner.Worker in its container, or a logged "Running job:" not yet "completed with
+result:": the listener logs the start before the Worker exists).
 
   runner_scheduler.py run --config FILE             the host loop (ci-runner's movies-runner-scheduler unit)
   runner_scheduler.py tick --config FILE [--dry-run] one pass, printing what it saw and did

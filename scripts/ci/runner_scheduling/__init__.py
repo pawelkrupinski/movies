@@ -18,7 +18,7 @@ from .admission import decide
 from .charges import (builder_reserve_gib, cpu_charge, cpu_spare, memory_free_gib, reserved_builders, saturated,
                       share_cpus, whole_jobs)
 from .github import GitHub
-from .host import Host
+from .host import Host, job_in_log
 from .jobs import demand_of, iso_seconds, lane_demand_of, oldest_waits, pace_seconds, queue_of, starved
 from .machine import Machine
 from .model import (CLASSES, CONSUMER_MARKER, EXPLORE_LANE, EXPLORE_MARKER, LABELS, LANES, LANES_MARKER, MEASURE_LANES,
@@ -26,7 +26,7 @@ from .model import (CLASSES, CONSUMER_MARKER, EXPLORE_LANE, EXPLORE_MARKER, LABE
 from .readings import CpuMeter, CpuMeters, RunnerUsage, cpu_times, parse_cpu_list, read_readings
 
 __all__ = ["decide", "builder_reserve_gib", "cpu_charge", "cpu_spare", "memory_free_gib", "reserved_builders", "saturated",
-           "share_cpus", "whole_jobs", "GitHub", "Host", "demand_of", "iso_seconds", "lane_demand_of", "oldest_waits",
+           "share_cpus", "whole_jobs", "GitHub", "Host", "job_in_log", "demand_of", "iso_seconds", "lane_demand_of", "oldest_waits",
            "pace_seconds", "queue_of", "starved", "Machine", "CLASSES", "CONSUMER_MARKER", "EXPLORE_LANE",
            "EXPLORE_MARKER", "LABELS", "LANES", "LANES_MARKER", "MEASURE_LANES", "PIN_PREFIX", "STAGE_MARKER",
            "Bitcashier", "ClassCpu", "Config", "Instance", "Queued", "Readings", "CpuMeter", "CpuMeters", "RunnerUsage",

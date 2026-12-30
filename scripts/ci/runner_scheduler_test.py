@@ -1377,8 +1377,9 @@ class FakeDocker:
     """`systemctl` and `docker top` as ci-runner answers them. `docker top` hands its ps options to ps and then looks for
     a PID column to keep the container's own rows: without one it exits 1 ("Couldn't find PID field in ps output")."""
 
-    def __init__(self, comms, top_fails=False, state="active"):
+    def __init__(self, comms, top_fails=False, state="active", log="", logs_fail=False):
         self.comms, self.top_fails, self.state, self.calls = comms, top_fails, state, []
+        self.log, self.logs_fail = log, logs_fail
 
     def __call__(self, cmd, timeout=30):
         self.calls.append(cmd)
@@ -1388,12 +1389,42 @@ class FakeDocker:
             if self.top_fails:
                 return subprocess.CompletedProcess(cmd, 1, "", "Error: No such object\n")
             return subprocess.CompletedProcess(cmd, 0, "c0ffee\n", "")
+        if cmd[1] == "logs":  # the runner listener's output: stdout, and stderr as docker keeps both
+            if self.logs_fail:
+                return subprocess.CompletedProcess(cmd, 1, "", "Error: No such container\n")
+            return subprocess.CompletedProcess(cmd, 0, self.log, "")
         fields = cmd[cmd.index("-eo") + 1].split(",")
         if self.top_fails or "pid" not in fields:
             return subprocess.CompletedProcess(cmd, 1, "", "Error response from daemon: Couldn't find PID field in ps output\n")
         rows = [" ".join("PID" if f == "pid" else f.upper() for f in fields)]
         rows += [" ".join(str(100 + i) if f == "pid" else c for f in fields) for i, c in enumerate(self.comms)]
         return subprocess.CompletedProcess(cmd, 0, "\n".join(rows) + "\n", "")
+
+
+RUNNER_LOG_LISTENING = """\
+\u221a Connected to GitHub
+
+2026-12-30 03:25:40Z: Listening for Jobs
+"""
+RUNNER_LOG_JOB_STARTED = RUNNER_LOG_LISTENING + "2026-12-30 03:25:58Z: Running job: check / unit\n"
+RUNNER_LOG_JOB_COMPLETED = "2026-12-30 03:31:02Z: Job check / unit completed with result: Succeeded\n"
+
+
+class JobInLogTest(unittest.TestCase):
+    def test_a_started_job_not_completed_is_one(self):
+        self.assertTrue(rs.job_in_log(RUNNER_LOG_JOB_STARTED))
+
+    def test_a_completed_job_is_none(self):
+        self.assertFalse(rs.job_in_log(RUNNER_LOG_JOB_STARTED + RUNNER_LOG_JOB_COMPLETED))
+
+    def test_a_listening_runner_and_an_empty_log_have_none(self):
+        self.assertFalse(rs.job_in_log(RUNNER_LOG_LISTENING))
+        self.assertFalse(rs.job_in_log(""))
+
+    def test_a_second_job_after_a_completed_one_is_one(self):
+        # impossible for an ephemeral runner, handled gracefully: the last start decides
+        log = RUNNER_LOG_JOB_STARTED + RUNNER_LOG_JOB_COMPLETED + "2026-12-30 03:40:00Z: Running job: check / it\n"
+        self.assertTrue(rs.job_in_log(log))
 
 
 class HostTest(unittest.TestCase):
@@ -1505,6 +1536,27 @@ class HostTest(unittest.TestCase):
         docker = FakeDocker(["Runner.Worker"])
         self.host(docker).stop(2)
         self.assertFalse([c for c in docker.calls if c[:2] == ["systemctl", "stop"]])
+
+    def test_a_job_logged_before_its_worker_exists_is_never_stopped(self):
+        # 2026-12-30 03:25:58Z (sibling fleet): the listener had logged "Running job:" but no Runner.Worker existed yet
+        docker = FakeDocker(["tini", "Runner.Listener"], log=RUNNER_LOG_JOB_STARTED)
+        host = self.host(docker)
+        [i] = host.instances(NOW)
+        self.assertTrue(i.busy)
+        host.stop(2)
+        self.assertFalse([c for c in docker.calls if c[:2] == ["systemctl", "stop"]])
+
+    def test_a_completed_job_with_no_worker_left_is_stopped(self):
+        docker = FakeDocker(["tini", "Runner.Listener"], log=RUNNER_LOG_JOB_STARTED + RUNNER_LOG_JOB_COMPLETED)
+        self.host(docker).stop(2)
+        self.assertTrue([c for c in docker.calls if c[:2] == ["systemctl", "stop"]])
+
+    def test_a_runner_whose_log_cannot_be_read_is_never_stopped(self):
+        docker = FakeDocker(["tini", "Runner.Listener"], logs_fail=True)
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.host(docker).stop(2)
+        self.assertFalse([c for c in docker.calls if c[:2] == ["systemctl", "stop"]])
+        self.assertIn("docker logs failed", err.getvalue())
 
     def test_a_runner_whose_probe_fails_is_never_stopped(self):
         docker = FakeDocker([], top_fails=True)
