@@ -18,9 +18,12 @@ import tools.{HttpFetch, HttpRead}
  * programme is sparse, the site is a WordPress blog: each month is a single
  * post titled "DKF RUMCAJS zaprasza na filmy – <month> <year>", listed
  * newest-first in the `repertuar` category. We:
- *   1. fetch `/category/repertuar`, whose first `h2.entry-title a` is the
- *      current month's post;
- *   2. fetch that post and parse its `div.entry-content`.
+ *   1. fetch `/category/repertuar` and take the first `h2.entry-title a` with
+ *      that title: a post about a single film, with no screening date, can sit
+ *      above it (2026-12-21);
+ *   2. fetch that post and parse its `div.entry-content`. Between seasons the
+ *      newest programme is months old, and once its last screening is past the
+ *      club lists nothing.
  *
  * Inside a post each film is introduced by a bold/italic header paragraph
  * `<p><strong><em>D.MM Title (Sala …)</em></strong></p>`:
@@ -44,7 +47,7 @@ class KinoDKFRumcajsClient(
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
     currentMonthPostUrl(HttpRead.page(http, RepertoireUrl))
-      .map(url => parsePost(HttpRead.page(http, url), cinema, today))
+      .map(url => unlessOver(parsePost(HttpRead.page(http, url), cinema, today), today))
       .getOrElse(Seq.empty)
 }
 
@@ -72,11 +75,20 @@ object KinoDKFRumcajsClient {
     synopsis: Option[String]
   )
 
-  /** The newest monthly post in the repertoire category — the current month. */
+  // "DKF RUMCAJS zaprasza na filmy – czerwiec 2026"
+  private val ProgrammeTitlePat = """(?i)zaprasza\s+na\s+film""".r
+
+  /** The newest monthly programme in the repertoire category, past any post that is not one. */
   private[cinemas] def currentMonthPostUrl(indexHtml: String): Option[String] =
-    Option(Jsoup.parse(indexHtml, BaseUrl).selectFirst("h2.entry-title a[href]"))
+    Jsoup.parse(indexHtml, BaseUrl).select("h2.entry-title a[href]").asScala
+      .find(link => ProgrammeTitlePat.findFirstIn(link.text).isDefined)
       .map(_.attr("abs:href"))
       .filter(_.nonEmpty)
+
+  /** A programme with a screening from `today` on, whole; a finished one is no listing: June's, read as content until
+   *  December, kept a dark venue out of `CinemaContentCensus`'s stale count. */
+  private def unlessOver(programme: Seq[CinemaMovie], today: LocalDate): Seq[CinemaMovie] =
+    if programme.exists(_.showtimes.exists(!_.dateTime.toLocalDate.isBefore(today))) then programme else Seq.empty
 
   private[cinemas] def parsePost(html: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
