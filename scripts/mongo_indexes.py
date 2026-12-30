@@ -128,20 +128,30 @@ def refusals_for(index: Index, action: str, uptime_seconds: int, declared: Froze
     return reasons
 
 
-def decide(reading: Reading, request: Request, declared: FrozenSet[Tuple[str, str]]) -> Decision:
+def changes_state(index: Index, action: str) -> bool:
+    """Whether `action` does anything: hiding a hidden index and unhiding a visible one are no-ops."""
+    return index.hidden != (action == "--hide") if action != "--drop" else True
+
+
+def decide_name(reading: Reading, action: str, name: str, declared: FrozenSet[Tuple[str, str]]) -> Decision:
+    held = [i for i in reading.indexes if i.ref == name]
+    if not held:
+        return Decision((f"{name}: no database holds it",), ())
     refusals: List[str] = []
     steps: List[Step] = []
-    for name in request.names:
-        held = [i for i in reading.indexes if i.ref == name]
-        if not held:
-            refusals.append(f"{name}: no database holds it")
-        for index in held:
-            reasons = [] if request.action == "--unhide" else refusals_for(index, request.action, reading.uptime_seconds, declared)
-            refusals.extend(f"{index.db}.{name}: {reason}" for reason in reasons)
-            if not reasons and not (request.action == "--hide" and index.hidden) and not (
-                    request.action == "--unhide" and not index.hidden):
-                steps.append(Step(request.action, index.db, index.collection, index.name))
-    return Decision(tuple(refusals), tuple(steps) if not refusals else ())
+    for index in held:
+        reasons = [] if action == "--unhide" else refusals_for(index, action, reading.uptime_seconds, declared)
+        refusals.extend(f"{index.db}.{name}: {reason}" for reason in reasons)
+        if not reasons and changes_state(index, action):
+            steps.append(Step(action, index.db, index.collection, index.name))
+    return Decision(tuple(refusals), tuple(steps))
+
+
+def decide(reading: Reading, request: Request, declared: FrozenSet[Tuple[str, str]]) -> Decision:
+    """Every name decided before anything is applied: one refusal anywhere and no step is returned."""
+    decisions = [decide_name(reading, request.action, name, declared) for name in request.names]
+    refusals = tuple(r for d in decisions for r in d.refusals)
+    return Decision(refusals, () if refusals else tuple(s for d in decisions for s in d.steps))
 
 
 def parse_arguments(argv: Sequence[str]) -> Optional[Request]:
