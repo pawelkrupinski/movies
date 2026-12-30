@@ -64,6 +64,17 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // The writer's catch-all is the only way an unexpected failure of a backfill step is ever seen (it runs on the single writer thread,
+  // where a throw would vanish with the task): an ERROR, which infra's WorkerErrorLogRate counts, so someone looks at the backfill.
+  it should "say at ERROR which step threw unexpectedly on the writer, with the exception's message" in {
+    val rig = new Rig(readModel = new services.readmodel.InMemoryReadModelRepository {
+      override def findAllScreeningRefsChecked() = throw new IllegalStateException("read model exploded")
+    })
+    val backfill = backfillOn(rig)
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[ShareCardBackfill].getName)(prunePass(backfill))
+    lines shouldBe Seq("share cards backfill: a prune pass failed: read model exploded")
+  }
+
   it should "never hold the projection while its writer counts the render queue" in {
     val entered = new java.util.concurrent.CountDownLatch(1)
     val opened  = new java.util.concurrent.CountDownLatch(1)
