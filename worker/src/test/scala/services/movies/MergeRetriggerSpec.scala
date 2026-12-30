@@ -181,4 +181,45 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     info(s"changedInputs ${decided / 1024} KB, one evidence build ${evidence / 1024} KB")
     decided should be <= (evidence * 5 / 2)
   }
+
+  // What the convergence harness's next-day diagnosis and `TakeExplanation` print for an input that moved.
+  "Input.describe" should "word a collection input as what it gained and lost" in {
+    val before = rec(tmdbId = Some(1)).copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"), releaseYear = Some(2024))))
+    val after  = rec(tmdbId = Some(1)).copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"), releaseYear = Some(2025))))
+    thePoint {
+      MergeRetrigger.Input.ReportedYears.describe(before, k("Foo"), after, k("Foo")) shouldBe "cinema-reported years: +'2025' -'2024'"
+    }
+  }
+
+  it should "word a scalar input as before → after" in {
+    val before = rec(tmdbId = Some(1), imdbId = None)
+    val after  = rec(tmdbId = Some(1), imdbId = Some("tt9"))
+    thePoint {
+      MergeRetrigger.Input.ImdbId.describe(before, k("Foo"), after, k("Foo")) shouldBe "imdbId: None → Some(tt9)"
+    }
+  }
+
+  it should "word the credited directors by what they gained and lost" in {
+    val before = rec(tmdbId = Some(1)).copy(data = Map(Tmdb -> SourceData(director = Seq("A"))))
+    val after  = rec(tmdbId = Some(1)).copy(data = Map(Tmdb -> SourceData(director = Seq("B"))))
+    thePoint {
+      MergeRetrigger.Input.Director.describe(before, k("Foo"), after, k("Foo")) shouldBe "director: +'B' -'A'"
+    }
+  }
+
+  "RetriggerKind.writes" should "name the record fields each enrichment writes, with their values" in {
+    val record = MovieRecord(
+      imdbId = Some(ImdbId("tt1")), imdbRating = Some(7.5),
+      filmwebUrl = Some("https://fw"), filmwebRating = Some(6.0),
+      rottenTomatoesUrl = Some("https://rt"), rottenTomatoes = Some(80),
+      metacriticUrl = Some("https://mc"), metascore = Some(70))
+    thePoint {
+      RetriggerKind.all.map(kind => kind -> kind.writes(record)) shouldBe Seq(
+        ResolveImdbId -> Seq("imdbId" -> Some(ImdbId("tt1"))),
+        ImdbRating    -> Seq("imdbRating" -> Some(7.5)),
+        FilmwebRating -> Seq("filmwebUrl" -> Some("https://fw"), "filmwebRating" -> Some(6.0)),
+        RtRating      -> Seq("rottenTomatoesUrl" -> Some("https://rt"), "rottenTomatoes" -> Some(80)),
+        McRating      -> Seq("metacriticUrl" -> Some("https://mc"), "metascore" -> Some(70)))
+    }
+  }
 }
