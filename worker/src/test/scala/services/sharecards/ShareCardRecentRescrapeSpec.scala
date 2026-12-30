@@ -72,6 +72,17 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
     drain(rig.queue) shouldBe empty
   }
 
+  // A card whose stamped version is no 16-hex digest (one a former writer stamped) cannot be compared by its picture:
+  // it counts as moved, so a new card over it is re-scraped.
+  "A film in its first week whose card on disk has an unreadable version" should "have Facebook re-scrape its pages when its card changes" in {
+    val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(86400)))
+    val card = rig.store.cardPath(movie._id)
+    rig.store.writeAtomically(card, java.nio.file.Files.readAllBytes(card), "legacy-version", published = rig.store.published(card))
+    rig.service.onDisk(movie._id) shouldBe Some("legacy-version")
+    retitle(rig, movie)
+    rescrapes(rig).map(_._1) shouldBe Seq(movie._id)
+  }
+
   "A film past its first week" should "not be re-scraped" in {
     val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(8 * 86400)))
     retitle(rig, movie)
