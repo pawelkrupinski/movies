@@ -58,4 +58,15 @@ class FilmwebDiffDetailSpec extends AnyFlatSpec with Matchers {
     paced.get(api); paced.get(api)
     waits.toSeq shouldBe Seq(1500L, 1500L, 8000L, 8000L, 1500L)
   }
+
+  "csvReport" should "write one row a compared cinema: its city, quoted name, the five counts and the verdict" in {
+    val diff = FilmwebDiff.CinemaDiff(models.KinoMuza, None, services.cinemas.pl.FilmwebCinemaIdResolver.Unmatched, oursCount = 12, fwCount = 10, shared = 9, oursOnly = 3, fwOnly = 1,
+      verdict = FilmwebDiff.BOTH_DIFFER, detail = "", oursByFilm = Map.empty, fwByFilm = Map.empty)
+    val csv = FilmwebDiff.csvReport(java.time.LocalDate.of(2026, 11, 20), Seq(diff, diff.copy(verdict = FilmwebDiff.SAME)))
+    csv.shouldBe(
+      """date,city,cinema,ours,fw,shared,ours_only,fw_only,verdict
+        |2026-11-20,poznan,Kino Muza,12,10,9,3,1,BOTH_DIFFER
+        |2026-11-20,poznan,Kino Muza,12,10,9,3,1,SAME
+        |""".stripMargin)
+  }
 }

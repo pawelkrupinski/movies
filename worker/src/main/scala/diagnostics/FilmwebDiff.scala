@@ -84,7 +84,7 @@ object FilmwebDiff {
    *  duplicate slot on one side counts as a difference. `oursByFilm`/`fwByFilm`
    *  carry the same normalised-title → screening-time maps the JSON renderer
    *  needs, so text, CSV, and JSON all agree. */
-  private case class CinemaDiff(
+  private[diagnostics] case class CinemaDiff(
     cinema:     Cinema,
     filmwebId:  Option[FilmwebCinemaId],
     source:     Source,
@@ -355,7 +355,7 @@ object FilmwebDiff {
   }
 
   /** Machine-readable per-cinema summary: one row per compared cinema. */
-  private def csvReport(today: LocalDate, diffs: Seq[CinemaDiff]): String = {
+  private[diagnostics] def csvReport(today: LocalDate, diffs: Seq[CinemaDiff]): String = {
     val header = "date,city,cinema,ours,fw,shared,ours_only,fw_only,verdict"
     val rows = diffs.map { d =>
       val city = City.forCinema(d.cinema).map(_.slug.value).getOrElse("")
