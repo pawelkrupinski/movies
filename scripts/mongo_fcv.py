@@ -94,6 +94,22 @@ def next_step(verdict: Verdict) -> str:
     return f"next step: not yet, {verdict.refusal}" if verdict.refusal else verdict.note
 
 
+class Outcome(NamedTuple):
+    """What a run does after the reading: say `message` on `stream` (a name in sys), set the FCV when `raise_now`."""
+    code: int
+    message: str
+    stream: str
+    raise_now: bool
+
+
+def decide_outcome(raising: bool, verdict: Verdict) -> Outcome:
+    if not raising:
+        return Outcome(0, next_step(verdict), "stdout", False)
+    if verdict.refusal:
+        return Outcome(1, f"[{TOOL}] REFUSED: {verdict.refusal}", "stderr", False)
+    return Outcome(0, verdict.note, "stdout", verdict.raise_now)
+
+
 def last_line(text: str) -> str:
     lines = text.splitlines()
     return lines[-1] if lines else ""
@@ -115,20 +131,12 @@ class FcvTool:
     def run(self, raising: bool, today: datetime.date) -> int:
         reading = parse_reading(self.as_root(READ_JS))
         print(describe(reading), flush=True)
-        verdict = decide(reading, today)
-        if verdict.refusal and raising:
-            print(f"[{TOOL}] REFUSED: {verdict.refusal}", file=sys.stderr)
-            return 1
-        if not raising:
-            print(next_step(verdict))
-            return 0
-        if not verdict.raise_now:
-            print(verdict.note)
-            return 0
-        print(verdict.note)
-        print(self.as_root(RAISE_JS))
-        print(f"== after: {describe(parse_reading(self.as_root(READ_JS)))}")
-        return 0
+        outcome = decide_outcome(raising, decide(reading, today))
+        print(outcome.message, file=getattr(sys, outcome.stream))
+        if outcome.raise_now:
+            print(self.as_root(RAISE_JS))
+            print(f"== after: {describe(parse_reading(self.as_root(READ_JS)))}")
+        return outcome.code
 
 
 def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn],
