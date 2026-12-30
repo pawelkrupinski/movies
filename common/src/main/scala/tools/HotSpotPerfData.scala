@@ -72,7 +72,7 @@ object HotSpotPerfData extends play.api.Logging {
   private def macUserTempDir(): Either[String, Path] = getconf("DARWIN_USER_TEMP_DIR").flatMap(perUserDirectory.tupled)
 
   /** Pure: getconf's exit code and output as the directory, or the reason it gave none. */
-  private def perUserDirectory(exitCode: Int, output: String): Either[String, Path] =
+  private[tools] def perUserDirectory(exitCode: Int, output: String): Either[String, Path] =
     Either.cond(exitCode == 0 && output.nonEmpty, Paths.get(output), s"getconf DARWIN_USER_TEMP_DIR exited $exitCode: no per-user temp directory")
 
   /** The leaf: runs `getconf <variable>`; its exit code and trimmed output, or why it could not run. */
@@ -84,7 +84,7 @@ object HotSpotPerfData extends play.api.Logging {
     } catch { case e: IOException => Left(s"getconf $variable could not run: ${e.getMessage}") }
 
   /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException). */
-  private def open(file: Path): Option[HotSpotPerfData] = try Some {
+  private[tools] def open(file: Path): Option[HotSpotPerfData] = try Some {
     val channel = FileChannel.open(file, StandardOpenOption.READ)
     val buffer  = try channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()) finally channel.close()
     buffer.order(ByteOrder.BIG_ENDIAN)

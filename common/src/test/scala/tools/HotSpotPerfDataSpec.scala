@@ -29,6 +29,22 @@ class HotSpotPerfDataSpec extends AnyFlatSpec with Matchers {
     fresh.getClassLoader should not be null
   }
 
+  "the per-user temp directory" should "be getconf's answer when it exited cleanly with one, and the reason otherwise" in {
+    HotSpotPerfData.perUserDirectory(0, "/var/folders/xy/T/") shouldBe Right(java.nio.file.Paths.get("/var/folders/xy/T/"))
+    HotSpotPerfData.perUserDirectory(1, "") shouldBe Left("getconf DARWIN_USER_TEMP_DIR exited 1: no per-user temp directory")
+    HotSpotPerfData.perUserDirectory(0, "") shouldBe Left("getconf DARWIN_USER_TEMP_DIR exited 0: no per-user temp directory")
+    HotSpotPerfData.perUserDirectory(1, "/ignored").isLeft shouldBe true
+  }
+
+  "a file that is no perf data" should "open as none, whether it is missing or holds other bytes" in {
+    val dir     = java.nio.file.Files.createTempDirectory("hsperf-spec")
+    val other   = java.nio.file.Files.write(dir.resolve("not-perf"), Array.fill[Byte](64)(7))
+    try {
+      HotSpotPerfData.open(other) shouldBe None
+      HotSpotPerfData.open(dir.resolve("missing")) shouldBe None
+    } finally { java.nio.file.Files.delete(other); java.nio.file.Files.delete(dir) }
+  }
+
   "the JVM metrics" should "export how many loaded classes came from the archive" in {
     val registry = new PrometheusRegistry()
     services.metrics.JvmProcessMetrics.register(registry)

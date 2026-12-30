@@ -101,4 +101,36 @@ class ShowtimeSpec extends AnyFlatSpec with Matchers {
     Showtime.at(None, Some(time), None) shouldBe None
     Showtime.at(Some(day), None, None) shouldBe None
   }
+
+  "a showtime awaiting its row's prefix" should "have no URL yet, equal one with the same remainder, and take the prefix when it is read" in {
+    val awaiting = Showtime.stored(start, None, "buy?show=101", Some("Sala 1"), List("2D"))
+    awaiting.awaitsRowPrefix shouldBe true
+    awaiting.bookingUrl shouldBe None
+    awaiting shouldBe Showtime.stored(start, None, "buy?show=101", Some("Sala 1"), List("2D"))
+    awaiting should not be Showtime.stored(start, None, "buy?show=102", Some("Sala 1"), List("2D"))
+    awaiting should not be whole.withBookingUrl(None)
+    whole.withBookingUrl(None) should not be awaiting
+    awaiting.withRowPrefix(Some("https://kino.example/")).bookingUrl shouldBe Some(url)
+    awaiting.withRowPrefix(None).bookingUrl shouldBe None
+    whole.withRowPrefix(Some("ignored")) shouldBe whole
+  }
+
+  "a showtime as a product" should "name and read its four fields, equal only another showtime, and refuse a fifth" in {
+    (0 to 3).map(split.productElementName) shouldBe Seq("dateTime", "bookingUrl", "room", "format")
+    (0 to 3).map(split.productElement) shouldBe Seq[Any](start, Some(url), Some("Sala 1"), List("2D"))
+    split.productArity shouldBe 4
+    split.productPrefix shouldBe "Showtime"
+    split.canEqual(whole) shouldBe true
+    split.canEqual("a showtime") shouldBe false
+    split.equals("a showtime") shouldBe false
+    an[IndexOutOfBoundsException] should be thrownBy split.productElement(4)
+    an[IndexOutOfBoundsException] should be thrownBy split.productElementName(4)
+  }
+
+  it should "differ from another split of a different prefix reference holding the same URL by nothing" in {
+    val other = whole.withUrlPrefix("https://kino.example/b")
+    other.bookingUrl shouldBe Some(url)
+    other shouldBe split
+    split shouldBe other
+  }
 }
