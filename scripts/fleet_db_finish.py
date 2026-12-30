@@ -36,7 +36,6 @@ from mongo import prod_ops_session  # noqa: E402
 TOOL = "fleet-db-finish"
 COLLECTIONS = ["facebook_rescrapes", "facebook_fetches", "fleet_host_pace"]
 WITH_PROD_MONGO = os.path.join(HERE, "with-prod-mongo.sh")
-MONGOSH_AT = os.path.join(HERE, "local-mirror", "mongosh-at.sh")
 COUNTS_JS = """
   const C = ["facebook_rescrapes", "facebook_fetches", "fleet_host_pace"], out = { counts: {}, newest: {} };
   for (const d of ["kinowo", "kinowo_fleet"]) {
@@ -106,28 +105,11 @@ def next_step(drop: bool, safe: bool) -> Next:
 
 class Finish:
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.env, self.runner = env, runner
-
-    def mongosh(self, uri: str, js: str, extra: Optional[Mapping[str, str]] = None) -> tool_process.Captured:
-        command = tool_process.Command([MONGOSH_AT, uri, "--quiet", "--eval", js], {**self.env, **(extra or {})},
-                                       stderr_through=True)
-        return self.runner.capture(command)
-
-    def as_root(self, js: str, extra: Optional[Mapping[str, str]] = None) -> str:
-        """The last line mongosh printed as root (it prints warnings first); the tool ends with mongosh's status when
-        it fails."""
-        done = self.mongosh(self.env["MONGO_ROOT_URI"], js, extra)
-        if done.code != 0:
-            raise SystemExit(done.code)
-        return prod_ops_session.last_line(done.stdout)
-
-    def as_app(self, js: str) -> str:
-        done = self.mongosh(self.env["MONGODB_URI"], js)
-        return prod_ops_session.last_line(done.stdout or done.stderr)
+        self.mongosh = prod_ops_session.Mongosh(env, runner)
 
     def run(self, drop: bool) -> int:
-        counts = self.as_root(COUNTS_JS)
-        lines, safe = verdict(json.loads(counts), self.as_app(APP_PROBE_JS))
+        counts = self.mongosh.as_root(COUNTS_JS)
+        lines, safe = verdict(json.loads(counts), self.mongosh.as_app(APP_PROBE_JS))
         print("\n".join(lines), flush=True)
         step = next_step(drop, safe)
         if step.read_only:
@@ -141,9 +123,9 @@ class Finish:
 
     def drop_all(self) -> None:
         for c in COLLECTIONS:
-            print(self.as_root(DROP_JS, {"G_COLL": c}))
+            print(self.mongosh.as_root(DROP_JS, {"G_COLL": c}))
         print("== after")
-        print(self.as_root(COUNTS_JS))
+        print(self.mongosh.as_root(COUNTS_JS))
 
 
 def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:

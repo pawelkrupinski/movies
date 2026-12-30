@@ -31,7 +31,6 @@ from mongo import prod_ops_session  # noqa: E402
 
 TOOL = "mongo-fcv"
 WITH_PROD_MONGO = os.path.join(HERE, "with-prod-mongo.sh")
-MONGOSH_AT = os.path.join(HERE, "local-mirror", "mongosh-at.sh")
 TARGET = "9.0"
 SERVER_PREFIX = "9.0."
 CURRENT_FCV = "8.3"
@@ -108,25 +107,16 @@ def decide_outcome(raising: bool, verdict: Verdict) -> Outcome:
 
 class FcvTool:
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
-        self.env, self.runner = env, runner
-
-    def as_root(self, js: str) -> str:
-        """The last line mongosh printed as root (it prints warnings first); the tool ends with mongosh's status."""
-        command = tool_process.Command([MONGOSH_AT, self.env["MONGO_ROOT_URI"], "--quiet", "--eval", js], dict(self.env),
-                                       stderr_through=True)
-        done = self.runner.capture(command)
-        if done.code != 0:
-            raise SystemExit(done.code)
-        return prod_ops_session.last_line(done.stdout)
+        self.mongosh = prod_ops_session.Mongosh(env, runner)
 
     def run(self, raising: bool) -> int:
-        reading = parse_state(self.as_root(READ_JS))
+        reading = parse_state(self.mongosh.as_root(READ_JS))
         print(describe(reading), flush=True)
         outcome = decide_outcome(raising, decide(reading))
         print(outcome.message, file=getattr(sys, outcome.stream))
         if outcome.raise_now:
-            print(self.as_root(RAISE_JS))
-            print(f"== after: {describe(parse_state(self.as_root(READ_JS)))}")
+            print(self.mongosh.as_root(RAISE_JS))
+            print(f"== after: {describe(parse_state(self.mongosh.as_root(READ_JS)))}")
         return outcome.code
 
 
