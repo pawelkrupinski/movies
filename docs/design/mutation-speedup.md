@@ -124,3 +124,54 @@ show it. The timeouts follow the initial run's net time, 1 min 58 s here against
 probe: `report.json` statuses of the two runs' `mutation-report-identity-2of12` artifacts, compared by location, mutator and replacement
 base: 2026-12-29 run 52522408347, 110.3 min, 708 Killed
 after: 2026-12-29 run 52522420642, 91.4 min, 18 statuses differ (rejected)
+
+## Fork 1.1.2-bitcashier.12: per-test coverage runs each test alone (2026-12-30)
+
+**Why `.11`'s perTest lost 3 kills.** A local run over the three lines (fork built with a log of every test event of a
+mutant's run) showed the cause per mutant:
+
+- `FamilyScope.scala:84` (`false`, `stating.isEmpty`, `!=`): FamilyScopeSpec's suite-level `scope` memoizes the pooled
+  score. Its test "carry each film's place..." filled the memo, covering line 84; the next test, "A cluster's pooled
+  score should read a feed's copied original title...", read the memo and is the killer, but never ran line 84 itself, so
+  `.11` did not credit it and a mutant's run left it out. Fixed in the fork (below).
+- `ObservationReads.scala:67` `true`: its killer ("file nothing, allocating nothing") was selected and ran. That test's
+  allocation budget catches the mutant only while the JIT has not removed the filing's closures: it was Killed and
+  Survived in two local runs of the same build. Fixed in movies (`a6d7f25d8d`): a test counting the readers map's filings.
+- `ObservationReads.scala:154` `true` (and `:167` `false` below): equivalent mutants (`Set - x` / `Set + x` already
+  answer the set itself when nothing changes). Their "killer", "an index of searches alone", failed on
+  `ObservationReads.Untracked.trackedKeys shouldBe empty`: `Untracked` is one object for the whole JVM, the test-runner JVM
+  outlives a mutant, and an earlier mutant that made it keep a search left keys in it. Fixed in movies (`9dea9f4dd3`): the
+  test asserts the no-op reading it hands out. Both now survive in every mode: equivalent, so they are a rewrite of
+  `Readers.remove` / `Asked.add` to the bare `-` / `+` (identity code, left to an identity lane).
+
+**The fork's fix** (`89711a57`): in perTest the initial run lists a ScalaTest suite's tests and runs each as its own
+task, its own instance of the suite, so a test is credited with everything it needs alone. A file whose tests do not all
+pass alone, or that cannot be listed, runs whole and is covered as a whole file. Each tested mutant's time now goes to
+`target/stryker4s-report/mutant-timings.tsv` (`09f27876`).
+
+**identity-2of12, main `c0ea81e4a9`, fork `.12`, 2 test-runners, compile kept, back to back on the same runner lane:**
+
+| | defaults (run 52613703559) | `coverage-analysis=perTest` (52613754367) |
+|---|---|---|
+| mutant phase | 60.5 min | 58.2 min |
+| runner time in mutants (sum of `elapsed_ms`) | 120.3 min | 116.2 min |
+| of it Survived / Killed / Timeout | 77.2 / 11.4 / 31.7 min | 80.9 / 9.0 / 26.3 min |
+| statuses | 708 Killed, 92 Survived, 6 Timeout | 707 Killed, 93 Survived, 6 Timeout |
+
+One status differs: `ObservationReads.scala:167` `false`, Killed by the polluted `Untracked` above under the defaults,
+Survived under perTest -- the equivalent mutant's right answer, and the test that made it differ is fixed. The FamilyScope
+three are Killed in both. Against `.11`'s defaults (52522408347, main `04123e7319`) the defaults differ in the same two
+`ObservationReads` equivalents only.
+
+probe: `report.json` statuses of the runs' `mutation-report-identity-2of12` artifacts compared by location, mutator and replacement; "Mutation run finished! Took" in their `mutation-report.log`; `mutant-timings.tsv` summed by status
+base: 2026-12-29 run 52613703559 (defaults), 60.5 min, 120.3 runner-min
+after: 2026-12-30 run 52613754367 (perTest), 58.2 min, 116.2 runner-min, 1 status differs (the equivalent `:167`, explained above)
+
+perTest cuts little here, about 4%: Survived mutants take two thirds of the runner time and still run all their covering
+tests (FamilyScope's 22 survivors each run about 1000 resolver tests), and a Killed mutant already stops at its first
+failing test, killer first. The 17% of `.11`'s pair was mostly the global timeout: 4.0 min there against 12.6.
+
+**The 15 extra Timeouts of `.11`'s pair** are the global timeout, not perTest: it is 2 x the initial run's net time + 5 s,
+and the net time varies 3x between runners (6 min 15 s in 52522408347, 1 min 58 s in 52522420642, 2 min 35 s and 2 min 8 s
+in this pair), while a slow mutant's own tests take the same: a Survived mutant ran up to 286 s (FamilyClosure.scala:70,
+2.46x its covering tests' 116 s). Under a 4-minute timeout those became Timeouts, under 12.6 minutes they finished.
