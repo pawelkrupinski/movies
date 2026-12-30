@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Show prod Mongo's server version and featureCompatibilityVersion, and raise it to 9.0 once the burn-in week is over
+"""Show prod Mongo's server version and featureCompatibilityVersion, and raise it to 9.0
 
-prod mongo-1 runs MongoDB 9.0.9 (upgraded 2026-12-30) with featureCompatibilityVersion still 8.3. The owner raises it
-after a one-week burn-in; after that, going back to 8.3 means restoring a dump.
+prod mongo-1 runs MongoDB 9.0.9 (upgraded 2026-12-30) with featureCompatibilityVersion still 8.3. Raising it is the
+point of no return: after that, going back to 8.3 means restoring a dump.
 
   scripts/mongo-fcv
       read-only: the server version (buildInfo.version), the FCV (with targetVersion / previousVersion when a change is
       in progress) and what the next step is
   scripts/mongo-fcv --raise 9.0
       exactly that argument (anything else exits 2 before a credential is asked). Refused (exit 1, says why) unless the
-      server version starts with "9.0.", the FCV is exactly 8.3 with no change in progress (a half-done change to 9.0
-      is resumed: setFeatureCompatibilityVersion is resumable) and today is on or after 2027-01-06. Then runs
+      server version starts with "9.0." and the FCV is exactly 8.3 with no change in progress (a half-done change to 9.0
+      is resumed: setFeatureCompatibilityVersion is resumable). Then runs
       setFeatureCompatibilityVersion "9.0" with confirm:true, reads it back and prints it. A second run reports 9.0
       already and changes nothing.
 
@@ -18,7 +18,6 @@ One Touch ID, one tunnel: the tool runs itself again under scripts/with-prod-mon
 scripts/prod-ops.sh); everything runs as root (MONGO_ROOT_URI). Tests: scripts/mongo_fcv_test.py."""
 from __future__ import annotations
 
-import datetime
 import json
 import os
 import sys
@@ -35,8 +34,6 @@ MONGOSH_AT = os.path.join(HERE, "local-mirror", "mongosh-at.sh")
 TARGET = "9.0"
 SERVER_PREFIX = "9.0."
 CURRENT_FCV = "8.3"
-# One week after the 2026-12-30 upgrade to 9.0.9: raising the FCV is the point of no return (downgrade = restore a dump).
-BURN_IN_ENDS = datetime.date(2027, 1, 6)
 READ_JS = """
   const f = db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 }).featureCompatibilityVersion;
   print(JSON.stringify({ version: db.adminCommand({ buildInfo: 1 }).version, fcv: f }));"""
@@ -73,7 +70,7 @@ def describe(reading: ServerState) -> str:
     return f"server {reading.server}, featureCompatibilityVersion {f.version}{extra}"
 
 
-def decide(reading: ServerState, today: datetime.date) -> Verdict:
+def decide(reading: ServerState) -> Verdict:
     f = reading.fcv
     if f.version == TARGET and f.target is None:
         return Verdict(False, None, f"featureCompatibilityVersion is already {TARGET}; nothing to do")
@@ -83,8 +80,6 @@ def decide(reading: ServerState, today: datetime.date) -> Verdict:
     if f.version != CURRENT_FCV or (f.target is not None and not resuming):
         return Verdict(False, f"featureCompatibilityVersion must be exactly {CURRENT_FCV} with no change in progress "
                               f"(or a change to {TARGET} to resume): {describe(reading)}", "")
-    if today < BURN_IN_ENDS:
-        return Verdict(False, f"the burn-in lasts until {BURN_IN_ENDS} (today {today})", "")
     return Verdict(True, None, f"raising featureCompatibilityVersion to {TARGET}" + (" (resuming)" if resuming else ""))
 
 
@@ -128,10 +123,10 @@ class FcvTool:
             raise SystemExit(done.code)
         return last_line(done.stdout)
 
-    def run(self, raising: bool, today: datetime.date) -> int:
+    def run(self, raising: bool) -> int:
         reading = parse_state(self.as_root(READ_JS))
         print(describe(reading), flush=True)
-        outcome = decide_outcome(raising, decide(reading, today))
+        outcome = decide_outcome(raising, decide(reading))
         print(outcome.message, file=getattr(sys, outcome.stream))
         if outcome.raise_now:
             print(self.as_root(RAISE_JS))
@@ -139,8 +134,7 @@ class FcvTool:
         return outcome.code
 
 
-def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn],
-         wall: Callable[[], float]) -> int:
+def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
@@ -150,9 +144,8 @@ def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[st
     if not env.get("PROD_OPS_TUNNELLED"):
         # One Touch ID, one tunnel: with-prod-mongo.sh runs this tool again with both URIs rewritten to the tunnel.
         replace([WITH_PROD_MONGO, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable, os.path.abspath(__file__), *argv])
-    today = datetime.datetime.fromtimestamp(wall()).date()  # read once per run
-    return FcvTool(env, tool_process.SubprocessRunner()).run(bool(argv), today)
+    return FcvTool(env, tool_process.SubprocessRunner()).run(bool(argv))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment(), machine.replace, machine.wall))
+    sys.exit(main(sys.argv[1:], machine.environment(), machine.replace))

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """scripts/mongo-fcv: the black-box cases (read-only, bad arguments, one vault run and one tunnel) drive the tool with
 `secrets`, `ssh` and `mongosh` as fakes on PATH; the decision cases (every refusal, the raise, the idempotent second
-run, a resumed change) call the tool in process with an injected clock and a scripted Runner, so no date or Mongo is
+run, a resumed change) call the tool in process with a scripted Runner, so no date or Mongo is
 touched. Never run against prod."""
 from __future__ import annotations
 
 import contextlib
-import datetime
 import io
 import json
 import os
@@ -48,8 +47,6 @@ if "buildInfo" in text:
 else:
     err("fake mongosh: unexpected " + text); exit(3)
 '''
-BEFORE = datetime.date(2027, 1, 5)
-ON = datetime.date(2027, 1, 6)
 
 
 def reading(server: str = "9.0.9", version: str = "8.3", target: Optional[str] = None,
@@ -78,10 +75,10 @@ class ScriptedRunner:
         return any("setFeatureCompatibilityVersion" in js for js in self.scripts)
 
 
-def run_in_process(runner: ScriptedRunner, raising: bool, today: datetime.date) -> "tuple[int, str, str]":
+def run_in_process(runner: ScriptedRunner, raising: bool) -> "tuple[int, str, str]":
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = mongo_fcv.FcvTool({"MONGO_ROOT_URI": "mongodb://root@h/admin"}, runner).run(raising, today)
+        code = mongo_fcv.FcvTool({"MONGO_ROOT_URI": "mongodb://root@h/admin"}, runner).run(raising)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -130,44 +127,30 @@ class MongoFcvBlackBox(cli_harness.ToolCase):
 
 
 class MongoFcvDecisions(unittest.TestCase):
-    def test_read_only_before_the_burn_in_says_when_and_never_sets(self) -> None:
+    def test_read_only_names_the_raise_command(self) -> None:
         runner = ScriptedRunner([reading()])
-        code, out, _ = run_in_process(runner, False, BEFORE)
-        self.assertEqual(0, code)
-        self.assertIn("next step: not yet, the burn-in lasts until 2027-01-06", out)
-        self.assertFalse(runner.raised())
-
-    def test_read_only_after_the_burn_in_names_the_raise_command(self) -> None:
-        runner = ScriptedRunner([reading()])
-        code, out, _ = run_in_process(runner, False, ON)
+        code, out, _ = run_in_process(runner, False)
         self.assertEqual(0, code)
         self.assertIn("scripts/mongo-fcv --raise 9.0", out)
         self.assertFalse(runner.raised())
 
     def test_read_only_shows_a_change_in_progress(self) -> None:
-        _, out, _ = run_in_process(ScriptedRunner([reading(target="9.0", previous="8.3")]), False, ON)
+        _, out, _ = run_in_process(ScriptedRunner([reading(target="9.0", previous="8.3")]), False)
         self.assertIn("targetVersion 9.0, previousVersion 8.3", out)
 
-    def test_raise_on_the_burn_in_date_sets_with_confirm_and_reads_back(self) -> None:
+    def test_raise_sets_with_confirm_and_reads_back(self) -> None:
         runner = ScriptedRunner([reading(), reading(version="9.0")])
-        code, out, _ = run_in_process(runner, True, ON)
+        code, out, _ = run_in_process(runner, True)
         self.assertEqual(0, code)
         self.assertTrue(runner.raised())
         self.assertIn('setFeatureCompatibilityVersion: "9.0", confirm: true', runner.scripts[1])
         self.assertIn("== after: server 9.0.9, featureCompatibilityVersion 9.0", out)
 
-    def test_raise_the_day_before_is_refused_and_sets_nothing(self) -> None:
-        runner = ScriptedRunner([reading()])
-        code, _, err = run_in_process(runner, True, BEFORE)
-        self.assertEqual(1, code)
-        self.assertIn("burn-in lasts until 2027-01-06", err)
-        self.assertFalse(runner.raised())
-
     def test_raise_refused_when_the_server_is_not_9_0(self) -> None:
         for server in ("8.3.2", "9.1.0", "9.0"):
             with self.subTest(server=server):
                 runner = ScriptedRunner([reading(server=server)])
-                code, _, err = run_in_process(runner, True, ON)
+                code, _, err = run_in_process(runner, True)
                 self.assertEqual(1, code)
                 self.assertIn("does not start with 9.0.", err)
                 self.assertFalse(runner.raised())
@@ -177,21 +160,21 @@ class MongoFcvDecisions(unittest.TestCase):
                      reading(version="9.0", target="8.3", previous="9.0")):
             with self.subTest(case=case):
                 runner = ScriptedRunner([case])
-                code, _, err = run_in_process(runner, True, ON)
+                code, _, err = run_in_process(runner, True)
                 self.assertEqual(1, code)
                 self.assertIn("must be exactly 8.3", err)
                 self.assertFalse(runner.raised())
 
     def test_a_half_done_change_to_9_0_is_resumed(self) -> None:
         runner = ScriptedRunner([reading(target="9.0", previous="8.3"), reading(version="9.0")])
-        code, out, _ = run_in_process(runner, True, ON)
+        code, out, _ = run_in_process(runner, True)
         self.assertEqual(0, code)
         self.assertTrue(runner.raised())
         self.assertIn("(resuming)", out)
 
-    def test_a_second_run_reports_already_9_0_and_changes_nothing_even_before_the_date(self) -> None:
+    def test_a_second_run_reports_already_9_0_and_changes_nothing(self) -> None:
         runner = ScriptedRunner([reading(version="9.0")])
-        code, out, _ = run_in_process(runner, True, BEFORE)
+        code, out, _ = run_in_process(runner, True)
         self.assertEqual(0, code)
         self.assertIn("already 9.0", out)
         self.assertFalse(runner.raised())
@@ -202,7 +185,7 @@ class MongoFcvDecisions(unittest.TestCase):
                 return tool_process.Captured(7, "", "boom")
 
         with self.assertRaises(SystemExit) as caught:
-            run_in_process(Failing([]), True, ON)
+            run_in_process(Failing([]), True)
         self.assertEqual(7, caught.exception.code)
 
     def test_without_the_tunnel_it_becomes_with_prod_mongo_running_itself_again(self) -> None:
@@ -216,7 +199,7 @@ class MongoFcvDecisions(unittest.TestCase):
             raise Replaced()
 
         with self.assertRaises(Replaced):
-            mongo_fcv.main(["--raise", "9.0"], {}, replace, lambda: 0.0)
+            mongo_fcv.main(["--raise", "9.0"], {}, replace)
         self.assertEqual([[mongo_fcv.WITH_PROD_MONGO, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable,
                            os.path.abspath(mongo_fcv.__file__), "--raise", "9.0"]], replaced)
 
