@@ -62,7 +62,12 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
       // Film B's own resolution now (wrongly) lands on the SAME tmdbId A already holds,
       // carrying a `Tmdb` slot along with it — the shape a real resolution takes.
       val wrongMatch = SourceData(title = Some(titleA), synopsis = Some("actually A's film"))
-      repository.upsert(titleB, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId)), data = Map(Tmdb -> wrongMatch)))
+      // The refusal is an ERROR an operator acts on (infra's WorkerErrorLogRate): the film is stuck unresolved until the holder is sorted out.
+      val refused = _root_.tools.LogCapture.errorsThisThread(classOf[services.movies.MongoMovieRepository].getName) { // the repository's logger, shared by its write parts
+        repository.upsert(titleB, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId)), data = Map(Tmdb -> wrongMatch)))
+      }
+      refused.size shouldBe 1
+      refused.head should include (s"refused: another document already holds its key or its tmdbId=$sharedTmdbId — the film keeps its previous document")
 
       withClue("the colliding write must not set tmdbId on B: ") {
         repository.findByIdChecked(FilmId(idB)).answered.flatMap(_.record.tmdbId) shouldBe None
