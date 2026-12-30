@@ -18,6 +18,7 @@ from pre_push_hook.plan import pre_push_plan as planning
 from pre_push_hook import pre_push_push as pushed
 from pre_push_hook import pre_push_reuse as reuse
 from pre_push_hook import pre_push_steps as steps
+from pre_push_hook import pre_push_streams as streams
 from pre_push_hook import pre_push_tree as where
 from pre_push_hook.pre_push_names import GIT_VARIABLES
 from pre_push_hook.plan.pre_push_repo import Recorded, Repo, Say, Terminal
@@ -385,7 +386,7 @@ class Run:
         self.starter.cwd = cwd
         loop = self.check_loop(cwd)
         self.say.log(steps.run_banner(self.checks, self.paths))
-        running.run_all(loop, self.checks, self.env.get("PREPUSH_SKIP", "").split())
+        streams.run_checks(loop, self.checks, self.env.get("PREPUSH_SKIP", "").split(), bool(self.env.get("PREPUSH_SERIAL")))
         return self.verdict(loop, key)
 
     def check_loop(self, cwd: str) -> running.Loop:

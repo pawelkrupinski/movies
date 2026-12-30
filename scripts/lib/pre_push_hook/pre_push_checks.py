@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Union
@@ -50,11 +51,22 @@ def no_names() -> List[str]:
     return []
 
 
+def no_variables() -> Dict[str, str]:
+    return {}
+
+
+def no_processes() -> List["subprocess.Popen[bytes]"]:
+    return []
+
+
 class Starter(Protocol):
     """What the check loop calls: a check by name, its status."""
     state: Dict[str, Value]
 
-    def start(self, check: str, env: Optional[Mapping[str, str]] = None, output: Optional[str] = None) -> int: ...
+    def begin(self, check: str, env: Optional[Mapping[str, str]] = None,
+              output: Optional[str] = None) -> "Optional[subprocess.Popen[bytes]]": ...
+
+    def stop_all(self) -> None: ...
 
 
 @dataclass
@@ -68,21 +80,36 @@ class Processes:
     state_file: str
     names: Sequence[str] = tuple(registry.CHECKS)
     state: Dict[str, Value] = field(default_factory=no_state)
+    spawned: List["subprocess.Popen[bytes]"] = field(default_factory=no_processes)
 
-    def start(self, check: str, env: Optional[Mapping[str, str]] = None, output: Optional[str] = None) -> int:
-        """The check's status; its stdout and stderr this process's, or both into `output`."""
+    def begin(self, check: str, env: Optional[Mapping[str, str]] = None,
+              output: Optional[str] = None) -> "Optional[subprocess.Popen[bytes]]":
+        """The check started, its stdout and stderr this process's, or both into `output`; None for a name no check holds.
+        The state is written whole, the same text every time, before each (checks side by side never see it half written)."""
         if check not in self.names:
-            return UNKNOWN
+            return None
         self.files.replace_text(self.state_file, json.dumps(self.state))
-        return self.started(self.argv(check, output), dict(self.env, **(env or {})))  # the check's own variables over the run's
+        process = self.started(self.argv(check, output), dict(self.env, **(env or {})))  # the check's own variables over the run's
+        self.spawned.append(process)
+        return process
+
+    def stop_all(self) -> None:
+        """Every check this run started and that still lives ended (TERM, KILL after ten seconds): the run is over."""
+        for process in self.spawned:
+            if process.poll() is None:
+                machine.send(process.pid, 15)
+        for process in self.spawned:
+            if not machine.waited(process, 10.0):
+                machine.send(process.pid, 9)
+                machine.waited(process, None)
 
     def argv(self, check: str, output: Optional[str]) -> List[str]:
         script = f"{os.path.dirname(self.hook)}/../pre_push.py"
         argv = tool_python.isolated(script, self.hook, "--check", check, self.state_file)
         return into(output, argv) if output else list(argv)
 
-    def started(self, argv: Sequence[str], env: MutableMapping[str, str]) -> int:
-        return machine.status(argv, cwd=self.cwd, env=env)
+    def started(self, argv: Sequence[str], env: MutableMapping[str, str]) -> "subprocess.Popen[bytes]":
+        return machine.spawn(argv, machine.Ran(self.cwd, env))
 
 
 @dataclass
@@ -99,15 +126,19 @@ class Loop:
     baseline: str = ""         # the known-red baseline's text, "" for none
     base_commit: str = ""
     temp_roots: List[str] = field(default_factory=no_names)
+    captured: bool = False     # every check's output kept and said whole when it ends: this loop runs beside another
+    extra_env: Dict[str, str] = field(default_factory=no_variables)  # what each check of this loop gets beside the run's own
     failed: List[str] = field(default_factory=no_names)
     stalled: List[str] = field(default_factory=no_names)
     known: List[str] = field(default_factory=no_names)
 
 
-def watchdog(loop: Loop, check: str, stall: str, progress: str) -> Optional["machine.Process[bytes]"]:
+def watchdog(loop: Loop, check: str, stall: str, progress: str, root: int) -> Optional["machine.Process[bytes]"]:
+    """The stall watchdog over `root`'s descendants: the check's own process, so a check running beside another is judged by
+    its own CPU and a stall ends its own tree alone."""
     if not loop.files.is_file(loop.stall_watch):
         return None
-    return machine.spawn(["bash", loop.stall_watch, "watch", str(machine.own_pid()), loop.stall_seconds, check,
+    return machine.spawn(["bash", loop.stall_watch, "watch", str(root), loop.stall_seconds, check,
                           stall, progress, loop.tmp], machine.Ran(loop.cwd, loop.env, None, machine.QUIET))
 
 
@@ -182,15 +213,26 @@ def stalled(loop: Loop, check: str, took: int, ended: float, note: str) -> None:
     step_mark(loop, check, "END", ended, "STALLED")
 
 
+def finished(process: "Optional[subprocess.Popen[bytes]]") -> int:
+    """The check's status once it ends; UNKNOWN for a name no module holds (no process)."""
+    if process is None:
+        return UNKNOWN
+    machine.waited(process, None)
+    return process.returncode
+
+
 def run_one(loop: Loop, check: str) -> None:
     started = machine.monotonic()
     step_mark(loop, check, "START", machine.wall())
     stall, progress = f"{loop.tmp}/stalled.{check}", f"{loop.tmp}/progress.{check}"
-    marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop)}
-    dog = watchdog(loop, check, stall, progress)
-    output = f"{loop.tmp}/output.{check}" if loop.baseline else None  # captured only under a known-red baseline, which reads it
+    marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop),
+             **loop.extra_env}
+    # captured under a known-red baseline, which reads it, and beside another loop, whose lines must not interleave
+    output = f"{loop.tmp}/output.{check}" if loop.baseline or loop.captured else None
     loop.say.flush()
-    code = loop.checks.start(check, env=marks, output=output)
+    process = loop.checks.begin(check, env=marks, output=output)
+    dog = watchdog(loop, check, stall, progress, process.pid) if process is not None else None
+    code = finished(process)
     replayed(loop, output)
     took = int(machine.monotonic() - started)
     settle(loop, check, code, took, machine.wall(), stall, output)

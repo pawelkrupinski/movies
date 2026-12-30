@@ -313,7 +313,7 @@ nothing changes (2026-10-27: every land failed on main's own breakage, the fix i
 
 REUSE: a push of a tree that already passed -- same tree, base, changed paths, hook, red-gate state and PREPUSH_SKIP --
 skips the path checks (THE REUSE, below; the key kept in ~/.cache/kinowo-prepush). Anything different runs them all.
-PREPUSH_NO_REUSE=1 runs them regardless.
+PREPUSH_NO_REUSE=1 runs them regardless. THE CHECKS RUN SIDE BY SIDE in three streams (JVM, script self-tests, the rest); PREPUSH_SERIAL=1 in turn (pre_push_streams.py).
 
 NO STEP HANGS: each check runs under a no-progress bound (scripts/stall-watch): no CPU in the hook's processes, no
 log written in its temp dir and no progress from scripts/sbt-warm (KINOWO_PROGRESS_FILE: a kept sbt server's work is
