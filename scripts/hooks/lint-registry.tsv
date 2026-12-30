@@ -420,3 +420,4 @@ scrapers:clients.bridlington.BridlingtonForumParseEdgesSpec	test/resources/fixtu
 scrapers:clients.eventscalendar.EventsCalendarParseEdgesSpec	test/resources/fixtures/events-calendar/*
 scrapers:clients.helios.HeliosRestOnlyEdgesSpec	test/resources/fixtures/helios/rest-enrichment/*
 scrapers:services.cinemas.uk.SpektrixParseEdgesSpec	test/resources/fixtures/spektrix/system.spektrix.com/ica/*
+worker:tools.LoggingContextResetsAreExclusiveSpec	*/src/*/*.scala
