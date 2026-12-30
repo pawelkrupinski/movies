@@ -31,12 +31,15 @@ class RequestHeaderSizeSpec extends AnyFlatSpec with Matchers {
       // a 431 would be the fetch's HttpStatusException
       new tools.RealHttpFetch().get(s"http://127.0.0.1:${server.httpPort.get}/", Map("Cookie" -> cookie)) shouldBe "ok"
     } finally {
-      server.stop()
-      // `Server.stop` shuts logback down for the whole test JVM; put logback.xml back
-      // so the specs that run after this one (LogbackConfigSpec) see the real config.
-      val logback = LoggerFactory.getILoggerFactory.asInstanceOf[LoggerContext]
-      logback.reset()
-      new ContextInitializer(logback).autoConfig()
+      // `Server.stop` shuts logback down for the whole test JVM, and the reset detaches every LogCapture hub: exclusively,
+      // so no other suite's capture is mid-run (it lost the lines logged after the reset: MongoUserRepositoriesUnreachableSpec).
+      // Put logback.xml back so the specs that run after this one (LogbackConfigSpec) see the real config.
+      tools.LogCapture.exclusively {
+        server.stop()
+        val logback = LoggerFactory.getILoggerFactory.asInstanceOf[LoggerContext]
+        logback.reset()
+        new ContextInitializer(logback).autoConfig()
+      }
     }
   }
 }
