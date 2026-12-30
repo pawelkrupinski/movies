@@ -156,6 +156,30 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     after.service.reasonsFor(after.service.inputs(movie)) shouldBe Seq(ShareCardReason.Backfill)
   }
 
+  it should "name a template bump after a restart from the card's version on disk, and a film with no poster by its posterless card" in {
+    val before = new Rig
+    val movie  = film()
+    val inputs = before.service.inputs(movie)
+    before.service.render(inputs.copy(template = inputs.template - 1), Seq(ShareCardReason.NewFilm))
+    val after = new Rig(store = before.store)
+    after.service.reasonsFor(after.service.inputs(movie)) shouldBe Seq(ShareCardReason.Template)
+
+    val bare = new Rig
+    val noPoster = bare.service.inputs(movie).copy(posterUrls = Nil)
+    bare.service.render(noPoster, Seq(ShareCardReason.NewFilm))
+    new Rig(store = bare.store).service.reasonsFor(noPoster) shouldBe Seq(ShareCardReason.Backfill)
+  }
+
+  it should "say in its render line which of the details moved" in {
+    val rig    = new Rig
+    val movie  = film()
+    rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
+    val lines  = _root_.tools.LogCapture.capture(classOf[ShareCardService].getName)(
+      rig.service.render(rig.service.inputs(movie.copy(synopsis = Some("Another synopsis"))), Seq(ShareCardReason.Details))
+    ).map(_.getFormattedMessage)
+    lines.filter(_.startsWith("share card:")).map(_.split(" — ", 2)(1)) shouldBe Seq("details(synopsis)")
+  }
+
   "current" should "keep the card a film had while the card for its new inputs renders, then switch" in {
     val rig   = new Rig
     val movie = film()
