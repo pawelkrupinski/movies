@@ -70,4 +70,16 @@ class RetryingHttpFetchSpec extends AnyFlatSpec with Matchers {
     an[HttpStatusException] should be thrownBy retrying(wire).postReply(url, "{}", "application/json")
     posts.get shouldBe 2
   }
+
+  // ERROR when the retries are exhausted: someone must act on it, so its text is asserted (the call, the failure, the URL masked).
+  "a call whose retries ran out" should "say at ERROR which GET failed, how, with its URL masked and a missing message named" in {
+    val log    = ClassLog.named("tools.RetryWithBackoff")
+    val signed = s"https://retry-error-${java.util.UUID.randomUUID()}.test/x?api_key=SECRET"
+    val shown  = RedactedUrl(signed)
+    def errors(failure: String => Throwable): List[String] =
+      log.addedBy("retry-error-")(scala.util.Try(retrying(failing(10, failure)).get(signed))).collect { case ("error", line) => line }
+    errors(_ => new HttpTimeoutException(null)) shouldBe List(s"GET $shown failed after 3 attempts: HttpTimeoutException: null")
+    errors(u => new HttpTimeoutException(s"no answer from $u")) shouldBe
+      List(s"GET $shown failed after 3 attempts: HttpTimeoutException: no answer from $shown")
+  }
 }

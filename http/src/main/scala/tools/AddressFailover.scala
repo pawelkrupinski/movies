@@ -53,7 +53,7 @@ final class AddressFailover(clock: Clock, val mode: FailoverMode, remember: Dura
 
   private def held[K, V]: com.github.benmanes.caffeine.cache.Cache[K, V] =
     BoundedCache.ofSize(AddressFailover.MostHostsHeld)
-      .expireAfterWrite(if remember.compareTo(cacheFor) >= 0 then remember else cacheFor)
+      .expireAfterWrite(Seq(remember, cacheFor).max)
       .ticker(() => clock.millis() * 1000000L).build[K, V]()
 
   /** How many lookups are held, the expired let go first: what bounds the failover's memory. */

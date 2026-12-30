@@ -50,6 +50,12 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
     AddressOrder.anyUntried(Seq(a, c), failures.get, at, remember) shouldBe true
   }
 
+  "RememberingDetailFetch.replay" should "answer with the remembered reply, or throw the permanent status as a GET's" in {
+    RememberingDetailFetch.replay("https://a.test/x", Right(HttpReply("body"))) shouldBe HttpReply("body")
+    val gone = the[HttpStatusException] thrownBy RememberingDetailFetch.replay("https://a.test/x", Left(404))
+    (gone.code, gone.method, gone.url) shouldBe ((404, "GET", "https://a.test/x"))
+  }
+
   "RememberingDetailFetch.toRemember" should "keep a body and a permanent failure, and nothing else" in {
     RememberingDetailFetch.toRemember(Right(HttpReply("body"))) shouldBe Some(Right(HttpReply("body")))
     RememberingDetailFetch.toRemember(Left(new HttpStatusException(404, "GET", "u", None))) shouldBe Some(Left(404))

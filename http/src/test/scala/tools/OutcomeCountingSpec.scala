@@ -238,4 +238,17 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
     page shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
+
+  // Someone must act on a source answering a page where JSON was asked: ERROR, naming the URL masked (CLAUDE.md, Log levels).
+  it should "say at ERROR, with the URL masked, that a page answered where JSON was asked, and record it as the end of the note" in {
+    val seen    = mutable.ListBuffer.empty[String]
+    val counting = new OutcomeCounting((o: String) => { seen += o; () })
+    val url     = s"https://unexpected-content-${java.util.UUID.randomUUID()}.test/x?api_key=SECRET"
+    var ended   = false
+    val lines   = ClassLog.of(classOf[OutcomeCounting]).addedBy("unexpected-content-")({ ended = counting.noteUnexpectedContent(url) })
+    ended shouldBe true
+    seen.toList shouldBe List(HttpOutcome.UnexpectedContent)
+    lines.map(_._1) shouldBe List("error")
+    lines.head._2 should (startWith ("HTTP https://unexpected-content-") and endWith ("answered a page where JSON was asked (unexpected content)") and not include "SECRET")
+  }
 }

@@ -35,6 +35,8 @@ class SmallSurvivorsSpec extends AnyFlatSpec with Matchers {
     StickyShardHttpFetch.hostAndPath("https://a.test/x/y?q=1#top") shouldBe "a.test/x/y"
     StickyShardHttpFetch.hostAndPath("https://a.test") shouldBe "a.test"
     StickyShardHttpFetch.hostAndPath("not a url") shouldBe "not a url"
+    StickyShardHttpFetch.hostAndPath("/only/a/path?q=1") shouldBe "/only/a/path"
+    StickyShardHttpFetch.hostAndPath("mailto:a@b.test") shouldBe ""      // an opaque URI names neither a host nor a path
   }
 
   "a read outcome" should "say whether it failed, and how it reads in a log line" in {

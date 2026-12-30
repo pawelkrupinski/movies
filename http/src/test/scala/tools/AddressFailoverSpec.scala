@@ -39,6 +39,24 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  it should "hold a lookup for the longer of the cache time and the memory of failures" in {
+    def heldAfterFiveSeconds(remember: Long, cacheFor: Long): Long = {
+      val clock    = new MutableClock(t0)
+      val failover = new AddressFailover(clock, FailoverMode.Active, java.time.Duration.ofSeconds(remember), java.time.Duration.ofSeconds(cacheFor))
+      failover.lookup("a.example", policy, both)
+      clock.setTo(t0.plusSeconds(5))
+      failover.heldLookups
+    }
+    heldAfterFiveSeconds(remember = 1, cacheFor = 10) shouldBe 1
+    thePoint {
+      heldAfterFiveSeconds(remember = 10, cacheFor = 1) shouldBe 1
+    }
+  }
+
+  "the JDK resolver provider" should "be named for the failover" in {
+    new FailoverAddressResolverProvider().name() shouldBe "kinowo-address-failover"
+  }
+
   "connectFailed" should "say no address is left once every one has failed, so a host down everywhere is not asked again" in {
     val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)

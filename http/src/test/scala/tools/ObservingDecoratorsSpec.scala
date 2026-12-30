@@ -60,6 +60,12 @@ class ObservingDecoratorsSpec extends AnyFlatSpec with Matchers {
       s"GET https://a.test/down ${Failure(refused)}")
   }
 
+  it should "tell its listener a GET with headers as a GET" in {
+    val heard = new Heard
+    new ReplyTap(Wire, heard).get("https://a.test/h", Map("h" -> "v")) shouldBe "page https://a.test/h"
+    heard.replies.toList shouldBe List(s"GET https://a.test/h ${Success("page https://a.test/h")}")
+  }
+
   it should "pass a byte read untapped" in {
     val heard = new Heard
     new String(new ReplyTap(Wire, heard).getBytes("https://a.test/b"), "UTF-8") shouldBe "page https://a.test/b"

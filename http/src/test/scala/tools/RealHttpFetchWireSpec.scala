@@ -60,4 +60,22 @@ class RealHttpFetchWireSpec extends AnyFlatSpec with Matchers {
       a[CompletionException] should be thrownBy http.getAsync(closed + "-async").join()
     }
   }
+
+  it should "be logged naming the verb that was sent, whichever way it was asked" in {
+    val log    = ClassLog.of(classOf[RealHttpFetch])
+    def said(verb: String, ask: String => Any): Boolean = {
+      val url = s"http://127.0.0.1:1/${UUID.randomUUID()}"
+      scala.util.Try(ask(url))
+      val lines = log.about(url)   // every thread: an async read logs its failure on the pool that ran it
+      lines.exists { (level, line) => level == "warn" && line.startsWith(s"HTTP $verb $url") }
+    }
+    said("GET", http.get(_)) shouldBe true
+    said("GET", http.getReply(_, Map.empty)) shouldBe true
+    said("GET", url => http.getAsync(url).join()) shouldBe true
+    said("POST", http.post(_, "b", "text/plain")) shouldBe true
+    said("POST", http.post(_, "b", "text/plain", Map("X" -> "y"))) shouldBe true
+    thePoint {
+      said("POST", http.postReply(_, "b", "text/plain")) shouldBe true
+    }
+  }
 }
