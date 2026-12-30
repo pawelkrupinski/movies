@@ -2,7 +2,7 @@ package tools
 
 import java.io.IOException
 
-import clients.tools.FailingHttpFetch
+import clients.tools.{FailingHttpFetch, HeaderRecordingFetch, ScriptedByMethodHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ratchets.testsupport.ThePoint.thePoint
@@ -11,30 +11,24 @@ import ratchets.testsupport.ThePoint.thePoint
  *  misuse says, the JVM option a child process is started with, the legs of the proxy-first chain. */
 class HttpDefaultsSpec extends AnyFlatSpec with Matchers {
 
-  private final class PlainFetch extends HttpFetch {
-    def get(url: String): String                                                 = "plain"
-    override def get(url: String, headers: Map[String, String]): String         = s"with ${headers.keys.mkString(",")}"
-    def post(url: String, body: String, contentType: String): String            = "posted"
-  }
-
-  "a fetch's default reply" should "ask with the headers only when there are some" in {
-    val fetch = new PlainFetch
-    fetch.getReply("https://a.test/", Map.empty).body shouldBe "plain"
+  "a fetch's default reply" should "ask with the headers it was given" in {
+    val fetch = new HeaderRecordingFetch("leaf")
+    fetch.getReply("https://a.test/", Map.empty).body shouldBe "leaf"
+    fetch.getReply("https://a.test/", Map("X-Tenant" -> "t")).body shouldBe "leaf"
     thePoint {
-      fetch.getReply("https://a.test/", Map("X-Tenant" -> "t")).body shouldBe "with X-Tenant"
+      fetch.headersSeen shouldBe Seq(Map.empty, Map("X-Tenant" -> "t"))
     }
   }
 
   "a default POST with headers" should "pass the header-less one through, and refuse headers it cannot send, naming itself and the URL" in {
-    val fetch = new PlainFetch
+    val fetch = new ScriptedByMethodHttpFetch(_ => "got", (_, _) => "posted")
     fetch.post("https://a.test/", "b", "text/plain", Map.empty) shouldBe "posted"
     the[UnsupportedOperationException] thrownBy fetch.post("https://a.test/", "b", "text/plain", Map("h" -> "v")) should have message
-      "PlainFetch does not send POST headers (url=https://a.test/)"
+      "ScriptedByMethodHttpFetch does not send POST headers (url=https://a.test/)"
   }
 
   "a get-only fetch" should "refuse a POST, naming the URL" in {
-    val fetch = new GetOnlyHttpFetch { def get(url: String): String = "x" }
-    the[UnsupportedOperationException] thrownBy fetch.post("https://a.test/p", "b", "text/plain") should have message
+    the[UnsupportedOperationException] thrownBy new ScriptedByUrlHttpFetch(_ => "x").post("https://a.test/p", "b", "text/plain") should have message
       "GetOnlyHttpFetch does not implement post (url=https://a.test/p)"
   }
 
