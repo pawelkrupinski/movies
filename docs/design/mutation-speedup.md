@@ -191,6 +191,37 @@ probe: `mutant-timings.tsv` of a `--timeout-scope per-mutant` identity-2of12 run
 base: 2026-12-29 run 52613703559 (global timeout 5 min 15 s), 60.5 min, 120.3 runner-min, 6 Timeout
 after: not yet measured -- run 52631079443 (per-mutant, factor 3) lost its runner twice on ci-runner (attempt 1 at 46 min, attempt 2 at 21 min, beside the full run's `mutation (http)` lost the same minute), so no full-shard comparison exists and the default stays `global`
 
+## Per-mutant timeout: the constant floor measured (2026-12-30)
+
+The per-mutant bound is `factor x expected_ms + 5 s` (never past the global timeout). Both identity-2of12 `mutant-timings.tsv`
+files available (default run 52613703559 and perTest run 52613754367, 806 mutants each, 708 / 707 Killed, 92 / 93 Survived,
+6 Timeout) say which constant keeps every Killed and Survived mutant under the bound, per factor (`elapsed_ms - factor x
+expected_ms`, the largest of the Killed and Survived rows):
+
+| factor | constant needed, run 52613703559 | constant needed, run 52613754367 |
+|---|---|---|
+| 2 | 53.0 s (FamilyClosure.scala:70) | 64.1 s |
+| 3 | 2.03 s (NumeralMeasures.scala:44, 2767 ms against 246 expected: the first mutant's cold JVM) | 0.025 s |
+| 4 | 1.78 s | 0.020 s |
+
+So the floor is **factor 3, constant 5 s**, which the fork already has: it needs at most 2.03 s, a 2.5x margin, and the
+second run needs 25 ms. Factor 2 would need 53-64 s of constant, which no fast mutant should carry. The largest ratio among Killed and Survived rows here is 24x (ObservationReads.scala:120, 554 ms against 23 ms), 
+which the 5 s constant holds with 9x to spare. The 6 Timeouts are the same mutants in both runs (ObservationReads :83 and :89,
+FamilyClosure :60 and :61); their per-mutant bound is 3 x 2.9 s + 5 s = 13.8 s and, for FamilyClosure, above the global one.
+No constant-floor knob is needed in the fork.
+
+probe: python3 over both runs' `target/stryker4s-report/mutant-timings.tsv`, max of `elapsed_ms - factor x expected_ms` over Killed and Survived rows
+base: 2026-12-30 runs 52613703559 and 52613754367, factor 3 needs 2029 ms and 25 ms of constant against the fork's 5000 ms
+after: 2026-12-30 run 52702811485 (`timeout-scope=per-mutant`, otherwise defaults, fork .12, head f7b11f5764), mutation job 71 min wall, stryker 52.8 min against 60.5 min of the default run; 806 mutants matched one to one, 805 statuses identical, 6 Timeout both (the same mutants: ObservationReads :83 / :89 now end at 14 s, not 316 s; FamilyClosure :60 / :61 at 249 s), no Killed or Survived mutant became Timeout; the one difference is ObservationReads.scala:167 `false` Killed -> Survived, the equivalent mutant the perTest section above explains (2.0 s, a Survived verdict, no timeout). Not the default: the counter-evidence below falsified it.
+
+**Counter-evidence: the constant depends on the code, so it is not global (2026-12-30).** `timeout-scope` stays off. On a
+sibling repository's shard of HTTP-client code, the same bound turned 4 Survived mutants into Timeouts, and a Timeout counts as
+detected, so the gate would lose those survivors: a slow-failing path waits out its client's own timeout, far past 3x the covering
+tests' initial time plus the constant. Its figures are that repository's and are not repeated here.
+
+The next test is a same-commit A/B (defaults vs per-mutant, one dispatch pair) on a movies shard that makes HTTP calls (the http
+module or a scraper shard); any Survived -> Timeout fails it, and a turn-on, if any, is per module from its own timings.
+
 ## Batching mutants: not built (2026-12-30)
 
 Design: switch several mutants on in one test run when their covering test sets are disjoint, run the union of those
