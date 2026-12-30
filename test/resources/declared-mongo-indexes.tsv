@@ -1,0 +1,44 @@
+# Every Mongo index main code declares: collection, index name, the main source declaring it. scripts/mongo-indexes flags a prod
+# index absent here as UNDECLARED, and refuses to hide or drop one present here. scripts/mongo_indexes_test.py holds this file to
+# the code: each source exists, still creates indexes, names the index's fields, and no main source creates indexes unlisted.
+# Prod indexes absent on purpose (orphans to drop 2027-01-06): cinema_scrapes.scrapedAt_1, identity_listings.scrapedAt_1,
+# cinema_scrapes.lastBarren.at_1, identity_listings.lastBarren.at_1, movies.title_1_year_1, identity_traces.{rules,film,blocker}_1
+# (the last three live on the local mirror only: scripts/local-mirror/mirror-indexes.js), tasks.deletedAt_1 (a TTL index in
+# `kinowo` no code declares).
+authExchangeCodes	issuedAt_1	web/src/main/scala/services/auth/MongoAuthExchangeCodeStore.scala
+detail_cache	expireAt_1	common/src/main/scala/services/MongoCachingDetailFetch.scala
+facebook_fetches	fetchedAt_1	common/src/main/scala/services/facebook/FacebookFetches.scala
+facebook_rescrapes	country_1_kind_1_enqueuedAt_1_notBefore_1	worker/src/main/scala/services/sharecards/MongoFacebookRescrapeStore.scala
+freshness	kind_1__id_1	worker/src/main/scala/services/freshness/FreshnessStore.scala
+identity_film_ids	counter_1	identity/src/main/scala/services/identity/FilmIdCounters.scala
+identity_history	at_1	worker/src/main/scala/services/tmdb/IdentityHistory.scala
+identity_history	kind_1_at_1	worker/src/main/scala/services/tmdb/IdentityHistory.scala
+identity_history	kind_1_id_1_at_1	worker/src/main/scala/services/tmdb/IdentityHistory.scala
+identity_retained	expiredAt_1_updatedAt_1	worker/src/main/scala/services/tmdb/RetainedListings.scala
+identity_staging	expireAt_1	identity/src/main/scala/services/identity/staging/IdentityStaging.scala
+identity_traces	family_1	identity/src/main/scala/services/identity/IdentityTraceStore.scala
+movie_slots	filmId_1	common/src/main/scala/services/movies/SlotKeyed.scala
+movie_slots	listingKey_1	common/src/main/scala/services/movies/SlotKeyed.scala
+movies	key_1	common/src/main/scala/services/movies/MovieIndexes.scala
+movies	tmdbId_1	common/src/main/scala/services/movies/MovieIndexes.scala
+movies	updatedAt_1	common/src/main/scala/services/movies/MovieIndexes.scala
+omdb_attempts	at_1	worker/src/main/scala/services/enrichment/OmdbAttemptStore.scala
+resolve_filmweb	at_1	worker/src/main/scala/services/resolution/ResolutionStore.scala
+resolve_imdb	at_1	worker/src/main/scala/services/resolution/ResolutionStore.scala
+resolve_mc	at_1	worker/src/main/scala/services/resolution/ResolutionStore.scala
+resolve_rt	at_1	worker/src/main/scala/services/resolution/ResolutionStore.scala
+scheduled_runs	claimedAt_1	worker/src/main/scala/services/schedule/ScheduledRunStore.scala
+scrape_chunk_pages	at_1	worker/src/main/scala/services/tasks/ChunkPageMemo.scala
+scrape_chunks	cinema_1_runId_1	worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala
+scrape_chunks	storedAt_1	worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala
+scrape_runs	createdAt_1	worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala
+screenings	filmId_1	common/src/main/scala/services/movies/SlotKeyed.scala
+screenings	listingKey_1	common/src/main/scala/services/movies/SlotKeyed.scala
+tasks	dedupKey_1	common/src/main/scala/services/tasks/MongoTaskQueue.scala
+tasks	state_1_leaseExpiresAt_1	common/src/main/scala/services/tasks/MongoTaskQueue.scala
+tasks	state_1_submittedAt_1	common/src/main/scala/services/tasks/MongoTaskQueue.scala
+uptimeBuckets	bucket_1	common/src/main/scala/services/UptimeMonitor.scala
+uptimeBuckets	service_1_bucket_1	common/src/main/scala/services/UptimeMonitor.scala
+uptimeServiceTags	service_1	common/src/main/scala/services/ServiceTags.scala
+userStates	userId_1	web/src/main/scala/services/users/UserStateRepository.scala
+users	id_1	web/src/main/scala/services/users/UserRepository.scala

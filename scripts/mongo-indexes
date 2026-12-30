@@ -1,0 +1,4 @@
+#!/bin/sh
+# Purpose: List prod Mongo's indexes with their usage and flag undeclared ones; hide, unhide or drop an unused one
+# The name its callers run: mongo_indexes.py beside it is the tool, its header (`--help`) says what it does.
+exec python3 -B "$(dirname "$0")/mongo_indexes.py" "$@"
