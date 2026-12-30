@@ -56,7 +56,8 @@ from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 USAGE = ("usage: stall-watch.sh watch <root pid> <seconds> <label> <stalled file> [<progress file>] [<dir>]")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-report.sh")
 KILL_AFTER = 20  # half-second checks between TERM and KILL: ten seconds
-ENDING_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # what its caller ends it with
+ENDING_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGALRM)  # what its caller ends it with, and `stop_again`
+STOP_AGAIN_AFTER = 0.01  # seconds: past the deallocator that swallowed the stop
 
 
 def newer_than(files: Files, path: str, mark: float) -> bool:
@@ -77,6 +78,15 @@ def log_written(files: Files, directory: str, mark: float) -> bool:
 
 def stop(signum: int, frame: Optional[FrameType]) -> None:
     raise SystemExit(0)
+
+
+def stop_again(ignored: "sys.UnraisableHookArgs") -> None:
+    """A stop that landed while Python deallocated an object is ignored there, and the watchdog would watch on: it is
+    delivered once more, as SIGALRM. Any other ignored exception is reported as always."""
+    if issubclass(ignored.exc_type, SystemExit):
+        signal.setitimer(signal.ITIMER_REAL, STOP_AGAIN_AFTER)
+    else:
+        sys.__unraisablehook__(ignored)
 
 
 @dataclass(frozen=True)
@@ -213,6 +223,7 @@ def watch_loop(w: Watch, mark: str) -> None:
 
 def end_on_signals() -> None:
     """The watchdog ends (through its finally clauses) on each of ENDING_SIGNALS."""
+    sys.unraisablehook = stop_again
     for signum in ENDING_SIGNALS:
         signal.signal(signum, stop)
 

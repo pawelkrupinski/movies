@@ -283,6 +283,31 @@ class StallWatchTest(cli_harness.ToolCase):
             self.assertIn("scripts/stall-watch.sh watch <root pid> <seconds> <label> <stalled file>", done.stdout)
 
 
+class SwallowedStopTest(unittest.TestCase):
+    """Python ignores an exception raised while an object is being deallocated, the stop's SystemExit too."""
+
+    def test_a_term_landing_in_a_deallocator_still_ends_it_silently_through_its_finally_clauses(self) -> None:
+        # 2026-12-31: a watchdog so ended wrote "Exception ignored while calling deallocator" and watched on
+        script = ("import os, signal, sys, threading\n"
+                  "sys.path.insert(0, sys.argv[1])\n"
+                  "import stall_watch\n"
+                  "class Dying:\n"
+                  "    def __del__(self):\n"
+                  "        os.kill(os.getpid(), signal.SIGTERM)\n"
+                  "        sum(range(10))\n"
+                  "stall_watch.end_on_signals()\n"
+                  "try:\n"
+                  "    dying = Dying()\n"
+                  "    del dying\n"
+                  "    threading.Event().wait(10)\n"
+                  "    print('watched on')\n"
+                  "finally:\n"
+                  "    print('unwound')\n")
+        ended = subprocess.run([sys.executable, "-B", "-c", script, os.path.dirname(os.path.abspath(__file__))],
+                               capture_output=True, text=True, timeout=60)
+        self.assertEqual(("unwound\n", "", 0), (ended.stdout, ended.stderr, ended.returncode))
+
+
 class EndAllTest(unittest.TestCase):
     """stall_watch.end_all in process: the watchdog's caller ends it with a TERM at any moment of its sweep."""
 
