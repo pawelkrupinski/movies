@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
  * HeapDumpWritten alerts on. So the name must say WHY the dump was taken: a watchdog
  * catching a wedged JVM is a death, a POST /heapdump is somebody looking.
  */
-class HeapDumperSpec extends AnyFlatSpec with Matchers {
+class HeapDumperSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   "HeapDumper.fileName" should "name the liveness watchdog's dump as a wedge" in {
     HeapDumper.fileName(HeapDumper.Wedged, 1790687125837L) shouldBe "wedge-1790687125837.hprof"
@@ -21,14 +21,12 @@ class HeapDumperSpec extends AnyFlatSpec with Matchers {
 
   // ERROR: the node restarts without the evidence it wanted; someone must know (WorkerErrorLogRate counts this line).
   "a dump whose directory cannot be made" should "log its failure at ERROR and return None" in {
-    val blocker = java.nio.file.Files.createTempFile("heap-dump-blocker", ".txt")
-    try {
-      val directory = blocker.resolve("dumps") // under a regular file: createDirectories fails
-      val errors = LogCapture.errorsThisThread(HeapDumper.getClass.getName.stripSuffix("$")) {
-        HeapDumper.dump(directory, HeapDumper.Requested, SpecClock.Pinned) shouldBe None
-      }
-      errors should have size 1
-      errors.head should startWith (s"HeapDumper: heap dump to $directory failed (")
-    } finally java.nio.file.Files.deleteIfExists(blocker)
+    val blocker = tempFile("heap-dump-blocker", ".txt")
+    val directory = blocker.resolve("dumps") // under a regular file: createDirectories fails
+    val errors = LogCapture.errorsThisThread(HeapDumper.getClass.getName.stripSuffix("$")) {
+      HeapDumper.dump(directory, HeapDumper.Requested, SpecClock.Pinned) shouldBe None
+    }
+    errors should have size 1
+    errors.head should startWith (s"HeapDumper: heap dump to $directory failed (")
   }
 }
