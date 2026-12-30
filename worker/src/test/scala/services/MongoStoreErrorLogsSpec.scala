@@ -88,6 +88,25 @@ class MongoStoreErrorLogsSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     }
   }
 
+  // WorkerErrorLogRate: retired task rows stay queued (and counted as waiting) while the sweep cannot read or delete them.
+  "a task queue whose retired-type sweep cannot reach the store" should "log the sweep's failure at ERROR, after the reap's own failure is thrown" in {
+    val lines = errors(classOf[MongoTaskQueue], count = 2) {
+      val queue = new MongoTaskQueue(Some(database))
+      an[Exception] should be thrownBy queue.reapExpiredLeases(java.time.Instant.EPOCH)
+    }
+    thePoint {
+      lines.map(_.takeWhile(_ != ':')).sorted shouldBe Seq("Task queue index creation failed", "TaskQueue retired-type sweep failed")
+    }
+  }
+
+  // WorkerErrorLogRate: without the compound index every boot's hydrate pages through a COLLSCAN in an IXSCAN costume.
+  "the freshness store's compound index it could not create" should "be logged at ERROR" in {
+    val lines = errors(classOf[services.freshness.MongoFreshnessStore])(new services.freshness.MongoFreshnessStore(Some(database), sleep = _ => ()))
+    thePoint {
+      lines.map(_.takeWhile(_ != ':')) shouldBe Seq("Freshness index create failed")
+    }
+  }
+
   "a TTL index the store cannot create" should "be logged at ERROR naming the collection" in {
     val lines = errors(classOf[_root_.tools.MongoStoreDocuments]) {
       _root_.tools.MongoStoreDocuments.of(database.getCollection("things"), expiry = Some(_root_.tools.DocumentExpiry("at", scala.concurrent.duration.DurationInt(1).hour)))
