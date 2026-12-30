@@ -35,8 +35,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from contextlib import contextmanager
-from typing import Iterable, Iterator, Mapping, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Iterable, Mapping, List, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -70,22 +69,25 @@ def fork_version(files: Files, tools: str) -> str:
     return found.group(1) if found else ""
 
 
-@contextmanager
-def fork_laid(files: Files, tools: str, root: str) -> Iterator[None]:
-    """The fork's two files copied over `root`'s build; on leaving, each target is what it was (a tracked file restored, a new one removed)."""
-    before: List[Tuple[str, Optional[str]]] = []
-    for source, target in LAID:
-        path = os.path.join(root, target)
-        before.append((path, files.read_text(path) if files.exists(path) else None))
-        files.copy_file(os.path.join(tools, FORK_DIR, source), path)
-    try:
-        yield
-    finally:
-        for path, text in before:
+class fork_laid:
+    """The fork's two files copied over `root`'s build for a with-block; on leaving, each target is what it was (a tracked file restored, a new one removed)."""
+
+    def __init__(self, files: Files, tools: str, root: str) -> None:
+        self.files, self.tools, self.root = files, tools, root
+        self.before: List[Tuple[str, Optional[str]]] = []
+
+    def __enter__(self) -> None:
+        for source, target in LAID:
+            path = os.path.join(self.root, target)
+            self.before.append((path, self.files.read_text(path) if self.files.exists(path) else None))
+            self.files.copy_file(os.path.join(self.tools, FORK_DIR, source), path)
+
+    def __exit__(self, *_: object) -> None:
+        for path, text in self.before:
             if text is None:
-                files.remove(path)
+                self.files.remove(path)
             else:
-                files.write_text(path, text)
+                self.files.write_text(path, text)
 
 
 def measure(tree: TouchedTree, line: CommandLine) -> int:
