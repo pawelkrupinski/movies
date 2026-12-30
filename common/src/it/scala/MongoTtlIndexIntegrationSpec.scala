@@ -190,6 +190,48 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
     mismatches.names should not contain "__integration_test_ttl_$clash$"
   }
 
+  // The three ERRORs below are the ones infra's WorkerErrorLogRate pages on: a collection that is no longer reaped (or has no TTL
+  // index at all) grows without bound, and someone must fix the index by hand. Each is driven through the real server's refusal.
+  private def errorsOf(body: => Unit): Seq[String] = _root_.tools.LogCapture.errorsThisThread("tools.MongoTtlIndex")(body)
+
+  private def ttlOptions(seconds: Long) = new com.mongodb.client.model.IndexOptions().expireAfter(seconds, TimeUnit.SECONDS)
+
+  it should "log at ERROR, and record a mismatch, when the missing TTL index cannot be created" in {
+    // A plain index on the field is no TTL index (so the read says "absent"), yet the TTL one has the same default name and the server refuses it.
+    val collection = sentinel("create-conflict")
+    Await.result(collection.createIndex(Indexes.ascending("at")).toFuture(), SpecTimeouts.Io)
+    val local = new TtlIndexMismatches
+    val lines = errorsOf(MongoTtlIndex.reconcile(collection, "at", 86400L, "spec", local))
+    lines should have size 1
+    lines.head should startWith ("spec: __integration_test_ttl_create-conflict has no TTL index on `at` and one could not be created: ")
+    local.names should contain (collection.namespace.getFullName)
+  }
+
+  it should "log at ERROR, and record a mismatch, when the rebuild's create is refused after the drop" in {
+    // The disagreeing one is the descending index (read first); once it is dropped, the ascending TTL index
+    // beside it conflicts with the one the rebuild creates.
+    val collection = sentinel("rebuild-refused")
+    Await.result(collection.createIndex(Indexes.descending("at"), ttlOptions(100L).name("first")).toFuture(), SpecTimeouts.Io)
+    Await.result(collection.createIndex(Indexes.ascending("at"), ttlOptions(100L).name("second")).toFuture(), SpecTimeouts.Io)
+    val local = new TtlIndexMismatches
+    val lines = errorsOf(MongoTtlIndex.reconcile(collection, "at", 86400L, "spec", local))
+    lines should have size 1
+    lines.head should startWith ("spec: __integration_test_ttl_rebuild-refused TTL index on `at` could not be rebuilt to 86400s: ")
+    local.names should contain (collection.namespace.getFullName)
+  }
+
+  it should "log at ERROR, and record a mismatch, when the read-back after a rebuild still disagrees" in {
+    // Two single-field TTL indexes on the field: the rebuild fixes the first read, the read-back then meets the other one.
+    val collection = sentinel("read-back")
+    Await.result(collection.createIndex(Indexes.ascending("at"), ttlOptions(100L).name("first")).toFuture(), SpecTimeouts.Io)
+    Await.result(collection.createIndex(Indexes.descending("at"), ttlOptions(100L).name("second")).toFuture(), SpecTimeouts.Io)
+    val local = new TtlIndexMismatches
+    val lines = errorsOf(MongoTtlIndex.reconcile(collection, "at", 86400L, "spec", local))
+    lines should have size 1
+    lines.head should startWith ("spec: __integration_test_ttl_read-back TTL index on `at` reads back as 100 after a rebuild to 86400s")
+    local.names should contain (collection.namespace.getFullName)
+  }
+
   /** THE READ TIER MUST NOT DROP AN INDEX THE WRITER DEPENDS ON. Both tiers write
    *  `uptimeBuckets` and both authenticate as the app's Mongo user, so "it cannot" was never true —
    *  it is a choice this code has to make. `ensure` makes it: create when absent, report
