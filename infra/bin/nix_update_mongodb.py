@@ -318,6 +318,15 @@ def _next_major(http: Http, current: str, text: str, pairs: List[Tuple[str, str]
     return MongodbMajor(current, take, before, after, checked_summary(digest))
 
 
+def _with_next_major(http: Http, found: MongodbBump, text: str, pairs: List[Tuple[str, str]],
+                     releases: Dict[str, Dict[str, Optional[str]]]) -> None:
+    """`found` given its next major, or the failure to make it: the run then fails, and the minor still goes."""
+    try:
+        found.major = _next_major(http, found.current, text, pairs, releases, found.notes)
+    except Exception as e:  # network, format or a checksum refused: "could not propose", never "no major"
+        found.failures.append(f"**mongodb** next major: could not propose -- {e}")
+
+
 def bump_mongodb(http: Http) -> MongodbBump:
     """Bump mongod in place when its major has a newer release Docker Hub also has, and make the next major's change
     (first: from main's files, before the bump writes them). A failed major is a failure, never the minor's."""
@@ -326,9 +335,6 @@ def bump_mongodb(http: Http) -> MongodbBump:
     releases = _listed_releases(http)
     newer, later = choose(current, list(releases))
     found = MongodbBump("mongodb", NIX_PATH, current, None, later, header_comment(text, MONGODB_VERSION_LINE), [])
-    try:
-        found.major = _next_major(http, current, text, pairs, releases, found.notes)
-    except Exception as e:  # network, format or a checksum refused: said, and the run fails; the minor still goes
-        found.failures.append(f"**mongodb** next major: could not propose -- {e}")
+    _with_next_major(http, found, text, pairs, releases)
     proposal = _newest_on_docker_hub(http, newer, found.notes)
     return found if proposal is None else _taken(http, found, text, pairs, releases, proposal)
