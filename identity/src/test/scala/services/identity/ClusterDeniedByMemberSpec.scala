@@ -8,9 +8,10 @@ import FilmTable.{F, listing}
 
 /** [[ClusterDecisionFacts]]' TMDB lean is of a film NO member of the cluster denies: one member's own facts ruling a
  *  film out (Multikino's "Tatarak" dated 1931 against the 2009 film) withdraw it for the whole cluster, though another
- *  member alone leans to it. Hand mutants: `deniedByMember = false`, and the lean's `&& !deniedByMember(..)` dropped, both fail it.
- *  (The vote's `filterNot(deniedByMember)` is not killed here: the pooled scoring already denies a film any member's own
- *  scoring denies -- `FamilyScope.deniedByAMember` -- so it is redundant unless a member's pool lacks the film.) */
+ *  member alone leans to it. Hand mutants: `deniedByMember = false`, and the lean's `&& !deniedByMember(..)` dropped, both fail the
+ *  first case. The vote's `filterNot(deniedByMember)` is NOT redundant: the pooled scoring denies a film only when a member's own
+ *  SCORING does (`FamilyScope.deniedByAMember`), and a member whose own scoring never reached the film still denies it by its
+ *  evidence against the film's record (`Families.denies`' fold) -- the second case, which the mutant dropping the filter fails. */
 class ClusterDeniedByMemberSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
 
@@ -21,5 +22,16 @@ class ClusterDeniedByMemberSpec extends AnyFlatSpec with Matchers {
     val r = IdentityResolver.resolve(Seq(bare, dated), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
     val a = r.decisionOf(bare.key)
     withClue(a.render)((a.leaning, a.candidate) shouldBe ((None, None)))
+  }
+
+  it should "vote for no film that a member whose own scoring never reached it denies by its evidence" in {
+    // generated corpus, seed 21: "Oficjalna premiera: Samson i Dalila" (1954) reaches no pooled film of its own, yet its year
+    // rules out the 2026 film its cluster's other listings pooled -- the vote must not name that film
+    val corpus = GeneratedIdentityCorpus.generate(21L, normalizer)
+    val weights = IdentityCalibration.fromResource("services/identity/test-calibration.json").get
+    val r = IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, weights, IdentityResolver.Mutation.None)
+    val premiere = corpus.listings.filter(_.rawTitle.startsWith("Oficjalna premiera: Samson i Dalila"))
+    withClue(premiere.map(listing => r.decisionOf(listing.key).render).mkString("\n"))(
+      (premiere.nonEmpty, premiere.map(listing => r.decisionOf(listing.key).candidate).distinct) shouldBe ((true, Seq(None))))
   }
 }
