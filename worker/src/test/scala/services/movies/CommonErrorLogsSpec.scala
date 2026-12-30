@@ -60,4 +60,15 @@ class CommonErrorLogsSpec extends AnyFlatSpec with Matchers {
       (admitted, lines) shouldBe (false, Seq("[movies] refused to write film-1 under venue(s) outside this country's roster: Elsewhere"))
     }
   }
+
+  "an uptime listener that throws" should "be logged at ERROR with the service, and the others still hear" in {
+    val monitor = new services.UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
+    var told    = 0
+    monitor.addListener((_, _) => throw boom)
+    monitor.addListener((_, _) => told += 1)
+    val lines = errors(classOf[services.UptimeMonitor].getName)(monitor.recordSuccess("TMDB"))
+    thePoint {
+      (told, lines) shouldBe (1, Seq("Uptime listener failed on TMDB's bucket: boom"))
+    }
+  }
 }

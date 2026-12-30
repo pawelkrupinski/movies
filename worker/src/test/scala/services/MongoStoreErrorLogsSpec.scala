@@ -96,4 +96,23 @@ class MongoStoreErrorLogsSpec extends AnyFlatSpec with Matchers with BeforeAndAf
       lines.map(_.takeWhile(_ != ':')) shouldBe Seq("things TTL index not created")
     }
   }
+
+  // The uptime monitor's boot work runs on a thread of its own, so each line is awaited; a store that cannot be
+  // reached leaves the history unloaded and the TTL unreaped: someone acts (WorkerErrorLogRate counts these lines).
+  private def uptimeMonitorOver(database: org.mongodb.scala.MongoDatabase) =
+    new UptimeMonitor(Some(database), clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
+
+  "an uptime history the monitor could not hydrate" should "be logged at ERROR with the attempts it made" in {
+    val lines = _root_.tools.LogCapture.errorsAwaiting(classOf[UptimeSync].getName, 1)(uptimeMonitorOver(database))
+    thePoint {
+      lines.map(_.takeWhile(_ != ':')) shouldBe Seq(s"Uptime hydrate failed after ${UptimeMonitor.HydrateMaxAttempts} attempts")
+    }
+  }
+
+  "the uptime monitor's compound index it could not create" should "be logged at ERROR" in {
+    val lines = _root_.tools.LogCapture.errorsAwaiting(classOf[UptimeMonitor].getName, 1)(uptimeMonitorOver(database))
+    thePoint {
+      lines.map(_.takeWhile(_ != ':')) shouldBe Seq("Uptime compound index creation failed")
+    }
+  }
 }
