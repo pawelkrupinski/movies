@@ -30,8 +30,7 @@ class HttpTransportSpec extends AnyFlatSpec with Matchers {
   "a refused connect to a host with another address" should "be asked again on the next one, saying so, and fail once none is left" in {
     val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
     failover.lookup("localhost", policy, both)      // the host's two addresses are known, as the JDK resolver's lookup leaves them
-    val closed = { val socket = new ServerSocket(0); try socket.getLocalPort finally socket.close() }
-    val url    = s"http://localhost:$closed/failover-${java.util.UUID.randomUUID()}"
+    val url    = s"http://localhost:1/failover-${java.util.UUID.randomUUID()}"      // port 1 (tcpmux): nothing listens, as RealHttpFetchWireSpec relies on
     val name   = s"HttpTransportSpec.${java.util.UUID.randomUUID()}"
     val log    = ClassLog.named(name)
     an[java.io.IOException] should be thrownBy
