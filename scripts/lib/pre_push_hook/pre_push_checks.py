@@ -11,7 +11,8 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from dataclasses import dataclass, field
+import threading
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Dict, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Union
 
@@ -19,11 +20,13 @@ from processes import machine
 from pre_push_hook.plan import pre_push_known_red as known_red
 from pre_push_hook.checks import pre_push_registry as registry
 from processes import tool_python
-from pre_push_hook.plan.pre_push_repo import Repo, Say, into
+from pre_push_hook.plan.pre_push_repo import Recorded, Repo, Say, into
 from pre_push_hook import pre_push_steps as steps
+from pre_push_hook import pre_push_streams as streams
 from seams.tool_files import Files
 
 Value = Union[str, List[str]]  # a state value: a string, or a list of them
+STOP_GRACE_SECONDS = 10.0  # TERM to KILL for the checks of a run that ended
 UNKNOWN = 127  # a check no module holds: a command not found, as the shell hook's missing function was
 
 
@@ -94,14 +97,8 @@ class Processes:
         return process
 
     def stop_all(self) -> None:
-        """Every check this run started and that still lives ended (TERM, KILL after ten seconds): the run is over."""
-        for process in self.spawned:
-            if process.poll() is None:
-                machine.send(process.pid, 15)
-        for process in self.spawned:
-            if not machine.waited(process, 10.0):
-                machine.send(process.pid, 9)
-                machine.waited(process, None)
+        """Every check this run started and that still lives ended: the run is over."""
+        machine.ended(self.spawned, STOP_GRACE_SECONDS)
 
     def argv(self, check: str, output: Optional[str]) -> List[str]:
         script = f"{os.path.dirname(self.hook)}/../pre_push.py"
@@ -221,17 +218,27 @@ def finished(process: "Optional[subprocess.Popen[bytes]]") -> int:
     return process.returncode
 
 
+def output_of(loop: Loop, check: str) -> Optional[str]:
+    """Where a check's output is kept: under a known-red baseline, which reads it, and beside another loop, whose lines must not
+    interleave; None for a check that writes to the terminal."""
+    return f"{loop.tmp}/output.{check}" if loop.baseline or loop.captured else None
+
+
+def watched(loop: Loop, check: str, stall: str, progress: str, process: "Optional[subprocess.Popen[bytes]]"
+            ) -> Optional["machine.Process[bytes]"]:
+    return None if process is None else watchdog(loop, check, stall, progress, process.pid)
+
+
 def run_one(loop: Loop, check: str) -> None:
     started = machine.monotonic()
     step_mark(loop, check, "START", machine.wall())
     stall, progress = f"{loop.tmp}/stalled.{check}", f"{loop.tmp}/progress.{check}"
     marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop),
              **loop.extra_env}
-    # captured under a known-red baseline, which reads it, and beside another loop, whose lines must not interleave
-    output = f"{loop.tmp}/output.{check}" if loop.baseline or loop.captured else None
+    output = output_of(loop, check)
     loop.say.flush()
     process = loop.checks.begin(check, env=marks, output=output)
-    dog = watchdog(loop, check, stall, progress, process.pid) if process is not None else None
+    dog = watched(loop, check, stall, progress, process)
     code = finished(process)
     replayed(loop, output)
     took = int(machine.monotonic() - started)
@@ -261,3 +268,70 @@ def run_unless_skipped(loop: Loop, check: str, skipped: Sequence[str]) -> None:
 def run_all(loop: Loop, checks: Sequence[str], skipped: Sequence[str]) -> None:
     for check in checks:
         run_unless_skipped(loop, check, skipped)
+
+
+# ── the streams of streams.streams_of side by side: each a serial `run_all`, the later ones on a thread, their lines held ──
+def beside(loop: Loop, stream: Sequence[str]) -> Loop:
+    """The loop a stream runs under: its lines held, its checks' output captured, the self-tests' tree check off."""
+    return replace(loop, say=Recorded(), captured=True, extra_env=dict(loop.extra_env, **streams.extra_env(stream)))
+
+
+def crashed(loop: Loop, stream: Sequence[str], error: BaseException) -> None:
+    """A stream that raised: its checks fail, said, so the push is refused and names them."""
+    loop.say.warn(f"{' '.join(stream)}: the stream crashed ({error!r}): its checks count as FAILED")
+    loop.failed.extend(c for c in stream if c not in loop.failed)
+
+
+def drive(loop: Loop, stream: Sequence[str], skipped: Sequence[str]) -> None:
+    try:
+        run_all(loop, stream, skipped)
+    except Exception as error:  # noqa: BLE001  (the thread's end: said, and its checks fail)
+        crashed(loop, stream, error)
+
+
+def started(threads: Sequence[threading.Thread]) -> None:
+    for thread in threads:
+        thread.start()
+
+
+def joined(threads: Sequence[threading.Thread]) -> None:
+    for thread in threads:
+        thread.join()
+
+
+def said_held(held: Sequence[Loop], loop: Loop) -> None:
+    """The held streams' lines, whole, in stream order."""
+    loop.say.flush()
+    for own in held:
+        if isinstance(own.say, Recorded):
+            own.say.replay(loop.say)
+
+
+def threads_for(rest: Sequence[Sequence[str]], held: Sequence[Loop], skipped: Sequence[str]) -> List[threading.Thread]:
+    """A thread for each later stream, running its checks under its own held loop."""
+    return [threading.Thread(target=drive, args=(own, stream, skipped), daemon=True, name=f"checks-{stream[0]}")
+            for stream, own in zip(rest, held)]
+
+
+def side_by_side(loop: Loop, streams_to_run: Sequence[Sequence[str]], skipped: Sequence[str]) -> None:
+    """The first stream on this thread (it keeps the terminal), each later one on a thread of its own, then theirs said."""
+    loop.say.log(streams.announcement(streams_to_run))
+    held = [beside(loop, stream) for stream in streams_to_run[1:]]
+    threads = threads_for(streams_to_run[1:], held, skipped)
+    try:
+        started(threads)
+        run_all(loop, streams_to_run[0], skipped)
+        joined(threads)
+    except BaseException:
+        loop.checks.stop_all()
+        raise
+    said_held(held, loop)
+
+
+def run_checks(loop: Loop, checks: Sequence[str], skipped: Sequence[str], serial: bool) -> None:
+    """Every check run: the streams side by side, unless `serial` (PREPUSH_SERIAL) or one stream is all there is."""
+    side = streams.side_by_side(checks, serial)
+    if side:
+        side_by_side(loop, side, skipped)
+    else:
+        run_all(loop, checks, skipped)

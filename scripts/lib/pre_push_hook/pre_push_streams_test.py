@@ -1,4 +1,4 @@
-"""The checks side by side (pre_push_streams): which stream each selected check runs in, that the streams overlap in time, that a
+"""The checks side by side (pre_push_streams and pre_push_checks.run_checks): which stream each selected check runs in, that the streams overlap in time, that a
 failure in any stream refuses and is named, that the held streams are said whole in order, that only the script self-tests get
 the tree check off, and that PREPUSH_SERIAL runs them in turn. Real `sh` processes of a few tenths of a second stand for the checks.
 Run: python3 scripts/lib/pre_push_hook/pre_push_streams_test.py"""
@@ -62,35 +62,40 @@ class StreamsTest(unittest.TestCase):
         self.assertEqual([["sbt"]], streams.streams_of(["sbt"]))
         self.assertEqual([], streams.streams_of([]))
 
+    def test_one_stream_or_a_serial_run_is_no_side_by_side(self) -> None:
+        self.assertEqual([], streams.side_by_side(["sbt", "identity"], False))
+        self.assertEqual([], streams.side_by_side(["sbt", "scripttests"], True))
+        self.assertEqual([["sbt"], ["scripttests"]], streams.side_by_side(["sbt", "scripttests"], False))
+
     def test_the_streams_overlap_in_time(self) -> None:
         loop = self.loop()
         began = machine.monotonic()
-        streams.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
+        checks.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
         self.assertLess(machine.monotonic() - began, PAUSE * 2.2)  # serially: three pauses
         self.assertEqual([], loop.failed)
 
     def test_the_held_streams_are_said_whole_after_the_first_in_stream_order_each_with_its_own_duration(self) -> None:
         loop = self.loop()
-        streams.run_checks(loop, ["pyquality", "sbt", "scripttests"], [], False)
+        checks.run_checks(loop, ["pyquality", "sbt", "scripttests"], [], False)
         said = [t.strip() for t in self.texts(loop) if " ok (" in t or t.startswith("output of")]
         self.assertEqual(["sbt ok (0s)", "output of pyquality", "pyquality ok (0s)", "output of scripttests", "scripttests ok (0s)"],
                          [t.replace("(1s)", "(0s)") for t in said])
 
     def test_a_failure_in_a_held_stream_refuses_and_names_it_and_the_other_checks_still_run(self) -> None:
         loop = self.loop({"scripttests": "exit 1", "sbt": "sleep 0.2"})
-        streams.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
+        checks.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
         self.assertEqual(["scripttests"], loop.failed)
         self.assertIn("scripttests FAILED (0s)", self.texts(loop))
         self.assertIn("pyquality ok (0s)", self.texts(loop))
 
     def test_a_failure_in_the_first_stream_is_named_beside_a_held_one_that_passed(self) -> None:
         loop = self.loop({"sbt": "exit 3"})
-        streams.run_checks(loop, ["sbt", "scripttests"], [], False)
+        checks.run_checks(loop, ["sbt", "scripttests"], [], False)
         self.assertEqual(["sbt"], loop.failed)
 
     def test_only_the_script_tests_get_the_tree_check_off(self) -> None:
         loop = self.loop()
-        streams.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
+        checks.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
         seen = {check: (env or {}).get("RUN_SCRIPT_TESTS_TREE_CHECK") for check, env in loop.checks.environments.items()}  # type: ignore[attr-defined]
         self.assertIsNone(seen["sbt"])
         self.assertEqual("0", seen["scripttests"])
@@ -99,7 +104,7 @@ class StreamsTest(unittest.TestCase):
     def test_serial_runs_the_checks_in_turn_with_the_terminal_and_no_tree_check_change(self) -> None:
         loop = self.loop()
         began = machine.monotonic()
-        streams.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], True)
+        checks.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], True)
         self.assertGreater(machine.monotonic() - began, PAUSE * 2.5)
         self.assertEqual(["sbt ok (0s)", "pyquality ok (0s)", "scripttests ok (0s)"],
                          [t.replace("(1s)", "(0s)") for t in self.texts(loop) if " ok (" in t])
@@ -108,20 +113,20 @@ class StreamsTest(unittest.TestCase):
 
     def test_a_skipped_check_is_said_in_its_stream_and_not_started(self) -> None:
         loop = self.loop()
-        streams.run_checks(loop, ["sbt", "scripttests"], ["scripttests"], False)
+        checks.run_checks(loop, ["sbt", "scripttests"], ["scripttests"], False)
         self.assertIn("scripttests SKIPPED (PREPUSH_SKIP)", self.texts(loop))
         self.assertNotIn("scripttests", loop.checks.environments)  # type: ignore[attr-defined]
 
     def test_a_crashing_stream_fails_its_checks_and_says_so(self) -> None:
         loop = self.loop(raising={"scripttests": RuntimeError("no fork")})
-        streams.run_checks(loop, ["sbt", "scripttests"], [], False)
+        checks.run_checks(loop, ["sbt", "scripttests"], [], False)
         self.assertEqual(["scripttests"], loop.failed)
         self.assertTrue(any("the stream crashed" in t for t in self.texts(loop)))
 
     def test_the_first_stream_ending_in_an_exception_stops_every_check_started(self) -> None:
         loop = self.loop(raising={"sbt": KeyboardInterrupt()})
         with self.assertRaises(KeyboardInterrupt):
-            streams.run_checks(loop, ["sbt", "scripttests"], [], False)
+            checks.run_checks(loop, ["sbt", "scripttests"], [], False)
         self.assertTrue(loop.checks.stopped)  # type: ignore[attr-defined]
 
 

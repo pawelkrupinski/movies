@@ -263,6 +263,17 @@ def send(pid: int, signum: int, group: bool = False) -> bool:
     return True
 
 
+def ended(processes: Sequence["subprocess.Popen[bytes]"], grace: float) -> None:
+    """Every live one of `processes` told to end (TERM), killed once `grace` seconds pass, and reaped."""
+    live = [process for process in processes if process.poll() is None]
+    for process in live:
+        send(process.pid, 15)
+    for process in live:
+        if not waited(process, grace):
+            send(process.pid, 9)
+            waited(process, None)
+
+
 def delivery_error(pid: int, signum: int) -> Optional[OSError]:
     """Why `signum` did not reach `pid` (None when it did)."""
     try:

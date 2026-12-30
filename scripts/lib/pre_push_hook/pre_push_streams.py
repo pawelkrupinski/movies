@@ -1,12 +1,13 @@
-"""THE CHECKS SIDE BY SIDE (scripts/hooks/pre-push's header: `PREPUSH_SERIAL`): the selected checks in THREE STREAMS that share
-nothing, each serial inside -- the JVM checks (sbt, the identity area, the heavy rows: one sbt server and one set of target/
-directories, and `concepts`, which asks sbt-warm for the Scala units), the script self-tests (bash and Python, their own pool
-under the run's governor ticket), and every other check (the light Python and JS ratchets, read-only over the checkout).
-A hook run was the sum of them (2026-12-30: 55 s light + 97 s scripttests + 308 s sbt + the identity area, serial); side by
-side it is the longest stream. The CI job has run scripttests beside the rest since 2026-11-18 (scripts/ci/hook_beside.py).
+"""THE CHECKS' STREAMS (scripts/hooks/pre-push's header: `PREPUSH_SERIAL`; run by pre_push_checks.run_checks): the selected checks
+in THREE STREAMS that share nothing, each serial inside -- the JVM checks (sbt, the identity area, the heavy rows: one sbt
+server and one set of target/ directories, and `concepts`, which asks sbt-warm for the Scala units), the script self-tests
+(bash and Python, their own pool under the run's governor ticket), and every other check (the light Python and JS ratchets,
+read-only over the checkout). A hook run was the sum of them (2026-12-30, an 8-commit range: 55 s light + 97 s scripttests +
+308 s sbt + 442 s identity area, serial); side by side it is the longest stream. The CI job has run scripttests beside the rest
+since 2026-11-18 (scripts/ci/hook_beside.py). Over names only: no process, no thread.
 
-- The stream holding the first JVM check (else the first) keeps the terminal; the others' lines are held whole, each check with
-  its own duration and step marks (real epochs), and said in the list's order once the first ends -- no two streams interleave.
+- The JVM stream (else the light one) keeps the terminal; the others' lines are held whole, each check with its own duration
+  and step marks (real epochs), and said in stream order once the first ends -- no two streams interleave.
 - A check failing in any stream refuses the push, named, as serially: the streams share the loop's `failed` / `stalled` /
   `known` lists, every check runs, and the verdict reads them. A stream that crashes fails every check it still owed, said.
 - Each check's stall watchdog judges its own process tree (pre_push_checks.run_one), so a busy stream never hides another's stall.
@@ -17,12 +18,7 @@ side it is the longest stream. The CI job has run scripttests beside the rest si
 - PREPUSH_SERIAL=1 runs them one after another, as before (the measure's baseline, a bisect of an order-dependent test)."""
 from __future__ import annotations
 
-import threading
-from dataclasses import replace
-from typing import List, Sequence
-
-from pre_push_hook import pre_push_checks as running
-from pre_push_hook.plan.pre_push_repo import Recorded
+from typing import Dict, List, Sequence
 
 JVM = ("concepts", "sbt", "identity", "flipbacklog", "identitydrift", "itrest", "itidentity", "e2ecorpus")
 SCRIPT_TESTS = ("scripttests",)
@@ -42,51 +38,18 @@ def streams_of(checks: Sequence[str]) -> List[List[str]]:
     return [[c for c, k in zip(checks, kinds) if k == kind] for kind in ("jvm", "light", "scripts") if kind in kinds]
 
 
-def beside(loop: running.Loop, stream: Sequence[str]) -> running.Loop:
-    """The loop a stream runs under: its lines held, its checks' output captured, the self-tests' tree check off."""
-    extra = NO_TREE_CHECK if any(c in SCRIPT_TESTS for c in stream) else {}
-    return replace(loop, say=Recorded(), captured=True, extra_env=dict(loop.extra_env, **extra))
+def side_by_side(checks: Sequence[str], serial: bool) -> List[List[str]]:
+    """The streams to run side by side; none when asked to run in turn or when one stream is all there is."""
+    found = [] if serial else streams_of(checks)
+    return found if len(found) > 1 else []
 
 
-def crashed(loop: running.Loop, stream: Sequence[str], error: BaseException) -> None:
-    """A stream that raised: its checks fail, said, so the push is refused and names them."""
-    loop.say.warn(f"{' '.join(stream)}: the stream crashed ({error!r}): its checks count as FAILED")
-    loop.failed.extend(c for c in stream if c not in loop.failed)
+def extra_env(stream: Sequence[str]) -> Dict[str, str]:
+    """What a stream's checks get beside the run's variables: the script self-tests' tree check off."""
+    return NO_TREE_CHECK if any(c in SCRIPT_TESTS for c in stream) else {}
 
 
-def drive(loop: running.Loop, stream: Sequence[str], skipped: Sequence[str]) -> None:
-    try:
-        running.run_all(loop, stream, skipped)
-    except Exception as error:  # noqa: BLE001  (the thread's end: said, and its checks fail)
-        crashed(loop, stream, error)
-
-
-def run_checks(loop: running.Loop, checks: Sequence[str], skipped: Sequence[str], serial: bool) -> None:
-    """Every check run, the streams side by side unless `serial` (or one stream is all there is)."""
-    streams = [] if serial else streams_of(checks)
-    if len(streams) < 2:
-        running.run_all(loop, checks, skipped)
-        return
-    loop.say.log("checks side by side, " + " | ".join(" ".join(s) for s in streams)
-                 + ": the later streams' lines come whole once the first has ended (PREPUSH_SERIAL=1 runs them in turn)")
-    held = [(stream, beside(loop, stream)) for stream in streams[1:]]
-    threads = [threading.Thread(target=drive, args=(own, stream, skipped), daemon=True, name=f"checks-{stream[0]}")
-               for stream, own in held]
-    try:
-        for thread in threads:
-            thread.start()
-        running.run_all(loop, streams[0], skipped)
-        for thread in threads:
-            thread.join()
-    except BaseException:
-        loop.checks.stop_all()
-        raise
-    for _, own in held:
-        say_held(own, loop)
-
-
-def say_held(own: running.Loop, loop: running.Loop) -> None:
-    if isinstance(own.say, Recorded):
-        loop.say.flush()
-        own.say.replay(loop.say)
-
+def announcement(streams_to_run: Sequence[Sequence[str]]) -> str:
+    """The line saying the checks run side by side, and how the held streams are said."""
+    return ("checks side by side, " + " | ".join(" ".join(stream) for stream in streams_to_run)
+            + ": the later streams' lines come whole once the first has ended (PREPUSH_SERIAL=1 runs them in turn)")
