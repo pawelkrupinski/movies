@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from fnmatch import fnmatchcase
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from pre_push_hook.checks.pre_push_area import (fetched, impact_all, last_line, local_test_lines, need_jvm, nonempty, selected, selection, summary,
                            test_impact)
@@ -191,30 +191,40 @@ def ratchet_rows(c: Check, check: str, paths_mode: str, kind: str, path: str) ->
 
 
 def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
-    """The coupling and quality reports' sbt commands, and whether each runs (its old rows removed)."""
-    lines: List[str] = []
+    """The coupling and quality reports' sbt commands, and whether each runs (its old rows removed). A push selecting both
+    gets ONE command, `measuredRows` (coupling.sbt), which runs the two side by side."""
     coupling = ratchet_rows(c, "coupling", "--coupling-plan", "-f", "coupling.sbt")
     if coupling:
         for name in COUPLING_FILES:
             c.repo.files.remove(c.tmp(name))
-        lines.append(f"couplingReport {c.tmp('coupling.rows')} {c.tmp('coupling.md')} {c.tmp('coupling.edges')} "
-                     f"{c.tmp('coupling.fanouts')} {c.tmp('coupling.collaborators')}")
     quality = ratchet_rows(c, "quality", "--quality-plan", "-d", "quality")
     if quality:
         for name in ("quality.rows", "effects.tsv", "touches.tsv", "construction.tsv"):
             c.repo.files.remove(c.tmp(name))
-        # the compiled modules and the effect sites from the class files first: the mixed rows join the sites with each
-        # method's complexity, the list rules read the TASTy (coupling.sbt's `qualityRows` alias, its files kept here)
-        lines.append(f"qualityTastyInputs; effectSites {c.tmp('effects.tsv')} {c.tmp('touches.tsv')} {c.tmp('construction.tsv')}")
-        lines.append(f"quality/runMain ratchets.quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
-                     f"--tasty-inputs target/quality/tasty-inputs.tsv --effects {c.tmp('effects.tsv')} "
-                     f"--touches {c.tmp('touches.tsv')} --construction {c.tmp('construction.tsv')} "
-                     f"--collaborators test/resources/coupling-collaborators.tsv")
-        # the lint compile's warnings (project/LintCompile.scala), which the Scala warnings gate judges; from a CLEAN lint
-        # compile (its own classes only, ~23 s for every module): an incremental one records a source recompiled in two Zinc
-        # cycles with each warning twice (2026-12-25: WorkerWiring's one `throw` exported as 2), so its count would hang on history
-        lines.append(LINT_WARNINGS)
+    coupling_paths = [c.tmp(name) for name in ("coupling.rows", "coupling.md", "coupling.edges", "coupling.fanouts", "coupling.collaborators")]
+    site_paths = [c.tmp(name) for name in ("effects.tsv", "touches.tsv", "construction.tsv")]
+    lines: List[str] = []
+    if coupling and quality:
+        lines = [" ".join(["measuredRows", *site_paths, c.tmp("quality.rows"), *coupling_paths]), LINT_WARNINGS]
+    elif coupling:
+        lines = [" ".join(["couplingReport", *coupling_paths])]
+    elif quality:
+        lines = quality_lines(c, site_paths)
     return lines, coupling, quality
+
+
+def quality_lines(c: Check, site_paths: List[str]) -> List[str]:
+    """The quality report alone: the compiled modules and the effect sites from the class files first (the mixed rows join the
+    sites with each method's complexity, the list rules read the TASTy: coupling.sbt's `qualityRows` alias, its files kept
+    here), then the lint compile's warnings (project/LintCompile.scala), which the Scala warnings gate judges; from a CLEAN
+    lint compile (its own classes only, ~23 s for every module): an incremental one records a source recompiled in two Zinc
+    cycles with each warning twice (2026-12-25: WorkerWiring's one `throw` exported as 2), so its count would hang on history"""
+    return [f"qualityTastyInputs; effectSites {' '.join(site_paths)}",
+            f"quality/runMain ratchets.quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
+            f"--tasty-inputs target/quality/tasty-inputs.tsv --effects {site_paths[0]} "
+            f"--touches {site_paths[1]} --construction {site_paths[2]} "
+            f"--collaborators test/resources/coupling-collaborators.tsv",
+            LINT_WARNINGS]
 
 
 def sbt_lines(c: Check) -> Tuple[List[str], List[str]]:
@@ -244,10 +254,19 @@ def sbt_run(root: str, kept_server: bool, lines: Sequence[str]) -> List[str]:
     return ["sbt", "-batch", "-Dsbt.server.forcestart=false", *lines]
 
 
+MEASURED_TICKET = {"KINOWO_GOV_CORES": "6", "KINOWO_GOV_MEM_GB": "12"}  # two measures at once: 6 cores, two -Xmx6000M heaps
+
+
+def sbt_ticket(lines: Sequence[str]) -> Dict[str, str]:
+    """What the run's governor ticket is charged: `measuredRows` runs the quality and the coupling measures side by side
+    (quality's fork holds up to 6 GB, 2026-12-30: each measure alone fit the default ticket), the rest the default."""
+    return dict(MEASURED_TICKET) if any(line.startswith("measuredRows ") for line in lines) else {}
+
+
 def ran_sbt(c: Check, lines: List[str]) -> bool:
     """The one run (sbt_run); its summary when it failed."""
     run = sbt_run(c.text("root"), c.text("sbt_client") == "1", lines)
-    if c.logged(run, c.tmp("sbt.log")) == 0:
+    if c.logged(run, c.tmp("sbt.log"), sbt_ticket(lines)) == 0:
         return True
     summary(c, c.tmp("sbt.log"))
     return False

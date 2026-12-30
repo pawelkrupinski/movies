@@ -7,7 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from pre_push_hook.checks.pre_push_sbt import folded, sbt_run  # noqa: E402
+from pre_push_hook.checks.pre_push_sbt import folded, sbt_run, sbt_ticket  # noqa: E402
 
 LOCAL_TESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), *[os.pardir] * 3, "hooks", "local-tests.txt")
 
@@ -59,6 +59,13 @@ class SbtRunTest(unittest.TestCase):
     def test_a_batch_sbt_starts_with_no_session_and_runs_the_lines_as_given(self) -> None:
         self.assertEqual(["sbt", "-batch", "-Dsbt.server.forcestart=false", "Test/compile"],
                          sbt_run("/r", False, ["Test/compile"]))
+
+    def test_the_side_by_side_measures_charge_the_ticket_for_both_their_heaps(self) -> None:
+        self.assertEqual({"KINOWO_GOV_CORES": "6", "KINOWO_GOV_MEM_GB": "12"},
+                         sbt_ticket(["Test/compile", "measuredRows a b c d e f g h i", "Lint/ratchetsWarnings"]))
+
+    def test_a_run_without_them_keeps_the_default_ticket(self) -> None:
+        self.assertEqual({}, sbt_ticket(["couplingReport a b c d e", "qualityTastyInputs; effectSites a b c"]))
 
 
 if __name__ == "__main__":

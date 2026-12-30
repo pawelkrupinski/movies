@@ -102,6 +102,32 @@ effectSites := Def.inputTaskDyn {
       "--measure-rules", "quality/baselines/measure-rules.tsv"), args)
 }.evaluated
 
+// `measuredRows <effects> <touches> <construction> <quality rows> <coupling rows> <coupling md> <coupling edges> <coupling fanouts>
+// <coupling collaborators>` (the pre-push hook's `sbt` check, when one push selects both reports): what `effectSites` then
+// QualityReport (which reads the sites) and `couplingReport` write, in one command that runs the two chains side by side -- they read
+// nothing of each other's: QualityReport reads the CHECKED-IN test/resources/coupling-collaborators.tsv, which only
+// `coupling-report --update` writes, and never the `<coupling collaborators>` path, an output. Two measures hold up to 6 GB each at
+// once (quality's -Xmx), so the job's governor ticket is 6 cores and 12 GB. The same files, byte for byte, as the two commands.
+lazy val measuredRows = inputKey[Unit]("measuredRows: the effect sites and quality rows and the coupling rows, measured side by side")
+measuredRows := Def.inputTaskDyn {
+  val args = Def.spaceDelimited("<effects> <touches> <construction> <quality rows> <coupling rows> <coupling md> <coupling edges> <coupling fanouts> <coupling collaborators>").parsed
+  require(args.size == 9, "measuredRows takes the 9 paths of the effect sites, the quality rows and the coupling rows")
+  val siteOutputs = args.take(3)
+  val root = (ThisBuild / baseDirectory).value.getAbsolutePath
+  val qualityChain = Def.sequential(
+    qualityTastyInputs,
+    effectSites.toTask(siteOutputs.mkString(" ", " ", "")),
+    (LocalProject("quality") / Compile / runMain).toTask(
+      s" ratchets.quality.QualityReport --root $root --rows ${args(3)} --tasty-inputs target/quality/tasty-inputs.tsv " +
+        s"--effects ${siteOutputs(0)} --touches ${siteOutputs(1)} --construction ${siteOutputs(2)} " +
+        "--collaborators test/resources/coupling-collaborators.tsv"))
+  val couplingChain = couplingReport.toTask(args.drop(4).mkString(" ", " ", ""))
+  Def.task {
+    qualityChain.value
+    couplingChain.value
+  }
+}.evaluated
+
 // THE LIST-APPEND RULE'S INPUTS (the library's ListAppends, `qualityRows`): every Scala source tree movies' rule holds (CLAUDE.md,
 // "Lists: Nil, and prepend": production, tests, it, page, the kits), as `<module><TAB><class directories><TAB><their classpath>`,
 // written to target/quality/tasty-inputs.tsv. The rule reads each line's TASTy typed against that classpath. Beside each module's

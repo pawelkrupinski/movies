@@ -544,6 +544,11 @@ for command in argv[1:]:
             open(path, 'w').write('row\\n')
     if words[0] == 'effectSites':
         open(words[1], 'w').write('row\\n')
+    if words[0] == 'measuredRows':
+        for path in [words[1], words[4], *words[5:]]:
+            open(path, 'w').write('row\\n')
+    if env.get('STUB_COMMANDS'):
+        open(env['STUB_COMMANDS'], 'a').write(words[0] + '\\n')
     if words[0] == 'quality/runMain':
         open(words[words.index('--rows') + 1], 'w').write('row\\n')
     if words[0] == 'Test/compile' and env.get('STUB_COMPILE_FAIL'):
@@ -588,6 +593,14 @@ class SbtRatchetsTest(PushCase):
         self.assertEqual(1, done.code, done.output)
         self.assertIn("wart-var rose in A.scala", done.stderr)
         self.assertIn("quality ok", done.stderr)
+
+    def test_a_push_selecting_both_reports_measures_them_in_one_command(self):
+        commands = self.path("sbt.commands")
+        done = self.run_sbt(STUB_COMMANDS=commands)
+        self.assertEqual(0, done.code, done.output)
+        said = self.read("sbt.commands").split()
+        self.assertEqual(1, said.count("measuredRows"), said)
+        self.assertEqual([], [name for name in ("couplingReport", "effectSites", "qualityTastyInputs") if name in said], said)
 
     def test_clear_ratchets_pass(self):
         done = self.run_sbt()
