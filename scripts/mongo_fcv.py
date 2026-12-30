@@ -106,11 +106,6 @@ def decide_outcome(raising: bool, verdict: Verdict) -> Outcome:
     return Outcome(0, verdict.note, "stdout", verdict.raise_now)
 
 
-def last_line(text: str) -> str:
-    lines = text.splitlines()
-    return lines[-1] if lines else ""
-
-
 class FcvTool:
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
         self.env, self.runner = env, runner
@@ -122,7 +117,7 @@ class FcvTool:
         done = self.runner.capture(command)
         if done.code != 0:
             raise SystemExit(done.code)
-        return last_line(done.stdout)
+        return prod_ops_session.last_line(done.stdout)
 
     def run(self, raising: bool) -> int:
         reading = parse_state(self.as_root(READ_JS))

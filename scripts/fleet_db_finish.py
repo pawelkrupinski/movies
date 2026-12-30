@@ -69,11 +69,6 @@ def drop_request(names: List[str]) -> Optional[str]:
     return None
 
 
-def last_line(text: str) -> str:
-    lines = text.splitlines()
-    return lines[-1] if lines else ""
-
-
 def shown(count: Optional[int]) -> str:
     return "absent" if count is None else str(count)
 
@@ -124,11 +119,11 @@ class Finish:
         done = self.mongosh(self.env["MONGO_ROOT_URI"], js, extra)
         if done.code != 0:
             raise SystemExit(done.code)
-        return last_line(done.stdout)
+        return prod_ops_session.last_line(done.stdout)
 
     def as_app(self, js: str) -> str:
         done = self.mongosh(self.env["MONGODB_URI"], js)
-        return last_line(done.stdout or done.stderr)
+        return prod_ops_session.last_line(done.stdout or done.stderr)
 
     def run(self, drop: bool) -> int:
         counts = self.as_root(COUNTS_JS)

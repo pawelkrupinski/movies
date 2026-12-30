@@ -11,3 +11,9 @@ def under_tunnel(env: Mapping[str, str], replace: Callable[[Sequence[str]], NoRe
     """Returns when already tunnelled; else never (the process is replaced)."""
     if not env.get("PROD_OPS_TUNNELLED"):
         replace([with_prod_mongo, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable, tool_file, *argv])
+
+
+def last_line(text: str) -> str:
+    """What mongosh printed last (it prints warnings first)."""
+    lines = text.splitlines()
+    return lines[-1] if lines else ""
