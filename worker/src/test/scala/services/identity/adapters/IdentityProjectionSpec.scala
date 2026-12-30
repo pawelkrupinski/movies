@@ -116,6 +116,18 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.filmIds.allChecked().required.map(_.filmId).toSet shouldBe w.repository.findAll().map(_.id).toSet
   }
 
+  // WorkerErrorLogRate counts this line: a film the enrichment chain was never told of waits for the next change to be enriched.
+  "A film whose announcement fails" should "be logged at ERROR with its title, and the projection still writes it" in {
+    val w     = World(announceFails = true)
+    w.scrape(programme)
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[IdentityProjection].getName)(w.projection.tick())
+    thePoint {
+      w.repository.findAll().map(_.title).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
+      all(lines) should startWith("identity projection: announcing ")
+      lines.map(_.dropWhile(_ != '(')).sorted shouldBe Seq("(Diuna) failed", "(Lalka) failed", "(Obcy) failed")
+    }
+  }
+
   "A projection's failure" should "be counted as a failed projection" in {
     val down = World(listingsRead = () => throw new IllegalStateException("archive down"))
     // WorkerErrorLogRate counts the ERROR line: the projection stopped moving, the stored films keep serving the old state.

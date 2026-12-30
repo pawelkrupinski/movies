@@ -41,8 +41,11 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
     val scope    = ProjectionScope(whole = false, Set(FilmId("f-scoped"), FilmId("f-scoped-gone")), Set.empty, Set(inScope))
     val metrics  = new Counted
     val drift    = new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))
-    drift(scope, Set.empty, index, tick, stored ++ Seq(collider, gone))
+    // WorkerErrorLogRate counts this line: a scoped projection left four films wrong that only the whole one corrected.
+    val lines    = _root_.tools.LogCapture.errorsThisThread(loggerName)(drift(scope, Set.empty, index, tick, stored ++ Seq(collider, gone)))
     metrics.drifts.toSeq shouldBe Seq(4)
+    lines should have size 1
+    lines.head should startWith("identity projection drift: the whole projection changed 4 film(s) the scoped one would have left: ")
   }
 
   it should "count none when every change was inside its scope" in {

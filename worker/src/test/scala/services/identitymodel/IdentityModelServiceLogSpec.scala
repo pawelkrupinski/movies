@@ -42,9 +42,11 @@ class IdentityModelServiceLogSpec extends AnyFlatSpec with Matchers {
 
   "a take-up that fails" should "leave one retry a minute on" in {
     val world  = new Manual(() => throw new IllegalStateException("store unreachable"))
-    world.service.start(); world.manual.runDue()
+    // WorkerErrorLogRate counts this line: while the take-up fails the model serves nothing and retries every minute.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[IdentityModelService].getName){ world.service.start(); world.manual.runDue() }
     thePoint {
       world.manual.pendingDueMillis shouldBe Seq(start.toEpochMilli + 60000L)
+      lines shouldBe Seq("identity model: take-up failed: java.lang.IllegalStateException: store unreachable")
     }
   }
 
@@ -63,9 +65,10 @@ class IdentityModelServiceLogSpec extends AnyFlatSpec with Matchers {
     val world   = new Manual(() => engine(), metrics = metrics, batched = _ => throw new IllegalStateException("batch told badly"))
     world.service.takeUp()
     scraped(world.service)
-    world.service.tick()
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[IdentityModelService].getName)(world.service.tick())
     thePoint {
       metrics.rebuilds.get shouldBe 1
+      lines shouldBe Seq("identity model: drain failed — rebuilding from its store: java.lang.IllegalStateException: batch told badly")
     }
   }
 
@@ -115,8 +118,12 @@ class IdentityModelServiceLogSpec extends AnyFlatSpec with Matchers {
     val service   = new IdentityModelService(() => engine(), new ObservationReads, () => Nil, normalizer, 1.hour, scheduler, clock = new MutableClock(start))
     SpecPool.shuttingDown(scheduler) {
       service.takeUp()
-      val answered = service.caughtUp(10.seconds)(_ => throw new IllegalStateException("read failed"))
-      thePoint { answered shouldBe None }
+      var answered: Option[Boolean] = Some(true)
+      val lines = _root_.tools.LogCapture.errorsThisThread(classOf[IdentityModelService].getName){ answered = service.caughtUp(10.seconds)(_ => throw new IllegalStateException("read failed")) }
+      thePoint {
+        answered shouldBe None
+        lines shouldBe Seq("identity model: a reader's request failed: java.lang.IllegalStateException: read failed")
+      }
     }
   }
 

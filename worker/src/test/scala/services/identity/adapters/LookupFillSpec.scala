@@ -337,7 +337,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       try { scheduler.advance(java.time.Duration.ofMillis(1)); during } finally schedule.stop()
     }
 
-    scheduled(fill(store(), new Service, gaps = _ => throw new RuntimeException("model unreadable"), ticks = ticks))(())
+    // WorkerErrorLogRate counts this line: while the model's gaps cannot be read, no identity question is asked.
+    val lines = _root_.tools.LogCapture.errorsAwaiting(classOf[LookupFill].getName, 1)(
+      scheduled(fill(store(), new Service, gaps = _ => throw new RuntimeException("model unreadable"), ticks = ticks))(()))
+    lines shouldBe Seq("identity lookup fill: round failed")
     ticks.completedRuns shouldBe empty                                    // a round that threw
 
     val entered = new java.util.concurrent.CountDownLatch(1)
@@ -377,8 +380,12 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     def round(): Unit = roundAskingFilm77(tmdb, service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
     model.film(TmdbId(77)) shouldBe Answer.Unknown                              // failing, not yet given up on
-    round()
+    // WorkerErrorLogRate counts the give-up line: a record filed absent is a film the identity decides without.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[LookupFillLedger].getName)(round())
     model.film(TmdbId(77)) shouldBe Answer.Known(None)                          // filed absent: the pool decides without it
+    thePoint {
+      lines shouldBe Seq(s"identity lookup fill: film 77's record failed ${QuestionPolicies.RecordGiveUpFailures} reads in a row; filed absent")
+    }
   }
 
   it should "not give a record up in rounds where its host answered nothing, an outage" in {
