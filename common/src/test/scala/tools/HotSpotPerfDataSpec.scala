@@ -37,12 +37,11 @@ class HotSpotPerfDataSpec extends AnyFlatSpec with Matchers {
   }
 
   "a file that is no perf data" should "open as none, whether it is missing or holds other bytes" in {
-    val dir     = java.nio.file.Files.createTempDirectory("hsperf-spec")
-    val other   = java.nio.file.Files.write(dir.resolve("not-perf"), Array.fill[Byte](64)(7))
-    try {
+    TempDirectories.within("hsperf-spec") { dir =>
+      val other = java.nio.file.Files.write(dir.resolve("not-perf"), Array.fill[Byte](64)(7))
       HotSpotPerfData.open(other) shouldBe None
       HotSpotPerfData.open(dir.resolve("missing")) shouldBe None
-    } finally { java.nio.file.Files.delete(other); java.nio.file.Files.delete(dir) }
+    }
   }
 
   "getconf" should "report a program the machine lacks as the reason, not throw" in {
@@ -63,12 +62,12 @@ class HotSpotPerfDataSpec extends AnyFlatSpec with Matchers {
       buffer.putLong(72, 42L)
       buffer.array()
     }
-    val dir = java.nio.file.Files.createTempDirectory("hsperf-spec")
-    val files = Seq(java.nio.ByteOrder.BIG_ENDIAN, java.nio.ByteOrder.LITTLE_ENDIAN).map(order =>
-      order -> java.nio.file.Files.write(dir.resolve(order.toString), perfData(order)))
-    try files.foreach { case (order, file) =>
-      withClue(order.toString) { HotSpotPerfData.open(file).flatMap(_.long("test.counter")) shouldBe Some(42L) }
-    } finally { files.foreach(f => java.nio.file.Files.delete(f._2)); java.nio.file.Files.delete(dir) }
+    TempDirectories.within("hsperf-spec") { dir =>
+      Seq(java.nio.ByteOrder.BIG_ENDIAN, java.nio.ByteOrder.LITTLE_ENDIAN).foreach { order =>
+        val file = java.nio.file.Files.write(dir.resolve(order.toString), perfData(order))
+        withClue(order.toString) { HotSpotPerfData.open(file).flatMap(_.long("test.counter")) shouldBe Some(42L) }
+      }
+    }
   }
 
   "the JVM metrics" should "export how many loaded classes came from the archive" in {
