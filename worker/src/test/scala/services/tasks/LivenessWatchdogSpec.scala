@@ -51,7 +51,12 @@ class LivenessWatchdogSpec extends AnyFlatSpec with Matchers {
     val w = watchdog(beat = () => start, clock = () => clock, onWedged = () => { calls.incrementAndGet(); () })
     w.check(); calls.get() shouldBe 0           // fresh — no restart
     clock = start + 5.minutes.toMillis + 1
-    w.check(); w.check(); w.check()             // wedged — restart fires once, not per tick
+    // WorkerErrorLogRate counts this line: the machine is about to restart itself, and someone should know why.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[LivenessWatchdog].getName) {
+      w.check(); w.check(); w.check()           // wedged — restart fires once, not per tick
+    }
     calls.get() shouldBe 1
+    lines should have size 1
+    lines.head should startWith("Worker heartbeat stale for 300s (> 300s) — the JVM is wedged (heartbeat thread starved/dead")
   }
 }

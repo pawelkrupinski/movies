@@ -50,7 +50,9 @@ class BulkRefreshWorkSpec extends AnyFlatSpec with Matchers {
     val store = new InMemoryBulkTaskResultStore
     val h = handler(store, () => throw new RuntimeException("boom"))
 
-    h.handle(task) shouldBe Done
+    // WorkerErrorLogRate counts this line: an operator-triggered bulk refresh died, and only the log says why.
+    val lines = _root_.tools.LogCapture.errorsAwaiting(classOf[BulkRefreshWork].getName, 1)(h.handle(task) shouldBe Done)
+    lines shouldBe Seq("Bulk test refresh failed")
 
     eventually {
       val result = store.latest().get(TaskType.RefreshAllImdb).getOrElse(fail("no result recorded"))

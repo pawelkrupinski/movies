@@ -174,7 +174,10 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     // Record run 469: the free key's daily quota spent, OMDb answered 401 to every one of hundreds of asks,
     // each a call the quota would count again once it reset.
     val (omdb, fetch, _) = gated(url => throw new tools.HttpStatusException(401, "GET", url, None))
-    val failures = (1 to 20).map(_ => ask(omdb))
+    var failures = Seq.empty[Option[Throwable]]
+    // WorkerErrorLogRate counts this line: the key is refused, so no OMDb rating is fetched for the pause.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[OMDbClient].getName) { failures = (1 to 20).map(_ => ask(omdb)) }
+    lines.map(_.takeWhile(_ != '(')) shouldBe Seq(s"OMDb refused its key ${OMDbClient.RefusalsBeforePause} times in a row — not asking it for 30 min ")
     fetch.gets.size shouldBe OMDbClient.RefusalsBeforePause
     every(failures) shouldBe defined
     failures.last.get.getMessage should include("OMDb refused")

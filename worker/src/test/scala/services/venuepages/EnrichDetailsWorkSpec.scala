@@ -123,6 +123,18 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
   }
 
+  // WorkerErrorLogRate counts this line: a task for a venue group nothing enriches is dropped, never done.
+  it should "drop a task for a group it has no enricher for, logging it at ERROR" in {
+    val cache    = seededCache("Dune")
+    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(synopsis = Some("Spice"))))
+    val task     = taskFor("kino-apollo", cache, "Dune", enricher)
+    var outcome: HandlerOutcome = HandlerOutcome.Skipped
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[EnrichDetailsWork].getName) {
+      outcome = handlerOf(Map.empty, cache, new InMemoryFreshnessStore).handle(task)
+    }
+    (outcome, lines) shouldBe (Done, Seq(s"No detail enricher for task ${task.dedupKey}; dropping."))
+  }
+
   it should "merge detail into a decorated edition's EXISTING slot, not fabricate a base-title phantom slot" in {
     // A decorated edition ("Kino Konesera: Dune") folded onto the base "Dune" row:
     // the row is keyed by the base title, but its KinoApollo listing slot is keyed

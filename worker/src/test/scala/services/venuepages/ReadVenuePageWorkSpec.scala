@@ -61,6 +61,16 @@ class ReadVenuePageWorkSpec extends AnyFlatSpec with Matchers {
     uptime.history(EnrichmentUptimeService.forCinema(KinoApollo.displayName)).map(_.failures).sum shouldBe 1
   }
 
+  // WorkerErrorLogRate counts this line: a task for a venue group nothing enriches is dropped, never done.
+  it should "drop a task for a group it has no enricher for, logging it at ERROR" in {
+    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(Detail))
+    val handler  = handlerOver(Map.empty, new InMemoryVenuePageStore, new InMemoryFreshnessStore, _ => (),
+      new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()))
+    var outcome: HandlerOutcome = HandlerOutcome.Skipped
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[ReadVenuePageWork].getName) { outcome = handler.handle(taskFor(enricher)) }
+    (outcome, lines) shouldBe (HandlerOutcome.Done, Seq(s"No detail enricher or page for task ${taskFor(enricher).dedupKey}; dropping."))
+  }
+
   it should "ask again for a page venue_pages did not take, neither stamping it tried nor announcing it" in {
     val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(Detail))
     val freshness = new InMemoryFreshnessStore
