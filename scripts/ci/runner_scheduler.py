@@ -91,7 +91,8 @@ WHAT IT DECIDES, every tick (30 s): how many movies runners may exist now, and w
     on movies-measure -- ran 1-3 rows at a time for 80+ min while 14-27 optional measurement jobs shared the label;
     GitHub hands a runner to any job its labels match). A measurement runner registers ONE lane's label
     (MEASURE_LANES): movies-red-fix, movies-landing, movies-stage (deploy staging, the owner 2026-11-19), movies-measure,
-    movies-consumer (a row waiting on another row's upload, the owner 2026-11-19), movies-explore (below). Each free measure start
+    movies-consumer (a row waiting on another row's upload, the owner 2026-11-19; it yields to the measurements queued with
+    it or before it, not to later ones, 2026-12-31: consumers_turn), movies-explore (below). Each free measure start
     goes to the highest lane with a job no runner of that lane waits for, so a landing check's rows take the next measure slot ahead of every
     optional measurement, a gate-red fix's ahead of those. In everything else a lane is a measurement: size, slice,
     admission, caps. Light runners also register LANES_MARKER, which says to a plan job (scripts/ci/measure-lane.sh)

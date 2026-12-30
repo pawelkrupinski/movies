@@ -941,6 +941,31 @@ class MeasureLanesTest(unittest.TestCase):
                       {"movies-consumer": 1, "movies-explore": 1})
         self.assertEqual(dict(d.labels), {1: "movies-consumer"})
 
+    # Record scrape fixtures #301 (run 52639613872): its UK order row, queued 2026-12-29 23:46:34Z, was the oldest
+    # measurement queued from 02:34Z on and never started: every start went to a movies-measure job queued hours later,
+    # until GitHub cancelled it after 24 h, the recording with it.
+    def next_measure_lane(self, *queue):
+        d = rs.decide(rs.Config(max_slots=1, check_lane_jobs=0), IDLE, queued(measure=len(queue)), [], NOW, ROOMY,
+                      queue=list(queue))
+        return dict(d.labels)
+
+    def test_a_consumer_row_goes_ahead_of_a_measurement_queued_after_it(self):
+        order_row = rs.Queued("movies-consumer", "", NOW - 4 * 3600)
+        self.assertEqual(self.next_measure_lane(order_row, rs.Queued("movies-measure", "", NOW - 3600)),
+                         {1: "movies-consumer"})
+
+    def test_a_consumer_row_waits_for_its_producer_and_every_measurement_queued_before_it(self):
+        order_row = rs.Queued("movies-consumer", "", NOW - 4 * 3600)
+        later = rs.Queued("movies-measure", "", NOW - 3600)
+        for producer_queued in (order_row.created - 3600, order_row.created, order_row.created + 5):
+            producer = rs.Queued("movies-measure", "", producer_queued)
+            self.assertEqual(self.next_measure_lane(order_row, producer, later), {1: "movies-measure"}, producer_queued)
+
+    def test_a_consumer_row_never_goes_ahead_of_a_landing_or_a_stage_row(self):
+        order_row = rs.Queued("movies-consumer", "", NOW - 4 * 3600)
+        for lane in ("movies-red-fix", "movies-landing", "movies-stage"):
+            self.assertEqual(self.next_measure_lane(order_row, rs.Queued(lane, "", NOW - 60)), {1: lane})
+
     def test_a_measurement_never_takes_a_runner_started_for_a_landing_check(self):
         # the idle movies-measure runner waits for a measurement; the landing check gets one of its own
         lanes = {"movies-landing": 1, "movies-measure": 1}

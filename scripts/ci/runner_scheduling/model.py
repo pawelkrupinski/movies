@@ -30,6 +30,9 @@ STAGE_LANE = "movies-stage"
 # order-independence rows, which replay the corpus their convergence row records -- asks for movies-consumer, just below
 # movies-measure, so a free measure start goes to the producer first. Record scrape fixtures #198's UK order row took a
 # movies-measure runner at 00:10Z while its convergence row waited until 01:41Z, and idled until its bound failed it.
+# It yields to the measurements queued with it or before it, its producer among them, never to those queued LATER
+# (jobs.consumers_turn): Record scrape fixtures #301's UK order row, the oldest measurement queued from 2026-12-30 02:34Z
+# on, was passed over for every newer one until GitHub cancelled it after 24 h.
 CONSUMER_LANE = "movies-consumer"
 MEASURE_LANES = ("movies-red-fix", "movies-landing", STAGE_LANE, LABELS["measure"], CONSUMER_LANE, "movies-explore")
 EXPLORE_LANE = MEASURE_LANES[-1]
@@ -126,6 +129,9 @@ class Config:
     # a class whose oldest queued job waited this long with none of it starting is said as STARVED, with the limit that
     # holds it (Scala Steward #145, 2026-11-08: an hour queued on movies-measure, its stuck red naming no cause)
     starve_report_seconds: int = 900
+    # jobs GitHub created at most this far apart count as queued together: a consumer row and its producer, two rows of
+    # one matrix, are created within a second or two (jobs.consumers_turn)
+    queued_together_seconds: int = 60
     tick_seconds: int = 30
     # while a check is queued: a tick this often, so a check job waits less for the scheduler to see it (half a tick on
     # average); the other ticks list only ETag-cached pages (free)

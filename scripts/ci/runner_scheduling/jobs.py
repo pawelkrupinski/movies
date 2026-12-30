@@ -27,6 +27,13 @@ def uncovered(queue: List[Queued], waiting: List[Tuple[str, str]]) -> List[Queue
     return out
 
 
+def consumers_turn(cfg: Config, consumers: List[Queued], measurements: List[Queued]) -> bool:
+    """Whether the oldest of `consumers` goes ahead of `measurements` (both oldest first): every one of them was queued
+    more than `queued_together_seconds` after it, so its producer, queued with it, has its runner already."""
+    return bool(consumers and measurements
+                and measurements[0].created - consumers[0].created > cfg.queued_together_seconds)
+
+
 def queued_for(inst: Instance, demand: Dict[str, int], queue: List[Queued]) -> int:
     """The queued jobs `inst` can take: its lane's of its pin (a lane runner takes no other lane's job, a pinned one no
     other run's), else its class's."""
