@@ -43,13 +43,27 @@
         # CI's convergence timings (scripts/ci/convergence_timings.py), as OTLP metrics into
         # Prometheus. Prometheus has no auth of its own, so Grafana vouches for the same
         # service-account token first; Prometheus is never published otherwise.
-        tokenGatedRequests = [{
-          method = "POST";
-          path = "/ci/otlp/v1/metrics";
-          upstream = "10.20.0.11:9090";
-          upstreamPath = "/api/v1/otlp/v1/metrics";
-          authUri = "/api/org";
-        }];
+        #
+        # AND ONE READ, for CI's gitops self-merge (scripts/ci/gitops_self_merge.py, 2026-12-30): an
+        # INSTANT query only, so it can ask kube-state-metrics what is running after an image-pin merge.
+        # `path` matches exactly, so query_range, series, the admin API and every other /ci/prom/* path
+        # fall through to the Google door. The token is a separate Grafana Viewer service account.
+        tokenGatedRequests = [
+          {
+            method = "POST";
+            path = "/ci/otlp/v1/metrics";
+            upstream = "10.20.0.11:9090";
+            upstreamPath = "/api/v1/otlp/v1/metrics";
+            authUri = "/api/org";
+          }
+          {
+            method = "GET";
+            path = "/ci/prom/api/v1/query";
+            upstream = "10.20.0.11:9090";
+            upstreamPath = "/api/v1/query";
+            authUri = "/api/org";
+          }
+        ];
       };
 
       # THE SIGN-IN ITSELF, and the only redirect URI registered with Google. It carries no login

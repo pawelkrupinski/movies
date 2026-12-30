@@ -280,6 +280,8 @@ route /api/annotations {
 '
 prometheus_stub_site='
 respond /api/v1/otlp/v1/metrics "PROMETHEUS-OTLP" 200
+respond /api/v1/query "PROMETHEUS-QUERY q={http.request.uri.query.query}" 200
+respond /api/v1/query_range "PROMETHEUS-RANGE" 200
 respond 404
 '
 
@@ -556,6 +558,17 @@ grafana_check "401" POST /ci/otlp/v1/metrics "a FORGED sign-in header is strippe
   -H "X-Auth-Request-Email: pawel@bitcashier.io"
 grafana_check "302" GET /ci/otlp/v1/metrics "only the exact method is gated by token; the rest asks Google"
 grafana_check "302" POST /api/v1/otlp/v1/metrics "Prometheus's own path is not published"
+grafana_check "200 PROMETHEUS-QUERY q=up" GET "/ci/prom/api/v1/query?query=up" "the Viewer token reaches Prometheus's instant query, query string intact" \
+  -H "Authorization: Bearer ci-token"
+grafana_check "401" GET "/ci/prom/api/v1/query?query=up" "an unauthenticated instant query is refused (Grafana answers 401)"
+grafana_check "401" GET "/ci/prom/api/v1/query?query=up" "a token Grafana rejects does not read" \
+  -H "Authorization: Bearer stolen"
+grafana_check "401" GET "/ci/prom/api/v1/query?query=up" "a FORGED sign-in header is stripped before Grafana is asked" \
+  -H "X-Auth-Request-Email: pawel@bitcashier.io"
+grafana_check "302" POST "/ci/prom/api/v1/query" "only GET is gated: a POST asks Google" -H "Authorization: Bearer ci-token"
+grafana_check "302" GET "/ci/prom/api/v1/query_range?query=up" "query_range is not published, even with the token" -H "Authorization: Bearer ci-token"
+grafana_check "302" GET "/ci/prom/api/v1/admin/tsdb/snapshot" "the admin API is not published, even with the token" -H "Authorization: Bearer ci-token"
+grafana_check "302" GET "/api/v1/query?query=up" "Prometheus's own query path is not published" -H "Authorization: Bearer ci-token"
 grafana_check "200 ANNOTATION" POST /api/annotations "the deploy marker's exemption still reaches Grafana"
 grafana_check "200 ANNOTATION" POST /api/annotations "...with a forged sign-in header stripped" \
   -H "X-Auth-Request-Email: pawel@bitcashier.io"
