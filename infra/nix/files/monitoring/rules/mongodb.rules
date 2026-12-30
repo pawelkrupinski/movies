@@ -433,15 +433,22 @@ groups:
       # (the increase leaves the window and the alert resolves by itself).
       # -------------------------------------------------------------------------------------------
       - alert: MongodChangeStreamNonRetriableError
+        # ONE SERIES PER COUNTER, each named by a `kind` label: increase() drops __name__, so a regex over the
+        # four counters made four results with one labelset and Prometheus refused the whole rule ("vector
+        # cannot contain metrics with the same labelset", monitoring-1 2026-12-30 19:31Z). The kind also says
+        # in the alert which counter rose.
         expr: >-
-          sum by (host) (
-            increase({__name__=~"mongodb_ss_metrics_changeStreams_error_nonRetriable_.*"}[10m])
+          sum by (host, kind) (
+            label_replace(increase(mongodb_ss_metrics_changeStreams_error_nonRetriable_bsonObjectTooLarge[10m]), "kind", "bsonObjectTooLarge", "", "")
+            or label_replace(increase(mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamFatalError[10m]), "kind", "changeStreamFatalError", "", "")
+            or label_replace(increase(mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost[10m]), "kind", "changeStreamHistoryLost", "", "")
+            or label_replace(increase(mongodb_ss_metrics_changeStreams_error_nonRetriable_other[10m]), "kind", "other", "", "")
           ) > 0
         labels:
           severity: warning
           domain: platform
         annotations:
-          summary: "mongod on {{ $labels.host }} failed a change stream non-retriably"
+          summary: "mongod on {{ $labels.host }} failed a change stream non-retriably ({{ $labels.kind }})"
           description: >-
             The server refused or aborted a change-stream request in a way no client retry fixes.
             Which counter rose: `mongodb_ss_metrics_changeStreams_error_nonRetriable_*` on the

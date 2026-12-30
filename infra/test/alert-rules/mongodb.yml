@@ -645,8 +645,16 @@ tests:
   - interval: 1m
     name: a history-lost error fires once and resolves when it leaves the window
     input_series:
-      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost{host="mongo-1"}'
+      # all four counters, labelled as the exporter labels them (only __name__ differs): a rule that
+      # drops __name__ before telling them apart fails to evaluate on exactly this input
+      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamHistoryLost{host="mongo-1",instance="10.20.0.13:9216",job="mongodb"}'
         values: "0x5 1x30"
+      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_bsonObjectTooLarge{host="mongo-1",instance="10.20.0.13:9216",job="mongodb"}'
+        values: "0x36"
+      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_changeStreamFatalError{host="mongo-1",instance="10.20.0.13:9216",job="mongodb"}'
+        values: "0x36"
+      - series: 'mongodb_ss_metrics_changeStreams_error_nonRetriable_other{host="mongo-1",instance="10.20.0.13:9216",job="mongodb"}'
+        values: "0x36"
     alert_rule_test:
       - eval_time: 3m
         alertname: MongodChangeStreamNonRetriableError
@@ -657,10 +665,11 @@ tests:
           - exp_labels:
               domain: platform
               host: "mongo-1"
+              kind: "changeStreamHistoryLost"
               severity: "warning"
             exp_annotations:
               description: "The server refused or aborted a change-stream request in a way no client retry fixes. Which counter rose: `mongodb_ss_metrics_changeStreams_error_nonRetriable_*` on the exporter. `..._changeStreamHistoryLost` means a consumer's resume token fell out of the oplog window (see MongodOplogWindowShort): that consumer did a full re-read, and the web tier's read-model tailer does it too without any worker-side alert. Find the consumer: `kubectl -n kinowo logs` of the web and worker pods around the alert time, grepping ChangeStreamHistoryLost / NonResumable."
-              summary: "mongod on mongo-1 failed a change stream non-retriably"
+              summary: "mongod on mongo-1 failed a change stream non-retriably (changeStreamHistoryLost)"
       - eval_time: 25m
         alertname: MongodChangeStreamNonRetriableError
         exp_alerts: []
