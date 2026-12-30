@@ -49,7 +49,7 @@ class Fcv(NamedTuple):
     previous: Optional[str]
 
 
-class Reading(NamedTuple):
+class ServerState(NamedTuple):
     server: str
     fcv: Fcv
 
@@ -61,19 +61,19 @@ class Verdict(NamedTuple):
     note: str
 
 
-def parse_reading(text: str) -> Reading:
+def parse_state(text: str) -> ServerState:
     raw = json.loads(text)
     f = raw["fcv"]
-    return Reading(raw["version"], Fcv(f["version"], f.get("targetVersion"), f.get("previousVersion")))
+    return ServerState(raw["version"], Fcv(f["version"], f.get("targetVersion"), f.get("previousVersion")))
 
 
-def describe(reading: Reading) -> str:
+def describe(reading: ServerState) -> str:
     f = reading.fcv
     extra = "".join(f", {k} {v}" for k, v in (("targetVersion", f.target), ("previousVersion", f.previous)) if v)
     return f"server {reading.server}, featureCompatibilityVersion {f.version}{extra}"
 
 
-def decide(reading: Reading, today: datetime.date) -> Verdict:
+def decide(reading: ServerState, today: datetime.date) -> Verdict:
     f = reading.fcv
     if f.version == TARGET and f.target is None:
         return Verdict(False, None, f"featureCompatibilityVersion is already {TARGET}; nothing to do")
@@ -129,13 +129,13 @@ class FcvTool:
         return last_line(done.stdout)
 
     def run(self, raising: bool, today: datetime.date) -> int:
-        reading = parse_reading(self.as_root(READ_JS))
+        reading = parse_state(self.as_root(READ_JS))
         print(describe(reading), flush=True)
         outcome = decide_outcome(raising, decide(reading, today))
         print(outcome.message, file=getattr(sys, outcome.stream))
         if outcome.raise_now:
             print(self.as_root(RAISE_JS))
-            print(f"== after: {describe(parse_reading(self.as_root(READ_JS)))}")
+            print(f"== after: {describe(parse_state(self.as_root(READ_JS)))}")
         return outcome.code
 
 
