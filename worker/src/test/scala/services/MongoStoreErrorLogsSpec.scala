@@ -115,4 +115,15 @@ class MongoStoreErrorLogsSpec extends AnyFlatSpec with Matchers with BeforeAndAf
       lines.map(_.takeWhile(_ != ':')) shouldBe Seq("Uptime compound index creation failed")
     }
   }
+
+  // The write is a saving, never an input -- but it is synchronous (an Await in the store), so a store down for good
+  // shows only here, and the page is parsed again on every scrape.
+  "a page memo the store could not write" should "be logged at ERROR with its cinema and chunk key" in {
+    val memo  = new services.tasks.MongoChunkPageMemo(Some(database))
+    val lines = errors(classOf[services.tasks.MongoChunkPageMemo])(
+      memo.remember("kino", "2026-10-02", services.tasks.ChunkPageMemo.Entry("1:2", "1", "slice"), _root_.tools.SpecClock.PinnedInstant))
+    thePoint {
+      lines.map(_.takeWhile(_ != ':')) shouldBe Seq("scrape_chunk_pages write for kino/2026-10-02 failed")
+    }
+  }
 }
