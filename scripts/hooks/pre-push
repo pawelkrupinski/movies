@@ -100,9 +100,8 @@ before them (2026-11-17, "B1"). The checks:
                 need no trailer; a frozen class cut into pieces freezes them at their own values under
                 `Coupling: split of <X>` when they take over X's code and reference nothing X did not,
                 test/resources/coupling-fanout-refs.tsv, the classification test/resources/coupling-collaborators.tsv).
-                PREPUSH_SKIP=coupling skips just it. A push selecting BOTH this and the quality ratchets measures them in one
-                sbt command, `measuredRows` (coupling.sbt): the effect sites and then the quality report beside the coupling report,
-                all the files the two commands wrote, byte for byte, under a governor ticket of 6 cores and 12 GB.
+                PREPUSH_SKIP=coupling skips just it. A push selecting BOTH this and the quality ratchets measures them in one sbt
+                command, `measuredRows` (coupling.sbt): the quality report beside the coupling report, the same files, a 6 core / 12 GB ticket.
                 AND THE CODE-QUALITY RATCHETS (CLAUDE.md, "Code quality ratchets"), in that same run, when the push
                 touches any Scala source (a module's src/<tree>/scala, project/), the `quality` module, a quality
                 baseline or the ratchet (quality_paths): `quality/runMain ratchets.quality.QualityReport` measures every production method's

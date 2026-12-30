@@ -201,16 +201,18 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
     if quality:
         for name in ("quality.rows", "effects.tsv", "touches.tsv", "construction.tsv"):
             c.repo.files.remove(c.tmp(name))
+    return report_commands(c, coupling, quality), coupling, quality
+
+
+def report_commands(c: Check, coupling: bool, quality: bool) -> List[str]:
+    """The sbt commands of the selected reports: `measuredRows` for both, else the one's own."""
     coupling_paths = [c.tmp(name) for name in ("coupling.rows", "coupling.md", "coupling.edges", "coupling.fanouts", "coupling.collaborators")]
     site_paths = [c.tmp(name) for name in ("effects.tsv", "touches.tsv", "construction.tsv")]
-    lines: List[str] = []
     if coupling and quality:
-        lines = [" ".join(["measuredRows", *site_paths, c.tmp("quality.rows"), *coupling_paths]), LINT_WARNINGS]
-    elif coupling:
-        lines = [" ".join(["couplingReport", *coupling_paths])]
-    elif quality:
-        lines = quality_lines(c, site_paths)
-    return lines, coupling, quality
+        return [" ".join(["measuredRows", *site_paths, c.tmp("quality.rows"), *coupling_paths]), LINT_WARNINGS]
+    if quality:
+        return quality_lines(c, site_paths)
+    return [" ".join(["couplingReport", *coupling_paths])] if coupling else []
 
 
 def quality_lines(c: Check, site_paths: List[str]) -> List[str]:

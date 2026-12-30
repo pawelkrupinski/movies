@@ -13,6 +13,7 @@ from typing import IO, Dict, List, MutableMapping, Optional, Sequence
 from processes import machine
 from pre_push_hook import pre_push_checks as running
 from pre_push_hook import pre_push_gate as gating
+from pre_push_hook import pre_push_measures as measures
 from pre_push_hook.plan import pre_push_modes as modes
 from pre_push_hook.plan import pre_push_plan as planning
 from pre_push_hook import pre_push_push as pushed
@@ -378,19 +379,9 @@ class Run:
             if name in self.env:
                 self.state[name] = self.env.pop(name)
 
-    def keep_measures(self) -> None:
-        """The checks' shared per-file measures (steps.measure_cache_dir): naming_lint and design_check each measured every
-        Python module again (9 s each), pyquality and nosync the whole tree; a hit costs a pickle read. Entries a fortnight old go."""
-        common = self.repo.git_out("rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-        kept = steps.measure_cache_dir(common, self.env)
-        if kept:
-            self.env[steps.MEASURE_CACHE] = kept
-            if self.files.is_dir(kept):
-                machine.status(["find", kept, "-type", "f", "-mtime", f"+{steps.STALE_MEASURE_DAYS}", "-delete"], cwd=self.repo.cwd, env=self.env)
-
     def run_checks(self, key: Optional[str]) -> int:
         cwd = self.place()
-        self.keep_measures()
+        measures.keep(self.repo)
         self.check_state()
         self.starter.cwd = cwd
         loop = self.check_loop(cwd)
