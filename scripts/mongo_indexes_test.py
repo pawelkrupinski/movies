@@ -17,7 +17,7 @@ from typing import List, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 import tool_process  # noqa: E402
-from mongo import prod_ops_session  # noqa: E402
+from mongo import prod_ops_session, scripted_mongosh  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mongo_indexes  # noqa: E402
@@ -38,17 +38,11 @@ def reading(*indexes: dict, uptime: int = 8 * DAY) -> str:
     return json.dumps({"uptime": uptime, "indexes": list(indexes)})
 
 
-class ScriptedRunner:
+class ScriptedRunner(scripted_mongosh.ScriptedMongoshRunner):
+    """Answers the listing script with `read` and every other (an apply) with `{"ok":1}`."""
+
     def __init__(self, read: str) -> None:
-        self.read, self.scripts = read, []  # type: str, List[str]
-
-    def run(self, command: tool_process.Command) -> int:
-        raise AssertionError("only capture is used")
-
-    def capture(self, command: tool_process.Command) -> tool_process.Captured:
-        js = command.argv[command.argv.index("--eval") + 1]
-        self.scripts.append(js)
-        return tool_process.Captured(0, "warning\n" + (self.read if "listDatabases" in js else '{"ok":1}') + "\n", "")
+        super().__init__(lambda js: read if "listDatabases" in js else '{"ok":1}')
 
     def applied(self) -> List[str]:
         return [js for js in self.scripts if "listDatabases" not in js]

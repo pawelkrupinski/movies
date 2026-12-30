@@ -16,7 +16,7 @@ from typing import List, NoReturn, Optional, Sequence
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 import tool_process  # noqa: E402
-from mongo import prod_ops_session  # noqa: E402
+from mongo import prod_ops_session, scripted_mongosh  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mongo_fcv  # noqa: E402
@@ -56,21 +56,15 @@ def reading(server: str = "9.0.9", version: str = "8.3", target: Optional[str] =
     return json.dumps({"version": server, "fcv": fcv})
 
 
-class ScriptedRunner:
-    """Answers each mongosh run in turn: the reads from `reads`, setFCV with `set_answer`; records every script run."""
+class ScriptedRunner(scripted_mongosh.ScriptedMongoshRunner):
+    """Answers each mongosh run in turn: the reads from `reads`, setFCV with `{"ok":1}`; records every script run."""
 
     def __init__(self, reads: Sequence[str]) -> None:
-        self.reads, self.scripts = list(reads), []  # type: List[str], List[str]
+        super().__init__(self.reply)
+        self.reads = list(reads)
 
-    def run(self, command: tool_process.Command) -> int:
-        raise AssertionError("only capture is used")
-
-    def capture(self, command: tool_process.Command) -> tool_process.Captured:
-        js = command.argv[command.argv.index("--eval") + 1]
-        self.scripts.append(js)
-        if "setFeatureCompatibilityVersion" in js:
-            return tool_process.Captured(0, 'warning\n{"ok":1}\n', "")
-        return tool_process.Captured(0, "warning\n" + self.reads.pop(0) + "\n", "")
+    def reply(self, js: str) -> str:
+        return '{"ok":1}' if "setFeatureCompatibilityVersion" in js else self.reads.pop(0)
 
     def raised(self) -> bool:
         return any("setFeatureCompatibilityVersion" in js for js in self.scripts)
