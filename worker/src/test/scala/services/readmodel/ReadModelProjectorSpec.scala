@@ -1458,7 +1458,9 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // Bar's showtime moves and no event ever comes: real drift.
     repository.putEmbeddedOutOfBand("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-15T20:00")), tmdbId = 2))
 
-    (1 to 48).foreach(_ => sweeper.pruneOrphans())
+    // WorkerErrorLogRate counts this line: a row that drifted from its source is one the change stream lost, named so it can be traced.
+    val drifted = _root_.tools.LogCapture.errorsThisThread(classOf[ReadModelSweeper].getName) { (1 to 48).foreach(_ => sweeper.pruneOrphans()) }
+    drifted.map(_.takeWhile(_ != '—')) shouldBe Seq("read-model content check: row bar|2024 had drifted from its source ")
 
     rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString).sorted shouldBe
       Seq("2026-06-12T20:00", "2026-06-14T18:00")
