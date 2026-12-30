@@ -9,7 +9,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,6 +17,7 @@ from typing import Any, Dict, List
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tool_git  # noqa: E402
+from harness.cli_harness import commit_files, scratch_git as git, scratch_repo  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http, Request, Response  # noqa: E402
 
@@ -108,30 +108,19 @@ class Pulls(unittest.TestCase):
             api.forge().merge(PULL)
 
 
-def git(cwd: str, *args: str) -> str:
-    done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", cwd, *args], check=True,
-                          capture_output=True, text=True)
-    return done.stdout.strip()
-
-
 class Revert(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.remote = os.path.join(self.tmp.name, "remote.git")
-        self.work = os.path.join(self.tmp.name, "work")
-        subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", self.remote], check=True)
-        subprocess.run(["git", "clone", "--quiet", self.remote, self.work], check=True, capture_output=True)
+        self.remote = scratch_repo(os.path.join(self.tmp.name, "remote.git"), "--bare", "--initial-branch=main")
+        self.work = scratch_repo(os.path.join(self.tmp.name, "work"), "--initial-branch=main")
+        git(self.work, "remote", "add", "origin", self.remote)
         self.commit("pins.txt", "reloader v1.0.28\n", "base")
         self.merge = self.commit("pins.txt", "reloader v1.0.29\n", "squash of the image pins")
         git(self.work, "push", "--quiet", "origin", "HEAD:main")
 
     def commit(self, name: str, text: str, message: str) -> str:
-        with open(os.path.join(self.work, name), "w", encoding="utf-8") as written:
-            written.write(text)
-        git(self.work, "add", name)
-        git(self.work, "commit", "--quiet", "-m", message)
-        return git(self.work, "rev-parse", "HEAD")
+        return commit_files(self.work, {name: text}, message)
 
     def reverter(self) -> forge.GitRevert:
         return forge.GitRevert(tool_git.shared_runner(), dict(os.environ), Files.here(), self.remote, "")
