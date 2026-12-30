@@ -645,7 +645,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/title-trace` | Every step one raw billing goes through, in production order, to the title the resolver reads | `scripts/title-trace` | wf main; skill CLAUDE.md, identity-investigation; 7 tools | title_trace_test.py | MIGRATE |
 | `scripts/venue-replay` | One venue's listings as the code at one or two git refs reads them, from a recording — never the network | `scripts/venue-replay` | skill CLAUDE.md, identity-investigation; 6 tools | venue_replay_test.py | MIGRATE |
 
-## Mirror and data (96)
+## Mirror and data (97)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -712,6 +712,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/fleet-db-finish` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet-db-finish` | 3 tools | fleet_db_finish_test.py | KEEP |
 | `scripts/lib/mongo/mongo_local.py` | THE LOCAL, PASSWORD-FREE MONGO the prod mirror, the it/ suites and the identity tools share (scripts/lib; | `imported` | 12 tools | - | Python |
 | `scripts/lib/mongo/port_probe.py` | WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a | `imported` | 9 tools | port_probe_test.py | Python |
+| `scripts/lib/mongo/prod_ops_session.py` | The prod-ops tools' one Touch ID, one tunnel (scripts/mongo_fcv.py, scripts/fleet_db_finish.py): a tool not yet under | `imported` | 3 tools | - | Python |
 | `scripts/lib/mongo/prod_tunnel.py` | HOW A LAPTOP REACHES PROD MONGO (scripts/lib; CLAUDE.md, "Injected effects"): the tool scripts/local-mirror/prod-tunnel.sh | `scripts/lib/mongo/prod_tunnel.py` | 10 tools | prod_tunnel_test.py | Python |
 | `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 32 tools | freshness_test.py | KEEP |
 | `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 32 tools | freshness_test.py | Python |
@@ -723,7 +724,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/local-mirror/mirror_settings.py` | WHAT EVERY PROCESS OF THE MIRROR DAEMON SHARES (mirror.py): its endpoints and knobs, read once from the environment | `imported` | 4 tools | - | Python |
 | `scripts/local-mirror/mirror_supervisor.py` | ONE DATABASE'S SUPERVISOR (mirror.py --supervise <db> <force>), a child process of the daemon: every cycle it | `imported` | 1 tool | - | Python |
 | `scripts/local-mirror/mirror_upkeep.py` | THE DAEMON PARENT'S UPKEEP (mirror.py): its log kept under a size cap, what an earlier run left behind swept up, the | `imported` | 1 tool | mirror_upkeep_test.py | Python |
-| `scripts/local-mirror/mongosh-at.sh` | `mongosh uri ARGS…` without the uri — and the password in it — on mongosh's command line, where `ps` shows it to every user | `scripts/local-mirror/mongosh-at.sh` | 10 tools | mongosh-at-test.sh | KEEP |
+| `scripts/local-mirror/mongosh-at.sh` | `mongosh uri ARGS…` without the uri — and the password in it — on mongosh's command line, where `ps` shows it to every user | `scripts/local-mirror/mongosh-at.sh` | 9 tools | mongosh-at-test.sh | KEEP |
 | `scripts/local-mirror/prod-tunnel.sh` | The shell face of how a laptop reaches prod Mongo: prod_tunnel_uri, prod_tunnel_free_port and mongosh_at, over the Python tool | `bash scripts/local-mirror/prod-tunnel.sh` | 2 tools | prod-tunnel-test.sh | MIGRATE |
 | `scripts/local-mirror/service.py` | Run the local `/debug` mirror sync as a macOS launchd user agent, so it starts at login and restarts on failure. | `scripts/local-mirror/service.py` | wf country-convergence-leg, nix-stage-closures, nix-update; hook pre-push; skill external-api-rate-limits, identity-investigation, record-client-fixtures; 23 tools | service_test.py | Python |
 | `scripts/local-mirror/service.sh` | Run the local `/debug` mirror sync as a macOS launchd user agent, so it starts at login and restarts on failure (service.py beside it; this name is what the plist and the README run) | `scripts/local-mirror/service.sh` | 7 tools | service_test.py | KEEP |
@@ -731,7 +732,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/local-mirror/start_local_mongo.py` | Ensure the native (Homebrew) single-node replica-set Mongo that backs local dev is up on :28017. | `scripts/local-mirror/start_local_mongo.py` | 1 tool | start_local_mongo_test.py | Python |
 | `scripts/mongo-fcv` | Show prod Mongo's server version and featureCompatibilityVersion, and raise it to 9.0 | `scripts/mongo-fcv` | 1 tool | mongo_fcv_test.py | - |
 | `scripts/mongo-grants` | The Mongo access every database needs, checked against prod or granted | `scripts/mongo-grants` | 3 tools | mongo-grants-test.sh | KEEP |
-| `scripts/mongo_fcv.py` | Show prod Mongo's server version and featureCompatibilityVersion, and raise it to 9.0 | `scripts/mongo_fcv.py` | 1 tool | mongo_fcv_test.py | Python |
+| `scripts/mongo_fcv.py` | Show prod Mongo's server version and featureCompatibilityVersion, and raise it to 9.0 | `scripts/mongo_fcv.py` | 2 tools | mongo_fcv_test.py | Python |
 | `scripts/mongo_grants.py` | THE MONGO ROLES EVERY DATABASE NEEDS, CHECKED OR GRANTED ON PROD (scripts/mongo-grants). | `python3 scripts/mongo_grants.py` | 2 tools | mongo_grants_test.py | Python |
 | `scripts/own_mongod.py` | A MongoDB of the caller's OWN: a single-node replica set on a free port, its data in a temporary directory, removed | `scripts/own_mongod.py` | 2 tools | own_mongod_test.py | Python |
 | `scripts/poster-eval` | How strong a venue poster is as identity evidence, measured on prod's real candidate sets | `scripts/poster-eval` | skill identity-investigation; 3 tools | poster_eval_test.py | KEEP |
@@ -744,7 +745,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/poster_hash.py` | Production's poster hash, bit for bit: the 63-bit pHash `services.identity.PosterHash.of` files for a poster. | `python3 scripts/poster_hash.py` | skill identity-investigation; 3 tools | - | Python |
 | `scripts/prod-ops-fixture.sh` | The fake prod the prod-ops scripts' tests share (see scripts/prod-ops.sh) | `bash scripts/prod-ops-fixture.sh` | 1 tool | - | KEEP |
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 4 tools | prod-ops-test.sh | KEEP |
-| `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 10 tools | with-prod-mongo-test.sh | KEEP |
+| `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 11 tools | with-prod-mongo-test.sh | KEEP |
 
 ## Infra and deploy (100)
 
@@ -924,7 +925,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/fail_before.py` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail_before.py` | 4 tools | fail_before_test.py | Python |
 | `scripts/fail_before_seed.py` | The build both of scripts/fail_before.py's trees start from: which one to seed them with. Reads files only through the injected `files`. | `imported` | 1 tool | - | Python |
 | `scripts/file_content.py` | A file a command was to write: there, and not empty. | `imported` | 5 tools | file_content_test.py | Python |
-| `scripts/fleet_db_finish.py` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet_db_finish.py` | 1 tool | fleet_db_finish_test.py | Python |
+| `scripts/fleet_db_finish.py` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet_db_finish.py` | 2 tools | fleet_db_finish_test.py | Python |
 | `scripts/gate_run.py` | THE GATE RUN AS A WRAPPER (scripts/gov-run, scripts/jvm-gate, scripts/gov-parallel; scripts/lib/governor holds the gate itself): the composition root's one gate | `imported` | wf main; 8 tools | - | Python |
 | `scripts/hooks-path.sh` | What an absolute core.hooksPath names, for the two tools that mend one: scripts/install-hooks.sh and the pre-push hook | `bash scripts/hooks-path.sh` | hook pre-push; agentctl; 3 tools | - | KEEP |
 | `scripts/hotspots` | The hotspot report (CLAUDE.md, "Code quality ratchets"; a report, never a gate) | `scripts/hotspots` | wf quality-hotspots; skill CLAUDE.md, test-layers; 2 tools | - | KEEP |
@@ -1012,7 +1013,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 93 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 188 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 187 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 14 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 10 tools | tool_dispatch_test.py | Python |

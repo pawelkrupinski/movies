@@ -11,7 +11,7 @@ import tool_process
 MONGOSH_AT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "local-mirror", "mongosh-at.sh")
 
 
-def start(doc: str, argv: List[str], problem: Optional[str], env: Mapping[str, str],
+def start(doc: Optional[str], argv: List[str], problem: Optional[str], env: Mapping[str, str],
           replace: Callable[[Sequence[str]], NoReturn], with_prod_mongo: str, tool_file: str) -> Optional[int]:
     """The tool's entry: its exit status when `--help` or a `problem` with the arguments (printed, exit 2) ends it before
     any credential is asked; else None, once under the tunnel (the process is replaced when it is not yet)."""
