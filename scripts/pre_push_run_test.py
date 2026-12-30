@@ -179,12 +179,20 @@ class RunTest(PushCase):
 
     def test_the_checks_share_the_ratchets_library_measure_cache_of_the_git_dir(self):
         seen = self.path("measure.cache")
-        # the git variables an outer hook (a self-test run by the pre-push hook itself) exports would point the scratch checkout at it
-        outer = {name: None for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX")}
+        # what an outer hook (a self-test run by the pre-push hook itself) exports: its git variables would point the scratch
+        # checkout at it, and its own measure cache is a caller's, which the inner hook keeps
+        outer = {name: None for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX", "RATCHETS_MEASURE_CACHE")}
         done = self.hook("--range", self.range_of(), env={"STUB_MEASURE_CACHE": seen, "PREPUSH_SKIP": "redgate", **outer})
         self.assertEqual(0, done.code, done.output)
         git_dir = self.git(self.checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")
         self.assertEqual(f"{git_dir}/kinowo-cache/ratchets-measure\n", self.read("measure.cache"))
+
+    def test_a_measure_cache_the_caller_named_is_the_one_the_checks_get(self):
+        seen = self.path("measure.cache")
+        done = self.hook("--range", self.range_of(), env={"STUB_MEASURE_CACHE": seen, "PREPUSH_SKIP": "redgate",
+                                                          "RATCHETS_MEASURE_CACHE": "/elsewhere/measures"})
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual("/elsewhere/measures\n", self.read("measure.cache"))
 
     def test_each_step_is_bracketed_by_start_and_end_markers_with_the_epoch(self):
         # STATS QUALITY (b): agentctl's check sync reads a step's start and end from these lines, never estimates them
