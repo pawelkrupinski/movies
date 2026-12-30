@@ -556,6 +556,24 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     TaskWorkers(queue, Seq(handler), processingTimeout = TaskWorker.ProcessingTimeout(5.minutes), retryBackoff = TaskWorker.RetryBackoff(1.second),
       idleBackstop = TaskWorker.IdleBackstop(idleBackstop), poolSize = settings.WorkerPoolSize(1), clock = clock)
 
+  "a running pool" should "sleep the retry backoff after a task went back to the queue, and carry on when a stop interrupts that sleep" in {
+    val q       = new InMemoryTaskQueue
+    q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
+    val slept   = new java.util.concurrent.LinkedBlockingQueue[FiniteDuration]
+    val sleeps  = new java.util.concurrent.atomic.AtomicInteger(0)
+    // The first sleep is cut short as `stop()` cuts one; later ones return at once.
+    val sleep   = (d: FiniteDuration) => { slept.add(d); if sleeps.incrementAndGet() == 1 then throw new InterruptedException("stop") }
+    val w = TaskWorkers(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later")))),
+      retryBackoff = TaskWorker.RetryBackoff(1.second), idleBackstop = TaskWorker.IdleBackstop(1.minute),
+      poolSize = settings.WorkerPoolSize(1), clock = specClock, sleep = sleep)
+    w.start()
+    afterwards(w.stop()) {
+      thePoint {
+        slept.poll(SpecTimeouts.Settle.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe 1.second
+      }
+    }
+  }
+
   "a running pool" should "pick up a task pushed after start via the doorbell, without waiting out the idle backstop" in {
     val q = new EmptyClaimCountingQueue
     import q.emptyClaims
