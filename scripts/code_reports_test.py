@@ -434,7 +434,9 @@ class CoresTest(CodeReportsCase):
             block = job_block(workflow, job)
             runs_on = [line for line in block.splitlines() if line.strip().startswith("runs-on:")]
             self.assertEqual(1, len(runs_on), job)
-            self.assertIn("needs.plan.outputs.lane || 'movies-measure'", runs_on[0], job)
+            self.assertIn("fromJSON(needs.plan.outputs.measure-runner)", runs_on[0], job)
+        # ... and each asks for its run's pin too, so ci-runner's scheduler serves the oldest run's jobs first (2026-12-30)
+        self.assertIn("steps.lane.outputs.label || 'movies-measure', github.run_id", job_block(workflow, "plan"))
         self.assertIn("max-parallel: 1\n", job_block(workflow, "mutation"))
 
 

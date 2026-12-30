@@ -32,12 +32,20 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
 
   /** A runner expression as its job reads it: one reading its plan job's output, that output's expression. */
   private def planned(jobs: Map[String, String], runner: String): String = runner match {
-    case s"$${{ needs.$job.outputs.$key }}" =>
-      RepoFile.block(jobs(job.trim), "outputs").linesIterator.map(_.trim)
-        .collectFirst { case l if l.startsWith(s"${key.trim}:") => WorkflowText.stripComment(l.drop(key.trim.length + 1).trim) }
-        .getOrElse(runner)
+    case s"$${{ needs.$job.outputs.$key }}" => output(jobs, job.trim, key.trim).getOrElse(runner)
+    case s"$${{ $expression }}" => // a plan output's label list read inside a larger expression (code reports' pin): inlined
+      val inlined = LabelList.replaceAllIn(expression, m => scala.util.matching.Regex.quoteReplacement(
+        output(jobs, m.group(1), m.group(2)).collect { case s"$${{ $inner }}" => s"fromJSON(${inner.trim})" }.getOrElse(m.matched)))
+      s"$${{ $inlined }}"
     case other => other
   }
+
+  private val LabelList = """fromJSON\(needs\.([\w-]+)\.outputs\.([\w-]+)\)""".r
+
+  /** The expression `job`'s `outputs:` block gives `key`. */
+  private def output(jobs: Map[String, String], job: String, key: String): Option[String] =
+    jobs.get(job).flatMap(text => RepoFile.block(text, "outputs").linesIterator.map(_.trim)
+      .collectFirst { case l if l.startsWith(s"$key:") => WorkflowText.stripComment(l.drop(key.length + 1).trim) })
 
   /** Every job's own `runs-on:` expression in `file`, as [[planned]]. */
   private def runsOn(file: String): Map[String, String] = {
@@ -108,6 +116,13 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     all(landing("refs/heads/check/red-x", vars = Map.empty).values) should startWith("ubuntu-")
   }
 
+  "the weekly code reports" should "queue their measure jobs pinned to their run, oldest first (2026-12-30)" in {
+    // An unpinned measure runner takes whichever job GitHub picks: run 52637982434's shards waited 12 h behind later runs.
+    val reports = labels("code-reports.yml", ctx(RunnerLabel.Main).copy(runId = RunId))
+    reports("coverage") shouldBe s"movies-measure,movies-run-$RunId"
+    reports("mutation") shouldBe s"movies-measure,movies-run-$RunId"
+  }
+
   it should "ask for no pin the scheduler cannot serve: the pin prefix is the scheduler's" in {
     RepoFile.read("scripts/ci/runner_scheduling/model.py") should include("""PIN_PREFIX = "movies-run-"""")
   }
@@ -176,6 +191,13 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     "library-parity.yml: plan", "library-parity.yml: rows", "library-parity.yml: verdicts", "library-parity.yml: baselines",
     "library-parity.yml: report")
 
+  /** A ci-runner slot's label, alone or followed by its run's pin (the scheduler's PIN_PREFIX, 2026-12-30: code reports). */
+  private def onCiRunner(label: String): Boolean = label.split(",").toSeq match {
+    case Seq(lane)      => lane == "movies" || lane == "movies-measure"
+    case Seq(lane, pin) => lane == "movies-measure" && pin.startsWith("movies-run-")
+    case _              => false
+  }
+
   "every other workflow" should "run on ci-runner, bitcashier first, whatever its ref (the owner, 2026-11-06)" in {
     // "distribute other workflows as well": the nightly explorers, the recording, the bots, Stage NixOS closures ...
     // nothing a push to main waits on takes one of GitHub's 20 that THE GATE runs on
@@ -183,7 +205,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     val jobs = RepoFile.workflows().map(_.getName).filterNot(GateSide).sorted
       .flatMap(f => labels(f, onMain).map((job, label) => s"$f: $job" -> label))
     jobs.size should be > 60
-    withClue("off ci-runner: ")(jobs.filterNot((j, l) => NeedsHosted(j) || l == "movies" || l == "movies-measure") shouldBe empty)
+    withClue("off ci-runner: ")(jobs.filterNot((j, l) => NeedsHosted(j) || onCiRunner(l)) shouldBe empty)
     withClue("needs a hosted machine: ")(jobs.filter((j, _) => NeedsHosted(j)).filterNot((_, l) => Hosted(l)) shouldBe empty)
     // the recording's and the verify's convergence legs: measurement slots
     for f <- Seq("record-scrape-fixtures.yml", "verify-scrape-recording.yml") do {

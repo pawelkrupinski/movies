@@ -128,7 +128,8 @@ jobs:
             # The reports' label: movies-measure (the owner, 2026-12-28, "Run on movies-measure"): on the explorer lane, which
             # the scheduler admits last, the rows almost never got a runner. One runner at most (the mutation rows one at a
             # time, after coverage): Code reports #18's three rows at once held movies-measure for 5 h (Library parity #70).
-            lane: ${{ steps.lane.outputs.label }}
+            # ... and this run's pin with it (the OLDEST FIRST note at the coverage job).
+            measure-runner: ${{ format('["{0}","movies-run-{1}"]', steps.lane.outputs.label || 'movies-measure', github.run_id) }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -159,10 +160,14 @@ jobs:
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
 
+    # OLDEST FIRST (2026-12-30): the measure jobs also ask for their run's pin label, movies-run-<run id>, so ci-runner's
+    # scheduler (scripts/ci/runner_scheduling, MEASURE_LANES) starts a runner pinned to the oldest queued run's jobs, as the
+    # landing check's does. With the lane's label alone a runner took whichever job GitHub picked, and run 52637982434's
+    # 15 shards waited 12 h while later runs' measure jobs were served.
     coverage:
         needs: [plan]
         if: needs.plan.outputs.coverage == 'true'
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && fromJSON(needs.plan.outputs.measure-runner) || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (MongoServerVersionParitySpec)
         # 240 for the unit specs alone; the integration suites (ci.yml's rows run them in 31 min at most, uninstrumented) add
         # to it until a run measures the total (CiRowTimeoutSpec-style: lower it to about twice the measured run).
         timeout-minutes: 300
@@ -240,7 +245,7 @@ jobs:
         # measure-lane runners (run 52017996763's three rows beside each other held both movies-measure runners for ~9 h).
         needs: [plan, coverage]
         if: ${{ !cancelled() && needs.plan.outputs.mutation == 'true' }}
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (needs.plan.outputs.lane || 'movies-measure') || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && fromJSON(needs.plan.outputs.measure-runner) || 'ubuntu-22.04' }}  # 22.04: mongod 8.3 refuses the newer images' kernels (web and worker's rows start one)
         # Two test JVMs a row (--concurrency 2), one row at a time: a row runs for hours on ci-runner's measurement slots
         # (Library parity #70 waited 5 h behind three rows).
         # About twice each module's measured run (Code reports #6, 51783892010: base 4 min, http 10, scrapers 124); the
