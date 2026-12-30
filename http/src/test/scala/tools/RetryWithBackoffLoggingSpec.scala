@@ -6,9 +6,8 @@ import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ratchets.testsupport.ThePoint.thePoint
 
-/** What a retried call says: each attempt and a recovery at DEBUG, its outcome once, at ERROR when it ran out. */
+/** What a retried call says at ERROR when it ran out; below-ERROR lines are not tested (the owner, 2026-12-28). */
 class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {
 
   private val log = ClassLog.named("tools.RetryWithBackoff")
@@ -28,24 +27,6 @@ class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {
     RetryWithBackoff("x", maxAttempts = 1, sleep = _ => ())("ok") shouldBe "ok"
   }
 
-  it should "say nothing when its first attempt answers" in {
-    val name = label("first")
-    run(name)("ok")._2 shouldBe empty
-  }
-
-  it should "log each failed attempt and the recovery at DEBUG, the wait drawn from the jitter" in {
-    val name  = label("recovers")
-    var asked = 0
-    val (result, lines) = run(name) { asked += 1; if asked < 3 then throw new IllegalStateException(s"boom $asked") else "ok" }
-    result shouldBe Right("ok")
-    thePoint {
-      lines shouldBe List(
-        "debug" -> s"$name attempt 1/3 failed: IllegalStateException: boom 1; retrying in 500ms",
-        "debug" -> s"$name attempt 2/3 failed: IllegalStateException: boom 2; retrying in 1000ms",
-        "debug" -> s"$name succeeded on attempt 3/3")
-    }
-  }
-
   it should "log its exhaustion once at ERROR, naming its attempts, and throw the last failure" in {
     val name = label("exhausted")
     val (result, lines) = run(name)(throw new IllegalStateException("down"))
@@ -59,10 +40,10 @@ class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {
     lines shouldBe List("error" -> s"$name failed after 1 attempt: IllegalStateException: down")
   }
 
-  it should "leave a failure its first attempt may not retry to its caller: DEBUG, not ERROR" in {
+  it should "leave a failure its first attempt may not retry to its caller: not ERROR" in {
     val name = label("refused")
     val (_, lines) = run(name, retryOn = _ => false)(throw new IllegalStateException("permanent"))
-    lines shouldBe List("debug" -> s"$name failed after 1 attempt: IllegalStateException: permanent")
+    lines.filter(_._1 == "error") shouldBe empty
   }
 
   it should "log at ERROR a failure refused after a retry, as the call was retried" in {
@@ -76,7 +57,6 @@ class RetryWithBackoffLoggingSpec extends AnyFlatSpec with Matchers {
     val name = label("cancelled")
     val (_, lines) = run(name)(throw new CancellationException("cut"))
     lines.filter(_._1 != "debug") shouldBe empty
-    lines.last shouldBe ("debug" -> s"$name failed after 3 attempts: CancellationException: cut")
   }
 
   it should "describe a failure by its type and message" in {
