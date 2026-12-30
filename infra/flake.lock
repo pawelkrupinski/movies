@@ -49,16 +49,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798603721,
-        "narHash": "sha256-/jeENH7zrtCVj6s8ItQGK4jRGorv6ZGfhQ5AYOdwoQA=",
-        "ref": "refs/tags/v0.6.0",
-        "rev": "68c74751da530783add05851298d8b6bb32f343e",
-        "revCount": 168,
+        "lastModified": 1798627515,
+        "narHash": "sha256-TaKY+LYNIBddbcX3l35qlRkZXrIQpjK2NVyPLDx+Ng0=",
+        "ref": "refs/tags/v0.6.1",
+        "rev": "41a6abaf5f166916dfdb038053dffd709a99262e",
+        "revCount": 170,
         "type": "git",
         "url": "ssh://git@github.com/bitcashier/fleetkit.git"
       },
       "original": {
-        "ref": "refs/tags/v0.6.0",
+        "ref": "refs/tags/v0.6.1",
         "type": "git",
         "url": "ssh://git@github.com/bitcashier/fleetkit.git"
       }
