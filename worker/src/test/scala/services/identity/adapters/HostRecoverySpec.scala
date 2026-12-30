@@ -188,4 +188,16 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     FailedAskHost.of(new java.net.ConnectException("refused"), Some(wikiHost)) shouldBe Some(wikiHost)
     FailedAskHost.of(new java.net.ConnectException("refused"), None) shouldBe None
   }
+
+  // ERROR: the host is back and its failed questions stay unasked until the next failure (WorkerErrorLogRate counts this line).
+  "a recovery whose asking again threw" should "be logged at ERROR with the country and host, not thrown" in {
+    val world = new World
+    val broken = new HostRecovery(world.memory, () => throw new IllegalStateException("queue down"), (_, _) => (), _ => (), world.clock)
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[HostRecovery].getName) {
+      broken.heardOrLogged(imdbHost, Transition.Closed, "pl")
+    }
+    thePoint {
+      errors shouldBe Seq(s"[pl] identity questions: $imdbHost back, but asking again failed")
+    }
+  }
 }

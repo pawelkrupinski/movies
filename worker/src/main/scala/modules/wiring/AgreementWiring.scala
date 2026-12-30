@@ -167,8 +167,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  [[identityHostRecovery]] on a thread of its own, off the request that brought the news. */
   def identityHostTransition(host: String, transition: tools.HostCircuitBreakerHttpFetch.Transition): Unit =
     if services.tmdb.HostRecovery.recovers(transition) then identityHostRecoveryExecutor.execute { () =>
-      try identityHostRecovery.heard(host, transition)
-      catch { case scala.util.control.NonFatal(e) => logger.error(s"[${country.code}] identity questions: $host back, but asking again failed", e) }
+      identityHostRecovery.heardOrLogged(host, transition, country.code)
     }
   /** One thread for the hosts' recoveries; a recovery past a full queue runs on the request that brought it. */
   protected lazy val identityHostRecoveryExecutor: java.util.concurrent.ExecutorService =

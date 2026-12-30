@@ -25,10 +25,16 @@ import tools.HostCircuitBreakerHttpFetch.Transition
  * fleet pace as before, so a host that flaps re-queues its questions at most once per breaker cooldown, each queued once.
  */
 final class HostRecovery(memory: QuestionMemory, open: () => Set[Question], askAgain: (Set[Question], Instant) => Unit, fill: Instant => Unit,
-                         clock: Clock, report: String => Unit = HostRecovery.log) {
+                         clock: Clock, report: String => Unit = HostRecovery.log) extends Logging {
 
   /** A host's breaker changed state: a host back is [[recovered]], any other transition nothing. */
   def heard(host: String, transition: Transition): Unit = if HostRecovery.recovers(transition) then { val _ = recovered(host) }
+
+  /** [[heard]] off the request that brought the news: a failure to ask again is logged, never thrown on a thread of its own
+   *  (ERROR: the host is back and its failed questions stay unasked, so someone must look). `scope` names the country. */
+  def heardOrLogged(host: String, transition: Transition, scope: String): Unit =
+    try heard(host, transition)
+    catch { case scala.util.control.NonFatal(e) => logger.error(s"[$scope] identity questions: $host back, but asking again failed", e) }
 
   /** `host` is back: its failures released and the open questions that failed against it queued again — those queued. */
   def recovered(host: String): Set[Question] = {
