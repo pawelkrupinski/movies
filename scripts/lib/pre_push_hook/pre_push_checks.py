@@ -18,11 +18,28 @@ from processes import machine
 from pre_push_hook.plan import pre_push_known_red as known_red
 from pre_push_hook.checks import pre_push_registry as registry
 from processes import tool_python
-from pre_push_hook.plan.pre_push_repo import Say, into
+from pre_push_hook.plan.pre_push_repo import Repo, Say, into
+from pre_push_hook import pre_push_steps as steps
 from seams.tool_files import Files
 
 Value = Union[str, List[str]]  # a state value: a string, or a list of them
 UNKNOWN = 127  # a check no module holds: a command not found, as the shell hook's missing function was
+
+
+def keep_measures(repo: Repo) -> None:
+    """THE CHECKS' SHARED PER-FILE MEASURES: the ratchets library keeps a measure keyed by the file's text and its own code
+    (`RATCHETS_MEASURE_CACHE`, ratchets.measure_cache), so a check reading a file another one (or an earlier push) already measured
+    reads the answer: naming_lint and design_check each measured every Python module again (7-9 s of CPU apiece). Named once, in the
+    git dir every worktree shares, for every check the run starts; entries a fortnight old go."""
+    kept = steps.measure_cache_dir(repo.git_out("rev-parse", "--path-format=absolute", "--git-common-dir").strip(), repo.env)
+    if kept:
+        repo.env[steps.MEASURE_CACHE] = kept
+        drop_stale(repo, kept)
+
+
+def drop_stale(repo: Repo, kept: str) -> None:
+    if repo.files.is_dir(kept):
+        machine.status(["find", kept, "-type", "f", "-mtime", f"+{steps.STALE_MEASURE_DAYS}", "-delete"], cwd=repo.cwd, env=repo.env)
 
 
 def no_state() -> Dict[str, Value]:

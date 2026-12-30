@@ -13,7 +13,6 @@ from typing import IO, Dict, List, MutableMapping, Optional, Sequence
 from processes import machine
 from pre_push_hook import pre_push_checks as running
 from pre_push_hook import pre_push_gate as gating
-from pre_push_hook import pre_push_measures as measures
 from pre_push_hook.plan import pre_push_modes as modes
 from pre_push_hook.plan import pre_push_plan as planning
 from pre_push_hook import pre_push_push as pushed
@@ -381,7 +380,7 @@ class Run:
 
     def run_checks(self, key: Optional[str]) -> int:
         cwd = self.place()
-        measures.keep(self.repo)
+        running.keep_measures(self.repo)
         self.check_state()
         self.starter.cwd = cwd
         loop = self.check_loop(cwd)
