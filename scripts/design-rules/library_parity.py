@@ -182,10 +182,7 @@ def say(out: str, err: str) -> None:
 
 
 def verdict(side: str, rng: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
-    """Every judge over the range, the lines they say and the worst exit code (2 over 1 over 0); nothing and 0 for a range outside
-    the shard of $PARITY_SHARD (the same on both sides: no difference)."""
-    if env.get(SHARD_VARIABLE) and not in_shard(rng, parse_shard(env[SHARD_VARIABLE])):
-        return 0
+    """Every judge over the range, the lines they say and the worst exit code (2 over 1 over 0)."""
     done = list(map(runner.capture, judge_commands(rng, environment(side, runner, env, files))))
     say(*transcript(done))
     return worst_code(done)
@@ -266,7 +263,16 @@ def measure_rows(directory: str, git: tool_git.Git, files: tool_files.Files) -> 
     return 0
 
 
+def outside_shard(rng: str, env: Mapping[str, str]) -> bool:
+    """Whether $PARITY_SHARD names a shard the range is not in."""
+    spec = env.get(SHARD_VARIABLE)
+    return bool(spec) and not in_shard(rng, parse_shard(spec or ""))
+
+
 def run_verdict(call: Call, git: tool_git.Git, files: tool_files.Files) -> int:
+    """The judges' verdict over the range; nothing and 0 for a range outside the shard (the same on both sides: no difference)."""
+    if outside_shard(call.argument, git.env):
+        return 0
     return verdict(call.side, call.argument, git.runner, git.env, files)
 
 

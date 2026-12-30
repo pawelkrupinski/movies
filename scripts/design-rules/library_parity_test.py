@@ -179,12 +179,12 @@ class LibraryParityTest(unittest.TestCase):
         self.assertTrue(all(s.startswith("# header\n") for s in shards))
         self.assertEqual(sorted(rows), sorted(line for s in shards for line in s.splitlines() if not line.startswith("#")))
 
-    def test_a_verdict_outside_the_shard_is_an_empty_exit_zero_on_both_sides(self) -> None:
-        outside = next(r for r in (f"{n:040x}^..{n:040x}" for n in range(50)) if not library_parity.in_shard(r, (0, 3)))
-        runner = Judges()
-        code = library_parity.verdict("before", outside, runner, {"PARITY_SHARD": "0/3"}, tool_files.Files.in_memory("/work"))
-        self.assertEqual(0, code)
-        self.assertEqual([], runner.commands)
+    def test_a_range_outside_the_named_shard_is_skipped_and_none_without_one(self) -> None:
+        ranges = [f"{n:040x}^..{n:040x}" for n in range(30)]
+        skipped = [r for r in ranges if library_parity.outside_shard(r, {"PARITY_SHARD": "0/3"})]
+        self.assertEqual([r for r in ranges if not library_parity.in_shard(r, (0, 3))], skipped)
+        self.assertTrue(0 < len(skipped) < len(ranges))
+        self.assertFalse(any(library_parity.outside_shard(r, {}) for r in ranges))
 
 
 def workflow_text() -> str:
