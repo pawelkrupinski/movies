@@ -28,7 +28,6 @@ class JobTelemetryCoverageSpec extends AnyFlatSpec with Matchers {
     (".github/workflows/convergence-bisect.yml", "tell")                      -> "one `gh issue comment` on the bisect's verdict",
     (".github/workflows/convergence-fill.yml", "countries")                   -> "echoes the input's country list as a matrix",
     (".github/workflows/identity-model-convergence.yml", "request-bisect")    -> "one `gh workflow run` of the bisect",
-    (".github/workflows/library-parity.yml", "plan")                          -> "one `git clone` and tag list of the library, seconds",
     (".github/workflows/library-parity.yml", "report")                        -> "echoes and tests the stages' results, seconds"
   )
 

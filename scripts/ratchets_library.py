@@ -4,6 +4,8 @@
   scripts/ratchets-library sync TAG [--library DIR]   replace vendor/ratchets with TAG's trees (`git archive` of a checkout of
                                                       the library: DIR, default $RATCHETS_LIBRARY or ~/projects/ratchets) and
                                                       record the tag, its commit and every file's sha256 in vendor/ratchets/VENDORED.tsv
+  scripts/ratchets-library vendorable TAG [--library DIR]   exit 2, naming the paths, when TAG lacks one this checkout vendors (PATHS:
+                                                      a release older than the path); `sync` refuses the same way
   scripts/ratchets-library check [--library DIR]      every file still has its recorded digest and nothing else is there (an edit,
                                                       an added or a missing file fails); with a library checkout, the recorded tag
                                                       still names the recorded commit, and a newer `vX.Y.Z` tag is SAID (a bump is a choice)
@@ -161,6 +163,11 @@ class Library:
         """{path from the library's root: (bytes, permission bits)} of PATHS at `tag`."""
         return members_of(self.git("archive", "--format=tar", tag, *PATHS).stdout_bytes)
 
+    def missing_paths(self, tag: str) -> List[str]:
+        """The PATHS `tag` does not hold."""
+        held = self.git("ls-tree", "--name-only", tag, "--", *PATHS).stdout.splitlines()
+        return [path for path in PATHS if path not in held]
+
     def tags(self) -> List[str]:
         return self.git("tag", "--list", "v*").stdout.split()
 
@@ -183,10 +190,19 @@ def newer_than(names: Sequence[str], tag: str) -> List[str]:
     return sorted((name for name in names if TAG.match(name) and version(name) > version(tag)), key=version)
 
 
-def sync(files: tool_files.Files, library: Library, tag: str) -> int:
-    """Replace vendor/ratchets with `tag`'s trees and record them; the number of files."""
+def refuse_unvendorable(library: Library, tag: str) -> None:
+    """Unreadable when `tag` is no release tag, or lacks a path this checkout vendors (Library parity #83: v0.60.0 predates
+    jvm/test-support, and five jobs each died on `git archive`'s pathspec error)."""
     if not TAG.match(tag):
         raise Unreadable(f"{tag!r} is no release tag (vX.Y.Z)")
+    missing = library.missing_paths(tag)
+    if missing:
+        raise Unreadable(f"{tag} cannot be vendored here: it has no {', '.join(missing)}, which this checkout reads; pick a newer release")
+
+
+def sync(files: tool_files.Files, library: Library, tag: str) -> int:
+    """Replace vendor/ratchets with `tag`'s trees and record them; the number of files."""
+    refuse_unvendorable(library, tag)
     commit = library.commit_of(tag)
     archived = library.archive(tag)
     if not any(p.startswith("python/ratchets/") for p in archived):
@@ -213,19 +229,28 @@ def option(argv: Sequence[str], name: str, default: str) -> str:
     return argv[argv.index(name) + 1] if name in argv else default
 
 
+def check(files: tool_files.Files, library: Library) -> int:
+    """Print what is not as recorded, and any newer release: 1 when something is not, else 0."""
+    found: List[str] = problems(files) + moved_problems(files)
+    notes: List[str] = []
+    if files.exists(os.path.join(library.directory, ".git")):
+        extra, notes = library_problems(files, library)
+        found += extra
+    print("\n".join(found + notes) or "ratchets-library: vendor/ratchets as recorded")
+    return 1 if found else 0
+
+
 def run(argv: Sequence[str], files: tool_files.Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     library = Library(runner, env, option(argv, "--library", env.get("RATCHETS_LIBRARY") or env["HOME"] + "/projects/ratchets"))
     if argv[:1] == ["sync"] and len(argv) >= 2:
         print(f"ratchets-library: {sync(files, library, argv[1])} files vendored from {library.directory} at {argv[1]}")
         return 0
+    if argv[:1] == ["vendorable"] and len(argv) >= 2:
+        refuse_unvendorable(library, argv[1])
+        print(f"ratchets-library: {argv[1]} can be vendored")
+        return 0
     if argv[:1] == ["check"]:
-        found: List[str] = problems(files) + moved_problems(files)
-        notes: List[str] = []
-        if files.exists(os.path.join(library.directory, ".git")):
-            extra, notes = library_problems(files, library)
-            found += extra
-        print("\n".join(found + notes) or "ratchets-library: vendor/ratchets as recorded")
-        return 1 if found else 0
+        return check(files, library)
     print(__doc__)
     return 2
 

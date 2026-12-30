@@ -14,6 +14,7 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import ratchets_library  # noqa: E402
 from seams import tool_files  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 BODY = b"x = 1\n"
 
@@ -69,6 +70,32 @@ class VendoredLibraryTest(unittest.TestCase):
         """v0.9.0 deleted parity/ (each consumer owns its expected differences); `git archive` of a path a tag lacks exits 128."""
         self.assertNotIn("parity", ratchets_library.PATHS)
         self.assertEqual(len(set(ratchets_library.PATHS)), len(ratchets_library.PATHS))
+
+
+class ReleaseLacking(RecordingRunner):
+    """The library's git at a release holding every vendored path but `missing`."""
+
+    def __init__(self, *missing: str) -> None:
+        super().__init__()
+        self.held = [path for path in ratchets_library.PATHS if path not in missing]
+
+    def captured(self, command: Command) -> Captured:
+        return Captured(0, "\n".join(self.held) if "ls-tree" in command.argv else "", "")
+
+
+class VendorableTest(unittest.TestCase):
+    """Library parity #83 (2026-12-30): a dispatch with v0.60.0, a release older than jvm/test-support."""
+
+    def test_a_release_without_a_vendored_path_is_refused_by_name_and_nothing_is_replaced(self) -> None:
+        for command in ("vendorable", "sync"):
+            with self.subTest(command=command):
+                files, runner = vendored(), ReleaseLacking("jvm/test-support")
+                with self.assertRaisesRegex(ratchets_library.Unreadable, "v0.60.0 cannot be vendored here: it has no jvm/test-support,"):
+                    ratchets_library.run([command, "v0.60.0"], files, runner, {"HOME": "/home"})
+                self.assertEqual([], ratchets_library.problems(files))
+
+    def test_a_release_with_every_vendored_path_is_vendorable(self) -> None:
+        self.assertEqual(0, ratchets_library.run(["vendorable", "v0.68.0"], vendored(), ReleaseLacking(), {"HOME": "/home"}))
 
 
 # What the library's web page reads as a ratchet table (ratchets web/src/measure.ts isCandidate, baselines.ts isRatchetTable):

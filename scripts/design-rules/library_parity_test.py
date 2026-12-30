@@ -225,6 +225,11 @@ class WorkflowDeclaresDifferences(unittest.TestCase):
         self.assertEqual(5, len(runners))  # plan, rows, verdicts, baselines, report
         self.assertEqual({"runs-on: ubuntu-26.04"}, set(runners))
 
+    def test_the_plan_job_refuses_a_tag_no_stage_could_vendor(self) -> None:
+        """#83 ran v0.60.0, older than a vendored path: five jobs each failed on it, none saying why in its error line."""
+        text = workflow_text()
+        self.assertIn("scripts/ratchets-library vendorable", text[text.index("    plan:"):text.index("    rows:")])
+
     def test_the_candidate_tag_is_resolved_once_by_the_plan_job(self) -> None:
         text = workflow_text()
         self.assertEqual(1, text.count("git clone"))

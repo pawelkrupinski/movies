@@ -40,6 +40,16 @@ jobs:
         outputs:
             tag: ${{ steps.tag.outputs.tag }}
         steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: main
+                  sparse-checkout: |
+                      scripts
+                      .github/actions/job-telemetry
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
             - name: Resolve the candidate tag
               id: tag
               env:
@@ -51,6 +61,19 @@ jobs:
                   [ -n "$tag" ] || { echo "no library tag to check" >&2; exit 2; }
                   echo "tag=$tag" >> "$GITHUB_OUTPUT"
                   echo "candidate: $tag"
+            # A tag older than a path this checkout vendors fails here, once and by name, before any stage starts (#83).
+            - name: The candidate can be vendored here
+              env:
+                  CANDIDATE_TAG: ${{ steps.tag.outputs.tag }}
+              run: |
+                  set -euo pipefail
+                  scripts/ratchets-library vendorable "$CANDIDATE_TAG" --library "$RUNNER_TEMP/ratchets" 2>&1 >/dev/null | sed 's/^/::error::/'
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
     rows:
         needs: plan
         runs-on: ubuntu-26.04
