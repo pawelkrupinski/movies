@@ -33,17 +33,59 @@ one governor ticket (scripts/gov-run --job mutation-check).
 from __future__ import annotations
 
 import os
+import re
 import sys
-from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from contextlib import contextmanager
+from typing import Iterable, Iterator, Mapping, List, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
-from code_tools import stryker_fork, touched_tree  # noqa: E402
+from code_tools import touched_tree  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from code_tools.touched_tree import CommandLine, Failed, TouchedTree, quoted  # noqa: E402
 
 TOOL = "mutation-check"
+
+# THE STRYKER4S FORK the mutation runs use, laid over a build from ONE place, .github/stryker4s-fork/: CI copies those two files into
+# the build (code-reports.yml, mutation-changed.yml); the local runners (scripts/mutation-report without --sbt, this tool) lay in the same
+# two, so the fork's version and resolver are written once (stryker_fork_test.py holds it). No token: exit 2, never upstream.
+FORK_DIR = os.path.join(".github", "stryker4s-fork")
+# (file of FORK_DIR, where CI and the local runners lay it in the build)
+LAID = (("plugins.sbt", os.path.join("project", "stryker4s.sbt")), ("resolvers.sbt", "stryker4s-fork.sbt"))
+TOKEN = "STRYKER4S_PACKAGES_TOKEN"
+FORK_VERSION = re.compile(r'"sbt-stryker4s"\s*%\s*"([^"]+)"')
+
+
+def fork_token_absent(env: Mapping[str, str]) -> str:
+    """Why the fork cannot be resolved, "" when its token is in `env`. Never a fallback to upstream: its settings differ."""
+    if env.get(TOKEN):
+        return ""
+    return (f"{TOKEN} is not set: the local mutation run uses the stryker4s fork from GitHub Packages, as CI does "
+            f"(.github/stryker4s-fork/). Run it as: secrets run movies {TOKEN} -- <the same command>")
+
+
+def fork_version(files: Files, tools: str) -> str:
+    found = FORK_VERSION.search(files.read_text(os.path.join(tools, FORK_DIR, LAID[0][0])))
+    return found.group(1) if found else ""
+
+
+@contextmanager
+def fork_laid(files: Files, tools: str, root: str) -> Iterator[None]:
+    """The fork's two files copied over `root`'s build; on leaving, each target is what it was (a tracked file restored, a new one removed)."""
+    before: List[Tuple[str, Optional[str]]] = []
+    for source, target in LAID:
+        path = os.path.join(root, target)
+        before.append((path, files.read_text(path) if files.exists(path) else None))
+        files.copy_file(os.path.join(tools, FORK_DIR, source), path)
+    try:
+        yield
+    finally:
+        for path, text in before:
+            if text is None:
+                files.remove(path)
+            else:
+                files.write_text(path, text)
 
 
 def measure(tree: TouchedTree, line: CommandLine) -> int:
@@ -53,7 +95,7 @@ def measure(tree: TouchedTree, line: CommandLine) -> int:
     tree.specs()
     reports: List[str] = []
     notes: List[str] = []
-    with stryker_fork.laid(tree.files, tree.tools, tree.tree):  # the fork CI runs, not the worktree's upstream plugin
+    with fork_laid(tree.files, tree.tools, tree.tree):  # the fork CI runs, not the worktree's upstream plugin
         for module in tree.modules():
             report = mutated(tree, line, module, notes)
             if report is not None:
@@ -146,7 +188,7 @@ def checked(line: CommandLine) -> CommandLine:
 
 
 def main(argv: List[str]) -> int:
-    absent = stryker_fork.token_absent(machine.environment())
+    absent = fork_token_absent(machine.environment())
     if absent and not {"-h", "--help"} & set(argv):
         print(f"{TOOL}: {absent}", file=sys.stderr)
         return 2

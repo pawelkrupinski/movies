@@ -17,7 +17,7 @@ from typing import List
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
-from code_tools import stryker_fork  # noqa: E402
+import mutation_check as stryker_fork  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
 
@@ -53,11 +53,11 @@ class ForkVersionTest(unittest.TestCase):
             text = REAL.read_text(workflow)
             for source, target in stryker_fork.LAID:
                 self.assertIn(f"cp {stryker_fork.FORK_DIR}/{source} {target}", text, f"{workflow} lays {source} elsewhere")
-        wanted = stryker_fork.version(REAL, TOOLS)
+        wanted = stryker_fork.fork_version(REAL, TOOLS)
         self.assertRegex(wanted, r"^\d+\.\d+\.\d+-bitcashier\.\d+$")
         files = in_memory()
-        with stryker_fork.laid(files, files.path(""), files.path("")):
-            self.assertEqual(stryker_fork.VERSION.search(files.read_text("project/stryker4s.sbt")).group(1), wanted)  # type: ignore[union-attr]
+        with stryker_fork.fork_laid(files, files.path(""), files.path("")):
+            self.assertEqual(stryker_fork.FORK_VERSION.search(files.read_text("project/stryker4s.sbt")).group(1), wanted)  # type: ignore[union-attr]
             self.assertEqual(files.read_text("stryker4s-fork.sbt"), REAL.read_text(".github/stryker4s-fork/resolvers.sbt"))
 
     def test_no_script_or_workflow_pins_a_second_fork_version(self) -> None:
@@ -71,7 +71,7 @@ class ForkVersionTest(unittest.TestCase):
     def test_the_build_s_own_files_come_back_after_the_run(self) -> None:
         files = in_memory()
         before = files.read_text("project/stryker4s.sbt")
-        with stryker_fork.laid(files, files.path(""), files.path("")):
+        with stryker_fork.fork_laid(files, files.path(""), files.path("")):
             self.assertNotEqual(files.read_text("project/stryker4s.sbt"), before)
         self.assertEqual(files.read_text("project/stryker4s.sbt"), before)
         self.assertFalse(files.exists("stryker4s-fork.sbt"))
@@ -90,7 +90,7 @@ class LocalRunTest(unittest.TestCase):
         code, runner, _, files = self.run_report({stryker_fork.TOKEN: "x"})
         self.assertEqual(code, 1)
         self.assertEqual(len(runner.seen), 1)
-        self.assertIn(stryker_fork.version(REAL, TOOLS), runner.seen[0])
+        self.assertIn(stryker_fork.fork_version(REAL, TOOLS), runner.seen[0])
         self.assertIn('"sbt-stryker4s" % "1.1.2"', files.read_text("project/stryker4s.sbt"))
         self.assertFalse(files.exists("stryker4s-fork.sbt"))
 
