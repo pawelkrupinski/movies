@@ -1878,7 +1878,7 @@ abstract class CountryConvergenceBehaviour(
           val refile = CityRenameRefile.of(w.readModelRepository.findAllScreenings(),
             renamed.map(c => c.slug -> country.formerSlugs(c.slug).head))
           w.readModelRepository.upsertScreenings(refile.upserts)
-          refile.deletes.foreach(w.readModelRepository.deleteScreening)
+          w.readModelRepository.deleteScreenings(refile.deletes)
           refile.upserts.size
         }
       }

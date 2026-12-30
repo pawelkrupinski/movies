@@ -63,7 +63,7 @@ private[readmodel] final class CardStore(
     // the card, and nothing would retire its files again. Screenings left behind belong to no live
     // card; the prune removes them while it stays retired.
     shareCardGate.cardRetired(cardId)
-    tools.AnyThrowable.rethrownAfter(screeningIds.foreach(writer.deleteScreening))(_ => forget(cardId))
+    tools.AnyThrowable.rethrownAfter(writer.deleteScreenings(screeningIds))(_ => forget(cardId))
     // The point a film actually leaves the served site (web_movies + its
     // web_screenings). During a "cards vanish" episode this names every dropped
     // filmId, one INFO line each — the read-model half of the removal audit.

@@ -175,5 +175,8 @@ trait ReadModelWriter {
    *  apiece was most of a country's first projection. Throws as [[upsertScreening]] does. */
   def upsertScreenings(screenings: Seq[CityScreening]): Unit = screenings.foreach(upsertScreening)
   def deleteScreening(id: ScreeningId): Unit
+  /** Each of `ids` deleted — in one write where the store can make it one, as [[upsertScreenings]]: a card's rows gone in
+   *  one diff, or every row of a card removed. Throws as [[deleteScreening]] does. */
+  def deleteScreenings(ids: Seq[ScreeningId]): Unit = ids.foreach(deleteScreening)
   def close(): Unit
 }

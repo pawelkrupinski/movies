@@ -10,13 +10,13 @@ import scala.util.control.NonFatal
 import scala.util.{Failure, Success, Try}
 
 import com.mongodb.WriteConcern
-import com.mongodb.client.model.ReplaceOptions
+import com.mongodb.client.model.{DeleteOneModel, ReplaceOptions}
 import com.mongodb.client.model.changestream.{ChangeStreamDocument, FullDocument, OperationType}
 import models.{CardId, CityScreening, ResolvedMovie, ScreeningId}
 import org.bson.codecs.{Codec, DecoderContext}
 import org.bson.{BsonDocumentReader, BsonTimestamp}
 import org.mongodb.scala.bson.BsonDocument
-import org.mongodb.scala.model.{Aggregates, CountOptions, Filters, Indexes, Projections, ReplaceOneModel, Sorts}
+import org.mongodb.scala.model.{Aggregates, CountOptions, Filters, Indexes, Projections, ReplaceOneModel, Sorts, WriteModel}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, Observer, ObservableFuture, SingleObservableFuture, Subscription}
 import play.api.Logging
 import services.movies.DecodeFailureMetrics
@@ -259,15 +259,28 @@ open class MongoReadModelRepository(
     replace(screenings, s._id.value, s, "upsertScreening")
 
   override def upsertScreenings(batch: Seq[CityScreening]): Unit =
-    batch match {
-      case Seq()         => ()
-      case Seq(one)      => upsertScreening(one)
-      case Seq(first, _*) => screenings.foreach(c => write(c, "upsertScreenings", s"${batch.size} screening(s) from ${first._id}")(
-        c.bulkWrite(batch.map(s => ReplaceOneModel(Filters.eq("_id", s._id), s, new ReplaceOptions().upsert(true)))).toFuture()))
-    }
+    screeningsBatch(batch, upsertScreening, "upsertScreenings")(_._id.value)(s =>
+      ReplaceOneModel(Filters.eq("_id", s._id), s, new ReplaceOptions().upsert(true)))
 
   def deleteMovie(id: CardId): Unit     = removeById(movies, id.value, "deleteMovie")
   def deleteScreening(id: ScreeningId): Unit = removeById(screenings, id.value, "deleteScreening")
+
+  // `DeleteOne` models, not one `deleteMany` over `$in`: a single-document delete stays a retryable write, as each
+  // `deleteOne` was.
+  override def deleteScreenings(ids: Seq[ScreeningId]): Unit =
+    screeningsBatch(ids, deleteScreening, "deleteScreenings")(_.value)(id =>
+      new DeleteOneModel[CityScreening](Filters.eq("_id", id.value)))
+
+  /** `batch` as one ordered `bulkWrite` on `web_screenings` (a lone item through `single`): a failure stops it where a
+   *  loop of single writes stopped, and throws as they did ([[write]]). */
+  private def screeningsBatch[A](batch: Seq[A], single: A => Unit, op: String)(idOf: A => String)(
+      model: A => WriteModel[CityScreening]): Unit =
+    batch match {
+      case Seq()          => ()
+      case Seq(one)       => single(one)
+      case Seq(first, _*) => screenings.foreach(c => write(c, op, s"${batch.size} screening(s) from ${idOf(first)}")(
+        c.bulkWrite(batch.map(model)).toFuture()))
+    }
 
   private def replace[T](coll: Option[MongoCollection[T]], id: String, document: T, op: String): Unit =
     coll.foreach(c => write(c, op, id)(c.replaceOne(Filters.eq("_id", id), document, new ReplaceOptions().upsert(true)).toFuture()))

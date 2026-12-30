@@ -34,7 +34,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
   def diff(filmId: CardId, next: Seq[PlannedScreening]): ScreeningDiff = {
     val changes = ScreeningRowWrites.changesOf(lastScreenings.of(filmId), next)
     writer.upsertScreenings(changes.upserts)
-    changes.deletes.foreach(writer.deleteScreening)
+    writer.deleteScreenings(changes.deletes)
     if changes.upserts.nonEmpty then metrics.recordWrite(Target.Screening, Op.Upsert, changes.upserts.size)
     if changes.deletes.nonEmpty then metrics.recordWrite(Target.Screening, Op.Delete, changes.deletes.size)
     lastScreenings.update(filmId, changes.memory)
@@ -47,7 +47,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
    *  venue apply). Every venue of `changed` has a row already (the venue plan declines one appearing). */
   def applyVenues(card: CardId, changed: Seq[ReadModelProjection.VenueScreening]): Unit = {
     val applied = ScreeningRowWrites.venuesApplied(venue => lastScreenings.get(card, venue._id), changed)
-    applied.upserts.foreach(writer.upsertScreening)
+    writer.upsertScreenings(applied.upserts)
     if applied.upserts.nonEmpty then metrics.recordWrite(Target.Screening, Op.Upsert, applied.upserts.size)
     metrics.recordVenueProjection(rebuilt = changed.size, reused = lastScreenings.size(card) - changed.size)
     lastScreenings.updateRows(card, applied.updated)

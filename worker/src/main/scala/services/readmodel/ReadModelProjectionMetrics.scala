@@ -62,7 +62,7 @@ trait ReadModelProjectionMetrics {
   def recordProject(trigger: ReadModelProjectionMetrics.ProjectTrigger, wallSeconds: Double, cpuSeconds: Double): Unit
 
   /** The WRITE half of one `project()` call — wall-clock spent in `writer.upsertMovie`/
-   *  `writer.upsertScreening`/`writer.deleteScreening` for a single source row, once its
+   *  `writer.upsertScreening(s)`/`writer.deleteScreening(s)` for a single source row, once its
    *  variants are computed. Separate from `recordProject`, which measures only the pure
    *  computation before any write: a row with many cities writes one document per
    *  (card, city, cinema), sequentially, and on 2026-09-08 the UK read model took up to
