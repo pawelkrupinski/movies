@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (340)
+## Landing and CI (341)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -56,7 +56,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/workflows/decoration-discovery.yml` | Weekly discovery of the decorations venues wrap film titles in, as a PR | `workflow: workflow_dispatch, schedule, repository_dispatch` | wf identity-capture, identity-refit, scala-steward | - | - |
 | `.github/workflows/filmweb-diff.yml` | Weekly diagnostic: every upcoming showtime our scrapers publish compared with Filmweb's | `workflow: schedule, repository_dispatch, workflow_dispatch` | wf country-fixture-artifact | - | - |
 | `.github/workflows/ios.yml` | Build and test the iOS app (swift test, the LocalServer decoders, XCUITest) on macOS runners | `workflow: pull_request, push, workflow_dispatch` | wf ci; 4 tools | - | - |
-| `.github/workflows/library-parity.yml` | On a bump's dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless movies' own parity/expected-diff.tsv lists the difference | `workflow: workflow_dispatch` | skill CLAUDE.md; 2 tools | - | - |
+| `.github/workflows/library-parity.yml` | On a bump's dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless movies' own parity/expected-diff.tsv lists the difference | `workflow: workflow_dispatch` | skill CLAUDE.md; 3 tools | - | - |
 | `.github/workflows/live-sites.yml` | Nightly canary: the integration specs that talk to live third-party sites (Metacritic, RT, IMDb, TMDB, Filmweb) | `workflow: schedule, repository_dispatch, workflow_dispatch` | skill test-layers | - | - |
 | `.github/workflows/main.yml` | Main's pipeline: build, test and publish the images Flux deploys; its rows are the gate | `workflow: push, workflow_dispatch` | wf branch-ci, ci, tool-self-tests; hook pre-commit; agentctl; 26 tools | - | - |
 | `.github/workflows/mirror-pinned-images.yml` | Copies every image .github/pinned-images.tsv pins to this repo's GHCR packages by digest | `workflow: schedule, repository_dispatch, push, workflow_dispatch` | 4 tools | - | - |
@@ -71,7 +71,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/workflows/record-scrape-fixtures.yml` | Nightly capture of every country's real `cinema_scrapes` into a fixture file, stored in the actions cache for the convergence legs to replay | `workflow: schedule, repository_dispatch, workflow_dispatch` | wf country-convergence-leg, identity-capture, identity-model-convergence; skill identity-investigation; 3 tools | - | - |
 | `.github/workflows/renovate.yml` | Renovate for the Android Gradle build: weekly bump PRs, the Gradle analogue of scala-steward.yml | `workflow: schedule, repository_dispatch, workflow_dispatch` | skill CLAUDE.md | - | - |
 | `.github/workflows/retire-venues.yml` | Retire venues the worker's closure sweep confirmed closed, as a PR (dispatched by GitHubRetirementDispatch) | `workflow: workflow_dispatch` | by hand | - | - |
-| `.github/workflows/scala-steward.yml` | Scala Steward: dependency bump PRs for build.sbt, project/*.scala and project/plugins.sbt | `workflow: schedule, repository_dispatch, workflow_dispatch` | wf decoration-discovery, renovate; 1 tool | - | - |
+| `.github/workflows/scala-steward.yml` | Scala Steward: dependency bump PRs for build.sbt, project/*.scala and project/plugins.sbt | `workflow: schedule, repository_dispatch, workflow_dispatch` | wf decoration-discovery, renovate; 2 tools | - | - |
 | `.github/workflows/security-headers.yml` | Assert the live sites' security headers (kinowo.net, showtimes.cc) | `workflow: schedule, workflow_dispatch, push` | 1 tool | - | - |
 | `.github/workflows/tool-self-tests.yml` | The development tooling's own tests, off the gate (ci-failures-2026-10-30, recommendation 1) | `workflow: push, schedule, repository_dispatch, workflow_dispatch` | wf ci, order-independence; 4 tools | - | - |
 | `scripts/adopt-ci-budgets` | Set tools.costs.PerformanceBudgets' allocation figures (`measured`) from what a CI run measured, not a laptop | `scripts/adopt-ci-budgets` | wf ci; 2 tools | adopt_ci_budgets_test.py | KEEP |
@@ -223,7 +223,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduler.py` | CI-RUNNER'S MOVIES RUNNER SCHEDULER (the owner, 2026-11-06: "make movies runs take all the ci-runner runners when | `python3 scripts/ci/runner_scheduler.py` | agentctl; 7 tools | runner_scheduler_test.py | Python |
 | `scripts/ci/runner_scheduling/admission.py` | The decision, pure: which runners a tick starts and stops (decide), over one tick's admission ledger -- what memory, | `imported` | skill agent-ops; 13 tools | - | Python |
 | `scripts/ci/runner_scheduling/charges.py` | What admission charges, pure: bitcashier's saturation and its reserve, the memory and cores free for a class, and | `imported` | skill CLAUDE.md; 7 tools | - | Python |
-| `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +49; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 196 tools | - | Python |
+| `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +49; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 197 tools | - | Python |
 | `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-fixture-artifact, identity-model-convergence +10; hook pre-push; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 120 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +49; skill CLAUDE.md, agent-ops; 106 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 39 tools | - | Python |
@@ -275,6 +275,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/wait_out_registry_outage.py` | Run a command against the image registry, and when it lost the registry, wait for it to answer and run it once more. | `scripts/ci/wait_out_registry_outage.py` | wf main | wait_out_registry_outage_test.py | Python |
 | `scripts/ci/workflow_ceilings.py` | The ceilings of a workflow's jobs, read off its file: each job's `timeout-minutes` (a literal one), github.com's | `imported` | 1 tool | workflow_ceilings_test.py | Python |
 | `scripts/ci/workflow_steps.py` | The `uses: <action>` steps of the workflows and composite actions, each with its `with:` block, for the lint tests | `imported` | by hand | - | Python |
+| `scripts/ci/workflows_moved.py` | Did main's .github/workflows change since this job's checkout? Exit 0 when it did (a bot's stale-base push was refused for it), 1 when not | `scripts/ci/workflows_moved.py` | wf scala-steward | workflows_moved_test.py | Python |
 | `scripts/ci/xcresult_annotations.py` | Every failed test of an .xcresult bundle as a GitHub annotation that carries its own assertion. | `scripts/ci/xcresult_annotations.py` | wf ios; 1 tool | xcresult_annotations_test.py | Python |
 | `scripts/ci/xcresult_junit.py` | Turn an .xcresult bundle's test tree into JUnit XML, using only what Xcode ships. | `python3 scripts/ci/xcresult_junit.py` | wf ios; 1 tool | xcresult_junit_test.py | Python |
 | `scripts/ci_sbt.py` | One sbt command on ci-runner's measure lane, with its verdict: the laptop's heavy test runs off the laptop. | `scripts/ci_sbt.py` | 2 tools | ci_sbt_test.py | Python |
@@ -1004,7 +1005,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md, writing-fakes-movies; 1 tool | tool_state_test.py | Python |
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
-| `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 90 tools | tool_git_test.py | Python |
+| `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 91 tools | tool_git_test.py | Python |
 | `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 186 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 14 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
