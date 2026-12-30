@@ -67,4 +67,13 @@ class MongoUserRepositoriesUnreachableSpec extends AnyFlatSpec with Matchers wit
     }
     lines.map(_.takeWhile(_ != '(')) shouldBe Seq("userStates has NO unique userId index ")
   }
+
+  // A user's saved language or hidden films that could not be written: the endpoint answers the user a failure, and this line is
+  // what an operator reads (WebErrorLogRate) to find the store down.
+  it should "log a state write it could not make at ERROR, naming the operation and the user" in {
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[MongoUserStateRepository].getName) {
+      new MongoUserStateRepository(Some(db)).setLanguage(UserId("u1"), Some("pl"), java.time.Instant.EPOCH) shouldBe None
+    }
+    lines.last should startWith ("UserStateRepository.setLanguage(u1) failed: ")
+  }
 }
