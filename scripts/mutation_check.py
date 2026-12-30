@@ -26,7 +26,8 @@ directory is the repository root, which its test JVMs run in: specs read `test/r
                     raise it knowingly -- each spec runs once whole, then per mutant it covers
   --concurrency N   Stryker's test runners (forked JVMs; default 2)
 
-Exit 0 with the report (also when nothing is touched); 1 when a step failed; 2 a usage error. Each module's run holds
+Exit 0 with the report (also when nothing is touched); 1 when a step failed; 2 a usage error or no STRYKER4S_PACKAGES_TOKEN (the
+run uses the stryker4s fork CI uses, .github/stryker4s-fork/; run it as `secrets run movies STRYKER4S_PACKAGES_TOKEN -- scripts/mutation-check ...`). Each module's run holds
 one governor ticket (scripts/gov-run --job mutation-check).
 """
 from __future__ import annotations
@@ -37,7 +38,7 @@ from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
-from code_tools import touched_tree  # noqa: E402
+from code_tools import stryker_fork, touched_tree  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from code_tools.touched_tree import CommandLine, Failed, TouchedTree, quoted  # noqa: E402
@@ -52,10 +53,11 @@ def measure(tree: TouchedTree, line: CommandLine) -> int:
     tree.specs()
     reports: List[str] = []
     notes: List[str] = []
-    for module in tree.modules():
-        report = mutated(tree, line, module, notes)
-        if report is not None:
-            reports += ["--report", report]
+    with stryker_fork.laid(tree.files, tree.tools, tree.tree):  # the fork CI runs, not the worktree's upstream plugin
+        for module in tree.modules():
+            report = mutated(tree, line, module, notes)
+            if report is not None:
+                reports += ["--report", report]
     text = ""
     if reports:
         text = tree.touched_methods("the mutation report failed", "mutation", "--touched", tree.at("touched.tsv"),
@@ -144,6 +146,10 @@ def checked(line: CommandLine) -> CommandLine:
 
 
 def main(argv: List[str]) -> int:
+    absent = stryker_fork.token_absent(machine.environment())
+    if absent and not {"-h", "--help"} & set(argv):
+        print(f"{TOOL}: {absent}", file=sys.stderr)
+        return 2
     return touched_tree.main(TOOL, argv, __doc__ or "", {"--max-specs": "60", "--concurrency": "2"}, measure, machine.environment(),
                              check=checked)
 

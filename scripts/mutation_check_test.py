@@ -101,6 +101,13 @@ class MutationCheckTest(TouchedTreeCase):
             self.assertIn("mutation-check: see mutation-check --help", done.stderr, args)
         self.assertEqual([], self.trees_left())
 
+    def test_no_token_exits_2_before_any_worktree_or_sbt(self) -> None:
+        done = self.run_in_repo("main~2..main~1", env={"STRYKER4S_PACKAGES_TOKEN": None})
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("secrets run movies STRYKER4S_PACKAGES_TOKEN --", done.stderr)
+        self.assertEqual([], self.trees_left())
+        self.assertEqual([], self.stub_calls())
+
     def test_help_prints_the_header(self) -> None:
         self.assert_help("MUTATION TESTING OF THE METHODS A CHANGE TOUCHES (Stryker4s; a report, never a gate): "
                          "whether the specs that reach")

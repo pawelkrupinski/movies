@@ -37,7 +37,8 @@ def without_bytecode(_directory: str, names: List[str]) -> List[str]:
 
 COPIED = ("scripts/coverage-touched", "scripts/mutation-check", "scripts/coverage_touched.py",
           "scripts/mutation_check.py", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
-          "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", *OVERLAY)
+          "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", *OVERLAY,
+          ".github/stryker4s-fork/plugins.sbt", ".github/stryker4s-fork/resolvers.sbt")
 # The copy's sbt-warm: `--stop` logged, a command holding $HANG_ON hangs (its pid in $HANG_PID), the rest the stub's
 SBT_WARM = """#!/usr/bin/env bash
 echo "$PWD|$*" >> "$WARM_CALLS"
@@ -83,7 +84,7 @@ class TouchedTreeCase(cli_harness.ToolCase):
             "KINOWO_TOUCHED_REPO": self.scratch, "KINOWO_TOUCHED_TREE_DIR": self.path("trees"),
             "KINOWO_TOUCHED_SBT": os.path.join(ROOT, "scripts/touched-tree-stub.sh"), "TMPDIR": self.path("tmp"),
             "STUB_CALLS": self.path("calls"), "STUB_SPANS": self.path("spans.tsv"),
-            "STUB_SPECS": self.path("specs.txt"), "STUB_SOURCE": SOURCE}
+            "STUB_SPECS": self.path("specs.txt"), "STUB_SOURCE": SOURCE, "STRYKER4S_PACKAGES_TOKEN": "test-token"}
         env.update(extra or {})
         return env
 

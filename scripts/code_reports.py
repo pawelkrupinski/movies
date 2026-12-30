@@ -33,10 +33,12 @@ them. Each writes its tool's DEFAULT report, where the gates read it without set
       recompiles the module and its tests. --coverage-analysis perTest / --mutant-order longest-first: the fork's
       settings of those names (mutation_tuning), off by default. The
       weekly workflow runs it under the stryker4s fork
-      (.github/stryker4s-fork/: sbt-stryker4s 1.1.2-bitcashier.12, from GitHub Packages), which mutates every source
+      (.github/stryker4s-fork/: sbt-stryker4s from GitHub Packages, its one version there), which mutates every source
       upstream 1.1.2 could not (a switch past the JVM's method size, a mutated compile's warnings, inline defs) and names
       the specs a failed initial test run failed, so every source is mutated, none left out; this checkout's own build
-      keeps upstream (project/stryker4s.sbt).
+      keeps upstream (project/stryker4s.sbt). Run locally (no --sbt) it lays the same fork in for the run and puts the
+      build's files back after (code_tools.stryker_fork); it needs STRYKER4S_PACKAGES_TOKEN, else exit 2:
+      `secrets run movies STRYKER4S_PACKAGES_TOKEN -- scripts/mutation-report <module>`.
 
   scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...] [--level operator|method]
                                [--repository O/R --run ID]
@@ -72,10 +74,12 @@ import os
 import shlex
 import sys
 import xml.etree.ElementTree as ElementTree
+from contextlib import nullcontext
 from collections import Counter
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from code_tools import stryker_fork  # noqa: E402
 from mutation_check import newest_report, settings  # noqa: E402
 from mutation_tuning import (  # noqa: E402
     Tuning, compile_flag, fresh_static_copy, mutated_copy_settings, tuning_of, tuning_settings)
@@ -459,11 +463,17 @@ def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) 
     if argv[:1] == ["plan"]:
         return planned(argv[1:], GitHub(runner, env, files))
     report, args = argv[0], parsed(argv[0], argv[1:])
+    local_fork = report == "mutation" and not args.sbt  # CI passes --sbt and has laid the fork in itself
+    absent = stryker_fork.token_absent(env) if local_fork else ""
+    if absent:
+        print(f"mutation-report: {absent}", file=sys.stderr)
+        return 2
     sbt = sbt_program(args.sbt)
     jvm_env = capped(env, args.cores)
     started = machine.monotonic()
-    status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, jvm_env, args.log, commands),
-                                files)
+    with stryker_fork.laid(files, files.path(""), files.path("")) if local_fork else nullcontext():
+        status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, jvm_env, args.log, commands),
+                                    files)
     if status != 0:
         print("\n".join([*lines, f"{report}-report: sbt failed or wrote no report (log: {args.log})"]), file=sys.stderr)
         return status
