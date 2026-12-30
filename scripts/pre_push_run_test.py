@@ -179,7 +179,9 @@ class RunTest(PushCase):
 
     def test_the_checks_share_the_ratchets_library_measure_cache_of_the_git_dir(self):
         seen = self.path("measure.cache")
-        done = self.hook("--range", self.range_of(), env={"STUB_MEASURE_CACHE": seen, "PREPUSH_SKIP": "redgate"})
+        # the git variables an outer hook (a self-test run by the pre-push hook itself) exports would point the scratch checkout at it
+        outer = {name: None for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX")}
+        done = self.hook("--range", self.range_of(), env={"STUB_MEASURE_CACHE": seen, "PREPUSH_SKIP": "redgate", **outer})
         self.assertEqual(0, done.code, done.output)
         git_dir = self.git(self.checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")
         self.assertEqual(f"{git_dir}/kinowo-cache/ratchets-measure\n", self.read("measure.cache"))
