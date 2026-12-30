@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/claude-hooks/owner-decisions and root-checkout-guard: their pure decisions, loaded as modules (the tools have no .py)."""
+"""scripts/claude-hooks/owner-decisions: its pure decisions, loaded as a module (the tool has no .py)."""
 from __future__ import annotations
 
 import importlib.machinery
@@ -27,7 +27,6 @@ from seams.tool_files import Files  # noqa: E402
 from tool_process import Captured, Command  # noqa: E402
 
 decisions = load("owner-decisions")
-guard = load("root-checkout-guard")
 GROUND = decisions.Ground(6.0, {}, "/w")
 ASK = {"block": "b1", "q": "Q?", "how": "! decide", "keys": ["k"]}
 
@@ -47,22 +46,6 @@ class UnseenAsksTest(unittest.TestCase):
         self.assertEqual([dict(ASK, q="Q2?")], decisions.unseen_asks([dict(ASK, q="Q2?")], state0, 101.0)[1])
         self.assertEqual([ASK], decisions.unseen_asks([ASK], state0, 100.0 + decisions.REMIND_SECONDS + 1)[1])
         self.assertEqual(100.0, state0["b1"]["at"])
-
-
-class WhatChangedTest(unittest.TestCase):
-    BEFORE = {"branch": "main", "status": [" M a"]}
-
-    def test_nothing_new_says_nothing(self) -> None:
-        self.assertEqual([], guard.what_changed(self.BEFORE, "main", {" M a"}, "/r"))
-
-    def test_a_switched_branch_and_new_dirty_paths_are_each_named(self) -> None:
-        lines = guard.what_changed(self.BEFORE, "feat", {" M a", "?? b"}, "/r")
-        self.assertEqual("switched the ROOT checkout's branch from main to feat -- switch it back", lines[0])
-        self.assertEqual(["left these paths dirty in the ROOT checkout (/r):", "  ?? b"], lines[1:3])
-
-    def test_more_than_twenty_new_paths_are_cut_with_a_count(self) -> None:
-        lines = guard.what_changed(self.BEFORE, "main", {"?? %02d" % i for i in range(25)}, "/r")
-        self.assertIn("  ... and 5 more", lines)
 
 
 class SessionReactionTest(unittest.TestCase):
@@ -140,58 +123,6 @@ class StateOnInMemoryDisk(unittest.TestCase):
         self.assertEqual({"0"}, {c.env["GIT_OPTIONAL_LOCKS"] for c in runner.commands})
         self.assertFalse(decisions.in_root_checkout(decisions.Git(ScriptedGit({"--git-dir": "/r/.git/worktrees/w", "--git-common-dir": "/r/.git"}), {}), "/r"))
         self.assertFalse(decisions.in_root_checkout(decisions.Git(ScriptedGit({}), {}), "/nowhere"))
-
-
-class GitByArguments:
-    """A Runner answering a `git -C <dir> <args>` by its arguments after the directory (an unknown one fails)."""
-
-    def __init__(self, answers: dict[str, str]) -> None:
-        self.answers, self.commands = dict(answers), []
-
-    def capture(self, command: Command) -> Captured:
-        self.commands.append(command)
-        answer = self.answers.get(" ".join(command.argv[3:]))
-        return Captured(0, answer, "") if answer is not None else Captured(128, "", "fatal")
-
-
-ROOT_GIT = {"rev-parse --path-format=absolute --git-common-dir": "/r/.git\n", "worktree list --porcelain": "worktree /r\n",
-            "rev-parse --show-toplevel": "/r\n", "symbolic-ref -q --short HEAD": "main\n",
-            "status --porcelain --untracked-files=all": " M a\n"}
-
-
-def host(runner: GitByArguments) -> "guard.Host":
-    return guard.Host(runner, {}, "/r", "/tmp")
-
-
-class RootCheckoutGuardOnInMemoryDisk(unittest.TestCase):
-    """The guard's git (a Runner) and its one-call state file (Files), no real git and no real disk."""
-
-    def setUp(self) -> None:
-        self.files = Files.in_memory()
-        self.event = {"session_id": "s", "tool_use_id": "t1", "cwd": "/r", "tool_input": {"command": "ls"}}
-        self.files.make_directories("/r")
-
-    def test_git_is_run_by_the_runner_in_the_asked_directory_lock_free_and_bounded(self) -> None:
-        runner = GitByArguments(ROOT_GIT)
-        self.assertEqual((0, "/r\n"), host(runner).git("/r", "rev-parse", "--show-toplevel"))
-        command = runner.commands[0]
-        self.assertEqual((["-C", "/r", "rev-parse", "--show-toplevel"], 20, "0"),
-                         (list(command.argv[1:]), command.timeout, command.env["GIT_OPTIONAL_LOCKS"]))
-
-    def test_the_pre_hook_leaves_the_roots_state_for_the_post_hook_which_names_a_new_dirty_path_and_removes_it(self) -> None:
-        pre = GitByArguments(ROOT_GIT)
-        self.assertEqual(0, guard.guard_bash_pre(self.event, "/r", host(pre), self.files))
-        self.assertTrue(self.files.exists(guard.state_file(self.files, self.event, "/tmp")))
-        post = GitByArguments(dict(ROOT_GIT, **{"status --porcelain --untracked-files=all": " M a\n?? b\n"}))
-        self.assertEqual(2, guard.guard_bash_post(self.event, "/r", host(post), self.files))
-        self.assertFalse(self.files.exists(guard.state_file(self.files, self.event, "/tmp")))
-
-    def test_a_post_hook_with_no_state_is_silent(self) -> None:
-        self.assertEqual(0, guard.guard_bash_post(self.event, "/r", host(GitByArguments(ROOT_GIT)), self.files))
-
-    def test_the_nearest_existing_directory_is_found_through_files(self) -> None:
-        self.assertEqual("/r", guard.nearest_dir(self.files, "/r/new/dir/file.txt"))
-        self.assertEqual("/r", guard.nearest_dir(self.files, "/r"))
 
 
 if __name__ == "__main__":
