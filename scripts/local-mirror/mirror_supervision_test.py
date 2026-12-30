@@ -58,9 +58,12 @@ class SupervisionTest(MirrorCase):
         self.assertIn("30", self.sleeps())
 
     def test_a_mirror_that_drifts_while_tailing_is_reseeded_and_its_tailer_stopped(self) -> None:
-        self.answer("staleness", "0", "3", "3")
         self.start(KINOWO_MIRROR_AUDIT_POLLS="1")
-        first = self.until_tailing(2)[0]
+        [first] = self.until_tailing()
+        # it drifts only once its tailer streams: an audit answered 3 from the start can TERM a tailer slow to start before
+        # it logs its call, and then only the second is ever counted (Tool self-tests #1487)
+        self.answer("staleness", "3", "3")
+        self.until_tailing(2)
         self.assertEqual(1, len(self.lines("kinowo: drifted while tailing — restarting to re-seed")))
         kinds = [c["kind"] for c in self.mongosh_calls() if c["kind"] in ("seed", "tail")]
         self.assertEqual(["tail", "seed", "tail"], kinds)

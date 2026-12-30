@@ -376,7 +376,9 @@ class MirrorCase(cli_harness.ToolCase):
         return [line for line in self.output().splitlines() if text in line]
 
     def until(self, what: str, condition: Callable[[], bool]) -> None:
-        self.assertTrue(cli_harness.wait_until(condition), f"{what}; the daemon said:\n{self.output()}")
+        held = cli_harness.wait_until(condition)
+        self.assertTrue(held, f"{what}; mongosh ran: {' '.join(str(c['kind']) for c in self.mongosh_calls())}; "
+                              f"the daemon said:\n{self.output()}")
 
     def until_gone(self, pid: int, role: str, bound: Optional[float] = None) -> None:
         """Waits for `pid` (a `role`: tailer, ssh, keeper...) to end; the failure names it and says what it is as it fails,
