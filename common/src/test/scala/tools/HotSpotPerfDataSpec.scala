@@ -45,6 +45,32 @@ class HotSpotPerfDataSpec extends AnyFlatSpec with Matchers {
     } finally { java.nio.file.Files.delete(other); java.nio.file.Files.delete(dir) }
   }
 
+  "getconf" should "report a program the machine lacks as the reason, not throw" in {
+    val answer = HotSpotPerfData.getconf("no-such-getconf-program-for-this-spec", "DARWIN_USER_TEMP_DIR")
+    answer.left.map(_.takeWhile(_ != ':')) shouldBe Left("no-such-getconf-program-for-this-spec DARWIN_USER_TEMP_DIR could not run")
+  }
+
+  "a perf data file in either byte order" should "open and read its scalar long counters" in {
+    def perfData(order: java.nio.ByteOrder): Array[Byte] = {
+      val buffer = java.nio.ByteBuffer.allocate(80).order(java.nio.ByteOrder.BIG_ENDIAN)
+      buffer.putInt(0, 0xcafec0c0)
+      buffer.put(4, if order == java.nio.ByteOrder.BIG_ENDIAN then 0.toByte else 1.toByte)
+      buffer.order(order)
+      buffer.putInt(24, 32).putInt(28, 1)              // the entries start at 32; one of them
+      buffer.putInt(32, 40).putInt(36, 24).putInt(40, 0) // entry length, name at +24, scalar (vector length 0)
+      buffer.put(44, 'J'.toByte).putInt(48, 40)         // a long, its data at +40
+      "test.counter".getBytes(java.nio.charset.StandardCharsets.US_ASCII).zipWithIndex.foreach { case (b, i) => buffer.put(56 + i, b) }
+      buffer.putLong(72, 42L)
+      buffer.array()
+    }
+    val dir = java.nio.file.Files.createTempDirectory("hsperf-spec")
+    val files = Seq(java.nio.ByteOrder.BIG_ENDIAN, java.nio.ByteOrder.LITTLE_ENDIAN).map(order =>
+      order -> java.nio.file.Files.write(dir.resolve(order.toString), perfData(order)))
+    try files.foreach { case (order, file) =>
+      withClue(order.toString) { HotSpotPerfData.open(file).flatMap(_.long("test.counter")) shouldBe Some(42L) }
+    } finally { files.foreach(f => java.nio.file.Files.delete(f._2)); java.nio.file.Files.delete(dir) }
+  }
+
   "the JVM metrics" should "export how many loaded classes came from the archive" in {
     val registry = new PrometheusRegistry()
     services.metrics.JvmProcessMetrics.register(registry)
