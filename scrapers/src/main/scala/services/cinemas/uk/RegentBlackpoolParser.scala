@@ -14,7 +14,9 @@ import services.cinemas.uk.UkText.plain
  * Pure reading of The Regent Blackpool's cinema page (a Squarespace page, captured 2026-12-06): a card for each film it sells, with the
  * film's title, the day ("Friday - 11th December 2026", the weekday and the date with a dash between), the time ("7.00pm doors open
  * (7.30pm film starts)", or "EARLIER SHOWING - 6pm"), a synopsis and a "Book Now" link to the venue's TicketSource page. The page's
- * other cards (the meal deals, the advertising) have no booking link and are not films. A card is a single screening.
+ * other cards (the meal deals, the advertising) have no booking link and are not films. A card is a single screening. Between
+ * programmes the venue takes the film cards down and leaves the others (2026-12-28, the day after its last film): an empty
+ * programme, while a page with no card of any kind is one this parser no longer reads, and fails the scrape.
  *
  * The TicketSource link carries a date and time too, but not always the card's (Christmas Vacation's says the 19th, its card the
  * Friday the 18th; Paddington's, 7.30pm, its card an earlier 6pm), so the printed day and time are the screening and the link is
@@ -34,8 +36,8 @@ object RegentBlackpoolParser {
   private final case class Slot(title: String, dateTime: LocalDateTime, booking: String, card: Element)
 
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val cards = Jsoup.parse(html, base + "/").select("figure").asScala.toSeq.filter(card => Option(card.selectFirst("a[href*=ticketsource.com]")).isDefined)
-    require(cards.nonEmpty, s"$base/cinema has no screening cards: the site changed")
+    val cards = Jsoup.parse(html, base + "/").select("figure:has(.image-title)").asScala.toSeq
+    require(cards.nonEmpty, s"$base/cinema has no cards at all: the site changed")
     val slots = cards.flatMap(slotOf(_, today)).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
     SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, Some(slot.booking), None, Nil))((title, group, showtimes) => filmOf(title, group.first.card, cinema, showtimes))
   }

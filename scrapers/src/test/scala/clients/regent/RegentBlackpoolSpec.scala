@@ -71,7 +71,12 @@ class RegentBlackpoolSpec extends AnyFlatSpec with Matchers with OptionValues wi
     client("2026-12-20T10:00:00Z").fetch().map(_.movie.title) shouldBe Seq("Elf", "Paddington")
   }
 
-  it should "fail the scrape on a page with no screening cards" in {
+  it should "be an empty programme once the film cards are down and only the meal deals and the advertising are left" in {
+    val between = new FakeHttpFetch("regent-blackpool-between-programmes") // the real page of 2026-12-30, three days after its last film
+    new RegentBlackpoolClient(between, base, UkRoster("RegentBlackpool"), () => Instant.parse("2026-12-30T10:00:00Z")).fetch() shouldBe Nil
+  }
+
+  it should "fail the scrape on a page with no cards at all" in {
     val shell = new FakeHttpFetch("regent-blackpool") { override def get(url: String): String = "<html><body>maintenance</body></html>" }
     an[IllegalArgumentException] should be thrownBy new RegentBlackpoolClient(shell, base, UkRoster("RegentBlackpool"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
   }
