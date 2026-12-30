@@ -221,9 +221,16 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   }
 
   it should "prune none of them past its cap" in {
-    val (rm, m, before) = sweepAfterSilentlyDropping(21)
+    var swept: (InMemoryReadModelRepository, RecordingReadModelProjectionMetrics, Seq[String]) = null
+    // ERROR: the sweep withheld every prune -- the slots-only view and the projection disagree; someone must look
+    // (WorkerErrorLogRate counts this line).
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ReadModelSweeper].getName) { swept = sweepAfterSilentlyDropping(21) }
+    val (rm, m, before) = swept
     rm.findAllScreenings().map(_._id) should contain theSameElementsAs before
     m.unlistedVenues.toSeq shouldBe Seq(21 -> true)
+    errors.size shouldBe 1
+    errors.head should startWith("read-model prune sweep: 21 venue row(s) whose film no longer lists the venue, over the cap of 20 — pruning NONE; ")
+    errors.head should include("a disagreement between the slots-only view and the projection is likelier than that many missed removals: ")
   }
 
   "the unlisted-venue cap" should "be 20, or 1% of the venue rows when that is more" in {

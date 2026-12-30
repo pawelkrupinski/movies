@@ -118,13 +118,14 @@ object WorkerMain extends Logging {
   /** The countries this worker runs (KINOWO_COUNTRIES, default just the default country), unknown codes
    *  warned and skipped. A configuration this process cannot normalise correctly is refused, before any
    *  wiring touches the corpus: /health stopped and the process exited. */
-  private def bootableCountries(process: ProcessConfiguration, health: HttpServer): Seq[Country] = {
+  private[modules] def bootableCountries(process: ProcessConfiguration, health: HttpServer,
+                                         exit: Int => Nothing = code => sys.exit(code)): Seq[Country] = {
     val countries = process.workerCountries.value
     process.unknownCountryCodes.foreach(code => logger.warn(s"Unknown country code '${code.value}' in KINOWO_COUNTRIES — skipping."))
     unsupportedCountries(countries).foreach[Unit] { why =>
       logger.error(why)
       health.stop(0)
-      sys.exit(1)
+      exit(1)
     }
     countries
   }

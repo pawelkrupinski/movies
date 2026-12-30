@@ -104,6 +104,23 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.4)
   }
 
+  // ERROR: a repository write that reports failure for a row the cache still holds -- Mongo silently never catches up;
+  // someone must look (WorkerErrorLogRate counts this line).
+  it should "log an ERROR and report failure when the repository refuses a write for a resident row" in {
+    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
+      override def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = false
+    }
+    val (cache, key) = erupcjaRatedSevenOver(repository)
+    var written = true
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ResidentWrites].getName) {
+      written = cache.putIfPresent(key, _.copy(imdbRating = Some(9.4)))
+    }
+    errors shouldBe Seq(
+      "MovieCache.putIfPresent(Erupcja, 2024): the repository write reported failure for a row the cache still holds resident " +
+        "— the Mongo document didn't match, or the write itself failed.")
+    written shouldBe false
+  }
+
   // A rating write hands back every slot of the row as it holds them; compared and diffed whole, a rating write of a US
   // wide release (3,000+ slots) took 23-40 ms and 13-17 MB in the cache alone (the mirror's widest films, 2026-11-30).
   it should "compare and hand the repository only the slots a putIfPresent write moved" in {

@@ -42,9 +42,13 @@ class BootStepsSpec extends AnyFlatSpec with Matchers {
   it should "keep a failing background step from taking the boot down" in {
     val boot   = new BootSteps("us", _root_.tools.SpecStopwatch.Frozen)
     val pool   = _root_.tools.DaemonExecutors.singleThreadExecutor("boot-spec", 1)
-    val step   = boot.inBackground(pool, "read-model projector")(throw new IllegalStateException("seed failed"))
-    step.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
-    step.isCompletedExceptionally shouldBe false
+    // ERROR: a background boot step died and its work (the projector's seed) never ran -- someone must act.
+    val errors = _root_.tools.LogCapture.errors(classOf[BootSteps].getName) {
+      val step = boot.inBackground(pool, "read-model projector")(throw new IllegalStateException("seed failed"))
+      step.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+      step.isCompletedExceptionally shouldBe false
+    }
+    errors shouldBe Seq("[us] boot step read-model projector (background) failed: seed failed")
     pool.shutdown()
     boot.step("task worker")(42) shouldBe 42
   }

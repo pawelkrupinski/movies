@@ -187,6 +187,19 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.reduces shouldBe 1
   }
 
+  // ERROR: a chunked run past its deadline is reduced from the chunks that landed, the rest lost -- someone looks why
+  // chunks never landed (WorkerErrorLogRate counts this line).
+  it should "log an ERROR naming the run and its landed chunks when it reduces one past its deadline" in {
+    val rig   = new Rig()
+    val runId = rig.store.startRun(cinema, Seq("a", "b"), t0, timeout.value).get
+    rig.clock.advance(Duration.ofMinutes(20))
+    rig.reaper().start()
+    val errors = _root_.tools.LogCapture.errorsThisThread(classOf[ChunkRunDeadlines].getName) {
+      rig.scheduler.advance(Duration.ofSeconds(45))
+    }
+    errors shouldBe Seq(s"$cinema run $runId abandoned (0/2 chunks) — partial reduce")
+  }
+
   it should "recover, at the hourly sweep, a run started by another replica after this one booted" in {
     val rig = new Rig()
     rig.reaper().start()

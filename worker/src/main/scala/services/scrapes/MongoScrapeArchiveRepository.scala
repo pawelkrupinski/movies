@@ -150,7 +150,7 @@ open class MongoScrapeArchiveRepository(
         MongoGuard.versionOf(document.flatMap(d => Option(d.get(MongoScrapeArchiveRepository.VersionField))))))
     }
 
-  private def decodedRow(cinema: Cinema, document: BsonDocument): Option[ArchivedScrape] =
+  private[scrapes] def decodedRow(cinema: Cinema, document: BsonDocument): Option[ArchivedScrape] =
     Try(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])
       .decode(new org.bson.BsonDocumentReader(document), org.bson.codecs.DecoderContext.builder().build())) match {
       case Success(dto) => StoredScrapeDto.toDomain(dto)

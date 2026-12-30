@@ -37,4 +37,25 @@ class WorkerCountriesSpec extends AnyFlatSpec with Matchers with OptionValues {
     why should include(Country.Poland.code)
     why should include(Country.Germany.code)
   }
+
+  // ERROR: a worker asked for several countries refuses to boot (WorkerErrorLogRate counts this line; someone must
+  // fix KINOWO_COUNTRIES): /health is stopped and the process exits 1.
+  "bootableCountries" should "log the refusal as ERROR, stop /health and exit 1 for several countries" in {
+    final class Exited(val code: Int) extends RuntimeException
+    val server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    server.start()
+    val process = new settings.ProcessConfiguration(_root_.tools.Env.of("KINOWO_COUNTRIES" -> "pl,de"))
+    var exited: Exited = null
+    val errors = _root_.tools.LogCapture.errorsThisThread(WorkerMain.getClass.getName.stripSuffix("$")) {
+      exited = intercept[Exited](WorkerMain.bootableCountries(process, server, code => throw new Exited(code)))
+    }
+    errors shouldBe Seq(WorkerMain.unsupportedCountries(Seq(Country.Poland, Country.Germany)).value)
+    exited.code shouldBe 1
+  }
+
+  it should "return the single country untouched" in {
+    val server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    val process = new settings.ProcessConfiguration(_root_.tools.Env.of("KINOWO_COUNTRIES" -> "de"))
+    WorkerMain.bootableCountries(process, server, _ => fail("exited")) shouldBe Seq(Country.Germany)
+  }
 }
