@@ -505,7 +505,11 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map.empty
     taken = Some(resolution(decision(Seq(dune), Some(438631), ResolverDecision.Basis.OwnMatch)))
     val live   = publisher(failing)
-    live.stop()
+    // WorkerErrorLogRate counts this line: the staging screen then misses the events of the last publish interval.
+    val lines  = _root_.tools.LogCapture.errors(classOf[IdentityStagingPublisher].getName)(live.stop())
+    thePoint {
+      lines shouldBe Seq("identity staging (pl): the last publish before stopping failed")
+    }
   }
 
   it should "publish nothing before the projection wrote its first take" in {
@@ -528,7 +532,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map.empty
     taken = Some(resolution(decision(Seq(dune, dune2, belle), Some(438631), ResolverDecision.Basis.OwnMatch)))
     small.offer(Seq(dune, dune2, belle).map(l => StagingEvent.Changed(decidedOn(l, Some(438631)), 1, clock.millis())))
-    live.publish()
+    // WorkerErrorLogRate counts this line: events the feed let go are staging changes the screen will never show.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[IdentityStagingPublisher].getName)(live.publish())
+    lines shouldBe Seq("identity staging (pl): 1 staging events let go before a publish wrote them")
     counted shouldBe 1
     new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe Some(1L)
     live.publish()

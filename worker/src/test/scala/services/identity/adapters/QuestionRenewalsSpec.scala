@@ -26,7 +26,7 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
     s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=${java.net.URLEncoder.encode(query, "UTF-8")}"
   private val body = """{"results":[{"id":1,"title":"Lalka","original_title":"Lalka","release_date":"1968-01-01","popularity":3.5}]}"""
 
-  private final class World(records: InMemoryTmdbDocuments = new InMemoryTmdbDocuments, read: Option[Set[String]] = None,
+  private final class World(val records: InMemoryTmdbDocuments = new InMemoryTmdbDocuments, read: Option[Set[String]] = None,
                             perRound: Int = QuestionRenewals.PerRound, start: Instant = Instant.parse("2026-09-28T12:00:00Z")) {
     val clock      = new MutableClock(start)
     val docs       = new InMemoryTmdbDocuments
@@ -119,5 +119,18 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
 
   it should "be none while no model is taken up" in {
     new World(records(), None, start = start).due() shouldBe empty
+  }
+
+  // WorkerErrorLogRate counts this line: until the scan works, no record or person is fetched again for its age.
+  it should "log a scan that throws at ERROR, and still ask the aged questions" in {
+    val w        = new World
+    w.asked("Lalka"); w.later(2)
+    val renewals = new QuestionRenewals(w.store, w.records, language, _ => Seq(Set[CandidateQuery](lalka) -> false),
+      _ => throw new IllegalStateException("store down"))
+    var due      = Seq.empty[Question]
+    val lines    = _root_.tools.LogCapture.errorsThisThread(classOf[QuestionRenewals].getName){ due = renewals.due(w.clock.instant()) }
+    thePoint {
+      (due, lines) shouldBe (candidates(lalka), Seq("identity lookup fill: no records or people fetched again for their age, this round"))
+    }
   }
 }

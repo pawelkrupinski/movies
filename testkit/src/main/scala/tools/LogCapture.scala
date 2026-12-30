@@ -85,7 +85,7 @@ object LogCapture {
   def capture(loggerName: String, level: Option[Level] = None)(body: => Unit): Seq[ILoggingEvent] = {
     val read = contextLock.readLock()
     read.lock()
-    try captureLocked(loggerName, level)(body) finally read.unlock()
+    try captureLocked(loggerName, level, _ => true)(body) finally read.unlock()
   }
 
   /** The formatted ERROR lines `body` logged on `loggerName`, from any thread: the lines infra's `WorkerErrorLogRate` /
@@ -97,7 +97,17 @@ object LogCapture {
   def errorsThisThread(loggerName: String)(body: => Unit): Seq[String] =
     thisThread(loggerName)(body).filter(_.getLevel.toInt == Level.ERROR_INT).map(_.getFormattedMessage)
 
-  private def captureLocked(loggerName: String, level: Option[Level])(body: => Unit): Seq[ILoggingEvent] = {
+  /** [[errors]] for a line logged on another thread after `body` returns (a background writer, a driver callback): waits up to
+   *  [[SpecTimeouts.Settle]] for `count` ERROR lines, and returns those that came. */
+  def errorsAwaiting(loggerName: String, count: Int)(body: => Unit): Seq[String] = {
+    val read = contextLock.readLock()
+    read.lock()
+    try captureLocked(loggerName, None, _.count(_.getLevel.toInt == Level.ERROR_INT) >= count)(body)
+      .filter(_.getLevel.toInt == Level.ERROR_INT).map(_.getFormattedMessage)
+    finally read.unlock()
+  }
+
+  private def captureLocked(loggerName: String, level: Option[Level], done: Seq[ILoggingEvent] => Boolean)(body: => Unit): Seq[ILoggingEvent] = {
     val logger    = logbackLogger(loggerName)
     val hub       = hubOf(logger)
     val collector = new CollectingAppender
@@ -108,6 +118,7 @@ object LogCapture {
     hub.collectors.add(collector)
     try {
       body
+      val _ = Eventually.poll(pollMs = 10)(done(collector.events))
       collector.events
     } finally {
       hub.collectors.remove(collector)

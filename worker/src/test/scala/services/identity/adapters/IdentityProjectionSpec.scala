@@ -118,8 +118,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
 
   "A projection's failure" should "be counted as a failed projection" in {
     val down = World(listingsRead = () => throw new IllegalStateException("archive down"))
-    down.projection.projectQuietly()
+    // WorkerErrorLogRate counts the ERROR line: the projection stopped moving, the stored films keep serving the old state.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[IdentityProjection].getName)(down.projection.projectQuietly())
     down.refusals.toSeq shouldBe Seq(IdentityProjectionMetrics.Refusal.Failed) // counted: the stored films keep serving
+    lines shouldBe Seq("identity projection failed; the stored films keep serving")
   }
 
   // The two refusals a resolve itself can call for: a model not ready yet (a boot before its first build) and a
