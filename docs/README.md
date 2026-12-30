@@ -35,6 +35,10 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 
 ## Design and rules
 
+- [design-rules.md](design-rules.md) — the full text of every rule `CLAUDE.md`'s "Design rules" states in short: what each ratchet
+  measures, its limits, baselines, exception tables and trailers, and the examples.
+- [identity-and-ci-rules.md](identity-and-ci-rules.md) — the full text of `CLAUDE.md`'s "Investigating identity, scraper or CI
+  failures": the resolver rules, stamps, the governor, measuring cheaply, the takes, drift and convergence gates.
 - [scala-lint-compile.md](scala-lint-compile.md) — the `lint` configuration, the quality compile (WartRemover's warts and
   the Scala 3 warning flags as warnings, in a configuration of its own) the ratchets library's Scala warnings gate
   reads; the sbt-explicit-dependencies checks.

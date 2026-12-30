@@ -218,7 +218,7 @@ before them (2026-11-17, "B1"). The checks:
                 test/resources/ or infra/ (a rename or deletion strands the docs naming it): every backticked path beginning
                 `scripts/`, `.github/`, `docs/`, `test/resources/` or `infra/` in CLAUDE.md, docs/*.md, docs/design/ and the
                 skills is a tracked file or the directory of one; history docs are not read, a deliberate mention is a
-                row (with its why) of test/resources/doc-refs-allow.tsv
+                row (with its why) of test/resources/doc-refs-allow.tsv; and CLAUDE.md is within its size limit
   `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
                 generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
                 (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as

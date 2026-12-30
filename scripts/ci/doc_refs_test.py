@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """doc_refs.py: a living doc naming a missing script fails, a history doc does not, an sbt task name, a glob, an elision and
 an absolute path do not, an allowlisted pair does not, a directory of a tracked file exists, an allow row without a why is
-refused, and the tool run on a real git checkout answers by its exit code."""
+refused, a CLAUDE.md past its size limit is refused, and the tool run on a real git checkout answers by its exit code."""
 
 from __future__ import annotations
 
@@ -50,6 +50,15 @@ class Findings(unittest.TestCase):
         allowed = {("CLAUDE.md", "scripts/gone-tool")}
         self.assertEqual([], found({"CLAUDE.md": "`scripts/gone-tool`"}, allowed))
         self.assertEqual(["docs/x.md:1:scripts/gone-tool"], found({"docs/x.md": "`scripts/gone-tool`"}, allowed))
+
+
+class Size(unittest.TestCase):
+    def test_a_claude_md_past_the_limit_is_refused_and_one_at_it_passes(self) -> None:
+        self.assertEqual([], refs.oversized({"CLAUDE.md": "x" * refs.MAX_CLAUDE_MD}))
+        self.assertEqual(1, len(refs.oversized({"CLAUDE.md": "x" * (refs.MAX_CLAUDE_MD + 1)})))
+
+    def test_any_other_doc_may_be_longer(self) -> None:
+        self.assertEqual([], refs.oversized({"docs/design-rules.md": "x" * (refs.MAX_CLAUDE_MD + 1)}))
 
 
 class AllowRows(unittest.TestCase):
