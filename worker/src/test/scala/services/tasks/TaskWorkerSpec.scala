@@ -291,8 +291,10 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val handler = new TaskWork { val taskType = ImdbRating; def handle(task: Task) = HandlerOutcome.Done }
     val worker  = TaskWorkers(q, Seq(handler), onCompleted = _ => throw new IllegalStateException("enqueue refused"), clock = specClock)
-    worker.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    // WorkerErrorLogRate counts this line: the follow-up work the hook enqueues is lost.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[TaskSettlement].getName)(worker.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed)
     q.countByState() shouldBe empty
+    lines.map(_.takeWhile(_ != ':')) shouldBe Seq("Task imdb|x completed, but its chain hook failed")
   }
 
   it should "drop a task that has exhausted its attempts on Reschedule instead of retrying again" in {

@@ -67,6 +67,15 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
     counts shouldBe (4.0, 2.0, 1.0)
   }
 
+  // WorkerErrorLogRate counts these lines: a confirmed violation is a read-model row someone must look at.
+  it should "log each confirmed id at ERROR with what differs, the first twenty, and count the rest" in new Rig(sampleSize = 30) {
+    val ids = (1 to 25).map(i => CardId(i.toString))
+    broken = ids.toSet
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[RecheckedAudit].getName)(audit.recheck(ids))
+    (lines.size, lines.head, lines.last) shouldBe
+      (21, "spec audit: 1 still differs 15m after it was first seen: 1 is wrong", "spec audit: 5 more confirmed, not listed.")
+  }
+
   // The re-check's dedup key is one per audit, so a sample landing while an earlier re-check
   // still waits was DEDUPED — its suspects were never re-checked, and a violation found only
   // then was never confirmed. They join the waiting re-check instead.

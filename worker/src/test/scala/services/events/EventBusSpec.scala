@@ -54,12 +54,17 @@ class EventBusSpec extends AnyFlatSpec with Matchers {
     bus.subscribe { case ImdbIdMissing(t, _, _) => throw new RuntimeException(s"boom on $t") }
     bus.subscribe { case ImdbIdMissing(t, _, _) => seen.append(t) }
 
-    bus.publish(ImdbIdMissing("First", None, "First"))
-    bus.publish(ImdbIdMissing("Second", None, "Second"))
+    // WorkerErrorLogRate counts the line a failing listener logs: its event was handled by the others only.
+    val lines = _root_.tools.LogCapture.errorsThisThread(classOf[InProcessEventBus].getName) {
+      bus.publish(ImdbIdMissing("First", None, "First"))
+      bus.publish(ImdbIdMissing("Second", None, "Second"))
+    }
 
     // Both events reached the second subscriber even though the first one
     // throws on every event.
     seen.toList shouldBe List("First", "Second")
+    lines shouldBe Seq(s"Event listener failed for ${ImdbIdMissing("First", None, "First")}: boom on First",
+      s"Event listener failed for ${ImdbIdMissing("Second", None, "Second")}: boom on Second")
   }
 
   it should "support PartialFunctions composed with orElse on a single subscription" in {

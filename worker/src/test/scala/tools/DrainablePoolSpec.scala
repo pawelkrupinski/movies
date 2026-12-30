@@ -33,7 +33,11 @@ class DrainablePoolSpec extends AnyFlatSpec with Matchers {
 
   it should "still count a task that throws as done" in {
     val pool = singleThreadPool(SpecStopwatch.Frozen)
-    pool.submit(throw new IllegalStateException("boom"))
-    pool.stop(within = 5.seconds) shouldBe 0
+    // WorkerErrorLogRate counts this line: nothing else sees a pooled task's failure.
+    val lines = LogCapture.errors(classOf[DrainablePool].getName) {
+      pool.submit(throw new IllegalStateException("boom"))
+      pool.stop(within = 5.seconds) shouldBe 0
+    }
+    lines.map(_.takeWhile(_ != ':')) shouldBe Seq("A pooled task failed")
   }
 }
