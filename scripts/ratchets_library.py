@@ -163,10 +163,9 @@ class Library:
         """{path from the library's root: (bytes, permission bits)} of PATHS at `tag`."""
         return members_of(self.git("archive", "--format=tar", tag, *PATHS).stdout_bytes)
 
-    def missing_paths(self, tag: str) -> List[str]:
-        """The PATHS `tag` does not hold."""
-        held = self.git("ls-tree", "--name-only", tag, "--", *PATHS).stdout.splitlines()
-        return [path for path in PATHS if path not in held]
+    def held_paths(self, tag: str) -> List[str]:
+        """Those of PATHS `tag` holds."""
+        return self.git("ls-tree", "--name-only", tag, "--", *PATHS).stdout.splitlines()
 
     def tags(self) -> List[str]:
         return self.git("tag", "--list", "v*").stdout.split()
@@ -190,12 +189,17 @@ def newer_than(names: Sequence[str], tag: str) -> List[str]:
     return sorted((name for name in names if TAG.match(name) and version(name) > version(tag)), key=version)
 
 
+def missing_from(held: Sequence[str]) -> List[str]:
+    """The PATHS a release holding only `held` lacks."""
+    return [path for path in PATHS if path not in held]
+
+
 def refuse_unvendorable(library: Library, tag: str) -> None:
     """Unreadable when `tag` is no release tag, or lacks a path this checkout vendors (Library parity #83: v0.60.0 predates
     jvm/test-support, and five jobs each died on `git archive`'s pathspec error)."""
     if not TAG.match(tag):
         raise Unreadable(f"{tag!r} is no release tag (vX.Y.Z)")
-    missing = library.missing_paths(tag)
+    missing = missing_from(library.held_paths(tag))
     if missing:
         raise Unreadable(f"{tag} cannot be vendored here: it has no {', '.join(missing)}, which this checkout reads; pick a newer release")
 
