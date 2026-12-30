@@ -76,6 +76,7 @@ exit "${STUB_RUNNER_EXIT:-0}"
 '''
 SNAPSHOT = '''#!/usr/bin/env bash
 [ -z "${STUB_SNAPSHOT_RAN:-}" ] || echo "$*" >> "$STUB_SNAPSHOT_RAN"
+[ -z "${STUB_MEASURE_CACHE:-}" ] || echo "${RATCHETS_MEASURE_CACHE:-unset}" >> "$STUB_MEASURE_CACHE"
 [ -z "${STUB_SNAPSHOT_SLEEP:-}" ] || python3 -c 'import sys, time; time.sleep(float(sys.argv[1]))' "$STUB_SNAPSHOT_SLEEP"
 echo "${STUB_SNAPSHOT_LINE:-FAIL: the snapshot inputs moved at c0ffee}"
 exit "${STUB_SNAPSHOT_EXIT:-0}"

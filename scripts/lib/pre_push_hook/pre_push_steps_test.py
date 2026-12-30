@@ -14,6 +14,15 @@ from pre_push_hook.pre_push_run import Run  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 
+class MeasureCacheTest(unittest.TestCase):
+    def test_the_checks_share_the_measures_in_the_git_dir_every_worktree_has_in_common(self) -> None:
+        self.assertEqual("/m/.git/kinowo-cache/ratchets-measure", steps.measure_cache_dir("/m/.git", {}))
+
+    def test_a_cache_the_caller_named_stays_and_no_git_dir_keeps_none(self) -> None:
+        self.assertIsNone(steps.measure_cache_dir("/m/.git", {"RATCHETS_MEASURE_CACHE": "/elsewhere"}))
+        self.assertIsNone(steps.measure_cache_dir("", {}))
+
+
 class PushSourceTest(unittest.TestCase):
     def test_git_hands_the_ranges_on_stdin_unless_a_dry_run_names_them(self) -> None:
         self.assertEqual(steps.PushSource.GIT_STDIN, steps.push_source([]))

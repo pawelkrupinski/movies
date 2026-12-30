@@ -3,11 +3,20 @@ from, the step after the selection, the exit a failed run has, and the checks --
 from __future__ import annotations
 
 from enum import Enum
-from typing import List, NamedTuple, Optional, Sequence
+from typing import List, Mapping, NamedTuple, Optional, Sequence
 
 from pre_push_hook.pre_push_names import DRY_RUNS
 
 STALLED = 75
+MEASURE_CACHE = "RATCHETS_MEASURE_CACHE"  # the shared ratchets library's measure cache (ratchets.measure_cache), off unless named
+STALE_MEASURE_DAYS = 14
+
+
+def measure_cache_dir(common_dir: str, env: "Mapping[str, str]") -> Optional[str]:
+    """Where the checks keep the library's per-file measures: the checkout family's own git dir, so every worktree and every
+    check shares them (a measure is keyed by the file's text and the library's code, so a hit is the same answer, never a stale
+    one). None when the caller named one already or there is no git dir."""
+    return None if env.get(MEASURE_CACHE) or not common_dir else f"{common_dir}/kinowo-cache/ratchets-measure"
 
 
 class PushSource(Enum):

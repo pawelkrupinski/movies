@@ -177,6 +177,13 @@ class RunTest(PushCase):
         head = self.git(self.checkout, "rev-parse", "HEAD")
         self.assertEqual(f"check {head}\n", self.read("snapshot.ran"))
 
+    def test_the_checks_share_the_ratchets_library_measure_cache_of_the_git_dir(self):
+        seen = self.path("measure.cache")
+        done = self.hook("--range", self.range_of(), env={"STUB_MEASURE_CACHE": seen, "PREPUSH_SKIP": "redgate"})
+        self.assertEqual(0, done.code, done.output)
+        git_dir = self.git(self.checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        self.assertEqual(f"{git_dir}/kinowo-cache/ratchets-measure\n", self.read("measure.cache"))
+
     def test_each_step_is_bracketed_by_start_and_end_markers_with_the_epoch(self):
         # STATS QUALITY (b): agentctl's check sync reads a step's start and end from these lines, never estimates them
         done = self.hook("--range", self.range_of(), env={"PREPUSH_SKIP": "redgate"})
