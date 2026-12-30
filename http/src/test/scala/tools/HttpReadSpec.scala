@@ -114,6 +114,18 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
     failedBody(HttpRead.jsonList(answering("""[1,"two"]"""), url)((_: Seq[Int]) => Answered(()))) should include("expected shape")
   }
 
+  "a challenge page" should "fail a POSTed page and a byte read, naming its vendor, whichever way it was asked" in {
+    val posting = new ScriptedByMethodHttpFetch(_ => "get", (_, _) => CloudflareChallenge)
+    (the[UnexpectedBodyException] thrownBy HttpRead.postPage(posting, url, "{}")).why shouldBe "a Cloudflare challenge page"
+    (the[UnexpectedBodyException] thrownBy HttpRead.pageBytes(answering(CloudflareChallenge), url)).why shouldBe "a Cloudflare challenge page"
+  }
+
+  it should "be told apart by an Incapsula bare script only under the interstitial length" in {
+    val marker = "_Incapsula_Resource?SWJIYLWA"
+    ChallengePage.detect(marker + "x" * (4095 - marker.length)) shouldBe Some("Incapsula")
+    ChallengePage.detect(marker + "x" * (4096 - marker.length)) shouldBe None
+  }
+
   "json" should "fail when the root is an array" in {
     failedBody(HttpRead.json(answering("[]"), url)((_: Probe) => Answered(()))) should include("not an object")
   }

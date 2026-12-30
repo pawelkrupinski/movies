@@ -39,6 +39,13 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
     the[IllegalStateException] thrownBy FutureAwait.join(CompletableFuture.failedFuture[Int](boom)) shouldBe theSameInstanceAs(boom)
   }
 
+  it should "cancel the future it was waiting on when its thread is interrupted, then rethrow the interrupt" in {
+    val pending = new CompletableFuture[Int]
+    Thread.currentThread().interrupt()
+    an[InterruptedException] should be thrownBy FutureAwait.join(pending)
+    pending.isCancelled shouldBe true
+  }
+
   "AddressOrder.ordered" should "put reachable addresses first and the longest-failed of the others next" in {
     val (a, b, c, d) = ("a", "b", "c", "d")
     val at       = Instant.parse("2026-12-03T10:00:00Z")

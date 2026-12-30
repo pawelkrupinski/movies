@@ -25,7 +25,7 @@ object Gunzip {
   def decode(bytes: Array[Byte]): Array[Byte] = decode(bytes, 0)
 
   private def decode(bytes: Array[Byte], depth: Int): Array[Byte] = {
-    if depth >= MaxDepth || !startsWithGzipMagic(bytes) then bytes
+    if depth == MaxDepth || !startsWithGzipMagic(bytes) then bytes
     else decode(layer(bytes, depth), depth + 1)
   }
 
