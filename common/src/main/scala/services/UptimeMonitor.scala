@@ -62,7 +62,7 @@ class UptimeMonitor(
   private val failedWrites = new AtomicInteger
   private val listeners = new java.util.concurrent.CopyOnWriteArrayList[BucketListener]()
 
-  private val coll: Option[MongoCollection[Document]] = db.map(_.getCollection(UptimeMonitor.Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping)) // samples: a crash losing the last unjournaled ones loses a few seconds of a bucket's counts
+  private val coll: Option[MongoCollection[Document]] = db.map(UptimeMonitor.bucketCollection)
   private val tagColl: Option[MongoCollection[Document]] = db.map(_.getCollection(ServiceTags.Collection))
 
   // The cross-process reads (boot hydrate + serving-app poll) share this
@@ -347,6 +347,11 @@ object UptimeMonitor {
 
   /** The per-service 15-minute scrape-outcome buckets, shared by the worker (writer) and web (reader). */
   val Collection = "uptimeBuckets"
+
+  /** The buckets, written `{w:1, j:false}` ([[tools.MongoWriteConcerns.Bookkeeping]]): a sample, so a crash losing the last
+   *  unjournaled ones loses a few seconds of a bucket's counts. */
+  def bucketCollection(db: MongoDatabase): MongoCollection[Document] =
+    db.getCollection(Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping)
 
   val BucketDurationMs: Long = 15 * 60 * 1000L
   // Kept in lock-step with BucketDurationMs so the retained window stays 24h:
