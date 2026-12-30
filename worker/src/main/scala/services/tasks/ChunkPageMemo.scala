@@ -87,9 +87,11 @@ final class InMemoryChunkPageMemo extends KeyedChunkPageMemo(KeyedStore.text(new
 
 /** The memo in Mongo (`scrape_chunk_pages`), because a worker restarts on every deploy, many times
  *  between two scrapes of a venue: each document gone a week after it was last written — a day page
- *  outlives its date by that at most. */
+ *  outlives its date by that at most. Written `{w:1, j:false}` ([[tools.MongoWriteConcerns.Bookkeeping]]): a row is
+ *  a saving, never an input, so a crash losing the last unjournaled ones only re-parses those pages. */
 final class MongoChunkPageMemo(db: Option[MongoDatabase]) extends KeyedChunkPageMemo(
-  KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(d.getCollection(MongoChunkPageMemo.Collection),
+  KeyedStore.text(db.fold[StoreDocuments](StoreDocuments.Absent)(d => MongoStoreDocuments.of(
+    d.getCollection(MongoChunkPageMemo.Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping),
     expiry = Some(DocumentExpiry(KeyedChunkPageMemo.Stamp, MongoChunkPageMemo.PageMemoTtl)))), KeyedChunkPageMemo.Codec))
 
 object MongoChunkPageMemo {
