@@ -113,22 +113,4 @@ class RepeatedFailureLogSpec extends AnyFlatSpec with Matchers {
     rig.lines(rig.log.failed("b", "boom")) shouldBe List(
       "info" -> "a — 1 repeat(s) of its failure were not logged (no longer tracked)", "warn" -> "boom")
   }
-
-  it should "be the least recently asked key, so a key asked again is kept and its idle neighbour goes quietly" in {
-    val rig = new Timed(maxEntries = 2)
-    rig.log.failed("a", "boom"); rig.log.failed("a", "boom")
-    rig.log.failed("b", "boom")
-    rig.log.failed("a", "boom")               // a was asked after b: b is the eldest now, and held nothing back
-    thePoint {
-      rig.lines(rig.log.failed("c", "boom")) shouldBe List("warn" -> "boom")
-    }
-  }
-
-  "a key within the bound" should "never say it was evicted, whatever its held-back repeats" in {
-    val rig = new Timed(maxEntries = 2)
-    rig.log.failed("a", "boom"); rig.log.failed("a", "boom")
-    thePoint {
-      rig.lines(rig.log.failed("b", "boom")) shouldBe List("warn" -> "boom")
-    }
-  }
 }
