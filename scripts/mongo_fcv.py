@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from mongo import prod_ops_session  # noqa: E402
 
 TOOL = "mongo-fcv"
 WITH_PROD_MONGO = os.path.join(HERE, "with-prod-mongo.sh")
@@ -141,9 +142,7 @@ def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[st
     if argv not in ([], ["--raise", TARGET]):
         print(__doc__, file=sys.stderr)
         return 2
-    if not env.get("PROD_OPS_TUNNELLED"):
-        # One Touch ID, one tunnel: with-prod-mongo.sh runs this tool again with both URIs rewritten to the tunnel.
-        replace([WITH_PROD_MONGO, "--both", "env", "PROD_OPS_TUNNELLED=1", sys.executable, os.path.abspath(__file__), *argv])
+    prod_ops_session.under_tunnel(env, replace, WITH_PROD_MONGO, os.path.abspath(__file__), argv)
     return FcvTool(env, tool_process.SubprocessRunner()).run(bool(argv))
 
 
