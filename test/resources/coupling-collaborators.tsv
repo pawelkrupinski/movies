@@ -1282,6 +1282,7 @@ services.cinemas.pl.KinoJednoscClient	collaborator
 services.cinemas.pl.KinoKadrTomaszowLubelskiClient	collaborator
 services.cinemas.pl.KinoKarolinkaClient	collaborator
 services.cinemas.pl.KinoKikaClient	collaborator
+services.cinemas.pl.KinoKozieniceClient	collaborator
 services.cinemas.pl.KinoKreskaClient	collaborator
 services.cinemas.pl.KinoKreskaWire	data
 services.cinemas.pl.KinoKulturaChojnowClient	collaborator

@@ -63,8 +63,9 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
 private object RecordedPortal {
   def scrape(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = scraperOf(fixture, venues, cinema).fetch()
 
-  def scraperOf(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = {
-    val portal = new FakeHttpFetch(fixture)
+  def scraperOf(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = scraperOver(new FakeHttpFetch(fixture), venues, cinema)
+
+  def scraperOver(portal: HttpFetch, venues: Seq[PolishVenue], cinema: models.Cinema) = {
     val catalog = new PolishScraperCatalog(
       CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
         vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
@@ -153,5 +154,25 @@ class KinoSfinksWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.
     val page    = scraper.fetch().find(_.movie.title == "PODZIEMNY KRĄG").value.filmUrl.value
     val detail  = clients.tools.FilmPages.detailOf(scraper, page)
     (detail.director, detail.releaseYear, detail.runtimeMinutes) shouldBe (Seq("David Fincher"), Some(1999), Some(139))
+  }
+}
+
+/** Kozienicki Dom Kultury: its ticket portal (bilety.dkkozienice.pl, MSI) listed no event from 2026-12-28, while the
+ *  cinema's own site, www.kinokozienice.pl, listed 21 screenings to 14 February. Replays the Radom registry's own wiring
+ *  over that site as recorded on 2026-12-30, the portal answering nothing. */
+class KinoKozieniceWiringSpec extends AnyFlatSpec with Matchers {
+
+  "Kozienicki Dom Kultury's wiring" should "read the cinema's own site" in {
+    val kozienice = RecordedPortal.scrape("kino-kozienice", MazowieckieVenues.RadomVenues.filmwebCatchment, models.KinoKozienickiDomKultury)
+    kozienice.flatMap(_.showtimes) should have size 21
+  }
+
+  // The portal's TLS certificate expired on 2026-08-07 and the venue went red the same night: it answers the identical
+  // page over plain HTTP, so the scheme is the fix.
+  it should "ask the ticket portal over plain HTTP when the cinema's own site is down" in {
+    val requests = new _root_.tools.RequestJournal(new FakeHttpFetch("does-not-exist"))
+    scala.util.Try(RecordedPortal.scraperOver(requests, MazowieckieVenues.RadomVenues.filmwebCatchment, models.KinoKozienickiDomKultury).fetch())
+    requests.gets.filter(_.contains("bilety.dkkozienice.pl")) should not be empty
+    requests.gets.filter(_.startsWith("https://bilety.dkkozienice.pl")) shouldBe empty
   }
 }

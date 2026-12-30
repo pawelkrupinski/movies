@@ -120,8 +120,9 @@ trait PolishVenueRegistry {
   protected final def msiByDate(cinema: Cinema, baseUrl: String): PolishVenue =
     PolishVenue.Msi(cinema, baseUrl, MsiClient.DefaultMvcPath, None, None, None, Set.empty, PolishVenue.Route.Direct,
       MsiClient.MonthOrder.ByDate)
-  /** A venue's own reader, then its portal's standard MSI month pages ([[MsiClient]]) when the reader lists nothing: a
-   *  portal moved to MSI's standard pages whose old pages the recorded corpora hold. */
+  /** A venue's own reader, then its MSI portal's standard month pages ([[MsiClient]]) when the reader fails or lists nothing:
+   *  a portal moved to MSI's standard pages whose old pages the recorded corpora hold, or a cinema whose own site states
+   *  more, and further ahead, than the portal selling its tickets. */
   protected final def ownThenMsi(cinema: Cinema, baseUrl: String)(build: PolishScraperKit => CinemaScraper): PolishVenue =
     ownThen(build)(kit => new MsiClient(kit.http, baseUrl, cinema, kit.today))
   /** A venue's own reader, which alone states its films' details, then the systembiletowy.pl install selling its tickets

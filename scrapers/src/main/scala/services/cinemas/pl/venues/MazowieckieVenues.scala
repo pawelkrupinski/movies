@@ -116,7 +116,7 @@ object MazowieckieVenues {
       helios(HeliosVenues.Starachowice),
       msi(KinoCentrumSkarzyskoKamienna, "https://bilet-mck.skarzysko.pl"),
       bilety24("https://www.bilety24.pl/kino/organizator/szydlowieckie-centrum-kultury-zamek-1320", KinoGornik),
-      msi(KinoKozienickiDomKultury, "http://bilety.dkkozienice.pl"),
+      ownThenMsi(KinoKozienickiDomKultury, "http://bilety.dkkozienice.pl")(kit => new KinoKozieniceClient(kit.http, KinoKozienickiDomKultury, kit.today)),
       systemBiletowy(KinoKuznica, "https://shd.systembiletowy.pl"),
       msi(KinoSwitZwolen, "https://bilety.switzwolen.pl"),
     )

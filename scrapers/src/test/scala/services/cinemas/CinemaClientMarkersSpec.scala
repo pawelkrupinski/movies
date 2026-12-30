@@ -119,19 +119,8 @@ class CinemaClientMarkersSpec extends AnyFlatSpec with Matchers {
     sourceUrls("Wybrzeże") shouldBe "http://bilety.rck.kolobrzeg.pl"
   }
 
-  it should "reach Kozienicki Dom Kultury over plain HTTP, whose TLS certificate expired 2026-08-07" in {
-    // Same shape as Kołobrzeg above, one year later: the `*.dkkozienice.pl`
-    // wildcard leaf (nazwaSSL DV TLS G2 E29 CA) expired on 2026-08-07 and the
-    // venue went red the same night, while it was screening four films a day.
-    // The MSI portal answers the identical month page over plain HTTP with no
-    // redirect to HTTPS — byte-for-byte identical to the `https -k` fetch — so
-    // the catalog reads it there. Pinned because the scheme IS the fix: flip it
-    // back to https and the scrape returns to red on /uptime.
-    sourceUrls("Kozienicki Dom Kultury") shouldBe "http://bilety.dkkozienice.pl"
-  }
-
   it should "reach Nowe Kino Warszawa over plain HTTP, whose TLS certificate expired 2026-09-08" in {
-    // Same shape again, one month later: the `*.mck-gostynin.pl` wildcard leaf
+    // Same shape as Kołobrzeg above: the `*.mck-gostynin.pl` wildcard leaf
     // (Certum Domain Validation CA SHA2) expired on 2026-09-08 and the venue went
     // red on /uptime the same night. The MSI portal answers the identical month
     // page over plain HTTP with no redirect to HTTPS — byte-for-byte identical to
