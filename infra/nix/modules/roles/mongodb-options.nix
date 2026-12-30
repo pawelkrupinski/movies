@@ -10,7 +10,7 @@ let
   # a version and four hashes -- nothing is built. When nixpkgs catches up, drop this and go
   # back to `pkgs.mongodb-ce`. MongoServerVersionParitySpec reads this literal and holds the
   # CI/local `mongo:<tag>` containers to it.
-  mongodbVersion = "8.3.18";
+  mongodbVersion = "9.0.9";
   mongodbCe = pkgs.mongodb-ce.overrideAttrs (finalAttrs: previous: {
     version = mongodbVersion;
     __intentionallyOverridingVersion = true;
@@ -18,19 +18,19 @@ let
       sources = {
         "x86_64-linux" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2404-${mongodbVersion}.tgz";
-          hash = "sha256-daWFsVEPE7UloN3pw2FcY5vArYuSIrQNqBx6xhfwdrM=";
+          hash = "sha256-QBSneLPYqcv6ENRCMJ6B/FlavZJN3rZeVafnsNtO3lk=";
         };
         "aarch64-linux" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2404-${mongodbVersion}.tgz";
-          hash = "sha256-4WTyxmjyCEChc/Ilvmq56zJWcd1jnPJUle7rs7kzeY8=";
+          hash = "sha256-zTZMUY5GOnsTlG+/hzhODf84aj2UpolmG0iu65e3AHE=";
         };
         "x86_64-darwin" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-${mongodbVersion}.tgz";
-          hash = "sha256-QrCVHfDKUbXil7fEtFElU/dr4CvUERif03Gfr8FRzjU=";
+          hash = "sha256-3nf1UCsrcjzAUhSvUlAk9Pllo2Nwg9NNqPiyr3sRH7c=";
         };
         "aarch64-darwin" = pkgs.fetchurl {
           url = "https://fastdl.mongodb.org/osx/mongodb-macos-arm64-${mongodbVersion}.tgz";
-          hash = "sha256-jfNGeH6wJkFXYIdkqVGQqotgyng4T/0NFGCvuCfprmA=";
+          hash = "sha256-fVbiHi8bxVV7qsVLrrd+5DiG9CAd/2in8gIXi2cUWnw=";
         };
       };
     };
@@ -57,6 +57,14 @@ in
         then on an 8.2 binary can NO LONGER open these data files, so going back below 8.3 means
         restoring a dump, not switching to an older generation. The next minor bumps the FCV the same
         way: binary first, FCV by hand later, behind a verified off-box dump.
+
+        9.0 DECLARED SINCE 2026-12-30 (9.0.9; CI and the local scripts run it from then on): the in-place
+        step from FCV 8.3 is MongoDB's supported path (9.0-upgrade-replica-set), rehearsed that day on a
+        copy of the local prod mirror -- 8.3.17's data files opened by 9.0.9 at FCV 8.3, 130 collections
+        valid, counts and indexes unchanged, FCV 9.0 then raised cleanly. mongod is a neverDisturb unit,
+        so the owner applies it (`infra/bin/deploy mongo-1 --apply`) behind a fresh off-box dump, and
+        raises the FCV to 9.0 by hand after a burn-in; until then 8.3.18 binaries can still open the
+        data files. Never 9.0.0-9.0.8 (SERVER-136961, a crash on restart after an unclean shutdown).
 
         WAS LATEST (mongodb-ce, 8.2.11) BY DECISION, migrating from the Fly instance's 7.0.39. This is
         the cheap moment to make that jump and the migration is the right vehicle for it: the move
