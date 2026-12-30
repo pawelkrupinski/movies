@@ -37,7 +37,9 @@ open class MongoScrapeArchiveRepository(
   // projection's accepted listings, `IdentityListingIntake.Collection`).
   collection: String = ScrapeArchiveRepository.Collection,
   // Called once per lean page whose stage relays' days could not be read (`screeningDays`).
-  daysUnread: () => Unit = () => ()
+  daysUnread: () => Unit = () => (),
+  // The first wait between a failed scan page's attempts, doubling; a spec that makes a page fail on purpose shortens it.
+  scanBackoff: scala.concurrent.duration.FiniteDuration = MongoScrapeArchiveRepository.ScanBackoff
 ) extends VersionedScrapeArchive with BestEffortVenueStore {
   private val WriteTimeout = 30.seconds
   private val GuardedWriteTimeout = 30.seconds
@@ -173,7 +175,7 @@ open class MongoScrapeArchiveRepository(
     val collected = Seq.newBuilder[ContentStampDto]
     val complete  = tools.KeysetScan.scan[ContentStampDto](
       label          = "ScrapeArchiveRepository content-stamp batch",
-      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, 5, 2000),
+      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, ScanAttempts, scanBackoff.toMillis),
       keyOf          = _._id,
       fetchPage      = (afterId, limit) => {
         val filter = afterId.fold(Filters.empty())(Filters.gt("_id", _))
@@ -360,7 +362,7 @@ open class MongoScrapeArchiveRepository(
   private def keptVenueIds(c: MongoCollection[StoredScrapeDto], keep: Cinema => Boolean)(take: String => Unit): tools.ScanOutcome =
     tools.KeysetScan.scan[org.bson.BsonDocument](
       label          = "ScrapeArchiveRepository id batch",
-      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.IdBatchSize, ScanAttempts, ScanBackoff.toMillis),
+      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.IdBatchSize, ScanAttempts, scanBackoff.toMillis),
       keyOf          = _.getString("_id").getValue,
       fetchPage      = (afterId, limit) => Await.result(
         c.withDocumentClass[org.bson.BsonDocument]().find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))
@@ -375,7 +377,7 @@ open class MongoScrapeArchiveRepository(
     tools.KeysetScan.byKeys[StoredScrapeDto](
       label          = "ScrapeArchiveRepository keyset batch",
       keys           = ids,
-      paging         = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, ScanAttempts, ScanBackoff.toMillis),
+      paging         = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, ScanAttempts, scanBackoff.toMillis),
       inFlight       = MongoScrapeArchiveRepository.ScanPagesInFlight,
       fetchKeys      = page => Await.result(rowsFind(c, page, lean).toFuture(), PageReadTimeout),
       onIncomplete   = scanIncomplete
@@ -394,7 +396,6 @@ open class MongoScrapeArchiveRepository(
   // a couple of seconds; 3 attempts at 1s backoff could expire inside that window, turning a blip into an empty
   // corpus. 5 attempts backing off 2s→32s covers it with room to spare.
   private val ScanAttempts = 5
-  private val ScanBackoff  = 2.seconds
 
   private def scanIncomplete(exception: Throwable): Unit =
     logger.error(s"ScrapeArchiveRepository.scan incomplete after retries — the rows read so far are a partial " +
@@ -402,6 +403,7 @@ open class MongoScrapeArchiveRepository(
 }
 
 object MongoScrapeArchiveRepository {
+  val ScanBackoff: scala.concurrent.duration.FiniteDuration = 2.seconds
   /** The row's write count, absent on a row stored before versions were kept (read as 0). */
   val VersionField = "version"
 
