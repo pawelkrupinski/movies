@@ -1,6 +1,6 @@
 package ratchets.quality
 
-import ratchets.config.{Knowledge, MeasureRules}
+import ratchets.config.{Knowledge, MeasureRules, Parallel}
 import ratchets.quality.Families.{CloneTokens, Health, deduplicated, families, health}
 import ratchets.quality.FamilyTypes.{Source, TypeDef, read, typesOf}
 import java.nio.file.Path
@@ -18,7 +18,7 @@ object FamilyMeasure {
 
   /** Each source read, on a pool of one thread a core. */
   def readAll(sources: Seq[Source], sql: Knowledge.SqlNames): Seq[(Source, Either[String, Seq[TypeDef]])] = {
-    QualityReport.inParallel(sources)(s => s -> read(s, sql))
+    Parallel.map(sources)(s => s -> read(s, sql))
   }
 
   /** Every family of the sources measured; the sources scalameta cannot read are left out and named. */
@@ -32,7 +32,7 @@ object FamilyMeasure {
     val types = all.flatMap(_._2.toOption.toSeq.flatten)
     val texts = all.map((s, _) => s.path -> s.text).toMap
     (
-      deduplicated(families(types).map(f => health(f, texts, Clones.of(_, CloneTokens)))),
+      deduplicated(Parallel.map(families(types))(f => health(f, texts, Clones.of(_, CloneTokens)))),
       all.collect { case (_, Left(error)) => error })
   }
 

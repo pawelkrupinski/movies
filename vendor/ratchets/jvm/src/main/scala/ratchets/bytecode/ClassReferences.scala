@@ -247,7 +247,7 @@ object ClassReferences {
         invoked: Int => (String, String),
         field: Int => String,
         local: (Int, Int) => Option[String]): Map[Int, String] =
-      new OperandReader(code, starts, OperandReader.Sources(constant, invoked, field, local)).invokes
+      new OperandReader(code, starts.toIndexedSeq, OperandReader.Sources(constant, invoked, field, local)).invokes
   }
 
   /** The classes a descriptor or a generic signature names (internal names, `a/b/C`; an inner class of a generic outer,

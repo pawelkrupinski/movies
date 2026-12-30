@@ -244,14 +244,12 @@ object MixedEffects {
     */
   private def reaching(
       index: EffectIndex,
+      calls: Map[String, Seq[String]],
       io: String => Boolean,
       constructing: Option[Set[String]] = None): Map[String, String] = {
-    val calls = callsByMethod(index, constructing)
     // read for construction, an adapter's constructor is its own (it may build its resource): no IO of its builder's
-    val opaque: String => Boolean = constructing match {
-      case Some(adapters) => target => target.endsWith("#<init>") && adapters(topOf(target.takeWhile(_ != '#')))
-      case None           => _ => false
-    }
+    def opaque(target: String): Boolean =
+      target.endsWith("#<init>") && constructing.exists(adapters => adapters(topOf(target.takeWhile(_ != '#'))))
     val reach = scala.collection.mutable.Map.empty[String, String]
     calls.foreach { case (m, cs) => cs.find(io).foreach(call => reach(m) = call) }
     // each call's production targets, once
@@ -344,13 +342,14 @@ object MixedEffects {
     */
   def sites(sources: Seq[Source], rules: Rules): Seq[Site] = {
     val index = new EffectIndex(sources, rules)
-    val reach = reaching(index, rules.judge.isIo)
+    val calls = callsByMethod(index, None)
+    val reach = reaching(index, calls, index.isIo)
     val shaped = shapedAdapters(sources, rules)
     val adapters = skippedTypes(sources, rules.isAdapter) ++ shaped
     // the methods reaching IO other than the clock: an adapter method among them stamps its OWN operation
-    val reachesOther = reaching(index, c => (rules.judge.isIo(c) || rules.judge.runsDynamicQuery(c)) && !isClockCall(c))
+    val reachesOther = reaching(index, calls, c => (index.isIo(c) || rules.judge.runsDynamicQuery(c)) && !isClockCall(c))
     def how(owner: String, m: ClassReferences.Method, call: String, line: Int): Option[String] =
-      reachesVia(index, reach, rules.judge.isIo, _ => true)(CallSite(owner, m, call, line))
+      reachesVia(index, reach, index.isIo, _ => true)(CallSite(owner, m, call, line))
     val pathOf = sources.flatMap(s => s.classes.map(_.name -> s.path)).toMap
     val found = for {
       (s, c) <- JudgedClasses.of(sources, rules, shaped)
@@ -442,7 +441,7 @@ object MixedEffects {
     val shaped = shapedAdapters(sources, rules)
     val skipped = skippedTypes(sources, rules.isAdapter) ++ shaped
     val effect: String => Boolean = call => rules.judge.isIo(call) || isLoudLog(call, rules.knowledge)
-    val reach = reaching(index, effect, constructing = Some(skipped))
+    val reach = reaching(index, callsByMethod(index, Some(skipped)), effect, constructing = Some(skipped))
     val kept: String => Boolean = target => !(target.endsWith("#<init>") && skipped(topOf(target.takeWhile(_ != '#'))))
     val found = for {
       (s, c, body) <- constructorBodies(sources, rules, skipped)

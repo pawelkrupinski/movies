@@ -4,7 +4,7 @@ package ratchets.bytecode
   * the instruction offsets of `code`; `constant`, `invoked`, `field` and `local` read the constant pool and the local
   * variable table.
   */
-private[bytecode] final class OperandReader(code: Array[Byte], starts: Seq[Int], sources: OperandReader.Sources) {
+private[bytecode] final class OperandReader(code: Array[Byte], starts: IndexedSeq[Int], sources: OperandReader.Sources) {
   import OperandReader.*
   import sources.{constant, field, invoked, local}
 

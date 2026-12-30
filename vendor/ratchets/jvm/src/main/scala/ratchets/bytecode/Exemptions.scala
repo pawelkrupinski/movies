@@ -12,7 +12,9 @@ final case class Exemption(
     owner: String,
     why: String,
     added: String = "") {
-  def matches(name: String): Boolean = Exemptions.matches(pattern, name)
+  // compiled once a row: the reports ask every row about every class, for every exemption they judge
+  private val matcher: String => Boolean = Exemptions.matcher(pattern)
+  def matches(name: String): Boolean = matcher(name)
 }
 
 /** THE EXEMPTIONS: the classes and packages the fan-out and distance limits do not hold (or hold to a limit of their
@@ -120,9 +122,14 @@ object Exemptions {
       ModuleFoundationKind + CeKind
   val empty: Exemptions = Exemptions(Nil)
 
-  def matches(pattern: String, name: String): Boolean =
-    (pattern.endsWith(".*") && name == pattern.dropRight(2)) ||
-      name.matches(pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*"))
+  def matches(pattern: String, name: String): Boolean = matcher(pattern)(name)
+
+  /** What `pattern` names, as a question to ask of many names: the pattern is compiled here, once. */
+  private[bytecode] def matcher(pattern: String): String => Boolean = {
+    val regex = java.util.regex.Pattern.compile(pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*"))
+    val itself = Option.when(pattern.endsWith(".*"))(pattern.dropRight(2))
+    name => itself.contains(name) || regex.matcher(name).matches
+  }
 
   /** The table's rows, in either of two shapes; `#` and blank lines are comments:
     *

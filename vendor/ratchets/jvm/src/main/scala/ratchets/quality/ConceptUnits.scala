@@ -1,5 +1,7 @@
 package ratchets.quality
 
+import ratchets.config.Parallel
+
 import java.nio.charset.StandardCharsets
 import java.nio.file.Paths
 import java.security.MessageDigest
@@ -71,7 +73,7 @@ object ConceptUnits {
     val sources =
       if (named.isEmpty) QualityReport.productionSources(root, QualityReport.measureRules(root))
       else named.map(path => QualityReport.read(root, root.resolve(path)))
-    val read = QualityReport.inParallel(sources)(source => source -> unitsOf(source.path, source.text))
+    val read = Parallel.map(sources)(source => source -> unitsOf(source.path, source.text))
     val units = read.flatMap(_._2.toOption.toSeq.flatten)
     val unread = read.collect { case (source, Left(why)) => source.path -> why }
     QualityReport.write(options("--out"), Seq(json(sources, unread, units)))

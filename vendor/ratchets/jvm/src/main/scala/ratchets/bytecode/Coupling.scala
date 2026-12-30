@@ -234,7 +234,8 @@ object Coupling {
       ceFoundations: Set[String] = Set.empty): Seq[PackageStats] = {
     val pkg = g.types.map(t => t.name -> g.packageOf(t.name)).toMap
     requireKnownPackages(ceFoundations, pkg.values.toSet)
-    val cross = g.known.toSeq.filter { case (from, to) => pkg(from) != pkg(to) && !isRoot(from) && !isRoot(to) }
+    val roots = g.types.map(_.name).filter(isRoot).toSet // asked once a type, not twice an edge
+    val cross = g.known.toSeq.filter { case (from, to) => pkg(from) != pkg(to) && !roots(from) && !roots(to) }
     val ce = cross.groupBy { case (from, _) => pkg(from) }.map { case (p, es) => p -> es.map(_._2).toSet.size }
     val ca = cross.groupBy { case (_, to) => pkg(to) }.map { case (p, es) => p -> es.map(_._1).toSet.size }
     val cePackages =
@@ -242,7 +243,7 @@ object Coupling {
         p -> es.map(e => pkg(e._2)).toSet.filterNot(ceFoundations).size
       }
     g.types
-      .filterNot(t => isRoot(t.name))
+      .filterNot(t => roots(t.name))
       .groupBy(t => pkg(t.name))
       .toSeq
       .map { case (p, ts) =>

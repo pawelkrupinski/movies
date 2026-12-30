@@ -1,6 +1,9 @@
 package ratchets.quality
 
+import ratchets.config.Parallel
+
 import java.nio.file.{Files, Path, Paths}
+
 
 import scala.collection.immutable.VectorBuilder
 import scala.quoted.Quotes
@@ -53,7 +56,7 @@ private[quality] object TastyRules {
     * left out would be a hole in the ratchet.
     */
   def read(root: Path, modules: Seq[Module], excluded: Set[String] = Set.empty): Reading = {
-    val read = modules.map(inspectModule(root, _))
+    val read = Parallel.map(modules)(inspectModule(root, _))
     val files = read.map(_.tastyFiles).sum
     def result(hits: Seq[Hit]): Result =
       Result(hits.filterNot(hit => excluded.contains(hit.path)).distinct.sortBy(hit => (hit.path, hit.line, hit.call)), files)

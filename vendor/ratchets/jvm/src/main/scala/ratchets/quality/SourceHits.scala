@@ -1,5 +1,7 @@
 package ratchets.quality
 
+import ratchets.config.Parallel
+
 import scala.meta.Tree
 
 /** What the measures that read a written construct from the parsed source (an empty List, an optional Boolean) share:
@@ -15,12 +17,12 @@ object SourceHits {
     * parse fails, naming it and the `measure`.
     */
   def in(measure: String, sources: Seq[(String, String)])(find: (String, Tree) => Seq[Hit]): Seq[Hit] =
-    sources.flatMap { (path, text) =>
+    Parallel.map(sources) { (path, text) =>
       MethodMeasures.parse(path, text) match {
         case Left(error) => throw new IllegalStateException(s"$measure: cannot parse $path: $error")
         case Right(tree) => find(path, tree)
       }
-    }
+    }.flatten
 
   /** A row per source holding a hit (its count): `<measure><TAB><path><TAB><count>`. */
   def countRows(measure: String, hits: Seq[Hit]): Seq[String] =

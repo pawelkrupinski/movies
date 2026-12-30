@@ -1,7 +1,7 @@
 package ratchets.bytecode
 
 import java.nio.file.{Files, Path, Paths}
-import ratchets.config.MeasureRules
+import ratchets.config.{MeasureRules, Parallel}
 
 /** The production class graph (`Coupling.Graph`) read from the modules' Compile analyses -- Zinc's
   * own record, as the build's `ratchetsExport` writes it ([[ExportedModule]]): each module's classes of the sources under its `<module>/src/main/` (generated sources are left out),
@@ -50,7 +50,7 @@ object CouplingAnalysis {
       all: Seq[ExportedModule],
       rules: MeasureRules,
       infrastructure: Set[String] = Set.empty): (Coupling.Graph, DataCoupling.Measured) =
-    assemble(productionSources(all).map(readSource(repo, _)), all, rules, infrastructure)
+    assemble(Parallel.map(productionSources(all))(readSource(repo, _)), all, rules, infrastructure)
 
   /** The only reads of [[graph]]: a source's class files and its text. */
   private def readSource(repo: Path, source: ProductionSource): SourceRead = {
@@ -216,7 +216,7 @@ object CouplingAnalysis {
     * project/MixedEffects.scala places the effect sites and touches in (`sbt effectSites`).
     */
   def sourceClasses(all: Seq[ExportedModule]): Seq[MixedEffects.Source] =
-    productionSources(all).map(s => MixedEffects.Source(s.file, read(s.unit, s.file)))
+    Parallel.map(productionSources(all))(s => MixedEffects.Source(s.file, read(s.unit, s.file)))
 
   /** The class files of the production classes `tops`, by top-level class (each with its object, its nested classes and
     * its anonymous ones), and every production binary name's top-level class: what ExemptionSlack reads.

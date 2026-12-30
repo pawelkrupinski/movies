@@ -1,6 +1,6 @@
 package ratchets.quality
 
-import ratchets.config.{MeasureRules, ParametersRule}
+import ratchets.config.{MeasureRules, Parallel, ParametersRule}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
@@ -170,6 +170,14 @@ object QualityReport {
     } finally cpd.shutdown()
   }
 
+  /** `work` started on a thread of its own, which ends with it; the result waits for it. */
+  private def beside[A](work: => A): () => A = {
+    val pool = Executors.newSingleThreadExecutor()
+    val started = pool.submit(() => work)
+    pool.shutdown()
+    () => started.get()
+  }
+
   /** One run's measurements, each read once, in the order the report depends on them (the quality rows read the effect
     * sites `--effects` and `--touches` name), and the rows, explanation, report and summary written from them.
     */
@@ -179,21 +187,23 @@ object QualityReport {
     private val dataTypes = parameterDataTypes(rules, options.get("--collaborators").map(Paths.get(_)))
     val sources: Seq[SourceFile] = productionSources(root, rules)
     private val testSources = TestClones.testSources(root, rules)
-    private val tasty =
-      TastyRules.read(root, TastyRules.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq))
+    private val modules = TastyRules.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq)
+    // the compiled code's reading is the longest part: it goes beside every measure of the source text, which none reads
+    private val tastyReading = beside(TastyRules.read(root, modules))
+    private lazy val tasty = tastyReading()
     private val (parsed, groups, (testGroups, testCloneMillis), (familyHealth, familiesUnread)) =
       measureBesideCpd(sources, testSources, rules, dataTypes)
     // the source text counts every `x.get`: the compiled code drops the lookups passed on eta-expanded
-    private val measurement = parsed.copy(partialCalls = tasty.partialGets.filter(parsed.partialCalls))
+    private lazy val measurement = parsed.copy(partialCalls = tasty.partialGets.filter(parsed.partialCalls))
     val families: Seq[Families.Health] = readOrFail("families", Either.cond(familiesUnread.isEmpty, familyHealth, familiesUnread))
     private val familyLimits = Families.Limits.Default
     private val pointMarkers = readOrFail("point markers", PointMarkers.of(testSources.map(s => s.path -> s.text)))
-    val measured: Map[String, Seq[Measured]] = measurement.methods
+    val measured: Map[String, Seq[Measured]] = parsed.methods
     private val effects =
       EffectMeasures.of(root, sources, measured, Paths.get(options("--effects")), Paths.get(options("--touches")))
     private val testMethods = rules.testMethodLines.map { limit =>
       limit -> TestClones.longMethods(
-        inParallel(testSources)(s => s.path -> MethodMeasures.parse(s.path, s.text)),
+        Parallel.map(testSources)(s => s.path -> MethodMeasures.parse(s.path, s.text)),
         limit,
         rules)
     }
@@ -207,10 +217,10 @@ object QualityReport {
     private val construction =
       options.get("--construction").map(sites => ConstructionIo.sites(Files.readAllLines(Paths.get(sites)).asScala.toSeq))
     private val sourceRules = SourceRules.of(
-      measurement.trees,
+      parsed.trees,
       SourceRules.Adapters.of(
         Files.readAllLines(root.resolve(EffectMeasures.RulesTable)).asScala.toSeq,
-        measurement.trees.keys))
+        parsed.trees.keys))
     def rows: Seq[String] =
       QualityReport.rows(sources, measured, dataTables(sources, DataTables.declared(root))) ++ cloneRows(groups) ++
         valueClassRows(valueClassLambdas) ++ SafetyRows.rows(measurement) ++
@@ -329,11 +339,11 @@ object QualityReport {
       sources: Seq[SourceFile],
       rules: MeasureRules = MeasureRules.Empty,
       dataTypes: Option[Set[String]] = None): Measurement = {
-    val parsed = inParallel(sources)(s => s.path -> MethodMeasures.parse(s.path, s.text))
+    val parsed = Parallel.map(sources)(s => s.path -> MethodMeasures.parse(s.path, s.text))
     val trees = MethodMeasures.treesOrFail("quality", parsed)
     val declared = PartialCalls.declaredNames(trees.map(_._2))
     val data = dataTypes.map(known => known ++ trees.flatMap((_, tree) => Safety.dataAliases(tree, known)))
-    val measured = inParallel(trees) { (path, tree) =>
+    val measured = Parallel.map(trees) { (path, tree) =>
       path -> (
         keyed(path, MethodMeasures.methods(tree, rules.knowledge.sql)),
         keyedConstructors(path, Safety.constructors(tree, data)),
@@ -473,12 +483,5 @@ object QualityReport {
     val target = Paths.get(path)
     Option(target.toAbsolutePath.getParent).foreach(Files.createDirectories(_))
     val _ = Files.write(target, lines.mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))
-  }
-
-  /** `f` over every element, on a pool of the measure's own (one thread per core): parsing is its whole cost. */
-  private[quality] def inParallel[A, B](elements: Seq[A])(f: A => B): Seq[B] = {
-    val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
-    try elements.map(a => pool.submit(() => f(a))).map(_.get())
-    finally pool.shutdown()
   }
 }

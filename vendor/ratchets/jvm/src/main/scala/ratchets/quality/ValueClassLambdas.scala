@@ -1,9 +1,9 @@
 package ratchets.quality
 
+import ratchets.config.Parallel
+
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
-import scala.meta.inputs.Input
-import scala.meta.parsers.{Parse, Parsed}
 import scala.meta.transversers.XtensionCollectionLikeUI
 
 /** The lambdas that crash at run time on Scala 3.10.1: `ids.map(id => f(id.value))`, where `id` is a value class
@@ -61,22 +61,11 @@ object ValueClassLambdas {
     * (one skipped would be a hole in a check that must find none).
     */
   def of(sources: Seq[(String, String)]): Result = {
-    val trees = parse(sources)
+    val trees =
+      MethodMeasures.treesOrFail("quality", Parallel.map(sources)((path, text) => path -> MethodMeasures.parse(path, text)))
     val declarations = declared(trees.map(_._2))
-    val hits = trees.flatMap { (path, tree) =>
-      new Reading(path, declarations).visit(tree, Map.empty)
-    }
+    val hits = Parallel.map(trees)((path, tree) => new Reading(path, declarations).visit(tree, Map.empty)).flatten
     Result(hits.sortBy(h => (h.path, h.line)), declarations, trees.size)
-  }
-
-  private def parse(sources: Seq[(String, String)]): Seq[(String, Source)] = {
-    val parsed = sources.map((path, text) => (path, Parse.parseSource(Input.VirtualFile(path, text), dialects.Scala3)))
-    val errors = parsed.collect { case (path, error: Parsed.Error) =>
-      s"$path:${error.pos.startLine + 1}: ${error.message}"
-    }
-    if (errors.nonEmpty)
-      throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    parsed.collect { case (path, Parsed.Success(tree: Source)) => path -> tree }
   }
 
   private def declared(trees: Seq[Source]): Declarations = {

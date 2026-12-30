@@ -7,6 +7,11 @@ private[bytecode] final class EffectIndex(sources: Seq[MixedEffects.Source], rul
   val classes: Map[String, ClassReferences.Compiled] = sources.flatMap(_.classes).map(c => c.name -> c).toMap
   val methods: Map[String, Map[String, Seq[ClassReferences.Method]]] =
     classes.map { case (n, c) => n -> c.shape.methods.groupBy(_.name) }
+
+  /** The rules' verdict on a call, given once: thousands of methods make the same few calls. */
+  def isIo(call: String): Boolean = judged.getOrElseUpdate(call, rules.judge.isIo(call))
+  private val judged = scala.collection.mutable.Map.empty[String, Boolean]
+
   private def parents(c: ClassReferences.Compiled): Seq[String] =
     (c.shape.superName +: c.shape.interfaces).filter(classes.contains)
 
