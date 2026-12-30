@@ -175,3 +175,32 @@ failing test, killer first. The 17% of `.11`'s pair was mostly the global timeou
 and the net time varies 3x between runners (6 min 15 s in 52522408347, 1 min 58 s in 52522420642, 2 min 35 s and 2 min 8 s
 in this pair), while a slow mutant's own tests take the same: a Survived mutant ran up to 286 s (FamilyClosure.scala:70,
 2.46x its covering tests' 116 s). Under a 4-minute timeout those became Timeouts, under 12.6 minutes they finished.
+
+## Per-mutant timeout: the bound measured, the comparison not yet run (2026-12-30)
+
+`mutant-timings.tsv` of run 52613703559 (defaults, 806 mutants) gives each mutant's time beside `expected_ms`, its covering
+tests' summed initial-run time. The slowest Survived mutant took 2.46x its expected time (FamilyClosure.scala:70, 286 s
+against 116 s); every Killed one took at most 1.5x + 2.4 s. A factor of 2 would need a 53 s constant to keep every
+Survived mutant Survived, a factor of 3 needs none, so `--timeout-scope per-mutant` sets `strykerTimeoutFactor := 3.0`
+(6511c91569; opt-in, `global` stays the default).
+
+Of the 6 Timeouts, FamilyClosure :60 and :61 expect 116 s, so their limit stays near the global one; ObservationReads.scala
+:83 and :89 expect 2.9 s and ran the whole 316 s global limit: per-mutant ends them at about 9 s, about 10 of 120.3 runner-minutes.
+
+probe: `mutant-timings.tsv` of a `--timeout-scope per-mutant` identity-2of12 run against run 52613703559's, by status and `elapsed_ms`
+base: 2026-12-29 run 52613703559 (global timeout 5 min 15 s), 60.5 min, 120.3 runner-min, 6 Timeout
+after: not yet measured -- run 52631079443 (per-mutant, factor 3) lost its runner twice on ci-runner (attempt 1 at 46 min, attempt 2 at 21 min, beside the full run's `mutation (http)` lost the same minute), so no full-shard comparison exists and the default stays `global`
+
+## Batching mutants: not built (2026-12-30)
+
+Design: switch several mutants on in one test run when their covering test sets are disjoint, run the union of those
+tests, and when a run fails, split the batch to learn which mutant a failure belongs to. The blocker is the measured gain.
+In run 52613703559 the smallest mutant run took 3 ms and the tenth percentile 5 ms, so the per-run overhead batching
+removes is a few milliseconds a mutant, about 4 s over the shard's 806. The time is in Survived mutants re-running tests
+other mutants share (FamilyScope's 22 survivors each run about 1000 resolver tests); batching those needs overlapping test
+sets, where two active mutants can mask or cause each other's failure, so a batch's Survived verdict is no longer each
+mutant's. Under "no status may change" that gain is out of reach, and the disjoint gain is too small to build for.
+
+probe: `elapsed_ms` of run 52613703559's `mutant-timings.tsv`, its minimum and 10th percentile, times the mutant count
+base: 2026-12-29 run 52613703559, 3 ms minimum, 5 ms p10, 806 mutants
+after: not built
