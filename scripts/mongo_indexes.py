@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from mongo import prod_ops_session  # noqa: E402
+from seams import tool_files  # noqa: E402
 
 TOOL = "mongo-indexes"
 WITH_PROD_MONGO = os.path.join(HERE, "with-prod-mongo.sh")
@@ -213,11 +214,6 @@ class IndexesTool:
         return 0
 
 
-def read_declared(path: str) -> FrozenSet[Tuple[str, str]]:
-    with open(path, encoding="utf-8") as handle:
-        return parse_declared(handle.read())
-
-
 def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:
     request: Optional[Request] = None
     problem: Optional[str] = None
@@ -228,7 +224,8 @@ def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[st
     ended = prod_ops_session.start(__doc__, argv, problem, env, replace, WITH_PROD_MONGO, os.path.abspath(__file__))
     if ended is not None:
         return ended
-    return IndexesTool(prod_ops_session.Mongosh.real(env), read_declared(DECLARED_FILE)).run(request)
+    declared = parse_declared(tool_files.Files.here().read_text(DECLARED_FILE))
+    return IndexesTool(prod_ops_session.Mongosh.real(env), declared).run(request)
 
 
 if __name__ == "__main__":
