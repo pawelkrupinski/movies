@@ -80,7 +80,7 @@ class WeightsTest(unittest.TestCase):
     # file's last refresh (11-04) predated it, FamilyConvergence and FamilyConvergenceSlices
     def test_the_identity_weights_name_every_spec_measured_at_a_minute_or_more(self):
         measured_long = [  # victoria-logs-ci, identity shard jobs 2026-11-10..18, median >= 60 s
-            "services.identity.FamilyIndexCompletenessSpec", "services.identity.FamilyConvergenceSlicesSpec",
+            "services.identity.FamilyIndexCompletenessPart1Spec", "services.identity.FamilyConvergenceSlicesSpec",
             "services.identity.FamilyConvergenceSpec", "services.identity.PopulationMonotonicityPart2Spec",
             "services.identity.ReadSetClosurePart2Spec", "scripts.IdentityDriftSlicesShard3Spec",
             "scripts.IdentityDriftSlicesSpec", "services.identity.agreement.IncrementalWholeEquivalenceSpec",
@@ -88,7 +88,8 @@ class WeightsTest(unittest.TestCase):
             "scripts.IdentityRefitMeasureAllSpec"]
         weights = shard_tests.read_weights("identity")
         self.assertEqual([c for c in measured_long if c not in weights], [])
-        self.assertGreater(weights["services.identity.FamilyIndexCompletenessSpec"], 100)
+        # in SliceParts' four parts since 2026-12-30, each a quarter of the ~440 s
+        self.assertGreater(weights["services.identity.FamilyIndexCompletenessPart1Spec"], 100)
 
 
 if __name__ == "__main__":
