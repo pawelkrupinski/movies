@@ -107,12 +107,12 @@ seed_tail_gap() {
 # count comparison the ghost rule added. staleness.js exits 3 for stale.
 staleness_verdict() {
   local code
-  set +e
+  # No `set +e`/`set -e` pair here: the spec runs without errexit, and a `set -e` left behind made every later
+  # `kill; wait` of a tailer (wait returns 143) exit the whole spec, so this case could only run last.
   mongosh "$LOCAL_URI" --quiet --eval "var DST='$LOCAL_URI'; var SRC_DB='$SRC_DB'" \
     --file "$HERE/mirror-targets.js" --file "$HERE/staleness-rule.js" --file "$HERE/staleness.js" \
     >/dev/null 2>&1
   code=$?
-  set -e
   echo "$code"
 }
 
@@ -292,12 +292,12 @@ seed_tail_gap
 keeps_number_types
 a_fence_holds_the_tail
 a_planted_seed_mark_re_seeds
+counts_without_scanning_the_source
 leaves_a_clean_mirror_alone
 tolerates_a_first_sighting
 detects_a_standing_ghost
 forgets_an_excess_that_clears
 a_seed_clears_the_watch
-counts_without_scanning_the_source
 
 if [ "$failures" -gt 0 ]; then echo "[spec] mirror sync: $failures failure(s)"; exit 1; fi
 echo "[spec] mirror sync: all cases pass"
