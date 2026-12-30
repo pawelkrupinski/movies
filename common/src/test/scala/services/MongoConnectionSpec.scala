@@ -99,6 +99,26 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // Both ERRORs are what an operator acts on (infra's WorkerErrorLogRate / WebErrorLogRate): the first says the process serves
+  // degraded and will ask for a restart, the second that a Mongo configured as required is not in use at all.
+  it should "log its start-degraded boot at ERROR, naming the database and why" in {
+    val lines = tools.LogCapture.errorsThisThread("services.MongoConnection") {
+      new MongoConnection(unreachable, services.MongoRequirement.Required).close()
+    }
+    lines should have size 1
+    lines.head should startWith ("MongoConnection to kinowo is UNREACHABLE (")
+    lines.head should include (") — starting DEGRADED rather than crash-looping; retrying in the background.")
+  }
+
+  "MongoConnection with required = services.MongoRequirement.Optional" should "log a connection that cannot be established at ERROR, saying it is disabled" in {
+    val lines = tools.LogCapture.errorsThisThread("services.MongoConnection") {
+      new MongoConnection(settings.MongoConnectionSettings(Some(settings.MongoUri(MalformedUri)), settings.MongoDatabaseName("kinowo")), services.MongoRequirement.Optional).close()
+    }
+    lines should have size 1
+    lines.head should startWith ("MongoConnection init failed (")
+    lines.head should include (") — disabled.")
+  }
+
   // The background reconnect runs on a managed scheduler, stepped here: the first attempt is five seconds out, a failed one asks
   // for the next at double the wait up to a minute, and close() shuts the scheduler so nothing probes after it (it used to be a
   // raw thread sleeping up to a minute past the close).

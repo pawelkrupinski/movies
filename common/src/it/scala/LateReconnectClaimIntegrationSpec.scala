@@ -65,6 +65,21 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
       } finally { german.close(); polish.close(); forwarder.close() }
     }
 
+  // The ERROR an operator acts on (infra's WorkerErrorLogRate): the process is up but will never read or write this database.
+  "a reconnect refused by another country's claim" should "log that it stays degraded at ERROR" in
+    tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "late-reconnect-refused-log") { db =>
+      val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
+      val lines = _root_.tools.LogCapture.errorsAwaiting("services.MongoConnection", count = 2) {
+        val connection = new MongoConnection(reaching(db, 2.seconds), services.MongoRequirement.Required,
+          onConnected = _ =>
+            if attempts.incrementAndGet() == 1 then throw new com.mongodb.MongoTimeoutException("unreachable at boot")
+            else throw new DatabaseOwnershipConflict("owned by pl"))
+        try eventually(attempts.get should be >= 2)(using patience, implicitly) finally connection.close()
+      }
+      lines.map(_.takeWhile(_ != '(')) shouldBe Seq(s"MongoConnection to ${db.name} is UNREACHABLE ", s"MongoConnection to ${db.name} reconnected but was REFUSED ")
+      lines(1) should endWith ("(owned by pl) — staying degraded, nothing will be read from or written to it.")
+    }
+
   // Giving up is for the ownership refusal alone. Every other non-transient failure — an auth
   // error mid role change, a command error — also ended the reconnect for good, leaving the
   // process degraded until something restarted it.
