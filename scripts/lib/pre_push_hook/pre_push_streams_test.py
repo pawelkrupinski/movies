@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from typing import Dict, List, Optional
 
@@ -19,7 +20,7 @@ from pre_push_hook.plan.pre_push_repo import Recorded  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 
-PAUSE = 0.4
+PAUSE = 0.2
 
 
 class Scripted:
@@ -45,9 +46,19 @@ class Scripted:
 
 
 class StreamsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.marks = tempfile.mkdtemp()  # the loop's temp dir, and where scripted checks leave their marks
+        self.addCleanup(shutil.rmtree, self.marks)
+        self.addCleanup(self.stream_threads_ended)  # runs first: a stream outliving its test would write into a removed directory
+
+    @staticmethod
+    def stream_threads_ended() -> None:
+        for thread in threading.enumerate():
+            if thread.name.startswith("checks-"):
+                thread.join()
+
     def loop(self, scripts: Optional[Dict[str, str]] = None, raising: Optional[Dict[str, BaseException]] = None) -> checks.Loop:
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp)
+        tmp = self.marks
         return checks.Loop(Scripted(scripts or {}, raising), Recorded(), Files(LocalDisk(), tmp), tmp, {}, tmp, "stall-watch", "1200")
 
     def texts(self, loop: checks.Loop) -> List[str]:
@@ -67,12 +78,17 @@ class StreamsTest(unittest.TestCase):
         self.assertEqual([], streams.side_by_side(["sbt", "scripttests"], True))
         self.assertEqual([["sbt"], ["scripttests"]], streams.side_by_side(["sbt", "scripttests"], False))
 
-    def test_the_streams_overlap_in_time(self) -> None:
-        loop = self.loop()
-        began = machine.monotonic()
+    def test_the_streams_overlap_each_check_waiting_for_the_others_to_have_started(self) -> None:
+        """A rendezvous, not a stopwatch: every check marks its start and then waits (to a deadline) for the other two's marks,
+        so it fails unless the three ran at the same time."""
+        loop = self.loop({name: self.rendezvous(name) for name in ("sbt", "pyquality", "scripttests")})
         checks.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], False)
-        self.assertLess(machine.monotonic() - began, PAUSE * 2.2)  # serially: three pauses
         self.assertEqual([], loop.failed)
+
+    def rendezvous(self, name: str) -> str:
+        marks = f"{self.marks}/{name}"
+        return (f'touch "{marks}"; for i in $(seq 200); do [ -e "{self.marks}/sbt" ] && [ -e "{self.marks}/pyquality" ] '
+                f'&& [ -e "{self.marks}/scripttests" ] && exit 0; sleep 0.05; done; exit 9')
 
     def test_the_held_streams_are_said_whole_after_the_first_in_stream_order_each_with_its_own_duration(self) -> None:
         loop = self.loop()
@@ -102,10 +118,13 @@ class StreamsTest(unittest.TestCase):
         self.assertIsNone(seen["pyquality"])
 
     def test_serial_runs_the_checks_in_turn_with_the_terminal_and_no_tree_check_change(self) -> None:
-        loop = self.loop()
-        began = machine.monotonic()
+        """Each check marks its start and end in one file: in turn, no start comes before the check ahead of it has ended."""
+        journal = f"{self.marks}/journal"
+        loop = self.loop({name: f'echo "start {name}" >> "{journal}"; sleep 0.1; echo "end {name}" >> "{journal}"'
+                          for name in ("sbt", "pyquality", "scripttests")})
         checks.run_checks(loop, ["sbt", "pyquality", "scripttests"], [], True)
-        self.assertGreater(machine.monotonic() - began, PAUSE * 2.5)
+        self.assertEqual(["start sbt", "end sbt", "start pyquality", "end pyquality", "start scripttests", "end scripttests"],
+                         open(journal).read().split("\n")[:-1])
         self.assertEqual(["sbt ok (0s)", "pyquality ok (0s)", "scripttests ok (0s)"],
                          [t.replace("(1s)", "(0s)") for t in self.texts(loop) if " ok (" in t])
         self.assertTrue(all(env is None or "RUN_SCRIPT_TESTS_TREE_CHECK" not in env
