@@ -271,36 +271,54 @@ lazy val liveSitesSettings =
 // (NoRealDependenciesInUnitSpecsSpec).
 lazy val HeavyRows: Map[String, Set[String]] = Map(
   "heavy1" -> Set(
-    "services.identity.IdentitySliceCasesSpec",       // every pinned slice of a recording, decided again
-    "scripts.IdentityRefitMeasureAllSpec",            // the refit's whole-vs-sharded measure over two captures
-    "services.identity.UnmatchedClustersRatchetSpec", // the ratchet: the five captures replayed
-    "scripts.IdentityUnifiedFitSpec",                 // the unified model's weights fitted again from every capture's rows
-    "services.identity.NonFilmEventsFixtureSpec",     // the non-film events over every capture's unmatched clusters
-    "tools.UnmatchedClustersGapsSpec",                // a capture replayed for the lookups it lacks
     "scripts.IdentityDriftSlicesShard1Spec",          // the drift slices' second shard (IdentityDriftSlicesSpec)
-    "services.identity.FamilyConvergenceSlicesSpec"), // every drift slice's families walked over their population lattice
+    "services.identity.FamilyIndexCompletenessPart1Spec", // a quarter of the slices' family indexes (SliceParts)
+    "services.identity.FamilyIndexCompletenessPart4Spec",
+    "scripts.IdentityUnifiedFitSpec"),                // the unified model's weights fitted again from every capture's rows
   "heavy2" -> Set(
+    "services.identity.FamilyConvergenceSlicesSpec",  // every drift slice's families walked over their population lattice
+    "services.identity.FamilyIndexCompletenessPart3Spec",
+    "services.identity.UnmatchedClustersRatchetSpec", // the ratchet: the five captures replayed
     "scripts.IdentityRefitCaptureReplaySpec",         // the refit's re-resolve of a capture
-    "services.identity.MatchedTakesLabelSpec",        // every capture's matched takes against the labels
+    "tools.UnmatchedClustersGapsSpec",                // a capture replayed for the lookups it lacks
+    "services.identity.NonFilmEventsFixtureSpec"),    // the non-film events over every capture's unmatched clusters
+  "heavy3" -> Set(
     "scripts.IdentityDriftSlicesShard2Spec",          // the drift slices' third shard (IdentityDriftSlicesSpec)
-    "services.identity.FamilyIndexCompletenessSpec")) // every slice's family index, against corpora a population apart
+    "services.identity.FamilyIndexCompletenessPart2Spec",
+    "scripts.IdentityRefitMeasureAllSpec",            // the refit's whole-vs-sharded measure over two captures
+    "services.identity.IdentitySliceCasesSpec",       // every pinned slice of a recording, decided again
+    "services.identity.MatchedTakesLabelSpec"))       // every capture's matched takes against the labels
 // (2026-11-17: the refit measure and the ratchet moved heavy2 -> heavy1, 405 of heavy2's 1,352 suite-seconds against
-// heavy1's 587, Main p50 10:23 against 6:01 over 15 runs to 44049933651.)
+// heavy1's 587, Main p50 10:23 against 6:01 over 15 runs to 44049933651.) 2026-12-30 (the owner: "optimize build to reduce
+// runtime to 10m"): three rows, FamilyIndexCompleteness in four parts, cut longest-first from each suite's runner-seconds
+// (its suite seconds in Main run 52815338279 times its row's sbt seconds over the row's suite seconds): heavy1 ~577,
+// heavy2 ~575, heavy3 ~588, against heavy2's 1,149 s sbt step as two rows (probe: scripts/ci/ci-timings --run-id <id>, the
+// `test (heavy*)` sbt steps; base: 52815338279 heavy1 807 s, heavy2 1,149 s).
 lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet
 // Identity suites the catch-all `rest` row (CI's `worker`) runs instead: a drift-slice shard (IdentityDriftSlicesSpec).
 lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3Spec")
 // THE IDENTITY ROW IN TWO (2026-11-17): `identity` alone was the last job of 83 of 94 Main runs (`test (worker-identity)`
-// p50 14:48, its sbt step 853 s, 15 Main runs to 44049933651). `identity2` (ci.yml `worker-identity-2`) runs the
-// real-family specs' parts (SliceParts), ~2,150 of the row's suite-seconds in those runs (PopulationMonotonicity 1-4:
-// 630 + 366 + 219 + 189, ReadSetClosure 1-4: 340 + 174 + 140 + ~100); `identity` keeps the rest, the drift slices' shard 0
-// among them. Each part is named: a part SliceParts adds lands on `identity` until it is listed here (UnitTestSplitSpec).
-lazy val IdentitySecondRowSuites: Set[String] =
-  (1 to 4).flatMap(k => Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec")).toSet
+// p50 14:48, its sbt step 853 s, 15 Main runs to 44049933651). `identity2` and `identity3` (ci.yml `worker-identity-2`,
+// `worker-identity-3`) run the real-family specs' parts (SliceParts); `identity` keeps the rest, the drift slices' shard 0
+// among them. On one row (2026-12-30) the parts were `test (worker-identity-2)`'s 893 s sbt step at 100% of its cores
+// (Main 52815338279: PopulationMonotonicity 1-4 588 + 738 + 833 + 275, ReadSetClosure 1-4 105 + 302 + 263 + 137 suite-s):
+// cut longest-first in two, ~462 and ~446 runner-s. Each part is named: a part SliceParts adds lands on `identity` until it
+// is listed here (UnitTestSplitSpec).
+lazy val IdentitySecondRowSuites: Set[String] = Set(
+  "services.identity.PopulationMonotonicityPart3Spec", "services.identity.PopulationMonotonicityPart4Spec",
+  "services.identity.ReadSetClosurePart1Spec", "services.identity.ReadSetClosurePart2Spec",
+  "services.identity.ReadSetClosurePart4Spec")
+lazy val IdentityThirdRowSuites: Set[String] = Set(
+  "services.identity.PopulationMonotonicityPart1Spec", "services.identity.PopulationMonotonicityPart2Spec",
+  "services.identity.ReadSetClosurePart3Spec")
+lazy val RealFamilyPartSuites: Set[String] = IdentitySecondRowSuites ++ IdentityThirdRowSuites
 lazy val workerRows: Seq[(String, String => Boolean)] = Seq(
   "heavy1"    -> HeavyRows("heavy1"),
   "heavy2"    -> HeavyRows("heavy2"),
+  "heavy3"    -> HeavyRows("heavy3"),
   "identity2" -> IdentitySecondRowSuites,
-  "identity"  -> (suite => !HeavySuites(suite) && !WorkerRestSuites(suite) && !IdentitySecondRowSuites(suite) &&
+  "identity3" -> IdentityThirdRowSuites,
+  "identity"  -> (suite => !HeavySuites(suite) && !WorkerRestSuites(suite) && !RealFamilyPartSuites(suite) &&
     Seq("services.identity.", "scripts.", "tools.").exists(suite.startsWith)))
 // A row (`WORKER_ROW`) is the filter CI gives each runner; with none set (a local run, ci-sbt's whole `testUnit`) every row
 // still gets a forked test JVM of its own, one after another (rowForks): the whole worker module in ONE 2 GB fork put every
@@ -1085,6 +1103,11 @@ addCommandAlias("testUnitRest", "all base/Test/test http/Test/test common/Test/t
 // and ci.yml is at its 20-runner cap, so the slot buys more as another WebKit
 // page-test shard than as a fourth e2e one.
 addCommandAlias("e2eCorpus",   "e2e/Test/testOnly services.movies.FilmScheduleEndToEndSpec")
+// The take-change counter's own cut-over boot (2026-12-30): in one suite with IdentityCutoverEndToEndSpec's boot it ran
+// after it, ~600 of `e2e (rest)`'s ~650 sbt seconds (Main runs 52789878639, 52798445479); `e2e (recorded)`, ~2 min of
+// corpus-shape specs, runs it first (probe: scripts/ci/ci-timings --run-id <id>, the `e2e (*)` sbt steps; base:
+// 52798445479 e2e (rest) 652 s, e2e (recorded) ~110 s).
+addCommandAlias("e2eTakeChanges", "e2e/Test/testOnly services.movies.IdentityCutoverTakeChangesEndToEndSpec")
 addCommandAlias("e2eRest",     "e2e/Test/testOnly * -- -l services.movies.CorpusReplay -l services.movies.CountryScoped")
 
 // Per-country convergence legs, one per country, run by `.github/workflows/

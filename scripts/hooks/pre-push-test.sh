@@ -365,7 +365,7 @@ check "a resource counts, each module once, in dependency order" "scrapers/Test/
 # module's unit tests, the worker's every suite but its heavy rows' (its source lints are its identity row's tools.*)
 check "every module's unit tests are the readers' universe, the worker's less its heavy rows, read from the build" \
   "base/Test/test|http/Test/test|common/Test/test|identity/Test/test|testkit/Test/test|scrapers/Test/test|repochecks/Test/test|web/Test/test|worker/testOnly * -services.identity.IdentitySliceCasesSpec" \
-  "$("$REPO_ROOT/scripts/hooks/pre-push" --unit-universe | tr '\n' '|' | sed 's/|$//' | sed 's/IdentitySliceCasesSpec .*/IdentitySliceCasesSpec/')"
+  "$("$REPO_ROOT/scripts/hooks/pre-push" --unit-universe | tr '\n' '|' | sed 's/|$//' | sed 's/testOnly \* .*-services[.]identity[.]IdentitySliceCasesSpec.*/testOnly * -services.identity.IdentitySliceCasesSpec/')"
 # the lints walking every module's sources, which join a verification no selection narrowed: each module's, less what
 # the plan and the lint specs already run
 sourcelints() { printf '%s\n' "$@" | "$REPO_ROOT/scripts/hooks/pre-push" --source-lints "common:tools.DeepExpressionLintSpec"; }

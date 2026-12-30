@@ -273,7 +273,8 @@ class PlanTest(unittest.TestCase):
     # family-index completeness walk, the four drift-slice replays, the family convergence over the slices and the four
     # read-set closure parts (~1,750 of the shards' ~3,750 suite-seconds) caught nothing no other spec did; Main's worker
     # rows still run them. The identity set's own lines leave them out, whatever the selection reaches (ALL included).
-    AFTER_LANDING = ["services.identity.FamilyIndexCompletenessSpec", "scripts.IdentityDriftSlicesSpec",
+    AFTER_LANDING = ["services.identity.FamilyIndexCompletenessPart1Spec", "services.identity.FamilyIndexCompletenessPart4Spec",
+                     "scripts.IdentityDriftSlicesSpec",
                      "scripts.IdentityDriftSlicesShard1Spec", "scripts.IdentityDriftSlicesShard2Spec",
                      "scripts.IdentityDriftSlicesShard3Spec", "services.identity.FamilyConvergenceSlicesSpec",
                      "services.identity.ReadSetClosurePart1Spec", "services.identity.ReadSetClosurePart2Spec",

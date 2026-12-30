@@ -90,9 +90,8 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     val names  = """"([a-z]+(?:\.[a-z]+)*\.[A-Z]\w+Spec)"""".r.findAllMatchIn(block).map(_.group(1)).toSeq
     names should not be empty
     names shouldBe names.distinct
-    names.foreach { name =>
-      withClue(name)(RepoFile.exists(s"worker/src/test/scala/${name.replace('.', '/')}.scala") shouldBe true)
-    }
+    // a suite class of the worker's tests (a part may share its spec's file: FamilyIndexCompletenessPart<k>Spec)
+    names.foreach(name => withClue(name)(scala.util.Try(Class.forName(name)).map(_.getName) shouldBe scala.util.Success(name)))
     """"(heavy\d)"\s*->\s*Set\(""".r.findAllMatchIn(block).map(_.group(1)).toSet shouldBe
       RepoFile.matrixRows(testJob).flatMap(_.get("suites")).filter(_.startsWith("heavy")).toSet
   }
@@ -104,7 +103,8 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     shards.foreach(name => withClue(name)(RepoFile.exists(s"worker/src/test/scala/${name.replace('.', '/')}.scala") shouldBe true))
     val heavy = buildSbt.substring(buildSbt.indexOf("lazy val HeavyRows"), buildSbt.indexOf("lazy val HeavySuites"))
     val rest  = buildSbt.substring(buildSbt.indexOf("lazy val WorkerRestSuites"), buildSbt.indexOf("lazy val workerRowSettings"))
-    val rowOf = shards.map(name => name -> Seq("heavy1", "heavy2").find { row =>
+    val heavyRows = """"(heavy\d)"\s*->""".r.findAllMatchIn(heavy).map(_.group(1)).toSeq
+    val rowOf = shards.map(name => name -> heavyRows.find { row =>
       val at = heavy.indexOf(s""""$row"""")
       heavy.substring(at, heavy.indexOf(")", at)).contains(s""""$name"""")
     }.orElse(Option.when(rest.contains(s""""$name""""))("rest"))).toMap
@@ -115,18 +115,38 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  /** The identity row runs in two (2026-11-17, `test (worker-identity)` the last job of 83 of 94 Main runs): `identity2`
-   *  names the real-family specs' parts outright, so a part SliceParts adds, or one renamed, would fall back to `identity`
-   *  silently and the long pole would grow back. Every part the specs define is named, and each name is a suite. */
-  they should "run every real-family spec part on identity2, by the parts SliceParts defines" in {
-    val block = buildSbt.substring(buildSbt.indexOf("lazy val IdentitySecondRowSuites"), buildSbt.indexOf("lazy val workerRowSettings"))
-    block should include(s"(1 to ${services.identity.SliceParts.Count})")
-    block should include("PopulationMonotonicityPart${k}Spec")
-    block should include("ReadSetClosurePart${k}Spec")
-    (1 to services.identity.SliceParts.Count).flatMap(k =>
+  /** The identity row runs in two (2026-11-17, `test (worker-identity)` the last job of 83 of 94 Main runs), the parts in
+   *  two rows since 2026-12-30: `identity2` and `identity3` name the real-family specs' parts outright, so a part SliceParts
+   *  adds, or one renamed, would fall back to `identity` silently and the long pole would grow back. Every part the specs
+   *  define is named on exactly one of them, and each name is a suite. */
+  they should "run every real-family spec part on identity2 or identity3, by the parts SliceParts defines" in {
+    def named(set: String): Seq[String] = {
+      val at = buildSbt.indexOf(s"lazy val $set: Set[String] = Set(")
+      withClue(s"build.sbt has no `$set`: ")(at should be >= 0)
+      """"(services\.identity\.\w+Spec)"""".r.findAllMatchIn(buildSbt.substring(at, buildSbt.indexOf(")", at))).map(_.group(1)).toSeq
+    }
+    val second = named("IdentitySecondRowSuites")
+    val third  = named("IdentityThirdRowSuites")
+    val parts  = (1 to services.identity.SliceParts.Count).flatMap(k =>
       Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec"))
-      .foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
+    parts.foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
     RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-2").map(_("suites")) shouldBe Some("identity2")
+    RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-3").map(_("suites")) shouldBe Some("identity3")
+    thePoint {
+      second.intersect(third) shouldBe empty
+      (second ++ third) should contain theSameElementsAs parts
+    }
+  }
+
+  /** FamilyIndexCompleteness runs in SliceParts' parts (2026-12-30: as one class, 538-1,127 s, `test (heavy2)`'s floor):
+   *  every part is a heavy suite, so none lands on `identity` by its prefix and puts the long pole back there. */
+  they should "run every family-index completeness part on a heavy row" in {
+    val heavy = buildSbt.substring(buildSbt.indexOf("lazy val HeavyRows"), buildSbt.indexOf("lazy val HeavySuites"))
+    val parts = (1 to services.identity.SliceParts.Count).map(k => s"services.identity.FamilyIndexCompletenessPart${k}Spec")
+    parts.foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
+    thePoint {
+      parts.foreach(name => withClue(name)(heavy should include(s""""$name"""")))
+    }
   }
 
   "ci.yml's integration rows" should "be build.sbt's IT_ROW filters, each running all of itAll" in {

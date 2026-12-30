@@ -8,7 +8,7 @@ import scala.util.Try
 
 /**
  * THE REAL-FAMILY SPECS' PARTS ARE THE WHOLE SPEC ([[SliceParts]]): for each of [[TitleRelationSpec]],
- * [[ReadSetClosureSpec]] and [[PopulationMonotonicitySpec]], its [[SliceParts.Count]] part classes together register
+ * [[ReadSetClosureSpec]], [[PopulationMonotonicitySpec]] and [[FamilyIndexCompletenessSpec]], its [[SliceParts.Count]] part classes together register
  * every case the whole spec does, each in exactly one part -- so splitting them across the identity shards runs every
  * case exactly once (shard_tests.py's own test proves each class runs in exactly one shard). Building a spec registers
  * its cases and resolves nothing: this spec takes a second.
@@ -22,7 +22,10 @@ class RealFamilyPartsSpec extends AnyFlatSpec with Matchers {
       Seq(() => new ReadSetClosurePart1Spec, () => new ReadSetClosurePart2Spec, () => new ReadSetClosurePart3Spec, () => new ReadSetClosurePart4Spec)),
     ("PopulationMonotonicity", () => new PopulationMonotonicitySpec(SliceParts.All) {},
       Seq(() => new PopulationMonotonicityPart1Spec, () => new PopulationMonotonicityPart2Spec, () => new PopulationMonotonicityPart3Spec,
-        () => new PopulationMonotonicityPart4Spec)))
+        () => new PopulationMonotonicityPart4Spec)),
+    ("FamilyIndexCompleteness", () => new FamilyIndexCompletenessSpec(SliceParts.All) {},
+      Seq(() => new FamilyIndexCompletenessPart1Spec, () => new FamilyIndexCompletenessPart2Spec,
+        () => new FamilyIndexCompletenessPart3Spec, () => new FamilyIndexCompletenessPart4Spec)))
 
   // the part-local check of PopulationMonotonicity's: one per part holding a flipping slice, its slices compared below
   private def partLocal(name: String) = name.startsWith("The population walk on several threads should find what one thread finds")

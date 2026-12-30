@@ -15,8 +15,9 @@ import org.scalatest.TagAnnotation;
  * tagged here. A newly-added e2e spec is untagged, so it lands in the "rest"
  * shard automatically and can never be silently dropped.
  *
- * Currently tagged (one shard): the whole-corpus snapshot spec FilmScheduleEndToEndSpec,
- * whose shard also stages the worker distribution the image build reads.
+ * Currently tagged: the whole-corpus snapshot spec FilmScheduleEndToEndSpec, whose shard also stages
+ * the worker distribution the image build reads, and IdentityCutoverTakeChangesEndToEndSpec, the
+ * take-change counter's own cut-over boot, which the {@code recorded} shard runs first.
  *
  * ReScrapeIdempotencySpec — the heaviest single spec, which boots the settled
  * corpus once and runs identical re-scrape ticks against it — was tagged too,

@@ -128,8 +128,8 @@ locally (unless it takes longer than 15 mins) then / otherwise merge to main and
 - **After landing, on Main (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict` over a week of
   landing checks: 0.4-1.4 real catches per 100 changes, each also caught by a Main or Identity takes row -- 1.3-5.1 Main
   reds a week if removed, 0 silent escapes -- and 0 catches for the last two):** the hook's `identity` area and the
-  landing check's `check (identity k/4)` shards (Main's `test (worker-identity)`, `(worker-identity-2)`, `(heavy1)`,
-  `(heavy2)`, `(rest)`), the heavy rows `itrest` / `itidentity` (Main's `integration-test (rest)` / `(identity)`),
+  landing check's `check (identity k/4)` shards (Main's `test (worker-identity)`, `(worker-identity-2)`, `(worker-identity-3)`,
+  `(heavy1)`, `(heavy2)`, `(heavy3)`, `(rest)`), the heavy rows `itrest` / `itidentity` (Main's `integration-test (rest)` / `(identity)`),
   `eslint` (`e2e (corpus)`'s `npm run lint`), `snapshot`, `drift` and `actionlint` (`test (heavy1)`'s steps),
   `driftguards` (Main's `commit rules`) and `identitydrift` (Identity takes' `takes-drift` rows). The hook never selects
   them (`pre_push_plan.AFTER_LANDING`; `PREPUSH_AFTER_LANDING="<checks>"` or `all` asks for them by name, on demand), the

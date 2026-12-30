@@ -1,12 +1,10 @@
 package services.movies
 
-
-import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
 import services.identityprojection.ProjectionTick
-import tools.{CutoverProperties, FixtureTestWiring}
+import tools.CutoverProperties
 import tools.SpecClock.given
 
 /**
@@ -16,18 +14,15 @@ import tools.SpecClock.given
  * details, the films written, their ratings fetched and the read model projected — and holds the
  * projection's properties on the stored films: no cannot-linked pair in one film (P3), no published
  * showtime missing (P4), and a second projection that writes nothing (P2).
+ *
+ * The take-change counter's claim, which boots a corpus of its own, is [[IdentityCutoverTakeChangesEndToEndSpec]]: a suite
+ * of its own on another runner (`e2e (recorded)`), since the two boots in one suite ran one after the other, ~600 s, the
+ * floor `e2e (rest)` never went below (Main runs 52789878639, 52798445479).
  */
 class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWirings {
 
-  private final class CutOver extends FixtureTestWiring("08-06-2026") {
-    /** Each written projection's change list, as the take-change counter is handed it. */
-    val told = new java.util.concurrent.ConcurrentLinkedQueue[services.identity.TakeChange]()
-    override def takeChangesTold: Seq[services.identity.TakeChange] => Unit = changes => { changes.foreach(told.add); () }
-    def drainTold(): Seq[services.identity.TakeChange] = Iterator.continually(told.poll()).takeWhile(_ != null).toSeq
-  }
-
-  private lazy val booted: (CutOver, ProjectionTick) = {
-    val w = stoppedAfterAll(new CutOver)
+  private lazy val booted: (CutOverWiring, ProjectionTick) = {
+    val w = stoppedAfterAll(new CutOverWiring)
     // Settled as production's projection interval settles it: the venue pages the boot's enrichment
     // fetched are what the next projection takes in; rest is a projection that writes nothing, and
     // it is the tick every claim below reads.
@@ -78,36 +73,6 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
       again.wroteNothing shouldBe true
     }
     CutoverProperties.films(again, withIds = true) shouldBe CutoverProperties.films(settled, withIds = true)
-  }
-
-  // The take-change counter reads the projections' change lists: over the recorded corpus, from
-  // the boot through the projections that settle it, each tick's change list is exactly the listings whose stored film's
-  // TMDB film it moved, or that it placed on a film first — nothing missed, nothing told twice.
-  it should "tell, each projection, exactly the takes it moved on the site" in {
-    val w = stoppedAfterAll(new CutOver)
-    // a listing's state on the site: on no stored film (None), or on one of this TMDB film (or none)
-    var before = Map.empty[ListingKey, Option[TmdbId]]   // the boot's projection starts from no stored film
-    var told   = 0
-    (Iterator.single(() => w.bootCutover()) ++ Iterator.continually(() => w.projectIdentity())).take(5).zipWithIndex.foreach { case (project, n) =>
-      w.drainTold()
-      project()
-      val (after, clusterOf) = services.identity.ProjectionPlacements.of(w.identityProjection, w.filmIdCounterStore)
-      // the boot runs more than one projection (the model's batches ask for them): what each told is chained per listing
-      val changes = w.drainTold()
-      val chained = changes.groupBy(_.listing).map { case (listing, cs) =>
-        listing -> cs.foldLeft(before.get(listing)) { (state, c) =>
-          val from = if c.moved then Some(c.before) else None
-          withClue(s"projection ${n + 1}, ${ListingKey.serialised(listing)}: $c told from $state: ")(from shouldBe state)
-          if !c.moved then withClue(s"$c: ")(c.joined shouldBe clusterOf.getOrElse(listing, Set.empty).exists(m => m != listing && before.contains(m)))
-          Some(c.after)
-        }
-      }
-      after.foreach { case (listing, now) =>
-        withClue(s"projection ${n + 1}, ${ListingKey.serialised(listing)}: ")(chained.getOrElse(listing, before.get(listing)) shouldBe Some(now))
-      }
-      before = after; told += changes.size
-    }
-    told should be > 0   // the boot decided every listing
   }
 
   /** Found by `Identity model convergence` (run 36717160191): a day after a cut-over boot, every

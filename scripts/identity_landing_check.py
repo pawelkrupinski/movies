@@ -83,7 +83,8 @@ GROUPS = [("unit", "testOnly services.identity.* services.titles.rules.* scripts
           ("it", "worker/IntegrationTest/testOnly integration.HardClusterConvergenceIntegrationSpec")]
 E2E_GROUPS = [("e2e-corpus", "e2e/testOnly services.movies.FilmScheduleEndToEndSpec"),
               ("e2e-rest", "e2e/testOnly services.movies.SearchQueryMarkersSpec "
-                           "services.movies.IdentityCutoverEndToEndSpec")]
+                           "services.movies.IdentityCutoverEndToEndSpec "
+                           "services.movies.IdentityCutoverTakeChangesEndToEndSpec")]
 Group = Tuple[str, str]
 
 

@@ -214,7 +214,7 @@ HINTS: List[Tuple[str, str]] = [
     ("HardCluster*",
      "the hard clusters: a cluster's outage recovery or convergence lost its film -- fix it; an exemption "
      "(HardClusterExemptions) only with the user's OK, they only shrink"),
-    ("FilmScheduleEndToEndSpec*|IdentityCutoverEndToEndSpec*",
+    ("FilmScheduleEndToEndSpec*|IdentityCutoverEndToEndSpec*|IdentityCutoverTakeChangesEndToEndSpec*",
      "end to end over the fixture corpus: the change moves a film the e2e corpus pins -- read the spec's diff in the "
      "log"),
     ("DocCommentPlacementSpec*",

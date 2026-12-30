@@ -87,7 +87,7 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
  * every closed drift red, Main's long pole). [[IdentityDriftSlicesSpec.ShardCount]] suites each replay the slices
  * [[IdentityDriftSlicesSpec.shards]] gives them, balanced by each slice's measured cost (drift-slice-costs.tsv), and
  * build.sbt's rows put each on its own CI row: shard 0 (this suite, with the checks on the split itself) on
- * `worker-identity`, [[IdentityDriftSlicesShard1Spec]] on `heavy1`, [[IdentityDriftSlicesShard2Spec]] on `heavy2`,
+ * `worker-identity`, [[IdentityDriftSlicesShard1Spec]] on `heavy1`, [[IdentityDriftSlicesShard2Spec]] on `heavy3`,
  * [[IdentityDriftSlicesShard3Spec]] on `worker` (build.sbt `WorkerRestSuites`). Every
  * slice is replayed by exactly one shard, on the same seeds: the coverage of the one suite it was.
  */

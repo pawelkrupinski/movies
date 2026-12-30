@@ -26,20 +26,27 @@ import ratchets.testsupport.ThePoint.thePoint
  *     population outside it — some of the slice's listings taken out (a removal) or brought in (an addition), one other
  *     family's, one listing, a quarter, a half — every family whose entry [[FamilyIndex.Entry.stale]] finds nothing
  *     moved for keeps its members together, alone, and every member's take. A failure names a read the index lacks.
+ *
+ * IN PARTS ([[SliceParts]], as the real-family specs are): `FamilyIndexCompletenessPart<k>Spec` checks the slices of part
+ * k, cut by the slices' measured cost, and part 1 also the check of no single slice. As one class it was 538-1,127 s
+ * (Main runs 52750669320 and 52815338279), the floor `test (heavy2)` never went below; RealFamilyPartsSpec proves the
+ * parts register every case of the whole, each once.
  */
-class FamilyIndexCompletenessSpec extends AnyFlatSpec with Matchers {
+abstract class FamilyIndexCompletenessSpec(part: Int) extends AnyFlatSpec with Matchers {
   import FamilyIndexCompletenessSpec.*
+
+  private val slices: Seq[Path] = SliceParts.of(part, Slices)
 
   private lazy val checked: Map[Path, Try[Outcome]] = {
     SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
-      Slices.zip(scripts.ParallelTasks.all(Slices)(dir => Try(check(dir)))(using
+      slices.zip(scripts.ParallelTasks.all(slices)(dir => Try(check(dir)))(using
         ec)).toMap
     }
   }
 
-  "the slices" should "be there" in { Slices should not be empty }
+  if SliceParts.holdsWholeChecks(part) then "the slices" should "be there" in { Slices should not be empty }
 
-  Slices.foreach { dir =>
+  slices.foreach { dir =>
     "A family index" should s"stand against its own corpus, and a standing family decide as it decided, in ${Root.relativize(dir)}" in {
       val outcome = checked(dir).get
       info(s"${outcome.families} families, ${outcome.comparisons} family comparisons over ${Perturbations} corpora each way: " +
@@ -57,6 +64,11 @@ class FamilyIndexCompletenessSpec extends AnyFlatSpec with Matchers {
     }
   }
 }
+
+class FamilyIndexCompletenessPart1Spec extends FamilyIndexCompletenessSpec(1)
+class FamilyIndexCompletenessPart2Spec extends FamilyIndexCompletenessSpec(2)
+class FamilyIndexCompletenessPart3Spec extends FamilyIndexCompletenessSpec(3)
+class FamilyIndexCompletenessPart4Spec extends FamilyIndexCompletenessSpec(4)
 
 object FamilyIndexCompletenessSpec {
   val Root: Path         = Path.of("test", "resources", "fixtures")
