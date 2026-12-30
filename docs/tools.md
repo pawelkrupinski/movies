@@ -645,7 +645,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/title-trace` | Every step one raw billing goes through, in production order, to the title the resolver reads | `scripts/title-trace` | wf main; skill CLAUDE.md, identity-investigation; 7 tools | title_trace_test.py | MIGRATE |
 | `scripts/venue-replay` | One venue's listings as the code at one or two git refs reads them, from a recording — never the network | `scripts/venue-replay` | skill CLAUDE.md, identity-investigation; 6 tools | venue_replay_test.py | MIGRATE |
 
-## Mirror and data (99)
+## Mirror and data (100)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -714,6 +714,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mongo/port_probe.py` | WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a | `imported` | 9 tools | port_probe_test.py | Python |
 | `scripts/lib/mongo/prod_ops_session.py` | The prod-ops tools' one Touch ID, one tunnel (scripts/mongo_fcv.py, scripts/fleet_db_finish.py): a tool not yet under | `imported` | 4 tools | - | Python |
 | `scripts/lib/mongo/prod_tunnel.py` | HOW A LAPTOP REACHES PROD MONGO (scripts/lib; CLAUDE.md, "Injected effects"): the tool scripts/local-mirror/prod-tunnel.sh | `scripts/lib/mongo/prod_tunnel.py` | 10 tools | prod_tunnel_test.py | Python |
+| `scripts/lib/mongo/scripted_mongosh.py` | A fake mongosh for the prod-ops tools' tests (scripts/mongo_fcv_test.py, scripts/mongo_indexes_test.py): the tool's | `imported` | by hand | - | Python |
 | `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 32 tools | freshness_test.py | KEEP |
 | `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 32 tools | freshness_test.py | Python |
 | `scripts/local-mirror/local-mongo.sh` | The one place that knows how to make the local mirror Mongo reachable | `scripts/local-mirror/local-mongo.sh` | 1 tool | - | KEEP |
@@ -961,7 +962,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mobile/store_edge.py` | The store-screenshot drivers' EDGE (scripts/lib/mobile/store_screenshots_common.py takes it injected): the disk, the | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/capture_machine.py` | What the store image picker does to this Mac: runs programs, keeps the files, the clock and the capture's lock, and | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/page_server.py` | The store-image picker's PAGE SERVER (scripts/store_images.py): localhost only, one page, the boards as JSON, the | `imported` | by hand | - | Python |
-| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, archive-recording, ci +41; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 475 tools | - | Python |
+| `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, archive-recording, ci +41; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 476 tools | - | Python |
 | `scripts/lib/mobile/store_images/schedule.py` | The store-image picker's SCHEDULE (scripts/store_images.py): a launchd agent of this Mac, because shooting needs its | `imported` | wf alert-backtest, code-reports, convergence-daily +27; hook pre-push; 12 tools | - | Python |
 | `scripts/lib/mobile/store_screenshots_common.py` | The store-screenshot drivers' SHARED ENGINE -- android/scripts/store_screenshots.py and ios/scripts/ | `imported` | 1 tool | store_screenshots_common_test.py | Python |
 | `scripts/lib/mobile/store_screenshots_fixture.py` | The store-screenshot drivers' TEST FIXTURE (android/scripts/store_screenshots_test.py, ios/scripts/ | `imported` | by hand | - | Python |
@@ -1015,7 +1016,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 93 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 188 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 189 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 14 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 10 tools | tool_dispatch_test.py | Python |
