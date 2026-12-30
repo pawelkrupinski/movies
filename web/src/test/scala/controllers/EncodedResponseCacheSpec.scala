@@ -84,8 +84,9 @@ class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
         clock.updateAndGet(_.plusMillis(tools.FailureRun.GiveUpAfterMillis / (tools.FailureRun.GiveUpAfterFailures - 1)))
       }
     }
-    logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel).filter(_ == ch.qos.logback.classic.Level.ERROR) shouldBe
-      Seq(ch.qos.logback.classic.Level.ERROR)
+    val errors = logged.filter(_.getFormattedMessage.startsWith("Background render")).filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(_.getFormattedMessage)
+    errors should have size 1
+    errors.head should (startWith (s"Background render of /poznan/movies at $v2 failed (") and endWith ("in a row); the next request retries it -- still failing after 60s"))
   }
 
   // Built on the bounded cache factory, it reports its hit ratio beside its bytes: the number that says
