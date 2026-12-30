@@ -184,6 +184,7 @@ class Supervisor:
                                  "--label", f"mirror seed {self.db}", "--job", "mirror-seed", "--cores", "1", "--mem", "1", "--",
                                  *self.settings.mongosh("--quiet", "--eval", self.settings.db_vars(self.db),
                                                         "--file", here("mirror-targets.js"),
+                                                        "--file", here("mirror-indexes.js"),
                                                         "--file", here("seed.js"))],
                                  machine.Ran(env=self.settings.env))
         code = self.pause.wait(seed)

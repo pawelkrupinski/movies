@@ -77,7 +77,7 @@ seed_tail_gap() {
   reset_dbs
   src "$GHOST_COLL" ".insertMany([{_id:'keep'},{_id:'doomed'}])" >/dev/null
 
-  run_script "$HERE/mirror-targets.js" "$HERE/seed.js"
+  run_script "$HERE/mirror-targets.js" "$HERE/mirror-indexes.js" "$HERE/seed.js"
   if [ "$(mir "$GHOST_COLL" '.countDocuments({})' | tr -d '[:space:]')" != "2" ]; then
     fail "$what (the seed did not copy both rows)"; return
   fi
@@ -99,6 +99,20 @@ seed_tail_gap() {
   if [ "$kept" != "1" ];  then fail "$what (the tailer lost a row the seed had copied)"; return; fi
   if [ "$ghost" != "0" ]; then fail "$what (tail.js started past the delete)";           return; fi
   pass "$what"
+}
+
+# ── A seed builds the indexes only the mirror carries ────────────────────────
+# Production declares one `identity_traces` index (family); the rule, film and blocker ones investigations read by hand are
+# built by the seed (mirror-indexes.js), which dropped them with the collection.
+a_seed_builds_the_mirror_only_indexes() {
+  local what="a seed builds identity_traces' rules, film and sparse blocker indexes beside prod's family one"
+  reset_dbs
+  src "identity_traces" ".insertOne({_id:'t', rules:['r'], film:1, family:'f'})" >/dev/null
+  run_script "$HERE/mirror-targets.js" "$HERE/mirror-indexes.js" "$HERE/seed.js"
+  local got
+  got="$(mir identity_traces ".getIndexes().filter(i => i.name != '_id_').map(i => i.name + (i.sparse ? ':sparse' : '')).sort().join(',')" | tr -d '[:space:]')"
+  if [ "$got" = "blocker_1:sparse,film_1,rules_1" ]; then pass "$what"
+  else fail "$what (got ${got:-nothing})"; fi
 }
 
 # ── The gate sees a mirror holding documents prod deleted ────────────────────
@@ -181,7 +195,7 @@ a_seed_clears_the_watch() {
   healthy_pair
   mir "$GHOST_COLL" ".insertOne({_id:'ghost'})" >/dev/null
   staleness_verdict >/dev/null                   # records the sighting
-  run_script "$HERE/mirror-targets.js" "$HERE/seed.js"
+  run_script "$HERE/mirror-targets.js" "$HERE/mirror-indexes.js" "$HERE/seed.js"
   local remembered
   remembered="$(m "db.getSiblingDB('$MIRROR_DB').getCollection('__mirror_state')
                      .countDocuments({_id:'$SRC_DB:ahead'})" | tr -d '[:space:]')"
@@ -210,7 +224,7 @@ keeps_number_types() {
   local what_tail="a tailed insert and update keep every number's BSON type"
   reset_dbs
   src "$GHOST_COLL" ".insertOne(Object.assign({_id:'seeded'}, $NUMBERS_DOC))" >/dev/null
-  run_script "$HERE/mirror-targets.js" "$HERE/seed.js"
+  run_script "$HERE/mirror-targets.js" "$HERE/mirror-indexes.js" "$HERE/seed.js"
   local got
   got="$(mirrored_types seeded)"
   if [ "$got" = "$EXPECTED_TYPES" ]; then pass "$what_seed"
@@ -239,7 +253,7 @@ a_fence_holds_the_tail() {
   local what_lifted="...and applied once the fence lifts"
   reset_dbs
   src "$GHOST_COLL" ".insertOne({_id:'before'})" >/dev/null
-  run_script "$HERE/mirror-targets.js" "$HERE/seed.js"
+  run_script "$HERE/mirror-targets.js" "$HERE/mirror-indexes.js" "$HERE/seed.js"
   local fences log; fences="$(mktemp -d)"; log="$fences/tail.log"
   mkdir -p "$fences/$SRC_DB"
   echo "$(( $(date +%s) + 600 )) run" > "$fences/$SRC_DB/what-if-1"
@@ -289,6 +303,7 @@ counts_without_scanning_the_source() {
 }
 
 seed_tail_gap
+a_seed_builds_the_mirror_only_indexes
 keeps_number_types
 a_fence_holds_the_tail
 a_planted_seed_mark_re_seeds

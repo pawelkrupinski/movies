@@ -3,7 +3,7 @@
 // a change stream can't resume. Invoked once per database (do not run directly):
 //   mongosh "<PROD_URI?compressors=zlib>" \
 //     --eval "var DST='<LOCAL_URI>'; var SRC_DB='kinowo_uk'" \
-//     --file mirror-targets.js --file seed.js
+//     --file mirror-targets.js --file mirror-indexes.js --file seed.js
 //
 // Uses a cursor copy over the zlib-compressed prod connection (same path the
 // app's findAll uses, ~6x less wire data) rather than mongodump/mongorestore,
@@ -50,6 +50,9 @@ MIRRORED_COLLECTIONS.forEach(name => {
   });
   if (batch.length) { dst.insertMany(batch, { ordered: false }); n += batch.length; }
   print(`[seed]   ${name}: ${n} docs`);
+  // The indexes only the mirror carries (mirror-indexes.js): built on the filled collection, which the drop above removed them from.
+  const built = buildMirrorOnlyIndexes(dstDb, name);
+  if (built) print(`[seed]   ${name}: ${built} mirror-only indexes`);
 });
 
 // Every collection copied → the snapshot is whole again.

@@ -564,3 +564,9 @@ Then stop exporting `MONGODB_MOVIES_MIRROR_URI` for the web app. To wipe the dat
 
 Override the Mongo port with `LOCAL_MIRROR_PORT` (and match it in
 `MONGODB_MOVIES_MIRROR_URI`).
+
+## Indexes only the mirror carries
+
+Production declares one `identity_traces` index (`family`). The rule, film and blocker indexes that hand investigations read
+by (identity-investigation) are `mirror-indexes.js`'s: `seed.js` builds them on the filled collection, since a seed drops the
+collection and its indexes with it; `mirror-indexes-spec.js` (rules-test.sh) and `mirror-sync-test.sh` hold it.

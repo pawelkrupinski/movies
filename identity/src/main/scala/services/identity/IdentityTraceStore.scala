@@ -75,8 +75,8 @@ object IdentityTraceStore {
   val Discard: IdentityTraceStore = (_: Set[StoredFamilyId], _: Seq[FamilyTraces]) => ()
 }
 
-/** The traces in `identity_traces`: one document per listing, `_id` its serialised key, indexed on its rule ids
- *  (a rule's listings), its film (a film's listings' rules) and its family (what a family's replace drops). */
+/** The traces in `identity_traces`: one document per listing, `_id` its serialised key, indexed on its family (what a
+ *  family's replace drops). */
 final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.ThreadPools) extends IdentityTraceStore {
   import MongoIdentityTraceStore.*
   private val Timeout = 60.seconds
@@ -100,9 +100,7 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
   def written: Long = documentsWritten.get
   private lazy val collection: MongoCollection[Document] = {
     val c = db.getCollection[Document](Collection)
-    Await.result(c.createIndexes(Seq(IndexModel(Indexes.ascending("rules")), IndexModel(Indexes.ascending("film")),
-      IndexModel(Indexes.ascending("family")),
-      IndexModel(Indexes.ascending("blocker"), org.mongodb.scala.model.IndexOptions().sparse(true)))).toFuture(), Timeout): Unit
+    Await.result(c.createIndexes(IndexModels).toFuture(), Timeout): Unit
     c
   }
 
@@ -226,6 +224,9 @@ private[identity] object CoalescedTraceWrites {
 
 object MongoIdentityTraceStore {
   val Collection = "identity_traces"
+  /** The indexes production builds: the family's, which a replace drops by. The rule, film and blocker indexes that
+   *  investigations read by hand exist on the local mirror only (scripts/local-mirror/mirror-indexes.js). */
+  val IndexModels: Seq[IndexModel] = Seq(IndexModel(Indexes.ascending("family")))
   /** A trace document's content digest, which a rewrite of an unchanged trace is skipped by. */
   val DigestField = "digest"
 

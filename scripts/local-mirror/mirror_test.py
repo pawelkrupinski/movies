@@ -57,7 +57,7 @@ except OSError:
     ticket = False
 with open(os.path.join(work, "mongosh.log"), "a") as log:
     log.write(json.dumps({"kind": kind, "db": db, "uri": env.get("KINOWO_MONGOSH_URI", ""), "pid": os.getpid(),
-                          "evals": evals, "ticket": ticket and bool(env.get("KINOWO_JVM_SLOT_HELD"))}) + "\n")
+                          "evals": evals, "files": files, "ticket": ticket and bool(env.get("KINOWO_JVM_SLOT_HELD"))}) + "\n")
 def answer(default):
     for name in (kind + "-" + db, kind):
         path = os.path.join(work, "answers", name)
@@ -563,6 +563,7 @@ class UpkeepTest(MirrorCase):
         self.until_tailing()
         [seed] = self.mongosh_calls("seed")
         self.assertEqual((True, "kinowo_pl"), (seed["ticket"], seed["db"]))
+        self.assertEqual(["mirror-targets.js", "mirror-indexes.js", "seed.js"], seed["files"])  # the indexes only the mirror builds
         admits = [" ".join(c) for c in self.fakes.calls("agentctl") if c[:2] == ["gov", "admit"]]
         self.assertEqual(1, len([a for a in admits if re.search(
             r"--mem 1 --label mirror seed kinowo_pl .*--job mirror-seed --cores 1$", a)]), admits)

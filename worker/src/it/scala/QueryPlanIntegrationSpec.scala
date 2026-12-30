@@ -198,10 +198,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       store.replace(Set(StoredFamilyId("f1")), FamilyTraces.of(Seq(trace(1, "f1"))))
       store.flush()
       store.close()
-    }, unread = Map(
-      "identity_traces.rules_1"   -> "a rule's listings, read by hand on the prod mirror (identity-investigation); its admin page is retired",
-      "identity_traces.film_1"    -> "a film's listings, read by hand on the prod mirror (identity-investigation); its admin page is retired",
-      "identity_traces.blocker_1" -> "what keeps listings unresolved, read by hand on the prod mirror; its admin page is retired"))
+    })
   }
 
   "the venue page store" should "read, write and scan pages by id" in {
