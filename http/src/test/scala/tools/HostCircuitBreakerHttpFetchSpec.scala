@@ -346,8 +346,13 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
       clock = new MutableClock(Instant.parse("2026-06-23T00:00:00Z")), onTransition = (_, _) => throw new IllegalStateException("listener"))
     a[HttpTimeoutException] should be thrownBy cb.get(urlA)
     delegate.respond = _ => "ok"
+    var answer = ""
+    // An ERROR line the services' error alerts count: a listener that fails leaves the identity questions unasked.
+    val logged = ClassLog.of(classOf[HostCircuitBreakerHttpFetch]).addedBy("breaker listener failed on") { answer = cb.get(urlA) }
     thePoint {
-      cb.get(urlA) shouldBe "ok"
+      answer shouldBe "ok"
+      logged.map(_._1) shouldBe List("error")
+      logged.head._2 should startWith("breaker listener failed on ")
     }
   }
 
@@ -518,10 +523,16 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
       def failed(host: UnrecoveredHosts.Host): Unit   = throw new IllegalStateException("no database")
       def recovered(host: String): Unit               = ()
     }
-    val cb = new HostCircuitBreakerHttpFetch(new RequestLoggingHttpFetch(timeout), failureThreshold = 4,
-      clock = new MutableClock(Instant.parse("2026-11-12T13:50:00Z")), remembered = unreadable)
-    cb.unrecoveredHosts shouldBe empty
-    (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA)) // a failed write is not the request's
+    var cb: HostCircuitBreakerHttpFetch = null
+    // ERROR lines the services' error alerts count: hosts left down by the last process, or kept for the next, are lost.
+    val logged = ClassLog.of(classOf[HostCircuitBreakerHttpFetch]).addedBy("breaker: could not") {
+      cb = new HostCircuitBreakerHttpFetch(new RequestLoggingHttpFetch(timeout), failureThreshold = 4,
+        clock = new MutableClock(Instant.parse("2026-11-12T13:50:00Z")), remembered = unreadable)
+      cb.unrecoveredHosts shouldBe empty
+      (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA)) // a failed write is not the request's
+    }
     cb.unrecoveredHosts shouldBe Seq(hostA)
+    logged shouldBe List("error" -> "breaker: could not read the hosts left unrecovered; starting with none",
+      "error" -> "breaker: could not keep a host's state")
   }
 }

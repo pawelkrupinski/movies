@@ -152,11 +152,22 @@ class TlsTrustSpec extends AnyFlatSpec with Matchers {
     }
 
   "loadCerts" should "skip a resource the classpath lacks" in {
-    TlsTrust.loadCerts(Seq("/certs/no-such-cert-for-the-load-spec.pem")) shouldBe empty
+    // An ERROR line the services' error alerts count: the trust store silently lacks a certificate a venue's TLS needs.
+    var loaded = Seq.empty[java.security.cert.X509Certificate]
+    val logged = ClassLog.of(TlsTrust.getClass).addedBy("no-such-cert-for-the-load-spec") {
+      loaded = TlsTrust.loadCerts(Seq("/certs/no-such-cert-for-the-load-spec.pem"))
+    }
+    loaded shouldBe empty
+    logged shouldBe List("error" -> "TlsTrust: bundled cert resource not found: /certs/no-such-cert-for-the-load-spec.pem")
   }
 
   "contextOrDefault" should "hand back the platform default when the build failed" in {
-    TlsTrust.contextOrDefault(scala.util.Failure(new IllegalStateException("the build broke"))) should be theSameInstanceAs javax.net.ssl.SSLContext.getDefault
+    var context: javax.net.ssl.SSLContext = null
+    val logged = ClassLog.of(TlsTrust.getClass).addedBy("the build broke") {
+      context = TlsTrust.contextOrDefault(scala.util.Failure(new IllegalStateException("the build broke")))
+    }
+    context should be theSameInstanceAs javax.net.ssl.SSLContext.getDefault
+    logged shouldBe List("error" -> "TlsTrust: falling back to default SSLContext (the build broke)")
   }
 
   it should "hand back what was built" in {
