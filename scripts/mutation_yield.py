@@ -1,5 +1,5 @@
 # Purpose: The one rule by which work on the movies-measure lane (the per-landing mutation pass, Order independence) yields to a running Code reports run
-"""THE YIELD RULE (the owner, 2026-12-31): the pure decision and its GitHub reads, shared by scripts/mutation_changed.py plan and scripts/ci/order_yield.py."""
+"""THE YIELD RULE (the owner, 2026-12-31): the pure decision and its GitHub reads, shared by scripts/mutation_changed.py plan and scripts/order_yield.py."""
 from __future__ import annotations
 
 import datetime

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Purpose: Order independence's plan: whether the run is due and whether it yields the movies-measure lane to a running Code reports run
+# Purpose: Order independence's plan: whether the run is due and whether it yields the movies-measure lane to a running Code reports run (entry: order_yield_cli.py)
 """ORDER INDEPENDENCE'S PLAN (the owner, 2026-12-31): prints `due=` and `yield=` for the workflow's seed job.
 
 Its scala and android legs run on movies-measure, where the weekly Code reports mutation run also needs every runner (a
@@ -12,8 +12,8 @@ the newest run that either tested or yielded is one that yielded (catch_up_pendi
 leg, is passed over. A catch-up that meets another running Code reports run yields again and the chain goes on.
 A hand dispatch is due, and yields too unless its `force` input is true; `workflow_run` is only ever a catch-up.
 
-  order_yield.py <event> <YYYY-MM-DD> <force true|false>    env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID
-Tested by scripts/ci/order_yield_test.py."""
+  order_yield_cli.py <event> <fortnight due: true|false> <force true|false>    env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID
+Tested by scripts/order_yield_test.py."""
 from __future__ import annotations
 
 import os
@@ -21,10 +21,8 @@ import sys
 from typing import Any, Callable, Iterable, List, Mapping, NamedTuple, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "lib")]
-import fortnightly  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import mutation_yield  # noqa: E402
-from seams.tool_files import Files, LocalDisk  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "order-independence.yml"
@@ -49,13 +47,10 @@ def catch_up_pending(runs_jobs: Iterable[Sequence[Mapping[str, Any]]]) -> bool:
     return False
 
 
-def decide(event: str, today: str, force: bool, reports_active: bool, catch_up: Callable[[], bool]) -> Plan:
-    """PURE (catch_up is asked only for a workflow_run). A candidate run is the fortnight's, a hand dispatch, or a pending
-    catch-up; it yields when Code reports is active unless forced."""
-    if event == "workflow_run":
-        candidate = catch_up()
-    else:
-        candidate = fortnightly.due(event, today) == "true"
+def decide(event: str, fortnight_due: bool, force: bool, reports_active: bool, catch_up: Callable[[], bool]) -> Plan:
+    """PURE (catch_up is asked only for a workflow_run). A candidate run is the fortnight's (`fortnight_due`: scripts/ci/fortnightly.py,
+    which is true for a hand dispatch), or a pending catch-up; it yields when Code reports is active unless forced."""
+    candidate = catch_up() if event == "workflow_run" else fortnight_due
     yields = candidate and reports_active and not force
     return Plan(candidate and not yields, yields)
 
@@ -72,21 +67,14 @@ def earlier_runs_jobs(github: tool_github.GitHub, repo: str, this_run: str) -> I
 
 
 def main(argv: List[str], environment: Mapping[str, str], github: tool_github.GitHub) -> int:
-    if len(argv) != 3 or argv[2] not in ("true", "false"):
-        print("usage: order_yield.py <event> <YYYY-MM-DD> <force true|false>", file=sys.stderr)
+    if len(argv) != 3 or argv[1] not in ("true", "false") or argv[2] not in ("true", "false"):
+        print("usage: order_yield_cli.py <event> <fortnight due true|false> <force true|false>", file=sys.stderr)
         return 2
-    event, today, force = argv[0], argv[1], argv[2] == "true"
+    event, fortnight_due, force = argv[0], argv[1] == "true", argv[2] == "true"
     repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
     edges = mutation_yield.live_edges(github, repo)
-    try:
-        plan = decide(event, today, force, mutation_yield.should_yield(edges.reports_runs(), edges.now()),
-                      lambda: catch_up_pending(earlier_runs_jobs(github, repo, environment.get("GITHUB_RUN_ID", ""))))
-    except ValueError:
-        print(f"order_yield.py: {today!r} is not a YYYY-MM-DD date", file=sys.stderr)
-        return 2
+    plan = decide(event, fortnight_due, force, mutation_yield.should_yield(edges.reports_runs(), edges.now()),
+                  lambda: catch_up_pending(earlier_runs_jobs(github, repo, environment.get("GITHUB_RUN_ID", ""))))
     print(f"due={str(plan.due).lower()}\nyield={str(plan.yields).lower()}")
     return 0
 
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ, tool_github.GitHub.here(Files(LocalDisk(), os.path.dirname(os.path.dirname(HERE))))))

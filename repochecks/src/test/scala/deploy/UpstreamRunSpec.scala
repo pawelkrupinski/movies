@@ -22,7 +22,8 @@ class UpstreamRunSpec extends AnyFlatSpec with Matchers {
   private val ReadNoRun = Map(
     "prune-actions-caches.yml" -> "prunes superseded caches after any of its workflows; it reads nothing they produced",
     "precheck-build-cache.yml" -> "compiles main's newest tree after each Main run; it reads nothing Main produced",
-    "mutation-changed.yml"     -> "makes up a pass that yielded once Code reports is over; it reads nothing Code reports produced"
+    "mutation-changed.yml"     -> "makes up a pass that yielded once Code reports is over; it reads nothing Code reports produced",
+    "order-independence.yml"   -> "makes up a run that yielded once Code reports is over; it reads nothing Code reports produced"
   )
 
   private def code(file: String) = RepoFile.withoutComments(RepoFile.read(s".github/workflows/$file"))

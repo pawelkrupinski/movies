@@ -70,7 +70,7 @@ on:
     # runs come hours late, or not at all): treated as the schedule wherever this workflow branches on it.
     repository_dispatch:
         types: [scheduled-order-independence]
-    # A Code reports completion: the catch-up of a run that yielded (scripts/ci/order_yield.py), due only when one did.
+    # A Code reports completion: the catch-up of a run that yielded (scripts/order_yield_cli.py), due only when one did.
     workflow_run:
         workflows: [Code reports]
         types: [completed]
@@ -88,7 +88,7 @@ on:
 
 permissions:
     contents: read
-    actions: read  # the plan lists Code reports' and its own earlier runs (scripts/ci/order_yield.py)
+    actions: read  # the plan lists Code reports' and its own earlier runs (scripts/order_yield_cli.py)
 
 
 env:
@@ -131,7 +131,8 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   today=$(date -u +%F)
-                  scripts/ci/order_yield.py "$EVENT" "$today" "$FORCE" | tee -a "$GITHUB_OUTPUT"
+                  fortnight=$(scripts/ci/fortnightly.py "$EVENT" "$today")
+                  scripts/order_yield_cli.py "$EVENT" "$fortnight" "$FORCE" | tee -a "$GITHUB_OUTPUT"
                   echo "Order independence plan for $today ($EVENT): see the due and yield lines above; nothing is tested unless due=true." >> "$GITHUB_STEP_SUMMARY"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
@@ -666,7 +667,7 @@ jobs:
     # see .github/actions/report-scheduled-run (ScheduledRunReportSpec).
     report:
         name: report (scheduled run)
-        needs: [seed, scala, android, android-instrumented, swift, ios, order-verdict]
+        needs: [seed, yielded, scala, android, android-instrumented, swift, ios, order-verdict]
         if: always() && !cancelled() && needs.seed.outputs.due != 'false' && ((github.event_name == 'schedule' || github.event_name == 'repository_dispatch') || github.event_name == 'workflow_run')
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5
