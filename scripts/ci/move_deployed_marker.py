@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-# Purpose: Moves a `deployed-*` marker tag to a commit through the REST API, retrying a 403 or 5xx a bounded number of times
+# Purpose: Moves a `deployed-*` marker tag or a rolling release's tag to a commit through the REST API, retrying a 403 or 5xx a bounded number of times
 """Point the lightweight tag ref `refs/tags/deployed-<tier>` at a commit: PATCH the ref, create it when missing; retry a refusal.
 
   move_deployed_marker.py <repository> <ref> <sha>
   env: MARKER_ATTEMPTS (default 4), MARKER_BACKOFF_SECONDS (default 15; the wait before attempt n+1 is n times it)
 
-main.yml's publish-web / publish-worker record "an image exists for this commit" through it, which the tier gate reads.
+main.yml's publish-web / publish-worker record "an image exists for this commit" through it, which the tier gate reads;
+publish-rolling-release.sh moves a rolling release's tag (android-latest) through it.
 
 WHY A RETRY. Main #4166 (2026-12-27 11:55Z): both publish jobs' PATCH and POST fallback got `HTTP 403 Resource not
 accessible by integration` for a token whose job holds `contents: write`; every run before and after, workflow-file
@@ -84,7 +85,7 @@ def stays_behind(github: Github, repository: str, tag: str, sha: str, said: str)
     if ahead:
         print(f"::warning::{tag} stays behind {sha[:10]}: main is ahead in {', '.join(ahead)}, and GitHub refuses a "
               f"GITHUB_TOKEN ref move that would read as a workflow change ({what_github_said(said)}); the next "
-              f"marker move covers it")
+              f"move covers it")
     return bool(ahead)
 
 
@@ -122,7 +123,7 @@ def main(argv: List[str], github: Github) -> int:
         print(f"::warning::moving {tag} to {sha[:10]} failed (attempt {attempt} of {attempts}, {what_github_said(said)}); "
               f"trying again in {attempt * backoff:.0f} s", flush=True)
         github.sleep(attempt * backoff)
-    print(f"::error::could not move {tag} to {sha[:10]} ({what_github_said(said)}): the tier gate reads it")
+    print(f"::error::could not move {tag} to {sha[:10]} ({what_github_said(said)}): its readers would see an older commit")
     return 1
 
 

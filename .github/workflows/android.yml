@@ -41,6 +41,7 @@ on:
             # holds gh-release.sh to the retry-classification table.
             - 'scripts/ci/gh-release*.sh'
             - 'scripts/ci/publish-rolling-release.sh'
+            - 'scripts/ci/move_deployed_marker.py'
             - 'scripts/ci/enable-kvm.sh'
             - 'test/resources/retry-classification.json'
     push:
@@ -82,6 +83,7 @@ on:
             # The rolling-release publish below runs through these.
             - 'scripts/ci/gh-release*.sh'
             - 'scripts/ci/publish-rolling-release.sh'
+            - 'scripts/ci/move_deployed_marker.py'
             - 'scripts/ci/enable-kvm.sh'
     workflow_dispatch:
 
@@ -416,7 +418,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   NOTES: >-
-                      Signed build from the latest `main` commit — the one this release's tag points at. `kinowo.apk` to
+                      Signed build from `main`, at or after the commit this release's tag points at. `kinowo.apk` to
                       sideload on Android (enable installing from unknown sources); `kinowo.aab` to upload to the Google Play
                       Console.
               # Upsert, retrying 409/5xx/rate-limit only; a refused 403 fails fast (the headers of
@@ -436,7 +438,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   NOTES: >-
-                      Signed APK from the latest `main` build — the commit this release's tag points at — WITH the on-device
+                      Signed APK from `main`, at or after the commit this release's tag points at, WITH the on-device
                       tweak screen — tap the "Kinowo Tune" launcher icon to open it. Sideload `kinowo-tune.apk` on Android;
                       enable installing from unknown sources.
               run: >-

@@ -48,11 +48,11 @@ fi
 # `--target` only places a tag that does not exist yet, so an existing release keeps its tag on
 # the commit it was first created at unless it is moved — android-latest sat on 199465a from
 # 09-04 while its assets moved on. Force-move the tag last,
-# once the assets are out, so a refused move cannot withhold the build — but still fails the
-# step rather than leaving the tag silently stale. Through the REST refs API, never `git push`:
-# GITHUB_TOKEN has no `workflows` permission, and GitHub refuses its tag PUSH whenever the
-# range touches .github/workflows; the refs API is not held to that — run 36030022187 moved
-# android-latest 199465a → ed300da54 over a range full of workflow edits.
+# once the assets are out, so a refused move cannot withhold the build. Never by `git push`, and never by a
+# bare PATCH: GITHUB_TOKEN has no `workflows` permission, and GitHub refuses it a ref move onto a commit that
+# lacks a workflow edit main already has (Android #598, 2026-12-31: two landed while the build ran).
+# move_deployed_marker.py leaves the tag behind for that one, with a warning (the next publish moves it), and
+# retries any other refusal, then fails the step rather than leave the tag silently stale.
 if [ "$moved_by_create" = no ]; then
-  gh api -X PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$sha" -F force=true >/dev/null
+  python3 "$(dirname "${BASH_SOURCE[0]}")/move_deployed_marker.py" "$repo" "refs/tags/$tag" "$sha"
 fi

@@ -17,12 +17,14 @@ n=$(($(cat "$STUB_COUNT") + 1)); echo "$n" > "$STUB_COUNT"
 if [ "$n" -le "${STUB_FAILS:-0}" ]; then echo "$STUB_ERR" >&2; exit 1; fi
 # `view` of a release the stub was told is missing answers the way gh does: no HTTP code.
 if [ "$2" = "view" ] && [ -n "${STUB_MISSING:-}" ]; then echo "release not found" >&2; exit 1; fi
+# STUB_COMPARE: the workflow files main has that the published commit lacks, as the compare call's --jq prints them.
+case "$*" in *"/compare/"*) echo "${STUB_COMPARE:-}"; exit 0 ;; esac
 if [ "$1" = "api" ] && [ -n "${STUB_FAIL_API:-}" ]; then echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; fi
 echo "ok: $*"
 STUB
 chmod +x "$stub_dir/gh"
 
-export GH_RELEASE_RETRY_DELAY=0 GITHUB_SHA=abc1234def GITHUB_REPOSITORY=o/r
+export GH_RELEASE_RETRY_DELAY=0 MARKER_BACKOFF_SECONDS=0 GITHUB_SHA=abc1234def GITHUB_REPOSITORY=o/r
 export STUB_LOG="$stub_dir/log" STUB_COUNT="$stub_dir/count"
 reset() { : > "$STUB_LOG"; echo 0 > "$STUB_COUNT"; }
 
@@ -92,10 +94,14 @@ check "a new release is created at this commit, as a prerelease, with the given 
   "release create rolling --repo o/r --target abc1234def --prerelease --title Rolling (latest) --notes notes" \
   "$(publish 0 '' yes >/dev/null; grep '^release create' "$STUB_LOG")"
 check "an existing release's tag is force-moved to this commit, since --target moves only a new tag" \
-  "api -X PATCH repos/o/r/git/refs/tags/rolling -f sha=abc1234def -F force=true" \
+  "api --method PATCH -i /repos/o/r/git/refs/tags/rolling -f sha=abc1234def -F force=true" \
   "$(publish 0 '' '' >/dev/null; grep '^api' "$STUB_LOG")"
-check "a refused tag move (assets already out) fails the publish rather than leaving the tag silently stale" \
-  "1 view upload api " "$(STUB_FAIL_API=yes publish 0 '' '')"
+# Each attempt is the PATCH, then the compare that asks whether main is ahead in workflow files.
+check "a refused tag move (assets already out) is retried, then fails the publish rather than leaving the tag silently stale" \
+  "1 view upload api api api api api api api api " "$(STUB_FAIL_API=yes publish 0 '' '')"
+# Android #598: main took two workflow edits while the build ran, and moving the tag then needs workflows=write.
+check "a tag move refused because main is ahead in workflow files leaves the tag behind and passes, not retried" \
+  "0 view upload api api " "$(STUB_FAIL_API=yes STUB_COMPARE=.github/workflows/code-reports.yml publish 0 '' '')"
 check "the upload clobbers every asset given" \
   "release upload rolling --repo o/r --clobber $stub_dir/a.apk $stub_dir/a.aab" \
   "$(publish 0 '' '' >/dev/null; grep '^release upload' "$STUB_LOG")"
