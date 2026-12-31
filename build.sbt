@@ -277,7 +277,6 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
     "services.identity.MatchedTakesLabelSpec",        // every capture's matched takes against the labels
     "tools.UnmatchedClustersGapsSpec"),               // a capture replayed for the lookups it lacks
   "heavy2" -> Set(
-    "services.identity.FamilyConvergenceSlicesSpec",  // every drift slice's families walked over their population lattice
     "services.identity.FamilyIndexCompletenessPart1Spec",
     "services.identity.FamilyIndexCompletenessPart4Spec",
     "services.identity.UnmatchedClustersRatchetSpec", // the ratchet: the five captures replayed
@@ -297,7 +296,12 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
 // while heavy2 (FIC1 + FIC4, no shard) ran 7.1 with its parts at 309-326 s; #4312 (52880927885) had Shard1 + FIC4 + FIC1 at
 // 13.3. So each shard row takes one FIC part and the light suites, and the shardless row the other two parts with the
 // family convergence walk (probe: VictoriaLogs `source:ci kind:suite run_id:=<id>` and the `test (heavy*)` jobs' minutes;
-// base: 52890603537 heavy1 15.2, heavy2 7.1, heavy3 15.6 min; after: not yet measured).
+// base: 52890603537 heavy1 15.2, heavy2 7.1, heavy3 15.6 min; after: 52896614546 heavy1 9.0, heavy2 15.5, heavy3 9.8).
+// 2026-12-31 (later): that left heavy2 three walks (FamilyConvergenceSlices + FIC1 + FIC4: 52896614546 14.9 min at 3,212
+// busy cpu-s, the worker rows' next heaviest 2,159). FamilyConvergenceSlices (~930 of them) moves to `identity` by its
+// prefix, beside drift shard 0 and no other walk: ~2,280 / ~2,740 busy cpu-s on heavy2 / identity, where FIC1 + FIC4 alone
+// ran 6.5 min (52890603537) (probe: the `ci-metrics-test-*` artifacts' series cpu_busy per row and the jobs' minutes;
+// base: 52896614546 heavy2 14.9 min, identity 9.8; after: not yet measured).
 lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet
 // Identity suites the catch-all `rest` row (CI's `worker`) runs instead: a drift-slice shard (IdentityDriftSlicesSpec).
 lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3Spec")

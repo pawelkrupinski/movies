@@ -149,6 +149,21 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** The many-threaded walks (the family-index completeness parts, the family convergence walk, the drift shards) slow each
+   *  other far past their seconds alone: rows holding three ran 13-15.5 min where two ran 7-10 (Main 52890603537,
+   *  52896614546). No row names more than two. */
+  they should "name at most two many-threaded walks on any one row" in {
+    val heavy = buildSbt.substring(buildSbt.indexOf("lazy val HeavyRows"), buildSbt.indexOf("lazy val HeavySuites"))
+    val rest  = buildSbt.substring(buildSbt.indexOf("lazy val WorkerRestSuites"), buildSbt.indexOf("lazy val workerRowSettings"))
+    val Walk  = """"((?:services\.identity\.FamilyIndexCompletenessPart\d|services\.identity\.FamilyConvergenceSlices|scripts\.IdentityDriftSlicesShard\d)Spec)"""".r
+    val rows  = """"(heavy\d)"\s*->""".r.findAllMatchIn(heavy).map { m =>
+      m.group(1) -> heavy.substring(m.start, heavy.indexOf(")", m.start))
+    }.toSeq :+ ("worker" -> rest.substring(0, rest.indexOf(")")))
+    thePoint {
+      rows.foreach { case (row, names) => withClue(row)(Walk.findAllMatchIn(names).size should be <= 2) }
+    }
+  }
+
   "ci.yml's integration rows" should "be build.sbt's IT_ROW filters, each running all of itAll" in {
     RepoFile.matrixRows(itJob).map(_("row")) should contain theSameElementsAs rowsOf("IT_ROW").toSeq
     itJob should include("IT_ROW: ${{ matrix.row }}")
