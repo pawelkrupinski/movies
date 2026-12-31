@@ -235,3 +235,59 @@ mutant's. Under "no status may change" that gain is out of reach, and the disjoi
 probe: `elapsed_ms` of run 52613703559's `mutant-timings.tsv`, its minimum and 10th percentile, times the mutant count
 base: 2026-12-29 run 52613703559, 3 ms minimum, 5 ms p10, 806 mutants
 after: not built
+
+## Defaults, 2026-12-31: the kept compile on, every other speedup off
+
+The weekly full run 52637982434 (main `3d12fda9c5`, fork `.12`, every speedup at its default: 2 test-runners, fresh compile,
+perTestFile, source order, global timeout) ran its rows one at a time and had done 11 of 20 after 29 h. Where the time goes, from
+its `mutant-timings.tsv` files (runner-minutes, summed over the 2 test-runners) and its step times:
+
+| row | mutants | method pass | operator pass | runner-min in mutants: Killed / Survived / Timeout |
+|---|---|---|---|---|
+| base | 355 | 1 min | 3 min | 0 / 0 / 4 (23 Timeouts at an 11 s global) |
+| common | 4508 | 138 min | 181 min | 146 / 42 / 163 (41 Timeouts at 245 s) |
+| identity-1of12 | 932 | 33 min | 150 min | 64 / 152 / 65 |
+| identity-2of12 | 887 | 10 min | 50 min | 8 / 59 / 25 |
+| identity-3of12 | 987 | 6 min | 100 min | 19 / 137 / 36 |
+| identity-4of12 | 611 | 25 min | 58 min | 8 / 30 / 64 |
+| identity-5of12 | 847 | 16 min | 78 min | 19 / 104 / 17 |
+| identity-6of12 | 912 | 9 min | 135 min | 21 / 192 / 48 |
+
+So the time is Survived mutants running every covering test, and Timeouts waiting out the global bound -- what the
+per-mutant timeout aims at. Each speedup, judged by the rule above (every mutant's status unchanged against a default run):
+
+**Per-mutant timeout: REJECTED by the full run's own timings.** Replaying the bound (`3 x expected_ms + 5 s`, never past the
+row's global timeout) over each row's `mutant-timings.tsv`, a Killed, Survived or RuntimeError mutant slower than its bound
+would have become a Timeout:
+
+| row | runner-min saved | Survived -> Timeout | Killed / RuntimeError -> Timeout | factor needed for no change |
+|---|---|---|---|---|
+| base | 39% | 0 | 3 | 13.4 |
+| common | 43% | 1 | 83 | 2490 (ManagedResources.scala:66 killed after 60 s, 493 ms expected) |
+| identity-1of12 | 12% | 0 | 0 | 2.8 (CreditRelation.scala:94 needs the whole 5 s constant) |
+| identity-2of12 | 9% | 0 | 0 | 1.2 |
+| identity-3of12 | 0% | 4 | 2 | 6.2 |
+| identity-4of12 | 55% | 0 | 2 | 25.7 |
+| identity-5of12 | 0% | 2 | 2 | 4.6 |
+| identity-6of12 | 1% | 3 | 3 | 21.3 |
+
+Ten Survived mutants would read as detected, so the bound is off everywhere; where a factor would keep every status it saves
+nothing (identity-3, -5, -6: their Timeouts' covering tests already run near the global bound). identity-2of12 is the one row
+with both a saving and margin, 9%, about 5 min of a 1 h row: not worth a per-row setting.
+
+**perTest coverage: off.** Its one pair (above) saved 4% of runner time, inside the noise between two default runs of the same
+shard (91.5 runner-min in the full run, 120.3 in 52613703559, 806 mutants each), and its initial run, each test alone, is
+unmeasured on the Mongo-backed rows (web, worker), where a suite's fixture would start once a test.
+
+**Longest-first order: off.** Never measured alone; it only reorders the mutants, so its bound is the last test-runner's tail,
+one mutant's time (at most the global timeout, 4-7 min a row).
+
+**4 test-runners: off** (rejected above: 33 Survived became Timeout on the runner's 4 cores).
+
+**Kept compile: ON** (`compile` empty or `kept`; `fresh` turns it off). The operator pass reuses the method pass's mutated compile
+instead of recompiling the module (295 of identity's sources recompiled fresh, 23 kept). Statuses against the fresh default run:
+
+- identity-2of12, 887 mutants: full run 52637982434 (fresh) against 52702811485 (kept, head `f7b11f5764`): 886 identical, the
+  Timeout set the same 6. The one difference, `ObservationReads.scala:154` `true` Killed -> Survived, is the equivalent mutant
+  whose kill came from the polluted `Untracked` index (above); the test fix `9dea9f4dd3` landed between the two commits. (52702811485
+  also had the per-mutant timeout on; it turned no mutant into a Timeout, so its statuses are the kept compile's.)

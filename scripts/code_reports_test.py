@@ -424,6 +424,19 @@ class CoresTest(CodeReportsCase):
             runs = [line for line in workflow.splitlines() if line.strip().startswith(tool)]
             self.assertTrue(runs and all(f"--cores {budget}" in line for line in runs), tool)
 
+    def test_the_weekly_rows_keep_the_mutated_compile_and_leave_the_unqualified_speedups_off(self) -> None:
+        # docs/design/mutation-speedup.md, "Defaults, 2026-12-31": the kept compile agreed with the fresh one mutant for
+        # mutant (identity-2of12, base); per-mutant timeouts turned Survived mutants into Timeouts on 4 of 7 rows, and
+        # 4 test-runners 33 more, so those stay off until a row's own numbers move them.
+        runs = [line for line in workflow_text().splitlines() if line.strip().startswith("scripts/mutation-report")]
+        self.assertEqual(2, len(runs))
+        for line in runs:
+            self.assertIn('--compile "${COMPILE:-kept}"', line)
+            self.assertIn('--concurrency "${CONCURRENCY:-2}"', line)
+            self.assertIn('--coverage-analysis "${ANALYSIS:-perTestFile}"', line)
+            self.assertIn('--mutant-order "${ORDER:-source}"', line)
+            self.assertIn('--timeout-scope "${TIMEOUT:-global}"', line)
+
 
     def test_both_reports_queue_in_the_measure_lane_one_mutation_row_at_a_time(self) -> None:
         # The owner, 2026-12-28 ("Run on movies-measure"): on the explorer lane, admitted last, the rows almost never got a
