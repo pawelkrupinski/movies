@@ -5,6 +5,7 @@ import signal
 import sys
 import tempfile
 import unittest
+from typing import Set
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,6 +25,32 @@ class SnapshotAndCopyTest(unittest.TestCase):
         self.files.write_text("/snap/buildinfo.json", json.dumps({"data": {"version": "2.99.0"}}))
         snapshot = replay.Snapshot("/snap", self.files)
         self.assertEqual(("2.99.0", 9.0, set()), (snapshot.version, snapshot.latest(), snapshot.loaded_alerts()))
+
+    def generation(self, stamp: str, pulled_at: int, end: int, alerts: str) -> None:
+        rules = [{"type": "alerting", "name": name, "query": "up"} for name in alerts.split()]
+        for name, body in (("pull.json", {"pulled_at": pulled_at, "min_time": 1, "max_time": end, "blocks": []}),
+                           ("rules.json", {"data": {"groups": [{"rules": rules}]}}),
+                           ("buildinfo.json", {"data": {"version": "2.99.0"}})):
+            self.files.write_text("/copy/generations/%s/%s" % (stamp, name), json.dumps(body))
+
+    def loaded(self, stamp: str) -> Set[str]:
+        return replay.Snapshot("/copy/generations/" + stamp, self.files).loaded_alerts()
+
+    def test_an_alert_deployed_after_the_blocks_end_is_not_loaded(self) -> None:
+        # Alert backtest #163: blocks to 24, pulled at 49; the alert was deployed at 43, after the pull at 25
+        self.generation("night-1", 25, 18, "Old")
+        self.generation("night-2", 49, 24, "Old DeployedAt43")
+        self.assertEqual({"Old"}, self.loaded("night-2"))
+
+    def test_an_alert_is_loaded_once_the_blocks_reach_past_its_deploy(self) -> None:
+        self.generation("night-2", 49, 24, "Old DeployedAt43")
+        self.generation("night-3", 73, 48, "Old DeployedAt43 DeployedAt60")
+        self.assertEqual({"Old", "DeployedAt43"}, self.loaded("night-3"))
+
+    def test_with_no_older_pull_since_the_end_the_snapshots_own_rules_count(self) -> None:
+        self.generation("night-1", 25, 18, "Old")
+        self.generation("night-3", 73, 48, "Old DeployedAt43")
+        self.assertEqual({"Old", "DeployedAt43"}, self.loaded("night-3"))
 
     def test_a_plain_copy_follows_the_links_so_the_replay_never_writes_into_the_cache(self) -> None:
         # backtest-alerts-local links its cached blocks into the snapshot; the copy must hold the blocks, not the links

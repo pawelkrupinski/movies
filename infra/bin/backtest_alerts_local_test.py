@@ -42,6 +42,8 @@ with open(os.environ["STUB_RECORD"], "w") as handle:
     json.dump({"args": args, "blocks": sorted(os.listdir(tsdb)),
                "links": sorted(os.path.realpath(os.path.join(tsdb, b)) for b in os.listdir(tsdb)),
                "pull": json.load(open(os.path.join(snapshot, "pull.json"))),
+               "generations": {g: os.path.exists(os.path.join(os.path.dirname(snapshot), g, "rules.json"))
+                               for g in os.listdir(os.path.dirname(snapshot))},
                "rules": os.path.exists(os.path.join(snapshot, "rules.json"))}, handle)
 print("STUB BACKTEST")
 sys.exit(int(os.environ.get("STUB_EXIT", "0")))
@@ -158,6 +160,16 @@ class LocalBacktest(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(os.path.join(self.cache, "generations"))),
                          ["20251102T060000Z", "20251103T060000Z"])
         self.assertEqual(self.recorded()["blocks"], [SECOND, THIRD])
+
+    def test_the_older_kept_generation_comes_along_and_lies_beside_the_snapshot(self):
+        # its rules say what production had loaded when the newest one's blocks end (backtest_replay.Snapshot)
+        remote = os.path.join(self.work, "remote")
+        shutil.copytree(REMOTE, remote, symlinks=True)
+        shutil.copytree(GENERATION, os.path.join(remote, "generations", "20251102T060000Z"))
+        status, out = self.run_tool("--alert", "MemoryAvailableLow", "--end", END, BACKTEST_SNAPSHOT_REMOTE=remote + "/")
+        self.assertEqual(status, 0, out)
+        self.assertIn("generation 20251102T060000Z", out)
+        self.assertEqual({"20251101T060000Z": True, "20251102T060000Z": True}, self.recorded()["generations"])
 
     def test_cached_blocks_are_read_only(self):
         self.assertEqual(self.run_tool("--alert", "MemoryAvailableLow", "--end", END)[0], 0)

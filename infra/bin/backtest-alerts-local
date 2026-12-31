@@ -139,7 +139,7 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], files: Files, h
     cache = Cache(args.cache)
     generation, metas, needed, missing, copied = bring_up_to_date(args, backtest_paths, out, cache, files)
     run_dir = files.new_directory(cache.root, "run-")
-    snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
+    snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "generations", generation))
     version = cache.read(generation, "buildinfo.json")["data"]["version"]
     binary = prometheus_for(version, cache.root, env.get("BACKTEST_PROMETHEUS_BINARY"), files, http)
     print(sync_summary(generation, len(needed), len(missing), copied, window_of(metas, needed), clock.monotonic() - started, version), file=out, flush=True)

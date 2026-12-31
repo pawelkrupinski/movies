@@ -43,12 +43,13 @@ def listing(text: str) -> List[Tuple[str, int, str]]:
     return rows
 
 
-def newest_generation(remote: str) -> str:
+def remote_generations(remote: str) -> List[str]:
+    """ci-runner's kept generations, oldest first."""
     names = [n for mode, _size, n in listing(rsync("--list-only", "--no-h", remote + "generations/"))
              if mode.startswith("d") and GENERATION.match(n)]
     if not names:
         raise SyncError("%sgenerations/ holds no generation: has ci-runner's nightly pull run?" % remote)
-    return max(names)
+    return sorted(names)
 
 
 def files_from(directory: str, lines: Iterable[str]) -> str:
@@ -89,10 +90,13 @@ class Cache:
 
 
 def sync_generation(cache: Cache, remote: str) -> str:
-    """The newest remote generation's three JSON files and every block's meta.json not yet known; its name."""
-    generation = newest_generation(remote)
-    if not has_pull(cache, generation):
-        fetch_generation(cache, remote, generation)
+    """Every kept remote generation's three JSON files (an older one says what was loaded when the newest one's blocks end:
+    Snapshot.loaded_alerts) and every block's meta.json of the newest not yet known; the newest's name."""
+    generations = remote_generations(remote)
+    for name in generations:
+        if not has_pull(cache, name):
+            fetch_generation(cache, remote, name)
+    generation = generations[-1]
     pull = cache.read(generation, "pull.json")
     unknown = unknown_metas(cache, pull["blocks"])
     if unknown:
@@ -211,8 +215,11 @@ def remove_files(root: str, names: Iterable[str]) -> None:
 def assemble(cache: Cache, generation: str, ulids: List[str], into: str) -> str:
     """A snapshot directory as backtest-alerts reads one: tsdb/<ulid> links to the cached blocks, the generation's
     rules and build info, and a pull.json whose range is THESE blocks' (the replay's floor must not claim history
-    the run did not copy)."""
+    the run did not copy). `into` lies in a `generations` directory, the other cached ones linked beside it."""
     link_blocks(cache, ulids, into)
+    for other in generations_in(os.listdir(cache.generations)):
+        if other != generation:
+            os.symlink(os.path.join(cache.generations, other), os.path.join(os.path.dirname(into), other))
     copy_rules(cache, generation, into)
     write_pull(os.path.join(into, "pull.json"), pull_document(cache.read(generation, "pull.json").get("pulled_at"), generation,
                                                               ulids, [cache.meta(u) for u in ulids]))

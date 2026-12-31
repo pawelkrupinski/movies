@@ -66,7 +66,20 @@ class Snapshot(object):
         self.version: str = self.buildinfo["data"]["version"]
 
     def loaded_alerts(self) -> Set[str]:
-        return set(loaded_rules(self.rules, "alerting"))
+        """The alerts production had loaded when these blocks END, not at the pull: a day of deploys lies between them,
+        and an alert newer than every sample here has nothing to be judged on (Alert backtest #163: three alerts over
+        metrics MongoDB 9.0 brought, "dead" or firing 100% over a copy ending before the upgrade). Read off the
+        earliest kept generation pulled since that end; this one's own rules when no older one was."""
+        return set(loaded_rules(self._rules_at_the_end(), "alerting"))
+
+    def _rules_at_the_end(self) -> Mapping[str, Any]:
+        beside = os.path.dirname(self.directory)
+        if os.path.basename(beside) != "generations":
+            return self.rules
+        pulls = {name: read_json(self.files, os.path.join(beside, name, "pull.json"))["pulled_at"]
+                 for name in self.files.list(beside) if self.files.exists(os.path.join(beside, name, "pull.json"))}
+        since = {pulled_at: name for name, pulled_at in pulls.items() if pulled_at >= self.latest()}
+        return read_json(self.files, os.path.join(beside, since[min(since)], "rules.json")) if since else self.rules
 
     def loaded_recordings(self) -> Dict[str, str]:
         return loaded_rules(self.rules, "recording")
