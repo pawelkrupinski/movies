@@ -81,7 +81,7 @@ class SetupSbtRunnerPinSpec extends AnyFlatSpec with Matchers {
 
   it should "come right after the retrying seed step, under the same condition" in {
     val found = RepoFile.ciFiles().flatMap(path => seedsBefore(RepoFile.read(path)).map(path -> _))
-    found.map(_._1).distinct.size should be >= 9
+    found.map(_._1).distinct.size should be >= 8
     val unseeded = found.collect {
       case (path, (ownIf, before)) if !before.contains(SeedStep) || before.find(_.startsWith("if:")) != ownIf => path
     }

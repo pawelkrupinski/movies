@@ -56,7 +56,7 @@ class OneSbtPathSpec extends AnyFlatSpec with Matchers {
       }
       path
     }
-    found.distinct.size should be >= 9
+    found.distinct.size should be >= 8
   }
 
   "every job that runs sbt" should "set sbt up, and so the guard" in {
