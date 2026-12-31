@@ -13,6 +13,13 @@ name: Ratchets results
 on:
     push:
         branches: [main]
+        # A push of documents only moves no measure (no gate reads docs/ or a .md; the measures read code, scripts, tables,
+        # workflows and config), so it makes no artifact: the debt stats read the NEWEST `ratchets-results-<sha>` of main,
+        # whatever its sha, and that one still describes the unchanged measures (owner, 2026-12-31: per-push runner minutes).
+        # A push with any other file in it runs as before.
+        paths-ignore:
+            - 'docs/**'
+            - '**.md'
     workflow_dispatch:
 
 concurrency:
