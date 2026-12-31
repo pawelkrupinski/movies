@@ -102,6 +102,27 @@ allow:
       spend that quota alongside production: 2026-10-20..25 had five stretches of two hours and more with
       401s and no success. Each one stopped the OMDb backfill, so each is worth the warning; drop this
       entry once the key's quota is raised or CI stops sharing it.
+  # THREE RULES WRITTEN AHEAD OF THEIR WINDOW: mongod's changeStreams_* counters exist from MongoDB 9.0, which mongo-1
+  # runs since its 2026-12-30 04:18Z reboot (first mongodb_ss_metrics_changeStreams_cursor_open_total sample 04:19:31Z,
+  # monitoring-1). The replayed fortnight of 2026-12-31 (12-16..12-30T00:00Z) holds none of them, so the two
+  # comparisons read nothing and the absence twin fires throughout (Alert backtest run 52939708005), as
+  # FluxObjectStateAbsent and its two did. Remove all three entries once the window starts after 2026-12-30T04:20Z
+  # (~2027-01-14); before then the window's young stretch is judged by min_judged_days.
+  MongodChangeStreamMetricsAbsent:
+    noisy: true
+    reason: >-
+      The absence twin of the 9.0 change-stream counters, which first exist at 2026-12-30T04:19Z (mongo-1 on MongoDB
+      9.0.9): the replayed window before that holds no series, so it fires there by design. Remove after ~2027-01-14.
+  MongodChangeStreamNonRetriableError:
+    dead: true
+    reason: >-
+      Reads only mongodb_ss_metrics_changeStreams_error_nonRetriable_*, first published 2026-12-30T04:19Z by the 9.0
+      server; MongodChangeStreamMetricsAbsent says so meanwhile. Remove after ~2027-01-14.
+  MongodChangeStreamCursorsGone:
+    dead: true
+    reason: >-
+      Reads only mongodb_ss_metrics_changeStreams_cursor_open_total, first published 2026-12-30T04:19Z by the 9.0
+      server; MongodChangeStreamMetricsAbsent says so meanwhile. Remove after ~2027-01-14.
 
 # Recordings REDEPLOYED inside the replayed window: Prometheus has the tree's rule loaded now, so the replay would
 # read their recorded series as the tree's -- but every sample before `deployed` was recorded by the OLD rule. While the
