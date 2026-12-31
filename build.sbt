@@ -272,28 +272,30 @@ lazy val liveSitesSettings =
 lazy val HeavyRows: Map[String, Set[String]] = Map(
   "heavy1" -> Set(
     "scripts.IdentityDriftSlicesShard1Spec",          // the drift slices' second shard (IdentityDriftSlicesSpec)
-    "services.identity.FamilyIndexCompletenessPart1Spec", // a quarter of the slices' family indexes (SliceParts)
-    "services.identity.FamilyIndexCompletenessPart4Spec",
-    "scripts.IdentityUnifiedFitSpec"),                // the unified model's weights fitted again from every capture's rows
-  "heavy2" -> Set(
-    "services.identity.FamilyConvergenceSlicesSpec",  // every drift slice's families walked over their population lattice
+    "services.identity.FamilyIndexCompletenessPart2Spec", // a quarter of the slices' family indexes (SliceParts)
     "services.identity.FamilyIndexCompletenessPart3Spec",
+    "services.identity.MatchedTakesLabelSpec",        // every capture's matched takes against the labels
+    "tools.UnmatchedClustersGapsSpec"),               // a capture replayed for the lookups it lacks
+  "heavy2" -> Set(
+    "services.identity.FamilyIndexCompletenessPart1Spec",
+    "services.identity.FamilyIndexCompletenessPart4Spec",
     "services.identity.UnmatchedClustersRatchetSpec", // the ratchet: the five captures replayed
     "scripts.IdentityRefitCaptureReplaySpec",         // the refit's re-resolve of a capture
-    "tools.UnmatchedClustersGapsSpec",                // a capture replayed for the lookups it lacks
     "services.identity.NonFilmEventsFixtureSpec"),    // the non-film events over every capture's unmatched clusters
   "heavy3" -> Set(
     "scripts.IdentityDriftSlicesShard2Spec",          // the drift slices' third shard (IdentityDriftSlicesSpec)
-    "services.identity.FamilyIndexCompletenessPart2Spec",
+    "services.identity.FamilyConvergenceSlicesSpec",  // every drift slice's families walked over their population lattice
     "scripts.IdentityRefitMeasureAllSpec",            // the refit's whole-vs-sharded measure over two captures
-    "services.identity.IdentitySliceCasesSpec",       // every pinned slice of a recording, decided again
-    "services.identity.MatchedTakesLabelSpec"))       // every capture's matched takes against the labels
+    "scripts.IdentityUnifiedFitSpec",                 // the unified model's weights fitted again from every capture's rows
+    "services.identity.IdentitySliceCasesSpec"))      // every pinned slice of a recording, decided again
 // (2026-11-17: the refit measure and the ratchet moved heavy2 -> heavy1, 405 of heavy2's 1,352 suite-seconds against
 // heavy1's 587, Main p50 10:23 against 6:01 over 15 runs to 44049933651.) 2026-12-30 (the owner: "optimize build to reduce
-// runtime to 10m"): three rows, FamilyIndexCompleteness in four parts, cut longest-first from each suite's runner-seconds
-// (its suite seconds in Main run 52815338279 times its row's sbt seconds over the row's suite seconds): heavy1 ~577,
-// heavy2 ~575, heavy3 ~588, against heavy2's 1,149 s sbt step as two rows (probe: scripts/ci/ci-timings --run-id <id>, the
-// `test (heavy*)` sbt steps; base: 52815338279 heavy1 807 s, heavy2 1,149 s).
+// runtime to 10m"): three rows, FamilyIndexCompleteness in four parts. 2026-12-31: re-cut from Main #4312's suite seconds
+// (52880927885: heavy1 Shard1 647 + FIC4 536 + FIC1 503 + UnifiedFit 133 = 1,819 suite-s, its sbt step 706 s; heavy2 1,141
+// / 505 s; heavy3 1,304 / 545 s -- a row's sbt step fit ~167 s + 0.296 x its suite-seconds), with the drift shards re-cut
+// on median costs (drift-slice-costs.tsv, ~450 s each) and kept apart, longest first: ~1,338 / 1,332 / 1,338 suite-s, ~563 s
+// of sbt a row (probe: VictoriaLogs `source:ci kind:step run_id:=<id>`, the `test (heavy*)` sbt steps; base: 52880927885
+// heavy1 706 s, heavy2 505 s, heavy3 545 s; after: not yet measured).
 lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet
 // Identity suites the catch-all `rest` row (CI's `worker`) runs instead: a drift-slice shard (IdentityDriftSlicesSpec).
 lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3Spec")
@@ -304,13 +306,16 @@ lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3S
 // (Main 52815338279: PopulationMonotonicity 1-4 588 + 738 + 833 + 275, ReadSetClosure 1-4 105 + 302 + 263 + 137 suite-s):
 // cut longest-first in two, ~462 and ~446 runner-s. Each part is named: a part SliceParts adds lands on `identity` until it
 // is listed here (UnitTestSplitSpec).
+// 2026-12-31: re-cut from Main #4312 (52880927885: identity2 PM3 670 + PM4 548 + RSC2 372 + RSC4 249 + RSC1 184 = 2,023
+// suite-s, its sbt step 737 s; identity3 PM2 454 + PM1 411 + RSC3 298 = 1,163, 495 s), the best two-way cut: 1,590 / 1,596,
+// ~638 s of sbt each (probe and model as the heavy rows' above; base: 52880927885 737 s / 495 s; after: not yet measured).
 lazy val IdentitySecondRowSuites: Set[String] = Set(
   "services.identity.PopulationMonotonicityPart3Spec", "services.identity.PopulationMonotonicityPart4Spec",
-  "services.identity.ReadSetClosurePart1Spec", "services.identity.ReadSetClosurePart2Spec",
-  "services.identity.ReadSetClosurePart4Spec")
+  "services.identity.ReadSetClosurePart2Spec")
 lazy val IdentityThirdRowSuites: Set[String] = Set(
   "services.identity.PopulationMonotonicityPart1Spec", "services.identity.PopulationMonotonicityPart2Spec",
-  "services.identity.ReadSetClosurePart3Spec")
+  "services.identity.ReadSetClosurePart1Spec", "services.identity.ReadSetClosurePart3Spec",
+  "services.identity.ReadSetClosurePart4Spec")
 lazy val RealFamilyPartSuites: Set[String] = IdentitySecondRowSuites ++ IdentityThirdRowSuites
 lazy val workerRows: Seq[(String, String => Boolean)] = Seq(
   "heavy1"    -> HeavyRows("heavy1"),

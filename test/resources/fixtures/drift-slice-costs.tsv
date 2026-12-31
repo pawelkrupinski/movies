@@ -1,47 +1,50 @@
 # Each drift slice's replay cost, seconds of its replay thread's CPU on a Main runner: what IdentityDriftSlicesSpec.shards
-# balances. Measured on Main run 52146789432 (2026-12-27; every slice, a slice's cost its parts' sum). Refresh from a Main
-# run's `cost:` lines when slices land; a slice not listed counts the median.
-de/abaton-de-gaulle-zeit-des-widerstands-57f4306b	11.5
-de/astor-grand-cinema-die-unbestechlichen-08fe5f0f	9.4
-de/bali-kino-geister-2e6e9eaa	12.9
-de/bambi-les-misérables-6d61222f	16.8
-de/burgtheater-ratzeburg-adventskino-der-grinch-05c3cfc6	18.2
-de/burgtheater-ratzeburg-carrie-best-of-cinema-19e9eff3	161.7
-de/cinema-64-lauras-stern-4bb3f036	7.9
-de/cinemaxx-regensburg-titans-4d5c957f	10.6
-de/cinemaxx-titans-inherent-08f3a19c	12.3
-de/cineplex-neustadt-es-37a64e0d	16.3
-de/dammtor-titans-0bd19a4c	11.1
-de/hasetor-lichtspiele-scott-lila-63a6686f	4.0
-de/kinocenter-giessen-black-water-globale--0ea0f3bc	6.5
-de/lichtburg-filmpalast-legend-27439492	153.8
-de/mephisto-ulm-renoir-37df5b3b	12.2
-de/metropol-madoka-6a9b3bcc	8.3
-de/prager-frühling-spione-unter-uns-7e99fae2	3.1
-de/programmkino-lichtblick-e-v-buddies-69181215	7.9
-de/werkstattkino-camouflage-07fb3fab	7.4
-de/zeise-kinos-do-you-love-me-350d1711	3.2
+# balances. The MEDIAN of five Main runs' `cost:` lines (2026-12-31: 52823830879, 52828892941, 52840912915, 52874026545,
+# 52880927885; a slice's cost its parts' sum): one run's figure moves a slice by up to 40% (Torrington 272 -> 166 s,
+# Polar Express 487 -> 617 s), and the 2026-12-27 single-run file had the shards at 736 / 583 / 456 / 362 s of CPU in
+# #4312 where these medians cut them ~502 each (max 492-549 over the five runs). Refresh from several Main runs' `cost:`
+# lines when slices land; a slice not listed counts the median.
+de/abaton-de-gaulle-zeit-des-widerstands-57f4306b	10.8
+de/astor-grand-cinema-die-unbestechlichen-08fe5f0f	6.9
+de/bali-kino-geister-2e6e9eaa	9.2
+de/bambi-les-misérables-6d61222f	11.9
+de/burgtheater-ratzeburg-adventskino-der-grinch-05c3cfc6	16.5
+de/burgtheater-ratzeburg-carrie-best-of-cinema-19e9eff3	104.7
+de/cinema-64-lauras-stern-4bb3f036	4.1
+de/cinemaxx-regensburg-titans-4d5c957f	10.0
+de/cinemaxx-titans-inherent-08f3a19c	10.8
+de/cineplex-neustadt-es-37a64e0d	13.0
+de/dammtor-titans-0bd19a4c	7.7
+de/hasetor-lichtspiele-scott-lila-63a6686f	2.7
+de/kinocenter-giessen-black-water-globale--0ea0f3bc	6.2
+de/lichtburg-filmpalast-legend-27439492	100.1
+de/mephisto-ulm-renoir-37df5b3b	8.7
+de/metropol-madoka-6a9b3bcc	4.0
+de/prager-frühling-spione-unter-uns-7e99fae2	3.5
+de/programmkino-lichtblick-e-v-buddies-69181215	10.6
+de/werkstattkino-camouflage-07fb3fab	4.9
+de/zeise-kinos-do-you-love-me-350d1711	2.7
 pl/centrum-3d-przemyśl-dkf-zniknięcie-51cc6ab6	19.4
-pl/centrum-kultury-nowy-pafawag-festiwal-korelacje-zemsta-z-aut-0340ac9c	4.2
-pl/cinema-city-kinepolis-piesek-1d2222d6	4.3
+pl/centrum-kultury-nowy-pafawag-festiwal-korelacje-zemsta-z-aut-0340ac9c	4.3
+pl/cinema-city-kinepolis-piesek-1d2222d6	3.1
 pl/kino-kameralne-cafe-siostry-1972--3afdb8ca	3.2
-uk/-cbeebies-panto-2026-2c0694a1	19.6
-uk/chichester-ties-1231860f	1.7
-uk/film-theatre-leiston-disney-jr-cinema-club-2026-2145e0a1	12.1
-uk/gala-cinema-durham-it-s-nice-up-north-u-20th-anniversary-q-a-5e240fa9	7.4
-uk/halstead-alice-7289654b	122.4
-uk/halstead-cosi-49e45b97	100.7
-uk/halstead-swan-lake-64d7a829	112.2
-uk/nerve-centre-londonderry-the-ladykillers-039701b7	11.4
-uk/old-market-hall-shrewsbury-starlight-express-live-on-stage-6a5f8f29	113.7
-uk/plough-arts-centre-torrington-dracula-625b65d9	272.2
-uk/quad-derby-oxide-ghosts-the-brass-eye-tapes-q-a-18--7c64f181	10.6
-uk/radway-sidmouth-polar-express-10201e8e	486.6
-uk/rio-rocky-horror-08970d5d	3.3
-uk/savoy-doncaster-hocus-pocus-48e7a678	46.8
-uk/showcase-cinema-dudley-kabhi-khushi-15724aaf	23.8
-uk/the-cinema-campus-west-verity-0d6c386e	79.6
-uk/theatr-colwyn-who-s-afraid-of-virginia-woolf-15--635d90a9	299.2
-us/-nt-live-hamlet-7802e9fe	4.9
-us/-seventeen-23224b92	19.2
-us/parkway-drive-home-2abd6734	10.7
+uk/-cbeebies-panto-2026-2c0694a1	11.6
+uk/chichester-ties-1231860f	1.4
+uk/film-theatre-leiston-disney-jr-cinema-club-2026-2145e0a1	8.8
+uk/gala-cinema-durham-it-s-nice-up-north-u-20th-anniversary-q-a-5e240fa9	6.5
+uk/halstead-alice-7289654b	93.2
+uk/halstead-cosi-49e45b97	98.6
+uk/halstead-swan-lake-64d7a829	103.6
+uk/nerve-centre-londonderry-the-ladykillers-039701b7	10.2
+uk/old-market-hall-shrewsbury-starlight-express-live-on-stage-6a5f8f29	71.4
+uk/plough-arts-centre-torrington-dracula-625b65d9	221.1
+uk/quad-derby-oxide-ghosts-the-brass-eye-tapes-q-a-18--7c64f181	9.2
+uk/radway-sidmouth-polar-express-10201e8e	575.5
+uk/rio-rocky-horror-08970d5d	2.4
+uk/savoy-doncaster-hocus-pocus-48e7a678	21.1
+uk/showcase-cinema-dudley-kabhi-khushi-15724aaf	17.6
+uk/the-cinema-campus-west-verity-0d6c386e	70.7
+uk/theatr-colwyn-who-s-afraid-of-virginia-woolf-15--635d90a9	274.2
+us/-nt-live-hamlet-7802e9fe	4.5
+us/-seventeen-23224b92	19.4
+us/parkway-drive-home-2abd6734	7.5
