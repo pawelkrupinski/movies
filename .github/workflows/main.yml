@@ -40,12 +40,12 @@ env:
 #       its e2e (corpus) row builds both images)        │
 #   gates (t=0: which tiers changed since their   ──────┘
 #          last deploy; both publishes read it)
-#   kick-convergence (t=0, whether ci passes or not)
+#   kick-convergence (when ci ends, whether it passes or not)
 #
 # NOTHING SHIPS AFTER A RED ci (2026-10-22): the worker image and both publishes need BOTH `ci` and `gates`
 # and run only when both passed, instead of taking runners after the run is already lost.
-# `kick-convergence` is the one deliberate exception: it hangs off nothing, because convergence
-# builds and judges the commit itself and behind ci it started ~50 min later (see its note).
+# `kick-convergence` is the one deliberate exception: it needs ci but runs after a red one too, because convergence
+# builds and judges the commit itself (see its note).
 # (MainAfterRedCiSpec, KickConvergenceWiringSpec)
 #
 # ONE WORKFLOW, because there used to be three: this file plus
@@ -394,21 +394,18 @@ jobs:
                   job-status: ${{ job.status }}
 
 
-    # Kick the convergence suite off AT THE PUSH, behind nothing, never
-    # behind `ci`. Convergence builds and judges the commit itself; Main's tests add
-    # nothing to its answer. Hung off `ci`, a push whose Main run went red on an unrelated
-    # spec never dispatched at all: on 2026-10-15 the Arsenal client's push (f58b71add,
-    # 09:29 UTC) got its first convergence run at 11:08, after three cancelled and two red
-    # Main runs, while a landing waited on it. 65ed31dbf (2026-10-22) moved it behind
-    # `[ci, gates]` with the worker image; that put every dispatch ~50 min after the push,
-    # so it is back on `gates` alone (2026-10-23). The worker image and publishes still
-    # skip after a red ci (MainAfterRedCiSpec).
-    # NO `needs:` (2026-11-01): behind `gates` it was created after ci's second wave (the rows that need only
-    # `scope`, seconds in) had taken the account's 20 runners, and queued a median 1.8 min for one, then the
-    # suite's preflight queued again: every convergence row was created ~3 min after the push
-    # (docs/investigations/2026-11-01-twenty-runners.md). It reads nothing of gates'. At t=0 it is the 2nd
-    # main.yml job beside ci (CiRunnerBudgetSpec), holds its runner for seconds, and a row of ci's second
-    # wave waits those seconds instead.
+    # Kick the convergence suite off WHEN ci ENDS, red or green (`!cancelled()`): MAIN FIRST ON THE 20 RUNNERS
+    # (2026-12-31, the owner: "optimize build to reduce runtime to 10m"). The account runs 20 hosted jobs at once, ci
+    # alone fans out 21, and convergence plus the takes run it dispatches hold 12-20 more for ~30 min: kicked at t=0
+    # their rows took the runners ci's fan-out needed, and in 29 of 75 Main runs (2026-12-29..31) ci rows started
+    # 1-24 min late -- 26 of the 29 behind exactly these two workflows (probe: the jobs API over the runs started in each
+    # Main run's first minutes, runner_name "GitHub Actions *"; base: #4312, 52880927885, 6 of 13 jobs 5-7 min late,
+    # wall 21.4 min). Behind ci the two take what ci gives back, and their work is the same: the runners were saturated
+    # either way, so the verdict comes about as soon as before while Main's comes first.
+    # History: behind `ci` a red Main never dispatched (2026-10-15: 1 h 40 min to the Arsenal client's first convergence
+    # run) -- `!cancelled()` dispatches after a red ci too; behind `[ci, gates]` (65ed31dbf, 2026-10-22) every dispatch
+    # came ~50 min after the push, when ci took ~50 min; from 2026-11-01 to 2026-12-31 it hung off nothing, at t=0
+    # (docs/investigations/2026-11-01-twenty-runners.md), until ci's own fan-out grew to the account's 20.
     #
     # Two shapes this deliberately is not:
     #
@@ -425,19 +422,19 @@ jobs:
     #
     #  * Not after a deploy. Convergence never reads the deployed machines — every
     #    leg runs against its own MongoDB container and a recorded corpus — and
-    #    nothing gates a deploy on its result, so waiting for the (since removed) Fly
-    #    deploy legs only pushed a tens-of-minutes suite later into the window where the next push's
-    #    dispatch supersedes it. Starting with the legs is the earliest this commit's
-    #    answer can exist. (KickConvergenceWiringSpec)
+    #    nothing gates a deploy on its result, so waiting for the publishes would only
+    #    push the suite later. (KickConvergenceWiringSpec)
     #
     # Both suites' lanes are `cancel-in-progress: false` (identity-model-convergence.yml's
     # `concurrency:` block), so a run in flight always finishes and a dispatch queues
     # behind it, replacing only whatever was queued before. Two lanes, two dispatches:
     # the US runs the same leg from its own workflow.
     kick-convergence:
+        # `gates`, the plan (seconds, at t=0), for its `ship` answer: main only (WorkflowPlanSpec).
+        needs: [ ci, gates ]
         # A cancelled run dispatches nothing, and neither does a dispatch on a branch (a measurement of Main itself):
-        # convergence judges main's commits.
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        # convergence judges main's commits. A red ci or a failed tier gate still dispatches.
+        if: ${{ !cancelled() && needs.gates.outputs.ship == 'true' }}
         runs-on: ubuntu-26.04
         # Room for the dispatcher's worst case (scripts/lib/vcs/tool_dispatch.py): two rate-limit waits of up to 900 s each
         # (DISPATCH_RATE_LIMIT_MAX_WAIT) before its third attempt, plus the reads and checkout.

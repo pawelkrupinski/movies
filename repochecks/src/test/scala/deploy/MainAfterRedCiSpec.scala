@@ -10,8 +10,9 @@ import org.scalatest.matchers.should.Matchers
  *
  * Every job but `gates` (t=0), `kick-convergence` and the `old-ref-compile` row needs `ci`
  * and `gates`, directly or through a job that does, and carries no status function in its `if:`, so the implicit
- * `success()` skips it. `kick-convergence` is the deliberate exception: it hangs off nothing so convergence
- * starts at the push, red ci or not (KickConvergenceWiringSpec); behind `ci` it started ~50 min later. The old-ref
+ * `success()` skips it. `kick-convergence` is the deliberate exception: it needs `ci` (and the plan, `gates`) and runs when ci ends, red
+ * or not (`!cancelled()`), so a red ci still dispatches convergence and its rows never take ci's runners
+ * (KickConvergenceWiringSpec). The old-ref
  * compile (2026-11-21) is a test row that ships nothing: it needs `gates` alone (its plan) and no publish needs it, so a
  * red there is a gate red that holds no deploy.
  */
@@ -60,7 +61,7 @@ class MainAfterRedCiSpec extends AnyFlatSpec with Matchers {
   }
 
   "kick-convergence" should "not be skipped by a red ci" in {
-    needs(jobs("kick-convergence")) shouldBe Set.empty
-    jobIf("kick-convergence") shouldBe Seq("if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}")
+    needs(jobs("kick-convergence")) shouldBe Set("ci", "gates")
+    jobIf("kick-convergence") shouldBe Seq("if: ${{ !cancelled() && needs.gates.outputs.ship == 'true' }}")
   }
 }
