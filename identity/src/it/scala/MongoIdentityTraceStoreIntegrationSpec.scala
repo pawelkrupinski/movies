@@ -14,7 +14,7 @@ import models.{ListingKey, TmdbId}
 import scala.concurrent.Await
 import services.identity.measures.DecisionTrace
 
-/** The identity trace over Mongo: a listing's rules and a rule's listings are each one indexed read, a
+/** The identity trace over Mongo: a family's read is indexed, a
  *  family's replace drops its old traces, and the whole of it is one bulk write. */
 class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
@@ -24,7 +24,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
 
   private val Refused = DecisionTrace.Refusal("favoured-calibrated", "below the rating cut", Some(TmdbId(49258)), "26.6% < 40.0%")
 
-  "the trace store" should "answer a rule's listings and a film's listings' rules through its indexes, and replace a family's traces" in {
+  "the trace store" should "answer a rule's listings and a film's listings' rules, and replace a family's traces through its index" in {
     val client = MongoClient(mongoTarget.uri.value)
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "traces"))
     try {
@@ -45,20 +45,16 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       ids(Filters.equal("rules", "accept:imdb-suggested")) shouldBe Set(key(1), key(3)).map(ListingKey.serialised)
       // a film's listings, with their rules
       ids(Filters.equal("film", 101)) shouldBe Set(key(1), key(3)).map(ListingKey.serialised)
-      // each read uses an index, not a scan
-      Seq[(String, Any)]("rules" -> "accept:imdb-suggested", "film" -> 101, "family" -> "f1").foreach { case (field, value) =>
-        val plan = Await.result(c.find(Filters.equal(field, value)).explain[Document]().toFuture(), SpecTimeouts.Io).toJson()
-        withClue(s"$field: ")(plan should include ("IXSCAN"))
-      }
+      // the family read uses production's one index, not a scan (the rule, film and blocker ones are the mirror's: mirror-indexes.js)
+      withClue("family: ")(Await.result(c.find(Filters.equal("family", "f1")).explain[Document]().toFuture(), SpecTimeouts.Io).toJson() should include ("IXSCAN"))
       // each trace reads back whole: its evidence, and why a listing no rule took was refused, by each rule
       def stored(n: Int) = MongoIdentityTraceStore.decode(Await.result(c.find(Filters.equal("_id", ListingKey.serialised(key(n)))).head(), SpecTimeouts.Io).toBsonDocument)
       stored(1).evidence shouldBe Seq("director=same_person +4.22", "title=exact +1.50")
       stored(4).refusals shouldBe Seq(Refused)
-      // an unresolved listing keeps what it searched, the candidates it weighed and its blocker, through the sparse blocker index
+      // an unresolved listing keeps what it searched, the candidates it weighed and its blocker, by blocker
       stored(4).searched shouldBe Seq("title \"Film 4\": 0 film(s)")
       stored(6).candidates shouldBe Seq("9 2.4% rank 1 DENIED (x) 'Nine'")
       ids(Filters.equal("blocker", "veto:x")) shouldBe Set(ListingKey.serialised(key(6)))
-      withClue("blocker: ")(Await.result(c.find(Filters.equal("blocker", "veto:x")).explain[Document]().toFuture(), SpecTimeouts.Io).toJson() should include ("IXSCAN"))
       // a resolved listing carries no blocker field at all, so the sparse index holds only the unresolved
       Await.result(c.countDocuments(Filters.exists("blocker")).toFuture(), SpecTimeouts.Io) shouldBe 3L
       // re-resolving family f1 replaces its traces: listing 2 left it
