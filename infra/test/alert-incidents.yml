@@ -1706,3 +1706,29 @@ incidents:
     end: 2026-12-30T05:30:00Z
     grace: 10m
     expect_firing: [CinemaContentStaleVenuesGrowing]
+
+  - id: pl-kinopalacowe-cards-taken-over-by-kinomuza-2026-12-18
+    description: >-
+      pl's films drawing a kinopalacowe.pl poster went from 124 to 61 between 14Z and 23Z of 12-18 while kinomuza.pl went
+      from 23 to 93: Kino Muza, which ranks above Kino Pałacowe (Source.priority), listed the films Pałacowe was showing,
+      so its poster took their cards. poster_host="none" held at 35 and the films served at 1312-1330: no poster was lost.
+      The rule reads only whose poster a card draws, so a takeover looks like a scraper losing its posters to it; it ends
+      by itself when the 1d offset passes the change.
+    source: country_poster_host:web_films:max{country="pl"} 12-18T14Z..12-19T15Z and ALERTS{alertname="PosterHostLostFromServing",poster_host="kinopalacowe.pl"} 12-18T23:07Z..12-19T14:48Z (promtool tsdb dump of the backtest's local copy); movie_slots of the pl prod mirror 12-31, 38 of 38 Kino Pałacowe slots with a poster (Alert backtest #163)
+    start: 2026-12-18T22:30:00Z
+    end: 2026-12-19T14:50:00Z
+    grace: 10m
+    expect_firing: [PosterHostLostFromServing]
+
+  - id: pl-kinobulgarska-cards-taken-over-by-multikino-2026-12-29
+    description: >-
+      pl's films drawing a kinobulgarska19.pl poster went from 72 to 35 at 18Z of 12-29 while multikino.pl went from 315 to
+      363: Multikino published its new week (its first slots of Przez ścianę 16:43Z..18:02Z), and it ranks above Kino
+      Bułgarska 19. poster_host="none" held at 44: no poster was lost, the takeover of
+      pl-kinopalacowe-cards-taken-over-by-kinomuza-2026-12-18 again. The rule fired past the 12-30 00:00Z snapshot's end
+      and clears once the 1d offset passes the change (~12-30 18:00Z by the rule), this end.
+    source: country_poster_host:web_films:max{country="pl"} 12-29T10Z..12-30T00Z and ALERTS{alertname="PosterHostLostFromServing",poster_host="kinobulgarska19.pl"} 12-29T18:33Z.. (promtool tsdb dump of the backtest's local copy); movie_slots of the pl prod mirror 12-31, 21 of 21 Kino Bułgarska 19 slots with a poster (Alert backtest #163)
+    start: 2026-12-29T18:00:00Z
+    end: 2026-12-30T18:30:00Z
+    grace: 10m
+    expect_firing: [PosterHostLostFromServing]
