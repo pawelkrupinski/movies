@@ -294,7 +294,7 @@ def run_yielded(github: tool_github.GitHub, repo: str, run: Mapping[str, Any]) -
     return any(j.get("name") == "yielded" and j.get("conclusion") == "success" for j in jobs)
 
 
-NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.now(datetime.timezone.utc))
+NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.min.replace(tzinfo=datetime.timezone.utc))  # never yields
 
 
 
@@ -484,4 +484,5 @@ if __name__ == "__main__":
     repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
     sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
                   lambda: workflow_runs(github, repo), environment,
-                  Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run), NO_EDGES.now)))
+                  Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run),
+                        lambda: datetime.datetime.now(datetime.timezone.utc))))
