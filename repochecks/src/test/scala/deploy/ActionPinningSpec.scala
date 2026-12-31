@@ -100,4 +100,19 @@ class ActionPinningSpec extends AnyFlatSpec with Matchers {
       deprecated shouldBe empty
     }
   }
+
+  /** The Sync Bot App token is minted in ONE place, `.github/actions/sync-bot-token`: a workflow calling
+   *  create-github-app-token itself is a second copy of the block (it was eight, in seven workflows). */
+  "the Sync Bot App token" should "be minted only by the sync-bot-token composite action" in {
+    val direct = for
+      path <- RepoFile.ciFiles()
+      if !path.endsWith("sync-bot-token/action.yml")
+      if RepoFile.withoutComments(RepoFile.read(path)).contains("actions/create-github-app-token@")
+    yield path
+
+    withClue("use ./.github/actions/sync-bot-token, not create-github-app-token directly: ") {
+      direct shouldBe empty
+    }
+    RepoFile.read(".github/actions/sync-bot-token/action.yml") should include("actions/create-github-app-token@")
+  }
 }

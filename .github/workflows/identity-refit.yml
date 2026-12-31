@@ -243,7 +243,7 @@ jobs:
 
             # A fresh branch off main every run, never a force-push over a stale one --
             # see .github/actions/drop-bot-branch.
-            - uses: actions/create-github-app-token@v3
+            - uses: ./.github/actions/sync-bot-token
               if: steps.changed.outputs.kept == 'true'
               id: app-token
               with:

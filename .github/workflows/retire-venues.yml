@@ -113,7 +113,7 @@ jobs:
                   git push origin "$branch"
                   echo "name=$branch" >> "$GITHUB_OUTPUT"
 
-            - uses: actions/create-github-app-token@v3
+            - uses: ./.github/actions/sync-bot-token
               if: steps.retire.outputs.retired != '0'
               id: app-token
               with:

@@ -41,18 +41,18 @@ jobs:
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
         name: Scala Steward
         steps:
-            - uses: actions/create-github-app-token@v3
-              id: app-token
-              with:
-                  client-id: ${{ secrets.SYNC_PR_APP_ID }}
-                  private-key: ${{ secrets.SYNC_PR_APP_PRIVATE_KEY }}
-
             # coursier from the Actions cache, not GitHub's CDN on every run (Scala Steward #146: two 504s and the
             # action's "Unable to install coursier"): .github/actions/coursier-launcher
             # Main's tip, which Steward is about to clone: what workflows_moved.py compares with.
             - uses: actions/checkout@v5
               with:
                   ref: main
+
+            - uses: ./.github/actions/sync-bot-token
+              id: app-token
+              with:
+                  client-id: ${{ secrets.SYNC_PR_APP_ID }}
+                  private-key: ${{ secrets.SYNC_PR_APP_PRIVATE_KEY }}
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             - uses: ./.github/actions/job-telemetry
               with:

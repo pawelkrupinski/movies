@@ -68,7 +68,7 @@ jobs:
 
       # The Sync Bot App's token, for both PRs: one the job's GITHUB_TOKEN opened would fire no checks. A missing
       # App secret fails here, before the builds.
-      - uses: actions/create-github-app-token@v3
+      - uses: ./.github/actions/sync-bot-token
         id: app-token
         with:
           client-id: ${{ secrets.SYNC_PR_APP_ID }}
@@ -185,7 +185,7 @@ jobs:
         with:
           phase: start
           token: ${{ github.token }}
-      - uses: actions/create-github-app-token@v3
+      - uses: ./.github/actions/sync-bot-token
         id: app-token
         with:
           client-id: ${{ secrets.SYNC_PR_APP_ID }}

@@ -49,12 +49,13 @@ jobs:
                   sparse-checkout: |
                       scripts/ci
                       .github/actions/job-telemetry
+                      .github/actions/sync-bot-token
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             - uses: ./.github/actions/job-telemetry
               with:
                   phase: start
                   token: ${{ github.token }}
-            - uses: actions/create-github-app-token@v3
+            - uses: ./.github/actions/sync-bot-token
               id: app-token
               with:
                   client-id: ${{ secrets.SYNC_PR_APP_ID }}

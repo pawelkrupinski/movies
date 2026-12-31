@@ -1,0 +1,40 @@
+# Purpose: Mint the Kinowo Sync Bot GitHub App's installation token (a PR it opens starts CI; one the job's GITHUB_TOKEN opens does not)
+name: Sync Bot App token
+description: >-
+  Mints the Kinowo Sync Bot GitHub App's installation token. Every bot workflow
+  that pushes a branch or opens a PR uses it, since a PR opened with the job's
+  GITHUB_TOKEN starts no checks. A composite action cannot read `secrets`, so the
+  caller passes the two App secrets as inputs. Needs the repository checked out
+  (sparse-checkout of this directory is enough). See ActionPinningSpec.
+
+inputs:
+  client-id:
+    description: The App's client id (secrets.SYNC_PR_APP_ID)
+    required: true
+  private-key:
+    description: The App's private key (secrets.SYNC_PR_APP_PRIVATE_KEY)
+    required: true
+  owner:
+    description: Owner of the repositories the token covers (default - the current repository's owner)
+    required: false
+    default: ''
+  repositories:
+    description: Comma-separated repositories the token covers (default - the current repository)
+    required: false
+    default: ''
+
+outputs:
+  token:
+    description: The installation token
+    value: ${{ steps.mint.outputs.token }}
+
+runs:
+  using: composite
+  steps:
+      - id: mint
+        uses: actions/create-github-app-token@v3
+        with:
+            client-id: ${{ inputs.client-id }}
+            private-key: ${{ inputs.private-key }}
+            owner: ${{ inputs.owner }}
+            repositories: ${{ inputs.repositories }}

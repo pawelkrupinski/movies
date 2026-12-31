@@ -19,7 +19,7 @@ class RetireVenuesWorkflowSpec extends AnyFlatSpec with Matchers {
 
   "the PR step" should "open the PR with the Sync Bot App's token, since a GITHUB_TOKEN PR starts no CI" in {
     val open = workflow.linesIterator.dropWhile(!_.contains("name: Open the PR")).takeWhile(!_.contains("job-telemetry")).mkString("\n")
-    workflow should include("actions/create-github-app-token@")
+    workflow should include("uses: ./.github/actions/sync-bot-token")
     open should include("GH_TOKEN: ${{ steps.app-token.outputs.token }}")
     open should not include "github.token"
   }
