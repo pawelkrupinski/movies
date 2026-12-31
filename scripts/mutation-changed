@@ -1,3 +1,3 @@
 #!/bin/sh
 # Purpose: Mutation testing of only the production Scala files a range of main changed (Stryker4s on CI after landing; a report, never a gate)
-exec python3 -B "$(dirname "$0")/mutation_changed.py" "$@"
+exec python3 -B "$(dirname "$0")/mutation_changed_cli.py" "$@"

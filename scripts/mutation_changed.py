@@ -61,10 +61,9 @@ import mutation_tuning  # noqa: E402
 import mutation_yield  # noqa: E402
 from mutation_yield import Edges  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
-from processes import machine  # noqa: E402
-from seams.tool_files import Files, LocalDisk  # noqa: E402
-from tool_git import Git, GitRepo, SubprocessGitRepo  # noqa: E402
-from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from tool_git import GitRepo  # noqa: E402
+from tool_process import Command, Runner  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "mutation-changed.yml"
@@ -461,12 +460,3 @@ def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs
     print(f"usage: mutation-changed {' | '.join(COMMANDS)} (see {__file__})", file=sys.stderr)
     return 2
 
-
-if __name__ == "__main__":
-    environment = dict(machine.environment())
-    disk = Files(LocalDisk(), code_reports.TOOLS)
-    github = tool_github.GitHub.here(disk)
-    repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
-    sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
-                  lambda: workflow_runs(github, repo), environment,
-                  mutation_yield.live_edges(github, repo)))
