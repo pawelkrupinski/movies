@@ -57,6 +57,12 @@ name: Order independence
 # in order-verdict.json, a line a leg in the summary, and scala's reverse vs shuffled side by side.
 # The script self-tests under macOS's /bin/bash 3.2 left this workflow for tool-self-tests.yml's macOS job (on every
 # push touching the tools, and nightly in full): a red there is no order red.
+#
+# YIELDS to the weekly Code reports mutation run (the owner, 2026-12-31: a fortnightly run held both movies-measure runners
+# for hours while 25 mutation rows queued): while one is queued or running (younger than 48 h; the same rule as
+# mutation-changed.yml, scripts/mutation_yield.py) a due run skips every leg and its `yielded` job marks it UNTESTED, neither
+# red nor green. Code reports' completion then runs the catch-up (`workflow_run`), so no fortnight is lost and no
+# measure-lane work is queued behind the full run. A hand dispatch yields too unless `force` is true.
 on:
     schedule:
         - cron: '40 2 * * 1'
@@ -64,15 +70,25 @@ on:
     # runs come hours late, or not at all): treated as the schedule wherever this workflow branches on it.
     repository_dispatch:
         types: [scheduled-order-independence]
+    # A Code reports completion: the catch-up of a run that yielded (scripts/ci/order_yield.py), due only when one did.
+    workflow_run:
+        workflows: [Code reports]
+        types: [completed]
     workflow_dispatch:
         inputs:
             seed:
                 description: 'Order seed to replay (a number); empty draws a new one'
                 required: false
                 default: ''
+            force:
+                description: 'true: run even while a Code reports run is queued or running (empty: yield to it)'
+                required: false
+                type: string
+                default: ''
 
 permissions:
     contents: read
+    actions: read  # the plan lists Code reports' and its own earlier runs (scripts/ci/order_yield.py)
 
 
 env:
@@ -90,6 +106,7 @@ jobs:
         outputs:
             seed: ${{ steps.pick.outputs.seed }}
             due: ${{ steps.due.outputs.due }}
+            yield: ${{ steps.due.outputs.yield }}
         steps:
             - uses: actions/checkout@v5
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
@@ -104,24 +121,34 @@ jobs:
               # Assigned first: inside `echo "seed=$(...)"` a refusal's status is dropped and the
               # legs would run on an empty seed. (scripts/ci/order-seed-test.sh)
               run: seed=$(scripts/ci/order-seed.sh "$REQUESTED" "$GITHUB_RUN_ID"); echo "seed=$seed" >> "$GITHUB_OUTPUT"
-            # Every other week (the header): the run's own UTC date, read once here; a bad answer fails the plan, never a leg.
-            - name: Is this run due (every other week)
+            # Every other week, or a catch-up, or a yield to Code reports (the header): the run's own UTC date, read once
+            # here; a bad answer fails the plan, never a leg.
+            - name: Is this run due, and does it yield
               id: due
               env:
                   EVENT: ${{ github.event_name }}
+                  FORCE: ${{ inputs.force == 'true' && 'true' || 'false' }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   today=$(date -u +%F)
-                  due=$(scripts/ci/fortnightly.py "$EVENT" "$today")
-                  echo "due=$due" >> "$GITHUB_OUTPUT"
-                  if [ "$due" != true ]; then
-                      echo "Off week ($today): Order independence runs every other week (scripts/ci/fortnightly.py); nothing was tested." >> "$GITHUB_STEP_SUMMARY"
-                  fi
+                  scripts/ci/order_yield.py "$EVENT" "$today" "$FORCE" | tee -a "$GITHUB_OUTPUT"
+                  echo "Order independence plan for $today ($EVENT): see the due and yield lines above; nothing is tested unless due=true." >> "$GITHUB_STEP_SUMMARY"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
                   phase: finish
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
+
+    # A due run that left the movies-measure runners to a running Code reports run: UNTESTED (no leg ran, so order-verdict
+    # and the report stay out), made up by Code reports' completion.
+    yielded:
+        needs: seed
+        if: needs.seed.outputs.yield == 'true'
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 5
+        steps:
+            - run: echo "Code reports is running, so this run yielded the measure runners, UNTESTED (verdict yielded), and its completion runs the catch-up." >> "$GITHUB_STEP_SUMMARY"
 
     scala:
         # No `name:`: the default `scala (<order>)` is the same, and a job cancelled before it starts shows no raw template.
@@ -640,7 +667,7 @@ jobs:
     report:
         name: report (scheduled run)
         needs: [seed, scala, android, android-instrumented, swift, ios, order-verdict]
-        if: always() && !cancelled() && needs.seed.outputs.due != 'false' && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
+        if: always() && !cancelled() && needs.seed.outputs.due != 'false' && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || github.event_name == 'workflow_run')
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5
         permissions:

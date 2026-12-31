@@ -29,7 +29,8 @@ class JobTelemetryCoverageSpec extends AnyFlatSpec with Matchers {
     (".github/workflows/convergence-fill.yml", "countries")                   -> "echoes the input's country list as a matrix",
     (".github/workflows/identity-model-convergence.yml", "request-bisect")    -> "one `gh workflow run` of the bisect",
     (".github/workflows/library-parity.yml", "report")                        -> "echoes and tests the stages' results, seconds",
-    (".github/workflows/mutation-changed.yml", "yielded")                     -> "one summary line marking a pass that yielded to Code reports, seconds"
+    (".github/workflows/mutation-changed.yml", "yielded")                     -> "one summary line marking a pass that yielded to Code reports, seconds",
+    (".github/workflows/order-independence.yml", "yielded")                   -> "one summary line marking a run that yielded to Code reports, seconds"
   )
 
   private case class Job(path: String, name: String, body: String) {
