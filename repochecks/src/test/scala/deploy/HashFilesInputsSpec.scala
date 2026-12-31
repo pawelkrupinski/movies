@@ -2,10 +2,9 @@ package deploy
 
 import java.nio.file.{FileSystems, Files, Path, Paths}
 
-import scala.jdk.CollectionConverters.*
-
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.RepositoryFiles
 
 /**
  * A CACHE KEY'S `hashFiles(...)` INPUTS EXIST: GitHub hashes a path that matches nothing as nothing, so a renamed, moved
@@ -23,18 +22,16 @@ class HashFilesInputsSpec extends AnyFlatSpec with Matchers {
       HashFiles.findAllMatchIn(line).flatMap(call => Quoted.findAllMatchIn(call.group(1)).map(q => (at + 1, q.group(1))))
     }.toSeq
 
-  private lazy val tracked: Seq[Path] = {
+  private lazy val checkedOut: Seq[Path] = {
     val root = Paths.get(".")
-    val walk = Files.walk(root)
-    try walk.iterator().asScala.filter(Files.isRegularFile(_)).map(root.relativize).toList
-    finally walk.close()
+    RepositoryFiles.under(root)(_ => true).map(root.relativize)
   }
 
   private def matchesSomething(pattern: String): Boolean =
     if !pattern.exists("*?[{".contains(_)) then Files.exists(Paths.get(pattern))
     else {
       val matcher = FileSystems.getDefault.getPathMatcher(s"glob:$pattern")
-      tracked.exists(matcher.matches)
+      checkedOut.exists(matcher.matches)
     }
 
   "every workflow's hashFiles input" should "name a file or a glob that matches one" in {

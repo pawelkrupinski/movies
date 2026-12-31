@@ -1,12 +1,10 @@
 package deploy
 
-import testsupport.SourceTrees
+import testsupport.{RepositoryFiles, SourceTrees}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Paths}
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
 import scala.util.matching.Regex
 
 /**
@@ -109,13 +107,9 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
     else None
   }
 
-  private lazy val testFiles: Seq[(String, Language)] = Roots.filter(Files.isDirectory(_)).flatMap { root =>
-    Using.resource(Files.walk(root)) { paths =>
-      paths.iterator.asScala.filter(Files.isRegularFile(_))
-        .filterNot(path => path.iterator.asScala.exists(part => SkippedDirectories.contains(part.toString)))
-        .map(_.toString).toList
-    }
-  }.sorted.filterNot(_ == ThisSpec).flatMap(path => languageOf(path).map(path -> _))
+  private lazy val testFiles: Seq[(String, Language)] = Roots.filter(Files.isDirectory(_))
+    .flatMap(RepositoryFiles.under(_, SkippedDirectories)(_ => true)).map(_.toString)
+    .sorted.filterNot(_ == ThisSpec).flatMap(path => languageOf(path).map(path -> _))
 
   /** This spec quotes the very shapes it forbids, in its examples. */
   private val ThisSpec = "repochecks/src/test/scala/deploy/SharedMachineStateLintSpec.scala"

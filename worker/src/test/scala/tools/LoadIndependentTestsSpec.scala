@@ -2,10 +2,9 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.RepositoryFiles
 
-import java.nio.file.{Files, Path, Paths}
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
+import java.nio.file.{Path, Paths}
 import ratchets.testsupport.ThePoint.thePoint
 
 /**
@@ -203,11 +202,8 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
   }
 
   /** Every file under the repository whose name `wanted` picks, outside build output and installed packages. */
-  private def repoFiles(wanted: String => Boolean): Seq[Path] =
-    Using.resource(Files.walk(Paths.get("."))) { paths =>
-      paths.iterator.asScala.map(p => Paths.get(".").relativize(p))
-        .filter(p => wanted(p.getFileName.toString))
-        .filterNot(p => p.iterator.asScala.map(_.toString).exists(Set("node_modules", "target", ".git", ".claude")))
-        .toVector.sortBy(_.toString)
-    }
+  private def repoFiles(wanted: String => Boolean): Seq[Path] = {
+    val root = Paths.get(".")
+    RepositoryFiles.under(root)(file => wanted(file.getFileName.toString)).map(root.relativize)
+  }
 }

@@ -2,11 +2,9 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import testsupport.RepoRoot
+import testsupport.{RepoRoot, RepositoryFiles}
 
-import java.io.IOException
-import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.{FileVisitResult, Files, NoSuchFileException, Path, SimpleFileVisitor}
+import java.nio.file.{Files, Path}
 
 /**
  * Nothing reads `.env.local` any more. The file was deleted on 2026-10-09 after a credential
@@ -22,7 +20,7 @@ import java.nio.file.{FileVisitResult, Files, NoSuchFileException, Path, SimpleF
 class NoEnvLocalReadersSpec extends AnyFlatSpec with Matchers {
 
   private val Extensions = Seq(".scala", ".sbt", ".java", ".sh", ".py", ".ts", ".js", ".mjs", ".rb", ".yml", ".yaml", ".nix", ".tf")
-  private val SkippedDirectories = Set(".git", ".claude", "target", "node_modules", "build", ".build", ".gradle", "fixtures", ".bsp", ".metals", ".idea")
+  private val SkippedDirectories = RepositoryFiles.Generated ++ Set("build", ".build", ".gradle", "fixtures", ".bsp", ".metals", ".idea")
 
   /** file → why it may name the file in code. */
   private val Allowed: Map[String, String] = Map(
@@ -44,27 +42,8 @@ class NoEnvLocalReadersSpec extends AnyFlatSpec with Matchers {
     else "(?s)\"\"\".*?\"\"\"".r.replaceAllIn(text, found =>
       scala.util.matching.Regex.quoteReplacement(found.matched.filter(_ == '\n')))
 
-  /** The skipped directories are pruned, never entered: a build running beside this spec (Zinc
-   *  backing `classes` up into `classes.bak` and deleting it) changes `target` while it is walked,
-   *  and `Files.walk` then fails on an entry gone between listing and reading it. For the same
-   *  reason an entry that vanishes elsewhere is passed over rather than failing the walk. */
-  private def sources(root: Path): Seq[Path] = {
-    val found = Seq.newBuilder[Path]
-    Files.walkFileTree(root, new SimpleFileVisitor[Path] {
-      override def preVisitDirectory(dir: Path, attributes: BasicFileAttributes): FileVisitResult =
-        if dir != root && SkippedDirectories(dir.getFileName.toString) then FileVisitResult.SKIP_SUBTREE
-        else FileVisitResult.CONTINUE
-      override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
-        if attributes.isRegularFile && Extensions.exists(file.getFileName.toString.endsWith) then found += file
-        FileVisitResult.CONTINUE
-      }
-      override def visitFileFailed(file: Path, failure: IOException): FileVisitResult = failure match {
-        case _: NoSuchFileException => FileVisitResult.CONTINUE
-        case other                  => throw other
-      }
-    })
-    found.result()
-  }
+  private def sources(root: Path): Seq[Path] =
+    RepositoryFiles.under(root, SkippedDirectories)(file => Extensions.exists(file.getFileName.toString.endsWith))
 
   "the repository" should "have no code that reads .env.local" in {
     val root = RepoRoot.dir.toPath

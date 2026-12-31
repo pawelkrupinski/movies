@@ -29,6 +29,7 @@ object SourceTreeWalks {
     case InterpolatedPath  extends Rule("builds a source path by interpolation")
     case DeclaredByValue   extends Rule("declares source trees by anything but string literals")
     case RenamedDeclaration extends Rule("renames SourceTrees, which the build reads by its name")
+    case WholeRepositoryWalk extends Rule("walks the whole repository, the build output changing under it included: testsupport.RepositoryFiles")
   }
 
   final case class Offense(rule: Rule, line: Int, literal: String) {
@@ -43,6 +44,11 @@ object SourceTreeWalks {
   /** A call building or opening a path: what a tree's parts pass through. */
   private val PathCall = """(?:\bPaths\s*\.\s*get|\bPath\s*\.\s*of|\bFile|\bresolve|\bresolveSibling|\bfile|\bFiles\s*\.\s*\w+)\s*\(""".r
   private val Renamed = """\bSourceTrees\s*=>""".r
+
+  private val RepositoryRoot = """(?:(?:java\.nio\.file\.)?(?:Paths\s*\.\s*get|Path\s*\.\s*of)\(\s*"\.?"\s*\)|RepoRoot\.dir\.toPath)"""
+  /** `Files.walk` or `Files.find` over the repository root, named in the call or by a `val` above it. */
+  private val RootWalk =
+    raw"""(?s)\bFiles\s*\.\s*(?:walk|find)\(\s*$RepositoryRoot|\bval\s+(\w+)\b[^=\n]*=\s*$RepositoryRoot\s*\n.*?\bFiles\s*\.\s*(?:walk|find)\(\s*\1\s*[,)]""".r
 
   def offenses(text: String, rules: Set[Rule] = Rule.values.toSet): Seq[Offense] = {
     val code         = ReaderNames.code(text)
@@ -68,7 +74,9 @@ object SourceTreeWalks {
         Offense(Rule.DeclaredByValue, lineOf(open), text.substring(open + 1, close).trim)
     }
     val renamed = Renamed.findAllMatchIn(code).filter(_ => rules(Rule.RenamedDeclaration)).map(m => Offense(Rule.RenamedDeclaration, lineOf(m.start), "SourceTrees =>"))
-    (literals ++ byValue ++ renamed).sortBy(_.line)
+    val rootWalks = RootWalk.findAllMatchIn(text).filter(_ => rules(Rule.WholeRepositoryWalk))
+      .map(m => Offense(Rule.WholeRepositoryWalk, lineOf(m.end), text.substring(0, m.end).linesIterator.toSeq.last.trim))
+    (literals ++ byValue ++ renamed ++ rootWalks).sortBy(_.line)
   }
 
   /** Every test-side source: each module's spec, integration, page and fixture trees and the test-support modules. */
@@ -142,6 +150,13 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
     rulesOf("""import testsupport.{SourceTrees => Trees}""") shouldBe Seq(Rule.RenamedDeclaration)
   }
 
+  it should "refuse a walk of the whole repository, by the root itself or a value holding it" in {
+    rulesOf("""Using.resource(Files.walk(Paths.get(".")))(_.iterator)""") shouldBe Seq(Rule.WholeRepositoryWalk)
+    rulesOf("val root = Path.of(\"\")\nval walk = Files.walk(root)") shouldBe Seq(Rule.WholeRepositoryWalk)
+    rulesOf("val root = Path.of(\"\")\nval walk = Files.walk(root.resolve(\"scripts\"))") shouldBe empty
+    rulesOf("val root = Path.of(\"\")\nval walk = Files.walk(fixtures)") shouldBe empty
+  }
+
   it should "pass a declaration, a whole file path, and text that is no path" in {
     rulesOf("""val Main = SourceTrees("worker/src/main", "*/src/*/scala")""") shouldBe empty
     rulesOf("""SourceTrees.apply("worker/src/test")""") shouldBe empty
@@ -159,7 +174,8 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
       Rule.TreeFromParts      -> """Files.walk(Paths.get(module, "src"))""",
       Rule.InterpolatedPath   -> """val one = s"$module/src/main/A.scala";""",
       Rule.DeclaredByValue    -> """SourceTrees(roots*)""",
-      Rule.RenamedDeclaration -> """import testsupport.{SourceTrees => Trees}""")
+      Rule.RenamedDeclaration -> """import testsupport.{SourceTrees => Trees}""",
+      Rule.WholeRepositoryWalk -> """Files.walk(Paths.get("."))""")
     planted.keySet shouldBe Rule.values.toSet
     planted.foreach { case (rule, shape) =>
       withClue(s"$rule: ")(rulesOf(shape) shouldBe Seq(rule))
