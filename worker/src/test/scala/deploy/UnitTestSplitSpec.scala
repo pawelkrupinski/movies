@@ -134,7 +134,8 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-3").map(_("suites")) shouldBe Some("identity3")
     thePoint {
       second.intersect(third) shouldBe empty
-      (second ++ third) should contain theSameElementsAs parts
+      // the family convergence walk's second half rides identity2 (2026-12-31); its first half stays on `identity` by prefix
+      (second ++ third) should contain theSameElementsAs (parts :+ "services.identity.FamilyConvergenceSlicesPart2Spec")
     }
   }
 

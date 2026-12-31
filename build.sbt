@@ -306,7 +306,12 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
 // base: 52896614546 heavy2 14.9 min, identity 9.8; after: 52912645660 heavy2 9.2 min at 1,933 cpu-s, identity 13.2 at
 // 2,837, the new pole). So identity's two heaviest suites that are no walk move to the lightest shard rows: the drift model
 // (209 s) to heavy1 (1,558 cpu-s), the scoped projection equivalence (123 s) to heavy3 (1,450): ~2,300 cpu-s on identity,
-// ~1,900 / ~1,650 on heavy1 / heavy3 (probe and base as above: 52912645660; after: not yet measured).
+// ~1,900 / ~1,650 on heavy1 / heavy3 (probe and base as above: 52912645660; after: 52933393999-52974276695, 7 runs: `identity`
+// still the longest row in 5 of 7, 641-1,119 s at 1,883-4,053 busy cpu-s, the 7763 draw 1,119 s, the next row 563-704 s).
+// 2026-12-31 (last): the walk itself (~1,900 busy cpu-s, ~650 suite-s) is split in two halves by SliceParts' measured slice
+// cost: `identity` keeps the first beside drift shard 0, `identity2` (1,030-1,630 cpu-s, 364-547 s) takes the second, ~2,000 /
+// ~2,200 cpu-s (probe: the `ci-metrics-test-*` artifacts' series cpu_busy; base: the seven runs above, identity median 905 s;
+// after: not yet measured).
 lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet
 // Identity suites the catch-all `rest` row (CI's `worker`) runs instead: a drift-slice shard (IdentityDriftSlicesSpec).
 lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3Spec")
@@ -321,6 +326,7 @@ lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3S
 // suite-s, its sbt step 737 s; identity3 PM2 454 + PM1 411 + RSC3 298 = 1,163, 495 s), the best two-way cut: 1,590 / 1,596,
 // ~638 s of sbt each (probe and model as the heavy rows' above; base: 52880927885 737 s / 495 s; after: not yet measured).
 lazy val IdentitySecondRowSuites: Set[String] = Set(
+  "services.identity.FamilyConvergenceSlicesPart2Spec", // the family convergence walk's second half, the first stays on `identity`
   "services.identity.PopulationMonotonicityPart3Spec", "services.identity.PopulationMonotonicityPart4Spec",
   "services.identity.ReadSetClosurePart2Spec")
 lazy val IdentityThirdRowSuites: Set[String] = Set(

@@ -71,4 +71,14 @@ class RealFamilyPartsSpec extends AnyFlatSpec with Matchers {
     parts.flatMap(_.flippingHere).sortBy(_.toString) shouldBe whole.flippingHere.sortBy(_.toString)
     parts.foreach(p => p.testNames.exists(partLocal) shouldBe p.flippingHere.nonEmpty)
   }
+
+  "FamilyConvergenceSlices' two halves" should "walk every drift slice in exactly one half, each near an even share of the cost" in {
+    import FamilyConvergenceSlicesSpec.{All, Halves, slicesOf}
+    val halves = (1 to Halves).map(slicesOf)
+    halves.flatten.sortBy(_.toString) shouldBe All.sortBy(_.toString)
+    halves.foreach(_ should not be empty)
+    val load = halves.map(_.map(SliceParts.costOf).sum)
+    withClue(s"half costs ${load.map(l => f"$l%.0f").mkString(", ")}: ")(load.max should be <= load.sum / Halves * 1.15)
+    (new FamilyConvergenceSlicesPart1Spec).testNames.size + (new FamilyConvergenceSlicesPart2Spec).testNames.size shouldBe All.size
+  }
 }

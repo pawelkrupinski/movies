@@ -80,7 +80,7 @@ class WeightsTest(unittest.TestCase):
     # file's last refresh (11-04) predated it, FamilyConvergence and FamilyConvergenceSlices
     def test_the_identity_weights_name_every_spec_measured_at_a_minute_or_more(self):
         measured_long = [  # victoria-logs-ci, identity shard jobs 2026-11-10..18, median >= 60 s
-            "services.identity.FamilyIndexCompletenessPart1Spec", "services.identity.FamilyConvergenceSlicesSpec",
+            "services.identity.FamilyIndexCompletenessPart1Spec", "services.identity.FamilyConvergenceSlicesPart1Spec", "services.identity.FamilyConvergenceSlicesPart2Spec",
             "services.identity.FamilyConvergenceSpec", "services.identity.PopulationMonotonicityPart2Spec",
             "services.identity.ReadSetClosurePart2Spec", "scripts.IdentityDriftSlicesShard3Spec",
             "scripts.IdentityDriftSlicesSpec", "services.identity.agreement.IncrementalWholeEquivalenceSpec",

@@ -10,7 +10,8 @@ scripts.IdentityDriftSlicesShard1Spec	185
 services.identity.PopulationMonotonicityPart2Spec	171
 services.identity.PopulationMonotonicityPart1Spec	170
 scripts.IdentityDriftSlicesShard2Spec	169
-services.identity.FamilyConvergenceSlicesSpec	166
+services.identity.FamilyConvergenceSlicesPart1Spec	83
+services.identity.FamilyConvergenceSlicesPart2Spec	83
 services.identity.PopulationMonotonicityPart4Spec	146
 services.identity.FamilyIndexCompletenessPart1Spec	110
 services.identity.FamilyIndexCompletenessPart2Spec	110

@@ -276,7 +276,7 @@ class PlanTest(unittest.TestCase):
     AFTER_LANDING = ["services.identity.FamilyIndexCompletenessPart1Spec", "services.identity.FamilyIndexCompletenessPart4Spec",
                      "scripts.IdentityDriftSlicesSpec",
                      "scripts.IdentityDriftSlicesShard1Spec", "scripts.IdentityDriftSlicesShard2Spec",
-                     "scripts.IdentityDriftSlicesShard3Spec", "services.identity.FamilyConvergenceSlicesSpec",
+                     "scripts.IdentityDriftSlicesShard3Spec", "services.identity.FamilyConvergenceSlicesPart1Spec", "services.identity.FamilyConvergenceSlicesPart2Spec",
                      "services.identity.ReadSetClosurePart1Spec", "services.identity.ReadSetClosurePart2Spec",
                      "services.identity.ReadSetClosurePart3Spec", "services.identity.ReadSetClosurePart4Spec"]
 
