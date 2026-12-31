@@ -62,14 +62,12 @@ import mutation_yield  # noqa: E402
 from mutation_yield import Edges  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
-from seams.tool_clock import SystemClock  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_git import Git, GitRepo, SubprocessGitRepo  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "mutation-changed.yml"
-REPORTS_WORKFLOW = "code-reports.yml"
 # The files one run mutates at most (probe: this workflow's dispatch over a recent identity range, base: not yet measured).
 MAX_FILES = 12
 SURVIVING = ("Survived", "NoCoverage")
@@ -281,20 +279,6 @@ def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[s
     return answer if isinstance(answer, list) else None
 
 
-def reports_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
-    """The newest Code reports runs (any branch: a dispatch holds the lane too); None when gh could not list them."""
-    answer = github.json(["run", "list", "--repo", repo, "--workflow", REPORTS_WORKFLOW, "--limit", "10",
-                          "--json", "status,createdAt"], 60)
-    return answer if isinstance(answer, list) else None
-
-
-def run_yielded(github: tool_github.GitHub, repo: str, run: Mapping[str, Any]) -> bool:
-    """Whether the run's `yielded` job ran: it left its range to the next pass."""
-    answer = github.json(["run", "view", str(run.get("databaseId")), "--repo", repo, "--json", "jobs"], 60)
-    jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
-    return any(j.get("name") == "yielded" and j.get("conclusion") == "success" for j in jobs)
-
-
 NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.min.replace(tzinfo=datetime.timezone.utc))  # never yields
 
 
@@ -485,5 +469,4 @@ if __name__ == "__main__":
     repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
     sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
                   lambda: workflow_runs(github, repo), environment,
-                  Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run),
-                        lambda: datetime.datetime.fromtimestamp(SystemClock().wall(), datetime.timezone.utc))))
+                  mutation_yield.live_edges(github, repo)))
