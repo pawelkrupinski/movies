@@ -30,7 +30,7 @@ object RepositoryFiles {
       }
       override def visitFileFailed(file: Path, failure: IOException): FileVisitResult = failure match {
         case _: NoSuchFileException => FileVisitResult.CONTINUE
-        case other                  => throw other
+        case _                      => super.visitFileFailed(file, failure)
       }
     })
     found.result().sortBy(_.toString)
