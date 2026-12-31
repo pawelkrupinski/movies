@@ -1,13 +1,10 @@
 # Purpose: The rule by which the per-landing mutation pass yields the measure lane to a running Code reports run
-"""THE YIELD RULE (the owner, 2026-12-31): see scripts/mutation_changed.py plan. Pure decision plus its GitHub reads."""
+"""THE YIELD RULE (the owner, 2026-12-31): see scripts/mutation_changed.py plan. The pure decision; the GitHub reads live in mutation_changed.py."""
 from __future__ import annotations
 
 import datetime
 from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Sequence
 
-from vcs import tool_github
-
-REPORTS_WORKFLOW = "code-reports.yml"
 Runs = Callable[[], Optional[List[Dict[str, Any]]]]
 
 
@@ -25,25 +22,8 @@ def should_yield(reports_runs: Optional[Sequence[Mapping[str, Any]]], now: datet
     return any(r.get("status") in YIELD_STATUSES and young(r) for r in reports_runs or () if r.get("createdAt"))
 
 
-def reports_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
-    """The newest Code reports runs (any branch: a dispatch holds the lane too); None when gh could not list them."""
-    answer = github.json(["run", "list", "--repo", repo, "--workflow", REPORTS_WORKFLOW, "--limit", "10",
-                          "--json", "status,createdAt"], 60)
-    return answer if isinstance(answer, list) else None
-
-
-def run_yielded(github: tool_github.GitHub, repo: str, run: Mapping[str, Any]) -> bool:
-    """Whether the run's `yielded` job ran: it left its range to the next pass."""
-    answer = github.json(["run", "view", str(run.get("databaseId")), "--repo", repo, "--json", "jobs"], 60)
-    jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
-    return any(j.get("name") == "yielded" and j.get("conclusion") == "success" for j in jobs)
-
-
 class Edges(NamedTuple):
     """What the plan asks of GitHub and the clock beyond its own runs: Code reports' runs, whether a run yielded, now."""
     reports_runs: Runs
     yielded: Callable[[Mapping[str, Any]], bool]
     now: Callable[[], datetime.datetime]
-
-
-NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.now(datetime.timezone.utc))

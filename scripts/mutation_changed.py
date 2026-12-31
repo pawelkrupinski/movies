@@ -45,6 +45,7 @@ range is mutated whole, and one whose range only deleted lines is left out (noth
 from __future__ import annotations
 
 import argparse
+import datetime
 import difflib
 import json
 import os
@@ -58,7 +59,7 @@ import code_reports  # noqa: E402
 import mutation_narrowing  # noqa: E402
 import mutation_tuning  # noqa: E402
 import mutation_yield  # noqa: E402
-from mutation_yield import Edges, NO_EDGES  # noqa: E402
+from mutation_yield import Edges  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
@@ -67,6 +68,7 @@ from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "mutation-changed.yml"
+REPORTS_WORKFLOW = "code-reports.yml"
 # The files one run mutates at most (probe: this workflow's dispatch over a recent identity range, base: not yet measured).
 MAX_FILES = 12
 SURVIVING = ("Survived", "NoCoverage")
@@ -278,6 +280,24 @@ def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[s
     return answer if isinstance(answer, list) else None
 
 
+def reports_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
+    """The newest Code reports runs (any branch: a dispatch holds the lane too); None when gh could not list them."""
+    answer = github.json(["run", "list", "--repo", repo, "--workflow", REPORTS_WORKFLOW, "--limit", "10",
+                          "--json", "status,createdAt"], 60)
+    return answer if isinstance(answer, list) else None
+
+
+def run_yielded(github: tool_github.GitHub, repo: str, run: Mapping[str, Any]) -> bool:
+    """Whether the run's `yielded` job ran: it left its range to the next pass."""
+    answer = github.json(["run", "view", str(run.get("databaseId")), "--repo", repo, "--json", "jobs"], 60)
+    jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
+    return any(j.get("name") == "yielded" and j.get("conclusion") == "success" for j in jobs)
+
+
+NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.now(datetime.timezone.utc))
+
+
+
 def modified_ranges(git: GitRepo, base: str, head: str) -> Dict[str, Tuple[Range, ...]]:
     """The added or modified line ranges of each file the range modified (an added file is no entry: it is mutated whole)."""
     return {p: changed_ranges(git.show(base, p), git.show(head, p) or "") for p in git.changed(base, head, "M")}
@@ -464,4 +484,4 @@ if __name__ == "__main__":
     repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
     sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
                   lambda: workflow_runs(github, repo), environment,
-                  Edges(lambda: mutation_yield.reports_runs(github, repo), lambda run: mutation_yield.run_yielded(github, repo, run), NO_EDGES.now)))
+                  Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run), NO_EDGES.now)))
