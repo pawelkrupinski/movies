@@ -97,10 +97,11 @@ class ScriptSelfTestsRunInCiSpec extends AnyFlatSpec with Matchers {
     floor should include("needs.plan.outputs.run == 'true'")
   }
 
-  "tool-self-tests.yml" should "run every one of them nightly, on its own schedule, the push running only its floor scope" in {
+  "tool-self-tests.yml" should "run every one of them by dispatch only (no nightly since 2026-12-31), the push running only its floor scope" in {
     val on = RepoFile.block(RepoFile.read(".github/workflows/tool-self-tests.yml"), "on")
-    on should include("schedule:")
-    on should include("scheduled-tool-self-tests")
+    on should not include "schedule:"
+    on should not include "scheduled-tool-self-tests"
+    on should include("workflow_dispatch:")
   }
 
   it should "first give them GNU timeout, shellcheck and rsync 3, which the tools run with on Linux CI and the laptop" in {
