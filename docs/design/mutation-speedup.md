@@ -274,6 +274,7 @@ would have become a Timeout:
 Ten Survived mutants would read as detected, so the bound is off everywhere; where a factor would keep every status it saves
 nothing (identity-3, -5, -6: their Timeouts' covering tests already run near the global bound). identity-2of12 is the one row
 with both a saving and margin, 9%, about 5 min of a 1 h row: not worth a per-row setting.
+probe: each row's `mutant-timings.tsv` from full run 52637982434's artifacts (`gh run download 52637982434 -p 'mutation-report-*'`), the bound `3 x expected_ms + 5 s` replayed per mutant against its status; base: 2026-12-31, run 52637982434, the table above.
 
 **perTest coverage: off.** Its one pair (above) saved 4% of runner time, inside the noise between two default runs of the same
 shard (91.5 runner-min in the full run, 120.3 in 52613703559, 806 mutants each), and its initial run, each test alone, is
