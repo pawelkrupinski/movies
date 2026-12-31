@@ -117,6 +117,17 @@ class ContextTest(unittest.TestCase):
             self.runner.other.append(lambda c, sha=sha: tool_process.Captured(0, "", "") if c.argv[-1:] == [f"{sha}^{{commit}}"] else None)
         self.assertEqual((BASE, OTHER), rows.range_verdict(self.ctx, BASE, HEAD))
 
+    # 2026-12-31: the shared clone had become a partial one, where git asks the remote for a missing object: ~10 s a record
+    # whose commits are long gone, and every land lost its 900 s here
+    def test_a_record_s_commits_are_looked_for_in_this_clone_only_never_fetched(self) -> None:
+        self.patch_ids((BASE, HEAD, "p" * 40), (BASE, OTHER, "p" * 40))
+        self.files.write_text(f"{CACHE}/what-if-verdicts/{OTHER}-{BASE}.tsv", "")
+        rows.range_verdict(self.ctx, BASE, HEAD)
+        looked = [c for c in self.runner.commands if "cat-file" in c]
+        self.assertEqual([OTHER, BASE], [c[-1].removesuffix("^{commit}") for c in looked])
+        for command in looked:
+            self.assertIn("--no-lazy-fetch", command[:command.index("cat-file")])
+
     def test_an_asset_is_downloaded_once_into_the_cache_and_a_held_line_is_served_from_it(self) -> None:
         body = {"lines": ["pl\tdone"], "head": HEAD}
 

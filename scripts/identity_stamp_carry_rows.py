@@ -112,8 +112,9 @@ def verdict_records(ctx: Context) -> list[str]:
 
 
 def is_commit(ctx: Context, sha: str) -> bool:
+    """Whether this clone holds the commit: a partial clone asks the remote for a missing one, seconds each, unless told not to."""
     return bool(re.fullmatch(r"[0-9a-f]{40}", sha)) and \
-        ctx.git.ok("cat-file", "-e", f"{sha}^{{commit}}", quiet=True)
+        ctx.git.call("cat-file", "-e", f"{sha}^{{commit}}", quiet=True, options=("--no-lazy-fetch",)).code == 0
 
 
 def what_if_steps(ctx: Context, base: str, head: str, stamps: dict[str, dict[str, str]]) -> list[tuple[str, str, str, set[str]]]:
