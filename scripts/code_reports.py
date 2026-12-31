@@ -104,7 +104,7 @@ INTEGRATION_MODULES = ("common", "identity", "web", "worker")
 # common, scrapers, web and worker too (2026-12-31, Code reports 52637982434): common's one row took 323 of its 360 minutes
 # (both passes, 8869 operator mutants, 46% of the runner time in 41 Timeouts), and web and worker (18 and 45 thousand lines
 # against common's 36) never finished a row in any run; scrapers' one row took 98-193 min of the operator pass alone before
-# the method pass. Each shard is sized to about 2 h at common's rate, a third of the 360-minute ceiling.
+# the method pass. Each shard holds an equal share of its module's source bytes (mutation-shards.tsv).
 SHARDED_MODULES = {"common": 3, "identity": 12, "scrapers": 2, "web": 2, "worker": 4}
 # WHICH SHARD HOLDS WHICH SOURCE is pinned here (module, shard, path), generated once from the size balancing of 2026-12-28: size
 # balancing alone moved 21 of 24 files of identity's shard 2 between two weeks, so no shard's numbers compared across runs. A

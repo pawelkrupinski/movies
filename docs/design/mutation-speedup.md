@@ -90,6 +90,31 @@ probe: the step summaries and `report.json` statuses of the runs above (`gh run 
 base: 2026-12-29 run 52450709838, 643 s of sbt, 17 Killed; run 52445120944, 72.5 min mutant phase, 887 mutants
 after: 2026-12-29 run 52459803985, 140 s, 17 Killed identical; run 52458939704, 56.2 min but 39 statuses differ (rejected); run 52469695646, 23 sources compiled, 4 statuses differ (3 timeouts, 1 racy kill)
 
+## Why no full run finished (2026-12-31, run 52637982434)
+
+Dispatched 2026-12-29 23:35Z; after 35 h, 12 of 20 rows done. Three causes, each measured unless marked:
+
+- **Rows past their ceiling.** common's one row took 323 of its 360 minutes (method pass 139 min, operator pass 182 min;
+  8869 operator mutants, 41 Timeouts holding 46% of the row's 352 runner-minutes, 236-245 s each). web and worker never
+  finished a row in any of the 35 listed runs (worker is 45 thousand lines against common's 36), and a killed row writes no
+  report, so the gate could never read every module. Fixed: common, scrapers, web and worker are sharded 3, 2, 2 and 4
+  (`SHARDED_MODULES`, pinned in `mutation-shards.tsv`), each shard an equal share of its module's source bytes.
+- **Idle gaps, 8.4 h of the first 33 h.** ci-runner's scheduler journal for the longest, 19:48 -> 23:36Z: `STARVED measure:
+  ... held by cpu` (the measure cpuset busy past `cpu_start_below`) and `held by bitcashier saturated`, alternating, the
+  whole gap. In every gap other `movies-measure` jobs ran (Library parity, Ratchets results, Mutation of changed files,
+  Record scrape fixtures), and this run's rows carried no `movies-run-<id>` pin (dispatched before the pin landed), so a
+  freed runner went to whichever job GitHub picked. Runs dispatched since carry the pin, oldest run first; the CPU and
+  bitcashier holds are the host's policy (its config lives with the bitcashier infrastructure), not this workflow's.
+- **The lost row.** `mutation (http)` lost its runner at 04:15Z on 12-30: the scheduler's own runners all vanished between
+  its 04:15:18 and 04:15:48 ticks (`ours [...]` -> `ours []`, `stop []`), with the host at 18 of 32 cores busy and no OOM
+  line, 34 min after the host booted; inferred: a host-side restart of the runner containers, not CPU overload. agentctl
+  reruns a lost job, but read only each workflow's newest decided run, which a one-row dispatch created later always is.
+  Fixed in agentctl: a red run on main updated in the last 6 h is read for lost jobs too.
+
+probe: `gh api repos/<o>/<r>/actions/runs/<id>/jobs` (row times, runner names, labels); `journalctl -u movies-runner-scheduler` on ci-runner (STARVED lines)
+base: 2026-12-31, run 52637982434: 12 of 20 rows in 35 h, rows serial 7 min to 5.4 h, gaps 8.4 h, one row lost, no full run ever complete
+after: not yet measured (the next full run, 26 rows)
+
 ## The kept compile's cache entries are pruned (2026-12-29)
 
 `mutation-changed.yml` saved the kept mutated compile with `actions/cache@v5` under `stryker4s-compile-<os>-<run id>`: a new
