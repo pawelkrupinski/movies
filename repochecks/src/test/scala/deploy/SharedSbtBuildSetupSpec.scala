@@ -15,7 +15,6 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
   private val Adopters = Seq(
     ".github/workflows/identity-capture.yml",
     ".github/workflows/identity-refit.yml",
-    ".github/workflows/identity-decorations.yml",
     ".github/workflows/ci.yml",
     ".github/workflows/nightly-stress.yml"
   )
@@ -52,7 +51,7 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
    *  2026-10-24. The two other writers of the shared family hash the same set as the action, or one family has two
    *  definitions of its sources. */
   "every sbt-target-<os>- writer" should "hash every source directory a full build compiles" in {
-    Seq(".github/workflows/decoration-discovery.yml", ".github/workflows/country-fixture-artifact.yml").foreach { file =>
+    Seq(".github/workflows/decoration-discovery.yml").foreach { file =>
       withClue(s"$file: ") { RepoFile.read(file) should include(s"key: sbt-target-$${{ runner.os }}-$${{ $EverySource }}") }
     }
     val key = RepoFile.read("scripts/ci/sbt-sources-key.sh")
@@ -93,10 +92,6 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
     val stress = RepoFile.read(".github/workflows/nightly-stress.yml")
     stress should include("target-cache-restore-only: 'true'")
     stress should not include "target-cache-key"
-  }
-
-  "the decorations relearn" should "restore no build cache, as before the trio was shared" in {
-    RepoFile.read(".github/workflows/identity-decorations.yml") should include("target-cache: 'false'")
   }
 
   "a caller's own target-cache key" should "fall back only to the prefixes it names, never the shared family" in {

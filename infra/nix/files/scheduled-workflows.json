@@ -34,15 +34,6 @@
         "*-*-* 03:23:00 UTC"
       ]
     },
-    "country-fixture-artifact": {
-      "crons": [
-        "1 0 * * 1"
-      ],
-      "file": "country-fixture-artifact.yml",
-      "onCalendar": [
-        "Mon *-*-* 00:01:00 UTC"
-      ]
-    },
     "coupling-exemptions": {
       "crons": [
         "47 10 * * 1"
@@ -221,15 +212,6 @@
       "file": "scala-steward.yml",
       "onCalendar": [
         "*-*-* 06:00:00 UTC"
-      ]
-    },
-    "tool-self-tests": {
-      "crons": [
-        "29 17 * * *"
-      ],
-      "file": "tool-self-tests.yml",
-      "onCalendar": [
-        "*-*-* 17:29:00 UTC"
       ]
     }
   }

@@ -4,7 +4,7 @@ cinema scrape + the full enrichment cascade (TMDB -> IMDb -> Metacritic -> RT ->
 verify the capture is non-empty.
 
 Shared by two callers so a green local run is exactly what CI does:
-  - .github/workflows/country-fixture-artifact.yml -- the daily artifact job, which passes a zip target so the corpus
+  - (the daily artifact workflow was removed 2026-12-31) a CI caller passing a zip target so the corpus
     can be uploaded;
   - a local machine -- just run `.github/scripts/record_country_fixture.py` to drop a fresh capture under
     test/resources/fixtures/today/.

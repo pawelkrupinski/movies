@@ -742,8 +742,6 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
   it should "leave no reader of the tree assuming gzip" in {
     // hard-clusters.sh reads a recording through scripts/identity-tools's recording, i.e. identity-fetch-recording.sh
     RepoFile.read("scripts/hard-clusters.sh") should include("scripts/identity-tools recording")
-    // the decorations relearn reads one through identity-fetch-recording.sh itself
-    RepoFile.read(".github/workflows/identity-decorations.yml") should include("scripts/identity-fetch-recording.sh")
     Seq("scripts/identity_fetch_recording.py", "scripts/restore_country_corpus.py").foreach { file =>
       val text = RepoFile.read(file)
       withClue(s"$file: ")(text should include("unpack-fixture-archive.sh"))

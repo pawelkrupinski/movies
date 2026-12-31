@@ -46,9 +46,9 @@ on:
     # Warsaw is UTC+1 (CET) / UTC+2 (CEST); 23:01 UTC is the latest instant that is
     # still just-after-midnight Warsaw in winter, and lands 01:01 in summer. Both
     # are after midnight, so one plain cron covers the year with no DST gate — the
-    # same reasoning `country-fixture-artifact.yml` documents.
+    # same reasoning the removed country-fixture-artifact workflow documented.
     schedule:
-        # 23:31, not 23:01: `country-fixture-artifact.yml` once fired at 23:01 (now Monday 00:01),
+        # 23:31, not 23:01: the removed country-fixture-artifact workflow once fired at 23:01 (now Monday 00:01),
         # and both are multi-job live-recording workflows — running them in the same
         # minute put four heavyweight jobs on the pool at once, competing for the
         # same prod tunnel that is documented to wedge under load.

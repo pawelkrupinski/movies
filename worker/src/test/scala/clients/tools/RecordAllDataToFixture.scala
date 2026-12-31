@@ -70,7 +70,7 @@ final class RecordAllDataToFixture(
   fixtureRoot: _root_.settings.FixtureRoot = _root_.settings.FixtureRoot.RepositoryRelative
 ) extends TestWiring {
   // The fixture directory under test/resources/fixtures/ that this run writes into.
-  //   - country-fixture-artifact.yml leaves it at the default `today` (a fixed,
+  //   - the removed country-fixture-artifact workflow left it at the default `today` (a fixed,
   //     dateless directory the daily artifact + local sync key off).
   //   - refresh-fixtures.yml sets KINOWO_FIXTURE_DIR=<dd-MM-yyyy> to land the
   //     committed-snapshot corpus in a dated directory.

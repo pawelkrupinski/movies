@@ -35,7 +35,7 @@ class PaidEgressWorkflowSpec extends AnyFlatSpec with Matchers {
   "no CI workflow" should "be handed the Zyte key" in {
     val files = RepoFile.ciFiles()
     withClue("the sweep must see the workflows, or it would pass over nothing: ") {
-      files should contain allOf(".github/workflows/country-fixture-artifact.yml", ".github/workflows/filmweb-diff.yml")
+      files should contain allOf(".github/workflows/record-scrape-fixtures.yml", ".github/workflows/filmweb-diff.yml")
     }
     files.foreach(path => withClue(s"$path: ")(zyteEnvBlocks(RepoFile.read(path)) shouldBe empty))
   }
