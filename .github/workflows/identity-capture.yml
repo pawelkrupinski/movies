@@ -210,11 +210,6 @@ jobs:
             # and opens the PR, so Branch CI runs on it.
             # The local action needs a checkout; the real one below takes the token as its push credential.
             - uses: actions/checkout@v5
-              with:
-                  sparse-checkout: |
-                      scripts/ci
-                      .github/actions/job-telemetry
-                      .github/actions/sync-bot-token
             - uses: ./.github/actions/sync-bot-token
               id: app-token
               with:
