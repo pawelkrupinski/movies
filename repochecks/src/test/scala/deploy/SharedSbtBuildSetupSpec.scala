@@ -10,8 +10,7 @@ import org.scalatest.matchers.should.Matchers
  *  disk cache, because every workspace glob walks a restored enrichment tree of up to 127k files. */
 class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
   private val Action = ".github/actions/setup-sbt-build/action.yml"
-  private val EverySource = "hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', " +
-    "'**/src/test/**/*.scala', '**/src/fixtures/**/*.scala', '**/src/it/**/*.scala', '**/src/page/**/*.scala', 'web/src/main/resources/**')"
+  private val EverySource = "steps.sbt-key.outputs.full"
   private val Adopters = Seq(
     ".github/workflows/identity-capture.yml",
     ".github/workflows/identity-refit.yml",
@@ -54,9 +53,12 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
     Seq(".github/workflows/decoration-discovery.yml").foreach { file =>
       withClue(s"$file: ") { RepoFile.read(file) should include(s"key: sbt-target-$${{ runner.os }}-$${{ $EverySource }}") }
     }
+    Seq(Action, ".github/workflows/decoration-discovery.yml").foreach { file =>
+      withClue(s"$file: ") { RepoFile.read(file) should include("key=$(scripts/ci/sbt-sources-key.sh full)") }
+    }
     val key = RepoFile.read("scripts/ci/sbt-sources-key.sh")
     key should include("':(glob)**/src/fixtures/**/*.scala'")
-    key.linesIterator.find(_.trim.startsWith("e2e)")).getOrElse(fail("no e2e set")) should include("${common[@]}")
+    key.linesIterator.find(_.trim.startsWith("e2e|unit)")).getOrElse(fail("no e2e set")) should include("${common[@]}")
   }
 
   /** Heap is each sbt call's own `-J-Xmx`: one job's calls differ, so a job-wide input would change some. */
@@ -74,16 +76,16 @@ class SharedSbtBuildSetupSpec extends AnyFlatSpec with Matchers {
   "Main's sbt jobs" should "key a build-cache family each, no prefix of another's" in {
     val ci = RepoFile.read(".github/workflows/ci.yml")
     val unit = RepoFile.jobs(ci)("test")
-    unit should include("target-cache-key: sbt-target-unit-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', '**/src/test/**/*.scala', '**/src/fixtures/**/*.scala', 'web/src/main/resources/**') }}")
+    unit should include("target-cache-key: sbt-target-unit-${{ matrix.shard }}-${{ runner.os }}-${{ steps.sbt-key.outputs.unit }}")
     unit should include("sbt-target-unit-${{ matrix.shard }}-${{ runner.os }}-\n")
     unit should include("sbt-target-${{ runner.os }}-\n")
     unit should not include "sbt-target-${{ runner.os }}-unit-"
     unit should include("target-cache-exact-hit-is-current: 'true'")
     val android = RepoFile.jobs(ci)("mobile-local-server")
     android should include("java-version: 21")
-    android should include("target-cache-key: sbt-target-android-ls-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', '**/src/test/**/*.scala', '**/src/fixtures/**/*.scala', '**/src/page/**/*.scala', 'web/src/main/resources/**') }}")
+    android should include("target-cache-key: sbt-target-android-ls-${{ runner.os }}-${{ steps.sbt-key.outputs.android-ls }}")
     val integration = RepoFile.jobs(ci)("integration-test")
-    integration should include("target-cache-key: sbt-target-it-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', '**/src/test/**/*.scala', '**/src/fixtures/**/*.scala', '**/src/it/**/*.scala', 'web/src/main/resources/**') }}")
+    integration should include("target-cache-key: sbt-target-it-${{ runner.os }}-${{ steps.sbt-key.outputs.it }}")
     integration should include("sbt-target-it-${{ runner.os }}-\n")
     integration should include("target-cache-exact-hit-is-current: 'true'")
     val e2e = RepoFile.jobs(ci)("e2e")

@@ -64,6 +64,14 @@ class SbtCachePathsSpec extends AnyFlatSpec with Matchers {
     sbtCachePaths.collect { case (file, paths) if paths.contains("target") => file } shouldBe empty
   }
 
+  /** `**` walks every file of the workspace, on a busy ci-runner past `hashFiles`' 120 s even over a fresh checkout: the
+   *  identity refit's shard failed before it ran anything (run 52907125798), its key the shared action's default. */
+  "no cache key" should "hash a glob over the whole workspace, sbt's sources being keyed off git's index" in {
+    val workspaceGlob = """hashFiles\([^)]*'\*\*/""".r
+    workspaceGlob.findFirstIn("key: ${{ hashFiles('build.sbt', '**/src/main/**/*.scala') }}") should not be empty
+    workflows.filter(file => workspaceGlob.findFirstIn(RepoFile.withoutComments(RepoFile.read(file))).isDefined) shouldBe empty
+  }
+
   /** `hashFiles` walks and reads the workspace to hash the sources, 8.8 s of the US recording's
    *  setup even with its fixture tree staged outside the workspace (run 37111868620); git's index
    *  already holds each source's content hash. */

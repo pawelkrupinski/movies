@@ -84,6 +84,13 @@ runs:
       with:
         chrome-version: ${{ inputs.version }}
 
+    # Off git's index, never a hashFiles walk of the workspace (scripts/ci/sbt-sources-key.sh).
+    - name: Key the sbt build cache
+      id: sbt-key
+      shell: bash
+      run: |
+          key=$(scripts/ci/sbt-sources-key.sh page)
+          echo "page=$key" >> "$GITHUB_OUTPUT"
     - uses: ./.github/actions/sbt-target-cache
       with:
         # web/PageTest/test + FixtureServerMain → page scope (every module's
@@ -96,14 +103,13 @@ runs:
         # cache on a first miss so web+worker main come in warm. Mirrors the
         # `sbt-target-e2e-` split.
         #
-        # The test glob is per-module rather than `**/src/test/**` because that
-        # wildcard also matched `e2e/src/test`, which page tests never compile —
-        # e2e depends on web and worker, not the reverse. Every e2e-only commit
-        # therefore threw away every page-test shard's zinc state and made them
+        # The `page` set leaves out `e2e/src/test`, which page tests never compile —
+        # e2e depends on web and worker, not the reverse. With it, every e2e-only commit
+        # threw away every page-test shard's zinc state and made them
         # race the boot ceiling above from cold, which is exactly how the
         # 2026-07-28 failures happened. `worker/src/fixtures` stays in: PageTest
         # really does depend on it (`page->fixtures`).
-        key: sbt-target-page-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', 'common/src/test/**/*.scala', 'identity/src/test/**/*.scala', 'testkit/src/test/**/*.scala', 'web/src/test/**/*.scala', 'worker/src/test/**/*.scala', 'worker/src/fixtures/**/*.scala', '**/src/page/**/*.scala', 'web/src/main/resources/**') }}
+        key: sbt-target-page-${{ runner.os }}-${{ steps.sbt-key.outputs.page }}
         restore-keys: |
           sbt-target-page-${{ runner.os }}-
           sbt-target-${{ runner.os }}-

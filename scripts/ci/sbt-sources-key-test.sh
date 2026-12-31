@@ -51,6 +51,26 @@ echo 'object B' > "$work/repo/common/src/main/scala/A.scala" && scratch_git "$wo
 e2e2=$(key e2e)
 check "a main source moves both keys" "$([ "$e2e2" != "$e2e" ] && [ "$(key convergence)" != "$convergence" ] && echo moved)" moved
 
+# The sets the rows and the shared family key by: each moves on what its job compiles, and on nothing it does not.
+mkdir -p "$work/repo/e2e/src/test/scala"
+keys() { for name in unit it android-ls page full; do echo "$name=$(key "$name")"; done; }
+moved() { comm -13 <(sort <<< "$1") <(sort <<< "$2") | sed 's/=.*//' | tr '\n' ' '; }
+before=$(keys)
+echo 'object I2' > "$work/repo/worker/src/it/scala/I.scala" && scratch_git "$work/repo" add -A
+after=$(keys)
+check "an it source moves the it and the full key" "$(moved "$before" "$after")" "full it "
+before=$after
+echo 'object P2' > "$work/repo/web/src/page/scala/P.scala" && scratch_git "$work/repo" add -A
+after=$(keys)
+check "a page source moves the android-ls, page and full keys" "$(moved "$before" "$after")" "android-ls full page "
+before=$after
+echo 'object E' > "$work/repo/e2e/src/test/scala/E.scala" && scratch_git "$work/repo" add -A
+after=$(keys)
+check "an e2e test moves every key but the page one, whose job never compiles it" "$(moved "$before" "$after")" "android-ls full it unit "
+before=$after
+echo 'object A2' > "$work/repo/common/src/main/scala/A.scala" && scratch_git "$work/repo" add -A
+check "a main source moves every key" "$(moved "$before" "$(keys)")" "android-ls full it page unit "
+
 code=0; (cd "$work/repo" && "$script" nope > /dev/null 2>&1) || code=$?
 check "an unknown set is an error, never an empty key" "$code" 2
 

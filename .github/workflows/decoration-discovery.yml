@@ -88,9 +88,15 @@ jobs:
               shell: bash
               run: echo "$GITHUB_WORKSPACE/scripts/ci/sbt-guard" >> "$GITHUB_PATH"
 
+            # Off git's index, never a hashFiles walk of the workspace (scripts/ci/sbt-sources-key.sh).
+            - name: Key the sbt build cache
+              id: sbt-key
+              run: |
+                  key=$(scripts/ci/sbt-sources-key.sh full)
+                  echo "full=$key" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/sbt-target-cache
               with:
-                  key: sbt-target-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/plugins.sbt', '**/src/main/**/*.scala', '**/src/test/**/*.scala', '**/src/fixtures/**/*.scala', '**/src/it/**/*.scala', '**/src/page/**/*.scala', 'web/src/main/resources/**') }}
+                  key: sbt-target-${{ runner.os }}-${{ steps.sbt-key.outputs.full }}
                   restore-keys: |
                       sbt-target-${{ runner.os }}-
 
