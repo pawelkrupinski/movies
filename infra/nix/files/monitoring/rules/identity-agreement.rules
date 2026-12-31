@@ -22,7 +22,11 @@ groups:
     rules:
       # Each hour's median agreement phase per country and mode: what the regressions below compare with its own
       # week, read back through `quantile_over_time` (a histogram's quantile cannot be taken over 7 days of buckets
-      # directly without summing a week of rates at every evaluation).
+      # directly without summing a week of rates at every evaluation). Read back at a 5-minute resolution (`[7d:5m]`,
+      # 2016 points): the recording is written every 15 s, so a bare `[7d]` hands the quantile 40320 samples to copy and
+      # sort per series at every evaluation, and over the alert backtest's day windows these two alerts took 1000-1300 s
+      # each, half the run's query time (Alert backtest run 52754472602, 12-30). An hour's median moves too slowly for
+      # the 5-minute sampling to change the week's median (test_alert_rule_costs.py holds the form).
       - record: kinowo:identity_agreement_phase_seconds:p50_1h
         expr: histogram_quantile(0.5, sum by (country, mode, le) (rate(kinowo_worker_identity_agreement_phase_seconds_bucket[1h])))
       - record: kinowo:identity_agreement_phase_allocated_bytes:p50_1h
@@ -184,7 +188,7 @@ groups:
         expr: |
           (
             kinowo:identity_agreement_phase_seconds:p50_1h
-              > 2 * quantile_over_time(0.5, kinowo:identity_agreement_phase_seconds:p50_1h[7d])
+              > 2 * quantile_over_time(0.5, kinowo:identity_agreement_phase_seconds:p50_1h[7d:5m])
             and
             kinowo:identity_agreement_phase_seconds:p50_1h > 20
           )
@@ -213,7 +217,7 @@ groups:
         expr: |
           (
             kinowo:identity_agreement_phase_allocated_bytes:p50_1h
-              > 2 * quantile_over_time(0.5, kinowo:identity_agreement_phase_allocated_bytes:p50_1h[7d])
+              > 2 * quantile_over_time(0.5, kinowo:identity_agreement_phase_allocated_bytes:p50_1h[7d:5m])
             and
             kinowo:identity_agreement_phase_allocated_bytes:p50_1h > 2e9
           )

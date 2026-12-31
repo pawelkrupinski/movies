@@ -580,7 +580,8 @@ groups:
   # so a worker's rate is every thread's allocation -- the identity projections, the scrapes, the enrichment
   # -- and a copy per verdict shows in it long before the heap or the pause share move. Recorded per country over six hours,
   # so the alert reads its own 7-day median of it (`quantile_over_time` over the recording: a rate cannot be taken over a week
-  # of counters at each evaluation).
+  # of counters at each evaluation). Read at a 5-minute resolution (`[7d:5m]`): a bare `[7d]` of the 15-second recording is
+  # 40320 samples sorted per series at every evaluation (test_alert_rule_costs.py).
   - name: jvm-allocation-recorded
     rules:
       # The workers' alone: the counter is the web tier's too, so it is joined to the worker targets (the start time is the one
@@ -614,7 +615,7 @@ groups:
         expr: |
           (
             kinowo:worker_jvm_allocation_rate_bytes:6h
-              > 2 * quantile_over_time(0.5, kinowo:worker_jvm_allocation_rate_bytes:6h[7d])
+              > 2 * quantile_over_time(0.5, kinowo:worker_jvm_allocation_rate_bytes:6h[7d:5m])
             and
             kinowo:worker_jvm_allocation_rate_bytes:6h > 20e6
           )
