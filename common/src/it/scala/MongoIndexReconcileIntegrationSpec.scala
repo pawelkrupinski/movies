@@ -26,6 +26,9 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
       .map(index => index("name").asString.getValue -> index.get("unique").exists(_.asBoolean.getValue))
       .filterNot(_._1 == "_id_").sortBy(_._1)
 
+  private def ensureUnique(db: MongoDatabase, pause: Long => Unit = _ => ()): MongoIndex.Outcome =
+    MongoIndex.ensure(db, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", pause)
+
   private def ensure(db: MongoDatabase, options: IndexOptions): MongoIndex.Outcome =
     MongoIndex.ensure(db, Collection, Indexes.ascending("a"), options, "reconcile-spec", _ => ())
 
@@ -121,7 +124,7 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
   "an index whose existing twin cannot be listed" should "be logged at ERROR, saying the conflicting index could not be read" in withDatabase("index-unreadable-log") { db =>
     existing(db, Indexes.ascending("a"), IndexOptions())
     withFailing(db, _ == "listIndexes", new com.mongodb.MongoException("listIndexes boom")) { faulty =>
-      val lines = errorsOf(MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()))
+      val lines = errorsOf(ensureUnique(faulty))
       lines shouldBe Seq(s"reconcile-spec: index `a_1` on ${db.name}.$Collection conflicts with an existing one, which could not be read: listIndexes boom")
     }
   }
@@ -131,7 +134,7 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
     val denied = new com.mongodb.MongoCommandException(
       org.bson.BsonDocument.parse("""{"ok": 0, "code": 13, "errmsg": "not authorized on db to execute command collMod"}"""), new com.mongodb.ServerAddress())
     withFailing(db, _ == "runCommand", denied) { faulty =>
-      val lines = errorsOf(MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()))
+      val lines = errorsOf(ensureUnique(faulty))
       lines shouldBe Seq(s"reconcile-spec: cannot convert `a_1` on ${db.name}.$Collection to unique — this credential may not run collMod (`readWrite` does not grant it). " +
         s"The non-unique index is kept; grant collMod on ${db.name} or run the two collMods by hand.")
     }
@@ -140,25 +143,27 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
   "a conversion to unique the server fails for another reason" should "be logged at ERROR with the server's message, the plain index kept" in withDatabase("index-conversion-failed-log") { db =>
     existing(db, Indexes.ascending("a"), IndexOptions())
     withFailing(db, _ == "runCommand", new com.mongodb.MongoException("collMod boom")) { faulty =>
-      val lines = errorsOf(MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()))
+      val lines = errorsOf(ensureUnique(faulty))
       lines shouldBe Seq(s"reconcile-spec: converting `a_1` on ${db.name}.$Collection to unique failed; the non-unique index is kept: collMod boom")
       indexes(db) shouldBe Seq("a_1" -> false)
     }
   }
 
+  private def racedCollMod = new com.mongodb.MongoCommandException(
+    org.bson.BsonDocument.parse("""{"ok": 0, "code": 125, "errmsg": "modified by another thread"}"""), new com.mongodb.ServerAddress())
+
   // A conversion two pods race: the loser's collMod answers CommandFailed (125) while the winner's lands. The spec plays the winner
   // in the pause between the loser's attempts, so the loser's next failure finds the index unique and counts as done.
   "a conversion to unique another pod wins while this one is paused" should "end converted, not failed" in withDatabase("index-raced-won") { db =>
     existing(db, Indexes.ascending("a"), IndexOptions())
-    val raced = new com.mongodb.MongoCommandException(
-      org.bson.BsonDocument.parse("""{"ok": 0, "code": 125, "errmsg": "modified by another thread"}"""), new com.mongodb.ServerAddress())
+    val raced = racedCollMod
     val otherPodConverts: Long => Unit = _ => {
       val collMod = (flag: String) => Await.result(db.runCommand(Document("collMod" -> Collection,
         "index" -> Document("name" -> "a_1", flag -> true))).toFuture(), SpecTimeouts.Io)
       collMod("prepareUnique"); collMod("unique"); ()
     }
     withFailing(db, _ == "runCommand", raced) { faulty =>
-      MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", otherPodConverts) shouldBe
+      ensureUnique(faulty, otherPodConverts) shouldBe
         MongoIndex.Outcome.ConvertedToUnique
     }
     indexes(db) shouldBe Seq("a_1" -> true)
@@ -194,13 +199,12 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
   "a conversion whose race cannot be settled because the indexes cannot be read" should "read the index as not unique yet and end not in place" in
     withDatabase("index-raced-unreadable") { db =>
       existing(db, Indexes.ascending("a"), IndexOptions())
-      val raced = new com.mongodb.MongoCommandException(
-        org.bson.BsonDocument.parse("""{"ok": 0, "code": 125, "errmsg": "modified by another thread"}"""), new com.mongodb.ServerAddress())
+      val raced = racedCollMod
       val listings = new java.util.concurrent.atomic.AtomicInteger(0)
       // the first listIndexes is the reconcile's; every later one is the race check's
       val failing: String => Boolean = name => name == "runCommand" || (name == "listIndexes" && listings.incrementAndGet() > 1)
       withFailing(db, failing, raced) { faulty =>
-        MongoIndex.ensure(faulty, Collection, Indexes.ascending("a"), IndexOptions().unique(true), "reconcile-spec", _ => ()) shouldBe
+        ensureUnique(faulty) shouldBe
           MongoIndex.Outcome.NotInPlace(raced.getMessage)
       }
       indexes(db) shouldBe Seq("a_1" -> false)
