@@ -207,7 +207,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     jobs.size should be > 60
     withClue("off ci-runner: ")(jobs.filterNot((j, l) => NeedsHosted(j) || onCiRunner(l)) shouldBe empty)
     withClue("needs a hosted machine: ")(jobs.filter((j, _) => NeedsHosted(j)).filterNot((_, l) => Hosted(l)) shouldBe empty)
-    // the recording's and the verify's convergence legs: measurement slots
+    // the recording's and the verify's convergence legs: measurement slots (the recording's in the lane its plan names)
     for f <- Seq("record-scrape-fixtures.yml", "verify-scrape-recording.yml") do {
       val runner = RepoFile.block(RepoFile.jobs(yml(f))("preflight"), "outputs").linesIterator.map(_.trim)
         .collectFirst { case l if l.startsWith("runner:") => l.drop("runner:".length).trim }.get
@@ -217,14 +217,16 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
 
   /** Record scrape fixtures #198 (run 44423518717): the UK order-independence row, which waits for the corpus its own
    *  convergence row uploads, took a movies-measure runner at 00:10Z while that convergence row waited until 01:41Z, and
-   *  idled until its wait failed. The owner (2026-11-19): a consumer lane just below movies-measure. */
-  "a recording's consumer rows" should "queue in the consumer lane, below the convergence row whose upload they wait for" in {
-    val record = labels("record-scrape-fixtures.yml", ctx(RunnerLabel.Main).copy(steps = Map("lane.label" -> "movies-consumer")))
+   *  idled until its wait failed. The owner (2026-11-19): a consumer lane just below its producer's. The legs feed the gate's
+   *  hermetic pair, so they ask for movies-stage (lane-policy.tsv): #303's waited 4 h on movies-measure, none started. */
+  "a recording's rows" should "queue in the stage lane, its consumer rows in the lane below" in {
+    val record = labels("record-scrape-fixtures.yml", ctx(RunnerLabel.Main).copy(
+      steps = Map("lane.label" -> "movies-consumer", "producer-lane.label" -> "movies-stage")))
     val phases = record.filter((job, _) => job.endsWith("]"))
     phases should not be empty
-    all(phases.filter((job, _) => job.endsWith("[convergence]")).values) shouldBe "movies-measure"
+    all(phases.filter((job, _) => job.endsWith("[convergence]")).values) shouldBe "movies-stage"
     all(phases.filter((job, _) => job.endsWith("[order-independence]")).values) shouldBe "movies-consumer"
-    // where ci-runner's scheduler serves no consumer lane, measure-lane.sh writes movies-measure: the row still runs
+    // where ci-runner's scheduler serves neither lane, measure-lane.sh writes movies-measure: the rows still run
     all(labels("record-scrape-fixtures.yml", ctx(RunnerLabel.Main)).filter((job, _) => job.endsWith("]")).values) shouldBe
       "movies-measure"
   }

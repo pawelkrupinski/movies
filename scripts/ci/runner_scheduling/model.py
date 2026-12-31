@@ -28,13 +28,13 @@ LABELS = {"check": "movies-check", "measure": "movies-measure", "light": "movies
 STAGE_LANE = "movies-stage"
 # THE CONSUMER LANE (the owner, 2026-11-19): a row that waits for an artifact another row of its run uploads -- Record's
 # order-independence rows, which replay the corpus their convergence row records -- asks for movies-consumer, just below
-# movies-measure, so a free measure start goes to the producer first. Record scrape fixtures #198's UK order row took a
+# its producer's lane, so a free measure start goes to the producer first. Record scrape fixtures #198's UK order row took a
 # movies-measure runner at 00:10Z while its convergence row waited until 01:41Z, and idled until its bound failed it.
-# It yields to the measurements queued with it or before it, its producer among them, never to those queued LATER
-# (jobs.consumers_turn): Record scrape fixtures #301's UK order row, the oldest measurement queued from 2026-12-30 02:34Z
-# on, was passed over for every newer one until GitHub cancelled it after 24 h.
+# The producer asks for movies-stage since 2026-12-31 (lane-policy.tsv), so the consumer lane sits above movies-measure:
+# below it, Record scrape fixtures #301's UK order row was passed over for every optional measurement until GitHub cancelled
+# it after 24 h. A producer that did queue on movies-measure still goes first (jobs.producer_waits).
 CONSUMER_LANE = "movies-consumer"
-MEASURE_LANES = ("movies-red-fix", "movies-landing", STAGE_LANE, LABELS["measure"], CONSUMER_LANE, "movies-explore")
+MEASURE_LANES = ("movies-red-fix", "movies-landing", STAGE_LANE, CONSUMER_LANE, LABELS["measure"], "movies-explore")
 EXPLORE_LANE = MEASURE_LANES[-1]
 # The extra label a light runner of a scheduler serving the lanes registers: a workflow's plan job, on a light runner,
 # asks for a lane only where its own RUNNER_LABELS name this (a lane no scheduler serves would wait forever).
@@ -60,7 +60,7 @@ PIN_PREFIX = "movies-run-"
 # The measure lanes on a landing's path (a gate-red fix's rows, a landing check's): served ahead of a borrowed check.
 # The optional ones are not (the owner, 2026-11-17, "A3"): a landing check borrows ahead of them, and of the explorers'.
 LANDING_MEASURE_LANES = MEASURE_LANES[:2]
-OPTIONAL_MEASURE_LANES = (STAGE_LANE, LABELS["measure"], CONSUMER_LANE)
+OPTIONAL_MEASURE_LANES = (STAGE_LANE, CONSUMER_LANE, LABELS["measure"])
 CLASS_OF = {label: cls for cls, label in LABELS.items()} | {lane: cls for cls, order in LANES.items() for lane in order}
 # The limits that hold a measurement, in whole jobs (Decision.limits; the other entries there only explain them).
 ADMISSION_LIMITS = ("memory", "slice", "caps", "cpu", "slots", "peak")
@@ -130,8 +130,8 @@ class Config:
     # holds it (Scala Steward #145, 2026-11-08: an hour queued on movies-measure, its stuck red naming no cause)
     starve_report_seconds: int = 900
     # jobs GitHub created at most this far apart count as queued together: a consumer row and its producer, two rows of
-    # one matrix, are created within a second or two (jobs.consumers_turn)
-    queued_together_seconds: int = 60
+    # one matrix, are created within a second or two; the run dispatched just before theirs is not (jobs.producer_waits)
+    queued_together_seconds: int = 10
     tick_seconds: int = 30
     # while a check is queued: a tick this often, so a check job waits less for the scheduler to see it (half a tick on
     # average); the other ticks list only ETag-cached pages (free)

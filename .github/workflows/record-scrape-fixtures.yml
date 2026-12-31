@@ -116,10 +116,13 @@ jobs:
             # pair, and `Identity CI staleness` says so once a pair is 10 days old; the legs never pin.
             pin-hermetic: ${{ (github.event_name == 'workflow_dispatch' && inputs.pin-hermetic == true) || (github.event_name != 'workflow_dispatch' && steps.weekly.outputs.window == 'true') }}
             # The capture's legs on ci-runner's measurement slots (the owner, 2026-11-06: off main's critical path, so
-            # off GitHub's 20); ubuntu-22.04 (mongod's kernel, MongoServerVersionParitySpec) while ci-runner is off.
-            runner: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}
+            # off GitHub's 20), in the lane of what feeds a gate, movies-stage (scripts/ci/lane-policy.tsv): the recording is
+            # what the hermetic legs and the live drift check read. On movies-measure #303's legs waited 4 h, none started,
+            # behind mutation shards and later pushes' reports. movies-measure where the scheduler serves no such lane;
+            # ubuntu-22.04 (mongod's kernel, MongoServerVersionParitySpec) while ci-runner is off.
+            runner: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (steps.producer-lane.outputs.label || 'movies-measure') || 'ubuntu-22.04' }}
             # The UK's order-independence row CONSUMES the corpus its convergence row uploads: it asks for ci-runner's
-            # consumer lane, just below movies-measure, so a free measure start goes to that convergence row first (the
+            # consumer lane, just below that row's movies-stage, so a free measure start goes to the convergence row first (the
             # owner, 2026-11-19: Record scrape fixtures #198's order row took a runner at 00:10Z, its convergence row
             # only at 01:41Z, and it idled until its wait failed). movies-measure where the scheduler serves no such lane.
             consumer-runner: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (steps.lane.outputs.label || 'movies-measure') || 'ubuntu-22.04' }}
@@ -147,6 +150,9 @@ jobs:
               run: |
                   day_hour=$(date -u +%u%H)
                   if [ "$day_hour" -ge 712 ] || [ "$day_hour" -lt 112 ]; then echo "window=true" >> "$GITHUB_OUTPUT"; else echo "window=false" >> "$GITHUB_OUTPUT"; fi
+            - name: Which measure lane do the recording's legs queue in?
+              id: producer-lane
+              run: scripts/ci/measure-lane.sh stage >> "$GITHUB_OUTPUT"
             - name: Which measure lane does a consumer row queue in?
               id: lane
               run: scripts/ci/measure-lane.sh consumer >> "$GITHUB_OUTPUT"

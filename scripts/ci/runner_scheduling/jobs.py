@@ -27,11 +27,10 @@ def uncovered(queue: List[Queued], waiting: List[Tuple[str, str]]) -> List[Queue
     return out
 
 
-def consumers_turn(cfg: Config, consumers: List[Queued], measurements: List[Queued]) -> bool:
-    """Whether the oldest of `consumers` goes ahead of `measurements` (both oldest first): every one of them was queued
-    more than `queued_together_seconds` after it, so its producer, queued with it, has its runner already."""
-    return bool(consumers and measurements
-                and measurements[0].created - consumers[0].created > cfg.queued_together_seconds)
+def producer_waits(cfg: Config, consumers: List[Queued], measurements: List[Queued]) -> bool:
+    """Whether a measurement queued together with the oldest of `consumers`, so maybe its producer, still waits for a
+    runner: the consumer started now would idle until its wait for the producer's upload fails."""
+    return any(abs(m.created - consumers[0].created) <= cfg.queued_together_seconds for m in measurements)
 
 
 def queued_for(inst: Instance, demand: Dict[str, int], queue: List[Queued]) -> int:

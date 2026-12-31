@@ -38,7 +38,7 @@ check "a consumer row asks for the consumer lane where the scheduler serves it" 
 check "...and movies-measure where it serves the older lanes only" "label=movies-measure" "$(lane "movies,$marker,$stage_marker" consumer)"
 check "an unknown lane is a usage error" "2" "$(lane "movies,$marker" urgent > /dev/null; echo $?)"
 # the labels are the scheduler's own: a lane it starts runners for is a lane this can name
-check "every lane this names is one the scheduler starts runners for" "movies-red-fix movies-landing movies-stage movies-measure movies-consumer movies-explore" \
+check "every lane this names is one the scheduler starts runners for" "movies-red-fix movies-landing movies-stage movies-consumer movies-measure movies-explore" \
   "$(python3 -c "import sys; sys.path.insert(0, '$REPO_ROOT/scripts/ci'); import runner_scheduling as r; print(' '.join(r.MEASURE_LANES))")"
 
 spec_summary

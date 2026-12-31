@@ -932,34 +932,26 @@ class MeasureLanesTest(unittest.TestCase):
 
     # Record scrape fixtures #198 (run 44423518717): the UK order-independence row, which waits for the corpus its own
     # convergence row uploads, took a movies-measure runner at 00:10Z while that convergence row waited until 01:41Z,
-    # and idled until its 1800-s queued bound failed it. The owner: a consumer lane just below movies-measure.
-    def test_a_consumer_row_takes_a_runner_only_after_every_optional_measurement_its_producer_queues_among(self):
-        d = rs.decide(rs.Config(max_slots=1, check_lane_jobs=0), IDLE, queued(measure=2), [], NOW, ROOMY,
-                      {"movies-consumer": 1, "movies-measure": 1})
-        self.assertEqual(dict(d.labels), {1: "movies-measure"})
-        d = rs.decide(rs.Config(max_slots=1, check_lane_jobs=0), IDLE, queued(measure=2), [], NOW, ROOMY,
-                      {"movies-consumer": 1, "movies-explore": 1})
-        self.assertEqual(dict(d.labels), {1: "movies-consumer"})
-
-    # Record scrape fixtures #301 (run 52639613872): its UK order row, queued 2026-12-29 23:46:34Z, was the oldest
-    # measurement queued from 02:34Z on and never started: every start went to a movies-measure job queued hours later,
-    # until GitHub cancelled it after 24 h, the recording with it.
+    # and idled until its 1800-s queued bound failed it. The owner: a consumer lane just below its producer's.
+    # Record scrape fixtures #301 (run 52639613872): its UK order row, below movies-measure then, never started: every
+    # start went to an optional measurement, until GitHub cancelled it after 24 h, the recording with it.
     def next_measure_lane(self, *queue):
         d = rs.decide(rs.Config(max_slots=1, check_lane_jobs=0), IDLE, queued(measure=len(queue)), [], NOW, ROOMY,
                       queue=list(queue))
         return dict(d.labels)
 
-    def test_a_consumer_row_goes_ahead_of_a_measurement_queued_after_it(self):
+    def test_a_consumer_row_goes_ahead_of_every_optional_measurement_its_producer_is_not_among(self):
         order_row = rs.Queued("movies-consumer", "", NOW - 4 * 3600)
-        self.assertEqual(self.next_measure_lane(order_row, rs.Queued("movies-measure", "", NOW - 3600)),
-                         {1: "movies-consumer"})
+        for measurement_queued in (NOW - 9 * 3600, order_row.created - 50, NOW - 3600):
+            measurement = rs.Queued("movies-measure", "", measurement_queued)
+            self.assertEqual(self.next_measure_lane(order_row, measurement), {1: "movies-consumer"}, measurement_queued)
 
-    def test_a_consumer_row_waits_for_its_producer_and_every_measurement_queued_before_it(self):
+    def test_a_consumer_row_waits_for_a_producer_queued_with_it_on_movies_measure(self):
+        # a recording queued before its legs asked for movies-stage, or where the scheduler serves no stage lane
         order_row = rs.Queued("movies-consumer", "", NOW - 4 * 3600)
-        later = rs.Queued("movies-measure", "", NOW - 3600)
-        for producer_queued in (order_row.created - 3600, order_row.created, order_row.created + 5):
+        for producer_queued in (order_row.created - 1, order_row.created, order_row.created + 5):
             producer = rs.Queued("movies-measure", "", producer_queued)
-            self.assertEqual(self.next_measure_lane(order_row, producer, later), {1: "movies-measure"}, producer_queued)
+            self.assertEqual(self.next_measure_lane(order_row, producer), {1: "movies-measure"}, producer_queued)
 
     def test_a_consumer_row_never_goes_ahead_of_a_landing_or_a_stage_row(self):
         order_row = rs.Queued("movies-consumer", "", NOW - 4 * 3600)

@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .charges import (class_free_gib, cpu_owed, cpu_spare, memory_free_gib, memory_owed, saturated, settling,
                       share_cpus, whole_jobs)
-from .jobs import consumers_turn, queued_jobs, uncovered
+from .jobs import producer_waits, queued_jobs, uncovered
 from .model import (ADMISSION_LIMITS, CLASS_OF, CLASSES, CONSUMER_LANE, EXPLORE_LANE, LABELS, LANDING_MEASURE_LANES, LANES,
                     OPTIONAL_MEASURE_LANES, Bitcashier, Config, Decision, Instance, Queued, Readings)
 from .stops import idle_to_stop
@@ -168,12 +168,12 @@ class Admission:
         self.charge(home, self.cfg.job_expected_gib[cls], self.cfg.job_cpus[cls])
 
     def register_lane(self, slot: int, cls: str, among: Among) -> None:
-        """The highest lane unserved, pinned to its oldest unserved job's run (OLDEST FIRST); the consumer lane in
-        movies-measure's place once every measurement still queued there came after it (consumers_turn)."""
+        """The highest lane unserved, pinned to its oldest unserved job's run (OLDEST FIRST); movies-measure in
+        the consumer lane's place while the consumer's producer may still wait there (producer_waits)."""
         label = next(label for label in (among or LANES[cls]) if self.lane_unserved(label))
-        if label == LABELS["measure"] and consumers_turn(self.cfg, self.unserved_jobs(CONSUMER_LANE),
-                                                         self.unserved_jobs(label)):
-            label = CONSUMER_LANE
+        measure = LABELS["measure"]
+        if label == CONSUMER_LANE and producer_waits(self.cfg, self.unserved_jobs(label), self.unserved_jobs(measure)):
+            label = measure
         self.pins[slot] = self.unserved_jobs(label)[0].pin
         self.labels[slot] = label
 
