@@ -103,6 +103,7 @@ class GrafanaWebMetricCoverageSpec extends AnyFlatSpec with Matchers {
     "kinowo_web_movies_served",      // WebMovieMetrics: per-city served counts, sampled each minute
     "kinowo_web_films_by_poster_host", // PosterCensus: whose poster each served film draws
     "kinowo_web_films_sharing_poster", // ...and the films sharing one poster image
+    "kinowo_web_films_offering_poster_host", // ...and the films carrying a host's poster, drawn or behind the drawn one
     "kinowo_uptime_recent_successes", // the in-app /uptime buckets, one series per service
     "kinowo_uptime_recent_failures",
     "kinowo_uptime_recent_zeroes",

@@ -79,11 +79,11 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
    *  them as text and no registry can enumerate them. */
   private val WebExportedFamilies = Seq(
     "kinowo_web_movies_served",
-    // Hand-rendered beside it by `PosterCensus` (2026-10-21, after every kinoheld
-    // poster rendered as "no poster" with nothing alerting): whose poster each served film draws,
-    // and the films sharing one placeholder image. Drawn in the "Posters" row, read by posters.rules.
+    // Hand-rendered by `PosterCensus` (2026-10-21, after kinoheld's posters all went with nothing alerting), read by
+    // posters.rules: whose poster each film draws, the films sharing one image, the films carrying a host's poster.
     "kinowo_web_films_by_poster_host",
     "kinowo_web_films_sharing_poster",
+    "kinowo_web_films_offering_poster_host",
     // Added 2026-08-29 with the HTTP filter. These two are the web tier's replacement for Fly's
     // proxy metrics (fly_app_http_*), which died with the Fly Prometheus token -- and unlike them
     // they measure the application's own work rather than the edge in front of it.

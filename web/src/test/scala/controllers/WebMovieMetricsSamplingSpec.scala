@@ -67,7 +67,8 @@ object WebMovieMetricsSamplingSpec {
       val tomorrow = service.nowIn(c).toLocalDate.plusDays(1)
       WebMovieMetrics.CityCounts(c.slug, all = schedules.size, tomorrow = schedules.count(_.showsOn(tomorrow)))
     }
-    val posters = perCity.flatMap(_._2).map(s => s.slug.getOrElse(s.movie.title) -> s.posterHref.map(_.url))
+    val posters = perCity.flatMap(_._2).map(s => s.slug.getOrElse(s.movie.title) ->
+      PosterCensus.CardPosters(s.posterHref.map(_.url), s.fallbackPosterHrefs.map(_.url)))
     (WebMovieMetrics.render(counts, country.code) + PosterCensus.of(posters, floor).render(country.code)).linesIterator.toSeq
   }
 

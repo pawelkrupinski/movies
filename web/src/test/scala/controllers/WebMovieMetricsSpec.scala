@@ -127,6 +127,25 @@ class WebMovieMetricsSpec extends AnyFlatSpec with Matchers {
     out should not include ("kinowo_web_films_sharing_poster{country=\"pl\",poster_host=\"kinoheld.de\"}")
   }
 
+  it should "keep counting a venue's posters when a higher-ranked cinema's take the cards, and stop when they are gone" in {
+    def offering(venue: Option[String]): String = {
+      val record = MovieRecord(data = Map[Source, SourceData](
+        Helios     -> SourceData(title = Some("x"), showtimes = Seq(Showtime(today, bookingUrl = None)), posterUrl = venue),
+        KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(today, bookingUrl = None)), posterUrl = Some("https://kinoapollo.pl/a.jpg"))))
+      val m = new WebMovieMetrics(new MovieControllerService(TestReadModel.fromRecords(Seq(("A", Some(2026), record))), clock),
+        models.Country.Poland, posterHostFloor = 1, threadPools = tools.ThreadPools.Unmanaged)
+      m.sample()
+      m.render()
+    }
+    val takenOver = offering(Some("https://img.helios.pl/a.jpg"))
+
+    takenOver should include ("kinowo_web_films_by_poster_host{country=\"pl\",poster_host=\"kinoapollo.pl\"} 1")
+    takenOver should not include ("kinowo_web_films_by_poster_host{country=\"pl\",poster_host=\"helios.pl\"}")
+    takenOver should include ("kinowo_web_films_offering_poster_host{country=\"pl\",poster_host=\"kinoapollo.pl\"} 1")
+    takenOver should include ("kinowo_web_films_offering_poster_host{country=\"pl\",poster_host=\"helios.pl\"} 1")
+    offering(None) should not include ("helios.pl")
+  }
+
   it should "fold a host serving fewer films than the floor into `other`, so a long tail of venue sites is one series" in {
     val records = Seq(
       ("A", Some(2026), film(Helios, Some("https://image.tmdb.org/a.jpg"))),

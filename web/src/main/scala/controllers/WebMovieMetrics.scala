@@ -93,9 +93,10 @@ object WebMovieMetrics {
 
   case class CityCounts(citySlug: CitySlug, all: Int, tomorrow: Int)
 
-  /** A served film's [[PosterCensus]] entry: its key, and the poster its card draws (`FilmSchedule.posterHref`). */
-  private def posterOf(film: ServedFilm): (String, Option[String]) =
-    film.slug.getOrElse(film.resolved.title) -> film.resolved.posterUrl.flatMap(WebHref.of).map(_.url)
+  /** A served film's [[PosterCensus]] entry: its key and its posters, as the card's links hold them. */
+  private def posterOf(film: ServedFilm): (String, PosterCensus.CardPosters) =
+    film.slug.getOrElse(film.resolved.title) -> PosterCensus.CardPosters(
+      film.resolved.posterUrl.flatMap(WebHref.of).map(_.url), film.resolved.fallbackPosterUrls.flatMap(WebHref.of).map(_.url))
 
   /** Below this many of a country's films, a poster host is counted under `other`. Twenty keeps
    *  every CDN and chain that a whole-source outage would matter for (kinoheld.de ~2,000 DE films,

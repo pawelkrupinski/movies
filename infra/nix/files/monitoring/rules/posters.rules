@@ -65,6 +65,9 @@ groups:
           country_poster_host:web_films:max
             / on (country) group_left
           sum by (country) (country_poster_host:web_films:max)
+      # THE FILMS CARRYING A HOST'S POSTER AT ALL, on the card or among the fallbacks behind it.
+      - record: country_poster_host:web_films_offering:max
+        expr: max by (country, poster_host) (last_over_time(kinowo_web_films_offering_poster_host[10m]))
       - record: country:web_films_sharing_poster:sum
         expr: >-
           sum by (country) (max by (country, poster_host) (last_over_time(kinowo_web_films_sharing_poster[10m])))
@@ -201,6 +204,10 @@ groups:
       # below the web's floor) reads as a share of zero through `or 0 * …offset`, which is the
       # case this is for: a scraper that stopped extracting a chain's posters takes the host to
       # nothing. Held half an hour so a read-model rebuild's minute does not fire it.
+      #
+      # NOT A TAKEOVER: a cinema ranked above it (Source.priority) lists the same films and its poster takes their cards
+      # (kinopalacowe.pl by Kino Muza 2026-12-18, kinobulgarska19.pl by Multikino 12-29: no poster was lost). The host's
+      # poster then stays behind the drawn one, so the films OFFERING it hold; a scraper that lost them drops both.
       - alert: PosterHostLostFromServing
         expr: >-
           (
@@ -211,6 +218,9 @@ groups:
               < 0.5 * country_poster_host:web_films:share{poster_host!~"none|other"} offset 1d
           )
           and on (country, poster_host) country_poster_host:web_films:max offset 1d >= 50
+          unless on (country, poster_host) (
+            country_poster_host:web_films_offering:max >= 0.5 * country_poster_host:web_films_offering:max offset 1d
+          )
         for: 30m
         labels:
           severity: warning
@@ -224,8 +234,9 @@ groups:
             PosterProbeFailing); the cards stopped asking for them. Where did the films go: a rise
             in `poster_host="none"` is posters lost outright (a scraper no longer extracting them,
             or a filter now rejecting them -- PlaceholderPoster, CinemaFallbackPosters); a rise in
-            another host is the projection preferring a different source. `git log` on the chain's
-            scraper and on MovieRecord.posterUrl's ordering.
+            another host is the films drawing the next source's. It is not a higher-ranked cinema taking
+            the cards over: the films offering this host's poster at all
+            (`kinowo_web_films_offering_poster_host`) halved too. `git log` on the chain's scraper.
 
       # THE PLACEHOLDER SHARE ROSE TEN POINTS SINCE YESTERDAY: one in ten of the country's served
       # films more is drawn with "no poster" than a day ago. Normal levels differ by country (de

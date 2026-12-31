@@ -4628,9 +4628,18 @@
                 "type": "prometheus",
                 "uid": "local-prometheus"
               }
+            },
+            {
+              "refId": "B",
+              "expr": "max by (country, poster_host) (last_over_time(kinowo_web_films_offering_poster_host{country=~\"$country\"}[10m])) / on (country) group_left () sum by (country) (max by (country, poster_host) (last_over_time(kinowo_web_films_by_poster_host{country=~\"$country\"}[10m])))",
+              "legendFormat": "{{country}} {{poster_host}} offered",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "local-prometheus"
+              }
             }
           ],
-          "description": "The share of each country's served films whose card draws its poster from this host (registrable domain), from the web's own census (`kinowo_web_films_by_poster_host`, WebMovieMetrics.PosterCensus); `none` is the \"no poster\" placeholder, `other` the hosts under twenty films. A host's share halving in a day is PosterHostLostFromServing; `none` rising ten points is PosterPlaceholderShareJumped."
+          "description": "The share of each country's served films whose card draws its poster from this host (registrable domain), from the web's own census (`kinowo_web_films_by_poster_host`, WebMovieMetrics.PosterCensus); `none` is the \"no poster\" placeholder, `other` the hosts under twenty films. `offered` is the share carrying a poster of the host at all, on the card or among its fallbacks (`kinowo_web_films_offering_poster_host`): it holds when a higher-ranked cinema's poster takes the cards. Both halving in a day is PosterHostLostFromServing; `none` rising ten points is PosterPlaceholderShareJumped."
         },
         {
           "id": 9033,

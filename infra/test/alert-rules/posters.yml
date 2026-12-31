@@ -329,7 +329,8 @@ tests:
   # (a day of history in) the kinoheld scraper stops extracting posters: its films fall back to
   # tmdb (300) and none (100), and kinoheld's series is GONE -- which must still fire. The web
   # rolls out at 27h (three stale minutes); the hold survives it. tmdb's share rising and the
-  # whole country's count dropping 20% (the day's own churn, uk) fire nothing.
+  # whole country's count dropping 20% (the day's own churn, uk) fire nothing. Nor does pl's kinobulgarska19.pl
+  # (Alert backtest #163): Multikino lists its films and takes half their cards, its posters still behind them.
   # ────────────────────────────────────────────────────────────────────────────────────────────
   - interval: 10m
     name: a host vanishing from what the web serves fires; the day's churn does not
@@ -340,6 +341,14 @@ tests:
         values: '400x156 700x5 stale 700x20'
       - series: 'kinowo_web_films_by_poster_host{instance="kinowo-web-de",job="kinowo-web",country="de",poster_host="none"}'
         values: '200x156 300x5 stale 300x20'
+      - series: 'kinowo_web_films_offering_poster_host{instance="kinowo-web-de",job="kinowo-web",country="de",poster_host="kinoheld.de"}'
+        values: '450x156'
+      - series: 'kinowo_web_films_by_poster_host{instance="kinowo-web-pl",job="kinowo-web",country="pl",poster_host="kinobulgarska19.pl"}'
+        values: '72x156 30x25'
+      - series: 'kinowo_web_films_by_poster_host{instance="kinowo-web-pl",job="kinowo-web",country="pl",poster_host="multikino.pl"}'
+        values: '315x156 363x25'
+      - series: 'kinowo_web_films_offering_poster_host{instance="kinowo-web-pl",job="kinowo-web",country="pl",poster_host="kinobulgarska19.pl"}'
+        values: '80x181'
       - series: 'kinowo_web_films_by_poster_host{instance="kinowo-web-uk",job="kinowo-web",country="uk",poster_host="savoysystems.co.uk"}'
         values: '500x144 400x40'
       - series: 'kinowo_web_films_by_poster_host{instance="kinowo-web-uk",job="kinowo-web",country="uk",poster_host="none"}'
@@ -358,7 +367,7 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "de: films drawing a kinoheld.de poster fell to 0% of the country's, from over twice that yesterday"
-              description: "`kinowo_web_films_by_poster_host{country=\"de\"}` -- the films the web serves, by whose poster their card draws -- has kinoheld.de's share under half of what it was 24 hours ago. The posters have not failed to load (that is PosterProbeFailing); the cards stopped asking for them. Where did the films go: a rise in `poster_host=\"none\"` is posters lost outright (a scraper no longer extracting them, or a filter now rejecting them -- PlaceholderPoster, CinemaFallbackPosters); a rise in another host is the projection preferring a different source. `git log` on the chain's scraper and on MovieRecord.posterUrl's ordering."
+              description: "`kinowo_web_films_by_poster_host{country=\"de\"}` -- the films the web serves, by whose poster their card draws -- has kinoheld.de's share under half of what it was 24 hours ago. The posters have not failed to load (that is PosterProbeFailing); the cards stopped asking for them. Where did the films go: a rise in `poster_host=\"none\"` is posters lost outright (a scraper no longer extracting them, or a filter now rejecting them -- PlaceholderPoster, CinemaFallbackPosters); a rise in another host is the films drawing the next source's. It is not a higher-ranked cinema taking the cards over: the films offering this host's poster at all (`kinowo_web_films_offering_poster_host`) halved too. `git log` on the chain's scraper."
       - eval_time: 28h
         alertname: PosterPlaceholderShareJumped
         exp_alerts: []

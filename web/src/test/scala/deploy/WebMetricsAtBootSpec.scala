@@ -24,6 +24,7 @@ class WebMetricsAtBootSpec extends AnyFlatSpec with Matchers {
   /** Families `MetricsController` writes as text, never through the registry. */
   private val HandRendered = Set(
     "kinowo_web_movies_served", "kinowo_web_films_by_poster_host", "kinowo_web_films_sharing_poster",
+    "kinowo_web_films_offering_poster_host",
     "kinowo_uptime_recent_successes", "kinowo_uptime_recent_failures", "kinowo_uptime_recent_zeroes",
     "kinowo_fallback_active_venues", "kinowo_fallback_total_venues")
 
