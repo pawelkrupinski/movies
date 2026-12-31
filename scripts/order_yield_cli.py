@@ -10,8 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import code_reports  # noqa: E402
 import order_yield  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(order_yield.main(sys.argv[1:], os.environ, tool_github.GitHub.here(Files(LocalDisk(), code_reports.TOOLS))))
+    sys.exit(order_yield.main(sys.argv[1:], dict(machine.environment()), tool_github.GitHub.here(Files(LocalDisk(), code_reports.TOOLS))))
