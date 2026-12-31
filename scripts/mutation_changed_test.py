@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reports  # noqa: E402
 import mutation_changed  # noqa: E402
 import mutation_narrowing  # noqa: E402
+import mutation_yield  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_git import InMemoryGitRepo  # noqa: E402
 from tool_process import Command, RecordingRunner  # noqa: E402
@@ -371,16 +372,16 @@ class YieldTest(unittest.TestCase):
     def test_a_queued_or_running_young_full_run_is_yielded_to_and_nothing_else_is(self) -> None:
         young = "2026-12-30T12:00:00Z"
         for status in ("queued", "in_progress"):
-            self.assertTrue(mutation_changed.should_yield([{"status": status, "createdAt": young}], self.NOW), status)
-        self.assertFalse(mutation_changed.should_yield([{"status": "completed", "createdAt": young}], self.NOW))
-        self.assertFalse(mutation_changed.should_yield([{"status": "in_progress", "createdAt": "2026-12-28T11:00:00Z"}], self.NOW))
-        self.assertFalse(mutation_changed.should_yield(None, self.NOW))
+            self.assertTrue(mutation_yield.should_yield([{"status": status, "createdAt": young}], self.NOW), status)
+        self.assertFalse(mutation_yield.should_yield([{"status": "completed", "createdAt": young}], self.NOW))
+        self.assertFalse(mutation_yield.should_yield([{"status": "in_progress", "createdAt": "2026-12-28T11:00:00Z"}], self.NOW))
+        self.assertFalse(mutation_yield.should_yield(None, self.NOW))
 
     def test_the_plan_yields_but_a_dispatch_with_a_base_never_does(self) -> None:
         git = InMemoryGitRepo()
         root = git.commit({BASE_FILE: "a"}, "root")
         head = git.commit({BASE_FILE: "b"}, "change")
-        edges = mutation_changed.Edges(lambda: [{"status": "in_progress", "createdAt": "2026-12-31T00:00:00Z"}],
+        edges = mutation_yield.Edges(lambda: [{"status": "in_progress", "createdAt": "2026-12-31T00:00:00Z"}],
                                        lambda _: False, lambda: self.NOW)
         def plan(*argv: str) -> Dict[str, str]:
             out = io.StringIO()

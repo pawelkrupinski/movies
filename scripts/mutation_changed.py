@@ -45,7 +45,6 @@ range is mutated whole, and one whose range only deleted lines is left out (noth
 from __future__ import annotations
 
 import argparse
-import datetime
 import difflib
 import json
 import os
@@ -58,6 +57,8 @@ sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import code_reports  # noqa: E402
 import mutation_narrowing  # noqa: E402
 import mutation_tuning  # noqa: E402
+import mutation_yield  # noqa: E402
+from mutation_yield import Edges, NO_EDGES  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
@@ -66,7 +67,6 @@ from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "mutation-changed.yml"
-REPORTS_WORKFLOW = "code-reports.yml"
 # The files one run mutates at most (probe: this workflow's dispatch over a recent identity range, base: not yet measured).
 MAX_FILES = 12
 SURVIVING = ("Survived", "NoCoverage")
@@ -136,20 +136,6 @@ def newest_covered(runs: Optional[Sequence[Mapping[str, Any]]], is_ancestor: Cal
     yielded run mutated nothing, so it covers nothing); None when none is. `yielded` is asked lazily, newest first."""
     ok = (r for r in runs or () if r.get("conclusion") == "success" and r.get("headSha"))
     return next((str(r["headSha"]) for r in ok if is_ancestor(str(r["headSha"])) and not yielded(r)), None)
-
-
-YIELD_STATUSES = ("queued", "in_progress", "waiting", "pending", "requested")
-YIELD_MAX_AGE = datetime.timedelta(hours=48)  # a full run older than this holds nothing back (it ran 35 h and kept going)
-
-
-def should_yield(reports_runs: Optional[Sequence[Mapping[str, Any]]], now: datetime.datetime) -> bool:
-    """THE YIELD RULE (the owner, 2026-12-31): the per-landing pass leaves the measure lane to a Code reports run that is
-    queued or running and younger than YIELD_MAX_AGE; its range is then covered by the next pass (newest_covered skips a
-    yielded run, and Code reports' completion triggers one). Unknown (gh failed) never yields."""
-    def young(run: Mapping[str, Any]) -> bool:
-        created = datetime.datetime.fromisoformat(str(run.get("createdAt", "")).replace("Z", "+00:00"))
-        return now - created < YIELD_MAX_AGE
-    return any(r.get("status") in YIELD_STATUSES and young(r) for r in reports_runs or () if r.get("createdAt"))
 
 
 def why_line(chosen: Sequence[Target], left: Sequence[Target]) -> str:
@@ -292,20 +278,6 @@ def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[s
     return answer if isinstance(answer, list) else None
 
 
-def reports_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
-    """The newest Code reports runs (any branch: a dispatch holds the lane too); None when gh could not list them."""
-    answer = github.json(["run", "list", "--repo", repo, "--workflow", REPORTS_WORKFLOW, "--limit", "10",
-                          "--json", "status,createdAt"], 60)
-    return answer if isinstance(answer, list) else None
-
-
-def run_yielded(github: tool_github.GitHub, repo: str, run: Mapping[str, Any]) -> bool:
-    """Whether the run's `yielded` job ran: it left its range to the next pass."""
-    answer = github.json(["run", "view", str(run.get("databaseId")), "--repo", repo, "--json", "jobs"], 60)
-    jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
-    return any(j.get("name") == "yielded" and j.get("conclusion") == "success" for j in jobs)
-
-
 def modified_ranges(git: GitRepo, base: str, head: str) -> Dict[str, Tuple[Range, ...]]:
     """The added or modified line ranges of each file the range modified (an added file is no entry: it is mutated whole)."""
     return {p: changed_ranges(git.show(base, p), git.show(head, p) or "") for p in git.changed(base, head, "M")}
@@ -327,7 +299,7 @@ def yield_lines(lines: Sequence[str], yields: bool) -> List[str]:
 
 
 def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Runner, env: Mapping[str, str],
-             edges: "Edges") -> int:
+             edges: Edges) -> int:
     parser = argparse.ArgumentParser(prog="mutation-changed plan")
     parser.add_argument("--head", required=True)
     parser.add_argument("--base", default="")
@@ -344,7 +316,7 @@ def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Ru
                                        edges.yielded) or args.fallback
     lines = planned_lines(git, base, args, lookups)
     # A dispatch with a base is by hand: it never yields.
-    yields = not args.base and lines[0] == "run=true" and should_yield(edges.reports_runs(), edges.now())
+    yields = not args.base and lines[0] == "run=true" and mutation_yield.should_yield(edges.reports_runs(), edges.now())
     print("\n".join(yield_lines(lines, yields)))
     return 0
 
@@ -474,16 +446,6 @@ def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str
 COMMANDS = ("plan", "run")
 
 
-class Edges(NamedTuple):
-    """What the plan asks of GitHub and the clock beyond its own runs: Code reports' runs, whether a run yielded, now."""
-    reports_runs: Runs
-    yielded: Callable[[Mapping[str, Any]], bool]
-    now: Callable[[], datetime.datetime]
-
-
-NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.now(datetime.timezone.utc))
-
-
 def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs, env: Mapping[str, str],
          edges: Edges = NO_EDGES) -> int:
     command = argv[0] if argv[:1] and argv[0] in COMMANDS else ""
@@ -502,4 +464,4 @@ if __name__ == "__main__":
     repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
     sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
                   lambda: workflow_runs(github, repo), environment,
-                  Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run), NO_EDGES.now)))
+                  Edges(lambda: mutation_yield.reports_runs(github, repo), lambda run: mutation_yield.run_yielded(github, repo, run), NO_EDGES.now)))
