@@ -50,6 +50,36 @@ class RepeatedFailureLogSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** A log on a clock the spec moves, on a logger of its own, and what it warned about one key. */
+  private final class Timed(relogEvery: Duration) {
+    private val name = s"RepeatedFailureLogSpec.${java.util.UUID.randomUUID()}"
+    private val now  = new java.util.concurrent.atomic.AtomicLong(0L)
+    private val log  = new RepeatedFailureLog(play.api.Logger(name), RepeatedFailureLog.Settings(relogEvery = relogEvery), new Stopwatch(() => now.get))
+    def pass(elapsed: Duration): Unit = { now.addAndGet(elapsed.toNanos); () }
+    /** The level and text of every line `failed(key, detail)` logs. */
+    def failed(detail: String): List[(String, String)] = ClassLog.named(name).addedBy("")(log.failed("k", detail))
+  }
+
+  "a failure that keeps failing" should "be warned again, with its held-back count, once the relog window has passed" in {
+    val timed = new Timed(Duration.ofMinutes(10))
+    timed.failed("boom-relog") shouldBe List("warn" -> "boom-relog")
+    timed.failed("boom-relog").map(_._1) shouldBe List("debug")
+    timed.failed("boom-relog").map(_._1) shouldBe List("debug")
+    timed.pass(Duration.ofMinutes(11))
+    thePoint {
+      timed.failed("boom-relog") shouldBe List("warn" -> "boom-relog\n  (still failing; 2 identical repeat(s) since last logged)")
+    }
+  }
+
+  "a failure whose detail changes" should "be warned in full, naming the repeats of the previous one it held back" in {
+    val timed = new Timed(Duration.ofHours(1))
+    timed.failed("boom-first") shouldBe List("warn" -> "boom-first")
+    timed.failed("boom-first").map(_._1) shouldBe List("debug")
+    thePoint {
+      timed.failed("boom-second") shouldBe List("warn" -> "boom-second\n  (changed after 1 unlogged repeat(s) of the previous failure)")
+    }
+  }
+
   "the settings" should "refuse no room for a key and accept one" in {
     the[IllegalArgumentException] thrownBy RepeatedFailureLog.Settings(maxEntries = 0) should have message
       "requirement failed: maxEntries must be positive"
