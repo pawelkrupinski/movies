@@ -311,6 +311,21 @@ def modified_ranges(git: GitRepo, base: str, head: str) -> Dict[str, Tuple[Range
     return {p: changed_ranges(git.show(base, p), git.show(head, p) or "") for p in git.changed(base, head, "M")}
 
 
+def planned_lines(git: GitRepo, base: str, args: argparse.Namespace, lookups: Lookups) -> List[str]:
+    """The plan's lines over the range from `base` (when it resolves) to the head."""
+    valid = base if base and git.resolve(base) else None
+    ranged = modified_ranges(git, valid, args.head) if valid else {}
+    every = git.changed(valid, args.head, "ACMR") if valid else []
+    changed = [p for p in every if ranged.get(p, True)]  # () is a deletion only
+    tests = mutation_narrowing.changed_tests(every, lambda path: git.show(args.head, path))
+    return plan_lines(valid, args.head, changed, args.max_files, lookups, ranged, tests)
+
+
+def yield_lines(lines: Sequence[str], yields: bool) -> List[str]:
+    """The plan's lines with `yield=` first; a yielding plan runs nothing."""
+    return [f"yield={str(yields).lower()}", *("run=false" if yields and line == "run=true" else line for line in lines)]
+
+
 def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Runner, env: Mapping[str, str],
              edges: "Edges") -> int:
     parser = argparse.ArgumentParser(prog="mutation-changed plan")
@@ -327,15 +342,10 @@ def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Ru
                       ) if args.repository else NO_LOOKUPS
     base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head),
                                        edges.yielded) or args.fallback
-    valid = base if base and git.resolve(base) else None
-    ranged = modified_ranges(git, valid, args.head) if valid else {}
-    every = git.changed(valid, args.head, "ACMR") if valid else []
-    changed = [p for p in every if ranged.get(p, True)]  # () is a deletion only
-    tests = mutation_narrowing.changed_tests(every, lambda path: git.show(args.head, path))
-    lines = plan_lines(valid, args.head, changed, args.max_files, lookups, ranged, tests)
+    lines = planned_lines(git, base, args, lookups)
     # A dispatch with a base is by hand: it never yields.
     yields = not args.base and lines[0] == "run=true" and should_yield(edges.reports_runs(), edges.now())
-    print("\n".join(["yield=" + str(yields).lower(), *("run=false" if yields and l == "run=true" else l for l in lines)]))
+    print("\n".join(yield_lines(lines, yields)))
     return 0
 
 
