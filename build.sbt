@@ -275,7 +275,8 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
     "services.identity.FamilyIndexCompletenessPart2Spec", // a quarter of the slices' family indexes (SliceParts)
     "scripts.IdentityUnifiedFitSpec",                 // the unified model's weights fitted again from every capture's rows
     "services.identity.MatchedTakesLabelSpec",        // every capture's matched takes against the labels
-    "tools.UnmatchedClustersGapsSpec"),               // a capture replayed for the lookups it lacks
+    "tools.UnmatchedClustersGapsSpec",                // a capture replayed for the lookups it lacks
+    "scripts.IdentityDriftModelSpec"),                // the incremental identity over random lives (off `identity`, below)
   "heavy2" -> Set(
     "services.identity.FamilyIndexCompletenessPart1Spec",
     "services.identity.FamilyIndexCompletenessPart4Spec",
@@ -286,7 +287,8 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
     "scripts.IdentityDriftSlicesShard2Spec",          // the drift slices' third shard (IdentityDriftSlicesSpec)
     "services.identity.FamilyIndexCompletenessPart3Spec",
     "scripts.IdentityRefitMeasureAllSpec",            // the refit's whole-vs-sharded measure over two captures
-    "services.identity.IdentitySliceCasesSpec"))      // every pinned slice of a recording, decided again
+    "services.identity.IdentitySliceCasesSpec",       // every pinned slice of a recording, decided again
+    "services.identity.ScopedProjectionEquivalenceSpec")) // a scoped projection tick after tick (off `identity`, below)
 // (2026-11-17: the refit measure and the ratchet moved heavy2 -> heavy1, 405 of heavy2's 1,352 suite-seconds against
 // heavy1's 587, Main p50 10:23 against 6:01 over 15 runs to 44049933651.) 2026-12-30 (the owner: "optimize build to reduce
 // runtime to 10m"): three rows, FamilyIndexCompleteness in four parts. 2026-12-31: A DRIFT SHARD SHARES ITS ROW WITH ONE
@@ -301,7 +303,10 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
 // busy cpu-s, the worker rows' next heaviest 2,159). FamilyConvergenceSlices (~930 of them) moves to `identity` by its
 // prefix, beside drift shard 0 and no other walk: ~2,280 / ~2,740 busy cpu-s on heavy2 / identity, where FIC1 + FIC4 alone
 // ran 6.5 min (52890603537) (probe: the `ci-metrics-test-*` artifacts' series cpu_busy per row and the jobs' minutes;
-// base: 52896614546 heavy2 14.9 min, identity 9.8; after: not yet measured).
+// base: 52896614546 heavy2 14.9 min, identity 9.8; after: 52912645660 heavy2 9.2 min at 1,933 cpu-s, identity 13.2 at
+// 2,837, the new pole). So identity's two heaviest suites that are no walk move to the lightest shard rows: the drift model
+// (209 s) to heavy1 (1,558 cpu-s), the scoped projection equivalence (123 s) to heavy3 (1,450): ~2,300 cpu-s on identity,
+// ~1,900 / ~1,650 on heavy1 / heavy3 (probe and base as above: 52912645660; after: not yet measured).
 lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet
 // Identity suites the catch-all `rest` row (CI's `worker`) runs instead: a drift-slice shard (IdentityDriftSlicesSpec).
 lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3Spec")

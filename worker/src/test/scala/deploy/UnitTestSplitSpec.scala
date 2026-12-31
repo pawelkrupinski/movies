@@ -164,6 +164,18 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** The identity row carries drift shard 0 and the family convergence walk (2026-12-31: 13.2 min at 2,837 busy cpu-s on Main
+   *  52912645660, the pole), so its next heaviest suites ride the lighter shard rows by name: dropped from HeavyRows, either
+   *  would fall back onto `identity` by its prefix. */
+  they should "run the drift model and the scoped projection equivalence on a heavy row, off identity" in {
+    val heavy = buildSbt.substring(buildSbt.indexOf("lazy val HeavyRows"), buildSbt.indexOf("lazy val HeavySuites"))
+    val moved = Seq("scripts.IdentityDriftModelSpec", "services.identity.ScopedProjectionEquivalenceSpec")
+    moved.foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
+    thePoint {
+      moved.foreach(name => withClue(name)(heavy should include(s""""$name"""")))
+    }
+  }
+
   "ci.yml's integration rows" should "be build.sbt's IT_ROW filters, each running all of itAll" in {
     RepoFile.matrixRows(itJob).map(_("row")) should contain theSameElementsAs rowsOf("IT_ROW").toSeq
     itJob should include("IT_ROW: ${{ matrix.row }}")
