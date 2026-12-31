@@ -158,7 +158,7 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
   `.claude/worktrees/` ones finish where they are. Enforced by `~/bin/claude-hooks/root-checkout-guard` (agentctl's shared guard) and `scripts/hooks/pre-commit`.
 - **No PRs, and never push a feature branch** — the only ref that reaches origin is `main`. The sole exceptions
   are seven bot PRs: decoration-discovery, identity-refit, identity-capture (a PR only when its ratchet is
-  clean), retire-venues, Renovate's Android Gradle bumps (weekly, `renovate.yml`), nix-update
+  clean), retire-venues, Renovate's bumps (weekly, `renovate.yml`: Android Gradle, npm, GitHub Actions and ansible-galaxy; one PR per manager, each major its own, 14-day release age, never auto-merged; the Dockerfile's bases stay with nix-update), nix-update
   (weekly, one PR on `nix-update/all`, plus one per newer major on `nix-update/major-<name>`) and, from the same
   workflow, movies-gitops' image-pin bumps (weekly, one PR there on `image-pins/all`, plus `image-pins/major-<name>`;
   never merged by machine); an agent may push judged verdicts to that bot's `chore/identity-capture`

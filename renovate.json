@@ -5,17 +5,52 @@
     ":dependencyDashboard",
     ":semanticCommitsDisabled"
   ],
-  "description": "Renovate is scoped to the Gradle/Android project ONLY. The Scala side is handled by scala-steward.yml, and the rest of the polyglot repo (npm, Docker, GitHub Actions) is intentionally left alone — so we whitelist just the two Gradle managers below. Widen enabledManagers if you ever want Renovate to own those too.",
-  "enabledManagers": ["gradle", "gradle-wrapper"],
-  "ignorePaths": ["**/build/**", "**/target/**", "**/node_modules/**"],
-  "labels": ["dependencies", "android"],
-  "prConcurrentLimit": 5,
+  "description": "Renovate owns the Gradle/Android build and, since 2026-12-31, npm (root, page-tests-playwright/, infra/version-dashboard/, lockfiles relocked), github-actions (workflows and composite actions, kept on version tags as ActionPinningSpec requires) and ansible-galaxy (infra/ansible/requirements.yml). Weekly (renovate.yml's cron is the only schedule), one PR per manager per week for non-majors, each major its own PR, every new manager waits 14 days after release. Auto-merge is off. Left to others: the Scala side (scala-steward.yml) and the Dockerfile's bases and every other container image pin (infra/bin/image_pins.py via nix-update.yml), so the dockerfile manager is deliberately NOT enabled.",
+  "enabledManagers": [
+    "gradle",
+    "gradle-wrapper",
+    "npm",
+    "github-actions",
+    "ansible-galaxy"
+  ],
+  "ignorePaths": [
+    "**/build/**",
+    "**/target/**",
+    "**/node_modules/**"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "prConcurrentLimit": 10,
   "rangeStrategy": "pin",
   "packageRules": [
     {
+      "description": "Android labels stay on the Gradle PRs only.",
+      "matchManagers": [
+        "gradle",
+        "gradle-wrapper"
+      ],
+      "addLabels": [
+        "android"
+      ]
+    },
+    {
+      "description": "npm, github-actions and ansible-galaxy keep their declared ranges/tags (auto: lockfile-respecting); the global pin is for the Gradle build.",
+      "matchManagers": [
+        "npm",
+        "github-actions",
+        "ansible-galaxy"
+      ],
+      "rangeStrategy": "auto"
+    },
+    {
       "description": "The Compose compiler plugin and the kotlinx-serialization plugin are version-locked to the Kotlin release (the Compose plugin in particular MUST equal the Kotlin version, currently 2.4.21). Bump them in one PR so they never drift apart. (AGP 9 bundles the Kotlin Gradle plugin, so there is no standalone org.jetbrains.kotlin.android entry to include.)",
-      "matchManagers": ["gradle"],
-      "matchDepTypes": ["plugin"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchDepTypes": [
+        "plugin"
+      ],
       "matchPackageNames": [
         "org.jetbrains.kotlin.plugin.compose",
         "org.jetbrains.kotlin.plugin.serialization"
@@ -24,31 +59,49 @@
     },
     {
       "description": "androidx.lifecycle artifacts share a version (currently 2.11.0) and are meant to move together.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["androidx.lifecycle:**"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "androidx.lifecycle:**"
+      ],
       "groupName": "AndroidX Lifecycle"
     },
     {
       "description": "okhttp + mockwebserver are the same com.squareup.okhttp3 release (5.5.1) and must move in lockstep, or the test artifact won't resolve against the main one.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["com.squareup.okhttp3:**"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "com.squareup.okhttp3:**"
+      ],
       "groupName": "OkHttp"
     },
     {
       "description": "haze (the source and its state) and haze-blur (the effect drawn from it) are one Haze release and must move in lockstep: PR #314 bumped haze alone. Pinned by android/scripts/renovate_config_test.py.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["dev.chrisbanes.haze:**"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "dev.chrisbanes.haze:**"
+      ],
       "groupName": "Haze"
     },
     {
       "description": "kotlinx-coroutines-android + kotlinx-coroutines-test share the coroutines version (1.11.0) and must bump together.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["org.jetbrains.kotlinx:kotlinx-coroutines-**"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "org.jetbrains.kotlinx:kotlinx-coroutines-**"
+      ],
       "groupName": "kotlinx-coroutines"
     },
     {
       "description": "Robolectric and the android-all-instrumented SDK runtime it loads (android/app/build.gradle.kts's robolectricAndroidAll configuration) are versioned to each other's instrumentation level: a bump of one alone fails every Robolectric test. Pinned by android/scripts/renovate_config_test.py.",
-      "matchManagers": ["gradle"],
+      "matchManagers": [
+        "gradle"
+      ],
       "matchPackageNames": [
         "org.robolectric:robolectric",
         "org.robolectric:android-all-instrumented"
@@ -57,9 +110,127 @@
     },
     {
       "description": "android-all-instrumented's version names the Android SDK as well as the instrumentation level: `14-robolectric-*` is API 34, the SDK every Robolectric test pins with @Config(sdk = [34]). Only the instrumentation suffix may move; another SDK is a deliberate change of the tests' @Config with it (82ddc4baf1 moved it to API 37 alone and 210 tests could not find their runtime, Order independence #59). Pinned by android/scripts/renovate_config_test.py.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["org.robolectric:android-all-instrumented"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "org.robolectric:android-all-instrumented"
+      ],
       "allowedVersions": "/^14-robolectric-/"
+    },
+    {
+      "description": "npm: non-major updates in ONE weekly PR; 14-day release age (owner 2026-12-31).",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest",
+        "lockFileMaintenance"
+      ],
+      "groupName": "npm (weekly)",
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "npm: every major is its own PR (owner 2026-12-30), same 14-day age.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "minimumReleaseAge": "14 days",
+      "addLabels": [
+        "major"
+      ]
+    },
+    {
+      "description": "github-actions: non-major updates in ONE weekly PR; 14-day release age (owner 2026-12-31).",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest",
+        "lockFileMaintenance"
+      ],
+      "groupName": "github-actions (weekly)",
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "github-actions: every major is its own PR (owner 2026-12-30), same 14-day age.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "minimumReleaseAge": "14 days",
+      "addLabels": [
+        "major"
+      ]
+    },
+    {
+      "description": "ansible-galaxy: non-major updates in ONE weekly PR; 14-day release age (owner 2026-12-31).",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest",
+        "lockFileMaintenance"
+      ],
+      "groupName": "ansible-galaxy (weekly)",
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "ansible-galaxy: every major is its own PR (owner 2026-12-30), same 14-day age.",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "minimumReleaseAge": "14 days",
+      "addLabels": [
+        "major"
+      ]
+    },
+    {
+      "description": "Per-manager labels.",
+      "matchManagers": [
+        "npm"
+      ],
+      "addLabels": [
+        "javascript"
+      ]
+    },
+    {
+      "description": "Per-manager labels.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "addLabels": [
+        "github_actions"
+      ]
+    },
+    {
+      "description": "Per-manager labels.",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "addLabels": [
+        "ansible"
+      ]
     }
   ]
 }

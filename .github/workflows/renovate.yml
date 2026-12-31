@@ -1,12 +1,13 @@
 # Purpose: Renovate for the Android Gradle build: weekly bump PRs, the Gradle analogue of scala-steward.yml
 name: Renovate
 
-# Renovate is the Gradle/Android analog of scala-steward.yml: it scans the
+# Renovate is the Gradle/Android analog of scala-steward.yml (and, since 2026-12-31, also bumps npm, GitHub Actions
+# and ansible-galaxy pins): it scans the
 # Android build files (android/build.gradle.kts plugin versions, the inline
 # coordinates in android/app/build.gradle.kts, and the Gradle wrapper) and
 # opens one PR per available upgrade. The actual config — including the scope
-# that limits Renovate to the Gradle managers so it doesn't tread on
-# scala-steward or the npm/Docker side of this repo — lives in /renovate.json.
+# that limits Renovate to its managers so it doesn't tread on
+# scala-steward or the Docker side of this repo (image_pins.py) — lives in /renovate.json.
 # It only proposes the bump; per CLAUDE.md's test gate a human reviews each PR
 # and lands it once android.yml is green.
 #
