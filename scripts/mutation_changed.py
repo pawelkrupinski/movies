@@ -62,6 +62,7 @@ import mutation_yield  # noqa: E402
 from mutation_yield import Edges  # noqa: E402
 from mutation_check import newest_report  # noqa: E402
 from processes import machine  # noqa: E402
+from seams.tool_clock import SystemClock  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from tool_git import Git, GitRepo, SubprocessGitRepo  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
@@ -485,4 +486,4 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
                   lambda: workflow_runs(github, repo), environment,
                   Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run),
-                        lambda: datetime.datetime.now(datetime.timezone.utc))))
+                        lambda: datetime.datetime.fromtimestamp(SystemClock().wall(), datetime.timezone.utc))))
