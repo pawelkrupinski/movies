@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (342)
+## Landing and CI (341)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -187,7 +187,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/order_compare_verdicts.py` | order_compare.py's records read back: every leg's verdict as markdown (`summary`), scala's reverse and shuffled legs | `imported` | 1 tool | order_compare_verdicts_test.py | Python |
 | `scripts/ci/order_phases.py` | How many of a country's split order-independence rows a convergence run runs | `scripts/ci/order_phases.py` | 4 tools | order_phases_test.py | Python |
 | `scripts/ci/order_preflight.py` | RUNNER PREFLIGHT for an Order independence leg: before a minute of tests, check that this runner can run them -- the | `scripts/ci/order_preflight.py` | 1 tool | order_preflight_test.py | Python |
-| `scripts/ci/order_yield.py` | Order independence's plan: whether the run is due and whether it yields the movies-measure lane to a running Code reports run | `scripts/ci/order_yield.py` | wf order-independence | order_yield_test.py | Python |
 | `scripts/ci/path_list_imports.py` | Keep the generated block of each hand-written path list: every module its listed Python tools import, transitively | `scripts/ci/path_list_imports.py` | wf main; hook pre-commit; 1 tool | path_list_imports_test.py | Python |
 | `scripts/ci/plan_bisect_requests.py` | READ A CONVERGENCE RUN'S BISECT REQUESTS (.github/workflows/convergence-bisect.yml, plan job, the `requests` step; a `run:` | `python3 scripts/ci/plan_bisect_requests.py` | wf convergence-bisect | plan_bisect_requests_test.py | Python |
 | `scripts/ci/plan_precheck_build.py` | DECIDE WHETHER THE LANDING CHECK'S BUILD CACHE NEEDS BUILDING (.github/workflows/precheck-build-cache.yml, plan job, | `python3 scripts/ci/plan_precheck_build.py` | wf precheck-build-cache | plan_precheck_build_test.py | Python |
@@ -880,7 +879,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (220)
+## Dev (222)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -894,7 +893,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci_wait_runners.py` | THE EFFECT EDGE of ci-wait (ci_wait.py decides, this runs): gh and git through the injected Runner, each bounded -- | `imported` | 2 tools | - | Python |
 | `scripts/class-cycles` | The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) (a name for class_cycles.py) | `scripts/class-cycles` | skill CLAUDE.md, identity-investigation; 2 tools | class_cycles_test.py | KEEP |
 | `scripts/class_cycles.py` | The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) | `scripts/class_cycles.py` | 1 tool | class_cycles_test.py | Python |
-| `scripts/code_reports.py` | Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules, which the library's report gates judge | `scripts/code_reports.py` | wf code-reports; 5 tools | code_reports_test.py | Python |
+| `scripts/code_reports.py` | Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules, which the library's report gates judge | `scripts/code_reports.py` | wf code-reports; 6 tools | code_reports_test.py | Python |
 | `scripts/concept-gate` | The concept duplication gate: one concept written twice under other names or literals, Python, JS/TS and Scala (entry; the gate is the shared library's ratchets.concept_gate) | `scripts/concept-gate` | hook pre-push; skill CLAUDE.md; 4 tools | - | - |
 | `scripts/coverage-report` | Statement coverage of every production module under its unit specs (scoverage; a report, never a gate; a name for code_reports.py) | `scripts/coverage-report` | wf code-reports; 1 tool | - | - |
 | `scripts/coverage-touched` | Coverage of the methods a change touches (scoverage; a report, never a gate; a name for coverage_touched.py) | `scripts/coverage-touched` | skill test-layers; 5 tools | coverage_touched_test.py | KEEP |
@@ -1018,7 +1017,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 14 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 10 tools | tool_dispatch_test.py | Python |
-| `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 33 tools | tool_github_test.py | Python |
+| `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | wf main; skill CLAUDE.md, writing-fakes-movies; 34 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | 3 tools | twirl_scripts_test.py | Python |
 | `scripts/library-parity` | The consumer contract of the shared ratchets library's parity harness: what movies hands vendor/ratchets/bin/parity to compare two releases of the library over movies' own tree (scripts/design-rules/library_parity.py) | `scripts/library-parity` | wf library-parity; skill CLAUDE.md; 3 tools | - | - |
 | `scripts/linux-tree-slots.py` | choose where run-script-tests --linux keeps its tree slots and remove the idle ones; prints the base | `scripts/linux-tree-slots.py` | 2 tools | linux_tree_slots_test.py | Python |
@@ -1038,6 +1037,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mutation_yield.py` | The one rule by which work on the movies-measure lane (the per-landing mutation pass, Order independence) yields to a running Code reports run | `imported` | wf order-independence; 3 tools | - | Python |
 | `scripts/nosync-report` | The no-`synchronized` ratchet: per-file counts of monitor use in JVM source, frozen and only falling, and the one sleep rule's exception rows (entry; the measures are scripts/ci/nosync_report.py and scripts/design-rules/sleep_rule.py) | `scripts/nosync-report` | hook pre-push; skill CLAUDE.md; 7 tools | - | - |
 | `scripts/ops/dumpheap.py` | A heap dump (or a live class histogram) of a containerised JVM, asked from the NODE as root | `python3 scripts/ops/dumpheap.py` | by hand | dumpheap_test.py | Python |
+| `scripts/order_yield.py` | Order independence's plan: whether the run is due and whether it yields the movies-measure lane to a running Code reports run (entry: order_yield_cli.py) | `scripts/order_yield.py` | 1 tool | order_yield_test.py | Python |
+| `scripts/order_yield_cli.py` | The composition root of Order independence's plan: wires the real GitHub into order_yield.main | `scripts/order_yield_cli.py` | wf order-independence; 1 tool | - | Python |
 | `scripts/own-checkout` | The own-checkout guard: a tool that measures or writes its own checkout (`root` from its own path | `scripts/own-checkout` | 8 tools | own-checkout-test.sh | KEEP |
 | `scripts/page-tests-local` | Page tests, locally: the Playwright rows CI's `pw` page-test rows run, against a FixtureServerMain booted in this checkout's kept sbt server (a name for page_tests_local.py) | `scripts/page-tests-local` | hook pre-push; skill CLAUDE.md, agent-ops, test-layers; 3 tools | page_tests_local_test.py | KEEP |
 | `scripts/page_tests_local.py` | Page tests, locally: CI's Playwright page-test rows, against a FixtureServerMain in this checkout's kept sbt server. | `scripts/page_tests_local.py` | 1 tool | page_tests_local_test.py | Python |
