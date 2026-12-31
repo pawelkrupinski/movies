@@ -16,10 +16,9 @@ A hand dispatch is due, and yields too unless its `force` input is true; `workfl
 Tested by scripts/ci/order_yield_test.py."""
 from __future__ import annotations
 
-import datetime
 import os
 import sys
-from typing import Any, Callable, Iterable, List, Mapping, NamedTuple, Optional, Sequence
+from typing import Any, Callable, Iterable, List, Mapping, NamedTuple, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "lib")]
