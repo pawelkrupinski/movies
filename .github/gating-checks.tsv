@@ -120,6 +120,6 @@ job	identity-takes.yml	leg (spain)	aggregate
 job	identity-takes.yml	leg (united-kingdom)	aggregate
 job	identity-takes.yml	leg (united-states)	aggregate
 job	main.yml	test (worker-identity-2)	2567
-job	main.yml	test (heavy3)	unproven	born 2026-12-30: the heavy suites in three rows (the owner: Main in 10 min); owner: unit-row split
-job	main.yml	test (worker-identity-3)	unproven	born 2026-12-30: the real-family parts in two rows (the owner: Main in 10 min); owner: unit-row split
+job	main.yml	test (heavy3)	4312
+job	main.yml	test (worker-identity-3)	4312
 job	main.yml	identity-slice old-ref compile	2781
