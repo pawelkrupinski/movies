@@ -16,7 +16,8 @@ name: Code reports
 #   mutation (<module>) scripts/mutation-report: Stryker4s over one whole module, its own unit specs (common, identity, web and worker: and their integration suites, against a Mongo
 #                       started as the coverage job's, a database prefix a runner JVM, TEST_DATABASE_PER_JVM); the artifact
 #                       `mutation-report-<module>` keeps target/stryker4s-report/<timestamp>/report.json (identity, past one 6 h job, is cut
-#                       into twelve size-balanced shards, `mutation-report-identity-<i>of12`, whose disjoint files the gate merges; its three
+#                       into twelve size-balanced shards, `mutation-report-identity-<i>of12`, common, scrapers, web and worker into 3, 2, 2
+#                       and 4 (code_reports.py SHARDED_MODULES), whose disjoint files the gate merges; identity's three
 #                       whole-resolve harnesses left out, code_reports.py MUTATION_EXCLUDED_SPECS). Under the
 #                       stryker4s fork (the owner, 2026-12-26: sbt-stryker4s, its version in .github/stryker4s-fork/plugins.sbt, bitcashier's GitHub
 #                       Packages), laid in by this job alone: .github/stryker4s-fork/ over project/stryker4s.sbt and

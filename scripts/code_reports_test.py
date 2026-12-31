@@ -273,6 +273,17 @@ class MutationReportTest(CodeReportsCase):
             pinned = code_reports.pinned_shards(tool_file(code_reports.SHARD_FILE), module)
             self.assertTrue(all(1 <= shard <= count for shard in pinned.values()))
 
+    def test_every_module_past_one_rows_ceiling_is_sharded_and_every_source_of_a_sharded_module_pinned(self) -> None:
+        # Code reports 52637982434 (2026-12-30): common's one row took 323 of its 360 minutes; web and worker (18 and 45
+        # thousand lines, worker more than common's 36) never finished a row in any run; a killed row writes no report.
+        self.assertEqual({m: c for m, c in code_reports.SHARDED_MODULES.items()},
+                         {"common": 3, "identity": 12, "scrapers": 2, "web": 2, "worker": 4})
+        disk = Files(LocalDisk(), code_reports.TOOLS)
+        for module in code_reports.SHARDED_MODULES:
+            pinned = code_reports.pinned_shards(tool_file(code_reports.SHARD_FILE), module)
+            sources = {os.path.relpath(p, disk.path("")) for p in disk.under(f"{module}/src/main/scala") if p.endswith(".scala")}
+            self.assertEqual(sources - set(pinned), set(), module)
+
     def test_a_malformed_shard_is_a_usage_error(self) -> None:
         for shard in ("0/3", "4/3", "x", "1/"):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
@@ -618,10 +629,10 @@ class PlanTest(unittest.TestCase):
                                                      "mutation-level=operator", "coverage-gate=true", "mutation-gate=true"])
 
     def test_a_dispatch_narrows_the_reports_and_the_modules_in_the_build_order(self) -> None:
-        self.assertEqual(code_reports.plan("mutation", ["web", "base"]),
-                         ["coverage=false", "mutation=true", "coverage-modules=base,web",
+        self.assertEqual(code_reports.plan("mutation", ["http", "base"]),
+                         ["coverage=false", "mutation=true", "coverage-modules=base,http",
                           'mutation-rows=[{"module": "base", "shard": "", "name": "base", "previous": ""}, '
-                          '{"module": "web", "shard": "", "name": "web", "previous": ""}]', "mutation-level=operator",
+                          '{"module": "http", "shard": "", "name": "http", "previous": ""}]', "mutation-level=operator",
                           "coverage-gate=false",
                           "mutation-gate=false"])
 

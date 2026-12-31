@@ -101,7 +101,11 @@ INTEGRATION_MODULES = ("common", "identity", "web", "worker")
 # (run 52017996763: 1of6 and 2of6 cut at 6 h, so the module is 36 h or more of one runner). Twelve, with the harnesses below
 # left out (1.6x fewer seconds a mutant), puts a shard at 36 h x 6/12 / 1.6 = 113 min or more: probe: a code-reports
 # dispatch of identity alone, base: not yet measured. The rows run one at a time, so a shard more costs only its setup.
-SHARDED_MODULES = {"identity": 12}
+# common, scrapers, web and worker too (2026-12-31, Code reports 52637982434): common's one row took 323 of its 360 minutes
+# (both passes, 8869 operator mutants, 46% of the runner time in 41 Timeouts), and web and worker (18 and 45 thousand lines
+# against common's 36) never finished a row in any run; scrapers' one row took 98-193 min of the operator pass alone before
+# the method pass. Each shard is sized to about 2 h at common's rate, a third of the 360-minute ceiling.
+SHARDED_MODULES = {"common": 3, "identity": 12, "scrapers": 2, "web": 2, "worker": 4}
 # WHICH SHARD HOLDS WHICH SOURCE is pinned here (module, shard, path), generated once from the size balancing of 2026-12-28: size
 # balancing alone moved 21 of 24 files of identity's shard 2 between two weeks, so no shard's numbers compared across runs. A
 # source not listed (new) joins the lightest shard, a deleted one drops out; CodeReportsTest holds every source in exactly one.
@@ -318,7 +322,7 @@ def newest_other_run(listed: object, run: str) -> str:
 
 def previous_runs(gh: GitHub, repository: str, run: str, names: Sequence[str]) -> Mapping[str, str]:
     """Each row name's run keeping its last `mutation-report-<name>` artifact. One listing a row: the artifacts API filters
-    by an exact name only, and the repository keeps ~25 000 artifacts, so no single listing holds them (18 rows at most)."""
+    by an exact name only, and the repository keeps ~25 000 artifacts, so no single listing holds them (26 rows at most)."""
     return {name: newest_other_run(gh.json(["api", f"repos/{repository}/actions/artifacts?name=mutation-report-{name}"
                                                    f"&per_page=20"], 30, quiet=True), run) for name in names}
 
