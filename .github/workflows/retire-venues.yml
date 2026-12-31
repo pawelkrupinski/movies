@@ -14,9 +14,9 @@ name: Retire closed venues
 # the roster is regenerated, CountrySpec must pass, and a PR is opened for a human to
 # merge. It never pushes to main.
 #
-# A PR opened with GITHUB_TOKEN does not trigger other workflows, so CI does not run on
-# it until someone pushes to the branch or closes and reopens it; CountrySpec, the check
-# a roster change can break, runs here first.
+# A PR opened with GITHUB_TOKEN does not trigger other workflows, so the PR is opened with
+# the Kinowo Sync Bot App's token like every other bot PR (RetireVenuesWorkflowSpec); CountrySpec,
+# the check a roster change can break, still runs here first.
 on:
     workflow_dispatch:
         inputs:
@@ -113,10 +113,17 @@ jobs:
                   git push origin "$branch"
                   echo "name=$branch" >> "$GITHUB_OUTPUT"
 
+            - uses: actions/create-github-app-token@v3
+              if: steps.retire.outputs.retired != '0'
+              id: app-token
+              with:
+                  client-id: ${{ secrets.SYNC_PR_APP_ID }}
+                  private-key: ${{ secrets.SYNC_PR_APP_PRIVATE_KEY }}
+
             - name: Open the PR
               if: steps.retire.outputs.retired != '0'
               env:
-                  GH_TOKEN: ${{ github.token }}
+                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
                   BRANCH: ${{ steps.branch.outputs.name }}
                   ROSTER: ${{ inputs.roster }}
                   RETIRED: ${{ steps.retire.outputs.retired }}
