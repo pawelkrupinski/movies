@@ -1,9 +1,12 @@
-# Purpose: Weekly: every suite in an order it never meets on push, so an order-dependent test shows
+# Purpose: Every other week: every suite in an order it never meets on push, so an order-dependent test shows
 name: Order independence
 
-# Weekly (the owner, 2026-11-28; nightly before): run the suites in an order they never meet on push, so a test that passes only
-# because of what ran before it (or fails only after something else) is caught the night it
-# lands, not the day a harmless rename reshuffles the order.
+# Every other week (the owner, 2026-12-31; weekly from 2026-11-28, nightly before): run the suites in an order they never
+# meet on push, so a test that passes only because of what ran before it (or fails only after something else) is caught
+# within a fortnight of landing, not the day a harmless rename reshuffles the order. The cron stays weekly (a cron cannot
+# say "every other week", and the external scheduler dispatches what the cron says); the seed job, this run's plan,
+# decides `due` (scripts/ci/fortnightly.py: even weeks from Monday 2026-12-28) and an off week's run skips every leg,
+# its verdict and its report, so it neither opens nor closes the scheduled-run issue. A hand dispatch always runs.
 #
 # The leaks this is for, all found by accident (2026-09-23):
 #   - Android: the prefs DataStore is one process-wide singleton under Robolectric, so
@@ -30,7 +33,9 @@ name: Order independence
 #
 # THIS WORKFLOW FAILS FOR ORDER, AND SAYS WHEN IT DOES NOT. Of the ~66 failing jobs of runs #1-#100 ONE was an order
 # dependence: ~31 were regressions (the same failure in default order), ~18 flakes, ~12 the environment, 4 unknown (no
-# logs kept). So every leg:
+# logs kept). Runs #101-#161 (2026-11-21..12-30, 47 failing jobs): NO order dependence; 42 the harness and the runners
+# (its own bring-up, a cold Simulator's first context menu, a fetch, GitHub's macOS pool), 3 flakes (fixed), 2 regressions
+# (2026-12-31 review). So every leg:
 #   - starts with a RUNNER PREFLIGHT (scripts/ci/order-preflight.sh): the toolchain, the simulator or emulator, GNU vs
 #     BSD tools. A runner that cannot run the leg stops there as infrastructure (`::error ...::UNKNOWN: runner
 #     preflight`, a step named `Runner preflight ...`: agentctl's infra rows), never a test red;
@@ -43,7 +48,8 @@ name: Order independence
 #     them, agentctl's fixer goes after it) or ORDER (they pass there: an order dependence, or a flake). A diagnosis,
 #     never a rerun to green: the leg keeps its own exit;
 #   - keeps its record, its logs and its reports whatever it ended (`if: always()`), so every red can be classified.
-# `order-verdict` reads every leg's record: the run's one word (regression > order > none > pass) as its output and
+# `order-verdict` reads every leg's record: the run's one word (regression > order > none > untested > pass; a leg
+# with no record beside others' is `untested`: no runner took it, or its preflight stopped it) as its output and
 # in order-verdict.json, a line a leg in the summary, and scala's reverse vs shuffled side by side.
 # The script self-tests under macOS's /bin/bash 3.2 left this workflow for tool-self-tests.yml's macOS job (on every
 # push touching the tools, and nightly in full): a red there is no order red.
@@ -79,6 +85,7 @@ jobs:
         timeout-minutes: 5
         outputs:
             seed: ${{ steps.pick.outputs.seed }}
+            due: ${{ steps.due.outputs.due }}
         steps:
             - uses: actions/checkout@v5
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
@@ -93,6 +100,18 @@ jobs:
               # Assigned first: inside `echo "seed=$(...)"` a refusal's status is dropped and the
               # legs would run on an empty seed. (scripts/ci/order-seed-test.sh)
               run: seed=$(scripts/ci/order-seed.sh "$REQUESTED" "$GITHUB_RUN_ID"); echo "seed=$seed" >> "$GITHUB_OUTPUT"
+            # Every other week (the header): the run's own UTC date, read once here; a bad answer fails the plan, never a leg.
+            - name: Is this run due (every other week)
+              id: due
+              env:
+                  EVENT: ${{ github.event_name }}
+              run: |
+                  today=$(date -u +%F)
+                  due=$(scripts/ci/fortnightly.py "$EVENT" "$today")
+                  echo "due=$due" >> "$GITHUB_OUTPUT"
+                  if [ "$due" != true ]; then
+                      echo "Off week ($today): Order independence runs every other week (scripts/ci/fortnightly.py); nothing was tested." >> "$GITHUB_STEP_SUMMARY"
+                  fi
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -103,6 +122,7 @@ jobs:
     scala:
         # No `name:`: the default `scala (<order>)` is the same, and a job cancelled before it starts shows no raw template.
         needs: seed
+        if: needs.seed.outputs.due == 'true'
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
         # The unit step's own bound (below) plus the steps around it (CiRowTimeoutSpec): a JOB timeout cancels the
         # record and telemetry uploads, so the job's is never the one that cuts a slow leg.
@@ -204,6 +224,7 @@ jobs:
 
     android:
         needs: seed
+        if: needs.seed.outputs.due == 'true'
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
         timeout-minutes: 45
         defaults:
@@ -291,6 +312,7 @@ jobs:
 
     android-instrumented:
         needs: seed
+        if: needs.seed.outputs.due == 'true'
         runs-on: ubuntu-26.04
         timeout-minutes: 120
         defaults:
@@ -410,6 +432,7 @@ jobs:
 
     swift:
         needs: seed
+        if: needs.seed.outputs.due == 'true'
         # macOS legs: github.com's hosted macOS only.
         runs-on: macos-latest
         timeout-minutes: 105
@@ -468,6 +491,8 @@ jobs:
                   job-status: ${{ job.status }}
 
     ios:
+        needs: seed
+        if: needs.seed.outputs.due == 'true'
         # macOS legs: github.com's hosted macOS only.
         runs-on: macos-latest
         timeout-minutes: 150
@@ -554,13 +579,13 @@ jobs:
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
 
-    # Every leg's record side by side: the run's one-word verdict (regression > order > none > pass) as this job's
+    # Every leg's record side by side: the run's one-word verdict (regression > order > none > untested > pass) as this job's
     # output and order-verdict.json, a line a leg in the summary, and scala's reverse vs shuffled
     # (scripts/ci/order_compare.py, order_compare_test.py). It decides nothing of the run (the legs' results do), so it
     # never fails; it reads needs alone.
     order-verdict:
         needs: [seed, scala, android, android-instrumented, swift, ios]
-        if: always() && !cancelled()
+        if: always() && !cancelled() && needs.seed.outputs.due != 'false'
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5
         outputs:
@@ -611,7 +636,7 @@ jobs:
     report:
         name: report (scheduled run)
         needs: [seed, scala, android, android-instrumented, swift, ios, order-verdict]
-        if: always() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
+        if: always() && !cancelled() && needs.seed.outputs.due != 'false' && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5
         permissions:

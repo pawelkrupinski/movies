@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (340)
+## Landing and CI (341)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -61,7 +61,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/workflows/mirror-pinned-images.yml` | Copies every image .github/pinned-images.tsv pins to this repo's GHCR packages by digest | `workflow: schedule, repository_dispatch, push, workflow_dispatch` | 4 tools | - | - |
 | `.github/workflows/mutation-changed.yml` | After a landing, mutation testing (Stryker4s) of only the production Scala files main's new commits changed, in one job on ci-runner; a report, never a gate | `workflow: push, workflow_dispatch` | 3 tools | - | - |
 | `.github/workflows/nightly-stress.yml` | The tests whose failures are a matter of luck, run enough times for luck to run out | `workflow: schedule, repository_dispatch, workflow_dispatch` | 2 tools | - | - |
-| `.github/workflows/order-independence.yml` | Weekly: every suite in an order it never meets on push, so an order-dependent test shows | `workflow: schedule, repository_dispatch, workflow_dispatch` | wf android, nightly-stress; 6 tools | - | - |
+| `.github/workflows/order-independence.yml` | Every other week: every suite in an order it never meets on push, so an order-dependent test shows | `workflow: schedule, repository_dispatch, workflow_dispatch` | wf android, nightly-stress; 6 tools | - | - |
 | `.github/workflows/precheck-build-cache.yml` | Keep the landing check's sbt build cache warm for main's newest commit | `workflow: workflow_run, workflow_dispatch` | wf precommit-check, ratchets-results; 3 tools | - | - |
 | `.github/workflows/precommit-check.yml` | The landing check: the pre-push hook's checks of an agentctl-queued change, in three shards run at once (rest, sbt, and area: the identity area and the integration rows) | `workflow: push` | wf precheck-build-cache, tool-self-tests; hook pre-push; agentctl; 15 tools | - | - |
 | `.github/workflows/prune-actions-caches.yml` | Keep main's Actions caches under GitHub's 10 GB cap by deleting superseded per-commit entries | `workflow: workflow_run, schedule, repository_dispatch, workflow_dispatch` | by hand | - | - |
@@ -134,6 +134,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/fetch-verified.sh` | Download <url> to <file> only if its sha256 is <sha256>: the fetch behind every pinned CI tool | `scripts/ci/fetch-verified.sh` | 7 tools | - | KEEP |
 | `scripts/ci/file_quality_report.py` | THE FILE-LEVEL QUALITY REPORT's entry (scripts/mobile-quality-report: Swift and Kotlin, scripts/config-quality-report: Nix, | `scripts/ci/file_quality_report.py` | hook pre-push; skill CLAUDE.md; 4 tools | file_quality_report_test.py | Python |
 | `scripts/ci/fix_replay_exemptions.py` | THE WEEKLY FIX-REPLAY EXEMPTION LIST (the owner, 2026-11-20: "3 approve and enforce for gate reds"). | `scripts/ci/fix_replay_exemptions.py` | wf coupling-exemptions; agentctl; 1 tool | fix_replay_exemptions_test.py | Python |
+| `scripts/ci/fortnightly.py` | Whether a fortnightly workflow's scheduled run is due this week (every other week from its anchor Monday) | `scripts/ci/fortnightly.py` | wf order-independence | fortnightly_test.py | Python |
 | `scripts/ci/free_disk.py` | FREE DISK ON A GITHUB.COM HOSTED RUNNER and start the job's peak sampler (.github/actions/free-disk, its one step; a | `python3 scripts/ci/free_disk.py` | 1 tool | free_disk_test.py | Python |
 | `scripts/ci/frozen_rows_warn.py` | The pre-push `frozenrows` WARN: the frozen rows of every ratchet that sit in files a push touches and did not fall (CLAUDE.md, "Fix ratcheted code in the area you touch"); never a refusal | `scripts/ci/frozen_rows_warn.py` | hook pre-push; 1 tool | frozen_rows_warn_test.py | Python |
 | `scripts/ci/gating_checks.py` | THE GATING CHECKS REGISTRY: a check gates only once it has been green (ci-failures-2026-10-30, recommendation 5). | `scripts/ci/gating_checks.py` | hook pre-commit, pre-push; agentctl; skill CLAUDE.md; 4 tools | gating_checks_test.py | Python |
@@ -830,7 +831,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/nix/files/nixos_auto_apply/applier_verdict.py` | What a pass concludes, and the exit code and message that say it. | `imported` | 3 tools | - | Python |
 | `infra/nix/files/prometheus-reload.sh` | prometheus.service's ExecReload (roles/prometheus.nix): reload a running Prometheus and EXIT NON-ZERO UNLESS IT TOOK THE NEW CONFIGURATION, so a switch that | `infra/nix/files/prometheus-reload.sh` | by hand | - | KEEP |
 | `infra/nix/files/registry-prune.py` | Prune registry.kinowo.net's images, run daily by modules/roles/registry.nix before the garbage collector. | `infra/nix/files/registry-prune.py` | 2 tools | registry_prune_test.py | Python |
-| `infra/nix/files/scheduled_dispatch.py` | The external scheduler for the movies repo's daily and weekly GitHub Actions workflows. | `python3 infra/nix/files/scheduled_dispatch.py` | wf alert-backtest, code-reports, convergence-daily +19; hook pre-push; 8 tools | scheduled_dispatch_test.py | Python |
+| `infra/nix/files/scheduled_dispatch.py` | The external scheduler for the movies repo's daily and weekly GitHub Actions workflows. | `python3 infra/nix/files/scheduled_dispatch.py` | wf alert-backtest, code-reports, convergence-daily +19; hook pre-push; 9 tools | scheduled_dispatch_test.py | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_clock.py` | The clock: the one place the dispatcher reads the time or waits on it. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_cron.py` | Cron arithmetic: parsing a schedule, its systemd OnCalendar form, the slots around a moment, and the start-hour spread. | `imported` | 3 tools | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_github.py` | GitHub as the dispatcher sees it: the App's token, the rate limits, the API calls and their errors. | `imported` | 3 tools | - | Python |
@@ -959,7 +960,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mobile/store_images/capture_machine.py` | What the store image picker does to this Mac: runs programs, keeps the files, the clock and the capture's lock, and | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/page_server.py` | The store-image picker's PAGE SERVER (scripts/store_images.py): localhost only, one page, the boards as JSON, the | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_images/runs.py` | The store-image picker's RUNS and PICKS (scripts/store_images.py): what a capture run left on disk, read as the | `imported` | wf android, ci, code-reports +38; hook lint-registry-missing, pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 476 tools | - | Python |
-| `scripts/lib/mobile/store_images/schedule.py` | The store-image picker's SCHEDULE (scripts/store_images.py): a launchd agent of this Mac, because shooting needs its | `imported` | wf alert-backtest, code-reports, convergence-daily +25; hook pre-push; 12 tools | - | Python |
+| `scripts/lib/mobile/store_images/schedule.py` | The store-image picker's SCHEDULE (scripts/store_images.py): a launchd agent of this Mac, because shooting needs its | `imported` | wf alert-backtest, code-reports, convergence-daily +25; hook pre-push; 13 tools | - | Python |
 | `scripts/lib/mobile/store_screenshots_common.py` | The store-screenshot drivers' SHARED ENGINE -- android/scripts/store_screenshots.py and ios/scripts/ | `imported` | 1 tool | store_screenshots_common_test.py | Python |
 | `scripts/lib/mobile/store_screenshots_fixture.py` | The store-screenshot drivers' TEST FIXTURE (android/scripts/store_screenshots_test.py, ios/scripts/ | `imported` | by hand | - | Python |
 | `scripts/lib/mobile/store_sets.py` | A run's CANDIDATE SETS for the store-image picker (scripts/store_images.py): with STORE_SETS=<dir> in its | `imported` | 1 tool | - | Python |
