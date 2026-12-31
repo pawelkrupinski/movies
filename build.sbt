@@ -273,10 +273,11 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
   "heavy1" -> Set(
     "scripts.IdentityDriftSlicesShard1Spec",          // the drift slices' second shard (IdentityDriftSlicesSpec)
     "services.identity.FamilyIndexCompletenessPart2Spec", // a quarter of the slices' family indexes (SliceParts)
-    "services.identity.FamilyIndexCompletenessPart3Spec",
+    "scripts.IdentityUnifiedFitSpec",                 // the unified model's weights fitted again from every capture's rows
     "services.identity.MatchedTakesLabelSpec",        // every capture's matched takes against the labels
     "tools.UnmatchedClustersGapsSpec"),               // a capture replayed for the lookups it lacks
   "heavy2" -> Set(
+    "services.identity.FamilyConvergenceSlicesSpec",  // every drift slice's families walked over their population lattice
     "services.identity.FamilyIndexCompletenessPart1Spec",
     "services.identity.FamilyIndexCompletenessPart4Spec",
     "services.identity.UnmatchedClustersRatchetSpec", // the ratchet: the five captures replayed
@@ -284,18 +285,19 @@ lazy val HeavyRows: Map[String, Set[String]] = Map(
     "services.identity.NonFilmEventsFixtureSpec"),    // the non-film events over every capture's unmatched clusters
   "heavy3" -> Set(
     "scripts.IdentityDriftSlicesShard2Spec",          // the drift slices' third shard (IdentityDriftSlicesSpec)
-    "services.identity.FamilyConvergenceSlicesSpec",  // every drift slice's families walked over their population lattice
+    "services.identity.FamilyIndexCompletenessPart3Spec",
     "scripts.IdentityRefitMeasureAllSpec",            // the refit's whole-vs-sharded measure over two captures
-    "scripts.IdentityUnifiedFitSpec",                 // the unified model's weights fitted again from every capture's rows
     "services.identity.IdentitySliceCasesSpec"))      // every pinned slice of a recording, decided again
 // (2026-11-17: the refit measure and the ratchet moved heavy2 -> heavy1, 405 of heavy2's 1,352 suite-seconds against
 // heavy1's 587, Main p50 10:23 against 6:01 over 15 runs to 44049933651.) 2026-12-30 (the owner: "optimize build to reduce
-// runtime to 10m"): three rows, FamilyIndexCompleteness in four parts. 2026-12-31: re-cut from Main #4312's suite seconds
-// (52880927885: heavy1 Shard1 647 + FIC4 536 + FIC1 503 + UnifiedFit 133 = 1,819 suite-s, its sbt step 706 s; heavy2 1,141
-// / 505 s; heavy3 1,304 / 545 s -- a row's sbt step fit ~167 s + 0.296 x its suite-seconds), with the drift shards re-cut
-// on median costs (drift-slice-costs.tsv, ~450 s each) and kept apart, longest first: ~1,338 / 1,332 / 1,338 suite-s, ~563 s
-// of sbt a row (probe: VictoriaLogs `source:ci kind:step run_id:=<id>`, the `test (heavy*)` sbt steps; base: 52880927885
-// heavy1 706 s, heavy2 505 s, heavy3 545 s; after: not yet measured).
+// runtime to 10m"): three rows, FamilyIndexCompleteness in four parts. 2026-12-31: A DRIFT SHARD SHARES ITS ROW WITH ONE
+// MANY-THREADED WALK AT MOST. The drift shards and the FamilyIndexCompleteness / FamilyConvergenceSlices walks each keep
+// several threads busy, so two of them beside a shard slow each other far past their seconds alone: Main 52890603537 cut
+// the rows by summed seconds and heavy1 (Shard1 + FIC2 + FIC3) ran 15.2 min, each suite ~757 s, heavy3 (Shard2 + FCS) 15.6,
+// while heavy2 (FIC1 + FIC4, no shard) ran 7.1 with its parts at 309-326 s; #4312 (52880927885) had Shard1 + FIC4 + FIC1 at
+// 13.3. So each shard row takes one FIC part and the light suites, and the shardless row the other two parts with the
+// family convergence walk (probe: VictoriaLogs `source:ci kind:suite run_id:=<id>` and the `test (heavy*)` jobs' minutes;
+// base: 52890603537 heavy1 15.2, heavy2 7.1, heavy3 15.6 min; after: not yet measured).
 lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet
 // Identity suites the catch-all `rest` row (CI's `worker`) runs instead: a drift-slice shard (IdentityDriftSlicesSpec).
 lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3Spec")
