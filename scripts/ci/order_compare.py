@@ -8,7 +8,11 @@ runs exactly those again in default order (the CONTROL PASS), and labels the leg
   order       all pass in default order: an order dependence (or a flake -- a control pass is one sample);
   none        the leg failed naming no test (a build error, a timeout, the runner): no verdict;
   pass        the leg passed.
-The control pass is a DIAGNOSIS, never a rerun to green: `leg` exits with the leg's own status whatever it found.
+The control pass is a DIAGNOSIS, never a rerun to green: `leg` exits with the leg's own status whatever it found -- but
+for a regression another workflow owns (the owner, 2026-12-31): every failing test fails in default order too and a push
+workflow runs each the same way (order_compare_verdicts.OWNERS: Main, android.yml, ios.yml), so that workflow's red
+holds it. The leg ends green with a notice naming the owner and `<leg>.owner.txt`; android-instrumented's classes alone
+and android's 20000-seed sync model have no owner and stay red.
 
   order_compare.py leg <leg> <record dir> -- <command...>   run the leg's command; on a failure the control pass, its
                                                     record in <record dir>, the verdict as an annotation (agentctl
@@ -117,18 +121,22 @@ class Legs:
         failed = readers.failed_by(self.files, leg, f"{record}.log", f"{record}.txt", self.android_results)
         self.files.write_text(f"{record}.txt", verdicts.lines(failed))
         verdict, line, control = self.judge(leg, directory, status, failed)
+        owner = verdicts.regression_owner(leg, failed, control) if verdict == "regression" else None
         self.files.write_text(f"{record}.control.txt", verdicts.lines(control))
         self.files.write_text(f"{record}.verdict", verdict + "\n")
+        if owner:
+            self.files.write_text(f"{record}.owner.txt", owner + "\n")
+            line = (f"REGRESSION, owned by {owner}: {verdicts.names(control)} fail in default order too -- that workflow's"
+                    " red, not this one's")
+        self.actions.annotate("notice" if owner else ("warning" if verdict == "none" else "error"), f"Order verdict ({leg})", line)
         self.actions.output("order-verdict", verdict)
         self.actions.summary(f"### Order verdict ({leg}): {verdict.upper()}\n- {line}\n")
-        return status
+        return 0 if owner else status
 
     def judge(self, leg: str, directory: str, status: int, failed: List[str]) -> Tuple[str, str, List[str]]:
         """The leg's verdict, the line saying it, and what failed in default order too."""
-        title = f"Order verdict ({leg})"
         if not failed:
             line = f"NO ORDER VERDICT: the {leg} leg failed (exit {status}) naming no test -- a build error, a timeout or the runner"
-            self.actions.annotate("warning", title, line)
             return "none", line, []
         self.actions.group(f"control pass: the {len(failed)} failing tests again, in DEFAULT order, at this commit")
         control = self.control_run(leg, directory, failed)
@@ -142,7 +150,6 @@ class Legs:
             replay = self.env.get("ORDER_REPLAY", "")
             line = (f"ORDER DEPENDENCE (or a flake): {verdicts.names(failed)} fail in the {leg} order but pass in default"
                     f" order{' -- replay: ' + replay if replay else ''}")
-        self.actions.annotate("error", title, line)
         return verdict, line, control
 
 

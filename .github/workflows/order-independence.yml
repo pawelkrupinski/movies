@@ -46,7 +46,11 @@ name: Order independence
 #   - runs its tests through `scripts/ci/order_compare.py leg`: on a failure THE CONTROL PASS runs exactly the failing
 #     tests again in DEFAULT order at the same commit and labels the leg REGRESSION (they fail there too: a change broke
 #     them, agentctl's fixer goes after it) or ORDER (they pass there: an order dependence, or a flake). A diagnosis,
-#     never a rerun to green: the leg keeps its own exit;
+#     never a rerun to green: the leg keeps its own exit, but for a REGRESSION another push workflow owns (the owner,
+#     2026-12-31: every failing test fails in default order too and Main, android.yml or ios.yml runs it the same way;
+#     order_compare_verdicts.OWNERS): that leg ends green with a notice naming the owner, its red that workflow's.
+#     Still red: an ORDER verdict, a regression of android-instrumented (classes alone: no push workflow runs them so)
+#     or of android's 20000-seed sync model, and a leg failing partly in default order only;
 #   - keeps its record, its logs and its reports whatever it ended (`if: always()`), so every red can be classified.
 # `order-verdict` reads every leg's record: the run's one word (regression > order > none > untested > pass; a leg
 # with no record beside others' is `untested`: no runner took it, or its preflight stopped it) as its output and

@@ -44,6 +44,11 @@ class RecordedLegsTest(unittest.TestCase):
         self.assertEqual("none", verdicts.run_verdict(self.files, "empty"))
         self.assertIn("no leg recorded a verdict", verdicts.summary(self.files, "empty", ""))
 
+    def test_a_regression_another_workflow_owns_is_named_with_its_owner(self) -> None:
+        self.files.write_text("rec/android.owner.txt", "Android (android.yml)\n")
+        self.assertIn("- `android`: regression, owned by Android (android.yml): `b.B` fail in default order too (not this"
+                      " workflow's red)\n", verdicts.summary(self.files, "rec", "7"))
+
     def test_a_leg_with_no_record_is_named_not_tested(self) -> None:
         # Order independence #160: GitHub's hosted macOS pool never took the swift job, and the summary named the five legs
         # that passed as if the run had tested everything (agentctl's runnercapacity: nothing was tested, never a red).

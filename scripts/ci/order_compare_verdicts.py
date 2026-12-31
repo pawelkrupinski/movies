@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Iterable, List, Tuple
+from typing import Iterable, List, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from seams.tool_files import Files  # noqa: E402
@@ -16,6 +16,26 @@ from seams.tool_files import Files  # noqa: E402
 NO_RECORD = "no record (the leg did not finish)"
 LEGS = ("scala-reverse", "scala-shuffled", "android", "android-instrumented", "swift", "ios")
 NOT_TESTED = "untested"
+
+# THE PUSH WORKFLOW RUNNING A LEG'S TESTS THE SAME WAY, in default order (the owner, 2026-12-31: "ignore failures that
+# other runs' tests also catch"): a leg whose every failing test fails in default order too is that workflow's red, not
+# this one's. android-instrumented has none: it runs each class ALONE (a fresh install each), its control pass too, and
+# android.yml runs them together, so a class failing alone stays this workflow's red.
+OWNERS = {"scala-reverse": "Main (main.yml)", "scala-shuffled": "Main (main.yml)", "android": "Android (android.yml)",
+          "swift": "iOS (ios.yml unit-integration)", "ios": "iOS (ios.yml ui-tests)"}
+# Tests a leg runs DEEPER than its owner: android's sync model at 20000 seeds (-PsyncModelSeeds; android.yml its push
+# count). The swift leg's sync model at 2000 seeds is a step of its own, outside the leg: its failure is always red.
+UNOWNED = {"android": ("pl.kinowo.StateSyncModelTest",)}
+
+
+def regression_owner(leg: str, failed: List[str], default_order_failed: List[str]) -> Optional[str]:
+    """PURE. The workflow owning the leg's red when EVERY test it failed fails in default order too and that workflow
+    runs each of them the same way; None otherwise (a test passing in default order is an order candidate: this red)."""
+    owner = OWNERS.get(leg)
+    deeper = UNOWNED.get(leg, ())
+    if not owner or not failed or set(failed) != set(default_order_failed):
+        return None
+    return None if any(t.startswith(deeper) for t in failed if deeper) else owner
 
 
 def read(files: Files, path: str) -> str:
@@ -63,6 +83,9 @@ def leg_line(files: Files, directory: str, leg: str, verdict: str) -> str:
         return f"- `{leg}`: passed"
     if verdict == "regression":
         failing = names(lines_of(files, os.path.join(directory, f"{leg}.control.txt")))
+        owner = read(files, os.path.join(directory, f"{leg}.owner.txt"))
+        if owner:
+            return f"- `{leg}`: regression, owned by {owner}: {failing} fail in default order too (not this workflow's red)"
         return f"- `{leg}`: **REGRESSION, not an order dependence**: {failing} fail in default order too"
     if verdict == "order":
         return f"- `{leg}`: **order dependence (or a flake)**: {names(lines_of(files, os.path.join(directory, f'{leg}.txt')))}" \

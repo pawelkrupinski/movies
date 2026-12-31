@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """order-compare: the Order independence verdict, black-box. Each leg runs through `leg`; on a failure its failing tests
 run again in default order (the control pass) and the leg is labelled REGRESSION (they fail there too) or ORDER (they
-pass there), never turned green; a leg failing naming no test has no verdict. Plus the sbt / JUnit / XCTest readers,
+pass there), never turned green unless another push workflow owns every regressing test; a leg failing naming no
+test has no verdict. Plus the sbt / JUnit / XCTest readers,
 scala's reverse vs shuffled comparison, the run's one-word verdict and its JSON, and the workflow's wiring of it.
 The same cases hold the shell tool and its Python rewrite at one command line (cli_harness.tool_path)."""
 from __future__ import annotations
@@ -154,6 +155,42 @@ class OrderCompareTest(cli_harness.ToolCase):
         self.assertIn("::error title=Order verdict (swift)::REGRESSION, not an order dependence: `M.A/testX` fail in "
                       "default order too", self.read("r1.out"))
         self.assertTrue(self.read("summary").startswith("### Order verdict (swift): REGRESSION\n"))
+
+    def test_leg_whose_every_failure_is_a_regression_another_workflow_runs_is_green_and_names_its_owner(self) -> None:
+        # The owner, 2026-12-31: a failure other runs catch too is theirs. ios.yml's unit-integration runs every swift
+        # test in default order on push, so a case failing in default order too is its red, not this workflow's.
+        self.assertEqual(0, self.run_leg("r5", "M.A/testX", 3, "M.A/testX"))
+        self.assertEqual(("regression\n", "iOS (ios.yml unit-integration)\n", "failure\n"),
+                         (self.read("r5/swift.verdict"), self.read("r5/swift.owner.txt"), self.read("r5/swift.result")))
+        self.assertIn("::notice title=Order verdict (swift)::REGRESSION, owned by iOS (ios.yml unit-integration): `M.A/testX` "
+                      "fail in default order too -- that workflow's red, not this one's", self.read("r5.out"))
+        self.assertNotIn("::error", self.read("r5.out"))
+
+    def android_leg(self, record: str, junit: str) -> int:
+        self.write(f"{record}-junit/TEST-a.xml", junit)
+        return self.run_tool("leg", "android", self.path(record), "--", "false",
+                             env={"ORDER_ANDROID_RESULTS": self.path(f"{record}-junit"),
+                                  "ORDER_CONTROL_CMD": self.executable("fake-failing-control", "#!/bin/sh\nexit 1\n"),
+                                  "GITHUB_OUTPUT": os.devnull, "GITHUB_STEP_SUMMARY": os.devnull}).code
+
+    def test_leg_regression_in_a_test_no_other_workflow_runs_this_way_stays_red(self) -> None:
+        # android.yml runs StateSyncModelTest at its push seed count; this leg at 20000 seeds: nothing else sees that failure.
+        def failing(cls: str) -> str:
+            return f'<testsuite><testcase name="t" classname="{cls}"><failure message="x">x</failure></testcase></testsuite>'
+        self.assertEqual((0, 1), (self.android_leg("covered", failing("pl.kinowo.prefs.PrefsTest")),
+                                  self.android_leg("uncovered", failing("pl.kinowo.StateSyncModelTest"))))
+        self.assertEqual("regression\n", self.read("uncovered/android.verdict"))
+        self.assertFalse(os.path.exists(self.path("uncovered/android.owner.txt")))
+
+    def test_the_android_instrumented_leg_owns_its_regressions_no_push_workflow_runs_a_class_alone(self) -> None:
+        self.assertEqual(None, self.owner("android-instrumented", ["pl.kinowo.DeepLinkInstrumentedTest"]))
+        self.assertEqual("Main (main.yml)", self.owner("scala-shuffled", ["a.ASpec"]))
+        self.assertEqual("iOS (ios.yml ui-tests)", self.owner("ios", ["CardShareMenuUITests"]))
+
+    def owner(self, leg: str, tests: List[str]) -> Optional[str]:
+        sys.path.insert(0, os.path.join(cli_harness.ROOT, "scripts/ci"))
+        import order_compare_verdicts as verdicts
+        return verdicts.regression_owner(leg, tests, tests)
 
     def test_leg_order_dependence_stays_red_with_the_replay(self) -> None:
         self.assertEqual(1, self.run_leg("r2", "M.B/testY", 1, ""))
