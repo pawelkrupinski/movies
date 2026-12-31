@@ -44,6 +44,27 @@ class RecordedLegsTest(unittest.TestCase):
         self.assertEqual("none", verdicts.run_verdict(self.files, "empty"))
         self.assertIn("no leg recorded a verdict", verdicts.summary(self.files, "empty", ""))
 
+    def test_a_leg_with_no_record_is_named_not_tested(self) -> None:
+        # Order independence #160: GitHub's hosted macOS pool never took the swift job, and the summary named the five legs
+        # that passed as if the run had tested everything (agentctl's runnercapacity: nothing was tested, never a red).
+        text = verdicts.summary(self.files, "rec", "7")
+        self.assertIn("- `swift`: **not tested**: no record (no runner took its job, or its preflight or setup stopped it"
+                      " before its tests)\n", text)
+        self.assertNotIn("- `android`: **not tested**", text)
+
+    def test_a_run_whose_legs_passed_but_one_was_not_tested_is_untested_not_pass(self) -> None:
+        files = Files.in_memory()
+        for leg in ("scala-reverse", "scala-shuffled", "android", "android-instrumented", "ios"):
+            files.write_text(f"rec/{leg}.verdict", "pass\n")
+        self.assertEqual("untested", verdicts.run_verdict(files, "rec"))
+        self.assertIn('"swift":{"verdict":"untested","failed":[],"default_order_failed":[]}', files.read_text("rec/order-verdict.json"))
+        files.write_text("rec/swift.verdict", "pass\n")
+        self.assertEqual("pass", verdicts.run_verdict(files, "rec"))
+
+    def test_an_untested_leg_outranks_a_pass_and_yields_to_a_failure_with_no_test_named(self) -> None:
+        self.assertEqual(("untested", "none", "order"), (verdicts.next_word("untested", "pass"), verdicts.next_word("untested", "none"),
+                                                         verdicts.next_word("untested", "order")))
+
 
 if __name__ == "__main__":
     unittest.main()

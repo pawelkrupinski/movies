@@ -1,5 +1,9 @@
 """order_compare.py's records read back: every leg's verdict as markdown (`summary`), scala's reverse and shuffled legs
-compared, and the run's one word with its JSON (`verdict`)."""
+compared, and the run's one word with its JSON (`verdict`).
+
+A leg with no record while others have one was NOT TESTED: GitHub gave its job no runner (agentctl's runnercapacity: nothing
+was tested, rerun once, never a red), or its preflight or setup stopped it before its tests. It is named so, and it keeps the
+run's word off `pass` (`untested`), so five green legs never read as a whole run tested."""
 from __future__ import annotations
 
 import os
@@ -10,6 +14,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from seams.tool_files import Files  # noqa: E402
 
 NO_RECORD = "no record (the leg did not finish)"
+LEGS = ("scala-reverse", "scala-shuffled", "android", "android-instrumented", "swift", "ios")
+NOT_TESTED = "untested"
 
 
 def read(files: Files, path: str) -> str:
@@ -34,13 +40,25 @@ def names(tests: Iterable[str]) -> str:
     return ", ".join(f"`{t}`" for t in tests)
 
 
+def with_not_tested(legs: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    """The recorded (leg, verdict)s, then each leg with no record as not tested."""
+    return legs + [(leg, NOT_TESTED) for leg in not_tested([leg for leg, _ in legs])]
+
+
 def recorded(files: Files, directory: str) -> List[Tuple[str, str]]:
     """(leg, verdict) of every <leg>.verdict, in name order."""
     paths = sorted(os.path.join(directory, n) for n in files.list(directory, ".verdict")) if files.is_dir(directory) else []
     return [(os.path.basename(p)[:-len(".verdict")], read(files, p)) for p in paths if files.is_file(p)]
 
 
+def not_tested(recorded_legs: List[str]) -> List[str]:
+    """The legs with no record, in name order -- none when no leg recorded anything (the run reached no tests at all)."""
+    return sorted(leg for leg in LEGS if leg not in recorded_legs) if recorded_legs else []
+
+
 def leg_line(files: Files, directory: str, leg: str, verdict: str) -> str:
+    if verdict == NOT_TESTED:
+        return f"- `{leg}`: **not tested**: no record (no runner took its job, or its preflight or setup stopped it before its tests)"
     if verdict == "pass":
         return f"- `{leg}`: passed"
     if verdict == "regression":
@@ -54,7 +72,8 @@ def leg_line(files: Files, directory: str, leg: str, verdict: str) -> str:
 
 def summary(files: Files, directory: str, seed: str) -> str:
     out = ["### Order verdict, every leg"]
-    out += [leg_line(files, directory, leg, verdict) for leg, verdict in recorded(files, directory)] or [
+    legs = with_not_tested(recorded(files, directory))
+    out += [leg_line(files, directory, leg, verdict) for leg, verdict in legs] or [
         "- no leg recorded a verdict (none reached its tests: a preflight, its setup or the runner)"]
     return lines(out) + scala_compare(files, directory, seed)
 
@@ -123,13 +142,10 @@ def scala_compare(files: Files, directory: str, seed: str) -> str:
 
 
 def next_word(verdict: str, word: str) -> str:
-    """The run's word after one more leg: regression > order > none > pass."""
-    if verdict == "regression":
-        return "regression"
-    if verdict == "order":
-        return word if word == "regression" else "order"
-    if verdict == "none":
-        return word if word in ("regression", "order") else "none"
+    """The run's word after one more leg: regression > order > none > untested > pass."""
+    rank = ("regression", "order", "none", NOT_TESTED)
+    if verdict in rank:
+        return word if word in rank[:rank.index(verdict)] else verdict
     return word or "pass"
 
 
@@ -148,7 +164,8 @@ def verdict_json(readings: List[Tuple[str, str, List[str], List[str]]]) -> Tuple
 
 def run_verdict(files: Files, directory: str) -> str:
     readings = [(leg, verdict, lines_of(files, os.path.join(directory, f"{leg}.txt")),
-                 lines_of(files, os.path.join(directory, f"{leg}.control.txt"))) for leg, verdict in recorded(files, directory)]
+                 lines_of(files, os.path.join(directory, f"{leg}.control.txt")))
+                for leg, verdict in with_not_tested(recorded(files, directory))]
     word, text = verdict_json(readings)
     files.write_text(os.path.join(directory, "order-verdict.json"), text)
     return word

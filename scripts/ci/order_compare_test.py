@@ -218,12 +218,17 @@ class OrderCompareTest(cli_harness.ToolCase):
         self.assertEqual(
             '{"verdict":"regression","legs":{"android":{"verdict":"regression","failed":["p.A","p.B"],'
             '"default_order_failed":["p.A"]},"ios":{"verdict":"order","failed":["AUITests"],"default_order_failed":[]},'
-            '"swift":{"verdict":"pass","failed":[],"default_order_failed":[]}}}\n', self.read("v/order-verdict.json"))
+            '"swift":{"verdict":"pass","failed":[],"default_order_failed":[]},'
+            '"android-instrumented":{"verdict":"untested","failed":[],"default_order_failed":[]},'
+            '"scala-reverse":{"verdict":"untested","failed":[],"default_order_failed":[]},'
+            '"scala-shuffled":{"verdict":"untested","failed":[],"default_order_failed":[]}}}\n', self.read("v/order-verdict.json"))
         summary = self.out("summary", self.path("v"))
         every = summary[summary.index("every leg"):summary.index("reverse vs shuffled")]
+        untested = "**not tested**: no record (no runner took its job, or its preflight or setup stopped it before its tests)"
         self.assertEqual(["- `android`: **REGRESSION, not an order dependence**: `p.A` fail in default order too",
                           "- `ios`: **order dependence (or a flake)**: `AUITests` pass in default order",
-                          "- `swift`: passed"], [line for line in every.splitlines() if line.startswith("- ")])
+                          "- `swift`: passed", f"- `android-instrumented`: {untested}", f"- `scala-reverse`: {untested}",
+                          f"- `scala-shuffled`: {untested}"], [line for line in every.splitlines() if line.startswith("- ")])
 
     def test_verdict_of_no_leg_is_none(self) -> None:
         os.makedirs(self.path("empty"))

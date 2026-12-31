@@ -20,8 +20,9 @@ The control pass is a DIAGNOSIS, never a rerun to green: `leg` exits with the le
   order_compare.py failed-junit <dir>               the classes of the failed test cases in <dir>'s JUnit XML reports
   order_compare.py failed-xctest <log>              the cases XCTest's log says failed, as <Module>.<Class>/<test>
   order_compare.py summary <dir> [<shuffled seed>]  every leg's verdict as markdown, and scala's reverse vs shuffled
-  order_compare.py verdict <dir>                    the run's one word (regression > order > none > pass) and
-                                                    <dir>/order-verdict.json, every leg's verdict and tests
+  order_compare.py verdict <dir>                    the run's one word (regression > order > none > untested > pass)
+                                                    and <dir>/order-verdict.json, every leg's verdict and tests; a
+                                                    leg with no record beside others' is `untested` (no runner)
 
 A leg's record in <record dir>: <leg>.result (success|failure), <leg>.txt (the failing tests, one a line, sorted),
 <leg>.control.txt (those failing in default order too), <leg>.verdict, <leg>.log (its output). A leg script that runs
@@ -47,7 +48,7 @@ from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
-LEGS = ("scala-reverse", "scala-shuffled", "android", "android-instrumented", "swift", "ios")
+LEGS = verdicts.LEGS
 TOOL = "order_compare.py"
 
 
