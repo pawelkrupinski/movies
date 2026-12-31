@@ -53,6 +53,13 @@ class KinoKozieniceClientSpec extends AnyFlatSpec with Matchers with OptionValue
     lost.movie.genres shouldBe Nil
   }
 
+  it should "still list a film whose screening prints no line of facts" in {
+    val bare = new FakeHttpFetch("kino-kozienice") { override def get(url: String): String = super.get(url).replace("span class=\"dopisek\"", "span class=\"other\"") }
+    val lost = new KinoKozieniceClient(bare, KinoKozienickiDomKultury, LocalDate.of(2026, 12, 30)).fetch().find(_.movie.title == "Między słowami").value
+    lost.movie.runtimeMinutes shouldBe None
+    lost.movie.releaseYear shouldBe None
+  }
+
   "A film's own page" should "give its director, cast, synopsis, poster and trailer" in {
     val detail = client.fetchFilmDetail(film("Camino dla opornych").filmUrl.value).value
     detail.director shouldBe Seq("Yann Samuell")
