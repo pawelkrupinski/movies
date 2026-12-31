@@ -15,8 +15,8 @@ import tools.ScratchDirectories
  */
 class StaleDefinitionsSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
-  /** Two loads of a build of one setting, past sbt's boot. */
-  private val SecondsPastBoot = 60L
+  /** From the first load's answer: the second load may take what a boot may. */
+  private val SecondsPastBoot = TinySbtBuild.BootSeconds
 
   private val LinesAdded = 3
 
@@ -52,7 +52,7 @@ class StaleDefinitionsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   "a definition of build.sbt that only moved" should "name the line it is on now, once the build is loaded again" in {
     val dir = tempDirectory("stale-definitions")
     writeTinyProject(dir)
-    val run = TinySbtBuild.run(dir, SecondsPastBoot, "where", "shift", "reload", "where")
+    val run = TinySbtBuild.run(dir, SecondsPastBoot, _.contains("description at line"), "where", "shift", "reload", "where")
     withClue(s"sbt ran ${run.seconds} s; its output:\n${run.output}\n") {
       run.ended shouldBe true
       run.exitValue shouldBe 0

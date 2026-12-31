@@ -1,7 +1,6 @@
 package deploy
 
 import java.nio.file.{Files, Path}
-import java.util.concurrent.TimeUnit
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,15 +14,17 @@ import tools.ScratchDirectories
  *
  * The spec builds a tiny project beside the repo's own build files (the same ForkedTests settings, a 64 MB heap, one
  * test that fills it), runs `sbt -batch test` on it in a subprocess and gives it a bound, so a regression fails this
- * spec instead of hanging CI. The bound runs from the fork's death, which the test stamps as it starts filling the heap:
- * sbt's own boot before it (the project definition compiled, the dependencies resolved) took 57 s of a 108 s run on a
- * CI runner (Main #3435) and is no part of what the watchdog promises. The subprocess's kill is that bound past the
- * longest boot, not a flat 150 s: beside the worker build's own compile, the tiny sbt was still compiling at 114 s, its
- * fork died about 30 s before the old kill, inside the watchdog's grace, and the spec called it a hang (Main #3905).
+ * spec instead of hanging CI. The bound, the subprocess's kill included, runs from the fork's death, which its JVM prints:
+ * sbt's own boot before it (the project definition compiled, the dependencies resolved) is no part of what the watchdog
+ * promises. A kill counted from sbt's start called two slow boots a hang, the fork dead 27-30 s and still inside the
+ * watchdog's grace: 114+ s of boot against 150 s (Main #3905), 273 s against 300 s (Order independence #163).
  */
 class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   /** At most [[ForkDeathWatchdog]]'s grace and one poll after the fork's death, plus sbt's exit. */
   private val SecondsFromDeath = 60L
+
+  /** What `-XX:+ExitOnOutOfMemoryError` prints as it ends the JVM. */
+  private val ForkDied = "Terminating due to java.lang.OutOfMemoryError"
 
   /** The ScalaTest jars this spec runs on, handed to the tiny project as unmanaged jars: a managed `scalatest` would be
    *  fetched from Maven Central on every CI run, as the build resolves `scalatest_3` only at scalatestplus-play's
@@ -34,7 +35,7 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
       .map(marker => Path.of(marker.getProtectionDomain.getCodeSource.getLocation.toURI).toString)
       .distinct
 
-  private def writeTinyProject(dir: Path, deathStamp: Path): Unit = {
+  private def writeTinyProject(dir: Path): Unit = {
     TinySbtBuild.withRepoFiles(dir, "project/ForkedTests.scala", "project/ForkDeathWatchdog.scala")
     Files.createDirectories(dir.resolve("specs"))
     Files.writeString(dir.resolve("build.sbt"),
@@ -45,10 +46,9 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
         |ForkedTests.settings(Test, heap = "64m")
         |""".stripMargin)
     Files.writeString(dir.resolve("specs/FillsTheHeapSpec.scala"),
-      s"""import org.scalatest.flatspec.AnyFlatSpec
+      """import org.scalatest.flatspec.AnyFlatSpec
         |class FillsTheHeapSpec extends AnyFlatSpec {
         |  "a forked test" should "run out of memory" in {
-        |    java.nio.file.Files.writeString(java.nio.file.Path.of("$deathStamp"), System.currentTimeMillis.toString)
         |    val held = new java.util.ArrayList[Array[Byte]]
         |    while (true) held.add(new Array[Byte](1 << 20))
         |  }
@@ -58,16 +58,14 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   "an sbt run whose forked test JVM dies of OOM" should "fail within the bound, saying the fork died" in {
     val dir = tempDirectory("fork-death")
-    val deathStamp = dir.resolve("fork-filling-since")
-    writeTinyProject(dir, deathStamp)
-    val run = TinySbtBuild.run(dir, SecondsFromDeath, "test")
-    val sinceDeath = Option.when(Files.exists(deathStamp))(TimeUnit.MILLISECONDS.toSeconds(run.endedAtMillis - Files.readString(deathStamp).trim.toLong))
-    val death      = sinceDeath.fold("its fork never started")(s => s"its fork died $s s before")
+    writeTinyProject(dir)
+    val run   = TinySbtBuild.run(dir, SecondsFromDeath, _.contains(ForkDied), "test")
+    val death = run.secondsPastBoot.fold("its fork never died")(s => s"its fork died $s s before")
     withClue(s"hung for ${run.seconds} s ($death); sbt's output:\n${run.output}\n")(run.ended shouldBe true)
     withClue(s"output:\n${run.output}\n") {
       run.exitValue should not be 0
       run.output should include regex "forked test JVM of \\S+/test exited without finishing its run"
-      sinceDeath.getOrElse(Long.MaxValue) should be < SecondsFromDeath
+      run.secondsPastBoot.getOrElse(Long.MaxValue) should be < SecondsFromDeath
     }
   }
 }
