@@ -15,6 +15,7 @@ the same excluded specs, the integration suites of common, identity, web and wor
       GITHUB_OUTPUT lines: `run=true|false`, `range=<base>..<head>`, `selection=<json>` ({module: [mutate entries: a path, or `path:first-last` a changed line range]}, at most
       --max-files files, default 12; the rest are left to the weekly run and named in `why`), `integration=true|false`
       (a selected module mutates under its integration suites too: the job starts Mongo), `why=<one line>`,
+      `yield=true|false` (a Code reports run is queued or running: `run` is then false and the range is left to the next pass; never with --base),
       `previous=<json>` ({module: {name, run}}: with --repository O/R and --run ID, the weekly run's lookup
       (code_reports.previous_runs) of the newest other run keeping the `mutation-report-<name>` artifact of each selected
       module -- a sharded module's name that of the shard holding most of the selected files; {} for none),
@@ -44,6 +45,7 @@ range is mutated whole, and one whose range only deleted lines is left out (noth
 from __future__ import annotations
 
 import argparse
+import datetime
 import difflib
 import json
 import os
@@ -64,6 +66,7 @@ from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 WORKFLOW = "mutation-changed.yml"
+REPORTS_WORKFLOW = "code-reports.yml"
 # The files one run mutates at most (probe: this workflow's dispatch over a recent identity range, base: not yet measured).
 MAX_FILES = 12
 SURVIVING = ("Survived", "NoCoverage")
@@ -127,10 +130,26 @@ def by_module(targets: Sequence[Target]) -> Dict[str, List[str]]:
     return grouped
 
 
-def newest_covered(runs: Optional[Sequence[Mapping[str, Any]]], is_ancestor: Callable[[str], bool]) -> Optional[str]:
-    """The head of the newest successful run (`runs` newest first) that is an ancestor of the head; None when none is."""
-    heads = [str(r.get("headSha") or "") for r in runs or () if r.get("conclusion") == "success"]
-    return next((h for h in heads if h and is_ancestor(h)), None)
+def newest_covered(runs: Optional[Sequence[Mapping[str, Any]]], is_ancestor: Callable[[str], bool],
+                   yielded: Callable[[Mapping[str, Any]], bool] = lambda _: False) -> Optional[str]:
+    """The head of the newest successful run (`runs` newest first) that is an ancestor of the head and did not yield (a
+    yielded run mutated nothing, so it covers nothing); None when none is. `yielded` is asked lazily, newest first."""
+    ok = (r for r in runs or () if r.get("conclusion") == "success" and r.get("headSha"))
+    return next((str(r["headSha"]) for r in ok if is_ancestor(str(r["headSha"])) and not yielded(r)), None)
+
+
+YIELD_STATUSES = ("queued", "in_progress", "waiting", "pending", "requested")
+YIELD_MAX_AGE = datetime.timedelta(hours=48)  # a full run older than this holds nothing back (it ran 35 h and kept going)
+
+
+def should_yield(reports_runs: Optional[Sequence[Mapping[str, Any]]], now: datetime.datetime) -> bool:
+    """THE YIELD RULE (the owner, 2026-12-31): the per-landing pass leaves the measure lane to a Code reports run that is
+    queued or running and younger than YIELD_MAX_AGE; its range is then covered by the next pass (newest_covered skips a
+    yielded run, and Code reports' completion triggers one). Unknown (gh failed) never yields."""
+    def young(run: Mapping[str, Any]) -> bool:
+        created = datetime.datetime.fromisoformat(str(run.get("createdAt", "")).replace("Z", "+00:00"))
+        return now - created < YIELD_MAX_AGE
+    return any(r.get("status") in YIELD_STATUSES and young(r) for r in reports_runs or () if r.get("createdAt"))
 
 
 def why_line(chosen: Sequence[Target], left: Sequence[Target]) -> str:
@@ -269,8 +288,22 @@ def outcome(results: Sequence[Tuple[str, Optional[List[str]]]]) -> Tuple[int, Li
 def workflow_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
     """The workflow's newest runs on main, newest first; None when gh could not list them (the fallback base then)."""
     answer = github.json(["run", "list", "--repo", repo, "--workflow", WORKFLOW, "--branch", "main", "--limit", "30",
-                          "--json", "headSha,conclusion"], 60)
+                          "--json", "databaseId,headSha,conclusion"], 60)
     return answer if isinstance(answer, list) else None
+
+
+def reports_runs(github: tool_github.GitHub, repo: str) -> Optional[List[Dict[str, Any]]]:
+    """The newest Code reports runs (any branch: a dispatch holds the lane too); None when gh could not list them."""
+    answer = github.json(["run", "list", "--repo", repo, "--workflow", REPORTS_WORKFLOW, "--limit", "10",
+                          "--json", "status,createdAt"], 60)
+    return answer if isinstance(answer, list) else None
+
+
+def run_yielded(github: tool_github.GitHub, repo: str, run: Mapping[str, Any]) -> bool:
+    """Whether the run's `yielded` job ran: it left its range to the next pass."""
+    answer = github.json(["run", "view", str(run.get("databaseId")), "--repo", repo, "--json", "jobs"], 60)
+    jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
+    return any(j.get("name") == "yielded" and j.get("conclusion") == "success" for j in jobs)
 
 
 def modified_ranges(git: GitRepo, base: str, head: str) -> Dict[str, Tuple[Range, ...]]:
@@ -278,7 +311,8 @@ def modified_ranges(git: GitRepo, base: str, head: str) -> Dict[str, Tuple[Range
     return {p: changed_ranges(git.show(base, p), git.show(head, p) or "") for p in git.changed(base, head, "M")}
 
 
-def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Runner, env: Mapping[str, str]) -> int:
+def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Runner, env: Mapping[str, str],
+             edges: "Edges") -> int:
     parser = argparse.ArgumentParser(prog="mutation-changed plan")
     parser.add_argument("--head", required=True)
     parser.add_argument("--base", default="")
@@ -291,13 +325,17 @@ def cmd_plan(argv: List[str], git: GitRepo, runs: Runs, files: Files, runner: Ru
     lookups = Lookups(lambda selection: previous_of(files, gh, args.repository, args.run, selection),
                       lambda selection: coverage_of(files, gh, args.repository, args.run, selection)
                       ) if args.repository else NO_LOOKUPS
-    base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head)) or args.fallback
+    base = args.base or newest_covered(runs(), lambda sha: git.is_ancestor(sha, args.head),
+                                       edges.yielded) or args.fallback
     valid = base if base and git.resolve(base) else None
     ranged = modified_ranges(git, valid, args.head) if valid else {}
     every = git.changed(valid, args.head, "ACMR") if valid else []
     changed = [p for p in every if ranged.get(p, True)]  # () is a deletion only
     tests = mutation_narrowing.changed_tests(every, lambda path: git.show(args.head, path))
-    print("\n".join(plan_lines(valid, args.head, changed, args.max_files, lookups, ranged, tests)))
+    lines = plan_lines(valid, args.head, changed, args.max_files, lookups, ranged, tests)
+    # A dispatch with a base is by hand: it never yields.
+    yields = not args.base and lines[0] == "run=true" and should_yield(edges.reports_runs(), edges.now())
+    print("\n".join(["yield=" + str(yields).lower(), *("run=false" if yields and l == "run=true" else l for l in lines)]))
     return 0
 
 
@@ -426,10 +464,21 @@ def cmd_run(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str
 COMMANDS = ("plan", "run")
 
 
-def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs, env: Mapping[str, str]) -> int:
+class Edges(NamedTuple):
+    """What the plan asks of GitHub and the clock beyond its own runs: Code reports' runs, whether a run yielded, now."""
+    reports_runs: Runs
+    yielded: Callable[[Mapping[str, Any]], bool]
+    now: Callable[[], datetime.datetime]
+
+
+NO_EDGES = Edges(lambda: None, lambda _: False, lambda: datetime.datetime.now(datetime.timezone.utc))
+
+
+def main(argv: List[str], files: Files, runner: Runner, git: GitRepo, runs: Runs, env: Mapping[str, str],
+         edges: Edges = NO_EDGES) -> int:
     command = argv[0] if argv[:1] and argv[0] in COMMANDS else ""
     if command == "plan":
-        return cmd_plan(argv[1:], git, runs, files, runner, env)
+        return cmd_plan(argv[1:], git, runs, files, runner, env, edges)
     if command == "run":
         return cmd_run(argv[1:], files, runner, env)
     print(f"usage: mutation-changed {' | '.join(COMMANDS)} (see {__file__})", file=sys.stderr)
@@ -442,4 +491,5 @@ if __name__ == "__main__":
     github = tool_github.GitHub.here(disk)
     repo = environment.get("GITHUB_REPOSITORY", "pawelkrupinski/movies")
     sys.exit(main(sys.argv[1:], disk, SubprocessRunner(), SubprocessGitRepo(Git.here(code_reports.TOOLS)),
-                  lambda: workflow_runs(github, repo), environment))
+                  lambda: workflow_runs(github, repo), environment,
+                  Edges(lambda: reports_runs(github, repo), lambda run: run_yielded(github, repo, run), NO_EDGES.now)))

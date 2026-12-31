@@ -9,6 +9,7 @@ Run: python3 scripts/mutation_changed_test.py"""
 from __future__ import annotations
 
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -362,6 +363,46 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("COMPILE: ${{ inputs.compile || 'kept' }}", text)
         self.assertIn('--coverage "$COVERAGE" --compile "$COMPILE"', text)
         self.assertIn("if: inputs.compile != 'fresh'", text)
+
+class YieldTest(unittest.TestCase):
+    """THE YIELD RULE: no pass while a young Code reports run is queued or running; a yielded run covers nothing."""
+    NOW = datetime.datetime(2026, 12, 31, 12, 0, tzinfo=datetime.timezone.utc)
+
+    def test_a_queued_or_running_young_full_run_is_yielded_to_and_nothing_else_is(self) -> None:
+        young = "2026-12-30T12:00:00Z"
+        for status in ("queued", "in_progress"):
+            self.assertTrue(mutation_changed.should_yield([{"status": status, "createdAt": young}], self.NOW), status)
+        self.assertFalse(mutation_changed.should_yield([{"status": "completed", "createdAt": young}], self.NOW))
+        self.assertFalse(mutation_changed.should_yield([{"status": "in_progress", "createdAt": "2026-12-28T11:00:00Z"}], self.NOW))
+        self.assertFalse(mutation_changed.should_yield(None, self.NOW))
+
+    def test_the_plan_yields_but_a_dispatch_with_a_base_never_does(self) -> None:
+        git = InMemoryGitRepo()
+        root = git.commit({BASE_FILE: "a"}, "root")
+        head = git.commit({BASE_FILE: "b"}, "change")
+        edges = mutation_changed.Edges(lambda: [{"status": "in_progress", "createdAt": "2026-12-31T00:00:00Z"}],
+                                       lambda _: False, lambda: self.NOW)
+        def plan(*argv: str) -> Dict[str, str]:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                mutation_changed.main(["plan", "--head", head, *argv], Files.in_memory(), RecordingRunner(), git,
+                                      lambda: None, {}, edges)
+            return outputs(out.getvalue().splitlines())
+        self.assertEqual((plan("--fallback", root)["yield"], plan("--fallback", root)["run"]), ("true", "false"))
+        self.assertEqual((plan("--base", root)["yield"], plan("--base", root)["run"]), ("false", "true"))
+
+    def test_a_yielded_successful_run_does_not_move_the_next_base(self) -> None:
+        runs = [{"conclusion": "success", "headSha": "new"}, {"conclusion": "success", "headSha": "old"}]
+        self.assertEqual(mutation_changed.newest_covered(runs, lambda _: True, lambda r: r["headSha"] == "new"), "old")
+        self.assertEqual(mutation_changed.newest_covered(runs, lambda _: True), "new")
+
+    def test_the_workflow_marks_a_yield_and_runs_after_code_reports(self) -> None:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows",
+                               "mutation-changed.yml")) as workflow:
+            text = workflow.read()
+        self.assertIn("workflows: [Code reports]", text)
+        self.assertIn("    yielded:\n        needs: [plan]\n        if: needs.plan.outputs.yield == 'true'", text)
+
 
 if __name__ == "__main__":
     unittest.main()

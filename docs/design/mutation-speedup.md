@@ -111,6 +111,8 @@ Dispatched 2026-12-29 23:35Z; after 35 h, 12 of 20 rows done. Three causes, each
   reruns a lost job, but read only each workflow's newest decided run, which a one-row dispatch created later always is.
   Fixed in agentctl: a red run on main updated in the last 6 h is read for lost jobs too.
 
+- **Fixed movies-side 2026-12-31:** `mutation-changed.yml` yields while a Code reports run is queued or running (under 48 h old): plan prints `yield=true`, the mutation job is skipped, a `yielded` job marks the run, `newest_covered` ignores yielded runs so the next pass's range covers everything since, and Code reports' completion triggers that pass. Measured last 7 days: 60 runs (34 success, 19 cancelled, 7 failure), ~3380 run-minutes. Library parity, Ratchets results and Record scrape fixtures are untouched (each is a per-sha result; a scheduler-side priority for the full run is the host's policy).
+
 probe: `gh api repos/<o>/<r>/actions/runs/<id>/jobs` (row times, runner names, labels); `journalctl -u movies-runner-scheduler` on ci-runner (STARVED lines)
 base: 2026-12-31, run 52637982434: 12 of 20 rows in 35 h, rows serial 7 min to 5.4 h, gaps 8.4 h, one row lost, no full run ever complete
 after: not yet measured (the next full run, 26 rows)

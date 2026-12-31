@@ -12,12 +12,22 @@ name: Mutation of changed files
 # (GitHub keeps only the newest pending run of a group); that run's range starts at the head of the newest successful run
 # (scripts/mutation-changed plan), so it covers every commit since.
 #
+# YIELDS to the weekly full run (the owner, 2026-12-31: 8.4 h of its first 33 h were idle gaps while this pass held the
+# movies-measure runners): while a Code reports run is queued or running (younger than 48 h), plan answers `yield=true`
+# and the mutation job is skipped, a `yielded` job marking the run. newest_covered ignores a yielded run, so the next
+# pass's range starts where the last real one ended and covers everything since; Code reports' completion runs that
+# pass. A dispatch with a base never yields.
+#
 # By hand: `gh workflow run mutation-changed.yml -f base=<sha> -f head=<sha>` (head empty: main's head).
 on:
     push:
         branches: [main]
         paths:
             - '*/src/main/scala/**.scala'
+    # The pass that yielded to a running Code reports run (plan's `yield`) is made up once that run is over.
+    workflow_run:
+        workflows: [Code reports]
+        types: [completed]
     workflow_dispatch:
         inputs:
             base:
@@ -79,6 +89,7 @@ jobs:
         timeout-minutes: 5
         outputs:
             run: ${{ steps.plan.outputs.run }}
+            yield: ${{ steps.plan.outputs.yield }}
             range: ${{ steps.plan.outputs.range }}
             selection: ${{ steps.plan.outputs.selection }}
             integration: ${{ steps.plan.outputs.integration }}
@@ -122,6 +133,16 @@ jobs:
                   phase: finish
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
+
+    yielded:
+        needs: [plan]
+        if: needs.plan.outputs.yield == 'true'
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 5
+        steps:
+            - env:
+                  RANGE: ${{ needs.plan.outputs.range }}
+              run: echo "Code reports is running, so the range $RANGE is left to the next pass" >> "$GITHUB_STEP_SUMMARY"
 
     mutation:
         needs: [plan]
