@@ -53,10 +53,10 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   // numeric `duration` (e.g. "Kino bez barier" accessibility screenings):
   //   "Czas trwania: 1 godzina i 56 minut"  → 116
   //   "Czas trwania: 95 minut"              → 95
-  // Polish word-forms (godzina/godziny/godzin, minuta/minuty/minut) covered by
-  // the `\w*` suffix; either part may be absent.
+  // Polish word-forms (godzina/godziny/godzin) covered by the `\w*` suffix after
+  // the hours (the minutes' stem ends the match); either part may be absent.
   private val ProseDurationPat =
-    """(?i)Czas trwania:\s*(?:(\d+)\s*godzin\w*)?\s*(?:i\s*)?(?:(\d+)\s*minut\w*)?""".r
+    """(?i)Czas trwania:\s*(?:(\d+)\s*godzin\w*)?\s*(?:i\s*)?(?:(\d+)\s*minut)?""".r
   private def runtimeFromProse(text: String): Option[Int] =
     ProseDurationPat.findFirstMatchIn(text).flatMap { m =>
       val hours = Option(m.group(1)).flatMap(s => s.toIntOption).getOrElse(0)

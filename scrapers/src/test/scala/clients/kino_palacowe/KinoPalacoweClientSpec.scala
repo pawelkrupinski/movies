@@ -353,6 +353,11 @@ class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with OptionValues
     paged.flatMap(_.showtimes) should have size (2 * results.flatMap(_.showtimes).size)   // the recorded page, read again as the second
   }
 
+  it should "bill only what precedes the first pipe of a decorated title" in {
+    KinoPalacoweClient.billedTitle("Słodkie życie | Federico Fellini: ciao | a tutti!") shouldBe "Słodkie życie"
+    KinoPalacoweClient.billedTitle("  Bez dekoracji ") shouldBe "Bez dekoracji"
+  }
+
   it should "expose its detail group" in {
     client.detailGroup shouldBe "kino-palacowe"
   }
