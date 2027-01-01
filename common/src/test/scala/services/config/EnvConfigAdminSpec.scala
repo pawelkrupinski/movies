@@ -37,6 +37,20 @@ class EnvConfigAdminSpec extends AnyFlatSpec with Matchers {
     overrides.lookup("KINOWO_N") shouldBe Some("12")      // unchanged
   }
 
+  it should "check an Int knob against Int and a text knob against non-empty, trimming what it stores" in {
+    val registry = new InMemoryEnvRegistryStore
+    registry.publish("worker", Seq(RegisteredKnob("worker", "KINOWO_I", Env.Kind.Int, Some("5"), Some("5")),
+      RegisteredKnob("worker", "KINOWO_S", Env.Kind.Str, None, Some("on"))))
+    val overrides = new InMemoryEnvOverrideStore
+    val svc = new EnvConfigAdmin(overrides, registry)
+    svc.set("KINOWO_I", " 12 ") shouldBe FlipOutcome.Applied
+    overrides.lookup("KINOWO_I") shouldBe Some("12")
+    svc.set("KINOWO_I", "3000000000") shouldBe FlipOutcome.Rejected      // past an Int
+    svc.set("KINOWO_S", " off ") shouldBe FlipOutcome.Applied
+    overrides.lookup("KINOWO_S") shouldBe Some("off")
+    svc.set("KINOWO_S", "") shouldBe FlipOutcome.Rejected
+  }
+
   it should "reject an unknown or secret key" in {
     val registry = new InMemoryEnvRegistryStore
     registry.publish("worker", Seq(RegisteredKnob("worker", "KINOWO_N", Env.Kind.Long, Some("5"), Some("5"))))
