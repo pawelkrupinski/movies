@@ -12,7 +12,7 @@ class TextNormalizationSpec extends AnyFlatSpec with Matchers {
     TextNormalization.isAscii("abc\u0080") shouldBe false      // the first character past ASCII
     TextNormalization.isAscii("Amélie") shouldBe false
     TextNormalization.unlessAscii("Heat")(_ => fail("an ASCII string is never folded")) shouldBe "Heat"
-    TextNormalization.unlessAscii("Amélie")(_.toUpperCase) shouldBe "AMÉLIE"
+    TextNormalization.unlessAscii("Amélie")(_.toUpperCase(java.util.Locale.ROOT)) shouldBe "AMÉLIE"
     TextNormalization.deburr("Amélie Łódź") shouldBe "Amelie lodz"
   }
 

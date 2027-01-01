@@ -6,7 +6,7 @@ import java.time.Duration
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.AddressFailoverCases.{dead, live, policy, t0}
+import tools.AddressFailoverCases.{dead, live, policy, t0, third}
 
 /** [[HttpTransport]] driven directly: the request carries no `timeout` of its own, so the JDK's header timer never
  *  runs and only the transport's own whole-exchange deadline can end a host that answers nothing. */
@@ -38,17 +38,9 @@ class HttpTransportSpec extends AnyFlatSpec with Matchers {
     scala.jdk.CollectionConverters.IterableHasAsScala(interruptFlags).asScala.toList shouldBe List(true)
   }
 
-  /** A clock that moves a second on every reading, so each failure the failover records has a moment of its own. */
-  private final class TickingClock extends java.time.Clock {
-    private val seconds = new java.util.concurrent.atomic.AtomicLong(0)
-    def instant(): java.time.Instant                 = t0.plusSeconds(seconds.incrementAndGet())
-    def getZone: java.time.ZoneId                    = java.time.ZoneOffset.UTC
-    override def withZone(zone: java.time.ZoneId): java.time.Clock = this
-  }
-
   "a connect refused at the host's first address" should "be asked again on the next, each blamed, until the most addresses are tried" in {
-    val failover = new AddressFailover(new TickingClock, FailoverMode.Active)
-    val (a, b, c) = (dead, live, java.net.InetAddress.getByAddress(Array[Byte](10, 0, 0, 3)))
+    val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
+    val (a, b, c) = (dead, live, third)
     val three     = (_: String) => Seq(a, b, c)
     failover.lookup("localhost", policy, three)
     an[java.net.ConnectException] should be thrownBy transport(failover).send(get("http://localhost:1/refused"))

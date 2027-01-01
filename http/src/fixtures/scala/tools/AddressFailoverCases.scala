@@ -11,5 +11,6 @@ object AddressFailoverCases {
   val policy: LookupPolicy               = LookupPolicy.of(LookupPolicy.IPV4)
   val dead: InetAddress                  = InetAddress.getByAddress(Array[Byte](91, 126, 240.toByte, 89))
   val live: InetAddress                  = InetAddress.getByAddress(Array[Byte](213.toByte, 97, 37, 173.toByte))
+  val third: InetAddress                 = InetAddress.getByAddress(Array[Byte](10, 0, 0, 3))
   val both: String => Seq[InetAddress]   = _ => Seq(dead, live)
 }
