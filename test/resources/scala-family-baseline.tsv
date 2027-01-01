@@ -20,6 +20,7 @@ limit	family-bypass	0
 limit	family-over-limit	0
 limit	family-drift	0
 family	modules.WorkerWiringSpec.RatingRefreshStubbedWiring	0
+family	modules.webwiring.MongoWiring	0
 family	scripts.IdentityUnifiedStrategies.Scorer	0
 family	services.DatabaseBinding	0
 family	services.agreementasks.FamilySource	0
