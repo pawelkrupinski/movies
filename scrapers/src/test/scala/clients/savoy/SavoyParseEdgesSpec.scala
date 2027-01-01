@@ -38,4 +38,28 @@ class SavoyParseEdgesSpec extends AnyFlatSpec with Matchers with OptionValues {
     val absolute = Page.replaceFirst("\"URL\":\"Booking\\?", "\"URL\":\"https://tickets.example.org/Booking?")
     rocky(absolute).showtimes.head.bookingUrl.value should startWith ("https://tickets.example.org/Booking?")
   }
+
+  it should "read a page that is nothing but the literal, and one whose first literal is followed by another" in {
+    parse("var Events = {\"Events\":[]};") shouldBe empty
+    parse(Page + "<script>var Events = {\"Events\":[]};</script>").map(_.movie.title) shouldBe parse(Page).map(_.movie.title)
+    parse(Page).size should be > 1
+  }
+
+  it should "refuse a literal that ends inside a string after an escape, as one that never closes" in {
+    (the[IllegalArgumentException] thrownBy parse("var Events = {\"Title\":\"x\\")).getMessage shouldBe "the 'var Events' literal never closes"
+  }
+
+  it should "refuse a literal holding no Events array, saying so" in {
+    (the[IllegalStateException] thrownBy parse("var Events = {\"Other\":1};")).getMessage shouldBe
+      "the 'var Events' literal holds no Events array of objects"
+  }
+
+  it should "decode an entity a title leaves without its semicolon, as text" in {
+    parse(Page.replace("I Play Rocky", "Rock&ampRoll")).map(_.movie.title) should contain ("Rock&Roll")
+  }
+
+  "SavoyClient.parseBoxOffice" should "refuse a page without the performance list, naming the template change" in {
+    (the[IllegalArgumentException] thrownBy SavoyClient.parseBoxOffice("<html></html>", Base, UkRoster("IlkleyCinema"), Today)).getMessage should
+      include ("no '#Detail.PerformanceList' on the box office page")
+  }
 }

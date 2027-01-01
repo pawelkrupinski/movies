@@ -90,8 +90,7 @@ object SavoyClient {
     def page: String
     def parse(html: String, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie]
     /** The venue's programme, read off its pages. */
-    def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
-      parse(HttpRead.page(http, s"$dllBase$page"), dllBase, cinema, today)
+    def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie]
   }
 
   /** A full venue site: `WhatsOn`, the programme in its `var Events` literal. */
@@ -101,12 +100,12 @@ object SavoyClient {
       SavoyClient.parse(html, dllBase, cinema, today)
     /** A template with no `var Events` literal renders one block per film instead ([[SavoyFilmBlocks]]), and the film
      *  pages of the films whose listed synopsis is cut short are read for the whole text. */
-    override def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+    def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
       val html = HttpRead.page(http, s"$dllBase$page")
       if !SavoyFilmBlocks.hasBlocks(html) then parse(html, dllBase, cinema, today)
       else {
         val pages = SavoyFilmBlocks.cutShort(html, dllBase).distinct
-          .flatMap(url => ListingPages.readOptional("savoy-film")(HttpRead.page(http, url)).flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
+          .flatMap(url => ListingPages.readOptional(url)(HttpRead.page(http, url)).flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
         SavoyFilmBlocks.parse(html, dllBase, cinema, today, pages)
       }
     }
@@ -118,9 +117,9 @@ object SavoyClient {
     def parse(html: String, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
       parseBoxOffice(html, dllBase, cinema, today)
     /** The root page's programme, less the live shows its category tabs file ([[liveShowsFiled]]). */
-    override def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+    def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
       val html  = HttpRead.page(http, dllBase)
-      val shows = liveShowsFiled(html, dllBase, url => ListingPages.readOptional("savoy-category")(HttpRead.page(http, url)))
+      val shows = liveShowsFiled(html, dllBase, url => ListingPages.readOptional(url)(HttpRead.page(http, url)))
       parseBoxOffice(html, dllBase, cinema, today).filterNot(movie => shows.get(movie.movie.title).exists(VenueCategory.filedAsLiveShow(_, movie)))
     }
   }
@@ -132,7 +131,7 @@ object SavoyClient {
   private[uk] def liveShowsFiled(root: String, dllBase: String, fetch: String => Option[String]): Map[String, Seq[String]] = {
     val tabs = Jsoup.parse(root, dllBase).select("a[href*=TcsWebTab_]").asScala.toSeq
       .map(a => a.text.collapsedSpaces -> a.attr("abs:href"))
-      .filter { case (name, url) => url.nonEmpty && !url.contains("TcsProgramme_") && (VenueCategory.namesLiveShow(name) || VenueCategory.namesScreen(name)) }
+      .filter { case (name, url) => !url.contains("TcsProgramme_") && (VenueCategory.namesLiveShow(name) || VenueCategory.namesScreen(name)) }
       .distinct
     if !tabs.exists { case (name, _) => VenueCategory.namesLiveShow(name) } then Map.empty
     else tabs.flatMap { case (name, url) =>
@@ -167,7 +166,7 @@ object SavoyClient {
     ))
 
     // the venue's own filing of each event: "Live Music", "Theatre" mark the live shows a mixed venue sells beside its films
-    val filed = events.flatMap(event => titleOf(event).map(_ -> event.typeDescription.getOrElse(""))).groupMap(_._1)(_._2)
+    val filed = events.flatMap(event => titleOf(event).flatMap(title => event.typeDescription.map(title -> _))).groupMap(_._1)(_._2)
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
       val event = group.first.event
       def text(raw: Option[String]): Option[String] = raw.map(unescape).filter(_.nonEmpty)

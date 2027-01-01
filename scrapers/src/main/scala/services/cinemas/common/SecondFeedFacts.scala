@@ -61,7 +61,7 @@ class SecondFeedFacts(primary: CinemaScraper, second: CinemaScraper, lastListing
 
   private def reportLent(read: Try[Seq[CinemaMovie]], stored: Try[Seq[CinemaMovie]], filled: Int): Unit = (read, stored) match {
     case (Success(_), _) =>
-      if filled > 0 then logger.info(s"${cinema.displayName}: ${second.getClass.getSimpleName} lent its facts to $filled bare row(s)")
+      logger.info(s"${cinema.displayName}: ${second.getClass.getSimpleName} lent its facts to $filled bare row(s)")
     case (Failure(t), stored) =>
       stored.failed.foreach(e => logger.warn(s"${cinema.displayName}: its last stored listing not read, no second-feed facts kept: $e"))
       logger.info(s"${cinema.displayName}: the second feed ${second.getClass.getSimpleName} failed, the facts it lent last time kept on " +
