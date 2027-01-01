@@ -334,8 +334,8 @@ object KinoheldClient {
     def split(t: String) = t.split("[^\\p{L}\\p{N}]+").toSeq
     val plain = split(TextNormalization.deburr(lower))
     val translit = split(TextNormalization.deburr(lower.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")))
-    if plain.size != translit.size then words(s).map(w => w -> Set(w)).toMap
-    else plain.zip(translit).collect {
+    // Both splits cut at the same characters: the transliteration only turns letters into letters, so they pair up.
+    plain.zip(translit).collect {
       case (w, t) if w.length >= 3 && !CommonWords(w) && !(w.length >= 10 && w.exists(_.isDigit) && w.forall(c => c.isDigit || c <= 'f')) => w -> Set(w, t)
     }.toMap
   }

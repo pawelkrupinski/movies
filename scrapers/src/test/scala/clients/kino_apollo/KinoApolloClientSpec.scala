@@ -398,6 +398,15 @@ class KinoApolloClientSpec extends AnyFlatSpec with Matchers with _root_.clients
     client.parseGenres("Uwagi:</span> gatunek: Dramat | 2026")              shouldBe Seq("Dramat")
   }
 
+  "client.posterRank" should "rank a sized variant by its height, and the original above every sized one" in {
+    val base = "https://kinoapollo.pl/wp-content/uploads/2026/11/film_plakat"
+    client.posterRank(s"$base-200x300.jpg") shouldBe 300
+    client.posterRank(s"$base-683x1024.png") shouldBe 1024
+    client.posterRank(s"$base-scaled.jpg") shouldBe 99999
+    client.posterRank(s"$base.jpg") shouldBe 99998
+    client.posterRank(s"$base-200x300.jpg.jpg") shouldBe 99998   // a size in the name, not at its end
+  }
+
   "KinoApolloClient.parseRuntime" should "read the runtime when whitespace sits between the label and its span" in {
     client.parseRuntime("""Czas trwania: </span> 95 min.""") shouldBe Some(95)
   }

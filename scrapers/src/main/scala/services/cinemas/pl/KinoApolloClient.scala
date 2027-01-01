@@ -164,15 +164,16 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
     // text-editor body keeps that bleed out of the result. (Runtime is in a
     // sibling heading widget, not the text-editor — scan the full page for
     // that one.)
-    val firstEditorHtml = Option(document.select("div.elementor-widget-text-editor div.elementor-widget-container").first())
-      .map(_.html()).getOrElse("")
+    val firstEditorHtml = Option(document.select("div.elementor-widget-text-editor div.elementor-widget-container").first()).map(_.html())
+    def inFirstEditor(pattern: scala.util.matching.Regex): Option[String] =
+      firstEditorHtml.flatMap(pattern.findFirstMatchIn).map(_.group(1).nn) // `.nn`: the group is mandatory
     DetailMeta(
       runtime       = parseRuntime(html),
       synopsis      = parseSynopsis(html),
-      director      = DirectorPat.findFirstMatchIn(firstEditorHtml).map(_.group(1).nn.trim).filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems), // `.nn`: the group is mandatory
-      cast          = CastPat.findFirstMatchIn(firstEditorHtml).map(_.group(1).nn.trim.stripSuffix(",").trim).filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems), // `.nn`: the group is mandatory
+      director      = inFirstEditor(DirectorPat).toSeq.flatMap(ScraperParse.commaItems),
+      cast          = inFirstEditor(CastPat).toSeq.flatMap(ScraperParse.commaItems),
       year          = parseYear(html),
-      originalTitle = OriginalTitlePat.findFirstMatchIn(firstEditorHtml).map(_.group(1).nn.trim).filter(_.nonEmpty), // `.nn`: the group is mandatory
+      originalTitle = inFirstEditor(OriginalTitlePat).map(_.trim).filter(_.nonEmpty),
       countries     = parseCountries(html),
       genres        = parseGenres(html),
       trailerUrl    = parseTrailer(html)
@@ -269,26 +270,31 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   private final class PageMarks(html: String) {
     val links: List[LinkOccurrence] = EventLinkPat.findAllMatchIn(html)
       .map(m => LinkOccurrence(m.start, m.group(1).nn, m.group(2).nn)).toList // `.nn`: the groups read here are mandatory
-    private val titles  = TitlePat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn.trim)).toList // `.nn`: the group is mandatory
     private val dates   = DatePat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn)).toList // `.nn`: the group is mandatory
-    private val details = DetailLinkPat.findAllMatchIn(html).map(m => (m.start, m.group(1).nn)).toList // `.nn`: the group is mandatory
+
+    /** The first group of `pattern`'s first match lying within html[from, until). */
+    private def firstIn(pattern: scala.util.matching.Regex, from: Int, until: Int): Option[String] = {
+      val matcher = pattern.pattern.matcher(html).region(from, until)
+      Option.when(matcher.find())(matcher.group(1).nn) // `.nn`: the group is mandatory
+    }
 
     /** One event's screening off its anchors. Each event renders four anchors on the page (desktop time + desktop
      *  "Kup bilet" + same pair for mobile): the first pair counts, and the title that falls between the time anchor
      *  and its "Kup bilet" sibling belongs to that event. The "Czytaj opis" detail link sits just past the
      *  "Kup bilet" button inside the same card. */
     def screening(url: String, occurrences: Seq[LinkOccurrence]): Option[ScreeningRow] = {
-      val sorted = occurrences.sortBy(_.offset)
+      val sorted   = occurrences.sortBy(_.offset)
+      val fromTime = sorted.dropWhile(o => !TimeOnlyPat.matches(o.label))
       for
-        timeOcc <- sorted.find(o => TimeOnlyPat.matches(o.label))
-        kupOcc  <- sorted.find(o => o.offset > timeOcc.offset && !TimeOnlyPat.matches(o.label))
+        timeOcc <- fromTime.headOption
+        kupOcc  <- fromTime.find(o => !TimeOnlyPat.matches(o.label))
         date    <- dates.takeWhile { case (o, _) => o <= timeOcc.offset }.lastOption.map(_._2)
-        title   <- titles.find { case (o, _) => o > timeOcc.offset && o < kupOcc.offset }.map(_._2)
+        title   <- firstIn(TitlePat, timeOcc.offset, kupOcc.offset).map(_.trim)
         dt      <- ScrapeDates.parseDateTime(s"$date ${timeOcc.label}")
       yield {
         val cardEnd = sorted.lastOption.map(_.offset + 200).getOrElse(kupOcc.offset)
         val poster  = pickPoster(PosterPat.findAllIn(html.substring(timeOcc.offset, cardEnd)).toSeq)
-        val detail  = details.find { case (o, _) => o > kupOcc.offset }.map(_._2)
+        val detail  = firstIn(DetailLinkPat, kupOcc.offset, html.length)
         ScreeningRow(url, dt, cleanTitle(title), title, poster, detail)
       }
     }
@@ -319,17 +325,15 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // WordPress generates many size variants for each poster (e.g.
   // `..._plakat-200x300.jpg`, `..._plakat-683x1024.jpg`, `..._plakat-scaled.jpg`,
   // `..._plakat.jpg`). Pick the largest by height: scaled/no-suffix beat sized,
-  // sized are ranked by height number, anything else gets 0.
+  // sized are ranked by height number.
   private val SizedVariant = """-(\d+)x(\d+)\.[A-Za-z]+$""".r
-  private val FullVariant  = """(?:-scaled)?\.[A-Za-z]+$""".r
 
   private def pickPoster(urls: Seq[String]): Option[String] = urls.distinct.maxByOption(posterRank)
 
-  private def posterRank(url: String): Int =
+  def posterRank(url: String): Int =
     SizedVariant.findFirstMatchIn(url).map(_.group(2).nn.toInt).getOrElse { // `.nn`: the group is mandatory
       if url.contains("-scaled.") then 99999  // "-scaled" is the original full-size
-      else if FullVariant.findFirstMatchIn(url).isDefined then 99998  // unsuffixed original
-      else 0
+      else 99998                              // the unsuffixed original: `PosterPat` only reads image files
     }
 
   private case class LinkOccurrence(offset: Int, url: String, label: String)

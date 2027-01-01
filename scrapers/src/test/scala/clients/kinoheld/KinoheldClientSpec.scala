@@ -77,6 +77,15 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
     an[IllegalStateException] should be thrownBy KinoheldClient.parsePage(errors, latestYear = Today.getYear + 1)
   }
 
+  it should "say at the throw what the answer was, whichever of the programme or its shows it lacked" in {
+    val errors  = """{"errors":[{"message":"Variable \"$cinema\" of required type \"ID!\" was not provided."}]}"""
+    val noShows = """{"data":{"programShows":{"paginatorInfo":{"hasMorePages":false}}}}"""
+    the[IllegalStateException] thrownBy KinoheldClient.parsePage(errors, latestYear = Today.getYear + 1) should
+      have message s"kinoheld answered no programShows: $errors"
+    the[IllegalStateException] thrownBy KinoheldClient.parsePage(noShows, latestYear = Today.getYear + 1) should
+      have message s"kinoheld answered no programShows data: $noShows"
+  }
+
   it should "give each show its start in German wall-clock time, its room and its booking deep-link" in {
     val first = capitol.titled("Spider-Man: Brand New Day").showtimes.head
     first.dateTime shouldBe LocalDateTime.of(2026, 10, 12, 15, 0)   // "2026-10-12T15:00:00+02:00"
@@ -217,6 +226,11 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
       Some("wie-in-alten-zeiten"), poster("wie-in-alten-zeiten-931")) shouldBe true
     KinoheldClient.entryRenamed("Über Unterbiberger - Vom Woid in die Welt", Some("Октябрь"), Some("der-7-oktober-die-stadt-und-das-leben"),
       poster("oktober-oktober-1917-zehn-tage-die-die-welt-erschuetterten-71321")) shouldBe true
+  }
+
+  it should "still name an entry whose poster is named for no counted word at all" in {
+    KinoheldClient.entryRenamed("Über Unterbiberger - Vom Woid in die Welt", Some("En som Hodder"),
+      Some("hodder-rettet-die-welt"), poster("der-die-das-60643")) shouldBe true
   }
 
   it should "not name an entry one of whose names spells its title, nor one stating no original title" in {
