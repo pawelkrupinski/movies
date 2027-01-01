@@ -139,7 +139,7 @@ object IdentityResolver {
     lazy val evidence: Seq[NodeEvidence] = evidenceIn(stages)(_ => true)
   }
   def resolveScored(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
-                    calibration: IdentityCalibration = IdentityCalibration.resolver): Scored = {
+                    calibration: IdentityCalibration): Scored = {
     val stages = unpinned(listings, lookups, normalizer, calibration, TitleDecorations.resolver)
     new Scored(ResolverRun.keepingPieces(stages), stages)
   }

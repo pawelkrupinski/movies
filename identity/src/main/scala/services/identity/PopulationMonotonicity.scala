@@ -172,7 +172,7 @@ object PopulationMonotonicity {
    *  scope), so families walk side by side and their findings are gathered in family order -- the same report as one
    *  thread's while the budget is not spent (a family starts, on any thread, only while it is not). */
   def report(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs, whole: Resolution,
-             stopwatch: tools.Stopwatch, bounds: WalkBounds = WalkBounds()): Report = {
+             stopwatch: tools.Stopwatch, bounds: WalkBounds): Report = {
     import bounds.*
     val started    = stopwatch.start()
     val all        = listings.sorted.distinctBy(_.key)

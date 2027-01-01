@@ -4,7 +4,7 @@ import models.TmdbId
 
 /** Why a candidate is ruled out for a listing: what the decision's explanation says of it (`why`), and the KIND of
  *  denial it is, which a rule asking for one compares exactly — never by the text, whose wording any rule may share. */
-private[identity] final case class Denial(why: String, kind: Denial.Kind = Denial.Kind.Evidence) {
+private[identity] final case class Denial(why: String, kind: Denial.Kind) {
   override def toString: String = why
 
   /** The namesake released in the venue's country that a release veto's denial ([[ReleaseVeto.why]]) stood the vetoed

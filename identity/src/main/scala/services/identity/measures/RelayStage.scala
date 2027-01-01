@@ -24,7 +24,7 @@ private[identity] object RelayStage {
    *  PARSIFAL"), its stage works, the seasons its performance can fall in (a season by the year it opens), which records
    *  name its house ([[StageRelays.bannerNamesItsHouse]]), and the year it dates them by, when no season. */
   final case class Billed(houses: Seq[Seq[String]], works: Set[StageWorkId], seasons: Set[Int], itsHouse: Film => Boolean, year: Option[Int],
-                          screeningsSeason: Option[Int] = None, airDays: Seq[java.time.LocalDate] = Nil) {
+                          screeningsSeason: Option[Int], airDays: Seq[java.time.LocalDate]) {
     /** Does it name a house in particular — what lifts the learned vetoes off its record? */
     def particular: Boolean = houses.nonEmpty
     /** Is `f` a record of the season its screenings fall in that airs on one of its days ([[MeasuredListing.airDays]], within

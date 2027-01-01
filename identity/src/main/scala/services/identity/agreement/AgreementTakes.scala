@@ -139,7 +139,7 @@ private[identity] object AgreementTakes {
    *  digest, the families' verdict, its venue posters' distances to its candidates (and to `also`), and what its take's
    *  round holds (`held`: [[TakePosters.takeRounds]]). */
   private[agreement] final case class Unagreed(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-                                   distances: Distances, held: HeldAnswers, asking: mutable.Set[Question] = mutable.Set.empty)
+                                   distances: Distances, held: HeldAnswers, asking: mutable.Set[Question])
   /** A cluster's take, decided, with what taking it changes ([[AgreementTakes.applied]]): the questions it asks, the wait
    *  it keeps (`None`: none) and whether a venue poster vetoed the film the families agree on. */
   private[agreement] final case class Took(decision: ResolverDecision, waiting: Option[ClusterWait] = None, vetoed: Boolean,

@@ -129,7 +129,7 @@ private[identity] object CandidateGeneration {
    *  listing's facts and counted as a rival like any other: what IMDb's title alone may do is `Acceptance.imdbSuggested`'s
    *  titled rung. */
   final case class Reach(search: Map[TmdbId, Int], walk: Set[TmdbId], directed: Set[TmdbId], soleResults: Set[TmdbId], imdbSuggested: Seq[TmdbId],
-                         imdbTitled: Map[TmdbId, Set[String]], soleQueries: Map[TmdbId, Set[String]] = Map.empty) {
+                         imdbTitled: Map[TmdbId, Set[String]], soleQueries: Map[TmdbId, Set[String]]) {
     /** The films that were the only result of a title search other than those `excluded` names. */
     def soleResultsBeside(excluded: String => Boolean): Set[TmdbId] =
       soleQueries.collect { case (id, texts) if texts.exists(text => !excluded(text)) => id }.toSet

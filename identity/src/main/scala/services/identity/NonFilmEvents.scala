@@ -110,7 +110,7 @@ object NonFilmEvents {
    *  one event agree on each they both state; one stating another is another event ([[Facts.apartFrom]]). `name`: the
    *  title's words, an article and the edition however spelt aside — what two venues' spellings of one event share ("The
    *  CBeebies Panto 2026: Treasure Island", "Cbeebies Panto: Treasure Island"). */
-  final case class Facts(kind: String, edition: Option[Int], episodes: Option[String], minutes: Option[Int], name: Seq[String] = Nil) {
+  final case class Facts(kind: String, edition: Option[Int], episodes: Option[String], minutes: Option[Int], name: Seq[String]) {
     /** Whether its kind is one no film record ever is — a marker's ([[Markers]]) or a withheld film's — unlike a live
      *  show, a concert or a festival's slot, whose billing can be a relay or a concert film TMDB holds (UK "Berliner
      *  Philharmoniker LIVE: New Year's Eve Concert 2026" is tmdb 1711927). */

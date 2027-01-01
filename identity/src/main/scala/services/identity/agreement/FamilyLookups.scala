@@ -14,7 +14,7 @@ import services.titles.TitleContainment
  *  the resolve is decided over them in rounds ([[FamilyResolveKeys.resolved]]), each of its candidate rounds -- the pages'
  *  presence, the pages, the searches, the records -- held whole before it is asked ([[HeldRoundLookups]]), so a round
  *  not held yet is read in one. */
-final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[String] = Nil)
+final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[String])
     extends HeldRoundLookups[FamilyResolveKeys.ResolveKey[?]](answers.hold) {
   import FamilyKeys.{Directed, Record, Titled}
   import FamilyResolveKeys.{HasPage, Page}

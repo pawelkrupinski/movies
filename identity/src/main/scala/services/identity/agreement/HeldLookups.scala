@@ -145,7 +145,7 @@ private[agreement] object HeldLookups {
 
   /** A round's lookups: the questions TMDB is asked, and the searches, records and finds of IMDb ids it reads. */
   private[agreement] final case class Round(tmdb: AnswerSource.Questions, searches: Seq[CandidateQuery], records: Seq[TmdbId],
-                                           finds: Seq[ImdbId] = Nil)
+                                           finds: Seq[ImdbId])
   private[agreement] object Round {
     /** Is `key` a lookup or a find a round of lookups reads? */
     private def reads(key: HeldAnswers.Key[?]): Boolean = key match {

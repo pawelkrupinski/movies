@@ -24,7 +24,7 @@ object ClusterId {
  *  projection holds anyway -- not the agreement stage's own waits, which depend on what an apply read and cost a pass
  *  over every decision each tick. */
 final case class Cluster(members: Set[ListingKey], film: Option[TmdbId], fallback: Option[ResolverDecision.Fallback] = None,
-                         take: models.TmdbTake = models.TmdbTake.Decided) derives CanEqual
+                         take: models.TmdbTake) derives CanEqual
 
 object Cluster {
   /** Cluster `id` of `decisions`, over the listings `published`: none when it publishes none. */

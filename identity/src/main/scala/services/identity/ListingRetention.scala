@@ -49,7 +49,7 @@ object ListingRetention {
   val DefaultMaxAge: java.time.Duration = java.time.Duration.ofDays(7)
 
   /** Is `departed` an input at `now`: it left no more than `window` before. */
-  def live(departed: Departed, now: Long, window: java.time.Duration = DefaultMaxAge): Boolean = now - departed.at <= window.toMillis
+  def live(departed: Departed, now: Long, window: java.time.Duration): Boolean = now - departed.at <= window.toMillis
 
   /** A listing as kept: whole. The model's input holds no showing (time, screen, booking), only the DAYS a listing
    *  screens on, and those are facts of it: they date the broadcast a relay screens (UK "Royal Ballet and Opera: Alice's
