@@ -103,7 +103,7 @@ class SourceFallbackScraper(
   // source's pages are read in a scope of their own, and the listing that SERVED says which.
   // Per-tick state on a scraper a tick at a time — `fetchWithSource` sets both before reading them.
   private val primaryComplete  = new java.util.concurrent.atomic.AtomicBoolean(true)
-  private val fallbackComplete = new java.util.concurrent.atomic.AtomicBoolean(true)
+  private val fallbackComplete = new java.util.concurrent.atomic.AtomicBoolean()   // `fetchFallback` sets it before any serve reads it
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = fetchWithSource().movies
 
@@ -220,8 +220,7 @@ class SourceFallbackScraper(
    *  spell is one run, and a failure within [[SeparateRuns.MinGap]] of the last
    *  probe is a retry of that run, not another. */
   private def failedRunsIncluding(base: FallbackState, nowI: Instant): Int =
-    if base.failingSince.isEmpty then 1
-    else if base.lastPrimaryProbeAt.forall(SeparateRuns.isNewRun(_, nowI)) then base.failedRuns + 1
+    if base.lastPrimaryProbeAt.forall(SeparateRuns.isNewRun(_, nowI)) then base.failedRuns + 1
     else math.max(base.failedRuns, 1)
 
   private def runPrimary(): PrimaryOutcome = {
@@ -405,16 +404,10 @@ class SourceFallbackScraper(
     }
   }
 
-  private def backoffFor(consecutive: Int): FiniteDuration = {
-    val shifted = baseBackoff * (1L << math.min(consecutive - 1, 20))
-    if shifted > maxBackoff then maxBackoff else shifted
-  }
+  private def backoffFor(consecutive: Int): FiniteDuration =
+    (baseBackoff * (1L << math.min(consecutive - 1, 20))).min(maxBackoff)
 
-  private def initialState = FallbackState(
-    cinema = service, active = false, fallbackSource = fallbackName, fallbackRef = fallbackRef(), failingSince = None, since = None,
-    lastReason = None, consecutiveFailures = 0, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
-    updatedAt = Instant.EPOCH, history = Nil
-  )
+  private def initialState = FallbackState.initial(service, fallbackName, fallbackRef())
 }
 
 object SourceFallbackScraper {

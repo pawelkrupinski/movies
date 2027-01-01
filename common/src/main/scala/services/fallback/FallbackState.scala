@@ -68,6 +68,13 @@ object FallbackState {
    *  reader can tell which listing dropped the venue and re-check it. */
   case class DroppedSpell(since: Instant, lastSeen: Instant, error: String)
 
+  /** The state of a venue with no spell yet: not on its fallback, nothing failing, no history. */
+  def initial(cinema: String, fallbackSource: String, fallbackRef: Option[String]): FallbackState = FallbackState(
+    cinema = cinema, active = false, fallbackSource = fallbackSource, fallbackRef = fallbackRef, failingSince = None, since = None,
+    lastReason = None, consecutiveFailures = 0, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
+    updatedAt = Instant.EPOCH, history = Nil
+  )
+
   /** Cap on retained history entries per cinema, oldest dropped first. */
   val MaxHistory: Int = 50
 
