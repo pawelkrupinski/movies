@@ -158,6 +158,30 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     series.coverageFor("pl") shouldBe 1.0
   }
 
+  // The backfill's ledger is the service's for everything but the events that keep the backfill's film list current:
+  // the projection asks it whether a card is ready, for a first card, and tells it when a pending one landed.
+  it should "answer the projection's card questions as the service does" in {
+    val rig      = new Rig
+    val ledger   = new BackfilledShareCardLedger(rig.service, backfillOn(rig))
+    val movie    = film(id = "fledger")
+    ledger.current(movie) shouldBe None
+    ledger.readyToPublish(movie) shouldBe false
+
+    val until = rig.clock.instant().plusSeconds(600)
+    ledger.requestFirstCard(movie, until)
+    drain(rig.queue).map(task => task.taskType -> task.payload("filmId")) should contain allOf (
+      TaskType.RenderShareCard -> movie._id.value, TaskType.ReleaseShareCardHold -> movie._id.value)
+
+    rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
+    ledger.current(movie) shouldBe rig.service.current(movie)
+    ledger.onPendingCardLanded(movie._id)
+    thePoint {
+      ledger.current(movie) should not be empty
+      ledger.readyToPublish(movie) shouldBe true
+      rig.rescrapeStore.waiting.map(_.target) should not be empty
+    }
+  }
+
   it should "leave a film whose card was re-rendered since the sweep to the projection, and count it covered" in {
     val rig = new Rig
     val films    = seed(rig, 3)

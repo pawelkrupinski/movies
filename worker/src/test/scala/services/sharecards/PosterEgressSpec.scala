@@ -45,6 +45,7 @@ class PosterEgressSpec extends AnyFlatSpec with Matchers with ScratchDirectories
     def via(answer: String => Array[Byte]) = new EgressPosterDownload(new Egress(answer), maxBytes = 4).fetch("https://www.multikino.pl/x.jpg")
     via(_ => throw new HttpStatusException(403, "GET", "u", None)) shouldBe Left(PosterFailure.Http4xx)
     via(_ => throw new HttpStatusException(503, "GET", "u", None)) shouldBe Left(PosterFailure.Http5xx)
+    via(_ => throw new HttpStatusException(302, "GET", "u", None)) shouldBe Left(PosterFailure.HttpOther)
     via(_ => throw new java.net.http.HttpTimeoutException("slow")) shouldBe Left(PosterFailure.Timeout)
     via(_ => throw new java.io.IOException("reset")) shouldBe Left(PosterFailure.Network)
     via(_ => Array.emptyByteArray) shouldBe Left(PosterFailure.EmptyBody)
@@ -93,5 +94,19 @@ class PosterEgressSpec extends AnyFlatSpec with Matchers with ScratchDirectories
     }
     errors should have size 1
     errors.head should startWith (s"Poster failure memory: https://www.multikino.pl/a.jpg (${PosterFailure.Timeout}) not remembered in $dir, the paid route will be asked again: ")
+  }
+
+  // A memory that cannot be read is not "nothing remembered": asking the paid route on the strength of it is the cost
+  // this class exists to cap, so the poster fails this time and the paid route is not asked.
+  it should "fail a poster whose memory cannot be read, without asking the paid route" in {
+    val dir = tempDirectory("failed-posters-unreadable-")
+    var asked = 0
+    val paid  = new PosterDownload { def fetch(url: String): Either[String, Path] = { asked += 1; Left(PosterFailure.Timeout) } }
+    val route = new RememberedFailurePosterDownload(paid, dir, new tools.MutableClock(java.time.Instant.parse("2026-09-24T12:00:00Z")))
+    val readable = java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")
+    Files.setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions.fromString("---------"))
+    try route.fetch("https://www.multikino.pl/a.jpg") shouldBe Left(PosterFailure.Network)
+    finally Files.setPosixFilePermissions(dir, readable)
+    asked shouldBe 0
   }
 }

@@ -79,6 +79,18 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
     new MovieService(cache, new InProcessEventBus(), SiteRatingsOf.noTmdb, freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
   }
 
+  // The debug tooling reads the corpus through the service: a lookup by title and year, the whole snapshot, and a
+  // reload from the repository that reports how many rows it loaded.
+  "a service over a corpus" should "look a film up, snapshot every row, and reload them all" in {
+    val dune   = MovieRecord(tmdbId = Some(TmdbId(438631)))
+    val wicked = MovieRecord(tmdbId = Some(TmdbId(402431)))
+    val svc    = service(("Dune", Some(2021), dune), ("Wicked", Some(2024), wicked))
+    svc.get("Dune", Some(2021)) shouldBe Some(dune)
+    svc.get("Dune", Some(1984)) shouldBe None
+    svc.snapshot().map(_.record.tmdbId) should contain theSameElementsAs Seq(dune.tmdbId, wicked.tmdbId)
+    svc.rehydrate() shouldBe 2
+  }
+
   // The projection fetches a film's TMDB details once — while its record lacks them. A 5xx on the
   // film's `external_ids` used to be read as "no IMDb id": the details landed without one, so the
   // record never lacked them again, and the film stayed unrated after any TMDB blip.

@@ -106,4 +106,44 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
     sample(text, "kinowo_worker_identity_rule_fires_total", """country="pl",rule="accept:sole-work"""") shouldBe Some(40.0)
     sample(text, "kinowo_worker_identity_rule_counted_listings_total", """country="pl"""") shouldBe Some(238.0)
   }
+
+  // What the identity-matching alerts read about each projection: how big it was, how it regrouped, what it refused, how long it
+  // took, whether it was a measured reconcile and how many films it drifted, and what each agreement phase cost.
+  "the projection series" should "count what each projection regrouped, refused, drifted and reconciled, and time its phases" in {
+    val registry = new PrometheusRegistry()
+    val metrics  = new IdentityProjectionGauges(Seq("uk"), registry).forCountry("uk")
+
+    metrics.projected(120, 480, services.identity.Regroupings(merges = 1, splits = 2, moves = 3, fresh = 4, retired = 5), seconds = 2.5)
+    metrics.refused(services.identityprojection.IdentityProjectionMetrics.Refusal.Shrink)
+    metrics.drifted(7)
+    metrics.reconciled(services.identityprojection.IdentityProjectionMetrics.Reconciliation.Measured)
+    metrics.reconciled(services.identityprojection.IdentityProjectionMetrics.Reconciliation.Unmeasured)
+    metrics.reconciled(services.identityprojection.IdentityProjectionMetrics.Reconciliation.NotReconciling)
+    metrics.agreementPhase("whole", services.identityprojection.ProjectionPhase("agree", 1.5, 2048L))
+    val text = render(registry)
+    sample(text, "kinowo_worker_identity_cutover_films", """country="uk",path="projection"""") shouldBe Some(120.0)
+    sample(text, "kinowo_worker_identity_cutover_listings", """country="uk",path="projection"""") shouldBe Some(480.0)
+    sample(text, "kinowo_worker_identity_projection_seconds", """country="uk"""") shouldBe Some(2.5)
+    sample(text, "kinowo_worker_identity_regroupings_total", """country="uk",kind="merge"""") shouldBe Some(1.0)
+    sample(text, "kinowo_worker_identity_regroupings_total", """country="uk",kind="split"""") shouldBe Some(2.0)
+    sample(text, "kinowo_worker_identity_regroupings_total", """country="uk",kind="move"""") shouldBe Some(3.0)
+    sample(text, "kinowo_worker_identity_regroupings_total", """country="uk",kind="fresh"""") shouldBe Some(4.0)
+    sample(text, "kinowo_worker_identity_regroupings_total", """country="uk",kind="retire"""") shouldBe Some(5.0)
+    sample(text, "kinowo_worker_identity_projection_refusals_total", """country="uk",reason="shrink"""") shouldBe Some(1.0)
+    sample(text, "kinowo_worker_identity_projection_drift_total", """country="uk"""") shouldBe Some(7.0)
+    sample(text, "kinowo_worker_identity_projection_reconciles_total", """country="uk",measured="true"""") shouldBe Some(1.0)
+    sample(text, "kinowo_worker_identity_projection_reconciles_total", """country="uk",measured="false"""") shouldBe Some(1.0)
+    sample(text, "kinowo_worker_identity_agreement_phase_seconds_sum", """country="uk",mode="whole"""") shouldBe Some(1.5)
+    sample(text, "kinowo_worker_identity_agreement_phase_allocated_bytes_sum", """country="uk",mode="whole"""") shouldBe Some(2048.0)
+  }
+
+  "the suspect takes" should "set one series per signal, and the count judged wrong" in {
+    val registry = new PrometheusRegistry()
+    val gauges   = new IdentityProjectionGauges(Seq("uk"), registry)
+    gauges.suspects("uk")(Map(services.identity.agreement.SuspectTakes.Signal.Era -> 3))
+    gauges.judgedWrong("uk")(2)
+    val text = render(registry)
+    sample(text, "kinowo_worker_identity_suspect_takes", """country="uk",signal="era"""") shouldBe Some(3.0)
+    sample(text, "kinowo_worker_identity_suspect_takes_wrong", """country="uk"""") shouldBe Some(2.0)
+  }
 }

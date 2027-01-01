@@ -530,6 +530,32 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     completeness shouldBe Seq(true)
   }
 
+  private def reduceTask(runId: ChunkRunId) =
+    Task("r", TaskType.ScrapeChunkReduce, "r", ChunkScrapeKeys.reducePayload(cinemaName, runId), 1)
+
+  // A reduce for a run that is no longer the venue's active one (a newer run superseded it, or it was
+  // already reduced) must not publish a second time.
+  it should "skip the reduce of a run that is no longer the active one" in {
+    val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("Dune", 25)))))
+    h.plannedRun()
+    h.reduceH.handle(reduceTask(ChunkRunId("an-older-run"))) shouldBe Skipped
+    thePoint {
+      h.published shouldBe empty
+      h.store.activeRun(cinemaName) should not be empty
+    }
+  }
+
+  // A venue that is no longer chunk-scraped (removed from the roster between the plan and the reduce) has
+  // nothing to reduce with: the run is dropped so it does not wait for a backstop forever.
+  it should "drop the run of a venue that has no chunked scraper any more" in {
+    val store = new InMemoryChunkScrapeStore
+    val runId = store.startRun(cinemaName, Seq("a"), now, stale).value
+    val policy = new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = Clock.fixed(now, ZoneOffset.UTC))
+    val reduce = ChunkScrapeParts.reduceHandler(Map.empty, store, _ => (), policy, Clock.fixed(now, ZoneOffset.UTC))
+    reduce.handle(reduceTask(runId)) shouldBe Done
+    store.activeRun(cinemaName) shouldBe None
+  }
+
   /** A store whose writes of `key` throw `times` times, then land. */
   private def failingWrites(key: String, times: Int) = new InMemoryChunkScrapeStore {
     private var left = times

@@ -38,4 +38,15 @@ class GitHubRetirementDispatchSpec extends AnyFlatSpec with Matchers with LoneEl
     val refused = new FailingHttpFetch(422)
     an[HttpStatusException] should be thrownBy new GitHubRetirementDispatch(token, refused).request(RosterDirectory("germany"), Seq(request))
   }
+
+  // Which roster directory's retired.json takes a venue's id: each data-driven country has its own, Poland's and the UK's none.
+  "a venue's roster entry" should "name the directory of the roster that lists it, with the id that roster knows it by" in {
+    val (german, germanId) = models.GermanRoster.theaterIdByCinema.iterator.next()
+    val (spanish, spanishId) = models.SpanishRoster.theaterIdByCinema.iterator.next()
+    val (us, usSlug) = models.UsRoster.flicksSlugByCinema.iterator.next()
+    RosterEntry.of(german) shouldBe Some(RosterEntry(RosterDirectory("germany"), germanId.value))
+    RosterEntry.of(spanish) shouldBe Some(RosterEntry(RosterDirectory("spain"), spanishId.value))
+    RosterEntry.of(us) shouldBe Some(RosterEntry(RosterDirectory("us"), usSlug.value))
+    RosterEntry.of(models.Multikino) shouldBe None
+  }
 }
