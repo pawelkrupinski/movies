@@ -196,11 +196,9 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     m.seen.toList shouldBe List(tools.HttpOutcome.Timeout)
   }
 
-  it should "answer None for an answer without the page, and call nothing without a key" in {
+  it should "answer None for an answer without the page, and not even build the port without a key" in {
     val m = new Metered; val api = new clients.zyte.RecordingZyteApi(Some("""{"statusCode":200}"""))
     VistaAuthHarvester.zyteFetchPage(api, Some(Key), VistaChain.Odeon, m.meter) shouldBe None
-    val unused = new clients.zyte.RecordingZyteApi(Some(Answer))
-    VistaAuthHarvester.zyteFetchPage(unused, None, VistaChain.Odeon, m.meter) shouldBe None
-    unused.sends.get shouldBe 0
+    VistaAuthHarvester.zyteFetchPage(fail("built the Zyte port without a key"), None, VistaChain.Odeon, m.meter) shouldBe None
   }
 }

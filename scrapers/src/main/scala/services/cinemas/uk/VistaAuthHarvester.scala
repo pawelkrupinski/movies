@@ -124,9 +124,10 @@ object VistaAuthHarvester extends Logging {
   /** Production `fetchPage`: one Zyte `browserHtml` extract through the injected Zyte API port (the composition root's
    *  bare leaf; a retry above it would pay for each repeat). Unlike `httpResponseBody` (which [[ZyteClient]]'s `get`
    *  uses and base64-encodes), `browserHtml` comes back as a plain UTF-8 string. `None` when no key is set or the call
-   *  fails. Each call is a paid Zyte request, so the port is wrapped to count its outcome on `meter` -- the paid-egress
-   *  counter -- as every other Zyte leg is (`ZyteFallback`). */
-  def zyteFetchPage(zyteApi: HttpFetch, apiKey: Option[settings.ZyteApiKey], chain: VistaChain,
+   *  fails; the port is by name, so without a key it is never even built. Each call is a paid Zyte request, so the port
+   *  is wrapped to count its outcome on `meter` -- the paid-egress counter -- as every other Zyte leg is
+   *  (`ZyteFallback`). */
+  def zyteFetchPage(zyteApi: => HttpFetch, apiKey: Option[settings.ZyteApiKey], chain: VistaChain,
                     meter: HttpOutcomeRecorder): Option[String] =
     apiKey.flatMap { key =>
       val client = new ZyteClient(new HttpTelemetry(zyteApi, new OutcomeCounting(meter)), key)
