@@ -77,14 +77,6 @@ def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
                           env=dict(env) if env is not None else {**os.environ, **extra_env} if extra_env else None)
 
 
-def run_bounded(argv: Sequence[str], timeout: float, sink: IO[str]) -> Optional[int]:
-    """The exit status (output and errors into `sink`), or None: still running at `timeout` seconds, so killed."""
-    try:
-        return subprocess.run(list(argv), text=True, timeout=timeout, stdout=sink, stderr=subprocess.STDOUT).returncode
-    except subprocess.TimeoutExpired:
-        return None
-
-
 def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> NoReturn:
     """Replaces this process by a command found on the PATH, with exactly `env` as its environment; returns only by
     raising OSError when it cannot start."""
@@ -92,10 +84,11 @@ def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> NoReturn:
 
 
 def run_while(argv: Sequence[str], env: Mapping[str, str], every: float, keep_going: Callable[[float], bool],
-              stdout: Union[int, IO[str], None] = None) -> Optional[int]:
+              stdout: Union[int, IO[str], None] = None, stderr: Optional[int] = None) -> Optional[int]:
     """Runs a command with exactly `env`, its stdin closed, asking `keep_going(seconds waited)` each `every` seconds it
     is still running: its exit status, or None once told to stop, when it has been killed and reaped."""
-    with subprocess.Popen(list(argv), env=dict(env), stdin=subprocess.DEVNULL, stdout=stdout, text=True) as process:
+    with subprocess.Popen(list(argv), env=dict(env), stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                          text=True) as process:
         waited = 0.0
         while True:
             try:

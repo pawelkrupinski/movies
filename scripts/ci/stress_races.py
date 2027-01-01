@@ -10,10 +10,17 @@ Usage: stress-races.sh <iterations> [unit|it|all]
   unit  the in-JVM harnesses (no Mongo)
   it    the Mongo-backed ones (MONGODB_URI / MONGODB_DB must point at a replica set)
 
-A HUNG HARNESS NAMES ITSELF (Nightly stress #115, 2026-12-21: one half sat 3 h in an iteration that takes a minute, the
-job's cap cancelled it, and no log said which harness or where): each sbt command has STRESS_COMMAND_LIMIT_SECONDS
-(default 900). Past it, its log's tail and a thread dump of every JVM (`jcmd <pid> Thread.print`) go to stdout and to
-target/stress-races/hung-<iteration>.txt, a `HUNG` row to failures.tsv, the JVMs are ended and the next command runs.
+AN ITERATION IS ONE `sbt -batch` of its own, NEVER `sbt --client` (Nightly stress #137, 2027-01-01): a client's output
+goes through sbt's NetworkTerminal, whose waitForPending (1.13.2, and sbt's develop branch) tests `pending` outside the
+monitor it then waits on, so a properties reply landing between the two leaves the server waiting for good with its
+terminal's write lock held: every harness had finished, and nothing could say so. A batch sbt writes to its own console.
+It costs an sbt boot an iteration, and a failing command ends its iteration (the commands after it do not run in it).
+
+A HUNG ITERATION NAMES ITSELF (Nightly stress #115, 2026-12-21: one half sat 3 h in an iteration that takes a minute,
+the job's cap cancelled it, and no log said which harness or where): each has STRESS_ITERATION_LIMIT_SECONDS (default
+900). Past it, its log's tail and a thread dump of every JVM (`jcmd <pid> Thread.print`), taken while they still run, go
+to stdout and to target/stress-races/hung-<iteration>.txt, a `HUNG` row to failures.tsv, the JVMs are ended and the next
+iteration runs.
 
 The list is HERE, once (StressAndEmulatorScheduleSpec reads it). A listed harness whose class no longer exists fails the
 run rather than being silently dropped; a new harness is added by adding its line.
@@ -27,7 +34,7 @@ import enum
 import os
 import re
 import sys
-from typing import Dict, List, Mapping, Protocol, Sequence
+from typing import Callable, Dict, List, Mapping, Protocol, Sequence
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,13 +55,14 @@ IT = (
     "worker/IntegrationTest integration.TaskClaimsAcrossWorkersIntegrationSpec",
 )
 SCOPES = {"unit": UNIT, "it": IT, "all": UNIT + IT}
-COMMAND_LIMIT_SECONDS = 900  # an iteration's commands take about a minute together, the first one's compile a few more
+ITERATION_LIMIT_SECONDS = 900  # an iteration takes an sbt boot and about a minute, the first one's compile a few more
+HUNG_ROW = "HUNG\tthe iteration's sbt: hung-<iteration>.txt"  # failures.tsv's <class>\t<test> of a hang
 
 
 class Outcome(enum.Enum):
     PASSED = "passed"
     FAILED = "failed"
-    HUNG = "hung"  # still running at the command's limit: killed
+    HUNG = "hung"  # still running at the iteration's limit: killed
 
 
 class Host(Protocol):
@@ -64,7 +72,7 @@ class Host(Protocol):
 
     def reset(self) -> None: ...
 
-    def run_sbt(self, command: str, limit_seconds: int) -> Outcome: ...
+    def run_sbt(self, commands: Sequence[str], limit_seconds: int, before_kill: Callable[[], None]) -> Outcome: ...
 
     def dump_jvms(self) -> str: ...
 
@@ -81,8 +89,6 @@ class Host(Protocol):
     def keep_reports(self, number: int) -> None: ...
 
     def failures(self) -> List[str]: ...
-
-    def shutdown(self) -> None: ...
 
     def append_summary(self, path: str, text: str) -> None: ...
 
@@ -109,7 +115,7 @@ def commands(harnesses: Sequence[str]) -> List[str]:
 
 
 class SbtHost:
-    """The checkout and `sbt --client` (the leaf: each call one effect, no decision beyond a status)."""
+    """The checkout and `sbt -batch` (the leaf: each call one effect, no decision beyond a status)."""
 
     def declares(self, directory: str, pattern: str) -> bool:
         return ci_machine.run(["git", "grep", "-qw", "-e", pattern, "--", directory]).returncode == 0
@@ -120,13 +126,18 @@ class SbtHost:
         ci_machine.make_directories(OUT)
         ci_machine.write_text(self.failures_path(), "")
 
-    def run_sbt(self, command: str, limit_seconds: int) -> Outcome:
+    def run_sbt(self, commands: Sequence[str], limit_seconds: int, before_kill: Callable[[], None]) -> Outcome:
+        def stop(_waited: float) -> bool:
+            before_kill()
+            return False
+
         with ci_machine.open_text(self.log_path(), "w") as sink:
-            status = ci_machine.run_bounded(["sbt", "--client", command], limit_seconds, sink)
+            status = ci_machine.run_while(["sbt", "-batch", *commands], ci_machine.environment(), limit_seconds, stop,
+                                          stdout=sink, stderr=ci_machine.STDOUT)
         return outcome_of(status)
 
     def jvm_pids(self) -> List[str]:
-        """The JVMs `jcmd -l` lists (the sbt server, its forked test JVMs), jcmd's own aside."""
+        """The JVMs `jcmd -l` lists (sbt, its forked test JVMs), jcmd's own aside."""
         listed = ci_machine.run(["jcmd", "-l"], stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT)
         return jvm_pids(listed.stdout)
 
@@ -168,9 +179,6 @@ class SbtHost:
     def failures(self) -> List[str]:
         return ci_machine.read_text(self.failures_path()).splitlines()
 
-    def shutdown(self) -> None:
-        ci_machine.run(["sbt", "--client", "shutdown"], stdout=ci_machine.DEVNULL, stderr=ci_machine.DEVNULL)
-
     def append_summary(self, path: str, text: str) -> None:
         ci_machine.append_text(path, text)
 
@@ -182,7 +190,7 @@ def jvm_pids(listing: str) -> List[str]:
 
 
 def outcome_of(status: "int | None") -> Outcome:
-    """A command's exit status as its outcome; None: still running at its limit."""
+    """An iteration's exit status as its outcome; None: still running at its limit."""
     if status is None:
         return Outcome.HUNG
     return Outcome.PASSED if status == 0 else Outcome.FAILED
@@ -194,9 +202,9 @@ def dumps_text(pids: Sequence[str], dumps: Sequence[str]) -> str:
     return text or "--- no JVM listed by jcmd -l\n"
 
 
-def hang_report(command: str, limit_seconds: int, tail: str, dumps: str) -> str:
-    """What a hung command leaves: which, after how long, its log's tail and every JVM's threads."""
-    return (f"::error::stress-races: `sbt --client {command}` still running after {limit_seconds} s: killed\n"
+def hang_report(number: int, limit_seconds: int, tail: str, dumps: str) -> str:
+    """What a hung iteration leaves: which, after how long, its log's tail (how far it got) and every JVM's threads."""
+    return (f"::error::stress-races: iteration {number} still running after {limit_seconds} s: killed\n"
             f"--- its log's tail\n{tail}{dumps}")
 
 
@@ -205,26 +213,24 @@ def failure_rows(number: int, tests: Sequence[str]) -> str:
     return "".join(f"{number}\t{test}\n" for test in tests)
 
 
-def run_command(number: int, command: str, limit_seconds: int, host: Host) -> Outcome:
-    """One command; a failure's log tail printed, a hang's report printed and kept and its JVMs ended."""
-    outcome = host.run_sbt(command, limit_seconds)
-    if outcome is Outcome.FAILED:
-        sys.stdout.write(host.log_tail())
-    elif outcome is Outcome.HUNG:
-        report = hang_report(command, limit_seconds, host.log_tail(), host.dump_jvms())
-        sys.stdout.write(report)
-        host.keep_hang(number, report)
-        host.stop_jvms()
-    return outcome
+def report_hang(number: int, limit_seconds: int, host: Host) -> None:
+    """A hung iteration's report printed and kept, read while its JVMs still run."""
+    report = hang_report(number, limit_seconds, host.log_tail(), host.dump_jvms())
+    sys.stdout.write(report)
+    host.keep_hang(number, report)
 
 
 def iteration(number: int, total: int, runs: Sequence[str], limit_seconds: int, host: Host) -> bool:
-    """Every command once; on a failure its log's tail, the failed tests and the reports kept, and each hung command a
-    `HUNG` row. True when it passed."""
-    outcomes = [(command, run_command(number, command, limit_seconds, host)) for command in runs]
-    hung = [f"HUNG\t{command}" for command, outcome in outcomes if outcome is Outcome.HUNG]
-    passed = all(outcome is Outcome.PASSED for _, outcome in outcomes)
+    """Every command once, up to one that fails; on a failure the log's tail, the failed tests and the reports kept, and
+    on a hang its report, a `HUNG` row and the JVMs ended. True when it passed."""
+    outcome = host.run_sbt(runs, limit_seconds, lambda: report_hang(number, limit_seconds, host))
+    if outcome is Outcome.FAILED:
+        sys.stdout.write(host.log_tail())
+    elif outcome is Outcome.HUNG:
+        host.stop_jvms()
+    passed = outcome is Outcome.PASSED
     if not passed:
+        hung = [HUNG_ROW] if outcome is Outcome.HUNG else []
         host.append_failures(failure_rows(number, [*host.failed_tests(), *hung]))
         host.keep_reports(number)
     print(f"iteration {number}/{total}: {'ok' if passed else 'FAILED'}", flush=True)
@@ -243,7 +249,7 @@ def summary(iterations: int, scope: str, failed: int, failures: List[str]) -> st
 
 
 def stress(iterations: int, scope: str, env: Mapping[str, str], host: Host,
-           limit_seconds: int = COMMAND_LIMIT_SECONDS) -> int:
+           limit_seconds: int = ITERATION_LIMIT_SECONDS) -> int:
     harnesses = SCOPES[scope]
     errors = missing(harnesses, host)
     if errors:
@@ -253,7 +259,6 @@ def stress(iterations: int, scope: str, env: Mapping[str, str], host: Host,
     host.reset()
     failed = sum(0 if iteration(number, iterations, runs, limit_seconds, host) else 1
                  for number in range(1, iterations + 1))
-    host.shutdown()
     text = summary(iterations, scope, failed, host.failures())
     sys.stdout.write(text)
     if env.get("GITHUB_STEP_SUMMARY"):
@@ -272,9 +277,9 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if scope not in SCOPES:
         print("scope must be unit, it or all", file=sys.stderr)
         return 2
-    limit = env.get("STRESS_COMMAND_LIMIT_SECONDS", str(COMMAND_LIMIT_SECONDS))
+    limit = env.get("STRESS_ITERATION_LIMIT_SECONDS", str(ITERATION_LIMIT_SECONDS))
     if not re.fullmatch(r"[1-9][0-9]{0,5}", limit):
-        print("STRESS_COMMAND_LIMIT_SECONDS must be a number of seconds", file=sys.stderr)
+        print("STRESS_ITERATION_LIMIT_SECONDS must be a number of seconds", file=sys.stderr)
         return 2
     top = ci_machine.run(["git", "rev-parse", "--show-toplevel"], stdout=ci_machine.PIPE)
     if top.returncode != 0:
