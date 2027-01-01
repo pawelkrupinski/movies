@@ -45,4 +45,11 @@ class ReadModelDerivationMarkerIntegrationSpec extends AnyFlatSpec with Matchers
       next.recorded().get shouldBe Some(DerivationVersion("old"))
     }
   }
+
+  // Mongo-less dev has no store to say the pass is owed: the marker reads as current, with no pass under way.
+  it should "read as current, with no pass's progress, when there is no database" in {
+    val marker = new MongoReadModelDerivationMarker(None, Clock.fixed(Instant.parse("2026-09-27T00:00:00Z"), ZoneOffset.UTC))
+    marker.recorded().get shouldBe Some(services.readmodel.ReadModelDerivation.current)
+    marker.progress().get shouldBe None
+  }
 }

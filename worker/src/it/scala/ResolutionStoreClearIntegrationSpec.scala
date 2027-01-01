@@ -24,7 +24,18 @@ class ResolutionStoreClearIntegrationSpec extends AnyFlatSpec with Matchers with
     store.get("anora|2024") shouldBe None
   }
 
-  it should "throw, not answer zero forgotten, when it cannot reach the store" in {
+  "MongoResolutionStore.removeForFilm" should "forget only the resolutions whose key names the film" in {
+    val store = new MongoResolutionStore(Some(isolated.database), "resolve_one_film", normalizer = services.movies.SingleCountryNormalizer.titleNormalizer, ttlMismatches = new tools.TtlIndexMismatches, clock = _root_.tools.MongoTtlSpecClock.Pinned)
+    store.put("anora|2024", "1064213")
+    store.put("dune|2021", "438631")
+    _root_.tools.Eventually.poll(pollMs = 20)(store.get("anora|2024").isDefined && store.get("dune|2021").isDefined) shouldBe true
+    store.removeForFilm("anora") shouldBe 1
+    store.get("anora|2024") shouldBe None
+    store.get("dune|2021") shouldBe Some("438631")
+    store.removeForFilm("anora") shouldBe 0
+  }
+
+  "MongoResolutionStore.removeAll" should "throw, not answer zero forgotten, when it cannot reach the store" in {
     val blind = new MongoResolutionStore(Some(unreachable.getDatabase("resolution-clear")), "resolve_test",
       normalizer = services.movies.SingleCountryNormalizer.titleNormalizer, ttlMismatches = new tools.TtlIndexMismatches, clock = _root_.tools.MongoTtlSpecClock.Pinned)
     an[Exception] should be thrownBy blind.removeAll()

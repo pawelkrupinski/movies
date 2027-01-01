@@ -35,4 +35,19 @@ class MongoChunkScrapeStoreIntegrationSpec extends AnyFlatSpec with Matchers wit
       store.loadChunks("Odeon Norwich", runId) shouldBe Map("2026-10-01" -> StoredChunk("newer", complete = false, attempt = 3))
     }
   }
+
+  // Someone must act on a venue that cannot start its run: both the claim and the supersede are ERRORs, and no run is named.
+  it should "log an error for the claim and the supersede, and start no run, when it cannot reach the store" in {
+    val unreachable = org.mongodb.scala.MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200&connectTimeoutMS=200")
+    try {
+      val store = new MongoChunkScrapeStore(Some(unreachable.getDatabase("chunk-store-blind")))
+      var started: Option[ChunkRunId] = None
+      val errors = tools.LogCapture.errorsThisThread(classOf[MongoChunkScrapeStore].getName) {
+        started = store.startRun("Odeon Norwich", Seq("2026-10-01"), now, 1.hour)
+      }
+      started shouldBe None
+      errors.exists(_.startsWith("startRun insert for Odeon Norwich failed")) shouldBe true
+      errors.exists(_.startsWith("startRun replace for Odeon Norwich failed")) shouldBe true
+    } finally unreachable.close()
+  }
 }
