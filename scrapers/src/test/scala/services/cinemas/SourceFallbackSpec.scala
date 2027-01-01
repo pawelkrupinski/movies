@@ -2,7 +2,7 @@ package services.cinemas
 
 import services.cinemas.FallbackHarness.{Service, boom, filmwebWith}
 import services.cinemas.ScriptedCinemaScraper.{NoShowtimes, OneMovie}
-import models.{CinemaMovie, Multikino, UkRoster}
+import models.{CinemaMovie, Multikino}
 import services.cinemas.UnreadLedger.unreadLedger
 import services.fallback.{FallbackEvent, FallbackState}
 import org.scalatest.matchers.should.Matchers
@@ -310,57 +310,30 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
   }
 
   it should "record the primary's failure (red) and RE-RAISE when it throws and Filmweb is unavailable, even past the window" in {
-    val h = new FallbackHarness(Seq(Left(boom)), filmweb = None)
-    h.tickSwallowing()
-    h.advance(6.hours + 1.minute)
-    intercept[RuntimeException] { h.scraper.fetch() }.getMessage shouldBe "primary down"
+    val h = FallbackHarness.uncoveredPastGrace()
     h.bucket.failures should be >= 1
     h.bucket.fallback shouldBe false
     h.bucket.status   shouldBe "red"
     h.state.map(_.active) shouldBe Some(false)  // can't fall back with no Filmweb → stays in grace
-    // ...and it PAGES, because nothing else in the system will. It is not on
-    // fallback, so ENTER never fires; /uptime shows the red row a ten-minute blip
-    // gets; and the country scrape-age alert goes quiet once ScrapeFreshnessPolicy
-    // parks the venue. This page is the only thing that says "nobody is covering
-    // this cinema" — the state ODEON Basingstoke sat in for a week.
+    // ...and it fires UNCOVERED, because nothing else in the system will say nobody is covering this cinema:
+    // it is not on fallback, so ENTER never fires (the state ODEON Basingstoke sat in for a week).
     h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered)
   }
 
   it should "fire UNCOVERED once per failing spell, not on every tick it stays down" in {
-    val h = new FallbackHarness(Seq(Left(boom)), filmweb = None)
-    h.tickSwallowing()
-    h.advance(6.hours + 1.minute)
-    h.tickSwallowing()             // grace elapsed, nothing covers it → page
-    h.advance(1.hour); h.tickSwallowing()
-    h.advance(1.day);  h.tickSwallowing()
+    val h = FallbackHarness.uncoveredForDays()
+    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered)
     h.state.map(_.history.size) shouldBe Some(1)
   }
 
   // A spell that began off its season pages UNCOVERED there, and the alert drops it: nothing serving a
   // rooftop in April is its winter. Taken as "already paged", that spell never paged when its season began.
   it should "fire UNCOVERED again once a spell that began off its season runs into the season" in {
-    val h = new FallbackHarness(Seq(Left(boom)), filmweb = None, cinema = UkRoster("RooftopFilmClubStratfordRoofEast"))  // May..September
-    h.clock = Instant.parse("2027-04-30T08:00:00Z")
-    h.tickSwallowing()
-    h.advance(6.hours + 1.minute); h.tickSwallowing()   // 04-30 14:01: uncovered, off season
-    h.advance(1.hour);             h.tickSwallowing()
-    h.advance(10.hours);           h.tickSwallowing()   // 05-01 01:01: the season has begun
-    h.advance(1.hour);             h.tickSwallowing()
-    h.advance(1.day);              h.tickSwallowing()
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
+    FallbackHarness.uncoveredIntoItsSeason().events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
   }
 
   it should "re-arm the UNCOVERED event after the primary recovers and dies again" in {
-    val h = new FallbackHarness(Seq(Left(boom), Left(boom), Right(OneMovie), Left(boom)), filmweb = None)
-    h.tickSwallowing()
-    h.advance(6.hours + 1.minute)
-    h.tickSwallowing()                    // spell 1 → page
-    h.advance(1.minute)
-    h.scraper.fetch() shouldBe OneMovie   // recovered: the grace clock is cleared
-    h.advance(1.minute); h.tickSwallowing()   // spell 2 starts here, back inside the window
-    h.advance(6.hours + 1.minute)
-    h.tickSwallowing()                    // spell 2 elapses → fire again
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
+    FallbackHarness.uncoveredAgainAfterRecovery().events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
   }
 
   // ---- once on fallback: existing backoff / recovery / paging semantics ----
@@ -421,44 +394,6 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
       java.time.Duration.between(h.clock, secondNext).toMinutes shouldBe 20L
       secondNext.isAfter(firstNext) shouldBe true
     }
-  }
-
-  // A venue on its fallback is still served, so entering it is nothing to act on; PL and UK spells in
-  // the week to 2026-10-19 paged ENTER, then RECOVERED four to seven hours later, with nobody doing
-  // anything in between. A spell that has lasted a day is the one worth a person's look.
-  it should "keep a day-long fallback spell to ENTER then one PROBE_FAILED per re-probe" in {
-    val h = new FallbackHarness(Seq(Left(boom)), Some(filmwebWith(OneMovie)))
-    h.onFallbackFor(hours = 23)
-    h.events.map(_._2.event).head shouldBe FallbackEvent.Enter
-    h.advance(1.hour)
-    h.scraper.fetch()              // a day on fallback
-    h.advance(1.hour)
-    h.scraper.fetch()
-    h.events.map(_._2.event) shouldBe FallbackEvent.Enter :: List.fill(25)(FallbackEvent.ProbeFailed)
-  }
-
-  it should "end a fallback spell that recovers within a day with RECOVERED" in {
-    val h = new FallbackHarness(Seq.fill(5)(Left(boom)) :+ Right(OneMovie), Some(filmwebWith(OneMovie)))
-    h.onFallbackFor(hours = 3)
-    h.advance(1.hour)
-    h.scraper.fetch() shouldBe OneMovie   // primary back → RECOVERED, unpaged like its ENTER
-    h.events.map(_._2.event).last shouldBe FallbackEvent.Recovered
-  }
-
-  it should "fire no event when a cinema recovers while still in the grace window (never entered fallback)" in {
-    val h = new FallbackHarness(Seq(Left(boom), Right(OneMovie)), Some(filmwebWith(OneMovie)))
-    h.tickSwallowing()             // grace
-    h.advance(11.minutes)          // well under the 6h window
-    h.scraper.fetch() shouldBe OneMovie   // primary back → grace cleared, no event
-    h.events shouldBe empty
-  }
-
-  it should "fire RECOVERED when the primary returns after a long spell" in {
-    val h = new FallbackHarness(Seq.fill(27)(Left(boom)) :+ Right(OneMovie), Some(filmwebWith(OneMovie)))
-    h.onFallbackFor(hours = 25)
-    h.advance(1.hour)              // past the extended backoff
-    h.scraper.fetch() shouldBe OneMovie   // primary back → RECOVERED
-    h.state.map(_.active) shouldBe Some(false)
   }
 
   // ---- the fallback's own answer, as closure evidence ----

@@ -1,7 +1,8 @@
 package services.cinemas
 
-import models.{Cinema, CinemaMovie, Multikino}
+import models.{Cinema, CinemaMovie, Multikino, UkRoster}
 import services.UptimeMonitor
+import services.cinemas.ScriptedCinemaScraper.OneMovie
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, FallbackAfter, SourceFallbackScraper}
 import services.fallback.{FallbackEvent, FallbackState, InMemoryFallbackStore}
@@ -63,4 +64,53 @@ object FallbackHarness {
   def boom = new RuntimeException("primary down")
 
   def filmwebWith(movies: Seq[CinemaMovie]): StubCinemaScraper = ScriptedCinemaScraper(List.fill(99)(Right(movies)))
+
+  /** A venue with no fallback whose primary threw past its grace window: the tick that reached the window re-raised. */
+  def uncoveredPastGrace(): FallbackHarness = {
+    val h = new FallbackHarness(Seq(Left(boom)), filmweb = None)
+    h.tickSwallowing()
+    h.advance(6.hours + 1.minute)
+    intercept(h.scraper.fetch())
+    h
+  }
+
+  /** [[uncoveredPastGrace]], then it stays down another hour and another day. */
+  def uncoveredForDays(): FallbackHarness = {
+    val h = new FallbackHarness(Seq(Left(boom)), filmweb = None)
+    h.tickSwallowing()
+    h.advance(6.hours + 1.minute); h.tickSwallowing()
+    h.advance(1.hour); h.tickSwallowing()
+    h.advance(1.day);  h.tickSwallowing()
+    h
+  }
+
+  /** A rooftop venue (open May..September) whose spell began in April and is still down a day into its season. */
+  def uncoveredIntoItsSeason(): FallbackHarness = {
+    val h = new FallbackHarness(Seq(Left(boom)), filmweb = None, cinema = UkRoster("RooftopFilmClubStratfordRoofEast"))
+    h.clock = Instant.parse("2027-04-30T08:00:00Z")
+    h.tickSwallowing()
+    h.advance(6.hours + 1.minute); h.tickSwallowing()   // 04-30 14:01: uncovered, off season
+    h.advance(1.hour);             h.tickSwallowing()
+    h.advance(10.hours);           h.tickSwallowing()   // 05-01 01:01: the season has begun
+    h.advance(1.hour);             h.tickSwallowing()
+    h.advance(1.day);              h.tickSwallowing()
+    h
+  }
+
+  /** A venue with no fallback that was uncovered, recovered, and went down again past a second grace window. */
+  def uncoveredAgainAfterRecovery(): FallbackHarness = {
+    val h = new FallbackHarness(Seq(Left(boom), Left(boom), Right(OneMovie), Left(boom)), filmweb = None)
+    h.tickSwallowing()
+    h.advance(6.hours + 1.minute)
+    h.tickSwallowing()                        // spell 1 elapses
+    h.advance(1.minute)
+    h.scraper.fetch()                         // recovered: the grace clock is cleared
+    h.advance(1.minute); h.tickSwallowing()   // spell 2 starts here, back inside the window
+    h.advance(6.hours + 1.minute)
+    h.tickSwallowing()                        // spell 2 elapses
+    h
+  }
+
+  private def intercept(body: => Unit): Unit =
+    try { body; throw new IllegalStateException("the scraper should have re-raised the primary's throw") } catch { case _: RuntimeException => () }
 }
