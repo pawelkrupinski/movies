@@ -58,12 +58,11 @@ private[identity] object BilledPiece {
    *  frei mit Seebrücke Würzburg e.V.", the 2026 film with free entry from a charity). */
   enum Keeps derives CanEqual { case All, Facts, FactsOrCurrent }
 
-  def of(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film, tmdbId: Option[TmdbId],
-         measures: Map[String, Measure], corroborated: Double, recurs: String => Boolean,
-         answered: CandidateQuery => Seq[Hit], keeps: Keeps = Keeps.All): Option[Piece] = {
-    val read = new Reading(evidence, listings, country, film, tmdbId, measures, recurs, answered)
+  def of(node: EvidenceNode, film: Film, tmdbId: Option[TmdbId], measures: Map[String, Measure], corroborated: Double,
+         recurs: String => Boolean, answered: CandidateQuery => Seq[Hit], keeps: Keeps = Keeps.All): Option[Piece] = {
+    val read = new Reading(node, film, tmdbId, measures, recurs, answered)
     // a pantomime's OWN record ([[ListingShape.showsOwnRecord]]) is the show's, an event's: no film the venue screens
-    if ListingShape.showsOwnRecord(evidence.rawTitle, film, read.venues) then Some(OwnRecord)
+    if ListingShape.showsOwnRecord(node.evidence.rawTitle, film, read.venues) then Some(OwnRecord)
     else if read.stated then None
     else if corroborated >= PieceCorroboration || read.keepsWhatIsAround(keeps) then read.staged
     else read.staged.orElse(read.besideTheFilm(keeps))
@@ -73,13 +72,12 @@ private[identity] object BilledPiece {
 
   /** One billing read against `film`, each question [[of]] asks of it a method: read only when asked, as [[of]]'s
    *  branches ask them. */
-  private final class Reading(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film,
-                              tmdbId: Option[TmdbId], measures: Map[String, Measure], recurs: String => Boolean,
-                              answered: CandidateQuery => Seq[Hit]) {
+  private final class Reading(node: EvidenceNode, film: Film, tmdbId: Option[TmdbId], measures: Map[String, Measure],
+                              recurs: String => Boolean, answered: CandidateQuery => Seq[Hit]) {
     import services.titles.TitleContainment.tokens
+    import node.{country, evidence, listings}
 
-    private val listing = listings.headOption.map(_.copy(rawTitle = evidence.rawTitle, title = evidence.title, originalTitle = evidence.originalTitle))
-      .getOrElse(throw new IllegalStateException("a billed piece is read over the listings of a node or family: at least one"))
+    private val listing = node.first.copy(rawTitle = evidence.rawTitle, title = evidence.title, originalTitle = evidence.originalTitle)
 
     // a staged show ([[ListingShape.ShowWords]]) dates itself by its season, which its work's film of the next year stays a
     // year off: only its film's exact year is a fact of the film's (UK "CBeebies Panto 2026: Treasure Island", Hyde Park
@@ -172,13 +170,12 @@ private[identity] object BilledPiece {
    *  the 2025 film from the families' leans). */
   def ofFamilies(listings: Seq[Listing], film: Film, tmdbId: Option[TmdbId], keeps: Keeps = Keeps.Facts): Option[Piece] = {
     val read = listings.map { listing =>
-      val evidence = Evidence.of(listing, None)
-      val country  = EvidenceNode.countryOf(listing.cinema)
-      (listing, evidence, country, measuresOf(evidence, film, country))
+      val node = new EvidenceNode(Evidence.of(listing, None), Seq(listing))
+      node -> measuresOf(node.evidence, film, node.country)
     }
-    val stating = read.collect { case (listing, _, _, measures) if IdentityMeasures.ownAgreement(measures)._1.nonEmpty => listing.cinema }.toSet
-    read.iterator.flatMap { case (listing, evidence, country, measures) =>
-      of(evidence, Seq(listing), country, film, tmdbId, measures, (stating - listing.cinema).size, _ => false, _ => Nil, keeps)
+    val stating = read.collect { case (node, measures) if IdentityMeasures.ownAgreement(measures)._1.nonEmpty => node.first.cinema }.toSet
+    read.iterator.flatMap { case (node, measures) =>
+      of(node, film, tmdbId, measures, (stating - node.first.cinema).size, _ => false, _ => Nil, keeps)
     }.nextOption()
   }
 

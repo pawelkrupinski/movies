@@ -46,7 +46,7 @@ private[identity] final class NoFilmMembers(scope: FamilyScope, generation: Cand
   private def billedAsPiece(node: EvidenceNode, scored: Scored, corroborated: Double,
                             recurs: String => Boolean, answered: CandidateQuery => Seq[Hit]): Option[String] = {
     val film = scored.candidate.film
-    BilledPiece.of(node.evidence, node.listings, node.country, film, Some(scored.candidate.tmdbId), scored.measures, corroborated, recurs, answered)
+    BilledPiece.of(node, film, Some(scored.candidate.tmdbId), scored.measures, corroborated, recurs, answered)
       .map(piece => s"no film: one piece of the billing names '${film.title}'${if piece.staging then " beside a staging" else ""} — ${piece.why}")
   }
   /** The members QUOTING their cluster's film within words of their own, at a venue another member of the cluster bills
