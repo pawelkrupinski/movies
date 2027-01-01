@@ -2,6 +2,8 @@ package services.identity
 package adapters
 
 import models.TmdbId
+
+import tools.costs.MeasuresPerformance
 import org.bson.{BsonArray, BsonDocument, BsonInt32, BsonNull, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -43,7 +45,7 @@ class FilmHitSpec extends AnyFlatSpec with Matchers {
     films.zipWithIndex.foreach { case (film, n) => withClue(s"film $n ($film): ")(TmdbStore.filmHit(TmdbId(1018), film) shouldBe frozen(1018, film)) }
   }
 
-  it should "read a record's hit without decoding the whole record" in {
+  it should "read a record's hit without decoding the whole record" taggedAs MeasuresPerformance in {
     assume(tools.ThreadAllocation.supported, "this JVM cannot say what a thread allocates")
     val film = recorded(rich)
     def allocated(hit: (TmdbId, BsonDocument) => Option[Hit]): Long = {

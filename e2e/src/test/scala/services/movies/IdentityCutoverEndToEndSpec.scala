@@ -1,5 +1,6 @@
 package services.movies
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
@@ -133,7 +134,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
    *  production log. A quiet tick over the settled fixture corpus is held to its allocation on the
    *  projecting thread (the median of several, so the periodic whole reads and reconciles fall to
    *  either side), and to building no venue slot and writing nothing. */
-  "A quiet projection of the settled corpus" should "stay within its allocation budget and rebuild no venue slot" in {
+  "A quiet projection of the settled corpus" should "stay within its allocation budget and rebuild no venue slot" taggedAs MeasuresPerformance in {
     val (w, _) = booted
     val ticks  = Vector.newBuilder[ProjectionTick]
     // A tick runs on the projection's writer thread, its caller only waiting: each reports what it allocated there.

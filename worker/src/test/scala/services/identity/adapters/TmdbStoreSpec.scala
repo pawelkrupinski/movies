@@ -3,6 +3,8 @@ package services.identity
 package adapters
 
 import clients.tools.RecordedAnswersHttpFetch
+
+import tools.costs.MeasuresPerformance
 import models.{ImdbId, TmdbId}
 import _root_.tools.DedicatedThreads
 import services.identitymodel.IdentityModelService
@@ -656,7 +658,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   // A family weighs each of its listings against the films a prefetch holds: decoded afresh for each, every copy worked
   // its titles, tokens and credits out again (worker-pl's identity model, JFR 2026-10-05).
-  "a film the prefetch holds" should "be one record object for the prefetch, the same record, and let go with it" in {
+  "a film the prefetch holds" should "be one record object for the prefetch, the same record, and let go with it" taggedAs MeasuresPerformance in {
     val w = new World
     w.readRecordedFilm()
     // untracked: naming each ask's reads to an index is the tracking's own cost (TrackedLookups' before the batch

@@ -1,5 +1,6 @@
 package controllers
 
+import tools.costs.MeasuresPerformance
 import tools.costs.AllocationMeter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -67,7 +68,7 @@ class ResponseBodySpec extends AnyFlatSpec with Matchers {
   // A cached film card goes out as the string it is kept as. Its bytes must be the
   // ones `Html.body` renders, and writing it must not copy it whole first — 15 MB a
   // New York render when `writer.write(String)` did exactly that, card by card.
-  it should "write a prewritten fragment's bytes exactly, without copying it whole" in {
+  it should "write a prewritten fragment's bytes exactly, without copying it whole" taggedAs MeasuresPerformance in {
     val card = "<div class=\"col\">Łódź ↗ " + ("<a data-s=\"x\">18:00</a>" * 40000) + "</div>"
     val page = new Html(Seq(Html("<main>"), new Html(List(new PrewrittenHtml(card))), Html("</main>")))
     val expected = ByteString(page.body, StandardCharsets.UTF_8)
@@ -103,7 +104,7 @@ class ResponseBodySpec extends AnyFlatSpec with Matchers {
     out.toByteArray.length
   }
 
-  it should "write a listing-sized page in a fraction of what flattening it to one String costs" in {
+  it should "write a listing-sized page in a fraction of what flattening it to one String costs" taggedAs MeasuresPerformance in {
     // A fresh tree per measurement: `Html.body` is a lazy val, so a tree whose body was
     // already flattened would make the old route look free.
     val size = bigPage.body.getBytes(StandardCharsets.UTF_8).length.toLong

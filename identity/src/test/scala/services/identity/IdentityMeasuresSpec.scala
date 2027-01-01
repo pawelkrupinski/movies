@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import models.TmdbId
 import services.identity.measures.{BannerHouses, FactRelations, Film, IdentityMeasures, Measure, MeasuredListing, PinnedGateMeasures, RelayStage, SourceReliability, StageRelays}
 import services.identity.vocabulary.ListingDating
@@ -55,7 +56,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.joinedEvents(billed("HALLOWEEN - SPECIAL - ZOMBIE-DAWN OF THE DEAD")) shouldBe empty
   }
 
-  they should "cost a title that ends in neither no scan of it" in {
+  they should "cost a title that ends in neither no scan of it" taggedAs MeasuresPerformance in {
     val long = ("Kino Seniora " * 1500).trim
     // CPU, not wall time: a quadratic scan of a 1,500-word title takes seconds of it, a scan that never starts microseconds
     // (wall time read 113 ms of a 100 ms bound at load 150, 2026-10-18)

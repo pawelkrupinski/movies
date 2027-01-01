@@ -1,5 +1,6 @@
 package services.titles
 
+import tools.costs.MeasuresPerformance
 import java.util.Locale
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -35,7 +36,7 @@ class BroadcastLabelSpec extends AnyFlatSpec with Matchers {
     pieces.foreach(p => withClue(s"'$p': ")(NonMovieEventClassifier.isBroadcastLabel(p) shouldBe frozen(p)))
   }
 
-  it should "split the markers once, not on every ask" in {
+  it should "split the markers once, not on every ask" taggedAs MeasuresPerformance in {
     assume(tools.ThreadAllocation.supported, "this JVM cannot say what a thread allocates")
     val asks = Iterator.continually(pieces).flatten.take(20000).toSeq
     def allocated(label: String => Boolean): Long = { asks.foreach(label); tools.ThreadAllocation.of(asks.foreach(label))._2 }

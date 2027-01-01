@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing, TmdbGenreId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -242,7 +243,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
       org.openjdk.jol.info.ClassLayout.parseClass(classOf[FilmCast]).instanceSize() + Footprint.of(new Array[Int](20)).totalSize()
   }
 
-  it should "count the names a listing names, and hash, walking its array: no collection per call" in {
+  it should "count the names a listing names, and hash, walking its array: no collection per call" taggedAs MeasuresPerformance in {
     val cast   = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1, name * 100 + 2))).get
     val listed = ListedCast.ofHashes(Seq(101, 102, 501, 502))
     var sink   = 0

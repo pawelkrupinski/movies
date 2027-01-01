@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -36,7 +37,7 @@ class SortedLongMapSpec extends AnyFlatSpec with Matchers {
 
   // A whole-corpus projection rebuilds the venue slot memo from empty (~100k entries on worker-us, twice): folded through
   // the overlay an entry at a time, every boot's first projection made ~100 MB of `LongMap` path copies to build two maps.
-  it should "be built from empty straight into its arrays" in {
+  it should "be built from empty straight into its arrays" taggedAs MeasuresPerformance in {
     val entries = scala.collection.mutable.LongMap.from((1L to 200000L).map(k => (k * 7919L) % 1000003L -> s"v$k"))
     val (built, allocated) = tools.ThreadAllocation.of(SortedLongMap.empty[String].merged(entries))
     built.size shouldBe entries.size
@@ -47,7 +48,7 @@ class SortedLongMapSpec extends AnyFlatSpec with Matchers {
     SortedLongMap.empty[String].merged(Map.empty[Long, String]).size shouldBe 0
   }
 
-  it should "take a few changes into a large map without copying it" in {
+  it should "take a few changes into a large map without copying it" taggedAs MeasuresPerformance in {
     val large = SortedLongMap.empty[String].merged((1L to 200000L).map(k => k * 7 -> s"v$k").toMap)
     val added = (1L to 30000L).map(k => k * 7 -> large.get(k * 7).get).toMap ++ (1L to 100L).map(k => (k * 7 + 1) -> s"new$k")
     val (merged, allocated) = tools.ThreadAllocation.of(large.merged(added, _ == 700000L))

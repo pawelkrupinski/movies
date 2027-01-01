@@ -541,7 +541,7 @@ lazy val ratchetsTestSupport = (project in file("ratchets-test-support"))
   .settings(noApiDocs)
 
 lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/SpecStopwatch", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
-  "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
+  "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/MeasuresPerformance", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "tools/KeyedStoreContract", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec", "services/SerializableFailures", "services/SeededProperties", "services/SpacePaddingGens",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
   "testsupport/SourceTrees", "testsupport/RepoRoot", "testsupport/RepositoryFiles", "services/readmodel/BareResolvedMovie", "services/readmodel/BareScreening", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>

@@ -237,6 +237,7 @@ worker:tools.NoDefaultZoneSpec	*/src/*/*.java */src/*/*.scala
 worker:tools.NoFailedInTestNamesSpec	*/src/*/*.java */src/*/*.scala @per-file	per-file (lint_per_file_check.py, 2026-11-21): each spec alone: a verdict word in a test name
 worker:tools.NoGlobalPoolInTestsSpec	*/src/*/*.java */src/*/*.scala
 worker:tools.NoHandRolledAllocationMeasurementSpec	*/src/*/*.java */src/*/*.scala
+worker:tools.MeasuresPerformanceTaggedSpec	*/src/*/*.scala
 worker:tools.NoHandRolledClockPatternSpec	scrapers/src/main/scala/services/cinemas/*
 worker:tools.NoHandRolledTimingSpec	*/src/*/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: a clock subtraction
 worker:tools.NoHandRolledYearInferenceSpec	scrapers/src/main/scala/services/cinemas/*

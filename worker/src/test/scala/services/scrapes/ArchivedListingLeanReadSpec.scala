@@ -1,5 +1,6 @@
 package services.scrapes
 
+import tools.costs.MeasuresPerformance
 import models.{Cinema, CinemaMovie, Helios, Movie, Showtime, SuccessfulScrape}
 import org.bson.codecs.{DecoderContext, EncoderContext}
 import org.bson.{BsonBinaryReader, BsonDocument, BsonDocumentReader, BsonDocumentWriter, RawBsonDocument}
@@ -63,7 +64,7 @@ class ArchivedListingLeanReadSpec extends AnyFlatSpec with Matchers {
   }
 
   // A US archive: ~5,000 venues, ~60 KB each. A tenth of it, decoded from its bytes as a reply's documents are.
-  it should "cost a fraction of the whole read on a US-sized archive" in {
+  it should "cost a fraction of the whole read on a US-sized archive" taggedAs MeasuresPerformance in {
     val venues = 500
     val rows   = (0 until venues).map(v => new RawBsonDocument(encoded(Helios, (0 until 20).map(n => film(Helios, v * 100 + n, 30))),
       ScrapeArchiveCodecs.registry.get(classOf[BsonDocument])))

@@ -52,6 +52,7 @@ class MutationCheckTest(TouchedTreeCase):
         self.assertIn("set scrapers/strykerBaseDir := (LocalRootProject / baseDirectory).value", words)
         self.assertIn('set scrapers/scalacOptions ~= (_.filterNot(_ == "-Werror"))', words)
         self.assertIn("set scrapers/strykerConcurrency := 2", words)
+        self.assertIn('set scrapers/Test/testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", "tools.costs.MeasuresPerformance")', words)
         tree = words[0]
         self.assertEqual(self.path("trees", "mutation-check"), tree.rsplit(".", 1)[0])
         self.assertEqual(1, sum(line.startswith(f"{tree}|touchedSpecs") for line in self.stub_calls()))

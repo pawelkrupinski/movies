@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
@@ -221,7 +222,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
 
   // A US take-up reads ~2,100 families. Decoded as a BSON tree first, each was a map per embedded document and a
   // string per key, all dropped once the family was built from them — garbage the boot promoted (2026-10-05).
-  it should "read off the wire without building the BSON tree of its bytes" in {
+  it should "read off the wire without building the BSON tree of its bytes" taggedAs MeasuresPerformance in {
     val (_, store) = corpusTakenIntoStore(11L)
     val bytes    = store.families().map(wire)
     val codec    = new org.bson.codecs.BsonDocumentCodec

@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, ObservationReads, Question}
@@ -135,7 +136,7 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a question reading a key it already read" should "file nothing, allocating nothing" in {
+  "a question reading a key it already read" should "file nothing, allocating nothing" taggedAs MeasuresPerformance in {
     // every store read of a model passes through `read`: a re-read of a held key is most of them, and what it built
     // (an option, three closures, a copy of the question's keys) was noise enough to cross the index's heap budget
     // (SearchFilingsSpec, Main #3158 and #3162: 14.06 MB of 14.00)

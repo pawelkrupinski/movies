@@ -228,6 +228,13 @@ class MutationReportTest(CodeReportsCase):
                 self.assertTrue(os.path.isfile(os.path.join(code_reports.TOOLS, module, "src", "test", "scala",
                                                             *spec.split(".")[:-1], spec.split(".")[-1] + ".scala")), spec)
 
+    def test_a_mutation_run_leaves_out_the_cases_that_measure_the_jvm(self) -> None:
+        # Code reports 52976613528: stryker's initial test run failed on ListingKeySpec's allocation bound (694144 bytes against
+        # 630275; its instrumentation allocates in the code under test) and aborted common-2of3. Every module's run excludes the tag.
+        for module in ("common", "identity", "worker"):
+            self.assertIn(f'set {module}/Test/testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", '
+                          f'"tools.costs.MeasuresPerformance")', code_reports.mutation_commands(module, "2"))
+
     def test_the_newest_report_is_counted_by_status(self) -> None:
         self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
         self.files.write_text("target/stryker4s-report/2026-12-08/report.json", report("Killed", "Survived", "Killed"))

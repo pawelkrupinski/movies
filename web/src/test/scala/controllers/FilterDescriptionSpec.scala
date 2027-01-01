@@ -1,5 +1,6 @@
 package controllers
 
+import tools.costs.MeasuresPerformance
 import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -462,7 +463,7 @@ class FilterDescriptionSpec extends AnyFlatSpec with Matchers {
   // filter. The universes a filter phrase inverts against (every room, director, cast
   // member … of the city) are only read when that filter is in the URL; built eagerly
   // they were ~1 MB a New York render, for nothing.
-  "the description of an unfiltered listing" should "not build the filters' universes" in {
+  "the description of an unfiltered listing" should "not build the filters' universes" taggedAs MeasuresPerformance in {
     val many = (0 until 600).map(i => film(s"Film $i", Multikino, (1 to 8).map(r => s"Sala $r"),
       List("USA", "Polska"), genres = Seq("Dramat", "Komedia"), director = Seq(s"Director $i"),
       cast = (1 to 8).map(c => s"Actor $i-$c")))

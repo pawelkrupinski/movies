@@ -1,5 +1,6 @@
 package views
 
+import tools.costs.MeasuresPerformance
 import controllers.FilmSchedules
 import testsupport.TestMessages.given
 
@@ -77,7 +78,7 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
   private def cardsBody(films: Seq[FilmSchedule], fragments: FilmCardFragments) =
     controllers.ResponseBody.html(views.html._filmCards(films)(using city, summon, fragments)).gzipped
 
-  it should "write an unchanged film's card for a fraction of what rendering it costs" in {
+  it should "write an unchanged film's card for a fraction of what rendering it costs" taggedAs MeasuresPerformance in {
     val films = (0 until 150).map(film(_))
     val cache = new CaffeineFilmCardFragments(CaffeineFilmCardFragments.DefaultMaxBytes)
     for _ <- 1 to 3 do { cardsBody(films, FilmCardFragments.Uncached); cardsBody(films, cache) }   // warm, and fill

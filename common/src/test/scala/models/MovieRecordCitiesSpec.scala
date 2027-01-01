@@ -1,5 +1,6 @@
 package models
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -43,7 +44,7 @@ class MovieRecordCitiesSpec extends AnyFlatSpec with Matchers {
   // millisecond bound measured the machine's load as much as the code, and failed
   // a loaded CI runner (52 ms against 50) with the fix in place. Rebuilding per city
   // allocates ~800 `cinemaData` builds; the bound is 10.
-  it should "resolve a nationwide venue list without rebuilding cinemaData per city" in {
+  it should "resolve a nationwide venue list without rebuilding cinemaData per city" taggedAs MeasuresPerformance in {
     val venues = City.all.filter(_.country == Country.UnitedStates).flatMap(_.cinemas).distinct.take(1000)
     venues.size should be >= 500
     val record = MovieRecord(data = venues.map(c => (c: Source) -> SourceData(title = Some("Wide Release"))).toMap)

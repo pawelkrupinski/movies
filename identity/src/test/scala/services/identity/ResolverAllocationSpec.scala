@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import models.TmdbId
 import services.identity.measures.{Candidate, CreditRelation, Film, IdentityMeasures, Measure, MeasuredListing, Scored}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -48,7 +49,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
   private val pairMeasures = IdentityMeasures.listingListing(listing, listing.copy(title = "Samson i Dalila (MET Opera)"), IdentityMeasures.Venues.Different,
     sharedChainId = IdentityMeasures.SharedChainId.Unshared)
 
-  "a calibrated score" should "be summed without a box, option or tuple per signal, to the same log-odds" in {
+  "a calibrated score" should "be summed without a box, option or tuple per signal, to the same log-odds" taggedAs MeasuresPerformance in {
     Seq(ListingFilm -> measures, ListingListing -> pairMeasures).foreach { case (scope, m) =>
       model.logOdds(scope, m) shouldBe (model.scopes(scope).prior + model.contributions(scope, m).map(_._2).sum)
       model.contributionSum(scope, m) shouldBe model.contributions(scope, m).map(_._2).sum
@@ -57,7 +58,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "the constraint solver's join check" should "ask its cannot-links without an option per call, to the same answer" in {
+  "the constraint solver's join check" should "ask its cannot-links without an option per call, to the same answer" taggedAs MeasuresPerformance in {
     val cannot = scala.collection.mutable.HashMap(1 -> scala.collection.mutable.Set(2, 3), 2 -> scala.collection.mutable.Set(1))
     val film   = scala.collection.mutable.HashMap(4 -> TmdbId(10), 5 -> TmdbId(11), 6 -> TmdbId(10))
     ConstraintSolver.forbids(cannot, film, 1, 2) shouldBe true
@@ -68,7 +69,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     allocatesUnder(8.0)(() => if ConstraintSolver.forbids(cannot, film, 1, 4) then 1.0 else 0.0)
   }
 
-  "a title token run" should "be judged without an iterator per call, as startsWith and endsWith judge it" in {
+  "a title token run" should "be judged without an iterator per call, as startsWith and endsWith judge it" taggedAs MeasuresPerformance in {
     import services.titles.TitleContainment.{isTokenRun, tokens}
     val cases = Seq("Diuna" -> "Diuna część druga", "Diuna" -> "Kino na leżakach: Diuna", "Diuna" -> "Diuna", "Obcy" -> "Ósmy pasażer Nostromo",
       "Dzień" -> "Najdłuższy dzień w roku", "Lalka" -> "Lalka 2D PL", "Lalka 2D" -> "Lalka 2D PL", "" -> "Lalka")
@@ -82,7 +83,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a candidate's own evidence" should "be summed without a tuple or box per signal, to the same sums" in {
+  "a candidate's own evidence" should "be summed without a tuple or box per signal, to the same sums" taggedAs MeasuresPerformance in {
     val weights = new EvidenceWeights(model)
     val own     = model.contributions(ListingFilm, measures).collect { case (name, weight) if !weights.Priors(name) => weight }.sum
     weights.ownContributions(measures) shouldBe own
@@ -97,7 +98,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "each listing's film id" should "be one hash table built to size, the same ids, with nothing copied as it grows" in {
+  "each listing's film id" should "be one hash table built to size, the same ids, with nothing copied as it grows" taggedAs MeasuresPerformance in {
     import models.ListingKey
     val ids = (1L to 500L).map(id => id -> (1 to 40).map(i => ListingKey.Native(s"Venue $i", s"https://v/$id/$i", s"Film $id"): ListingKey).toSet)
     val reference = ids.flatMap { case (id, ls) => ls.map(_ -> id) }.toMap
@@ -112,7 +113,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "an accent fold of a title already ASCII" should "be the title itself, asked without a stream per call" in {
+  "an accent fold of a title already ASCII" should "be the title itself, asked without a stream per call" taggedAs MeasuresPerformance in {
     import tools.TextNormalization.deburr
     deburr("The Brutalist") should be theSameInstanceAs "The Brutalist"
     deburr("Łódź Żółć") shouldBe "lodz Zolc"
@@ -126,7 +127,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a listing's search groups against a film" should "key each title once, not per pair, to the same groups" in {
+  "a listing's search groups against a film" should "key each title once, not per pair, to the same groups" taggedAs MeasuresPerformance in {
     val many  = film.copy(alternativeTitles = (1 to 30).map(i => s"Samson und Dalila Fassung $i") :+ "Samson i Dalila")
     val asked = listing.copy(searchTitles = Seq("Samson i Dalila", "Samson et Dalila", "Opera"))
     def reference(l: MeasuredListing, f: Film) = {
@@ -137,7 +138,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     allocatesUnder(512.0)(() => IdentityMeasures.searchGroups(asked, many).size.toDouble)   // was 11,344
   }
 
-  "a listing's measures against a film" should "be the map they were, held in slots, without a hash map and tuples per pair" in {
+  "a listing's measures against a film" should "be the map they were, held in slots, without a hash map and tuples per pair" taggedAs MeasuresPerformance in {
     import scala.collection.immutable.HashMap
     val pairs = Seq(listing -> film, listing.copy(year = None, directors = Nil) -> film.copy(directors = None, popularity = Some(12.0)),
       MeasuredListing("Diuna: Część druga", year = Some(2024)) -> Film("Dune: Part Two", originalTitle = Some("Dune: Part Two"), year = Some(2024)),
@@ -166,7 +167,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a film's director credited by its house's name" should "be read from tokens worked out once per listing and film" in {
+  "a film's director credited by its house's name" should "be read from tokens worked out once per listing and film" taggedAs MeasuresPerformance in {
     val met     = MeasuredListing("The Metropolitan Opera: Così fan tutte", year = Some(2026), directors = Seq("The Metropolitan Opera", "Phelim McDermott"))
     val opera   = Film("The Metropolitan Opera: Così fan tutte", year = Some(2026), directors = Some(Seq("Phelim McDermott")))
     val alone   = met.copy(directors = Seq("The Metropolitan Opera"))
@@ -178,7 +179,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a credit in Latin letters weighed against one in another script" should "be read as it is, not transliterated" in {
+  "a credit in Latin letters weighed against one in another script" should "be read as it is, not transliterated" taggedAs MeasuresPerformance in {
     val bi    = Film("Kaili Blues", year = Some(2015), directors = Some(Seq("毕赣")))
     val names = Seq("Bi Gan", "Mikhail Ivanov", "Pedro Almodóvar", "Ivanov, Petrov", "Иван Петров", "")
     names.foreach { name =>
@@ -190,7 +191,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     allocatesUnder(512.0)(() => new CreditRelation.Credits(Seq("Mikhail Ivanov")).inLatin.names.size.toDouble)
   }
 
-  "an ASCII name read in Latin letters" should "be itself, read without ICU's transliteration" in {
+  "an ASCII name read in Latin letters" should "be itself, read without ICU's transliteration" taggedAs MeasuresPerformance in {
     // the agreement's first apply of 100 clusters spent 297 of 5268 sampled MB transliterating ASCII directors (JFR 2026-12-03)
     val icu   = com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII")
     val ascii = (0 until 0x80).map(_.toChar.toString) ++ Seq("Maryna Er Gorbach", "O'Brien, D.J.", "Jean-Luc Godard", "  tabs\tand\nlines ")
@@ -199,14 +200,14 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     allocatesUnder(64.0)(() => CreditRelation.latinized("Maryna Er Gorbach").length.toDouble)
   }
 
-  "a listing's billed stage works" should "be read once per listing, every caller after the first given the same set" in {
+  "a listing's billed stage works" should "be read once per listing, every caller after the first given the same set" taggedAs MeasuresPerformance in {
     // read by its searches (once a year it is searched in), its evidence's key and each candidate's season rules
     val tosca = MeasuredListing("Royal Ballet and Opera: Tosca", runtime = Some(195))
     tosca.billedStageWorks should not be empty
     allocatesUnder(64.0)(() => tosca.billedStageWorks.size.toDouble)
   }
 
-  "two titles one typo apart" should "be told without a vector of their differing words per pair, to the same answer" in {
+  "two titles one typo apart" should "be told without a vector of their differing words per pair, to the same answer" taggedAs MeasuresPerformance in {
     import services.titles.TitleContainment.tokens
     def reference(a: Seq[String], b: Seq[String]): Boolean = a.size >= 2 && a.size == b.size && a != b && {
       val differing = a.indices.filter(i => a(i) != b(i))
@@ -227,7 +228,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
   // Every projection reads the model's listings (~100k on worker-us) for the keys it holds and to adopt its objects; as a
   // list, a 24-byte cell each per projection, ~2.4 MB held for the projection's length and promoted (heap dump
   // 2026-10-05: IdentityProjection.Resolved.modelled was a top holder of dead list cells in the old generation).
-  "the model's listings" should "be handed over as an array, the same listings" in {
+  "the model's listings" should "be handed over as an array, the same listings" taggedAs MeasuresPerformance in {
     val corpus  = GeneratedIdentityCorpus.standard(3L, services.movies.SingleCountryNormalizer.titleNormalizer)
     val model   = new IncrementalResolver(corpus.lookups, services.movies.SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver, store = new InMemoryIdentityModelStore)
     model.batch(seen = corpus.listings)
@@ -236,7 +237,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     listings.map(_.key).toSet shouldBe corpus.listings.map(_.key).toSet
   }
 
-  "a rival fitting a listing's facts better" should "be judged by sums in place, to the same answer" in {
+  "a rival fitting a listing's facts better" should "be judged by sums in place, to the same answer" taggedAs MeasuresPerformance in {
     val weights = new EvidenceWeights(model)
     val lynch   = MeasuredListing("Mulholland Drive", year = Some(2001), directors = Seq("David Lynch"), runtime = Some(147))
     def scored(film: Film) = { val m = IdentityMeasures.listingFilm(lynch, film, Some(1), 1, 0)
@@ -258,7 +259,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "a title dated by the year its film is from" should "be read off titles tokenised once per listing and film" in {
+  "a title dated by the year its film is from" should "be read off titles tokenised once per listing and film" taggedAs MeasuresPerformance in {
     val acceptance = new Acceptance(model)
     val dated  = MeasuredListing("Akademia Kina Polskiego: Drogówka (2012)")
     val films  = Seq(167179 -> Film("Drogówka", year = Some(2013)), 900001 -> Film("Drogówka", year = Some(1978)))

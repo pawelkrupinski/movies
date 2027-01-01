@@ -1,5 +1,6 @@
 package services.movies
 
+import tools.costs.MeasuresPerformance
 import models.{CinemaShowing, CineworldChain, Filmweb, Imdb, KinoMuranow, Multikino, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,12 +46,13 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
     rows.filter(ListingKey.isVenueRow) shouldBe rows.take(2)
   }
 
+  private def legacy(k: ListingKey) = k match {
+    case ListingKey.Native(v, id, raw)          => (v, 0, id, raw, "", "")
+    case ListingKey.Published(v, raw, year, ds) => (v, 1, "", raw, year.fold("")(_.toString), ds.mkString("\u0000"))
+  }
+
   // The order every projection and resolve sorts listings by, as the tuple it used to build per comparison gave it.
-  "the listing order" should "be the (venue, kind, page, raw, year as text, directors joined by NUL) order, building nothing per comparison" in {
-    def legacy(k: ListingKey) = k match {
-      case ListingKey.Native(v, id, raw)          => (v, 0, id, raw, "", "")
-      case ListingKey.Published(v, raw, year, ds) => (v, 1, "", raw, year.fold("")(_.toString), ds.mkString("\u0000"))
-    }
+  "the listing order" should "be the (venue, kind, page, raw, year as text, directors joined by NUL) order" in {
     val venues = Seq("Helios", "Kino Muza")
     val keys = for
       v <- venues
@@ -67,6 +69,9 @@ class ListingKeySpec extends AnyFlatSpec with Matchers {
       val shuffled = rnd.shuffle(keys)
       shuffled.sorted shouldBe shuffled.sortBy(legacy)
     }
+  }
+
+  "the listing order" should "build nothing per comparison" taggedAs MeasuresPerformance in {
     // Allocation-free: a sort of many keys allocates the sort's own arrays, not an object per comparison: 238 kB whatever
     // the JIT has compiled (-Xint too). Order independence #149: two tuples and two iterators a comparison read 1854 to
     // 5655 kB, by how many escape analysis had removed, and a bound of a tenth of the tuple's passed or failed with it.

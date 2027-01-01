@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationReads, Question}
@@ -86,7 +87,7 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "hold the largest country's (document, search) pairs within its heap budget" in {
+  it should "hold the largest country's (document, search) pairs within its heap budget" taggedAs MeasuresPerformance in {
     val films    = IndexedSeq.tabulate(10000)(i => s"tmdb_films:${100000 + i}")
     val random   = new scala.util.Random(7)
     val searches = IndexedSeq.tabulate(7000) { i =>

@@ -159,6 +159,10 @@ def mutation_plan(module: str, touched: Iterable[Sequence[str]], reaching: Itera
 IGNORED_LOG_CALLS = ("trace", "debug", "info", "warn")
 
 
+# tools.costs.MeasuresPerformance (testkit): the tag of a test case measuring allocation or CPU; MeasuresPerformanceTaggedSpec holds every such case to it
+MEASURES_PERFORMANCE_TAG = "tools.costs.MeasuresPerformance"
+
+
 def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrency: str) -> List[str]:
     return [f"set ThisBuild / strykerMacroCalls := Seq({quoted(IGNORED_LOG_CALLS)})",
             f"set {module}/strykerBaseDir := (LocalRootProject / baseDirectory).value",
@@ -174,6 +178,9 @@ def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrenc
             # And build.sbt's explicitNulls: a mutated null check (`if (true) .. else f(m)`) loses the flow typing the code after it
             # relies on, an error on a line no mutant owns, which the fork cannot roll back (Mutation of changed files #40)
             f'set {module}/Compile/scalacOptions ~= (_.filterNot(_ == "-Yexplicit-nulls"))',
+            # A case that measures the JVM (allocation, CPU) is meaningless beside stryker's own instrumentation, and one that fails
+            # in the initial test run aborts the module's job (Code reports 52976613528, ListingKeySpec): excluded from every run
+            f'set {module}/Test/testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", "{MEASURES_PERFORMANCE_TAG}")',
             f"{module}/stryker"]
 
 

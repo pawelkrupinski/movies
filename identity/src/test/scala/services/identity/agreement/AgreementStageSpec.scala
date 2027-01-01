@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import tools.costs.MeasuresPerformance
 import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFilmLookups, PagedLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
@@ -594,7 +595,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   // the posters they show and the pieces they name — the most of the 200-330 MB each tick allocated (DE, UK). A
   // filing elsewhere moves the version; the clusters it reached none of stand, and are read off what was kept. Here
   // ~48 KB a standing cluster before (its billing parsed for posters and pieces), ~4.4 KB after.
-  it should "parse no stood cluster's billing again on an apply a filing elsewhere moved the version of" in {
+  it should "parse no stood cluster's billing again on an apply a filing elsewhere moved the version of" taggedAs MeasuresPerformance in {
     val venues   = models.Cinema.all.filter(c => models.City.forCinema(c).exists(_.country == models.Country.Poland)).take(150)
     val listings = venues.map(listing(_, "Klondike - Frauen heilen die Welt"))
     val model    = ModelResolution.of(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())*)

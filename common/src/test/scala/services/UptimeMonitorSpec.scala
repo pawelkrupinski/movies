@@ -1,5 +1,6 @@
 package services
 
+import tools.costs.MeasuresPerformance
 import org.mongodb.scala.MongoClient
 import scala.concurrent.duration.*
 import UptimeSync.StoredBucket
@@ -633,7 +634,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // ~484k objects every 30 seconds, and `web-us` crash-looped roughly hourly on it.
   // Assert against the old spelling rather than an absolute byte count, so the
   // bound calibrates itself to whatever the JVM and collections cost today.
-  it should "allocate an order of magnitude less than materialising every service's history" in {
+  it should "allocate an order of magnitude less than materialising every service's history" taggedAs MeasuresPerformance in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs

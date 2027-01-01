@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import tools.costs.MeasuresPerformance
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -52,7 +53,7 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
 
   // Read per agreed take, never held: the overviews' words come off the store's document when the veto asks
   // (`IdentityLookups.overview`), and a store keeps each film's as a few hashes (`TmdbFilmRecord.OverviewWords`).
-  "the veto" should "cost a few kilobytes a take, reading two descriptions' words" in {
+  "the veto" should "cost a few kilobytes a take, reading two descriptions' words" taggedAs MeasuresPerformance in {
     def once() = SynopsisEvidence.veto(janosik, ofDescription(Seq("Four Tanzanian women in Dar-es-Salaam.")), ofWords(Seq("Seko Shamte")),
       Seq(TmdbId(577285) -> ofDescription(Seq("Binti meets Elias and befriends her, so they can stay in Belgium."))), bintiTitles)
     once() shouldBe Some(TmdbId(577285) -> 2)

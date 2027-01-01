@@ -1,5 +1,7 @@
 package controllers
 
+import tools.costs.MeasuresPerformance
+
 import models.{City, Country}
 import org.apache.pekko.util.ByteString
 import org.scalatest.flatspec.AnyFlatSpec
@@ -87,7 +89,7 @@ class RenderBudgetSpec extends AnyFlatSpec with Matchers {
     Seq(listing(c), filmPage(c), browse(c), repertoire(c), details(c)).foreach(_.size should be > 1000)
   }
 
-  "a city listing" should "stay within its cold, warm and blob-hit allocation budgets" in {
+  "a city listing" should "stay within its cold, warm and blob-hit allocation budgets" taggedAs MeasuresPerformance in {
     holds(PerformanceBudgets.ListingCold, AllocationMeter.medianFrom(warmups = 2, runs = 5)(controller())(listing))
     val warm = controller()
     holds(PerformanceBudgets.ListingWarm, AllocationMeter.median()(listing(warm)))
@@ -95,24 +97,24 @@ class RenderBudgetSpec extends AnyFlatSpec with Matchers {
     holds(PerformanceBudgets.ListingBlobHit, AllocationMeter.median()(listing(kept)))
   }
 
-  "a film page" should "stay within its cold and warm allocation budgets" in {
+  "a film page" should "stay within its cold and warm allocation budgets" taggedAs MeasuresPerformance in {
     holds(PerformanceBudgets.FilmPageCold, AllocationMeter.medianFrom(warmups = 2, runs = 5)(controller())(filmPage))
     val warm = controller()
     holds(PerformanceBudgets.FilmPageWarm, AllocationMeter.median()(filmPage(warm)))
   }
 
-  "a facet page" should "stay within its warm allocation budget" in {
+  "a facet page" should "stay within its warm allocation budget" taggedAs MeasuresPerformance in {
     val warm = controller()
     holds(PerformanceBudgets.BrowseWarm, AllocationMeter.median()(browse(warm)))
   }
 
-  "the city-selection landing" should "stay within its allocation budget" in {
+  "the city-selection landing" should "stay within its allocation budget" taggedAs MeasuresPerformance in {
     // The one page that embeds every country's city catalog, which its picker browses.
     val l = new LandingController(play.api.test.Helpers.stubControllerComponents(), Country.default, PickerFragments.rendered())
     holds(PerformanceBudgets.Landing, AllocationMeter.median()(landing(l)))
   }
 
-  "the apps' JSON payloads" should "stay within their cold and warm allocation budgets" in {
+  "the apps' JSON payloads" should "stay within their cold and warm allocation budgets" taggedAs MeasuresPerformance in {
     holds(PerformanceBudgets.ApiRepertoireCold, AllocationMeter.medianFrom(warmups = 2, runs = 5)(controller())(repertoire))
     holds(PerformanceBudgets.ApiDetailsCold, AllocationMeter.medianFrom(warmups = 2, runs = 5)(controller())(details))
     val warm = controller()

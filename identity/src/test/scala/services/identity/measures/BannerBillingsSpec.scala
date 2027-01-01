@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import tools.costs.MeasuresPerformance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ratchets.testsupport.ThePoint.thePoint
@@ -63,7 +64,7 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
     listings.flatMap(l => films.flatMap(f => StageRelays.billings(l, f))) should not be empty
   }
 
-  it should "read no film's works for a listing that bills none under a banner" in {
+  it should "read no film's works for a listing that bills none under a banner" taggedAs MeasuresPerformance in {
     val plain = MeasuredListing("Hamlet")
     plain.banneredWorks shouldBe empty
     val film  = Film("National Theatre Live: Hamlet", alternativeTitles = (1 to 30).map(n => s"National Theatre Live $n: Hamlet"))

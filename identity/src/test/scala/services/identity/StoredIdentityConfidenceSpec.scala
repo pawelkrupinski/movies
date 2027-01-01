@@ -1,5 +1,6 @@
 package services.identity
 
+import tools.costs.MeasuresPerformance
 import services.identity.measures.{Film, IdentityMeasures, Measure, MeasuredListing}
 import tools.SpecClock.given
 
@@ -141,7 +142,7 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
     StoredIdentityConfidence.of(widelyListed, venues, searches, calibration) shouldBe perListing.maxOption
   }
 
-  it should "cost in proportion to its listings, not to their pairs" in {
+  it should "cost in proportion to its listings, not to their pairs" taggedAs MeasuresPerformance in {
     assume(tools.ThreadAllocation.supported, "this JVM cannot say what a thread allocated")
     def bytes(n: Int): Long = {
       val venues = venuesListing(n)
