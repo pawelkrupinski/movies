@@ -82,4 +82,35 @@ class HttpRepliesSpec extends AnyFlatSpec with Matchers {
     an[InterruptedException] should be thrownBy r.sentLogged("GET", url, throw new InterruptedException("stop"))
     a[CancellationException] should be thrownBy r.sentLogged("GET", url, throw new CancellationException("cut"))
   }
+
+  "a refused status" should "be logged as the host's failure from 500 up, as blocking or throttling for 403 and 429, and as ordinary below" in {
+    HttpReplies.statusLogging(500) shouldBe StatusLogging.ServerSide
+    HttpReplies.statusLogging(599) shouldBe StatusLogging.ServerSide
+    HttpReplies.statusLogging(499) shouldBe StatusLogging.Ordinary
+    HttpReplies.statusLogging(404) shouldBe StatusLogging.Ordinary
+    HttpReplies.statusLogging(402) shouldBe StatusLogging.Ordinary
+    HttpReplies.statusLogging(403) shouldBe StatusLogging.BlockedOrThrottled
+    HttpReplies.statusLogging(429) shouldBe StatusLogging.BlockedOrThrottled
+    thePoint {
+      HttpReplies.statusLogging(430) shouldBe StatusLogging.Ordinary
+    }
+  }
+
+  "a failure's warning" should "be none for a call its caller cut, and left to the retry above only for a recoverable GET" in {
+    val recoverable = new java.io.IOException("reset")
+    val above       = GetFailures.WarnedByRetryAbove
+    HttpReplies.failureLogging("GET", above, recoverable) shouldBe FailureLogging.WarnedByRetryAbove
+    HttpReplies.failureLogging("POST", above, recoverable) shouldBe FailureLogging.Warned
+    HttpReplies.failureLogging("GET", GetFailures.WarnedHere, recoverable) shouldBe FailureLogging.Warned
+    HttpReplies.failureLogging("GET", above, new IllegalStateException("bug")) shouldBe FailureLogging.Warned
+    HttpReplies.failureLogging("GET", above, new CancellationException("cut")) shouldBe FailureLogging.Cancelled
+    HttpReplies.failureLogging("POST", GetFailures.WarnedHere, new InterruptedException("cut")) shouldBe FailureLogging.Cancelled
+    thePoint {
+      HttpReplies.failureLogging("GET", above, new HttpStatusException(503, "GET", url, None)) shouldBe FailureLogging.WarnedByRetryAbove
+    }
+  }
+
+  "a failure's line" should "name the verb, the URL, and the exception's class and message when it is no timeout" in {
+    replies().failureLine("POST", "https://a.test/x", new java.io.IOException("reset")) shouldBe "HTTP POST https://a.test/x failed: IOException: reset"
+  }
 }

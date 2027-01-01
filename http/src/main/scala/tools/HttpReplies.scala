@@ -57,9 +57,11 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
       // Message shape is unchanged, so UptimeSampling's 5xx classifier and
       // any message-matching caller keep working.
       val failure = new HttpStatusException(code, method, url, retryAfterOf(response), headersOf(response))
-      if code >= 500 then                     warnUnlessLoggedAbove(method, failure, s"HTTP $code from $method $safeUrl (server-side)")
-      else if code == 403 || code == 429 then logger.warn(s"HTTP $code from $method $safeUrl (blocked/throttled)")
-      else                                 logger.debug(s"HTTP $code from $method $safeUrl")
+      HttpReplies.statusLogging(code) match {
+        case StatusLogging.ServerSide         => logFailure(method, url, failure, s"HTTP $code from $method $safeUrl (server-side)")
+        case StatusLogging.BlockedOrThrottled => logger.warn(s"HTTP $code from $method $safeUrl (blocked/throttled)")
+        case StatusLogging.Ordinary           => logger.debug(s"HTTP $code from $method $safeUrl")
+      }
       throw failure
     }
   }
@@ -91,15 +93,15 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
   /** WARN for a transport failure. A read its caller abandoned ([[CallerCancelled]]) is not one: the caller logs why
    *  it cut the call (AdaptiveTimeoutScraper's "scrape cut" line), and a WARN here blamed the host for it. */
   def failed(method: String, url: String, exception: Throwable): Unit =
-    if CallerCancelled(exception) then logger.debug(s"HTTP $method ${RedactedUrl(url)} cancelled by its caller")
-    else warnUnlessLoggedAbove(method, exception, failureLine(method, url, exception))
+    logFailure(method, url, exception, failureLine(method, url, exception))
 
-  /** WARN, unless a layer above logs this failure as its call's outcome ([[GetFailures.WarnedByRetryAbove]]: the retry,
-   *  which asks a recoverable GET again and warns once if the call still fails) -- then DEBUG, one attempt's detail. */
-  private def warnUnlessLoggedAbove(method: String, failure: Throwable, line: => String): Unit =
-    if method == "GET" && getFailures == GetFailures.WarnedByRetryAbove && RetryingHttpFetch.recoverable(failure) then
-      logger.debug(line)
-    else logger.warn(line)
+  /** `line` at the level the failure's policy says ([[HttpReplies.failureLogging]]). */
+  private def logFailure(method: String, url: String, failure: Throwable, line: => String): Unit =
+    HttpReplies.failureLogging(method, getFailures, failure) match {
+      case FailureLogging.Cancelled          => logger.debug(s"HTTP $method ${RedactedUrl(url)} cancelled by its caller")
+      case FailureLogging.Warned             => logger.warn(line)
+      case FailureLogging.WarnedByRetryAbove => logger.debug(line)
+    }
 
   /** The line a transport failure is logged as. A timeout names the budget that ran out: a connect timeout used to
    *  read "timed out after 30s" -- the REQUEST budget -- while the connect budget (5 s by default, bounding TCP and the
@@ -126,4 +128,29 @@ final class HttpReplies(logger: Logger, requestTimeoutFor: String => Duration, c
     if code >= 200 && code < 300 then Gunzip.decode(response.body())
     else throw new HttpStatusException(code, "GET", url, retryAfterOf(response))
   }
+}
+
+/** How a failed call's line is logged: not as a failure when its caller cut it, else where it WARNs, or at DEBUG because a layer above warns for the whole call. */
+private[tools] enum FailureLogging derives CanEqual {
+  case Cancelled, Warned, WarnedByRetryAbove
+}
+
+/** How a refused status is logged: a server error is a failure of the host, a 403 or 429 the host blocking or throttling
+ *  us (both WARN), any other status the source's ordinary answer (DEBUG: a probe's 404 is expected by the hundred). */
+private[tools] enum StatusLogging derives CanEqual {
+  case ServerSide, BlockedOrThrottled, Ordinary
+}
+
+object HttpReplies {
+  /** WARN, unless a layer above logs this failure as its call's outcome ([[GetFailures.WarnedByRetryAbove]]: the retry,
+   *  which asks a recoverable GET again and warns once if the call still fails) -- then DEBUG, one attempt's detail. */
+  private[tools] def failureLogging(method: String, getFailures: GetFailures, failure: Throwable): FailureLogging =
+    if CallerCancelled(failure) then FailureLogging.Cancelled
+    else if method == "GET" && getFailures == GetFailures.WarnedByRetryAbove && RetryingHttpFetch.recoverable(failure) then FailureLogging.WarnedByRetryAbove
+    else FailureLogging.Warned
+
+  private[tools] def statusLogging(code: Int): StatusLogging =
+    if code >= 500 then StatusLogging.ServerSide
+    else if code == 403 || code == 429 then StatusLogging.BlockedOrThrottled
+    else StatusLogging.Ordinary
 }
