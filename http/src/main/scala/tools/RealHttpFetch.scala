@@ -25,6 +25,8 @@ class RealHttpFetch(
   // Who logs a GET's recoverable failure as its call's outcome: this leaf, unless it is built under a retry (GetFailures).
   getFailures: GetFailures = GetFailures.WarnedHere
 ) extends HttpFetch with Logging {
+  import RealHttpFetch.{GetVerb, PostVerb}
+
   /** The clients this fetch sends on and how one exchange goes out: redirects, address failover, its deadline
    *  ([[HttpTransport]]), logged under this class's logger. */
   private val transport = new HttpTransport(proxy, tls, requestTimeoutFor, connectTimeoutFor, addresses, logger)
@@ -49,19 +51,19 @@ class RealHttpFetch(
   override def get(url: String, headers: Map[String, String]): String = getReply(url, headers).body
 
   override def getReply(url: String, headers: Map[String, String]): HttpReply =
-    replies.reply("GET", url, replies.sentLogged("GET", url, transport.send(buildRequest(url, headers))))
+    replies.reply(GetVerb, url, replies.sentLogged(GetVerb, url, transport.send(buildRequest(url, headers))))
 
   override def postReply(url: String, body: String, contentType: String): HttpReply =
-    replies.reply("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType))))
+    replies.reply(PostVerb, url, replies.sentLogged(PostVerb, url, transport.send(postRequest(url, body, contentType))))
 
   override def getAsync(url: String): CompletableFuture[String] =
     transport.sendAsync(buildRequest(url))
       .handle[String] { (response, throwable) =>
         Option(throwable) match {
           case Some(thrown) =>
-            replies.failed("GET", url, HttpTransport.unwrap(thrown))
+            replies.failed(GetVerb, url, HttpTransport.unwrap(thrown))
             throw thrown
-          case None => replies.body("GET", url, response)
+          case None => replies.body(GetVerb, url, response)
         }
       }
 
@@ -69,7 +71,7 @@ class RealHttpFetch(
     post(url, body, contentType, Map.empty)
 
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    replies.reply("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType, headers)))).body
+    replies.reply(PostVerb, url, replies.sentLogged(PostVerb, url, transport.send(postRequest(url, body, contentType, headers)))).body
 
   /** Package-private so the spec can assert what actually goes on the wire — the
    *  header a host policy demands is only observable on the built request. */
@@ -129,4 +131,10 @@ final case class FetchedPage(finalUrl: String, body: String)
 object FetchedPage {
   /** `reply`, a read of `url`, as the page it served: where the redirects ended and the body. */
   def of(url: String, reply: HttpReply): FetchedPage = FetchedPage(reply.servedFrom(url), reply.body)
+}
+
+object RealHttpFetch {
+  /** The verbs a request is sent and its failures are named with, spelled once. */
+  private val GetVerb  = "GET"
+  private val PostVerb = "POST"
 }

@@ -99,7 +99,7 @@ object RetryWithBackoff extends Logging {
       try {
         val result = block
         onAttempt(AttemptOutcome.Success(attempt, started.millis))
-        if attempt > 1 then logger.debug(s"$label succeeded on attempt $attempt/$maxAttempts")
+        logger.debug(s"$label succeeded on attempt $attempt/$maxAttempts")
         Right(result)
       } catch {
         case NonFatal(t) =>
