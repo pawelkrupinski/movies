@@ -208,7 +208,9 @@ class AppComponents(applicationContext: Context, val env: Env, val country: Coun
   // Play's `RoutesProvider`, which is what applies `play.http.context` under
   // runtime DI. Calling it here is also what publishes the prefix to
   // `router.RoutesPrefix`, so every reverse route (`controllers.routes.*`, the
-  // asset URLs in every template) emits the deployment's mount point too.
+  // asset URLs in every template) emits the deployment's mount point too. That global
+  // is written once per deployment, by this line; a test booting a mounted application
+  // runs in a JVM of its own (build.sbt's `GlobalRoutesPrefixSuites`).
   // `ConstructByType` hands each controller to the generated constructor by its type: that constructor's parameter
   // order is the order controllers first appear in the routes file, so moving a route must not touch this line. Each
   // area's wiring hands over its own group of controllers (`siteRouted`, `cityPagesRouted`, ...), so a controller added
