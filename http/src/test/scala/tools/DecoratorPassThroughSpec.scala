@@ -69,7 +69,7 @@ class DecoratorPassThroughSpec extends AnyFlatSpec with Matchers {
   }
 
   "a get-only fetch" should "refuse a post, naming the url" in {
-    val getOnly = new GetOnlyHttpFetch { def get(url: String): String = "page" }
+    val getOnly = new RequestLoggingHttpFetch()
     the[UnsupportedOperationException] thrownBy getOnly.post("https://a.test/q", "{}", "application/json") should
       have message "GetOnlyHttpFetch does not implement post (url=https://a.test/q)"
   }
