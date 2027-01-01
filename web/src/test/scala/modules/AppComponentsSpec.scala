@@ -1,7 +1,6 @@
 package modules
 
 import scala.concurrent.Await
-import scala.concurrent.duration.DurationInt
 
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
@@ -36,13 +35,13 @@ class AppComponentsSpec extends AnyFlatSpec with Matchers {
       components.router.documentation.foreach { case (method, path, _) =>
         withClue(s"$method $path")(path should startWith("/"))
       }
-    } finally Await.result(components.application.stop(), 30.seconds)
+    } finally Await.result(components.application.stop(), tools.SpecTimeouts.Io)
   }
 
   it should "release every pool the wiring created when the application stops" in {
     val components = this.components()
     components.managedResources.open should be >= 1
-    Await.result(components.application.stop(), 30.seconds)
+    Await.result(components.application.stop(), tools.SpecTimeouts.Io)
     components.managedResources.open shouldBe 0
     components.managedResources.unterminated shouldBe empty
   }
