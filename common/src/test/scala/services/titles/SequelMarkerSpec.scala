@@ -219,4 +219,15 @@ class SequelMarkerSpec extends AnyFlatSpec with Matchers {
     SequelMarker(LatestTitleYear.current).differentInstalments(toks("Kino Seniora 48612345678901"), toks("Kino Seniora 2")) shouldBe false
     SequelMarker(LatestTitleYear.current).differentInstalments(toks("Film 99999999999 Part 2"), toks("Film 99999999999 Part 3")) shouldBe true
   }
+
+  // A bare ordinal right after the curated franchise's base names its entry by number alone.
+  it should "tell two bare ordinals of a curated franchise apart by their value" in {
+    siblings("The Hunger Games 2", "The Hunger Games 3") shouldBe true
+    siblings("The Hunger Games 2", "The Hunger Games 2") shouldBe false
+  }
+
+  it should "find no other instalment when a side has no title at all" in {
+    different("", "Toy Story 2") shouldBe false
+    different("Toy Story 2", "") shouldBe false
+  }
 }

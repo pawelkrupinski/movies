@@ -8,7 +8,7 @@ import scala.concurrent.duration.*
 import org.bson.{BsonDocument, BsonString}
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.{IndexOptions, Indexes}
-import org.mongodb.scala.SingleObservableFuture
+import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -43,6 +43,18 @@ class MongoStoreDocumentsIntegrationSpec extends AnyFlatSpec with Matchers with 
 
     lines should have size 1
     lines.head should startWith (s"${collection.namespace.getCollectionName} TTL index not created: ")
+  }
+
+  "insertAll of nothing" should "write nothing, and createIndex twice make the one index" in {
+    val collection = isolated.freshCollection("plain-index")
+    val store      = MongoStoreDocuments.of(collection)
+
+    store.insertAll(Nil) shouldBe 0
+    store.createIndex(Indexes.ascending("email"))
+    store.createIndex(Indexes.ascending("email"))
+
+    val names = await(collection.listIndexes[Document]().toFuture()).map(_("name").asString.getValue)
+    names should contain ("email_1")
   }
 
   "createUniqueIndex" should "refuse a second document with the same key and let the rest of a batch land" in {

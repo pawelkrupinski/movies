@@ -102,6 +102,11 @@ class InMemoryStoreDocumentsSpec extends AnyFlatSpec with Matchers {
     ids.sortWith((a, b) => InMemoryStoreDocuments.IdOrder.compare(a, b) < 0) shouldBe Seq(new BsonInt32(1), new BsonString("z"), new org.bson.BsonBoolean(true))
   }
 
+  it should "order two ids of another type by their extended JSON" in {
+    val ids = Seq(new org.bson.BsonBoolean(true), new org.bson.BsonBoolean(false))
+    ids.sortWith((a, b) => InMemoryStoreDocuments.IdOrder.compare(a, b) < 0) shouldBe ids.reverse
+  }
+
   "StoreDocuments.Absent" should "hold nothing, and say every write was refused or dropped" in {
     val none = StoreDocuments.Absent
     val id   = new BsonString("a")

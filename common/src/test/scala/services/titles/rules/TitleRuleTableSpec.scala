@@ -57,6 +57,15 @@ class TitleRuleTableSpec extends AnyFlatSpec with Matchers {
     an[IllegalArgumentException] should be thrownBy parse("x\tquery\t\t\t\tjunk\tsummer\t.")
   }
 
+  "a row with too many cells, or without an id or a pattern" should "fail naming its line and why" in {
+    the[IllegalArgumentException] thrownBy parse("# comment", "x\tquery\t\t\t\tjunk\t\t.\t\t\t" + Ex + "\textra") should have message
+      s"title-rules.tsv:2: more than 11 columns: 'x\tquery\t\t\t\tjunk\t\t.\t\t\t$Ex\textra'"
+    the[IllegalArgumentException] thrownBy parse("\tquery\t\t\t\tjunk\t\t.\t\t\t" + Ex) should have message
+      s"title-rules.tsv:1: no id or no pattern: '\tquery\t\t\t\tjunk\t\t.\t\t\t$Ex'"
+    the[IllegalArgumentException] thrownBy parse("x\tquery\t\t\t\tjunk\t\t\t\t\t" + Ex) should have message
+      s"title-rules.tsv:1: no id or no pattern: 'x\tquery\t\t\t\tjunk\t\t\t\t\t$Ex'"
+  }
+
   "a row without an example" should "fail with its line" in {
     an[IllegalArgumentException] should be thrownBy parse("x\tquery\t\t\t\tjunk\t\t\\s+/.*$")
     an[IllegalArgumentException] should be thrownBy parse("x\tquery\t\t\t\tjunk\t\t\\s+/.*$\t\t\t[]")

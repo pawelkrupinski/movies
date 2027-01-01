@@ -2,6 +2,7 @@ package integration
 
 import org.mongodb.scala.MongoClient
 import org.scalatest.BeforeAndAfterAll
+import org.scalatest.LoneElement.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.fallback.{FallbackState, MongoFallbackStore}
@@ -47,5 +48,28 @@ class FallbackStoreHydrateIntegrationSpec extends AnyFlatSpec with Matchers with
     ticks.addAndGet(MongoFallbackStore.HydrateRetry.toNanos)
     an[IllegalStateException] should be thrownBy blind.findAll()
     blind.hydrateAttempts shouldBe 2
+  }
+
+  it should "list every stored state through a fresh store's hydrate" in {
+    val at = Instant.parse("2026-10-02T00:00:00Z")
+    def state(cinema: String) = FallbackState(cinema = cinema, active = false, fallbackSource = "Filmweb", fallbackRef = None,
+      since = None, lastReason = None, consecutiveFailures = 0, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
+      updatedAt = at, history = Nil)
+    val writer = new MongoFallbackStore(Some(isolated.database), _root_.tools.Stopwatch.System, "fallback-list")
+    Seq("Kino A", "Kino B").foreach(cinema => writer.put(state(cinema)))
+    new MongoFallbackStore(Some(isolated.database), _root_.tools.Stopwatch.System, "fallback-list")
+      .findAll().map(_.cinema).sorted shouldBe Seq("Kino A", "Kino B")
+  }
+
+  // Someone acts on this line: the mirror holds the state, so this pod and Mongo disagree until a restart.
+  it should "log at ERROR a write Mongo refused, and keep the state in its mirror" in {
+    val at    = Instant.parse("2026-10-03T00:00:00Z")
+    val blind = new MongoFallbackStore(Some(unreachable.getDatabase("fallback-hydrate")), _root_.tools.Stopwatch.System)
+    val lines = _root_.tools.LogCapture.errors("services.fallback.MongoFallbackStore") {
+      blind.put(FallbackState(cinema = "Kino Test", active = true, fallbackSource = "Filmweb", fallbackRef = None,
+        since = Some(at), lastReason = None, consecutiveFailures = 1, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
+        updatedAt = at, history = Nil))
+    }
+    lines.loneElement should startWith ("Filmweb-fallback write failed for Kino Test: ")
   }
 }

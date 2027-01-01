@@ -22,6 +22,8 @@ class CadenceReportSpec extends AnyFlatSpec with Matchers {
     CadenceReport.intervalLabel(16.hours) shouldBe "16h"
     CadenceReport.intervalLabel(2.days)  shouldBe "2d"
     CadenceReport.intervalLabel(4.days)  shouldBe "4d"
+    CadenceReport.intervalLabel(90.minutes) shouldBe "1h"
+    CadenceReport.intervalLabel(45.minutes) shouldBe "45m"
   }
 
   "parseKey" should "split a tmdbId-keyed dedup key and fall back for a legacy title key" in {
@@ -38,6 +40,13 @@ class CadenceReportSpec extends AnyFlatSpec with Matchers {
     val groups = CadenceReport.build(records, titleFor = id => Some(s"Film$id"))
     groups.map(_.interval) shouldBe Seq(4.days, 4.hours, 2.hours)
     groups.head.entries.map(_.title) shouldBe Seq("Film2")
+  }
+
+  it should "order the films of one interval by title ignoring case, then by site" in {
+    val records = Seq("mc|tmdb:1" -> stats(0), "imdb|tmdb:2" -> stats(0), "fw|tmdb:3" -> stats(0))
+    val titles  = Map(1 -> "beta", 2 -> "Alpha", 3 -> "beta")
+    val group   = CadenceReport.build(records, titleFor = id => titles.get(id.value)).loneElement
+    group.entries.map(e => (e.title, e.site)) shouldBe Seq(("Alpha", "imdb"), ("beta", "fw"), ("beta", "mc"))
   }
 
   it should "resolve titles via tmdbId and surface the last two changes" in {

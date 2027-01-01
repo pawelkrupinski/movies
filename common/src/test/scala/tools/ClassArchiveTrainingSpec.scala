@@ -58,4 +58,23 @@ class ClassArchiveTrainingSpec extends AnyFlatSpec with Matchers {
     ClassArchiveTraining.trainingNames(Seq(jar), Some("x.Listed\nservices.cinemas.pl.NewClient\n")) shouldBe
       Seq("x.Listed", "services.cinemas.pl.NewClient", "services.cinemas.pl.NewClient$$anon$1")
   }
+
+  it should "train on a lib directory's jars, counting the classes it loaded and those it could not" in {
+    val lib = TempDirectories.create("training-lib")
+    val jar = lib.resolve("app.jar")
+    Using.resource(new JarOutputStream(Files.newOutputStream(jar))) { out =>
+      Seq("tools/ClassArchiveTraining.class", "no/such/Klass.class")
+        .foreach { name => out.putNextEntry(new JarEntry(name)); out.closeEntry() }
+    }
+    Files.writeString(lib.resolve("notes.txt"), "not a jar")
+    Files.createDirectory(lib.resolve("nested.jar"))
+    val printed = new java.io.ByteArrayOutputStream
+    Console.withOut(printed)(ClassArchiveTraining.main(Array(lib.toString)))
+    printed.toString.trim shouldBe "class archive training: loaded 1 class(es) from 1 jar(s), 1 not loadable"
+  }
+
+  it should "refuse to start without the lib directory" in {
+    the[RuntimeException] thrownBy ClassArchiveTraining.main(Array.empty) should have message
+      "usage: ClassArchiveTraining <lib directory>"
+  }
 }
