@@ -28,8 +28,9 @@ env:
 
 jobs:
     hotspots:
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
-        timeout-minutes: 30
+        # as Ratchets results, which runs the same measure
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
+        timeout-minutes: 45
         permissions:
             contents: write
         steps:
@@ -42,14 +43,19 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
-            # the quality module compiles alone (it depends on no other module): no build cache worth restoring
+            # the measure reads every module's compiled code: the landing check's newest build, restored and never saved
             - uses: ./.github/actions/setup-sbt-build
               with:
-                  target-cache: 'false'
+                  target-cache-key: sbt-target-precheck-${{ runner.os }}-quality-hotspots
+                  target-cache-restore-keys: |
+                      sbt-target-precheck-${{ runner.os }}-
+                  target-cache-restore-only: 'true'
             - name: Measure the production sources
-              run: sbt "quality/runMain ratchets.quality.QualityReport --root $PWD --rows $RUNNER_TEMP/rows.tsv --files $RUNNER_TEMP/files.tsv --report $RUNNER_TEMP/quality.md"
+              run: |
+                  sbt qualityRows
+                  cp target/quality/report.md "$RUNNER_TEMP/quality.md"
             - name: Rank the hotspots
-              run: scripts/hotspots --files "$RUNNER_TEMP/files.tsv" > "$RUNNER_TEMP/hotspots.md"
+              run: scripts/hotspots --files target/quality/files.tsv > "$RUNNER_TEMP/hotspots.md"
             - name: Publish the report
               env:
                   GH_TOKEN: ${{ github.token }}
