@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """tools/devpanel/devpanel.json against this repository alone: what its buttons name exists here. The panel's own behaviour
-is tested in mobile-tools, and this config through it by tools/devpanel/panel_test.py (by hand: CI has no mobile-tools).
+is tested in pawelkrupinski/devpanel, and this config through it by tools/devpanel/panel_test.py (by hand: CI has no
+checkout of it).
 
     python3 scripts/devpanel_config_test.py
 """

@@ -877,16 +877,16 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-quality-report` | The Swift and Kotlin quality report and its ratchet (entry; the gate is the shared library's ratchets.file_quality, under the pinned lizard) | `scripts/mobile-quality-report` | hook pre-push; skill CLAUDE.md; 5 tools | - | - |
 | `scripts/mobile-release.sh` | Cut a mobile release: one version, one branch, both platforms | `scripts/mobile-release.sh` | 5 tools | mobile_release_test.py | KEEP |
 | `scripts/mobile-ship.sh` | Release main's app code to the App Store and Google Play with one command | `scripts/mobile-ship.sh` | wf android; skill CLAUDE.md, agent-ops; 2 tools | - | KEEP |
-| `scripts/mobile-tools` | Run a shared mobile tool over mobile-tools.toml: `scripts/mobile-tools <command> [arguments]` (compile-check, simulators) | `scripts/mobile-tools` | 7 tools | mobile_tools_test.py | - |
-| `scripts/mobile-tools-root.sh` | Print the shared mobile-tools checkout: MOBILE_TOOLS_ROOT if set, else the one beside this repository, else ~/projects/mobile-tools | `scripts/mobile-tools-root.sh` | 2 tools | - | - |
+| `scripts/mobile-tools` | Run a shared mobile tool over mobile-tools.toml: `scripts/mobile-tools <command> [arguments]` (compile-check, simulators) | `scripts/mobile-tools` | 6 tools | mobile_tools_test.py | - |
+| `scripts/mobile-tools-root.sh` | Print the shared mobile-tools checkout: MOBILE_TOOLS_ROOT if set, else the one beside this repository, else ~/projects/mobile-tools | `scripts/mobile-tools-root.sh` | 1 tool | - | - |
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (219)
+## Dev (220)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
-| `runDevPanel.sh` | Build and open the DevPanel floating palette: mobile-tools' shared panel over tools/devpanel/devpanel.json | `runDevPanel.sh` | by hand | - | KEEP |
+| `runDevPanel.sh` | Build and open the DevPanel floating palette: the shared panel (pawelkrupinski/devpanel) over tools/devpanel/devpanel.json | `runDevPanel.sh` | by hand | - | KEEP |
 | `scripts/adopt_ci_budgets.py` | Setting tools.costs.PerformanceBudgets' `measured` figures from what a CI run measured: the logic behind | `scripts/adopt_ci_budgets.py` | 1 tool | adopt_ci_budgets_test.py | Python |
 | `scripts/android-signed` | Run a command with Android release signing out of the Touch ID vault | `scripts/android-signed` | 1 tool | - | KEEP |
 | `scripts/aot-class-list.py` | The worker's AOT class list (worker/src/main/resources/aot-classes.txt) from production heap dumps. | `scripts/aot-class-list.py` | by hand | aot_class_list_test.py | Python |
@@ -921,6 +921,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/design-rules/table_files.py` | AN EXCEPTION TABLE'S TEXT, read through the files a tool is handed (movies-only: exemptions.py is vendored to agentctl, | `imported` | by hand | - | Python |
 | `scripts/design-rules/weekly_exceptions.py` | The weekly exception report: every row added to an exception table and every `Design:` trailer of the week, one list (a report, never a gate) | `scripts/design-rules/weekly_exceptions.py` | wf coupling-exemptions; 5 tools | weekly_exceptions_test.py | Python |
 | `scripts/dev-server.sh` | Local dev server, run under a deliberately smaller heap than the rest of sbt | `scripts/dev-server.sh` | 1 tool | dev-server-test.sh | KEEP |
+| `scripts/devpanel-home.sh` | Print the shared DevPanel checkout: DEVPANEL_HOME if set, else ~/projects/devpanel | `scripts/devpanel-home.sh` | 1 tool | - | - |
 | `scripts/e2e/e2e_world.py` | THE TOOLS' END-TO-END HARNESS (the owner, 2026-11-27: "for the important Python scripts, also add end-to-end tests"). | `imported` | 4 tools | e2e_world_test.py | Python |
 | `scripts/e2e/gh_shim.py` | The tools' e2e `gh` (first on every tool's PATH as `gh`, scripts/e2e/e2e_world.py): each call goes to the scenario's | `scripts/e2e/gh_shim.py` | 2 tools | - | Python |
 | `scripts/e2e/gh_stub.py` | THE STUB GITHUB of the tools' end-to-end layer (scripts/e2e/e2e_world.py): a local HTTP server holding a toy | `imported` | 2 tools | - | Python |

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Purpose: devpanel.json through the shared panel's parser and runner against its scripted Host; needs mobile-tools, so by hand
-"""This repository's DevPanel config, run by mobile-tools' own code: each button ends in the command it ran here before
+# Purpose: devpanel.json through the shared panel's parser and runner against its scripted Host; needs a devpanel checkout, so by hand
+"""This repository's DevPanel config, run by the shared panel's own code: each button ends in the command it ran here before
 the panel was shared. No phone is touched.
 
     python3 -B tools/devpanel/panel_test.py
@@ -15,10 +15,10 @@ from typing import List
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-FOUND = subprocess.run([str(REPO / "scripts/mobile-tools-root.sh")], stdout=subprocess.PIPE, text=True, check=False)
+FOUND = subprocess.run([str(REPO / "scripts/devpanel-home.sh")], stdout=subprocess.PIPE, text=True, check=False)
 if FOUND.returncode != 0:
     sys.exit(FOUND.returncode)
-sys.path.insert(0, FOUND.stdout.strip() + "/devpanel/tests")
+sys.path.insert(0, FOUND.stdout.strip() + "/tests")
 
 from support import (IPHONE_17, STAND_IN_ADB, UNLOCKED, ScriptedHost, adb, captured_output, context,  # noqa: E402
                      devicectl, fixture)

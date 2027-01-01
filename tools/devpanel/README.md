@@ -1,7 +1,7 @@
 # DevPanel
 
 A small always-on-top macOS palette with four buttons for this repository. The panel and the code behind its buttons are
-shared, in **mobile-tools** (`devpanel/README.md` there: consoles, running on another worktree, device waits, the config);
+shared, in **pawelkrupinski/devpanel** (its `README.md`: consoles, running on another worktree, device waits, the config);
 `devpanel.json` here says what Kinowo's buttons are.
 
 ```bash
@@ -9,8 +9,8 @@ shared, in **mobile-tools** (`devpanel/README.md` there: consoles, running on an
 ./runDevPanel.sh --no-open
 ```
 
-mobile-tools is a private repository, looked for beside this one, then in `~/projects/mobile-tools`; `MOBILE_TOOLS_ROOT`
-names another checkout. The built app holds both paths: build it again after moving either.
+The panel's checkout is `~/projects/devpanel`, or where `DEVPANEL_HOME` says. The built app holds its path and this
+repository's: build it again after moving either.
 
 | Button         | Runs                          | Console |
 |----------------|-------------------------------|---------|
@@ -35,4 +35,4 @@ names another checkout. The built app holds both paths: build it again after mov
 ## Tests
 
 `scripts/devpanel_config_test.py` (CI) holds `devpanel.json` to this repository. `python3 -B tools/devpanel/panel_test.py`,
-by hand, runs it through the shared panel's own parser and runner, no phone touched: it needs a mobile-tools checkout.
+by hand, runs it through the shared panel's own parser and runner, no phone touched: it needs a devpanel checkout.

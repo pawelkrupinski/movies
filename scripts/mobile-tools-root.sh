@@ -10,7 +10,7 @@ if [[ -z "$tools" ]]; then
   tools="$(dirname "$checkout")/mobile-tools"
   [[ -d "$tools/tools" ]] || tools="$HOME/projects/mobile-tools"
 fi
-if [[ ! -d "$tools/tools/mobile_tools" || ! -f "$tools/devpanel/build.sh" ]]; then
+if [[ ! -d "$tools/tools/mobile_tools" ]]; then
   echo "no shared mobile tools under $tools -- clone pawelkrupinski/mobile-tools there or set MOBILE_TOOLS_ROOT" >&2
   exit 2
 fi
