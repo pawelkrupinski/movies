@@ -165,7 +165,11 @@ method NAME alone, so no production method of ours carries one of those names (a
 measures either report, so the library's fall lock had turned every lane's improvement into the next weekly red, Code reports 52976613528):
 each gate's step first runs `scripts/ci/report_gate_falls.py <gate>`, applying every measured fall and no rise to the run's baseline,
 so the gate fails only on a rise, a new or unmeasured file, or a thin measure; recording them is downloading the
-`<gate>-baseline-recorded` artifact over `test/resources/` and committing it. A local run records with `PYTHONPATH=vendor/ratchets/python
+`<gate>-baseline-recorded` artifact over `test/resources/` and committing it. THE MUTANTS INTRODUCTION (2027-01-01): a production
+module's FIRST full mutation measurement is frozen as its rows, once; the modules already introduced are the `module` rows of
+`test/resources/mutants-introductions.tsv` (a row at 0: measured to zero, not never measured), and the step adds the row and the rows of
+a module measured in full for the first time to the same artifact (committed under `Mutation:`). A module or shard no report names is
+could not measure (exit 2), never introduced at zero. A local run records with `PYTHONPATH=vendor/ratchets/python
 python3 -m ratchets.<gate> update` over its reports (the gate reads them at their repository paths). Both go highest-value code first -- movies has no money path, so: the identity
 resolver, the scrapers' parsing, the read-model projection. Never on a push: the reports take hours, so a red is the weekly run's issue, not THE GATE.
 

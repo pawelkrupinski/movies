@@ -42,7 +42,7 @@ from ratchets import baseline_ratchet, exemptions, gate_run, mutants_gate, repor
 from ratchets.checkout import Checkout  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(HERE))
-from code_reports import PRODUCTION_MODULES, SHARD_FILE, SHARDED_MODULES  # noqa: E402  the modules and shards the mutation job runs
+from code_reports import PRODUCTION_MODULES, SHARD_FILE, SHARDED_MODULES, pinned_shards  # noqa: E402  the modules and shards the mutation job runs
 
 INTRODUCTIONS = os.path.join("test", "resources", "mutants-introductions.tsv")
 MODULE = "module"
@@ -88,34 +88,24 @@ def module_of(path: str) -> str:
     return path.split("/", 1)[0]
 
 
-def shards_of(pinned_text: str) -> Dict[str, Dict[str, int]]:
-    """The shard file's rows (module, shard, path; `#` lines aside): module -> path -> shard."""
-    shards: Dict[str, Dict[str, int]] = {}
-    for line in pinned_text.splitlines():
-        cells = line.split("\t")
-        if len(cells) == 3 and not line.startswith("#"):
-            shards.setdefault(cells[0], {})[cells[2]] = int(cells[1])
-    return shards
-
-
-def missing_shards(module: str, measured: Sequence[str], shards: Mapping[str, Dict[str, int]]) -> str:
+def missing_shards(module: str, measured: Sequence[str], pinned_text: str) -> str:
     """Why `module` is not measured in full ("" when it is): no measured file at all, or shards none of whose files a report names."""
     count = SHARDED_MODULES.get(module, 0)
     if not count:
         return "" if measured else f"{module}: no report names a file of it (its mutation job failed or wrote none)"
-    pinned = shards.get(module, {})
+    pinned = pinned_shards(pinned_text, module)
     reached = {pinned[path] for path in measured if path in pinned}
     missing = [str(shard) for shard in range(1, count + 1) if shard not in reached]
     return f"{module}: no report names a file of shard(s) {', '.join(missing)} (their mutation jobs failed or wrote none)" if missing else ""
 
 
-def modules_measured(found: Mapping[str, int], introduced: Sequence[str], shards: Mapping[str, Dict[str, int]]) -> Modules:
+def modules_measured(found: Mapping[str, int], introduced: Sequence[str], pinned_text: str) -> Modules:
     """Every production module's standing: measured in full or not; each measured one never introduced, with its survivors."""
     introductions: List[Introduction] = []
     unmeasured: List[str] = []
     for module in PRODUCTION_MODULES:
         measured = sorted(path for path in found if module_of(path) == module)
-        why = missing_shards(module, measured, shards)
+        why = missing_shards(module, measured, pinned_text)
         if why:
             unmeasured.append(why)
         elif module not in introduced:
@@ -155,22 +145,33 @@ class Outputs(NamedTuple):
     run: str             # what measured it
 
 
+class Recorded(NamedTuple):
+    rows: Rows         # the baseline to write
+    table: str         # the introductions table to write
+    modules: Modules
+
+
+def with_modules(kind: str, rows: Rows, found: Mapping[str, int], table: str, pinned_text: str, outputs: Outputs) -> Recorded:
+    """THE MUTANTS INTRODUCTION, decided over what was read: each measured module the table lacks frozen and given its row."""
+    introduced = [key for row_kind, key in exemptions.parse(table) if row_kind == MODULE]
+    modules = modules_measured(found, introduced, pinned_text)
+    rows_added = "".join(introduction_row(introduction, outputs.date, outputs.run) for introduction in modules.introductions)
+    return Recorded(with_introductions(kind, rows, modules.introductions), table + rows_added, modules)
+
+
 def write_falls(checkout: Checkout, gate: str, outputs: Outputs) -> int:
     measure = MEASURES[gate]
     spec = report_gate.spec_for(checkout.registry, measure)
     found = report_gate.counts(checkout, measure)
     rows, falls = recorded(measure.kind, spec.read(checkout.files.read_text(spec.baseline)), found, checkout.files.is_file)
-    modules = Modules([], [])
+    result = Recorded(rows, "", Modules([], []))
     if gate == "mutants":
-        table = exemptions.text_of(checkout.files, INTRODUCTIONS)
-        introduced = [key for kind, key in exemptions.parse(table) if kind == MODULE]
-        modules = modules_measured(found, introduced, shards_of(checkout.files.read_text(SHARD_FILE)))
-        rows = with_introductions(measure.kind, rows, modules.introductions)
-        table += "".join(introduction_row(introduction, outputs.date, outputs.run) for introduction in modules.introductions)
-        write(checkout, INTRODUCTIONS, outputs.introductions, table)
-    write(checkout, spec.baseline, outputs.baseline, baseline_ratchet.baseline_text(spec, rows))
-    print("\n".join(introduction_lines(modules) + fall_lines(falls)))
-    return 2 if modules.unmeasured else 0
+        result = with_modules(measure.kind, rows, found, exemptions.text_of(checkout.files, INTRODUCTIONS),
+                              checkout.files.read_text(SHARD_FILE), outputs)
+        write(checkout, INTRODUCTIONS, outputs.introductions, result.table)
+    write(checkout, spec.baseline, outputs.baseline, baseline_ratchet.baseline_text(spec, result.rows))
+    print("\n".join(introduction_lines(result.modules) + fall_lines(falls)))
+    return 2 if result.modules.unmeasured else 0
 
 
 def write(checkout: Checkout, path: str, copy: str, text: str) -> None:
