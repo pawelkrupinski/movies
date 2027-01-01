@@ -65,6 +65,14 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
     parsed("lawrence-of-arabia-50th-anniversary-restoration").releaseYear.value shouldBe 1962
   }
 
+  it should "state no runtime for an unreleased film whose page gives none, neither in the hero nor in its schema.org block" in {
+    // `/movie/avengers-doomsday/` (fetched 2027-01-01): the hero line is the year alone and the Movie block has no `duration`.
+    val doomsday = parsed("avengers-doomsday-no-runtime")
+    doomsday.runtimeMinutes shouldBe None
+    doomsday.releaseYear.value shouldBe 2026
+    doomsday.synopsis.value should include("Russo Brothers")
+  }
+
   it should "skip a JSON-LD block that is not JSON, still reading the Movie block beside it" in {
     // The real page with one broken block (a truncated object) added before its Movie block: the page is as
     // readable as before, not a failure.
