@@ -17,7 +17,7 @@ from typing import Any, Dict, List
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tool_git  # noqa: E402
-from harness.cli_harness import commit_files, scratch_git as git, scratch_repo  # noqa: E402
+from harness.cli_harness import commit_files, isolated_env, scratch_git as git, scratch_repo  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http, Request, Response  # noqa: E402
 
@@ -123,7 +123,8 @@ class Revert(unittest.TestCase):
         return commit_files(self.work, {name: text}, message)
 
     def reverter(self) -> forge.GitRevert:
-        return forge.GitRevert(tool_git.shared_runner(), dict(os.environ), Files.here(), self.remote, "")
+        # isolated: the machine's own git config may sign every commit, which asks its owner for a Touch ID
+        return forge.GitRevert(tool_git.shared_runner(), isolated_env(os.environ), Files.here(), self.remote, "")
 
     def test_the_revert_undoes_the_merge_and_keeps_a_later_commit(self) -> None:
         self.commit("other.txt", "flux image automation\n", "a later commit on main")
