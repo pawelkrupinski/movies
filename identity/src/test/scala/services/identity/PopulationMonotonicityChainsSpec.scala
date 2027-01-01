@@ -60,9 +60,39 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
   "The corpus report" should "count each listing whose whole-family take differs from the corpus's once, however many chains end in it" in {
     // the corpus resolved without the film: both listings take none there, the film when the family is walked
     val corpus = IdentityResolver.resolve(pair, new FilmTable(Nil, normalizer), normalizer, ResolveInputs.Unpinned)
-    val report = walk(corpus, PopulationMonotonicity.WalkBounds(count = 4))
+    val report = walk(corpus, PopulationMonotonicity.WalkBounds())
     report.walked shouldBe 1
     report.apart shouldBe 2
+  }
+
+  it should "list the corpus resolve's contested bare listings with the take each has there" in {
+    val corpus    = IdentityResolver.resolve(pair, table, normalizer, ResolveInputs.Unpinned)
+    val backed    = Map(models.TmdbId(1) -> Set(models.KinoMuza.displayName))
+    val contested = walk(corpus.copy(contested = Map(pair.head.key -> backed)), PopulationMonotonicity.WalkBounds()).contested
+    contested shouldBe Seq((pair.head.key, Some("tmdb:1"), backed))
+  }
+
+  "A whole resolve's takes" should "name every listing's take as the property reads it" in {
+    PopulationMonotonicity.wholeTakes(table, normalizer, ResolveInputs.Unpinned)(pair) shouldBe pair.map(_.key -> Some("tmdb:1")).toMap
+  }
+
+  "The flips of a population" should "be the listings whose take goes back to a value it left along an arrival chain" in {
+    val listings = Seq("A", "B", "C").map(FilmTable.listing(models.KinoMuza, _))
+    // every prefix takes its film by its size: the first listing to arrive goes A (alone), B (with a sibling), A (all three)
+    def resolve(prefix: Seq[services.identity.measures.Listing]): Map[models.ListingKey, Option[String]] =
+      prefix.map(_.key -> Some(if prefix.size == 2 then "tmdb:2" else "tmdb:1")).toMap
+    val found = PopulationMonotonicity.flips(listings, resolve, seed = 7L, count = 2, steps = 6)
+    found.map(_.chain).sorted shouldBe Seq(0, 1)
+    found.map(_.takes.map(_._1)).distinct shouldBe Seq(Seq(1, 2, 3)) // only the listing arriving first saw tmdb:1 before tmdb:2
+  }
+
+  "A family's flips" should "be none when none was found, else its lead's title, its size and the members publishing no fact of their own" in {
+    val nodeOf = PopulationMonotonicity.Subsets.of(pair, table, normalizer, ResolveInputs.Unpinned).generation.nodeOfListing
+    val found  = Seq(flipOf(pair.head.key, "tmdb:1", "none", "tmdb:1"))
+    PopulationMonotonicity.FamilyFlips.of(pair.head, pair, Nil, nodeOf) shouldBe None
+    PopulationMonotonicity.FamilyFlips.of(pair.head, pair, found, nodeOf) shouldBe
+      Some(PopulationMonotonicity.FamilyFlips("Klondike", 2, found, Set.empty)) // both carry a year: each publishes a fact
+    PopulationMonotonicity.FamilyFlips.of(pair.head, pair, found, Map.empty).map(_.bare) shouldBe Some(Set.empty)
   }
 
   "The families a report walks" should "hold two listings or more, one focused, in family order, none for a listing no family holds" in {
