@@ -540,7 +540,7 @@ lazy val ratchetsTestSupport = (project in file("ratchets-test-support"))
   )
   .settings(noApiDocs)
 
-lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
+lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/SpecStopwatch", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
   "tools/SpecTimeouts", "tools/Answered", "tools/LogCapture", "tools/DedicatedThreads", "tools/SpecPool", "tools/SpecCleanup", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "tools/KeyedStoreContract", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec", "services/SerializableFailures", "services/SeededProperties", "services/SpacePaddingGens",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",

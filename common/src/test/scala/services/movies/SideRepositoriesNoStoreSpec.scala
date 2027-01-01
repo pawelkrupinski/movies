@@ -19,7 +19,7 @@ class SideRepositoriesNoStoreSpec extends AnyFlatSpec with Matchers {
   private val declined = WriteOutcome.Declined("no-store")
 
   "A screenings repository with no database" should "decline every write and hold nothing" in {
-    val repository = new MongoScreeningsRepository(None, stopwatch = _root_.tools.Stopwatch.System)
+    val repository = new MongoScreeningsRepository(None, stopwatch = _root_.tools.SpecStopwatch.Frozen)
     repository.replaceFilm(film, Map(muza -> ListedShowtimes(Seq(showtime), None)), at) shouldBe declined
     repository.upsertSlot(film, muza, ListedShowtimes(Seq(showtime), None), at) shouldBe declined
     repository.restampSlot(film, muza, ListingKey.Published("Kino Muza", "f", None, Nil), at) shouldBe declined
@@ -28,7 +28,7 @@ class SideRepositoriesNoStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "A slots repository with no database" should "decline every write and hold nothing" in {
-    val repository = new MongoSlotsRepository(None, stopwatch = _root_.tools.Stopwatch.System)
+    val repository = new MongoSlotsRepository(None, stopwatch = _root_.tools.SpecStopwatch.Frozen)
     repository.replaceFilm(film, Map(muza -> SourceData()), at) shouldBe declined
     repository.upsertSlot(film, muza, SourceData(), at) shouldBe declined
     repository.upsertSlots(film, Map(muza -> SourceData()), at) shouldBe declined

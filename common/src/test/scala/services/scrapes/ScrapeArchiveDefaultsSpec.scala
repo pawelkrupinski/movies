@@ -1,6 +1,6 @@
 package services.scrapes
 
-import models.{ArchivedScrape, BarrenAttempt, Cinema, ContentStamp, SuccessfulScrape}
+import models.ArchivedScrape
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.ScanOutcome
@@ -20,13 +20,8 @@ class ScrapeArchiveDefaultsSpec extends AnyFlatSpec with Matchers {
   }
 
   "Every archived scrape" should "be no rows at all when the scan stopped short, never the partial archive" in {
-    val stopped = new ScrapeArchiveRepository {
-      def enabled: Boolean = true
-      protected def storeSuccess(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): Unit = ()
-      protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit    = ()
-      def find(cinema: Cinema): Option[ArchivedScrape] = None
-      def scan(consume: Seq[ArchivedScrape] => Unit): ScanOutcome = ScanOutcome.Incomplete(new IllegalStateException("cursor died"))
-      def contentStamps(): Map[String, ContentStamp] = Map.empty
+    val stopped = new InMemoryScrapeArchiveRepository {
+      override def scan(consume: Seq[ArchivedScrape] => Unit): ScanOutcome = ScanOutcome.Incomplete(new IllegalStateException("cursor died"))
     }
     stopped.findAll() shouldBe Nil
   }
