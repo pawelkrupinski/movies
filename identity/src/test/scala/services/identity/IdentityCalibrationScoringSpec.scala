@@ -53,6 +53,15 @@ class IdentityCalibrationScoringSpec extends AnyFlatSpec with Matchers {
     calibration.evidence("listing-film", Map("year" -> Category("other"))) shouldBe Seq("year=other -1.00")
   }
 
+  it should "leave out a number whose bin weighs nothing and list the largest weight first, a tie by name" in {
+    val flat  = SignalWeights("number", bins = Seq(Bin(None, Some(0.0), 0.0, 1, 1), Bin(Some(1.0), None, -2.0, 1, 1)))
+    val scope = ScopeModel(0.0, Map("flat" -> flat, "year" -> year, "gap" -> gap), model.calibration)
+    val own   = IdentityCalibration("o", Map("s" -> scope))
+    own.evidence("s", Map("flat" -> Number(-1.0), "gap" -> Number(5.0))) shouldBe Seq("gap=2..10 +1.50")
+    own.evidence("s", Map("flat" -> Number(3.0), "year" -> Category("same"), "gap" -> Number(5.0))) shouldBe
+      Seq("flat=1..* -2.00", "year=same +2.00", "gap=2..10 +1.50")
+  }
+
   it should "say a measure in a short line: a whole number whole, a fraction to two places, a missing side and an absent one" in {
     calibration.explain("listing-film", Map("gap" -> Number(5.0), "year" -> Category("same"))) shouldBe "year=same(+2.00) gap=5(+1.50)"
     val oneFraction = ScopeModel(0.0, Map("gap" -> SignalWeights("number", bins = Seq(Bin(None, None, 1.0, 1, 1)))), model.calibration)

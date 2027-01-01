@@ -100,18 +100,18 @@ final case class IdentityCalibration(version: String,
    *  A number is named by the bin its weight comes from (`venues.corroborating=300..* +5.06`), never its raw
    *  value: a trace keeps these lines and is rewritten when they move, and a count drifting inside one bin
    *  (571 → 570 venues) moved every such trace each tick for a weight that had not changed. */
-  def evidence(scope: String, measures: Map[String, Measure]): Seq[String] = {
-    val signals = model(scope).signals
-    contributions(scope, measures).filter(_._2 != 0).sortBy(c => (-math.abs(c._2), c._1))
-      .map { case (s, w) => f"$s=${binned(signals.get(s), measures.get(s))}%s ${if w >= 0 then "+" else ""}$w%.2f" }
-  }
+  def evidence(scope: String, measures: Map[String, Measure]): Seq[String] =
+    model(scope).bySignalName.flatMap { case (signal, weights) => measures.get(signal).flatMap(weighed(weights, _)).map(signal -> _) }
+      .sortBy { case (signal, (_, weight)) => (-math.abs(weight), signal) }
+      .map { case (signal, (value, weight)) => f"$signal=$value%s ${if weight >= 0 then "+" else ""}$weight%.2f" }
 
-  /** A number as the bin of `weights` it falls in (`a..b`, `*` for an open end); anything else as [[render]]. */
-  private def binned(weights: Option[SignalWeights], m: Option[Measure]): String = m match {
-    case Some(Number(x)) =>
+  /** What `m` reads as and what it weighs, or nothing when it weighs nothing: a number as the bin of `weights` it falls
+   *  in (`a..b`, `*` for an open end), anything else as [[render]]. */
+  private def weighed(weights: SignalWeights, m: Measure): Option[(String, Double)] = m match {
+    case Number(x) =>
       def end(bound: Option[Double]) = bound.fold("*")(b => if b == math.rint(b) then b.toLong.toString else f"$b%.2f")
-      weights.flatMap(_.bins.find(_.contains(x))).fold(render(m))(bin => s"${end(bin.atLeast)}..${end(bin.atMost)}")
-    case _ => render(m)
+      weights.bins.find(_.contains(x)).filter(_.weight != 0).map(bin => s"${end(bin.atLeast)}..${end(bin.atMost)}" -> bin.weight)
+    case _ => Some(weights.weightOf(m)).filter(_ != 0).map(render(Some(m)) -> _)
   }
 
   /** This calibration with the search priors' spread — [[PriorSignals]] in the listing-film scope — scaled by `scale`
