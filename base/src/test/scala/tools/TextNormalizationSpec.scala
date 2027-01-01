@@ -6,6 +6,16 @@ import org.scalatest.matchers.should.Matchers
 /** The case that runs a Turkish-locale child JVM is in [[TextNormalizationIntegrationSpec]]. */
 class TextNormalizationSpec extends AnyFlatSpec with Matchers {
 
+  "the ASCII shortcut" should "take a string of characters below U+0080 only, and fold every other one" in {
+    TextNormalization.isAscii("Heat 1995 ~\u007F") shouldBe true
+    TextNormalization.isAscii("") shouldBe true
+    TextNormalization.isAscii("abc\u0080") shouldBe false      // the first character past ASCII
+    TextNormalization.isAscii("Amélie") shouldBe false
+    TextNormalization.unlessAscii("Heat")(_ => fail("an ASCII string is never folded")) shouldBe "Heat"
+    TextNormalization.unlessAscii("Amélie")(_.toUpperCase) shouldBe "AMÉLIE"
+    TextNormalization.deburr("Amélie Łódź") shouldBe "Amelie lodz"
+  }
+
   "alphanumericFold" should "fold case, diacritics and punctuation away, and drop what deburr leaves outside ASCII" in {
     // ł and the ASCII fold's shape are TitleKeyPropertySpec's; this is the alphabet decision
     TextNormalization.alphanumericFold("Top Gun: Maverick") shouldBe "topgunmaverick"

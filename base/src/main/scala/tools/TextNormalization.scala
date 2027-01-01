@@ -81,14 +81,19 @@ object TextNormalization {
    * `ss` turned `kino-wei-haus` into `kino-weisshaus`. A caller needing a wider
    * fold does it locally (see `CinemaCorroboration.nameTokens`).
    */
-  private def isAscii(s: String): Boolean = s.forall(_ < '\u0080')
+  private[tools] def isAscii(s: String): Boolean = s.forall(_ < '\u0080')
 
-  def deburr(s: String): String =
-    // ASCII has nothing to decompose, no combining mark and no `ł`: most titles skip the normalizer.
-    // Read char by char: `chars().allMatch` built a stream, its spliterator and sink per call, and the resolver folds
-    // titles per compared pair (worker-pl's identity model, JFR 2026-10-05).
-    if isAscii(s) then s
-    else CombiningMarks.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("")
+  def deburr(s: String): String = unlessAscii(s)(decomposed)
+
+  /** `s` itself when it is ASCII, else `fold(s)`: ASCII has nothing to decompose, no combining mark and no `ł`, so most
+   *  titles skip the normalizer. `fold` is a parameter so a spec can see that the skip happens (the folded result of
+   *  an ASCII string is the same text, which no output check tells apart).
+   *  Read char by char: `chars().allMatch` built a stream, its spliterator and sink per call, and the resolver folds
+   *  titles per compared pair (worker-pl's identity model, JFR 2026-10-05). */
+  private[tools] def unlessAscii(s: String)(fold: String => String): String = if isAscii(s) then s else fold(s)
+
+  private def decomposed(s: String): String =
+    CombiningMarks.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("")
       .replace('ł', 'l').replace('Ł', 'l')
 
   /** `s` [[deburr]]ed, lower-cased and kept to its ASCII letters and digits — the shape a title-only resolver's
