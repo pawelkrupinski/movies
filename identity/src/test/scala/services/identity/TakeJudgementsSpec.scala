@@ -80,4 +80,10 @@ class TakeJudgementsSpec extends AnyFlatSpec with Matchers {
     TakeJudgements.decide(Set("tmdb:9"), Seq(wrongEverywhere, rightHere)) shouldBe TakeJudgements.Verdict.Confirmed
     TakeJudgements.decide(Set("tmdb:9"), Seq(wrongEverywhere)) shouldBe TakeJudgements.Verdict.Denied
   }
+
+  "a take no judgement reaches" should "be unjudged: a judged film of another database than any it is known by, or no judgements at all" in {
+    val rightInTmdb = Judgement("pl", "*", "Lalka", "tmdb:2", right = true)
+    TakeJudgements.decide(Set("imdb:tt0111161"), Seq(rightInTmdb)) shouldBe TakeJudgements.Verdict.Unjudged
+    TakeJudgements.Index.Empty.denied("Kino Muza", "Lalka") shouldBe Set.empty
+  }
 }
