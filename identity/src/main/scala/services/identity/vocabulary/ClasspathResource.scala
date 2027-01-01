@@ -14,7 +14,7 @@ object ClasspathResource {
 
   /** The JSON artefact at `path`, which the build ships: missing, it THROWS (a build error, found at the first use). */
   def requiredJson[A: Reads](path: String): A =
-    json[A](path).getOrElse(throw new IllegalStateException(s"$path is not on the classpath"))
+    required(path)(in => Json.parse(in).as[A])
 
   /** The text file's lines at `path`; none when it is missing. */
   def lines(path: String): Seq[String] = read(path)(in => Source.fromInputStream(in, "UTF-8").getLines().toVector).getOrElse(Nil)
@@ -32,9 +32,12 @@ object ClasspathResource {
    *  keep every stored family and verdict across any change of the rules. */
   def stamp(name: String): String = {
     val path = s"$Stamps/$name-version.txt"
-    read(path)(in => new String(in.readAllBytes(), StandardCharsets.UTF_8).trim)
-      .getOrElse(throw new IllegalStateException(s"$path is not on the classpath: the build generates it (build.sbt)"))
+    required(path)(in => new String(in.readAllBytes(), StandardCharsets.UTF_8).trim)
   }
+
+  /** What `f` reads of the resource the build generates: missing, it THROWS, naming the path. */
+  private def required[A](path: String)(f: java.io.InputStream => A): A =
+    read(path)(f).getOrElse(throw new IllegalStateException(s"$path is not on the classpath: the build generates it (build.sbt)"))
 
   private def read[A](path: String)(f: java.io.InputStream => A): Option[A] =
     Option(getClass.getClassLoader.getResourceAsStream(path.stripPrefix("/"))).map(in => try f(in) finally in.close())

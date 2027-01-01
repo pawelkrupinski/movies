@@ -376,6 +376,6 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
 
   "a calibration the classpath lacks" should "fail at its first use, naming its path" in {
     the[IllegalStateException] thrownBy IdentityCalibration.required("no-such-weights.json") should have message
-      "no-such-weights.json is not on the classpath"
+      "no-such-weights.json is not on the classpath: the build generates it (build.sbt)"
   }
 }
