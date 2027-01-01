@@ -111,4 +111,20 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
     }
     json.fields.map(_._1) shouldBe Seq("level", "logger", "thread", "message", "build", "projection_id", "kind", "stack_trace")
   }
+
+  it should "write booleans and floats bare, a carriage return escaped, and a non-finite number as text" in {
+    val json = encoded() { context =>
+      val e = event(context, "a\rb")
+      e.addKeyValuePair(new KeyValuePair("ok", java.lang.Boolean.TRUE))
+      e.addKeyValuePair(new KeyValuePair("ratio", Float.box(0.5f)))
+      e.addKeyValuePair(new KeyValuePair("not_a_number", Float.box(Float.NaN)))
+      e
+    }
+    json("message") shouldBe JsString("a\rb")
+    json("ok") shouldBe play.api.libs.json.JsBoolean(true)
+    json("ratio") shouldBe JsNumber(0.5)
+    thePoint {
+      json("not_a_number") shouldBe JsString("NaN")
+    }
+  }
 }
