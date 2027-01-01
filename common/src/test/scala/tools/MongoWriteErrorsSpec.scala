@@ -61,4 +61,15 @@ class MongoWriteErrorsSpec extends AnyFlatSpec with Matchers {
     counts(("kinowo_worker_mongo_write_errors", "quiet", "failed")) shouldBe 0.0
     counts(("kinowo_worker_mongo_unauthorized", "kinowo_spec", "")) shouldBe 1.0
   }
+
+  "the unbound sink" should "take every count and drop it" in {
+    val sink = MongoWriteErrors.noop
+    sink.writeFailed("kinowo", "movies", MongoWriteErrors.Kind.Rejected)
+    sink.unauthorized("kinowo")
+    sink.touched("kinowo", "movies")
+    sink.opened("kinowo")
+    MongoWriteErrors.observe("kinowo", "movies", new IllegalStateException("not a write failure"))
+    MongoWriteErrors.observeRead("kinowo", commandError(13, "not authorized on kinowo to execute command"))
+    MongoWriteErrors.opened("kinowo")
+  }
 }

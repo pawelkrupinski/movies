@@ -62,4 +62,10 @@ class IndexSettlementSpec extends AnyFlatSpec with Matchers {
   "defaultName" should "spell Mongo's own name" in {
     defaultName(new BsonDocument("a", new BsonInt32(1)).append("b", new BsonInt32(-1))) shouldBe "a_1_b_-1"
   }
+
+  it should "spell a text, a fractional and a non-numeric direction as they are" in {
+    defaultName(new BsonDocument("title", new BsonString("text"))) shouldBe "title_text"
+    defaultName(new BsonDocument("score", new org.bson.BsonDouble(1.5))) shouldBe "score_1.5"
+    defaultName(new BsonDocument("nested", new BsonDocument("x", new BsonInt32(1)))) shouldBe "nested_{\"x\": 1}"
+  }
 }
