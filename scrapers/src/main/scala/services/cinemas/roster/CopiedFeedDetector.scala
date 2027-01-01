@@ -252,11 +252,9 @@ object CopiedFeedDetector {
   }
 
   /** The first `.` in `url` from `from` up to `until`, or `until` when there is none. */
-  private def dotFrom(url: String, from: Int, until: Int): Int = {
-    var i = from
-    while i < until && url.charAt(i) != '.' do i += 1
-    i
-  }
+  @scala.annotation.tailrec
+  private def dotFrom(url: String, from: Int, until: Int): Int =
+    if from < until && url.charAt(from) != '.' then dotFrom(url, from + 1, until) else from
 
   /** Where the host starting at `host` ends: its path or query, or the end of `url`. */
   private def pathStart(url: String, host: Int): Int = {
