@@ -1732,3 +1732,172 @@ incidents:
     end: 2026-12-30T18:30:00Z
     grace: 10m
     expect_firing: [PosterHostLostFromServing]
+
+  - id: main-heavy2-stalled-checkout-2026-12-28
+    description: >-
+      Main #4199's `ci / test (heavy2)` took 33 min on a hosted runner whose `actions/checkout` took 1312 s,
+      against 12 s in the next run, which cleared it. The stall of
+      main-worker-identity-2-slow-checkout-2026-12-27 again. ci.yml now cuts a fetch that stalls for 60 s
+      (GIT_HTTP_LOW_SPEED_TIME) and checkout fetches again.
+    source: gh run view --json jobs of run 52250863881 and the next Main run (steps' times); ALERTS{alertname="CiJobNearTimeout",workflow="Main"} 12-28T07:50Z..08:20Z (Alert backtest #169)
+    start: 2026-12-28T07:48:00Z
+    end: 2026-12-28T08:21:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: main-e2e-corpus-stalled-checkout-2026-12-29
+    description: >-
+      Main #4238's `ci / e2e (corpus)` took 35 min on a hosted runner whose `actions/checkout` took 1826 s,
+      against 20 s in the next run, which cleared it (git fetch printed nothing for 1822 s, then went on). The
+      stall of main-worker-identity-2-slow-checkout-2026-12-27 again. ci.yml now cuts a fetch that stalls for 60
+      s (GIT_HTTP_LOW_SPEED_TIME) and checkout fetches again.
+    source: gh run view --json jobs of run 52481092529 and the next Main run (steps' times); ALERTS{alertname="CiJobNearTimeout",workflow="Main"} 12-29T08:25Z..09:05Z (Alert backtest #169)
+    start: 2026-12-29T08:24:00Z
+    end: 2026-12-29T09:08:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: main-rest-stalled-checkout-2026-12-29
+    description: >-
+      Main #4246's `ci / test (rest)` took 39 min on a hosted runner whose `actions/checkout` took 2043 s,
+      against 14 s in the next run, which cleared it (git fetch printed nothing for 2039 s, then went on). The
+      stall of main-worker-identity-2-slow-checkout-2026-12-27 again. ci.yml now cuts a fetch that stalls for 60
+      s (GIT_HTTP_LOW_SPEED_TIME) and checkout fetches again.
+    source: gh run view --json jobs of run 52510731583 and the next Main run (steps' times); ALERTS{alertname="CiJobNearTimeout",workflow="Main"} 12-29T11:30Z..11:40Z (Alert backtest #169)
+    start: 2026-12-29T11:29:00Z
+    end: 2026-12-29T12:11:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: alert-backtest-near-timeout-2026-12-29
+    description: >-
+      Alert backtest #155 took 53 of its 60 min (12:56Z..13:49Z), its step `Backtest every rule` 3161 s of them.
+      The next runs took 34 and 28 min, which cleared it, and after #159 (47 min) they have taken 5-17.
+    source: gh run view --json jobs of run 52525231561 and of the runs after it; ALERTS{alertname="CiJobNearTimeout",workflow="Alert backtest"} 12-29T13:00Z..14:20Z (Alert backtest #169)
+    start: 2026-12-29T12:56:00Z
+    end: 2026-12-29T14:20:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: tool-self-tests-near-timeout-2026-12-30
+    description: >-
+      Tool self-tests' `script self-tests` took 36 of its 40 min (#1487) and was then cut off at 40 (#1489) on a
+      ci-runner. One self-test was most of it: coupling-ratchet-mutation-test.sh, 1799 s of #1487's 2128, which
+      ran half its suite against each of 81 mutants. Every later run was skipped (a landing check had passed its
+      tree), so the alert held the last run for a day. The mutation tests now ask the test known to kill a
+      mutant first (scripts/lib/harness/killer_first.py): 687 s to 99 s on the laptop.
+    source: gh run view --json jobs and the job log of run 52828892999, jobs of run 52841094566; ALERTS{alertname="CiJobNearTimeout",workflow="Tool self-tests"} 12-30T20:00Z..12-31T19:55Z (Alert backtest #169)
+    start: 2026-12-30T19:55:00Z
+    end: 2026-12-31T19:55:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: pl-filmweb-503-2026-12-23-1541
+    description: >-
+      www.filmweb.pl answered HTTP 503 and then stood behind an open circuit; the pl worker's give-ups put it
+      over WorkerErrorLogRate's floor for one episode. A GET given up inside a scrape's own retry has been a
+      WARN since this entry (RetryWithBackoff.GivenUp): one scrape round of a failing venue had written up to 12
+      ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="pl"` over the 90 min before the episode to its end, 62 lines by host, www.filmweb.pl 58 (HTTP 503 and circuit open), bilety.nowaruda.pl 4; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-23T15:41Z..16:22Z (Alert backtest #169)
+    start: 2026-12-23T14:11:00Z
+    end: 2026-12-23T16:22:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-bilety24-timeouts-2026-12-27-1559
+    description: >-
+      www.bilety24.pl timed out, and its open circuit failed every venue it sells for; the pl worker's give-ups
+      put it over WorkerErrorLogRate's floor for one episode. A GET given up inside a scrape's own retry has
+      been a WARN since this entry (RetryWithBackoff.GivenUp): one scrape round of a failing venue had written
+      up to 12 ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="pl"` over the 90 min before the episode to its end, 122 lines by host, www.bilety24.pl 114 (timeouts, then circuit open), jokjanow.pl 4, others 4; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-27T15:59Z..16:43Z (Alert backtest #169)
+    start: 2026-12-27T14:29:00Z
+    end: 2026-12-27T16:43:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-small-venues-down-2026-12-28-0350
+    description: >-
+      Several small venues' sites were down at once, kinopodbaranami.pl and bilety.ckchojnice.pl most of it; the
+      pl worker's give-ups put it over WorkerErrorLogRate's floor for one episode. A GET given up inside a
+      scrape's own retry has been a WARN since this entry (RetryWithBackoff.GivenUp): one scrape round of a
+      failing venue had written up to 12 ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="pl"` over the 90 min before the episode to its end, 52 lines by host, kinopodbaranami.pl 18, bilety.ckchojnice.pl 14, bilety.dkkozienice.pl 8, dksrodaslaska.pl 4, bilety.mok.com.pl 4; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-28T03:50Z..04:30Z (Alert backtest #169)
+    start: 2026-12-28T02:20:00Z
+    end: 2026-12-28T04:30:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-small-venues-down-2026-12-28-0600
+    description: >-
+      Several small venues' sites were down at once, kinopodbaranami.pl and mdkrawa.pl most of it; the pl
+      worker's give-ups put it over WorkerErrorLogRate's floor for one episode. A GET given up inside a scrape's
+      own retry has been a WARN since this entry (RetryWithBackoff.GivenUp): one scrape round of a failing venue
+      had written up to 12 ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="pl"` over the 90 min before the episode to its end, 54 lines by host, kinopodbaranami.pl 18, mdkrawa.pl 12 (HTTP 500), bilety.ckchojnice.pl 8, bilety.dkkozienice.pl 8, pionier1907.pl 5; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-28T06:00Z..06:41Z (Alert backtest #169)
+    start: 2026-12-28T04:30:00Z
+    end: 2026-12-28T06:41:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-imc-ie-520-2026-12-29-0327
+    description: >-
+      imc.ie answered HTTP 520 again; the uk worker's give-ups put it over WorkerErrorLogRate's floor for one
+      episode. A GET given up inside a scrape's own retry has been a WARN since this entry
+      (RetryWithBackoff.GivenUp): one scrape round of a failing venue had written up to 12 ERROR lines, and
+      writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="uk"` over the 90 min before the episode to its end, 27 lines by host, imc.ie 24 (HTTP 520), asianfilmarchive.org 3; ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-29T03:27Z..03:37Z (Alert backtest #169)
+    start: 2026-12-29T01:57:00Z
+    end: 2026-12-29T03:37:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-imc-ie-520-2026-12-29-1251
+    description: >-
+      imc.ie answered HTTP 520 again and saffronscreen.com failed beside it; the uk worker's give-ups put it
+      over WorkerErrorLogRate's floor for one episode. A GET given up inside a scrape's own retry has been a
+      WARN since this entry (RetryWithBackoff.GivenUp): one scrape round of a failing venue had written up to 12
+      ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="uk"` over the 90 min before the episode to its end, 22 lines by host, imc.ie 12 (HTTP 520), saffronscreen.com 9, asianfilmarchive.org 1; ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-29T12:51Z..12:59Z (Alert backtest #169)
+    start: 2026-12-29T11:21:00Z
+    end: 2026-12-29T12:59:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-small-venues-down-2026-12-30-0339
+    description: >-
+      Several sources failed at once, none of them most of it; the pl worker's give-ups put it over
+      WorkerErrorLogRate's floor for one episode. A GET given up inside a scrape's own retry has been a WARN
+      since this entry (RetryWithBackoff.GivenUp): one scrape round of a failing venue had written up to 12
+      ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="pl"` over the 90 min before the episode to its end, 30 lines by host, bilety.nowaruda.pl 6, www.bilety24.pl 6, www.rottentomatoes.com 3, kino-eva.com.pl 2, www.filmweb.pl 2, others; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-30T03:39Z..04:07Z (Alert backtest #169)
+    start: 2026-12-30T02:09:00Z
+    end: 2026-12-30T04:07:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: pl-bilety24-circuit-open-2026-12-30-1439
+    description: >-
+      www.bilety24.pl stood behind an open circuit, failing the venues it sells for; the pl worker's give-ups
+      put it over WorkerErrorLogRate's floor for one episode. A GET given up inside a scrape's own retry has
+      been a WARN since this entry (RetryWithBackoff.GivenUp): one scrape round of a failing venue had written
+      up to 12 ERROR lines, and writes 3.
+    source: VictoriaLogs `tier:="worker" level:="ERROR" country:="pl"` over the 90 min before the episode to its end, 47 lines by host, www.bilety24.pl 24 (circuit open), bilety.nowaruda.pl 8, bilety.kino.bochnia.pl 4, www.kinorialto.poznan.pl 4; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-30T14:39Z..15:09Z (Alert backtest #169)
+    start: 2026-12-30T13:09:00Z
+    end: 2026-12-30T15:09:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-indy-systems-403-2026-12-30
+    description: >-
+      api-uk.indy.systems, the one API of every Indy Systems venue on the uk roster, went from answering all
+      requests (last 16:56Z) to HTTP 403 for all of them at 17:16Z on 12-30, an Akamai `Access Denied` page; the
+      worker's build changed only at 17:28Z. Still refused at the time of writing (this end), from the laptop
+      too. Each venue gives up three scrapes a round, which with imc.ie's HTTP 520s kept WorkerErrorLogRate
+      firing on and off (nine episodes to 12-31T11:56Z). ScrapeSourceBlocked is the alert that owns the block,
+      and docs/scrape-source-policy.md what is done about it.
+    source: VictoriaLogs `tier:="worker" "indy.systems" country:="uk"`, 552 ERROR lines 12-30T17:16Z..2027-01-01T13:00Z and its pace-report lines before; 21-30 indy lines of the 33-57 in most episodes; ALERTS{alertname="WorkerErrorLogRate",country="uk"} from 12-30T18:23Z (Alert backtest #169)
+    start: 2026-12-30T17:16:00Z
+    end: 2027-01-01T13:20:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
