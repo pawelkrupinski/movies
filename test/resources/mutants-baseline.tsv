@@ -37,7 +37,6 @@ surviving-mutants	scrapers/src/main/scala/services/cinemas/common/ScrapeErrors.s
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/ScraperParse.scala	6
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/SecondFeedFacts.scala	23
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/SlotsToMovies.scala	8
-surviving-mutants	scrapers/src/main/scala/services/cinemas/common/SourceFallbackScraper.scala	64
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/SourceUrlResolving.scala	4
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/Srcset.scala	5
 surviving-mutants	scrapers/src/main/scala/services/cinemas/common/SynopsisProse.scala	3

@@ -101,4 +101,25 @@ class AmondoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.too
     detail.director should not be empty
     detail.releaseYear shouldBe defined
   }
+
+  it should "group its film details under its own name" in {
+    client.detailGroup shouldBe "amondo"
+  }
+
+  "AmondoClient.roomAndTime" should "split a showtime's text into the room before its last comma and the clock after it" in {
+    AmondoClient.roomAndTime("Sala II, 20:00") shouldBe ((Some("Sala II"), Some("20:00")))
+    AmondoClient.roomAndTime("Sala A, Sala B, 20:00") shouldBe ((Some("Sala A, Sala B"), Some("20:00")))
+  }
+
+  it should "give no room when the text is the clock alone, and no clock when it is blank" in {
+    AmondoClient.roomAndTime("20:00") shouldBe ((None, Some("20:00")))
+    AmondoClient.roomAndTime(" , ") shouldBe ((None, None))
+  }
+
+  "AmondoClient.absoluteUrl" should "keep an absolute URL, give a protocol-relative one the scheme, and join a path to the host" in {
+    AmondoClient.absoluteUrl("https://cdn.example/a.jpg", "https://kinoamondo.pl") shouldBe "https://cdn.example/a.jpg"
+    AmondoClient.absoluteUrl("//cdn.example/a.jpg", "https://kinoamondo.pl") shouldBe "https://cdn.example/a.jpg"
+    AmondoClient.absoluteUrl("/wp/a.jpg", "https://kinoamondo.pl") shouldBe "https://kinoamondo.pl/wp/a.jpg"
+    AmondoClient.absoluteUrl("wp/a.jpg", "https://kinoamondo.pl") shouldBe "https://kinoamondo.pl/wp/a.jpg"
+  }
 }

@@ -61,10 +61,8 @@ class AmondoClient(protected val http: HttpFetch
     val poster = Option(block.selectFirst("img[src]")).flatMap(ScrapeImages.largestImageSource).map(abs).map(ResizedPoster.fullSize)
     title.toSeq.flatMap { t =>
       block.select("div.time-wrap span.time").asScala.toSeq.flatMap { span =>
-        val parts = span.text.split(",").map(_.trim).filter(_.nonEmpty)
-        val time  = parts.lastOption.getOrElse("")
-        val room  = if parts.length > 1 then Some(parts.init.mkString(", ")) else None
-        AmondoClient.parseDateTime(date, time).map { dt =>
+        val (room, time) = AmondoClient.roomAndTime(span.text)
+        time.flatMap(AmondoClient.parseDateTime(date, _)).map { dt =>
           val booking = Option(block.selectFirst("a.gooutButton[href]")).map(_.attr("href")).filter(_.nonEmpty)
           SluggedScreening(slug.getOrElse(t), t, genres, dt, booking, poster, room)
         }
@@ -72,15 +70,24 @@ class AmondoClient(protected val http: HttpFetch
     }
   }
 
-  private def abs(u: String): String =
-    if u.startsWith("http") then u
-    else if u.startsWith("//") then s"https:$u"
-    else s"$BaseUrl/${u.stripPrefix("/")}"
+  private def abs(u: String): String = AmondoClient.absoluteUrl(u, BaseUrl)
 }
 
 object AmondoClient {
 
   private val TimePat = ScrapeClock.ClockParts.r
+
+  /** A showtime's text, "Sala II, 20:00": the room before its last comma (none when the text is the clock alone) and the clock after. */
+  def roomAndTime(text: String): (Option[String], Option[String]) = {
+    val parts = text.split(",").map(_.trim).filter(_.nonEmpty)
+    (Option.when(parts.length > 1)(parts.init.mkString(", ")), parts.lastOption)
+  }
+
+  /** `url` as the page at `baseUrl` means it: kept when absolute, given the scheme when protocol-relative, else joined to the host. */
+  def absoluteUrl(url: String, baseUrl: String): String =
+    if url.startsWith("http") then url
+    else if url.startsWith("//") then s"https:$url"
+    else s"$baseUrl/${url.stripPrefix("/")}"
 
   def parseDateTime(date: String, time: String): Option[LocalDateTime] =
     TimePat.findFirstMatchIn(time).flatMap(m => ScraperParse.isoDateTime(s"${date}T${pad(m.group(1).nn)}:${m.group(2)}:00")) // `.nn`: the group is mandatory
@@ -112,7 +119,7 @@ object AmondoClient {
    *  are substantial prose, so a short header or an empty block is never read as a mismatch. */
   private def detailsDescribeAnotherFilm(document: org.jsoup.nodes.Document): Boolean = {
     val header = longWords(headerProse(document))
-    val plot   = longWords(Option(document.selectFirst("div.filmPosterSection__plot")).map(_.text).getOrElse(""))
+    val plot   = Option(document.selectFirst("div.filmPosterSection__plot")).map(_.text).fold(Set.empty[String])(longWords)
     header.sizeIs >= 10 && plot.sizeIs >= 10 &&
       (header & plot).size.toDouble / math.min(header.size, plot.size) < 0.3
   }
@@ -123,7 +130,7 @@ object AmondoClient {
     else {
       val prod = infoLi(document, "produkcja")
       val year = prod.flatMap(ScraperParse.yearTokenIn)
-      val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim.stripSuffix(","))
+      val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim)
                         .toSeq.flatMap(ScraperParse.commaItems)
       FilmDetail(
         runtimeMinutes = infoLi(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
