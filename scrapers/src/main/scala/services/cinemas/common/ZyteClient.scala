@@ -37,15 +37,20 @@ open class ZyteClient(zyteApi: HttpFetch, apiKey: settings.ZyteApiKey) extends L
   def getBytes(targetUrl: String, headers: Map[String, String] = Map.empty): Array[Byte] =
     bodyBytesOrThrow(post(targetUrl, headers), targetUrl)
 
+  /** The chain page rendered in Zyte's headless browser (`browserHtml`), as Zyte's raw JSON answer: the mode that clears a
+   *  Cloudflare challenge and runs the page's JS, for the ~20 s harvest of a Vista token. Unlike `httpResponseBody` the
+   *  page comes back as a plain UTF-8 string, which the caller decodes. Throws as [[get]] does. */
+  def browserHtmlBody(targetUrl: String): String = send(targetUrl, browserHtmlRequestBody(targetUrl))
+
   /** Single POST to Zyte's /extract through the injected [[HttpFetch]]. Returns the raw JSON body or throws
    *  if Zyte itself failed (network error, 4xx/5xx from Zyte: the fetch's status failure becomes Zyte's own
    *  [[ZyteApiException]], whose status the paid-egress meter and the retry classification read).
    */
-  private def post(targetUrl: String, headers: Map[String, String]): String = {
-    val body = requestBody(targetUrl, headers)
+  private def post(targetUrl: String, headers: Map[String, String]): String = send(targetUrl, requestBody(targetUrl, headers))
+
+  private def send(targetUrl: String, body: String): String =
     try zyteApi.post(Endpoint, body, "application/json", apiHeaders(apiKey))
     catch { case failure: HttpStatusException => throw apiFailure(failure.code, targetUrl) }
-  }
 }
 
 object ZyteClient {
@@ -77,6 +82,9 @@ object ZyteClient {
     else (base + ("customHttpRequestHeaders" ->
       Json.toJson(headers.toSeq.map { case (name, value) => Json.obj("name" -> name, "value" -> value) }))).toString
   }
+
+  /** The `/extract` body asking for the page rendered in a browser. */
+  def browserHtmlRequestBody(targetUrl: String): String = Json.obj("url" -> targetUrl, "browserHtml" -> true).toString
 
   /** Zyte's own answer to an `/extract` POST: its JSON body on 200, or a throw
    *  naming Zyte's status (401 a bad key, 429 its throttle, 520 a ban). */

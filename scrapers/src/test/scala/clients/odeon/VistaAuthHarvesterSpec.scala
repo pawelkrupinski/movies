@@ -146,16 +146,48 @@ class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
   }
 
   // The token harvest is a paid Zyte request like any other, and was the one Zyte
-  // call the paid-egress counter could not see.
-  "zyteFetchPage's metering" should "record each browserHtml call's outcome on the paid-egress meter" in {
-    val seen  = scala.collection.mutable.ListBuffer.empty[String]
+  // call the paid-egress counter could not see. Its answer's shape is the one a real extract returned for
+  // www.odeon.co.uk (2026-01-01: url, statusCode, browserHtml -- 757 KB with a live JWT, so a short page stands in).
+  private val Key = _root_.settings.ZyteApiKey("test-key")
+  private val Answer = """{"url":"https://www.odeon.co.uk/cinemas/","statusCode":200,"browserHtml":"<html>\"authToken\":\"a.b.c\"</html>"}"""
+
+  private class Metered {
+    val seen = scala.collection.mutable.ListBuffer.empty[String]
     val meter: tools.HttpOutcomeRecorder = (o: String) => seen += o
+  }
 
-    VistaAuthHarvester.meteredBrowserHtml(meter)(200 -> """{"browserHtml":"<html/>"}""") shouldBe Some("<html/>")
-    VistaAuthHarvester.meteredBrowserHtml(meter)(401 -> "denied") shouldBe None
-    VistaAuthHarvester.meteredBrowserHtml(meter)(throw new java.net.http.HttpTimeoutException("slow")) shouldBe None
+  private def refusing(failure: Throwable) = new clients.zyte.RecordingZyteApi(Some(Answer)) {
+    override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = {
+      super.post(url, body, contentType, headers); throw failure
+    }
+  }
 
-    seen.toList shouldBe List(tools.HttpOutcome.Success, tools.HttpOutcome.Http401, tools.HttpOutcome.Timeout)
+  "zyteFetchPage" should "POST a browserHtml extract of the chain's token page with Basic auth, answer the page and count a success" in {
+    val api = new clients.zyte.RecordingZyteApi(Some(Answer)); val m = new Metered
+    VistaAuthHarvester.zyteFetchPage(api, Some(Key), VistaChain.Odeon, m.meter) shouldBe Some("""<html>"authToken":"a.b.c"</html>""")
+    api.posts shouldBe Seq(api.Post("https://api.zyte.com/v1/extract", """{"url":"https://www.odeon.co.uk/cinemas/","browserHtml":true}""",
+      "application/json", Map("Authorization" -> ("Basic " + Base64.getEncoder.encodeToString("test-key:".getBytes(UTF_8))), "Accept" -> "application/json")))
+    m.seen.toList shouldBe List(tools.HttpOutcome.Success)
+  }
+
+  it should "count Zyte's own refusal by its status and answer None" in {
+    val m = new Metered
+    VistaAuthHarvester.zyteFetchPage(refusing(new tools.HttpStatusException(401, "POST", "https://api.zyte.com/v1/extract", None)),
+      Some(Key), VistaChain.Odeon, m.meter) shouldBe None
+    m.seen.toList shouldBe List(tools.HttpOutcome.Http401)
+  }
+
+  it should "count a timeout and answer None" in {
+    val m = new Metered
+    VistaAuthHarvester.zyteFetchPage(refusing(new java.net.http.HttpTimeoutException("slow")), Some(Key), VistaChain.Odeon, m.meter) shouldBe None
+    m.seen.toList shouldBe List(tools.HttpOutcome.Timeout)
+  }
+
+  it should "answer None for an answer without the page, and call nothing without a key" in {
+    val m = new Metered; val api = new clients.zyte.RecordingZyteApi(Some("""{"statusCode":200}"""))
+    VistaAuthHarvester.zyteFetchPage(api, Some(Key), VistaChain.Odeon, m.meter) shouldBe None
+    val unused = new clients.zyte.RecordingZyteApi(Some(Answer))
+    VistaAuthHarvester.zyteFetchPage(unused, None, VistaChain.Odeon, m.meter) shouldBe None
+    unused.sends.get shouldBe 0
   }
 }
-

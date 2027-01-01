@@ -175,7 +175,7 @@ trait EgressWiring { self: WorkerWiring =>
   lazy val curzonAuthHarvester: VistaAuthHarvester = vistaHarvester(VistaChain.Curzon)
 
   private def vistaHarvester(chain: VistaChain): VistaAuthHarvester =
-    new VistaAuthHarvester(chain, () => VistaAuthHarvester.zyteFetchPage(zyteApiKey, chain, meter = zyteMeter), now = () => clock.millis())
+    new VistaAuthHarvester(chain, () => VistaAuthHarvester.zyteFetchPage(zyteApiFetch, zyteApiKey, chain, meter = zyteMeter), now = () => clock.millis())
 }
 
 object EgressWiring {

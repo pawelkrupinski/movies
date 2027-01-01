@@ -1,9 +1,5 @@
 package services.cinemas.uk
 
-import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
-import java.nio.charset.StandardCharsets.UTF_8
-import java.time.Duration
 import java.util.Base64
 
 import scala.concurrent.duration.*
@@ -14,7 +10,7 @@ import play.api.Logging
 import play.api.libs.json.Json
 import services.cinemas.uk.VistaAuthWire.given
 import services.cinemas.common.ZyteClient
-import tools.{EgressProviderException, JsonText, HttpOutcome, HttpOutcomeRecorder}
+import tools.{HttpFetch, HttpOutcomeRecorder, HttpTelemetry, JsonText, OutcomeCounting}
 
 /**
  * Supplies [[VistaClient]] with a short-lived Vista Bearer JWT, one harvester (and one token) a [[VistaChain]].
@@ -100,8 +96,6 @@ class VistaAuthHarvester(
 
 object VistaAuthHarvester {
   private val DefaultRefreshMargin = 2.hours
-  private val ConnectTimeout = Duration.ofSeconds(30)
-  private val RequestTimeout = Duration.ofSeconds(120)
   /** How long a failed harvest waits before the next: each try is a paid Zyte browser fetch, and the failure on
    *  2026-11-04 was retried by every Odeon chunk that asked for a token — 131 tries in 16 minutes. */
   val FailureCooldown: FiniteDuration = 10.minutes
@@ -122,46 +116,16 @@ object VistaAuthHarvester {
       case _ => None
     }
 
-  /** Production `fetchPage`: one Zyte `browserHtml` POST. Unlike `httpResponseBody`
-   *  (which [[ZyteClient]] uses and base64-encodes), `browserHtml` comes back as a
-   *  plain UTF-8 string. `None` when no key is set or the call fails. Each call is a
-   *  paid Zyte request, so its outcome goes to `meter` — the paid-egress counter. */
-  def zyteFetchPage(apiKey: Option[settings.ZyteApiKey], chain: VistaChain,
+  /** Production `fetchPage`: one Zyte `browserHtml` extract through the injected Zyte API port (the composition root's
+   *  bare leaf; a retry above it would pay for each repeat). Unlike `httpResponseBody` (which [[ZyteClient]]'s `get`
+   *  uses and base64-encodes), `browserHtml` comes back as a plain UTF-8 string. `None` when no key is set or the call
+   *  fails. Each call is a paid Zyte request, so the port is wrapped to count its outcome on `meter` -- the paid-egress
+   *  counter -- as every other Zyte leg is (`ZyteFallback`). */
+  def zyteFetchPage(zyteApi: HttpFetch, apiKey: Option[settings.ZyteApiKey], chain: VistaChain,
                     meter: HttpOutcomeRecorder): Option[String] =
     apiKey.flatMap { key =>
-      meteredBrowserHtml(meter) {
-        val client = HttpClient.newBuilder().connectTimeout(ConnectTimeout).build()
-        val body   = Json.obj("url" -> chain.tokenPageUrl, "browserHtml" -> true).toString
-        val request = HttpRequest.newBuilder()
-          .uri(URI.create(ZyteEndpoint))
-          .header("Authorization", ZyteClient.basicAuth(key))
-          .header("Content-Type", "application/json")
-          .timeout(RequestTimeout)
-          .POST(HttpRequest.BodyPublishers.ofString(body, UTF_8))
-          .build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString(UTF_8))
-        (response.statusCode(), response.body())
-      }
+      val client = new ZyteClient(new HttpTelemetry(zyteApi, new OutcomeCounting(meter)), key)
+      try Json.parse(client.browserHtmlBody(chain.tokenPageUrl)).as[VistaAuthWire.BrowserHtml].browserHtml
+      catch { case NonFatal(_) => None } // counted by the meter; the harvest's own warning says the page failed
     }
-
-  /** Run one Zyte `browserHtml` `call` (status, body), record its outcome on
-   *  `meter` — a non-200 classed by its status, a throw by its type — and answer
-   *  the page, or `None`. Split out so the metering is testable offline. */
-  def meteredBrowserHtml(meter: HttpOutcomeRecorder)(call: => (Int, String)): Option[String] =
-    try {
-      val (status, body) = call
-      if status == 200 then {
-        meter.record(HttpOutcome.Success)
-        Json.parse(body).as[VistaAuthWire.BrowserHtml].browserHtml
-      } else {
-        meter.record(HttpOutcome.classify(new EgressProviderException(status, s"Zyte http=$status for $ZyteEndpoint")))
-        None
-      }
-    } catch {
-      case NonFatal(e) =>
-        meter.record(HttpOutcome.classify(e))
-        None
-    }
-
-  private val ZyteEndpoint = "https://api.zyte.com/v1/extract"
 }
