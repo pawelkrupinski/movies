@@ -26,7 +26,7 @@ class ListingConstraintsRoutingSpec extends AnyFlatSpec with Matchers {
     "common/src/main/scala/services/evidence/MixedFilmDetector.scala",
     "common/src/main/scala/services/evidence/ListingConstraints.scala")
 
-  private val Vetoes = Seq("deniesFilm", "wouldAddASecondFilm", "describeDifferentFilms")
+  private val Vetoes = Seq("deniesFilm")
   private val Direct = s"""MixedFilmDetector\\s*\\.\\s*(${Vetoes.mkString("|")})\\b""".r
 
   /** Code, not commentary: a doc comment citing the predicate by name is fine. */

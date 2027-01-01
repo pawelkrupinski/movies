@@ -42,9 +42,7 @@ object YearWindow {
   val ProductionToRelease: Int = 2
 
   /** How far two CINEMAS' published years for one film may sit apart — a festival
-   *  year beside a release year. The corroboration `MixedFilmDetector` asks of a
-   *  differing title when no runtime can speak, and the width of the settle's windows
-   *  over rows nothing has resolved (`clusterByFilm` rule 3). */
+   *  year beside a release year. The identity resolver's year nearness. */
   val PublishedAdjacency: Int = 1
 
   /** How far a YEARLESS-KEY row's own SLOT year may sit from a resolved cluster's
@@ -76,13 +74,6 @@ object YearWindow {
   def agrees(ours: Option[Int], theirs: Option[Int], tolerance: Int): YearAgreement =
     agrees(ours.toList, theirs, tolerance)
 
-  /** [[agrees]] between two SETS of years — what two rows' cinemas published:
-   *  Agrees when any pair lies within `tolerance`, Disagrees when both sides
-   *  are known and no pair does, Unknown when either side published nothing. */
-  def agrees(ours: Iterable[Int], theirs: Iterable[Int], tolerance: Int): YearAgreement =
-    if ours.nonEmpty && theirs.nonEmpty then YearAgreement.of(theirs.exists(t => ours.exists(distance(_, t) <= tolerance)))
-    else YearAgreement.Unknown
-
   /** Both sides known and every year of `ours` further than `tolerance` from
    *  `theirs` — positive evidence of a different film. Never true on silence. */
   def contradicts(ours: Iterable[Int], theirs: Option[Int], tolerance: Int): Boolean =
@@ -90,7 +81,4 @@ object YearWindow {
 
   def contradicts(ours: Option[Int], theirs: Option[Int], tolerance: Int): Boolean =
     contradicts(ours.toList, theirs, tolerance)
-
-  def contradicts(ours: Iterable[Int], theirs: Iterable[Int], tolerance: Int): Boolean =
-    agrees(ours, theirs, tolerance) == YearAgreement.Disagrees
 }

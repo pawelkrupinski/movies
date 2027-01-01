@@ -7,7 +7,7 @@ import tools.SpecClock.given
 import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.evidence.ListingConstraints.{CannotLink, ListingEvidence}
+import services.evidence.ListingConstraints.CannotLink
 
 /**
  * The constraint model names WHY two pieces of evidence cannot be one film — the reason the
@@ -42,13 +42,6 @@ class ListingConstraintsSpec extends AnyFlatSpec with Matchers {
     val ukrainian = SourceData(title = Some("Mandalorets' i Grogu - UA"), releaseYear = Some(2025), director = Seq("Джон Фавро"),
       runtimeMinutes = Some(140))
     ListingConstraints.slotDeniesFilm(ukrainian, favreau.data(Tmdb), normalizer) shouldBe None
-  }
-
-  "a listing publishing no original title" should "name no second film by one" in {
-    val itEnds = MovieRecord(tmdbId = Some(TmdbId(1422011)), data = Map[Source, SourceData](
-      Tmdb -> SourceData(title = Some("It Ends"), releaseYear = Some(2026), runtimeMinutes = Some(89), director = Seq("Alexander Ullom"))))
-    val baldoni = ListingEvidence(originalTitle = None, runtime = Some(130), year = None, director = Seq("Justin Baldoni"))
-    ListingConstraints.originalTitleNamesAnotherFilm(baldoni, itEnds, normalizer) shouldBe None
   }
 
   "a title naming a season" should "cannot-link another season, or a year outside the season's two" in {

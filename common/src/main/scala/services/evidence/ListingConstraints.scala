@@ -1,28 +1,23 @@
 package services.evidence
 
-import models.{MovieRecord, SourceData}
+import models.SourceData
 import services.titles.TitleNormalizer
 
 /**
  * THE constraint model: every rule that says two pieces of listing evidence cannot be one film
  * (a CANNOT-LINK) or must stay together (a MUST-LINK), in one place, each with its reason.
  *
- * Before this object the same rules were asked in five shapes at five call sites, each wording
- * its own composition of `MixedFilmDetector` predicates: the TMDB candidate a venue denies
- * (`MovieService.lookupTmdb`), the decoration landing a listing's crew denies
- * (the since-deleted `ListingLanding.ask`), the containment fold the row's venue denies (the
- * since-deleted `FilmCanonicalizer`, the Faust refusal), the unresolved row the staging fold files
- * apart (the since-deleted `StagingFold.planGroup`), the convergence harness's wrong-merge check
- * (`ServedCorpusInvariants.wrongMerges`) and the bare listing's one home (the since-deleted
- * `ScrapeLanding.concludedKeyFor`). They now all ask here, so the identity resolver
- * (docs/design/identity-resolver.md) draws its edges from the very rules those stages enforced,
+ * Before this object the same rules were asked in different shapes at different call sites, each
+ * wording its own composition of `MixedFilmDetector` predicates: the TMDB candidate a venue denies
+ * and the convergence harness's wrong-merge check (`ServedCorpusInvariants.wrongMerges`), the
+ * same-venue fold. They ask here, so the identity resolver
+ * (docs/design/identity-resolver.md) draws its edges from the very rules those stages enforce,
  * and a narrowed or added rule reaches every stage at once.
  *
- * The rule BODIES stay where they are (`MixedFilmDetector.deniesFilm`,
- * `wouldAddASecondFilm`, `describeDifferentFilms`): this object routes and names them. Keep it
- * that way — a predicate change belongs in the predicate, a new constraint belongs here.
- * `ListingConstraintsRoutingSpec` fails any production file that asks one of those predicates
- * directly.
+ * The rule BODIES stay where they are (`MixedFilmDetector.deniesFilm`, `creditSamePerson`): this
+ * object routes and names them. Keep it that way — a predicate change belongs in the predicate, a
+ * new constraint belongs here. `ListingConstraintsRoutingSpec` fails any production file that
+ * asks `deniesFilm` directly.
  */
 object ListingConstraints {
 
@@ -32,12 +27,6 @@ object ListingConstraints {
      *  (`MixedFilmDetector.deniesFilm`): the Met's 2026 "Samson i Dalila" is not DeMille's
      *  1949 film; Kinoteka's Wong Kar Wai "Happy Together" is not Kim Jeong-hwan's 2018 one. */
     case VenueDeniesFilm
-    /** The listing's own original title names another film than the row, uncorroborated by
-     *  director and runtime (`MixedFilmDetector.wouldAddASecondFilm`). */
-    case OriginalTitleNamesAnotherFilm
-    /** Two rows' cinemas publish contradicting identities
-     *  (`MixedFilmDetector.describeDifferentFilms`). */
-    case CinemasDescribeDifferentFilms
     /** One venue lists two rows under one title whose directors share no person
      *  (`MixedFilmDetector.creditSamePerson`): Marion Theatre Ocala's "Planet of the Apes"
      *  (Schaffner) beside "Planet of the Apes (2001)" (Burton). */
@@ -61,23 +50,12 @@ object ListingConstraints {
     case Pinned
   }
 
-  /** What one listing published that the landing constraints read. */
-  final case class ListingEvidence(originalTitle: Option[String], runtime: Option[Int], year: Option[Int],
-                                   director: Seq[String])
-
   // ── cannot-links ─────────────────────────────────────────────────────────────────────
 
   /** A venue's own `slot` against the `film` TMDB described (a `Tmdb` slot, or a candidate's
    *  year and director). */
   def slotDeniesFilm(slot: SourceData, film: SourceData, normalizer: TitleNormalizer)(using LatestTitleYear): Option[CannotLink] =
     Option.when(MixedFilmDetector.deniesFilm(slot, film, normalizer))(CannotLink.VenueDeniesFilm)
-
-  /** Does the listing's own original title make it a second film on `row`? The landing's
-   *  "every same-titled row is a different film" divert reads this rule alone. */
-  def originalTitleNamesAnotherFilm(listing: ListingEvidence, row: MovieRecord,
-                                    normalizer: TitleNormalizer): Option[CannotLink] =
-    Option.when(MixedFilmDetector.wouldAddASecondFilm(row, listing.originalTitle, listing.runtime, listing.year,
-      listing.director, normalizer))(CannotLink.OriginalTitleNamesAnotherFilm)
 
   /** May two rows ONE venue lists under one title be one film, by their directors? Refused when
    *  both credit someone and no person is credited by both. Within one venue this never split

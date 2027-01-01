@@ -73,8 +73,6 @@ class SequelMarkerSpec extends AnyFlatSpec with Matchers {
     anotherEntry("Cars 20th Anniversary",    "Toddler Club Cars 20th Anniversary")       shouldBe false
   }
 
-  private def siblings(a: String, b: String) = SequelMarker(LatestTitleYear.current).curatedSiblingTitles(Seq(a), Seq(b))
-
   private def different(a: String, b: String) =
     SequelMarker(LatestTitleYear.current).differentInstalments(TitleContainment.tokens(a), TitleContainment.tokens(b))
 
@@ -179,22 +177,20 @@ class SequelMarkerSpec extends AnyFlatSpec with Matchers {
   // "The Hunger Games: Mockingjay - Part 1 (2026)" at 64 venues and plain "... - Part 1"
   // at 14. Both qualify as an entry against the curated base and their extras differ —
   // only by the rerelease year — which the sibling check read as two DIFFERENT entries,
-  // so MixedFilmDetector split the 14 off every settle. A decoration on the same entry is
+  // so the row split the 14 off every settle. A decoration on the same entry is
   // not a sibling: the entry each title names (subtitle words + instalment number) must differ.
   it should "not read one curated entry beside its own decorated listing as two siblings" in {
-    siblings("The Hunger Games: Mockingjay - Part 1 (2026)", "The Hunger Games: Mockingjay - Part 1") shouldBe false
-    siblings("The Hunger Games: Mockingjay - Part 2 (2015)", "The Hunger Games: Mockingjay - Part 2") shouldBe false
-    siblings("The Hunger Games: Mockingjay Pt 2 (2026 Re-Release)", "The Hunger Games: Mockingjay - Part 2") shouldBe false
     different("The Hunger Games: Mockingjay - Part 1 (2026)", "The Hunger Games: Mockingjay - Part 1") shouldBe false
-    siblings("The Hunger Games: The Ballad of Songbirds & Snakes",
-             "The Hunger Games: The Ballad of Songbirds and Snakes") shouldBe false
+    different("The Hunger Games: Mockingjay - Part 2 (2015)", "The Hunger Games: Mockingjay - Part 2") shouldBe false
+    different("The Hunger Games: Mockingjay Pt 2 (2026 Re-Release)", "The Hunger Games: Mockingjay - Part 2") shouldBe false
+    different("The Hunger Games: The Ballad of Songbirds & Snakes",
+              "The Hunger Games: The Ballad of Songbirds and Snakes") shouldBe false
     // ...while the entries that really differ still do, decorated or not.
     // A venue's typo in the entry's own words is spelling, not another entry: the one
     // correct credit must not read as a sibling of "Mockinjay" (`ResolutionCorporaSpec`).
-    siblings("The Hunger Games: Mockinjay - Part 2", "The Hunger Games: Mockingjay - Part 2") shouldBe false
     different("The Hunger Games: Mockinjay - Part 2", "The Hunger Games: Mockingjay - Part 2") shouldBe false
-    siblings("The Hunger Games: Mockingjay - Part 1 (2026)", "The Hunger Games: Mockingjay - Part 2") shouldBe true
-    siblings("The Hunger Games: Mockingjay - Part 1 (2026)", "The Hunger Games: Catching Fire") shouldBe true
+    different("The Hunger Games: Mockingjay - Part 1 (2026)", "The Hunger Games: Mockingjay - Part 2") shouldBe true
+    different("The Hunger Games: Mockingjay - Part 1 (2026)", "The Hunger Games: Catching Fire") shouldBe true
   }
 
   // HardClusterConvergenceIntegrationSpec, 2026-09-24: Vue lists the franchise's 2023
@@ -206,10 +202,10 @@ class SequelMarkerSpec extends AnyFlatSpec with Matchers {
     anotherEntry("The Hunger Games", "The Hunger Games: The Ballad of Songbirds and Snakes (2023)") shouldBe true
     anotherEntry("The Hunger Games", "The Hunger Games: Catching Fire (2026)") shouldBe true
     anotherEntry("The Hunger Games", "The Hunger Games: Catching Fire Re-Release") shouldBe true
-    siblings("The Hunger Games: The Ballad of Songbirds and Snakes (2023)",
-             "The Hunger Games: The Ballad of Songbirds & Snakes") shouldBe false
-    siblings("The Hunger Games: Catching Fire (2026)", "The Hunger Games: Catching Fire") shouldBe false
-    siblings("The Hunger Games: Catching Fire (2026)", "The Hunger Games: Mockingjay - Part 1") shouldBe true
+    different("The Hunger Games: The Ballad of Songbirds and Snakes (2023)",
+              "The Hunger Games: The Ballad of Songbirds & Snakes") shouldBe false
+    different("The Hunger Games: Catching Fire (2026)", "The Hunger Games: Catching Fire") shouldBe false
+    different("The Hunger Games: Catching Fire (2026)", "The Hunger Games: Mockingjay - Part 1") shouldBe true
   }
 
   // Any all-digit token is read as an instalment number, wherever it sits in the title — and a
@@ -222,8 +218,8 @@ class SequelMarkerSpec extends AnyFlatSpec with Matchers {
 
   // A bare ordinal right after the curated franchise's base names its entry by number alone.
   it should "tell two bare ordinals of a curated franchise apart by their value" in {
-    siblings("The Hunger Games 2", "The Hunger Games 3") shouldBe true
-    siblings("The Hunger Games 2", "The Hunger Games 2") shouldBe false
+    different("The Hunger Games 2", "The Hunger Games 3") shouldBe true
+    different("The Hunger Games 2", "The Hunger Games 2") shouldBe false
   }
 
   it should "find no other instalment when a side has no title at all" in {

@@ -88,15 +88,7 @@ final class SequelMarker(latestYear: Int) {
    *  round two: closing the containment edge for Catching Fire alone left this
    *  gap, which surfaced as Catching Fire's screenings folding onto whichever
    *  Mockingjay part `directorWalk` resolved first, instead of the original film.
-   *
-   *  Asked ALONE, through [[curatedSiblingTitles]], by the since-deleted `FilmCanonicalizer`'s
-   *  tmdbId/imdbId-sharing folds and `MixedFilmDetector` — without the general
-   *  ordinal/containment logic below, which is vetted against clean TMDB candidate
-   *  titles (`directorWalk`) or an already-resolved base (the containment edge), and
-   *  misfires on raw, messy
-   *  CINEMA-published title text: a synthetic disambiguating suffix ("Ghost 2 (1)")
-   *  reads as a false ordinal split. The curated list is manually vetted per
-   *  franchise, so it alone is safe to apply to bare cinema titles too. */
+   */
   private def curatedSiblings(a: Seq[String], b: Seq[String]): Boolean =
     KnownFranchiseSubtitles.keySet.exists { base =>
       a.startsWith(base) && b.startsWith(base) &&
@@ -141,15 +133,6 @@ final class SequelMarker(latestYear: Int) {
     }.nextOption()
     def ordinalRightAfterBase = extras.headOption.filter(isOrdinal).flatMap(ordinalValue).map(v => Entry(Nil, Some(v)))
     subtitle.orElse(partThenOrdinal).orElse(ordinalRightAfterBase)
-  }
-
-  /** [[curatedSiblings]] over two sets of raw title strings: does any title on one
-   *  side name a different curated-franchise entry from any title on the other?
-   *  The shape both the since-deleted `FilmCanonicalizer`'s id-sharing fold guard and
-   *  `MixedFilmDetector.conflicting` ask of cinema-published titles. */
-  private[services] def curatedSiblingTitles(a: Iterable[String], b: Iterable[String]): Boolean = {
-    val bTokens = b.iterator.map(TitleContainment.tokens).toSeq
-    a.iterator.map(TitleContainment.tokens).exists(at => bTokens.exists(curatedSiblings(at, _)))
   }
 
   /** The instalment `t` numbers itself as: the words before the number (a part marker

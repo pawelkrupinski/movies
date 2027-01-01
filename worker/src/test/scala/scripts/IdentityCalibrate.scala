@@ -686,25 +686,9 @@ object IdentityCalibrate {
   def venueDeniesFilm(m: Map[String, Measure]): Boolean =
     num(m, "year.distance").exists(_ > 5) && cat(m, "director").contains("different")
 
-  /** `MixedFilmDetector.wouldAddASecondFilm` (OriginalTitleNamesAnotherFilm). */
-  def originalTitleNamesAnotherFilm(m: Map[String, Measure]): Boolean =
-    cat(m, "originalTitle").contains("disjoint") && !cat(m, "director").contains("same_person") &&
-      (IdentityMeasures.runtimeGap(m) match {
-        case Some(d) => d > 2
-        case None    => num(m, "year.distance").orElse(num(m, "year.delta").map(math.abs)).exists(_ > 1)
-      })
-
   /** The containment fold's venue denial (the Faust refusal): a decorated-title match denied. */
   def faustFoldRefusal(m: Map[String, Measure]): Boolean =
     cat(m, "title").exists(Set("segment", "decorated")) && venueDeniesFilm(m)
-
-  /** `MixedFilmDetector.describeDifferentFilms` between two listings (CinemasDescribeDifferentFilms). */
-  def cinemasDescribeDifferentFilms(m: Map[String, Measure]): Boolean =
-    cat(m, "originalTitle").contains("disjoint") && !cat(m, "director").contains("same_person") &&
-      (num(m, "runtime.delta") match {
-        case Some(d) => d > 2
-        case None    => num(m, "year.delta").exists(_ > 1)
-      })
 
   /** `ListingConstraints.venueCreditsApart`. */
   def venueCreditsApart(m: Map[String, Measure]): Boolean =
@@ -712,10 +696,8 @@ object IdentityCalibrate {
 
   val ExistingLf: Seq[(String, Map[String, Measure] => Boolean, Set[String])] = Seq(
     ("VenueDeniesFilm (DeniedCandidate)", venueDeniesFilm, Set("year", "director")),
-    ("OriginalTitleNamesAnotherFilm", originalTitleNamesAnotherFilm, Set("year", "director", "originalTitle", "runtime")),
     ("Faust fold refusal (containment + venue denial)", faustFoldRefusal, Set("year", "director")))
   val ExistingLl: Seq[(String, Map[String, Measure] => Boolean, Set[String])] = Seq(
-    ("CinemasDescribeDifferentFilms", cinemasDescribeDifferentFilms, Set("year", "director", "originalTitle", "runtime")),
     ("VenueCreditsApart", venueCreditsApart, Set("director")))
 
   // ── the run ──────────────────────────────────────────────────────────────────────────
